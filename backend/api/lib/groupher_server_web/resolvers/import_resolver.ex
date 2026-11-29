@@ -12,7 +12,6 @@ defmodule GroupherServerWeb.Resolvers.Import do
 
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.Import.{Jobs, Staging}
 
   alias CMS.Gate.Decision
   alias CMS.Model.Community
@@ -23,7 +22,7 @@ defmodule GroupherServerWeb.Resolvers.Import do
         %{community: %Community{} = community},
         %{context: %{cur_user: %User{} = user}}
       ) do
-    case CMS.gate_access_check(user, :import_docs, community) do
+    case CMS.check_resource_access(user, :import_docs, community) do
       {:ok, _canonical_community} -> {:ok, true}
       {:error, %Decision{allowed: false}} -> {:ok, false}
       {:error, reason} -> {:error, reason}
@@ -36,7 +35,7 @@ defmodule GroupherServerWeb.Resolvers.Import do
         %{community: %Community{} = community, source_info: source_info, tree: tree},
         _info
       ) do
-    GroupherServer.CMS.import_doc_validator_preview(
+    GroupherServer.CMS.preview_doc_import(
       community,
       stringify_keys(source_info),
       tree
@@ -58,7 +57,7 @@ defmodule GroupherServerWeb.Resolvers.Import do
         },
         %{context: %{cur_user: %User{} = user}}
       ) do
-    Jobs.create(community, user, %{
+    CMS.start_doc_import(community, user, %{
       bad_smells: bad_smells,
       dataset_ref: dataset_ref,
       documents: Enum.map(documents, &stringify_keys/1),
@@ -75,36 +74,54 @@ defmodule GroupherServerWeb.Resolvers.Import do
         %{community: %Community{} = community, job_ref: job_ref},
         %{context: %{cur_user: %User{} = user}}
       ) do
-    Jobs.get(community, job_ref, user)
+    CMS.get_doc_import_job(community, job_ref, user)
   end
 
   @doc "Applies a ready Job through the atomic Import Workflow."
-  def apply(_root, %{community: %Community{} = community, job_ref: job_ref}, _info) do
-    GroupherServer.CMS.doc_tree_workflows_import_apply(community, job_ref)
+  def apply(_root, %{community: %Community{} = community, job_ref: job_ref}, info) do
+    with {:ok, principal} <- service_principal(info) do
+      CMS.apply_doc_import(community, job_ref, principal)
+    end
   end
 
   @doc "Stages one bounded batch of BodyBags or terminal per-item outcomes."
   def stage(
         _root,
         %{community: %Community{} = community, job_ref: job_ref, items: items},
-        _info
+        info
       ) do
-    Staging.stage(community, job_ref, Enum.map(items, &stringify_keys/1))
+    with {:ok, principal} <- service_principal(info) do
+      CMS.stage_doc_import_bodies(
+        community,
+        job_ref,
+        principal,
+        Enum.map(items, &stringify_keys/1)
+      )
+    end
   end
 
   @doc "Records a workflow-level terminal failure on an unfinished Job."
   def fail(
         _root,
         %{community: %Community{} = community, job_ref: job_ref, code: code, message: message},
-        _info
+        info
       ) do
-    Jobs.fail(community, job_ref, code, message)
+    with {:ok, principal} <- service_principal(info) do
+      CMS.fail_doc_import(community, job_ref, principal, code, message)
+    end
   end
 
   @doc "Cancels an unfinished Job and discards its staged BodyBags."
-  def cancel(_root, %{community: %Community{} = community, job_ref: job_ref}, _info) do
-    Jobs.cancel(community, job_ref)
+  def cancel(_root, %{community: %Community{} = community, job_ref: job_ref}, info) do
+    with {:ok, principal} <- service_principal(info) do
+      CMS.cancel_doc_import(community, job_ref, principal)
+    end
   end
+
+  defp service_principal(%{context: %{service_actor: actor}}),
+    do: CMS.import_service_principal(actor)
+
+  defp service_principal(_info), do: CMS.import_service_principal(nil)
 
   defp stringify_keys(map) do
     Map.new(map, fn {key, value} ->

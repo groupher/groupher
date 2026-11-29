@@ -14,6 +14,7 @@ defmodule GroupherServer.ReviewBot do
   alias __MODULE__.ErrorCat
   alias __MODULE__.Config, as: ReviewBotConfig
   alias GroupherServer.ReviewBot
+  alias GroupherServer.CMS.Model.Community
   alias __MODULE__.Commands.UpdateConfig
 
   @doc "Authorizes access to one system or community policy scope."
@@ -26,7 +27,30 @@ defmodule GroupherServer.ReviewBot do
   defdelegate config_not_found_error(), to: ErrorCat, as: :config_not_found
 
   @doc "Reads the platform and community policy snapshot for a content type."
-  defdelegate configs_for_target(community_id, subject_type), to: ReviewBotConfig
+  defdelegate get_configs_for_target(community_id, subject_type),
+    to: ReviewBotConfig,
+    as: :configs_for_target
+
+  @doc """
+  Authorizes and reads only the community policy for one subject type.
+
+  Unlike `get_configs_for_target/2`, this entry point never reads the platform
+  policy. Missing community configuration returns `config_not_found`.
+  """
+  def get_community_config(
+        %{type: :community, community: %Community{id: community_id}} = scope,
+        actor,
+        subject_type
+      ) do
+    with {:ok, :pass} <- authorize(scope, :read, actor),
+         {:ok, config} <- ReviewBotConfig.config_for_community(community_id, subject_type) do
+      {:ok, config}
+    end
+  end
+
+  def get_community_config(_scope, _actor, _subject_type) do
+    {:error, GroupherServer.CMS.permission_denied_error()}
+  end
 
   @doc """
   Builds immutable policy snapshots for a CMS review request.
@@ -36,9 +60,6 @@ defmodule GroupherServer.ReviewBot do
       ReviewBot.policy_snapshots(configs, :publish, :all)
   """
   defdelegate policy_snapshots(configs, trigger, scope), to: __MODULE__.PolicySnapshot, as: :build
-
-  @doc "Reads the system and optional community policy for one content target."
-  defdelegate configs(community_id, subject_type), to: ReviewBotConfig
 
   @doc "Reads the platform and community policies for multiple Article bindings."
   defdelegate configs_for_targets(community_ids, subject_type), to: ReviewBotConfig

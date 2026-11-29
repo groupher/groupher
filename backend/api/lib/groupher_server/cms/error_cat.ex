@@ -89,6 +89,7 @@ defmodule GroupherServer.CMS.ErrorCat do
   error(:import_intent_conflict, code: 4580, actions: [:reconcile])
   error(:docs_publication_read_unavailable, code: 4581)
   error(:article_public_head_conflict, code: 4584, actions: [:reconcile])
+  error(:import_service_principal_invalid, code: 4585)
   error(:invalid_mention_notification_event, code: 4555)
   error(:mention_url_too_long, code: 4556)
 end
