@@ -18,7 +18,7 @@ defmodule Helper.Scheduler do
 
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc """
   Compatibility hook reserved for a full Cachex clear.

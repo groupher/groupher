@@ -40,9 +40,9 @@ defmodule GroupherServer.Test.CMS.Communities.Categories do
       assert {:ok, _binding} = ORM.find_by(CMS.Model.CommunityCategory, category_id: category.id)
     end
 
-    test "public category facade rejects implicit identity", ~m(user)a do
-      assert {:error, %ErrorCat.Error{reason: :command_id_required}} =
-               CMS.Communities.create_category(%{title: "Implicit category"}, user)
+    test "public category facade requires an explicit command identity" do
+      refute function_exported?(CMS.Communities, :create_category, 2)
+      assert function_exported?(CMS.Communities, :create_category, 3)
     end
 
     test "create category with valid attrs", ~m(user)a do

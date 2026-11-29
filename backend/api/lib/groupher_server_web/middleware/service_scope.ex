@@ -62,13 +62,13 @@ defmodule GroupherServerWeb.Middleware.ServiceScope do
         WebErrorCat.jwks_unavailable(message)
 
       code == GroupherServer.Auth.contract_session_revoked() ->
-        Accounts.profiles_error_cat_session_revoked(message)
+        Accounts.session_revoked_error(message)
 
       code == GroupherServer.Auth.contract_token_expired() ->
-        Accounts.profiles_error_cat_session_expired(message)
+        Accounts.session_expired_error(message)
 
       code == GroupherServer.Auth.contract_token_invalid() ->
-        Accounts.profiles_error_cat_invalid_browser_access_claims(message)
+        Accounts.invalid_browser_access_claims_error(message)
 
       code == GroupherServer.Auth.contract_token_missing() ->
         WebErrorCat.token_missing(message)

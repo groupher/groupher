@@ -196,7 +196,7 @@ test(
       query(secondaryDb, 'CREATE TABLE account.oauth_providers (provider text, raw jsonb)')
       query(
         secondaryDb,
-        `INSERT INTO account.oauth_providers VALUES ('local-test-actor-v1', '{"run":"demo","alias":"owner","status":"active"}')`,
+        `INSERT INTO account.oauth_providers VALUES ('local-test-user-v1', '{"run":"demo","alias":"owner","status":"active"}')`,
       )
       const dropQuery = async (database: 'admin' | 'target', sql: string) =>
         query(database === 'admin' ? 'postgres' : secondaryDb, sql)

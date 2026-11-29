@@ -2,7 +2,7 @@ defmodule GroupherServer.Seed.Admin.Remove do
   @moduledoc """
   Removes a run-owned administrator through the shared revisioned operation.
 
-      actor + member -> membership operation -> CMS Context
+      user + member -> membership operation -> CMS Context
   """
 
   @doc "Runs one administrator removal."

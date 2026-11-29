@@ -3,9 +3,9 @@ import test from 'node:test'
 
 import {
   assertLocalTestTarget,
-  parseActorUIOperation,
+  parseUserUIOperation,
   parseLocalTestCommand,
-  runCheckedActorUI,
+  runCheckedUserUI,
 } from './local-test-command.ts'
 
 test('rejects remote Hub targets and deployment environments before doing work', () => {
@@ -23,29 +23,28 @@ test('rejects remote Hub targets and deployment environments before doing work',
   assert.doesNotThrow(() => assertLocalTestTarget('http://127.0.0.1:4310', {}))
 })
 
-test('Dash needs explicit community and actor; grants cannot mix scopes or privileged roles', () => {
+test('Dash needs explicit community and user; grants cannot mix scopes or privileged roles', () => {
   const parse = (s: string) => parseLocalTestCommand(s.split(' '))
-  assert.throws(() => parse('actors open --run demo --as alice'), /community/)
-  assert.throws(() => parse('actors open --run demo --community home'), /as/)
-  assert.throws(() => parse('actors create --run ../other --alias alice'))
-  assert.throws(() => parse('actors create --run demo --url https://example.com'))
+  assert.throws(() => parse('user open --run demo --as alice'), /community/)
+  assert.throws(() => parse('user open --run demo --community home'), /as/)
+  assert.throws(() => parse('user create --run ../other --alias alice'))
+  assert.throws(() => parse('user create --run demo --url https://example.com'))
   assert.throws(
     () =>
       parse(
-        'actors grant --run demo --as alice --community home --article abc --permissions article.update --by bob',
+        'user grant --run demo --as alice --community home --article abc --permissions article.update --by bob',
       ),
     /exactly one/,
   )
   assert.throws(
     () =>
       parse(
-        'actors grant --run demo --as alice --community home --role lord --permissions community.update',
+        'user grant --run demo --as alice --community home --role lord --permissions community.update',
       ),
     /cannot be mixed/,
   )
   assert.throws(
-    () =>
-      parse('actors grant --run demo --as alice --community home --permissions community.update'),
+    () => parse('user grant --run demo --as alice --community home --permissions community.update'),
     /by/,
   )
   assert.equal(
@@ -53,28 +52,28 @@ test('Dash needs explicit community and actor; grants cannot mix scopes or privi
     'community.create',
   )
   assert.equal(
-    parse('actors grant --run demo --as alice --community home --role lord').options.role,
+    parse('user grant --run demo --as alice --community home --role lord').options.role,
     'lord',
   )
 })
 
 test('cleanup requires explicit apply and accepts no force or remote target', () => {
   assert.equal(
-    parseLocalTestCommand(['actors', 'browsers-clean', '--run', 'demo']).command,
-    'actor.browsers-clean',
+    parseLocalTestCommand(['user', 'browsers-clean', '--run', 'demo']).command,
+    'user.browsers-clean',
   )
-  assert.equal(parseLocalTestCommand(['actors', 'clean', '--run', 'demo']).options.apply, undefined)
+  assert.equal(parseLocalTestCommand(['cleanup', 'run', '--run', 'demo']).options.apply, undefined)
   assert.equal(
-    parseLocalTestCommand(['actors', 'clean', '--run', 'demo', '--apply']).options.apply,
+    parseLocalTestCommand(['cleanup', 'run', '--run', 'demo', '--apply']).options.apply,
     true,
   )
-  assert.throws(() => parseLocalTestCommand(['actors', 'clean', '--run', 'demo', '--force']))
+  assert.throws(() => parseLocalTestCommand(['cleanup', 'run', '--run', 'demo', '--force']))
   assert.throws(() =>
-    parseLocalTestCommand(['actors', 'clean', '--run', 'demo', '--url', 'https://example.com']),
+    parseLocalTestCommand(['cleanup', 'run', '--run', 'demo', '--url', 'https://example.com']),
   )
 })
 
-test('Article fixtures require a registered actor selector, explicit community and post thread', () => {
+test('Article fixtures require a registered user selector, explicit community and post thread', () => {
   const base = [
     'articles',
     'create',
@@ -99,51 +98,50 @@ test('Article fixtures require a registered actor selector, explicit community a
   assert.throws(() => parseLocalTestCommand([...base, '--url', 'https://example.com']))
 })
 
-test('actor UI commands parse only bounded, accessible operations and require their app scope', () => {
-  const base = ['actors', 'ui', '--run', 'demo', '--as', 'editor', '--community', 'demo-one']
+test('user UI commands parse only bounded, accessible operations and require their app scope', () => {
+  const base = ['user', 'ui', '--run', 'demo', '--as', 'editor', '--community', 'demo-one']
   assert.equal(
     parseLocalTestCommand([...base, '--app', 'community', '--op', 'snapshot']).command,
-    'actor.ui',
+    'user.ui',
   )
-  assert.deepEqual(parseActorUIOperation('click', { role: 'button', name: 'Save' }), {
+  assert.deepEqual(parseUserUIOperation('click', { role: 'button', name: 'Save' }), {
     op: 'click',
     role: 'button',
     name: 'Save',
   })
   assert.deepEqual(
-    parseActorUIOperation('fill', { role: 'textbox', name: 'Title', value: 'New title' }),
+    parseUserUIOperation('fill', { role: 'textbox', name: 'Title', value: 'New title' }),
     { op: 'fill', role: 'textbox', name: 'Title', value: 'New title' },
   )
-  assert.deepEqual(parseActorUIOperation('press', { key: 'Enter' }), { op: 'press', key: 'Enter' })
-  assert.deepEqual(parseActorUIOperation('assert-text', { text: 'Saved' }), {
+  assert.deepEqual(parseUserUIOperation('press', { key: 'Enter' }), { op: 'press', key: 'Enter' })
+  assert.deepEqual(parseUserUIOperation('assert-text', { text: 'Saved' }), {
     op: 'assert-text',
     text: 'Saved',
   })
   assert.throws(() => parseLocalTestCommand([...base, '--op', 'snapshot']), /--app is required/)
   assert.throws(
-    () => parseActorUIOperation('snapshot', { path: '/demo/docs' }),
+    () => parseUserUIOperation('snapshot', { path: '/demo/docs' }),
     /Unexpected UI option/,
   )
   assert.throws(
-    () => parseActorUIOperation('click', { role: 'button', name: '' }),
+    () => parseUserUIOperation('click', { role: 'button', name: '' }),
     /accessible role and name/,
   )
   assert.throws(
-    () => parseActorUIOperation('click', { role: 'document', name: 'Save' }),
+    () => parseUserUIOperation('click', { role: 'document', name: 'Save' }),
     /accessible role and name/,
   )
   assert.throws(
-    () => parseActorUIOperation('fill', { role: 'button', name: 'Save', value: 'x' }),
+    () => parseUserUIOperation('fill', { role: 'button', name: 'Save', value: 'x' }),
     /textbox or combobox/,
   )
   assert.throws(
-    () =>
-      parseActorUIOperation('fill', { role: 'textbox', name: 'Title', value: 'x'.repeat(1001) }),
+    () => parseUserUIOperation('fill', { role: 'textbox', name: 'Title', value: 'x'.repeat(1001) }),
     /bounded value/,
   )
-  assert.throws(() => parseActorUIOperation('press', { key: 'Control+C' }), /not allowed/)
+  assert.throws(() => parseUserUIOperation('press', { key: 'Control+C' }), /not allowed/)
   assert.throws(
-    () => parseActorUIOperation('assert-text', { text: 'x'.repeat(251) }),
+    () => parseUserUIOperation('assert-text', { text: 'x'.repeat(251) }),
     /bounded visible text/,
   )
   assert.throws(() =>
@@ -151,9 +149,9 @@ test('actor UI commands parse only bounded, accessible operations and require th
   )
 })
 
-test('actor UI checks run/alias/community permission before operating the selected profile', async () => {
+test('user UI checks run/alias/community permission before operating the selected profile', async () => {
   const events: string[] = []
-  const result = await runCheckedActorUI(
+  const result = await runCheckedUserUI(
     {
       run: 'demo',
       alias: 'editor',
@@ -164,16 +162,16 @@ test('actor UI checks run/alias/community permission before operating the select
     async (body) => {
       events.push('check')
       assert.deepEqual(body, {
-        command: 'actor.check',
+        command: 'user.check',
         alias: 'editor',
         community: 'demo-one',
         app: 'community',
       })
       return { login: 'synthetic-editor' }
     },
-    async (actor, operation) => {
+    async (user, operation) => {
       events.push('operate')
-      assert.deepEqual(actor, {
+      assert.deepEqual(user, {
         run: 'demo',
         alias: 'editor',
         community: 'demo-one',
@@ -190,7 +188,7 @@ test('actor UI checks run/alias/community permission before operating the select
 
   let operated = false
   await assert.rejects(
-    runCheckedActorUI(
+    runCheckedUserUI(
       {
         run: 'demo',
         alias: 'outsider',
@@ -210,7 +208,7 @@ test('actor UI checks run/alias/community permission before operating the select
 
 test('allows an exact unnamed textbox for bounded editor input', () => {
   assert.deepEqual(
-    parseActorUIOperation('fill', { role: 'textbox', name: '', value: 'Queue body' }),
+    parseUserUIOperation('fill', { role: 'textbox', name: '', value: 'Queue body' }),
     { op: 'fill', role: 'textbox', name: '', value: 'Queue body' },
   )
 })

@@ -28,18 +28,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
 
   @type result :: %{comment: Comment.t(), article: struct(), command_id: String.t() | nil}
 
-  @doc """
-  Updates the authorized canonical Comment and schedules mention reconciliation
-  without changing the committed mutation result.
-
-  ## Examples
-
-      Update.execute(comment, body, actor)
-      #=> {:ok, %{comment: %Comment{}, article: article, command_id: id}} | {:error, reason}
-  """
-  @spec execute(Comment.t(), String.t(), User.t()) :: T.domain_res(result())
-  def execute(%Comment{}, _body, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Updates a Comment while binding retries to the supplied command id."
   @spec execute(Comment.t(), map(), non_neg_integer(), User.t(), String.t()) ::
           T.domain_res(result())
@@ -165,7 +153,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   end
 
   defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs(community_id, :comment) do
+    with {:ok, configs} <- ReviewBot.get_configs_for_target(community_id, :comment) do
       content = %{
         title: "",
         body: comment.body.plain_text,

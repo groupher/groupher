@@ -1,0 +1,44 @@
+"Create and publish an Article atomically through one command and Receipt"
+mutation CreateAndPublishArticle(
+  $community: String!
+  $thread: Thread!
+  $commandId: ID!
+  $title: String
+  $digest: String
+  $slug: String
+  $bodyBag: ArtimentBodyBagInput!
+  $tagIds: [ID]
+  $copyRight: String
+  $linkAddr: String
+  $subtitle: String
+  $templateKey: String
+  $coverUrl: String
+  $coverUrlDark: String
+) {
+  createAndPublishArticle(
+    community: $community
+    thread: $thread
+    commandId: $commandId
+    title: $title
+    digest: $digest
+    slug: $slug
+    bodyBag: $bodyBag
+    tagIds: $tagIds
+    copyRight: $copyRight
+    linkAddr: $linkAddr
+    subtitle: $subtitle
+    templateKey: $templateKey
+    coverUrl: $coverUrl
+    coverUrlDark: $coverUrlDark
+  ) {
+    articleId
+    snapshotId
+    publishedAt
+    publishedById
+    title
+    digest
+    slug
+    plainText
+    thumbnail
+  }
+}

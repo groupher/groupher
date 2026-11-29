@@ -168,7 +168,7 @@ defmodule GroupherServer.Test.Mutation.CMS.Trash do
         article: article_path(community, post, :post)
       })
 
-    {:ok, listed} = CMS.articles_list_trashed(community, %{thread: :post}, nil, owner)
+    {:ok, listed} = CMS.page_trashed_articles(community, %{thread: :post}, nil, owner)
 
     assert listed.total_count == 1
     assert hd(listed.entries).article.inner_id == article_inner_id(post, community)

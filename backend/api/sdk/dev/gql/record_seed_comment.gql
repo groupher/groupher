@@ -1,0 +1,3 @@
+mutation RecordSeedComment($run: String!, $input: String!) {
+  recordSeedComment(run: $run, input: $input)
+}

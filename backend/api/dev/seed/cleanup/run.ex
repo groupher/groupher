@@ -10,7 +10,7 @@ defmodule GroupherServer.Seed.Cleanup.Run do
   failures remain explicit and may be retried; shared communities are never archived.
   """
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, LocalTestActors, Repo}
+  alias GroupherServer.{Accounts, CMS, LocalTestUsers, Repo}
   alias Helper.ORM.AdvisoryLock
   alias Accounts.Model.{OauthProvider, User}
 
@@ -78,7 +78,7 @@ defmodule GroupherServer.Seed.Cleanup.Run do
   defp clean(run) do
     result =
       Repo.transact_result(fn ->
-        with {:ok, :acquired} <- AdvisoryLock.acquire!("local-test-actors:#{run}") do
+        with {:ok, :acquired} <- AdvisoryLock.acquire!("local-test-users:#{run}") do
           data = snapshot(run)
           plan = summarize(data)
 
@@ -90,7 +90,7 @@ defmodule GroupherServer.Seed.Cleanup.Run do
               {:ok, {:blocked, plan}}
 
             true ->
-              with {:ok, _} <- LocalTestActors.close_run(run) do
+              with {:ok, _} <- LocalTestUsers.close_run(run) do
                 {:ok, {:ready, data}}
               end
           end
@@ -105,26 +105,26 @@ defmodule GroupherServer.Seed.Cleanup.Run do
         errors =
           []
           |> steps(data.admin_requests, "cancel_admin_request", fn request ->
-            actor =
+            user =
               Map.get(data.users, request.created_by_id) ||
                 Map.fetch!(data.users, request.subject_user_id)
 
             CMS.cancel_community_admin_request(
               request.id,
               request.revision,
-              actor,
+              user,
               Ecto.UUID.generate()
             )
           end)
           |> steps(data.article_requests, "cancel_article_request", fn request ->
-            actor =
+            user =
               Map.get(data.users, request.created_by_id) ||
                 Map.fetch!(data.users, request.subject_user_id)
 
             CMS.cancel_article_co_author_request(
               request.id,
               request.revision,
-              actor,
+              user,
               Ecto.UUID.generate()
             )
           end)
@@ -175,7 +175,7 @@ defmodule GroupherServer.Seed.Cleanup.Run do
 
         {complete?, errors} =
           if complete? do
-            case LocalTestActors.mark_cleanup_complete(run, remaining) do
+            case LocalTestUsers.mark_cleanup_complete(run, remaining) do
               {:ok, :pass} ->
                 {true, errors}
 
@@ -231,13 +231,13 @@ defmodule GroupherServer.Seed.Cleanup.Run do
 
     unexpected_identity? =
       Enum.any?(users, fn {user_id, user} ->
-        {:ok, %{entries: entries}} = Accounts.profiles_linked_oauth_accounts(user.login)
+        {:ok, %{entries: entries}} = Accounts.list_linked_oauth_accounts(user.login)
 
         Enum.any?(entries, fn entry ->
           not Enum.any?(bindings, fn binding ->
             is_binary(entry.public_ref) and entry.public_ref != "" and binding.user_id == user_id and
               binding.public_ref == entry.public_ref and
-              binding.raw["tool"] == "local-test-actor-v1" and binding.raw["alias"] != nil
+              GroupherServer.Seed.Run.user_binding?(binding) and binding.raw["alias"] != nil
           end)
         end)
       end)
@@ -395,6 +395,7 @@ defmodule GroupherServer.Seed.Cleanup.Run do
       global_grants_to_restore: Enum.count(data.bindings, &global_active?/1),
       pending_requests: length(data.admin_requests) + length(data.article_requests),
       article_fixtures_retained: GroupherServer.Seed.Article.Create.retained(data.bindings),
+      comment_fixtures_retained: GroupherServer.Seed.Comment.Create.retained(data.bindings),
       retained: ["accounts", "content", "audit_history", "closed_community_records"]
     }
   end

@@ -115,7 +115,14 @@ defmodule GroupherServerWeb.Context do
           Map.put(context, :service_auth_failure, service_auth_failure_code(reason))
       end
     else
-      authorize_user_context(context, credential)
+      # The unverified type selects a verifier only. BrowserAccess checks the signed
+      # claims and live session before assigning a user on either transport.
+      browser_type = GroupherServer.Auth.phoenix_token_type()
+
+      case Guardian.peek(token) do
+        %{claims: %{"typ" => ^browser_type}} -> authorize_user_context(context, {:browser, token})
+        _ -> authorize_user_context(context, credential)
+      end
     end
   end
 
@@ -187,7 +194,7 @@ defmodule GroupherServerWeb.Context do
       {:ok, cur_user}
     else
       # Missing, revoked, and otherwise inactive Sessions share one terminal result.
-      false -> {:error, GroupherServer.Accounts.profiles_error_cat_session_revoked()}
+      false -> {:error, GroupherServer.Accounts.session_revoked_error()}
       error -> error
     end
   end
@@ -216,7 +223,7 @@ defmodule GroupherServerWeb.Context do
   defp browser_auth_failure_code(_reason), do: GroupherServer.Auth.contract_token_invalid()
 
   # --------------------------------------------------
-  # Browser cookies must satisfy the V1 issuer/audience/type/session claims.
+  # Session credentials must satisfy the V1 issuer/audience/type/session claims.
   # External bearer-token contracts retain their own Guardian verification path.
   # --------------------------------------------------
   defp get_token_from(%Plug.Conn{cookies: %{"groupher-auth.token" => token}}) do

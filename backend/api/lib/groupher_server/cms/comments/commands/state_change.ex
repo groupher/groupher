@@ -15,13 +15,6 @@ defmodule GroupherServer.CMS.Comments.Commands.StateChange do
   alias CMS.Comments.Commands.StateConfirmation, as: Confirmation
   alias CMS.Model.Comment
 
-  @doc "Executes a fold or unfold action; pin actions require the command-id form."
-  @spec execute(atom(), Comment.t(), User.t()) :: {:ok, term()} | {:error, term()}
-  def execute(action, %Comment{} = _comment, %User{} = _user)
-      when action in [:pin, :undo_pin] do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   def execute(action, %Comment{} = comment, %User{} = user)
       when action in [:fold, :unfold] do
     with {:ok, community} <- CMS.Comments.RequestCommunity.resolve(comment) do

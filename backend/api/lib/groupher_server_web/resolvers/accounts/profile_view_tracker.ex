@@ -15,7 +15,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.ProfileViewTracker do
     {viewer, actor_opts} = view_actor(info.context)
 
     with {:ok, classification} <- Map.fetch(info.context, :request_actor) do
-      Accounts.profile_view_tracker_track(
+      Accounts.track_profile_view(
         profile,
         viewer,
         classification,

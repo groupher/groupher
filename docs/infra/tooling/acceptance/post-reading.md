@@ -16,10 +16,10 @@ From the repository root, choose a fresh run and unique markers. Example shell v
 verify_run="verify-post-$(date -u +%Y%m%d%H%M%S)"
 verify_title="Post acceptance ${verify_run}"
 verify_body="Body acceptance ${verify_run}"
-pnpm devhub actors create --run "$verify_run" --alias owner
-pnpm devhub actors grant --run "$verify_run" --as owner --community home --role lord
+pnpm devhub user create --run "$verify_run" --alias owner
+pnpm devhub user grant --run "$verify_run" --as owner --community home --role lord
 pnpm devhub articles create --run "$verify_run" --as owner --community home --thread post --key reading --publish --title "$verify_title" --markdown "$verify_body"
-pnpm devhub actors open --run "$verify_run" --as owner --community home --app community --headless
+pnpm devhub user open --run "$verify_run" --as owner --community home --app community --headless
 ```
 
 Record returned Article and WorkingCopy identities separately. Creation must confirm publication through the normal Publisher path. The synthetic lord grant prepares the fixture; it does not prove ordinary-reader authorization.
@@ -27,16 +27,16 @@ Record returned Article and WorkingCopy identities separately. Creation must con
 ## Drive through the user interface
 
 ```bash
-pnpm devhub actors ui --run "$verify_run" --as owner --community home --app community --op navigate --path /home/post
-pnpm devhub actors ui --run "$verify_run" --as owner --community home --app community --op snapshot
-pnpm devhub actors ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_title"
+pnpm devhub user ui --run "$verify_run" --as owner --community home --app community --op navigate --path /home/post
+pnpm devhub user ui --run "$verify_run" --as owner --community home --app community --op snapshot
+pnpm devhub user ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_title"
 ```
 
 Find the title link in the returned accessible snapshot. Click its exact observed accessible name with `--op click --role link --name '<observed name>'`; do not guess its route from an Article UUID. Record the resulting detail URL, title and body:
 
 ```bash
-pnpm devhub actors ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_title"
-pnpm devhub actors ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_body"
+pnpm devhub user ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_title"
+pnpm devhub user ui --run "$verify_run" --as owner --community home --app community --op assert-text --text "$verify_body"
 ```
 
 Inspect the snapshot for a successful Article preview and absence of the route error boundary. The list remains mounted behind a preview, so title/body text anywhere on the page alone is insufficient. A browser script can assert the real rendered body with `getByTestId('article-body')`; its text must equal the fixture body marker, with no `Community page could not be loaded` heading.
@@ -45,7 +45,7 @@ Navigate back to `/home/post`, then navigate to the exact detail path observed a
 
 ## Cleanup and gotchas
 
-Preview `pnpm devhub actors clean --run "$verify_run"`, then apply with `--apply` and inspect the report. Close the run with `actors close` if cleanup did not already close it. Retain account, Article and audit history according to the existing fixture policy; remove synthetic grants and owned sessions. Record exact retained IDs and confirm evidence files remain.
+Preview `pnpm devhub user clean --run "$verify_run"`, then apply with `--apply` and inspect the report. Close the run with `cleanup close` if cleanup did not already close it. Retain account, Article and audit history according to the existing fixture policy; remove synthetic grants and owned sessions. Record exact retained IDs and confirm evidence files remain.
 
 - A fixture retry uses identical creation arguments and key. Changed inputs conflict; use another key for another Article.
 - A published fixture can remain in shared Community data after cleanup. Its unique marker must make it recognizable in later runs.

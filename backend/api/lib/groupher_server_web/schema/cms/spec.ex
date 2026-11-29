@@ -2040,42 +2040,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).json}
+        {:ok, CMS.get_article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).markdown}
+        {:ok, CMS.get_article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).html}
+        {:ok, CMS.get_article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).markdown_toc}
+        {:ok, CMS.get_article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).plain_text}
+        {:ok, CMS.get_article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).thumbnail}
+        {:ok, CMS.get_article_body_document(owner).thumbnail}
       end
     )
 
@@ -2084,14 +2084,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "IDs of the tags attached to this article version."
     field(:tag_ids, non_null(list_of(non_null(:id))),
-      resolve: fn work, _, _ -> CMS.articles_working_copy_tag_ids(work) end
+      resolve: fn work, _, _ -> CMS.list_working_copy_tag_ids(work) end
     )
 
     @desc "Additional article fields specific to its thread."
     field(:thread_fields, non_null(:json),
       resolve: fn result, _, _ ->
         work = Map.get(result, :working_copy, result)
-        CMS.articles_working_copy_thread_fields(work)
+        CMS.get_working_copy_thread_fields(work)
       end
     )
 
@@ -2124,42 +2124,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).json}
+        {:ok, CMS.get_article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).markdown}
+        {:ok, CMS.get_article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).html}
+        {:ok, CMS.get_article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).markdown_toc}
+        {:ok, CMS.get_article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).plain_text}
+        {:ok, CMS.get_article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.articles_body_document(owner).thumbnail}
+        {:ok, CMS.get_article_body_document(owner).thumbnail}
       end
     )
 
@@ -2168,12 +2168,12 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "IDs of the tags attached to this article version."
     field(:tag_ids, non_null(list_of(non_null(:id))),
-      resolve: fn snapshot, _, _ -> CMS.articles_snapshot_tag_ids(snapshot) end
+      resolve: fn snapshot, _, _ -> CMS.list_snapshot_tag_ids(snapshot) end
     )
 
     @desc "Additional article fields specific to its thread."
     field(:thread_fields, non_null(:json),
-      resolve: fn snapshot, _, _ -> CMS.articles_snapshot_thread_fields(snapshot) end
+      resolve: fn snapshot, _, _ -> CMS.get_snapshot_thread_fields(snapshot) end
     )
 
     @desc "Account that captured this version."
@@ -2233,7 +2233,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Public reference encoded from the participant snapshot."
     field(:ref, non_null(:id),
       resolve: fn member, _, _ ->
-        GroupherServer.CMS.snapshot_member_ref_encode(member)
+        GroupherServer.CMS.encode_snapshot_member_ref(member)
       end
     )
 
@@ -3142,14 +3142,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Published wallpaper renditions for the community."
     field(:wallpaper, non_null(:wallpaper)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.wallpaper_wallpaper(dashboard.community_id)}
+        {:ok, CMS.get_wallpaper(dashboard.community_id)}
       end)
     end
 
     @desc "Editable wallpaper settings by theme."
     field(:wallpaper_settings, non_null(:wallpaper_settings_by_theme)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.wallpaper_wallpaper_settings(dashboard.community_id)}
+        {:ok, CMS.get_wallpaper_settings(dashboard.community_id)}
       end)
     end
 
@@ -3168,7 +3168,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
       arg(:theme, non_null(:wallpaper_theme))
 
       resolve(fn dashboard, %{theme: theme}, _ ->
-        {:ok, CMS.wallpaper_wallpaper_history(dashboard.community_id, theme)}
+        {:ok, CMS.list_wallpaper_history(dashboard.community_id, theme)}
       end)
     end
 
@@ -3349,7 +3349,23 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   defp resolve_marker_field(field, marker, _args, _info) do
-    {:ok, GroupherServer.CMS.marker_field(marker, field)}
+    value =
+      if is_map(marker) do
+        Map.get(marker, field) || Map.get(marker, Atom.to_string(field))
+      end
+
+    value =
+      if field == :type do
+        case value do
+          value when value in [:icon, "icon", "ICON"] -> :icon
+          value when value in [:emoji, "emoji", "EMOJI"] -> :emoji
+          _ -> nil
+        end
+      else
+        value
+      end
+
+    {:ok, value}
   end
 
   object :community_tag_stat do

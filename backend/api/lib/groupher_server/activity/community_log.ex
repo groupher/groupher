@@ -121,12 +121,12 @@ defmodule GroupherServer.Activity.CommunityLog do
   def list(%Community{} = community, actor, selection, pagi, opts) when is_list(opts) do
     case Keyword.fetch(opts, :passport_scope) do
       {:ok, scope} -> do_list(community, actor, selection, pagi, {:provided, scope})
-      :error -> {:error, CMS.passport_error_cat_permission_denied()}
+      :error -> {:error, CMS.permission_denied_error()}
     end
   end
 
   def list(%Community{}, _actor, _selection, _pagi, _opts) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   defp do_list(community, actor, selection, pagi, scope_source) do
@@ -174,12 +174,12 @@ defmodule GroupherServer.Activity.CommunityLog do
   def stats(%Community{} = community, actor, selection, opts) when is_list(opts) do
     case Keyword.fetch(opts, :passport_scope) do
       {:ok, scope} -> do_stats(community, actor, selection, {:provided, scope})
-      :error -> {:error, CMS.passport_error_cat_permission_denied()}
+      :error -> {:error, CMS.permission_denied_error()}
     end
   end
 
   def stats(%Community{}, _actor, _selection, _opts) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   defp do_stats(community, actor, selection, scope_source) do
@@ -329,11 +329,11 @@ defmodule GroupherServer.Activity.CommunityLog do
   end
 
   defp authorize_audit_read(actor, community) do
-    with {:ok, scope} <- CMS.passport_community_scope(actor, community),
+    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, "audit.read") do
       {:ok, %{private_admin_events?: scope.global.is_root or scope.community.is_lord}}
     else
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 
@@ -345,7 +345,7 @@ defmodule GroupherServer.Activity.CommunityLog do
          {:ok, true} <- CMS.passport_allowed?(actor, scope, "audit.read") do
       {:ok, %{private_admin_events?: scope.global.is_root or scope.community.is_lord}}
     else
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 

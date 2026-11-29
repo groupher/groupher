@@ -1,0 +1,15 @@
+mutation CreateCommunityAdminRequest(
+  $communityRef: String!
+  $subjectLogin: String!
+  $type: String!
+  $permissions: Json!
+  $commandId: ID!
+) {
+  createCommunityAdminRequest(
+    communityRef: $communityRef
+    subjectLogin: $subjectLogin
+    type: $type
+    permissions: $permissions
+    commandId: $commandId
+  ) { id revision status }
+}

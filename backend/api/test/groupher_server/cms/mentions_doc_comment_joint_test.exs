@@ -239,7 +239,10 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
            |> Enum.sort() == Enum.map(before_edges, & &1.edge_key) |> Enum.sort()
 
     focus = %{type: :doc, article_inner_id: ctx.doc.inner_id}
-    assert {:ok, seeds} = CMS.mentions_graph_article_comments(ctx.community.slug, focus, nil, 20)
+
+    assert {:ok, seeds} =
+             CMS.page_mention_graph_article_comments(ctx.community.slug, focus, nil, 20)
+
     assert Enum.any?(seeds.comments, &(&1.comment_inner_id == comment.inner_id))
 
     comment_focus = %{
@@ -249,7 +252,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
     }
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                ctx.community.slug,
                comment_focus,
                nil,
@@ -292,7 +295,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
     doc_focus = %{type: :doc, article_inner_id: ctx.doc.inner_id}
 
     assert {:ok, graph} =
-             CMS.mentions_graph_page(ctx.community.slug, doc_focus, nil, 20)
+             CMS.page_mention_graph(ctx.community.slug, doc_focus, nil, 20)
 
     assert Enum.any?(graph.nodes, &(&1.type == :doc and &1.status == :deleted))
 

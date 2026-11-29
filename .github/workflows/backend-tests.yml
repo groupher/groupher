@@ -145,7 +145,7 @@ jobs:
           MIX_ENV: test
           TEST_DB_NAME: groupher_seed_concurrency
           TEST_SEED_CONCURRENCY: '1'
-        run: mix test test/groupher_server/local_seed_concurrency_test.exs
+        run: mix test dev/seed/__test__/concurrency_test.exs
 
   test:
     name: Run tests (partition ${{ matrix.partition }}/8)

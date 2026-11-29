@@ -1,0 +1,3 @@
+mutation CreateSeedUser($run: String!, $alias: String!) {
+  createSeedUser(run: $run, alias: $alias)
+}

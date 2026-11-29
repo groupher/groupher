@@ -34,7 +34,7 @@ export async function runHubCommand(
   routeResolver?: (root: string, directory: string, override?: string) => Promise<THubRoute>,
 ): Promise<unknown> {
   if (args[0] === 'seed' && (args.length === 1 || args.includes('--help') || args[1] === 'help')) {
-    const { SEED_HELP } = await import('./seed-command.ts')
+    const { SEED_HELP } = await import('./seed/cli.ts')
     return SEED_HELP
   }
   if (args[0] === 'env') {
@@ -239,12 +239,22 @@ export async function runHubCommand(
   const route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
   const origin = route.origin
   if (args[0] === 'seed') {
-    const { formatSeedResult, mapSeedCommand } = await import('./seed-command.ts')
+    const { formatSeedResult, mapSeedCommand } = await import('./seed/cli.ts')
     const seedArgs = args.slice(1)
-    const result = await runHubCommand(mapSeedCommand(seedArgs), request, origin, routeResolver)
+    const { runLocalTestCommand } = await import('./local-test-command.ts')
+    const result = await runLocalTestCommand(
+      mapSeedCommand(seedArgs),
+      () => runHubCommand(['status'], request, origin, routeResolver),
+      origin,
+      true,
+    )
     return seedArgs.includes('--json') ? formatSeedResult(seedArgs, REPO_ROOT, result) : result
   }
-  if (['actors', 'communities', 'articles', 'admin', 'case', 'home'].includes(args[0])) {
+  if (
+    ['user', 'cleanup', 'communities', 'articles', 'comment', 'admin', 'case', 'home'].includes(
+      args[0],
+    )
+  ) {
     const { runLocalTestCommand } = await import('./local-test-command.ts')
     return runLocalTestCommand(
       args,

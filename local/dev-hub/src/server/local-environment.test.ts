@@ -170,8 +170,8 @@ test('the removed local Admin opt-in cannot enable a fixed account; fixture keys
 
   assert.equal(resolved.env.AUTH_LOCAL_ADMIN_LOGIN_ENABLED, undefined)
   assert.equal(childEnvironment.AUTH_LOCAL_ADMIN_LOGIN_ENABLED, undefined)
-  assert.ok(resolved.env.LOCAL_TEST_ACTORS_SECRET.length >= 32)
-  assert.equal(childEnvironment.LOCAL_TEST_ACTORS_SECRET, resolved.env.LOCAL_TEST_ACTORS_SECRET)
+  assert.ok(resolved.env.LOCAL_TEST_USERS_SECRET.length >= 32)
+  assert.equal(childEnvironment.LOCAL_TEST_USERS_SECRET, resolved.env.LOCAL_TEST_USERS_SECRET)
   assert.equal(childEnvironment.DEV_HUB_LOCAL_ADMIN_LOGIN_ENABLED, undefined)
   assert.equal(
     resolveLocalEnvironment(auth.id, state, auth, {}).env.AUTH_LOCAL_ADMIN_LOGIN_ENABLED,

@@ -140,7 +140,7 @@ command confirmation 错误，不能让 token 穿透 Context/transport；不要�
 
 修改 `groupher_server_web/middleware/front_desk.ex` 的 fetch_community/article/article_editor/comment/user 与 invalid-input 分支：
 失败将结构化错误交给统一 transport adapter；只对实际身份缺失做 owner not-found。
-`groupher_server_web/middleware/passport.ex` 的错误输出同步迁移，但保留其既定权限判定，不因错误重构改变准入策略。Passport 预检查拒绝通过 `CMS.passport_error_cat_permission_denied/1` 输出 `{:cms, :passport}` 的 code 4353；领域 Gate 拒绝仍使用 `{:cms, :gate}` 的 code 4616。
+`groupher_server_web/middleware/passport.ex` 的错误输出同步迁移，但保留其既定权限判定，不因错误重构改变准入策略。Passport 预检查拒绝通过 `CMS.permission_denied_error/1` 输出 `{:cms, :passport}` 的 code 4353；领域 Gate 拒绝仍使用 `{:cms, :gate}` 的 code 4616。
 明确隐藏存在性的场景由 Gate 合同产生对应结果；middleware 不把 timeout、invalid context、permission denial 一律覆盖。
 
 ```text

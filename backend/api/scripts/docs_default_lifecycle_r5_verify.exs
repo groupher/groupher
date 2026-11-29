@@ -167,11 +167,11 @@ assert Repo.get(ArticleWorkingCopy, work.id) == nil
 assert Repo.get(ArticleBody, work.body_id) == nil
 assert Repo.get_by!(ArticleLifecycle, article_id: article.id).state == :published
 assert Repo.aggregate(from(s in ArticleSnapshot, where: s.article_id == ^article.id), :count) >= 2
-assert {:ok, %{nodes: nodes}} = CMS.docs_workspace_read(site, actor)
+assert {:ok, %{nodes: nodes}} = CMS.get_docs_workspace_tree(site, actor)
 assert Enum.find(nodes, &(&1.doc_id == article.id)).working_copy_id == nil
 
 assert {:ok, %{working_copy: nil, public_snapshot: snapshot}} =
-         CMS.docs_editor_read(site, article.id, actor)
+         CMS.get_doc_editor(site, article.id, actor)
 
 assert snapshot.id == Repo.get!(ArticlePublic, article.id).snapshot_id
 assert Repo.get_by(ArticleWorkingCopy, article_id: article.id, scope_type: :default) == nil

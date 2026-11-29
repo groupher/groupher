@@ -12,6 +12,7 @@ defmodule GroupherServer.Mixfile do
       compilers: Mix.compilers() ++ [:error_cat],
       dialyzer: [plt_add_deps: :app_tree, ignore_warnings: ".dialyzer_ignore.exs"],
       test_coverage: [tool: ExCoveralls],
+      test_paths: ["test", "dev/seed/__test__", "dev/seed/cases/__test__"],
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import test from 'node:test'
 
 import { runHubCommand as run } from './cli.ts'
-import { REPO_ROOT } from './services.ts'
 import { embedPageIdentity } from './page-identity.ts'
+import { REPO_ROOT } from './services.ts'
 
 const runHubCommand = (args: string[], request: typeof fetch) =>
   run(args, request, undefined, async () => ({

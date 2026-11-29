@@ -52,7 +52,9 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     recipient_notice = Repo.get_by!(Notice, user_id: f.recipient.id)
     author_notice = Repo.get_by!(Notice, user_id: f.author.id)
 
-    assert {:ok, _} = Messaging.mark_read(:notification, [recipient_notice.id], f.recipient)
+    assert {:ok, _} =
+             Messaging.mark_messages_read(:notification, [recipient_notice.id], f.recipient)
+
     Repo.delete!(author_notice)
     before = facts()
 

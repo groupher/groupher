@@ -79,4 +79,4 @@ The full backend run completed in 755.5 seconds: 2963 passed, eight failed, one 
 
 D2 and D3 acceptance gaps remain as listed above; consolidation is not evidence that those checks passed.
 
-CI partition 1 exposed a missing explicit `Articles` fixture-helper load in `local_test_actors_grants_test.exs`. A standalone fresh-database process reproduced two failures (3/5 passed); adding the helper to that file's existing require list passed all five tests in a second fresh database. The complete-suite result above preceded this test-loading-only fix; CI partitions verify the final revision.
+CI partition 1 exposed a missing explicit `Articles` fixture-helper load in `local_test_users_grants_test.exs`. A standalone fresh-database process reproduced two failures (3/5 passed); adding the helper to that file's existing require list passed all five tests in a second fresh database. The complete-suite result above preceded this test-loading-only fix; CI partitions verify the final revision.

@@ -70,7 +70,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   def call(resolution, _), do: resolution
 
   defp fetch_community(%{arguments: arguments} = resolution, slug, community_key \\ :community) do
-    case FrontDesk.community(slug) do
+    case FrontDesk.resolve_community(slug) do
       {:ok, community} ->
         %{resolution | arguments: Map.put(arguments, community_key, community)}
 
@@ -101,7 +101,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
        ) do
     actor = Map.get(resolution.context, :cur_user)
 
-    case FrontDesk.article(article_path, actor, opts) do
+    case FrontDesk.resolve_article(article_path, actor, opts) do
       {:ok, article} ->
         updated_arguments =
           arguments
@@ -142,7 +142,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   end
 
   defp fetch_editor_article(%Community{} = community, thread, article_id) do
-    case FrontDesk.article(article_id,
+    case FrontDesk.resolve_article(article_id,
            mode: :internal,
            community: community,
            preload: [author: :user]
@@ -178,7 +178,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   end
 
   defp fetch_comment_by_path(%{article: _article_path} = comment_path) do
-    FrontDesk.comment(comment_path)
+    FrontDesk.resolve_comment(comment_path)
   end
 
   defp maybe_put_article_passport_is_owner(arguments, article, %{
@@ -229,7 +229,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   defp fetch_user(resolution, opts), do: maybe_skip_optional_user(resolution, opts)
 
   defp do_fetch_user(%{arguments: arguments} = resolution, login) do
-    case FrontDesk.user(login) do
+    case FrontDesk.resolve_user(login) do
       {:ok, user} ->
         %{resolution | arguments: Map.put(arguments, :user, user)}
 
@@ -285,7 +285,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
 
   defp load_user(%User{} = user), do: {:ok, user}
 
-  defp load_user(login) when is_binary(login), do: FrontDesk.user(login)
+  defp load_user(login) when is_binary(login), do: FrontDesk.resolve_user(login)
 
   defp load_user(_), do: {:error, "user not found"}
 

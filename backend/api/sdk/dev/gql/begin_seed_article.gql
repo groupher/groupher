@@ -1,0 +1,3 @@
+mutation BeginSeedArticle($run: String!, $input: String!) {
+  beginSeedArticle(run: $run, input: $input)
+}

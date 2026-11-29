@@ -5,13 +5,13 @@ defmodule GroupherServer.Seed.Community.Create do
       owner -> Community command -> lifecycle and lord -> fixture binding
   """
   alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.LocalTestActors.Communities
+  alias GroupherServer.LocalTestUsers.Communities
   alias CMS.Model.{Community, CommunityLifecycle}
   alias Helper.ORM.AdvisoryLock
 
   @doc "Creates or reuses one run-owned community in the caller transaction."
   def run(run, %{"owner" => name, "slug" => slug} = input) when is_binary(slug) do
-    with {:ok, user, binding} <- GroupherServer.Seed.Run.actor(run, name),
+    with {:ok, user, binding} <- GroupherServer.Seed.Run.user(run, name),
          {:ok, :acquired} <- AdvisoryLock.acquire!("local-test-community-slug:#{slug}") do
       case Repo.get_by(Community, slug: slug) do
         nil ->

@@ -6,10 +6,10 @@
  */
 import './env'
 import { createApp } from './app'
-import { localTestActorLogin, localTestActorsEnabled } from './local-test-actors'
+import { localTestUserLogin, localTestUsersEnabled } from './local-test-users'
 import { startAuthServer } from './node-server'
 
-if (!localTestActorsEnabled(process.env)) {
+if (!localTestUsersEnabled(process.env)) {
   throw new Error('Development Auth requires the local Dev Hub.')
 }
-startAuthServer(createApp({ testLogin: localTestActorLogin() }), { hostname: '127.0.0.1' })
+startAuthServer(createApp({ testLogin: localTestUserLogin() }), { hostname: '127.0.0.1' })

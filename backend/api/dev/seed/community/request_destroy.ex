@@ -7,15 +7,15 @@ defmodule GroupherServer.Seed.Community.RequestDestroy do
   alias GroupherServer.{CMS, Repo}
 
   def run(run, %{"by" => name, "slug" => slug}) when is_binary(slug) do
-    with {:ok, actor, binding} <- GroupherServer.Seed.Run.actor(run, name),
-         {:ok, community} <- owned_community(slug, actor),
+    with {:ok, user, binding} <- GroupherServer.Seed.Run.user(run, name),
+         {:ok, community} <- owned_community(slug, user),
          true <-
-           community.user_id == actor.id and community.id in (binding.raw["communities"] || []),
+           community.user_id == user.id and community.id in (binding.raw["communities"] || []),
          {:ok, entry} <- entry(binding, community),
          {:ok, _} <-
-           CMS.request_community_destruction(community, actor, command_id: entry["command_id"]),
+           CMS.request_community_destruction(community, user, command_id: entry["command_id"]),
          {:ok, _} <- store(binding, slug, entry),
-         {:ok, current} <- owned_community(slug, actor),
+         {:ok, current} <- owned_community(slug, user),
          %{state: state} <- current.lifecycle do
       {:ok, %{communityRef: community.ref, slug: slug, lifecycle: state}}
     else
@@ -27,14 +27,15 @@ defmodule GroupherServer.Seed.Community.RequestDestroy do
 
   def run(_, _), do: {:error, :invalid_local_test_community}
 
-  defp owned_community(slug, actor) do
-    case CMS.fetch_community(slug, actor, inc_views: false, policy_mode: :owner) do
+  defp owned_community(slug, user) do
+    case CMS.fetch_community(slug, user, inc_views: false, policy_mode: :owner) do
       {:ok, community} -> {:ok, community}
       {:error, _} -> {:error, :local_test_community_not_owned}
     end
   end
 
-  defp entry(binding, community) do
+  @doc "Resolves the stored command identity and rejects conflicting fixture inputs."
+  def entry(binding, community) do
     case (binding.raw["community_destroy_operations"] || %{})[community.slug] do
       nil ->
         case community.lifecycle do

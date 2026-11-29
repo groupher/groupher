@@ -16,7 +16,7 @@ defmodule GroupherServer.Accounts.Model.Embeds.UserMeta.Macro do
   import Helper.Utils, only: [plural: 1]
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc "Declares a zero-default `published_<plural_thread>_count` field for each configured thread."
   defmacro published_article_count_fields do
@@ -50,7 +50,7 @@ defmodule GroupherServer.Accounts.Model.Embeds.UserMeta do
 
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @general_options %{
     is_maker: false,

@@ -6,22 +6,24 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixtureRoot = 'backend/api/dev'
 const fixtureFiles = [
-  'local_test_actors.ex',
-  'local_test_actors/communities.ex',
-  'local_test_actors/grants.ex',
+  'local_test_users.ex',
+  'local_test_users/communities.ex',
+  'local_test_users/grants.ex',
 ]
 
 // Each exception is a specific existing tool operation, not a general
 // permission for fixture code to write product tables.
 const writes = new Map([
-  ['local_test_actors.ex:close_run:update', 'seal run-owned fixture bindings'],
-  ['local_test_actors.ex:mark_cleanup_complete:update', 'persist cleanup results in fixture bindings'],
+  ['local_test_users.ex:close_run:update', 'seal run-owned fixture bindings'],
+  ['local_test_users.ex:mark_cleanup_complete:update', 'persist cleanup results in fixture bindings'],
   ['seed/article/create.ex:put_entry:update', 'store article intent and verified reference in fixture binding'],
-  ['seed/actor/create.ex:register:update', 'finish the synthetic account fixture binding'],
+  ['seed/comment/create.ex:put_entry:update', 'store comment intent and verified reference in fixture binding'],
+  ['seed/user/create.ex:register:update', 'finish the synthetic account fixture binding'],
+  ['seed/graphql_operations.ex:store:update', 'record SDK command intent and result on its synthetic identity binding'],
   ['seed/community/create.ex:run:update', 'store community ownership in fixture binding'],
-  ['local_test_actors/grants.ex:record_global:update', 'store original global grant in fixture binding'],
-  ['local_test_actors/grants.ex:record_lord:update', 'store test lord provenance in fixture binding'],
-  ['local_test_actors/grants.ex:lord:insert', 'initialize a verified synthetic test lord'],
+  ['local_test_users/grants.ex:record_global:update', 'store original global grant in fixture binding'],
+  ['local_test_users/grants.ex:record_lord:update', 'store test lord provenance in fixture binding'],
+  ['local_test_users/grants.ex:lord:insert', 'initialize a verified synthetic test lord'],
   ['seed/cleanup/run.ex:restore_global:update', 'mark global grant cleanup in fixture binding'],
   ['seed/cleanup/run.ex:restore_global_row:delete', 'restore a run-owned synthetic global grant'],
   ['seed/cleanup/run.ex:restore_global_row:update', 'restore the previous global grant'],

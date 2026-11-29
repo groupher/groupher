@@ -15,7 +15,7 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc "Declares one paged publication query per thread for a user identified by login."
   defmacro published_article_queries do

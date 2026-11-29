@@ -420,6 +420,6 @@ blocked/not-run 即可，秘密和 token 不进入证据。
 - [本地开发入口](../infra/local-development.md)
 - [Portless](../infra/portless.md)
 - [Dev Hub README](../../local/dev-hub/README.md)
-- [本地测试账号与社区](../auth/local-test-actors.md)
+- [本地测试账号与社区](../auth/local-test-users.md)
 - [服务 token 协议](../auth/service-token.md)
 - [验证矩阵](../infra/tooling/validation.md)

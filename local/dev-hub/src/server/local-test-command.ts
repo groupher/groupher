@@ -1,24 +1,32 @@
 /** Local fixture CLI. No target URL, database override or force option is accepted. */
 import { randomBytes, randomUUID } from 'node:crypto'
 
-import { localTestActorsSecret, prepareLocalEnvironment } from './local-environment.ts'
-import { beginArticleDispatch, createLocalArticle } from './local-test-article.ts'
+import { localTestUsersSecret, prepareLocalEnvironment } from './local-environment.ts'
 import {
-  cleanActorBrowsers,
-  closeActorBrowsers,
-  openActorBrowser,
-  operateActorBrowser,
-  validateActorUIOperation,
-  type TActorUIKey,
-  type TActorUIOperation,
-  type TActorUIRole,
+  cleanUserBrowsers,
+  closeUserBrowsers,
+  openUserBrowser,
+  operateUserBrowser,
+  validateUserUIOperation,
+  type TUserUIKey,
+  type TUserUIOperation,
+  type TUserUIRole,
 } from './local-test-browser.ts'
 import { articleDispatchError, LocalFixtureError } from './local-test-error.ts'
+import { beginArticleDispatch, createLocalArticle } from './seed/article.ts'
+import { prepareCase } from './seed/cases/prepare.ts'
+import { createLocalComment } from './seed/comment.ts'
+import {
+  businessDocuments,
+  localSeedRequest,
+  runBusinessOperation,
+  verifySeedUser,
+} from './seed/graphql.ts'
 
 type TOptions = Record<string, string | boolean>
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
 const USAGE =
-  'Usage: pnpm devhub actors create|list|grant|open|ui|close|clean|browsers-clean --run <name> ... | communities create --run <name> --owner <alias> [--slug <slug>] | articles create --run <name> --as <alias> --community <slug> --thread post [--key <key>] [--publish]'
+  'Usage: pnpm devhub user create|login|list|grant|open|ui|browsers-clean --run <name> ... | cleanup run|close --run <name> [--apply] | communities create --run <name> --owner <alias> [--slug <slug>] | articles create --run <name> --as <alias> --community <slug> --thread post [--key <key>] [--publish]'
 
 const UI_OPERATIONS = ['snapshot', 'navigate', 'click', 'fill', 'press', 'assert-text'] as const
 const UI_ROLES = [
@@ -45,7 +53,7 @@ const UI_KEYS = [
   'End',
 ] as const
 
-export const parseActorUIOperation = (op: string, options: TOptions): TActorUIOperation => {
+export const parseUserUIOperation = (op: string, options: TOptions): TUserUIOperation => {
   const common = new Set(['run', 'as', 'community', 'app', 'op'])
   const fieldsByOperation: Record<string, string[]> = {
     snapshot: [],
@@ -57,13 +65,13 @@ export const parseActorUIOperation = (op: string, options: TOptions): TActorUIOp
   }
   const allowedFields = fieldsByOperation[op]
   if (!allowedFields)
-    throw new Error(`Unsupported actor UI operation. Allowed: ${UI_OPERATIONS.join(', ')}.`)
+    throw new Error(`Unsupported user UI operation. Allowed: ${UI_OPERATIONS.join(', ')}.`)
   const unexpected = Object.keys(options).filter(
     (key) => !common.has(key) && !allowedFields.includes(key),
   )
   if (unexpected.length > 0) throw new Error(`Unexpected UI option: --${unexpected[0]}.`)
 
-  let operation: TActorUIOperation
+  let operation: TUserUIOperation
   if (op === 'snapshot') {
     operation = { op }
   } else if (op === 'navigate') {
@@ -72,7 +80,7 @@ export const parseActorUIOperation = (op: string, options: TOptions): TActorUIOp
   } else if (op === 'click') {
     if (typeof options.role !== 'string' || typeof options.name !== 'string')
       throw new Error('UI click requires --role and --name.')
-    operation = { op, role: options.role as TActorUIRole, name: options.name }
+    operation = { op, role: options.role as TUserUIRole, name: options.name }
   } else if (op === 'fill') {
     if (
       typeof options.role !== 'string' ||
@@ -88,31 +96,31 @@ export const parseActorUIOperation = (op: string, options: TOptions): TActorUIOp
     }
   } else if (op === 'press') {
     if (typeof options.key !== 'string') throw new Error('UI press requires --key.')
-    operation = { op, key: options.key as TActorUIKey }
+    operation = { op, key: options.key as TUserUIKey }
   } else if (op === 'assert-text') {
     if (typeof options.text !== 'string') throw new Error('UI assert-text requires --text.')
     operation = { op, text: options.text }
   } else {
-    throw new Error(`Unsupported actor UI operation. Allowed: ${UI_OPERATIONS.join(', ')}.`)
+    throw new Error(`Unsupported user UI operation. Allowed: ${UI_OPERATIONS.join(', ')}.`)
   }
-  validateActorUIOperation(operation)
+  validateUserUIOperation(operation)
   return operation
 }
 
-export const runCheckedActorUI = async (
+export const runCheckedUserUI = async (
   input: {
     run: string
     alias: string
     community: string
     app: 'dash' | 'community'
-    operation: TActorUIOperation
+    operation: TUserUIOperation
     publicRoot?: string
   },
   call: (body: Record<string, unknown>) => Promise<any>,
-  operate: typeof operateActorBrowser = operateActorBrowser,
+  operate: typeof operateUserBrowser = operateUserBrowser,
 ) => {
-  const actor = await call({
-    command: 'actor.check',
+  const user = await call({
+    command: 'user.check',
     alias: input.alias,
     community: input.community,
     app: input.app,
@@ -122,7 +130,7 @@ export const runCheckedActorUI = async (
       run: input.run,
       alias: input.alias,
       community: input.community,
-      login: String(actor.login),
+      login: String(user.login),
       app: input.app,
       headless: false,
       ...(input.publicRoot ? { publicRoot: input.publicRoot } : {}),
@@ -146,16 +154,17 @@ export const assertLocalTestTarget = (origin: string, env: NodeJS.ProcessEnv = p
       ['', 'dev', 'development', 'local'].includes(env[key]?.trim().toLowerCase() || ''),
     )
   ) {
-    throw new Error('Test actors are available only through the local development Hub.')
+    throw new Error('Test users are available only through the local development Hub.')
   }
 }
 
 export const parseLocalTestCommand = (args: string[]): { command: string; options: TOptions } => {
   const [area, action, ...flags] = args
   const commands: Record<string, string[]> = {
-    'actors.create': ['run', 'alias', 'count'],
-    'actors.list': ['run'],
-    'actors.grant': [
+    'user.create': ['run', 'alias', 'count'],
+    'user.login': ['run', 'as', 'community'],
+    'user.list': ['run'],
+    'user.grant': [
       'run',
       'as',
       'community',
@@ -166,8 +175,8 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       'by',
       'pending',
     ],
-    'actors.open': ['run', 'as', 'community', 'headless', 'app'],
-    'actors.ui': [
+    'user.open': ['run', 'as', 'community', 'headless', 'app'],
+    'user.ui': [
       'run',
       'as',
       'community',
@@ -180,9 +189,9 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       'key',
       'text',
     ],
-    'actors.close': ['run'],
-    'actors.clean': ['run', 'apply', 'retain-unconfirmed', 'reason'],
-    'actors.browsers-clean': ['run'],
+    'user.browsers-clean': ['run'],
+    'cleanup.close': ['run'],
+    'cleanup.run': ['run', 'apply', 'retain-unconfirmed', 'reason'],
     'communities.create': ['run', 'owner', 'slug', 'title'],
     'communities.request-destroy': ['run', 'by', 'slug'],
     'admin.invite': ['run', 'community', 'by', 'to', 'key', 'permissions'],
@@ -193,6 +202,8 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     'case.admin-invitation-pending': ['run', 'community'],
     'case.admin-invitation-accepted': ['run', 'community'],
     'articles.create': ['run', 'as', 'community', 'thread', 'key', 'title', 'markdown', 'publish'],
+    'comment.create': ['run', 'as', 'community', 'thread', 'article', 'key', 'markdown'],
+    'comment.reply': ['run', 'as', 'community', 'thread', 'article', 'parent', 'key', 'markdown'],
     'home.prepare': ['run'],
   }
   const allowed = commands[`${area}.${action}`]
@@ -212,7 +223,7 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
   }
   if (typeof options.run !== 'string' || !NAME.test(options.run))
     throw new Error('A valid --run is required (lowercase letters, digits and hyphens; max 40).')
-  if (action === 'clean' && (options['retain-unconfirmed'] || options.reason)) {
+  if (area === 'cleanup' && action === 'run' && (options['retain-unconfirmed'] || options.reason)) {
     if (
       options.apply !== true ||
       typeof options['retain-unconfirmed'] !== 'string' ||
@@ -231,20 +242,21 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     )
       throw new Error(`Invalid --${key}.`)
   }
-  if (['grant', 'open', 'ui'].includes(action) && !options.as) throw new Error('--as is required.')
+  if (area === 'user' && ['grant', 'open', 'ui', 'login'].includes(action) && !options.as)
+    throw new Error('--as is required.')
   if (['open', 'ui'].includes(action) && !options.community)
     throw new Error('--community is required for Dash.')
   if (['open', 'ui'].includes(action) && !options.app && action === 'ui')
-    throw new Error('--app is required for actors ui.')
+    throw new Error('--app is required for user ui.')
   if (options.app && !['dash', 'community'].includes(String(options.app)))
     throw new Error('--app must be dash or community.')
   if (action === 'ui') {
-    if (typeof options.op !== 'string') throw new Error('--op is required for actors ui.')
+    if (typeof options.op !== 'string') throw new Error('--op is required for user ui.')
     if (options.role && !UI_ROLES.includes(options.role as (typeof UI_ROLES)[number]))
       throw new Error('--role must be an allowed accessible role.')
     if (options.key && !UI_KEYS.includes(options.key as (typeof UI_KEYS)[number]))
       throw new Error('--key is not allowed.')
-    parseActorUIOperation(options.op, options)
+    parseUserUIOperation(options.op, options)
   }
   if (area === 'communities' && action === 'create' && !options.owner)
     throw new Error('--owner is required.')
@@ -290,6 +302,26 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       throw new Error('Article fixtures currently require --thread post.')
     if (options.key && !NAME.test(String(options.key))) throw new Error('Invalid --key.')
   }
+  if (area === 'comment') {
+    if (
+      !options.as ||
+      !options.community ||
+      !options.thread ||
+      !options.article ||
+      !options.key ||
+      !options.markdown ||
+      (action === 'reply' && !options.parent)
+    )
+      throw new Error(
+        'Comment fixtures require --as, --community, --thread, --article, --key and --markdown; replies also require --parent.',
+      )
+    if (
+      !NAME.test(String(options.key)) ||
+      !/^[1-9]\d*$/.test(String(options.article)) ||
+      (options.parent && !/^[1-9]\d*$/.test(String(options.parent)))
+    )
+      throw new Error('Invalid comment fixture key or inner ID.')
+  }
   if (action === 'grant') {
     const scopes = [options.community, options.article, options.scope].filter(Boolean)
     if (scopes.length !== 1 || (options.scope && options.scope !== 'global'))
@@ -320,13 +352,17 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
         ? `case.${action}`
         : area === 'home'
           ? 'home.prepare'
-          : area === 'admin'
-            ? `admin.${action}`
-            : area === 'actors'
-              ? `actor.${action}`
-              : area === 'articles'
-                ? 'article.create'
-                : `community.${action}`,
+          : area === 'comment'
+            ? `comment.${action}`
+            : area === 'admin'
+              ? `admin.${action}`
+              : area === 'user'
+                ? `user.${action}`
+                : area === 'cleanup'
+                  ? `cleanup.${action}`
+                  : area === 'articles'
+                    ? 'article.create'
+                    : `community.${action}`,
     options,
   }
 }
@@ -338,7 +374,7 @@ export const localFixtureEndpoint = (services: Array<{ id: string; localUrl?: st
   const url = new URL(phoenix.localUrl)
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port)
     throw new Error('The Phoenix fixture endpoint must be an explicit loopback address.')
-  return new URL('/__local-test/actors', url).toString()
+  return new URL('/__local-test/users', url).toString()
 }
 
 /** Read the exact sibling domain assigned by the current Hub to Auth and the app. */
@@ -368,6 +404,7 @@ export const runLocalTestCommand = async (
   args: string[],
   checkHub: () => Promise<unknown>,
   origin: string,
+  sdk = false,
 ): Promise<unknown> => {
   assertLocalTestTarget(origin)
   const { command, options } = parseLocalTestCommand(args)
@@ -377,8 +414,8 @@ export const runLocalTestCommand = async (
     url?: string | null
     localUrl?: string | null
   }>
-  if (command === 'actor.browsers-clean') {
-    await cleanActorBrowsers(String(options.run))
+  if (command === 'user.browsers-clean') {
+    await cleanUserBrowsers(String(options.run))
     return { cleaned: true }
   }
   const app = options.app === 'community' ? 'community' : 'dash'
@@ -386,23 +423,28 @@ export const runLocalTestCommand = async (
     command === 'home.prepare'
       ? ['phoenix', 'auth', 'assets-hub']
       : command === 'article.create'
-        ? ['phoenix', 'auth', 'dash']
-        : command === 'actor.open'
-          ? ['phoenix', 'auth', app]
-          : command === 'actor.ui'
-            ? ['phoenix', app]
-            : ['phoenix']
+        ? ['phoenix', 'auth', 'community']
+        : command === 'comment.create' || command === 'comment.reply'
+          ? ['phoenix', 'auth', 'community']
+          : command === 'user.open'
+            ? ['phoenix', 'auth', app]
+            : command === 'user.ui'
+              ? ['phoenix', app]
+              : ['phoenix']
   for (const id of required) {
     if (!status.some((service) => service.id === id && service.status === 'running'))
       throw new Error(`Start ${id} through pnpm devhub start ${id} first.`)
   }
   const state = await prepareLocalEnvironment()
+  const phoenix = new URL('/graphiql', localFixtureEndpoint(status))
   const call = async (body: Record<string, unknown>): Promise<any> => {
+    if (sdk)
+      return localSeedRequest(phoenix, localTestUsersSecret(state), String(options.run), body)
     const result = await fetch(localFixtureEndpoint(status), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Groupher-Local-Test': localTestActorsSecret(state),
+        'X-Groupher-Local-Test': localTestUsersSecret(state),
       },
       body: JSON.stringify({ run: options.run, ...body }),
       redirect: 'error',
@@ -428,7 +470,27 @@ export const runLocalTestCommand = async (
     }
     return payload.data
   }
-  if (command === 'actor.create') {
+  const userToken = () => {
+    if (!process.env.GROUPHER_USER_TOKEN)
+      throw new Error('Set GROUPHER_USER_TOKEN from pnpm seed user login.')
+    return process.env.GROUPHER_USER_TOKEN
+  }
+  if (sdk && command.startsWith('case.'))
+    return prepareCase(command, String(options.run), String(options.community), phoenix, call)
+  if (sdk && businessDocuments[command]) {
+    const input: Record<string, unknown> = { ...options }
+    if (options.revision !== undefined) input.revision = Number(options.revision)
+    if (options.permissions !== undefined)
+      input.permissions = Object.fromEntries(
+        String(options.permissions)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => [s, true]),
+      )
+    return runBusinessOperation(command, input, userToken(), phoenix, call)
+  }
+  if (command === 'user.create') {
     const count = options.count === undefined ? 1 : Number(options.count)
     if (!Number.isSafeInteger(count) || count < 1 || count > 30)
       throw new Error('--count must be between 1 and 30.')
@@ -436,29 +498,66 @@ export const runLocalTestCommand = async (
     for (let i = 1; i <= count; i++) {
       const name =
         count === 1
-          ? options.alias || `actor-${randomBytes(3).toString('hex')}`
-          : `${options.alias || 'actor'}-${i}`
+          ? options.alias || `user-${randomBytes(3).toString('hex')}`
+          : `${options.alias || 'user'}-${i}`
       if (!NAME.test(String(name))) throw new Error('Generated alias exceeds 40 characters.')
       created.push(await call({ command, alias: name }))
     }
     return created
   }
+  if (command === 'user.login') {
+    const session = await call({
+      command,
+      alias: options.as,
+      community: options.community,
+      app: 'community',
+    })
+    return {
+      login: session.login,
+      accessToken: session.accessToken,
+      accessExpiresAt: session.accessExpiresAt,
+    }
+  }
+  if (command === 'comment.create' || command === 'comment.reply') {
+    const token = process.env.GROUPHER_USER_TOKEN
+    if (!token) throw new Error('Set GROUPHER_USER_TOKEN from pnpm seed user login.')
+    const publicRoot = localPublicRoot(status, 'community')
+    const input = { ...options, alias: options.as }
+    const prepared = await call({ ...input, command: 'comment.prepare' })
+    return createLocalComment(
+      prepared,
+      token,
+      new URL('/graphiql', localFixtureEndpoint(status)),
+      publicRoot,
+      (result) => call({ ...input, ...result, command: 'comment.record' }),
+    )
+  }
   if (command === 'article.create') {
-    const publicRoot = localPublicRoot(status, 'dash')
+    const token = sdk
+      ? userToken()
+      : (
+          await call({
+            command: 'user.login',
+            alias: options.as,
+            community: options.community,
+            app: 'community',
+          })
+        ).accessToken
+    const publicRoot = localPublicRoot(status, 'community')
     const input = { ...options, alias: options.as }
     const prepared = await call({ ...input, command: 'article.prepare', protocol: 2 })
-    if (prepared.existing) return prepared.existing
+    if (prepared.existing) {
+      await verifySeedUser(phoenix, token, prepared.existing.ownerLogin)
+      return prepared.existing
+    }
     const attemptId = randomUUID()
     let dispatchAttempted = false
     try {
       let recorded: unknown
       await createLocalArticle(
-        {
-          run: String(options.run),
-          alias: String(options.as),
-          community: String(options.community),
-          publicRoot,
-        },
+        publicRoot,
+        phoenix,
+        token,
         prepared,
         async () => {
           dispatchAttempted = true
@@ -469,7 +568,6 @@ export const runLocalTestCommand = async (
             attemptId,
           })
         },
-        undefined,
         async (created) => {
           recorded = await call({ ...input, ...created, command: 'article.record' })
         },
@@ -479,26 +577,26 @@ export const runLocalTestCommand = async (
       throw articleDispatchError(error, options.run, dispatchAttempted)
     }
   }
-  if (command === 'actor.open') {
-    const actor = await call({
-      command: 'actor.check',
+  if (command === 'user.open') {
+    const user = await call({
+      command: 'user.check',
       alias: options.as,
       community: options.community,
       app,
     })
-    return openActorBrowser({
+    return openUserBrowser({
       run: String(options.run),
       alias: String(options.as),
       community: String(options.community),
-      login: actor.login,
+      login: user.login,
       app,
       headless: options.headless === true,
       publicRoot: localPublicRoot(status, app),
     })
   }
-  if (command === 'actor.ui') {
-    const operation = parseActorUIOperation(String(options.op), options)
-    return runCheckedActorUI(
+  if (command === 'user.ui') {
+    const operation = parseUserUIOperation(String(options.op), options)
+    return runCheckedUserUI(
       {
         run: String(options.run),
         alias: String(options.as),
@@ -510,12 +608,12 @@ export const runLocalTestCommand = async (
       call,
     )
   }
-  if (command === 'actor.close') {
+  if (command === 'cleanup.close') {
     const result = await call({ command })
-    await cleanActorBrowsers(String(options.run))
+    await cleanUserBrowsers(String(options.run))
     return result
   }
-  if (command === 'actor.clean') {
+  if (command === 'cleanup.run') {
     const result = await call({
       command,
       apply: options.apply === true,
@@ -524,9 +622,9 @@ export const runLocalTestCommand = async (
         : {}),
     })
     if (options.apply === true && result.status === 'cleaned')
-      await cleanActorBrowsers(String(options.run))
+      await cleanUserBrowsers(String(options.run))
     else if (options.apply === true && result.status === 'partial')
-      await closeActorBrowsers(String(options.run))
+      await closeUserBrowsers(String(options.run))
     return result
   }
   const body: Record<string, unknown> = { ...options, command, alias: options.as }

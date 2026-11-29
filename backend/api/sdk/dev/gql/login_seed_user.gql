@@ -1,0 +1,3 @@
+mutation LoginSeedUser($run: String!, $alias: String!, $community: String) {
+  loginSeedUser(run: $run, alias: $alias, community: $community)
+}

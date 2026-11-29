@@ -95,7 +95,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
     with {:ok, :pass} <- manager(article, actor),
          name <- String.trim(name),
          true <- name != "",
-         {:ok, users} <- Accounts.search_user(name) do
+         {:ok, users} <- Accounts.search_users(name) do
       member_user_ids =
         from(member in ArticleCoAuthor,
           join: author in Author,

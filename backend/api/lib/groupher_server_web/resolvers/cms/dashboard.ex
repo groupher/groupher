@@ -14,7 +14,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Dashboard do
         %{community: community, dsb_section: _key} = args,
         %{context: %{cur_user: actor}}
       ) do
-    CMS.dashboard_update(community, args, actor, args[:command_id])
+    CMS.update_dashboard(community, args, actor, args[:command_id])
   end
 
   @doc "Sets the community dashboard's content shadow flag to the supplied boolean."
@@ -23,7 +23,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Dashboard do
         %{community: %Community{} = community, enabled: enabled, command_id: command_id},
         %{context: %{cur_user: actor}}
       ) do
-    CMS.dashboard_update(community, :content_shadow, enabled, actor, command_id)
+    CMS.update_dashboard(community, :content_shadow, enabled, actor, command_id)
   end
 
   @doc "Saves the supplied custom theme preset for the community and actor."

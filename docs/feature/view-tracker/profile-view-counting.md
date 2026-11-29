@@ -14,13 +14,13 @@ Profile 查询保持纯读，不能隐式计数。只有客户端确认 Profile 
 
 ```text
 Profile query
-  -> Accounts.profiles_user
+  -> Accounts.get_user
   -> pure Profile response
 
 Profile visible in client
   -> trackProfileView(login)
   -> RequestActor classification
-  -> Accounts.profile_view_tracker_track(..., read_purpose: :public_read)
+  -> Accounts.track_profile_view(..., read_purpose: :public_read)
   -> one database transaction
   -> {tracked, views}
 ```

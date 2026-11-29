@@ -142,28 +142,10 @@ defmodule GroupherServer.CMS.CommunityApplications do
     Commands.Cancel.execute(public_ref, user, expected_version, command_id)
   end
 
-  @doc "Runs `cancel` through the public `CommunityApplications` boundary."
-  @spec cancel(String.t(), User.t(), integer()) :: T.domain_res(term())
-  def cancel(_public_ref, %User{} = _user, _expected_version) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Runs `start_review` through the public `CommunityApplications` boundary."
-  @spec start_review(String.t(), User.t(), integer()) :: T.domain_res(term())
-  def start_review(_public_ref, %User{} = _reviewer, _expected_version) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   @doc "Runs the review-start `receipt_pipeline`."
   @spec start_review(String.t(), User.t(), integer(), Ecto.UUID.t()) :: T.domain_res(term())
   def start_review(public_ref, %User{} = reviewer, expected_version, command_id) do
     Commands.Review.start(public_ref, reviewer, expected_version, command_id)
-  end
-
-  @doc "Runs `approve` through the public `CommunityApplications` boundary."
-  @spec approve(String.t(), User.t(), integer(), map()) :: T.domain_res(term())
-  def approve(_public_ref, %User{} = _reviewer, _expected_version, _metadata) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Runs the approval `receipt_pipeline`."
@@ -172,22 +154,10 @@ defmodule GroupherServer.CMS.CommunityApplications do
     Commands.Review.approve(public_ref, reviewer, expected_version, metadata, command_id)
   end
 
-  @doc "Runs `reject` through the public `CommunityApplications` boundary."
-  @spec reject(String.t(), User.t(), integer(), map()) :: T.domain_res(term())
-  def reject(_public_ref, %User{} = _reviewer, _expected_version, _reason) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   @doc "Runs the rejection `receipt_pipeline`."
   @spec reject(String.t(), User.t(), integer(), map(), Ecto.UUID.t()) :: T.domain_res(term())
   def reject(public_ref, %User{} = reviewer, expected_version, reason, command_id) do
     Commands.Review.reject(public_ref, reviewer, expected_version, reason, command_id)
-  end
-
-  @doc "Runs `retry_creation` through the public `CommunityApplications` boundary."
-  @spec retry_creation(String.t(), User.t(), integer()) :: T.domain_res(term())
-  def retry_creation(_public_ref, %User{} = _reviewer, _expected_version) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Runs the creation-retry `receipt_pipeline`."
@@ -236,7 +206,7 @@ defmodule GroupherServer.CMS.CommunityApplications do
         {:ok, filter}
 
       public_ref ->
-        case GroupherServer.FrontDesk.user(public_ref) do
+        case GroupherServer.FrontDesk.resolve_user(public_ref) do
           {:ok, user} -> {:ok, Map.put(filter, id_key, user.id)}
           {:error, reason} -> {:error, reason}
         end

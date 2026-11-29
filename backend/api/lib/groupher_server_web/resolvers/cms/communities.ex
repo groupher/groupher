@@ -94,7 +94,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   defp resolve_community(%Community{} = community), do: {:ok, community}
-  defp resolve_community(ref), do: GroupherServer.CMS.front_desk_community(ref, mode: :internal)
+  defp resolve_community(ref), do: GroupherServer.CMS.resolve_community_ref(ref, mode: :internal)
 
   def create_community_tag(
         _root,
@@ -242,7 +242,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   @doc "Pages community subscribers using the requested filter and optional viewer."
   def paged_community_subscribers(_root, %{community: community} = args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.communities_members(
+      CMS.page_community_members(
         :subscribers,
         community,
         Map.get(args, :filter) || %{},
@@ -254,6 +254,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
 
   @doc "Returns the number of tags associated with the parent community."
   def community_tags_count(root, _, _) do
-    CMS.communities_count(root, :community_tags)
+    CMS.get_community_count_by_type(root, :community_tags)
   end
 end

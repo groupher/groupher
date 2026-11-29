@@ -22,7 +22,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       {:ok, _} = mock_mention_for(user, user2)
 
       {:ok, mentions} =
-        Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -33,7 +33,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       user_conn |> gq_mutation(@query, variables)
 
       {:ok, mentions} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user,
           %{read: true},
@@ -51,7 +51,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       {:ok, _} = mock_notification_for(user, user2)
 
       {:ok, notifications} =
-        Messaging.paged_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -62,7 +62,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       user_conn |> gq_mutation(@query, variables)
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           user,
           %{read: true},
@@ -80,7 +80,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       {:ok, _} = mock_mention_for(user, user3)
 
       {:ok, mentions} =
-        Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -91,7 +91,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       user_conn |> gq_mutation(@query, variables)
 
       {:ok, mentions} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user,
           %{read: true},
@@ -108,7 +108,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       {:ok, _} = mock_notification_for(user, user2)
 
       {:ok, notifications} =
-        Messaging.paged_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -119,7 +119,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.Mailbox do
       user_conn |> gq_mutation(@query, variables)
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           user,
           %{read: true},

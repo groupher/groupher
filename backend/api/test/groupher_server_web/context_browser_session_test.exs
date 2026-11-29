@@ -27,6 +27,27 @@ defmodule GroupherServerWeb.ContextBrowserSessionTest do
     assert cookie_context(token).auth_failure == AuthContract.session_revoked()
   end
 
+  test "a browser session sent as Bearer uses the same verification and revocation" do
+    {:ok, user} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(user)
+    assert bearer_context(session.access_token).cur_user.id == user.id
+
+    [header, payload, _signature] = String.split(session.access_token, ".")
+    refute Map.has_key?(bearer_context("#{header}.#{payload}.invalid"), :cur_user)
+
+    assert {:ok, :revoked} = BrowserSessions.revoke_current(session.browser_session_ref)
+    assert bearer_context(session.access_token).auth_failure == AuthContract.session_revoked()
+    refute Map.has_key?(bearer_context("malformed"), :cur_user)
+  end
+
+  defp bearer_context(token) do
+    :get
+    |> conn("/graphiql")
+    |> put_req_header("authorization", "Bearer #{token}")
+    |> fetch_cookies()
+    |> Context.build_context()
+  end
+
   defp cookie_context(token) do
     :get
     |> conn("/graphiql")

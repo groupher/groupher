@@ -39,6 +39,6 @@ defmodule GroupherServerWeb.Middleware.PublishThrottle do
   end
 
   def call(resolution, _) do
-    ErrorResponse.put_error(resolution, Accounts.profiles_error_cat_account_login())
+    ErrorResponse.put_error(resolution, Accounts.account_login_error())
   end
 end

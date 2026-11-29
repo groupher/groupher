@@ -1,0 +1,51 @@
+"Create a stable Article and its default mutable WorkingCopy"
+mutation CreateArticle(
+  $community: String!
+  $thread: Thread!
+  $commandId: ID!
+  $title: String
+  $digest: String
+  $slug: String
+  $bodyBag: ArtimentBodyBagInput!
+  $tagIds: [ID]
+  $copyRight: String
+  $linkAddr: String
+  $subtitle: String
+  $templateKey: String
+  $coverUrl: String
+  $coverUrlDark: String
+) {
+  createArticle(
+    community: $community
+    thread: $thread
+    commandId: $commandId
+    title: $title
+    digest: $digest
+    slug: $slug
+    bodyBag: $bodyBag
+    tagIds: $tagIds
+    copyRight: $copyRight
+    linkAddr: $linkAddr
+    subtitle: $subtitle
+    templateKey: $templateKey
+    coverUrl: $coverUrl
+    coverUrlDark: $coverUrlDark
+  ) {
+    id
+    articleId
+    scopeType
+    scopeId
+    revision
+    title
+    digest
+    slug
+    bodyJson
+    bodyMarkdown
+    bodyHtml
+    bodyMarkdownToc
+    bodyPlainText
+    bodyThumbnail
+    tagIds
+    threadFields
+  }
+}

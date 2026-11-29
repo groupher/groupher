@@ -1,0 +1,19 @@
+mutation CreateCommunity(
+  $title: String!
+  $desc: String!
+  $logo: String!
+  $slug: String!
+  $locale: String
+  $commandId: ID!
+) {
+  createCommunity(title: $title, desc: $desc, logo: $logo, slug: $slug, locale: $locale, commandId: $commandId) {
+    ref
+    slug
+    title
+    desc
+    locale
+    author {
+      login
+    }
+  }
+}

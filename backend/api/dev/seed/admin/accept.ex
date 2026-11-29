@@ -7,9 +7,9 @@ defmodule GroupherServer.Seed.Admin.Accept do
   alias GroupherServer.{CMS, Repo}
 
   def run(run, %{"alias" => name, "invite" => key}) when is_binary(key) do
-    with {:ok, actor, _} <- GroupherServer.Seed.Run.actor(run, name),
+    with {:ok, user, _} <- GroupherServer.Seed.Run.user(run, name),
          {:ok, binding, entry} <- invitation(run, key),
-         true <- entry["subject_id"] == actor.id,
+         true <- entry["subject_id"] == user.id,
          command_id <- entry["accept_command_id"] || Ecto.UUID.generate(),
          {:ok, request} <-
            CMS.decide_community_admin_request(
@@ -17,14 +17,14 @@ defmodule GroupherServer.Seed.Admin.Accept do
              entry["request_revision"],
              :accept,
              nil,
-             actor,
+             user,
              command_id
            ),
          updated <- Map.put(entry, "accept_command_id", command_id),
          {:ok, _} <- store(binding, key, updated) do
       {:ok, %{requestId: request.id, revision: request.revision, status: request.status}}
     else
-      false -> {:error, :local_test_invitation_actor_mismatch}
+      false -> {:error, :local_test_invitation_user_mismatch}
       {:error, _} = error -> error
     end
   end

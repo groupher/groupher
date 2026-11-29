@@ -13,11 +13,11 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
 
   @doc "Reads cover editing information for the parent article and optional viewer."
   def cover_edit_info(article, _, %{context: %{cur_user: user}}) do
-    CMS.articles_cover_edit_info(article, user)
+    CMS.get_article_cover_edit_info(article, user)
   end
 
   def cover_edit_info(article, _, _) do
-    CMS.articles_cover_edit_info(article, nil)
+    CMS.get_article_cover_edit_info(article, nil)
   end
 
   @doc "Reads an article for the current viewer using the default path parsing options."
@@ -49,12 +49,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   def set_post_cat(_root, %{article: article, cat: cat, command_id: command_id}, %{
         context: %{cur_user: user}
       }) do
-    CMS.articles_set_cat_result(article, cat, user, command_id)
+    CMS.set_article_category(article, cat, user, command_id)
   end
 
   @doc "Resolves an Article Page without interpreting resource query policy."
   def article_page(_root, %{thread: thread} = args, %{context: context}) do
-    CMS.articles_page(
+    CMS.page_articles(
       thread,
       Map.get(args, :filter) || %{},
       Map.get(args, :pagi),
@@ -68,9 +68,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{article_id: article_id, community: %Community{} = community},
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
+    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
          {:ok, canonical} <- working_copy_read_access(user, article, community),
-         {:ok, rows} <- CMS.articles_working_copies(canonical, community) do
+         {:ok, rows} <- CMS.list_article_working_copies(canonical, community) do
       {:ok, rows}
     end
   end
@@ -80,7 +80,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
 
     with {:ok, :pass} <- CMS.reject_co_author_working_copy_access(article, user),
          {:ok, canonical} <-
-           CMS.articles_working_copy_access_check(user, action, article, community) do
+           CMS.check_article_working_copy_access(user, action, article, community) do
       {:ok, canonical}
     end
   end
@@ -90,10 +90,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{article_id: article_id, community: %Community{} = community},
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
+    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
          {:ok, canonical} <-
-           CMS.articles_working_copy_access_check(user, :edit, article, community),
-         {:ok, rows} <- CMS.articles_snapshots(canonical, community) do
+           CMS.check_article_working_copy_access(user, :edit, article, community),
+         {:ok, rows} <- CMS.list_article_snapshots(canonical, community) do
       {:ok, rows}
     end
   end
@@ -104,14 +104,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{article_id: article_id, snapshot_id: snapshot_id, community: %Community{} = community},
         %{context: %{cur_user: user}}
       ) do
-    CMS.front_desk_article_snapshot(article_id, snapshot_id, community, user)
+    CMS.resolve_article_snapshot_ref(article_id, snapshot_id, community, user)
   end
 
   @doc "Pages an article's history for the signed-in user with the supplied history options."
   def paged_article_events(_root, %{article_id: article_id} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.articles_history_events(
+    CMS.page_article_history_events(
       article_id,
       user,
       args |> Map.drop([:article_id]) |> Map.to_list()
@@ -122,7 +122,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   def article_event(_root, %{article_id: article_id, event_id: event_id} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.articles_history_event(
+    CMS.get_article_history_event(
       article_id,
       event_id,
       user,
@@ -132,7 +132,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
 
   @doc "Compares the requested before and after states in the article's history for the viewer."
   def article_diff(_root, %{article_id: article_id} = args, %{context: %{cur_user: user}}) do
-    CMS.articles_history_diff(article_id, args[:before], args[:after], user)
+    CMS.diff_article_versions(article_id, args[:before], args[:after], user)
   end
 
   @doc "Creates an article with the request's history origin and returns its working copy."
@@ -202,7 +202,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{context: %{cur_user: user} = context}
       ) do
     with {:ok, origin} <- GroupherServerWeb.Resolvers.CMS.HistoryOrigin.from_context(context),
-         {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal) do
+         {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal) do
       attrs =
         Map.drop(args, [:community, :article_id, :working_copy_id, :revision, :command_id])
 
@@ -265,7 +265,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{context: %{cur_user: user} = context}
       ) do
     with {:ok, origin} <- GroupherServerWeb.Resolvers.CMS.HistoryOrigin.from_context(context),
-         {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
+         {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
          {:ok, source} <- publish_source(source) do
       CMS.publish_article(
         article,
@@ -303,7 +303,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         } = args,
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
+    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
          {:ok, _deleted} <-
            CMS.delete_article_working_copy(
              article,
@@ -341,7 +341,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
 
   @doc "Sends the resolved article to trash and returns the trash command receipt."
   def trash_article(_root, %{article: article} = args, %{context: %{cur_user: user}}) do
-    CMS.articles_trash_receipt(article, user, command_id: args[:command_id])
+    CMS.trash_article_with_receipt(article, user, command_id: args[:command_id])
   end
 
   @doc "Restores a trashed article by ID within the given community and thread, returning a receipt."
@@ -352,7 +352,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
       ) do
     command_id = args[:command_id]
     opts = [command_id: command_id, community_id: community.id, thread: thread]
-    CMS.articles_restore_trashed_receipt(id, user, opts)
+    CMS.restore_trashed_article_with_receipt(id, user, opts)
   end
 
   @doc "Permanently deletes a trashed article within the given community and thread, returning a receipt."
@@ -363,7 +363,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
       ) do
     command_id = args[:command_id]
     opts = [command_id: command_id, community_id: community.id, thread: thread]
-    CMS.articles_permanently_delete_trashed_receipt(id, user, opts)
+    CMS.permanently_delete_trashed_article_with_receipt(id, user, opts)
   end
 
   @doc "Executes permanent deletion by trash action ID within the specified community and thread."
@@ -372,7 +372,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{id: id, community: %Community{} = community, thread: thread} = args,
         %{context: %{cur_user: user}}
       ) do
-    CMS.trash_permanently_delete_action_in_scope(id, community.id, thread, user,
+    CMS.permanently_delete_trash_action_in_scope(id, community.id, thread, user,
       command_id: args[:command_id]
     )
   end
@@ -386,7 +386,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
     filter = (Map.get(args, :filter) || %{}) |> Map.put(:thread, thread)
 
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.articles_list_trashed(community, filter, pagi, actor)
+      CMS.page_trashed_articles(community, filter, pagi, actor)
     end
   end
 
@@ -396,13 +396,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{id: id, community: %Community{} = community, thread: thread},
         %{context: %{cur_user: actor}}
       ) do
-    CMS.articles_get_trashed(id, community, thread, actor)
+    CMS.get_trashed_article(id, community, thread, actor)
   end
 
   @doc "Pins the article in the community identified by its request path."
   def pin_article(_root, ~m(article article_path command_id)a, %{context: %{cur_user: user}}) do
     with {:ok, community} <- article_path_community(article_path) do
-      CMS.articles_pin(community, article.id, user, command_id)
+      CMS.pin_article(community, article.id, user, command_id)
     end
   end
 
@@ -411,25 +411,25 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         context: %{cur_user: user}
       }) do
     with {:ok, community} <- article_path_community(article_path) do
-      CMS.articles_undo_pin(community, article.id, user, command_id)
+      CMS.unpin_article(community, article.id, user, command_id)
     end
   end
 
   @doc "Applies the sink command to the resolved article for the signed-in actor."
   def sink_article(_root, ~m(article command_id)a, %{context: %{cur_user: user}}) do
-    CMS.articles_sink_result(article, user, command_id)
+    CMS.sink_article(article, user, command_id)
   end
 
   @doc "Removes the resolved article's sunk status for the signed-in actor."
   def undo_sink_article(_root, ~m(article command_id)a, %{context: %{cur_user: user}}) do
-    CMS.articles_undo_sink_result(article, user, command_id)
+    CMS.unsink_article(article, user, command_id)
   end
 
   @doc "Mirrors the article into the target community with the supplied community tags."
   def mirror_article(_root, ~m(target_community article community_tags command_id)a, %{
         context: %{cur_user: user}
       }) do
-    CMS.articles_mirror(
+    CMS.mirror_article(
       target_community,
       article.id,
       community_tags,
@@ -443,7 +443,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   def unmirror_article(_root, ~m(target_community article command_id)a, %{
         context: %{cur_user: user}
       }) do
-    CMS.articles_unmirror(target_community, article.id, user, command_id)
+    CMS.unmirror_article(target_community, article.id, user, command_id)
   end
 
   @doc "Moves the article between resolved communities with the supplied destination tags."
@@ -452,9 +452,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
       }) do
     with %Community{} = source <- Map.get(article, :community),
          %Community{} = destination <- target_community do
-      CMS.articles_move(source, destination, article.id, community_tags, user, command_id)
+      CMS.move_article(source, destination, article.id, community_tags, user, command_id)
     else
-      _ -> {:error, CMS.gate_error_cat_resource_not_found()}
+      _ -> {:error, CMS.resource_not_found_error()}
     end
   end
 
@@ -463,7 +463,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
          %{context: context}
        ) do
     article_path = %{community: community, thread: thread, inner_id: inner_id}
-    FrontDesk.article(article_path, Map.get(context, :cur_user))
+    FrontDesk.resolve_article(article_path, Map.get(context, :cur_user))
   end
 
   defp article_path_community(%{community: %Community{} = community}) do
@@ -471,7 +471,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   end
 
   defp article_path_community(%{community: community}) when is_binary(community) do
-    FrontDesk.community(community)
+    FrontDesk.resolve_community(community)
   end
 
   defp article_path_community(_) do

@@ -45,7 +45,7 @@ defmodule GroupherServer.Test.CMS.Communities.Persist do
         )
 
       assert {:ok, %{system: system, community: community_config}} =
-               GroupherServer.ReviewBot.configs_for_target(community.id, :article)
+               GroupherServer.ReviewBot.get_configs_for_target(community.id, :article)
 
       assert system.community_id == nil
       assert community_config.community_id == community.id

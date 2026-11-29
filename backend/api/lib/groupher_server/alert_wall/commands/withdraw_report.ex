@@ -62,7 +62,7 @@ defmodule GroupherServer.AlertWall.Commands.WithdrawReport do
     end
   end
 
-  defp authorize(_report_id, _actor), do: {:error, CMS.passport_error_cat_permission_denied()}
+  defp authorize(_report_id, _actor), do: {:error, CMS.permission_denied_error()}
 
   defp withdraw(report_id, %{id: reporter_id}) do
     with {:ok, %{report: report}} <-

@@ -145,14 +145,14 @@ Accounts ProfileViewTracker Facade
 ```text
 请求 Profile
   -> Accounts 根 Facade
-  -> Accounts.profiles_user/1,2
+  -> Accounts.get_user/1,2
   -> Profiles.user/1,2
   -> Profiles.Query.profile
   -> 返回 Profile
 
 Profile 在客户端可见后的显式行为
   -> trackProfileView mutation
-  -> Accounts.profile_view_tracker_track(..., read_purpose: :public_read)
+  -> Accounts.track_profile_view(..., read_purpose: :public_read)
   -> conditional dedupe UPSERT + User.views transaction
   -> counted commit 后失效相关缓存
 
@@ -181,10 +181,10 @@ Profile 在客户端可见后的显式行为
 
 ```text
 Accounts.Profiles.read_user/1,2 -> Accounts.Profiles.user/1,2
-Accounts.profiles_read_user/1,2 -> Accounts.profiles_user/1,2
+Accounts.profiles_read_user/1,2 -> Accounts.get_user/1,2
 
 Accounts.Profiles.user/1,2
-Accounts.profiles_user/1,2
+Accounts.get_user/1,2
 ```
 
 所有调用方必须在同一批次迁移到新名称。迁移完成后，新 API 只委托 `Profiles.Query.profile`，不得调用
@@ -195,7 +195,7 @@ Persist、Projection 或 Effects。长期结构文档中 `profiles_user` / `Prof
 
 ```text
 Accounts.ProfileViewTracker.track(profile, viewer, classification, opts)
-Accounts.profile_view_tracker_track(profile, viewer, classification, opts)
+Accounts.track_profile_view(profile, viewer, classification, opts)
 ```
 
 `visit_id`、异步 ProfileVisit Job、record/deliver facade 与旧 `Persist.increment_views` 已由

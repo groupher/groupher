@@ -1,4 +1,8 @@
 import { graphql } from '~/graphql/authoring'
+import {
+  CreateCommentDocument as createComment,
+  ReplyCommentDocument as replyComment,
+} from '~/graphql/generated/graphql'
 
 const commentPage = graphql(`
   "Comment Lite page using the shared offset/cursor pagination contract"
@@ -47,25 +51,6 @@ const commentReplyPage = graphql(`
       }
       pageInfo {
         ...CommentPageInfo
-      }
-    }
-  }
-`)
-
-const createComment = graphql(`
-  "Write a comment"
-  mutation CreateComment(
-    $article: ArticlePathInput!
-    $bodyBag: ArtimentBodyBagInput!
-    $commandId: ID!
-  ) {
-    createComment(article: $article, bodyBag: $bodyBag, commandId: $commandId) {
-      commandId
-      comment {
-        ...CommentFields
-      }
-      articleStats {
-        ...ArticleStatsFields
       }
     }
   }
@@ -149,28 +134,6 @@ const reconcileComments = graphql(`
             commentsRevision
           }
         }
-      }
-    }
-  }
-`)
-
-const replyComment = graphql(`
-  "Reply to a comment"
-  mutation ReplyComment(
-    $comment: CommentPathInput!
-    $bodyBag: ArtimentBodyBagInput!
-    $commandId: ID!
-  ) {
-    replyComment(comment: $comment, bodyBag: $bodyBag, commandId: $commandId) {
-      commandId
-      comment {
-        ...CommentFields
-        replyToComment {
-          ...CommentFields
-        }
-      }
-      articleStats {
-        ...ArticleStatsFields
       }
     }
   }

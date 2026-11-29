@@ -2,16 +2,16 @@ defmodule GroupherServer.Seed.Article.Create do
   @moduledoc """
   Owns local Article fixture intent and verified references, never Article content writes.
 
-      run/actor/community/key -> persisted commandId + input digest
+      run/user/community/key -> persisted commandId + input digest
         -> normal Dash Content Publisher -> Article Command
         -> verified owner + Snapshot provenance -> fixture references
 
   Recording metadata does not create or rewrite an Article, Author or BodyBag.
   Confirmed fixtures return canonical current WorkingCopy identities on repeat.
   """
-  alias GroupherServer.{CMS, LocalTestActors, Repo}
+  alias GroupherServer.{CMS, LocalTestUsers, Repo}
 
-  alias LocalTestActors.Communities
+  alias LocalTestUsers.Communities
 
   @key ~r/\A[a-z][a-z0-9-]{0,39}\z/
 
@@ -198,7 +198,7 @@ defmodule GroupherServer.Seed.Article.Create do
          true <- is_binary(title) and String.trim(title) != "" and byte_size(title) <= 1000,
          true <- is_binary(markdown) and byte_size(markdown) <= 512_000,
          true <- is_boolean(publish),
-         {:ok, user, binding} <- GroupherServer.Seed.Run.actor(run, name),
+         {:ok, user, binding} <- GroupherServer.Seed.Run.user(run, name),
          {:ok, community, _} <- Communities.require_admin(user, slug) do
       digest_input =
         if publish, do: ["post", title, markdown, "published"], else: ["post", title, markdown]

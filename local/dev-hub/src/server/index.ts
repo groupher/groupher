@@ -26,7 +26,6 @@ import { ServiceConfigError, ServiceConfigReader } from './config-reader.ts'
 import { verifyManagedDatabase } from './database-ready.ts'
 import { verifyStartingRun, readRegisteredRun } from './environment-registry.ts'
 import { GitMonitor, GitMonitorError } from './git-monitor.ts'
-import { embedPageIdentity } from './page-identity.ts'
 import {
   ISOLATED_CORE_SERVICE_IDS,
   isolatedServiceDefinitions,
@@ -34,6 +33,7 @@ import {
 import { prepareLocalEnvironment } from './local-environment.ts'
 import { cleanAbandonedBrowserRuns } from './local-test-browser.ts'
 import { MetricsStore } from './metrics-store.ts'
+import { embedPageIdentity } from './page-identity.ts'
 import { PortlessManager } from './portless.ts'
 import { ServiceManager, ServiceManagerError } from './process-manager.ts'
 import { ProcessMetricsMonitor } from './process-metrics-monitor.ts'

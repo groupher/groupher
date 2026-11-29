@@ -47,4 +47,26 @@ describe('Community Content Publisher route ownership', () => {
       backendToken: 'opaque-token',
     })
   })
+
+  it('uses the explicit Bearer even when a cookie is present', async () => {
+    const { handleContentPublishRequest } =
+      await import('@groupher/frontend-core/server/content-publisher')
+    const request = new Request('https://community.groupher.com/api/content/publish', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer alice', Cookie: 'session=bob' },
+    })
+    await contentPublishRoutePost({ request })
+    expect(readPhoenixTokenCookie).not.toHaveBeenCalled()
+    expect(handleContentPublishRequest).toHaveBeenCalledWith(request, { backendToken: 'alice' })
+  })
+
+  it('rejects malformed Authorization even with a valid cookie', async () => {
+    vi.mocked(readPhoenixTokenCookie).mockReturnValue('cookie-user')
+    const request = new Request('https://community.groupher.com/api/content/publish', {
+      method: 'POST',
+      headers: { Authorization: 'Basic invalid' },
+    })
+    expect((await contentPublishRoutePost({ request })).status).toBe(401)
+    expect(readPhoenixTokenCookie).not.toHaveBeenCalled()
+  })
 })

@@ -3,6 +3,7 @@ import type { CodegenConfig } from '@graphql-codegen/cli'
 const config: CodegenConfig = {
   schema: 'backend/api/schema.graphql',
   documents: [
+    'backend/api/sdk/gql/{admin,article,comment,community,user}/*.gql',
     'frontend/core/schemas/pages/user.ts',
     'frontend/core/schemas/pages/passport.ts',
     'frontend/core/schemas/pages/user.fragments.ts',

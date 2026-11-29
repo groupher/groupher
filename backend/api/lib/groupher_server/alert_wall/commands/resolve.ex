@@ -99,22 +99,22 @@ defmodule GroupherServer.AlertWall.Commands.Resolve do
   defp authorize_permission(actor, permission, params \\ %{})
 
   defp authorize_permission(actor, permission, %Community{} = community) do
-    with {:ok, scope} <- CMS.passport_community_scope(actor, community),
+    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
          {:ok, true} <-
            CMS.passport_allowed?(actor, scope, permission) do
       {:ok, :pass}
     else
-      {:ok, false} -> {:error, CMS.passport_error_cat_permission_denied()}
+      {:ok, false} -> {:error, CMS.permission_denied_error()}
       {:error, _reason} = error -> error
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 
   defp authorize_permission(actor, permission, params) do
-    case CMS.passport_authorization_check(actor, permission, params) do
+    case CMS.check_passport_authorization(actor, permission, params) do
       {:ok, true} -> {:ok, :pass}
       {:error, _reason} = error -> error
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 

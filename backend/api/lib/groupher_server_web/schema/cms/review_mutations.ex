@@ -14,7 +14,7 @@ defmodule GroupherServerWeb.Schema.CMS.Review.Mutations do
   alias GroupherServer.CMS
   require CMS
 
-  enum(:review_action, do: enum_values(CMS.review_result_action_values_ast()))
+  enum(:review_action, do: enum_values(CMS.expand_review_result_action_values()))
 
   object :review_command_result do
     @desc "Identifier of the review command."

@@ -18,12 +18,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
 
   @doc "Locks comments on the resolved article and returns the command result."
   def lock_article_comments(_root, ~m(article command_id)a, %{context: %{cur_user: user}}) do
-    CMS.articles_lock_comments_result(article, user, command_id)
+    CMS.lock_article_comments(article, user, command_id)
   end
 
   @doc "Unlocks comments on the resolved article and returns the command result."
   def undo_lock_article_comments(_root, ~m(article command_id)a, %{context: %{cur_user: user}}) do
-    CMS.articles_undo_lock_comments_result(article, user, command_id)
+    CMS.unlock_article_comments(article, user, command_id)
   end
 
   @doc "Reads comment state for the article in its community and thread, with or without a viewer."
@@ -34,7 +34,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
           context: %{cur_user: user}
         }
       ) do
-    CMS.comments_comments_state(thread, article.id, user, community)
+    CMS.get_article_comments_state(thread, article.id, user, community)
   end
 
   def comments_state(
@@ -42,7 +42,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
         %{article: article, article_path: %{thread: thread, community: community}},
         _
       ) do
-    CMS.comments_comments_state(thread, article.id, nil, community)
+    CMS.get_article_comments_state(thread, article.id, nil, community)
   end
 
   @doc "Reads private viewer state for up to 100 comment inner IDs; anonymous viewers get an empty list."
@@ -53,7 +53,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       ) do
     with {:ok, :pass} <- validate_viewer_batch(comment_inner_ids) do
       case Map.get(info.context, :cur_user) do
-        %User{} = user -> CMS.comments_viewer_states(article_path, comment_inner_ids, user)
+        %User{} = user -> CMS.get_comment_viewer_states(article_path, comment_inner_ids, user)
         _ -> {:ok, []}
       end
     end
@@ -67,23 +67,23 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       ) do
     with {:ok, :pass} <- validate_viewer_batch(comment_inner_ids),
          viewer <- Map.get(info.context, :cur_user) do
-      CMS.comments_reconcile_states(article_path, comment_inner_ids, viewer)
+      CMS.reconcile_comment_states(article_path, comment_inner_ids, viewer)
     end
   end
 
   @doc "Loads the resolved comment with viewer-specific state when a viewer is present."
   def one_comment(_root, %{comment: comment}, %{context: %{cur_user: user}}) do
-    CMS.comments_one_comment(comment, user)
+    CMS.get_comment(comment, user)
   end
 
   def one_comment(_root, %{comment: comment}, _) do
-    CMS.comments_one_comment(comment)
+    CMS.get_comment(comment)
   end
 
   @doc "Resolves the one Comment selected through a stored graph relation."
   def mentioned_comment(_root, %{community: community, locator: locator}, resolution) do
     viewer = Map.get(resolution.context, :cur_user)
-    CMS.comments_mentioned_comment(community, locator, viewer)
+    CMS.get_mentioned_comment(community, locator, viewer)
   end
 
   @doc "Resolves the canonical CommentPage with an independent PagiInput."
@@ -99,7 +99,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
     mode = Map.get(args, :mode, :replies)
     pagi_input = Map.get(args, :pagi)
 
-    CMS.comments_page(
+    CMS.page_comments(
       thread,
       article.id,
       community,
@@ -117,7 +117,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
         _info
       ) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.comments_paged_comments_participants(thread, article.id, pagi, community)
+      CMS.page_comment_participants(thread, article.id, pagi, community)
     end
   end
 
@@ -132,10 +132,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
         %{context: %{cur_user: user}}
       ) do
     with {:ok, %Community{} = community} <-
-           GroupherServer.CMS.front_desk_community(community_slug) do
+           GroupherServer.CMS.resolve_community_ref(community_slug) do
       article = article |> Map.delete(:__struct__) |> Map.put(:community, community)
 
-      CMS.comments_create_comment_result(
+      CMS.create_comment(
         thread,
         article,
         body_bag,
@@ -149,7 +149,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
   def update_comment(_root, ~m(body_bag comment expected_version)a = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.comments_update_comment_result(
+    CMS.update_comment(
       comment,
       body_bag,
       expected_version,
@@ -161,7 +161,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
 
   @doc "Deletes the resolved comment for the viewer in the community from the comment path."
   def delete_comment(_root, ~m(comment)a = args, %{context: %{cur_user: user}}) do
-    CMS.comments_delete_comment_result(
+    CMS.delete_comment(
       comment,
       user,
       Map.get(args, :command_id),
@@ -175,7 +175,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       }) do
     community_slug = get_in(args, [:comment_path, :article, :community])
 
-    CMS.comments_reply_comment_result(
+    CMS.reply_to_comment(
       comment,
       body_bag,
       user,
@@ -186,46 +186,46 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
 
   @doc "Records the viewer's upvote on the resolved comment and returns the command result."
   def upvote_comment(_root, %{comment: comment} = args, %{context: %{cur_user: user}}) do
-    CMS.interactions_upvote_result(comment, user, Map.get(args, :command_id))
+    CMS.upvote(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Withdraws the viewer's upvote from the resolved comment."
   def undo_upvote_comment(_root, %{comment: comment} = args, %{context: %{cur_user: user}}) do
-    CMS.interactions_undo_upvote_result(comment, user, Map.get(args, :command_id))
+    CMS.remove_upvote(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Records the viewer's selected emotion on the resolved comment."
   def emotion_to_comment(_root, %{comment: comment, emotion: emotion} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.interactions_emotion_result(comment, emotion, user, Map.get(args, :command_id))
+    CMS.add_reaction(comment, emotion, user, Map.get(args, :command_id))
   end
 
   @doc "Withdraws the viewer's selected emotion from the resolved comment."
   def undo_emotion_to_comment(_root, %{comment: comment, emotion: emotion} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.interactions_undo_emotion_result(comment, emotion, user, Map.get(args, :command_id))
+    CMS.remove_reaction(comment, emotion, user, Map.get(args, :command_id))
   end
 
   @doc "Marks the resolved comment as the solution on behalf of the signed-in user."
   def accept_solution(_root, %{comment: comment} = args, %{context: %{cur_user: user}}) do
-    CMS.comments_accept_solution(comment, user, Map.get(args, :command_id))
+    CMS.accept_comment_solution(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Revokes the solution designation for the resolved comment."
   def revoke_solution(_root, %{comment: comment} = args, %{context: %{cur_user: user}}) do
-    CMS.comments_revoke_solution(comment, user, Map.get(args, :command_id))
+    CMS.revoke_comment_solution(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Pins the resolved comment on behalf of the signed-in user."
   def pin_comment(_root, ~m(comment)a = args, %{context: %{cur_user: user}}) do
-    CMS.comments_pin_comment(comment, user, Map.get(args, :command_id))
+    CMS.pin_comment(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Removes the pin from the resolved comment on behalf of the signed-in user."
   def undo_pin_comment(_root, ~m(comment)a = args, %{context: %{cur_user: user}}) do
-    CMS.comments_undo_pin_comment(comment, user, Map.get(args, :command_id))
+    CMS.unpin_comment(comment, user, Map.get(args, :command_id))
   end
 
   @doc "Returns the parent comment's article-local ID, or nil when it is absent."
@@ -243,7 +243,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
         %{comment: comment, comment_path: %{article: %{community: community}}} = args,
         %{context: context}
       ) do
-    CMS.comments_reply_page(
+    CMS.page_comment_replies(
       comment,
       community,
       Map.get(args, :filter) || %{},

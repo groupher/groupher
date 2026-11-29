@@ -143,7 +143,7 @@ defmodule GroupherServer.AlertWall.Query do
         max_entries: 500
       )
     else
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 
@@ -250,34 +250,34 @@ defmodule GroupherServer.AlertWall.Query do
     {:ok, community.id, {"review.read", %{community: community}}}
   end
 
-  defp normalize_scope(_scope), do: {:error, CMS.passport_error_cat_permission_denied()}
+  defp normalize_scope(_scope), do: {:error, CMS.permission_denied_error()}
 
   defp authorize(actor, {permission, params}), do: authorize(actor, permission, params)
   defp authorize(actor, permission), do: authorize(actor, permission, %{})
 
   defp authorize(actor, permission, %{community: %Community{} = community}) do
-    with {:ok, scope} <- CMS.passport_community_scope(actor, community),
+    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, permission) do
       {:ok, :pass}
     else
-      {:ok, false} -> {:error, CMS.passport_error_cat_permission_denied()}
+      {:ok, false} -> {:error, CMS.permission_denied_error()}
       {:error, _reason} = error -> error
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 
   defp authorize(actor, permission, params) do
-    case CMS.passport_authorization_check(actor, permission, params) do
+    case CMS.check_passport_authorization(actor, permission, params) do
       {:ok, true} -> {:ok, :pass}
       {:error, _reason} = error -> error
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 
   defp community(id) do
     case Repo.get(Community, id) do
       %Community{} = community -> {:ok, community}
-      nil -> {:error, CMS.passport_error_cat_permission_denied()}
+      nil -> {:error, CMS.permission_denied_error()}
     end
   end
 end

@@ -1,0 +1,9 @@
+mutation RequestDestroyCommunity(
+  $community: String!
+  $commandId: ID!
+) {
+  requestDestroyCommunity(
+    community: $community
+    commandId: $commandId
+  ) { ref slug lifecycleState }
+}

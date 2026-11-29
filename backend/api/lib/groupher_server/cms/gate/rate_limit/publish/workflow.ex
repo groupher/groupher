@@ -55,7 +55,7 @@ defmodule GroupherServer.CMS.Gate.RateLimit.Publish.Workflow do
   end
 
   def check(_user, _opts) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login()}
+    {:error, GroupherServer.Accounts.account_login_error()}
   end
 
   @doc "Checks publish limits while retaining the caller's transaction and advisory lock."

@@ -1,0 +1,3 @@
+query PreviewSeedCleanup($run: String!) {
+  previewSeedCleanup(run: $run)
+}

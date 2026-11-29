@@ -8,7 +8,7 @@
 
 两个 agent 可以在不同 worktree 同时改代码和跑单测。问题出现在两人都要以真实用户身份打开产品页面，验证各自分支的前端、Auth、Phoenix 权限判断及数据库写入时。浏览器访问的是 URL，从 B 的终端打开 A 的产品地址，页面仍由 A 提供。一份通过的浏览器报告因此可能验证了另一份代码。轮流切换共享运行时可以串行验收，但会打断另一方的登录会话和调试。
 
-现有 CLI 会核对 Hub 返回的 repoRoot；服务定义仍含固定端口、Portless 别名、Auth 地址与 Cookie 域。本地 actor 已支持隔离浏览器 profile、真实社区授权，以及通过开发 Auth 建立正常会话；fixture 当前只准入标准本地开发库。仅增加窗口或分配不同 actor 都无法隔离服务路由、迁移和写入。见[本地环境](dev-hub-local-environment.md)、[服务定义](../../local/dev-hub/src/server/services.ts)与[本地账号手册](../auth/local-test-actors.md)。
+现有 CLI 会核对 Hub 返回的 repoRoot；服务定义仍含固定端口、Portless 别名、Auth 地址与 Cookie 域。本地 user 已支持隔离浏览器 profile、真实社区授权，以及通过开发 Auth 建立正常会话；fixture 当前只准入标准本地开发库。仅增加窗口或分配不同 user 都无法隔离服务路由、迁移和写入。见[本地环境](dev-hub-local-environment.md)、[服务定义](../../local/dev-hub/src/server/services.ts)与[本地账号手册](../auth/local-test-users.md)。
 
 采用**每个活动 worktree 一个 Hub 进程**。同一 checkout 的多个 session 复用运行时，按需使用不同账号。归属以规范化的 checkout 根路径确定，与现有 [CLI 的真实路径校验](../../local/dev-hub/src/server/cli.ts)保持一致；分支名和 HEAD 用于展示及留证。每份代码运行自己的服务定义，桌面端只负责发现和展示。主机可以共用 PostgreSQL 实例和 HTTPS 代理，每个环境拥有独立数据库、服务地址、凭据与可写状态。
 
@@ -122,7 +122,7 @@ Hub 从本环境根域生成产品地址与 Cookie 域。接入新应用时，�
 
 ## 第一阶段 · 两个 worktree 并发真实验收
 
-交付范围为同机 A、B 两个 checkout，各自通过公共 Make/Dev Hub CLI 启动自己的 Hub、Dash、开发 Auth、Phoenix 及所选业务路径实际使用的依赖。浏览器走真实 HTTPS 产品入口，actor 只替代第三方 OAuth 登录交互。首条路径选用 Dash 社区外观的主题预设写入（`selectThemePreset`，公开权限键 `dashboard.theme.update`，Command 内 Gate 使用内部 scope `:dashboard_theme_update`）。主 checkout 的入口、数据和现有服务继续可用。桌面 tabs 与多环境界面、所有子应用的并发支持及第三方 OAuth 回调验收留给独立工作；桌面启动器“退出不终止 Hub”的最小改动随批次 1 交付。
+交付范围为同机 A、B 两个 checkout，各自通过公共 Make/Dev Hub CLI 启动自己的 Hub、Dash、开发 Auth、Phoenix 及所选业务路径实际使用的依赖。浏览器走真实 HTTPS 产品入口，user 只替代第三方 OAuth 登录交互。首条路径选用 Dash 社区外观的主题预设写入（`selectThemePreset`，公开权限键 `dashboard.theme.update`，Command 内 Gate 使用内部 scope `:dashboard_theme_update`）。主 checkout 的入口、数据和现有服务继续可用。桌面 tabs 与多环境界面、所有子应用的并发支持及第三方 OAuth 回调验收留给独立工作；桌面启动器“退出不终止 Hub”的最小改动随批次 1 交付。
 
 同级域双登录已经通过。接下来验证 Mix 对三类数据库的选择和公开 `pnpm devhub start dash` 的完整启动链，再固化恢复协议。当前 Dash 的必需依赖含 dev-gateway、Auth、Phoenix、Assets Hub，另有可选 Import、Converter。按[服务定义](../../local/dev-hub/src/server/services.ts)验收默认启动方式，并逐项记录实际启动与请求落点。核对 B 的前端 workspace 链接指向 B，自用可写 Mix 构建目录；A、B 的 Phoenix 与两边测试并发时 PostgreSQL 连接容量足够。对[现有 Playwright runner](../../frontend/e2e/playwright.config.ts)核对固定 listener 和 API 目标；尚未支持并发的入口应在占用监听或发送请求前给出诊断。
 
@@ -148,7 +148,7 @@ Hub 从本环境根域生成产品地址与 Cookie 域。接入新应用时，�
 
 - **旧 primary。** `pnpm devhub db adopt-primary` 仅在独立 primary 身份、调用方根路径、开发模式和实际本机标准端口的 groupher_server_dev 均吻合时写标记。同一标记重复执行无写入。`db adopt-primary --revert` 仅在标记仍匹配本次认领记录时恢复原备注；保留账号、数据和其他后续改动。常规 create 拒绝认领无标记旧库，常规 drop 拒绝 primary。
 - **primary 测试库。** `pnpm devhub db adopt-primary --target test` 独立认领标准本机 `groupher_server_test`，保留原备注和数据；`--target test --revert` 仅撤回该库认领。dev 与 test 使用独立记录和标记，常规 drop 都拒绝 primary。一次性 PostgreSQL 演练已验证两库各自认领、重复执行、撤回及数据保持；实际主库未因此修改。对应演练（`local/dev-hub/src/server/database-primary-rehearsal.test.ts`）
-- **回收与验收。** `pnpm devhub db drop` 核对登记、实际库和标记，明确回收 secondary 库。复用批次 2 的 v1 标记与解析规则，同步更新 fixture Guard（`backend/api/dev/seed/target.ex`）、[账号手册](../auth/local-test-actors.md)和对应单测。A、B 可创建同名社区、run 和 alias；错库、远端库和部署环境在授权前被拒。用含既有账号的演练库验证 primary 认领、重复执行、撤回和恢复旧入口后的登录。验证删除 secondary 库后重试得到明确的已回收结果。
+- **回收与验收。** `pnpm devhub db drop` 核对登记、实际库和标记，明确回收 secondary 库。复用批次 2 的 v1 标记与解析规则，同步更新 fixture Guard（`backend/api/dev/seed/target.ex`）、[账号手册](../auth/local-test-users.md)和对应单测。A、B 可创建同名社区、run 和 alias；错库、远端库和部署环境在授权前被拒。用含既有账号的演练库验证 primary 认领、重复执行、撤回和恢复旧入口后的登录。验证删除 secondary 库后重试得到明确的已回收结果。
 
 ### 数据库操作与双环境验收（批次 2–3）
 
@@ -189,11 +189,11 @@ Dev Hub 受管 Phoenix 的默认连接池为 10，可通过本环境的 `DB_POOL
 
 资源创建、授权、重试与清理的共享接口见[本地 seed 工具箱设计](local-seed-toolkit.md)。下文示例使用现有 Dev Hub 命令。拟议的本地 fixture 主入口为 `pnpm seed`；交付后在 A、B 各用它复跑下述兼容入口的建账号、建社区、授权和清理流程。对同一 run 中可安全重复的动作交叉使用两个入口，核对同一资源引用、有效权限与清理预览，再执行清理。服务启动和浏览器操作仍由 Dev Hub 管理。
 
-**2026-11-27 单侧主链路实测。** 临时 B 基于 `1ad7cdc62` 并叠加当时的未提交改动（包括独立 OAuth 改动），登记为 secondary，在本机 PostgreSQL 创建独立 dev/test 库并迁移 dev；通过 B 的 Hub 启动 Dash 依赖。首次启动等待 Phoenix 编译超时，编译完成后重试成功。使用 `pnpm seed` 创建 owner、editor 和社区，真实邀请并接受 `dashboard.theme.update`；账号清单显示授权生效，editor 用独立 Chrome profile 打开 B 的 Dash，页面显示对应社区。清理预览无阻塞；执行和重复执行均报告 `cleaned`，普通管理员移除、社区归档、初始 lord 保留，之后该 actor 的 UI 操作被拒绝。随后停止 B Hub，分别回收 B dev/test 库并移除临时 worktree。当时环境登记记录的回收入口尚未实现，本次在 registry 锁下核对 B 路径不存在、run 已释放后手动移除其登记；删除 B 的浏览器、日志和指标目录，保留本机数据库回收报告。后续新增的 `env retire` 已用一次性 PostgreSQL 验证库仍存在时拒绝、库回收后允许注销；尚未在实际 B 上复验。此结果只覆盖 B 单侧、当前叠加代码的主链路；不代表双环境并发、A 的会话保持、生产隔离或排除 OAuth 后的最终 PR 已验收。
+**2026-11-27 单侧主链路实测。** 临时 B 基于 `1ad7cdc62` 并叠加当时的未提交改动（包括独立 OAuth 改动），登记为 secondary，在本机 PostgreSQL 创建独立 dev/test 库并迁移 dev；通过 B 的 Hub 启动 Dash 依赖。首次启动等待 Phoenix 编译超时，编译完成后重试成功。使用 `pnpm seed` 创建 owner、editor 和社区，真实邀请并接受 `dashboard.theme.update`；账号清单显示授权生效，editor 用独立 Chrome profile 打开 B 的 Dash，页面显示对应社区。清理预览无阻塞；执行和重复执行均报告 `cleaned`，普通管理员移除、社区归档、初始 lord 保留，之后该 user 的 UI 操作被拒绝。随后停止 B Hub，分别回收 B dev/test 库并移除临时 worktree。当时环境登记记录的回收入口尚未实现，本次在 registry 锁下核对 B 路径不存在、run 已释放后手动移除其登记；删除 B 的浏览器、日志和指标目录，保留本机数据库回收报告。后续新增的 `env retire` 已用一次性 PostgreSQL 验证库仍存在时拒绝、库回收后允许注销；尚未在实际 B 上复验。此结果只覆盖 B 单侧、当前叠加代码的主链路；不代表双环境并发、A 的会话保持、生产隔离或排除 OAuth 后的最终 PR 已验收。
 
 **2026-11-27 双侧主链路补测。** A 与新建 B 分别使用同一 run、alias 和 slug 创建账号、社区并完成邀请和接受；社区 ref、账号和成员各自不同，两个 editor 分别登录 Dash。B 从 `e1355254b` 建库、迁移并启动；依赖安装生成了本地前端图标文件。两侧并发修改权限时发现返回值含不可 JSON 编码的用户结构，修复提交 `c116c839b` 后，同 key 重试取回已提交结果；B 更新到该提交，两侧再次并发修改均成功。B 清理预览无阻塞，执行及重复执行报告 `cleaned`，社区归档并保留初始 lord；清理同时 A 的权限修改成功，之后 A 的账号仍 active，原浏览器 profile 重新加载社区页面成功。A 随后也清理本次 run，按策略保留归档社区、账号和历史。B 停止后两个专属数据库均回收，实际运行 `env retire` 成功并移除 worktree、浏览器、日志和指标，保留数据库清理报告。此补测不等于完整双向 UI 写入、同 profile 双向登出、home 空库准备或生产隔离验收；这些仍按下列条件单独验证。
 
-**2026-11-27 Context 收口后的补测。** B 在 `7c43c9327` 新建独立 dev/test 库，迁移 dev 并由自身 Hub 启动服务；本地依赖安装重新生成了前端图标文件。A、B 用同名 run、alias 和 slug 新建账号及社区，返回不同的账号和社区 ref。两边各自完成邀请、接受、Dash 登录和并发权限更新；B 在接受前的只读清理预览正确报告一条待处理邀请。B 清理及重复清理均返回 `cleaned`，保留归档社区及初始 lord；清理同时 A 的权限写入成功，A 原浏览器 profile 随后重新加载社区成功，B 已关闭的 actor 操作被拒绝。A 也清理了本轮 run，按策略保留账号、归档社区及历史；B 服务、两个专属库、登记、worktree 和临时浏览器数据已回收，保留清理报告。此轮专门复测受 Context 读取与清理改动影响的主链路，不替代上段列出的其他验收。
+**2026-11-27 Context 收口后的补测。** B 在 `7c43c9327` 新建独立 dev/test 库，迁移 dev 并由自身 Hub 启动服务；本地依赖安装重新生成了前端图标文件。A、B 用同名 run、alias 和 slug 新建账号及社区，返回不同的账号和社区 ref。两边各自完成邀请、接受、Dash 登录和并发权限更新；B 在接受前的只读清理预览正确报告一条待处理邀请。B 清理及重复清理均返回 `cleaned`，保留归档社区及初始 lord；清理同时 A 的权限写入成功，A 原浏览器 profile 随后重新加载社区成功，B 已关闭的 user 操作被拒绝。A 也清理了本轮 run，按策略保留账号、归档社区及历史；B 服务、两个专属库、登记、worktree 和临时浏览器数据已回收，保留清理报告。此轮专门复测受 Context 读取与清理改动影响的主链路，不替代上段列出的其他验收。
 
 **2026-11-27 Gate 收紧后补测。** 使用 `4e16cd8d9` 在 A、B 分别创建同名 run 和社区，完成真实邀请、接受、Dash 登录、成员列表及并发权限更新，账号和社区 ref 均不同。B 清理时 A 继续写权限并成功刷新原浏览器会话；B 清理报告 `cleaned`，社区归档并保留初始 lord。随后 B 的新 run 使用原 slug 得到 `slug_retained`，错误包含 `archived` 并提示换 slug；换新 slug 创建成功，返回不同 ref。A 和 B 的本轮 run 均完成清理；B 服务、dev/test 库、登记和 worktree 已回收，保留数据库清理报告。B 的依赖安装重新生成了本地前端图标。此轮不替代其他尚未完成的 home、生产隔离及完整双向 UI 验收。
 
@@ -207,40 +207,40 @@ Dev Hub 受管 Phoenix 的默认连接池为 10，可通过本环境的 `DB_POOL
 
 **2026-11-28 双环境主题 UI 补测。** 候选 `67dcd5e8e` 的 A、临时 B 用同名 run 和 slug 创建各自的主题权限 case，社区引用及账号不同。两侧 editor 并行通过 Dash 保存不同主题：A 为 Claude，B 为 Solarized；两侧 limited 刷新后尝试对换主题，均返回权限不足，随后 editor 刷新仍读到各自原值，B 只读数据库确认 `solarized`。B 清理时 A 原 editor 会话保存 HN 并刷新读回；停止 B 后同一 A 会话再次保存 Default 并刷新读回，均未重新登录。两侧清理预览无阻塞，apply 均返回 `cleaned`，普通管理员移除、社区归档且初始 lord 保留；B 服务、dev/test 库、登记、浏览器和 worktree 已回收，保留删库报告，A 五项原有服务仍运行。A 的受管 dev 库只读入口因缺少主库认领记录未能直接查询；此轮也未交换停止方向或验证验收前已有的 A 浏览器会话。
 
-以下场景使用现有[本地账号命令](../auth/local-test-actors.md)。先记录 A 原有 Hub、服务、库、浏览器与资产基线，保持 A 的窗口可用；在 B 从空开发库完成上一节迁移与 seed 后再操作 fixture。两边各自记录 checkout 真实路径、HEAD、instanceId、服务进程归属、实际库、迁移版本与产品 URL。示例 run 和 slug 仅供本轮使用；重跑已封存的场景时，两边同步换一对未占用的 run 和 slug。另用一次性 checkout 验证孤儿、primary 交接和回滚，避免占用正在调试的 A。
+以下场景使用现有[本地账号命令](../auth/local-test-users.md)。先记录 A 原有 Hub、服务、库、浏览器与资产基线，保持 A 的窗口可用；在 B 从空开发库完成上一节迁移与 seed 后再操作 fixture。两边各自记录 checkout 真实路径、HEAD、instanceId、服务进程归属、实际库、迁移版本与产品 URL。示例 run 和 slug 仅供本轮使用；重跑已封存的场景时，两边同步换一对未占用的 run 和 slug。另用一次性 checkout 验证孤儿、primary 交接和回滚，避免占用正在调试的 A。
 
 **1. 从各自终端运行同一组命令。** 同名 run、alias、slug 故意制造碰撞。每个环境分别执行：
 
 ```sh
 pnpm devhub start dash
-pnpm devhub actors create --run parallel-theme --alias owner
-pnpm devhub actors create --run parallel-theme --alias editor
-pnpm devhub actors create --run parallel-theme --alias limited
+pnpm devhub user create --run parallel-theme --alias owner
+pnpm devhub user create --run parallel-theme --alias editor
+pnpm devhub user create --run parallel-theme --alias limited
 pnpm devhub communities create --run parallel-theme --owner owner --slug theme-demo
-pnpm devhub actors grant --run parallel-theme --as editor --community theme-demo --by owner --permissions dashboard.theme.update
-pnpm devhub actors grant --run parallel-theme --as limited --community theme-demo --by owner --permissions dashboard.rss.update
-pnpm devhub actors list --run parallel-theme
-pnpm devhub actors open --run parallel-theme --as owner --community theme-demo
-pnpm devhub actors open --run parallel-theme --as editor --community theme-demo
-pnpm devhub actors open --run parallel-theme --as limited --community theme-demo
+pnpm devhub user grant --run parallel-theme --as editor --community theme-demo --by owner --permissions dashboard.theme.update
+pnpm devhub user grant --run parallel-theme --as limited --community theme-demo --by owner --permissions dashboard.rss.update
+pnpm devhub user list --run parallel-theme
+pnpm devhub user open --run parallel-theme --as owner --community theme-demo
+pnpm devhub user open --run parallel-theme --as editor --community theme-demo
+pnpm devhub user open --run parallel-theme --as limited --community theme-demo
 ```
 
 逐侧核对实际 login、community ref、初始 lord、两份普通 Admin 成员资格及有效权限。受限 Admin 的示例授予另一项社区权限；按本分支 Catalog 核对两人都能进入待测页面且只有 editor 有主题写权限。普通授权经过真实邀请、接受和成员更新；新建社区使用原有 Command、默认配置与 Lifecycle。通过各自的只读数据库入口按返回的 community ref 和账号查询社区、成员及权限记录，对照页面上的 viewer 和资源标记。重复同一账号、建社区和授权请求，确认复用本库记录且无重复有效成员。另用不同 run 对同名已登记社区发起创建，必须报告冲突。观测 [fixture POST](../../local/dev-hub/src/server/local-test-command.ts)、[浏览器登录](../../local/dev-hub/src/server/local-test-browser.ts)、SSR、浏览器 API 和资产请求的实际落点；仅查看 CLI 醒目的环境名不足以判定通过。
 
-**2. 验证实际权限与会话。** 每个 actor 用独立 profile。A 的 editor 通过 Dash 执行 `selectThemePreset`，同时 B 的 limited 尝试同一动作。记录 viewer、社区、Phoenix 业务结果与库内主题预设。交换两边角色和可辨认的预设值再做一次，刷新确认各自读取本库。受限侧必须到达权限判断；若 UI 隐藏按钮，用该受限会话调用同一业务入口核对拒绝原因。单独验证跨环境 service token 与用户 token 的签名或 issuer 拒绝，包括把外环境 token 置于接收方预期的 Cookie 名或头。依次登出两边的 limited，确认另一边仍可读，有权账号原会话继续有效；报告隐去 token 和会话引用。
+**2. 验证实际权限与会话。** 每个 user 用独立 profile。A 的 editor 通过 Dash 执行 `selectThemePreset`，同时 B 的 limited 尝试同一动作。记录 viewer、社区、Phoenix 业务结果与库内主题预设。交换两边角色和可辨认的预设值再做一次，刷新确认各自读取本库。受限侧必须到达权限判断；若 UI 隐藏按钮，用该受限会话调用同一业务入口核对拒绝原因。单独验证跨环境 service token 与用户 token 的签名或 issuer 拒绝，包括把外环境 token 置于接收方预期的 Cookie 名或头。依次登出两边的 limited，确认另一边仍可读，有权账号原会话继续有效；报告隐去 token 和会话引用。
 
-**3. 覆盖已有资源。** 在 seeded `home` 使用另一 run 创建专用测试 owner，再以 `actors grant … --community home --role lord` 显式初始化，普通 Admin 仍用 `--by owner` 和明确权限。记录原有成员及内容。若验收文章权限，用 `articles create` 建立该测试 owner 的 Post，再用返回的 `articleId` 授予 co-author，核对普通成员与作者权限；清理报告列出保留的文章和历史。两环境的 fixture 命令在选错库、实例或缺少授权时均须在业务写入前失败。
+**3. 覆盖已有资源。** 在 seeded `home` 使用另一 run 创建专用测试 owner，再以 `user grant … --community home --role lord` 显式初始化，普通 Admin 仍用 `--by owner` 和明确权限。记录原有成员及内容。若验收文章权限，用 `articles create` 建立该测试 owner 的 Post，再用返回的 `articleId` 授予 co-author，核对普通成员与作者权限；清理报告列出保留的文章和历史。两环境的 fixture 命令在选错库、实例或缺少授权时均须在业务写入前失败。
 
 **4. 预览、清理、读回。** 在 B 使用下列命令；已有 `home` 的另一 run 也各自预览、执行。模拟有外来成员或所有者变更，确认清理报告阻塞；模拟某一步失败，记录已完成和待清理的资源，解决原因后按同一 run 重试。
 
 ```sh
-pnpm devhub actors clean --run parallel-theme
-pnpm devhub actors clean --run parallel-theme --apply
+pnpm devhub user clean --run parallel-theme
+pnpm devhub user clean --run parallel-theme --apply
 ```
 
-逐项核对 B 的会话已撤销，待接受邀请已取消（用 `--pending` 单设一例），测试授权已撤销，只有 run 创建的社区被归档，profiles 已回收；账号、内容和审计历史保留。`home` 及原有成员保持基线。单独验证 `actors close` 只封存 run、撤销会话及回收浏览器，`actors browsers-clean` 仅回收浏览器。清理 B 前后都用 **A 原 editor 窗口**更新主题并查库，全程不重新登录。显式停止和重启本次创建的 B Hub，核对 A 的路由、进程、会话与数据；在一次性双环境中交换停止方向，验证 B 的原会话同样可继续写。
+逐项核对 B 的会话已撤销，待接受邀请已取消（用 `--pending` 单设一例），测试授权已撤销，只有 run 创建的社区被归档，profiles 已回收；账号、内容和审计历史保留。`home` 及原有成员保持基线。单独验证 `cleanup close` 只封存 run、撤销会话及回收浏览器，`user browsers-clean` 仅回收浏览器。清理 B 前后都用 **A 原 editor 窗口**更新主题并查库，全程不重新登录。显式停止和重启本次创建的 B Hub，核对 A 的路由、进程、会话与数据；在一次性双环境中交换停止方向，验证 B 的原会话同样可继续写。
 
-**5. 恢复基线。** 报告按实例、库用途、run、社区 ref 和 actor 列出创建、复用、清理、保留及受阻的资源。A 原 editor 完成最后一次查库后，对 A 本次创建的 run 同样预览并执行清理，再用 A 验收前已有的会话验证原有社区。成功和故意失败各演练一次。只停止本次新启用的服务、释放本次创建的路由和监听；保留复用的 Hub 与他人会话。数据库的保留或显式回收使用前述准入规则。最后核对 A 原有服务集和原窗口。随公共入口更新 AGENTS、本地开发手册与 Dev Hub、fixtures、cleanup 技能，说明旧协议实例的诊断与交接；让 agent 从新 checkout 仅凭公共命令完成上述流程。
+**5. 恢复基线。** 报告按实例、库用途、run、社区 ref 和 user 列出创建、复用、清理、保留及受阻的资源。A 原 editor 完成最后一次查库后，对 A 本次创建的 run 同样预览并执行清理，再用 A 验收前已有的会话验证原有社区。成功和故意失败各演练一次。只停止本次新启用的服务、释放本次创建的路由和监听；保留复用的 Hub 与他人会话。数据库的保留或显式回收使用前述准入规则。最后核对 A 原有服务集和原窗口。随公共入口更新 AGENTS、本地开发手册与 Dev Hub、fixtures、cleanup 技能，说明旧协议实例的诊断与交接；让 agent 从新 checkout 仅凭公共命令完成上述流程。
 
 ### 生产隔离验收（第一阶段通过条件）
 
@@ -294,7 +294,7 @@ Dash Worker 的配置测试验证污染的本地 API 和身份服务地址不会
 
 ### 非目标
 
-- 第三方 OAuth 回调的本地验收；actor 只替代登录交互。
+- 第三方 OAuth 回调的本地验收；user 只替代登录交互。
 - 所有子应用和依赖链同时并发；阶段 1 只承诺所选三个服务及该路径实际依赖。
 - 跨主机、远程或容器内开发；本方案只覆盖同一台机器。
 - 同一 worktree 内多个 agent 的数据隔离；它们共享同一套运行时和数据库。
@@ -323,12 +323,12 @@ Dash Worker 的配置测试验证污染的本地 API 和身份服务地址不会
 
 `make dev` 在这一阶段表示“确保环境并打开或聚焦对应 tab”；`make dev.hub` 保留为前台 Hub 入口，行为与第一阶段一致：已有常驻实例时拒绝启动并提示先 `down`，Ctrl-C 只结束它自己启动的进程。第二次启动需要把 checkout 参数转交给已运行的桌面实例，不能像[现有启动器](../../local/dev-hub/src-tauri/src/main.rs)那样忽略后续参数。
 
-| 操作                                         | 验收标准                                                                                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 在 A 连续执行两次 make dev，再从 B 执行      | 只有一个桌面窗口，A 复用原 tab，B 获得独立 tab；两套 Hub 都可验明归属。                    |
-| 在桌面查看 B，同时从 A 执行 actor 或服务命令 | 命令只作用于 A；切换 tab 不会重启服务或改变 CLI 的目标。                                   |
-| 关闭 tab、退出并重新打开桌面应用             | 关闭视图只影响展示，重新打开可发现仍在运行的环境；显式停止某环境时核对实例，仅停止该环境。 |
-| 目标 checkout 的 Hub 版本不兼容或身份不符    | 在对应 tab 显示路径和诊断，禁用该环境的控制操作，其他 tab 继续工作。                       |
+| 操作                                        | 验收标准                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 在 A 连续执行两次 make dev，再从 B 执行     | 只有一个桌面窗口，A 复用原 tab，B 获得独立 tab；两套 Hub 都可验明归属。                    |
+| 在桌面查看 B，同时从 A 执行 user 或服务命令 | 命令只作用于 A；切换 tab 不会重启服务或改变 CLI 的目标。                                   |
+| 关闭 tab、退出并重新打开桌面应用            | 关闭视图只影响展示，重新打开可发现仍在运行的环境；显式停止某环境时核对实例，仅停止该环境。 |
+| 目标 checkout 的 Hub 版本不兼容或身份不符   | 在对应 tab 显示路径和诊断，禁用该环境的控制操作，其他 tab 继续工作。                       |
 
 第二阶段保留可控的前台 Hub 入口供 CLI、自动化与桌面故障诊断使用。桌面启动与退出均应基于实例身份，替换[现有桌面启动器](../../local/dev-hub/src-tauri/src/main.rs)对固定管理地址的依赖。
 

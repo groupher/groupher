@@ -1,0 +1,3 @@
+query ArticleWorkingCopies($articleId: ID!, $community: String!) {
+  articleWorkingCopies(articleId: $articleId, community: $community) { id articleId scopeType revision }
+}

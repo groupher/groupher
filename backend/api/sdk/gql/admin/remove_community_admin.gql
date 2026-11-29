@@ -1,0 +1,13 @@
+mutation RemoveCommunityAdmin(
+  $communityRef: String!
+  $memberId: ID!
+  $revision: Int!
+  $commandId: ID!
+) {
+  removeCommunityAdmin(
+    communityRef: $communityRef
+    memberId: $memberId
+    revision: $revision
+    commandId: $commandId
+  )
+}

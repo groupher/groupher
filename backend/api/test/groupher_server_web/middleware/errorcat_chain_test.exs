@@ -45,7 +45,7 @@ defmodule GroupherServerWeb.Middleware.ErrorCatChainTest do
       |> query_error_chain()
 
     error =
-      CMS.passport_error_cat_permission_denied("PassportError: your passport not qualified.")
+      CMS.permission_denied_error("PassportError: your passport not qualified.")
 
     assert [%{extensions: %{code: code}}] = result.errors
     assert code == CMS.ErrorCat.code(error)

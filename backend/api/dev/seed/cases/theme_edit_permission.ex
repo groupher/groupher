@@ -1,16 +1,16 @@
 defmodule GroupherServer.Seed.Cases.ThemeEditPermission do
   @moduledoc """
-  Composes actors and real community admin requests for theme authorization.
+  Composes users and real community admin requests for theme authorization.
 
       owner + editor + limited -> community -> invite and accept memberships
   """
-  alias GroupherServer.Seed.{Actor, Admin}
+  alias GroupherServer.Seed.{User, Admin}
 
   @doc "Prepares the case inside the caller's run-locked transaction."
   def run(run, %{"community" => slug}) when is_binary(slug) do
-    with {:ok, owner} <- Actor.Create.run(run, %{"alias" => "owner"}),
-         {:ok, editor} <- Actor.Create.run(run, %{"alias" => "editor"}),
-         {:ok, limited} <- Actor.Create.run(run, %{"alias" => "limited"}),
+    with {:ok, owner} <- User.Create.run(run, %{"alias" => "owner"}),
+         {:ok, editor} <- User.Create.run(run, %{"alias" => "editor"}),
+         {:ok, limited} <- User.Create.run(run, %{"alias" => "limited"}),
          {:ok, community} <-
            GroupherServer.Seed.Community.Create.run(run, %{"owner" => "owner", "slug" => slug}),
          {:ok, editor_invite} <- invite(run, slug, "editor", %{"dashboard.theme.update" => true}),

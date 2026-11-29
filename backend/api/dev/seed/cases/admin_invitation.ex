@@ -4,13 +4,13 @@ defmodule GroupherServer.Seed.Cases.AdminInvitation do
 
       owner + invitee -> community -> invitation -> optional acceptance
   """
-  alias GroupherServer.Seed.{Actor, Admin, Community}
+  alias GroupherServer.Seed.{User, Admin, Community}
 
   @doc "Prepares a case in the caller's run-locked transaction."
   def run(run, %{"community" => slug}, state)
       when is_binary(slug) and state in [:pending, :accepted] do
-    with {:ok, owner} <- Actor.Create.run(run, %{"alias" => "owner"}),
-         {:ok, invitee} <- Actor.Create.run(run, %{"alias" => "invitee"}),
+    with {:ok, owner} <- User.Create.run(run, %{"alias" => "owner"}),
+         {:ok, invitee} <- User.Create.run(run, %{"alias" => "invitee"}),
          {:ok, community} <- Community.Create.run(run, %{"owner" => "owner", "slug" => slug}),
          {:ok, invitation} <-
            Admin.Invite.run(run, %{

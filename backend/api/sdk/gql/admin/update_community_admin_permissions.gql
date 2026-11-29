@@ -1,0 +1,15 @@
+mutation UpdateCommunityAdminPermissions(
+  $communityRef: String!
+  $memberId: ID!
+  $revision: Int!
+  $permissions: Json!
+  $commandId: ID!
+) {
+  updateCommunityAdminPermissions(
+    communityRef: $communityRef
+    memberId: $memberId
+    revision: $revision
+    permissions: $permissions
+    commandId: $commandId
+  ) { memberId revision isLord permissions user { login } }
+}

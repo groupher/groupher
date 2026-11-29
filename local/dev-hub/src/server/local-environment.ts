@@ -59,7 +59,7 @@ export const MANAGED_ENV_KEYS = new Set([
   'GROUPHER_MANAGED_MIGRATION_PORT',
   'LANDING_SITE',
   'METRIC_IP_SALT',
-  'LOCAL_TEST_ACTORS_SECRET',
+  'LOCAL_TEST_USERS_SECRET',
   'MOCK_GRAPHQL_PORT',
   'NEXT_PUBLIC_ASSETS_HUB_ENDPOINT',
   'NEXT_PUBLIC_ASSETS_HUB_READ_ENDPOINT',
@@ -318,16 +318,16 @@ export const resolveLocalEnvironment = (
   }
 
   if (serviceId === 'auth' || serviceId === 'phoenix') {
-    env.LOCAL_TEST_ACTORS_SECRET = localTestActorsSecret(state)
+    env.LOCAL_TEST_USERS_SECRET = localTestUsersSecret(state)
   }
 
   return { env }
 }
 
 /** Purpose-separated key, shared only by the local CLI, development Auth and Phoenix. */
-export const localTestActorsSecret = (state: TLocalEnvironmentState): string =>
+export const localTestUsersSecret = (state: TLocalEnvironmentState): string =>
   createHmac('sha256', state.secrets['auth:session-secret'])
-    .update('dev-hub:local-test-actors:v1')
+    .update('dev-hub:local-test-users:v1')
     .digest('base64url')
 
 export const createSpawnEnvironment = (

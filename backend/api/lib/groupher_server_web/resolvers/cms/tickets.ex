@@ -13,14 +13,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves the public three-column Ticket Kanban."
   def grouped_public(_root, %{community: %Community{} = community} = args, _info) do
-    CMS.tickets_grouped_public(community, Map.get(args, :pagi))
+    CMS.list_grouped_public_tickets(community, Map.get(args, :pagi))
   end
 
   @doc "Resolves the internal three-column Ticket Kanban."
   def grouped_internal(_root, %{community: %Community{} = community} = args, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.tickets_grouped_internal(
+    CMS.list_grouped_internal_tickets(
       community,
       actor,
       Map.get(args, :pagi),
@@ -30,14 +30,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves a public User Ticket page."
   def page_public(_root, %{community: %Community{} = community} = args, _info) do
-    CMS.tickets_page_public(community, Map.get(args, :filter) || %{}, Map.get(args, :pagi))
+    CMS.page_public_tickets(community, Map.get(args, :filter) || %{}, Map.get(args, :pagi))
   end
 
   @doc "Resolves one internal User Ticket page."
   def page_internal(_root, %{community: %Community{} = community} = args, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.tickets_page_internal(
+    CMS.page_internal_tickets(
       community,
       actor,
       Map.get(args, :filter) || %{},
@@ -47,14 +47,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves a public User Ticket by Community number."
   def get_public(_root, %{community: %Community{} = community, inner_id: inner_id}, _info) do
-    CMS.tickets_get_public(community, inner_id)
+    CMS.get_public_ticket(community, inner_id)
   end
 
   @doc "Resolves an internal Ticket by stable Article id."
   def get_internal(_root, %{community: %Community{} = community, id: id}, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.tickets_get_internal(community, to_string(id), actor)
+    CMS.get_internal_ticket(community, to_string(id), actor)
   end
 
   @doc "Resolves one paginated internal Ticket Activity stream."
@@ -63,14 +63,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def activity(%{article: %{id: ticket_id}, community: %Community{} = community}, args, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.tickets_activity_internal(community, ticket_id, actor, Map.get(args, :pagi))
+    CMS.page_internal_ticket_activity(community, ticket_id, actor, Map.get(args, :pagi))
   end
 
   @doc "Resolves an internal title-prefix search."
   def search_internal(_root, %{community: %Community{} = community} = args, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.tickets_search_internal(
+    CMS.search_internal_tickets(
       community,
       args.query,
       actor,
@@ -81,7 +81,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves batched public progress records for Post Community numbers."
   def post_progress(_root, %{community: %Community{} = community, post_inner_ids: ids}, _info) do
-    with {:ok, progress} <- CMS.tickets_post_progress(community, ids) do
+    with {:ok, progress} <- CMS.get_post_ticket_progress(community, ids) do
       {:ok,
        Enum.map(progress, fn {post_inner_id, values} ->
          Map.put(values, :post_inner_id, post_inner_id)
@@ -95,12 +95,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
         %{community: %Community{} = community, post_id: post_id},
         %{context: %{cur_user: %User{} = actor}}
       ) do
-    CMS.tickets_linked_to_post_internal(community, to_string(post_id), actor)
+    CMS.list_internal_tickets_linked_to_post(community, to_string(post_id), actor)
   end
 
   @doc "Creates a User Ticket from one public Post."
   def create_from_post(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_create_from_post(
+    CMS.create_ticket_from_post(
       args.community,
       to_string(args.post_id),
       Map.take(args, [:title, :digest]),
@@ -111,7 +111,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Creates a private Worker under a User Ticket."
   def create_worker(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_create_worker(
+    CMS.create_ticket_worker(
       args.community,
       to_string(args.parent_id),
       Map.take(args, [:title, :digest]),
@@ -123,7 +123,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Creates a Case Ticket with an internal content snapshot."
   def create_case(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_create_case(
+    CMS.create_ticket_case(
       args.community,
       Map.take(args, [:title, :digest, :body, :member_ticket_id]),
       actor,
@@ -133,7 +133,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Applies a versioned work-state transition."
   def transition(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_transition(
+    CMS.transition_ticket(
       args.community,
       to_string(args.id),
       args.status,
@@ -145,7 +145,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Moves a Ticket within or between work columns."
   def move(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_move(
+    CMS.move_ticket(
       args.community,
       to_string(args.id),
       Map.get(args, :status),
@@ -158,7 +158,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Updates Ticket priority and planned dates."
   def update(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_update(
+    CMS.update_ticket(
       args.community,
       to_string(args.id),
       Map.take(args, [:priority, :planned_start_at, :planned_end_at]),
@@ -170,7 +170,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Ensures the shared Ticket Draft workspace."
   def ensure_draft(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_ensure_draft(
+    CMS.ensure_ticket_draft(
       args.community,
       to_string(args.id),
       args.expected_lifecycle_version,
@@ -188,7 +188,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
         do: Map.put(content, :body_bag, args.content.body),
         else: content
 
-    CMS.tickets_save_draft(
+    CMS.save_ticket_draft(
       args.community,
       to_string(args.id),
       content,
@@ -201,7 +201,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Publishes a reviewed Ticket Draft."
   def publish(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_publish(
+    CMS.publish_ticket(
       args.community,
       to_string(args.id),
       args.reason,
@@ -216,7 +216,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Moves a Ticket into Article Draft state."
   def move_to_draft(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_move_to_draft(
+    CMS.move_ticket_to_draft(
       args.community,
       to_string(args.id),
       args.reason,
@@ -228,7 +228,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Appends an internal or public progress update."
   def add_update(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_add_update(
+    CMS.add_ticket_update(
       args.community,
       to_string(args.id),
       args.body,
@@ -243,7 +243,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Links one supported typed source to a User Ticket."
   def link_source(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_link_source(
+    CMS.link_ticket_source(
       args.community,
       to_string(args.ticket_id),
       args.type,
@@ -256,7 +256,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Unlinks one TicketSource relation."
   def unlink_source(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_unlink_source(
+    CMS.unlink_ticket_source(
       args.community,
       to_string(args.ticket_id),
       to_string(args.source_id),
@@ -268,7 +268,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Adds a User Ticket to a Case."
   def add_case_member(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_add_case_member(
+    CMS.add_ticket_case_member(
       args.community,
       to_string(args.case_id),
       to_string(args.ticket_id),
@@ -280,7 +280,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Removes a User Ticket from a Case."
   def remove_case_member(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_remove_case_member(
+    CMS.remove_ticket_case_member(
       args.community,
       to_string(args.case_id),
       to_string(args.ticket_id),
@@ -292,7 +292,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "References a Case member-owned Worker as a shared fix."
   def add_case_worker(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_add_case_worker(
+    CMS.add_ticket_case_worker(
       args.community,
       to_string(args.case_id),
       to_string(args.worker_id),
@@ -304,7 +304,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Replaces assigned Community Admins on a Ticket."
   def set_assignees(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_set_assignees(
+    CMS.set_ticket_assignees(
       args.community,
       to_string(args.ticket_id),
       args.assignee_logins,
@@ -316,7 +316,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Replaces internal Ticket tags."
   def set_tags(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_set_tags(
+    CMS.set_ticket_tags(
       args.community,
       to_string(args.ticket_id),
       args.tag_ids,
@@ -328,7 +328,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Replaces normalized Ticket facets."
   def set_facets(_root, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.tickets_set_facets(
+    CMS.set_ticket_facets(
       args.community,
       to_string(args.ticket_id),
       args.facets,

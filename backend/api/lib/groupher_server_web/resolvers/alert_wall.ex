@@ -30,7 +30,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   def alert_items(_parent, %{scope: %{type: :community, community: slug}} = args, %{
         context: %{cur_user: actor}
       }) do
-    with {:ok, community} <- FrontDesk.community(slug, mode: :internal) do
+    with {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal) do
       AlertWall.list_items(
         %{type: :community, community: community},
         Map.get(args, :filter),
@@ -41,7 +41,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   end
 
   def alert_items(_parent, _args, _resolution) do
-    {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+    {:error, GroupherServer.CMS.permission_denied_error()}
   end
 
   @doc """
@@ -49,7 +49,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   """
   def alert_item(_parent, %{id: id}, %{context: %{cur_user: actor}}) do
     with {:ok, item_id} <- parse_id(id) do
-      AlertWall.item(item_id, actor)
+      AlertWall.get_item(item_id, actor)
     end
   end
 
@@ -63,7 +63,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   """
   def item_reports(_parent, %{id: id} = args, %{context: %{cur_user: actor}}) do
     with {:ok, item_id} <- parse_id(id) do
-      AlertWall.item_reports(item_id, actor, Map.get(args, :pagi))
+      AlertWall.page_item_reports(item_id, actor, Map.get(args, :pagi))
     end
   end
 
@@ -75,11 +75,11 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   Returns the current actor's own reports, using the requested filter and pagination.
   """
   def my_reports(_parent, args, %{context: %{cur_user: actor}}) do
-    AlertWall.my_reports(actor, Map.get(args, :filter), Map.get(args, :pagi))
+    AlertWall.page_own_reports(actor, Map.get(args, :filter), Map.get(args, :pagi))
   end
 
   def my_reports(_parent, _args, _resolution) do
-    {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+    {:error, GroupherServer.CMS.permission_denied_error()}
   end
 
   @doc """
@@ -101,7 +101,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   end
 
   def submit_report(_parent, _args, _resolution) do
-    {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+    {:error, GroupherServer.CMS.permission_denied_error()}
   end
 
   @doc """
@@ -117,7 +117,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   end
 
   def withdraw_report(_parent, _args, _resolution) do
-    {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+    {:error, GroupherServer.CMS.permission_denied_error()}
   end
 
   @doc """
@@ -125,7 +125,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   integer ID.
   """
   def report_count(%{id: id}, _args, _resolution) when is_integer(id) do
-    {:ok, AlertWall.active_report_count(id)}
+    {:ok, AlertWall.count_active_item_reports(id)}
   end
 
   def report_count(_item, _args, _resolution), do: {:ok, 0}
@@ -135,7 +135,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   ID is unavailable.
   """
   def total_report_count(%{id: id}, _args, _resolution) when is_integer(id) do
-    {:ok, AlertWall.total_report_count(id)}
+    {:ok, AlertWall.count_item_reports(id)}
   end
 
   def total_report_count(_item, _args, _resolution), do: {:ok, 0}
@@ -144,7 +144,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   Returns the report author's login, or null when the account lookup fails.
   """
   def reporter_login(%UserReport{reporter_id: id}, _args, _resolution) do
-    case FrontDesk.user(id, mode: :internal) do
+    case FrontDesk.resolve_user(id, mode: :internal) do
       {:ok, %User{} = user} -> {:ok, user.login}
       {:error, _reason} -> {:ok, nil}
     end
@@ -156,7 +156,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   """
   def public_target_id(%{target_type: :user, target_id: id}, _args, _resolution) do
     with {user_id, ""} <- Integer.parse(id),
-         {:ok, %User{} = user} <- FrontDesk.user(user_id, mode: :internal) do
+         {:ok, %User{} = user} <- FrontDesk.resolve_user(user_id, mode: :internal) do
       {:ok, user.login}
     else
       _ -> {:ok, nil}
@@ -170,7 +170,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   unavailable.
   """
   def reported_count(%{id: user_id}, _args, _resolution) when is_integer(user_id) do
-    {:ok, AlertWall.reported_count(user_id)}
+    {:ok, AlertWall.count_active_reports_by_user(user_id)}
   end
 
   def reported_count(_account, _args, _resolution), do: {:ok, 0}
@@ -197,7 +197,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   end
 
   def resolve_alert_item(_parent, _args, _resolution) do
-    {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+    {:error, GroupherServer.CMS.permission_denied_error()}
   end
 
   defp parse_id(id) when is_integer(id) and id > 0, do: {:ok, id}
@@ -213,9 +213,9 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :article, article: path} = input, actor)
        when is_map(path) do
-    with {:ok, projection} <- FrontDesk.article(path, actor),
+    with {:ok, projection} <- FrontDesk.resolve_article(path, actor),
          article_id when is_binary(article_id) <- Map.get(projection, :id),
-         {:ok, %Community{} = community} <- FrontDesk.community(path.community, actor, []) do
+         {:ok, %Community{} = community} <- FrontDesk.resolve_community(path.community, actor, []) do
       {:ok,
        %{
          owner: :cms,
@@ -231,9 +231,9 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :comment, comment: path} = input, actor)
        when is_map(path) do
-    with {:ok, %Comment{} = comment} <- FrontDesk.comment(path, actor),
+    with {:ok, %Comment{} = comment} <- FrontDesk.resolve_comment(path, actor),
          {:ok, %Community{} = reported_in} <-
-           FrontDesk.community(path.article.community, actor, []) do
+           FrontDesk.resolve_community(path.article.community, actor, []) do
       {:ok,
        %{
          owner: :cms,
@@ -250,7 +250,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :user, user_login: login}, actor)
        when is_binary(login) and login != "" do
-    with {:ok, %User{} = user} <- FrontDesk.user(login, mode: :public, view: :default),
+    with {:ok, %User{} = user} <- FrontDesk.resolve_user(login, mode: :public, view: :default),
          false <- user.id == actor.id do
       {:ok,
        %{

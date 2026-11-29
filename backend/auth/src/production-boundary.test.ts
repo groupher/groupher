@@ -21,7 +21,7 @@ describe('production Auth module boundary', () => {
       })
       expect(
         Object.keys(result.metafile!.inputs).filter((file) =>
-          /dev-server|development-session|local-test-actors/.test(file),
+          /dev-server|development-session|local-test-users/.test(file),
         ),
       ).toEqual([])
     },

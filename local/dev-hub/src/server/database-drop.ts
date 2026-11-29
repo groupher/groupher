@@ -71,7 +71,7 @@ export async function dropManagedDatabase(
       exists === 't'
         ? JSON.parse(
             await database(
-              `SELECT coalesce(json_agg(json_build_object('run', raw->>'run', 'alias', raw->>'alias', 'status', raw->>'status', 'cleanupStatus', raw->>'cleanup_status', 'report', raw->'cleanup_report')), '[]'::json)::text FROM account.oauth_providers WHERE provider = 'local-test-actor-v1'`,
+              `SELECT coalesce(json_agg(json_build_object('run', raw->>'run', 'alias', raw->>'alias', 'status', raw->>'status', 'cleanupStatus', raw->>'cleanup_status', 'report', raw->'cleanup_report')), '[]'::json)::text FROM account.oauth_providers WHERE provider = 'local-test-user-v1'`,
             ),
           )
         : []

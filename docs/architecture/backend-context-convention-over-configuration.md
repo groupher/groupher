@@ -102,8 +102,8 @@ runtime / Context A
 Context 根 API 用清晰的动作和资源名称避免冲突。业务动作优先使用动词开头、完整资源名和符合实际基数的单复数；保留请求、成员、资源范围等影响语义的限定词。迁移前检查整个 Context 的现有导出与所有调用方，逐批直接切换。尚未迁移的能力前缀名称按既有调用保留，不能据此引入新别名：
 
 ```elixir
-CMS.articles_page(:post, filter)
-Accounts.profiles_user(user)
+CMS.page_articles(:post, filter, pagi)
+Accounts.get_user(user)
 PublicCache.cloudflare_purge(tags)
 CMS.create_community(attrs, user, command_id)
 CMS.remove_community_admin(community_ref, member_id, revision, actor, command_id)
@@ -241,7 +241,7 @@ groupher_server/new_context/（未登记）
 ```elixir
 CMS.Articles.page(:post, filter) # -> context_boundary
 def user(id), do: Repo.get(User, id) # Facade -> facade_infrastructure_access
-CMS.articles_page(:post, filter) # CMS internal -> reverse_context_facade_call
+CMS.page_articles(:post, filter, pagi) # CMS internal -> reverse_context_facade_call
 def revalidate, do: Accounts.FrontDesk.Revalidate # -> facade_internal_module_escape
 CMS.Outbox.send(attrs) # Command 中 -> outbox_write_outside_effects
 CMS.Outbox.execute(id, callback) # Effects 中 -> outbox_delivery_outside_workflow

@@ -67,14 +67,19 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Relationships do
   def add_to_collect(_root, %{article: article, folder_id: folder_id} = args, %{
         context: %{cur_user: cur_user}
       }) do
-    Accounts.collect_folders_add_result(article, folder_id, cur_user, Map.get(args, :command_id))
+    Accounts.add_article_to_collect_folder(
+      article,
+      folder_id,
+      cur_user,
+      Map.get(args, :command_id)
+    )
   end
 
   @doc "Removes the resolved article from a folder for the viewer and returns the command result."
   def remove_from_collect(_root, %{article: article, folder_id: folder_id} = args, %{
         context: %{cur_user: cur_user}
       }) do
-    Accounts.collect_folders_remove_result(
+    Accounts.remove_article_from_collect_folder(
       article,
       folder_id,
       cur_user,
@@ -85,7 +90,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Relationships do
   @doc "Lists a user's folders; only the owner sees private folders."
   def paged_collect_folders(_root, %{user: user} = args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Accounts.collect_folders_paged(
+      Accounts.page_collect_folders(
         user,
         Map.get(args, :filter) || %{},
         pagi,
@@ -97,7 +102,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Relationships do
   @doc "Lists articles in one folder, passing the viewer to Accounts for visibility checks."
   def paged_collected_articles(_root, %{folder_id: folder_id} = args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Accounts.collect_folders_paged_articles(
+      Accounts.page_collect_folder_articles(
         folder_id,
         Map.get(args, :filter) || %{},
         pagi,

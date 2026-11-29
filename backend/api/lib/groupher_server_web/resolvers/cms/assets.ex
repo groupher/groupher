@@ -31,17 +31,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.Assets do
 
   @doc "Returns storage usage for the community's assets."
   def community_asset_usage(_root, %{community: %Community{} = community}, _info) do
-    CMS.assets_usage(community)
+    CMS.get_community_asset_usage(community)
   end
 
   @doc "Returns filtered asset counts and community-wide storage statistics."
   def community_asset_stats(_root, %{community: %Community{} = community} = args, _info) do
-    CMS.assets_stats(community, Map.get(args, :filter))
+    CMS.get_community_asset_stats(community, Map.get(args, :filter))
   end
 
   @doc "Looks up asset origin by public reference; a missing asset resolves to nil, other errors propagate."
   def community_asset_origin_info(_root, %{public_ref: public_ref}, _info) do
-    case CMS.assets_origin_info(public_ref) do
+    case CMS.get_asset_origin_info(public_ref) do
       {:ok, asset} -> {:ok, asset}
       {:error, AssetErrorCat.error_pattern(reason: :not_exist)} -> {:ok, nil}
       {:error, reason} -> {:error, reason}

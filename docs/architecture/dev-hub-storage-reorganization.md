@@ -26,9 +26,9 @@ $TMPDIR/groupher-dev-hub/<工作树标识>/
 
 ## 清理规则
 
-当前 `actors close --run <run>` 撤销会话、关闭浏览器并删除 profile；`actors clean --run <run> --apply` 会清理 profile，同时执行账号授权和社区清理。
+当前 `cleanup close --run <run>` 撤销会话、关闭浏览器并删除 profile；`cleanup run --run <run> --apply` 会清理 profile，同时执行账号授权和社区清理。
 
-- `pnpm devhub actors browsers-clean --run <run>` 关闭并删除指定 run 的浏览器目录，不修改账号、授权或社区。自动测试在成功及失败收尾时直接调用同一清理函数。
+- `pnpm devhub user browsers-clean --run <run>` 关闭并删除指定 run 的浏览器目录，不修改账号、授权或社区。自动测试在成功及失败收尾时直接调用同一清理函数。
 - smoke 测试登记 ephemeral 标记。Hub 启动时仅补清带标记、登记进程已退出且所有 worker 已退出的 run。手工联调 run 保留到明确清理。
 - 指标保留今天及前 6 个本地日历日。清理在 Hub 初始化和跨日后的下一次指标写入时触发，Hub 长时间空转时清理会延后。
 - worker 的临时环境文件按运行实例隔离，进程退出后清理。Hub 启动时仅清理有完整记录且所属 Hub 和 worker 进程组均已退出的遗留实例。记录不完整或进程仍存活时保留。

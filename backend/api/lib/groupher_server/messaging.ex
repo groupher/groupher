@@ -110,27 +110,27 @@ defmodule GroupherServer.Messaging do
 
   ## Examples
 
-      Messaging.mark_read(:mention, message_ids, user)
+      Messaging.mark_messages_read(:mention, message_ids, user)
   """
-  def mark_read(type, ids, user), do: Inbox.mark_read(type, ids, user)
+  def mark_messages_read(type, ids, user), do: Inbox.mark_read(type, ids, user)
 
   @doc """
   Marks every inbox row of a message type as read for the current user.
 
   ## Examples
 
-      Messaging.mark_read_all(:notification, user)
+      Messaging.mark_all_messages_read(:notification, user)
   """
-  def mark_read_all(type, user), do: Inbox.mark_read_all(type, user)
+  def mark_all_messages_read(type, user), do: Inbox.mark_read_all(type, user)
 
   @doc """
   Returns a paged inbox using the requested message-type adapter.
 
   ## Examples
 
-      Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
+      Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
   """
-  def paged_messages(type, user, filter, pagi), do: Inbox.paged_messages(type, user, filter, pagi)
+  def page_messages(type, user, filter, pagi), do: Inbox.paged_messages(type, user, filter, pagi)
 
   @doc """
   Dispatches a messaging event through the bounded notification side-effect adapter.

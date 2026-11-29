@@ -147,10 +147,7 @@ def main():
         with timed("Run mix test (includes compilation and migrations)"):
             result = subprocess.run(
                 ["mix", "test", "test/groupher_server/managed_publish_config_test.exs",
-                 "test/groupher_server/local_seed_concurrency_test.exs",
-                 "test/groupher_server/local_test_articles_test.exs",
-                 "test/groupher_server/local_test_actors_grants_test.exs",
-                 "test/groupher_server/local_test_actors_guard_test.exs"],
+                 "dev/seed/__test__", "dev/seed/cases/__test__"],
                 cwd=copied,
                 env=environment,
                 text=True,

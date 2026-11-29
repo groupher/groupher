@@ -76,13 +76,13 @@ local_profile = Keyword.fetch!(bindings, :profile)
 File.write!(Path.join(output, "dataset-profile.json"), Jason.encode!(local_profile, pretty: true))
 community = dataset.community
 focus = dataset.focus
-first = fn -> CMS.mentions_graph_page(community, focus, nil, 20) end
+first = fn -> CMS.page_mention_graph(community, focus, nil, 20) end
 {:ok, first_page} = first.()
 unless first_page.has_next_page, do: raise("Hub fixture has no second page")
 cursor = first_page.end_cursor
 root = %{type: focus.type, locator: focus}
 comment_root = %{type: :comment, locator: dataset.comment}
-{:ok, outgoing} = CMS.mentions(community, root, %Params.Cursor{first: 20})
+{:ok, outgoing} = CMS.page_outgoing_mentions(community, root, %Params.Cursor{first: 20})
 
 http_query = """
 query PerfGraph($community: String!, $focus: MentionsGraphLocatorInput!, $after: String) {
@@ -115,35 +115,35 @@ cases = [
   {"http_graph_first", fn -> http.(nil) end, p95["graph_first"]},
   {"http_graph_cursor", fn -> http.(cursor) end, p95["graph_first"]},
   {"graph_hub_first", first, p95["graph_first"]},
-  {"graph_hub_cursor", fn -> CMS.mentions_graph_page(community, focus, cursor, 20) end,
+  {"graph_hub_cursor", fn -> CMS.page_mention_graph(community, focus, cursor, 20) end,
    p95["graph_first"]},
-  {"outgoing_cursor", fn -> CMS.mentions(community, root, %Params.Cursor{first: 20}) end,
+  {"outgoing_cursor", fn -> CMS.page_outgoing_mentions(community, root, %Params.Cursor{first: 20}) end,
    p95["one_hop"]},
   {"outgoing_cursor_second",
    fn ->
-     CMS.mentions(community, root, %Params.Cursor{
+     CMS.page_outgoing_mentions(community, root, %Params.Cursor{
        first: 20,
        after: outgoing.page_info.end_cursor
      })
    end, p95["one_hop"]},
-  {"incoming_cursor", fn -> CMS.mentioned_by(community, root, %Params.Cursor{first: 20}) end,
+  {"incoming_cursor", fn -> CMS.page_incoming_mentions(community, root, %Params.Cursor{first: 20}) end,
    p95["one_hop"]},
   {"outgoing_offset_count",
    fn ->
-     CMS.mentions(community, root, %Params.Offset{page: 1, size: 20})
+     CMS.page_outgoing_mentions(community, root, %Params.Offset{page: 1, size: 20})
    end, p95["one_hop"]},
   {"outgoing_deep_offset_count",
    fn ->
-     CMS.mentions(community, root, %Params.Offset{page: 10, size: 20})
+     CMS.page_outgoing_mentions(community, root, %Params.Offset{page: 10, size: 20})
    end, p95["one_hop"]},
   {"comment_outgoing",
    fn ->
-     CMS.mentions(community, comment_root, %Params.Cursor{first: 20})
+     CMS.page_outgoing_mentions(community, comment_root, %Params.Cursor{first: 20})
    end, p95["one_hop"]},
   {"doc_comment_seeds",
-   fn -> CMS.mentions_graph_article_comments(community, dataset.doc, nil, 20) end,
+   fn -> CMS.page_mention_graph_article_comments(community, dataset.doc, nil, 20) end,
    p95["comment_seeds"]},
-  {"revision", fn -> CMS.mentions_graph_revision(community, focus) end, p95["revision"]}
+  {"revision", fn -> CMS.get_mention_graph_revision(community, focus) end, p95["revision"]}
 ]
 
 load_only = System.get_env("CMS_MENTIONS_PERF_LOAD_ONLY") == "1"

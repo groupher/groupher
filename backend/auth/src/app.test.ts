@@ -117,7 +117,7 @@ describe('Auth Hono application', () => {
   })
 
   it('keeps local login routes unregistered unless the Node server injects local handlers', async () => {
-    vi.stubEnv('LOCAL_TEST_ACTORS_SECRET', 'stale-flag-must-not-register-a-route')
+    vi.stubEnv('LOCAL_TEST_USERS_SECRET', 'stale-flag-must-not-register-a-route')
     const headers = {
       origin: 'https://dash.groupher.localhost',
       [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,

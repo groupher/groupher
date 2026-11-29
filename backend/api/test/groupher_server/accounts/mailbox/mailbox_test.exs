@@ -139,7 +139,7 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
       persisted_user = Repo.get!(User, user.id)
       assert persisted_user.mailbox.unread_total_count == 7
 
-      {:ok, cached_user} = FrontDesk.user(user.login)
+      {:ok, cached_user} = FrontDesk.resolve_user(user.login)
       assert cached_user.mailbox.unread_total_count == 99
     end
 
@@ -151,7 +151,7 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
 
       assert {:ok, :pass} = Accounts.Mailbox.update_status_many([user.id])
 
-      {:ok, refreshed_user} = FrontDesk.user(user.login)
+      {:ok, refreshed_user} = FrontDesk.resolve_user(user.login)
       assert refreshed_user.mailbox.unread_mentions_count == 1
       assert refreshed_user.mailbox.unread_total_count == 1
     end

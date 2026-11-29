@@ -28,8 +28,8 @@ defmodule GroupherServer.Seed.Target do
 
     if environment == :dev and local_markers? and variables["CI"] != "true" and
          variables["DEV_HUB_MANAGED_ENVIRONMENT"] == "true" and
-         is_binary(variables["LOCAL_TEST_ACTORS_SECRET"]) and
-         byte_size(variables["LOCAL_TEST_ACTORS_SECRET"]) >= 32 and
+         is_binary(variables["LOCAL_TEST_USERS_SECRET"]) and
+         byte_size(variables["LOCAL_TEST_USERS_SECRET"]) >= 32 and
          config[:hostname] in @local_hosts and config[:database] == expected_database and
          target_matches? and
          config[:port] in [nil, 5432] and is_nil(config[:url]) do

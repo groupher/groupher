@@ -4,12 +4,12 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { inspectManagedDatabase } from './database-inspect.ts'
 import {
   assertManagedDatabaseEnvironment,
   validateDatabaseTarget,
   type TDatabaseTarget,
 } from './database-ownership.ts'
-import { inspectManagedDatabase } from './database-inspect.ts'
 import { registryRoot } from './storage-paths.ts'
 
 const ROLE = /^groupher_inspect_[a-f0-9]{24}$/

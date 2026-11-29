@@ -22,7 +22,7 @@ Keep a short record with the work being reviewed. Fill in only the environments 
 Candidate: commit SHA, or base SHA plus the exact uncommitted changes
 Environment: checkout, Hub ownership, database target, product URL
 Prerequisites: relevant service dependencies and migration state
-Fixtures: run, actor aliases, roles and resource references (no credentials)
+Fixtures: run, user aliases, roles and resource references (no credentials)
 Action and result: entry point, expected outcome and observed outcome
 Isolation: operations and observations in each environment, when applicable
 Cleanup: preview, applied result, retained resources and removed test environment

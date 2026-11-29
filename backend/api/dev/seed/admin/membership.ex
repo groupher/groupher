@@ -2,28 +2,19 @@ defmodule GroupherServer.Seed.Admin.Membership do
   @moduledoc """
   Runs revisioned Community Admin changes with a stable fixture operation key.
 
-      run actor + operation key -> CMS Context -> stored command identity
+      run user + operation key -> CMS Context -> stored command identity
   """
   alias GroupherServer.{CMS, Repo}
 
   def run(action, run, %{"by" => by, "member" => name, "community" => slug, "key" => key} = input)
       when action in [:set_permissions, :remove] and is_binary(key) and byte_size(key) > 0 and
              byte_size(key) <= 40 do
-    with {:ok, actor, binding} <- GroupherServer.Seed.Run.actor(run, by),
-         {:ok, subject, _} <- GroupherServer.Seed.Run.actor(run, name),
+    with {:ok, user, binding} <- GroupherServer.Seed.Run.user(run, by),
+         {:ok, subject, _} <- GroupherServer.Seed.Run.user(run, name),
          {:ok, community} <-
-           CMS.fetch_community(slug, actor, inc_views: false, policy_mode: :admin),
-         {:ok, permissions} <- permissions(action, input),
-         identity <- %{
-           "action" => Atom.to_string(action),
-           "actor_id" => actor.id,
-           "subject_id" => subject.id,
-           "community_ref" => community.ref,
-           "permissions" => permissions,
-           "requested_revision" => input["revision"]
-         },
-         {:ok, entry} <- operation(run, key, identity, subject),
-         {:ok, result} <- execute(action, entry, actor),
+           CMS.fetch_community(slug, user, inc_views: false, policy_mode: :admin),
+         {:ok, entry} <- prepare(action, run, input, user, subject, community),
+         {:ok, result} <- execute(action, entry, user),
          {:ok, _} <- store(binding, key, entry) do
       {:ok, present(action, entry, result)}
     else
@@ -32,6 +23,20 @@ defmodule GroupherServer.Seed.Admin.Membership do
   end
 
   def run(_, _, _), do: {:error, :invalid_local_test_membership}
+
+  @doc "Resolve the member, revision and command ID for a run-scoped membership operation."
+  def prepare(action, run, input, user, subject, community) do
+    with {:ok, permissions} <- permissions(action, input),
+         identity = %{
+           "action" => Atom.to_string(action),
+           "user_id" => user.id,
+           "subject_id" => subject.id,
+           "community_ref" => community.ref,
+           "permissions" => permissions,
+           "requested_revision" => input["revision"]
+         },
+         do: operation(run, input["key"], identity, subject)
+  end
 
   defp permissions(:remove, _), do: {:ok, nil}
 
@@ -85,24 +90,24 @@ defmodule GroupherServer.Seed.Admin.Membership do
 
   defp present(:remove, _entry, result), do: result
 
-  defp execute(:set_permissions, entry, actor),
+  defp execute(:set_permissions, entry, user),
     do:
       CMS.update_community_admin_permissions(
         entry["community_ref"],
         entry["member_id"],
         entry["revision"],
         entry["permissions"],
-        actor,
+        user,
         entry["command_id"]
       )
 
-  defp execute(:remove, entry, actor),
+  defp execute(:remove, entry, user),
     do:
       CMS.remove_community_admin(
         entry["community_ref"],
         entry["member_id"],
         entry["revision"],
-        actor,
+        user,
         entry["command_id"]
       )
 

@@ -23,12 +23,15 @@ defmodule GroupherServer.FrontDesk do
   alias GroupherServer.Accounts
 
   @doc "Loads a Community by id or public slug."
-  def community(id) when is_integer(id), do: GroupherServer.CMS.front_desk_community(id)
-  def community(slug) when is_binary(slug), do: GroupherServer.CMS.front_desk_community(slug)
+  def resolve_community(id) when is_integer(id), do: GroupherServer.CMS.resolve_community_ref(id)
+
+  def resolve_community(slug) when is_binary(slug) do
+    GroupherServer.CMS.resolve_community_ref(slug)
+  end
 
   @doc "Loads a Community with an explicit mode and optional named view."
-  def community(ref, opts) when is_list(opts) do
-    GroupherServer.CMS.front_desk_community(ref, opts)
+  def resolve_community(ref, opts) when is_list(opts) do
+    GroupherServer.CMS.resolve_community_ref(ref, opts)
   end
 
   @doc """
@@ -36,23 +39,25 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.community(community_slug, actor, mode: :admin)
+      FrontDesk.resolve_community(community_slug, actor, mode: :admin)
   """
-  @spec community(term(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def community(ref, actor, opts), do: GroupherServer.CMS.front_desk_community(ref, actor, opts)
+  @spec resolve_community(term(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def resolve_community(ref, actor, opts) do
+    GroupherServer.CMS.resolve_community_ref(ref, actor, opts)
+  end
 
   @doc "Loads a User through the shared User cache by id or public login."
-  def user(login) when is_binary(login), do: Accounts.front_desk_user(login)
-  def user(id) when is_integer(id), do: Accounts.front_desk_user(id)
+  def resolve_user(login) when is_binary(login), do: Accounts.front_desk_user(login)
+  def resolve_user(id) when is_integer(id), do: Accounts.front_desk_user(id)
 
   @doc """
   Loads a User with validated mode/view options through Accounts Query.
 
   ## Examples
 
-      FrontDesk.user("alice", mode: :internal, view: :default)
+      FrontDesk.resolve_user("alice", mode: :internal, view: :default)
   """
-  def user(ref, opts) when is_list(opts), do: Accounts.front_desk_user(ref, opts)
+  def resolve_user(ref, opts) when is_list(opts), do: Accounts.front_desk_user(ref, opts)
 
   @doc "Loads the current User record directly from Accounts, bypassing cached state."
   def fresh_user(id) when is_integer(id), do: Accounts.front_desk_fresh_user(id)
@@ -67,18 +72,18 @@ defmodule GroupherServer.FrontDesk do
   defdelegate revalidate_users(refs), to: Accounts, as: :front_desk_revalidate_users
 
   @doc "Loads a comment from its public comment path."
-  def comment(comment_path) when is_map(comment_path) do
+  def resolve_comment(comment_path) when is_map(comment_path) do
     GroupherServer.CMS.front_desk_comment(comment_path)
   end
 
-  def comment(comment_ref), do: GroupherServer.CMS.front_desk_comment(comment_ref)
+  def resolve_comment(comment_ref), do: GroupherServer.CMS.front_desk_comment(comment_ref)
 
   @doc "Loads a comment with an explicit mode/view or Article path and inner id."
-  def comment(comment_ref, opts) when is_list(opts) do
+  def resolve_comment(comment_ref, opts) when is_list(opts) do
     GroupherServer.CMS.front_desk_comment(comment_ref, opts)
   end
 
-  def comment(comment_path, actor) when is_map(comment_path) and is_map(actor) do
+  def resolve_comment(comment_path, actor) when is_map(comment_path) and is_map(actor) do
     GroupherServer.CMS.front_desk_comment(comment_path, actor)
   end
 
@@ -87,20 +92,20 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.comment(comment_path, actor, mode: :public, view: :default)
+      FrontDesk.resolve_comment(comment_path, actor, mode: :public, view: :default)
   """
-  @spec comment(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def comment(comment_path, actor, opts) when is_map(comment_path) and is_map(actor) do
+  @spec resolve_comment(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def resolve_comment(comment_path, actor, opts) when is_map(comment_path) and is_map(actor) do
     GroupherServer.CMS.front_desk_comment(comment_path, actor, opts)
   end
 
   @doc "Loads an Article from a public ArticlePath or internal id."
-  def article(article_path) when is_map(article_path) do
-    GroupherServer.CMS.front_desk_article(article_path)
+  def resolve_article(article_path) when is_map(article_path) do
+    GroupherServer.CMS.resolve_article_ref(article_path)
   end
 
-  def article(article_id) when is_binary(article_id) do
-    GroupherServer.CMS.front_desk_article(article_id)
+  def resolve_article(article_id) when is_binary(article_id) do
+    GroupherServer.CMS.resolve_article_ref(article_id)
   end
 
   @doc """
@@ -111,15 +116,15 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.article(article_id, actor, community: community)
+      FrontDesk.resolve_article(article_id, actor, community: community)
   """
-  @spec article(term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def article(article_ref, opts) when is_list(opts) do
-    GroupherServer.CMS.front_desk_article(article_ref, opts)
+  @spec resolve_article(term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def resolve_article(article_ref, opts) when is_list(opts) do
+    GroupherServer.CMS.resolve_article_ref(article_ref, opts)
   end
 
-  def article(article_path, actor) when is_map(article_path) do
-    GroupherServer.CMS.front_desk_article(article_path, actor)
+  def resolve_article(article_path, actor) when is_map(article_path) do
+    GroupherServer.CMS.resolve_article_ref(article_path, actor)
   end
 
   @doc """
@@ -127,16 +132,16 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.article(article_path, actor, mode: :admin)
+      FrontDesk.resolve_article(article_path, actor, mode: :admin)
   """
-  @spec article(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def article(article_path, actor, opts) do
-    GroupherServer.CMS.front_desk_article(article_path, actor, opts)
+  @spec resolve_article(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def resolve_article(article_path, actor, opts) do
+    GroupherServer.CMS.resolve_article_ref(article_path, actor, opts)
   end
 
   @doc "Reads an explicitly selected Article Snapshot through the CMS FrontDesk."
   def article_snapshot(article_id, snapshot_id, community, actor, opts \\ []) do
-    GroupherServer.CMS.front_desk_article_snapshot(
+    GroupherServer.CMS.resolve_article_snapshot_ref(
       article_id,
       snapshot_id,
       community,

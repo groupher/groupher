@@ -35,7 +35,7 @@ Owner 命名迁移已经把 Profile 查询和访问统计拆开：`Accounts.Prof
 
 ```text
 Profile query
-  -> Accounts.profiles_user/1,2
+  -> Accounts.get_user/1,2
   -> pure Profile response
 
 Profile visible in client
@@ -144,7 +144,7 @@ groupher_server_web/resolvers/accounts/profile_view_tracker.ex
 根 Facade 只暴露产品调用与运行入口，例如：
 
 ```text
-Accounts.profile_view_tracker_track(
+Accounts.track_profile_view(
   profile,
   viewer,
   classification,

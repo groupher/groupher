@@ -30,7 +30,7 @@ type TOpen = {
   app: 'dash' | 'community'
   publicRoot?: string
 }
-export const ACTOR_UI_ROLES = [
+export const USER_UI_ROLES = [
   'button',
   'link',
   'textbox',
@@ -40,8 +40,8 @@ export const ACTOR_UI_ROLES = [
   'menuitem',
   'tab',
 ] as const
-export type TActorUIRole = (typeof ACTOR_UI_ROLES)[number]
-export const ACTOR_UI_KEYS = [
+export type TUserUIRole = (typeof USER_UI_ROLES)[number]
+export const USER_UI_KEYS = [
   'Enter',
   'Tab',
   'Escape',
@@ -54,23 +54,23 @@ export const ACTOR_UI_KEYS = [
   'Home',
   'End',
 ] as const
-export type TActorUIKey = (typeof ACTOR_UI_KEYS)[number]
-export type TActorUIOperation =
+export type TUserUIKey = (typeof USER_UI_KEYS)[number]
+export type TUserUIOperation =
   | { op: 'snapshot' }
   | { op: 'navigate'; path: string }
-  | { op: 'click'; role: TActorUIRole; name: string }
+  | { op: 'click'; role: TUserUIRole; name: string }
   | { op: 'fill'; role: 'textbox' | 'combobox'; name: string; value: string }
-  | { op: 'press'; key: TActorUIKey }
+  | { op: 'press'; key: TUserUIKey }
   | { op: 'assert-text'; text: string }
 type TRequest = {
   id: string
   action: 'open' | 'close' | 'ui'
-  actor?: TOpen
-  operation?: TActorUIOperation
+  user?: TOpen
+  operation?: TUserUIOperation
 }
-export const actorBrowserRoot = (repoRoot = REPO_ROOT) =>
+export const userBrowserRoot = (repoRoot = REPO_ROOT) =>
   path.join(userDataRoot(repoRoot), 'browsers')
-const root = actorBrowserRoot()
+const root = userBrowserRoot()
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
 const publicRoot = (value = 'groupher.localhost') => {
   if (!/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(value))
@@ -184,10 +184,10 @@ const requestBrowser = async (profile: string, request: TRequest) => {
   )
 }
 
-export const openActorBrowser = async (actor: TOpen) => {
-  if (![actor.run, actor.alias].every((v) => NAME.test(v)))
+export const openUserBrowser = async (user: TOpen) => {
+  if (![user.run, user.alias].every((v) => NAME.test(v)))
     throw new Error('Invalid browser profile identity.')
-  const profile = path.join(root, actor.run, actor.alias)
+  const profile = path.join(root, user.run, user.alias)
   await mkdir(profile, { recursive: true, mode: 0o700 })
   const state = await read(path.join(profile, 'worker.json'))
   let alive = false
@@ -214,7 +214,7 @@ export const openActorBrowser = async (actor: TOpen) => {
     )
     const child = fork(
       fileURLToPath(import.meta.url),
-      ['--worker', profile, actor.headless ? 'headless' : 'headed'],
+      ['--worker', profile, user.headless ? 'headless' : 'headed'],
       {
         detached: true,
         stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
@@ -243,10 +243,10 @@ export const openActorBrowser = async (actor: TOpen) => {
     child.disconnect()
     child.unref()
   }
-  return requestBrowser(profile, { id: randomUUID(), action: 'open', actor })
+  return requestBrowser(profile, { id: randomUUID(), action: 'open', user })
 }
 
-export const assertActorUIPath = (
+export const assertUserUIPath = (
   pathname: string,
   community: string,
   app: TOpen['app'],
@@ -282,16 +282,16 @@ export const assertActorUIPath = (
     ) ||
     ![community, 'home'].includes(decodedSegments[0] || '')
   )
-    throw new Error('UI navigation is limited to the actor community or /home.')
+    throw new Error('UI navigation is limited to the user community or /home.')
 
   const origin = `https://${app}.${publicRoot(root)}`
   const target = new URL(pathname, origin)
   if (target.origin !== origin || target.pathname !== pathname || target.search || target.hash)
-    throw new Error('UI navigation is limited to the actor app origin and path.')
+    throw new Error('UI navigation is limited to the user app origin and path.')
   return target.href
 }
 
-export const assertActorUILinkHref = (
+export const assertUserUILinkHref = (
   href: string | null,
   community: string,
   app: TOpen['app'],
@@ -302,11 +302,11 @@ export const assertActorUILinkHref = (
   const target = new URL(href, origin)
   if (target.search || target.hash || target.origin !== origin)
     throw new Error('UI links are limited to an allowed local app route.')
-  assertActorUIPath(target.pathname, community, app, root)
+  assertUserUIPath(target.pathname, community, app, root)
   return target.href
 }
 
-export const assertActorUIPageLocation = (
+export const assertUserUIPageLocation = (
   pageUrl: string,
   community: string,
   app: TOpen['app'],
@@ -315,19 +315,19 @@ export const assertActorUIPageLocation = (
   const current = new URL(pageUrl)
   const origin = `https://${app}.${publicRoot(root)}`
   if (current.origin !== origin || current.search || current.hash)
-    throw new Error('Actor browser is outside its allowed application route.')
-  assertActorUIPath(current.pathname, community, app, root)
+    throw new Error('User browser is outside its allowed application route.')
+  assertUserUIPath(current.pathname, community, app, root)
 }
 
-export const validateActorUIOperation = (operation: TActorUIOperation): void => {
+export const validateUserUIOperation = (operation: TUserUIOperation): void => {
   if (!operation || typeof operation !== 'object' || !('op' in operation))
-    throw new Error('Invalid actor UI operation.')
+    throw new Error('Invalid user UI operation.')
   if (operation.op === 'navigate') {
     if (typeof operation.path !== 'string' || operation.path.length > 512)
       throw new Error('UI navigation requires a local app path.')
   } else if (operation.op === 'click') {
     if (
-      !ACTOR_UI_ROLES.includes(operation.role) ||
+      !USER_UI_ROLES.includes(operation.role) ||
       typeof operation.name !== 'string' ||
       operation.name.length === 0 ||
       operation.name.length > 120
@@ -343,7 +343,7 @@ export const validateActorUIOperation = (operation: TActorUIOperation): void => 
     )
       throw new Error('UI fill requires a textbox or combobox role, name and bounded value.')
   } else if (operation.op === 'press') {
-    if (!ACTOR_UI_KEYS.includes(operation.key)) throw new Error('UI key is not allowed.')
+    if (!USER_UI_KEYS.includes(operation.key)) throw new Error('UI key is not allowed.')
   } else if (operation.op === 'assert-text') {
     if (
       typeof operation.text !== 'string' ||
@@ -352,28 +352,28 @@ export const validateActorUIOperation = (operation: TActorUIOperation): void => 
     )
       throw new Error('UI text assertion requires bounded visible text.')
   } else if (operation.op !== 'snapshot') {
-    throw new Error('Unsupported actor UI operation.')
+    throw new Error('Unsupported user UI operation.')
   }
 }
 
-export const operateActorBrowser = async (actor: TOpen, operation: TActorUIOperation) => {
-  if (![actor.run, actor.alias].every((value) => NAME.test(value)))
+export const operateUserBrowser = async (user: TOpen, operation: TUserUIOperation) => {
+  if (![user.run, user.alias].every((value) => NAME.test(value)))
     throw new Error('Invalid browser profile identity.')
-  validateActorUIOperation(operation)
+  validateUserUIOperation(operation)
 
-  const profile = path.join(root, actor.run, actor.alias)
+  const profile = path.join(root, user.run, user.alias)
   const actual = await realpath(profile).catch(() => null)
-  if (!actual || actual !== path.join(await realpath(root), actor.run, actor.alias))
-    throw new Error('Actor browser profile is unavailable.')
+  if (!actual || actual !== path.join(await realpath(root), user.run, user.alias))
+    throw new Error('User browser profile is unavailable.')
   const state = await read(path.join(profile, 'worker.json'))
-  if (!Number.isSafeInteger(state?.pid)) throw new Error('Actor browser is not open.')
+  if (!Number.isSafeInteger(state?.pid)) throw new Error('User browser is not open.')
   try {
     process.kill(state.pid, 0)
   } catch {
-    throw new Error('Actor browser is not open.')
+    throw new Error('User browser is not open.')
   }
 
-  return requestBrowser(profile, { id: randomUUID(), action: 'ui', actor, operation })
+  return requestBrowser(profile, { id: randomUUID(), action: 'ui', user, operation })
 }
 
 const ownedRunRoot = async (run: string, browserRoot: string): Promise<string | null> => {
@@ -391,7 +391,7 @@ const ownedRunRoot = async (run: string, browserRoot: string): Promise<string | 
   return runRoot
 }
 
-export const closeActorBrowsers = async (run: string, browserRoot = root) => {
+export const closeUserBrowsers = async (run: string, browserRoot = root) => {
   const runRoot = await ownedRunRoot(run, browserRoot)
   if (!runRoot) return
   for (const entry of await readdir(runRoot, { withFileTypes: true })) {
@@ -413,10 +413,10 @@ export const closeActorBrowsers = async (run: string, browserRoot = root) => {
 }
 
 /** Deletes only a validated run's private profiles, after its workers have stopped. */
-export const cleanActorBrowsers = async (run: string, browserRoot = root) => {
+export const cleanUserBrowsers = async (run: string, browserRoot = root) => {
   const runRoot = await ownedRunRoot(run, browserRoot)
   if (!runRoot) return
-  await closeActorBrowsers(run, browserRoot)
+  await closeUserBrowsers(run, browserRoot)
   for (const alias of await readdir(runRoot, { withFileTypes: true })) {
     if (
       alias.isDirectory() &&
@@ -460,28 +460,28 @@ async function worker(profile: string, headless: boolean) {
         await context.close()
         return
       }
-      const actor = request.actor!
+      const user = request.user!
       if (
-        !actor ||
-        ![actor.run, actor.alias].every((v) => NAME.test(v)) ||
-        path.join(root, actor.run, actor.alias) !== profile
+        !user ||
+        ![user.run, user.alias].every((v) => NAME.test(v)) ||
+        path.join(root, user.run, user.alias) !== profile
       )
         throw new Error('Browser identity does not match the owned profile.')
-      if (!['dash', 'community'].includes(actor.app)) throw new Error('Invalid local application.')
+      if (!['dash', 'community'].includes(user.app)) throw new Error('Invalid local application.')
       if (request.action === 'ui') {
-        if (!request.operation) throw new Error('Actor UI operation is missing.')
-        validateActorUIOperation(request.operation)
-        assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+        if (!request.operation) throw new Error('User UI operation is missing.')
+        validateUserUIOperation(request.operation)
+        assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
 
         if (request.operation.op === 'navigate') {
           await page.goto(
-            assertActorUIPath(request.operation.path, actor.community, actor.app, actor.publicRoot),
+            assertUserUIPath(request.operation.path, user.community, user.app, user.publicRoot),
             {
               waitUntil: 'networkidle',
               timeout: 45_000,
             },
           )
-          assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+          assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
           await write(path.join(profile, 'result.json'), {
             id: request.id,
             data: { url: page.url(), title: await page.title() },
@@ -524,14 +524,14 @@ async function worker(profile: string, headless: boolean) {
           const visibleText = await page.locator('body').innerText()
           const matched = visibleText.includes(request.operation.text)
           if (!matched) throw new Error('Expected visible text was not found.')
-          assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+          assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
           await write(path.join(profile, 'result.json'), { id: request.id, data: { matched } })
           return
         }
 
         if (request.operation.op === 'press') {
           await page.keyboard.press(request.operation.key)
-          assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+          assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
           await write(path.join(profile, 'result.json'), {
             id: request.id,
             data: { pressed: true },
@@ -550,20 +550,20 @@ async function worker(profile: string, headless: boolean) {
           )
         if (request.operation.op === 'click') {
           if (request.operation.role === 'link') {
-            const href = assertActorUILinkHref(
+            const href = assertUserUILinkHref(
               await locator.getAttribute('href'),
-              actor.community,
-              actor.app,
-              actor.publicRoot,
+              user.community,
+              user.app,
+              user.publicRoot,
             )
             const target = await locator.getAttribute('target')
             if (target && target !== '_self')
               throw new Error('UI links cannot open another browsing context.')
             if (new URL(href).origin !== new URL(page.url()).origin)
-              throw new Error('UI links must stay on the current actor app origin.')
+              throw new Error('UI links must stay on the current user app origin.')
           }
           await locator.click()
-          assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+          assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
           await write(path.join(profile, 'result.json'), {
             id: request.id,
             data: { clicked: true },
@@ -579,54 +579,54 @@ async function worker(profile: string, headless: boolean) {
           } else {
             await locator.fill(request.operation.value)
           }
-          assertActorUIPageLocation(page.url(), actor.community, actor.app, actor.publicRoot)
+          assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
           await write(path.join(profile, 'result.json'), { id: request.id, data: { filled: true } })
           return
         }
-        throw new Error('Unsupported actor UI operation.')
+        throw new Error('Unsupported user UI operation.')
       }
-      const domain = publicRoot(actor.publicRoot)
-      const url = `https://${actor.app}.${domain}/${encodeURIComponent(actor.community)}/${actor.app === 'dash' ? 'overview' : 'post'}`
-      await page.goto(`https://${actor.app}.${domain}/health`, {
+      const domain = publicRoot(user.publicRoot)
+      const url = `https://${user.app}.${domain}/${encodeURIComponent(user.community)}/${user.app === 'dash' ? 'overview' : 'post'}`
+      await page.goto(`https://${user.app}.${domain}/health`, {
         waitUntil: 'domcontentloaded',
       })
-      const status = await page.evaluate(async (actor) => {
+      const status = await page.evaluate(async (user) => {
         const response = await fetch(
-          `https://auth.${actor.publicRoot || 'groupher.localhost'}/api/auth/test-login`,
+          `https://auth.${user.publicRoot || 'groupher.localhost'}/api/auth/test-login`,
           {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json', 'X-Groupher-CSRF': '1' },
             body: JSON.stringify({
-              localActor: {
-                run: actor.run,
-                alias: actor.alias,
-                community: actor.community,
-                app: actor.app,
+              localUser: {
+                run: user.run,
+                alias: user.alias,
+                community: user.community,
+                app: user.app,
               },
             }),
           },
         )
         return response.status
-      }, actor)
+      }, user)
       if (status !== 204)
         throw new Error(
           `Local Auth rejected the account (${status}). Restart Auth/Phoenix through Dev Hub if configuration changed.`,
         )
       await page.goto(url, { waitUntil: 'networkidle', timeout: 45_000 })
-      await page.evaluate(verifyLocalTestViewer, actor.login)
+      await page.evaluate(verifyLocalTestViewer, user.login)
       const text = await page.locator('body').innerText()
       if (/Sign in required|Sign in to continue|Internal Server Error/.test(text))
         throw new Error('Dash did not render the authenticated community page.')
       const screenshots = path.join(REPO_ROOT, '.playwright')
       await mkdir(screenshots, { recursive: true })
-      const screenshot = path.join(screenshots, `local-test-${actor.run}-${actor.alias}.png`)
+      const screenshot = path.join(screenshots, `local-test-${user.run}-${user.alias}.png`)
       await page.screenshot({ path: screenshot })
       await write(path.join(profile, 'result.json'), {
         id: request.id,
         data: {
-          login: actor.login,
-          community: actor.community,
+          login: user.login,
+          community: user.community,
           url: page.url(),
           title: await page.title(),
           screenshot,

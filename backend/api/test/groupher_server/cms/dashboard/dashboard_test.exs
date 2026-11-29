@@ -139,11 +139,11 @@ defmodule GroupherServer.Test.CMS.Dashboard do
       assert not is_nil(find_community.dashboard)
     end
 
-    test "update with malformed dashboard payload requires command identity",
+    test "update with malformed dashboard payload rejects the invalid section",
          ~m(community_attrs user)a do
       {:ok, community} = CMS.Communities.create(community_attrs, user, Ecto.UUID.generate())
 
-      assert {:error, %ErrorCat.Error{reason: :command_id_required}} =
+      assert {:error, %ErrorCat.Error{reason: :invalid_dsb_section}} =
                CMS.Dashboard.update(community, %{}, user, Ecto.UUID.generate())
     end
 

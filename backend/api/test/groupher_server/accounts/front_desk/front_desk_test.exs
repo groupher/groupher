@@ -32,7 +32,7 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
 
       assert {:error, nil} = Cache.get(@user_cache_pool, user_scope(user.login))
 
-      assert {:ok, cached_user} = FrontDesk.user(user.login)
+      assert {:ok, cached_user} = FrontDesk.resolve_user(user.login)
       assert cached_user.id == user.id
 
       assert {:ok, cached_user} = Cache.get(@user_cache_pool, user_scope(user.login))
@@ -42,8 +42,11 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
     test "read mode options preserve public/internal reads and reject unsupported options" do
       {:ok, user} = db_insert(:user)
 
-      assert {:ok, public_user} = FrontDesk.user(user.login, mode: :public)
-      assert {:ok, internal_user} = FrontDesk.user(user.id, mode: :internal, view: :default)
+      assert {:ok, public_user} = FrontDesk.resolve_user(user.login, mode: :public)
+
+      assert {:ok, internal_user} =
+               FrontDesk.resolve_user(user.id, mode: :internal, view: :default)
+
       assert {:ok, facade_user} = Accounts.front_desk_user(user.id, mode: :public)
       assert public_user.id == user.id
       assert internal_user.id == user.id
@@ -55,17 +58,17 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
                   namespace: {:account, :authentication},
                   reason: :invalid_user_read_options,
                   code: 4310
-                }} = FrontDesk.user(user.id, opts)
+                }} = FrontDesk.resolve_user(user.id, opts)
       end
     end
 
     test "fresh_user bypasses default user cache" do
       {:ok, user} = db_insert(:user)
-      {:ok, _cached_user} = FrontDesk.user(user.login)
+      {:ok, _cached_user} = FrontDesk.resolve_user(user.login)
 
       {:ok, _updated} = ORM.update(user, %{nickname: "new nickname"})
 
-      assert {:ok, cached_user} = FrontDesk.user(user.login)
+      assert {:ok, cached_user} = FrontDesk.resolve_user(user.login)
       assert cached_user.nickname != "new nickname"
 
       assert {:ok, fresh_user} = FrontDesk.fresh_user(user.login)
@@ -78,14 +81,14 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
 
     test "revalidate.user refreshes default user cache" do
       {:ok, user} = db_insert(:user)
-      {:ok, _cached_user} = FrontDesk.user(user.login)
+      {:ok, _cached_user} = FrontDesk.resolve_user(user.login)
 
       {:ok, _updated} = ORM.update(user, %{nickname: "new nickname"})
 
       assert {:ok, refreshed_user} = FrontDesk.revalidate_user(user.login)
       assert refreshed_user.nickname == "new nickname"
 
-      assert {:ok, cached_user} = FrontDesk.user(user.login)
+      assert {:ok, cached_user} = FrontDesk.resolve_user(user.login)
       assert cached_user.nickname == "new nickname"
     end
 
@@ -93,7 +96,7 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
       {:ok, user} = db_insert(:user)
       {:ok, true} = Cache.put(@user_cache_pool, user_scope(user.login), %{login: user.login})
 
-      assert {:ok, cached_user} = FrontDesk.user(user.login)
+      assert {:ok, cached_user} = FrontDesk.resolve_user(user.login)
       assert cached_user.id == user.id
 
       assert {:ok, cached_user} = Cache.get(@user_cache_pool, user_scope(user.login))
@@ -102,7 +105,7 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
   end
 
   test "comment lookup fails closed for a non-path reference" do
-    assert {:error, _reason} = FrontDesk.comment(123)
+    assert {:error, _reason} = FrontDesk.resolve_comment(123)
   end
 
   defp user_scope(login), do: "user:#{login}"
