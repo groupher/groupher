@@ -144,16 +144,33 @@ defmodule GroupherServerWeb.Context do
     GroupherServer.Auth.contract_service_token_invalid()
   end
 
+  @test_service_actors %{
+    "enabled" => %{
+      audience: "test:any",
+      scopes: MapSet.new(["*", "content:history:browser"])
+    },
+    "import" => %{
+      audience: "phoenix:import-api",
+      scopes: MapSet.new(["import:write"])
+    },
+    "import-no-scope" => %{
+      audience: "phoenix:import-api",
+      scopes: MapSet.new([])
+    }
+  }
+
   defp maybe_put_test_service_actor(context, conn) do
-    if @allow_test_service_auth and
-         Application.get_env(:groupher_server, :env) == :test and
-         get_req_header(conn, "x-groupher-test-service-auth") == ["enabled"] do
-      Map.put(context, :service_actor, %{
-        audience: "test:any",
-        scopes: MapSet.new(["*", "content:history:browser"]),
-        subject: "service:test-suite",
-        token_id: "test-suite"
-      })
+    if @allow_test_service_auth and Application.get_env(:groupher_server, :env) == :test do
+      with [profile] <- get_req_header(conn, "x-groupher-test-service-auth"),
+           %{} = actor <- Map.get(@test_service_actors, profile) do
+        Map.put(
+          context,
+          :service_actor,
+          Map.merge(actor, %{subject: "service:test-suite", token_id: "test-suite"})
+        )
+      else
+        _ -> context
+      end
     else
       context
     end

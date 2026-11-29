@@ -2817,7 +2817,7 @@ defmodule GroupherServer.CMS do
     as: :preview
 
   @doc "Builds the typed service principal accepted by Import CMS entry points."
-  def import_service_principal(claims), do: ServicePrincipal.new(claims)
+  def build_import_service_principal(claims), do: ServicePrincipal.new(claims)
 
   @doc "Starts or resumes an Import Job for a signed-in user."
   def start_doc_import(
@@ -3003,27 +3003,27 @@ defmodule GroupherServer.CMS do
     as: :allowed?
 
   @doc "Pages Community Article Trash through the CMS Context boundary."
-  defdelegate community_trash_page(community_ref, actor, thread, pagi),
+  defdelegate page_community_trash(community_ref, actor, thread, pagi),
     to: GroupherServer.CMS.Articles.CommunityTrash,
     as: :page
 
   @doc "Reads one Community Article Trash record through the CMS Context boundary."
-  defdelegate community_trash_get(community_ref, actor, thread, trash_id),
+  defdelegate get_community_trash(community_ref, actor, thread, trash_id),
     to: GroupherServer.CMS.Articles.CommunityTrash,
     as: :get
 
   @doc "Pages Doc Trash members through the CMS Context boundary."
-  defdelegate community_trash_doc_members(community, actor, trash_id, revision, pagi),
+  defdelegate page_community_trash_doc_members(community, actor, trash_id, revision, pagi),
     to: GroupherServer.CMS.Articles.CommunityTrash,
     as: :doc_members
 
   @doc "Hides one Community Article through the CMS Context boundary."
-  defdelegate community_trash_hide(community_ref, thread, article_id, actor, command_id),
+  defdelegate hide_community_trash(community_ref, thread, article_id, actor, command_id),
     to: GroupherServer.CMS.Articles.CommunityTrash,
     as: :hide_with_receipt
 
   @doc "Restores one Community Article through the CMS Context boundary."
-  defdelegate community_trash_restore(
+  defdelegate restore_community_trash(
                 community_ref,
                 thread,
                 article_id,

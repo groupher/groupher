@@ -55,11 +55,70 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
 
     unless platform, do: insert_platform_config(:article)
 
-    assert {:error, %{reason: :config_not_found}} =
+    {result, queries} =
+      capture_sql(fn ->
+        ReviewBot.get_community_config(
+          %{type: :community, community: community},
+          reviewer,
+          :article
+        )
+      end)
+
+    assert {:error, %{reason: :config_not_found}} = result
+
+    config_queries = Enum.filter(queries, &String.contains?(&1, "review_bot_configs"))
+    assert length(config_queries) == 1
+    refute Enum.any?(config_queries, &String.contains?(&1, "IS NULL"))
+  end
+
+  test "an empty actor is denied at the community read entry" do
+    {:ok, community} = mock_community()
+
+    assert {:error, %{reason: :permission_denied}} =
              ReviewBot.get_community_config(
                %{type: :community, community: community},
-               reviewer,
+               nil,
                :article
+             )
+  end
+
+  test "an actor without review.read is denied at the community read entry" do
+    {:ok, community} = mock_community()
+    {:ok, actor} = db_insert(:user)
+
+    assert {:error, %{reason: :permission_denied}} =
+             ReviewBot.get_community_config(
+               %{type: :community, community: community},
+               actor,
+               :article
+             )
+  end
+
+  test "the write entry freezes invalid_config for an empty actor and a platform scope" do
+    {:ok, community} = mock_community()
+    {:ok, reviewer} = db_insert(:user)
+    grant_review_read(community, reviewer)
+
+    attrs = %{review_mode: :immediate, ban_words: [], prompt: ""}
+
+    assert {:error, %{reason: :invalid_config}} =
+             ReviewBot.update_config(
+               %{type: :community, community: community},
+               :article,
+               1,
+               attrs,
+               nil,
+               Ecto.UUID.generate()
+             )
+
+    assert {:error, %{reason: :invalid_config}} =
+             ReviewBot.update_config(
+               %{type: :platform},
+               :article,
+               1,
+               attrs,
+               reviewer,
+               Ecto.UUID.generate()
              )
   end
 

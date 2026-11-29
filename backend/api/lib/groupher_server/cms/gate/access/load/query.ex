@@ -158,6 +158,16 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
+  defp load_article_binding(article_id, community_id) do
+    case Queries.article_binding(article_id, community_id) do
+      %ArticleBinding{} = binding ->
+        {:ok, binding}
+
+      nil ->
+        {:error, ErrorCat.lifecycle_not_found(%{missing: :article_binding})}
+    end
+  end
+
   defp community_passport_scopes(%User{} = actor, community) do
     with {:ok, global} <- CMS.Passport.load_global_scope(actor),
          {:ok, scoped_community} <- CMS.Passport.load_community_scope(actor, community) do
@@ -239,7 +249,8 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
       when thread in @article_threads do
     with %Community{} = community <- Repo.get(Community, community.id),
          %Article{thread: ^thread} = canonical <- Queries.resource(Article, resource.id),
-         %ArticleBinding{thread: ^thread} <- Queries.article_binding(canonical.id, community.id),
+         {:ok, %ArticleBinding{thread: ^thread}} <-
+           load_article_binding(canonical.id, community.id),
          canonical <- preload_article_author(canonical),
          {:ok, passport_scopes} <- community_passport_scopes(actor, community),
          {:ok, article_passport_scope} <- article_passport_scope(actor, canonical),
@@ -262,7 +273,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     else
       nil -> {:error, ErrorCat.lifecycle_not_found()}
       %Article{} -> {:error, ErrorCat.gate_resource_mismatch()}
-      %ArticleBinding{} -> {:error, ErrorCat.gate_resource_mismatch()}
+      {:ok, %ArticleBinding{}} -> {:error, ErrorCat.gate_resource_mismatch()}
       {:error, _reason} = error -> error
     end
   end

@@ -2,7 +2,6 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
   alias GroupherServer.{Activity, CMS, Repo}
-  alias CMS.Articles.Commands.{CommunityHide, CommunityRestore}
   alias CMS.Model.{ArticleBinding, ArticleBindingTrash, CommunityAdmin}
   alias GroupherServerWeb.Schema
 
@@ -124,12 +123,12 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
       |> Repo.insert()
 
     command = Ecto.UUID.generate()
-    assert {:ok, first} = CommunityHide.execute(site_a, public.id, actor, command)
-    assert {:ok, replay} = CommunityHide.execute(site_a, public.id, actor, command)
+    assert {:ok, first} = CMS.hide_community_trash(site_a.slug, :post, public.id, actor, command)
+    assert {:ok, replay} = CMS.hide_community_trash(site_a.slug, :post, public.id, actor, command)
     assert first.id == replay.id
 
     assert {:ok, repeated} =
-             CommunityHide.execute(site_a, public.id, actor, Ecto.UUID.generate())
+             CMS.hide_community_trash(site_a.slug, :post, public.id, actor, Ecto.UUID.generate())
 
     assert repeated.id == first.id
 
@@ -154,18 +153,18 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
 
     assert id == site_a.id
     {:ok, pagi} = GroupherServer.Pagi.from_input(nil)
-    assert {:ok, page} = CMS.Articles.CommunityTrashQuery.page(site_a, actor, :post, pagi)
+    assert {:ok, page} = CMS.page_community_trash(site_a.slug, actor, :post, pagi)
     assert [%{id: hidden_id, public_visible: false}] = page.entries
     assert hidden_id == first.id
 
     assert {:ok, %{id: ^hidden_id}} =
-             CMS.Articles.CommunityTrashQuery.get(site_a, actor, :post, first.id)
+             CMS.get_community_trash(site_a.slug, actor, :post, first.id)
 
     assert {:error, %{reason: :binding_not_found}} =
-             CMS.Articles.CommunityTrashQuery.get(site_a, owner, :post, first.id)
+             CMS.get_community_trash(site_a.slug, owner, :post, first.id)
 
     assert {:ok, %{entries: [], total_count: 0}} =
-             CMS.Articles.CommunityTrashQuery.page(site_a, actor, :doc, pagi)
+             CMS.page_community_trash(site_a.slug, actor, :doc, pagi)
 
     receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
     assert hd(logs).operation_ref == receipt.operation_ref
@@ -182,7 +181,15 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
     restore_id = Ecto.UUID.generate()
 
     assert {:ok, restored} =
-             CommunityRestore.execute(site_a, public.id, first.id, "1", actor, restore_id)
+             CMS.restore_community_trash(
+               site_a.slug,
+               :post,
+               public.id,
+               first.id,
+               "1",
+               actor,
+               restore_id
+             )
 
     restore_logs =
       Repo.all(
@@ -195,18 +202,27 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
              restore_logs
 
     assert {:ok, replayed_restore} =
-             CommunityRestore.execute(site_a, public.id, first.id, "1", actor, restore_id)
+             CMS.restore_community_trash(
+               site_a.slug,
+               :post,
+               public.id,
+               first.id,
+               "1",
+               actor,
+               restore_id
+             )
 
     assert restored.id == replayed_restore.id
 
     assert {:ok, next} =
-             CommunityHide.execute(site_a, public.id, actor, Ecto.UUID.generate())
+             CMS.hide_community_trash(site_a.slug, :post, public.id, actor, Ecto.UUID.generate())
 
     refute next.id == first.id
 
     assert {:error, %{reason: :binding_trash_revision_conflict}} =
-             CommunityRestore.execute(
-               site_a,
+             CMS.restore_community_trash(
+               site_a.slug,
+               :post,
                public.id,
                first.id,
                "1",
@@ -216,6 +232,44 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
 
     assert Repo.get!(ArticleBindingTrash, next.id)
     assert Repo.get_by!(ArticleBinding, article_id: public.id, community_id: site_b.id)
+
+    # Same thread, only bound to site_b: site_a's authorized actor gets binding_not_found.
+    {^site_b, b_article, _, _} = mock_article(:post, site_b, owner)
+
+    assert {:error, %{reason: :binding_not_found}} =
+             CMS.hide_community_trash(
+               site_a.slug,
+               :post,
+               b_article.id,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:error, %{reason: :binding_not_found}} =
+             CMS.restore_community_trash(
+               site_a.slug,
+               :post,
+               b_article.id,
+               first.id,
+               "1",
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    # The local binding exists but its lifecycle row is missing: this must stay
+    # lifecycle_not_found rather than being reported as a missing binding.
+    Repo.delete_all(
+      from(lifecycle in CMS.Model.ArticleLifecycle, where: lifecycle.article_id == ^public.id)
+    )
+
+    assert {:error, %{reason: :lifecycle_not_found}} =
+             CMS.hide_community_trash(
+               site_a.slug,
+               :post,
+               public.id,
+               actor,
+               Ecto.UUID.generate()
+             )
   end
 
   defp demote_article_owner(community, owner) do

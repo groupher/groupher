@@ -20,14 +20,14 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotContractTest do
   end
 
   test "platform config reads are rejected without revealing system policy" do
-    assert {:error, _reason} =
+    assert {:error, %{reason: :invalid_config}} =
              ReviewBotResolver.review_bot_config(
                nil,
                %{scope: %{type: :platform}, subject_type: :article},
                %{context: %{}}
              )
 
-    assert {:error, _reason} =
+    assert {:error, %{reason: :invalid_config}} =
              ReviewBotResolver.update_review_bot_config(
                nil,
                %{
@@ -44,6 +44,10 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotContractTest do
                %{context: %{}}
              )
 
-    assert {:error, _reason} = Authorization.authorize(%{type: :platform}, :read, %{})
+    assert {:error, %{reason: :permission_denied}} =
+             Authorization.authorize(%{type: :platform}, :read, %{})
+
+    assert {:error, %{reason: :permission_denied}} =
+             ReviewBot.get_community_config(%{type: :platform}, %{}, :article)
   end
 end

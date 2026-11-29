@@ -10,13 +10,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
   @doc "Pages local article trash for a community the actor can resolve, restricted to one thread."
   def page(_root, %{community_ref: ref, thread: thread} = args, %{context: %{cur_user: actor}}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.community_trash_page(ref, actor, thread, pagi)
+      CMS.page_community_trash(ref, actor, thread, pagi)
     end
   end
 
   @doc "Reads one local trash record by ID, community, and thread for the actor."
   def get(_root, %{community_ref: ref, thread: thread, id: id}, %{context: %{cur_user: actor}}) do
-    CMS.community_trash_get(ref, actor, thread, id)
+    CMS.get_community_trash(ref, actor, thread, id)
   end
 
   def doc_members(
@@ -27,7 +27,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
     revision = Map.get(args, :record_revision) || revision
 
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.community_trash_doc_members(community, actor, id, revision, pagi)
+      CMS.page_community_trash_doc_members(community, actor, id, revision, pagi)
     end
   end
 
@@ -39,7 +39,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
         %{community_ref: ref, thread: thread, article_id: id, command_id: command_id},
         %{context: %{cur_user: actor}}
       ) do
-    CMS.community_trash_hide(ref, thread, id, actor, command_id)
+    CMS.hide_community_trash(ref, thread, id, actor, command_id)
   end
 
   @doc "Restores one locally hidden article after checking permission, thread, and revision."
@@ -55,6 +55,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
         },
         %{context: %{cur_user: actor}}
       ) do
-    CMS.community_trash_restore(ref, thread, article_id, id, revision, actor, command_id)
+    CMS.restore_community_trash(ref, thread, article_id, id, revision, actor, command_id)
   end
 end

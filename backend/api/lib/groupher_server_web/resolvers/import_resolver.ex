@@ -119,10 +119,10 @@ defmodule GroupherServerWeb.Resolvers.Import do
   end
 
   defp service_principal(%{context: %{service_actor: actor}}) do
-    CMS.import_service_principal(actor)
+    CMS.build_import_service_principal(actor)
   end
 
-  defp service_principal(_info), do: CMS.import_service_principal(nil)
+  defp service_principal(_info), do: CMS.build_import_service_principal(nil)
 
   defp stringify_keys(map) do
     Map.new(map, fn {key, value} ->

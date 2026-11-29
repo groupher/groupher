@@ -1,6 +1,6 @@
 # Resolver 调用的 Context 接口命名盘点
 
-> 状态：已完成 resolver 与 schema 调用的根接口命名迁移。
+> 状态：根接口命名迁移已完成；四项 P2 整改已按 2026-11-29 定稿基线实施，测试落点与断言已同步。
 
 2026-11-28 对当前源码逐文件读取 Elixir AST，并与编译后的函数和宏导出核对。34 个 resolver 文件涉及 9 个根模块、368 个不同调用签名。清理前 schema 另外使用 28 个根接口签名，包含字段投影与编译期宏。下方按文件列出现行名称和调用元数，方便直接查找。清单覆盖显式调用、管道和函数捕获。内部模块与 batch 回调在相应文件下单列。
 
@@ -146,13 +146,13 @@
 
 ErrorCat 的领域错误与 Auth 的错误码保留对应合同的名称。Elixir 布尔谓词保留问号，例如 `wallpaper_batch_published?`。这些接口的返回值是错误或判断结果。GraphQL 字段、持久化命令类型及 Receipt 身份继续使用各自的名称。
 
-## 待办：业务重构与评论查询优化
+## 已完成：业务重构与评论查询优化
 
-以下判断来自静态调用链和现有测试用例的审阅。本次评估未进行运行时授权探测、模糊测试或耗时测量。已确认单条评论请求存在重复正文查询，`commentReconcileStates` 的 N 条读取在正文未加载时也会每条评论的正文和版本字段各查一次；已核对的分页路径预加载了正文。编辑打开和深链加载的实际耗时影响尚未测量。下列验收是实施目标。
+以下判断来自静态调用链和现有测试用例的审阅。本次评估未进行运行时授权探测、模糊测试或耗时测量。单条评论加载已预加载 `[:author, :body]`；`commentReconcileStates` 的正文由共享批量加载读取。测试已逐条核对正文、json 和分页基线。编辑打开和深链加载的实际耗时影响尚未测量。下列验收已在 `comment_body_sql_test.exs` 落地。
 
 ### 评论：用单条请求验证 SQL 次数
 
-前端 [OneComment](../../frontend/core/unit/Comments/schema.ts) 使用 [CommentFields](../../frontend/core/unit/Comments/fragments.ts) 同时读取正文和版本。[单条加载](../../backend/api/lib/groupher_server/cms/front_desk/comment.ex) 只预加载 author，因此两个[字段 resolver](../../backend/api/lib/groupher_server_web/schema/helper/fields.ex) 各查一次同一条 CommentBody。单条加载预加载正文。字段区分已加载正文、已加载但缺失（nil）和未加载（`%Ecto.Association.NotLoaded{}`，也可用 `Ecto.assoc_loaded?/1` 判别）：前者直接取值，nil 返回既有错误；未加载时通过共享批量加载读取，两个字段共用结果，不能各自查询。批量加载缺行时将 nil 映射为 `"comment body not found"`。
+前端 [OneComment](../../frontend/core/unit/Comments/schema.ts) 使用 [CommentFields](../../frontend/core/unit/Comments/fragments.ts) 同时读取正文和版本。[单条加载](../../backend/api/lib/groupher_server/cms/front_desk/comment.ex) 已预加载 `[:author, :body]`，两个[字段 resolver](../../backend/api/lib/groupher_server_web/schema/helper/fields.ex) 对已加载正文直接取值，不会各查一次。字段区分已加载正文、已加载但缺失（nil）和未加载（`%Ecto.Association.NotLoaded{}`，也可用 `Ecto.assoc_loaded?/1` 判别）：前者直接取值，nil 返回既有错误；未加载时通过共享批量加载读取，两个字段共用结果。批量加载缺行时将 nil 映射为 `"comment body not found"`。
 
 ```graphql
 query OneComment($comment: CommentPathInput!) {
@@ -166,48 +166,73 @@ query OneComment($comment: CommentPathInput!) {
 }
 ```
 
-- 准备有正文的评论，再执行上述请求。断言 html、json 和版本值均与 fixture 一致，且整个请求读取 CommentBody 的 SQL 恰好 **1 条**。参考[分页测试的 telemetry 计数](../../backend/api/test/groupher_server/cms/comments/pagination_test.exs)，监听 Repo 的 `telemetry_prefix ++ [:query]`，只计请求期间读取正文表的 SQL，排除 fixture 写入。
-- 缺正文时，断言 GraphQL 字段错误的 message 为字符串 `"comment body not found"`，不按 ErrorCat 断言。
-- `commentReconcileStates` 对 N 条不同评论（N 至少为 2）同时请求 `body { html json }` 和 `bodyVersion`，核对每条结果；整个请求读取 CommentBody 的 SQL 为 **1 条**。reconcile 查询不预加载 body，改由共享批量加载读取，因此该用例同时覆盖未加载 association；缺行时 loader 返回 nil，字段 resolver 映射为 `"comment body not found"`。若实施时改为预加载，需另加字段级单测（`%Comment{body: %Ecto.Association.NotLoaded{}}`）覆盖未加载分支。可选：N 条中留一条无正文，断言该字段错误 message 为 `"comment body not found"`；`body` 为非空字段，GraphQL 非空传播可能使该条或列表为 null，按实际返回断言。
-- 分页作为回归用例，按 fixture 分别断言 CommentBody SQL 总数等于测试常量，并断言字段额外查询为 **0 条**。基础 fixture：有正文的普通评论、无置顶、`mode: :timeline`；preload 总数按实测记录（预期 1 条）。置顶 fixture：基础 fixture 加置顶评论、从第一页开始、`mode: :timeline`；总数按实测记录。回复预览 fixture：`mode: :replies`，不依赖 GraphQL 是否选择 `replies` 字段；总数按实测记录。每个常量在注释中写明测量 commit；多个 fixture 合并时记录合并总数。基线是回归常量，不在测试运行时比较两个版本。[分页查询](../../backend/api/lib/groupher_server/cms/comments/query.ex) · [分页投影](../../backend/api/lib/groupher_server/cms/comments/page_projection.ex)
+- 准备有正文的评论，执行上述请求。断言 html、json 和版本值均与 fixture 一致，且整个请求读取 CommentBody 的 SQL 恰好 **1 条**。参考[分页测试的 telemetry 计数](../../backend/api/test/groupher_server/cms/comments/pagination_test.exs)，监听 Repo 的 `telemetry_prefix ++ [:query]`，只计请求期间读取正文表的 SQL，排除 fixture 写入。
+- `commentReconcileStates` 对 N 条不同评论（N 至少为 2）同时请求 `body { html json }` 和 `bodyVersion`，逐条断言 `innerId` 到 `(html, json, version)` 的完整映射；整个请求读取 CommentBody 的 SQL 为 **1 条**。reconcile 查询不预加载 body，由共享批量加载读取，因此该用例同时覆盖未加载 association；缺行时 loader 返回 nil，字段 resolver 映射为 `"comment body not found"`。若实施时改为预加载，需另加字段级单测（`%Comment{body: %Ecto.Association.NotLoaded{}}`）覆盖未加载分支。
+- 缺正文分两次请求：只选 `body` 和只选 `bodyVersion`，分别断言 GraphQL 字段错误的 message 为字符串 `"comment body not found"`，并按实际返回断言各自的字段路径。两个字段的路径不同，不能与 `oneComment` 或 reconcile 共用断言 helper。`body` 为非空字段，GraphQL 非空传播可能使该条或列表为 null，按实际返回断言。reconcile 另补一条：混入一条已删除正文的评论，断言共享 loader 缺行时返回同一 message，path 指向对应 entry 的 `comment.body`。
+- 分页作为回归用例：同一个 fixture 发两次请求，一次选择 `body { html json }` 和 `bodyVersion`，一次不选择正文相关字段；先断言两次都返回预期 entries（id、内容、回复预览结构），再断言两次读取 CommentBody 的 SQL 次数相同，且等于该 fixture 的回归常量。基础 fixture（有正文的普通评论、无置顶、`mode: :timeline`）、置顶 fixture、回复预览 fixture（`mode: :replies`，不依赖 GraphQL 是否选择 `replies`）分别记录常量，注释写明测量 commit。当前常量为 1、2、3，测量于 2026-11-29，基线 commit `4b3b92dd7`。基线是回归常量，不在测试运行时比较两个版本。[分页查询](../../backend/api/lib/groupher_server/cms/comments/query.ex) · [分页投影](../../backend/api/lib/groupher_server/cms/comments/page_projection.ex)
 - 可选：`mentionedComment` 与 `oneComment` 共用单条加载路径，补一条相同断言的回归，防止预加载只加到一个入口。
 
 ### 社区回收站：保持现有读写行为
 
 将社区解析、权限、thread 检查和命令调用收进 CMS 用例。当前已知消费方是 GraphQL；本阶段验收覆盖现有 GraphQL 行为及直接调用 CMS 时的相同约束。未来入口复用是设计收益。
 
+本批统一根入口命名：`CMS.page_community_trash/4`、`CMS.get_community_trash/4`、`CMS.page_community_trash_doc_members/5`、`CMS.hide_community_trash/5`、`CMS.restore_community_trash/7`。五个入口中只有 `page_community_trash_doc_members/5` 接收已解析的 `%Community{}`；其余四个接收有效的 `community_ref`，由 CMS 解析 public→admin。
+
 - hide/restore 保留 public 后 admin 的社区解析顺序。对支持的 thread，无操作权限或文章 thread 不匹配均返回 `resource_not_found`；不支持的写入 thread 返回 `unsupported_community_trash_thread`。验证 restore 传递原记录 revision，同一 command ID 重试只产生一次写入。
-- 给 actor 授予 A 社区读取权限，再以 A 社区请求 B 的回收站记录。普通文章 `get` 返回 `binding_not_found`；Doc 的 `get` 返回 `resource_not_found`。`doc_members` 是嵌套字段，GraphQL 无法构造“A 社区 + B 记录”的组合，直接向 CMS 的 doc_members 入口传入 A 社区和 B 的记录 ID，断言 `resource_not_found`。补测同社区 Doc 成员分页，显式 revision 优先于父记录 revision。[普通文章读路径](../../backend/api/lib/groupher_server/cms/articles/community_trash_query.ex) · [Doc 读路径](../../backend/api/lib/groupher_server/cms/doc_tree/community_trash_query.ex) · [resolver](../../backend/api/lib/groupher_server_web/resolvers/cms/community_trash.ex)
-- hide/restore 用 B 社区同 thread 的 article_id 时，权限和 thread 检查都通过，随后按 `article_id + community_id` 查 binding 失败，返回 `binding_not_found`。这是重构时容易丢失的第三条可观察行为。[binding 读取](../../backend/api/lib/groupher_server/cms/articles/binding_trash_persist.ex)
+- 读取行为按现有可观察结果冻结。表内请求均指向有效社区；`doc_members` 接收已解析的 `%Community{}`，其余四个入口接收有效的 `community_ref`，由 CMS 解析：
+
+| 入口                                               | 无权限               | A 有权限 + 请求 B 的记录              |
+| -------------------------------------------------- | -------------------- | ------------------------------------- |
+| `get_community_trash`（普通文章）                  | `binding_not_found`  | `binding_not_found`                   |
+| `page_community_trash`（普通文章）                 | `permission_denied`  | —                                     |
+| `get_community_trash`（Doc 分支）                  | `resource_not_found` | `resource_not_found`                  |
+| `page_community_trash_doc_members`                 | `permission_denied`  | `resource_not_found`                  |
+| `hide_community_trash` / `restore_community_trash` | `resource_not_found` | `binding_not_found`（前置条件满足时） |
+
+> 脚注 1：只有 `page_community_trash_doc_members/5` 接收已解析的 `%Community{}`，其余四个根入口接收有效的 `community_ref`，由 CMS 解析。
+> 脚注 2：在「A 有权限 + 请求 B 的记录」场景中，`resource_not_found` 表示记录不属于请求社区。Doc 详情在无权限时也返回同一个错误，不能据此反推授权结果。
+
+- 直接向 `CMS.page_community_trash_doc_members/5` 传入 A 社区和 B 的记录 ID，断言 `resource_not_found`；GraphQL 是嵌套字段，无法构造“A 社区 + B 记录”的组合。补测同社区 Doc 成员分页，显式 revision 优先于父记录 revision。[普通文章读路径](../../backend/api/lib/groupher_server/cms/articles/community_trash_query.ex) · [Doc 读路径](../../backend/api/lib/groupher_server/cms/doc_tree/community_trash_query.ex) · [resolver](../../backend/api/lib/groupher_server_web/resolvers/cms/community_trash.ex)
+- hide/restore 用 B 社区同 thread 的 article_id 时，需同时满足：actor 在请求社区有对应权限、thread 匹配、B 文章 state 为 `draft` 或 `published`（hide）、restore 的 revision 为 `"1"`、请求社区没有该文章的 binding；此时按 `article_id + community_id` 查 binding 失败，返回 `binding_not_found`。这是重构时容易丢失的第三条可观察行为。[binding 读取](../../backend/api/lib/groupher_server/cms/articles/binding_trash_persist.ex)
+- `binding_not_found` 只覆盖“请求社区没有该文章的 binding”。Gate 在加载本地 binding 时用 `%{missing: :article_binding}` 标记这一类失败；社区或文章 lifecycle 行缺失仍返回 `lifecycle_not_found`，用例不得把两者合并转换。回归用例在本地 binding 存在、删除文章 lifecycle 后断言 `lifecycle_not_found`。[Gate binding 加载](../../backend/api/lib/groupher_server/cms/gate/access/load/query.ex)
 
 ### Import：身份、社区范围与重试
 
-身份方案选用 adapter 验证凭据并构造 typed principal（建议 `%ServicePrincipal{}`，名称实施时定稿），CMS 显式接收 principal，不从进程或 `context.cur_user` 补身份。CMS 将 principal 视为可信调用方传入的内部合同，并校验类型、audience 和 scope；普通 map 被拒绝。Elixir struct 可由进程内代码构造，因此该合同不能阻止恶意进程内调用者伪造 principal，凭据验签与过期校验由 adapter/Auth 负责。[GraphQL 权限配置](../../backend/api/lib/groupher_server_web/schema/cms/import.ex)
+身份方案选用 adapter 验证凭据，resolver 调用 CMS 根接口把已验证的 claims 转成 typed principal，CMS 显式接收 principal，不从进程或 `context.cur_user` 补身份。
 
+- `CMS.build_import_service_principal/1` 接受 adapter 已验证的 claims map，只校验形状：`audience`、`subject`、`token_id` 为非空 binary，`scopes` 为 `MapSet`。形状不符返回 `import_service_principal_invalid`；该函数不判断 audience/scope 是否匹配 Import 合同。
+- `stage_doc_import_bodies/4`、`apply_doc_import/3`、`fail_doc_import/5`、`cancel_doc_import/3` 只接受 `%ServicePrincipal{}`，先 `authorize_import/1` 精确校验 audience 为 `phoenix:import-api` 且包含 `import:write`。直接传入 claims map 或其他形状不做隐式转换，返回 `import_service_principal_invalid`。
+- CMS 将 principal 视为可信调用方传入的内部合同，并校验类型、audience 和 scope；Elixir struct 可由进程内代码构造，因此该合同不能阻止恶意进程内调用者伪造 principal，凭据验签与过期校验由 adapter/Auth 负责。[GraphQL 权限配置](../../backend/api/lib/groupher_server_web/schema/cms/import.ex)
 - `startDocImport` 保留 login 与 DelegatedScope。以同一 `community_id + preview_ref` 重提：同一有权限 actor、完整 intent 一致时返回同一个 Job；换成另一名同样有权限的 actor 时返回 `import_intent_conflict`。Gate 先于 job 查找，第二位 actor 必须具备权限才能验证冲突分支。[创建与重试](../../backend/api/lib/groupher_server/cms/import/jobs.ex)
 - `importJob` 按登录用户的社区导入权限读取。已获 A 社区权限的用户用 B 的 job_ref 查询 A 时返回 `import_job_not_found`。
-- `stageDocImportBodies`、`applyDocImport`、`failDocImport`、`cancelDocImport` 只接受已验证的服务 principal。GraphQL middleware 层，没有服务身份（仅普通用户登录态）时返回 `invalid_service_token`；已验证的服务 principal 缺所需 scope 时返回 `service_scope_forbidden`。验收正确 audience（`phoenix:import-api`）和 scope（`import:write`）能进入对应操作，并检查目标 revision 过期、apply 失败后事务回滚。`previewDocImportTarget` 同为 ServiceScope-only，但已经调用 CMS 入口，不在本次迁移范围。[ServiceScope](../../backend/api/lib/groupher_server_web/middleware/service_scope.ex)
+- 服务操作在 middleware 层：没有服务身份（仅普通用户登录态）返回 `invalid_service_token`；服务 principal 缺所需 scope 返回 `service_scope_forbidden`。测试使用两个专用 profile：`import`（正确 audience + `import:write`）和 `import-no-scope`（正确 audience、无 scope），保留现有 `enabled` 测试身份不动。根入口另断言 `%User{}`、错误 audience、错误 scope 均返回 `import_service_principal_invalid`。[ServiceScope](../../backend/api/lib/groupher_server_web/middleware/service_scope.ex)
+- 成功路径：HTTP 用 `import` profile 执行 `stageDocImportBodies`，断言返回的 Job 状态，并在 apply 前按当前 Job 与 `external_ref` 断言 `import_job_items.content_status` 为 `ready`、`import_job_bodies` 存在且正文内容匹配；apply 后再断言完成结果与 Job 持久化状态。根入口另补 apply/fail/cancel 成功路径，分别断言完成结果、`failed` 与 code/message、`cancelled` 与正文清理。HTTP 覆盖 stage 和 apply 的接线，三条根入口成功用例独立验收。
+- `previewDocImportTarget` 同为 ServiceScope-only，已经调用 CMS 入口，不在本批迁移范围。
 
-### ReviewBot：社区配置读取的行为调整
+### ReviewBot：社区配置读取与写入口冻结
 
-当前 `configs_for_target/2` 先读平台配置，再读社区配置；即使社区配置存在，缺平台配置也会报错。**拟新增需要 typed scope、actor 和 subject_type 的社区配置业务入口，授权后只读取社区配置，返回 `{:ok, config}` 或相应错误。** 现有 `get_optional_config/2` 可作为内部查询 helper，不作为 resolver 入口。 `configs_for_target/2` 保留两层读取，继续服务 CMS 的评论、文章审核和重审流程。[配置读取](../../backend/api/lib/groupher_server/review_bot/config.ex)
+当前 `configs_for_target/2` 先读平台配置，再读社区配置；即使社区配置存在，缺平台配置也会报错。社区配置读取入口 `ReviewBot.get_community_config/3` 授权后只读取社区配置，返回 `{:ok, config}` 或相应错误。`configs_for_target/2` 保留两层读取，继续服务 CMS 的评论、文章审核和重审流程。[配置读取](../../backend/api/lib/groupher_server/review_bot/config.ex)
 
-resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，再将含 Community 的 typed scope、显式 actor 和 subject_type 传给 ReviewBot。业务用例先授权，再按 community ID 和 subject_type 读取社区配置。[resolver](../../backend/api/lib/groupher_server_web/resolvers/review_bot.ex) · [typed scope 授权](../../backend/api/lib/groupher_server/review_bot/authorization.ex)
+resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，再将 typed scope、显式 actor 和 subject_type 传给 ReviewBot。业务用例先授权，再按 community ID 和 subject_type 读取社区配置。[resolver](../../backend/api/lib/groupher_server_web/resolvers/review_bot.ex) · [typed scope 授权](../../backend/api/lib/groupher_server/review_bot/authorization.ex)
 
-- GraphQL resolver 的 scope 解析对平台 scope 或非法 scope 返回 `invalid_config`；有效 scope 下无身份或无权限返回 `permission_denied`。直接调用 ReviewBot 入口时，未被 `authorize/3` 接受的 scope（含 platform）返回 `permission_denied`。
-- 有权限、只有社区配置时，返回该社区配置；只有平台配置时（fixture 先删除社区创建时 seed 的默认配置），返回 `config_not_found`。两种请求读取平台配置的 SQL 均为 **0 条**。对已解析的社区，缺配置按 `config_not_found` 处理，不把 resolver 对意外 nil 的兜底当成缺配置合同。
+- 读入口：只在加载 Passport scope 的那一步把 `:invalid_scope` 转成 `permission_denied`；`passport_allowed?`、`allowed_community?` 返回的其他错误原样传出。空 actor + 有效社区 scope、无 `review.read`、直接传入 platform scope 均返回 `permission_denied`；GraphQL resolver 对 platform 或非法 scope 仍返回 `invalid_config`。
+- 写入口：本批不改变现有合同，冻结两条现状——空 actor + 有效社区 scope、platform scope + 有效 actor，其余参数合法，均返回 `invalid_config`。测试名写明是冻结现状，不是审计验收；写入口是否对齐 `permission_denied` 另定合同。
+- 有权限、只有社区配置时返回该社区配置；只有平台配置时（fixture 先删除社区创建时 seed 的默认配置）返回 `config_not_found`。两个场景都捕获 `review_bot_configs`：恰好 **1 条**社区查询、**0 条**平台查询（无 `IS NULL`），缺配置场景也计数。
+- 测试落点：`community_config_test.exs` 扩为 DB 测试；成功读取和缺配置的 GraphQL 用例落在新建 `backend/api/test/groupher_server_web/query/cms/review_bot_config_test.exs`。
 
 ### 实施契约与测试落点
 
-下表把四条验收落成可执行的入口、归属层和测试落点。入口名和测试文件名为建议，实施前按[命名规则](../rules/naming.md)与现有目录定稿。评论和 ReviewBot 的断言能区分实施前后；回收站与 Import 的行为保持用例只证明回归，只有改调新入口的用例才构成重构证据。
+下表把四条验收落成可执行的入口、归属层和测试落点。入口名按 2026-11-29 定稿的执行；评论和 ReviewBot 的断言能区分实施前后，回收站与 Import 的行为保持用例只证明回归，只有改调新入口的用例才构成重构证据。
 
-| 范围       | 目标入口与返回（建议）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 归属层与改动文件                                                                                                                                                                                                                                                                                                                  | 测试落点与断言（建议）                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 评论       | 单条加载预加载 `[:author, :body]`。已加载正文直接读取，已加载为 nil 返回既有缺正文错误；未加载时两个字段通过共享批量加载读取同一结果，避免各查一次。                                                                                                                                                                                                                                                                                                                                                                               | CMS 读路径；`cms/front_desk/comment.ex` 增加 preload，`schema/helper/fields.ex` 不再成为第二查询点。                                                                                                                                                                                                                              | 新建 `backend/api/test/groupher_server_web/query/cms/comments/comment_body_sql_test.exs`；telemetry 只计 `comment_bodies`：单条请求=1 条、reconcile N 条（N ≥ 2）=1 条并核对每条正文与版本；分页按基础、置顶、回复预览三个 fixture 分别断言实测常量，字段额外=0 条；基础/置顶用 `mode: :timeline`，预览用 `mode: :replies`；缺正文时 message 为 `"comment body not found"`，fixture 用 `Repo.delete` 删正文行。                                                   |
-| 回收站     | 新增 `CMS.Articles.CommunityTrash` 用例：`page(community_ref, actor, thread, pagi)`、`get(community_ref, actor, thread, trash_id)`、`hide_with_receipt(community_ref, thread, article_id, actor, command_id)`、`restore_with_receipt(community_ref, thread, article_id, trash_id, revision, actor, command_id)`、`doc_members(community, actor, trash_id, revision, pagi)`（community 为父记录已有的 `%Community{}`），resolver 将 GraphQL 的 `id` / `record_revision` 映射为 `trash_id` / `revision`；返回沿用现有 tagged tuple。 | 用例承担 community 的 public→admin 解析、authorize、match_thread、命令与 receipt；resolver 只做参数适配并调用 `CMS` 根委托，不直连内部模块。改动 `resolvers/cms/community_trash.ex`、新用例模块、`cms.ex` 根委托。                                                                                                                | 扩 `backend/api/test/groupher_server/cms/articles/community_trash_command_test.exs`（改调新用例，覆盖 hide/restore、跨社区 `binding_not_found`、同 command ID 两次后 receipt 相同且行数不增）和 `community_doc_trash_query_test.exs`（直接调用 CMS 入口，以 A 社区和 B 记录 ID 测 doc get/doc_members）；新建 `backend/api/test/groupher_server_web/query/cms/articles/community_trash_test.exs` 覆盖 GraphQL 错误与显式 revision。                               |
-| Import     | 5 个新根委托：`start_doc_import(community, actor, input)`、`get_doc_import_job(community, job_ref, actor)`、`stage_doc_import_bodies(community, job_ref, service_principal, items)`、`fail_doc_import(community, job_ref, service_principal, code, message)`、`cancel_doc_import(community, job_ref, service_principal)`；现有 `apply_doc_import/2` 扩展为 `apply_doc_import(community, job_ref, service_principal)`，迁移所有调用方，移除旧的 /2 委托。                                                                           | CMS 用例显式接收用户或已验证的服务 principal 并做 Gate/授权；ServiceScope/DelegatedScope 在 middleware 验证凭据。服务入口校验 typed principal、audience 和 scope；凭据来源、过期及签名由 adapter/Auth 验证。typed struct 是进程内信任约定，不是防伪凭据。改动 `cms.ex`、`cms/import/jobs.ex`、`cms/import/staging.ex`、resolver。 | 扩 `backend/api/test/groupher_server/cms/import_flow_test.exs` 直调 CMS 根委托：无身份、普通 map、普通用户身份、错误 audience 和缺 scope 均被拒绝；有效 principal 成功。CMS 层错误合同待定：测试先断言 `{:error, _}`，错误名实施时定稿；不复用 Web 中间件错误码；签名伪造和过期在 adapter/Auth 层测试。跨社区与重提错误沿用现有断言。GraphQL 中间件复用 `service_scope_test.exs`，字段接线新建 `backend/api/test/groupher_server_web/query/cms/import_test.exs`。 |
-| ReviewBot  | `ReviewBot.get_community_config(typed_scope, actor, subject_type)` 先授权，再返回 `{:ok, config}` 或错误；`configs_for_target/2` 不动。内部按 community_id 查询的 helper 不作为 resolver 入口。                                                                                                                                                                                                                                                                                                                                    | ReviewBot 用例先 authorize 再读社区行；resolver 传 typed scope、actor、subject_type。改动 `review_bot/config.ex`、`resolvers/review_bot.ex`。                                                                                                                                                                                     | 扩 `backend/api/test/groupher_server_web/schema/review_bot_contract_test.exs`：社区-only 成功、平台-only `config_not_found`、平台表 SQL=0；fixture 先删社区创建时 seed 的默认配置。                                                                                                                                                                                                                                                                               |
-| 夹具与断言 | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                 | 缺正文用 `Repo.delete` 删 `CommentBody`；GraphQL 中间件测试复用现有服务身份 fixture；CMS 直接调用测试覆盖 typed principal 和普通 map 拒绝，adapter/Auth 测试覆盖伪造及过期 token；写次数用 telemetry 或表行数；apply 失败复用 `import_flow_test.exs` 的 `target_revision_conflict` 并发用例。                                                                                                                                                                     |
+| 范围       | 目标入口与返回                                                                                                                                                                                                                                                       | 归属层与改动文件                                                                                                                                                         | 测试落点与断言                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 评论       | 单条加载预加载 `[:author, :body]`；已加载正文直接读取，nil 返回既有缺正文错误；未加载时两个字段通过共享批量加载读取同一结果。                                                                                                                                        | CMS 读路径；`cms/front_desk/comment.ex` 保持 preload，`schema/helper/fields.ex` 不成为第二查询点。                                                                       | `comment_body_sql_test.exs`：单条请求选 html/json/version 且 1 条 SQL；reconcile N≥2 逐条核对 innerId 与 html/json/version 且 1 条 SQL；缺正文分 body、bodyVersion 两次请求断言 message 与各自 path；分页同一 fixture 两次请求先核对结果，再比较 SQL 次数与固定基线。                                                                                             |
+| 回收站     | 已有 `CMS.Articles.CommunityTrash` 用例；根入口统一为 `page_community_trash`、`get_community_trash`、`page_community_trash_doc_members`、`hide_community_trash`、`restore_community_trash`。只有 doc_members 接收已解析的 `%Community{}`，其余接收 `community_ref`。 | 用例承担 public→admin、authorize、match_thread、命令与 receipt；resolver 只做参数适配并调 CMS 根；改动 `resolvers/cms/community_trash.ex`、`cms.ex`。                    | 扩 `community_trash_command_test.exs` 和 `community_doc_trash_query_test.exs` 直调新根入口；按行为矩阵冻结 get/page/doc get/doc members 的错误；补 A 社区 + B 记录的 doc_members 直接调用、跨社区 hide/restore 的 binding_not_found、同 command 重放只写一次；新建 GraphQL `community_trash_test.exs` 覆盖错误与显式 revision。                                   |
+| Import     | 根上 `build_import_service_principal/1` 接收 claims map；`start_doc_import/3`、`get_doc_import_job/3` 接收用户；`stage_doc_import_bodies/4`、`apply_doc_import/3`、`fail_doc_import/5`、`cancel_doc_import/3` 只接收 `%ServicePrincipal{}` 并校验 audience/scope。   | 构造器只做 claims→struct 转换；服务入口只接受 struct；ServiceScope/DelegatedScope 在 middleware 验证凭据。改动 `cms.ex`、`cms/import/service_principal.ex`、`resolver`。 | 扩 `import_entry_test.exs`：构造器接受合法 claims map、拒绝形状错误；服务入口拒绝 `%User{}`、claims map、错误 audience/scope；有效 principal 走 stage、apply、fail、cancel 四条成功路径。新建 GraphQL `import_test.exs`：`import` profile 跑 stage 并断言状态与持久化；无服务身份、`import-no-scope`、根入口拒绝分层断言。`import_flow_test.exs` 保持内部工作流。 |
+| ReviewBot  | `ReviewBot.get_community_config/3` 先授权再读社区行；`configs_for_target/2` 不动。写入口本批只冻结现状。                                                                                                                                                             | 授权处只转换加载 scope 的 `:invalid_scope`；resolver 传 typed scope、actor、subject_type。改动 `review_bot/authorization.ex`、`review_bot.ex`。                          | 读：空 actor、无 `review.read`、platform 直调均 `permission_denied`；GraphQL platform 锁定 `invalid_config`；社区-only 成功、平台-only `config_not_found`，两者都 1 条社区查询、0 条平台查询。写：空 actor/platform 各返回 `invalid_config`，测试名标冻结。落点：`community_config_test.exs`、`review_bot_config_test.exs` 与 `review_bot_contract_test.exs`。    |
+| 夹具与断言 | —                                                                                                                                                                                                                                                                    | —                                                                                                                                                                        | 缺正文用 `Repo.delete` 删 `CommentBody`；`import`/`import-no-scope` profile 不带 `*`；构造器与服务操作分开断言 claims map 与 struct；写次数用 telemetry 或表行数；跨社区写用例使用 published B 文章、revision `"1"`、无本地 binding。                                                                                                                             |
+
+本批交付 ReviewBot 读入口窄修复与三读两写测试、Import 两个 profile 与根入口矩阵、回收站五入口改名与行为矩阵、评论精确断言、审计文档同步。全局授权错误统一、Import 根入口输入合同、零调用委托清理、检查器扩围继续单列。
 
 ### 其他待办
 
@@ -216,11 +241,11 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 | 标签、Dashboard、OpenGraph（代码组织） | 标签标题已有批量查询，把 batch 回调接到 CMS 根入口；主题及第三方分析字段通过 CMS 调用 Dashboard；GraphQL 和 HTTP 的链接预览共用元数据读取入口。 | 标签仍按批读取；默认主题、自定义主题和分析配置的返回值一致；两个预览入口各自保留现有响应格式。[CMS schema](../../backend/api/lib/groupher_server_web/schema/cms/spec.ex) |
 | Resolver 检查（工具改进）              | 现有检查按行扫描 resolver。先以报告模式识别别名、batch 回调和 schema 内联业务调用，各类调用迁完再启用对应规则。                                 | 能发现 schema 直接查 Repo，同时允许合法的 struct 匹配、ErrorCat pattern 和分页转换。[检查脚本](../../scripts/check-resolver-boundary.mjs)                                |
 
-建议先处理回收站和评论：前者可让新入口直接复用完整权限检查，后者可通过查询次数验证收益。Import 单独评审调用身份与任务归属，其余按维护需要安排。
+后续按维护需要安排全局授权错误统一、Import 根入口输入合同、零调用委托清理和检查器扩围。
 
 ## 当前调用清单
 
-业务根模块的不同签名数：Accounts 45、Activity 6、AlertWall 12、Analysis 11、Auth 3、CMS 277、FrontDesk 7、Messaging 3、ReviewBot 4。文件按目录排序；同一文件内的重复调用只列一次。
+业务根模块的不同签名数：Accounts 45、Activity 6、AlertWall 12、Analysis 11、Auth 3、CMS 277、FrontDesk 7、Messaging 3、ReviewBot 4。计数来自 2026-11-28 扫描；2026-11-29 按当前代码校正了 community_trash、import_resolver、review_bot 三个文件的条目，计数未重算。文件按目录排序；同一文件内的重复调用只列一次。
 
 ### [accounts/mailbox.ex](../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)
 
@@ -324,10 +349,7 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 
 ### [cms/community_trash.ex](../../backend/api/lib/groupher_server_web/resolvers/cms/community_trash.ex)
 
-- `CMS`　`build_community_passport_scope/2`、`passport_allowed?/4`、`resolve_community_ref/3`、`resource_not_found_error/0`、`unsupported_community_trash_thread_error/0`
-- `CMS.Articles.Commands.CommunityHide`　`execute/4`
-- `CMS.Articles.Commands.CommunityRestore`　`execute/6`
-- `CMS.Articles.CommunityTrashQuery`　`article_thread_matches?/2`、`doc_members/5`、`get/4`、`page/4`
+- `CMS`　`page_community_trash_doc_members/5`、`get_community_trash/4`、`hide_community_trash/5`、`page_community_trash/4`、`restore_community_trash/7`、`resource_not_found_error/0`
 - `Pagi`　`from_input/1`
 
 ### [cms/dashboard.ex](../../backend/api/lib/groupher_server_web/resolvers/cms/dashboard.ex)
@@ -383,15 +405,13 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 
 ### [import_resolver.ex](../../backend/api/lib/groupher_server_web/resolvers/import_resolver.ex)
 
-- `CMS`　`apply_doc_import/2`、`check_resource_access/3`、`preview_doc_import/3`
-- `CMS.Import.Jobs`　`cancel/2`、`create/3`、`fail/4`、`get/3`
-- `CMS.Import.Staging`　`stage/3`
+- `CMS`　`apply_doc_import/3`、`build_import_service_principal/1`、`cancel_doc_import/3`、`check_resource_access/3`、`fail_doc_import/5`、`get_doc_import_job/3`、`preview_doc_import/3`、`stage_doc_import_bodies/4`、`start_doc_import/3`
 
 ### [review_bot.ex](../../backend/api/lib/groupher_server_web/resolvers/review_bot.ex)
 
 - `CMS`　`permission_denied_error/0`
 - `FrontDesk`　`resolve_community/2`
-- `ReviewBot`　`authorize/3`、`invalid_config_error/0`、`get_configs_for_target/2`、`update_config/6`
+- `ReviewBot`　`get_community_config/3`、`invalid_config_error/0`、`update_config/6`
 
 ## Schema 补充
 

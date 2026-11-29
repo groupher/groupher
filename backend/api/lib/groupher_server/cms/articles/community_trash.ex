@@ -51,7 +51,9 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
     with {:ok, %Community{} = community} <- community(community_ref, actor),
          {:ok, :pass} <- authorize_mutation(community, actor, "community.article.hide", thread),
          {:ok, :pass} <- match_thread(article_id, thread) do
-      CommunityHide.execute(community, article_id, actor, command_id)
+      community
+      |> CommunityHide.execute(article_id, actor, command_id)
+      |> normalize_binding_error()
     end
   end
 
@@ -74,7 +76,9 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
          {:ok, :pass} <-
            authorize_mutation(community, actor, "community.article.restore", thread),
          {:ok, :pass} <- match_thread(article_id, thread) do
-      CommunityRestore.execute(community, article_id, trash_id, revision, actor, command_id)
+      community
+      |> CommunityRestore.execute(article_id, trash_id, revision, actor, command_id)
+      |> normalize_binding_error()
     end
   end
 
@@ -89,6 +93,17 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
       ) do
     {:error, ArticleErrorCat.unsupported_community_trash_thread()}
   end
+
+  # An Article bound only to another Community has no local binding; the
+  # observable trash contract reports that as a missing local binding. A local
+  # binding with missing lifecycle facts stays lifecycle_not_found.
+  defp normalize_binding_error(
+         {:error, %{reason: :lifecycle_not_found, details: %{missing: :article_binding}}}
+       ) do
+    {:error, ArticleErrorCat.binding_not_found()}
+  end
+
+  defp normalize_binding_error(result), do: result
 
   defp match_thread(article_id, thread) do
     with {:ok, true} <- CommunityTrashQuery.article_thread_matches?(article_id, thread) do
