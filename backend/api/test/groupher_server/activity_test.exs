@@ -434,7 +434,12 @@ defmodule GroupherServer.Test.ActivityTest do
 
     try do
       assert {:error, _} =
-               CMS.Press.update_config(community, %{feed_enabled: next_feed_enabled}, user)
+               CMS.Press.update_config(
+                 community,
+                 %{feed_enabled: next_feed_enabled},
+                 user,
+                 Ecto.UUID.generate()
+               )
 
       assert Repo.get_by(PressConfig, community_id: community.id) == before_config
     after

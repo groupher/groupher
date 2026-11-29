@@ -13,8 +13,8 @@ defmodule GroupherServer.ReviewBot do
 
   alias __MODULE__.ErrorCat
   alias __MODULE__.Config, as: ReviewBotConfig
-  alias GroupherServer.ReviewBot
-  alias GroupherServer.CMS.Model.Community
+  alias GroupherServer.{CMS, ReviewBot}
+  alias CMS.Model.Community
   alias __MODULE__.Commands.UpdateConfig
 
   @doc "Authorizes access to one system or community policy scope."

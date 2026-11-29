@@ -9,15 +9,17 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
       community ref -> Public/Admin Community -> Passport/Thread -> Trash Command
   """
 
-  alias GroupherServer.CMS.Articles.{
+  alias GroupherServer.CMS
+
+  alias CMS.Articles.{
     Commands.CommunityHide,
     Commands.CommunityRestore,
     CommunityTrashQuery
   }
 
-  alias GroupherServer.CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias GroupherServer.CMS.{FrontDesk, Gate, Passport}
-  alias GroupherServer.CMS.Model.Community
+  alias CMS.Articles.ErrorCat, as: ArticleErrorCat
+  alias CMS.{FrontDesk, Gate, Passport}
+  alias CMS.Model.Community
 
   @ordinary [:post, :blog, :changelog]
 

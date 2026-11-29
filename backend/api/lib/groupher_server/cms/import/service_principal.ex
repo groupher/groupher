@@ -9,7 +9,8 @@ defmodule GroupherServer.CMS.Import.ServicePrincipal do
   adapter into CMS; a bare map is not trusted as a service identity.
   """
 
-  alias GroupherServer.CMS.ErrorCat
+  alias GroupherServer.CMS
+  alias CMS.ErrorCat
 
   @enforce_keys [:audience, :scopes, :subject, :token_id]
   defstruct [:audience, :scopes, :subject, :token_id]

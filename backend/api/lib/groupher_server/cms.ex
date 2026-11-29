@@ -1403,7 +1403,7 @@ defmodule GroupherServer.CMS do
 
   @doc "Builds the typed error for a Comment whose body row is missing."
   def comment_body_not_found_error do
-    GroupherServer.CMS.Comments.ErrorCat.not_exist("comment body not found")
+    Comments.ErrorCat.not_exist("comment body not found")
   end
 
   @doc "Delegates a root's independently paged reply collection through the CMS boundary."

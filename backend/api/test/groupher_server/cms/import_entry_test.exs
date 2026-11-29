@@ -4,9 +4,9 @@ defmodule GroupherServer.CMS.ImportEntryTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
-  alias GroupherServer.CMS.Artiment.BodyBag
-  alias GroupherServer.CMS.Import.DocValidator
-  alias GroupherServer.CMS.Import.ServicePrincipal
+  alias CMS.Artiment.BodyBag
+  alias CMS.Import.DocValidator
+  alias CMS.Import.ServicePrincipal
 
   test "root import entry points keep user and service identity separate" do
     {:ok, actor} = db_insert(:user)

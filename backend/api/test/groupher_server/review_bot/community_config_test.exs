@@ -5,9 +5,9 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Repo, ReviewBot}
-  alias GroupherServer.CMS.Model.CommunityAdmin
-  alias GroupherServer.ReviewBot.Model.ReviewBotConfig
+  alias GroupherServer.{CMS, Repo, ReviewBot}
+  alias CMS.Model.CommunityAdmin
+  alias ReviewBot.Model.ReviewBotConfig
 
   test "reads only the community policy even when the platform row is absent" do
     {:ok, community} = mock_community()
