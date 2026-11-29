@@ -687,8 +687,9 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   @doc "Resolves a Comment body from a preloaded projection or the shared body loader."
   def comment_body(%{body: %GroupherServer.CMS.Model.CommentBody{} = body}, _, _), do: {:ok, body}
 
-  def comment_body(%{body: nil}, _, _),
-    do: {:error, CMS.comment_body_not_found_error()}
+  def comment_body(%{body: nil}, _, _) do
+    {:error, CMS.comment_body_not_found_error()}
+  end
 
   def comment_body(%{body: %Ecto.Association.NotLoaded{}} = comment, args, resolution) do
     dataloader(CMS, :body,
@@ -702,8 +703,9 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
     ).(comment, args, resolution)
   end
 
-  def comment_body(_comment, _args, _resolution),
-    do: {:error, CMS.comment_body_not_found_error()}
+  def comment_body(_comment, _args, _resolution) do
+    {:error, CMS.comment_body_not_found_error()}
+  end
 
   @doc "Resolves a Comment body version from a preloaded projection or the shared body loader."
   def comment_body_version(
@@ -714,8 +716,9 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
     {:ok, version}
   end
 
-  def comment_body_version(%{body: nil}, _, _),
-    do: {:error, CMS.comment_body_not_found_error()}
+  def comment_body_version(%{body: nil}, _, _) do
+    {:error, CMS.comment_body_not_found_error()}
+  end
 
   def comment_body_version(%{body: %Ecto.Association.NotLoaded{}} = comment, args, resolution) do
     dataloader(CMS, :body,
@@ -729,8 +732,9 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
     ).(comment, args, resolution)
   end
 
-  def comment_body_version(_comment, _args, _resolution),
-    do: {:error, CMS.comment_body_not_found_error()}
+  def comment_body_version(_comment, _args, _resolution) do
+    {:error, CMS.comment_body_not_found_error()}
+  end
 
   # see: https://github.com/absinthe-graphql/absinthe/issues/363
   @doc "Exposes canonical PageInfo from the shared Pagi result."

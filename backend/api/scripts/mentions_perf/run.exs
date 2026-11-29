@@ -117,7 +117,8 @@ cases = [
   {"graph_hub_first", first, p95["graph_first"]},
   {"graph_hub_cursor", fn -> CMS.page_mention_graph(community, focus, cursor, 20) end,
    p95["graph_first"]},
-  {"outgoing_cursor", fn -> CMS.page_outgoing_mentions(community, root, %Params.Cursor{first: 20}) end,
+  {"outgoing_cursor",
+   fn -> CMS.page_outgoing_mentions(community, root, %Params.Cursor{first: 20}) end,
    p95["one_hop"]},
   {"outgoing_cursor_second",
    fn ->
@@ -126,7 +127,8 @@ cases = [
        after: outgoing.page_info.end_cursor
      })
    end, p95["one_hop"]},
-  {"incoming_cursor", fn -> CMS.page_incoming_mentions(community, root, %Params.Cursor{first: 20}) end,
+  {"incoming_cursor",
+   fn -> CMS.page_incoming_mentions(community, root, %Params.Cursor{first: 20}) end,
    p95["one_hop"]},
   {"outgoing_offset_count",
    fn ->

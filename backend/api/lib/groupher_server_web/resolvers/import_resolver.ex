@@ -118,8 +118,9 @@ defmodule GroupherServerWeb.Resolvers.Import do
     end
   end
 
-  defp service_principal(%{context: %{service_actor: actor}}),
-    do: CMS.import_service_principal(actor)
+  defp service_principal(%{context: %{service_actor: actor}}) do
+    CMS.import_service_principal(actor)
+  end
 
   defp service_principal(_info), do: CMS.import_service_principal(nil)
 
