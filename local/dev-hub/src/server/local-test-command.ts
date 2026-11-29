@@ -374,7 +374,7 @@ export const localFixtureEndpoint = (services: Array<{ id: string; localUrl?: st
   const url = new URL(phoenix.localUrl)
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port)
     throw new Error('The Phoenix fixture endpoint must be an explicit loopback address.')
-  return new URL('/__local-test/users', url).toString()
+  return new URL('/seed/users', url).toString()
 }
 
 /** Read the exact sibling domain assigned by the current Hub to Auth and the app. */

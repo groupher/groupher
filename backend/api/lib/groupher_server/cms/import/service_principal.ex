@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.Import.ServicePrincipal do
   @moduledoc """
   Typed, verified service identity accepted by Import CMS entry points.
 
+      verified service token -> typed principal -> Import authorization
+
   The Web service middleware verifies the signed service token and exposes its
   claims as a map. This struct is the explicit contract passed from that
   adapter into CMS; a bare map is not trusted as a service identity.

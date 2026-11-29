@@ -65,7 +65,7 @@ describe('local user login boundary', () => {
     const request = loginRequest('https://auth.groupher-feature.localhost')
     request.headers.set('Origin', 'https://dash.groupher-feature.localhost')
     expect((await localTestUserLogin(env, backend)(request)).status).toBe(403)
-    expect(String(backend.mock.calls[0][0])).toBe('http://127.0.0.1:14001/__local-test/users')
+    expect(String(backend.mock.calls[0][0])).toBe('http://127.0.0.1:14001/seed/users')
     backend.mockClear()
     expect((await localTestUserLogin(env, backend)(loginRequest())).status).toBe(404)
     expect(

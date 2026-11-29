@@ -7,7 +7,7 @@ import { articleDispatchError, LocalFixtureError } from './local-test-error.ts'
 test('fixture requests follow the owning Hub Phoenix loopback address', () => {
   assert.equal(
     localFixtureEndpoint([{ id: 'phoenix', localUrl: 'http://127.0.0.1:14001/health' }]),
-    'http://127.0.0.1:14001/__local-test/users',
+    'http://127.0.0.1:14001/seed/users',
   )
   assert.throws(() =>
     localFixtureEndpoint([{ id: 'phoenix', localUrl: 'https://api.groupher.com/health' }]),

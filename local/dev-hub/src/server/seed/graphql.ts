@@ -46,7 +46,7 @@ export async function sdkRequest(
     ),
     'utf8',
   )
-  const url = new URL(local ? '/__local-test/graphql' : '/graphiql', phoenix)
+  const url = new URL(local ? '/seed/graphql' : '/graphiql', phoenix)
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (local) headers['X-Groupher-Local-Test'] = credential.localSecret
   else headers.Authorization = 'Bearer ' + credential.token

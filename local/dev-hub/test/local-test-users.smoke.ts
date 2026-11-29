@@ -118,7 +118,7 @@ try {
       return (await response.json()).data?.sessionState
     })
   assert.equal((await viewer()).user.login, owner.login)
-  const unauthenticated = await fetch('http://127.0.0.1:4001/__local-test/users', {
+  const unauthenticated = await fetch('http://127.0.0.1:4001/seed/users', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ command: 'user.list', run }),

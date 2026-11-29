@@ -45,7 +45,7 @@ export const localTestUserLogin =
         phoenix.password
       )
         throw new Error('Invalid local Phoenix endpoint.')
-      endpoint = new URL('/__local-test/users', phoenix)
+      endpoint = new URL('/seed/users', phoenix)
     } catch {
       return new Response(null, { status: 404 })
     }
