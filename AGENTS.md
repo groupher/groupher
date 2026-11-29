@@ -9,6 +9,13 @@
 - Select checks based on the changed behavior and its consumers. Start with [the validation matrix](docs/infra/tooling/validation.md); report checks that failed, were blocked, or were not run.
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.
 
+## Scope and Delivery
+
+- Follow the user's stated goals, priorities and acceptance scope. Do not turn an explicitly deferred or excluded item into a delivery blocker under another name.
+- When another issue or check arises, determine whether it directly affects the requested behavior, data correctness, required acceptance, CI or review. Address actual problems that do; otherwise record the finding for later instead of expanding the current task.
+- Complete the requested core workflow first. Do not repeat passing checks or trigger full CI just to add optional evidence; repeat them when changes, failures or new evidence make the earlier result insufficient.
+- Once the agreed delivery conditions are met, report the result and relevant limitations promptly. Do not delay delivery to investigate every hypothetical risk.
+
 ## Branch and Worktree Ownership
 
 - Work in the current local branch and worktree by default. Preserve unrelated staged, unstaged and untracked changes there.
