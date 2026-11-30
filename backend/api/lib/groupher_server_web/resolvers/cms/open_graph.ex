@@ -5,10 +5,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.OpenGraph do
       GraphQL OpenGraph field -> this resolver -> metadata reader
   """
 
-  alias Helper.OgInfo
+  alias GroupherServer.LinkMetadata
 
   @doc "Fetches Open Graph metadata for the supplied URL through the platform metadata reader."
   def open_graph_info(_root, %{url: url}, _info) do
-    OgInfo.get(url)
+    LinkMetadata.get_open_graph_info(url)
   end
 end

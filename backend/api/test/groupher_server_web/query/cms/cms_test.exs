@@ -30,6 +30,110 @@ defmodule GroupherServer.Test.Query.CMS.Basic do
     {:ok, ~m(guest_conn community user user2)a}
   end
 
+  test "Dashboard theme and analytics fields retain their public projections", %{
+    community: community
+  } do
+    alias CMS.Model.CommunityDashboard
+    alias CMS.Model.Embeds.Dashboard.ThirdPartyAnalytics
+
+    dashboard = Repo.get_by!(CommunityDashboard, community_id: community.id)
+
+    dashboard =
+      dashboard
+      |> Ecto.Changeset.change()
+      |> Ecto.Changeset.put_embed(:third_party_analytics, [
+        %ThirdPartyAnalytics{provider: "ga", enabled: true, measurement_id: "G-VALID"},
+        %ThirdPartyAnalytics{provider: "plausible", enabled: false},
+        %ThirdPartyAnalytics{provider: "clarity", enabled: true, project_id: "invalid!"}
+      ])
+      |> Repo.update!()
+
+    query = """
+    query DashboardFacade($slug: String!) {
+      themePresets { value }
+      thirdPartyAnalyticsProviders { provider identityField }
+      community(slug: $slug) {
+        dashboard {
+          layout { themePresetBase themeTokens themePresets { value } }
+          thirdPartyAnalytics { provider }
+          enabledThirdPartyAnalytics { provider measurementId }
+        }
+      }
+    }
+    """
+
+    read_dashboard = fn ->
+      assert {:ok, %{data: data} = response} =
+               Absinthe.run(query, GroupherServerWeb.Schema,
+                 variables: %{"slug" => community.slug}
+               )
+
+      refute Map.has_key?(response, :errors)
+      {data, data["community"]["dashboard"]}
+    end
+
+    {data, original} = read_dashboard.()
+    assert [%{"value" => "DEFAULT"} | _] = data["themePresets"]
+
+    assert %{"provider" => "ga", "identityField" => "measurementId"} in data[
+             "thirdPartyAnalyticsProviders"
+           ]
+
+    assert is_nil(original["layout"]["themePresetBase"])
+    assert original["layout"]["themeTokens"]
+    assert original["layout"]["themePresets"] == data["themePresets"]
+
+    assert Enum.map(original["thirdPartyAnalytics"], & &1["provider"]) == [
+             "ga",
+             "plausible",
+             "clarity"
+           ]
+
+    assert original["enabledThirdPartyAnalytics"] == [
+             %{"provider" => "ga", "measurementId" => "G-VALID"}
+           ]
+
+    custom = %{
+      "basePreset" => "claude",
+      "overwrite" => %{
+        "light" => %{"accentColor" => "#123456"},
+        "dark" => %{"accentColor" => "#654321"}
+      }
+    }
+
+    dashboard =
+      dashboard
+      |> Ecto.Changeset.change()
+      |> Ecto.Changeset.put_embed(
+        :layout,
+        Ecto.Changeset.change(dashboard.layout, custom_theme_preset: custom)
+      )
+      |> Ecto.Changeset.put_embed(:third_party_analytics, [])
+      |> Repo.update!()
+
+    {_, saved} = read_dashboard.()
+    assert saved["layout"]["themePresetBase"] == "CLAUDE"
+    assert saved["layout"]["themePresets"] == data["themePresets"] ++ [%{"value" => "CUSTOM"}]
+    assert saved["layout"]["themeTokens"] == original["layout"]["themeTokens"]
+    assert saved["enabledThirdPartyAnalytics"] == []
+
+    dashboard
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.put_embed(
+      :layout,
+      Ecto.Changeset.change(dashboard.layout, theme_preset: :custom)
+    )
+    |> Repo.update!()
+
+    {_, active} = read_dashboard.()
+    assert active["layout"]["themePresetBase"] == "CLAUDE"
+
+    assert %{
+             "light" => %{"accentColor" => "#123456", "pageBg" => "#faf9f5"},
+             "dark" => %{"accentColor" => "#654321", "pageBg" => "#1e141b"}
+           } = active["layout"]["themeTokens"]
+  end
+
   describe "community checks" do
     @check_community_name_query S.Community.q(:check_community_name)
     test "checks community name availability", ~m(user)a do
@@ -453,17 +557,29 @@ defmodule GroupherServer.Test.Query.CMS.Basic do
     end
 
     @query S.Community.q(:open_graph_info)
-    @tag :skip_ci
     test "can get open-graph info by url", ~m(user)a do
+      Process.put(:trace_og_adapters, true)
       user_conn = simu_conn(:user, user)
 
       variables = %{url: "https://www.ifanr.com/1561465"}
 
       results = user_conn |> gq_query(@query, variables)
 
-      assert not is_nil(results["title"])
-      assert not is_nil(results["favicon"])
-      assert not is_nil(results["siteName"])
+      assert results["title"] == "Ifanr Story"
+      assert results["favicon"] == "https://www.ifanr.com/favicon.ico"
+      assert results["siteName"] == "ifanr"
+      assert_received {:favicon_fetch, "https://www.ifanr.com/1561465"}
+      refute_received {:editor_fetch, _}
+    end
+
+    test "open graph preserves login and unsafe URL errors", %{user: user} do
+      query = "query { openGraphInfo(url: \"http://127.0.0.1\") { title } }"
+
+      assert {:ok, %{errors: [%{extensions: %{code: 4301}}]}} =
+               Absinthe.run(query, GroupherServerWeb.Schema)
+
+      assert {:ok, %{errors: [%{extensions: %{code: 4034}, path: ["openGraphInfo"]}]}} =
+               Absinthe.run(query, GroupherServerWeb.Schema, context: %{cur_user: user})
     end
   end
 end

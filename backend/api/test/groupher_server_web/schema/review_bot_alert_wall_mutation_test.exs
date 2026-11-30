@@ -566,6 +566,124 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
            ]
   end
 
+  test "community review keeps entry validation separate from GraphQL authorization" do
+    {:ok, community} = db_insert(:community)
+    {:ok, reviewer} = db_insert(:user)
+    {:ok, other} = db_insert(:user)
+    reviewer = put_community_permission(reviewer, community.slug, "review.read")
+    reviewer = put_community_permission(reviewer, community.slug, "review.decide")
+
+    assert {:ok, {:ok, item}} =
+             Repo.transaction(fn ->
+               AlertWall.add_in_transaction(
+                 %{
+                   owner: :cms,
+                   target_type: :article,
+                   target_id: "community-wall-contract",
+                   community_id: community.id,
+                   ai_source_ref: nil,
+                   sus_notes: [],
+                   summary: "needs review"
+                 },
+                 Ecto.UUID.generate()
+               )
+             end)
+
+    scope = %{type: :community, community: community}
+    assert {:error, %{code: 4353}} = AlertWall.list_items(scope, nil, nil)
+    assert {:error, %{code: 4353}} = AlertWall.get_item(item.id, nil)
+    assert {:error, %{code: 4353}} = AlertWall.page_item_reports(item.id, nil)
+
+    command_id = Ecto.UUID.generate()
+    handler = {__MODULE__, make_ref()}
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    owner = self()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        event,
+        fn _, _, _, pid ->
+          if self() == pid, do: send(pid, {:invalid_actor_query, handler})
+        end,
+        owner
+      )
+
+    try do
+      for actor <- [nil, %{}, %GroupherServer.Accounts.Model.User{id: 0}] do
+        assert {:error, %{code: 4353}} =
+                 AlertWall.resolve_item(item.id, "reviewed", item.version, actor, command_id)
+      end
+
+      assert {:error, %{code: 7601}} =
+               AlertWall.resolve_item(item.id, "", item.version, nil, command_id)
+
+      assert {:error, %{code: 4353}} =
+               AlertWall.resolve_item(item.id + 1, "reviewed", item.version, nil, nil)
+
+      refute_received {:invalid_actor_query, ^handler}
+    after
+      :telemetry.detach(handler)
+    end
+
+    query = """
+    query CommunityWall($scope: ReviewBotScopeInput!) {
+      alertItems(scope: $scope) { entries { id } }
+    }
+    """
+
+    variables = %{"scope" => %{"type" => "COMMUNITY", "community" => community.slug}}
+
+    assert {:ok, %{errors: [%{extensions: %{code: 4301}}]}} =
+             Absinthe.run(query, Schema, variables: variables)
+
+    assert {:ok, %{errors: [%{extensions: %{code: 4353}}]}} =
+             Absinthe.run(query, Schema, variables: variables, context: %{cur_user: other})
+
+    assert {:ok, %{data: %{"alertItems" => %{"entries" => [%{"id" => id}]}}}} =
+             Absinthe.run(query, Schema, variables: variables, context: %{cur_user: reviewer})
+
+    assert id == to_string(item.id)
+
+    for field <- ["alertItem", "alertItemReports"] do
+      selection = if field == "alertItem", do: "id", else: "entries { id }"
+      detail = "query AlertItem($id: ID!) { #{field}(id: $id) { #{selection} } }"
+
+      assert {:ok, %{errors: [%{extensions: %{code: 4353}, path: [^field]}]}} =
+               Absinthe.run(detail, Schema, variables: %{"id" => id}, context: %{cur_user: other})
+
+      assert {:ok, %{data: %{^field => result}}} =
+               Absinthe.run(detail, Schema,
+                 variables: %{"id" => id},
+                 context: %{cur_user: reviewer}
+               )
+
+      assert result == if(field == "alertItem", do: %{"id" => id}, else: %{"entries" => []})
+    end
+
+    mutation = """
+    mutation CommunityResolve($id: ID!, $v: Int!, $commandId: ID!) {
+      resolveAlertItem(id: $id, resolution: "reviewed", expectedVersion: $v, commandId: $commandId) {
+        itemId
+      }
+    }
+    """
+
+    variables = %{"id" => id, "v" => item.version, "commandId" => command_id}
+
+    assert {:ok, %{errors: [%{extensions: %{code: 4353}}]}} =
+             Absinthe.run(mutation, Schema, variables: variables, context: %{cur_user: other})
+
+    assert %{status: :open, version: version} = Repo.get!(Item, item.id)
+    assert version == item.version
+    refute Repo.get_by(CMS.Model.CommandReceipt, command_id: command_id)
+
+    assert {:ok, %{data: %{"resolveAlertItem" => %{"itemId" => ^id}}}} =
+             Absinthe.run(mutation, Schema, variables: variables, context: %{cur_user: reviewer})
+
+    assert Repo.get!(Item, item.id).status == :resolved
+  end
+
   defp put_community_permission(user, slug, permission) do
     community = Repo.get_by!(Community, slug: slug)
 

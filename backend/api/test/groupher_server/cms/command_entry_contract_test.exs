@@ -3,6 +3,30 @@ defmodule GroupherServer.Test.CMS.CommandEntryContractTest do
 
   alias GroupherServer.CMS
 
+  test "legacy error delegates are absent while the underlying error contracts remain" do
+    Code.ensure_loaded!(CMS)
+
+    for {name, arity} <- [
+          error_cat_custom: 0,
+          error_cat_custom: 1,
+          error_cat_invalid_requirement: 0,
+          error_cat_invalid_requirement: 1,
+          error_cat_missing_passport: 0,
+          error_cat_missing_passport: 1,
+          unsupported_community_trash_thread_error: 0
+        ] do
+      refute function_exported?(CMS, name, arity)
+    end
+
+    assert %{code: 4001, details: nil} = CMS.ErrorCat.custom()
+    assert %{code: 4001, details: "details"} = CMS.ErrorCat.custom("details")
+    assert %{code: 4502, details: nil} = CMS.ErrorCat.invalid_requirement()
+    assert %{code: 4502, details: "details"} = CMS.ErrorCat.invalid_requirement("details")
+    assert %{code: 4505, details: nil} = CMS.ErrorCat.missing_passport()
+    assert %{code: 4505, details: "details"} = CMS.ErrorCat.missing_passport("details")
+    assert %{code: 6033} = CMS.Articles.ErrorCat.unsupported_community_trash_thread()
+  end
+
   test "public write entries require actor and command identity in their signatures" do
     Code.ensure_loaded!(CMS)
 

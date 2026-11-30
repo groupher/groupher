@@ -2364,11 +2364,6 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles.ErrorCat,
     as: :not_exist
 
-  @doc "Delegates CMS.Articles.ErrorCat.unsupported_community_trash_thread/0 through the CMS Context boundary."
-  defdelegate unsupported_community_trash_thread_error(),
-    to: GroupherServer.CMS.Articles.ErrorCat,
-    as: :unsupported_community_trash_thread
-
   @doc "Builds a management-scoped Doc workspace read context."
   defdelegate gate_context_scope_doc_draft(policy_mode),
     to: GroupherServer.CMS.Gate.Context.Scope.Doc,
@@ -2721,24 +2716,6 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Passport.ErrorCat,
     as: :permission_denied
 
-  @doc "Delegates CMS.ErrorCat.missing_passport/0 through the CMS Context boundary."
-  defdelegate error_cat_missing_passport(), to: ErrorCat, as: :missing_passport
-
-  @doc "Delegates CMS.ErrorCat.missing_passport/1 through the CMS Context boundary."
-  defdelegate error_cat_missing_passport(arg1),
-    to: ErrorCat,
-    as: :missing_passport
-
-  @doc "Delegates CMS.ErrorCat.invalid_requirement/0 through the CMS Context boundary."
-  defdelegate error_cat_invalid_requirement(),
-    to: ErrorCat,
-    as: :invalid_requirement
-
-  @doc "Delegates CMS.ErrorCat.invalid_requirement/1 through the CMS Context boundary."
-  defdelegate error_cat_invalid_requirement(arg1),
-    to: ErrorCat,
-    as: :invalid_requirement
-
   @doc "Delegates CMS.ErrorCat.missing_thread/0 through the CMS Context boundary."
   defdelegate error_cat_missing_thread(), to: ErrorCat, as: :missing_thread
 
@@ -2805,108 +2782,78 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate.ErrorCat,
     as: :throttle_day
 
-  @doc "Delegates CMS.ErrorCat.custom/0 through the CMS Context boundary."
-  defdelegate error_cat_custom(), to: ErrorCat, as: :custom
-
-  @doc "Delegates CMS.ErrorCat.custom/1 through the CMS Context boundary."
-  defdelegate error_cat_custom(arg1), to: ErrorCat, as: :custom
-
-  @doc "Delegates CMS.Import.DocValidator.preview/3 through the CMS Context boundary."
-  defdelegate preview_doc_import(arg1, arg2, arg3),
-    to: GroupherServer.CMS.Import.DocValidator,
+  @doc "Plans a read-only Docs import."
+  defdelegate preview_doc_import(community, source_info, tree),
+    to: GroupherServer.CMS.Import.Entry,
     as: :preview
 
   @doc "Builds the typed service principal accepted by Import CMS entry points."
   def build_import_service_principal(claims), do: ServicePrincipal.new(claims)
 
-  @doc "Starts or resumes an Import Job for a signed-in user."
-  def start_doc_import(
-        %GroupherServer.CMS.Model.Community{} = community,
-        %GroupherServer.Accounts.Model.User{} = actor,
-        input
-      ) do
-    GroupherServer.CMS.Import.Jobs.create(community, actor, input)
-  end
+  @doc "Batches Community Tag Group titles for GraphQL field projection."
+  defdelegate list_community_tag_group_titles(batch_opts, group_ids),
+    to: GroupherServer.CMS.Communities,
+    as: :tag_group_titles
 
-  def start_doc_import(_community, _actor, _input) do
-    {:error, ErrorCat.import_actor_not_found()}
-  end
+  @doc "Lists the built-in Dashboard theme presets."
+  defdelegate list_dashboard_theme_presets(),
+    to: GroupherServer.CMS.Dashboard.ThemePreset,
+    as: :options
 
-  @doc "Reads one Import Job for a signed-in user."
-  def get_doc_import_job(
-        %GroupherServer.CMS.Model.Community{} = community,
-        job_ref,
-        %GroupherServer.Accounts.Model.User{} = actor
-      ) do
-    GroupherServer.CMS.Import.Jobs.get(community, job_ref, actor)
-  end
+  @doc "Lists Dashboard theme presets including a saved custom preset."
+  defdelegate list_dashboard_theme_presets(custom),
+    to: GroupherServer.CMS.Dashboard.ThemePreset,
+    as: :options
 
-  def get_doc_import_job(_community, _job_ref, _actor) do
-    {:error, ErrorCat.import_actor_not_found()}
-  end
+  @doc "Returns the saved custom theme's base, if present."
+  defdelegate get_dashboard_custom_theme_base(custom),
+    to: GroupherServer.CMS.Dashboard,
+    as: :custom_theme_base
 
-  @doc "Stages trusted BodyBags for a verified service principal."
-  def stage_doc_import_bodies(
-        %GroupherServer.CMS.Model.Community{} = community,
-        job_ref,
-        %ServicePrincipal{} = principal,
-        items
-      ) do
-    with {:ok, _principal} <- ServicePrincipal.authorize_import(principal) do
-      GroupherServer.CMS.Import.Staging.stage(community, job_ref, items)
-    end
-  end
+  @doc "Resolves Dashboard theme tokens."
+  defdelegate resolve_dashboard_theme_tokens(preset, custom),
+    to: GroupherServer.CMS.Dashboard.ThemePreset,
+    as: :resolve
 
-  def stage_doc_import_bodies(_community, _job_ref, _principal, _items) do
-    {:error, ErrorCat.import_service_principal_invalid()}
-  end
+  @doc "Lists Dashboard analytics providers."
+  defdelegate list_dashboard_analytics_providers(),
+    to: GroupherServer.CMS.Dashboard.ThirdPartyAnalytics,
+    as: :providers
 
-  @doc "Applies a ready Import Job for a verified service principal."
-  def apply_doc_import(
-        %GroupherServer.CMS.Model.Community{} = community,
-        job_ref,
-        %ServicePrincipal{} = principal
-      ) do
-    with {:ok, _principal} <- ServicePrincipal.authorize_import(principal) do
-      GroupherServer.CMS.DocTree.Workflows.Import.apply(community, job_ref)
-    end
-  end
+  @doc "Lists enabled valid Dashboard analytics configurations."
+  defdelegate list_enabled_dashboard_analytics_configs(configs),
+    to: GroupherServer.CMS.Dashboard.ThirdPartyAnalytics,
+    as: :enabled_valid_configs
 
-  def apply_doc_import(_community, _job_ref, _principal) do
-    {:error, ErrorCat.import_service_principal_invalid()}
-  end
+  @doc "Starts or resumes an Import Job."
+  defdelegate start_doc_import(community, actor, input),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :start
 
-  @doc "Records a terminal Import failure for a verified service principal."
-  def fail_doc_import(
-        %GroupherServer.CMS.Model.Community{} = community,
-        job_ref,
-        %ServicePrincipal{} = principal,
-        code,
-        message
-      ) do
-    with {:ok, _principal} <- ServicePrincipal.authorize_import(principal) do
-      GroupherServer.CMS.Import.Jobs.fail(community, job_ref, code, message)
-    end
-  end
+  @doc "Reads a community Import Job."
+  defdelegate get_doc_import_job(community, job_ref, actor),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :get
 
-  def fail_doc_import(_community, _job_ref, _principal, _code, _message) do
-    {:error, ErrorCat.import_service_principal_invalid()}
-  end
+  @doc "Stages an Import batch."
+  defdelegate stage_doc_import_bodies(community, job_ref, principal, items),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :stage
 
-  @doc "Cancels an Import Job for a verified service principal."
-  def cancel_doc_import(
-        %GroupherServer.CMS.Model.Community{} = community,
-        job_ref,
-        %ServicePrincipal{} = principal
-      ) do
-    with {:ok, _principal} <- ServicePrincipal.authorize_import(principal) do
-      GroupherServer.CMS.Import.Jobs.cancel(community, job_ref)
-    end
-  end
+  @doc "Applies an Import Job."
+  defdelegate apply_doc_import(community, job_ref, principal),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :apply
 
-  def cancel_doc_import(_community, _job_ref, _principal) do
-    {:error, ErrorCat.import_service_principal_invalid()}
-  end
+  @doc "Records an Import failure."
+  defdelegate fail_doc_import(community, job_ref, principal, code, message),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :fail
+
+  @doc "Cancels an Import Job."
+  defdelegate cancel_doc_import(community, job_ref, principal),
+    to: GroupherServer.CMS.Import.Entry,
+    as: :cancel
 
   @doc "Delegates CMS.Dashboard.Fields.macro_schema/1 through the CMS Context boundary."
   defdelegate get_dashboard_field_macro_schema(arg1),

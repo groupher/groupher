@@ -3,6 +3,23 @@ defmodule GroupherServer.Test.Query.CMS.CommunityTagGroups do
 
   use GroupherServer.TestMate
 
+  defmodule BatchSchema do
+    @moduledoc false
+    use Absinthe.Schema
+
+    query do
+      field :tags, list_of(:tag) do
+        resolve(fn _, _, %{context: %{tags: tags}} -> {:ok, tags} end)
+      end
+    end
+
+    object :tag do
+      field :group, :string do
+        resolve(&GroupherServerWeb.Resolvers.CMS.Communities.community_tag_group_title/3)
+      end
+    end
+  end
+
   setup do
     {:ok, user} = db_insert(:user)
     {:ok, community} = mock_community(user)
@@ -15,6 +32,50 @@ defmodule GroupherServer.Test.Query.CMS.CommunityTagGroups do
 
   describe "[cms query community tag groups]" do
     @query S.Community.q(:community_tag_groups)
+
+    test "group field fallback batches unloaded titles in one query", %{
+      community: community,
+      user: user
+    } do
+      [first, second] =
+        for title <- ["First", "Second"] do
+          assert {:ok, group} =
+                   CMS.Communities.create_tag_group(
+                     community,
+                     :post,
+                     %{title: title},
+                     user,
+                     Ecto.UUID.generate()
+                   )
+
+          group
+        end
+
+      owner = self()
+      handler = {__MODULE__, make_ref()}
+      event = Repo.config()[:telemetry_prefix] ++ [:query]
+
+      :ok = :telemetry.attach(handler, event, &__MODULE__.count_title_read/4, owner)
+
+      try do
+        for {tags, expected, queries} <- [
+              {[%{group_id: first.id}], ["First"], 1},
+              {Enum.map([first.id, second.id, first.id, -1], &%{group_id: &1}),
+               ["First", "Second", "First", nil], 1},
+              {[%{tag_group: %{title: "Loaded"}}, %{group: "Cached"}, %{}],
+               ["Loaded", "Cached", nil], 0}
+            ] do
+          assert {:ok, %{data: %{"tags" => rows}}} =
+                   Absinthe.run("{ tags { group } }", BatchSchema, context: %{tags: tags})
+
+          assert Enum.map(rows, & &1["group"]) == expected
+          for _ <- List.duplicate(:query, queries), do: assert_received(:tag_title_read)
+          refute_received :tag_title_read
+        end
+      after
+        :telemetry.detach(handler)
+      end
+    end
 
     test "guest user can get tag groups ordered by group index",
          ~m(guest_conn community tag_attrs user)a do
@@ -108,5 +169,9 @@ defmodule GroupherServer.Test.Query.CMS.CommunityTagGroups do
       assert stats["contentsCount"] == 1
       assert stats["todayContentsCount"] == 1
     end
+  end
+
+  def count_title_read(_, _, metadata, owner) do
+    if String.contains?(metadata.query, "community_tag_groups"), do: send(owner, :tag_title_read)
   end
 end

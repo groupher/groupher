@@ -28,6 +28,15 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
   }
   """
 
+  @job """
+  query ImportJob($community: String!, $jobRef: ID!) {
+    importJob(community: $community, jobRef: $jobRef) {
+      id
+      status
+    }
+  }
+  """
+
   test "stages and applies Bodies through the Import service profile" do
     {:ok, actor} = db_insert(:user)
     {community, job} = start_job!(actor)
@@ -80,6 +89,48 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
              |> service_conn("enabled")
              |> graphql(@stage, variables)
              |> Map.fetch!("errors")
+  end
+
+  test "malformed job identifiers differ from missing jobs in GraphQL" do
+    {:ok, actor} = db_insert(:user)
+    {community, _job} = start_job!(actor)
+
+    for {query, conn} <- [
+          {@apply, service_conn(actor, "import")},
+          {@job, simu_conn(:user, actor)}
+        ],
+        {ref, code} <- [{"invalid", 4587}, {Ecto.UUID.generate(), 4524}] do
+      response =
+        graphql(conn, query, %{"community" => community.slug, "jobRef" => ref})
+
+      assert [%{"extensions" => %{"code" => ^code} = extensions} | _] = response["errors"]
+      refute Map.has_key?(extensions, "reasonCode")
+    end
+  end
+
+  test "rejects an illegal staging batch in GraphQL" do
+    {:ok, actor} = db_insert(:user)
+    {community, job} = start_job!(actor)
+
+    oversized_batch = Enum.map(1..5, &body_input("docs/entry-#{&1}.md"))
+
+    for items <- [[], oversized_batch] do
+      response =
+        actor
+        |> service_conn("import")
+        |> graphql(@stage, %{
+          "community" => community.slug,
+          "jobRef" => job.job_ref,
+          "items" => items
+        })
+
+      assert [
+               %{
+                 "extensions" => %{"code" => 4587},
+                 "message" => "BodyBag batch must contain between 1 and 4 items"
+               }
+             ] = response["errors"]
+    end
   end
 
   defp assert_staged_body!(job, external_ref) do

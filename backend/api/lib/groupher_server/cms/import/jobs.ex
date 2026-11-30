@@ -36,11 +36,7 @@ defmodule GroupherServer.CMS.Import.Jobs do
   @spec create(Community.t(), User.t(), map()) :: {:ok, map()} | {:error, term()}
   def create(%Community{} = community, %User{} = actor, input) when is_map(input) do
     Transaction.run(fn ->
-      # The preview identity is community-scoped, including across different source connections.
-      Repo.one!(
-        from(c in Community, where: c.id == ^community.id, select: c.id, lock: "FOR UPDATE")
-      )
-
+      # Gate locks the community before the preview identity is inspected.
       case CMS.Gate.check_community_workflow_in_transaction(actor, :import_docs, community) do
         {:ok, _canonical} -> {:ok, :pass}
         {:error, reason} -> Repo.rollback(reason)

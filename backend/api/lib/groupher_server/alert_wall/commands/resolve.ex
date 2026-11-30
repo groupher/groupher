@@ -13,7 +13,8 @@ defmodule GroupherServer.AlertWall.Commands.Resolve do
   use GroupherServer.CommandPipeline,
     adapter: GroupherServer.CMS.CommandPipelineAdapter
 
-  alias GroupherServer.{AlertWall, CMS, Repo}
+  alias GroupherServer.{Accounts, AlertWall, CMS, Repo}
+  alias Accounts.Model.User
   alias AlertWall.Model.Item
   alias CMS.Command.ConfirmationDefinition
   alias CMS.Model.Community
@@ -43,7 +44,13 @@ defmodule GroupherServer.AlertWall.Commands.Resolve do
   def execute(item_id, resolution, expected_version, actor, command_id)
       when is_integer(item_id) and item_id > 0 and is_binary(resolution) and
              byte_size(resolution) > 0 and is_integer(expected_version) and expected_version > 0 do
-    execute_pipeline(item_id, resolution, expected_version, actor, command_id)
+    case actor do
+      %User{id: id} when is_integer(id) and id > 0 ->
+        execute_pipeline(item_id, resolution, expected_version, actor, command_id)
+
+      _ ->
+        {:error, CMS.permission_denied_error()}
+    end
   end
 
   def execute(_item_id, _resolution, _expected_version, _actor, _command_id) do
@@ -99,15 +106,7 @@ defmodule GroupherServer.AlertWall.Commands.Resolve do
   defp authorize_permission(actor, permission, params \\ %{})
 
   defp authorize_permission(actor, permission, %Community{} = community) do
-    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
-         {:ok, true} <-
-           CMS.passport_allowed?(actor, scope, permission) do
-      {:ok, :pass}
-    else
-      {:ok, false} -> {:error, CMS.permission_denied_error()}
-      {:error, _reason} = error -> error
-      _ -> {:error, CMS.permission_denied_error()}
-    end
+    AlertWall.Authorization.check_community(actor, community, permission)
   end
 
   defp authorize_permission(actor, permission, params) do

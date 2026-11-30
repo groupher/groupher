@@ -4,6 +4,8 @@ defmodule Helper.TestFakes.OpenGraph do
   def fetch(url), do: fetch(url, [])
 
   def fetch(url, _opts) do
+    if Process.get(:trace_og_adapters), do: send(self(), {:editor_fetch, url})
+
     case URI.parse(url).host do
       "github.com" ->
         {:ok,
@@ -20,6 +22,9 @@ defmodule Helper.TestFakes.OpenGraph do
            description: "zhihu story feed",
            image: nil
          }}
+
+      "unexpected-format.example" ->
+        {:error, %OpenGraph.Error{reason: {:unexpected_format, %{"unexpected" => "body"}}}}
 
       _ ->
         {:error, %OpenGraph.Error{reason: {:request_error, "nxdomain"}}}

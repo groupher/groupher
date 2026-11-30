@@ -320,6 +320,16 @@ describe('Docs import apply confirmation', () => {
     })
   })
 
+  it('keeps input rejection in the generic import failure response', async () => {
+    mocks.startJob.mockRejectedValueOnce(new GroupherGraphQLError('import_input_invalid'))
+    const response = await apply([a])
+    expect(response.status).toBe(500)
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'docs_import_failed', message: 'import_input_invalid' },
+    })
+    expect(mocks.start).not.toHaveBeenCalled()
+  })
+
   it.each([
     { selected: [a], overwrite: [a], attempt: undefined },
     { selected: [a], overwrite: [a], attempt: 'att_old' },

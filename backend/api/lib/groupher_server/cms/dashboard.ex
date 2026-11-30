@@ -12,10 +12,15 @@ defmodule GroupherServer.CMS.Dashboard do
 
   alias GroupherServer.CMS
 
+  alias CMS.Dashboard.ThemePreset
   alias CMS.Dashboard.Commands.{SaveCustomThemePreset, SelectThemePreset, UpdateSection}
   alias CMS.Communities.ErrorCat
   alias CMS.Model.{Community, CommunityDashboard}
   alias Helper.T
+
+  @doc "Returns the saved custom theme's base, if present."
+  def custom_theme_base(custom) when is_map(custom), do: ThemePreset.custom_base_preset(custom)
+  def custom_theme_base(_), do: nil
 
   @doc "Rejects a dashboard update without a valid section."
   def update(%Community{}, args, _actor) when is_map(args) do

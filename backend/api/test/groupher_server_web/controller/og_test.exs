@@ -4,6 +4,55 @@ defmodule GroupherServerWeb.Test.Controller.OG do
   """
   use GroupherServer.TestMate
 
+  test "uses only the editor adapter on success and uses metadata for fetch failures" do
+    Process.put(:trace_og_adapters, true)
+
+    assert %{"success" => 1, "meta" => %{"title" => "GitHub"}} =
+             get(build_conn(), "/api/og-info", %{url: "https://github.com"})
+             |> json_response(200)
+
+    assert_received {:editor_fetch, "https://github.com"}
+    refute_received {:favicon_fetch, _}
+
+    for {host, image} <- [
+          {"8.8.8.8", "https://8.8.8.8/preview.png"},
+          {"www.apple.com", "https://www.apple.com/favicon.ico"},
+          {"1.1.1.1", "https://1.1.1.1/favicon.ico"}
+        ] do
+      url = "https://" <> host
+
+      assert %{
+               "success" => 0,
+               "meta" => %{
+                 "title" => "unknown-error",
+                 "description" => nil,
+                 "image" => %{"url" => ^image}
+               }
+             } =
+               get(build_conn(), "/api/og-info", %{url: url})
+               |> json_response(200)
+
+      assert_received {:editor_fetch, ^url}
+      assert_received {:favicon_fetch, ^url}
+    end
+  end
+
+  test "unsafe and absent URLs maintain the failure response without fetching an unsafe target" do
+    Process.put(:trace_og_adapters, true)
+
+    assert %{"success" => 0, "meta" => %{"title" => "unknown-error"}} =
+             get(build_conn(), "/api/og-info", %{url: "http://127.0.0.1/admin"})
+             |> json_response(200)
+
+    refute_received {:editor_fetch, _}
+    refute_received {:favicon_fetch, _}
+
+    assert %{
+             "success" => 0,
+             "meta" => %{"image" => %{"url" => "https://example.com/favicon.ico"}}
+           } = get(build_conn(), "/api/og-info") |> json_response(200)
+  end
+
   test "should return valid structure when query url is valid" do
     conn = build_conn()
 
@@ -109,12 +158,30 @@ defmodule GroupherServerWeb.Test.Controller.OG do
     assert Map.has_key?(meta, "title")
 
     title = get_in(res, ["meta", "title"])
-    description = get_in(res, ["meta", "title"])
+    description = get_in(res, ["meta", "description"])
 
-    assert String.contains?(description, title)
+    assert title == "zhihu st"
+    assert description == "zhihu story feed"
 
     image = get_in(res, ["meta", "image"])
     assert Map.has_key?(image, "url")
     assert image["url"] == nil
+  end
+
+  test "an unexpected response format returns the editor fallback with HTTP 200" do
+    Process.put(:trace_og_adapters, true)
+    url = "https://unexpected-format.example/post"
+
+    assert %{
+             "success" => 0,
+             "meta" => %{
+               "title" => "unknown-error",
+               "description" => nil,
+               "image" => %{"url" => "https://unexpected-format.example/favicon.ico"}
+             }
+           } = get(build_conn(), "/api/og-info", %{url: url}) |> json_response(200)
+
+    assert_received {:editor_fetch, ^url}
+    assert_received {:favicon_fetch, ^url}
   end
 end

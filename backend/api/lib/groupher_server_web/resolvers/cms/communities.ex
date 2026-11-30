@@ -183,7 +183,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   def community_tag_group_title(%{group_id: group_id}, _args, _info) when not is_nil(group_id) do
-    batch({CMS.Communities, :tag_group_titles}, group_id, fn titles ->
+    batch({CMS, :list_community_tag_group_titles}, group_id, fn titles ->
       {:ok, Map.get(titles, group_id)}
     end)
   end

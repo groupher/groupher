@@ -18,12 +18,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   import GroupherServerWeb.Schema.Helper.Fields
   import GroupherServerWeb.Schema.Helper.Objects
 
-  import Ecto.Query, warn: false, except: [union: 2]
   import Absinthe.Resolution.Helpers, only: [dataloader: 2]
 
   alias GroupherServer.CMS
-
-  alias CMS.Dashboard.{ThemePreset, ThirdPartyAnalytics}
 
   alias CMS.Model.CoverBackground
 
@@ -2916,14 +2913,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Base preset used by the current custom theme preset."
     field :theme_preset_base, :dsb_theme_preset do
       resolve(fn layout, _, _ ->
-        # `themePresetBase` describes the saved Custom preset only. Returning
-        # nil when Custom has not been created lets clients distinguish that
-        # state from "Custom exists and is based on DEFAULT".
-        if is_map(layout.custom_theme_preset) do
-          {:ok, ThemePreset.custom_base_preset(layout.custom_theme_preset)}
-        else
-          {:ok, nil}
-        end
+        {:ok, CMS.get_dashboard_custom_theme_base(layout.custom_theme_preset)}
       end)
     end
 
@@ -2931,7 +2921,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field :theme_tokens, :json do
       resolve(fn layout, _, _ ->
         tokens =
-          ThemePreset.resolve(
+          CMS.resolve_dashboard_theme_tokens(
             layout.theme_preset,
             layout.custom_theme_preset
           )
@@ -2943,7 +2933,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Theme preset options available for dashboard layout settings."
     field :theme_presets, list_of(:dsb_theme_preset_option) do
       resolve(fn layout, _, _ ->
-        {:ok, ThemePreset.options(layout.custom_theme_preset)}
+        {:ok, CMS.list_dashboard_theme_presets(layout.custom_theme_preset)}
       end)
     end
   end
@@ -3204,7 +3194,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Enabled analytics configurations that passed provider validation."
     field :enabled_third_party_analytics, list_of(:dsb_third_party_analytics) do
       resolve(fn dashboard, _, _ ->
-        {:ok, ThirdPartyAnalytics.enabled_valid_configs(dashboard.third_party_analytics)}
+        {:ok, CMS.list_enabled_dashboard_analytics_configs(dashboard.third_party_analytics)}
       end)
     end
   end

@@ -256,14 +256,7 @@ defmodule GroupherServer.AlertWall.Query do
   defp authorize(actor, permission), do: authorize(actor, permission, %{})
 
   defp authorize(actor, permission, %{community: %Community{} = community}) do
-    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
-         {:ok, true} <- CMS.passport_allowed?(actor, scope, permission) do
-      {:ok, :pass}
-    else
-      {:ok, false} -> {:error, CMS.permission_denied_error()}
-      {:error, _reason} = error -> error
-      _ -> {:error, CMS.permission_denied_error()}
-    end
+    AlertWall.Authorization.check_community(actor, community, permission)
   end
 
   defp authorize(actor, permission, params) do

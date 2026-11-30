@@ -149,8 +149,12 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
   def enabled_valid_configs(_configs), do: []
 
   defp valid_config?(config) do
-    config
-    |> config.__struct__.changeset(Map.from_struct(config))
+    schema = config.__struct__
+
+    # Revalidate stored fields as input so Ecto does not skip unchanged values.
+    schema
+    |> struct()
+    |> schema.changeset(Map.from_struct(config))
     |> Map.get(:valid?)
   end
 
