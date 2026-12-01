@@ -77,6 +77,37 @@ defmodule GroupherServerWeb.Test.Controller.OG do
     Req.Test.verify!(__MODULE__)
   end
 
+  test "uses the fetched page's icon when there is no Open Graph metadata" do
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert conn.method == "GET"
+      Plug.Conn.send_resp(conn, 200, ~s(<link rel="icon" href="/article-icon.png" />))
+    end)
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert conn.method == "HEAD"
+      assert conn.request_path == "/article-icon.png"
+
+      conn
+      |> Plug.Conn.put_resp_header("content-type", "image/png")
+      |> Plug.Conn.send_resp(200, "")
+    end)
+
+    assert_fallback(%{url: "https://8.8.8.8/article"}, "https://8.8.8.8/article-icon.png")
+    Req.Test.verify!(__MODULE__)
+  end
+
+  test "bounds redirect chains and falls back on a redirect without a location" do
+    Req.Test.expect(__MODULE__, 6, fn conn ->
+      conn |> Plug.Conn.put_resp_header("location", "/loop") |> Plug.Conn.send_resp(302, "")
+    end)
+
+    Req.Test.expect(__MODULE__, &Plug.Conn.send_resp(&1, 302, ""))
+
+    assert_fallback(%{url: "https://8.8.8.8/loop"}, "https://8.8.8.8/favicon.ico")
+    assert_fallback(%{url: "https://8.8.8.8/no-location"}, "https://8.8.8.8/favicon.ico")
+    Req.Test.verify!(__MODULE__)
+  end
+
   test "unsafe and absent URLs return a fallback without an HTTP lookup" do
     assert %{"success" => 0, "meta" => %{"title" => "unknown-error"}} =
              preview(%{url: "http://127.0.0.1/admin"})

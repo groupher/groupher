@@ -15,7 +15,7 @@ defmodule GroupherServer.LinkMetadata.Query do
     case SiteFavicon.find_page(url) do
       {:ok, location, %{status: status, body: html}}
       when status in 200..299 and is_binary(html) ->
-        ok_response(location, OpenGraph.parse(html))
+        preview_response(location, html, OpenGraph.parse(html))
 
       _ ->
         unknown_error_response(url)
@@ -41,18 +41,18 @@ defmodule GroupherServer.LinkMetadata.Query do
   # Success responses
   # --------
 
-  defp ok_response(url, %OpenGraph{title: nil, description: nil}) do
-    # no useful OG -> treat as failure
-    unknown_error_response(url)
+  defp preview_response(location, html, %OpenGraph{title: nil, description: nil}) do
+    image_url = SiteFavicon.parse_favicon(html, location)
+    {:error, %{title: "unknown-error", description: nil, image_url: image_url}}
   end
 
-  defp ok_response(_url, %OpenGraph{title: nil, description: description} = info)
+  defp preview_response(_location, _html, %OpenGraph{title: nil, description: description} = info)
        when not is_nil(description) do
     {:ok,
      %{title: String.slice(description, 0, 8), description: info.description, image_url: nil}}
   end
 
-  defp ok_response(_url, info) do
+  defp preview_response(_location, _html, info) do
     {:ok, %{title: info.title, description: info.description, image_url: info.image}}
   end
 end
