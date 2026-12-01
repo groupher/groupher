@@ -6,15 +6,14 @@ import {
   prepareLocalEnvironment,
   resolveLocalEnvironment,
 } from '../../../local/dev-hub/src/server/local-environment.ts'
-import { SERVICE_DEFINITIONS } from '../../../local/dev-hub/src/server/services.ts'
+import { REPO_ROOT, SERVICE_DEFINITIONS } from '../../../local/dev-hub/src/server/services.ts'
 
 async function main() {
   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('Requires an isolated Actions job.')
   const id = process.argv[2]
   const definition = SERVICE_DEFINITIONS.find((service) => service.id === id)
   if (!definition) throw new Error(`Unknown service: ${id}`)
-  const root = resolve(import.meta.dirname, '../../..')
-  const state = await prepareLocalEnvironment(root)
+  const state = await prepareLocalEnvironment(REPO_ROOT)
   const { env } = resolveLocalEnvironment(id, state, definition)
   const auth = 'http://auth.groupher.localhost:3104'
   const graphql = 'http://127.0.0.1:4001/graphiql'
@@ -26,7 +25,7 @@ async function main() {
   }
   const [command, args, cwd, port] = commands[id]
   const child = spawn(command, args, {
-    cwd: resolve(root, cwd),
+    cwd: resolve(REPO_ROOT, cwd),
     stdio: 'inherit',
     env: {
       ...process.env,

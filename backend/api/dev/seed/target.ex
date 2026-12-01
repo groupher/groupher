@@ -1,6 +1,6 @@
 defmodule GroupherServer.Seed.Target do
   @moduledoc """
-  Admits only Hub-managed development processes connected to the local dev database.
+  Admits Hub development databases and the disposable database of a scenario job.
 
       local socket + private Hub key -> environment/config -> actual DB identity
 
