@@ -208,7 +208,6 @@ config :groupher_server, :cloud_assets,
   static_icon: "https://cps-oss.oss-cn-shanghai.aliyuncs.com/icons/static"
 
 config :groupher_server, :site_favicon_adapter, Helper.SiteFavicon
-config :groupher_server, :open_graph_adapter, OpenGraph
 
 config :groupher_server, :search_artiments,
   platform: GroupherServer.CMS.SearchArtiments.Algolia,

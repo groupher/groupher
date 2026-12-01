@@ -1,20 +1,24 @@
 defmodule GroupherServer.LinkMetadata.Query do
   @moduledoc """
-  Fetches editor metadata with the configured provider and favicon fallback.
+  Fetches editor metadata with the validated page fetch and favicon fallback.
 
-      LinkMetadata -> URL validation -> OpenGraph adapter or favicon fallback
+      LinkMetadata -> validated page fetch -> OpenGraph parser or favicon fallback
   """
 
-  alias Helper.{OgInfo, UrlSafety}
+  alias Helper.{OgInfo, SiteFavicon}
 
   @doc "Reads Open Graph fields and favicon."
   def get_open_graph_info(url), do: OgInfo.get(url)
 
   @doc "Reads metadata for the editor link preview."
   def get_editor_link_preview(url) when is_binary(url) do
-    case UrlSafety.validate_http_url(url) do
-      {:ok, safe_url} -> fetch_opengraph_info(safe_url)
-      {:error, _} -> unknown_error_response(url)
+    case SiteFavicon.find_page(url) do
+      {:ok, location, %{status: status, body: html}}
+      when status in 200..299 and is_binary(html) ->
+        ok_response(location, OpenGraph.parse(html))
+
+      _ ->
+        unknown_error_response(url)
     end
   end
 
@@ -22,58 +26,8 @@ defmodule GroupherServer.LinkMetadata.Query do
     unknown_error_response("https://example.com/fallback")
   end
 
-  # return editor-js flavor fmt
-  # see https://github.com/editor-js/link
-  defp fetch_opengraph_info(url) do
-    case open_graph_adapter().fetch(url) do
-      {:ok, info} ->
-        ok_response(url, info)
-
-      {:error, %OpenGraph.Error{} = err} ->
-        handle_fetch_error(url, err)
-    end
-  end
-
-  defp open_graph_adapter do
-    Application.get_env(:groupher_server, :open_graph_adapter, OpenGraph)
-  end
-
-  # --------
-  # Errors covered by the editor fallback.
-  # --------
-
-  defp handle_fetch_error(url, %OpenGraph.Error{reason: {:missing_redirect_location, _code}}) do
-    unknown_error_response(url)
-  end
-
-  defp handle_fetch_error(url, %OpenGraph.Error{reason: {:unexpected_status_code, _code}}) do
-    unknown_error_response(url)
-  end
-
-  defp handle_fetch_error(url, %OpenGraph.Error{reason: {:request_error, _msg}}) do
-    unknown_error_response(url)
-  end
-
-  defp handle_fetch_error(url, %OpenGraph.Error{reason: {:unexpected_format, _body}}) do
-    unknown_error_response(url)
-  end
-
-  defp handle_fetch_error(url, %OpenGraph.Error{}) do
-    unknown_error_response(url)
-  end
-
-  # --------
-  # Fallback metadata shared by failed editor lookups.
-  # --------
-
   defp unknown_error_response(url) do
-    image_url =
-      case get_open_graph_info(url) do
-        {:ok, og} -> og.image || og.favicon || default_favicon(url)
-        {:error, _} -> default_favicon(url)
-      end
-
-    {:error, %{title: "unknown-error", description: nil, image_url: image_url}}
+    {:error, %{title: "unknown-error", description: nil, image_url: default_favicon(url)}}
   end
 
   defp default_favicon(url) do

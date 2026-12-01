@@ -66,7 +66,6 @@ config :groupher_server, :github_oauth,
 config :groupher_server, GroupherServer.Mailer, adapter: Bamboo.TestAdapter
 
 config :groupher_server, :site_favicon_adapter, Helper.TestFakes.SiteFavicon
-config :groupher_server, :open_graph_adapter, Helper.TestFakes.OpenGraph
 
 config :groupher_server, :search_artiments,
   platform: Helper.TestFakes.SearchArtiments,

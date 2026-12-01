@@ -57,20 +57,23 @@ defmodule Helper.SiteFavicon do
     end
   end
 
-  defp req(url) do
+  defp req(url, redirects_left \\ 5) do
     with {:ok, resp} <- get(url) do
       headers =
         resp.headers
         |> normalize_headers()
 
-      case List.keyfind(headers, "location", 0) do
-        {"location", location} ->
+      case {resp.status, List.keyfind(headers, "location", 0)} do
+        {status, {"location", location}} when status in 300..399 and redirects_left > 0 ->
           merged_location = merge_location(url, header_value(location))
 
           case UrlSafety.validate_http_url(merged_location) do
-            {:ok, safe_location} -> req(safe_location)
+            {:ok, safe_location} -> req(safe_location, redirects_left - 1)
             _ -> {:error, ErrorCat.unsafe_url()}
           end
+
+        {status, _} when status in 300..399 ->
+          {:error, ErrorCat.unsafe_url()}
 
         _ ->
           {:ok, url, resp}
