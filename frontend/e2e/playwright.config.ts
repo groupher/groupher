@@ -100,7 +100,7 @@ const authHostResolverRules = [
 const tokenStack = app === 'dash-api-tokens'
 const communityStack = app === 'community' || tokenStack
 const backendCommand = tokenStack
-  ? 'cd backend/api && mix run scripts/api_token_browser_fixture.exs && mix phx.server'
+  ? 'cd backend/api && mix run scripts/api_token_browser_fixture.exs && PHX_SERVER=true mix phx.server'
   : 'cd backend/api && MIX_ENV=dev mix phx.server'
 const webServer: TWebServer[] = communityStack
   ? [
