@@ -1,0 +1,72 @@
+name: Full-stack scenarios
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'backend/api/**'
+      - 'backend/auth/**'
+      - 'packages/**'
+      - 'local/dev-hub/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/e2e-scenarios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenarios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MIX_ENV: dev
+      DB_HOST: 127.0.0.1
+      DB_NAME: groupher_e2e_${{ github.run_id }}
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_DASH_URL: http://dash.groupher.localhost:3103
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.2'
+          elixir-version: '1.20.5'
+      - uses: pnpm/setup@v1
+        with:
+          install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Start disposable database
+        run: |
+          docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
+          docker run -d --name scenarios-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db
+          until docker exec scenarios-db pg_isready -U postgres -d "$DB_NAME"; do sleep 1; done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            backend/api/deps
+            backend/api/_build/dev
+          key: e2e-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
+      - name: Migrate and prepare public content
+        working-directory: backend/api
+        run: |
+          mix deps.get
+          mix ecto.migrate
+          mix run --no-start ../../frontend/e2e/ci/seed.exs home
+      - name: Run browser scenarios
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: scenarios-report
+          path: .playwright/scenarios
+          include-hidden-files: true
