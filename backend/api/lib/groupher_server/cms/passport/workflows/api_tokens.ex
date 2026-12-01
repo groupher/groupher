@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
       end)
 
     if operation in [:create, :revoke] do
-      audit(operation, community.id, user.id, result)
+      audit(operation, community.id, user.id, args, result)
     end
 
     result
@@ -47,21 +47,14 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   defp execute(:options, _, _, _, options), do: {:ok, options}
 
   defp execute(:page, community, _, args, _) do
-    page = get_in(args, [:pagi, :offset, :page]) || 1
-    size = get_in(args, [:pagi, :offset, :size]) || 20
+    query = from(t in ApiToken, where: t.community_id == ^community.id)
+    input = %{offset: args[:pagi] || %{}}
 
-    if page > 0 and size in 1..100 and is_nil(get_in(args, [:pagi, :cursor])) do
-      query = from(t in ApiToken, where: t.community_id == ^community.id)
-
-      entries =
-        Repo.all(
-          from(t in query, order_by: [desc: t.id], offset: ^((page - 1) * size), limit: ^size)
-        )
-
-      {:ok, %{entries: entries, total_count: Repo.aggregate(query, :count)}}
-    else
-      {:error, ErrorCat.invalid_passport_shape("Invalid token page")}
-    end
+    Helper.ORM.pagi(query, input,
+      for: ApiToken,
+      order: %Helper.ORM.Pagi.Order{fields: [:id], directions: [:desc], cursor_fields: [:id]},
+      surface: "cms.api_tokens"
+    )
   end
 
   defp execute(:create, community, user, args, options) do
@@ -98,8 +91,7 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
 
   defp execute(:revoke, community, _, %{id: id}, _) do
     token =
-      with {:ok, value} when is_integer(value) and value in 1..9_223_372_036_854_775_807 <-
-             Ecto.Type.cast(:id, id) do
+      with {:ok, value} <- token_id(id) do
         Repo.one(
           from(t in ApiToken,
             where: t.community_id == ^community.id and t.id == ^value,
@@ -122,16 +114,37 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
     end
   end
 
-  defp audit(operation, community_id, user_id, result) do
-    token =
+  defp token_id(id) do
+    case Ecto.Type.cast(:id, id) do
+      {:ok, value} when is_integer(value) and value in 1..9_223_372_036_854_775_807 ->
+        {:ok, value}
+
+      _ ->
+        {:error, :invalid_id}
+    end
+  end
+
+  defp audit(operation, community_id, user_id, args, result) do
+    {issuer, target} =
       case result do
-        {:ok, %{api_token: token}} -> token
-        {:ok, %ApiToken{} = token} -> token
-        _ -> nil
+        {:ok, %{api_token: token}} ->
+          {token.user_id, token.id}
+
+        {:ok, %ApiToken{} = token} ->
+          {token.user_id, token.id}
+
+        {:error, _} when operation == :create ->
+          {user_id, "none"}
+
+        {:error, _} ->
+          case token_id(args[:id]) do
+            {:ok, id} -> {"unknown", id}
+            {:error, _} -> {"unknown", "none"}
+          end
       end
 
     Logger.info(
-      "api_token_management operation=#{operation} community=#{community_id} actor=#{user_id} issuer=#{token && token.user_id} token=#{token && token.id} result=#{elem(result, 0)}"
+      "api_token_management operation=#{operation} community=#{community_id} actor=#{user_id} issuer=#{issuer} token=#{target} result=#{elem(result, 0)}"
     )
   end
 end

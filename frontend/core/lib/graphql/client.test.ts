@@ -175,7 +175,7 @@ describe('createAuthFetch', () => {
 
     expect(data).toEqual({ value: 42 })
     const [requestUrl, requestInit] = fetcher.mock.calls[0] || []
-    expect(String(requestUrl)).toContain('/graphql')
+    expect(new URL(String(requestUrl), window.location.origin).pathname).toBe('/graphql')
     expect(requestInit).toEqual(
       expect.objectContaining({ cache: 'no-store', credentials: 'include', method: 'POST' }),
     )

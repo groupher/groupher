@@ -134,7 +134,7 @@ export const isLandingStaticAssetPath = (pathname: string): boolean =>
 export const isAuthRoute = (pathname: string): boolean =>
   pathname === API_ROUTE.AUTH || pathname.startsWith(`${API_ROUTE.AUTH}/`)
 
-/** Identifies the browser GraphQL facade path handled by Phoenix. */
+/** Identifies the browser and API token GraphQL paths handled by Phoenix. */
 export const isGraphqlRoute = (pathname: string): boolean =>
   pathname === BROWSER_GRAPHQL_ROUTE || pathname === API_ROUTE.GRAPHQL
 
@@ -226,7 +226,9 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
 }
 
 const resolveCustomDomainRoute = (pathname: string, communitySlug: string): PublicRoute => {
-  if (pathname === BROWSER_GRAPHQL_ROUTE) return route('phoenix', pathname, 'graphql-browser-clean')
+  if (pathname === BROWSER_GRAPHQL_ROUTE) {
+    return route('phoenix', pathname, 'graphql-browser-clean', communitySlug)
+  }
   if (pathname === API_ROUTE.CONTENT_PUBLISH) {
     return route('community', pathname, 'pass-through', communitySlug, 'custom-community-publisher')
   }

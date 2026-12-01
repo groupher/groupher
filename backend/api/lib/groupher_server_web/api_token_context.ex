@@ -15,7 +15,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
     conn = fetch_query_params(conn)
 
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
-         ["Bearer " <> secret] <- get_req_header(conn, "authorization"),
+         {:ok, secret} <- bearer_secret(get_req_header(conn, "authorization")),
          {:ok, token} <- CMS.authenticate_api_token(secret),
          {:ok, :pass} <- single_operation(conn.params),
          {:ok, :pass} <-
@@ -55,6 +55,22 @@ defmodule GroupherServerWeb.ApiTokenContext do
         reject(conn, 401, "Invalid API token")
     end
   end
+
+  defp bearer_secret([value]) do
+    case :binary.split(value, " ") do
+      [scheme, credential] ->
+        if String.downcase(scheme, :ascii) == "bearer" do
+          {:ok, String.trim_leading(credential, " ")}
+        else
+          {:error, :credential}
+        end
+
+      _ ->
+        {:error, :credential}
+    end
+  end
+
+  defp bearer_secret(_headers), do: {:error, :credential}
 
   defp single_operation(%{"_json" => _}), do: {:error, :batch}
   defp single_operation(%{"operations" => _}), do: {:error, :batch}

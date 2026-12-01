@@ -37,7 +37,7 @@ defmodule GroupherServerWeb.Schema.CMS.ApiTokens do
 
     field :paged_api_tokens, non_null(:api_token_page) do
       arg(:community, non_null(:string))
-      arg(:pagi, :pagi_input)
+      arg(:pagi, :offset_pagi_input)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&ApiTokens.page/3)

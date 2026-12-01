@@ -6,6 +6,11 @@ on:
       - 'backend/api/**'
       - 'backend/auth/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/e2e/playwright.config.ts'
+      - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
+      - 'frontend/core/schemas/pages/apiToken.ts'
+      - 'frontend/core/query/apiToken.ts'
+      - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'ops/postgres/**'
       - 'packages/**'
@@ -19,6 +24,11 @@ on:
       - 'backend/api/**'
       - 'backend/auth/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/e2e/playwright.config.ts'
+      - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
+      - 'frontend/core/schemas/pages/apiToken.ts'
+      - 'frontend/core/query/apiToken.ts'
+      - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'ops/postgres/**'
       - 'packages/**'
@@ -156,7 +166,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if git diff --name-only "$BASE_SHA" HEAD | grep -Ei '(api.?tokens?|token_credentials|third-part/api-tokens|graphql/proxy|backend-tests.yml)' >/dev/null; then
+          if git diff --name-only "$BASE_SHA" HEAD | grep -Ei '(api.?tokens?|token_credentials|third-part/api-tokens|graphql/proxy|frontend/e2e/playwright[.]config[.]ts|backend-tests[.]yml)' >/dev/null; then
             echo 'required=true' >> "$GITHUB_OUTPUT"
           fi
         working-directory: ${{ github.workspace }}

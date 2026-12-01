@@ -7,7 +7,7 @@ export const apiTokenGrantOptions = graphql(`
 `)
 
 export const pagedApiTokens = graphql(`
-  query PagedApiTokens($community: String!, $pagi: PagiInput!) {
+  query PagedApiTokens($community: String!, $pagi: OffsetPagiInput!) {
     pagedApiTokens(community: $community, pagi: $pagi) {
       totalCount
       entries {

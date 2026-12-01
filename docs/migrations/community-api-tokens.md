@@ -20,7 +20,7 @@
 | `analysisTrendsOverview` | `analysis.web.read`    | 字段已有 Passport middleware。resolver 消费已解析的社区和查询参数。         |
 | `ticketPageInternal`     | `ticket.read_internal` | Ticket Gate 向 Passport 取 SQL 权限条件。分页列表和总数共享同一条受限查询。 |
 
-同一 action 可对应多个字段，逐字段决定是否标记 `api`。例如首版只标记 `analysisTrendsOverview`，其余分析查询继续只供现有产品入口使用。首版由当前社区 Lord 管理 token。每个请求提交一个 GraphQL operation，单枚 token 每分钟可发 60 次请求，每个 operation 的复杂度上限为 3000。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L428) · [Ticket 字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L885)
+同一 action 可对应多个字段，逐字段决定是否标记 `api`。首版开放 `analysisTrendsOverview` 和 `ticketPageInternal`。共用 `analysis.web.read` 的分析查询中，仅前者对 API 开放。首版由当前社区 Lord 通过已验证的浏览器会话 cookie 管理 token。通过 Authorization 传入的会话 JWT 只用于既有用户操作，不能签发或管理凭据。每个请求提交一个 GraphQL operation，单枚 token 每分钟可发 60 次请求，每个 operation 的复杂度上限为 3000。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L428) · [Ticket 字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L885)
 
 ## 链路命名
 

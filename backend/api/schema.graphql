@@ -6,7 +6,7 @@ schema {
 type RootQueryType {
   apiTokenGrantOptions(community: String!): [String!]!
 
-  pagedApiTokens(community: String!, pagi: PagiInput): ApiTokenPage!
+  pagedApiTokens(community: String!, pagi: OffsetPagiInput): ApiTokenPage!
 
   oauthLinkSummary(ref: String!, browserSessionRef: String!): OauthLinkSummary
 

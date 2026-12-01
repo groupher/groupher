@@ -36,6 +36,43 @@ defmodule GroupherServerWeb.ApiTokensTest do
     %{lord: lord, community: community, session: session}
   end
 
+  test "management list accepts bounded offset pages", ctx do
+    query =
+      "query($p: OffsetPagiInput!) { pagedApiTokens(community: \"#{ctx.community.slug}\", pagi: $p) { totalCount entries { id } } }"
+
+    issue(ctx, %{"ticket.read_internal" => true})
+
+    assert %{"data" => %{"pagedApiTokens" => %{"totalCount" => 1, "entries" => []}}} =
+             browser(ctx, query, %{"p" => %{"page" => 2, "size" => 1}})
+
+    for invalid <- [%{"page" => 10_001}, %{"size" => 101}, %{"cursor" => %{"first" => 1}}] do
+      assert %{"errors" => [_ | _]} = browser(ctx, query, %{"p" => invalid})
+    end
+  end
+
+  test "API auth scheme is case insensitive and session bearer cannot manage credentials", ctx do
+    secret = issue(ctx, %{"ticket.read_internal" => true})["token"]
+    conn = build_conn() |> put_req_header("authorization", "bEaReR " <> secret)
+
+    assert %{"data" => %{"ticketPageInternal" => %{"entries" => [_]}}} =
+             conn
+             |> post("/api/graphql", %{query: @page, variables: %{community: ctx.community.slug}})
+             |> json_response(200)
+
+    conn = build_conn() |> put_req_header("authorization", "Bearer " <> ctx.session.access_token)
+    query = "{ me { login } apiTokenGrantOptions(community: \"#{ctx.community.slug}\") }"
+
+    assert %{
+             "errors" => [
+               %{"path" => ["apiTokenGrantOptions"], "extensions" => %{"code" => 4353}}
+             ]
+           } =
+             conn |> post("/graphql", %{query: query}) |> json_response(200)
+
+    assert %{"data" => %{"me" => %{"login" => _}}} =
+             conn |> post("/graphql", %{query: "{ me { login } }"}) |> json_response(200)
+  end
+
   test "field declarations enumerate only the enabled grants" do
     assert GroupherServerWeb.Resolvers.ApiTokens.grant_options(Schema) == [
              "analysis.web.read",
@@ -54,7 +91,8 @@ defmodule GroupherServerWeb.ApiTokensTest do
     actor = %Actor{user: ctx.lord, api_token: token}
     assert {:ok, direct} = CMS.page_internal_tickets(ctx.community, actor, %{}, nil)
     assert length(direct.entries) == 1
-    assert length(direct.entries) == length(page["entries"])
+    [entry] = direct.entries
+    assert page["entries"] == [%{"id" => to_string(entry.id)}]
     assert direct.page_info.total_count == page["pageInfo"]["totalCount"]
     {:ok, other} = mock_community(ctx.lord)
     assert %{"errors" => [_ | _]} = api(secret, @page, %{"community" => other.slug})
@@ -87,7 +125,7 @@ defmodule GroupherServerWeb.ApiTokensTest do
              )
 
     assert %{"errors" => [_]} = api(secret, @page, vars, 401)
-    assert %{"data" => %{"ticketPageInternal" => %{}}} = api(second["token"], @page, vars)
+    assert %{"data" => %{"ticketPageInternal" => ^page}} = api(second["token"], @page, vars)
   end
 
   test "loaded scope applies the credential cap before Lord and reflects lost membership", ctx do
@@ -237,6 +275,14 @@ defmodule GroupherServerWeb.ApiTokensTest do
 
     q =
       "mutation($community: String!, $id: ID!) { revokeApiToken(community: $community, id: $id) { id } }"
+
+    denied_log =
+      capture_log([level: :info], fn ->
+        assert %{"errors" => [_]} =
+                 browser(ctx, q, %{"community" => ctx.community.slug, "id" => id})
+      end)
+
+    assert denied_log =~ "actor=#{ctx.lord.id} issuer=unknown token=#{id} result=error"
 
     log =
       capture_log([level: :info], fn ->

@@ -156,7 +156,9 @@ describe('custom community domains', () => {
     })
 
   it('routes browser GraphQL on community domains to the browser pipeline', () => {
-    expect(resolveCustom('/graphql')).toMatchObject({
+    expect(resolveCustom('/graphql')).toEqual({
+      routeClass: 'phoenix',
+      communitySlug: 'home',
       targetKind: 'phoenix',
       pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',

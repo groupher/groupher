@@ -13,7 +13,7 @@ export const apiTokenQueries = {
             pagedApiTokens,
             {
               community,
-              pagi: { offset: { page, size: 20 } },
+              pagi: { page, size: 20 },
             },
             { accountScope },
           )

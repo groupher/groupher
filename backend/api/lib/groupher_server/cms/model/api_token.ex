@@ -5,6 +5,9 @@ defmodule GroupherServer.CMS.Model.ApiToken do
       Community -> issued API token -> digest lookup
   """
   use Ecto.Schema
+  use Flop.Schema
+
+  @flop_options [filterable: [], sortable: [:id], pagination_types: [:page]]
 
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
