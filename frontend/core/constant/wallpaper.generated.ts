@@ -110,6 +110,14 @@ export const PATTERN_WALLPAPER = {
     image: '/wallpaper/picture/crayon-stickers-light.webp',
     preview: '/wallpaper/picture-preview/crayon-stickers-light.webp',
   },
+  'drafting-paper-dark': {
+    image: '/wallpaper/picture/drafting-paper-dark.webp',
+    preview: '/wallpaper/picture-preview/drafting-paper-dark.webp',
+  },
+  'drafting-paper-light': {
+    image: '/wallpaper/picture/drafting-paper-light.webp',
+    preview: '/wallpaper/picture-preview/drafting-paper-light.webp',
+  },
   'mint-1': {
     image: '/wallpaper/picture/mint-1.webp',
     preview: '/wallpaper/picture-preview/mint-1.webp',
