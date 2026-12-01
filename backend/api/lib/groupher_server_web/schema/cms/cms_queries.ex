@@ -426,6 +426,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Built-in community Analysis Trends summary and chart"
     field :analysis_trends_overview, :analysis_trends_overview do
+      meta(:api, action: "analysis.web.read")
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
 
@@ -883,6 +884,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One internal User Ticket page"
     field :ticket_page_internal, non_null(:ticket_page) do
+      meta(:api, action: "ticket.read_internal")
+
+      complexity(fn args, child ->
+        1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
+      end)
+
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
       arg(:pagi, :pagi_input)

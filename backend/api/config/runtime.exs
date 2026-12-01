@@ -29,6 +29,10 @@ oauth_state = fn key, default ->
   end
 end
 
+config :groupher_server,
+       :community_api_enabled,
+       System.get_env("COMMUNITY_API_ENABLED", "true") == "true"
+
 production = config_env() in [:prod, :seed_prod]
 
 if production do

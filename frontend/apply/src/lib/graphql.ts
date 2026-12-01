@@ -21,7 +21,7 @@ export const clientGraphQL = async <TData, TVariables extends object>(
   query: TypedDocumentNode<TData, TVariables>,
   variables: TVariables,
 ): Promise<TData> => {
-  const response = await fetch('/apply/api/graphql', {
+  const response = await fetch('/apply/graphql', {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },

@@ -22,7 +22,7 @@ async function checkMentionsDocCommentJoint(page) {
     throw new Error('Joint acceptance timeout: ' + JSON.stringify({ checks, requests, errors }))
   }
   const observe = (request) => {
-    if (!request.url().endsWith('/api/graphql') || request.method() !== 'POST') return
+    if (!request.url().endsWith('/graphql') || request.method() !== 'POST') return
     const input = request.postDataJSON()
     const operation = /\bquery\s+(\w+)/.exec(input.query)?.[1]
     if (operation?.startsWith('MentionsGraph')) {
@@ -30,7 +30,7 @@ async function checkMentionsDocCommentJoint(page) {
     }
   }
   const observeResponse = async (response) => {
-    if (!response.url().endsWith('/api/graphql')) return
+    if (!response.url().endsWith('/graphql')) return
     const query = response.request().postDataJSON()?.query || ''
     if (!/\bquery\s+MentionsGraph/.test(query)) return
     try {

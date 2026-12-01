@@ -16,6 +16,39 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "Projects a verified request identity into its Passport authorization context."
+  defdelegate passport_actor(context), to: __MODULE__.Passport.Actor, as: :from_context
+
+  @doc "Api token grant options for the community API."
+  defdelegate api_token_grant_options(community, user, options),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :options
+
+  @doc "Page api tokens for the community API."
+  defdelegate page_api_tokens(community, user, args),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :page
+
+  @doc "Create api token for the community API."
+  defdelegate create_api_token(community, user, args, options),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :create
+
+  @doc "Revoke api token for the community API."
+  defdelegate revoke_api_token(community, user, id),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :revoke
+
+  @doc "Authenticate api token for the community API."
+  defdelegate authenticate_api_token(secret),
+    to: __MODULE__.Passport.TokenCredentials,
+    as: :authenticate
+
+  @doc "Consume api token quota for the community API."
+  defdelegate consume_api_token_quota(token, limit),
+    to: __MODULE__.Passport.TokenCredentials,
+    as: :consume
+
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
   defdelegate redeem_production_seed_login(credential, metadata),
     to: GroupherServer.CMS.ProductionSeed.Logins,

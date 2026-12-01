@@ -70,8 +70,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
 
   defp internal_scope(query, actor, %TicketContext{} = context) do
     with {:ok, passport_predicate} <-
-           CMS.Passport.Store.action_predicate(
-             actor_id(actor),
+           CMS.Passport.action_predicate(
+             actor,
              {:community, context.community_id},
              CMS.GateAction.ticket_read_internal()
            ) do
@@ -111,10 +111,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
       when reason in [:unknown_action, :permission_scope_mismatch, :invalid_scope] ->
         {:error, ErrorCat.permission_denied()}
 
-      {:error, _reason} = error -> error
+      {:error, _reason} = error ->
+        error
     end
   end
-
-  defp actor_id(%{id: user_id}) when is_integer(user_id), do: user_id
-  defp actor_id(_), do: nil
 end

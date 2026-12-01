@@ -29,7 +29,7 @@ const configuredGraphQLEndpoint = (): URL | Response => {
   }
 
   try {
-    return new URL(value)
+    return new URL('/graphql', value)
   } catch {
     return Response.json(
       { errors: [{ message: 'GRAPHQL_ENDPOINT is not configured correctly.' }] },
@@ -112,7 +112,7 @@ const responseHeaders = (headers: Headers): Headers => {
 /**
  * Proxies same-origin browser GraphQL requests to Phoenix.
  *
- * TanStack server routes delegate to this helper from `/api/graphql`. It strips
+ * TanStack server routes delegate to this helper from `/graphql`. It strips
  * browser credentials before
  * forwarding, then only forwards the canonical auth and anonymous ViewTracker
  * session cookies Phoenix reads.

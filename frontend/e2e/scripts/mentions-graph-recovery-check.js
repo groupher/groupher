@@ -11,8 +11,8 @@ async function checkMentionsGraphRecovery(page) {
   let staleCursors = 0
   let firstPages = 0
 
-  await page.unroute('**/api/graphql')
-  await page.route('**/api/graphql', async (route) => {
+  await page.unroute('**/graphql')
+  await page.route('**/graphql', async (route) => {
     const input = route.request().postDataJSON()
     const operation = /\bquery\s+(\w+)/.exec(input.query)?.[1]
     if (operation !== 'PagedMentionsGraph') return route.continue()

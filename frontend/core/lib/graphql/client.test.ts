@@ -59,7 +59,7 @@ describe('createAuthFetch', () => {
       )
       .mockResolvedValueOnce(Response.json({ data: { me: { id: '42' } } }))
 
-    const response = await createAuthFetch(fetcher)('/api/graphql', {
+    const response = await createAuthFetch(fetcher)('/graphql', {
       body: JSON.stringify({ query: 'query Viewer { me { id } }' }),
       method: 'POST',
     })
@@ -97,7 +97,7 @@ describe('createAuthFetch', () => {
       )
 
     await expect(
-      createAuthFetch(fetcher)('/api/graphql', {
+      createAuthFetch(fetcher)('/graphql', {
         method: 'POST',
         signal: controller.signal,
       }),
@@ -113,7 +113,7 @@ describe('createAuthFetch', () => {
       }),
     )
 
-    await createAuthFetch(fetcher)('/api/graphql', { method: 'POST' })
+    await createAuthFetch(fetcher)('/graphql', { method: 'POST' })
 
     expect(refreshSession).not.toHaveBeenCalled()
     expect(fetcher).toHaveBeenCalledTimes(1)
@@ -130,7 +130,7 @@ describe('createAuthFetch', () => {
       )
       .mockResolvedValueOnce(Response.json({ data: { me: { id: '42' } } }))
 
-    await createAuthFetch(fetcher)('/api/graphql', { method: 'POST' })
+    await createAuthFetch(fetcher)('/graphql', { method: 'POST' })
 
     expect(refreshSession).toHaveBeenCalledTimes(1)
     expect(fetcher).toHaveBeenCalledTimes(2)
@@ -145,7 +145,7 @@ describe('createAuthFetch', () => {
         Response.json({ data: { sessionState: { isValid: true, user: { id: '42' } } } }),
       )
 
-    const response = await createAuthFetch(fetcher)('/api/graphql', { method: 'POST' })
+    const response = await createAuthFetch(fetcher)('/graphql', { method: 'POST' })
 
     await expect(response.json()).resolves.toEqual({
       data: { sessionState: { isValid: true, user: { id: '42' } } },
@@ -158,7 +158,7 @@ describe('createAuthFetch', () => {
     document.cookie = 'groupher-auth.signed-in=1; Path=/'
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: { me: null } }))
 
-    const response = await createAuthFetch(fetcher)('/api/graphql', { method: 'POST' })
+    const response = await createAuthFetch(fetcher)('/graphql', { method: 'POST' })
 
     await expect(response.json()).resolves.toEqual({ data: { me: null } })
     expect(refreshSession).not.toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('createAuthFetch', () => {
 
     expect(data).toEqual({ value: 42 })
     const [requestUrl, requestInit] = fetcher.mock.calls[0] || []
-    expect(String(requestUrl)).toContain('/api/graphql')
+    expect(String(requestUrl)).toContain('/graphql')
     expect(requestInit).toEqual(
       expect.objectContaining({ cache: 'no-store', credentials: 'include', method: 'POST' }),
     )

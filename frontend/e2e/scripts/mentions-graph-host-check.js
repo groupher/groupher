@@ -47,8 +47,8 @@ async function checkMentionsGraphHost(page) {
     }
   })
   page.on('requestfailed', (request) => failures.push(request.postData() || ''))
-  await page.unroute('**/api/graphql')
-  await page.route('**/api/graphql', async (route) => {
+  await page.unroute('**/graphql')
+  await page.route('**/graphql', async (route) => {
     const input = route.request().postDataJSON()
     const operation = /\bquery\s+(\w+)/.exec(input.query)?.[1] || 'anonymous'
     requests.push({ operation, variables: input.variables })

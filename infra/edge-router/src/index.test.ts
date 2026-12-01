@@ -167,18 +167,30 @@ describe('edge-router', () => {
     }
   })
 
+  it('forwards the API bearer and strips browser cookies', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
+    await dispatch(
+      new Request('https://groupher.com/api/graphql', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test', cookie: 'groupher-auth.token=test' },
+        body: '{}',
+      }),
+    )
+    const forwarded = fetchSpy.mock.calls[0][0] as Request
+    expect(forwarded.url).toBe('https://api.groupher.com/api/graphql')
+    expect(forwarded.headers.get('authorization')).toBe('Bearer test')
+    expect(forwarded.headers.has('cookie')).toBe(false)
+  })
+
   it('enforces browser GraphQL CSRF and keeps only the Groupher auth cookie', async () => {
     expect(
-      (
-        await dispatch(
-          new Request('https://groupher.com/api/graphql', { method: 'POST', body: '{}' }),
-        )
-      ).status,
+      (await dispatch(new Request('https://groupher.com/graphql', { method: 'POST', body: '{}' })))
+        .status,
     ).toBe(400)
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
     await dispatch(
-      new Request('https://groupher.com/api/graphql?op=viewer', {
+      new Request('https://groupher.com/graphql?op=viewer', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -191,7 +203,7 @@ describe('edge-router', () => {
     )
 
     const forwarded = fetchSpy.mock.calls[0][0] as Request
-    expect(forwarded.url).toBe('https://api.groupher.com/graphiql?op=viewer')
+    expect(forwarded.url).toBe('https://api.groupher.com/graphql?op=viewer')
     expect(forwarded.headers.has('authorization')).toBe(false)
     expect(forwarded.headers.get('cookie')).toBe('groupher-auth.token=token%20value')
   })

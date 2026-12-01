@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Passport do
         -> typed Passport facts
   """
 
-  alias __MODULE__.{Authorization, Store}
+  alias __MODULE__.{Actor, Authorization, Store}
   alias __MODULE__.Scope.{Article, Community, Global}
 
   @doc "Checks a Passport action against the supplied context."
@@ -44,6 +44,12 @@ defmodule GroupherServer.CMS.Passport do
   defdelegate load_article_scope(actor, article), to: Store
 
   @doc "Checks actor-bound Community facts for one Action."
+  def allowed?(%Actor{api_token: nil, user: user}, scope, action) do
+    allowed?(user, scope, action)
+  end
+
+  def allowed?(%Actor{} = actor, scope, action), do: allowed?(actor, scope, action, nil)
+
   def allowed?(actor, %Community{} = scope, action) do
     Store.allowed_community?(actor, scope, action)
   end
@@ -58,6 +64,20 @@ defmodule GroupherServer.CMS.Passport do
 
   def allowed?(_, _, _), do: {:error, :invalid_scope}
 
+  def allowed?(%Actor{} = actor, %Community{community_id: id} = scope, action, thread) do
+    if Actor.permits?(actor, {:community, id}, action, thread) do
+      allowed?(actor.user, scope, action, thread)
+    else
+      {:ok, false}
+    end
+  end
+
+  def allowed?(%Actor{api_token: nil, user: user}, scope, action, thread) do
+    allowed?(user, scope, action, thread)
+  end
+
+  def allowed?(%Actor{}, _scope, _action, _thread), do: {:ok, false}
+
   def allowed?(actor, %Community{} = scope, action, thread) do
     Store.allowed_community?(actor, scope, action, thread)
   end
@@ -67,6 +87,21 @@ defmodule GroupherServer.CMS.Passport do
   end
 
   def allowed?(_, _, _, _), do: {:error, :invalid_scope}
+
+  @doc "Builds a row-level permission predicate after applying the credential's grant ceiling."
+  def action_predicate(%Actor{} = actor, scope, action) do
+    if Actor.permits?(actor, scope, action, nil) do
+      Store.action_predicate(actor.user.id, scope, action)
+    else
+      {:error, :invalid_scope}
+    end
+  end
+
+  def action_predicate(%GroupherServer.Accounts.Model.User{} = user, scope, action) do
+    action_predicate(%Actor{user: user}, scope, action)
+  end
+
+  def action_predicate(_, _, _), do: {:error, :invalid_scope}
 
   @doc "Checks actor-bound Community facts for one Action and optional thread."
   def allowed_community?(actor, scope, action, thread \\ nil) do

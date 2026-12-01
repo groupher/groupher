@@ -50,6 +50,7 @@ defmodule GroupherServerWeb.Context do
       conn
       |> build_context()
       |> Map.put(:anonymous_session, anonymous_session)
+      |> then(&Map.put(&1, :actor, GroupherServer.CMS.passport_actor(&1)))
       |> put_request_actor(conn)
 
     case {context, get_req_header(conn, @expected_account_header)} do
@@ -153,8 +154,11 @@ defmodule GroupherServerWeb.Context do
       browser_type = GroupherServer.Auth.phoenix_token_type()
 
       case Guardian.peek(token) do
-        %{claims: %{"typ" => ^browser_type}} -> authorize_user_context(context, {:browser, token})
-        _ -> authorize_user_context(context, credential)
+        %{claims: %{"typ" => ^browser_type}} ->
+          authorize_user_context(context, {:browser, token}) |> Map.delete(:browser_session_user)
+
+        _ ->
+          authorize_user_context(context, credential)
       end
     end
   end
@@ -251,8 +255,14 @@ defmodule GroupherServerWeb.Context do
 
   defp authorize_user_context(context, credential) do
     case authorize(credential) do
-      {:ok, cur_user} -> Map.put(context, :cur_user, cur_user)
-      {:error, reason} -> maybe_put_browser_auth_failure(context, credential, reason)
+      {:ok, cur_user} when elem(credential, 0) == :browser ->
+        Map.merge(context, %{cur_user: cur_user, browser_session_user: cur_user})
+
+      {:ok, cur_user} ->
+        Map.put(context, :cur_user, cur_user)
+
+      {:error, reason} ->
+        maybe_put_browser_auth_failure(context, credential, reason)
     end
   end
 

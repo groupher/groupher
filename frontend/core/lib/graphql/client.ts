@@ -6,7 +6,7 @@ import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
 } from '@groupher/contracts/auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
-import { API_ROUTE } from '@groupher/route-contract'
+import { BROWSER_GRAPHQL_ROUTE } from '@groupher/route-contract'
 import { getOperationAST, print, type DocumentNode } from 'graphql'
 
 import { invalidateAuthState, resolveAuthFailure, withAuthRetry } from '~/auth'
@@ -130,7 +130,7 @@ class GraphQLAuthResponseError extends Error {
 
 /**
  * Browser-side fetch options shared by TanStack Query and imperative GraphQL
- * calls. Browser code always talks to the same-origin `/api/graphql` facade;
+ * calls. Browser code always talks to the same-origin `/graphql` facade;
  * cookies are still included so the Next route handler can read the Groupher
  * auth token cookie and forward only that cookie to Phoenix.
  *
@@ -244,8 +244,8 @@ const affectsMentionsGraph = (document: string | DocumentNode): boolean => {
 
 const browserGraphQLEndpoint = (): string =>
   typeof window === 'undefined'
-    ? API_ROUTE.GRAPHQL
-    : new URL(API_ROUTE.GRAPHQL, window.location.origin).toString()
+    ? BROWSER_GRAPHQL_ROUTE
+    : new URL(BROWSER_GRAPHQL_ROUTE, window.location.origin).toString()
 
 /** Typed same-origin GraphQL transport shared by TanStack Query and mutations. */
 export const browserGraphQLRequest = async <

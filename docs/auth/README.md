@@ -14,6 +14,12 @@
 
 浏览器 OAuth 回调通过 Auth 交给 Phoenix 建立持久会话。服务调用使用独立的服务身份和用户委托，变更前先确定凭证由谁签发、谁消费。 [浏览器会话](browser-session.md) · [服务身份](service-token.md) · [服务入口](../../backend/auth/README.md) · [服务认证测试](../../backend/auth/src/service-auth-client.test.ts)。修改会话恢复时，从 [Auth HTTP 入口](../../backend/auth/src/app.ts) 核对撤销后的响应和 cookie 清理，见[会话回归测试](../../backend/auth/src/app.test.ts)
 
+## 社区集成凭据
+
+社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST /api/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
+
+两个开放字段为 `analysisTrendsOverview` 和 `ticketPageInternal`。新增字段时，在根字段声明 `meta(:api, action: "...")`，核对 resolver 及嵌套查询的真实权限，再验证缺少 grant、用户失权及跨社区三条路径。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权回归测试](../../backend/api/test/groupher_server_web/api_tokens_test.exs) · [切换与回退](../migrations/community-api-tokens.md)
+
 ## 定位
 
 `auth` 统一处理 Groupher 各前端应用的 OAuth、登录、登出和 Browser Session。

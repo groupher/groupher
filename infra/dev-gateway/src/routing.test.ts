@@ -45,7 +45,7 @@ describe('dev-gateway/routing', () => {
 
   it('keeps public route predicates at the dev boundary', () => {
     expect(isAuthRoute('/api/auth/callback/github')).toBe(true)
-    expect(isGraphqlRoute('/api/graphql')).toBe(true)
+    expect(isGraphqlRoute('/graphql')).toBe(true)
     expect(isPressRoute('/home/post/1.md')).toBe(true)
     expect(isPlatformRootHost('groupher.localhost')).toBe(true)
     expect(isPlatformRootHost('docs.example.com')).toBe(false)
@@ -58,7 +58,7 @@ describe('dev-gateway/routing', () => {
     expect(isPlatformRootHost('groupher-feature.localhost')).toBe(true)
     expect(resolve('/home', 'groupher-feature.localhost').targetKind).toBe('community')
     expect(
-      resolve('/api/graphql', 'groupher-feature.localhost', '', undefined, 'POST').targetKind,
+      resolve('/graphql', 'groupher-feature.localhost', '', undefined, 'POST').targetKind,
     ).toBe('phoenix')
     expect(isPlatformRootHost('groupher-other.localhost')).toBe(false)
     expect(isPlatformRootHost('groupher.localhost')).toBe(false)
@@ -88,9 +88,9 @@ describe('dev-gateway/routing', () => {
     expect(resolve('/home', 'groupher.localhost').targetKind).toBe('community')
     expect(resolve('/api/auth/providers', 'groupher.localhost').targetKind).toBe('auth')
 
-    const graphql = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
+    const graphql = resolve('/graphql', 'groupher.localhost', '', undefined, 'POST')
     expect(graphql.targetKind).toBe('phoenix')
-    expect(graphql.targetUrl.pathname).toBe('/graphiql')
+    expect(graphql.targetUrl.pathname).toBe('/graphql')
   })
 
   it('routes surviving dedicated product hosts directly', () => {
