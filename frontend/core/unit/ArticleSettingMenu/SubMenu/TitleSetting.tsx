@@ -10,7 +10,6 @@ import { toast } from '~/ui/Toaster'
 
 import { isWorkingCopyRevisionConflict } from '../helper'
 import S from '../schema'
-import useTouched from '../useTouched'
 import Footer from './Footer'
 import useSalon from './salon/title_setting'
 
@@ -29,7 +28,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
     baselineUpdatedAt: number
     succeeded: boolean
   } | null>(null)
-  const { touched, setTouched, resetTouched } = useTouched()
+  const [touched, setTouched] = useState(false)
   const workingCopiesQuery = useQuery({
     queryKey: viewerQueryKeys.articleWorkingCopies(
       accountScope || 'anonymous',
@@ -53,7 +52,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
 
   useEffect(() => {
     setTitle(article.title ?? '')
-    resetTouched()
+    setTouched(false)
     setRevisionConflict(false)
     setConflictRefresh(null)
   }, [accountScope, article.id])
@@ -100,7 +99,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
         const newTitle = result.data.saveWorkingCopy.title
         setTitle(newTitle)
         await workingCopiesQuery.refetch()
-        resetTouched()
+        setTouched(false)
       }
     })
   }
@@ -109,6 +108,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
     <div className={s.wrapper}>
       <Input
         className={s.input}
+        disabled={result.fetching || workingCopiesQuery.isRefetching}
         value={title}
         onChange={(e) => {
           setTitle(e.target.value)
@@ -131,7 +131,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
       ) : null}
       <Footer
         onBack={onBack}
-        disabled={!touched || !workingCopy || workingCopiesQuery.isFetching}
+        disabled={!touched || !workingCopy || result.fetching || workingCopiesQuery.isFetching}
         top={10}
         loading={result.fetching || workingCopiesQuery.isFetching}
         onConfirm={() => handleUpdate()}

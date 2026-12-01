@@ -34,9 +34,9 @@ jobs:
       has_react_doctor_targets: ${{ steps.matrix.outputs.has_react_doctor_targets }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -129,14 +129,14 @@ jobs:
       matrix: ${{ fromJson(needs.changes.outputs.targets) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -156,14 +156,14 @@ jobs:
       matrix: ${{ fromJson(needs.changes.outputs.targets) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -183,14 +183,14 @@ jobs:
       matrix: ${{ fromJson(needs.changes.outputs.react_doctor_targets) }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -250,7 +250,7 @@ jobs:
           NODE
 
       - name: Upload React Doctor report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: react-doctor-${{ matrix.target }}
           path: react-doctor-${{ matrix.target }}.json
@@ -270,7 +270,7 @@ jobs:
 
     steps:
       - name: Download React Doctor reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: react-doctor-*
           path: react-doctor-reports
@@ -278,7 +278,7 @@ jobs:
 
       - name: Comment React Doctor score
         continue-on-error: true
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           REPORT_DIR: react-doctor-reports
         with:

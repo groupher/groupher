@@ -22,15 +22,15 @@
     "@groupher/service": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "dotenv": "^18.0.10",
-    "hono": "^4.13.21"
+    "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "cross-env": "^10.1.0",
-    "esbuild": "^0.28.1",
+    "esbuild": "^0.28.2",
     "rimraf": "^6.1.4",
     "tsx": "^4.23.15",
     "typescript": "7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

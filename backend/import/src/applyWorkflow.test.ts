@@ -32,13 +32,17 @@ const payload = {
 
 const parseError = async (code: number, reasonCode?: string) => {
   try {
-    await requestGroupherGraphQL('mutation { applyDocImport { id } }', {}, {
-      graphqlEndpoint: 'https://example.test/graphql',
-      fetchImpl: async () =>
-        Response.json({
-          errors: [{ message: 'Import request rejected', extensions: { code, reasonCode } }],
-        }),
-    })
+    await requestGroupherGraphQL(
+      'mutation { applyDocImport { id } }',
+      {},
+      {
+        graphqlEndpoint: 'https://example.test/graphql',
+        fetchImpl: async () =>
+          Response.json({
+            errors: [{ message: 'Import request rejected', extensions: { code, reasonCode } }],
+          }),
+      },
+    )
   } catch (error) {
     if (error instanceof GroupherGraphQLError) return error
     throw error
@@ -76,13 +80,10 @@ it('records a numeric-only GraphQL rejection as workflow failure and rethrows it
 it.each([
   [4579, 'target_revision_conflict'],
   [4580, 'import_intent_conflict'],
-] as const)(
-  'records %s as %s without rethrowing the conflict',
-  async (code, reasonCode) => {
-    const error = await parseError(code, reasonCode)
-    await expect(run(error)).resolves.toBeUndefined()
-    expect(mocks.fail).toHaveBeenCalledExactlyOnceWith('home', 'job-1', reasonCode, error.message, {
-      serviceSubject: 'service:import',
-    })
-  },
-)
+] as const)('records %s as %s without rethrowing the conflict', async (code, reasonCode) => {
+  const error = await parseError(code, reasonCode)
+  await expect(run(error)).resolves.toBeUndefined()
+  expect(mocks.fail).toHaveBeenCalledExactlyOnceWith('home', 'job-1', reasonCode, error.message, {
+    serviceSubject: 'service:import',
+  })
+})

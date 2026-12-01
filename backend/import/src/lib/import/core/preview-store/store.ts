@@ -33,8 +33,7 @@ export const createImportFiles = (
   }
   const adapter = fs({
     root:
-      environment.DOCS_IMPORT_PREVIEW_DIR?.trim() ||
-      path.join(workingDirectory, '.tmp', 'import'),
+      environment.DOCS_IMPORT_PREVIEW_DIR?.trim() || path.join(workingDirectory, '.tmp', 'import'),
   })
 
   return new Files({ adapter, prefix: 'import/previews' })

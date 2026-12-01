@@ -110,7 +110,7 @@ test('partial updates retain secrets, resets remove overrides, and concurrent pa
     store.update('phoenix', { DB_NAME: 'groupher_patch_test' }),
     store.update('phoenix', { DB_POOL_SIZE: '12' }),
   ])
-  assert.deepEqual(await readServiceLocalEnvironment(phoenix, root), {
+  assert.deepEqual({ ...(await readServiceLocalEnvironment(phoenix, root)) }, {
     DB_PASSWORD: 'keep-secret',
     DB_NAME: 'groupher_patch_test',
     DB_POOL_SIZE: '12',

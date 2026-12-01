@@ -8,8 +8,8 @@ defmodule GroupherServer.Auth.Contract do
     -> callers translate stable protocol codes for API responses
 
   Browser service-token claims follow the same contract and are consumed by
-  Phoenix service-token verification. This module is generated from the shared
-  contract source; keep its values and descriptions aligned with that source.
+  Phoenix service-token verification. The shared auth.contract.json defines
+  the protocol values. The generator supplies their Elixir documentation.
   """
 
   @codes %{

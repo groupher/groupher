@@ -51,60 +51,60 @@ minimumReleaseAgeExclude:
   # Native toolchain artifacts, reviewed prereleases, and explicit latest pins
   # are pinned exactly; see docs/deploy/cloudflare.md for the Cloudflare
   # release-candidate validation and rollback.
-  - '@oxfmt/binding-android-arm-eabi@0.80.0'
-  - '@oxfmt/binding-android-arm64@0.80.0'
-  - '@oxfmt/binding-darwin-arm64@0.80.0'
-  - '@oxfmt/binding-darwin-x64@0.80.0'
-  - '@oxfmt/binding-freebsd-x64@0.80.0'
-  - '@oxfmt/binding-linux-arm-gnueabihf@0.80.0'
-  - '@oxfmt/binding-linux-arm-musleabihf@0.80.0'
-  - '@oxfmt/binding-linux-arm64-gnu@0.80.0'
-  - '@oxfmt/binding-linux-arm64-musl@0.80.0'
-  - '@oxfmt/binding-linux-ppc64-gnu@0.80.0'
-  - '@oxfmt/binding-linux-riscv64-gnu@0.80.0'
-  - '@oxfmt/binding-linux-riscv64-musl@0.80.0'
-  - '@oxfmt/binding-linux-s390x-gnu@0.80.0'
-  - '@oxfmt/binding-linux-x64-gnu@0.80.0'
-  - '@oxfmt/binding-linux-x64-musl@0.80.0'
-  - '@oxfmt/binding-openharmony-arm64@0.80.0'
-  - '@oxfmt/binding-win32-arm64-msvc@0.80.0'
-  - '@oxfmt/binding-win32-ia32-msvc@0.80.0'
-  - '@oxfmt/binding-win32-x64-msvc@0.80.0'
-  - '@oxlint/binding-android-arm-eabi@1.95.0'
-  - '@oxlint/binding-android-arm64@1.95.0'
-  - '@oxlint/binding-darwin-arm64@1.95.0'
-  - '@oxlint/binding-darwin-x64@1.95.0'
-  - '@oxlint/binding-freebsd-x64@1.95.0'
-  - '@oxlint/binding-linux-arm-gnueabihf@1.95.0'
-  - '@oxlint/binding-linux-arm-musleabihf@1.95.0'
-  - '@oxlint/binding-linux-arm64-gnu@1.95.0'
-  - '@oxlint/binding-linux-arm64-musl@1.95.0'
-  - '@oxlint/binding-linux-ppc64-gnu@1.95.0'
-  - '@oxlint/binding-linux-riscv64-gnu@1.95.0'
-  - '@oxlint/binding-linux-riscv64-musl@1.95.0'
-  - '@oxlint/binding-linux-s390x-gnu@1.95.0'
-  - '@oxlint/binding-linux-x64-gnu@1.95.0'
-  - '@oxlint/binding-linux-x64-musl@1.95.0'
-  - '@oxlint/binding-openharmony-arm64@1.95.0'
-  - '@oxlint/binding-win32-arm64-msvc@1.95.0'
-  - '@oxlint/binding-win32-ia32-msvc@1.95.0'
-  - '@oxlint/binding-win32-x64-msvc@1.95.0'
-  - oxfmt@0.80.0
-  - oxlint@1.95.0
+  - '@oxfmt/binding-android-arm-eabi@0.81.0'
+  - '@oxfmt/binding-android-arm64@0.81.0'
+  - '@oxfmt/binding-darwin-arm64@0.81.0'
+  - '@oxfmt/binding-darwin-x64@0.81.0'
+  - '@oxfmt/binding-freebsd-x64@0.81.0'
+  - '@oxfmt/binding-linux-arm-gnueabihf@0.81.0'
+  - '@oxfmt/binding-linux-arm-musleabihf@0.81.0'
+  - '@oxfmt/binding-linux-arm64-gnu@0.81.0'
+  - '@oxfmt/binding-linux-arm64-musl@0.81.0'
+  - '@oxfmt/binding-linux-ppc64-gnu@0.81.0'
+  - '@oxfmt/binding-linux-riscv64-gnu@0.81.0'
+  - '@oxfmt/binding-linux-riscv64-musl@0.81.0'
+  - '@oxfmt/binding-linux-s390x-gnu@0.81.0'
+  - '@oxfmt/binding-linux-x64-gnu@0.81.0'
+  - '@oxfmt/binding-linux-x64-musl@0.81.0'
+  - '@oxfmt/binding-openharmony-arm64@0.81.0'
+  - '@oxfmt/binding-win32-arm64-msvc@0.81.0'
+  - '@oxfmt/binding-win32-ia32-msvc@0.81.0'
+  - '@oxfmt/binding-win32-x64-msvc@0.81.0'
+  - '@oxlint/binding-android-arm-eabi@1.96.0'
+  - '@oxlint/binding-android-arm64@1.96.0'
+  - '@oxlint/binding-darwin-arm64@1.96.0'
+  - '@oxlint/binding-darwin-x64@1.96.0'
+  - '@oxlint/binding-freebsd-x64@1.96.0'
+  - '@oxlint/binding-linux-arm-gnueabihf@1.96.0'
+  - '@oxlint/binding-linux-arm-musleabihf@1.96.0'
+  - '@oxlint/binding-linux-arm64-gnu@1.96.0'
+  - '@oxlint/binding-linux-arm64-musl@1.96.0'
+  - '@oxlint/binding-linux-ppc64-gnu@1.96.0'
+  - '@oxlint/binding-linux-riscv64-gnu@1.96.0'
+  - '@oxlint/binding-linux-riscv64-musl@1.96.0'
+  - '@oxlint/binding-linux-s390x-gnu@1.96.0'
+  - '@oxlint/binding-linux-x64-gnu@1.96.0'
+  - '@oxlint/binding-linux-x64-musl@1.96.0'
+  - '@oxlint/binding-openharmony-arm64@1.96.0'
+  - '@oxlint/binding-win32-arm64-msvc@1.96.0'
+  - '@oxlint/binding-win32-ia32-msvc@1.96.0'
+  - '@oxlint/binding-win32-x64-msvc@1.96.0'
+  - oxfmt@0.81.0
+  - oxlint@1.96.0
   - '@cloudflare/codemods@0.2.1'
   - '@cloudflare/vite-plugin@2.0.0-rc.4'
-  - '@cloudflare/vitest-plugin@1.9.1'
-  - '@cloudflare/workers-types@5.20261123.1'
+  - '@cloudflare/vitest-plugin@1.10.2'
+  - '@cloudflare/workers-types@5.20261129.1'
   - cf@1.0.0-rc.4
-  - wrangler@4.167.0
+  - wrangler@4.170.0
   # Reviewed security update for sanitize-html XSS/allowlist bypasses.
   - sanitize-html@2.18.2
   - files-sdk@3.2.1
   - devalue@6.0.3
   # Reviewed Redact runtime used by all TanStack apps in this PR.
   - '@tanstack/redact@0.3.1'
-  - '@aws-sdk/client-s3@3.1176.0'
-  - '@aws-sdk/s3-request-presigner@3.1176.0'
+  - '@aws-sdk/client-s3@3.1182.0'
+  - '@aws-sdk/s3-request-presigner@3.1182.0'
   - '@cloudflare/build-output-utils@1.0.0-rc.4'
   - '@cloudflare/config@1.0.0-rc.4'
   - '@cloudflare/runtime-types@0.1.33'
@@ -113,19 +113,25 @@ minimumReleaseAgeExclude:
   - '@cloudflare/workerd-linux-64@1.20261123.1'
   - '@cloudflare/workerd-linux-arm64@1.20261123.1'
   - '@cloudflare/workerd-windows-64@1.20261123.1'
-  - '@cloudflare/workers-utils@0.57.0'
+  - '@cloudflare/workers-utils@0.57.0 || 0.60.0'
   - '@formkit/auto-animate@0.11.0'
   - '@tanstack/query-core@5.108.4'
   - '@tanstack/react-query@5.108.4'
   - '@xyflow/react@13.0.3'
   - '@xyflow/system@1.0.1'
-  - hono@4.13.21
-  - lucide-react@1.78.0
-  - lucide-static@1.78.0
+  - hono@4.13.23
+  - lucide-react@1.85.0
+  - lucide-static@1.85.0
   - markdown-to-jsx@9.11.0
-  - miniflare@5.20261123.0-beta
-  - recharts@3.11.1
+  - miniflare@5.20261123.0-beta || 5.20261129.0-beta
+  - recharts@3.11.3
   - tar-stream@3.3.0
   - workerd@1.20261123.1
+  - '@aws-sdk/credential-provider-http@3.972.89'
+  - '@aws-sdk/credential-provider-ini@3.973.33'
+  - '@aws-sdk/credential-provider-node@3.972.100'
+  - isbot@5.2.5
+  - jose@6.2.19
+  - tailwind-merge@3.7.2
 patchedDependencies:
   pinyin-pro@3.29.5: patches/pinyin-pro@3.29.5.patch
