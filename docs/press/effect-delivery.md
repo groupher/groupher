@@ -101,53 +101,9 @@ binding 不存在是这条投递路径的有效结果；Article/Community 定位
 重放已完成事件或双路径。旧队列/索引不能作为新版完整性验收样本；使用新版生成的新事件与新测试数据。
 本批代码不自动删除线上数据，也不把旧任务的完成状态当作新版三子任务已完成的证据。
 
-## Preview fixture 为什么要等待三个子任务
+## 验证独立投递
 
-临时 Search sink 只接收隔离 preview 的验收写入。只等待 Press 会让 Search 任务跑出隔离窗口：
-
-```text
-时间向下
-安装测试 sink
-    |
-触发 Review 变化
-    +-- Press child  --> 完成
-    +-- Search child --> 还在排队
-    +-- CDN child    --> 还在排队
-    |
-恢复真实 Search adapter
-    |
-Search child 开始执行 --> 可能访问真实 Search！
-```
-
-本批 fixture 的执行顺序：
-
-```text
-隔离的单节点 preview
-    |
-暂停本地 cms_outbox / press / search / public_cache queues
-    |
-等待 paused=true 且没有运行中 job
-    |
-安装测试 sink --> 提交真实 Review 变化 --> 手动分发
-    |                                  +-- Press: 必须 done
-    |                                  +-- Search: sink 下必须 done
-    |                                  +-- CDN: done 或预期 provider 失败并终止
-    |
-返回三者状态；正常/异常退出都清理合成社区的剩余任务
-    |
-恢复 adapter 配置，再恢复原本未暂停的 queues
-    |
-轮询确认四个 queues 恢复到调用前状态，失败/超时不返回成功
-```
-
-队列暂停前等待已有 job 完成，避免真实配置与临时 sink 交叉。只处理固定 `press-preview` 合成社区
-的遗留 intents/jobs，不取消其它社区任务。预期 CDN 错误为 `cloudflare_rejected` 或
-`cloudflare_not_configured`；其它错误不能记为验收成功。CDN 使用最后一次尝试收敛为明确失败，
-验收不留自动重试。pause/resume 检查 `:ok`，cancel 检查 `{:ok, count}`；恢复确认结果写入 `queues.before/after`，不是仅凭通知发送成功。清理失败时恢复 adapter，但保持队列暂停供排查，不能直接恢复投递。
-
-该工具仅支持隔离的单节点 preview，不能在生产或多 Machine 部署运行。`:global.trans` 只串行化
-fixture 调用，本身不能阻止 Oban worker；实际隔离依靠暂停并等待队列空闲。返回成功只证明
-Press/Search 与预期 CDN 状态已收敛，不代表生产 CDN provider 已验收成功。
+运行 [Phoenix Press 测试目录](../../backend/api/test/groupher_server/cms/press/) 中的测试。变更 review 限制后，分别检查 Press 缓存失效、Search 同步和 CDN purge 的结果。验证公开读取及时更新时，先确认 Press 失效任务完成，再立即读取公开路由。历史隔离验收见 [部署记录](./cloudflare-workers-deployment.md#隔离-preview-真实队列验收2026-10-27)。
 
 ## Free guard 的统计口径
 
