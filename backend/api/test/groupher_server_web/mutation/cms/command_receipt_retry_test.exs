@@ -47,6 +47,38 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert dashboard_value(community) == true
     end
 
+    test "a stale tab cannot save or create a receipt under the new browser account",
+         ~m(community user)a do
+      {:ok, other} = db_insert(:user)
+      command_id = Ecto.UUID.generate()
+
+      # Both users can update the same Dashboard.
+      first = dashboard_browser_conn(user)
+      second = dashboard_browser_conn(other)
+
+      assert %{"contentShadow" => false} =
+               call_shadow(second, community, false, Ecto.UUID.generate())
+
+      from_stale_tab = put_req_header(second, "x-groupher-expected-account", "user:#{user.login}")
+
+      response =
+        from_stale_tab
+        |> post("/graphiql",
+          query: @shadow_query,
+          variables: shadow_vars(community, true, command_id)
+        )
+        |> json_response(409)
+
+      assert graphql_error_code(response) == "command_account_mismatch"
+      assert dashboard_value(community) == false
+      assert receipts(command_id) == []
+
+      first = put_req_header(first, "x-groupher-expected-account", "user:#{user.login}")
+      assert %{"contentShadow" => true} = call_shadow(first, community, true, command_id)
+      assert %{"contentShadow" => true} = call_shadow(first, community, true, command_id)
+      assert [_] = receipts(command_id)
+    end
+
     test "same command id with different params is a conflict", ~m(community)a do
       conn = dashboard_conn()
       command_id = Ecto.UUID.generate()
@@ -455,6 +487,26 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert tag_position(tag1.id) == {resources.id, 0}
       assert tag_position(tag2.id) == {resources.id, 1}
     end
+  end
+
+  defp dashboard_browser_conn(user) do
+    # Stamp the same Passport as the other Dashboard write tests, then use the real cookie.
+    _ =
+      simu_conn(:user, user,
+        passport: %{
+          global: %{is_root: false, permissions: %{"community.update" => true}},
+          communities: %{},
+          community_permissions: %{}
+        }
+      )
+
+    {:ok, session} = Accounts.Profiles.BrowserSessions.create(user)
+
+    simu_conn(:guest)
+    |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
+    |> put_req_header("x-groupher-csrf", "1")
+    |> put_req_header("origin", "https://dash.groupher.com")
+    |> put_req_header("content-type", "application/json")
   end
 
   defp dashboard_conn do

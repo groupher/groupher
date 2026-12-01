@@ -12,6 +12,7 @@ import {
   markCmdIntentSending,
   recoverAccountIntents,
   removeCmdIntent,
+  runCmdIntent,
   sendCmdIntent,
   subscribeCmdIntentChanges,
 } from './index'
@@ -251,6 +252,76 @@ describe('sendCmdIntent', () => {
     expect((await opt.repository.get(failing!.commandId))?.reason).toBe(
       'command_result_unavailable',
     )
+  })
+
+  it('releases a claim without sending when the account changes during the IndexedDB claim', async () => {
+    const { options } = makeOptions('cancel-claim')
+    const controller = new AbortController()
+    const intent = await createCmdIntent(createInput(), options)
+    const claim = options.repository.claimSending
+    vi.spyOn(options.repository, 'claimSending').mockImplementationOnce(async (...args) => {
+      const result = await claim(...args)
+      controller.abort()
+      return result
+    })
+    const executor = vi.fn(async () => 'ok')
+
+    await expect(
+      sendCmdIntent(intent!.commandId, 'user:alice', executor, {
+        ...options,
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+
+    expect(executor).not.toHaveBeenCalled()
+    expect(await options.repository.get(intent!.commandId)).toMatchObject({
+      status: 'pending',
+      firstAttemptAt: null,
+      attemptId: null,
+    })
+    await expect(
+      sendCmdIntent(intent!.commandId, 'user:alice', executor, options),
+    ).resolves.toMatchObject({ result: 'ok' })
+  })
+
+  it('keeps a server-rejected account mismatch recoverable for the original account', async () => {
+    const { options } = makeOptions('account-mismatch')
+    const input = createInput()
+    await createCmdIntent(input, options)
+    const mismatch = { errors: [{ extensions: { code: 'command_account_mismatch' } }] }
+    await expect(
+      sendCmdIntent(
+        input.commandId,
+        input.accountScope,
+        async () => {
+          throw mismatch
+        },
+        options,
+      ),
+    ).rejects.toBe(mismatch)
+    expect(await options.repository.get(input.commandId)).toMatchObject({
+      accountScope: input.accountScope,
+      status: 'pending',
+      firstAttemptAt: null,
+      attemptId: null,
+    })
+    await expect(
+      sendCmdIntent(input.commandId, input.accountScope, async () => 'confirmed', options),
+    ).resolves.toMatchObject({ result: 'confirmed' })
+  })
+
+  it('returns an already confirmed result when the account changes after dispatch', async () => {
+    const controller = new AbortController()
+    await expect(
+      runCmdIntent({
+        ...createInput({ commandId: '77777777-7777-4777-8777-777777777777' }),
+        signal: controller.signal,
+        executor: async () => {
+          controller.abort()
+          return 'confirmed'
+        },
+      }),
+    ).resolves.toBe('confirmed')
   })
 
   it('guards against retrying another account and unknown commands', async () => {

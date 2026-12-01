@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 
 import type { TArticle } from '~/spec'
 import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 
 import { articlePathKey, articlePathOf } from './articlePath'
 import {
@@ -31,6 +32,7 @@ export default function useCmdIntentRecovery(article: TArticle | null | undefine
   const queryClient = useQueryClient()
   const account = useAccount()
   const accountScope = account.accountScope
+  const accountRequest = useAccountRequest()
 
   const articleKey = useMemo(() => {
     if (!article) return ''
@@ -132,9 +134,13 @@ export default function useCmdIntentRecovery(article: TArticle | null | undefine
   const retry = useCallback(
     (commandId: string): Promise<unknown> => {
       if (!accountScope) return Promise.resolve(null)
-      return retryCommentIntent(queryClient, accountScope, commandId)
+      const { signal } = accountRequest()
+      return retryCommentIntent(queryClient, accountScope, commandId, signal).catch((error) => {
+        if (signal.aborted) return null
+        throw error
+      })
     },
-    [accountScope, queryClient],
+    [accountRequest, accountScope, queryClient],
   )
 
   const clearPending = useCallback((commandId: string): void => {

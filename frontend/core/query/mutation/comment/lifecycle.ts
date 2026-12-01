@@ -115,7 +115,9 @@ const createCommentIntent = async (
  */
 const claimCommentIntent = async (context: TOperationContext): Promise<string | null> => {
   if (!context.accountScope) return null
-  const leased = await markCmdIntentSending(context.commandId, context.accountScope)
+  const leased = await markCmdIntentSending(context.commandId, context.accountScope, {
+    signal: context.signal,
+  })
   if (!leased) {
     const current = await cmdIntentRepository.get(context.commandId)
     // A sibling tab still holds the lease: keep the command recoverable instead
@@ -196,12 +198,15 @@ export const createCommentOperation = {
   ): Promise<TCreatedCommentResult> => {
     const attemptId = await claimCommentIntent(context)
     try {
-      const result = await publishContentCommand<TCreatedCommentResult>({
-        action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
-        target: { article: target.articlePath },
-        payload: { content: plateSourceFromJson(body) },
-        commandId: context.commandId,
-      })
+      const result = await publishContentCommand<TCreatedCommentResult>(
+        {
+          action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
+          target: { article: target.articlePath },
+          payload: { content: plateSourceFromJson(body) },
+          commandId: context.commandId,
+        },
+        { signal: context.signal, accountScope: context.accountScope },
+      )
       return result
     } catch (error) {
       await failCommentIntent(context, attemptId, error)
@@ -233,12 +238,15 @@ export const replyCommentOperation = {
     if (!target.parentId) throw new Error('Reply parent is missing')
     const attemptId = await claimCommentIntent(context)
     try {
-      const result = await publishContentCommand<TCreatedCommentResult>({
-        action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
-        target: { article: target.articlePath, parentId: target.parentId },
-        payload: { content: plateSourceFromJson(body) },
-        commandId: context.commandId,
-      })
+      const result = await publishContentCommand<TCreatedCommentResult>(
+        {
+          action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
+          target: { article: target.articlePath, parentId: target.parentId },
+          payload: { content: plateSourceFromJson(body) },
+          commandId: context.commandId,
+        },
+        { signal: context.signal, accountScope: context.accountScope },
+      )
       return result
     } catch (error) {
       await failCommentIntent(context, attemptId, error)

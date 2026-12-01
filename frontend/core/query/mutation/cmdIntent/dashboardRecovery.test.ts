@@ -45,16 +45,21 @@ describe('retryDashboardIntent', () => {
 
     browserGraphQLRequestMock.mockResolvedValue({ updateDashboardBaseInfo: { title: 'Original' } })
 
-    const result = await retryDashboardIntent('user:alice', commandId, { repository })
+    const { signal } = new AbortController()
+    const result = await retryDashboardIntent('user:alice', commandId, { repository, signal })
 
     expect(result).not.toBeNull()
     // The retry must carry the original commandId and the original params —
     // never the editor's current draft — so the server sees the same logical
     // intent and returns the first result instead of writing again.
-    expect(browserGraphQLRequestMock).toHaveBeenCalledWith(SettingsSchema.updateDashboardBaseInfo, {
-      ...params,
-      commandId,
-    })
+    expect(browserGraphQLRequestMock).toHaveBeenCalledWith(
+      SettingsSchema.updateDashboardBaseInfo,
+      {
+        ...params,
+        commandId,
+      },
+      { signal, accountScope: 'user:alice' },
+    )
   })
 
   it('refuses to retry an intent that is no longer retryable', async () => {

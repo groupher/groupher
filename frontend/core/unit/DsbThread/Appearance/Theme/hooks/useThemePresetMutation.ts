@@ -11,15 +11,15 @@ import useTrans from '~/hooks/useTrans'
 import { dsbMutationKeys } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { runCmdIntent } from '~/query/mutation/cmdIntent'
-import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TResolvedThemePreset, TThemePreset, TThemePresetOption } from '~/spec'
 import type { TDsbFieldMap } from '~/spec'
-import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import { useDsbShellSession, useDsbShellStore } from '~/stores/dsbShell/hooks'
 import type { TDsbShellStore } from '~/stores/dsbShell/spec'
 import { toast } from '~/ui/Toaster'
 import * as S from '~/unit/DsbThread/Appearance/Theme/schema'
+import { dashboardSaveError } from '~/unit/DsbThread/saveError'
 
 import { THEME_PRESET_STORE_FIELDS } from '../constant'
 import type { TThemePresetMutationRet } from '../spec'
@@ -63,8 +63,7 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
   const { t } = useTrans()
   const { community, demoMode } = useDsbShellSession()
   const queryClient = useQueryClient()
-  const account = useAccount()
-  const accountScope = account.accountScope
+  const accountRequest = useAccountRequest()
   const mutationKey = dsbMutationKeys.themeSave(community)
 
   const snapshot = (store: TDsbShellStore): Partial<TDsbFieldMap> => {
@@ -86,6 +85,7 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
         writeDemoFields(targetCommunity, submitted)
         return {
           data: null,
+          signal: undefined,
           submitted,
           community: targetCommunity,
           demoMode: requestDemoMode,
@@ -93,42 +93,36 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
         }
       }
 
+      const { accountScope, signal } = accountRequest()
       const send = async (): Promise<TThemePresetMutationData> => {
         const executor = (intent: { commandId: string; input: unknown }) =>
           isCustomPreset
-            ? browserGraphQLRequest<TThemePresetMutationData>(S.saveCustomThemePreset, {
-                community: targetCommunity,
-                commandId: intent.commandId,
-                ...(intent.input as {
-                  themePreset: TThemePreset
-                  themePresetBase: TThemePreset | null
-                  themeOverwrite: string
-                }),
-              })
-            : browserGraphQLRequest<TThemePresetMutationData>(S.selectThemePreset, {
-                community: targetCommunity,
-                commandId: intent.commandId,
-                ...(intent.input as { themePreset: TThemePreset }),
-              })
-
-        if (!accountScope) {
-          return executeCommand({
-            request: (variables) =>
-              browserGraphQLRequest<TThemePresetMutationData>(
-                isCustomPreset ? S.saveCustomThemePreset : S.selectThemePreset,
-                variables,
-              ),
-            variables: {
-              community: targetCommunity,
-              themePreset: submitted.themePreset,
-              themePresetBase: submitted.themePresetBase ?? DEFAULT_THEME_PRESET,
-              themeOverwrite: JSON.stringify(submitted.themeOverwrite ?? {}),
-            },
-          })
-        }
+            ? browserGraphQLRequest<TThemePresetMutationData>(
+                S.saveCustomThemePreset,
+                {
+                  community: targetCommunity,
+                  commandId: intent.commandId,
+                  ...(intent.input as {
+                    themePreset: TThemePreset
+                    themePresetBase: TThemePreset | null
+                    themeOverwrite: string
+                  }),
+                },
+                { signal, accountScope },
+              )
+            : browserGraphQLRequest<TThemePresetMutationData>(
+                S.selectThemePreset,
+                {
+                  community: targetCommunity,
+                  commandId: intent.commandId,
+                  ...(intent.input as { themePreset: TThemePreset }),
+                },
+                { signal, accountScope },
+              )
 
         return runCmdIntent<TThemePresetMutationData>({
           accountScope,
+          signal,
           operation: isCustomPreset
             ? 'dashboard.save_custom_theme_preset'
             : 'dashboard.select_theme_preset',
@@ -148,6 +142,7 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
       const data = await send()
       return {
         data,
+        signal,
         submitted,
         community: targetCommunity,
         demoMode: requestDemoMode,
@@ -156,11 +151,13 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
     },
     onSuccess: ({
       data,
+      signal,
       submitted,
       community: targetCommunity,
       demoMode: requestDemoMode,
       dashboardStore: requestStore,
     }) => {
+      if (signal?.aborted) return
       const layout = data?.saveCustomThemePreset?.layout ?? data?.selectThemePreset?.layout
       const confirmed: Partial<TDsbFieldMap> =
         !requestDemoMode && layout
@@ -186,7 +183,6 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
       toast(t('dsb.appearance.saved'))
     },
     onError: (err) => {
-      console.error('## save theme preset error: ', err)
       // A palette save that has not been confirmed blocks a later selection:
       // the selection is persisted, but it is sent only after the save is
       // confirmed, otherwise the save would switch the active theme back.
@@ -194,7 +190,8 @@ export default function useThemePresetMutation(): TThemePresetMutationRet {
         toast(t('dsb.pending_save.hint'), 'error')
         return
       }
-      toast(String(err), 'error')
+      const message = dashboardSaveError(err, t)
+      if (message) toast(message, 'error')
     },
   })
 

@@ -12,7 +12,7 @@ import {
   registerCheckout,
   reserveRun,
 } from './environment-registry.ts'
-import { resolveHubRoute } from './hub-route.ts'
+import { assertPortlessPreparation, resolveHubRoute } from './hub-route.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
 test('registered checkout routes only to its own instance and rejects conflicting overrides', async () => {
@@ -28,6 +28,8 @@ test('registered checkout routes only to its own instance and rejects conflictin
     execFileSync('git', ['init', '-q', secondaryRoot])
     const primary = await resolveCheckout(primaryRoot)
     const secondary = await resolveCheckout(secondaryRoot)
+    await assert.rejects(resolveHubRoute(primaryRoot, registry), /No Hub is running/)
+    await assertPortlessPreparation(primaryRoot, registry)
     await initializePrimary(registry, primary)
     await registerCheckout(registry, secondary)
     await assert.rejects(resolveHubRoute(secondaryRoot, registry), /No Hub is running/)
@@ -47,7 +49,9 @@ test('registered checkout routes only to its own instance and rejects conflictin
       resolveHubRoute(secondaryRoot, registry, 'http://127.0.0.1:4310'),
       /conflicts/,
     )
-    assert.equal((await resolveHubRoute(primaryRoot, registry)).mode, 'legacy')
+    await assert.rejects(resolveHubRoute(primaryRoot, registry), /No Hub is running/)
+    await assertPortlessPreparation(primaryRoot, registry)
+    await assert.rejects(assertPortlessPreparation(secondaryRoot, registry), /control-only/)
   } finally {
     if (probe.listening) await new Promise<void>((resolve) => probe.close(() => resolve()))
     await rm(base, { recursive: true, force: true })

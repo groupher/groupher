@@ -26,7 +26,7 @@ import {
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import type { TDsb, TParsedWallpaper, TWallpaperData, TWallpaperType } from '~/spec'
-import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
 import useDsbShell, { useDsbShellStore } from '~/stores/dsbShell/hooks'
@@ -40,9 +40,9 @@ import useWallpaperDomain, { useWallpaperStore } from '~/stores/wallpaper/hooks'
 import type { TWallpaperPatch, TWallpaperThemeState } from '~/stores/wallpaper/spec'
 import { toast } from '~/ui/Toaster'
 import { extractErrorMessage } from '~/unit/DsbThread/AssetsHub/helper'
+import { dashboardSaveError } from '~/unit/DsbThread/saveError'
 
 import { TAB } from './constant'
-import { executeContentShadowUpdate, type TContentShadowSavePlan } from './contentShadowExecutor'
 import { executeWallpaperPublish } from './publishExecutor'
 import { buildWallpaperPublishPlan } from './publishPlan'
 import { updatePublishedWallpaperVersion } from './queryCache'
@@ -183,7 +183,7 @@ export function useLogicValue(): TWallpaperLogic {
   const dsb$ = useDsbShell()
   const liveDsb$ = useDsbShellStore()
   const { community, demoMode } = useDsbShellSession()
-  const { accountScope } = useAccount()
+  const accountRequest = useAccountRequest()
   const { getWallpaper: getWallpaperBase } = useFullWallpaper()
   const { isDarkTheme } = useTheme()
   const { t } = useTrans()
@@ -304,34 +304,41 @@ export function useLogicValue(): TWallpaperLogic {
 
   const contentShadowMutation = useMutation({
     mutationKey: dsbMutationKeys.contentShadow(community),
-    mutationFn: async (plan: TContentShadowSavePlan & { demoMode: boolean }) => {
+    mutationFn: async (plan: { community: string; enabled: boolean; demoMode: boolean }) => {
       if (plan.demoMode) {
         writeDemoFields(plan.community, { contentShadow: plan.enabled })
-        return { contentShadow: plan.enabled }
+        return { contentShadow: plan.enabled, signal: undefined }
       }
 
-      if (!accountScope) return executeContentShadowUpdate(plan)
+      const { accountScope, signal } = accountRequest()
 
       const params = { community: plan.community, enabled: plan.enabled }
-      return runCmdIntent({
+      const saved = await runCmdIntent({
         accountScope,
+        signal,
         operation: 'dashboard.update_section',
         targetKey: `community:${plan.community}`,
         target: { community: plan.community },
         input: { field: 'content_shadow', params },
         executor: async (intent) => {
           const { params: persisted } = intent.input as { params: typeof params }
-          const result = await browserGraphQLRequest(WallpaperS.updateDashboardContentShadow, {
-            ...persisted,
-            commandId: intent.commandId,
-          })
+          const result = await browserGraphQLRequest(
+            WallpaperS.updateDashboardContentShadow,
+            {
+              ...persisted,
+              commandId: intent.commandId,
+            },
+            { signal, accountScope },
+          )
           const saved = result.updateDashboardContentShadow
           if (!saved) throw new Error('DASHBOARD_CONTENT_SHADOW_UPDATE_EMPTY_RESPONSE')
           return saved
         },
       })
+      return { ...saved, signal }
     },
-    onSuccess: ({ contentShadow }, { community, enabled, demoMode: requestDemoMode }) => {
+    onSuccess: ({ contentShadow, signal }, { community, enabled, demoMode: requestDemoMode }) => {
+      if (signal?.aborted) return
       const confirmed = contentShadow ?? enabled
       liveDsb$.reconcile({
         fields: ['contentShadow'],
@@ -350,8 +357,8 @@ export function useLogicValue(): TWallpaperLogic {
       markSaveLaneComplete('shadow')
     },
     onError: (err) => {
-      console.error('## content shadow update error: ', err)
-      toast(extractErrorMessage(err), 'error')
+      const message = dashboardSaveError(err, t, extractErrorMessage)
+      if (message) toast(message, 'error')
     },
   })
 
@@ -395,18 +402,21 @@ export function useLogicValue(): TWallpaperLogic {
       submitted,
       theme,
     })
+    let shadowSignal: AbortSignal | undefined
     void executeAppearanceSave({
       contentShadow: hasShadowChanges
         ? async () => {
-            await contentShadowMutation.mutateAsync({
+            const result = await contentShadowMutation.mutateAsync({
               community,
               demoMode,
               enabled: dsb$.contentShadow,
             })
+            shadowSignal = result.signal
           }
         : undefined,
       wallpaper: hasWallpaperChanges
         ? async () => {
+            if (shadowSignal?.aborted) return
             const pending = resolveWallpaperCommandId({
               fingerprint: wallpaperFingerprint,
               pending: pendingSaveRef.current,

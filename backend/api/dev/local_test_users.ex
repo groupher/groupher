@@ -80,10 +80,6 @@ defmodule GroupherServer.LocalTestUsers do
               "article.record",
               "comment.prepare",
               "comment.record",
-              "admin.invite",
-              "admin.accept",
-              "admin.set-permissions",
-              "admin.remove",
               "case.theme-edit-permission",
               "case.admin-invitation-pending",
               "case.admin-invitation-accepted"
@@ -144,14 +140,6 @@ defmodule GroupherServer.LocalTestUsers do
   end
 
   defp dispatch("user.grant", run, input), do: Grants.configure(run, input)
-  defp dispatch("admin.invite", run, input), do: GroupherServer.Seed.Admin.Invite.run(run, input)
-  defp dispatch("admin.accept", run, input), do: GroupherServer.Seed.Admin.Accept.run(run, input)
-
-  defp dispatch("admin.set-permissions", run, input),
-    do: GroupherServer.Seed.Admin.SetPermissions.run(run, input)
-
-  defp dispatch("admin.remove", run, input),
-    do: GroupherServer.Seed.Admin.Remove.run(run, input)
 
   defp dispatch("case.theme-edit-permission", run, input),
     do: GroupherServer.Seed.Cases.ThemeEditPermission.run(run, input)

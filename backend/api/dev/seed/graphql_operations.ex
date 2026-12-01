@@ -161,17 +161,16 @@ defmodule GroupherServer.Seed.GraphQLOperations do
            CMS.fetch_community(input["community"], user, inc_views: false, policy_mode: :admin),
          {:ok, subject, _} <- Run.user(run, input["member"]),
          action = if(op == "admin.remove", do: :remove, else: :set_permissions),
-         {:ok, entry} <- Admin.Membership.prepare(action, run, input, user, subject, c) do
+         {:ok, entry} <- Admin.Membership.prepare(action, input, subject, c) do
       vars = %{
         "communityRef" => c.ref,
-        "memberId" => to_string(entry["member_id"]),
-        "revision" => entry["revision"],
-        "commandId" => entry["command_id"]
+        "memberId" => to_string(entry.member_id),
+        "revision" => entry.revision
       }
 
       if action == :remove,
         do: {:ok, vars},
-        else: {:ok, Map.put(vars, "permissions", Jason.encode!(entry["permissions"]))}
+        else: {:ok, Map.put(vars, "permissions", Jason.encode!(entry.permissions))}
     end
   end
 

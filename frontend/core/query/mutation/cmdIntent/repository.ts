@@ -372,7 +372,7 @@ export const createCmdIntentRepository = (options: TCmdIntentRepositoryOptions =
       store.put(next)
       await transactionDone(transaction)
       availability = { available: true }
-      return { outcome: 'leased', intent: next }
+      return { outcome: 'leased', intent: next, previous: current }
     } catch (error) {
       availability = unavailable(error)
       return { outcome: 'not_found' }
@@ -389,7 +389,9 @@ export const createCmdIntentRepository = (options: TCmdIntentRepositoryOptions =
     commandId: string,
     accountScope: string,
     attemptId: string,
-    update: Partial<Pick<TCmdIntent, 'status' | 'reason' | 'expiredAt'>>,
+    update: Partial<
+      Pick<TCmdIntent, 'status' | 'reason' | 'expiredAt' | 'firstAttemptAt' | 'attemptedAt'>
+    >,
   ): Promise<TCmdIntent | null> => {
     const db = await database()
     if (!db) {
@@ -458,7 +460,7 @@ export const createCmdIntentRepository = (options: TCmdIntentRepositoryOptions =
 }
 
 export type TCmdIntentClaim =
-  | { outcome: 'leased'; intent: TCmdIntent }
+  | { outcome: 'leased'; intent: TCmdIntent; previous: TCmdIntent }
   | { outcome: 'not_found' }
   | { outcome: 'wrong_account' }
   | { outcome: 'lease_held' }

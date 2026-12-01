@@ -21,7 +21,8 @@ vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: state
 vi.mock('~/stores/dsb/hooks', () => ({
   default: () => ({ pagiMode: 'PAGE', pagiMobileMode: 'INFINITE_SCROLL', pagiRevision: 4 }),
 }))
-vi.mock('~/query/mutation/cmdIntent', () => ({
+vi.mock('~/query/mutation/cmdIntent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/mutation/cmdIntent')>()),
   runCmdIntent: (args: {
     executor: (intent: { commandId: string; input: unknown }) => unknown
     input: unknown

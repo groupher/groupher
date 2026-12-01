@@ -74,7 +74,7 @@ export type TBrowserSigninResult = {
   sessionAbsoluteExpiresAt: string
 }
 
-const LEGACY_PHOENIX_ERROR_CODES = new Map<number, string>([
+const PHOENIX_SERVICE_ERROR_CODES = new Map<number, string>([
   [4018, AUTH_ERROR.SERVICE_TOKEN_INVALID],
   [4019, AUTH_ERROR.SERVICE_TOKEN_INVALID],
   [4020, AUTH_ERROR.SERVICE_TOKEN_INVALID],
@@ -82,12 +82,12 @@ const LEGACY_PHOENIX_ERROR_CODES = new Map<number, string>([
   [4022, AUTH_ERROR.SERVICE_TOKEN_INVALID],
 ])
 
-/** Normalizes only legacy Phoenix codes whose public Auth meaning is unambiguous. */
+/** Normalizes only Phoenix codes whose public Auth meaning is unambiguous. */
 export const normalizePhoenixErrorCode = (code: unknown): string | undefined => {
   if (typeof code === 'string') return code
   if (typeof code !== 'number' || !Number.isSafeInteger(code)) return undefined
   if (code >= 4200 && code <= 4214) return `PAGI_${code}`
-  return LEGACY_PHOENIX_ERROR_CODES.get(code)
+  return PHOENIX_SERVICE_ERROR_CODES.get(code)
 }
 
 type TBrowserSessionMetadata = {

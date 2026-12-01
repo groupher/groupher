@@ -1340,6 +1340,7 @@ export default {
   'dsb.saving_bar.prefix': 'Save changes',
   'dsb.saving_bar.cancel': 'Cancel',
   'dsb.saving_bar.save': 'Save',
+  'dsb.save.account_not_ready': 'Your account is still loading. Please try saving again.',
   'dsb.pending_save.hint': 'Some saves were not confirmed',
   'dsb.pending_save.retry': 'Retry',
   'dsb.pending_save.retry_failed': 'Retry failed',

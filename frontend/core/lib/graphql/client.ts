@@ -5,6 +5,7 @@ import {
   GROUPHER_AUTH_CSRF_VALUE,
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
 } from '@groupher/contracts/auth'
+import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
 import { API_ROUTE } from '@groupher/route-contract'
 import { getOperationAST, print, type DocumentNode } from 'graphql'
 
@@ -176,6 +177,7 @@ export const createAuthFetch =
     try {
       return await withAuthRetry(
         async () => {
+          init?.signal?.throwIfAborted()
           const response = await fetcher(attempt++ === 0 ? input : replayInput, init)
           const failure = await responseAuthFailure(response)
           const action = resolveAuthFailure(failure)
@@ -198,6 +200,7 @@ export const createAuthFetch =
 export type TBrowserGraphQLRequestOptions = {
   fetcher?: typeof fetch
   signal?: AbortSignal
+  accountScope?: string
 }
 
 export const MENTIONS_GRAPH_CONTENT_CHANGE = 'groupher:mentions-graph-content-change'
@@ -255,6 +258,8 @@ export const browserGraphQLRequest = async <
 ): Promise<TResult> => {
   const fetcher = createAuthFetch(options.fetcher || fetch)
   const fetchOptions = GRAPHQL_FETCH_OPTIONS()
+  const headers = new Headers(fetchOptions.headers)
+  if (options.accountScope) headers.set(GROUPHER_EXPECTED_ACCOUNT_HEADER, options.accountScope)
   const response = await fetcher(browserGraphQLEndpoint(), {
     body: JSON.stringify({
       query: typeof document === 'string' ? document : print(document),
@@ -262,7 +267,7 @@ export const browserGraphQLRequest = async <
     }),
     cache: 'no-store',
     credentials: fetchOptions.credentials,
-    headers: fetchOptions.headers,
+    headers,
     method: 'POST',
     signal: options.signal,
   })

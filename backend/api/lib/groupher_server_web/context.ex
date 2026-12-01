@@ -24,6 +24,8 @@ defmodule GroupherServerWeb.Context do
                            )
   @behaviour Plug
 
+  @expected_account_header "x-groupher-expected-account"
+
   import Plug.Conn
   # import Ecto.Query, only: [first: 1]
 
@@ -50,8 +52,39 @@ defmodule GroupherServerWeb.Context do
       |> Map.put(:anonymous_session, anonymous_session)
       |> put_request_actor(conn)
 
-    Absinthe.Plug.put_options(conn, context: context)
+    case {context, get_req_header(conn, @expected_account_header)} do
+      {%{cur_user: %{login: login}}, [_ | _] = expected} ->
+        if expected_account?(expected, login) do
+          Absinthe.Plug.put_options(conn, context: context)
+        else
+          conn
+          |> put_resp_content_type("application/json")
+          |> put_resp_header("cache-control", "no-store")
+          |> send_resp(
+            409,
+            Jason.encode!(%{
+              errors: [
+                %{
+                  message: "The command belongs to another account.",
+                  extensions: %{code: "command_account_mismatch"}
+                }
+              ]
+            })
+          )
+          |> halt()
+        end
+
+      _ ->
+        Absinthe.Plug.put_options(conn, context: context)
+    end
   end
+
+  defp expected_account?(["user:" <> encoded], login)
+       when byte_size(encoded) > 0 and byte_size(encoded) <= 512 do
+    URI.decode(encoded) == login
+  end
+
+  defp expected_account?(_, _), do: false
 
   defp put_request_actor(%{service_auth_failure: code} = context, _conn) do
     Map.put(context, :request_actor_failure, code)

@@ -13,14 +13,16 @@ import useDsbSaveRunner from './useDsbSaveRunner'
 import type { TDsbSaveExecution } from './useDsbSaveRunner'
 
 const mocks = vi.hoisted(() => ({
-  executeCommand: vi.fn(),
+  accountScope: 'user:test' as string | null,
   runCmdIntent: vi.fn(),
   toast: vi.fn(),
 }))
 
-vi.mock('~/query/mutation/optimistic/execute', () => ({ executeCommand: mocks.executeCommand }))
-vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:test' }) }))
-vi.mock('~/query/mutation/cmdIntent', () => ({ runCmdIntent: mocks.runCmdIntent }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: mocks.accountScope }) }))
+vi.mock('~/query/mutation/cmdIntent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/mutation/cmdIntent')>()),
+  runCmdIntent: mocks.runCmdIntent,
+}))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (value: string) => value }) }))
 vi.mock('~/ui/Toaster', () => ({ toast: mocks.toast }))
 
@@ -29,7 +31,7 @@ const DUMMY_SCHEMA = {} as DocumentNode
 describe('useDsbSaveRunner', () => {
   beforeEach(() => {
     window.localStorage.clear()
-    mocks.executeCommand.mockReset()
+    mocks.accountScope = 'user:test'
     mocks.runCmdIntent.mockReset()
     mocks.runCmdIntent.mockImplementation(async () => ({ confirmed: true }))
   })
@@ -57,7 +59,6 @@ describe('useDsbSaveRunner', () => {
       community: 'first',
       demoMode: false,
       dashboardStore: firstStore,
-      execute: vi.fn(),
       schema: DUMMY_SCHEMA,
       params: { community: 'first', title: 'submitted title' },
       field: 'title' as TDsbSaveExecution['field'],
@@ -100,7 +101,6 @@ describe('useDsbSaveRunner', () => {
         community: 'home',
         demoMode: true,
         dashboardStore: demoStore,
-        execute: vi.fn(),
         schema: DUMMY_SCHEMA,
         params: { community: 'home', title: 'local demo title' },
         field: 'title' as TDsbSaveExecution['field'],
@@ -112,7 +112,76 @@ describe('useDsbSaveRunner', () => {
     await waitFor(() => expect(readDemoFields('home').title).toBe('local demo title'))
     expect(queryClient.getQueryData<TDsb>(dsbKeys.slug('home'))?.title).toBe('server title')
     expect(demoStore.original.title).toBe('local demo title')
-    expect(mocks.executeCommand).not.toHaveBeenCalled()
     expect(mocks.runCmdIntent).not.toHaveBeenCalled()
+  })
+  it('rejects a real save without a ready account before reconcile', async () => {
+    mocks.accountScope = null
+    mocks.toast.mockClear()
+    const queryClient = new QueryClient()
+    const store = createDsbShellStore({ title: 'original' } as TDsbEditableFields)
+    const { result } = renderHook(() => useDsbSaveRunner({ community: 'home' }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+    act(() =>
+      result.current.save({
+        community: 'home',
+        demoMode: false,
+        dashboardStore: store,
+        schema: DUMMY_SCHEMA,
+        params: { community: 'home', title: 'draft' },
+        field: 'title' as TDsbSaveExecution['field'],
+        savedFields: ['title'],
+        submitted: { title: 'draft' },
+      }),
+    )
+    await waitFor(() =>
+      expect(result.current.error).toMatchObject({ code: 'account_session_not_ready' }),
+    )
+    expect(store.original.title).toBe('original')
+    expect(mocks.runCmdIntent).not.toHaveBeenCalled()
+    expect(mocks.toast).toHaveBeenCalledWith('dsb.save.account_not_ready', 'error')
+    expect(mocks.toast).not.toHaveBeenCalledWith('dsb.appearance.saved')
+  })
+  it('leaves the editor alone when a confirmed save returns after a session change', async () => {
+    mocks.toast.mockClear()
+    const queryClient = new QueryClient()
+    const store = createDsbShellStore({ title: 'original' } as TDsbEditableFields)
+    const afterConfirmed = vi.fn()
+    let complete: (result: unknown) => void = () => {}
+    mocks.runCmdIntent.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+    )
+    const { result, rerender } = renderHook(() => useDsbSaveRunner({ community: 'home' }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+    act(() =>
+      result.current.save({
+        community: 'home',
+        demoMode: false,
+        dashboardStore: store,
+        schema: DUMMY_SCHEMA,
+        params: { community: 'home', title: 'draft' },
+        field: 'title' as TDsbSaveExecution['field'],
+        savedFields: ['title'],
+        submitted: { title: 'draft' },
+        afterConfirmed,
+      }),
+    )
+    await waitFor(() => expect(mocks.runCmdIntent).toHaveBeenCalledOnce())
+    mocks.accountScope = 'user:other'
+    rerender()
+    await act(async () => complete({ confirmed: true }))
+    await waitFor(() => expect(result.current.isPending).toBe(false))
+    expect(result.current.error).toBeNull()
+    expect(store.original.title).toBe('original')
+    expect(afterConfirmed).not.toHaveBeenCalled()
+    expect(mocks.toast).not.toHaveBeenCalled()
   })
 })

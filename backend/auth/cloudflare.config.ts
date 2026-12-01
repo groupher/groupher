@@ -1,9 +1,9 @@
 /**
- * Defines the Auth Worker routes, bindings, and Durable Object export.
+ * Defines the Auth Worker routes and bindings.
  *
  * cf CLI -> Auth Worker -> OAuth and session endpoints
  */
-import { bindings, defineConfig, exports as workerExports, triggers } from 'cf/config'
+import { bindings, defineConfig, triggers } from 'cf/config'
 
 export default defineConfig(({ mode }) => {
   const preview = mode === 'preview'
@@ -70,10 +70,6 @@ export default defineConfig(({ mode }) => {
         SERVICE_AUTH_CLIENT_ID: bindings.secret(),
         SERVICE_AUTH_CLIENT_SECRET: bindings.secret(),
         SERVICE_AUTH_SIGNING_JWK: bindings.secret(),
-        LINK_INTENTS: bindings.durableObject({
-          worker: workerName,
-          exportName: 'LinkIntentObject',
-        }),
         AUTH_OAUTH_RATE_LIMITER: bindings.rateLimit({
           namespace: preview ? '9001103' : '9001003',
           simple: { limit: 30, period: 60 },
@@ -86,9 +82,6 @@ export default defineConfig(({ mode }) => {
           namespace: preview ? '9001102' : '9001002',
           simple: { limit: 10, period: 60 },
         }),
-      },
-      exports: {
-        LinkIntentObject: workerExports.durableObject({ storage: 'sqlite' }),
       },
     },
   }

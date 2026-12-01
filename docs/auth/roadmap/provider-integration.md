@@ -16,7 +16,7 @@
 - 原实现的登录资料映射及 Link 发起、回调和换码含 GitHub/Linux DO 分支；目前 Auth 已引入静态定义表，未知平台被拒。遗留 Durable Object 的解析仍需按第 4 节核对后清理。
 - 前端已使用统一展示映射，并在运行时过滤不认识的平台；未知绑定显示中性名称，不再误显示为 GitHub。
 - 旧的独立注册页面 E2E 已改为经过 mock GitHub 授权、Auth callback、原页面 modal 的浏览器流程；Community、Dash、占名取消和过期场景已运行。真实平台和真实 Phoenix 事务仍须分别验证。
-- 现有方案和 Auth README 仍有旧注册页面或历史验收描述；生产配置和开放验收未完成。当前工作区的 Link 运行路径使用 Phoenix `oauth_flows`，`LINK_INTENTS` 已无调用方，但 Worker 声明、导出和 binding 仍在；生产部署和其他 Worker 的实际依赖尚未核实。
+- 现有方案和 Auth README 仍有旧注册页面或历史验收描述；生产配置和开放验收未完成。当前 Link 运行路径使用 Phoenix `oauth_flows`。源码已删除 `LINK_INTENTS` 声明和类导出。2026-12-01 核对时，生产和预览的活跃 Auth Worker 仍声明并读取该 binding，且各自有已登记的 SQLite namespace。
 
 ## 3. 最小实现设计
 
@@ -65,7 +65,7 @@ GitHub OAuth App 支持并推荐 S256 PKCE；现有 GitHub Link 路径由 Grouph
 1. **建立可运行的 mock 基线。** 先最小化落地 §3.1 的服务端端点测试配置，将 GitHub 和 Linux DO 的现有授权、换码及 userinfo 硬编码地址接入对应配置，不先重构其他流程。仅覆盖 client ID 和 secret 不能使请求指向 mock。独立 E2E 栈复用 `github` provider ID，仅向该 E2E Auth 实例注入 mock 授权、token 和 userinfo 端点及测试 `AUTH_GITHUB_ID`、`AUTH_GITHUB_SECRET`（当前 Playwright 配置未提供这两项），前端和公开列表不增加 mock 平台；测试能力参考现有 `createApp` 可选注入约定，只在 E2E 入口接入，不新增生产测试路由。受控 mock provider 实现 authorize、token、userinfo、state、一次性 code 和 PKCE 检查；mock GitHub profile 提供邮箱，或覆盖 Auth.js 的额外邮箱查询；测试请求不能提供 endpoint，生产不能使用 mock 覆盖。mock Phoenix 的 `signinOauth` 须按测试场景返回 `REGISTRATION_REQUIRED`，记录 Auth 实际生成的随机 flow ref、已验证身份和 returnTo；摘要与完成注册消费同一测试流程，并提供重名、到期及重复提交场景。现有固定 flow ref 的摘要/完成桩不构成完整往返；`/api/auth/test-login` 仅可用于独立会话冒烟。修复旧 E2E，从 Community、Dash 的发起页面分别走登录 → mock 授权 → Auth callback → 原页面 modal → 完成注册，验证 cookie、登录状态和原地址，以及取消、占名重试、到期和缺少 flow cookie。mock 测试不冒充真实平台或真实 Phoenix 事务验证。
 2. **收拢平台差异。** 将上述最小端点配置纳入 Auth 静态定义表，迁移 GitHub/Linux DO；合并前端展示映射，整理 Phoenix 公开平台与内部测试身份配置。同步删除被替代的分支，检查运行配置及测试身份入口，不得新增旧接口兼容层。
 3. **回归现有两平台。** 覆盖登录、直接注册、重名 modal、Link/Unlink 和平台准入；在本地以 Dev Hub 运行的真实入口验证原页面返回、两平台授权换码及共享回调分流。所有真实账号操作应记录影响，不自动合并账号。
-4. **独立清理旧 Durable Object。** 先核对生产和预览环境的实际部署版本、所有引用该 namespace 的 Worker、存量数据和回滚要求。当前工作区的 Link 不调用该 binding，不以当前代码中存在在途 DO 回调为前提。确认没有线上依赖后删除 `LINK_INTENTS` binding、Worker 类型和 `LinkIntentObject` 导出及其仅供 DO 使用的代码；保留 `link-intent.ts` 中仍供 Link 使用的 state/PKCE helper。namespace 是否删除另行确认：删除会永久移除存储，需按环境当前部署方式执行相应 class 生命周期变更，并验证部署结果；仅移除 binding 不等于删除 namespace。参见 [Cloudflare Durable Object class lifecycle](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)。
+4. **处理已登记的旧 Durable Object。** Auth 源码使用 Phoenix `oauth_flows` 并保留 state/PKCE。正式发布前先核对其他 Worker 的绑定引用，再决定旧 namespace 的处置。若批准退役，在生产和预览各自使用 Cloudflare 的 `deleted` 声明。该操作会永久删除 namespace 和存储，本地 dry-run 仅验证构建和配置。参见 [Cloudflare Durable Object class lifecycle](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)。
 5. **新增平台验证。** 选择有明确需求的第三个平台时才做真实接入；先用测试证明通用流程无需增添平台分支，再以其开发应用验证协议差异。没有第三个平台需求时，不为演示而上线虚构平台。
 6. **生产切换及回滚。** 原有登录合约切换遵循 [原方案第 5 节](multi-provider-accounts.md#5-实施顺序与验收)的批次二顺序，暂停入口、处理在途请求并完成内部登录冒烟。新增平台必须先部署识别该平台的 Auth 和前端版本，此时 Phoenix 保持 `closed`；再配置并核实该环境的精确 callback、独立 secret 和 Auth 服务 scope；随后切到 `existing`，验证已有绑定用户可以实际登录并回到发起页面；通过后才可按产品决策切到 `open`。没有已有绑定用户时应通过受控验收身份或环境完成 `existing` 验证，不能假装已验证。若 Phoenix 仍为 `existing/open` 且有用户依赖该平台，不得直接回滚到不识别它的 Auth 或前端；先评估用户的替代登录方式及影响，调整准入后再回滚。部署、公开开放及生产验收分别记录。
 

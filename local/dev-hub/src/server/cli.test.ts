@@ -6,20 +6,30 @@ import { runHubCommand as run } from './cli.ts'
 import { embedPageIdentity } from './page-identity.ts'
 import { REPO_ROOT } from './services.ts'
 
+const managedRoute = {
+  origin: 'http://127.0.0.1:4312',
+  instanceId: 'fixture',
+  mode: 'full' as const,
+  role: 'primary' as const,
+}
+
 const runHubCommand = (args: string[], request: typeof fetch) =>
-  run(args, request, undefined, async () => ({
-    origin: 'http://127.0.0.1:4310',
-    instanceId: null,
-    mode: 'legacy',
-    role: 'primary',
-  }))
+  run(args, request, undefined, async () => managedRoute)
 
 function fixture(repoRoot = REPO_ROOT) {
   const calls: Array<{ path: string; body: unknown }> = []
   const request: typeof fetch = async (input, init) => {
     const path = new URL(String(input)).pathname
     calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (path === '/api/identity') return Response.json({ repoRoot })
+    if (path === '/api/identity')
+      return Response.json({
+        ...managedRoute,
+        repoRoot,
+        apiOrigin: managedRoute.origin,
+        apiVersion: 1,
+      })
+    if (init?.method === 'POST')
+      assert.equal(new Headers(init.headers).get('X-Groupher-Instance-Id'), managedRoute.instanceId)
     if (path === '/api/services')
       return Response.json({
         services: [
@@ -112,7 +122,6 @@ test('identity reports only a verified registered instance without starting serv
     ),
     /does not match/,
   )
-  await assert.rejects(runHubCommand(['identity'], fixture().request), /Legacy Hub identity/)
 })
 
 test('URL lookup rechecks the environment and returns only the canonical URL', async () => {
@@ -145,4 +154,21 @@ test('invalid modes and unknown services do not reach process-control endpoints'
   assert.equal(calls.length, 0)
   await assert.rejects(runHubCommand(['start', 'unknown'], request), /Unknown Dev Hub service/)
   assert.ok(calls.every(({ path }) => !path.endsWith('/start')))
+})
+
+test('a missing registered run does not fall back to an unscoped request', async () => {
+  const { calls, request } = fixture()
+  await assert.rejects(
+    run(['start', 'dash'], request, undefined, async () => {
+      throw new Error('No Hub is running')
+    }),
+    /No Hub is running/,
+  )
+  assert.equal(calls.length, 0)
+})
+
+test('the retired direct admin command does not dispatch to Phoenix', async () => {
+  const { calls, request } = fixture()
+  await assert.rejects(runHubCommand(['admin', 'invite'], request), /Usage:/)
+  assert.equal(calls.length, 0)
 })

@@ -228,7 +228,8 @@ Web、CLI、桌面入口都调用同一准备函数。Restart 停止旧健康实
 Portless 预检。配置改变涉及 Auth 注册表时，明确报告并通过 Hub 重载 Auth 和受影响
 调用方；不能只重启页面服务后宣称就绪。
 
-普通命令沿用 `start/restart/status/logs/url/doctor`。ensure/setup 保持 Portless 语义。
+`start/restart/status/logs/url` 按当前 checkout 的登记找到 Hub，写请求携带登记的实例 ID。
+主 checkout 可在 Hub 启动前运行 `ensure/setup` 准备 Portless。`doctor` 也可独立执行。
 服务启动时自动准备本地身份，服务配置由 Hub 的配置面板维护。
 
 status/logs/doctor 保持只读：不生成密钥、不起服务、不安装依赖。首次证书信任与 hosts

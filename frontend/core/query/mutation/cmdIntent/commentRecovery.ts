@@ -1,3 +1,4 @@
+import { COMMAND_ACCOUNT_MISMATCH } from '@groupher/contracts/headers'
 import type { QueryClient } from '@tanstack/react-query'
 
 import type { TComment } from '~/spec'
@@ -13,7 +14,7 @@ import {
 import { createCommentOperation, replyCommentOperation } from '../comment/lifecycle'
 import { commentCacheEntries } from '../comment/pages'
 import type { TOperationContext } from '../optimistic/types'
-import { isCmdIntentRetryable, removeCmdIntent } from './index'
+import { isCmdIntentRetryable, readCmdIntentErrorCode, removeCmdIntent } from './index'
 import { cmdIntentRepository } from './repository'
 import type { TCmdIntent } from './types'
 
@@ -90,9 +91,11 @@ export const retryCommentIntent = async (
   queryClient: QueryClient,
   accountScope: string,
   commandId: string,
+  signal: AbortSignal,
 ): Promise<unknown> => {
   const intent = await cmdIntentRepository.get(commandId)
   if (
+    signal.aborted ||
     !intent ||
     intent.accountScope !== accountScope ||
     !isCommentIntent(intent) ||
@@ -103,10 +106,16 @@ export const retryCommentIntent = async (
     intent.operation === 'comment.reply' ? replyCommentOperation : createCommentOperation
   const target = intent.target as TCommentLifecycleTarget
   const input = intent.input as string
-  const context: TOperationContext = { queryClient, accountScope, commandId }
-  const result = await operation.execute(context, target, input)
-  operation.reconcile(context, target, input, result)
-  return result
+  const context: TOperationContext = { queryClient, accountScope, commandId, signal }
+  try {
+    const result = await operation.execute(context, target, input)
+    if (signal.aborted) return null
+    operation.reconcile(context, target, input, result)
+    return result
+  } catch (error) {
+    if (readCmdIntentErrorCode(error) === COMMAND_ACCOUNT_MISMATCH) return null
+    throw error
+  }
 }
 
 /**

@@ -234,8 +234,13 @@ export async function runHubCommand(
     const { diagnoseEnvironment } = await import('./doctor.ts')
     return diagnoseEnvironment(REPO_ROOT, undefined, undefined, rest[1])
   }
-  const { resolveHubRoute } = await import('./hub-route.ts')
+  const { assertPortlessPreparation, resolveHubRoute } = await import('./hub-route.ts')
   const { registryRoot } = await import('./storage-paths.ts')
+  if (args.length === 1 && ['ensure', 'setup'].includes(args[0])) {
+    await assertPortlessPreparation(REPO_ROOT, registryRoot())
+    await new PortlessManager().ensure(args[0] === 'setup')
+    return { ready: true }
+  }
   const route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
   const origin = route.origin
   if (args[0] === 'seed') {
@@ -250,11 +255,7 @@ export async function runHubCommand(
     )
     return seedArgs.includes('--json') ? formatSeedResult(seedArgs, REPO_ROOT, result) : result
   }
-  if (
-    ['user', 'cleanup', 'communities', 'articles', 'comment', 'admin', 'case', 'home'].includes(
-      args[0],
-    )
-  ) {
+  if (['user', 'cleanup', 'communities', 'articles', 'comment', 'case', 'home'].includes(args[0])) {
     const { runLocalTestCommand } = await import('./local-test-command.ts')
     return runLocalTestCommand(
       args,
@@ -265,12 +266,6 @@ export async function runHubCommand(
   const verifyPage = args.length === 2 && args[0] === 'identity' && args[1] === '--page'
   const [action, id, mode, ...extra] = verifyPage ? ['identity'] : args
   if (!action || extra.length) throw new Error(USAGE)
-  if (['ensure', 'setup'].includes(action) && !id) {
-    if (route.mode === 'control-only')
-      throw new Error('Portless changes are unavailable in control-only mode.')
-    await new PortlessManager().ensure(action === 'setup')
-    return { ready: true }
-  }
   if (action === 'identity' && (id || mode)) throw new Error(USAGE)
   if (
     !['identity', 'status', 'logs', 'start', 'stop', 'restart', 'url'].includes(action) ||
@@ -286,7 +281,7 @@ export async function runHubCommand(
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              ...(route.instanceId ? { 'X-Groupher-Instance-Id': route.instanceId } : {}),
+              'X-Groupher-Instance-Id': route.instanceId,
             },
             body: JSON.stringify(body),
           }
@@ -328,18 +323,16 @@ export async function runHubCommand(
     )
   }
   if (
-    route.instanceId &&
-    (identity.instanceId !== route.instanceId ||
-      identity.apiOrigin !== origin ||
-      identity.mode !== route.mode ||
-      identity.role !== route.role ||
-      identity.apiVersion !== 1)
+    identity.instanceId !== route.instanceId ||
+    identity.apiOrigin !== origin ||
+    identity.mode !== route.mode ||
+    identity.role !== route.role ||
+    identity.apiVersion !== 1
   ) {
     throw new Error('Hub identity does not match this checkout registration.')
   }
 
   if (action === 'identity') {
-    if (!route.instanceId) throw new Error('Legacy Hub identity is not a registered instance.')
     if (verifyPage) {
       const response = await request(new URL('/', origin), { signal: AbortSignal.timeout(5000) })
       if (!response.ok || !response.headers.get('content-type')?.includes('text/html'))

@@ -22,7 +22,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     Application.put_env(:groupher_server, Verifier,
       issuer: "https://auth.groupher.test",
-      audiences: ["phoenix:auth-api", "phoenix:view-api"],
+      audiences: ["phoenix:auth-api", "phoenix:view-api", "phoenix:content-publisher-api"],
       jwks: %{"keys" => [public_jwk]}
     )
 
@@ -67,6 +67,59 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     refute Map.has_key?(context, :delegation_auth_failure)
     refute Map.has_key?(context, :request_actor_failure)
+  end
+
+  test "a stale delegated comment cannot write or claim a receipt as the new account", %{key: key} do
+    {community, post, _, first} = mock_article(:post)
+    {:ok, second} = db_insert(:user)
+    {:ok, %{access_token: first_token}} = BrowserSessions.create(first)
+    {:ok, %{access_token: second_token}} = BrowserSessions.create(second)
+
+    service =
+      service_token(key, %{
+        "aud" => "phoenix:content-publisher-api",
+        "scope" => "content:comment:write",
+        "sub" => "service:publisher"
+      })
+
+    query = S.Comment.m(:create_comment_with_command_id)
+    command_id = Ecto.UUID.generate()
+
+    variables = %{
+      article: article_path(community, post, :post),
+      body:
+        mock_comment("delegated comment").json
+        |> mock_body_bag()
+        |> Map.update!(:thumbnail, &Jason.encode!/1),
+      commandId: command_id
+    }
+
+    send_comment = fn token, expected, vars ->
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{service}")
+      |> put_req_header("x-groupher-user-authorization", "Bearer #{token}")
+      |> put_req_header("x-groupher-expected-account", "user:" <> URI.encode(expected.login))
+      |> post("/graphiql", query: query, variables: vars)
+    end
+
+    second_id = Ecto.UUID.generate()
+
+    assert %{"data" => %{"createComment" => %{"commandId" => ^second_id}}} =
+             send_comment.(second_token, second, %{variables | commandId: second_id})
+             |> json_response(200)
+
+    assert {:ok, %{comments_revision: revision}} = CMS.ArticleStats.fetch(:post, post.id)
+
+    assert %{"errors" => [%{"extensions" => %{"code" => "command_account_mismatch"}}]} =
+             send_comment.(second_token, first, variables) |> json_response(409)
+
+    assert {:ok, %{comments_revision: ^revision}} = CMS.ArticleStats.fetch(:post, post.id)
+    refute Repo.get_by(CMS.Model.CommandReceipt, command_id: command_id)
+
+    assert %{"data" => %{"createComment" => %{"commandId" => ^command_id}}} =
+             send_comment.(first_token, first, variables) |> json_response(200)
+
+    assert Repo.get_by(CMS.Model.CommandReceipt, command_id: command_id)
   end
 
   test "an invalid delegated credential cannot downgrade to service-only classification", %{

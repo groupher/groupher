@@ -13,7 +13,7 @@ import {
 import type { TArticle } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 
-import { discardCommentIntent, retryCommentIntent } from './mutation/cmdIntent/commentRecovery'
+import { discardCommentIntent } from './mutation/cmdIntent/commentRecovery'
 import useCmdIntentRecovery from './useCmdIntentRecovery'
 
 type TCmdIntentRetryValue = {
@@ -42,7 +42,7 @@ export const CmdIntentRetryProvider = ({
   const queryClient = useQueryClient()
   const account = useAccount()
   const accountScope = account.accountScope
-  const { pending, clearPending } = useCmdIntentRecovery(article)
+  const { pending, retry: retryIntent, clearPending } = useCmdIntentRecovery(article)
   const [retryingIds, setRetryingIds] = useState<ReadonlySet<string>>(new Set())
 
   const pendingIds = useMemo(() => new Set(pending.map((intent) => intent.commandId)), [pending])
@@ -52,7 +52,7 @@ export const CmdIntentRetryProvider = ({
       if (!accountScope) return null
       setRetryingIds((prev) => new Set(prev).add(commandId))
       try {
-        const result = await retryCommentIntent(queryClient, accountScope, commandId)
+        const result = await retryIntent(commandId)
         // A reconciled intent was removed from IndexedDB; drop it from the
         // recovery set too, so a later cache update cannot re-insert its
         // pending row next to the confirmed comment (P1-5).
@@ -66,7 +66,7 @@ export const CmdIntentRetryProvider = ({
         })
       }
     },
-    [accountScope, queryClient, clearPending],
+    [accountScope, retryIntent, clearPending],
   )
 
   const discard = useCallback(

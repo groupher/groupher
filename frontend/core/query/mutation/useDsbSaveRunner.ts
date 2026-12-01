@@ -9,12 +9,12 @@ import useTrans from '~/hooks/useTrans'
 import { dsbMutationKeys } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { runCmdIntent } from '~/query/mutation/cmdIntent'
-import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TDsbFieldMap } from '~/spec'
-import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import type { TDsbShellStore } from '~/stores/dsbShell/spec'
 import { toast } from '~/ui/Toaster'
+import { dashboardSaveError } from '~/unit/DsbThread/saveError'
 import type { TDsbEditableFieldKey, TDsbFieldKey } from '~/unit/DsbThread/spec'
 
 import type { TDsbConfirmedReader } from './dsb/types'
@@ -23,7 +23,6 @@ export type TDsbSaveExecution = {
   community: string
   demoMode: boolean
   dashboardStore: TDsbShellStore
-  execute: (commandId: string) => Promise<unknown>
   schema: DocumentNode
   params: Record<string, unknown>
   field: TDsbFieldKey
@@ -41,8 +40,7 @@ type TArgs = {
 export default function useDsbSaveRunner({ community }: TArgs) {
   const queryClient = useQueryClient()
   const { t } = useTrans()
-  const account = useAccount()
-  const accountScope = account.accountScope
+  const accountRequest = useAccountRequest()
   const mutationKey = dsbMutationKeys.save(community)
 
   const applyConfirmed = (
@@ -83,18 +81,14 @@ export default function useDsbSaveRunner({ community }: TArgs) {
     mutationFn: async (request: TDsbSaveExecution) => {
       if (request.demoMode) {
         writeDemoFields(request.community, request.submitted)
-        return null
+        return { data: null, signal: undefined }
       }
 
-      if (!accountScope) {
-        return executeCommand<{ commandId: string }, unknown>({
-          request: ({ commandId }) => request.execute(commandId),
-          variables: {},
-        })
-      }
+      const { accountScope, signal } = accountRequest()
 
-      return runCmdIntent<unknown>({
+      const data = await runCmdIntent<unknown>({
         accountScope,
+        signal,
         operation: 'dashboard.update_section',
         targetKey: `community:${request.community}`,
         target: { community: request.community },
@@ -107,14 +101,20 @@ export default function useDsbSaveRunner({ community }: TArgs) {
         },
         executor: (intent) => {
           const { params } = intent.input as { params: Record<string, unknown> }
-          return browserGraphQLRequest(request.schema, {
-            ...params,
-            commandId: intent.commandId,
-          })
+          return browserGraphQLRequest(
+            request.schema,
+            {
+              ...params,
+              commandId: intent.commandId,
+            },
+            { signal, accountScope },
+          )
         },
       })
+      return { data, signal }
     },
-    onSuccess: (data, request) => {
+    onSuccess: ({ data, signal }, request) => {
+      if (signal?.aborted) return
       if (request.demoMode) {
         applyConfirmed(request, clone(request.submitted), null)
       } else {
@@ -123,8 +123,8 @@ export default function useDsbSaveRunner({ community }: TArgs) {
       toast(t('dsb.appearance.saved'))
     },
     onError: (error) => {
-      console.error('## save dashboard field error: ', error)
-      toast(String(error), 'error')
+      const message = dashboardSaveError(error, t)
+      if (message) toast(message, 'error')
     },
   })
 

@@ -2,6 +2,7 @@ import useTrans from '~/hooks/useTrans'
 import { toast } from '~/ui/Toaster'
 
 import useTags from '../logic/useTags'
+import { dashboardSaveError } from '../saveError'
 import SavingBar from '../SavingBar'
 
 export default function Footer() {
@@ -12,7 +13,8 @@ export default function Footer() {
     try {
       await saveTagSorting()
     } catch (error) {
-      toast(String(error), 'error')
+      const message = dashboardSaveError(error, t)
+      if (message) toast(message, 'error')
     }
   }
 

@@ -76,7 +76,10 @@ export const schemaForDashboardField = (field: string): DocumentNode | null => {
 type TCommunity = string
 
 /** Rebuilds the executor that re-sends a persisted Dashboard intent's original request. */
-const executorForIntent = (intent: TCmdIntent): TCmdIntentExecutor<unknown> | null => {
+const executorForIntent = (
+  intent: TCmdIntent,
+  signal?: AbortSignal,
+): TCmdIntentExecutor<unknown> | null => {
   const community = (intent.target as { community?: TCommunity } | undefined)?.community
   if (typeof community !== 'string') return null
 
@@ -89,7 +92,11 @@ const executorForIntent = (intent: TCmdIntent): TCmdIntentExecutor<unknown> | nu
         }
         const schema = schemaForDashboardField(field)
         if (!schema) throw new Error(`cmdIntent: unknown dashboard field "${field}"`)
-        return browserGraphQLRequest(schema, { ...params, commandId: persisted.commandId })
+        return browserGraphQLRequest(
+          schema,
+          { ...params, commandId: persisted.commandId },
+          { signal, accountScope: persisted.accountScope },
+        )
       }
     }
     case 'dashboard.save_custom_theme_preset': {
@@ -99,23 +106,31 @@ const executorForIntent = (intent: TCmdIntent): TCmdIntentExecutor<unknown> | nu
           themePresetBase: TThemePreset
           themeOverwrite: string
         }
-        return browserGraphQLRequest(ThemeS.saveCustomThemePreset, {
-          community,
-          commandId: persisted.commandId,
-          themePreset,
-          themePresetBase,
-          themeOverwrite,
-        })
+        return browserGraphQLRequest(
+          ThemeS.saveCustomThemePreset,
+          {
+            community,
+            commandId: persisted.commandId,
+            themePreset,
+            themePresetBase,
+            themeOverwrite,
+          },
+          { signal, accountScope: persisted.accountScope },
+        )
       }
     }
     case 'dashboard.select_theme_preset': {
       return (persisted) => {
         const { themePreset } = persisted.input as { themePreset: TThemePreset }
-        return browserGraphQLRequest(ThemeS.selectThemePreset, {
-          community,
-          commandId: persisted.commandId,
-          themePreset,
-        })
+        return browserGraphQLRequest(
+          ThemeS.selectThemePreset,
+          {
+            community,
+            commandId: persisted.commandId,
+            themePreset,
+          },
+          { signal, accountScope: persisted.accountScope },
+        )
       }
     }
     case 'tags.reindex_across_groups': {
@@ -124,12 +139,16 @@ const executorForIntent = (intent: TCmdIntent): TCmdIntentExecutor<unknown> | nu
           thread: TThread
           tags: Array<{ id: string | number; groupId: string | number; index: number }>
         }
-        return browserGraphQLRequest(TagsS.reindexCommunityTags, {
-          community,
-          thread,
-          tags,
-          commandId: persisted.commandId,
-        })
+        return browserGraphQLRequest(
+          TagsS.reindexCommunityTags,
+          {
+            community,
+            thread,
+            tags,
+            commandId: persisted.commandId,
+          },
+          { signal, accountScope: persisted.accountScope },
+        )
       }
     }
     default:
@@ -151,7 +170,7 @@ export const retryDashboardIntent = async (
   const intent = await repository.get(commandId)
   if (!intent || intent.accountScope !== accountScope) return null
   if (!isCmdIntentRetryable(intent)) return null
-  const executor = executorForIntent(intent)
+  const executor = executorForIntent(intent, options.signal)
   if (!executor) return null
   return retryCmdIntent(commandId, accountScope, executor, options)
 }

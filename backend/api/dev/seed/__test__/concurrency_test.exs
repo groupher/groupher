@@ -10,8 +10,6 @@ for file <- [
       "seed/admin/invite.ex",
       "seed/admin/accept.ex",
       "seed/admin/membership.ex",
-      "seed/admin/set_permissions.ex",
-      "seed/admin/remove.ex",
       "seed/community/create.ex",
       "seed/community/request_destroy.ex",
       "seed/home/prepare.ex",

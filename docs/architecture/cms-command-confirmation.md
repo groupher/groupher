@@ -6,6 +6,11 @@
 [CMS Command](./cms-command.md)，实施历史见
 [CMS Command Receipt 重构](../migrations/cms-command-receipt-refactor.md)。
 
+Dashboard 和评论的浏览器 intent 保存创建时的账号。发送和重放透传
+`x-groupher-expected-account`，Phoenix 在进入 GraphQL resolver 前与当前认证账号比较，
+账号不符返回 `command_account_mismatch`，原 intent 仍归原账号恢复。
+这个 header 只约束当前认证账号，认证、委派证明和 Gate 权限继续使用既有链路。
+
 ## 1. 核心合同
 
 `receipt_pipeline` 中的 Receipt mutation 只接受以下组合：

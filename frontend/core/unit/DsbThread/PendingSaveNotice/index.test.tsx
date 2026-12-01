@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -27,7 +27,8 @@ vi.mock('~/stores/community/hooks', () => ({
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ id: 'query-client' }),
 }))
-vi.mock('~/query/mutation/cmdIntent', () => ({
+vi.mock('~/query/mutation/cmdIntent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/mutation/cmdIntent')>()),
   subscribeCmdIntentChanges: mocks.subscribeCmdIntentChanges,
   nextCmdIntentLeaseExpiry: mocks.nextCmdIntentLeaseExpiry,
   isCmdIntentRetryable: mocks.isCmdIntentRetryable,
@@ -83,15 +84,17 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-save',
         operation: 'dashboard.save_custom_theme_preset',
         createdAt: 300,
       },
       {
         accountScope: 'user:alice',
-        targetKey: 'community:acme',
-        commandId: 'cmd-select',
-        operation: 'dashboard.select_theme_preset',
+        targetKey: 'community:acme:POST',
+        target: { community: 'acme', thread: 'POST' },
+        commandId: 'cmd-tags',
+        operation: 'tags.reindex_across_groups',
         createdAt: 100,
       },
     ])
@@ -103,8 +106,17 @@ describe('PendingSaveNotice', () => {
     fireEvent.click(retry)
 
     await waitFor(() => expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(2))
-    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(1, 'user:alice', 'cmd-select')
-    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(2, 'user:alice', 'cmd-save')
+    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(1, 'user:alice', 'cmd-tags', {
+      signal: expect.any(AbortSignal),
+    })
+    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(2, 'user:alice', 'cmd-save', {
+      signal: expect.any(AbortSignal),
+    })
+    expect(mocks.invalidate).toHaveBeenCalledWith({ id: 'query-client' }, [
+      'tagGroups',
+      'acme',
+      'POST',
+    ])
     expect(mocks.invalidate).toHaveBeenCalledWith({ id: 'query-client' }, ['dsb', 'acme'])
   })
 
@@ -113,12 +125,14 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-retry',
         operation: 'dashboard.update_section',
       },
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-parked',
         operation: 'dashboard.update_section',
       },
@@ -133,7 +147,9 @@ describe('PendingSaveNotice', () => {
     expect(await screen.findByText('Review 1 unconfirmed saves')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(1))
-    expect(mocks.retryDashboardIntent).toHaveBeenCalledWith('user:alice', 'cmd-retry')
+    expect(mocks.retryDashboardIntent).toHaveBeenCalledWith('user:alice', 'cmd-retry', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('renders nothing when the account has no pending dashboard command', async () => {
@@ -162,6 +178,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-select',
         operation: 'dashboard.select_theme_preset',
         createdAt: 200,
@@ -169,6 +186,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-save',
         operation: 'dashboard.save_custom_theme_preset',
         createdAt: 100,
@@ -181,7 +199,9 @@ describe('PendingSaveNotice', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
 
     await waitFor(() => expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(1))
-    expect(mocks.retryDashboardIntent).toHaveBeenCalledWith('user:alice', 'cmd-save')
+    expect(mocks.retryDashboardIntent).toHaveBeenCalledWith('user:alice', 'cmd-save', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('sends the theme selection on a later retry once the palette save is confirmed', async () => {
@@ -189,6 +209,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-select',
         operation: 'dashboard.select_theme_preset',
         createdAt: 200,
@@ -196,6 +217,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-save',
         operation: 'dashboard.save_custom_theme_preset',
         createdAt: 100,
@@ -212,8 +234,12 @@ describe('PendingSaveNotice', () => {
 
     fireEvent.click(retry)
     await waitFor(() => expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(3))
-    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(2, 'user:alice', 'cmd-save')
-    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(3, 'user:alice', 'cmd-select')
+    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(2, 'user:alice', 'cmd-save', {
+      signal: expect.any(AbortSignal),
+    })
+    expect(mocks.retryDashboardIntent).toHaveBeenNthCalledWith(3, 'user:alice', 'cmd-select', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('does not report a sibling tab holding the lease as a retry failure', async () => {
@@ -221,6 +247,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-1',
         operation: 'dashboard.update_section',
         createdAt: 100,
@@ -245,6 +272,7 @@ describe('PendingSaveNotice', () => {
       {
         accountScope: 'user:alice',
         targetKey: 'community:acme',
+        target: { community: 'acme' },
         commandId: 'cmd-1',
         operation: 'dashboard.update_section',
         createdAt: 100,
@@ -257,5 +285,39 @@ describe('PendingSaveNotice', () => {
 
     await waitFor(() => expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(1))
     expect(toast).toHaveBeenCalledWith('Some saves were already resolved; the list was refreshed.')
+  })
+  it('abandons the old batch when A switches to B and back to A', async () => {
+    mocks.accountScope = 'user:alice'
+    mocks.retryDashboardIntent.mockClear()
+    mocks.isCmdIntentRetryable.mockReturnValue(true)
+    mocks.findDashboardIntents.mockImplementation(async (scope) =>
+      scope === 'user:alice'
+        ? ['first', 'second'].map((commandId, createdAt) => ({
+            accountScope: scope,
+            target: { community: 'acme' },
+            targetKey: 'community:acme',
+            commandId,
+            createdAt,
+            operation: 'dashboard.update_section',
+          }))
+        : [],
+    )
+    let finish: (result: unknown) => void = () => {}
+    mocks.retryDashboardIntent.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { rerender } = render(<PendingSaveNotice />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    const signal = mocks.retryDashboardIntent.mock.calls[0][2].signal
+    mocks.accountScope = 'user:bob'
+    rerender(<PendingSaveNotice />)
+    expect(signal.aborted).toBe(true)
+    mocks.accountScope = 'user:alice'
+    rerender(<PendingSaveNotice />)
+    await act(async () => finish({ result: {} }))
+    expect(mocks.retryDashboardIntent).toHaveBeenCalledTimes(1)
   })
 })

@@ -8,11 +8,13 @@ import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import type { TDsb } from '~/spec'
 import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import useDsb from '~/stores/dsb/hooks'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
 import useDsbShell, { useDsbShellStore } from '~/stores/dsbShell/hooks'
 
+import { dashboardSaveError } from '../saveError'
 import { updateDashboardPagiMode } from '../schema/settings'
 import ModeOptions from './ModeOptions'
 import useSalon from './salon/settings'
@@ -23,6 +25,7 @@ export default function PagiModeSettings() {
   const { t } = useTrans()
   const { community, demoMode } = useDsbShellSession()
   const { accountScope } = useAccount()
+  const accountRequest = useAccountRequest()
   const dashboard = useDsb()
   const dsb$ = useDsbShell()
   const liveDsb$ = useDsbShellStore()
@@ -57,6 +60,7 @@ export default function PagiModeSettings() {
 
     setSaving(true)
     try {
+      const { signal } = accountRequest()
       const params = {
         community,
         mode,
@@ -65,21 +69,28 @@ export default function PagiModeSettings() {
       }
       const result = await runCmdIntent({
         accountScope,
+        signal,
         operation: 'dashboard.update_section',
         targetKey: `community:${community}`,
         target: { community },
         input: { field: 'pagi_mode', params },
         executor: (intent) => {
           const { params: persisted } = intent.input as { params: typeof params }
-          return browserGraphQLRequest(updateDashboardPagiMode, {
-            ...persisted,
-            commandId: intent.commandId,
-          })
+          return browserGraphQLRequest(
+            updateDashboardPagiMode,
+            {
+              ...persisted,
+              commandId: intent.commandId,
+            },
+            { signal, accountScope },
+          )
         },
       })
+      if (signal.aborted) return
       const saved = result.updateDashboardPagiMode
       if (saved) {
         await invalidate(client, QueryInvalidation.community.dashboard(community))
+        if (signal.aborted) return
         const current = client.getQueryData<TDsb>(dsbKeys.slug(community))
         const latest =
           current && (current.pagiRevision ?? 0) >= saved.pagiRevision ? current : saved
@@ -94,7 +105,7 @@ export default function PagiModeSettings() {
         })
       }
     } catch (failure) {
-      setError(String(failure))
+      setError(dashboardSaveError(failure, t))
     } finally {
       setSaving(false)
     }

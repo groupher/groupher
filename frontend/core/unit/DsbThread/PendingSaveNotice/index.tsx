@@ -1,5 +1,6 @@
 'use client'
 
+import { COMMAND_ACCOUNT_MISMATCH } from '@groupher/contracts/headers'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
@@ -8,6 +9,7 @@ import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import {
   isCmdIntentRetryable,
   nextCmdIntentLeaseExpiry,
+  readCmdIntentErrorCode,
   subscribeCmdIntentChanges,
   type TCmdIntent,
 } from '~/query/mutation/cmdIntent'
@@ -17,6 +19,7 @@ import {
 } from '~/query/mutation/cmdIntent/dashboardRecovery'
 import type { TThread } from '~/spec'
 import useAccount from '~/stores/account/hooks'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import useCommunity from '~/stores/community/hooks'
 import Button from '~/ui/Buttons/Button'
 import { toast } from '~/ui/Toaster'
@@ -41,6 +44,7 @@ const claimedElsewhereOf = (error: unknown): boolean => {
  */
 export default function PendingSaveNotice() {
   const { accountScope } = useAccount()
+  const accountRequest = useAccountRequest()
   const { slug } = useCommunity()
   const queryClient = useQueryClient()
   const { t } = useTrans()
@@ -50,7 +54,9 @@ export default function PendingSaveNotice() {
   const [retrying, setRetrying] = useState(false)
 
   const pending = intents.filter(
-    (intent) => intent.accountScope === accountScope && intent.targetKey === `community:${slug}`,
+    (intent) =>
+      intent.accountScope === accountScope &&
+      (intent.target as { community?: string } | undefined)?.community === slug,
   )
   const retryable = pending.filter((intent) => isCmdIntentRetryable(intent))
   const parked = pending.filter((intent) => !isCmdIntentRetryable(intent))
@@ -109,6 +115,7 @@ export default function PendingSaveNotice() {
   const retry = async (): Promise<void> => {
     if (!accountScope || !slug || retryable.length === 0) return
 
+    const { signal } = accountRequest()
     setRetrying(true)
     let failed = false
     let stale = false
@@ -121,6 +128,7 @@ export default function PendingSaveNotice() {
       // independent writes, so applying the selection first would leave the
       // saved palette unselected.
       for (const intent of [...retryable].sort((left, right) => left.createdAt - right.createdAt)) {
+        if (signal.aborted) return
         if (
           intent.operation === 'dashboard.select_theme_preset' &&
           blockedTargets.has(intent.targetKey)
@@ -129,7 +137,8 @@ export default function PendingSaveNotice() {
         }
 
         try {
-          const sent = await retryDashboardIntent(accountScope, intent.commandId)
+          const sent = await retryDashboardIntent(accountScope, intent.commandId, { signal })
+          if (signal.aborted) return
           // The record vanished or stopped being replayable between the scan and
           // this click (another tab won the race); the rescan in `finally`
           // reflects that, so report it instead of silently doing nothing.
@@ -142,6 +151,7 @@ export default function PendingSaveNotice() {
             await invalidate(queryClient, QueryInvalidation.article.tagGroups(slug, target.thread))
           }
         } catch (error) {
+          if (signal.aborted || readCmdIntentErrorCode(error) === COMMAND_ACCOUNT_MISMATCH) return
           if (intent.operation === 'dashboard.save_custom_theme_preset') {
             blockedTargets.add(intent.targetKey)
           }
@@ -150,12 +160,17 @@ export default function PendingSaveNotice() {
           if (blockedByOf(error) === null && !claimedElsewhereOf(error)) failed = true
         }
       }
-      await invalidate(queryClient, QueryInvalidation.community.dashboard(slug))
+      if (!signal.aborted)
+        await invalidate(queryClient, QueryInvalidation.community.dashboard(slug))
     } finally {
       setRetrying(false)
-      setIntents(await findDashboardIntents(accountScope, slug))
+      if (!signal.aborted) {
+        const recovered = await findDashboardIntents(accountScope, slug)
+        if (!signal.aborted) setIntents(recovered)
+      }
     }
 
+    if (signal.aborted) return
     if (failed) toast(t('dsb.pending_save.retry_failed'), 'error')
     else if (stale) toast(t('dsb.pending_save.stale'))
   }

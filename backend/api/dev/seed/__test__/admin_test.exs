@@ -4,7 +4,13 @@ defmodule GroupherServer.Seed.AdminTest do
   use GroupherServer.TestMate, async: false
   alias GroupherServer.CMS
   alias GroupherServer.Repo
+  alias GroupherServer.Seed.GraphQLOperations
   import GroupherServer.Seed.TestSupport, only: [register: 2]
+
+  @update File.read!(
+            Path.expand("../../../sdk/gql/admin/update_community_admin_permissions.gql", __DIR__)
+          )
+  @remove File.read!(Path.expand("../../../sdk/gql/admin/remove_community_admin.gql", __DIR__))
 
   test "seed invitation retries its key and rejects different input" do
     {community, _, _, owner} = mock_article(:post)
@@ -73,53 +79,46 @@ defmodule GroupherServer.Seed.AdminTest do
       "permissions" => %{}
     }
 
-    assert {:ok, updated} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.SetPermissions.run("fixture-test", change)
-             end)
+    change =
+      Map.merge(change, %{
+        "operation" => "admin.set-permissions",
+        "alias" => "owner",
+        "login" => owner.login
+      })
 
-    assert {:ok, replayed} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.SetPermissions.run("fixture-test", change)
-             end)
+    assert {:ok, %{variables: variables}} = GraphQLOperations.prepare("fixture-test", change)
+    assert {:ok, %{variables: ^variables}} = GraphQLOperations.prepare("fixture-test", change)
 
-    assert updated.member_id == replayed.member_id
-    assert {:ok, _json} = Jason.encode(updated)
-    assert updated.revision == replayed.revision
-    assert replayed.subsequent_update == false
-    second_change = Map.put(change, "key", "update-again")
+    assert {:error, :local_test_key_conflict} =
+             GraphQLOperations.prepare("fixture-test", Map.put(change, "revision", 99))
 
-    assert {:ok, later} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.SetPermissions.run(
-                 "fixture-test",
-                 second_change
-               )
-             end)
+    updated = gq_mutation(simu_conn(:user, owner), @update, variables)
+    assert ^updated = gq_mutation(simu_conn(:user, owner), @update, variables)
+    assert updated["revision"] == variables["revision"] + 1
 
-    assert {:ok, old_key} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.SetPermissions.run("fixture-test", change)
-             end)
+    stale =
+      Map.merge(change, %{"key" => "stale-update", "revision" => variables["revision"]})
 
-    assert old_key.revision == later.revision
-    assert old_key.subsequent_update
-    removal = Map.put(change, "key", "remove")
+    assert {:ok, %{variables: stale_vars}} = GraphQLOperations.prepare("fixture-test", stale)
+    assert %{"errors" => [_ | _]} = graphql_response(owner, @update, stale_vars)
 
-    assert {:ok, true} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.Remove.run("fixture-test", removal)
-             end)
+    assert {:ok, %{variables: later_vars}} =
+             GraphQLOperations.prepare("fixture-test", Map.put(change, "key", "update-again"))
 
-    assert {:error, %ErrorCat.Error{reason: :command_result_unavailable}} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.SetPermissions.run("fixture-test", change)
-             end)
+    later = gq_mutation(simu_conn(:user, owner), @update, later_vars)
+    assert later["revision"] == updated["revision"] + 1
+    assert ^later = gq_mutation(simu_conn(:user, owner), @update, variables)
 
-    assert {:ok, true} =
-             Repo.transact_result(fn ->
-               GroupherServer.Seed.Admin.Remove.run("fixture-test", removal)
-             end)
+    removal = Map.merge(change, %{"operation" => "admin.remove", "key" => "remove"})
+    assert {:ok, %{variables: removal_vars}} = GraphQLOperations.prepare("fixture-test", removal)
+    assert true == gq_mutation(simu_conn(:user, owner), @remove, removal_vars)
+    assert true == gq_mutation(simu_conn(:user, owner), @remove, removal_vars)
+
+    assert %{"errors" => [%{"extensions" => %{"code" => code}} | _]} =
+             graphql_response(owner, @update, variables)
+
+    assert to_string(code) ==
+             to_string(CMS.ErrorCat.code(CMS.ErrorCat.command_result_unavailable()))
 
     assert {:error, :local_test_key_conflict} =
              Repo.transact_result(fn ->
@@ -128,5 +127,11 @@ defmodule GroupherServer.Seed.AdminTest do
                  | "permissions" => %{"dashboard.theme.update" => true}
                })
              end)
+  end
+
+  defp graphql_response(user, query, variables) do
+    simu_conn(:user, user)
+    |> post("/graphiql", query: query, variables: variables)
+    |> json_response(200)
   end
 end

@@ -57,6 +57,7 @@ export type TReadOperationContext = {
 /** Context available after the executor has assigned the command identity. */
 export type TOperationContext = TReadOperationContext & {
   commandId: string
+  signal?: AbortSignal
 }
 
 export type TOptimisticOperation<TTarget, TInput, TResult> = {

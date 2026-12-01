@@ -1284,6 +1284,7 @@ export default {
   'dsb.saving_bar.prefix': '是否保存',
   'dsb.saving_bar.cancel': '取消',
   'dsb.saving_bar.save': '确定',
+  'dsb.save.account_not_ready': '账号尚未就绪，请稍后重试保存。',
   'dsb.pending_save.hint': '有保存结果未确认',
   'dsb.pending_save.retry': '重试',
   'dsb.pending_save.retry_failed': '重试失败',

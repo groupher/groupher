@@ -1,3 +1,5 @@
+import { COMMAND_ACCOUNT_MISMATCH } from '@groupher/contracts/headers'
+
 import { createCommandHandle } from '../optimistic/execute'
 import {
   cmdIntentRepository,
@@ -89,7 +91,8 @@ export type TCmdIntentClassification =
   | { outcome: 'recoverable'; reason: TCmdIntentRecoverableReason }
   | { outcome: 'terminal'; reason: TCmdIntentReason }
 
-const readErrorCode = (error: unknown): string | null => {
+/** Reads a domain code from an intent, GraphQL, or Publisher error. */
+export const readCmdIntentErrorCode = (error: unknown): string | null => {
   if (!error || typeof error !== 'object') return null
   const candidate = error as {
     code?: unknown
@@ -112,7 +115,9 @@ const readErrorCode = (error: unknown): string | null => {
 
 /** Maps any transport error (publisher code or GraphQL extensions.code) to an intent outcome. */
 export const classifyCmdIntentError = (error: unknown): TCmdIntentClassification => {
-  const raw = readErrorCode(error)
+  const raw = readCmdIntentErrorCode(error)
+  if (raw === COMMAND_ACCOUNT_MISMATCH)
+    return { outcome: 'recoverable', reason: 'command_resolution_pending' }
   const code = raw ? (NUMERIC_CODE_REASON[raw] ?? raw) : null
   if (code && RECOVERABLE_CODES.has(code)) {
     return { outcome: 'recoverable', reason: code as TCmdIntentRecoverableReason }
@@ -132,6 +137,7 @@ export type TCmdIntentOptions = {
   repository?: TCmdIntentRepository
   now?: () => number
   createId?: () => string
+  signal?: AbortSignal
 }
 
 /** Operations where a newer save of the same target replaces the older intent. */
@@ -311,6 +317,26 @@ export const createCmdIntent = async (
   return intent
 }
 
+const releaseUnsentAttempt = async (
+  repository: TCmdIntentRepository,
+  previous: TCmdIntent,
+  attemptId: string,
+): Promise<void> => {
+  const { status, attemptedAt, firstAttemptAt } = previous
+  const updated = await repository.failAttempt(
+    previous.commandId,
+    previous.accountScope,
+    attemptId,
+    {
+      // Taking over a stale lease does not prove the earlier attempt went unsent.
+      status: status === 'sending' ? 'unknown' : status,
+      firstAttemptAt,
+      attemptedAt,
+    },
+  )
+  if (updated) notifyCmdIntentChange()
+}
+
 /** Marks one intent `sending` with a fresh attempt identity, enforcing the retry window. */
 export const markCmdIntentSending = async (
   commandId: string,
@@ -318,6 +344,7 @@ export const markCmdIntentSending = async (
   options: TCmdIntentOptions = {},
 ): Promise<TCmdIntent | null> => {
   const { repository, now, createId } = resolveOptions(options)
+  options.signal?.throwIfAborted()
   const attemptedAt = now()
   const existing = await repository.get(commandId)
   if (!existing || existing.accountScope !== accountScope) return null
@@ -329,15 +356,21 @@ export const markCmdIntentSending = async (
     })
     return null
   }
+  const attemptId = createId()
   const claim = await repository.claimSending(
     commandId,
     accountScope,
-    createId(),
+    attemptId,
     attemptedAt,
     existing.firstAttemptAt ?? attemptedAt,
     CMD_INTENT_LEASE_MS,
   )
-  return claim.outcome === 'leased' ? claim.intent : null
+  if (claim.outcome !== 'leased') return null
+  if (options.signal?.aborted) {
+    await releaseUnsentAttempt(repository, claim.previous, attemptId)
+    options.signal.throwIfAborted()
+  }
+  return claim.intent
 }
 
 /** Classifies a transport failure and records the resulting intent status. */
@@ -437,6 +470,7 @@ export const sendCmdIntent = async <TResult>(
   options: TCmdIntentOptions = {},
 ): Promise<TCmdIntentSendResult<TResult>> => {
   const { repository, now, createId } = resolveOptions(options)
+  options.signal?.throwIfAborted()
   const intent = await repository.get(commandId)
   if (!intent || intent.accountScope !== accountScope) {
     throw new Error(`cmdIntent: unknown command "${commandId}" for account ${accountScope}`)
@@ -491,6 +525,10 @@ export const sendCmdIntent = async <TResult>(
     throw cmdIntentError(reason, { commandId, outcome: claim.outcome })
   }
   const leased = claim.intent
+  if (options.signal?.aborted) {
+    await releaseUnsentAttempt(repository, claim.previous, attemptId)
+    options.signal.throwIfAborted()
+  }
 
   try {
     const result = await executor(leased)
@@ -501,6 +539,10 @@ export const sendCmdIntent = async <TResult>(
     notifyCmdIntentChange()
     return { intent: leased, result }
   } catch (error) {
+    if (readCmdIntentErrorCode(error) === COMMAND_ACCOUNT_MISMATCH) {
+      await releaseUnsentAttempt(repository, claim.previous, attemptId)
+      throw error
+    }
     const classification = classifyCmdIntentError(error)
     const updated = await repository.failAttempt(commandId, accountScope, attemptId, {
       status: parkedStatus(leased, classification.reason),
@@ -541,7 +583,9 @@ export const runCmdIntent = async <TResult>(args: {
   input: unknown
   commandId?: string
   executor: TCmdIntentExecutor<TResult>
+  signal?: AbortSignal
 }): Promise<TResult> => {
+  args.signal?.throwIfAborted()
   const intent = await createCmdIntent({
     accountScope: args.accountScope,
     operation: args.operation,
@@ -557,7 +601,9 @@ export const runCmdIntent = async <TResult>(args: {
       targetKey: args.targetKey,
     })
   }
-  const sent = await sendCmdIntent(intent.commandId, args.accountScope, args.executor)
+  const sent = await sendCmdIntent(intent.commandId, args.accountScope, args.executor, {
+    signal: args.signal,
+  })
   return sent.result
 }
 
