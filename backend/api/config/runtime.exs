@@ -2,7 +2,13 @@ import Config
 
 import Helper.Utils, only: [get_host_from_url: 1]
 
-if config_env() == :dev and System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" do
+scenario_job? =
+  System.get_env("GITHUB_ACTIONS") == "true" and System.get_env("GROUPHER_E2E_SEED") == "1" and
+    System.get_env("CI") == "true" and System.get_env("DB_HOST") == "127.0.0.1" and
+    System.get_env("DB_NAME") == "groupher_e2e_#{System.get_env("GITHUB_RUN_ID")}"
+
+if config_env() == :dev and
+     (System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" or scenario_job?) do
   config :groupher_server, :managed_publish_throttle,
     interval_minutes: 0,
     hour_limit: 1_000,

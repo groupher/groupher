@@ -20,14 +20,24 @@ defmodule GroupherServer.Seed.Target do
         value in ["", "dev", "development", "local"]
       end)
 
-    expected_database = if target, do: target[:database], else: "groupher_server_dev"
+    ci_database = ci_database(variables)
+
+    expected_database =
+      if target, do: target[:database], else: ci_database || "groupher_server_dev"
+
+    managed? =
+      if variables["CI"] == "true" do
+        is_binary(ci_database) and is_nil(target) and config[:hostname] == "127.0.0.1" and
+          config[:port] == 5432
+      else
+        variables["DEV_HUB_MANAGED_ENVIRONMENT"] == "true"
+      end
 
     target_matches? =
       is_nil(target) or
         (target[:hostname] == config[:hostname] and target[:port] == config[:port])
 
-    if environment == :dev and local_markers? and variables["CI"] != "true" and
-         variables["DEV_HUB_MANAGED_ENVIRONMENT"] == "true" and
+    if environment == :dev and local_markers? and managed? and
          is_binary(variables["LOCAL_TEST_USERS_SECRET"]) and
          byte_size(variables["LOCAL_TEST_USERS_SECRET"]) >= 32 and
          config[:hostname] in @local_hosts and config[:database] == expected_database and
@@ -38,6 +48,18 @@ defmodule GroupherServer.Seed.Target do
       {:error, :local_test_environment_required}
     end
   end
+
+  defp ci_database(%{
+         "CI" => "true",
+         "GITHUB_ACTIONS" => "true",
+         "GROUPHER_E2E_SEED" => "1",
+         "GITHUB_RUN_ID" => id
+       })
+       when is_binary(id) do
+    if Regex.match?(~r/\A[0-9]+\z/, id), do: "groupher_e2e_" <> id
+  end
+
+  defp ci_database(_), do: nil
 
   def check_database(["groupher_server_dev", address]) when address in @local_addresses do
     {:ok, :pass}
@@ -76,13 +98,17 @@ defmodule GroupherServer.Seed.Target do
              "SELECT current_database(), host(inet_server_addr()), inet_server_port(), shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()",
              []
            ),
-         {:ok, :pass} <- check_actual_database(identity, target) do
+         {:ok, :pass} <- check_actual_database(identity, target, ci_database(System.get_env())) do
       {:ok, :pass}
     end
   end
 
-  defp check_actual_database([database, address, 5432, _comment], nil),
+  defp check_actual_database([database, address, 5432, _], nil, database)
+       when is_binary(database) and address in @local_addresses, do: {:ok, :pass}
+
+  defp check_actual_database([database, address, 5432, _comment], nil, nil),
     do: check_database([database, address])
 
-  defp check_actual_database(identity, target), do: check_database(identity, target)
+  defp check_actual_database(identity, target, nil), do: check_database(identity, target)
+  defp check_actual_database(_, _, _), do: {:error, :local_test_database_required}
 end

@@ -241,20 +241,32 @@ export async function runHubCommand(
     await new PortlessManager().ensure(args[0] === 'setup')
     return { ready: true }
   }
-  const route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
-  const origin = route.origin
   if (args[0] === 'seed') {
     const { formatSeedResult, mapSeedCommand } = await import('./seed/cli.ts')
-    const seedArgs = args.slice(1)
     const { runLocalTestCommand } = await import('./local-test-command.ts')
-    const result = await runLocalTestCommand(
-      mapSeedCommand(seedArgs),
-      () => runHubCommand(['status'], request, origin, routeResolver),
-      origin,
-      true,
-    )
+    const seedArgs = args.slice(1)
+    const command = mapSeedCommand(seedArgs)
+    let result
+    if (process.env.CI === 'true') {
+      const { ciSeedServices } = await import('./seed/ci.ts')
+      result = await runLocalTestCommand(command, ciSeedServices, 'http://127.0.0.1:4001', true)
+    } else {
+      const route = await (routeResolver || resolveHubRoute)(
+        REPO_ROOT,
+        registryRoot(),
+        requestedOrigin,
+      )
+      result = await runLocalTestCommand(
+        command,
+        () => runHubCommand(['status'], request, route.origin, routeResolver),
+        route.origin,
+        true,
+      )
+    }
     return seedArgs.includes('--json') ? formatSeedResult(seedArgs, REPO_ROOT, result) : result
   }
+  const route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
+  const origin = route.origin
   if (['user', 'cleanup', 'communities', 'articles', 'comment', 'case', 'home'].includes(args[0])) {
     const { runLocalTestCommand } = await import('./local-test-command.ts')
     return runLocalTestCommand(

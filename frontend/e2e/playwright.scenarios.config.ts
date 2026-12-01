@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './scenarios',
+  globalSetup: './ci/prepare.ts',
   testMatch: '**/*.live.spec.ts',
   projects: [{ name: 'fullstack' }],
   workers: 1,

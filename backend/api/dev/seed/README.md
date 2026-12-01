@@ -6,6 +6,10 @@
 
 加 `--json` 时，成功响应包含 `environment`（checkout 路径）、`run`、`command`、`status` 和 `result`。清理返回 `blocked` 或 `partial` 时以非零状态退出，错误以 JSON 输出到 stderr。
 
+## CI 场景测试
+
+GitHub Actions 的全链路 job 使用同一套 `pnpm seed` 命令。job 设置 `GROUPHER_E2E_SEED=1`，在本机标准 PostgreSQL 端口创建 `groupher_e2e_<GITHUB_RUN_ID>`。Phoenix 在 dev 编译模式验证私有请求密钥、loopback 地址、实际 Repo 与数据库身份。seed 通过本次 job 的 Phoenix、Auth 和 Community 运行，home 准备跳过壁纸上传。运行示例与覆盖范围见 [E2E 指南](../../../../docs/e2e/README.md)。
+
 ## 账号与社区
 
 创建两个合成账号并取得各自的会话 token。显式授予 owner 本例需要的全局建社区、申请归档权限。创建社区后，owner 持有初始 lord 关系。最后列出本 run 的账号和当前成员关系。

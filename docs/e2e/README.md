@@ -1,5 +1,7 @@
 # 浏览器场景测试
 
+> 状态：current
+
 从仓库根目录运行。Playwright 用 Chromium 操作 Community 和 Dash；涉及持久化的断言要用刷新或另一个用户的独立浏览器会话读取结果。
 
 ## 本地 setup
@@ -42,6 +44,10 @@ pnpm test:e2e --project=fullstack
 
 要单独复核某个 fixture，保留报错的 run，用 `pnpm seed user list --run <run> --json` 核对成员。预览 `pnpm seed cleanup run --run <run> --json` 后加 `--apply` 执行。清理策略会保留部分内容与审计记录。详见 [seed 命令](../../backend/api/dev/seed/README.md)。访问 token 仅供测试进程使用。
 
+## 场景边界
+
+发帖、评论、楼中楼回复使用用户浏览器的同源 Publisher 接口，再由其他会话从页面查找标题、正文和回复关系。当前发帖主按钮未绑定提交，评论编辑器是占位组件，故这几条不计作编辑器 UI 覆盖。投票的添加、撤销和访客回读使用真实页面控件。
+
 ## GitHub Actions
 
-[Full-stack scenarios](../../.github/workflows/e2e-scenarios.yml) 使用 job 专属 PostgreSQL、迁移和实际的 Phoenix、Auth、Community、Dash 进程。CI 的一次性数据库由 job 销毁。独立的 Mix 脚本检查 job 和数据库身份，直接复用 LiteHome 和主题权限 case，生成仅在运行器临时目录内传递的会话。开发环境的 seed HTTP 接口仍按原约束拒绝 CI。UI 断言与本地共用。
+[Full-stack scenarios](../../.github/workflows/e2e-scenarios.yml) 使用 job 专属 PostgreSQL、迁移和实际的 Phoenix、Auth、Community、Dash 进程。CI 的一次性数据库由 job 销毁。CI 和本地共用 pnpm seed 命令与 GraphQL 文档。CI 在服务启动后准备 home 内容，省略需要 Assets Hub 的壁纸上传；写操作同时检查 job 的显式开关、loopback 连接与实际数据库名称。UI 断言与本地共用。

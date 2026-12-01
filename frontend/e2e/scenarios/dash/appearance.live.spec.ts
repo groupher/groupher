@@ -47,7 +47,22 @@ test('a limited admin cannot persist the same theme change', async ({ users, sit
   )
   await limited.getByRole('button', { name: /^(Save|确定)$/ }).click()
   const payload = await (await result).json()
-  expect(JSON.stringify(payload.errors)).toMatch(/permission_denied|passport|forbidden|4616/i)
+  expect(
+    payload.errors.map((error: { extensions: { code: unknown } }) => Number(error.extensions.code)),
+  ).toContain(4353)
   await owner.reload()
   await expect(saved).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('an owner can discard the unsaved appearance preview', async ({ users, sites }) => {
+  const owner = await users.open('owner')
+  await owner.goto(`${sites.dash}/${users.community}/appearance/theme`)
+  const alternative = owner.getByRole('button', { name: 'Solarized', exact: true })
+  await expect(alternative).toHaveAttribute('aria-pressed', 'false')
+  await alternative.click()
+  await expect(alternative).toHaveAttribute('aria-pressed', 'true')
+  await owner.getByRole('button', { name: /^(Cancel|取消)$/ }).click()
+  await expect(alternative).toHaveAttribute('aria-pressed', 'false')
+  await owner.reload()
+  await expect(alternative).toHaveAttribute('aria-pressed', 'false')
 })

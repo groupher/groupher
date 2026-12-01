@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      GROUPHER_E2E_SEED: '1'
       MIX_ENV: dev
       DB_HOST: 127.0.0.1
       DB_NAME: groupher_e2e_${{ github.run_id }}
@@ -56,12 +57,11 @@ jobs:
             backend/api/deps
             backend/api/_build/dev
           key: e2e-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
-      - name: Migrate and prepare public content
+      - name: Migrate the isolated database
         working-directory: backend/api
         run: |
           mix deps.get
           mix ecto.migrate
-          mix run --no-start ../../frontend/e2e/ci/seed.exs home
       - name: Run browser scenarios
         run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

@@ -39,6 +39,29 @@ defmodule GroupherServer.LocalTestUsersGuardTest do
     assert {:error, _} = Guard.check_database(["groupher_server_dev", "10.0.0.1"])
   end
 
+  test "CI admits only the explicitly selected run database on loopback" do
+    vars =
+      Map.merge(@variables, %{
+        "CI" => "true",
+        "GITHUB_ACTIONS" => "true",
+        "GROUPHER_E2E_SEED" => "1",
+        "GITHUB_RUN_ID" => "123"
+      })
+
+    config = [hostname: "127.0.0.1", port: 5432, database: "groupher_e2e_123"]
+    assert {:ok, :pass} = Guard.check_environment(:dev, vars, config)
+    assert {:error, _} = Guard.check_environment(:dev, vars, @config)
+    assert {:error, _} = Guard.check_environment(:prod, vars, config)
+
+    for key <- ~w(GITHUB_ACTIONS GROUPHER_E2E_SEED GITHUB_RUN_ID LOCAL_TEST_USERS_SECRET) do
+      assert {:error, _} = Guard.check_environment(:dev, Map.delete(vars, key), config)
+    end
+
+    for opts <- [[hostname: "db.example"], [database: "groupher_e2e_124"], [port: 5433]] do
+      assert {:error, _} = Guard.check_environment(:dev, vars, Keyword.merge(config, opts))
+    end
+  end
+
   test "production compilation excludes all fixture implementation files" do
     original = Mix.env()
 
