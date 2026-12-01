@@ -5,6 +5,7 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
   GROUPHER_VIEWER_COOKIE,
 } from '@groupher/contracts/auth'
+import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -71,6 +72,9 @@ const proxyHeaders = (request: Request): Headers => {
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }
+
+  const expectedAccount = request.headers.get(GROUPHER_EXPECTED_ACCOUNT_HEADER)
+  if (expectedAccount !== null) headers.set(GROUPHER_EXPECTED_ACCOUNT_HEADER, expectedAccount)
 
   const selectedCookies = [
     authToken && `${GROUPHER_AUTH_TOKEN_COOKIE}=${authToken}`,

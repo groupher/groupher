@@ -111,7 +111,7 @@ test('reports Repo and FrontDesk reads hidden behind collection helpers', () => 
         '  end',
         '',
         '  defp load_public(row) do',
-        '    FrontDesk.article(row.path)',
+        '    FrontDesk.resolve_article(row.path)',
         '  end',
         'end',
         '',
@@ -130,7 +130,7 @@ test('reports Repo and FrontDesk reads hidden behind collection helpers', () => 
     assert.equal(repoFinding?.symbol, 'Repo.get_by')
     assert.equal(repoFinding?.via_function, 'build_items')
     assert.equal(frontDeskFinding?.kind, 'collection_helper_read')
-    assert.equal(frontDeskFinding?.symbol, 'FrontDesk.article')
+    assert.equal(frontDeskFinding?.symbol, 'FrontDesk.resolve_article')
     assert.equal(frontDeskFinding?.via_function, 'build_items')
   } finally {
     rmSync(root, { recursive: true, force: true })

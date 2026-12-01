@@ -13,8 +13,8 @@
 > - [Optimistic Operation](./optimistic-operation.md)：刷新前的 identity、queueKey、inverse、reconcile 与 confirmed handoff；
 > - [urql 迁移到 TanStack Query](../../architecture/urql-to-tanstack-query.md)：当前 tab 的 optimistic patch、rollback 与 server reconcile；
 > - [Query / Store 边界收口](../../architecture/query-store-boundary.md)：TanStack Query 是 confirmed server state 的唯一客户端 owner；
-> - [Interaction V1](../../feature/interaction/v1.md)：reaction 同步 projection、view durable event 与幂等语义；
-> - [Interaction V4](../../feature/interaction/v4.md)：Interaction facade、事务和 ReadState owner。
+> - [Interaction V1](../../feature/interaction/roadmap/reaction-storage.md)：reaction 同步 projection、view durable event 与幂等语义；
+> - [Interaction V4](../../feature/interaction/roadmap/reaction-facade.md)：Interaction facade、事务和 ReadState owner。
 
 > 公共 Article 的 `views`、`upvotesCount`、`commentsCount` 不再由本文的 Article entity 或
 > `articleInteractionRevision` 作为读取 owner；统一以

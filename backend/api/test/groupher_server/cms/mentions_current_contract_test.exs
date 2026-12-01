@@ -70,7 +70,7 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     assert Repo.exists?(from(edge in Edge, where: edge.target_type == :blog))
 
     focus = %{type: :post, article_inner_id: source.inner_id}
-    assert {:ok, page} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
     assert length(page.edges) == 1
 
     assert Enum.any?(page.nodes, fn node ->
@@ -104,7 +104,7 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     source_focus = %{type: :post, article_inner_id: source.inner_id}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, source_focus, nil, 20)
+             CMS.page_mention_graph(community.slug, source_focus, nil, 20)
 
     target_node = Enum.find(page.nodes, &(&1.type == :blog))
     assert target_node.status == :unavailable
@@ -112,7 +112,7 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     assert target_node.locator == %{type: :blog, article_id: target.id}
 
     assert {:ok, target_page} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                community.slug,
                target_node.locator,
                nil,
@@ -146,14 +146,14 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     Repo.delete_all(from(binding in ArticleBinding, where: binding.article_id == ^target.id))
 
     assert {:ok, without_binding} =
-             CMS.mentions_graph_page(community.slug, source_focus, nil, 20)
+             CMS.page_mention_graph(community.slug, source_focus, nil, 20)
 
     assert Enum.any?(without_binding.nodes, fn node ->
              node.type == :blog and node.url == "/#{community.slug}/blog/#{target.id}"
            end)
 
     assert {:ok, direct_without_binding} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                community.slug,
                target_node.locator,
                nil,
@@ -188,14 +188,14 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     target_focus = %{type: :blog, article_inner_id: target.inner_id}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, target_focus, nil, 20)
+             CMS.page_mention_graph(community.slug, target_focus, nil, 20)
 
     source_node = Enum.find(page.nodes, &(&1.type == :post))
     assert source_node.url == "/#{community.slug}/post/#{source.id}"
     assert source_node.locator == %{type: :post, article_id: source.id}
 
     assert {:ok, direct} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                community.slug,
                source_node.locator,
                nil,

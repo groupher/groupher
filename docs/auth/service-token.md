@@ -4,11 +4,11 @@
 
 本文记录当前 service token 的运行机制和调用边界，重点说明调用方如何从 Auth 获取 token、如何缓存和刷新，以及资源服务如何验证 token。
 
-协议层定义见 docs/auth/v2.md。当前 Phoenix 出站客户端是：
+协议层定义见 docs/auth/service-delegation.md。当前 Phoenix 出站客户端是：
 
     GroupherServer.ServiceAuth.Client
 
-命名变更记录见 docs/auth/service-rename.md。
+命名变更记录见 docs/auth/roadmap/service-rename.md。
 
 ## 一句话模型
 

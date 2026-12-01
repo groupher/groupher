@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   browserGraphQLRequest: vi.fn(),
   setSaveError: vi.fn(),
   setSaving: vi.fn(),
+  createCmdIntent: vi.fn(async () => null),
+  recoverAccountIntents: vi.fn(async () => []),
+  sendCmdIntent: vi.fn(),
+  isCmdIntentRetryable: vi.fn(() => true),
 }))
 
 vi.mock('~/lib/artimentPublisher', () => ({
@@ -25,6 +29,15 @@ vi.mock('~/lib/slug', () => ({ slugify: vi.fn(async () => 'guide') }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.browserGraphQLRequest }))
 vi.mock('~/stores/community/hooks', () => ({
   default: () => ({ slug: 'home' }),
+}))
+vi.mock('~/stores/account/hooks', () => ({
+  default: () => ({ accountScope: 'user:test' }),
+}))
+vi.mock('~/query/mutation/cmdIntent', () => ({
+  createCmdIntent: mocks.createCmdIntent,
+  recoverAccountIntents: mocks.recoverAccountIntents,
+  sendCmdIntent: mocks.sendCmdIntent,
+  isCmdIntentRetryable: mocks.isCmdIntentRetryable,
 }))
 vi.mock('~/ui/Toaster', () => ({ toast: vi.fn() }))
 vi.mock('../../helper', () => ({ reloadDocsPublishQueue: vi.fn() }))
@@ -71,6 +84,24 @@ describe('useDraftAutoSave', () => {
       slug: 'guide',
       revision: 4,
     })
+    mocks.createCmdIntent.mockImplementation(async (input: Record<string, unknown>) => ({
+      ...input,
+      schemaVersion: 1,
+      status: 'pending',
+      createdAt: Date.now(),
+      firstAttemptAt: null,
+      attemptId: null,
+      attemptedAt: null,
+      expiredAt: null,
+      reason: null,
+    }))
+    mocks.sendCmdIntent.mockImplementation(
+      async (_commandId: string, _accountScope: string, executor: () => Promise<unknown>) => ({
+        result: await executor(),
+      }),
+    )
+    mocks.recoverAccountIntents.mockResolvedValue([])
+    mocks.isCmdIntentRetryable.mockImplementation(() => true)
   })
 
   afterEach(() => vi.useRealTimers())
@@ -94,6 +125,118 @@ describe('useDraftAutoSave', () => {
         workingCopyId: 'copy-a',
         title: 'Guide',
       }),
+    )
+  })
+
+  it('does not contact the server when the local intent cannot be persisted', async () => {
+    mocks.createCmdIntent.mockResolvedValue(null)
+
+    const draftState = createDraftState()
+    const view = renderHook(() =>
+      useDraftAutoSave(draftState, {
+        patchSideTreeChild: mocks.patchSideTreeChild,
+      }),
+    )
+
+    await act(async () => view.result.current.save())
+
+    // A save without a local record cannot be reconciled after a lost
+    // response, so the editor keeps its dirty state and sends nothing.
+    expect(mocks.createCmdIntent).toHaveBeenCalledOnce()
+    expect(mocks.sendCmdIntent).not.toHaveBeenCalled()
+    expect(mocks.saveDocWorkingCopy).not.toHaveBeenCalled()
+  })
+
+  it('tracks the save through CmdIntent and reuses the commandId when the intent is persisted', async () => {
+    const intent = {
+      commandId: 'cmd-a',
+      accountScope: 'user:test',
+      operation: 'doc.save_working_copy',
+      targetKey: 'community:home:doc-a:copy-a',
+      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      input: { value: null, slug: 'guide', subtitle: '', title: 'Guide', revision: 3 },
+      schemaVersion: 1,
+      status: 'pending',
+      createdAt: 0,
+      firstAttemptAt: null,
+      attemptId: null,
+      attemptedAt: null,
+      expiredAt: null,
+      reason: null,
+    }
+    mocks.createCmdIntent.mockResolvedValue(intent)
+    mocks.sendCmdIntent.mockImplementation(async (_id, _scope, executor) => ({
+      result: await executor(),
+    }))
+
+    const draftState = createDraftState()
+    const view = renderHook(() =>
+      useDraftAutoSave(draftState, {
+        patchSideTreeChild: mocks.patchSideTreeChild,
+      }),
+    )
+
+    await act(async () => view.result.current.save())
+
+    const createdWith = mocks.createCmdIntent.mock.calls[0][0]
+    const commandId = createdWith.commandId
+    expect(createdWith.operation).toBe('doc.save_working_copy')
+    expect(createdWith.targetKey).toBe('community:home:doc-a:copy-a')
+    expect(mocks.sendCmdIntent).toHaveBeenCalledOnce()
+    expect(mocks.sendCmdIntent).toHaveBeenCalledWith(commandId, 'user:test', expect.any(Function))
+    expect(mocks.saveDocWorkingCopy).toHaveBeenCalledWith(expect.objectContaining({ commandId }))
+  })
+
+  it('recovers an unknown save intent and reuses its commandId on the next save', async () => {
+    const recovered = {
+      commandId: 'recovered-cmd',
+      accountScope: 'user:test',
+      operation: 'doc.save_working_copy',
+      targetKey: 'community:home:doc-a:copy-a',
+      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      input: {
+        value: [{ type: 'p', children: [{ text: 'Draft' }] }],
+        slug: 'guide',
+        subtitle: '',
+        title: 'Guide',
+        revision: 3,
+      },
+      schemaVersion: 1,
+      status: 'unknown',
+      createdAt: 0,
+      firstAttemptAt: 1,
+      attemptId: null,
+      attemptedAt: null,
+      expiredAt: null,
+      reason: 'transport_unknown',
+    }
+    mocks.recoverAccountIntents.mockResolvedValue([recovered])
+    mocks.sendCmdIntent.mockImplementation(async (_id, _scope, executor) => ({
+      result: await executor(),
+    }))
+
+    const draftState = createDraftState()
+    const view = renderHook(() =>
+      useDraftAutoSave(draftState, {
+        patchSideTreeChild: mocks.patchSideTreeChild,
+      }),
+    )
+
+    // Flush the recovery effect so pendingSaveRef is re-seeded.
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    await act(async () => view.result.current.save())
+
+    expect(mocks.recoverAccountIntents).toHaveBeenCalledOnce()
+    expect(mocks.sendCmdIntent).toHaveBeenCalledWith(
+      'recovered-cmd',
+      'user:test',
+      expect.any(Function),
+    )
+    expect(mocks.saveDocWorkingCopy).toHaveBeenCalledWith(
+      expect.objectContaining({ commandId: 'recovered-cmd', revision: 3 }),
     )
   })
 

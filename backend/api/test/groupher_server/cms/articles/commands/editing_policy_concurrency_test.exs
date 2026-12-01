@@ -22,11 +22,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.EditingPolicyConcurrency do
             Sandbox.unboxed_run(Repo, fn ->
               Repo.transaction(fn ->
                 {:ok, _} =
-                  CMS.Dashboard.update(
+                  CMS.Dashboard.update_for_operations(
                     community,
                     :enable,
                     %{post_published_editing: false},
-                    :operations,
                     Ecto.UUID.generate()
                   )
 
@@ -97,11 +96,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.EditingPolicyConcurrency do
 
       try do
         {:ok, _} =
-          CMS.Dashboard.update(
+          CMS.Dashboard.update_for_operations(
             destination,
             :enable,
             %{post_published_editing: false},
-            :operations,
             Ecto.UUID.generate()
           )
 

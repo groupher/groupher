@@ -27,17 +27,15 @@ defmodule GroupherServerWeb.Middleware.Authorize do
   def call(%{context: %{auth_failure: code}} = resolution, _info) do
     error =
       if code == GroupherServer.Auth.contract_token_expired() do
-        Accounts.profiles_error_cat_session_expired("Authorize: browser token is expired")
+        Accounts.session_expired_error("Authorize: browser token is expired")
       else
-        Accounts.profiles_error_cat_invalid_browser_access_claims(
-          "Authorize: browser token is invalid"
-        )
+        Accounts.invalid_browser_access_claims_error("Authorize: browser token is invalid")
       end
 
     ErrorResponse.put_error(resolution, error)
   end
 
   def call(resolution, _) do
-    ErrorResponse.put_error(resolution, Accounts.profiles_error_cat_account_login())
+    ErrorResponse.put_error(resolution, Accounts.account_login_error())
   end
 end

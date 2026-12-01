@@ -1,0 +1,83 @@
+mutation CreateComment(
+  $article: ArticlePathInput!
+  $bodyBag: ArtimentBodyBagInput!
+  $commandId: ID!
+) {
+  createComment(article: $article, bodyBag: $bodyBag, commandId: $commandId) {
+    commandId
+    comment {
+      innerId
+      rootInnerId
+      body {
+        html
+        json
+      }
+      bodyVersion
+      author {
+        login
+        nickname
+        avatar
+        bio
+        shortbio
+      }
+      meta {
+        isArticleAuthorUpvoted
+        isReplyToOthers
+      }
+      emotions {
+        type
+        count
+        viewerHasReacted
+        latestUsers {
+          login
+          nickname
+          avatar
+        }
+      }
+      isPinned
+      isSolution
+      floor
+      upvotesCount
+      commentInteractionRevision
+      isArticleAuthor
+      viewerHasUpvoted
+      repliesCount
+      repliesRevision
+      hasReplyEntries
+      isFolded
+      lastReplyAt
+      replyParticipants {
+        ref
+        login
+        nickname
+        avatar
+      }
+      insertedAt
+      updatedAt
+    }
+    articleStats {
+      community
+      thread
+      innerId
+      views
+      viewsRevision
+      upvotesCount
+      commentsCount
+      collectsCount
+      commentsParticipants {
+        ref
+        login
+        nickname
+        avatar
+      }
+      commentsParticipantsCount
+      interactionRevision
+      commentsRevision
+      emotionCounts {
+        type
+        count
+      }
+      snapshotAt
+    }
+  }
+}

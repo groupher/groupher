@@ -20,7 +20,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    case CMS.docs_approve_queue(community, revision, actor, command_id) do
+    case CMS.approve_docs_queue(community, revision, actor, command_id) do
       {:error, {:queue_version_conflict, _, _}} -> {:error, CMS.docs_state_conflict()}
       {:error, :docs_approval_not_allowed} -> {:error, CMS.docs_approval_not_allowed()}
       {:error, :docs_self_approval_forbidden} -> {:error, CMS.docs_self_approval_forbidden()}
@@ -30,7 +30,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads a Doc editor source without creating a default copy."
   def docs_editor(_root, %{community: community, article_id: id}, %{context: %{cur_user: actor}}) do
-    CMS.docs_editor_read(community, id, actor)
+    CMS.get_doc_editor(community, id, actor)
   end
 
   @doc "Explicitly initializes a default copy from the selected public Snapshot."
@@ -45,7 +45,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    case CMS.docs_begin_edit(community, id, snapshot, actor, command_id) do
+    case CMS.begin_doc_edit(community, id, snapshot, actor, command_id) do
       {:error, :public_conflict} -> {:error, CMS.docs_state_conflict()}
       result -> result
     end
@@ -55,7 +55,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   def docs_post_publish_conflict(_root, %{community: community, article_id: article_id}, %{
         context: %{cur_user: actor}
       }) do
-    CMS.docs_post_publish_conflict(community, article_id, actor)
+    CMS.get_doc_post_publish_conflict(community, article_id, actor)
   end
 
   @doc "Applies one choice per field; unresolved fields are returned as data, stale revisions as errors."
@@ -78,7 +78,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
     if map_size(selected) != length(choices) do
       {:error, CMS.docs_invalid_merge_choice()}
     else
-      case CMS.docs_resolve_post_publish(
+      case CMS.resolve_doc_post_publish_conflict(
              community,
              article_id,
              working_copy_id,
@@ -122,7 +122,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         :cur_user
       ])
 
-    case CMS.docs_queue_save(
+    case CMS.save_docs_queue_copy(
            community,
            queue_revision,
            article_id,
@@ -162,7 +162,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
     if map_size(selected) != length(choices) do
       {:error, CMS.docs_invalid_merge_choice()}
     else
-      case CMS.docs_queue_merge(
+      case CMS.merge_docs_queue_copy(
              community,
              queue_revision,
              article_id,
@@ -195,12 +195,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads the public document tree, resolving a community reference without counting a view."
   def doc_public_tree(_root, %{community: %Community{} = community}, _info) do
-    CMS.doc_tree_read_public(community)
+    CMS.get_public_doc_tree(community)
   end
 
   def doc_public_tree(_root, %{community: community}, _info) do
-    with {:ok, community} <- CMS.communities_fetch(community, inc_views: false) do
-      CMS.doc_tree_read_public(community)
+    with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
+      CMS.get_public_doc_tree(community)
     end
   end
 
@@ -209,7 +209,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: %Community{} = community} = args,
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_read(community, doc_cover_view(args), user)
+    CMS.get_doc_cover(community, doc_cover_view(args), user)
   end
 
   def doc_cover(
@@ -217,25 +217,25 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community} = args,
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, community} <- CMS.communities_fetch(community, inc_views: false) do
-      CMS.doc_cover_read(community, doc_cover_view(args), user)
+    with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
+      CMS.get_doc_cover(community, doc_cover_view(args), user)
     end
   end
 
   @doc "Reads the community's document publication queue on behalf of the signed-in actor."
   def docs_publish_queue(_root, %{community: community}, %{context: %{cur_user: actor}}) do
-    CMS.docs_publish_queue(community, actor)
+    CMS.get_docs_publish_queue(community, actor)
   end
 
   @doc "Reads the editable document tree for the community and signed-in actor."
   def docs_queue_member(_root, %{community: community, article_id: article_id}, %{
         context: %{cur_user: actor}
       }) do
-    CMS.docs_queue_member_read(community, article_id, actor)
+    CMS.get_docs_queue_member(community, article_id, actor)
   end
 
   def docs_workspace_tree(_root, %{community: community}, %{context: %{cur_user: actor}}) do
-    CMS.docs_workspace_read(community, actor)
+    CMS.get_docs_workspace_tree(community, actor)
   end
 
   @doc "Previews removal of the selected articles from a specific queue revision."
@@ -244,7 +244,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, queue_revision: revision, article_ids: ids},
         %{context: %{cur_user: actor}}
       ) do
-    CMS.docs_dequeue_preview(community, revision, ids, actor)
+    CMS.preview_docs_dequeue(community, revision, ids, actor)
   end
 
   @doc "Previews deletion of a workspace node against the supplied tree and queue revisions."
@@ -258,7 +258,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         %{context: %{cur_user: actor}}
       ) do
-    CMS.docs_delete_preview(
+    CMS.preview_docs_workspace_deletion(
       community,
       tree_revision,
       queue_revision,
@@ -280,7 +280,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    CMS.docs_trash_purge(
+    CMS.purge_docs_workspace_trash(
       community,
       queue_revision,
       action_id,
@@ -305,7 +305,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         _info
       ) do
     with {:ok, target_parent, target_index} <- restore_target_fields(args) do
-      CMS.docs_workspace_restore(
+      CMS.restore_docs_workspace_node(
         community,
         tree_revision,
         queue_revision,
@@ -356,7 +356,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         value -> %{"format_version" => value.format_version, "hash" => value.hash}
       end
 
-    CMS.docs_workspace_delete(
+    CMS.delete_docs_workspace_node(
       community,
       tree_revision,
       queue_revision,
@@ -412,7 +412,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         value -> %{"format_version" => value.format_version, "hash" => value.hash}
       end
 
-    CMS.docs_dequeue(
+    CMS.dequeue_docs(
       community,
       revision,
       ids,
@@ -435,7 +435,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         } = args,
         _info
       ) do
-    CMS.docs_workspace_move(
+    CMS.move_docs_workspace_node(
       community,
       revision,
       node_id,
@@ -459,7 +459,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    CMS.docs_workspace_update(
+    CMS.update_docs_workspace_node(
       community,
       revision,
       node_id,
@@ -481,7 +481,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    CMS.docs_workspace_duplicate(community, revision, node_id, actor, command_id)
+    CMS.duplicate_docs_workspace_node(community, revision, node_id, actor, command_id)
   end
 
   @doc "Creates a workspace node with the requested parent at the supplied tree revision."
@@ -498,7 +498,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
       ) do
     attrs = Map.put(input, :parent_node_id, Map.get(args, :parent_node_id))
 
-    CMS.docs_workspace_create(
+    CMS.create_docs_workspace_node(
       community,
       revision,
       attrs,
@@ -519,7 +519,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    CMS.docs_enqueue(community, revision, entries, actor, command_id)
+    CMS.enqueue_docs(community, revision, entries, actor, command_id)
   end
 
   @doc "Releases the specified queue revision, distinguishing missing approval from a stale queue."
@@ -533,7 +533,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         },
         _info
       ) do
-    case CMS.docs_release_queue(community, revision, actor, command_id) do
+    case CMS.release_docs_queue(community, revision, actor, command_id) do
       {:error, :docs_approval_required} -> {:error, CMS.docs_approval_required()}
       {:error, {:queue_version_conflict, _, _}} -> {:error, CMS.docs_state_conflict()}
       result -> result
@@ -546,7 +546,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, group_node_id: group_node_id, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_add_card(community, group_node_id, user, command_id)
+    CMS.add_doc_cover_card(community, group_node_id, user, command_id)
   end
 
   @doc "Removes the specified group's card from the document cover."
@@ -555,7 +555,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, group_node_id: group_node_id, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_remove_card(community, group_node_id, user, command_id)
+    CMS.remove_doc_cover_card(community, group_node_id, user, command_id)
   end
 
   @doc "Sets the order of document cover cards from the supplied ID list."
@@ -564,7 +564,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, ids: ids, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_reorder_cards(community, ids, user, command_id)
+    CMS.reorder_doc_cover_cards(community, ids, user, command_id)
   end
 
   @doc "Updates the appearance of one document cover card by ID."
@@ -573,7 +573,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, id: id, appearance: appearance, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_update_card_appearance(community, id, appearance, user, command_id)
+    CMS.update_doc_cover_card_appearance(community, id, appearance, user, command_id)
   end
 
   @doc "Pins a document node to the community's document cover."
@@ -582,7 +582,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, node_id: node_id, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_pin_doc(community, node_id, user, command_id)
+    CMS.pin_doc_to_cover(community, node_id, user, command_id)
   end
 
   @doc "Removes a document node from the cover's pinned list."
@@ -591,7 +591,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, node_id: node_id, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_unpin_doc(community, node_id, user, command_id)
+    CMS.unpin_doc_from_cover(community, node_id, user, command_id)
   end
 
   @doc "Sets the order of pinned cover documents from the supplied node IDs."
@@ -600,7 +600,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, node_ids: node_ids, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_reorder_pinned_docs(community, node_ids, user, command_id)
+    CMS.reorder_pinned_cover_docs(community, node_ids, user, command_id)
   end
 
   @doc "Changes the cover appearance of one pinned document node."
@@ -609,7 +609,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: community, node_id: node_id, appearance: appearance, command_id: command_id},
         %{context: %{cur_user: user}}
       ) do
-    CMS.doc_cover_update_pinned_doc_appearance(community, node_id, appearance, user, command_id)
+    CMS.update_pinned_doc_appearance(community, node_id, appearance, user, command_id)
   end
 
   defp doc_cover_view(args) do
@@ -618,7 +618,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads only configuration visible to a policy administrator."
   def docs_queue_policy(_, %{community: site}, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.docs_queue_policy(site, actor))
+    publication_read_result(CMS.get_docs_queue_policy(site, actor))
   end
 
   @doc "Restores one historical Snapshot under independent edit admission."
@@ -634,7 +634,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         _
       ) do
     publication_result(
-      CMS.docs_restore_snapshot(
+      CMS.restore_doc_snapshot(
         site,
         article,
         snapshot,
@@ -648,36 +648,36 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Adapts authorized publication read requests without exposing internal errors."
   def docs_queue_preview(_, %{community: site} = args, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.docs_queue_preview(site, actor, Map.to_list(args)))
+    publication_read_result(CMS.preview_docs_queue(site, actor, Map.to_list(args)))
   end
 
   @doc "Reads an explicit approval comparison baseline."
   def docs_approval_diff(_, %{community: site} = args, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.docs_approval_diff(site, actor, Map.to_list(args)))
+    publication_read_result(CMS.get_docs_approval_diff(site, actor, Map.to_list(args)))
   end
 
   @doc "Reads authorized Release summaries."
   def docs_release_history(_, %{community: site} = args, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.docs_release_history(site, actor, Map.to_list(args)))
+    publication_read_result(CMS.list_docs_release_history(site, actor, Map.to_list(args)))
   end
 
   @doc "Reads one authorized historical site projection."
   def docs_release_detail(_, %{community: site, release_id: id} = args, %{
         context: %{cur_user: actor}
       }) do
-    publication_read_result(CMS.docs_release_detail(site, actor, id, args[:article_id]))
+    publication_read_result(CMS.get_docs_release_detail(site, actor, id, args[:article_id]))
   end
 
   @doc "Reads authorized Snapshot summaries and content."
   def docs_snapshot_history(_, %{community: site, article_id: id} = args, %{
         context: %{cur_user: actor}
       }) do
-    publication_read_result(CMS.docs_snapshot_history(site, actor, id, Map.to_list(args)))
+    publication_read_result(CMS.list_doc_snapshot_history(site, actor, id, Map.to_list(args)))
   end
 
   @doc "Reads status notices for the authenticated actor."
   def docs_publication_notices(_, %{community: site}, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.docs_publication_notices(site, actor))
+    publication_read_result(CMS.list_doc_publication_notices(site, actor))
   end
 
   @doc "Updates only approval configuration under its current policy revision."
@@ -694,7 +694,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         _
       ) do
     publication_result(
-      CMS.docs_configure_queue(site, revision, required, self_approval, actor, command)
+      CMS.configure_docs_queue(site, revision, required, self_approval, actor, command)
     )
   end
 

@@ -1,0 +1,3 @@
+mutation PrepareSeedComment($run: String!, $input: String!) {
+  prepareSeedComment(run: $run, input: $input)
+}

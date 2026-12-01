@@ -4,7 +4,7 @@
 > context、`Articles.Bindings` API、旧 `Articles.Communities` 拆分删除、物理表 rename migration
 > 和 tracked-files 命名门禁均已落地。
 >
-> 本文承接 [ArticleCommunity `inner_id` Fix](../feature/article/article-community-inner-id-fix.md)，只记录
+> 本文承接 [ArticleCommunity `inner_id` Fix](../feature/article/roadmap/article-community-inner-id-fix.md)，只记录
 > Binding 相关的运行时命名、模块边界和数据库对象重命名。`inner_id` 从 Article 迁移到关系记录的
 > R1–R5 合同仍以原文档为准。
 

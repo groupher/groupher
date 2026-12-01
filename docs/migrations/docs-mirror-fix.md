@@ -139,7 +139,7 @@ AND EXISTS 本行 Community 的 DocsTreeNode（stage = public、type = page、do
 
 请求显式传入 Community，经 FrontDesk / Gate 核对本站公开入口；共享评论 / reaction / stats 不按站点复制。Mention 关系继续归内容；通知跳转在投递 / 点击时选择当前可访问站点，不把已删除的 Y 入口当永久地址。单站删除不清全局关系或互动。
 
-共享评论的可见与审核规则沿用 [Article Lifecycle / Comment 合同](../feature/article/article-lifecycle-comment-decoupling.md#1-完成后的规则)：X / Y 在父 Article 与 Comment 均允许公开读取时看到同一套评论 / 回复 / reaction / 计数；任一站点举报指向同一个 Comment。单次举报不直接隐藏，既有阈值限制另按合同执行；平台审核隐藏 / 恢复在所有可读入口生效，创建地管理员不因此获得全局处置权。共享 is_folded 等内容状态不表示本站私有副本，不新增“X 隐藏、Y 仍显示”的 Comment 状态。社区只决定入口准入，举报发生地不改变目标归属或全局审核权限。
+共享评论的可见与审核规则沿用 [Article Lifecycle / Comment 合同](../feature/article/roadmap/article-lifecycle-comment-decoupling.md#1-完成后的规则)：X / Y 在父 Article 与 Comment 均允许公开读取时看到同一套评论 / 回复 / reaction / 计数；任一站点举报指向同一个 Comment。单次举报不直接隐藏，既有阈值限制另按合同执行；平台审核隐藏 / 恢复在所有可读入口生效，创建地管理员不因此获得全局处置权。共享 is_folded 等内容状态不表示本站私有副本，不新增“X 隐藏、Y 仍显示”的 Comment 状态。社区只决定入口准入，举报发生地不改变目标归属或全局审核权限。
 
 D2 必须让 Doc 接上与普通共享 Comment 一致的 Review 平台范围检查及 Scope，不能只删除 Mention 唯一归属判断；当前 Review.Decisions 的共享 Comment 分支还需纳入 Doc。新增站点局部隐藏功能不在本批范围。
 

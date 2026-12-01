@@ -394,7 +394,7 @@ owner 判定与更新必须用同一事务的行锁或原子条件更新保护�
 物理对象的唯一性；登记与删除竞争也不能产生第二个可用 owner。对象身份预留不随 Outbox
 done 或物理删除完成释放，本方案不支持覆写旧 key。相同内容的新上传使用新 key。
 
-该事件的领域边界固定为“归档可恢复，删除不可恢复”。沿用 [Assets V5](../assets-hub/v5.md)
+该事件的领域边界固定为“归档可恢复，删除不可恢复”。沿用 [Assets V5](../assets-hub/roadmap/revision-usage.md)
 的 Archive/Delete 职责划分，并在本文进一步明确 deleted 不可恢复；V5 本身未明写这条
 终态约束。restore 仅允许 archived 且 deleted_at 为空的资产，必须在
 Persist 锁行后复查。deleted 是该资产行的终态，不论其删除意图处于 pending、执行中、

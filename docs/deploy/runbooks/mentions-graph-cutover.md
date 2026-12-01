@@ -2,7 +2,7 @@
 
 > 本文仅保留设计和历史结论。原始源码快照、测试日志与测量输出已从仓库移除；历史数字不作为当前发布验收证据。
 
-> **当前边界（2026-11-07）：下文第 0–6 节只记录 2026-11-06 的 B4 切换及随后被放弃的同步 set 发布方案，不能用于本轮简化版上线。** 当前工作区合同见[当前关系合同](../../feature/article/mentions-graph-sync-contract.md)与[简化清单](../../feature/article/mentions-graph-simplification-plan.md)。本轮代码尚未部署。
+> **当前边界（2026-11-07）：下文第 0–6 节只记录 2026-11-06 的 B4 切换及随后被放弃的同步 set 发布方案，不能用于本轮简化版上线。** 当前工作区合同见[当前关系合同](../../feature/article/mentions-graph-sync-contract.md)与[简化清单](../../feature/article/roadmap/mentions-graph-simplification-plan.md)。本轮代码尚未部署。
 
 ## 本轮简化版发布前提（尚未执行）
 
@@ -15,9 +15,9 @@
 
 > 状态：2026-11-06，用户已批准全新空库切换，旧 Article/Comment 不迁入。新库共享评论 bootstrap、全量迁移、MentionsGraph 空来源初始化均通过；Fly API 机器和 Community Worker 已切换并开放。数据驱动的内容页、tab 与正常写入验收仍待新内容建立。
 
-2026-11-06 决定先记录 B2 首次读取成功率的未达标证据，推进 B4 流程验证；B2 独立性能复核仍为 `PARTIAL`，详见 [B2 性能记录](../../feature/article/mentions-graph-b2-performance-acceptance.md)。当前 API 服务镜像为 `registry.fly.io/groupher-api:deployment-01M6Q64D5HMFN8VW1ZDTNS40ZG@sha256:74520f7e1ef8c5adf7ee2b08e48c821781c24103f3094bc59db10e6d7bfe470c`。先前的临时机器验证对应上一镜像；本镜像额外修复 release 节点命名，并在实际服务机器上通过健康检查。
+2026-11-06 决定先记录 B2 首次读取成功率的未达标证据，推进 B4 流程验证；B2 独立性能复核仍为 `PARTIAL`，详见 [B2 性能记录](../../feature/article/roadmap/mentions-graph-b2-performance-acceptance.md)。当前 API 服务镜像为 `registry.fly.io/groupher-api:deployment-01M6Q64D5HMFN8VW1ZDTNS40ZG@sha256:74520f7e1ef8c5adf7ee2b08e48c821781c24103f3094bc59db10e6d7bfe470c`。先前的临时机器验证对应上一镜像；本镜像额外修复 release 节点命名，并在实际服务机器上通过健康检查。
 
-本手册用于按 [MentionsGraph 重构合同](../../feature/article/mentions-graph-refactor.md) 执行一次性切换。2026-11-06 用户批准舍弃旧库的 Article、Doc、Comment、Ticket、账户及其它业务数据，采用独立 Neon 分支中的全新空数据库 `groupher_mentions_graph_20261106`。新库从空表迁移，MentionsGraph 初始化的来源分母为 0；旧数据库 `groupher_prod_seed_20261104` 保留在原分支作为回退点。新旧应用不得在同一数据库上并行写入。
+本手册用于按 [MentionsGraph 重构合同](../../feature/article/roadmap/mentions-graph-refactor.md) 执行一次性切换。2026-11-06 用户批准舍弃旧库的 Article、Doc、Comment、Ticket、账户及其它业务数据，采用独立 Neon 分支中的全新空数据库 `groupher_mentions_graph_20261106`。新库从空表迁移，MentionsGraph 初始化的来源分母为 0；旧数据库 `groupher_prod_seed_20261104` 保留在原分支作为回退点。新旧应用不得在同一数据库上并行写入。
 
 Auth client 登记和真实签发已单独完成，见 [纯鉴权验证记录](mentions-graph-maintenance-auth.md)。新库初始化四步均使用现场签发的短期 `cms:mentions:initialize` token。
 

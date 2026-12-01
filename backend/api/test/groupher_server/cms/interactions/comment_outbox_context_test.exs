@@ -31,7 +31,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
       )
 
     {:ok, comment} =
-      FrontDesk.comment(%{
+      FrontDesk.resolve_comment(%{
         article: %{community: mirror.slug, thread: :post, inner_id: 9001},
         inner_id: original.inner_id
       })

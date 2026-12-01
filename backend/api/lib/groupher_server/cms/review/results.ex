@@ -235,7 +235,7 @@ defmodule GroupherServer.CMS.Review.Results do
   defp maybe_resolve_unfounded_item(:absent, _request, _resolution), do: {:ok, :pass}
 
   defp maybe_resolve_unfounded_item(item, request, resolution) do
-    if item.sus_notes == [] and AlertWall.active_report_count(item.id) == 0 do
+    if item.sus_notes == [] and AlertWall.count_active_item_reports(item.id) == 0 do
       case AlertWall.resolve_from_cms_in_transaction(item.id, resolution, request.id) do
         {:ok, _resolved} -> {:ok, :pass}
         {:error, _reason} = error -> error

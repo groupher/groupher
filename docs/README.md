@@ -2,18 +2,18 @@
 
 > 状态：current
 
-本目录按长期主题和系统边界组织。文档状态不会改变文件位置；进行中和待办事项统一记录在
-[`roadmap.md`](./roadmap.md)，连续版本的当前状态由各主题目录的 `README.md` 说明。
+从应用或功能的 README 查当前用法，从模块的 roadmap/ 查演进依据。[全局路线图](roadmap.md) 汇总跨模块待办。未确定归属的[问题](issues/README.md)和[想法](ideas/README.md)可独立记录。
 
 ## 应用
 
-能够独立运行或部署的应用直接位于 `docs/` 一级目录：
+应用专题从下列 README 进入。宿主运行命令和未单设专题的服务见[仓库子应用清单](../README.md#子应用)。
 
 - [`auth/`](./auth)、[`dash/`](./dash)、[`community/`](./community)、[`apply/`](./apply)
 - [`assets-hub/`](./assets-hub)、[`import/`](./import)、
   [`converter/`](./converter)
 - [`gateway/`](./gateway)、[`press/`](./press)、[`umami/`](./umami)、[`widget/`](./widget)
-- [`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
+- [Landing 宿主](../frontend/landing/README.md)、[Inspire Me](../frontend/inspire-me/README.md)、[审核 AI Worker](../backend/review-ai-worker/README.md)
+- 规划中的 [`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
 
 应用划分原则及运行时边界见 [`architecture/apps.md`](./architecture/apps.md)。
 
@@ -24,6 +24,7 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ## 工程与交付
 
+- [项目规则](rules/README.md)与[验证矩阵](infra/tooling/validation.md)给出命名、边界和各类改动对应的检查。
 - [`architecture/`](./architecture)：跨领域的工程规则和架构决策。
 - [`infra/`](./infra)：本地开发、服务寻址、公共协议、诊断和工程工具。
 - [`deploy/`](./deploy)：部署拓扑、发布、切流、回滚和生产验收。
@@ -33,23 +34,18 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ## 文档角色与命名
 
-每个业务能力只能有一个无需拼接历史版本即可阅读的当前入口，通常是目录 `README.md` 或语义明确的
-`*-contract.md`、`*-counting.md`、`*-boundary.md`：
+### 模块文档
 
-```text
-README / current semantic document
-  -> current runtime contract
-  -> optional in-progress proposal
-  -> migration and historical records
-```
+模块 README 是当前用法的入口。写清作用、职责归属和架构，用真实调用展示主要链条，链接可复用的实现、消费者与代表性测试。随行为变更同步更新。较长且可独立查阅的合同使用语义文件名，如 [Gate Context](feature/gate/context.md)。小模块可由一篇 README 完整说明。
 
-- 当前合同使用稳定语义命名，不使用 `v1/v2/v3`、`target`、`fix` 或 `refactor` 作为唯一含义；
-- 版本文件可以保留产品阶段或实施历史，但目录 README 必须明确哪个合同当前有效；
-- `migrations/` 只记录从 A 到 B 的有限迁移、删改清单和验收证据；迁移完成后，长期合同回到所属
-  Application、Feature 或 Architecture；
-- `architecture/` 回答跨能力的长期边界，不把一次性 audit、cutover 和完成清单当作新的当前合同；
-- historical 文档不得覆盖 current 文档；仍有效的结论应先合并到 current 文档，再把旧文降级；
-- 文件名统一使用 kebab-case，目录入口统一使用 `README.md`。
+| 材料       | 归属与维护方式                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 模块演进   | 模块的 `roadmap/` 保存设计、实施顺序和版本历史。已落地结论回收到 README 或专题合同。区分设计、工作区实现、合入和生产验收。     |
+| 问题记录   | `docs/issues/` 按现象命名。需要跨轮排查或交接时记录复现、已排除原因、根因及回归证据。简单修复可直接使用现有 issue、测试与 PR。 |
+| 早期想法   | `docs/ideas/` 按期望结果命名，记录受益人、问题与未决点。讨论中可暂缺模块归属；决定实施后链接到模块设计。                       |
+| 跨模块演进 | 共同决策保留一份，由各模块链接。涉及分批实施、切换或恢复时使用 `migrations/`；根 `roadmap.md` 只汇总剩余事项。                 |
+
+按实际材料创建目录。issue 或 idea 与承接它的设计、修复或验收记录互链，链接文字说明关系，原始记录保留稳定地址。当前 README 链接理解和修改本模块所需的材料。设计和历史文档标明状态与当前入口；协议本身的版本号保留原义。[Gate 样板](feature/gate/README.md)
 
 ## 状态约定
 

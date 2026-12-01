@@ -10,8 +10,8 @@
 相关文档：
 
 - [Backend Context Module Structure](../rules/be-context-module-structure.md)：通用的模块结构、owner、事务和副作用规则；
-- [CMS Facade 与实现目录收口](./cms-facade-directory.md)：现有 facade、commands 和目录迁移；
-- [CMS Query V2](./cms-query-v2.md)：Query、Projection、Store/Facts 与 FrontDesk 读取边界；
+- [CMS Facade 与实现目录收口](roadmap/cms-facade-directory.md)：现有 facade、commands 和目录迁移；
+- [CMS Query V2](cms-query.md)：Query、Projection、Store/Facts 与 FrontDesk 读取边界；
 - [CMS Command](./cms-command.md)：用户写入、Receipt、Confirmation 和结果恢复；
 - [CMS Outbox](./cms-outbox.md)：intent、event identity 和消费边界；
 - [CMS Context Module Refactor](../migrations/cms-context-module-refactor.md)：当前 context 的迁移顺序和完成状态。

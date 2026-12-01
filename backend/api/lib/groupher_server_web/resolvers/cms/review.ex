@@ -18,7 +18,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
     with {:ok, normalized, attrs, permission, params} <- resolve_scope(scope),
          {:ok, :pass} <- authorize(actor, permission, params),
          {:ok, requests} <-
-           CMS.pending_artiment_reviews(
+           CMS.list_pending_artiment_reviews(
              attrs,
              Map.get(args, :limit, 50),
              Map.get(args, :offset, 0)
@@ -28,7 +28,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   def pending_artiment_reviews(_parent, _args, _resolution) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   @doc "Returns the current review for an authorized target and scope, or nil if none exists."
@@ -36,24 +36,24 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
     with {:ok, attrs} <- resolve_target(target, actor),
          {:ok, scope, permission, params} <- target_scope(attrs),
          {:ok, :pass} <- authorize(actor, permission, params),
-         {:ok, request} <- CMS.current_review_for_scope(attrs) do
+         {:ok, request} <- CMS.get_current_review_for_scope(attrs) do
       {:ok, if(request, do: present(request, scope), else: nil)}
     end
   end
 
   def artiment_review(_parent, _args, _resolution) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   @doc "Reads the author-facing review notice for the resolved target and actor."
   def artiment_review_notice(_parent, %{target: target}, %{context: %{cur_user: actor}}) do
     with {:ok, attrs} <- resolve_target(target, actor) do
-      CMS.review_notice_for_author(attrs, actor)
+      CMS.get_review_notice_for_author(attrs, actor)
     end
   end
 
   def artiment_review_notice(_parent, _args, _resolution) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   @doc "Pages the target's review history after checking the actor's scope-specific read permission."
@@ -64,7 +64,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
          {:ok, scope, permission, params} <- target_scope(attrs),
          {:ok, :pass} <- authorize(actor, permission, params),
          {:ok, requests} <-
-           CMS.review_history_for_scope(
+           CMS.list_review_history_for_scope(
              attrs,
              Map.get(args, :limit, 50),
              Map.get(args, :offset, 0)
@@ -74,7 +74,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   def artiment_review_history(_parent, _args, _resolution) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   @doc "Derives the decision from the GraphQL field and returns the command ID, target, and action."
@@ -97,7 +97,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   def decide_content(_parent, _args, _resolution) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   @doc "Requests a scoped recheck for an article target and returns the command and target identifiers."
@@ -132,7 +132,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp recheck_target(_parent, _args, _resolution, _expected_type) do
-    {:error, CMS.passport_error_cat_permission_denied()}
+    {:error, CMS.permission_denied_error()}
   end
 
   defp recheck_target(%{type: :article, article_id: id}) when is_binary(id) do
@@ -148,7 +148,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   defp recheck_scope(%{type: :platform}, _attrs), do: {:ok, "platform"}
 
   defp recheck_scope(%{type: :community, community: slug}, attrs) when is_binary(slug) do
-    with {:ok, %{id: id}} <- FrontDesk.community(slug, mode: :internal),
+    with {:ok, %{id: id}} <- FrontDesk.resolve_community(slug, mode: :internal),
          true <- is_nil(Map.get(attrs, :community_id)) or Map.get(attrs, :community_id) == id do
       {:ok, "community:#{id}"}
     else
@@ -164,25 +164,25 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp resolve_scope(%{type: :community, community: slug}) when is_binary(slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(slug, mode: :internal) do
+    with {:ok, %Community{} = community} <- FrontDesk.resolve_community(slug, mode: :internal) do
       {:ok, %{type: :community, community: community},
        %{type: :article, article_id: nil, community_id: community.id}, "review.read",
        %{community: slug}}
     end
   end
 
-  defp resolve_scope(_scope), do: {:error, CMS.passport_error_cat_permission_denied()}
+  defp resolve_scope(_scope), do: {:error, CMS.permission_denied_error()}
 
   defp resolve_target(%{type: :article, article: path}, actor) when is_map(path) do
-    with {:ok, projection} <- FrontDesk.article(path, actor),
+    with {:ok, projection} <- FrontDesk.resolve_article(path, actor),
          id when is_binary(id) <- Map.get(projection, :id),
-         {:ok, community} <- FrontDesk.community(path.community, actor, []) do
+         {:ok, community} <- FrontDesk.resolve_community(path.community, actor, []) do
       {:ok, %{type: :article, article_id: id, community_id: community.id}}
     end
   end
 
   defp resolve_target(%{type: :article, article_id: id} = input, _actor) when is_binary(id) do
-    with {:ok, article} <- FrontDesk.article(id, mode: :internal),
+    with {:ok, article} <- FrontDesk.resolve_article(id, mode: :internal),
          {:ok, scope, _permission, _params} <-
            target_scope(%{
              type: :article,
@@ -194,15 +194,15 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp resolve_target(%{type: :comment, comment: path}, actor) when is_map(path) do
-    with {:ok, comment} <- FrontDesk.comment(path, actor),
+    with {:ok, comment} <- FrontDesk.resolve_comment(path, actor),
          {:ok, %CMS.Model.Community{} = community} <-
-           FrontDesk.community(path.article.community, actor, []) do
+           FrontDesk.resolve_community(path.article.community, actor, []) do
       {:ok, %{type: :comment, comment_id: comment.id, community_id: community.id}}
     end
   end
 
   defp resolve_target(%{type: :comment, comment_id: id} = input, _actor) when is_binary(id) do
-    case FrontDesk.comment(id, mode: :internal, view: :with_author) do
+    case FrontDesk.resolve_comment(id, mode: :internal, view: :with_author) do
       {:ok, comment} ->
         requested_community_id = Map.get(input, :community_id)
 
@@ -212,7 +212,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
 
           community_id when is_integer(community_id) and community_id > 0 ->
             with {:ok, _binding} <-
-                   CMS.articles_resolve_binding(comment.article_id, community_id) do
+                   CMS.resolve_article_binding(comment.article_id, community_id) do
               {:ok, %{type: :comment, comment_id: comment.id, community_id: community_id}}
             end
 
@@ -225,7 +225,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
     end
   end
 
-  defp resolve_target(_target, _actor), do: {:error, CMS.passport_error_cat_permission_denied()}
+  defp resolve_target(_target, _actor), do: {:error, CMS.permission_denied_error()}
 
   defp target_scope(%{community_id: nil}) do
     {:ok, %{type: :platform}, "review.platform.read", %{}}
@@ -233,7 +233,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
 
   defp target_scope(%{community_id: community_id}) when is_binary(community_id) do
     with {id, ""} <- Integer.parse(community_id),
-         {:ok, community} <- FrontDesk.community(id) do
+         {:ok, community} <- FrontDesk.resolve_community(id) do
       {:ok, %{type: :community, community: community}, "review.read",
        %{community: community.slug}}
     else
@@ -242,7 +242,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp target_scope(%{community_id: community_id}) do
-    with {:ok, community} <- FrontDesk.community(community_id) do
+    with {:ok, community} <- FrontDesk.resolve_community(community_id) do
       {:ok, %{type: :community, community: community}, "review.read",
        %{community: community.slug}}
     end
@@ -296,7 +296,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
       |> hd()
       |> String.to_existing_atom()
 
-    if action in CMS.review_decision_actions(), do: action
+    if action in CMS.list_review_decision_actions(), do: action
   end
 
   defp normalized_field_name(field_name) when is_atom(field_name), do: Atom.to_string(field_name)
@@ -306,10 +306,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp authorize(actor, permission, params) do
-    case CMS.passport_authorization_check(actor, permission, params) do
+    case CMS.check_passport_authorization(actor, permission, params) do
       {:ok, true} -> {:ok, :pass}
       {:error, _reason} = error -> error
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
     end
   end
 

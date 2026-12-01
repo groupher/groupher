@@ -8,6 +8,7 @@ import DsbShellProvider from '~/stores/dsbShell/provider'
 import { MetricProvider } from '~/stores/metric'
 import CommunityDigest from '~/unit/CommunityDigest/DsbLayout'
 import { SideMenu } from '~/unit/DsbThread'
+import PendingSaveNotice from '~/unit/DsbThread/PendingSaveNotice'
 
 import { clearAuthRouteRecoveryAttempt } from '../utils/auth-route-recovery'
 import DsbProjectionProvider from './DsbProjectionProvider'
@@ -47,7 +48,11 @@ export default function DsbShell({ children, data }: TProps) {
               <div className='shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out'>
                 <SideMenu />
               </div>
-              <div className='column min-w-0 grow items-center bg-transparent'>{children}</div>
+              <div className='column min-w-0 grow items-center bg-transparent'>
+                {/* Global: a blocked theme or pagination save must stay recoverable on its own page. */}
+                <PendingSaveNotice />
+                {children}
+              </div>
             </div>
           </div>
         </div>

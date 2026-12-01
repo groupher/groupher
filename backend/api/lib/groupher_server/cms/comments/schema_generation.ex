@@ -9,6 +9,7 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
   Migrations cannot mint this record. No business row is initialized or repaired.
   """
   @contract "shared-comments-v1"
+  @doc_lifecycle_source_version 20_261_112_234_000
   @tables ~w(articles article_bindings article_stats comments comment_review_blocks pinned_comments communities article_history_owners trashed_doc_articles doc_tree_nodes doc_publish_release_articles post_reaction_infos blog_reaction_infos changelog_reaction_infos doc_reaction_infos comment_reaction_infos post_emotion_infos blog_emotion_infos changelog_emotion_infos doc_emotion_infos comment_emotion_infos)
   @functions ~w(guard_doc_binding_identity guard_immutable_identity guard_doc_binding_delete guard_doc_owner_community_delete guard_comment_parent_identity enforce_comment_review_block_scope require_doc_owner_at_commit)
 
@@ -68,8 +69,29 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
   @doc "Checks provenance before Release may execute any migration DDL."
   def verify_before_migration!(repo, opts) do
     record = verify_record!(repo, opts)
-    if record.phase == "ready", do: verify_ready!(repo, opts)
+
+    if record.phase == "ready" do
+      verify_migration_source!(repo, record, opts)
+    end
+
     {:ok, :verified}
+  end
+
+  defp verify_migration_source!(repo, record, opts) do
+    source_hash = Keyword.get(opts, :doc_lifecycle_source_sha256)
+
+    if source_hash do
+      [[version]] = repo.query!("SELECT max(version) FROM public.schema_migrations", []).rows
+
+      if version == @doc_lifecycle_source_version do
+        require_hash!(record.schema_sha256, source_hash)
+        require_hash!(fingerprint!(repo, :doc_lifecycle_source), source_hash)
+      else
+        verify_ready!(repo, opts)
+      end
+    else
+      verify_ready!(repo, opts)
+    end
   end
 
   @doc "Marks a migrated generation ready only against an externally approved schema hash."
@@ -112,7 +134,18 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
   end
 
   @doc "Fingerprints the target columns, checks, indexes, triggers and guard bodies."
-  def schema_fingerprint!(repo) do
+  def schema_fingerprint!(repo), do: fingerprint!(repo, :current)
+
+  defp fingerprint!(repo, schema) do
+    {tables, delivery_table} =
+      case schema do
+        :current ->
+          {@tables, "notices"}
+
+        :doc_lifecycle_source ->
+          {["doc_lifecycles" | List.delete(@tables, "article_history_owners")], "notifications"}
+      end
+
     columns =
       repo.query!(
         """
@@ -120,7 +153,7 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         FROM information_schema.columns WHERE table_schema='cms' AND table_name=ANY($1)
         ORDER BY table_name,ordinal_position
         """,
-        [@tables]
+        [tables]
       ).rows
 
     required = [
@@ -152,13 +185,13 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname='cms' AND c.relname=ANY($1) ORDER BY c.relname,con.conname
         """,
-        [@tables]
+        [tables]
       ).rows
 
     indexes =
       repo.query!(
         "SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='cms' AND tablename=ANY($1) ORDER BY tablename,indexname",
-        [@tables]
+        [tables]
       ).rows
 
     triggers =
@@ -168,7 +201,7 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname='cms' AND NOT t.tgisinternal AND c.relname=ANY($1) ORDER BY c.relname,t.tgname
         """,
-        [@tables]
+        [tables]
       ).rows
 
     functions =
@@ -189,15 +222,15 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         """
         SELECT table_name,column_name,data_type,is_nullable
         FROM information_schema.columns
-        WHERE table_schema='messaging' AND table_name IN ('mentions','notices')
+        WHERE table_schema='messaging' AND table_name IN ('mentions',$1)
           AND column_name IN ('comment_id','branch_id')
         ORDER BY table_name,column_name
         """,
-        []
+        [delivery_table]
       ).rows
 
     if Enum.map(delivery_identity_columns, fn [table, column | _] -> {table, column} end) !=
-         [{"mentions", "comment_id"}, {"notices", "comment_id"}] do
+         [{"mentions", "comment_id"}, {delivery_table, "comment_id"}] do
       raise "stable Comment delivery schema is incomplete"
     end
 

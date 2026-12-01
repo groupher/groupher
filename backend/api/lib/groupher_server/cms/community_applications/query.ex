@@ -377,7 +377,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Query do
 
   defp normalize_statuses(_), do: []
 
-  defp fetch_user(id), do: FrontDesk.user(id)
+  defp fetch_user(id), do: FrontDesk.resolve_user(id)
 
   defp get(map, key, default \\ nil) do
     Map.get(map, key, Map.get(map, Atom.to_string(key), default))

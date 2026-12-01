@@ -83,7 +83,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
                "article-snapshot:#{snapshot_id}"
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -104,18 +104,18 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post, mention_contents, user)
 
       {:ok, unread} =
-        Messaging.paged_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
 
       [mention] = unread.entries
-      {:ok, _} = Messaging.mark_read(:mention, [mention.id], user2)
+      {:ok, _} = Messaging.mark_messages_read(:mention, [mention.id], user2)
 
       {:ok, :pass} = Messaging.send_mention(post, mention_contents, user)
 
       {:ok, result} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user2,
           %{read: true},
@@ -138,7 +138,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post, mention_contents, user)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -146,7 +146,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       assert result.total_count == 1
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user3, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user3, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -160,7 +160,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post, mention_contents, user)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -168,7 +168,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       assert result.total_count == 1
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user3, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user3, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -202,16 +202,16 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post, mention_contents, user)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user2, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
 
       mention = result.entries |> List.first()
-      {:ok, _} = Messaging.mark_read(:mention, [mention.id], user2)
+      {:ok, _} = Messaging.mark_messages_read(:mention, [mention.id], user2)
 
       {:ok, result} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user2,
           %{read: true},
@@ -243,7 +243,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post2, mention_contents, user3)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -251,10 +251,10 @@ defmodule GroupherServer.Test.Messaging.Mention do
       mention1 = result.entries |> List.first()
       mention2 = result.entries |> List.last()
 
-      {:ok, _} = Messaging.mark_read(:mention, [mention1.id, mention2.id], user)
+      {:ok, _} = Messaging.mark_messages_read(:mention, [mention1.id, mention2.id], user)
 
       {:ok, result} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user,
           %{read: true},
@@ -288,17 +288,17 @@ defmodule GroupherServer.Test.Messaging.Mention do
       {:ok, :pass} = Messaging.send_mention(post2, mention_contents, user3)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
 
       assert result.total_count == 2
 
-      {:ok, _} = Messaging.mark_read_all(:mention, user)
+      {:ok, _} = Messaging.mark_all_messages_read(:mention, user)
 
       {:ok, result} =
-        Messaging.paged_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:mention, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 10
         })
@@ -306,7 +306,7 @@ defmodule GroupherServer.Test.Messaging.Mention do
       assert result.total_count == 0
 
       {:ok, result} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :mention,
           user,
           %{read: true},

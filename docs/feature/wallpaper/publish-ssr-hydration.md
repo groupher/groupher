@@ -129,7 +129,7 @@ Dev Hub be.start.managed（错误的中间修复）
 
 Shell 的 `source` 发生在继承父环境之后，同名值一定由文件覆盖；不存在“之后再由 Dev Hub 覆盖”。这会让
 Dev Hub UI 中的期望配置与真实 Phoenix 进程 split-brain，并直接违反
-[Auth 事故结论](../../auth/fix-history.md)“编排器 env 优先于本地 fallback”的约定。
+[Auth 事故结论](../../auth/roadmap/fix-history.md)“编排器 env 优先于本地 fallback”的约定。
 
 最终边界恢复为：`be.start.managed` 完全不读取 `.env.local`。Dev Hub 进程管理层只从该文件白名单读取
 `SERVICE_AUTH_CLIENT_ID`、`SERVICE_AUTH_CLIENT_SECRET` 两项，并按以下顺序合并：
@@ -474,8 +474,8 @@ Wallpaper hydration 失败。
 
 ## 9. 相关文档
 
-- [Assets 静态资源读取链路：空白背景与解耦方案](../../assets-hub/read-path.md)
+- [Assets 静态资源读取链路：空白背景与解耦方案](../../issues/wallpaper-static-background-blank.md)
 - [Theme source of truth and SSR/first-paint contract](./theme-source.md)
 - [TanStack Start SSR 首屏样式闪烁](../../architecture/ssr-flash.md)
 - [Wallpaper 保存链路与数据边界](./save-pipeline-contract.md)
-- [Wallpaper 后续工作](./followups.md)
+- [Wallpaper 后续工作](roadmap/followups.md)

@@ -2,6 +2,8 @@
 
 > 状态：current
 
+Community 的文章列表通过 `loadArticleSurface` 加载。分页 revision 冲突时重新获取 bootstrap，恢复当前列表并保留其他列表的缓存。[加载与恢复](../../frontend/community/src/query/articleSurface.ts) · [重复冲突测试](../../frontend/community/src/query/articleSurface.test.ts) · [宿主入口](../../frontend/community/README.md)
+
 本目录用于 Community 独立应用的路由、渲染、运行边界和应用级设计。
 
 当前 Community 的 TanStack rewrite 记录位于

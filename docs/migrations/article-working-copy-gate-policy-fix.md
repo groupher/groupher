@@ -8,8 +8,8 @@
 
 - [Article WorkingCopy / Snapshot 通用基座](../feature/article/working-copy-snapshot-target.md)
 - [Community Gate 当前合同](../feature/gate/README.md)
-- [Gate V4 typed Access Context](../feature/gate/v4.md)
-- [Article / Doc Lifecycle 与 Versioning 边界](../feature/gate/v3.md)
+- [Gate V4 typed Access Context](../feature/gate/roadmap/typed-context.md)
+- [Article / Doc Lifecycle 与 Versioning 边界](../feature/gate/roadmap/article-doc-boundaries.md)
 - [CMS Command、Gate、Lifecycle 与 Persist 写入边界](./cms-command-gate-lifecycle-persist-boundary.md)
 
 ## 1. 产品要求和不变量

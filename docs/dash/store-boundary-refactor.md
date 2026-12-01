@@ -4,7 +4,7 @@
 >
 > 范围：前端状态所有权、Provider 挂载、命名与消费者改接。本文不改变 Dashboard、Wallpaper 或 Docs 的服务端持久化及发布协议。
 >
-> 与历史合同的关系：本文取代 [Dsb Edit Store 重组方案](./store-reorganization.md)中“不保留通用 DsbStore”的目标结论，以及 [Wallpaper 前端保存编排简化方案](../feature/wallpaper/frontend-save-orchestration-refactor.md)中“Dashboard content-shadow 使用独立 Valtio 草稿”的前端状态安排。两份文档记录的 Query、mutation、Wallpaper 发布协议和既有验收仍是历史证据；相关代码尚未按本文改接。
+> 与历史合同的关系：本文取代 [Dsb Edit Store 重组方案](roadmap/store-reorganization.md)中“不保留通用 DsbStore”的目标结论，以及 [Wallpaper 前端保存编排简化方案](../feature/wallpaper/roadmap/frontend-save-orchestration-refactor.md)中“Dashboard content-shadow 使用独立 Valtio 草稿”的前端状态安排。两份文档记录的 Query、mutation、Wallpaper 发布协议和既有验收仍是历史证据；相关代码尚未按本文改接。
 
 ## 1. 问题与目标
 

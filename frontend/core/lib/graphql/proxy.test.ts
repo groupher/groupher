@@ -92,6 +92,34 @@ describe('proxyGraphQLRequest', () => {
     expect(await new Response(init.body).text()).toBe('{"query":"{ me { login } }"}')
   })
 
+  it('forwards the expected account independently of the current session cookie', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json(
+          { errors: [{ extensions: { code: 'command_account_mismatch' } }] },
+          { status: 409 },
+        ),
+      )
+    const response = await proxyGraphQLRequest(
+      new Request('https://groupher.test/api/graphql', {
+        body: JSON.stringify({ query: 'mutation Save { save }' }),
+        headers: {
+          'content-type': 'application/json',
+          'x-groupher-csrf': '1',
+          'x-groupher-expected-account': 'user:alice',
+          cookie: 'groupher-auth.token=bob-token',
+        },
+        method: 'POST',
+      }),
+      fetcher,
+    )
+    const headers = new Headers(fetcher.mock.calls[0]?.[1]?.headers)
+    expect(headers.get('x-groupher-expected-account')).toBe('user:alice')
+    expect(headers.get('cookie')).toBe('groupher-auth.token=bob-token')
+    expect(response.status).toBe(409)
+  })
+
   it('does not forward compression metadata after fetch decodes the body', async () => {
     const fetcher = vi.fn(
       async () =>

@@ -12,14 +12,14 @@
   `receipt_pipeline`、`direct_pipeline` 的目标设计，以及编译合同、Elixir 全局检查、
   现有 repository gates、runtime 和行为测试的责任边界；
 - [CMS Command](../architecture/cms-command.md)：Command Receipt、ambiguous commit 与长期执行边界；
-- [CMS Command V3](../architecture/cms-command-v3.md)：Confirmation、事务与 result builder；
+- [CMS Command V3](../architecture/roadmap/command-confirmation.md)：Confirmation、事务与 result builder；
 - [CMS Command 入口与命名修复](./cms-command-entry-and-naming-fix.md)：public facade 与
   `Commands.<BusinessAction>.execute` 命名；
 - [CMS Command 客户端 Identity 边界修复](./cms-command-client-identity-fix.md)：客户端
   `commandId` 的创建、持有与 retry/recovery；
-- [Gate V2](../feature/gate/v2.md)：读取 Scope 与 mutation admission；
-- [Gate V4](../feature/gate/v4.md)：资源级 Access/Scope Context；
-- [Gate V5](../feature/gate/v5.md)：当前 Gate 公开接口与 Scope 命名；
+- [Gate V2](../feature/gate/roadmap/read-write-admission.md)：读取 Scope 与 mutation admission；
+- [Gate V4](../feature/gate/roadmap/typed-context.md)：资源级 Access/Scope Context；
+- [Gate V5](../feature/gate/roadmap/scope-query.md)：当前 Gate 公开接口与 Scope 命名；
 - [Community Lifecycle](../feature/lifecycle/contract.md)：actor-independent 状态与转换权威。
 
 本文记录已经实施的边界和迁移历史。当前 API 只使用 `receipt_pipeline`、`direct_pipeline`；复杂领域流程
@@ -369,6 +369,8 @@ Commands.Create.execute(attrs, actor, commandId)
 
 ### 7.4 `Commands.Update`
 
+Dashboard UpdateSection、SaveCustomThemePreset、SelectThemePreset 和标签 ReindexAcrossGroups 的目标合同由 [CmdIntent 批 2](cmd-intent-retry.md) 取代，实施进度见该方案。
+
 ```text
 Commands.Update.execute(community, attrs, actor)
   -> Gate.with_access(actor, :update, community)
@@ -483,6 +485,8 @@ Gate admission、canonical Community/Lifecycle lock 与 Cover 写入必须处于
 `commandId: ID!`；天然 set-style、允许读取最新 canonical result 的动作可以使用 `direct_pipeline`。
 
 ### 9.2 与其他 ID 的边界
+
+批 2 四个命令的 commandId 由 Receipt 认领，Outbox 使用该次执行的 operation_ref；具体范围见 [CmdIntent 实施方案](cmd-intent-retry.md)。
 
 | 名称                        | 含义                                                       |
 | --------------------------- | ---------------------------------------------------------- |

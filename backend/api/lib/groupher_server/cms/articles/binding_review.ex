@@ -78,7 +78,7 @@ defmodule GroupherServer.CMS.Articles.BindingReview do
   end
 
   defp register_published_binding_review(article, community, lifecycle, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs(community.id, :article),
+    with {:ok, configs} <- ReviewBot.get_configs_for_target(community.id, :article),
          {:ok, content} <- current_review_content(article.id),
          target <- %{
            type: :article,

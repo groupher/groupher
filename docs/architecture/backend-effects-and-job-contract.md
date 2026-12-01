@@ -120,7 +120,7 @@ Helper.Later.run({CMS.Articles.Writer, :notify_admin_new_article, [article]})
 - Mirror：为同一个 Article 新建另一个 Binding；不同镜像拥有独立的 `inner_id`、标签、看板状态和统计。
 - Unmirror：删除明确指定的 Binding，不删除 Article。
 - `FrontDesk.resolve_binding(article_ref, community_ref)` 返回 canonical ArticleBinding。
-- CMS 根入口为 `CMS.articles_resolve_binding/2`；不要使用 `Placement` 或 `Context` 命名。
+- CMS 根入口为 `CMS.resolve_article_binding/2`；不要使用 `Placement` 或 `Context` 命名。
 
 统计维度必须同时携带 `article_id`、`binding_id`、`community_id`：全局文章统计按 `article_id` 汇总；镜像/入口统计按 `binding_id`；社区统计按 `community_id`。旧的、缺少 Binding 的统计数据直接清理并重建，不提供兼容读取。
 

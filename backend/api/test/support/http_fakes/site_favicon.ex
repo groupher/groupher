@@ -2,12 +2,23 @@ defmodule Helper.TestFakes.SiteFavicon do
   @moduledoc false
 
   def find_page(url) do
+    if Process.get(:trace_og_adapters), do: send(self(), {:favicon_fetch, url})
+
     case URI.parse(url).host do
       "www.ifanr.com" ->
         {:ok, url, %{body: ifanr_html()}}
 
       "www.apple.com" ->
         {:ok, url, %{body: apple_html()}}
+
+      "8.8.8.8" ->
+        {:ok, url,
+         %{
+           body: """
+           <meta property="og:title" content="Preview title" />
+           <meta property="og:image" content="https://8.8.8.8/preview.png" />
+           """
+         }}
 
       "36kr.com" ->
         {:ok, url, %{body: kr36_html()}}

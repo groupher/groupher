@@ -346,7 +346,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   end
 
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs(nil, :article) do
+    with {:ok, configs} <- ReviewBot.get_configs_for_target(nil, :article) do
       CMS.Review.RequestSubmission.register_in_transaction(
         %{
           type: :article,

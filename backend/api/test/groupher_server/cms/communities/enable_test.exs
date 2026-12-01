@@ -25,11 +25,10 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
 
     test "reads community dashboard override for comment thread emotions", ~m(community)a do
       {:ok, _} =
-        CMS.Dashboard.update(
+        CMS.Dashboard.update_for_operations(
           community,
           :thread_emotions,
           %{post_comment: [:heart]},
-          :operations,
           Ecto.UUID.generate()
         )
 
@@ -42,11 +41,10 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
 
     test "reads community dashboard override for article thread emotions", ~m(community)a do
       {:ok, _} =
-        CMS.Dashboard.update(
+        CMS.Dashboard.update_for_operations(
           community,
           :thread_emotions,
           %{post: [:heart]},
-          :operations,
           Ecto.UUID.generate()
         )
 
@@ -75,11 +73,10 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
                Enable.emotion?(community.slug, :comment, :post, :upvote)
 
       {:ok, _} =
-        CMS.Dashboard.update(
+        CMS.Dashboard.update_for_operations(
           community,
           :thread_emotions,
           %{post_comment: [:heart]},
-          :operations,
           Ecto.UUID.generate()
         )
 
@@ -94,11 +91,10 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
       {:ok, stale} = CMS.Dashboard.Persist.get_dashboard(community)
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{blog: false},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -122,11 +118,10 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
 
     test "allow_thread returns cancan error key when disabled", ~m(community)a do
       {:ok, _} =
-        CMS.Dashboard.update(
+        CMS.Dashboard.update_for_operations(
           community,
           :enable,
           %{post: false},
-          :operations,
           Ecto.UUID.generate()
         )
 

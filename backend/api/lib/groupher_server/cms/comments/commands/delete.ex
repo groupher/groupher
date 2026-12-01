@@ -30,17 +30,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   @type result :: %{comment: Comment.t(), article: struct(), command_id: String.t()}
 
-  @doc """
-  Soft-deletes one authorized Comment without leaving a live solution binding.
-
-  ## Examples
-
-      Delete.execute(comment, actor)
-      #=> {:ok, %{comment: %Comment{}, article: article, command_id: id}} | {:error, reason}
-  """
-  @spec execute(Comment.t(), User.t()) :: T.domain_res(result())
-  def execute(%Comment{}, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Deletes a Comment while binding retries to the supplied command id."
   @spec execute(Comment.t(), User.t(), String.t()) :: T.domain_res(result())
   def execute(%Comment{} = comment, %User{} = actor, command_id) do

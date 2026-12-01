@@ -23,11 +23,6 @@ defmodule GroupherServer.CMS.Press do
   @spec config(Community.t() | String.t()) :: {:ok, PressConfig.t() | map()} | {:error, term()}
   def config(community), do: Query.config(community)
 
-  @doc "Rejects the removed implicit-identity Press config arity."
-  @spec update_config(Community.t() | String.t(), map(), User.t() | nil) ::
-          {:error, CMS.ErrorCat.Error.t()}
-  def update_config(_community, _attrs, _actor), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Updates Press config through a `receipt_pipeline`."
   @spec update_config(Community.t() | String.t(), map(), User.t(), Ecto.UUID.t()) ::
           {:ok, PressConfig.t()} | {:error, term()}

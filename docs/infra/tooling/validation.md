@@ -15,6 +15,8 @@ Use this guide to select checks for a change. Commands are starting points, not 
 
 For Gate or Lifecycle changes, consult `.agents/skills/gate-lifecycle/SKILL.md` for the additional flow and test boundaries. For frontend work, consult `.agents/skills/fe/SKILL.md`.
 
+For retryable CMS writes, start with the [Command API and ownership](../../architecture/cms-command.md). Apply the [Confirmation recovery scenarios](../../architecture/cms-command-confirmation.md#10-可观测性与验收) when identity or result recovery changes, and the [Outbox failure scenarios](../../architecture/cms-outbox.md#8-测试合同) when effects or delivery change. These documents own the domain-specific acceptance requirements.
+
 For repeatable Community browser acceptance, use the [feature map](acceptance/README.md). Its initial journey verifies reading a prepared published Post through the list, preview and detail UI; it does not establish publishing-UI or draft-editing coverage. Record the journey result, evidence and fixture cleanup separately from static checks.
 
 ## Hooks and CI
@@ -27,4 +29,15 @@ Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `sta
 
 ## Reporting
 
-Record the checks actually run and their results. Identify failures caused by pre-existing work or environment limits separately, and state any relevant validation not run. Do not claim full-suite or CI success from a focused check.
+Group evidence by affected behavior: record the commands or user actions, observed results, and remaining coverage gaps. For a fix, include the before and after; identify boundaries replaced by mocks. For lint or contract checks, confirm the loaded configuration, covered paths, and failure conditions, and distinguish report-only findings from enforced checks. Record the checks actually run and their results. Identify failures caused by pre-existing work or environment limits separately, and state any relevant validation not run. Do not claim full-suite or CI success from a focused check.
+
+### High-risk changes
+
+Changes to authorization or state transitions, database constraints or indexes, result recovery, external side effects, resource budgets (timeouts, retries, concurrency), or shared contracts require a brief PR or handoff explanation:
+
+- What behavior changes, including affected entry points and consumers.
+- The key failure or concurrency scenarios and the resulting data and side-effect state.
+- Supporting validation evidence and coverage gaps, reported as above.
+- How to recover if the change fails; reverting code may not undo data changes or external effects.
+
+Scale the explanation and checks to the risk. AI advice alone is not evidence; this requirement does not mandate a full suite for every change.

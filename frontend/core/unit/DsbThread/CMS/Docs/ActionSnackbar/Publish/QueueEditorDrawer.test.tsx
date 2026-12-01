@@ -5,10 +5,25 @@ import { ContentPublishError } from '~/lib/contentPublisher'
 
 import QueueEditorDrawer from './QueueEditorDrawer'
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), close: vi.fn(), saved: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  read: vi.fn(),
+  save: vi.fn(),
+  close: vi.fn(),
+  saved: vi.fn(),
+  createCmdIntent: vi.fn(),
+  recoverAccountIntents: vi.fn(),
+  sendCmdIntent: vi.fn(),
+  isCmdIntentRetryable: vi.fn(() => true),
+}))
 vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'actor:editor' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.read }))
 vi.mock('~/lib/artimentPublisher', () => ({ saveDocQueueCopy: mocks.save }))
+vi.mock('~/query/mutation/cmdIntent', () => ({
+  createCmdIntent: mocks.createCmdIntent,
+  recoverAccountIntents: mocks.recoverAccountIntents,
+  sendCmdIntent: mocks.sendCmdIntent,
+  isCmdIntentRetryable: mocks.isCmdIntentRetryable,
+}))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
 vi.mock('~/ui/Drawer', () => ({
@@ -58,6 +73,22 @@ describe('QueueEditorDrawer', () => {
       },
     })
     mocks.save.mockResolvedValue({ queueRevision: 6, workingCopyRevision: 3 })
+    mocks.createCmdIntent.mockImplementation(async (input: Record<string, unknown>) => ({
+      ...input,
+      schemaVersion: 1,
+      status: 'pending',
+      createdAt: Date.now(),
+      firstAttemptAt: null,
+      attemptId: null,
+      attemptedAt: null,
+      expiredAt: null,
+      reason: null,
+    }))
+    mocks.recoverAccountIntents.mockResolvedValue([])
+    mocks.isCmdIntentRetryable.mockImplementation(() => true)
+    mocks.sendCmdIntent.mockImplementation(async (_id, _scope, executor) => ({
+      result: await executor(),
+    }))
   })
 
   const open = () =>
@@ -81,6 +112,44 @@ describe('QueueEditorDrawer', () => {
       ),
     )
     await waitFor(() => expect(mocks.saved).toHaveBeenCalledOnce())
+  })
+
+  it('tracks the save through CmdIntent and reuses the persisted commandId', async () => {
+    mocks.createCmdIntent.mockImplementation(async (input: Record<string, unknown>) => ({
+      commandId: input.commandId,
+      accountScope: input.accountScope,
+      operation: input.operation,
+      targetKey: input.targetKey,
+      target: input.target,
+      input: input.input,
+      schemaVersion: 1,
+      status: 'pending',
+      createdAt: 0,
+      firstAttemptAt: null,
+      attemptId: null,
+      attemptedAt: null,
+      expiredAt: null,
+      reason: null,
+    }))
+    open()
+    const title = await screen.findByLabelText('dsb.doc.queue.editor_title_field')
+    fireEvent.change(title, { target: { value: 'New queue title' } })
+    fireEvent.click(screen.getByText('dsb.doc.queue.editor_save'))
+
+    await waitFor(() => expect(mocks.sendCmdIntent).toHaveBeenCalledOnce())
+    const createdWith = mocks.createCmdIntent.mock.calls[0][0] as Record<string, unknown>
+    expect(createdWith.operation).toBe('doc.save_queue_copy')
+    expect(createdWith.targetKey).toBe('community:home:doc')
+    expect(mocks.sendCmdIntent).toHaveBeenCalledWith(
+      createdWith.commandId,
+      'actor:editor',
+      expect.any(Function),
+    )
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        expect.objectContaining({ commandId: createdWith.commandId }),
+      ),
+    )
   })
 
   it('does not submit or reconcile a command when the initial queue read fails', async () => {

@@ -7,7 +7,7 @@
 > 相关当前合同：
 > [ArticleStats 与公共页面缓存](./article-stats-and-public-cache.md)、
 > [Article View 计数写链路](../feature/view-tracker/article-view-counting.md)、
-> [Article View 计数简化方案](../feature/view-tracker/article-view-counting-simplification.md)
+> [Article View 计数简化方案](../feature/view-tracker/roadmap/synchronous-counts.md)
 
 本文定义 Article 的 view、upvote、collect、emotion 和 comment 写入完成后，后端如何返回权威的
 `ArticleStats` 与 owner-specific private state，以及前端如何让 Detail、Posts、Changelogs 和 Ticket Kanban 的关联 Post 计数立即收敛。

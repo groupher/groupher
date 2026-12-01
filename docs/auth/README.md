@@ -12,6 +12,8 @@
 > 当前进度：Auth Worker 已上线；平台根域由 `edge-router` Service Binding 接入，独立域名为
 > `auth.groupher.com`；本地 Dev Gateway 仅用于开发
 
+浏览器 OAuth 回调通过 Auth 交给 Phoenix 建立持久会话。服务调用使用独立的服务身份和用户委托，变更前先确定凭证由谁签发、谁消费。 [浏览器会话](browser-session.md) · [服务身份](service-token.md) · [服务入口](../../backend/auth/README.md) · [服务认证测试](../../backend/auth/src/service-auth-client.test.ts)。修改会话恢复时，从 [Auth HTTP 入口](../../backend/auth/src/app.ts) 核对撤销后的响应和 cookie 清理，见[会话回归测试](../../backend/auth/src/app.test.ts)
+
 ## 定位
 
 `auth` 统一处理 Groupher 各前端应用的 OAuth、登录、登出和 Browser Session。
@@ -122,11 +124,7 @@ callback handler 的 Auth 子应用，而不是 Landing/Main 的公开入口：
 https://auth.groupher.com/api/auth/callback/github
 ```
 
-这是当前架构的正式配置，不是 workaround。GitHub OAuth App 的 callback allowlist
-校验发生在 provider 侧，必须与发起授权时传给 GitHub 的 `redirect_uri` 完全一致。
-线上发起授权时使用 `auth.groupher.com`，因此 GitHub App 也必须登记
-`auth.groupher.com` 的 callback。平台根域的 edge-router 或本地 Gateway 上的
-`/api/auth/*` 转发都不能改变这个 canonical callback。
+GitHub OAuth App 支持最多 10 条 redirect URI，可逐条设置通配匹配。Groupher 选用精确匹配：在开发应用分别登记登录和 Link 的完整 URI，并关闭两条地址的通配匹配。Link 的路由为 `/api/auth/accounts/github/callback`。GitHub 登录和 Link 及 Linux DO 两种流程已于 2026-11-25 完成本地真实浏览器授权换码，具体证据及限制见 [Auth 本地验证记录](../../backend/auth/README.md#local-oauth-verification)。生产应用与预览环境的授权往返仍待分别验证。[GitHub 更新说明](https://github.blog/changelog/2026-08-14-multiple-redirect-uris-and-token-refresh-for-oauth-apps/)
 
 生产 Auth Worker 的 `AUTH_URL` 必须固定为 `https://auth.groupher.com`，它决定 Auth.js
 生成的 provider `redirect_uri`，也是 V1 credentialed browser API 的唯一入口。
@@ -259,7 +257,7 @@ Groupher Auth 客户端；`frontend/core/lib/oauth.ts` 只保留 `signIn` / `sig
 `SameSite=Lax`。90 天 Auth Browser Session 与协议 Cookie 使用 `__Host-` 且不含
 `Domain`；30 分钟 Phoenix access token 使用父域 Domain。`groupher-auth.signed-in`
 同样使用父域 Domain，但它是浏览器可读的非敏感提示，不使用 `HttpOnly`，也不能作为
-登录证明。完整生命周期以 [`docs/auth/v1.md`](./v1.md) 为准。
+登录证明。完整生命周期以 [`docs/auth/browser-session.md`](browser-session.md) 为准。
 
 当前父域 Cookie 会被浏览器发送给 `groupher.com` 及其所有匹配子域，包括
 `landing.groupher.com`、`dash.groupher.com` 和 `auth.groupher.com`。这不表示每个子域都是
@@ -364,3 +362,9 @@ GET /api/auth/csrf
 ## 设备列表分页
 
 `GET /api/auth/sessions` 返回 Pagi 的 `entries/pageInfo`，不返回截断数组。可通过 URL 编码的 `pagi` JSON 参数传递标准 oneOf offset/cursor 输入；省略时使用平台默认第一页。Auth 校验输入结构、保留 no-store，并按原有 `auth:session:read` scope 透传 Phoenix 的 BrowserSessionPage。用户身份由当前有效 session 解析，不接收客户端 owner。过期/已撤销会话在分页前排除，cursor 绑定 owner；前端按账号隔离私有缓存，撤销操作失效整个设备页族。OAuth 绑定仍是由固定 provider 集合约束的完整配置集合，不强制分页。
+
+[会话过期后页面显示匿名](../issues/session-expiry-displays-anonymous.md)记录了从 SSR seed 到浏览器恢复的故障路径。
+
+账号平台关联与解除见 [OAuth 关联合同](link-unlink-oauth.md)。在本地复现多身份会话时，按[测试账号说明](local-test-users.md)准备账号。
+
+[演进记录索引](roadmap/README.md)

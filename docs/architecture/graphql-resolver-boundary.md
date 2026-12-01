@@ -10,9 +10,9 @@
 相关文档：
 
 - [CMS 多入口与领域用例边界](./cms-multi-entry-boundary.md)：GraphQL、CLI、MCP 和 Plugin 只能调用稳定的领域 facade；
-- [CMS Query V2](./cms-query-v2.md)：FrontDesk、Domain Query、Store/Facts 和 Projection 的读取所有权；
+- [CMS Query V2](cms-query.md)：FrontDesk、Domain Query、Store/Facts 和 Projection 的读取所有权；
 - [CMS 资源加载与 Canonical Reload 边界](./resource-loading-boundary.md)：transport ref、canonical resource、Gate reload 与异步 reload；
-- [CMS Command V3](./cms-command-v3.md)：typed Confirmation、领域 result builder 与首次执行/恢复同形；
+- [CMS Command V3](roadmap/command-confirmation.md)：typed Confirmation、领域 result builder 与首次执行/恢复同形；
 - [ArticleStats 与 private state 写后同步](./article-stats-and-viewer-state-sync.md)：public stats、private state 和 owner revision 的写后读取合同；
 - [Backend Rules](../rules/be.md)：后端 facade、ErrorCat 和持久化边界。
 
@@ -145,19 +145,19 @@ P0 表示当前 resolver 已拥有业务用例、幂等恢复、授权或跨 own
 
 P1 不一定立即导致错误，但边界已经含有领域策略、内部存储形状或明显的查询风险。
 
-| 当前入口                                  | 当前问题                                                           | 目标处理                                                                                             | 状态                   |
-| ----------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------- |
-| `CMS.article_insights/3`                  | resolver 自行计算 viewer 的 Passport-granted Community scope       | Insights facade 只接收 viewer 和公开 filter，自行推导 scope                                          | ✅ R3 已迁出           |
-| `CMS.paged_community_applications/3`      | public actor ref 被解析为内部 ID；not-found 被转换为 `-1` sentinel | CommunityApplications Query 接收 public filter 并定义 not-found 语义；Relay connection 留在 resolver | ✅ R3 已迁出           |
-| `CMS.with_doc_tree_actor/2`               | actor struct 和 actor ID 被混入 attrs                              | DocTree facade 显式接收 actor                                                                        | ✅ R3 已迁出           |
-| `CMS.create_article_draft/3`              | `Map.from_struct(draft)` 暴露持久化结构并手工挂 Article            | Articles draft result builder 返回稳定 payload                                                       | ✅ 已迁出              |
-| `CMS.set_post_cat/3`、`set_post_status/3` | 忽略领域返回值，直接修改调用前 Article                             | Articles facade 返回 canonical updated state                                                         | ✅ 已迁出              |
-| `CMS.article_state_result/2`              | lock/sink 后手工把少量字段 merge 回旧 Article                      | Articles state command 返回完整结果或稳定 result DTO                                                 | ✅ 已迁出并删除 helper |
-| `CMS.analysis_active_visitors/3`          | 所有 provider/domain error 都静默降级为 `nil`                      | Analysis facade 明确区分 unavailable、empty 和 error                                                 | ✅ R3 已迁出           |
-| `CMS.mentions/3`、`mentioned_by/3`        | resolver 解析 Article/Comment/User 并转换内部 ID                   | one-of 校验可留在 resolver；资源解析和 mention locator 进入 ArtimentMentions facade                  | ✅ 已迁出              |
-| `CMS.community_tag_group_title/3`         | field resolver 按 `group_id` 单条读取，存在 N+1                    | 上游 Query preload、batch loader 或 payload projection                                               | ✅ 已改为 batch loader |
-| Category/Tag mutation                     | 多处用 slug/id 构造 partial Ecto struct                            | facade 接收 locator，Gate/FrontDesk 加载 canonical resource                                          | ✅ 已迁出              |
-| `ArticleStatsPayload.load/3`              | Web payload helper 实际执行 projection read                        | 读取已迁入领域 result builder；模块及孤立测试删除                                                    | ✅ R1 已删除           |
+| 当前入口                                         | 当前问题                                                           | 目标处理                                                                                             | 状态                   |
+| ------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------- |
+| `CMS.article_insights/3`                         | resolver 自行计算 viewer 的 Passport-granted Community scope       | Insights facade 只接收 viewer 和公开 filter，自行推导 scope                                          | ✅ R3 已迁出           |
+| `CMS.paged_community_applications/3`             | public actor ref 被解析为内部 ID；not-found 被转换为 `-1` sentinel | CommunityApplications Query 接收 public filter 并定义 not-found 语义；Relay connection 留在 resolver | ✅ R3 已迁出           |
+| `CMS.with_doc_tree_actor/2`                      | actor struct 和 actor ID 被混入 attrs                              | DocTree facade 显式接收 actor                                                                        | ✅ R3 已迁出           |
+| `CMS.create_article_draft/3`                     | `Map.from_struct(draft)` 暴露持久化结构并手工挂 Article            | Articles draft result builder 返回稳定 payload                                                       | ✅ 已迁出              |
+| `CMS.set_post_cat/3`、`set_post_status/3`        | 忽略领域返回值，直接修改调用前 Article                             | Articles facade 返回 canonical updated state                                                         | ✅ 已迁出              |
+| `CMS.article_state_result/2`                     | lock/sink 后手工把少量字段 merge 回旧 Article                      | Articles state command 返回完整结果或稳定 result DTO                                                 | ✅ 已迁出并删除 helper |
+| `CMS.analysis_active_visitors/3`                 | 所有 provider/domain error 都静默降级为 `nil`                      | Analysis facade 明确区分 unavailable、empty 和 error                                                 | ✅ R3 已迁出           |
+| `CMS.page_outgoing_mentions/3`、`mentioned_by/3` | resolver 解析 Article/Comment/User 并转换内部 ID                   | one-of 校验可留在 resolver；资源解析和 mention locator 进入 ArtimentMentions facade                  | ✅ 已迁出              |
+| `CMS.community_tag_group_title/3`                | field resolver 按 `group_id` 单条读取，存在 N+1                    | 上游 Query preload、batch loader 或 payload projection                                               | ✅ 已改为 batch loader |
+| Category/Tag mutation                            | 多处用 slug/id 构造 partial Ecto struct                            | facade 接收 locator，Gate/FrontDesk 加载 canonical resource                                          | ✅ 已迁出              |
+| `ArticleStatsPayload.load/3`                     | Web payload helper 实际执行 projection read                        | 读取已迁入领域 result builder；模块及孤立测试删除                                                    | ✅ R1 已删除           |
 
 ### 4.3 Schema 与 presentation 味道
 

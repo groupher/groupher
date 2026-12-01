@@ -11,21 +11,10 @@ defmodule GroupherServer.Test.Helper.Schema.Community do
     """
   end
 
-  def m(:create_community) do
-    """
-    mutation($title: String!, $desc: String!, $logo: String!, $slug: String!, $locale: String, $commandId: ID!) {
-          createCommunity(title: $title, desc: $desc, logo: $logo, slug: $slug, locale: $locale, commandId: $commandId) {
-            slug
-            title
-            desc
-            locale
-            author {
-              login
-            }
-          }
-        }
-    """
-  end
+  @create_community_path Path.expand("../../../sdk/gql/community/create_community.gql", __DIR__)
+  @external_resource @create_community_path
+  @create_community File.read!(@create_community_path)
+  def m(:create_community), do: @create_community
 
   def m(:update_community) do
     """

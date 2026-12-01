@@ -27,7 +27,7 @@ defmodule GroupherServer.Test.Accounts.Events.Notify do
                })
 
       assert {:ok, %{total_count: 1, entries: [notification]}} =
-               Messaging.paged_messages(
+               Messaging.page_messages(
                  :notification,
                  user,
                  %{},
@@ -41,7 +41,7 @@ defmodule GroupherServer.Test.Accounts.Events.Notify do
       assert user_exist_in?(user2, notification.from_users)
 
       assert {:ok, %{total_count: 0}} =
-               Messaging.paged_messages(
+               Messaging.page_messages(
                  :notification,
                  user2,
                  %{},
@@ -57,7 +57,7 @@ defmodule GroupherServer.Test.Accounts.Events.Notify do
       Events.emit(:follow, %{user: user, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 20
         })
@@ -76,7 +76,7 @@ defmodule GroupherServer.Test.Accounts.Events.Notify do
       Events.emit(:undo_follow, %{user: user, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
+        Messaging.page_messages(:notification, user, %{}, %GroupherServer.Pagi.Params.Offset{
           page: 1,
           size: 20
         })

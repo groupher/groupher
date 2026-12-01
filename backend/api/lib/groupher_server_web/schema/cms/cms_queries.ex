@@ -17,7 +17,6 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   import GroupherServerWeb.Schema.Helper.Queries
 
   alias GroupherServer.CMS
-  alias CMS.Dashboard.{ThemePreset, ThirdPartyAnalytics}
 
   object :cms_queries do
     @desc "Admin candidates excluding current members and pending requests"
@@ -507,13 +506,13 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "dashboard theme preset registry"
     field :theme_presets, non_null(list_of(non_null(:dsb_theme_preset_option))) do
-      resolve(fn _, _, _ -> {:ok, ThemePreset.options()} end)
+      resolve(fn _, _, _ -> {:ok, CMS.list_dashboard_theme_presets()} end)
     end
 
     @desc "dashboard third-party analytics provider registry"
     field :third_party_analytics_providers,
           non_null(list_of(non_null(:dsb_third_party_analytics_provider))) do
-      resolve(fn _, _, _ -> {:ok, ThirdPartyAnalytics.providers()} end)
+      resolve(fn _, _, _ -> {:ok, CMS.list_dashboard_analytics_providers()} end)
     end
 
     @desc "Read a Doc's editable copy and current public snapshot."

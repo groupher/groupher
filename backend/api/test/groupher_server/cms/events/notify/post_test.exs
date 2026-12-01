@@ -46,7 +46,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       assert {:ok, _} = Events.emit(:notify_upvote, %{target: retained, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           Repo.get!(GroupherServer.Accounts.Model.User, comment.author_id),
           %{},
@@ -63,7 +63,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_upvote, %{target: article, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},
@@ -91,7 +91,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_upvote, %{target: comment, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           comment.author,
           %{},
@@ -119,7 +119,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_undo_upvote, %{target: article, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},
@@ -144,7 +144,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       comment = %{comment | author: comment_author}
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           comment.author,
           %{},
@@ -163,7 +163,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_collect, %{article: post, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},
@@ -193,7 +193,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_undo_collect, %{article: post, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},
@@ -225,7 +225,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       Events.emit(:notify_comment, %{comment: comment, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},
@@ -273,7 +273,7 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
       comment = Repo.preload(comment, :author)
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           comment.author,
           %{},

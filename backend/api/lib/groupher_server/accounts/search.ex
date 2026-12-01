@@ -15,7 +15,7 @@ defmodule GroupherServer.Accounts.Search do
 
   ## Examples
 
-      GroupherServer.Accounts.search_user("alice")
+      GroupherServer.Accounts.search_users("alice")
   """
   @spec user(String.t()) :: T.domain_res([GroupherServer.Accounts.Model.User.t()])
   def user(name) when is_binary(name), do: User.search(name)

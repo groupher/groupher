@@ -1031,11 +1031,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       to_asset_id = to_asset.id
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: false},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -1054,11 +1053,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                Repo.get_by!(ArticleAssetRef, working_copy_id: work.id, block_id: "replace-me")
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: nil},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -1087,11 +1085,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
              end)
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: false},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -1128,11 +1125,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert Repo.get!(ArticleWorkingCopy, work.id).revision == revision
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: nil},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -1149,11 +1145,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                CMS.Assets.replace_use(post, receipt_params, user, command_id)
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: false},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -1161,11 +1156,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                CMS.Assets.replace_use(post, receipt_params, user, command_id)
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{post_published_editing: nil},
-                 :operations,
                  Ecto.UUID.generate()
                )
 

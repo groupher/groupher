@@ -12,43 +12,19 @@ defmodule GroupherServer.CMS.Dashboard do
 
   alias GroupherServer.CMS
 
+  alias CMS.Dashboard.ThemePreset
   alias CMS.Dashboard.Commands.{SaveCustomThemePreset, SelectThemePreset, UpdateSection}
   alias CMS.Communities.ErrorCat
   alias CMS.Model.{Community, CommunityDashboard}
   alias Helper.T
 
-  @doc """
-  Updates dashboard settings using the internal operations actor.
+  @doc "Returns the saved custom theme's base, if present."
+  def custom_theme_base(custom) when is_map(custom), do: ThemePreset.custom_base_preset(custom)
+  def custom_theme_base(_), do: nil
 
-  ## Examples
-
-      Dashboard.update(community, :seo, %{og_title: "Groupher"})
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec update(Community.t(), map()) :: T.domain_res(CommunityDashboard.t())
-  def update(%Community{}, _args), do: {:error, CMS.ErrorCat.command_id_required()}
-
-  @doc """
-  Updates a dashboard section after the caller supplies its actor context.
-
-  ## Examples
-
-      Dashboard.update(community, %{dsb_section: :seo, og_title: "Groupher"}, actor)
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec update(Community.t(), map(), term()) :: T.domain_res(CommunityDashboard.t())
-  def update(%Community{}, %{dsb_section: _key}, _actor) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
+  @doc "Rejects a dashboard update without a valid section."
   def update(%Community{}, args, _actor) when is_map(args) do
     {:error, ErrorCat.invalid_dsb_section()}
-  end
-
-  @spec update(Community.t(), atom(), map() | list() | boolean()) ::
-          T.domain_res(CommunityDashboard.t())
-  def update(%Community{}, key, _args) when is_atom(key) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Updates one dashboard section with the caller-provided command identity."
@@ -58,9 +34,9 @@ defmodule GroupherServer.CMS.Dashboard do
     UpdateSection.execute(community, Map.get(args, :dsb_section), args, actor, command_id)
   end
 
-  @spec update(Community.t(), atom(), map() | list() | boolean(), term()) ::
-          T.domain_res(CommunityDashboard.t())
-  def update(%Community{}, _key, _args, _actor), do: {:error, CMS.ErrorCat.command_id_required()}
+  def update(%Community{}, args, _actor, _command_id) when is_map(args) do
+    {:error, ErrorCat.invalid_dsb_section()}
+  end
 
   @doc "Updates one dashboard section inside the supplied command receipt identity."
   @spec update(Community.t(), atom(), map() | list() | boolean(), term(), Ecto.UUID.t()) ::
@@ -69,31 +45,11 @@ defmodule GroupherServer.CMS.Dashboard do
     UpdateSection.execute(community, key, args, actor, command_id)
   end
 
-  @doc """
-  Saves a custom theme using the internal operations actor.
-
-  ## Examples
-
-      Dashboard.save_custom_theme_preset(community, %{theme_preset: :custom})
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec save_custom_theme_preset(Community.t(), map()) :: T.domain_res(CommunityDashboard.t())
-  def save_custom_theme_preset(%Community{}, _args) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc """
-  Saves a custom theme preset after actor admission.
-
-  ## Examples
-
-      Dashboard.save_custom_theme_preset(community, %{theme_preset: :custom}, actor)
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec save_custom_theme_preset(Community.t(), map(), term()) ::
+  @doc "Updates a dashboard section from a trusted internal operation."
+  @spec update_for_operations(Community.t(), atom(), map() | list() | boolean(), Ecto.UUID.t()) ::
           T.domain_res(CommunityDashboard.t())
-  def save_custom_theme_preset(%Community{}, _args, _actor) do
-    {:error, CMS.ErrorCat.command_id_required()}
+  def update_for_operations(%Community{} = community, key, args, operation_ref) do
+    UpdateSection.execute_for_operations(community, key, args, operation_ref)
   end
 
   @doc "Saves a custom theme preset with the caller-provided command identity."
@@ -101,33 +57,6 @@ defmodule GroupherServer.CMS.Dashboard do
           T.domain_res(CommunityDashboard.t())
   def save_custom_theme_preset(%Community{} = community, args, actor, command_id) do
     SaveCustomThemePreset.execute(community, args, actor, command_id)
-  end
-
-  @doc """
-  Selects a theme preset using the internal operations actor.
-
-  ## Examples
-
-      Dashboard.select_theme_preset(community, %{theme_preset: :hn})
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec select_theme_preset(Community.t(), map()) :: T.domain_res(CommunityDashboard.t())
-  def select_theme_preset(%Community{}, _args) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc """
-  Selects a theme preset after actor admission.
-
-  ## Examples
-
-      Dashboard.select_theme_preset(community, %{theme_preset: :hn}, actor)
-      #=> {:ok, %CommunityDashboard{}}
-  """
-  @spec select_theme_preset(Community.t(), map(), term()) ::
-          T.domain_res(CommunityDashboard.t())
-  def select_theme_preset(%Community{}, _args, _actor) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Selects a theme preset with the caller-provided command identity."

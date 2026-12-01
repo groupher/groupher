@@ -12,8 +12,10 @@ const clean = process.argv.includes('--clean')
 if (process.argv.slice(2).some((arg) => arg !== '--clean'))
   throw new Error('Only --clean is accepted.')
 const invoke = (args: string[]) => runHubCommand(args)
-const actor = (action: string, ...flags: string[]) =>
-  invoke(['actors', action, '--run', run, ...flags])
+const user = (action: string, ...flags: string[]) =>
+  invoke(['user', action, '--run', run, ...flags])
+const cleanup = (action: string, ...flags: string[]) =>
+  invoke(['cleanup', action, '--run', run, ...flags])
 const create = (key = 'primary', ...flags: string[]) =>
   invoke([
     'articles',
@@ -34,7 +36,7 @@ const checks: string[] = []
 const evidence: Record<string, unknown> = { run, checks }
 let created = false
 try {
-  const [owner] = (await actor('create', '--alias', 'owner')) as Array<{ login: string }>
+  const [owner] = (await user('create', '--alias', 'owner')) as Array<{ login: string }>
   created = true
   await invoke(['communities', 'create', '--run', run, '--owner', 'owner', '--slug', run])
   const article = (await create()) as {
@@ -69,12 +71,17 @@ try {
   assert.equal(published.revision, 1)
   assert.equal(published.publish, true)
   evidence.publishedArticle = published
-  checks.push('published Post uses Content Publisher article.create_and_publish and verified public Snapshot')
+  checks.push(
+    'published Post uses Content Publisher article.create_and_publish and verified public Snapshot',
+  )
   assert.deepEqual(await create('published', '--publish'), published)
   await assert.rejects(create('published'), /fixture_conflict/)
-  await assert.rejects(create('published', '--publish', '--title', 'Conflicting title'), /fixture_conflict/)
+  await assert.rejects(
+    create('published', '--publish', '--title', 'Conflicting title'),
+    /fixture_conflict/,
+  )
   checks.push('published key retry reuses Article; draft mode or changed content is rejected')
-  const report = (await actor('clean')) as {
+  const report = (await cleanup('run')) as {
     article_fixtures_retained: Array<{
       ownerAlias: string
       commandId: string
@@ -109,20 +116,24 @@ try {
   assert.match(retainedPublished.commandId, /^[a-f0-9-]{36}$/)
   checks.push('cleanup report distinguishes verified draft and published Article references')
   if (clean) {
-    const cleaned = (await actor('clean', '--apply')) as {
+    const cleaned = (await cleanup('run', '--apply')) as {
       status: string
       article_fixtures_retained: Array<{ articleId: string }>
     }
     assert.equal(cleaned.status, 'cleaned')
-    assert.ok(cleaned.article_fixtures_retained.some((fixture) => fixture.articleId === article.articleId))
     assert.ok(
-      cleaned.article_fixtures_retained.some((fixture) => fixture.articleId === published.articleId),
+      cleaned.article_fixtures_retained.some((fixture) => fixture.articleId === article.articleId),
+    )
+    assert.ok(
+      cleaned.article_fixtures_retained.some(
+        (fixture) => fixture.articleId === published.articleId,
+      ),
     )
     checks.push('optional cleanup removes active fixtures while retaining the recorded Article')
-  } else await actor('close')
+  } else await cleanup('close')
   evidence.status = 'passed'
 } finally {
-  if (created && evidence.status !== 'passed') await actor('close').catch(() => {})
+  if (created && evidence.status !== 'passed') await cleanup('close').catch(() => {})
   await mkdir(path.join(REPO_ROOT, '.playwright'), { recursive: true })
   await writeFile(
     path.join(REPO_ROOT, '.playwright/local-test-articles-acceptance.json'),

@@ -2,7 +2,7 @@
 
 > 状态：current
 
-两个服务已迁移到 Cloudflare；本文件描述当前运行形态。执行记录、部署版本与未验收项见 [迁移记录](./cloudflare-workers-migration-plan.md)。
+两个服务已迁移到 Cloudflare；本文件描述当前运行形态。执行记录、部署版本与未验收项见 [迁移记录](roadmap/cloudflare-workers-migration-plan.md)。
 
 ## 统一命名
 

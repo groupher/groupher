@@ -115,7 +115,7 @@ defmodule GroupherServer.Activity.ArticleLog do
   end
 
   defp load_community(slug) do
-    case CMS.front_desk_community(slug) do
+    case CMS.resolve_community_ref(slug) do
       {:ok, %Community{} = community} -> community
       _ -> nil
     end

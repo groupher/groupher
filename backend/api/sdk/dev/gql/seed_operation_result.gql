@@ -1,0 +1,3 @@
+query SeedOperationResult($run: String!, $alias: String!, $commandId: ID!) {
+  seedOperationResult(run: $run, alias: $alias, commandId: $commandId)
+}

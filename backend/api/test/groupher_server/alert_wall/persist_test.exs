@@ -68,7 +68,7 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
              end)
 
     assert replay.id == report.id
-    assert AlertWall.active_report_count(report.item_id) == 1
+    assert AlertWall.count_active_item_reports(report.item_id) == 1
 
     assert {:ok, {:ok, %{report: withdrawn, item_ids: [item_id]}}} =
              Repo.transaction(fn ->
@@ -77,7 +77,7 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
 
     assert withdrawn.withdrawn_at
     assert item_id == report.item_id
-    assert AlertWall.active_report_count(item_id) == 0
+    assert AlertWall.count_active_item_reports(item_id) == 0
   end
 
   test "report threshold counts distinct reporters within one observed version" do
@@ -277,10 +277,10 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
                )
              end)
 
-    assert {:ok, %{entries: [visible]}} = AlertWall.item_reports(report.item_id, reviewer)
+    assert {:ok, %{entries: [visible]}} = AlertWall.page_item_reports(report.item_id, reviewer)
     assert visible.details == "A promotion link"
-    assert {:error, _reason} = AlertWall.item_reports(report.item_id, reporter)
-    assert {:error, _reason} = AlertWall.item_reports(report.item_id, legacy_reviewer)
+    assert {:error, _reason} = AlertWall.page_item_reports(report.item_id, reporter)
+    assert {:error, _reason} = AlertWall.page_item_reports(report.item_id, legacy_reviewer)
 
     assert {:ok, %{entries: wall_items}} =
              AlertWall.list_items(%{type: :community, community: community}, nil, reviewer)
@@ -409,10 +409,10 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
 
     outdated = Repo.get!(UserReport, old_report.id)
     assert outdated.outdated_at
-    assert AlertWall.active_report_count(old_report.item_id) == 0
-    assert AlertWall.total_report_count(old_report.item_id) == 1
+    assert AlertWall.count_active_item_reports(old_report.item_id) == 0
+    assert AlertWall.count_item_reports(old_report.item_id) == 1
     assert is_nil(outdated.resolved_at)
-    assert AlertWall.active_report_count(old_report.item_id) == 0
+    assert AlertWall.count_active_item_reports(old_report.item_id) == 0
 
     current_attrs = report_attrs(reporter.id)
 

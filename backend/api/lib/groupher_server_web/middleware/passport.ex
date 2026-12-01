@@ -81,7 +81,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   defp check_catalog_requirement(resolution, action, :global, _opts) do
     with %User{} = actor <- current_user(resolution),
-         {:ok, scope} <- CMS.passport_global_scope(actor),
+         {:ok, scope} <- CMS.build_global_passport_scope(actor),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, action) do
       resolution
     else
@@ -92,8 +92,8 @@ defmodule GroupherServerWeb.Middleware.Passport do
   defp check_catalog_requirement(resolution, action, :community, opts) do
     with %User{} = actor <- current_user(resolution),
          {:ok, slug} <- fetch_community_slug(resolution),
-         {:ok, community} <- FrontDesk.community(slug, mode: :internal),
-         {:ok, scope} <- CMS.passport_community_scope(actor, community),
+         {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
+         {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
          {:ok, true} <-
            CMS.passport_allowed?(actor, scope, action, passport_thread(resolution, opts)) do
       maybe_put_passport_scope(resolution, opts, :community, scope)
@@ -159,7 +159,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
   defp passport_denied(resolution) do
     ErrorResponse.put_error(
       resolution,
-      CMS.passport_error_cat_permission_denied("PassportError: your passport not qualified.")
+      CMS.permission_denied_error("PassportError: your passport not qualified.")
     )
   end
 

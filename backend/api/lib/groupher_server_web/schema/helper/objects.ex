@@ -11,7 +11,7 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
   """
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc "Declares the resource-owned ArticleLite and Page contracts for every Article thread."
   defmacro article_page_objects do

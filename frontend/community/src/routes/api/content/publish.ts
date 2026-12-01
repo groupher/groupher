@@ -5,7 +5,11 @@ import { readPhoenixTokenCookie } from '~/app/phoenix-token'
 
 /** Authenticates Community callers before entering the shared trusted Publisher boundary. */
 export const contentPublishRoutePost = ({ request }: { request: Request }) => {
-  const backendToken = readPhoenixTokenCookie(request)
+  const authorization = request.headers.get('authorization')
+  const backendToken =
+    authorization === null
+      ? readPhoenixTokenCookie(request)
+      : /^Bearer ([^\s,]+)$/i.exec(authorization)?.[1]
   if (!backendToken) {
     return Response.json(
       { error: { code: 'unauthorized', message: 'Authentication is required.' }, ok: false },

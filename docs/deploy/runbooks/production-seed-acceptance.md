@@ -15,11 +15,11 @@
 关联合同：
 
 - [部署拓扑](../README.md)
-- [Reference Map](../../feature/article/reference-map.md)
-- [ArticleLifecycle / Comment 解耦](../../feature/article/article-lifecycle-comment-decoupling.md)
+- [Reference Map](../../feature/article/roadmap/reference-map.md)
+- [ArticleLifecycle / Comment 解耦](../../feature/article/roadmap/article-lifecycle-comment-decoupling.md)
 - [Review 可见性规则](../../feature/alert-wall/review-visibility-fix.md)
-- [ReviewBot / AlertWall V2](../../feature/alert-wall/v2.md)
-- [Ticket 验收清单](../../feature/tickets/inventory.md)
+- [ReviewBot / AlertWall V2](../../feature/alert-wall/review-contract.md)
+- [Ticket 验收清单](../../feature/tickets/roadmap/inventory.md)
 
 P0 本地实现入口与准确调用参数见 [Production Seed P0 操作入口](./production-seed-p0.md)。其实现不代表本文生产前置条件全部满足；环境、容器镜像、受限/故障场景与生产证据仍逐项核对。
 
@@ -194,6 +194,11 @@ PY
 `OAUTH_GITHUB_*` 不作为本轮固定账号登录的前提；如果正式站点继续开放 GitHub OAuth，独立保留该服务需要的配置，不把本轮验收解释为 OAuth 回归。P0 必须从固定 SHA 的 runtime、各服务配置和 secret 清单补齐实际部署所需项，不能仅凭以上通用表断言全部环境齐备。
 
 prod release migration 强制要求 `MIGRATION_EXPECTED_DATABASE`。在任何 migration DDL 前，入口通过同一 Repo 会话核对 `current_database()`；缺失或不匹配即拒绝。secret 的 dotenv 文件交给对应 CLI 解析，不直接 shell source；必须使用 shell 时，逐值严格引用并先执行真实连接身份断言。
+
+生产库最后一条迁移为 `20261112234000` 时，Doc Lifecycle 与通知迁移会改变共享评论
+schema 指纹。发布前在生产分支的隔离克隆上演练，核对迁移前后的指纹。Fly release
+使用 `SHARED_COMMENTS_DOC_LIFECYCLE_SOURCE_SHA256` 验证来源 catalog 和已登记指纹，
+使用 `SHARED_COMMENTS_SCHEMA_SHA256` 验证并登记目标指纹。服务启动仍只读目标指纹。
 
 原生产 Fly 配置 `auto_stop_machines = 'stop'`、`min_machines_running = 0` 不能保证 Oban Cron 执行。开跑前选择并落实一项：
 

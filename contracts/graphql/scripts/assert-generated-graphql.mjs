@@ -10,6 +10,10 @@ const documentPaths = [...codegenSource.matchAll(/'([^']+\.(?:ts|tsx))'/g)].map(
   ([, filePath]) => filePath,
 )
 
+for (const [, pattern] of codegenSource.matchAll(/'([^']+\.gql)'/g)) {
+  documentPaths.push(...fs.globSync(pattern, { cwd: root }))
+}
+
 const requiredMarkers = [
   'export type UserQueryVariables',
   'export type UserQuery',
@@ -30,9 +34,11 @@ const capitalize = (name) => name.replace(/^./, (character) => character.toUpper
 
 for (const relativePath of documentPaths) {
   const documentSource = fs.readFileSync(path.join(root, relativePath), 'utf8')
-  const graphqlDocuments = [...documentSource.matchAll(/\bgraphql\(\s*`([\s\S]*?)`\s*\)/g)].map(
-    ([, document]) => document,
-  )
+  const graphqlDocuments = relativePath.endsWith('.gql')
+    ? [documentSource]
+    : [...documentSource.matchAll(/\bgraphql\(\s*`([\s\S]*?)`\s*\)/g)].map(
+        ([, document]) => document,
+      )
 
   for (const graphqlDocument of graphqlDocuments) {
     for (const [, kind, name] of graphqlDocument.matchAll(

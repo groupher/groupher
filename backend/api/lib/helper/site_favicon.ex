@@ -57,20 +57,26 @@ defmodule Helper.SiteFavicon do
     end
   end
 
-  defp req(url) do
+  defp req(url, redirects_left \\ 5) do
     with {:ok, resp} <- get(url) do
       headers =
         resp.headers
         |> normalize_headers()
 
-      case List.keyfind(headers, "location", 0) do
-        {"location", location} ->
+      case {resp.status, List.keyfind(headers, "location", 0)} do
+        {status, {"location", location}} when status in 300..399 and redirects_left > 0 ->
           merged_location = merge_location(url, header_value(location))
 
           case UrlSafety.validate_http_url(merged_location) do
-            {:ok, safe_location} -> req(safe_location)
+            {:ok, safe_location} -> req(safe_location, redirects_left - 1)
             _ -> {:error, ErrorCat.unsafe_url()}
           end
+
+        {status, nil} when status in 300..399 ->
+          {:error, :missing_redirect_location}
+
+        {status, _} when status in 300..399 ->
+          {:error, :too_many_redirects}
 
         _ ->
           {:ok, url, resp}
@@ -97,16 +103,18 @@ defmodule Helper.SiteFavicon do
   end
 
   defp detect(html, url) do
-    {:ok, ptn} = Regex.compile("^(shortcut )?icon$", "i")
+    with {:ok, document} <- Floki.parse_document(html) do
+      favicon_url_or_path =
+        document
+        |> Floki.find("link")
+        |> Enum.filter(
+          &Regex.match?(~r/^(shortcut )?icon$/i, List.first(Floki.attribute(&1, "rel")) || "")
+        )
+        |> Enum.flat_map(&Floki.attribute(&1, "href"))
+        |> List.first()
 
-    favicon_url_or_path =
-      html
-      |> Floki.find("link")
-      |> Enum.filter(&Regex.match?(ptn, List.first(Floki.attribute(&1, "rel")) || ""))
-      |> Enum.flat_map(&Floki.attribute(&1, "href"))
-      |> List.first()
-
-    normalize_favicon_url(favicon_url_or_path, url)
+      normalize_favicon_url(favicon_url_or_path, url)
+    end
   end
 
   defp normalize_favicon_url(value, _url) when value in [nil, ""], do: {:error, "blank"}

@@ -21,7 +21,7 @@ defmodule GroupherServer.Test.CMS.Events.EventsTest do
       {:ok, _} = Events.emit(:notify_upvote, %{target: article, from_user: user2})
 
       {:ok, notifications} =
-        Messaging.paged_messages(
+        Messaging.page_messages(
           :notification,
           post.author,
           %{},

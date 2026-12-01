@@ -101,6 +101,9 @@ domain COMMIT
   -> insert Event in another transaction   # 禁止，进程崩溃会永久漏投递
 ```
 
+Command Action 禁止直接 HTTP、notify、Webhook、搜索服务、异步 task 或其他不可回滚副作用。
+`NoExternalEffectsInCommands` Credo rule 检查直接调用；模块依赖检查与 Outbox 集成测试覆盖间接调用。
+
 持久化 payload 只允许 JSON-safe 的稳定 ID 和执行所需的最小、版本化业务事实，例如
 `operation`、`changed_fields` 或缓存 scope。禁止持久化 module、function、匿名函数、Elixir struct、
 Erlang term 或 `{module, function, args}` 动态调用合同。
@@ -180,25 +183,12 @@ PublicCache 根 Facade。仓库仍保留一套没有生产领域调用方的 `Pu
 
 ## 7. 与 CMS.Command 的关系
 
-```text
-首次执行
-  -> Command action
-       -> domain writes
-       -> Domain.Effects
-            -> CMS.Outbox.send
-  -> finalize Command Receipt
-  -> COMMIT
-  -> result reader
+[CMS Command](./cms-command.md#5-内部执行路径)定义首次执行与重试流程；
+[Confirmation](./cms-command-confirmation.md)定义身份及结果恢复。Outbox 保留提交后的副作用意图，
+按至少一次投递语义重试，支持失败诊断；永久失败仍须领域恢复。
 
-done replay
-  -> skip action
-  -> reuse committed result identity
-  -> result reader
-```
-
-- Command Receipt 防止同一用户命令重复写入，并恢复 canonical result；
-- Outbox Event 保留已提交命令的副作用意图，支持重试与失败诊断；永久失败仍须领域恢复；
-- Command 与 Outbox 使用同一服务端 `operation_ref` 记录操作来源；Outbox 的业务去重键独立于该 UUID。
+Command 与 Outbox 使用同一服务端 `operation_ref` 记录操作来源；Outbox 的业务去重键独立于该 UUID。
+Receipt retry 不执行 Action，因此不会再次登记 intent；consumer 的重复投递仍须遵守本合同的消费幂等要求。
 
 ### 7.1 失败恢复与只读诊断
 
@@ -221,7 +211,7 @@ completed 只确认已有结果，不恢复私有 payload。
 
 ## 8. 测试合同
 
-公共 Outbox suite 至少覆盖：
+通用检查选择与证据报告遵循[验证指南](../infra/tooling/validation.md)。公共 Outbox suite 至少覆盖：
 
 - 已 done 的 event 不再调用 action；投递完成前中断允许重试，外部效果依靠稳定业务身份实现幂等，不宣称通用 exactly-once；
 - effect 失败后进入 `retrying`，后续可恢复；

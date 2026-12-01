@@ -100,7 +100,7 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
 
     case Keyword.get(opts, :binding_id) do
       binding_id when is_integer(binding_id) ->
-        CMS.articles_resolve_binding(
+        CMS.resolve_article_binding(
           article,
           {:binding_id, binding_id, explicit_community_id(opts)}
         )
@@ -108,7 +108,7 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
       _ ->
         case community_ref do
           community_id when is_integer(community_id) ->
-            CMS.articles_resolve_binding(article, community_id)
+            CMS.resolve_article_binding(article, community_id)
 
           _ ->
             case GroupherServer.CMS.articles_bindings_get(article, community_ref) do

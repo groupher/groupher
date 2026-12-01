@@ -32,7 +32,7 @@ defmodule GroupherServer.Test.Credo.NoDirectDomainFrontDeskTest do
 
   test "allows the root FrontDesk facade" do
     issues =
-      "FrontDesk.article(path)"
+      "FrontDesk.resolve_article(path)"
       |> to_source_file("lib/groupher_server_web/resolvers/example.ex")
       |> run_check(NoDirectDomainFrontDesk)
 

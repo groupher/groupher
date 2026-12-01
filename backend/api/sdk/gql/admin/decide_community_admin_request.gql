@@ -1,0 +1,13 @@
+mutation DecideCommunityAdminRequest(
+  $requestId: ID!
+  $revision: Int!
+  $decision: String!
+  $commandId: ID!
+) {
+  decideCommunityAdminRequest(
+    requestId: $requestId
+    revision: $revision
+    decision: $decision
+    commandId: $commandId
+  ) { id revision status }
+}

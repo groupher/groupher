@@ -54,9 +54,9 @@ Cloudflare live-tail 记录的 CPU 样本为 6–75ms，其中 5 MiB 为 61/75ms
 
 临时合成 origin `press-load-origin` 已删除，preview 已恢复真实 Phoenix endpoint。全账号共享额度和峰值下的拒绝率仍需通过后续真实流量观察；本次收尾已提供独立于 Workers 的 `Press Free guard` workflow：账号调用估算 ≥70k、近期错误率 ≥1%（至少100次）、任一 CPU 拒绝与外部可用性异常会使 run 失败。合并到默认分支并成功运行前不标记为已启用；GitHub Actions 通知依赖接收者设置。采样调用数不等于计费余额，Hyperdrive/Phoenix 专项告警尚未配置。操作与 route 复核命令见 [运维说明](../../ops/press/README.md#free-监控与-route-复核)。
 
-## 隔离环境与验证边界
+## 历史隔离环境与验证边界
 
-保留用于后续发布前验收的独立环境：
+以下记录来自 2026 年 10 月的隔离验收。独立 Worker、Fly API 和 Hyperdrive 已退役，当前工作流只发布生产 Worker。
 
 - Neon project `groupher-press-preview` / `spring-dew-46030887`：业务 DB `groupher_preview`，analysis DB `press_preview`；不复制生产业务数据。
 - Hyperdrive `press-analysis-preview` / `b68f73b9cd9a4642819365c707ae3146`，query cache disabled，独立最小权限角色。
@@ -68,13 +68,13 @@ Cloudflare live-tail 记录的 CPU 样本为 6–75ms，其中 5 MiB 为 61/75ms
 
 ## 后续观察
 
-至少 7 天的实际 CPU、请求量、Hyperdrive SQL、连接数、错误率与账单观察仍待进行；不存在自动升级步骤。日额度用尽即拒绝服务，额度重置后由平台恢复。运行实现和验收命令见 [迁移方案](./cloudflare-workers-migration.md) 与 [运维工具](../../ops/press/README.md)。
+至少 7 天的实际 CPU、请求量、Hyperdrive SQL、连接数、错误率与账单观察仍待进行；不存在自动升级步骤。日额度用尽即拒绝服务，额度重置后由平台恢复。运行实现和验收命令见 [迁移方案](roadmap/workers-cutover.md) 与 [运维工具](../../ops/press/README.md)。
 
 ## 收尾代码状态（待生产部署）
 
-Press health 显式使用 `CF_VERSION_METADATA.id` 和环境 binding（production/preview）；不再从构建期 process.env 推断。metadata 缺失显示 unknown。edge-router 对 Press binding 抛错返回 no-store 503 + Retry-After，其他目标异常及已有 HTTP 响应保持原行为。账号整体限流时 router 可能无法执行，接受平台 1027/资源限制错误，不承诺应用 503。
+Press health 显式使用 `CF_VERSION_METADATA.id` 和环境 binding（production）；不再从构建期 process.env 推断。metadata 缺失显示 unknown。edge-router 对 Press binding 抛错返回 no-store 503 + Retry-After，其他目标异常及已有 HTTP 响应保持原行为。账号整体限流时 router 可能无法执行，接受平台 1027/资源限制错误，不承诺应用 503。
 
-这些代码及外部 Free guard 的本地验证不代表生产版本已更新；部署后必须分别核对 production/preview `/health` 的 version/environment、记录对应 release，以及 guard 的 GitHub run。保持 Free，没有升级或 fallback。
+这些代码及外部 Free guard 的本地验证不代表生产版本已更新；部署后必须核对生产 `/health` 的 version/environment、记录对应 release，以及 guard 的 GitHub run。保持 Free，没有升级或 fallback。
 
 ### 收尾监控只读预检（2026-10-27）
 
@@ -95,34 +95,6 @@ Search 发布/更新同步所有公开 bindings，visibility 同步指定 bindin
   本轮未发布 edge-router；其既有 preview Service Binding 继续调用 Press named `Public`。
 - RPC 每次检查 Fly Machine 总数为 1，再通过 fixture 的 hostname/database guard；
   `seed`、四次 hold/restore 和三次公开 probe 全部成功。
-
-### 本轮实际部署与本地测试命令
-
-以下部署命令从仓库根目录执行，先进入 `backend/api`，并明确使用 `--skip-release-command`。
-`fly.press-preview.toml` 仍保留默认 `release_command = '/app/bin/migrate'`；省略该参数会执行
-migration。本轮无数据库结构变更，使用命令行覆盖跳过；不能把跳过 migration 当作后续有 DDL
-变更时的默认流程。本命令只部署隔离 preview。
-
-```sh
-cd backend/api
-fly deploy --app groupher-press-preview-api \
-  --config fly.press-preview.toml \
-  --remote-only --ha=false --strategy immediate \
-  --image-label press-outbox-preview-20261027 \
-  --skip-release-command
-```
-
-本轮本地相关测试在同一目录执行，结果为 **15 passed**：
-
-```sh
-MIX_ENV=test mix test \
-  test/groupher_server/cms/press/preview_fixture_test.exs \
-  test/groupher_server/cms/search_artiments/outbox_test.exs \
-  test/groupher_server/cms/press/invalidation_test.exs
-```
-
-上述测试覆盖手动投递、Search 范围、失败隔离与 cleanup；实际暂停/恢复路径的证据是下述真实
-preview 验收，不以 `testing: :manual, queues: false` 的本地测试替代。
 
 ### 三个 child 的实际结果
 

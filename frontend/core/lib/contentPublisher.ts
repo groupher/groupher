@@ -3,6 +3,7 @@ import {
   type TContentPublishCommand,
   type TContentSource,
 } from '@groupher/contracts/content-publish'
+import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
 import { API_ROUTE } from '@groupher/route-contract'
 
 import { createAuthFetch } from './graphql/client'
@@ -78,17 +79,23 @@ export const plateSourceFromJson = (body: string): TContentSource => {
 /** Sends one typed raw-source command to the same-origin trusted Publisher. */
 export const publishContentCommand = async <TResult>(
   command: TContentPublishCommand,
+  options?: { signal?: AbortSignal; accountScope?: string | null },
 ): Promise<TResult> => {
+  const { signal, accountScope } = options ?? {}
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (accountScope) headers.set(GROUPHER_EXPECTED_ACCOUNT_HEADER, accountScope)
   let response: Response
   try {
     response = await createAuthFetch()(API_ROUTE.CONTENT_PUBLISH, {
       body: JSON.stringify(command),
       cache: 'no-store',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       method: 'POST',
+      signal,
     })
   } catch (cause) {
+    signal?.throwIfAborted()
     throw new ContentPublishError('Content Publisher response is unknown.', {
       code: 'transport_unknown',
       details: cause instanceof Error ? cause.message : undefined,

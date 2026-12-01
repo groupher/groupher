@@ -15,7 +15,7 @@ Router/Start 期间的基线、方案、评审和后续优化。
 - [`dash/v1.md`](./dash/v1.md)：首次 Dashboard spike，已完成。
 - [`dash/v2.md`](./dash/v2.md)：Dashboard 与 Dash 并行时期的历史架构共识。
 - [`dash/v2-review.md`](./dash/v2-review.md)：V2 评审记录。
-- [`dash/v3.md`](./dash/v3.md)：当前实施版本。
+- [`dash/v3.md`](./dash/v3.md)：Dash 迁移实施记录。当前宿主用法见 [Dash](../../dash/README.md)。
 
 ## Community
 

@@ -126,7 +126,7 @@ defmodule MentionsPerf.WriterLoad do
   defp reader(community, focus, deadline, rows) do
     if System.monotonic_time(:millisecond) < deadline do
       started = System.monotonic_time(:microsecond)
-      result = CMS.mentions_graph_page(community, focus, nil, 20)
+      result = CMS.page_mention_graph(community, focus, nil, 20)
       duration = (System.monotonic_time(:microsecond) - started) / 1000
       reader(community, focus, deadline, [{result, duration} | rows])
     else

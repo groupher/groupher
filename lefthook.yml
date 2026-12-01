@@ -10,7 +10,16 @@ pre-commit:
       run: cd backend/api && mix lint.context
 
     - name: check resolver boundary
-      files: node scripts/lefthook-files.mjs backend/api/lib/groupher_server_web/resolvers
+      files: >-
+        git diff --cached --name-only --diff-filter=ACM --
+        backend/api/lib/groupher_server_web/resolvers
+        backend/api/lib/groupher_server_web/schema
+        backend/api/lib/groupher_server_web/schema.ex
+        backend/api/lib/helper/gql_schema_suite.ex
+        backend/api/.context-registry-v2.json
+        'scripts/*resolver-boundary*'
+        scripts/fixtures/resolver-boundary
+        package.json
       run: pnpm check:resolver-boundary
 
     - name: check business return shape

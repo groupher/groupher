@@ -8,11 +8,11 @@
 >
 > 范围：单文档导入、Article 正文发布链路、Elixir 内容转换清理
 >
-> Source of truth：本文负责共享 Import Content、Rich Editor codec、content-publisher 和 BodyBag。批量/多来源编排以 [`import-architecture.md`](./import-architecture.md) 为准；GitHub Docs 产品流程以 [`bulk-import.md`](./bulk-import.md) 为准；Files SDK/staging 以 [`import-file-sdk.md`](./import-file-sdk.md) 为准；实施清单以 [`import-refactor-plan.md`](./import-refactor-plan.md) 为准；联调错误和恢复边界见 [`import-error-handling.md`](./import-error-handling.md)。
+> Source of truth：本文负责共享 Import Content、Rich Editor codec、content-publisher 和 BodyBag。批量/多来源编排以 [`import-architecture.md`](./import-architecture.md) 为准；GitHub Docs 产品流程以 [`bulk-import.md`](./bulk-import.md) 为准；Files SDK/staging 以 [`import-file-sdk.md`](./import-file-sdk.md) 为准；实施清单以 [`roadmap/import-refactor-plan.md`](roadmap/import-refactor-plan.md) 为准；联调错误和恢复边界见 [`import-error-handling.md`](./import-error-handling.md)。
 >
 > 更新：2026-10-24（补充 Cloudflare 迁移与当前单文档格式范围）
 >
-> 当前运行时和格式约定以 [`cloudflare-workers-migration-plan.md`](./cloudflare-workers-migration-plan.md)
+> 当前运行时和格式约定以 [`roadmap/cloudflare-workers-migration-plan.md`](roadmap/cloudflare-workers-migration-plan.md)
 > 为准：DOCX/PPTX/XLSX 上传与 Markdown URL 探针支持；PDF 和 HTML/HTM 文件上传不支持。
 
 ## 实施状态总览
@@ -26,7 +26,7 @@
 | Phase 4：Elixir parser/converter 清理 | 已完成   | 旧 converter、`ContentPipeline`、`MarkdownNormalizer`、Earmark 已删除；Comment/Mention 边界已拆分                                  |
 | Phase 5：独立拆分 publisher           | 后续演进 | 当前不阻塞迁移完成；满足拆分条件后再迁出 DSB                                                                                       |
 
-当前结论：Article/共享 Import Content 重构和 `import`、`converter` Cloudflare 生产迁移已经完成。线上格式、URL 探针、完整 GitHub Docs Preview/Apply、Phoenix 写入及 Dashboard 编辑器回读证据见 [Cloudflare 迁移计划](./cloudflare-workers-migration-plan.md)。生产规模的 CPU、容量和并发验证尚未进行；批量编排的领域流程以 [`bulk-import.md`](./bulk-import.md) 为准。
+当前结论：Article/共享 Import Content 重构和 `import`、`converter` Cloudflare 生产迁移已经完成。线上格式、URL 探针、完整 GitHub Docs Preview/Apply、Phoenix 写入及 Dashboard 编辑器回读证据见 [Cloudflare 迁移计划](roadmap/cloudflare-workers-migration-plan.md)。生产规模的 CPU、容量和并发验证尚未进行；批量编排的领域流程以 [`bulk-import.md`](./bulk-import.md) 为准。
 
 边界澄清：`converter` 只接收 DOCX、PPTX、XLSX；文档 URL 只接受两种 Markdown 探针。GitHub Repo 中已经是 Markdown/MDX 的 Docs 直接进入共享 Import Content codec/publisher，不调用 `converter`。`import` 的 Cloudflare Workflow 与 Phoenix 生命周期已通过生产小样本完整流程。
 
@@ -576,7 +576,7 @@ TArtimentBodyBag -> ContentImport apply / GraphQL
 
 GitHub Docs Bulk Import 直接复用上述 Node codec/publisher：Node 从 `DocsDataset` 读取 selected Markdown/MDX，对每个 item 调用同一个 Import Content server function，再把 BodyBag 有界分批发送给 Phoenix。不能在 `threads/docs` 或 Bulk workflow 下新增第二套 Markdown/BodyBag converter，也不应通过 HTTP 调用 Dashboard 自己的 `/api/artiment/import`。
 
-Content Import 的 Phoenix Snapshot/Preparation/Plan/PayloadStore 不再是目标基础设施；最新边界见 [`import-architecture.md`](./import-architecture.md) 和 [`import-refactor-plan.md`](./import-refactor-plan.md) 第零章。
+Content Import 的 Phoenix Snapshot/Preparation/Plan/PayloadStore 不再是目标基础设施；最新边界见 [`import-architecture.md`](./import-architecture.md) 和 [`roadmap/import-refactor-plan.md`](roadmap/import-refactor-plan.md) 第零章。
 
 ### 8.4 Comment 与 Mention
 
@@ -602,7 +602,7 @@ Comment 暂不迁移，因此 Article cutover 后采用以下边界：
 
 ### Phase 1：Converter（已完成）
 
-已通过 Worker 格式/错误处理测试、三个格式的线上转换、DOCX 浏览器上传到预览/保存/刷新回读。旧 Python 实现及配置已移除。容量/CPU/大文件测试后置，见 [迁移记录](./cloudflare-workers-migration-plan.md)。
+已通过 Worker 格式/错误处理测试、三个格式的线上转换、DOCX 浏览器上传到预览/保存/刷新回读。旧 Python 实现及配置已移除。容量/CPU/大文件测试后置，见 [迁移记录](roadmap/cloudflare-workers-migration-plan.md)。
 
 ### Phase 2：在 DSB 建立 `content-publisher`（已完成）
 

@@ -1,7 +1,7 @@
 # 批量导入文档：GitHub 产品方案
 
 > Runtime update (2026-10-26): production uses the Cloudflare `import` Worker,
-> R2 and Cloudflare Workflows. Current runtime details are recorded in the [migration runbook](./cloudflare-workers-migration-plan.md).
+> R2 and Cloudflare Workflows. Current runtime details are recorded in the [migration runbook](roadmap/cloudflare-workers-migration-plan.md).
 > Phoenix remains the authority for authorization, ImportJob and final writes.
 
 > 状态：GitHub Docs 导入流程已在 Cloudflare 生产环境完成小样本 Preview/Apply 验证；生产规模的 CPU、容量与并发测试后续单独进行。
@@ -12,7 +12,7 @@
 >
 > 重构范围：七类 Docs framework adapter 已在 Import Worker/TS 落地并通过现有 basic golden fixtures；目录、PreviewStore/Files SDK、PostgreSQL staging 和 Phoenix 旧链路已完成直接切换，不恢复生产双路径。
 >
-> Source of truth：本文负责 GitHub Docs Bulk Import 的产品步骤与 UI。Cloudflare 部署和运行时以 [`cloudflare-workers-migration-plan.md`](./cloudflare-workers-migration-plan.md) 为准；跨来源架构、Dataset/Phoenix 业务边界以 [`import-architecture.md`](./import-architecture.md) 为准；共享 Import Content/BodyBag 以 [`article-publish-import-refactor.md`](./article-publish-import-refactor.md) 为准。
+> Source of truth：本文负责 GitHub Docs Bulk Import 的产品步骤与 UI。Cloudflare 部署和运行时以 [`roadmap/cloudflare-workers-migration-plan.md`](roadmap/cloudflare-workers-migration-plan.md) 为准；跨来源架构、Dataset/Phoenix 业务边界以 [`import-architecture.md`](./import-architecture.md) 为准；共享 Import Content/BodyBag 以 [`article-publish-import-refactor.md`](./article-publish-import-refactor.md) 为准。
 >
 > 本文先定义目标产品规格，再单列当前实现快照、目标验收标准和迁移步骤。
 
@@ -838,7 +838,7 @@ pnpm test:import
 pnpm --filter @groupher/import run test:worker
 ```
 
-本地凭据放在 `backend/import/.env`；无旧平台对象存储 Token、Workflow Local World 或常驻 Node 进程。实际验收与部署命令以 [迁移记录](./cloudflare-workers-migration-plan.md) 为准。
+本地凭据放在 `backend/import/.env`；无旧平台对象存储 Token、Workflow Local World 或常驻 Node 进程。实际验收与部署命令以 [迁移记录](roadmap/cloudflare-workers-migration-plan.md) 为准。
 
 ### 19.3 实现 archive downloader
 

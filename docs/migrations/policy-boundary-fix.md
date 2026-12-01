@@ -521,10 +521,10 @@ rg 'CMS\.Policy|PublicCache\.Policy|Comments\.JobPolicy|\bNamePolicy(?:\b|Test\b
   backend/api/test \
   backend/api/config \
   docs/architecture/policy.md \
-  docs/apply/v1.md \
-  docs/feature/gate/v2.md \
+  docs/apply/roadmap/application-review.md \
+  docs/feature/gate/roadmap/read-write-admission.md \
   docs/deploy/cloudflare.md \
-  docs/feature/interaction/v4.md
+  docs/feature/interaction/roadmap/reaction-facade.md
 ```
 
 该命令在迁移完成后必须零命中。`CMS\.Policy` 已覆盖 `CMS.Policy.Config` 和 `CMS.Policy.Model.PublishThrottle`，不再重复列出子 namespace；`\bNamePolicy(?:\b|Test\b)` 同时覆盖完整 `Communities.NamePolicy`、alias 后的裸 `NamePolicy` 和 `NamePolicyTest`。
@@ -563,18 +563,18 @@ rg 'CMS\.Policy|PublicCache\.Policy|Comments\.JobPolicy|\bNamePolicy(?:\b|Test\b
 当前合同文档必须随模块迁移同批更新：
 
 - `docs/architecture/policy.md`；
-- `docs/apply/v1.md`；
-- `docs/feature/gate/v2.md`；
+- `docs/apply/roadmap/application-review.md`；
+- `docs/feature/gate/roadmap/read-write-admission.md`；
 - `docs/deploy/cloudflare.md`；
-- `docs/feature/interaction/v4.md`。
+- `docs/feature/interaction/roadmap/reaction-facade.md`。
 
-`docs/apply/v1.md` 已冻结为 `Admission config/query/input -> pure Policy decision -> CommandPipeline
+`docs/apply/roadmap/application-review.md` 已冻结为 `Admission config/query/input -> pure Policy decision -> CommandPipeline
 gate stage -> workflow`，避免被误读为通用 Policy context，也不为 Application create 扩展普通
 resource Gate facade。
 
 以下是历史专项设计，但仍包含有效约束；保留历史描述，同时更新有效模块引用或注明当前 owner：
 
 - `docs/architecture/public-cache-invalidation.md`；
-- `docs/architecture/article-stats-target.md`。
+- `docs/architecture/roadmap/article-stats-target.md`。
 
 历史架构文档 `backend-module-reorganization.md` 和 `cms-facade-directory.md` 不重写历史，但应增加 superseded 说明并链接到当前 Policy 合同。

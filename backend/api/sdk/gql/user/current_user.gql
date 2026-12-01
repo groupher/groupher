@@ -1,0 +1,1 @@
+query CurrentUser { sessionState { isValid user { login } } }

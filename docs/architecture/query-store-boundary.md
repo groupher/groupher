@@ -10,7 +10,7 @@
 > Phase B0–B5 和验收门为准。
 >
 > 主执行顺序见 [`workflow_query_store_reorg.md`](../dash/query-store-workflow.md)；Dsb working copy
-> 合同见 [`dashboard_store_reorg.md`](../dash/store-reorganization.md)；公共缓存与 purge 见
+> 合同见 [`dashboard_store_reorg.md`](../dash/roadmap/store-reorganization.md)；公共缓存与 purge 见
 > [`tanstack_rewrite/query_sync_cache.md`](../migrations/tanstack/query-sync-cache.md)。
 > 当前 viewer 跨刷新 read-your-writes 的窄 receipt/revision 提案见
 > [`tanstack_rewrite/optimistic_read_your_writes.md`](../migrations/tanstack/optimistic-read-your-writes.md)；

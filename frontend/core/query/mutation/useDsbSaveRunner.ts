@@ -1,16 +1,20 @@
 'use client'
 
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { DocumentNode } from 'graphql'
 import { clone } from 'ramda'
 
+import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
-import { dsbKeys, dsbMutationKeys } from '~/query'
+import { dsbMutationKeys } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
-import { executeCommand } from '~/query/mutation/optimistic/execute'
-import type { TDsbFieldMap, TDsb } from '~/spec'
+import { runCmdIntent } from '~/query/mutation/cmdIntent'
+import type { TDsbFieldMap } from '~/spec'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import type { TDsbShellStore } from '~/stores/dsbShell/spec'
 import { toast } from '~/ui/Toaster'
+import { dashboardSaveError } from '~/unit/DsbThread/saveError'
 import type { TDsbEditableFieldKey, TDsbFieldKey } from '~/unit/DsbThread/spec'
 
 import type { TDsbConfirmedReader } from './dsb/types'
@@ -19,7 +23,8 @@ export type TDsbSaveExecution = {
   community: string
   demoMode: boolean
   dashboardStore: TDsbShellStore
-  execute: (commandId: string) => Promise<unknown>
+  schema: DocumentNode
+  params: Record<string, unknown>
   field: TDsbFieldKey
   submitted: Partial<TDsbFieldMap>
   savedFields: readonly TDsbEditableFieldKey[]
@@ -31,10 +36,11 @@ type TArgs = {
   community: string
 }
 
-/** Owns only transport lifecycle, confirmed Query update, and editor reconcile. */
+/** Owns only transport lifecycle, editor reconcile, and current-query refresh. */
 export default function useDsbSaveRunner({ community }: TArgs) {
   const queryClient = useQueryClient()
   const { t } = useTrans()
+  const accountRequest = useAccountRequest()
   const mutationKey = dsbMutationKeys.save(community)
 
   const applyConfirmed = (
@@ -42,11 +48,9 @@ export default function useDsbSaveRunner({ community }: TArgs) {
     confirmed: Partial<TDsbFieldMap>,
     data: unknown,
   ): void => {
-    if (!request.demoMode) {
-      queryClient.setQueryData<TDsb>(dsbKeys.slug(request.community), (previous) =>
-        previous ? { ...previous, ...confirmed } : previous,
-      )
-    }
+    // Mutation responses never seed the dsb query cache (§140): the current
+    // query refreshed below is the single source of truth. Only the editor's
+    // local store is reconciled here.
     request.dashboardStore.reconcile({
       fields: request.savedFields,
       submitted: request.submitted,
@@ -58,21 +62,16 @@ export default function useDsbSaveRunner({ community }: TArgs) {
   const confirm = (request: TDsbSaveExecution, data: unknown): void => {
     const responsePatch = request.readConfirmed?.(data) ?? {}
     const confirmed = {} as Partial<TDsbFieldMap>
-    let responseComplete = Boolean(request.readConfirmed)
 
     for (const field of request.savedFields) {
       const responseValue = responsePatch[field]
-      if (responseValue === undefined) {
-        responseComplete = false
-        confirmed[field] = clone(request.submitted[field]) as never
-      } else {
-        confirmed[field] = clone(responseValue) as never
-      }
+      confirmed[field] =
+        responseValue === undefined
+          ? (clone(request.submitted[field]) as never)
+          : (clone(responseValue) as never)
     }
 
-    if (!responseComplete) {
-      void invalidate(queryClient, QueryInvalidation.community.dashboard(request.community))
-    }
+    void invalidate(queryClient, QueryInvalidation.community.dashboard(request.community))
 
     applyConfirmed(request, confirmed, data)
   }
@@ -82,15 +81,40 @@ export default function useDsbSaveRunner({ community }: TArgs) {
     mutationFn: async (request: TDsbSaveExecution) => {
       if (request.demoMode) {
         writeDemoFields(request.community, request.submitted)
-        return null
+        return { data: null, signal: undefined }
       }
 
-      return executeCommand<{ commandId: string }, unknown>({
-        request: ({ commandId }) => request.execute(commandId),
-        variables: {},
+      const { accountScope, signal } = accountRequest()
+
+      const data = await runCmdIntent<unknown>({
+        accountScope,
+        signal,
+        operation: 'dashboard.update_section',
+        targetKey: `community:${request.community}`,
+        target: { community: request.community },
+        input: {
+          field: request.field,
+          // Persist the exact GraphQL variables (incl. expected revision) so a
+          // retry rebuilds the original request instead of the editor's current
+          // draft (P1-1).
+          params: request.params,
+        },
+        executor: (intent) => {
+          const { params } = intent.input as { params: Record<string, unknown> }
+          return browserGraphQLRequest(
+            request.schema,
+            {
+              ...params,
+              commandId: intent.commandId,
+            },
+            { signal, accountScope },
+          )
+        },
       })
+      return { data, signal }
     },
-    onSuccess: (data, request) => {
+    onSuccess: ({ data, signal }, request) => {
+      if (signal?.aborted) return
       if (request.demoMode) {
         applyConfirmed(request, clone(request.submitted), null)
       } else {
@@ -99,8 +123,8 @@ export default function useDsbSaveRunner({ community }: TArgs) {
       toast(t('dsb.appearance.saved'))
     },
     onError: (error) => {
-      console.error('## save dashboard field error: ', error)
-      toast(String(error), 'error')
+      const message = dashboardSaveError(error, t)
+      if (message) toast(message, 'error')
     },
   })
 

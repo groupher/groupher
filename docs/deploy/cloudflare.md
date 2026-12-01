@@ -283,21 +283,11 @@ Traces 1%
 class、target service、response status、duration 和 Cloudflare colo。不得记录 access token、
 完整 cookie、Authorization header 或用户提交的敏感正文。
 
-## Preview 与发布验证
+## Edge Router 发布验证
 
-普通的 `workers.dev` / preview URL 只能验证 Router preview 加当前 active deployment 的下游
-链路，不能证明一组尚未发布的 Worker version 能协同工作。
-
-验证分四层：
-
-1. 本地 route contract 单元测试。
-2. Router preview + active downstream deployments。
-3. 协同 preview：下游 version 已存在于 deployment 中，并由
-   `Cloudflare-Workers-Version-Overrides` 指定目标 version。
-4. Worker Route 或 Custom Domain 生效后的真实 zone、TLS、cookie、redirect 和页面 smoke。
-
-Preview 结果必须注明使用的是 active downstream 还是 version override，避免把单点预览写成
-“完整公共链路已验证”。
+发布前运行共享路由合同与 Router 单元测试，通过 Dev Hub 验证本地调用链，并执行生产配置 dry-run。
+发布后在真实域名验证 TLS、跳转、Auth cookie、社区页面和 Press 公共输出。记录 Router 与相关下游
+Worker 的生产版本。
 
 ## DNS 与 Worker Routes
 
@@ -326,8 +316,8 @@ smoke；不能同时配置同 hostname 的 Worker Route 与 Custom Domain。
 - Landing、Community、Auth 等 Service Bindings。
 - Logs 与 Trace observability 配置。
 - version metadata binding。
-- `workersDev: false`，生产只使用显式 Worker Routes；preview URL 只用于验证。
-- `previewUrls: true`，preview URL 通过 Cloudflare Access 或同等措施保护。
+- `workersDev: false`，生产只使用显式 Worker Routes。
+- `previewUrls: false`，关闭公开部署预览地址。
 - `cf deploy --mode production` 负责构建并部署；`cf deploy --dry-run --mode production` 用于 CI 校验。
 
 ### CLI 与 Vite 插件版本验证和回滚
@@ -417,7 +407,7 @@ Dev Gateway 不在这条生产迁移链中退役；后续只有在本地开发�
 - 平台根域和社区自定义域名使用互斥规则；自定义域名的 GraphQL-like 路径不会进入平台
   facade，Press 公共输出能正确注入映射 slug。
 - Service Binding 保留公开 host 语义，Auth 与自定义社区域名验收通过。
-- Preview 报告明确 downstream version；Worker Route 上的最终公网 smoke 通过。
+- 记录相关下游 Worker 版本，验证 Worker Route 的真实公网请求。
 - Trace 能区分 Router route class 和下游 Worker 边界。
 - 生产部署不依赖旧托管平台、兼容入口或 fallback。
 - Dev Gateway 可继续承担日常本地开发；edge-router 可用于本地生产一致性 smoke。

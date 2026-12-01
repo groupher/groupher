@@ -44,12 +44,12 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     assert captured.source_endpoint_id == endpoint.id
     focus = %{type: :doc, article_inner_id: article_inner_id(doc, community)}
-    assert {:ok, page} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
     assert length(page.edges) == 1
     assert Enum.any?(page.nodes, &(&1.type == :doc))
 
     assert {:ok, list} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                %{type: :doc, locator: focus},
                %Params.Cursor{first: 20}
@@ -69,10 +69,10 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
     assert comment_endpoint.parent_endpoint_id == endpoint.id
-    assert {:ok, seeds} = CMS.mentions_graph_article_comments(community.slug, focus, nil, 20)
+    assert {:ok, seeds} = CMS.page_mention_graph_article_comments(community.slug, focus, nil, 20)
     assert seeds.comments == []
 
-    assert {:ok, again} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, again} = CMS.page_mention_graph(community.slug, focus, nil, 20)
 
     assert Enum.find(again.nodes, &(&1.type == :doc)).id ==
              Enum.find(page.nodes, &(&1.type == :doc)).id
@@ -87,7 +87,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(article, community)}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 20)
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
 
     assert [%{status: :readable, can_open: true}] =
              page.nodes
@@ -100,7 +100,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     {community, _article, _attrs, _user} = mock_article(:post)
     missing = %{type: :post, article_inner_id: to_string(System.unique_integer([:positive]))}
 
-    assert {:error, _} = CMS.mentions_graph_page(community.slug, missing, nil, 20)
+    assert {:error, _} = CMS.page_mention_graph(community.slug, missing, nil, 20)
   end
 
   test "a missing Comment row is unreadable and a graph edge to it fails with an integrity error" do
@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(article, community)}
 
     assert {:error, %ErrorCat.Error{reason: :mentions_graph_integrity_error}} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 20)
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
   end
 
   test "restricted Comment status keeps a locator without exposing its body digest" do
@@ -299,7 +299,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(article, community)}
 
     assert {:ok, page} =
-             CMS.mentions_graph_article_comments(community.slug, focus, nil, 20)
+             CMS.page_mention_graph_article_comments(community.slug, focus, nil, 20)
 
     assert page.comments == []
     refute page.has_next_page
@@ -336,7 +336,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 20)
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
 
     assert length(page.nodes) == 2
     assert length(page.edges) == 1
@@ -373,7 +373,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     end
 
     focus = %{type: :post, article_inner_id: article_inner_id(article_a, community)}
-    assert {:ok, page} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
     assert length(page.edges) == 1
     assert Enum.map(page.nodes, & &1.type) |> Enum.sort() == [:blog, :post]
   end
@@ -410,7 +410,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     target_locator = %{type: :blog, article_inner_id: article_inner_id(target, community)}
 
     assert {:ok, outgoing} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                %{type: :post, locator: source_locator},
                %Params.Cursor{first: 1, after: nil}
@@ -427,7 +427,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     assert outgoing.page_info.has_next_page == false
 
     assert {:ok, incoming} =
-             CMS.mentioned_by(
+             CMS.page_incoming_mentions(
                community.slug,
                %{type: :blog, locator: target_locator},
                %Params.Cursor{first: 1, after: nil}
@@ -473,7 +473,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     source_locator = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, outgoing} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                %{type: :post, locator: source_locator},
                %Params.Cursor{first: 20, after: nil}
@@ -489,7 +489,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     assert login == user.login
 
     assert {:ok, incoming} =
-             CMS.mentioned_by(
+             CMS.page_incoming_mentions(
                community.slug,
                %{type: :user, user_login: user.login},
                %Params.Cursor{first: 20, after: nil}
@@ -536,7 +536,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     source_locator = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, first_page} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                %{type: :post, locator: source_locator},
                %Params.Cursor{first: 1, after: nil}
@@ -549,7 +549,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
              Repo.transaction(fn ->
                assert {:ok, :pass} = Revision.bump()
 
-               CMS.mentions(
+               CMS.page_outgoing_mentions(
                  community.slug,
                  %{type: :post, locator: source_locator},
                  %Params.Cursor{first: 1, after: cursor}
@@ -595,7 +595,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 20)
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
 
     assert length(page.edges) == 1
     assert length(page.nodes) == 2
@@ -653,7 +653,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 20)
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
 
     assert length(page.edges) == 1
     # A Comment under a hidden parent stays represented without becoming readable.
@@ -717,7 +717,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     try do
       assert {:ok, page} =
-               CMS.mentions_graph_page(community.slug, focus, nil, 20)
+               CMS.page_mention_graph(community.slug, focus, nil, 20)
 
       assert length(page.edges) == 20
       assert page.has_next_page
@@ -785,7 +785,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     focus = %{type: :post, article_inner_id: article_inner_id(focus_article, community)}
 
-    assert {:ok, page} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
     assert page.has_next_page == false
     assert length(page.edges) == 1
     assert Enum.count(page.nodes, &(&1.status == :unavailable)) == 1
@@ -828,7 +828,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, first_page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 2)
+             CMS.page_mention_graph(community.slug, focus, nil, 2)
 
     assert length(first_page.edges) == 2
     assert first_page.has_next_page
@@ -836,7 +836,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     first_ids = MapSet.new(first_page.edges, & &1.id)
 
     assert {:ok, second_page} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                community.slug,
                focus,
                cursor,
@@ -882,7 +882,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
 
     assert {:ok, first_page} =
-             CMS.mentions_graph_page(community.slug, focus, nil, 1)
+             CMS.page_mention_graph(community.slug, focus, nil, 1)
 
     assert first_page.has_next_page
     cursor = first_page.end_cursor
@@ -891,7 +891,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
              Repo.transaction(fn ->
                assert {:ok, :pass} = Revision.bump()
 
-               CMS.mentions_graph_page(
+               CMS.page_mention_graph(
                  community.slug,
                  focus,
                  cursor,
@@ -924,7 +924,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     try do
       assert {:error, %ErrorCat.Error{reason: :mentions_graph_invalid_request}} =
-               CMS.mentions_graph_page(community.slug, focus, nil, 20)
+               CMS.page_mention_graph(community.slug, focus, nil, 20)
     after
       :telemetry.detach(handler)
     end
@@ -995,14 +995,14 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     {result, graph_evidence} =
       explain_request(fn ->
-        CMS.mentions_graph_page(community.slug, focus, nil, 20)
+        CMS.page_mention_graph(community.slug, focus, nil, 20)
       end)
 
     assert {:ok, page} = result
 
     {list_result, list_evidence} =
       explain_request(fn ->
-        CMS.mentions(
+        CMS.page_outgoing_mentions(
           community.slug,
           %{type: :post, locator: focus},
           %Params.Cursor{first: 20}
@@ -1101,11 +1101,11 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
              2
 
     focus = %{type: :post, article_inner_id: article_inner_id(source, community)}
-    assert {:ok, first} = CMS.mentions_graph_page(community.slug, focus, nil, 1)
+    assert {:ok, first} = CMS.page_mention_graph(community.slug, focus, nil, 1)
     assert first.has_next_page
 
     assert {:ok, second} =
-             CMS.mentions_graph_page(
+             CMS.page_mention_graph(
                community.slug,
                focus,
                first.end_cursor,
@@ -1151,12 +1151,12 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     assert captured.source_endpoint_id == endpoint.id
     focus = %{type: :doc, article_inner_id: article_inner_id(doc, community)}
-    assert {:ok, page} = CMS.mentions_graph_page(community.slug, focus, nil, 20)
+    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
     assert length(page.edges) == 1
     assert Enum.any?(page.nodes, &(&1.type == :doc))
 
     assert {:ok, list} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                %{type: :doc, locator: focus},
                %Params.Cursor{first: 20}

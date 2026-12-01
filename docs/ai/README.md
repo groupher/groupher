@@ -8,6 +8,8 @@
 >
 > 当前进度：翻译、摘要、Docs Assistant 等统一 AI 平台能力仍在规划；审核使用现有 Phoenix AI adapter 和独立 Cloudflare Worker
 
+修改现有文本审核时，从 [Judge Worker](../../backend/review-ai-worker/src/index.ts) 查看请求格式与 Clef 判定映射；[判定合同测试](../../backend/review-ai-worker/src/index.test.ts)覆盖通过、违规和鉴权失败。
+
 ## 定位
 
 `ai` 统一承载 Groupher 的模型调用、provider adapter、工具编排、用量和 trace。

@@ -41,7 +41,7 @@ pnpm --filter @groupher/status run deploy
 `https://status.groupher.com`。
 
 旧 Gatus/Fly 配置已从本目录移除，历史设计见
-[`status-check-v1.md`](../../docs/infra/diagnostics/status-check-v1.md)。生产 DNS 已切换到
+[`status-check-v1.md`](../../docs/infra/diagnostics/roadmap/gatus-status.md)。生产 DNS 已切换到
 Cloudflare Worker，旧 Fly 应用 `groupher-status` 已删除。
 
 ## 后续迁入 Container

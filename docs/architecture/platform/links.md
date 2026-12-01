@@ -2,16 +2,18 @@
 
 ## 目的
 
-Landing、Community、Dash 和 Apply 都使用 TanStack Router，但共享 Core 仍不直接导入
-具体 Router。Core 保存类型化 route target、路径解析和语义化链接；每个 host 只通过窄化的
-`RouteScopeProvider` 提供当前位置和命令式导航能力。
+共享 Core Link 使用 TanStack Router 的 location、navigate 和 preload 能力。每个宿主拥有自己的路由树。[Link 实现](../../../frontend/core/platform/Link.tsx) · [导航用例](../../../frontend/core/platform/Link.test.tsx)
 
 ## 链接合同
 
 Core uses `frontend/core/platform/Link.tsx`:
 
 ```tsx
-<PlatformLink route={dsbRoutes.section({ community, section: 'appearance' })} preserveSearch>
+<PlatformLink
+  route={dsbRoutes.section({ community, section: 'appearance' })}
+  navigation='router'
+  preserveSearch
+>
   Appearance
 </PlatformLink>
 ```
@@ -21,16 +23,14 @@ Core uses `frontend/core/platform/Link.tsx`:
 - `route`：内部的类型化 Dashboard 路由目标；
 - `href`：普通 URL，包括外部 URL。
 
-`PlatformLink` 始终渲染原生 `<a>`。普通点击由当前 route scope 交给 TanStack Router；
+`PlatformLink` 始终渲染原生 `<a>`。显式使用 `navigation="router"` 时，未指定 target 且无修饰键的主键点击使用客户端导航；
 外链、新标签页和带修饰键点击继续使用浏览器原生行为。
 
 ## Host 实现
 
 ### TanStack hosts
 
-Community、Dash、Landing 和 Apply 在各自应用根部安装 `RouteScopeProvider`。scope 负责
-`push`、`replace`、`prefetch`、当前 pathname/search 和产品特有的 preview masking；Image、
-Link、Script 不再通过 Context 注入。
+宿主安装自己的 TanStack Router，跨应用 href 使用整页导航。站内 route 由 Core 的 [route 解析器](../../../frontend/core/platform/route.ts) 生成。
 
 ## 语义边界
 
@@ -67,11 +67,4 @@ Core route target
 
 ## 添加新平台
 
-添加新的 Host 或 Router 时：
-
-1. 在 host 根部实现 `TRouteNavigation`。
-2. 使用 `RouteScopeProvider` 提供 location 和导航动作。
-3. 产品特有的 preview/masking 留在 host scope。
-4. Core 组件继续使用 `PlatformLink`，不要增加 Router 专属导入。
-
-实现应继续为内部和外部导航渲染语义化锚点。只有改变 UI 状态的控件才应渲染为按钮。
+新宿主接入共享链接时，确认应用内路由、跨应用 URL、修饰键点击和预加载行为。[路径测试](../../../frontend/core/platform/route.test.ts)

@@ -5,6 +5,7 @@ import { scrollIntoEle } from '~/dom'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useViewingArticle from '~/hooks/useViewingArticle'
 import { articlePathKey } from '~/query/articlePath'
+import { isRecoverableCmdIntentError } from '~/query/mutation/cmdIntent'
 import {
   createCommentOperation,
   replyCommentOperation,
@@ -58,12 +59,16 @@ export default function useQuery(): TRet {
     innerId: typeof commentOrInnerId === 'object' ? commentOrInnerId.innerId : commentOrInnerId,
   })
 
-  const createAction = useOptimisticAction(createCommentOperation, {
-    scope: commentScope,
-    articlePath: buildArticlePath(),
-    articleKey,
-    author: account.user,
-  })
+  const createAction = useOptimisticAction(
+    createCommentOperation,
+    {
+      scope: commentScope,
+      articlePath: buildArticlePath(),
+      articleKey,
+      author: account.user,
+    },
+    { skipRollbackOn: isRecoverableCmdIntentError },
+  )
   const replyAction = useOptimisticAction(
     replyCommentOperation,
     replyToComment
@@ -76,6 +81,7 @@ export default function useQuery(): TRet {
           parent: replyToComment,
         }
       : null,
+    { skipRollbackOn: isRecoverableCmdIntentError },
   )
   const updateAction = useOptimisticAction(
     updateCommentOperation,

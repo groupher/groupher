@@ -44,7 +44,7 @@ make be.import.start
 单文件 DOCX、PPTX、XLSX 到 Markdown 的转换委托给 `converter` Worker。PDF 和上传的
 HTML/HTM 不支持。文档 URL 只通过原地址 `Accept: text/markdown` 和 `.md` 后缀两种探针；
 两者都未返回 Markdown 时拒绝导入。`import` 仍然负责来源编排、Dataset 和目标映射。
-当前平台实现与切流状态见 [`cloudflare-workers-migration-plan.md`](./cloudflare-workers-migration-plan.md)。
+当前平台实现与切流状态见 [`roadmap/cloudflare-workers-migration-plan.md`](roadmap/cloudflare-workers-migration-plan.md)。
 
 URL 抓取限制为 HTTPS、最多三次重定向、5 MiB 响应体，并拒绝 IP 字面量和本地 hostname。
 当前 Worker 不解析或固定公开 hostname 的 DNS 地址，因此不宣称覆盖解析到私网地址的 DNS rebinding；

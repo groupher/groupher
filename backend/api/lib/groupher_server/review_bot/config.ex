@@ -30,6 +30,18 @@ defmodule GroupherServer.ReviewBot.Config do
   @doc "Reads system and optional community policies through ReviewBot's config boundary."
   def configs(community_id, subject_type), do: configs_for_target(community_id, subject_type)
 
+  @doc "Reads only the community policy for one subject type."
+  @spec config_for_community(pos_integer(), :article | :comment) ::
+          {:ok, ReviewBotConfig.t()} | {:error, term()}
+  def config_for_community(community_id, subject_type)
+      when is_integer(community_id) and subject_type in [:article, :comment] do
+    get_config(community_id, subject_type)
+  end
+
+  def config_for_community(_community_id, _subject_type) do
+    {:error, ReviewBot.ErrorCat.invalid_config()}
+  end
+
   @doc "Returns the platform policy and every requested community policy for a multi-bound Article."
   @spec configs_for_targets([pos_integer()], :article | :comment) ::
           {:ok,

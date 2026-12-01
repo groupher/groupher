@@ -5,8 +5,10 @@ import { COLOR } from '~/const/colors'
 import { browserGraphQLRequest } from '~/graphql/client'
 import { dsbMutationKeys, Q } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
+import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TColorName, TTag, TTagGroup, TThread } from '~/spec'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
 import S from '~/unit/DsbThread/schema/tags'
 import {
@@ -46,6 +48,7 @@ export default function useUtils(
   const tagsEditor = useTagsEditor()
   const queryClient = useQueryClient()
   const { demoMode } = useDsbShellSession()
+  const accountRequest = useAccountRequest()
   const community = tagsEditor.community
   const invalidateTags = (targetCommunity: string, thread: TThread) =>
     invalidate(queryClient, QueryInvalidation.article.tagGroups(targetCommunity, thread))
@@ -190,21 +193,47 @@ export default function useUtils(
       thread,
       groups,
       tags,
+      accountScope,
+      signal,
     }: {
       community: string
       thread: TThread
       groups: { id: string; index: number }[]
       tags: { id: string; groupId: string; index: number }[]
+      accountScope: string
+      signal: AbortSignal
     }) => {
+      // Only reindexCommunityTags is one of the four receipt-backed commands;
+      // tag-group reordering is a separate operation and keeps its one-shot ID.
+      const reindexTags = runCmdIntent<unknown>({
+        accountScope,
+        signal,
+        operation: 'tags.reindex_across_groups',
+        targetKey: `community:${targetCommunity}:${thread}`,
+        target: { community: targetCommunity, thread },
+        input: { thread, tags },
+        executor: (intent) => {
+          const persisted = intent.input as { thread: TThread; tags: typeof tags }
+          return browserGraphQLRequest(
+            S.reindexCommunityTags,
+            {
+              community: targetCommunity,
+              thread: persisted.thread,
+              tags: persisted.tags,
+              commandId: intent.commandId,
+            },
+            { signal, accountScope },
+          )
+        },
+      })
+
       await Promise.all([
         executeCommand({
-          request: (variables) => browserGraphQLRequest(S.reindexCommunityTagGroups, variables),
+          request: (variables) =>
+            browserGraphQLRequest(S.reindexCommunityTagGroups, variables, { signal, accountScope }),
           variables: { community: targetCommunity, thread, groups },
         }),
-        executeCommand({
-          request: (variables) => browserGraphQLRequest(S.reindexCommunityTags, variables),
-          variables: { community: targetCommunity, thread, tags },
-        }),
+        reindexTags,
       ])
     },
     onSettled: (_data, _error, { community: targetCommunity, thread }) =>
@@ -448,12 +477,21 @@ export default function useUtils(
         tag.id ? [{ id: tag.id, groupId: group.id, index }] : [],
       ),
     )
-    await saveSortingMutation.mutateAsync({ community: targetCommunity, thread, groups, tags })
+    const account = accountRequest()
+    await saveSortingMutation.mutateAsync({
+      community: targetCommunity,
+      thread,
+      groups,
+      tags,
+      ...account,
+    })
+    if (account.signal.aborted) return
     const confirmed = await queryClient.fetchQuery({
       ...Q.article.tagGroups(targetCommunity, thread),
       staleTime: 0,
     })
-    editorStore.reconcileSorting(thread, submitted, tagSortOrderFromGroups(confirmed))
+    if (!account.signal.aborted)
+      editorStore.reconcileSorting(thread, submitted, tagSortOrderFromGroups(confirmed))
   }
 
   const renameGroup = async (groupId: string, toGroup: string): Promise<void> => {

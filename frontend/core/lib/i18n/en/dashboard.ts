@@ -1340,6 +1340,13 @@ export default {
   'dsb.saving_bar.prefix': 'Save changes',
   'dsb.saving_bar.cancel': 'Cancel',
   'dsb.saving_bar.save': 'Save',
+  'dsb.save.account_not_ready': 'Your account is still loading. Please try saving again.',
+  'dsb.pending_save.hint': 'Some saves were not confirmed',
+  'dsb.pending_save.retry': 'Retry',
+  'dsb.pending_save.retry_failed': 'Retry failed',
+  'dsb.pending_save.stale': 'Some saves were already resolved; the list was refreshed.',
+  'dsb.pending_save.parked':
+    'Saves that may have been applied but could not be confirmed: {count}. Review the current values.',
   'dsb.header.templates.collapse': 'Collapse',
   'dsb.header.templates.switch': 'Switch template',
   'dsb.footer.templates.collapse': 'Collapse',

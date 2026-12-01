@@ -15,25 +15,25 @@ defmodule GroupherServerWeb.Resolvers.CMS.Interactions do
 
   @doc "Records the viewer's upvote on the resolved article and returns the command result."
   def upvote_article(_root, %{article: article} = args, %{context: %{cur_user: user}}) do
-    CMS.interactions_upvote_result(article, user, Map.get(args, :command_id))
+    CMS.upvote(article, user, Map.get(args, :command_id))
   end
 
   @doc "Withdraws the viewer's upvote from the resolved article."
   def undo_upvote_article(_root, %{article: article} = args, %{context: %{cur_user: user}}) do
-    CMS.interactions_undo_upvote_result(article, user, Map.get(args, :command_id))
+    CMS.remove_upvote(article, user, Map.get(args, :command_id))
   end
 
   @doc "Pages the users who upvoted the resolved article."
   def upvoted_users(_root, %{article: article} = args, _info) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.interactions_upvoted_users(article, pagi)
+      CMS.page_upvoters(article, pagi)
     end
   end
 
   @doc "Pages the users who collected the resolved article."
   def collected_users(_root, %{article: article} = args, _info) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.interactions_collected_users(article, pagi)
+      CMS.page_article_collectors(article, pagi)
     end
   end
 
@@ -41,21 +41,21 @@ defmodule GroupherServerWeb.Resolvers.CMS.Interactions do
   def emotion_to_article(_root, %{article: article, emotion: emotion} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.interactions_emotion_result(article, emotion, user, Map.get(args, :command_id))
+    CMS.add_reaction(article, emotion, user, Map.get(args, :command_id))
   end
 
   @doc "Withdraws the viewer's selected emotion from the resolved article."
   def undo_emotion_to_article(_root, %{article: article, emotion: emotion} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.interactions_undo_emotion_result(article, emotion, user, Map.get(args, :command_id))
+    CMS.remove_reaction(article, emotion, user, Map.get(args, :command_id))
   end
 
   @doc "Reads viewer interaction state for up to 100 article paths; anonymous viewers get an empty list."
   def article_interaction_states(_root, %{paths: paths}, info) do
     with {:ok, :pass} <- validate_viewer_batch(paths) do
       case Map.get(info.context, :cur_user) do
-        %User{} = user -> CMS.interactions_article_states_for_paths(paths, user)
+        %User{} = user -> CMS.get_article_interaction_states_for_paths(paths, user)
         _ -> {:ok, []}
       end
     end

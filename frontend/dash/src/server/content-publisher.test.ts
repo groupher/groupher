@@ -104,6 +104,45 @@ describe('handleContentPublishRequest', () => {
     expect(fetcher.mock.contexts).toEqual([undefined])
   })
 
+  it.each([undefined, '1'])(
+    'preserves the expected account for a comment or reply (%s)',
+    async (parentId) => {
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json(
+            { errors: [{ extensions: { code: 'command_account_mismatch' } }] },
+            { status: 409 },
+          ),
+        )
+      const input = request(
+        {
+          action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
+          commandId: command.commandId,
+          target: { article: { community: 'home', thread: 'POST', innerId: '2' }, parentId },
+          payload: { content: command.payload.content },
+        },
+        { 'x-groupher-expected-account': 'user:alice' },
+      )
+      expect(input.headers.get('x-groupher-expected-account')).toBe('user:alice')
+      const response = await handleContentPublishRequest(input, {
+        backendToken: 'bob-token',
+        fetcher,
+        serviceAuthClient,
+      })
+      expect(fetcher).toHaveBeenCalledOnce()
+      const init = fetcher.mock.calls[0]?.[1]
+      const headers = new Headers(init?.headers)
+      expect(headers.get('x-groupher-expected-account')).toBe('user:alice')
+      expect(headers.get('x-groupher-user-authorization')).toBe('Bearer bob-token')
+      expect(JSON.parse(String(init?.body)).query).toContain(
+        parentId ? 'replyComment(' : 'createComment(',
+      )
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ error: { code: 'command_account_mismatch' } })
+    },
+  )
+
   it('uses a fixed operation and separates service and user credentials', async () => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       const upstream = JSON.parse(String(init?.body))

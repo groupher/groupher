@@ -18,7 +18,7 @@ defmodule Helper.Scheduler do
 
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc """
   Compatibility hook reserved for a full Cachex clear.
@@ -40,5 +40,10 @@ defmodule Helper.Scheduler do
   @doc "Permanently deletes Trash actions whose retention window has elapsed."
   def purge_expired_trash do
     CMS.trash_purge_due()
+  end
+
+  @doc "Deletes expired OAuth registration and link flows."
+  def purge_expired_oauth_flows do
+    GroupherServer.Accounts.oauth_flows_cleanup_expired()
   end
 end

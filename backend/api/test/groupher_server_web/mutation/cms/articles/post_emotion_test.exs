@@ -176,13 +176,12 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
     test "article emotion is rejected when disabled by dashboard thread settings",
          ~m(community post user_conn)a do
       {:ok, _} =
-        CMS.Dashboard.update(
+        CMS.Dashboard.update_for_operations(
           community,
           :thread_emotions,
           %{
             post: [:heart]
           },
-          :operations,
           Ecto.UUID.generate()
         )
 

@@ -10,6 +10,7 @@
     "cms": { "mode": "strict" },
     "error_cat": { "mode": "strict" },
     "jobs": { "mode": "strict" },
+    "link_metadata": { "mode": "strict" },
     "messaging": { "mode": "strict" },
     "pagi": { "mode": "strict" },
     "public_cache": { "mode": "strict" },

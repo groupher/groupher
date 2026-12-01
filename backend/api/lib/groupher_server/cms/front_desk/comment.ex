@@ -208,7 +208,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   end
 
   defp load_public_comment(query, view) when view in [:default, :with_author] do
-    case Repo.one(from(comment in query, preload: :author)) do
+    case Repo.one(from(comment in query, preload: [:author, :body])) do
       %Comment{} = comment -> {:ok, comment}
       nil -> {:error, CommentErrorCat.not_exist("comment not found")}
     end

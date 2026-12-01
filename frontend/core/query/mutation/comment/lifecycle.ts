@@ -10,6 +10,14 @@ import commentsSchema from '~/unit/Comments/schema'
 
 import { articleStatsCache, normalizeArticleStats } from '../../articleStats'
 import type { TArticleStatsResponse } from '../../articleStatsNormalize'
+import {
+  cmdIntentError,
+  cmdIntentRepository,
+  createCmdIntent,
+  failCmdIntent,
+  markCmdIntentSending,
+  removeCmdIntent,
+} from '../cmdIntent'
 import { writeCommentFeedReceipt } from '../commentReceipt'
 import type {
   TAuthorityTarget,
@@ -73,6 +81,65 @@ const makeCommentCreatePlan = (
   return { changes }
 }
 
+/**
+ * Persists the comment intent before the optimistic row is committed, so the
+ * local ledger is the first durable record of the submission. A missing ledger
+ * throws instead of sending: a lost response would otherwise be unrecoverable.
+ */
+const createCommentIntent = async (
+  context: TOperationContext,
+  target: TCommentLifecycleTarget,
+  operation: string,
+  body: string,
+): Promise<void> => {
+  if (!context.accountScope) return
+  const intent = await createCmdIntent({
+    accountScope: context.accountScope,
+    operation,
+    targetKey: target.articleKey,
+    target,
+    input: body,
+    commandId: context.commandId,
+  })
+  if (!intent) {
+    throw cmdIntentError('storage_unavailable', {
+      operation,
+      commandId: context.commandId,
+    })
+  }
+}
+
+/**
+ * Opens a `sending` lease on the shared commandId right before transport and
+ * returns its `attemptId`, so a late failure only parks its own attempt.
+ */
+const claimCommentIntent = async (context: TOperationContext): Promise<string | null> => {
+  if (!context.accountScope) return null
+  const leased = await markCmdIntentSending(context.commandId, context.accountScope, {
+    signal: context.signal,
+  })
+  if (!leased) {
+    const current = await cmdIntentRepository.get(context.commandId)
+    // A sibling tab still holds the lease: keep the command recoverable instead
+    // of parking it as expired.
+    if (current?.status === 'sending') {
+      throw cmdIntentError('command_resolution_pending', { commandId: context.commandId })
+    }
+    throw cmdIntentError('command_result_expired', { commandId: context.commandId })
+  }
+  return leased.attemptId
+}
+
+/** Parks a failed comment intent as `unknown` (retryable) or `rejected` (terminal). */
+const failCommentIntent = async (
+  context: TOperationContext,
+  attemptId: string | null,
+  error: unknown,
+): Promise<void> => {
+  if (!context.accountScope) return
+  await failCmdIntent(context.commandId, context.accountScope, attemptId, error)
+}
+
 const reconcileCreated = (
   context: TOperationContext,
   target: TCommentLifecycleTarget,
@@ -107,6 +174,7 @@ const reconcileCreated = (
       commentsRevision: articleStats.commentsRevision,
     },
   })
+  void removeCmdIntent(context.commandId)
 }
 
 export const createCommentOperation = {
@@ -115,20 +183,35 @@ export const createCommentOperation = {
   queueKey: (target: TCommentLifecycleTarget) => commentOperationQueueKey(target),
   queriesToCancel: lifecycleCancelTargets,
   authorityTargets: lifecycleAuthorityTargets,
-  prepare: (context: TOperationContext, target: TCommentLifecycleTarget, _body: string) =>
-    makeCommentCreatePlan(context, target, _body, false),
+  prepare: async (
+    context: TOperationContext,
+    target: TCommentLifecycleTarget,
+    body: string,
+  ): Promise<TOptimisticPlan> => {
+    await createCommentIntent(context, target, 'comment.create', body)
+    return makeCommentCreatePlan(context, target, body, false)
+  },
   execute: async (
-    _context: TOperationContext,
+    context: TOperationContext,
     target: TCommentLifecycleTarget,
     body: string,
   ): Promise<TCreatedCommentResult> => {
-    const result = await publishContentCommand<TCreatedCommentResult>({
-      action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
-      target: { article: target.articlePath },
-      payload: { content: plateSourceFromJson(body) },
-      commandId: _context.commandId,
-    })
-    return result
+    const attemptId = await claimCommentIntent(context)
+    try {
+      const result = await publishContentCommand<TCreatedCommentResult>(
+        {
+          action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
+          target: { article: target.articlePath },
+          payload: { content: plateSourceFromJson(body) },
+          commandId: context.commandId,
+        },
+        { signal: context.signal, accountScope: context.accountScope },
+      )
+      return result
+    } catch (error) {
+      await failCommentIntent(context, attemptId, error)
+      throw error
+    }
   },
   reconcile: reconcileCreated,
 }
@@ -139,21 +222,36 @@ export const replyCommentOperation = {
   queueKey: (target: TCommentLifecycleTarget) => commentOperationQueueKey(target),
   queriesToCancel: lifecycleCancelTargets,
   authorityTargets: lifecycleAuthorityTargets,
-  prepare: (context: TOperationContext, target: TCommentLifecycleTarget, _body: string) =>
-    makeCommentCreatePlan(context, target, _body, true),
+  prepare: async (
+    context: TOperationContext,
+    target: TCommentLifecycleTarget,
+    body: string,
+  ): Promise<TOptimisticPlan> => {
+    await createCommentIntent(context, target, 'comment.reply', body)
+    return makeCommentCreatePlan(context, target, body, true)
+  },
   execute: async (
-    _context: TOperationContext,
+    context: TOperationContext,
     target: TCommentLifecycleTarget,
     body: string,
   ): Promise<TCreatedCommentResult> => {
     if (!target.parentId) throw new Error('Reply parent is missing')
-    const result = await publishContentCommand<TCreatedCommentResult>({
-      action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
-      target: { article: target.articlePath, parentId: target.parentId },
-      payload: { content: plateSourceFromJson(body) },
-      commandId: _context.commandId,
-    })
-    return result
+    const attemptId = await claimCommentIntent(context)
+    try {
+      const result = await publishContentCommand<TCreatedCommentResult>(
+        {
+          action: CONTENT_PUBLISH_ACTION.CREATE_COMMENT,
+          target: { article: target.articlePath, parentId: target.parentId },
+          payload: { content: plateSourceFromJson(body) },
+          commandId: context.commandId,
+        },
+        { signal: context.signal, accountScope: context.accountScope },
+      )
+      return result
+    } catch (error) {
+      await failCommentIntent(context, attemptId, error)
+      throw error
+    }
   },
   reconcile: reconcileCreated,
 }

@@ -94,7 +94,7 @@ defmodule GroupherServerWeb.Schema.CMS.Dashboard.Metrics.Enums do
     value(:custom)
   end
 
-  enum(:kanban_board, do: enum_values(CMS.dashboard_kanban_boards_values()))
+  enum(:kanban_board, do: enum_values(CMS.expand_dashboard_kanban_board_values()))
 
   dsb_enum(:post_layout)
   dsb_enum(:kanban_layout)

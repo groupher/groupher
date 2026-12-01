@@ -1,0 +1,3 @@
+mutation ApplySeedCleanup($run: String!, $retainUnconfirmed: String, $reason: String) {
+  applySeedCleanup(run: $run, retainUnconfirmed: $retainUnconfirmed, reason: $reason)
+}

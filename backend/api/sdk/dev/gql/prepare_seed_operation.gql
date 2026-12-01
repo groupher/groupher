@@ -1,0 +1,3 @@
+mutation PrepareSeedOperation($run: String!, $input: String!) {
+  prepareSeedOperation(run: $run, input: $input)
+}

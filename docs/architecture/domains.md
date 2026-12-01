@@ -34,17 +34,17 @@ AlertWall             系统级风险/举报 item 与处理历史
 
 ## 边界速查
 
-| 目标模块                   | 实施状态                     | 当前对应模块                  | 最终拥有                                                         | 详细设计                                                          |
-| -------------------------- | ---------------------------- | ----------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `CMS.Interactions`         | existing，V5 partial         | `CMS.Interactions`            | upvote、collect、emotion 的事实与同步读取状态                    | [Interaction V5](../feature/interaction/v5.md)                    |
-| `RequestActor`             | implemented，入口持续补齐    | `GroupherServer.RequestActor` | 请求级 human/agent/crawler/unknown 分类结果；不包含业务策略      | [RequestActor](./request-actor.md)                                |
-| `CMS.ViewTracker`          | synchronous implemented      | `CMS.ViewTracker`             | tracking identity、有效阅读策略、watermark、receipt 与当前 views | [View 同步计数](../feature/view-tracker/article-view-counting.md) |
-| `Analysis.ArticleInsights` | mixed                        | `Analysis.ArticleInsights`    | Article 业务指标的时间桶与产品查询                               | [Article Insights V1](../feature/analysis/article-insights-v1.md) |
-| `Analysis.Web`             | existing，后续阶段未全部完成 | `Analysis.Web`                | Umami provider adapter、权限与 Groupher DTO                      | [Web Analysis V2](../umami/web-analysis-v2.md)                    |
-| `AI`                       | implemented                  | `GroupherServer.AI`           | 共享 AI provider/profile 调用与结构化意见                        | [ReviewBot / AlertWall V2](../feature/alert-wall/v2.md)           |
-| `ReviewBot`                | implemented                  | `GroupherServer.ReviewBot`    | 系统/社区配置、ban_words/prompt、审核意见                        | [ReviewBot / AlertWall V2](../feature/alert-wall/v2.md)           |
-| `AlertWall`                | implemented                  | `GroupherServer.AlertWall`    | 风险 item、举报事实/关联和处理历史                               | [ReviewBot / AlertWall V2](../feature/alert-wall/v2.md)           |
-| `Activity`                 | existing                     | `Activity`                    | 发布、审核、状态变化等业务活动历史                               | [Activity V1](../feature/activity/v1.md)                          |
+| 目标模块                   | 实施状态                     | 当前对应模块                  | 最终拥有                                                         | 详细设计                                                                   |
+| -------------------------- | ---------------------------- | ----------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `CMS.Interactions`         | existing，V5 partial         | `CMS.Interactions`            | upvote、collect、emotion 的事实与同步读取状态                    | [Interaction V5](../feature/interaction/roadmap/synchronous-projection.md) |
+| `RequestActor`             | implemented，入口持续补齐    | `GroupherServer.RequestActor` | 请求级 human/agent/crawler/unknown 分类结果；不包含业务策略      | [RequestActor](./request-actor.md)                                         |
+| `CMS.ViewTracker`          | synchronous implemented      | `CMS.ViewTracker`             | tracking identity、有效阅读策略、watermark、receipt 与当前 views | [View 同步计数](../feature/view-tracker/article-view-counting.md)          |
+| `Analysis.ArticleInsights` | mixed                        | `Analysis.ArticleInsights`    | Article 业务指标的时间桶与产品查询                               | [Article Insights V1](../feature/analysis/article-insights.md)             |
+| `Analysis.Web`             | existing，后续阶段未全部完成 | `Analysis.Web`                | Umami provider adapter、权限与 Groupher DTO                      | [Web Analysis V2](../umami/roadmap/dashboard-trends.md)                    |
+| `AI`                       | implemented                  | `GroupherServer.AI`           | 共享 AI provider/profile 调用与结构化意见                        | [ReviewBot / AlertWall V2](../feature/alert-wall/review-contract.md)       |
+| `ReviewBot`                | implemented                  | `GroupherServer.ReviewBot`    | 系统/社区配置、ban_words/prompt、审核意见                        | [ReviewBot / AlertWall V2](../feature/alert-wall/review-contract.md)       |
+| `AlertWall`                | implemented                  | `GroupherServer.AlertWall`    | 风险 item、举报事实/关联和处理历史                               | [ReviewBot / AlertWall V2](../feature/alert-wall/review-contract.md)       |
+| `Activity`                 | existing                     | `Activity`                    | 发布、审核、状态变化等业务活动历史                               | [Activity V1](../feature/activity/roadmap/event-storage.md)                |
 
 第三方分析集成是已经实现的 Dashboard 能力：Community 可以接入 Google Analytics、GTM、
 Clarity、Plausible 或 Fathom。它们由用户自己的平台采集和解释，不是 `Analysis.ArticleInsights`

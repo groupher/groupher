@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { DocumentNode } from 'graphql'
 import { clone, includes, values } from 'ramda'
 
-import { browserGraphQLRequest } from '~/graphql/client'
 import useDsbTab from '~/hooks/useDsbTab'
 import { patchCommunity } from '~/query'
 import type { TDsbFieldMap } from '~/spec'
@@ -99,7 +98,8 @@ export default function useDsbFieldSave(): TRet {
       community: requestCommunity,
       demoMode: requestDemoMode,
       dashboardStore: requestStore,
-      execute: (commandId) => browserGraphQLRequest<unknown>(schema, { ...params, commandId }),
+      schema,
+      params,
       field,
       savedFields,
       readConfirmed,

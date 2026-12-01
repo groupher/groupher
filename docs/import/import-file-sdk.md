@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本文负责 PreviewStore、R2、Files SDK 和 Phoenix staging 边界。产品流程见 [Bulk Import](./bulk-import.md)，实际部署与证据见 [迁移记录](./cloudflare-workers-migration-plan.md)。
+本文负责 PreviewStore、R2、Files SDK 和 Phoenix staging 边界。产品流程见 [Bulk Import](./bulk-import.md)，实际部署与证据见 [迁移记录](roadmap/cloudflare-workers-migration-plan.md)。
 
 ## 当前架构
 

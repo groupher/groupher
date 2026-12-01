@@ -15,17 +15,26 @@ defmodule GroupherServer.ReviewBot.Authorization do
     check_permission(actor, "review.#{action}", %{community: community})
   end
 
-  def authorize(_scope, _action, _actor), do: {:error, CMS.passport_error_cat_permission_denied()}
+  def authorize(_scope, _action, _actor), do: {:error, CMS.permission_denied_error()}
 
   defp check_permission(actor, action, params) do
     with %Community{} = community <- Map.get(params, :community),
-         {:ok, scope} <- CMS.passport_community_scope(actor, community),
+         {:ok, scope} <- load_scope(actor, community),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, action) do
       {:ok, :pass}
     else
-      {:ok, false} -> {:error, CMS.passport_error_cat_permission_denied()}
+      {:ok, false} -> {:error, CMS.permission_denied_error()}
       {:error, reason} -> {:error, reason}
-      _ -> {:error, CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, CMS.permission_denied_error()}
+    end
+  end
+
+  # A scope that cannot be built belongs to the same denial boundary as a
+  # missing capability. Other scope errors are surfaced unchanged.
+  defp load_scope(actor, community) do
+    case CMS.build_community_passport_scope(actor, community) do
+      {:error, :invalid_scope} -> {:error, CMS.permission_denied_error()}
+      other -> other
     end
   end
 end

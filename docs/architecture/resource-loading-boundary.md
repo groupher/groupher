@@ -9,10 +9,10 @@
 相关文档：
 
 - [Backend Rules](../rules/be.md)：后端长期协作规则；
-- [CMS Facade 与实现目录收口](./cms-facade-directory.md)：facade、Command、Reader/Writer 的目录与所有权；
-- [Gate V2](../feature/gate/v2.md)、[Gate V4](../feature/gate/v4.md)：mutation admission、typed Access Context 与 canonical resource；
+- [CMS Facade 与实现目录收口](roadmap/cms-facade-directory.md)：facade、Command、Reader/Writer 的目录与所有权；
+- [Gate](../feature/gate/README.md)、[Gate Context](../feature/gate/context.md)：mutation admission、typed Access Context 与 canonical resource；
 - [Command：复杂领域操作的组织边界](../feature/artiment/command.md)：Command、Gate、Lifecycle、Writer 和事务职责；
-- [Action Matrix 与 Transition Contract](../feature/lifecycle/transition-contract-improvement.md)：`commandId`、CMS.Command.Receipt、version/revision 与 replay 合同。
+- [Action Matrix 与 Transition Contract](../feature/lifecycle/roadmap/transition-contract-improvement.md)：`commandId`、CMS.Command.Receipt、version/revision 与 replay 合同。
 
 ## 1. 问题
 

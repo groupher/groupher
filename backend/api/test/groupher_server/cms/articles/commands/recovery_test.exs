@@ -24,11 +24,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
       work = Repo.get_by!(ArticleWorkingCopy, article_id: article.id)
 
       assert {:ok, _} =
-               CMS.Dashboard.update(
+               CMS.Dashboard.update_for_operations(
                  community,
                  :enable,
                  %{setting => false},
-                 :operations,
                  Ecto.UUID.generate()
                )
 
@@ -162,11 +161,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
              )
 
     assert {:ok, _} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: true},
-               :operations,
                Ecto.UUID.generate()
              )
 
@@ -182,11 +180,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
              )
 
     assert {:ok, _} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: nil},
-               :operations,
                Ecto.UUID.generate()
              )
 
@@ -250,20 +247,18 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
              )
 
     assert {:ok, _} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: true},
-               :operations,
                Ecto.UUID.generate()
              )
 
     assert {:ok, _} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                destination,
                :enable,
                %{post_published_editing: false},
-               :operations,
                Ecto.UUID.generate()
              )
 
@@ -316,11 +311,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
              )
 
     assert {:ok, dashboard} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: false},
-               :operations,
                Ecto.UUID.generate()
              )
 
@@ -399,11 +393,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
     refute Repo.get(ArticleWorkingCopy, forked.id)
 
     assert {:ok, dashboard} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: nil},
-               :operations,
                Ecto.UUID.generate()
              )
 
@@ -596,11 +589,10 @@ defmodule GroupherServer.Test.CMS.Articles.Commands.Recovery do
              )
 
     assert {:ok, _} =
-             CMS.Dashboard.update(
+             CMS.Dashboard.update_for_operations(
                community,
                :enable,
                %{post_published_editing: false},
-               :operations,
                Ecto.UUID.generate()
              )
 

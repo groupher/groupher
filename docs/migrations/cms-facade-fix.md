@@ -9,7 +9,7 @@
 相关规则：
 
 - [Backend Rules](../rules/be.md)
-- [CMS Facade 与实现目录收口](../architecture/cms-facade-directory.md)
+- [CMS Facade 与实现目录收口](../architecture/roadmap/cms-facade-directory.md)
 - [CMS 多入口与领域用例边界](../architecture/cms-multi-entry-boundary.md)
 - [CMS Domain Outbox](../architecture/cms-outbox.md)
 

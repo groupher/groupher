@@ -477,7 +477,7 @@ fail/cancel           -> workflow terminal transition
 - Asset Upload、Provider cleanup、ReplacementPlan；见 [`cms-assets-refactor.md`](./cms-assets-refactor.md)。
 - Article Activity export 产品；当前产品没有 Article activity export 功能。
 - Auth/session、view/read markers 等明确的 Query/read 例外。
-- Cloudflare `import` / `converter` 服务的生产部署与验收；见 [`cloudflare-workers-migration-plan.md`](../import/cloudflare-workers-migration-plan.md)。
+- Cloudflare `import` / `converter` 服务的生产部署与验收；见 [`cloudflare-workers-migration-plan.md`](../import/roadmap/cloudflare-workers-migration-plan.md)。
 
 ## 10. 证据与验证
 
@@ -502,7 +502,7 @@ fail/cancel           -> workflow terminal transition
 配套领域文档：
 
 - [`Content Import 总体架构`](../import/import-architecture.md)
-- [`Content Import 重构与落地计划`](../import/import-refactor-plan.md)
+- [`Content Import 重构与落地计划`](../import/roadmap/import-refactor-plan.md)
 - [`Content Import 产品流程`](../import/bulk-import.md)
 - [`CMS Command Phase 5 主迁移记录`](./cms-command-phase-5-legacy-workflows.md)
 

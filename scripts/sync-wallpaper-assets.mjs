@@ -16,7 +16,7 @@ const previewDir = path.join(sourceDir, 'picture-preview')
 const patternDir = path.join(sourceDir, 'pattern')
 const defaultDir = path.join(repoRoot, 'packages/contracts/fixtures/wallpaper/default-v1')
 const generatedFile = path.join(repoRoot, 'frontend/core/constant/wallpaper.generated.ts')
-const allowedApps = ['main', 'dashboard', 'dash', 'landing', 'community']
+const allowedApps = ['dash', 'landing', 'community']
 const allowedTypes = ['picture', 'picture-preview', 'pattern']
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 const webpExtension = '.webp'
@@ -24,6 +24,12 @@ const pictureMaxBytes = 500_000
 const previewMaxBytes = 50_000
 const requestedApps = process.argv.slice(2)
 const targetApps = requestedApps.length > 0 ? requestedApps : allowedApps
+
+for (const app of targetApps) {
+  if (!allowedApps.includes(app)) {
+    throw new Error(`Unsupported target app "${app}". Allowed values: ${allowedApps.join(', ')}`)
+  }
+}
 
 if (!existsSync(sourceDir)) {
   throw new Error(`Wallpaper source directory not found: ${sourceDir}`)
@@ -277,10 +283,6 @@ await Promise.all(syncedPictureFiles.map(ensurePreview))
 generateManifest(syncedPictureFiles, listPatternPngFiles())
 
 for (const app of targetApps) {
-  if (!allowedApps.includes(app)) {
-    throw new Error(`Unsupported target app "${app}". Allowed values: ${allowedApps.join(', ')}`)
-  }
-
   const targetRoot = path.join(repoRoot, `frontend/${app}/public/wallpaper`)
 
   mkdirSync(targetRoot, { recursive: true })

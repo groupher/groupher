@@ -7,6 +7,12 @@ import useTrans from '~/hooks/useTrans'
 import { saveDocQueueCopy, type TSaveDocQueueCopyInput } from '~/lib/artimentPublisher'
 import { ContentPublishError, isRejectedContentPayload } from '~/lib/contentPublisher'
 import { slugify } from '~/lib/slug'
+import {
+  createCmdIntent,
+  isCmdIntentRetryable,
+  recoverAccountIntents,
+  sendCmdIntent,
+} from '~/query/mutation/cmdIntent'
 import { createCommandHandle, executeCommand } from '~/query/mutation/optimistic/execute'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
@@ -30,6 +36,10 @@ type TProps = {
 type TDraft = { title: string; subtitle: string; slug: string; body: TRichEditorValue }
 const signature = (draft: TDraft): string => JSON.stringify(draft)
 
+const DOC_SAVE_QUEUE_COPY_OPERATION = 'doc.save_queue_copy'
+const CMD_INTENT_STORAGE_UNAVAILABLE =
+  'Local save failed: this queue copy could not be recorded, so the server was not contacted. Your edits are preserved.'
+
 const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
   const s = useSalon()
   const { t } = useTrans()
@@ -38,6 +48,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
   const pendingSaveRef = useRef<{
     started: TDraft
     unknown: boolean
+    tracked: boolean
     persisted: TDraft
     variables: TSaveDocQueueCopyInput
   } | null>(null)
@@ -113,6 +124,59 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
       cancelled = true
     }
   }, [accountScope, articleId, community])
+
+  useEffect(() => {
+    if (!accountScope || !draft || expectedQueueRevision === null || workRevision === null) return
+    let cancelled = false
+    void recoverAccountIntents(accountScope).then((intents) => {
+      if (cancelled || pendingSaveRef.current) return
+      const targetKey = `community:${community}:${articleId}`
+      const intent = intents.find(
+        (item) =>
+          item.operation === DOC_SAVE_QUEUE_COPY_OPERATION &&
+          item.targetKey === targetKey &&
+          isCmdIntentRetryable(item),
+      )
+      if (!intent) return
+      const input = intent.input as {
+        value: TRichEditorValue
+        title: string
+        subtitle: string
+        slug: string
+        revision: number
+        queueRevision: number
+      }
+      const target = intent.target as { community: string; articleId: string }
+      const started: TDraft = {
+        title: input.title,
+        subtitle: input.subtitle,
+        slug: input.slug,
+        body: input.value,
+      }
+      const persisted = { ...started }
+      pendingSaveRef.current = {
+        started,
+        unknown: true,
+        tracked: true,
+        persisted,
+        variables: {
+          value: input.value,
+          community: target.community,
+          articleId: target.articleId,
+          title: input.title,
+          subtitle: input.subtitle,
+          slug: input.slug,
+          revision: input.revision,
+          queueRevision: input.queueRevision,
+          commandId: intent.commandId,
+        },
+      }
+      setPendingUnknown(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [accountScope, articleId, community, draft, expectedQueueRevision, workRevision])
 
   useEffect(() => {
     if (!dirty) return
@@ -242,9 +306,31 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
           subtitle: started.subtitle.trim(),
           slug,
         }
+        const commandId = createCommandHandle({ articleId }).commandId
+        if (accountScope) {
+          const intent = await createCmdIntent({
+            accountScope,
+            operation: DOC_SAVE_QUEUE_COPY_OPERATION,
+            targetKey: `community:${community}:${articleId}`,
+            target: { community, articleId },
+            input: {
+              value: started.body,
+              title: persisted.title,
+              subtitle: persisted.subtitle,
+              slug,
+              revision: workRevision,
+              queueRevision: expectedQueueRevision,
+            },
+            commandId,
+          })
+          // Without a local record a lost response can never be recovered, so
+          // keep the draft and refuse to send (same rule as the article draft).
+          if (!intent) throw new Error(CMD_INTENT_STORAGE_UNAVAILABLE)
+        }
         pendingSaveRef.current = {
           started,
           unknown: false,
+          tracked: Boolean(accountScope),
           persisted,
           variables: {
             value: started.body,
@@ -255,17 +341,23 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
             slug,
             revision: workRevision,
             queueRevision: expectedQueueRevision,
-            commandId: createCommandHandle({ articleId }).commandId,
+            commandId,
           },
         }
       }
       const { started, persisted, variables } = pendingSaveRef.current
-      const result = await executeCommand({
-        request: (input: TSaveDocQueueCopyInput) =>
-          saveDocQueueCopy<{ queueRevision: number; workingCopyRevision: number }>(input),
-        variables,
-        commandId: variables.commandId,
-      })
+      const pending = pendingSaveRef.current
+      const executeSave = () =>
+        executeCommand({
+          request: (input: TSaveDocQueueCopyInput) =>
+            saveDocQueueCopy<{ queueRevision: number; workingCopyRevision: number }>(input),
+          variables,
+          commandId: variables.commandId,
+        })
+      const result =
+        pending.tracked && accountScope
+          ? (await sendCmdIntent(variables.commandId, accountScope, () => executeSave())).result
+          : await executeSave()
       if (generation !== generationRef.current) return
       pendingSaveRef.current = null
       setPendingUnknown(false)

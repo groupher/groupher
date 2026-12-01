@@ -92,9 +92,31 @@ defmodule GroupherServerWeb.Schema do
   end
 
   @doc "Appends result and error formatting to each field's middleware chain."
-  def middleware(middleware, _field, _object) do
-    middleware ++ [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
+  def middleware(middleware, field, object) do
+    track_seed_mutation(middleware, field.identifier, object.identifier) ++
+      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
   end
+
+  if Application.compile_env(:groupher_server, :env) == :dev do
+    defp track_seed_mutation(middleware, field, :mutation) do
+      if field in GroupherServer.Seed.GraphQLOperations.fields() do
+        Enum.map(middleware, fn
+          {{Absinthe.Resolution, :call}, resolver} ->
+            {GroupherServer.Seed.GraphQLOperations, resolver}
+
+          {Absinthe.Resolution, resolver} ->
+            {GroupherServer.Seed.GraphQLOperations, resolver}
+
+          other ->
+            other
+        end)
+      else
+        middleware
+      end
+    end
+  end
+
+  defp track_seed_mutation(middleware, _, _), do: middleware
 
   @doc "Enables batched Dataloader resolution alongside Absinthe's default plugins."
   def plugins do

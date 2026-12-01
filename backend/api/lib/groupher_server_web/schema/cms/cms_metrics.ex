@@ -60,7 +60,7 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
   enum(:emotion_type, do: emotion_values(:all))
 
   enum :thread do
-    enum_values(CMS.artiment_threads_values())
+    enum_values(CMS.expand_artiment_thread_values())
   end
 
   enum :search_artiment_type do
@@ -174,12 +174,12 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     value(:least_words)
   end
 
-  enum(:article_order_enum, do: enum_values(CMS.articles_query_order_values_ast()))
-  enum(:article_sort_enum, do: enum_values(CMS.articles_query_sort_values_ast()))
-  enum(:community_sort_enum, do: enum_values(CMS.communities_query_sort_values_ast()))
+  enum(:article_order_enum, do: enum_values(CMS.expand_article_order_values()))
+  enum(:article_sort_enum, do: enum_values(CMS.expand_article_sort_values()))
+  enum(:community_sort_enum, do: enum_values(CMS.expand_community_sort_values()))
 
-  enum(:article_cat_enum, do: enum_values(CMS.artiment_const_cat_values_ast()))
-  enum(:article_status_enum, do: enum_values(CMS.artiment_const_status_values_ast()))
+  enum(:article_cat_enum, do: enum_values(CMS.expand_artiment_category_values()))
+  enum(:article_status_enum, do: enum_values(CMS.expand_artiment_status_values()))
 
   import_types(GroupherServerWeb.Schema.CMS.Dashboard.Metrics)
 
@@ -191,7 +191,7 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     value(:timeline)
   end
 
-  enum(:comment_page_sort_enum, do: enum_values(CMS.comments_query_sort_values_ast()))
+  enum(:comment_page_sort_enum, do: enum_values(CMS.expand_comment_sort_values()))
 
   input_object :communities_filter do
     @desc "Ordering for the community list."

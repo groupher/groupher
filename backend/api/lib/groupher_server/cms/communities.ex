@@ -74,6 +74,20 @@ defmodule GroupherServer.CMS.Communities do
   @spec fetch(String.t(), User.t(), keyword()) :: T.domain_res(Community.t())
   def fetch(slug, %User{} = user, opt), do: fetch_for_viewer(slug, user, opt)
 
+  @doc "Checks for Community members outside a user set after owner-scoped admission."
+  def members_outside?(community_ref, excluded_ids, %User{} = actor)
+      when is_binary(community_ref) and is_list(excluded_ids) do
+    if Enum.all?(excluded_ids, &(is_integer(&1) and &1 > 0)) do
+      with {:ok, community} <- FrontDesk.community({:ref, community_ref}, actor, mode: :owner) do
+        Query.members_outside?(community, excluded_ids)
+      end
+    else
+      {:error, :invalid_community_member_ids}
+    end
+  end
+
+  def members_outside?(_, _, _), do: {:error, :permission_denied}
+
   defp fetch_for_viewer(slug, actor, opts) do
     with {:ok, mode} <- read_mode(opts),
          {:ok, community} <- read_community(slug, actor, mode),
@@ -152,17 +166,9 @@ defmodule GroupherServer.CMS.Communities do
   defdelegate paged(filter, pagi, viewer), to: Query, as: :page
 
   # Write
-  @doc "Runs `create` through the public `Communities` boundary."
-  @spec create(map(), User.t()) :: T.domain_res(Community.t())
-  def create(_args, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Creates a Community through the explicit command boundary."
   @spec create(map(), User.t(), Ecto.UUID.t()) :: T.domain_res(Community.t())
   def create(args, %User{} = user, command_id), do: CreateCommand.execute(args, user, command_id)
-
-  @doc "Runs `update` through the public `Communities` boundary."
-  @spec update(Community.t(), map(), User.t() | :operations) :: T.domain_res(Community.t())
-  def update(_community, _args, _actor), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Updates Community fields with the caller-provided command identity."
   @spec update(Community.t(), map(), User.t() | :operations, Ecto.UUID.t()) ::
@@ -195,12 +201,6 @@ defmodule GroupherServer.CMS.Communities do
   @doc "Runs retryable Community setup through its durable workflow owner."
   @spec run_setup(String.t(), String.t()) :: T.domain_res(term())
   def run_setup(community_ref, operation_ref), do: Setup.run(community_ref, operation_ref)
-
-  @doc "Runs `retry_setup` through the public `Communities` boundary."
-  @spec retry_setup(String.t(), User.t(), integer()) :: T.domain_res(term())
-  def retry_setup(_application_ref, %User{} = _reviewer, _expected_version) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
 
   @doc "Runs setup retry through the Application `receipt_pipeline`."
   @spec retry_setup(String.t(), User.t(), integer(), Ecto.UUID.t()) :: T.domain_res(term())
@@ -276,9 +276,6 @@ defmodule GroupherServer.CMS.Communities do
   end
 
   # Category
-  @doc "Creates a category through its `receipt_pipeline`."
-  @spec create_category(map(), User.t()) :: T.domain_res(Category.t())
-  def create_category(_attrs, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Creates a category from its community slug, attributes, actor, and command identity."
   @spec create_category(map(), User.t(), Ecto.UUID.t()) :: T.domain_res(Category.t())
@@ -289,19 +286,11 @@ defmodule GroupherServer.CMS.Communities do
   @doc "Returns the ordered category configuration."
   defdelegate categories(), to: Query
 
-  @doc "Updates a category through its `receipt_pipeline`."
-  @spec update_category(String.t(), map()) :: T.domain_res(Category.t())
-  def update_category(_community, _attrs), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Updates a category with an actor and command identity."
   @spec update_category(String.t(), map(), User.t(), Ecto.UUID.t()) :: T.domain_res(Category.t())
   def update_category(community, attrs, %User{} = user, command_id) do
     UpdateCategoryCommand.execute(community, attrs, user, command_id)
   end
-
-  @doc "Removes a category through its `receipt_pipeline`."
-  @spec delete_category(String.t(), T.id()) :: T.domain_res(Category.t())
-  def delete_category(_community, _id), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Deletes the selected category using the actor and command identity."
   @spec delete_category(String.t(), T.id(), User.t(), Ecto.UUID.t()) :: T.domain_res(Category.t())
@@ -309,20 +298,12 @@ defmodule GroupherServer.CMS.Communities do
     DeleteCategoryCommand.execute(community, id, user, command_id)
   end
 
-  @doc "Runs `set_category` through its `receipt_pipeline`."
-  @spec set_category(Community.t(), T.id()) :: T.domain_res(Community.t())
-  def set_category(%Community{}, _category_id), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Associates a category with the community using the actor and command identity."
   @spec set_category(Community.t(), T.id(), User.t(), Ecto.UUID.t()) ::
           T.domain_res(Community.t())
   def set_category(%Community{} = community, category_id, %User{} = user, command_id) do
     SetCategoryCommand.execute(community, category_id, user, command_id)
   end
-
-  @doc "Runs `unset_category` through its `receipt_pipeline`."
-  @spec unset_category(Community.t(), T.id()) :: T.domain_res(Community.t())
-  def unset_category(%Community{}, _category_id), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Removes the community's category association using the actor and command identity."
   @spec unset_category(Community.t(), T.id(), User.t(), Ecto.UUID.t()) ::
@@ -332,21 +313,12 @@ defmodule GroupherServer.CMS.Communities do
   end
 
   # Subscribe
-  @doc "Rejects the legacy user-mutation arity; callers must provide command_id."
-  @spec subscribe(Community.t(), User.t()) :: T.domain_res(Community.t())
-  def subscribe(%Community{} = community, %User{} = user), do: reject_command_id(community, user)
 
   @doc "Runs the user subscription `receipt_pipeline`."
   @spec subscribe(Community.t() | String.t(), User.t(), Ecto.UUID.t()) ::
           T.domain_res(Community.t())
   def subscribe(community, %User{} = user, command_id) do
     SubscribeCommand.execute(community, user, command_id)
-  end
-
-  @doc "Rejects the legacy user-mutation arity; callers must provide command_id."
-  @spec unsubscribe(Community.t(), User.t()) :: T.domain_res(Community.t())
-  def unsubscribe(%Community{} = community, %User{} = user) do
-    reject_command_id(community, user)
   end
 
   @doc "Runs the user unsubscribe `receipt_pipeline`."
@@ -367,8 +339,6 @@ defmodule GroupherServer.CMS.Communities do
   def subscribe_default_ifnot(%User{} = user) do
     SubscriptionsSetup.subscribe_default_ifnot(user)
   end
-
-  defp reject_command_id(_community, _user), do: {:error, CMS.ErrorCat.command_id_required()}
 
   # Count
   @doc "Updates one community count for the specified user and count operation."
@@ -391,16 +361,6 @@ defmodule GroupherServer.CMS.Communities do
   def count(%Community{} = community, type), do: Count.count(community, type)
 
   # Tags
-  @doc "Creates tag through the `Communities` write boundary."
-  @spec create_tag(Community.t(), atom(), map(), User.t()) ::
-          T.domain_res(CommunityTag.t())
-  def create_tag(%Community{}, _thread, _attrs, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  def create_tag(_community_ref, _thread, _attrs, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
 
   @doc "Creates a community tag from a reference, thread, attributes, actor, and command identity."
   def create_tag(%Community{} = community, thread, attrs, %User{} = user, command_id) do
@@ -413,36 +373,9 @@ defmodule GroupherServer.CMS.Communities do
     end
   end
 
-  @doc "Updates tag through the `Communities` write boundary."
-  @spec update_tag(T.id(), map()) :: T.domain_res(CommunityTag.t())
-  def update_tag(_id, _attrs), do: {:error, CMS.ErrorCat.command_id_required()}
-
-  @doc "Rejects a tag update that supplies a command id without an authenticated actor."
-  def update_tag(_id, _attrs, _command_id), do: {:error, :command_actor_required}
-
   @doc "Updates a tag using the actor and command identity."
   def update_tag(id, attrs, %User{} = user, command_id) do
     Update.execute(id, attrs, user, command_id)
-  end
-
-  @doc "Creates tag group through the `Communities` write boundary."
-  @spec create_tag_group(Community.t(), atom(), map()) :: T.domain_res(CommunityTagGroup.t())
-  def create_tag_group(%Community{}, _thread, _attrs) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  def create_tag_group(_community_ref, _thread, _attrs) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects tag-group creation without an authenticated actor."
-  def create_tag_group(%Community{}, _thread, _attrs, _command_id) do
-    {:error, :command_actor_required}
-  end
-
-  def create_tag_group(community_ref, _thread, _attrs, _command_id)
-      when is_binary(community_ref) do
-    {:error, :command_actor_required}
   end
 
   @doc "Creates a tag group with actor and command identity."
@@ -456,27 +389,6 @@ defmodule GroupherServer.CMS.Communities do
     end
   end
 
-  @doc "Updates tag group through the `Communities` write boundary."
-  @spec update_tag_group(Community.t(), atom(), T.id(), map()) ::
-          T.domain_res(CommunityTagGroup.t())
-  def update_tag_group(%Community{}, _thread, _id, _attrs) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  def update_tag_group(_community_ref, _thread, _id, _attrs) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects tag-group updates without an authenticated actor."
-  def update_tag_group(%Community{}, _thread, _id, _attrs, _command_id) do
-    {:error, :command_actor_required}
-  end
-
-  def update_tag_group(community_ref, _thread, _id, _attrs, _command_id)
-      when is_binary(community_ref) do
-    {:error, :command_actor_required}
-  end
-
   @doc "Updates a tag group with actor and command identity."
   def update_tag_group(%Community{} = community, thread, id, attrs, %User{} = user, command_id) do
     UpdateTagGroup.execute(community, thread, id, attrs, user, command_id)
@@ -486,25 +398,6 @@ defmodule GroupherServer.CMS.Communities do
     with {:ok, community} <- FrontDesk.community(community_ref, mode: :internal) do
       UpdateTagGroup.execute(community, thread, id, attrs, user, command_id)
     end
-  end
-
-  @doc "Removes tag group through the `Communities` boundary."
-  @spec delete_tag_group(Community.t(), atom(), T.id()) :: T.domain_res(CommunityTagGroup.t())
-  def delete_tag_group(%Community{}, _thread, _id) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  def delete_tag_group(_community_ref, _thread, _id) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects tag-group deletion without an authenticated actor."
-  def delete_tag_group(%Community{}, _thread, _id, _command_id) do
-    {:error, :command_actor_required}
-  end
-
-  def delete_tag_group(community_ref, _thread, _id, _command_id) when is_binary(community_ref) do
-    {:error, :command_actor_required}
   end
 
   @doc "Deletes a tag group with actor and command identity."
@@ -535,34 +428,13 @@ defmodule GroupherServer.CMS.Communities do
   @spec tag_group_titles(keyword(), [T.id()]) :: map()
   def tag_group_titles(_batch_opts, group_ids), do: Tags.group_titles(group_ids)
 
-  @doc "Removes tag through the `Communities` boundary."
-  @spec delete_tag(T.id()) :: T.domain_res(CommunityTag.t())
-  def delete_tag(_id), do: {:error, CMS.ErrorCat.command_id_required()}
-
-  @doc "Rejects tag deletion when a command id is provided without an actor."
-  def delete_tag(_id, _command_id), do: {:error, :command_actor_required}
-
   @doc "Deletes a tag with the signed-in actor and command identity."
   def delete_tag(id, %User{} = user, command_id), do: Delete.execute(id, user, command_id)
-
-  @doc "Runs `set_tag` through the public `Communities` boundary."
-  @spec set_tag(Ecto.Schema.t(), T.id()) :: T.domain_res(Ecto.Schema.t())
-  def set_tag(_article, _id), do: {:error, CMS.ErrorCat.command_id_required()}
-
-  @doc "Rejects tag association when a command id is provided without an actor."
-  def set_tag(_article, _id, _command_id), do: {:error, :command_actor_required}
 
   @doc "Associates a tag with an Article using actor and command identity."
   def set_tag(article, id, %User{} = user, command_id) do
     CMS.Communities.Tags.Commands.Set.execute(article, id, user, command_id)
   end
-
-  @doc "Runs `unset_tag` through the public `Communities` boundary."
-  @spec unset_tag(Ecto.Schema.t(), T.id()) :: T.domain_res(Ecto.Schema.t())
-  def unset_tag(_article, _id), do: {:error, CMS.ErrorCat.command_id_required()}
-
-  @doc "Rejects tag removal when a command id is provided without an actor."
-  def unset_tag(_article, _id, _command_id), do: {:error, :command_actor_required}
 
   @doc "Removes a tag association using actor and command identity."
   def unset_tag(article, id, %User{} = user, command_id) do
@@ -572,17 +444,6 @@ defmodule GroupherServer.CMS.Communities do
   @doc "Runs `tag_groups` through the public `Communities` boundary."
   @spec tag_groups(map()) :: T.domain_res(list(CommunityTagGroup.t()))
   def tag_groups(filter), do: Tags.groups(filter)
-
-  @doc "Runs `reindex_tags` through the public `Communities` boundary."
-  @spec reindex_tags(Community.t() | String.t(), atom(), atom(), list()) :: T.domain_res(atom())
-  def reindex_tags(_community, _thread, _group, _tags) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects command-id-only tag reindex calls without a Gate actor."
-  def reindex_tags_in_group(_community, _thread, _group, _tags, _command_id) do
-    {:error, :command_actor_required}
-  end
 
   @doc "Reorders tags within one group using actor and command identity."
   def reindex_tags_in_group(community, thread, group, tags, %User{} = user, command_id) do
@@ -596,17 +457,6 @@ defmodule GroupherServer.CMS.Communities do
     )
   end
 
-  @doc "Rejects tag reordering when no command identity is supplied."
-  @spec reindex_tags(Community.t() | String.t(), atom(), list()) :: T.domain_res(atom())
-  def reindex_tags(_community, _thread, _tags) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects command-id-only cross-group reindex calls without a Gate actor."
-  def reindex_tags_across_groups(_community, _thread, _tags, _command_id) do
-    {:error, :command_actor_required}
-  end
-
   @doc "Reorders tags across groups using actor and command identity."
   def reindex_tags_across_groups(community, thread, tags, %User{} = user, command_id) do
     CMS.Communities.Tags.Commands.ReindexTagsAcrossGroups.execute(
@@ -616,17 +466,6 @@ defmodule GroupherServer.CMS.Communities do
       user,
       command_id
     )
-  end
-
-  @doc "Runs `reindex_tag_groups` through the public `Communities` boundary."
-  @spec reindex_tag_groups(Community.t() | String.t(), atom(), list()) :: T.domain_res(atom())
-  def reindex_tag_groups(_community, _thread, _groups) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Rejects group reordering when a command id is supplied without an actor."
-  def reindex_tag_groups(_community, _thread, _groups, _command_id) do
-    {:error, :command_actor_required}
   end
 
   @doc "Reorders tag groups using actor and command identity."

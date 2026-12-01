@@ -3,13 +3,6 @@ name: Deploy Press Worker
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: Cloudflare environment
-        required: true
-        type: choice
-        options:
-          - preview
-          - production
       confirm_press_cutover:
         description: Confirm production deployment is the planned best-effort Press hard cutover
         required: true
@@ -25,15 +18,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-press-worker-${{ inputs.target }}
+  group: deploy-press-worker-production
   cancel-in-progress: false
 
 jobs:
   migrate:
-    name: Migrate Press analysis in ${{ inputs.target }}
+    name: Migrate Press analysis in production
     if: inputs.apply_migrations
     runs-on: ubuntu-latest
-    environment: press-${{ inputs.target }}
+    environment: press-production
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,12 +35,11 @@ jobs:
       - name: Validate migration authorization and credential
         env:
           DATABASE_URL: ${{ secrets.PRESS_MIGRATION_DATABASE_URL }}
-          TARGET: ${{ inputs.target }}
           CONFIRM_PRESS_CUTOVER: ${{ inputs.confirm_press_cutover }}
         run: |
           set -euo pipefail
           test -n "$DATABASE_URL"
-          if [ "$TARGET" = "production" ] && [ "$CONFIRM_PRESS_CUTOVER" != "true" ]; then
+          if [ "$CONFIRM_PRESS_CUTOVER" != "true" ]; then
             echo "Production migration requires explicit Press cutover confirmation." >&2
             exit 1
           fi
@@ -71,11 +63,11 @@ jobs:
         run: pnpm --filter @groupher/press run db:migrate
 
   deploy:
-    name: Deploy Press and edge-router to ${{ inputs.target }}
+    name: Deploy Press and edge-router to production
     needs: migrate
     if: ${{ always() && !cancelled() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
     runs-on: ubuntu-latest
-    environment: press-${{ inputs.target }}
+    environment: press-production
     env:
       PRESS_HYPERDRIVE_ID: ${{ vars.PRESS_HYPERDRIVE_ID }}
       PHOENIX_GRAPHQL_ENDPOINT: ${{ vars.PHOENIX_GRAPHQL_ENDPOINT }}
@@ -84,7 +76,6 @@ jobs:
       SERVICE_AUTH_JWKS_URL: ${{ vars.SERVICE_AUTH_JWKS_URL }}
       SERVICE_AUTH_TOKEN_ENDPOINT: ${{ vars.SERVICE_AUTH_TOKEN_ENDPOINT }}
       API_SITE: ${{ vars.API_SITE }}
-      PREVIEW_PLATFORM_HOSTS: ${{ vars.PREVIEW_PLATFORM_HOSTS }}
       CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
       PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
 
@@ -112,7 +103,6 @@ jobs:
           SERVICE_AUTH_CLIENT_ID: ${{ secrets.SERVICE_AUTH_CLIENT_ID }}
           SERVICE_AUTH_CLIENT_SECRET: ${{ secrets.SERVICE_AUTH_CLIENT_SECRET }}
           METRIC_IP_SALT: ${{ secrets.METRIC_IP_SALT }}
-          TARGET: ${{ inputs.target }}
           CONFIRM_PRESS_CUTOVER: ${{ inputs.confirm_press_cutover }}
         run: |
           set -euo pipefail
@@ -127,10 +117,7 @@ jobs:
           test -n "$SERVICE_AUTH_CLIENT_ID"
           test -n "$SERVICE_AUTH_CLIENT_SECRET"
           test -n "$METRIC_IP_SALT"
-          if [ "$TARGET" = "preview" ]; then
-            test -n "$API_SITE"
-            test -n "$PREVIEW_PLATFORM_HOSTS"
-          elif [ "$CONFIRM_PRESS_CUTOVER" != "true" ]; then
+          if [ "$CONFIRM_PRESS_CUTOVER" != "true" ]; then
             echo "Production deployment requires explicit Press cutover confirmation." >&2
             exit 1
           fi
@@ -168,15 +155,13 @@ jobs:
       - name: Deploy Press Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TARGET: ${{ inputs.target }}
           PRESS_SECRETS_FILE: ${{ runner.temp }}/press-worker-secrets.json
-        run: pnpm --filter @groupher/press exec cf deploy --mode "$TARGET" --secrets-file "$PRESS_SECRETS_FILE"
+        run: pnpm --filter @groupher/press exec cf deploy --mode production --secrets-file "$PRESS_SECRETS_FILE"
 
       - name: Deploy edge-router Service Binding
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TARGET: ${{ inputs.target }}
-        run: pnpm --filter @groupher/edge-router exec cf deploy --mode "$TARGET"
+        run: pnpm --filter @groupher/edge-router exec cf deploy --mode production
 
       - name: Remove temporary secret material
         if: always()

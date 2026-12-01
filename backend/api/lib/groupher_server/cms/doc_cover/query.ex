@@ -144,7 +144,7 @@ defmodule GroupherServer.CMS.DocCover.Query do
   end
 
   defp authorize_view(_community, :dashboard, _actor) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login()}
+    {:error, GroupherServer.Accounts.account_login_error()}
   end
 
   defp card_item(

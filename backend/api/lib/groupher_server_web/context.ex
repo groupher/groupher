@@ -24,6 +24,8 @@ defmodule GroupherServerWeb.Context do
                            )
   @behaviour Plug
 
+  @expected_account_header "x-groupher-expected-account"
+
   import Plug.Conn
   # import Ecto.Query, only: [first: 1]
 
@@ -50,8 +52,39 @@ defmodule GroupherServerWeb.Context do
       |> Map.put(:anonymous_session, anonymous_session)
       |> put_request_actor(conn)
 
-    Absinthe.Plug.put_options(conn, context: context)
+    case {context, get_req_header(conn, @expected_account_header)} do
+      {%{cur_user: %{login: login}}, [_ | _] = expected} ->
+        if expected_account?(expected, login) do
+          Absinthe.Plug.put_options(conn, context: context)
+        else
+          conn
+          |> put_resp_content_type("application/json")
+          |> put_resp_header("cache-control", "no-store")
+          |> send_resp(
+            409,
+            Jason.encode!(%{
+              errors: [
+                %{
+                  message: "The command belongs to another account.",
+                  extensions: %{code: "command_account_mismatch"}
+                }
+              ]
+            })
+          )
+          |> halt()
+        end
+
+      _ ->
+        Absinthe.Plug.put_options(conn, context: context)
+    end
   end
+
+  defp expected_account?(["user:" <> encoded], login)
+       when byte_size(encoded) > 0 and byte_size(encoded) <= 512 do
+    URI.decode(encoded) == login
+  end
+
+  defp expected_account?(_, _), do: false
 
   defp put_request_actor(%{service_auth_failure: code} = context, _conn) do
     Map.put(context, :request_actor_failure, code)
@@ -115,7 +148,14 @@ defmodule GroupherServerWeb.Context do
           Map.put(context, :service_auth_failure, service_auth_failure_code(reason))
       end
     else
-      authorize_user_context(context, credential)
+      # The unverified type selects a verifier only. BrowserAccess checks the signed
+      # claims and live session before assigning a user on either transport.
+      browser_type = GroupherServer.Auth.phoenix_token_type()
+
+      case Guardian.peek(token) do
+        %{claims: %{"typ" => ^browser_type}} -> authorize_user_context(context, {:browser, token})
+        _ -> authorize_user_context(context, credential)
+      end
     end
   end
 
@@ -137,16 +177,33 @@ defmodule GroupherServerWeb.Context do
     GroupherServer.Auth.contract_service_token_invalid()
   end
 
+  @test_service_actors %{
+    "enabled" => %{
+      audience: "test:any",
+      scopes: MapSet.new(["*", "content:history:browser"])
+    },
+    "import" => %{
+      audience: "phoenix:import-api",
+      scopes: MapSet.new(["import:write"])
+    },
+    "import-no-scope" => %{
+      audience: "phoenix:import-api",
+      scopes: MapSet.new([])
+    }
+  }
+
   defp maybe_put_test_service_actor(context, conn) do
-    if @allow_test_service_auth and
-         Application.get_env(:groupher_server, :env) == :test and
-         get_req_header(conn, "x-groupher-test-service-auth") == ["enabled"] do
-      Map.put(context, :service_actor, %{
-        audience: "test:any",
-        scopes: MapSet.new(["*", "content:history:browser"]),
-        subject: "service:test-suite",
-        token_id: "test-suite"
-      })
+    if @allow_test_service_auth and Application.get_env(:groupher_server, :env) == :test do
+      with [profile] <- get_req_header(conn, "x-groupher-test-service-auth"),
+           %{} = actor <- Map.get(@test_service_actors, profile) do
+        Map.put(
+          context,
+          :service_actor,
+          Map.merge(actor, %{subject: "service:test-suite", token_id: "test-suite"})
+        )
+      else
+        _ -> context
+      end
     else
       context
     end
@@ -187,7 +244,7 @@ defmodule GroupherServerWeb.Context do
       {:ok, cur_user}
     else
       # Missing, revoked, and otherwise inactive Sessions share one terminal result.
-      false -> {:error, GroupherServer.Accounts.profiles_error_cat_session_revoked()}
+      false -> {:error, GroupherServer.Accounts.session_revoked_error()}
       error -> error
     end
   end
@@ -216,7 +273,7 @@ defmodule GroupherServerWeb.Context do
   defp browser_auth_failure_code(_reason), do: GroupherServer.Auth.contract_token_invalid()
 
   # --------------------------------------------------
-  # Browser cookies must satisfy the V1 issuer/audience/type/session claims.
+  # Session credentials must satisfy the V1 issuer/audience/type/session claims.
   # External bearer-token contracts retain their own Guardian verification path.
   # --------------------------------------------------
   defp get_token_from(%Plug.Conn{cookies: %{"groupher-auth.token" => token}}) do

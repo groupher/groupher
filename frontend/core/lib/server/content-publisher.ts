@@ -10,7 +10,11 @@ import {
   type TContentPublishCommand,
 } from '@groupher/contracts/content-publish'
 import { LOCAL_PHOENIX_GRAPHQL_ENDPOINT } from '@groupher/contracts/endpoint'
-import { GROUPHER_USER_AUTHORIZATION_HEADER } from '@groupher/contracts/headers'
+import {
+  COMMAND_ACCOUNT_MISMATCH,
+  GROUPHER_EXPECTED_ACCOUNT_HEADER,
+  GROUPHER_USER_AUTHORIZATION_HEADER,
+} from '@groupher/contracts/headers'
 import {
   CONTENT_PUBLISH_OPERATIONS,
   type TContentPublishOperation,
@@ -47,6 +51,7 @@ const graphQLErrorProjection = (errors: NonNullable<TGraphQLPayload['errors']>) 
     AUTH_ERROR.SESSION_REVOKED,
   ].find((code) => codes.has(code))
   if (authCode) return { code: authCode, status: 401 }
+  if (codes.has(COMMAND_ACCOUNT_MISMATCH)) return { code: COMMAND_ACCOUNT_MISMATCH, status: 409 }
   if (codes.has('SERVICE_SCOPE_FORBIDDEN')) return { code: 'forbidden', status: 403 }
   if (codes.has('RATE_LIMITED') || codes.has('429')) return { code: 'rate_limited', status: 429 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.COMMAND_ID_CONFLICT)))
@@ -55,6 +60,13 @@ const graphQLErrorProjection = (errors: NonNullable<TGraphQLPayload['errors']>) 
     return { code: 'command_result_unavailable', status: 422 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.COMMAND_RESULT_EXPIRED)))
     return { code: 'command_result_expired', status: 422 }
+  // Receipt runner domain errors (registered in CMS.ErrorCat, not the generated
+  // content-publish contract). These surface through the shared GraphQL
+  // extensions.code channel, so the client can classify each command outcome.
+  if (codes.has('4531')) return { code: 'command_resolution_pending', status: 422 }
+  if (codes.has('4532')) return { code: 'command_id_required', status: 422 }
+  if (codes.has('4535')) return { code: 'command_id_invalid', status: 422 }
+  if (codes.has('4538')) return { code: 'invalid_command_intent', status: 422 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.DOCS_QUEUE_VERSION_CONFLICT)))
     return { code: 'docs_queue_version_conflict', status: 409 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.DOCS_QUEUE_COPY_REVISION_CONFLICT)))
@@ -73,6 +85,7 @@ const graphQLErrorProjection = (errors: NonNullable<TGraphQLPayload['errors']>) 
 
 type TAdapterOptions = Required<Pick<THandlerOptions, 'backendToken' | 'fetcher'>> & {
   environment: Record<string, string | undefined>
+  expectedAccount?: string | null
   serviceAuthClient: TServiceAuthClient
 }
 
@@ -142,6 +155,9 @@ const executeMutation = async ({
       authorization: `Bearer ${serviceToken}`,
       'content-type': 'application/json',
       [GROUPHER_USER_AUTHORIZATION_HEADER]: `Bearer ${options.backendToken}`,
+      ...(options.expectedAccount === null || options.expectedAccount === undefined
+        ? {}
+        : { [GROUPHER_EXPECTED_ACCOUNT_HEADER]: options.expectedAccount }),
     },
     method: 'POST',
   })
@@ -396,6 +412,7 @@ export const handleContentPublishRequest = async (
       case CONTENT_PUBLISH_ACTION.CREATE_COMMENT:
         return await createComment(parsed.value, {
           backendToken: options.backendToken,
+          expectedAccount: request.headers.get(GROUPHER_EXPECTED_ACCOUNT_HEADER),
           environment,
           fetcher,
           serviceAuthClient: client,

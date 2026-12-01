@@ -177,5 +177,5 @@ defmodule GroupherServer.Messaging.Notices.RequestDelivery do
   defp request_title(:community_admin), do: "Community Admin request"
   defp request_title(:article_co_author), do: "Article co-author request"
 
-  defp invalid_event, do: CMS.error_cat_invalid_body("invalid admin request outbox event")
+  defp invalid_event, do: CMS.invalid_body_error("invalid admin request outbox event")
 end

@@ -20,16 +20,14 @@ defmodule GroupherServerWeb.Resolvers.ReviewBot do
   A platform scope or an unrecognized scope returns an invalid configuration error.
   """
   def review_bot_config(_parent, %{scope: scope, subject_type: subject_type}, %{context: context}) do
-    with {:ok, resolved_scope, community_id} <- resolve_scope(scope),
+    with {:ok, resolved_scope, _community_id} <- resolve_scope(scope),
          actor when not is_nil(actor) <- Map.get(context, :cur_user),
-         {:ok, :pass} <- ReviewBot.authorize(resolved_scope, :read, actor),
-         {:ok, configs} <- ReviewBot.configs(community_id, subject_type),
-         %{} = config <- select_config(configs, resolved_scope) do
+         {:ok, config} <- ReviewBot.get_community_config(resolved_scope, actor, subject_type) do
       {:ok, config}
     else
-      nil -> {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+      nil -> {:error, GroupherServer.CMS.permission_denied_error()}
       {:error, _reason} = error -> error
-      _ -> {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, GroupherServer.CMS.permission_denied_error()}
     end
   end
 
@@ -58,21 +56,19 @@ defmodule GroupherServerWeb.Resolvers.ReviewBot do
         command_id
       )
     else
-      nil -> {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+      nil -> {:error, GroupherServer.CMS.permission_denied_error()}
       {:error, _reason} = error -> error
-      _ -> {:error, GroupherServer.CMS.passport_error_cat_permission_denied()}
+      _ -> {:error, GroupherServer.CMS.permission_denied_error()}
     end
   end
 
   defp resolve_scope(%{type: :platform}), do: {:error, ReviewBot.invalid_config_error()}
 
   defp resolve_scope(%{type: :community, community: slug}) when is_binary(slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(slug, mode: :internal) do
+    with {:ok, %Community{} = community} <- FrontDesk.resolve_community(slug, mode: :internal) do
       {:ok, %{type: :community, community: community}, community.id}
     end
   end
 
   defp resolve_scope(_scope), do: {:error, ReviewBot.invalid_config_error()}
-
-  defp select_config(%{community: community}, %{type: :community}), do: community
 end

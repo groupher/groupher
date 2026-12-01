@@ -348,7 +348,7 @@ defmodule GroupherServer.Test.ActivityTest do
     actor = doc_user
 
     assert {:ok, edit} =
-             CMS.docs_begin_edit(
+             CMS.begin_doc_edit(
                doc_community,
                doc.id,
                public.snapshot_id,
@@ -434,7 +434,12 @@ defmodule GroupherServer.Test.ActivityTest do
 
     try do
       assert {:error, _} =
-               CMS.Press.update_config(community, %{feed_enabled: next_feed_enabled}, user)
+               CMS.Press.update_config(
+                 community,
+                 %{feed_enabled: next_feed_enabled},
+                 user,
+                 Ecto.UUID.generate()
+               )
 
       assert Repo.get_by(PressConfig, community_id: community.id) == before_config
     after
@@ -691,7 +696,7 @@ defmodule GroupherServer.Test.ActivityTest do
       })
       |> Repo.insert!()
 
-    {:ok, scope} = CMS.passport_community_scope(manager, community)
+    {:ok, scope} = CMS.build_community_passport_scope(manager, community)
     admin |> CommunityAdmin.changeset(%{permissions: %{}}) |> Repo.update!()
 
     now = DateTime.utc_now(:second)
@@ -755,7 +760,7 @@ defmodule GroupherServer.Test.ActivityTest do
     })
     |> Repo.insert!()
 
-    {:ok, member_scope} = CMS.passport_community_scope(member, community)
+    {:ok, member_scope} = CMS.build_community_passport_scope(member, community)
 
     assert {:error, %ErrorCat.Error{code: 4353}} =
              Activity.list_community_logs(

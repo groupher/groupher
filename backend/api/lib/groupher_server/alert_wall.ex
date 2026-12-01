@@ -18,16 +18,16 @@ defmodule GroupherServer.AlertWall do
   defdelegate list_items(scope, filter, actor, pagi \\ nil), to: Query
 
   @doc "Loads one reviewer-visible item."
-  defdelegate item(item_id, actor), to: Query
+  defdelegate get_item(item_id, actor), to: Query, as: :item
 
   @doc "Lists reports for a reviewer-visible Wall item."
-  defdelegate item_reports(item_id, actor, pagi \\ nil), to: Query
+  defdelegate page_item_reports(item_id, actor, pagi \\ nil), to: Query, as: :item_reports
 
   @doc "Lists the current user's report history."
-  defdelegate my_reports(actor, filter, pagi \\ nil), to: Query
+  defdelegate page_own_reports(actor, filter, pagi \\ nil), to: Query, as: :my_reports
 
   @doc "Counts active reports authored by an account."
-  defdelegate reported_count(user_id), to: Query
+  defdelegate count_active_reports_by_user(user_id), to: Query, as: :reported_count
 
   @doc "Runs an authorized, Receipt-backed resolution of one Wall item."
   defdelegate resolve_item(item_id, resolution, expected_version, actor, command_id),
@@ -60,13 +60,13 @@ defmodule GroupherServer.AlertWall do
   defdelegate withdraw_report_in_transaction(report_id, reporter_id), to: Persist
 
   @doc "Counts unresolved reports that still apply to an item."
-  defdelegate active_report_count(item_id), to: Persist
+  defdelegate count_active_item_reports(item_id), to: Persist, as: :active_report_count
 
   @doc "Counts distinct active reporters for one item and observed content version."
   defdelegate active_reporter_count(item_id, observed_version), to: Persist
 
   @doc "Counts all reports retained for a Wall item."
-  defdelegate total_report_count(item_id), to: Query
+  defdelegate count_item_reports(item_id), to: Query, as: :total_report_count
 
   @doc "Ends current CMS items when the public content changes."
   defdelegate mark_content_changed_in_transaction(target_type, target_id, operation_ref),

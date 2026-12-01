@@ -1,0 +1,3 @@
+mutation GrantSeedGlobalPermissions($run: String!, $alias: String!, $permissions: [String!]!) {
+  grantSeedGlobalPermissions(run: $run, alias: $alias, permissions: $permissions)
+}

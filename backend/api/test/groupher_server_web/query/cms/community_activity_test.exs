@@ -65,7 +65,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
 
   test "stats reuses a supplied scope without loading Passport facts again" do
     {community, _post, _attrs, owner} = mock_article(:post)
-    {:ok, scope} = CMS.passport_community_scope(owner, community)
+    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
     now = DateTime.utc_now(:second)
     selection = %{filter: %{occurred_after: DateTime.add(now, -1, :day), occurred_before: now}}
 

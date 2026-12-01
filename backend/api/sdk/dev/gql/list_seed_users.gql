@@ -1,0 +1,3 @@
+query ListSeedUsers($run: String!) {
+  listSeedUsers(run: $run)
+}

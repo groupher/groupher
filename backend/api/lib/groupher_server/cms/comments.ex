@@ -153,21 +153,6 @@ defmodule GroupherServer.CMS.Comments do
   @doc "Pages published Comments with separate thread/filter and Pagi position."
   defdelegate paged_published_comments(user, thread, filter, pagi, viewer), to: Query
 
-  @doc """
-  Creates a Comment from an Article, either already resolved or selected by its
-  Community and public identifier. Calls that omit a command identity return
-  the command-id-required error.
-
-  ## Examples
-
-      CMS.Comments.create_comment(:post, post, body, actor, command_id)
-      CMS.Comments.create_comment(community, :post, post_ref, body, actor, command_id)
-  """
-  @spec create_comment(T.thread(), T.article(), String.t(), User.t()) :: T.domain_res(Comment.t())
-  def create_comment(_thread, _article, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   @doc "Creates a comment using the article path, body, actor, and command identity."
   @spec create_comment(T.thread(), T.article(), String.t(), User.t(), String.t()) ::
           T.domain_res(Comment.t())
@@ -176,12 +161,6 @@ defmodule GroupherServer.CMS.Comments do
            create_comment_payload(thread, article, body, user, command_id) do
       {:ok, comment}
     end
-  end
-
-  @spec create_comment(Community.t(), T.thread(), T.id(), String.t(), User.t()) ::
-          T.domain_res(Comment.t())
-  def create_comment(%Community{}, _thread, _article_id, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @spec create_comment(Community.t(), T.thread(), T.id(), String.t(), User.t(), String.t()) ::
@@ -205,31 +184,11 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Creates a Comment and returns the canonical Comment/Article payload.
-
-  ## Examples
-
-      CMS.Comments.create_comment_payload(:post, post, body, actor, command_id)
-  """
-  @spec create_comment_payload(T.thread(), T.article(), String.t(), User.t()) ::
-          T.domain_res(map())
-  def create_comment_payload(_thread, _article, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   @doc "Builds the canonical payload for a newly created comment command."
   @spec create_comment_payload(T.thread(), T.article(), map(), User.t(), String.t()) ::
           T.domain_res(map())
   def create_comment_payload(thread, article, body, %User{} = user, command_id) do
     Create.execute(thread, article, body, user, command_id)
-  end
-
-  @doc "Creates a Comment and returns its stable post-commit mutation result."
-  @spec create_comment_result(T.thread(), T.article(), map(), User.t()) ::
-          T.domain_res(map())
-  def create_comment_result(_thread, _article, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Runs comment creation and assembles the canonical result for the article path."
@@ -284,40 +243,14 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Rejects an unauthenticated Comment deletion.
-
-  ## Examples
-
-      CMS.Comments.delete_comment(comment)
-  """
-  @spec delete_comment(Comment.t()) :: T.domain_res(Comment.t())
-  def delete_comment(%Comment{}) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login()}
-  end
-
-  @doc """
-  Soft-deletes one authorized Comment and reconciles its parent aggregate.
-
-  ## Examples
-
-      CMS.Comments.delete_comment(comment, actor)
-  """
-  @spec delete_comment(Comment.t(), User.t()) :: T.domain_res(Delete.result())
-  def delete_comment(%Comment{}, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
+  @doc "Deletes a comment with the actor and command identity."
   @spec delete_comment(Comment.t(), User.t(), String.t()) ::
           T.domain_res(Delete.result())
   def delete_comment(%Comment{} = comment, %User{} = user, command_id) do
     Delete.execute(comment, user, command_id)
   end
 
-  @doc "Deletes a Comment and returns its stable post-commit mutation result."
-  @spec delete_comment_result(Comment.t(), User.t()) :: T.domain_res(map())
-  def delete_comment_result(%Comment{}, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
+  @doc "Returns the command result for a comment deletion."
   @spec delete_comment_result(Comment.t(), User.t(), String.t()) :: T.domain_res(map())
   def delete_comment_result(%Comment{} = comment, %User{} = user, command_id) do
     comment
@@ -335,16 +268,6 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Accepts or replaces the current solution of a QA Post.
-
-  ## Examples
-
-      CMS.Comments.accept_solution(comment, post_author)
-  """
-  @spec accept_solution(Comment.t() | T.id(), User.t()) :: T.domain_res(Comment.t())
-  def accept_solution(_comment_or_id, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Marks a Comment as the accepted solution, resolving an ID when needed and using the supplied command identity."
   @spec accept_solution(Comment.t() | T.id(), User.t(), Ecto.UUID.t()) ::
           T.domain_res(Comment.t())
@@ -357,16 +280,6 @@ defmodule GroupherServer.CMS.Comments do
       Solution.accept(comment, user, command_id)
     end
   end
-
-  @doc """
-  Revokes a Comment when it is the current solution of its QA Post.
-
-  ## Examples
-
-      CMS.Comments.revoke_solution(comment, post_author)
-  """
-  @spec revoke_solution(Comment.t() | T.id(), User.t()) :: T.domain_res(Comment.t())
-  def revoke_solution(_comment_or_id, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Revokes the accepted-solution state, resolving a Comment ID when needed and using the supplied command identity."
   @spec revoke_solution(Comment.t() | T.id(), User.t(), Ecto.UUID.t()) ::
@@ -381,18 +294,6 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Creates a reply and returns the resulting Comment.
-
-  ## Examples
-
-      CMS.Comments.reply_comment(parent_comment, body, actor)
-  """
-  @spec reply_comment(Comment.t() | T.id(), String.t(), User.t()) :: T.domain_res(Comment.t())
-  def reply_comment(_comment_or_id, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
   @doc "Creates a reply to a comment using actor and command identity."
   @spec reply_comment(Comment.t() | T.id(), String.t(), User.t(), String.t()) ::
           T.domain_res(Comment.t())
@@ -403,18 +304,7 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Creates a reply and returns the canonical Comment/Article payload.
-
-  ## Examples
-
-      CMS.Comments.reply_comment_payload(parent_id, body, actor, command_id)
-  """
-  @spec reply_comment_payload(Comment.t() | T.id(), String.t(), User.t()) :: T.domain_res(map())
-  def reply_comment_payload(_comment_or_id, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
+  @doc "Builds the command payload for a reply to a comment."
   @spec reply_comment_payload(Comment.t() | T.id(), String.t(), User.t(), String.t()) ::
           T.domain_res(map())
 
@@ -422,17 +312,10 @@ defmodule GroupherServer.CMS.Comments do
     Create.reply(comment, body, user, command_id)
   end
 
-  @doc "Builds the canonical command payload after resolving the parent comment ID."
   def reply_comment_payload(comment_id, body, %User{} = user, command_id) do
     with {:ok, comment} <- FrontDesk.comment(comment_id, mode: :internal) do
       Create.reply(comment, body, user, command_id)
     end
-  end
-
-  @doc "Replies to a Comment and returns its stable post-commit mutation result."
-  @spec reply_comment_result(Comment.t() | T.id(), String.t(), User.t()) :: T.domain_res(map())
-  def reply_comment_result(_comment_or_id, _body, %User{}) do
-    {:error, CMS.ErrorCat.command_id_required()}
   end
 
   @doc "Creates a reply and assembles its canonical result from the parent comment."
@@ -460,28 +343,6 @@ defmodule GroupherServer.CMS.Comments do
     end
   end
 
-  @doc """
-  Rejects an unauthenticated pin operation.
-
-  ## Examples
-
-      CMS.Comments.pin_comment(comment_id)
-  """
-  @spec pin_comment(T.id()) :: T.domain_res(Comment.t())
-  def pin_comment(_comment_id) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login()}
-  end
-
-  @doc """
-  Pins one Comment independently of its solution state.
-
-  ## Examples
-
-      CMS.Comments.pin_comment(comment, actor)
-  """
-  @spec pin_comment(Comment.t() | T.id(), User.t()) :: T.domain_res(Comment.t())
-  def pin_comment(_comment_or_id, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Pins the supplied comment using the actor and command identity."
   @spec pin_comment(Comment.t() | T.id(), User.t(), Ecto.UUID.t()) ::
           T.domain_res(Comment.t())
@@ -494,28 +355,6 @@ defmodule GroupherServer.CMS.Comments do
       pin_comment(comment, user, command_id)
     end
   end
-
-  @doc """
-  Rejects an unauthenticated unpin operation.
-
-  ## Examples
-
-      CMS.Comments.undo_pin_comment(comment_id)
-  """
-  @spec undo_pin_comment(T.id()) :: T.domain_res(Comment.t())
-  def undo_pin_comment(_comment_id) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login()}
-  end
-
-  @doc """
-  Removes one Comment's independent pin binding.
-
-  ## Examples
-
-      CMS.Comments.undo_pin_comment(comment, actor)
-  """
-  @spec undo_pin_comment(Comment.t() | T.id(), User.t()) :: T.domain_res(Comment.t())
-  def undo_pin_comment(_comment_or_id, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Removes the pin from the supplied comment using the command identity."
   @spec undo_pin_comment(Comment.t() | T.id(), User.t(), Ecto.UUID.t()) ::

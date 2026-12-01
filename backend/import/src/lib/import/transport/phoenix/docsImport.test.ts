@@ -6,6 +6,7 @@ import {
   type TSourceAnalysis,
 } from '../../threads/docs/contracts'
 import {
+  applyDocImport,
   cancelDocImport,
   previewDocImportTarget,
   startDocImport,
@@ -52,6 +53,25 @@ describe('Docs import GraphQL Json variables', () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
   })
+
+  it.each([
+    [4587, undefined],
+    [4579, 'target_revision_conflict'],
+    [4580, 'import_intent_conflict'],
+  ])(
+    'preserves the existing Worker classification for Phoenix error %s',
+    async (code, reasonCode) => {
+      const message = 'Import request rejected'
+      const result = applyDocImport('home', 'job-1', {
+        serviceSubject: 'service:import',
+        graphqlEndpoint: 'https://example.test/graphql',
+        fetchImpl: async () =>
+          Response.json({ errors: [{ message, extensions: { code, reasonCode } }] }),
+      })
+
+      await expect(result).rejects.toMatchObject({ message, code: reasonCode })
+    },
+  )
 
   it('encodes SourceTree objects as the backend Json scalar string input', async () => {
     const requests: Array<Record<string, unknown>> = []

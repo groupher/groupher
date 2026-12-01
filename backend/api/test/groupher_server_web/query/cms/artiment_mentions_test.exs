@@ -749,6 +749,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
 
     assert discovered["hasNextPage"] == true
     assert discovered["endCursor"] == to_string(comment.inner_id)
+
     for locator <- discovered["comments"], key <- ["id", "articleId", "commentId"] do
       refute Map.has_key?(locator, key)
     end
@@ -1197,7 +1198,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     }
 
     assert {:ok, first_mentions} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                source,
                %Params.Cursor{first: 20, after: nil}
@@ -1207,7 +1208,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     assert first_mentions.page_info.has_next_page
 
     assert {:ok, second_mentions} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                source,
                %Params.Cursor{first: 20, after: first_mentions.page_info.end_cursor}
@@ -1217,7 +1218,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     assert second_mentions.page_info.has_next_page
 
     assert {:ok, last_mentions} =
-             CMS.mentions(
+             CMS.page_outgoing_mentions(
                community.slug,
                source,
                %Params.Cursor{first: 20, after: second_mentions.page_info.end_cursor}

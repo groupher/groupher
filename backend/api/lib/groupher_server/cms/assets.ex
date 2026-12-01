@@ -152,29 +152,10 @@ defmodule GroupherServer.CMS.Assets do
       #=> {:ok, %CommunityAsset{}}
 
   """
-  @spec register_to_community(Community.t(), map(), User.t() | nil) ::
-          T.domain_res(CommunityAsset.t())
-  def register_to_community(%Community{}, _attrs, _user) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @doc "Registers an asset with the caller-provided command identity."
   @spec register_to_community(Community.t(), map(), User.t() | nil, Ecto.UUID.t()) ::
           T.domain_res(CommunityAsset.t())
   def register_to_community(%Community{} = community, attrs, user, command_id) do
     Commands.Register.execute(community, attrs, user, command_id)
-  end
-
-  @doc "Deprecated alias for register_to_community/3."
-  @spec register(Community.t(), map(), User.t() | nil) :: T.domain_res(CommunityAsset.t())
-  def register(%Community{}, _attrs, _user) do
-    {:error, CMS.ErrorCat.command_id_required()}
-  end
-
-  @spec register(Community.t(), map(), User.t() | nil, Ecto.UUID.t()) ::
-          T.domain_res(CommunityAsset.t())
-  def register(%Community{} = community, attrs, user, command_id) do
-    register_to_community(community, attrs, user, command_id)
   end
 
   @doc "Promotes one finalized Application Logo using local database writes only."
@@ -209,39 +190,18 @@ defmodule GroupherServer.CMS.Assets do
     Deletion.delete_generated_assets(community, public_refs, opts)
   end
 
-  @doc """
-  Soft-deletes an unreferenced community asset.
-
-  The asset row is locked before checking refs so a concurrent ref sync cannot
-  race with deletion. Referenced assets return an explicit domain error.
-
-  ## Examples
-
-      CMS.Assets.delete(community, asset.id, user, command_id)
-      #=> {:ok, %CommunityAsset{status: :deleted}}
-
-      CMS.Assets.delete(community, referenced_asset.id)
-      #=> {:error, ErrorCat.custom("asset is still referenced")}
-
-  """
-  @spec delete(Community.t(), T.id()) :: T.domain_res(CommunityAsset.t())
-  def delete(%Community{}, _asset_id), do: {:error, CMS.ErrorCat.command_id_required()}
-
+  @doc "Deletes a community asset with the actor and command identity."
   @spec delete(Community.t(), T.id(), User.t(), Ecto.UUID.t()) :: T.domain_res(CommunityAsset.t())
   def delete(%Community{} = community, asset_id, %User{} = user, command_id) do
     Commands.Delete.execute(community, asset_id, user, command_id)
   end
 
-  @doc "Archives an asset while preserving all existing content references."
-  def archive(%Community{}, _asset_id), do: {:error, CMS.ErrorCat.command_id_required()}
-
+  @doc "Archives a community asset with the actor and command identity."
   def archive(%Community{} = community, asset_id, %User{} = user, command_id) do
     Commands.Archive.execute(community, asset_id, user, command_id)
   end
 
-  @doc "Restores one archived asset to the active library."
-  def restore(%Community{}, _asset_id), do: {:error, CMS.ErrorCat.command_id_required()}
-
+  @doc "Restores a community asset with the actor and command identity."
   def restore(%Community{} = community, asset_id, %User{} = user, command_id) do
     Commands.Restore.execute(community, asset_id, user, command_id)
   end

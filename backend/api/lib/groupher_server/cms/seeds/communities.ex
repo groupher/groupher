@@ -104,7 +104,7 @@ defmodule GroupherServer.CMS.Seeds.Communities do
         about_media_report: true
       })
 
-    CMS.Dashboard.update(community, :enable, enable, :operations, Ecto.UUID.generate())
+    CMS.Dashboard.update_for_operations(community, :enable, enable, Ecto.UUID.generate())
   end
 
   @doc "Returns the configured community slugs for a built-in seed type."

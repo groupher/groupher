@@ -5,12 +5,12 @@
 >
 > 本文定义 Article 公共统计、SSR hydration、HTML/CDN 缓存和阅读判断边界。
 > 当前数据模型、排序投影和重建协议以本文为准；
-> [`article-stats-target.md`](./article-stats-target.md) 只保留早期目标设计和决策背景。
+> [`roadmap/article-stats-target.md`](roadmap/article-stats-target.md) 只保留早期目标设计和决策背景。
 > emotion direct cutover 已改用 `cms.article_emotion_counts` typed 行、GraphQL `ArticleEmotionCount` 和
 > `emotionCounts`；旧 `reaction_counts`/`reactionCounts` 只作为历史名称保留在迁移说明中，runtime 不保留 alias、双读
 > 或 JSONB fallback。迁移协议见 [`article-emotion-counts.md`](./article-emotion-counts.md)。
 > 可靠 CDN 失效协议见 [`public-cache-invalidation.md`](./public-cache-invalidation.md)。
-> [ViewTracker V2](../feature/view-tracker/v2.md) 只描述已经删除的历史异步实现；当前 canonical views 写协议以
+> [ViewTracker V2](../feature/view-tracker/roadmap/view-summary.md) 只描述已经删除的历史异步实现；当前 canonical views 写协议以
 > [`article-view-counting.md`](../feature/view-tracker/article-view-counting.md) 为准。本文的 ArticleStats 公共读取、
 > SSR/CDN 与 hydration 边界继续有效。
 > ViewTracker 只拥有阅读去重状态与当前 views，本文定义这些状态如何和其他公开计数一起被读取。
@@ -672,10 +672,10 @@ SSR 普通 content reader 隐式 tracking
 
 相关文档：
 
-- [ViewTracker V2](../feature/view-tracker/v2.md)：事件、去重、Summary 投影、dead-letter 和删除协议；
+- [ViewTracker V2](../feature/view-tracker/roadmap/view-summary.md)：事件、去重、Summary 投影、dead-letter 和删除协议；
 - [Article View 同步计数](../feature/view-tracker/article-view-counting.md)：已替换 V2 views 写协议的当前合同；
 - [Article emotion counts](./article-emotion-counts.md)：沿用 `(thread, article_id)` 的 typed-row 与 GraphQL direct cutover；
-- [Article Insights V1](../feature/analysis/article-insights-v1.md)：MetricEvent 与小时趋势；
+- [Article Insights V1](../feature/analysis/article-insights.md)：MetricEvent 与小时趋势；
 - [Query/Store 边界](./query-store-boundary.md)：公共 Query、Viewer Query 和 hydration 的通用边界；
 - [TanStack Query 通用失效](./query-invalidation.md)：typed target、ArticleStats batch matcher 与通用 executor；
 - [TanStack Query 迁移](./urql-to-tanstack-query.md)：SSR QueryClient 与 HydrationBoundary 基础设施。

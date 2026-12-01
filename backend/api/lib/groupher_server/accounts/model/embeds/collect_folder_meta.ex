@@ -14,7 +14,7 @@ defmodule GroupherServer.Accounts.Model.Embeds.CollectFolderMeta.Macros do
         -> PostgreSQL
   """
   alias GroupherServer.CMS
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @doc "Declares a `has_<thread>` flag and a `<thread>_count` integer for each configured thread."
   defmacro threads_fields do
@@ -47,7 +47,7 @@ defmodule GroupherServer.Accounts.Model.Embeds.CollectFolderMeta do
 
   alias GroupherServer.CMS
 
-  @threads CMS.artiment_config_threads()
+  @threads CMS.list_configured_artiment_threads()
 
   @optional_fields Enum.map(@threads, &:"#{&1}_count") ++
                      Enum.map(@threads, &:"has_#{&1}")

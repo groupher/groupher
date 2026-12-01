@@ -73,5 +73,5 @@ reason，不能长期使用 `custom/1`。
 新增错误时，先确定真实 producer 和 namespace，再在所属 catalog 声明 reason 与 code；全局
 range、reserved code、重复定义和 message key 由编译期 validator 校验。当前仓库的源码约束由
 `scripts/check-elixir-module-style.mjs` 检查，完整字段、迁移表和测试要求见
-[`ErrorCat v2`](../infra/diagnostics/error-catalog-v2.md)，后端日常规则见
+[`ErrorCat v2`](../infra/diagnostics/error-catalog.md)，后端日常规则见
 [`Backend Rules`](../rules/be.md)。

@@ -25,7 +25,7 @@ Article history -> actor / time / before / after
 - Community Admin / lord 不自动获得 Article 正文编辑、历史、发布权限。
 - 移除成员直接删除当前关系行；请求、授权事件、贡献者及修改历史独立保留。再次加入走新请求。写入必须匹配 memberId，不能因新成员 revision 再次从 1 开始而误用旧操作。
 - owner 离职、封禁或其他不可用情况暂不纳入本期；不新增系统 root 接管邀请、维护者恢复或所有权转移入口，也不构成本功能或 Queue-preserving D1 的准入前置。后续按独立所有权转移方案处理，Community lord 本期不自动获得 Article 正文权限。
-- 不实现实时光标 / 字符级协同，继续使用 WorkingCopy revision 检测并发覆盖。[co-edit POC](../../architecture/co-edit.md) 是独立未启用计划，不作为本批前置。
+- 不实现实时光标 / 字符级协同，继续使用 WorkingCopy revision 检测并发覆盖。[co-edit POC](../../ideas/collaborative-editing.md) 是独立未启用计划，不作为本批前置。
 
 ## 2. 数据合同
 
@@ -208,7 +208,7 @@ Dash 的 Post / Changelog 列表已接入协作者管理面板，支持 Article 
 
 ### 6.2 正式启用
 
-普通 Article 启用时，用真实成员管理和编辑入口验收加入、读取草稿、保存冲突、发布、移除后失权，以及本入口实际依赖的历史记录、读取准入和正文不自审规则。请求通知在开放投递前，单独验证 Article 事件从 Outbox 到 Notice、重试去重及详情准入；通用 Notice / Inbox 机制按 [Messaging Notices 与 Inbox 收口](../../migrations/messaging-notices-refactor.md) 独立验收。Docs 站点写入由 D1 独立验收；共用 DocTree / Gate Scope 的入口按 C3 → D1 → D2 串行合入。跨文档排期见 [Docs Mirror Fix §6](../../migrations/docs-mirror-fix.md#6-实施批次与依赖)。
+普通 Article 启用时，用真实成员管理和编辑入口验收加入、读取草稿、保存冲突、发布、移除后失权，以及本入口实际依赖的历史记录、读取准入和正文不自审规则。请求通知在开放投递前，单独验证 Article 事件从 Outbox 到 Notice、重试去重及详情准入；通用 Notice / Inbox 机制按 [Messaging Notices 与 Inbox 收口](../../migrations/messaging-notices-refactor.md) 独立验收。Docs 站点写入由 D1 独立验收；共用 DocTree / Gate Scope 的入口按 C3 → D1 → D2 串行合入。跨文档排期见 [Docs Mirror Fix §6](../../migrations/docs-mirror-fix.md#6-当前实施批次与依赖)。
 
 必验场景：
 

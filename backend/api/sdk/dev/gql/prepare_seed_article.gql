@@ -1,0 +1,3 @@
+mutation PrepareSeedArticle($run: String!, $input: String!) {
+  prepareSeedArticle(run: $run, input: $input)
+}

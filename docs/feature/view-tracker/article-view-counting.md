@@ -5,7 +5,7 @@
 > 日期：2026-09-26
 >
 > 直接切换设计与删改清单见
-> [`article-view-counting-simplification.md`](./article-view-counting-simplification.md)。
+> [`roadmap/synchronous-counts.md`](roadmap/synchronous-counts.md)。
 >
 > 当前前端写后同步见
 > [`ArticleStats 与 private state 写后同步`](../../architecture/article-stats-and-viewer-state-sync.md)。真实 Detail/Batch query 与
@@ -222,7 +222,7 @@ Ticket 卡片不拥有独立浏览量。Ticket 查询提供关联 Post refs，SS
 - 单次 view 不触发 HTML/CDN purge，也不本地猜测 `views + 1`。
 
 Cloudflare crawler evidence、Edge rate limit 与 origin 只允许经 Edge 访问仍未实施，见
-[`cloudflare-abuse-protection-todo.md`](./cloudflare-abuse-protection-todo.md)。在此之前 crawler 没有可信生产入口，按 unknown
+[`roadmap/edge-protection.md`](roadmap/edge-protection.md)。在此之前 crawler 没有可信生产入口，按 unknown
 fail closed；这不影响 browser/account/service 的业务去重正确性，但尚未形成完整的流量滥用防线。
 
 ## 9. 删除与测试合同

@@ -87,6 +87,25 @@ describe('createAuthFetch', () => {
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
+  it('does not replay a mutation after its account changed during refresh', async () => {
+    const controller = new AbortController()
+    refreshSession.mockImplementationOnce(async () => controller.abort())
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ errors: [{ extensions: { code: AUTH_ERROR.TOKEN_EXPIRED } }] }),
+      )
+
+    await expect(
+      createAuthFetch(fetcher)('/api/graphql', {
+        method: 'POST',
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(refreshSession).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
   it('does not refresh permission failures', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
@@ -160,10 +179,9 @@ describe('createAuthFetch', () => {
     expect(requestInit).toEqual(
       expect.objectContaining({ cache: 'no-store', credentials: 'include', method: 'POST' }),
     )
-    expect(requestInit?.headers).toEqual({
-      'Content-Type': 'application/json',
-      [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
-    })
+    const headers = new Headers(requestInit?.headers)
+    expect(headers.get('content-type')).toBe('application/json')
+    expect(headers.get(GROUPHER_AUTH_CSRF_HEADER)).toBe(GROUPHER_AUTH_CSRF_VALUE)
     expect(JSON.parse(String(requestInit?.body))).toEqual({
       query: 'query Value {\n  value\n}',
       variables: {},

@@ -18,21 +18,21 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
 
   @doc "Loads the resolved profile with viewer-specific state when signed in; requires a resolved user."
   def user(_root, %{user: user}, %{context: %{cur_user: cur_user}}) do
-    Accounts.profiles_user(user, cur_user)
+    Accounts.get_user(user, cur_user)
   end
 
   def user(_root, %{user: user}, _info) do
-    Accounts.profiles_user(user)
+    Accounts.get_user(user)
   end
 
   def user(_root, _args, _info) do
-    {:error, GroupherServer.Accounts.profiles_error_cat_account_login("need user login name")}
+    {:error, GroupherServer.Accounts.account_login_error("need user login name")}
   end
 
   @doc "Lists user profiles with the supplied filter, pagination, and optional viewer."
   def paged_users(_root, args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Accounts.profiles_paged_users(
+      Accounts.page_users(
         Map.get(args, :filter) || %{},
         pagi,
         Map.get(context, :cur_user)
@@ -56,12 +56,12 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
         profile
       end
 
-    Accounts.profiles_update_profile(cur_user, profile)
+    Accounts.update_profile(cur_user, profile)
   end
 
   @doc "Lists a user's published articles for one thread with the request's filters and viewer."
   def paged_published_articles(_root, %{user: user, thread: thread} = args, %{context: context}) do
-    Accounts.publish_paged_articles(
+    Accounts.page_published_articles(
       user,
       thread,
       Map.get(args, :filter) || %{},
@@ -73,7 +73,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
   @doc "Lists a user's published comments, optionally restricted to a thread."
   def paged_published_comments(_root, %{user: user} = args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Accounts.publish_paged_comments(
+      Accounts.page_published_comments(
         user,
         Map.get(args, :thread),
         Map.get(args, :filter) || %{},
@@ -87,7 +87,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
       case Map.get(args, :user) || Map.get(context, :cur_user) do
         nil -> {:error, "login required"}
-        user -> Accounts.achievements_paged_administered_communities(user, pagi)
+        user -> Accounts.page_administered_communities(user, pagi)
       end
     end
   end
@@ -95,17 +95,17 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
   @doc "Lists the resolved user's community subscriptions with the supplied filter and pagination."
   def subscribed_communities(_root, %{user: user} = args, _info) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Accounts.profiles_subscribed_communities(user, Map.get(args, :filter) || %{}, pagi)
+      Accounts.page_subscribed_communities(user, Map.get(args, :filter) || %{}, pagi)
     end
   end
 
   @doc "Returns community discovery suggestions independently of the viewer's subscriptions."
   def default_community_suggestions(_root, _args, _info) do
-    Accounts.profiles_default_community_suggestions()
+    Accounts.list_default_community_suggestions()
   end
 
   @doc "Finds up to 15 accounts by a case-insensitive match on login or nickname."
   def search_users(_root, %{name: name}, _info) do
-    Accounts.search_user(name)
+    Accounts.search_users(name)
   end
 end

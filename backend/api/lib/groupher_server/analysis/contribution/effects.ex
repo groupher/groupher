@@ -50,7 +50,7 @@ defmodule GroupherServer.Analysis.Contribution.Effects do
       Effects.refresh_community(community_id)
   """
   def refresh_community(community_id) when is_integer(community_id) do
-    with {:ok, community} <- CMS.front_desk_community(community_id, mode: :internal) do
+    with {:ok, community} <- CMS.resolve_community_ref(community_id, mode: :internal) do
       Analysis.Contribution.get_contributes_then_cache(community)
     end
   end

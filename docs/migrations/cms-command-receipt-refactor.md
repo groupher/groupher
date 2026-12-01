@@ -4,7 +4,7 @@
 
 本文记录从历史 `CMS.CommandReceipt.run_user_command/8` 迁移到 `CMS.Command` 目标架构的
 实施范围、阶段和验收条件。稳定业务合同见
-[Groupher Action Matrix 与 Transition Contract](../feature/lifecycle/transition-contract-improvement.md)，
+[Groupher Action Matrix 与 Transition Contract](../feature/lifecycle/roadmap/transition-contract-improvement.md)，
 长期 API 与所有权边界见 [CMS Command](../architecture/cms-command.md)。
 
 发生冲突时，业务语义以 Transition Contract 为准，长期模块/API 边界以 CMS Command 为准，

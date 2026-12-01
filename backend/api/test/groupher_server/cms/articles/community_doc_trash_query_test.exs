@@ -3,7 +3,6 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.CMS
-  alias CMS.DocTree.CommunityTrashQuery
 
   alias CMS.Model.{
     CommunityAdmin,
@@ -59,7 +58,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
         |> Repo.insert()
 
       {:ok, pagi} = GroupherServer.Pagi.from_input(nil)
-      assert {:ok, page} = CommunityTrashQuery.page(community, actor, pagi)
+      assert {:ok, page} = CMS.page_community_trash(community.slug, actor, :doc, pagi)
       assert [%{id: id, thread: :doc, status: :effective} = item] = page.entries
       assert id == action.hash_id
       assert item.title == "Deleted group"
@@ -72,11 +71,16 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       {:ok, unauthorized} = db_insert(:user)
 
       assert {:error, %{reason: :permission_denied}} =
-               CommunityTrashQuery.page(community, unauthorized, pagi)
+               CMS.page_community_trash(community.slug, unauthorized, :doc, pagi)
 
-      assert {:ok, detail} = CommunityTrashQuery.get(community, actor, action.hash_id)
+      assert {:ok, detail} = CMS.get_community_trash(community.slug, actor, :doc, action.hash_id)
       assert detail.id == action.hash_id
-      assert {:error, _} = CommunityTrashQuery.get(community, actor, "member-node-id")
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.get_community_trash(community.slug, actor, :doc, "member-node-id")
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.get_community_trash(community.slug, unauthorized, :doc, action.hash_id)
 
       members_query = """
       query DocTrashMembers($communityRef: String!, $id: ID!, $pagi: PagiInput, $revision: String) {
@@ -119,7 +123,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       assert id == action.hash_id
 
       assert {:ok, members} =
-               CommunityTrashQuery.members(
+               CMS.page_community_trash_doc_members(
                  community,
                  actor,
                  action.hash_id,
@@ -129,13 +133,22 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
       assert members.entries == []
 
+      assert {:error, %{reason: :permission_denied}} =
+               CMS.page_community_trash_doc_members(
+                 community,
+                 unauthorized,
+                 action.hash_id,
+                 item.record_revision,
+                 pagi
+               )
+
       changed_queue =
         queue
         |> Ecto.Changeset.change(queue_revision: queue.queue_revision + 1)
         |> Repo.update!()
 
-      assert {:error, _} =
-               CommunityTrashQuery.members(
+      assert {:error, %{reason: :docs_state_conflict}} =
+               CMS.page_community_trash_doc_members(
                  community,
                  actor,
                  action.hash_id,
@@ -150,6 +163,22 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
                )
 
       Repo.update!(Ecto.Changeset.change(changed_queue, queue_revision: queue.queue_revision))
+
+      # A record owned by another Community is not visible through Community A's root entries.
+      {:ok, site_b} = mock_community(owner)
+      b_action = insert_trash_action(site_b, owner)
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.get_community_trash(community.slug, actor, :doc, b_action.hash_id)
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.page_community_trash_doc_members(
+                 community,
+                 actor,
+                 b_action.hash_id,
+                 item.record_revision,
+                 pagi
+               )
     end)
   end
 
@@ -174,6 +203,24 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
     refute source =~ "SiteLock.acquire"
     refute source =~ "FOR UPDATE"
+  end
+
+  defp insert_trash_action(community, owner) do
+    deleted_at = DateTime.utc_now(:second)
+
+    {:ok, action} =
+      %TrashAction{}
+      |> TrashAction.changeset(%{
+        community_id: community.id,
+        actor_id: owner.id,
+        root_type: "doc_tree_node",
+        root_ref: "trash-root",
+        deleted_at: deleted_at,
+        scheduled_permanent_deletion_at: DateTime.add(deleted_at, 30, :day)
+      })
+      |> Repo.insert()
+
+    action
   end
 
   defp admin_with_doc_trash_read(community, actor) do

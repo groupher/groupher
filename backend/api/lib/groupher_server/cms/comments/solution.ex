@@ -19,31 +19,11 @@ defmodule GroupherServer.CMS.Comments.Solution do
   alias CMS.Comments.{ErrorCat, Effects}
   alias CMS.Model.{Article, Comment, PostSolution}
 
-  @doc """
-  Accepts or replaces the current solution of a QA Post.
-
-  ## Examples
-
-      Comments.Solution.accept(comment, actor)
-  """
-  @spec accept(Comment.t(), User.t()) :: {:error, term()}
-  def accept(%Comment{}, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
-
   @doc "Accepts or replaces the solution through its Receipt-backed operation."
   @spec accept(Comment.t(), User.t(), Ecto.UUID.t()) :: {:ok, Comment.t()} | {:error, term()}
   def accept(%Comment{} = comment, %User{} = actor, command_id) do
     CMS.Comments.Commands.SolutionChange.execute(:accept_solution, comment, actor, command_id)
   end
-
-  @doc """
-  Revokes a Comment only when it is the current solution of its QA Post.
-
-  ## Examples
-
-      Comments.Solution.revoke(comment, actor)
-  """
-  @spec revoke(Comment.t(), User.t()) :: {:error, term()}
-  def revoke(%Comment{}, %User{}), do: {:error, CMS.ErrorCat.command_id_required()}
 
   @doc "Revokes the current solution through its Receipt-backed operation."
   @spec revoke(Comment.t(), User.t(), Ecto.UUID.t()) :: {:ok, Comment.t()} | {:error, term()}

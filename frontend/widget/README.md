@@ -39,5 +39,6 @@ the ShadowRoot. The stable loader must remain classic-script compatible.
 
 ## Related documentation
 
-- [`docs/widget/v1.md`](../../docs/widget/v1.md)
+- [Current module guide](../../docs/widget/README.md)
+- [`docs/widget/roadmap/embedded-runtime.md`](../../docs/widget/roadmap/embedded-runtime.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)

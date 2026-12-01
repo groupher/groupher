@@ -61,23 +61,9 @@ Dashboard。`Integrations` 只是 Dashboard 中的功能分组，不是服务端
 - 子应用返回结构化诊断，不能把第三方错误或敏感信息直接暴露给用户。
 - 长任务优先使用队列、Workflow 或 Phoenix Outbox，避免请求链无限延长。
 
-### Delegation Token
+### 服务身份与用户委托
 
-Phoenix 在入口完成用户鉴权和业务授权后，可以签发短期、自包含的 delegation
-token。Token 携带完成当前操作所需的最小身份、community、权限范围、目标服务和
-有效期；下游子应用只需验证签名和声明，不需要为了鉴权再次回访 Phoenix。
-
-子应用继续调用更下游的服务时，应传递面向该服务、权限进一步收窄的 delegation
-token，而不是传播通用的长期凭证。
-
-Delegation token 只解决授权结果的可信传递，不复制领域数据。下游确实需要读取
-canonical 内容、配额或最新业务状态时，仍然通过 Phoenix internal API 获取；最终
-敏感写操作也继续由 Phoenix 校验并执行事务。
-
-Browser Session 由 [`auth`](../auth/README.md) 建立，用来表达用户已经登录；delegation
-token 由 Phoenix 针对具体服务和操作签发。两者不能混用。
-
-具体 token 格式、签名算法、密钥分发和轮换机制留到实现阶段决定。
+Auth 的 `/oauth2/token` 为注册服务签发有 audience 和 scope 的短期凭证。代表用户调用时，服务身份与用户授权分别传递，Phoenix 校验后绑定到 delegated actor，再执行领域准入。新增调用应从已有消费者确认所需资源、操作和凭证。[服务身份合同](../auth/service-delegation.md) · [Content Publisher 调用](content-publisher.md#93-delegated-user)
 
 ## 本地开发
 
@@ -88,20 +74,21 @@ token 由 Phoenix 针对具体服务和操作签发。两者不能混用。
 
 ## 子应用清单
 
-| 子应用                          | 运行形态                            | UI 所在位置            | 定位                               | 当前状态                         |
-| ------------------------------- | ----------------------------------- | ---------------------- | ---------------------------------- | -------------------------------- |
-| [`import`](../import)           | Cloudflare Workers + Workflows + R2 | Dashboard              | 多来源内容导入和标准化             | 已独立承载 server implementation |
-| [`converter`](../converter)     | Cloudflare Worker + AnyDoc WASM     | 无独立 UI              | 单文件到 Markdown 的格式转换       | 已有独立服务                     |
-| [`assets-hub`](../assets-hub)   | Node/Hono                           | Dashboard              | 上传、校验、媒体处理和多存储执行层 | 分阶段推进                       |
-| [`apply`](../apply)             | 独立 TanStack Start 前端            | 独立 UI                | 社区申请与创建流程                 | V1 目标合同已确认                |
-| [`auth`](../auth)               | Node/Hono + Auth.js                 | 独立系统 UI            | OAuth、登录和统一会话入口          | 已建立独立应用并由 Gateway 接入  |
-| [`gateway`](../gateway)         | Node/Hono                           | 无独立 UI              | 稳定入口、反向代理和服务路由       | 迁移设计与实施记录               |
-| [`Press`](../press)             | Cloudflare Workers / Hono           | Dashboard 配置         | 单向、缓存友好的官方内容输出       | 生产已硬切 Worker；Fly 已退役    |
-| [`posthouse`](../posthouse)     | Node/Hono                           | Dashboard Integrations | Webhook、IM 和邮件的收发中心       | 规划中                           |
-| [`ai`](../ai)                   | Node/Hono                           | Dashboard、Docs 和 IM  | AI 能力编排和 provider 适配        | 规划中                           |
-| [`co-edit`](./co-edit.md)       | 独立同步服务（POC 选 Node）         | Dashboard / Community  | 富文本实时同步、在线光标和连接管理 | POC 方案，未实施                 |
-| [`risk-center`](../risk-center) | Node/Hono                           | Dashboard              | 风险信号查询、聚合和低延迟判定     | 规划中                           |
-| [`umami`](../umami)             | 自托管 vendor application           | Dashboard              | 社区访问统计                       | Fly.io；Neon `umami-dev`         |
+| 子应用                                                     | 运行形态                                | UI 所在位置            | 定位                               | 当前状态                                 |
+| ---------------------------------------------------------- | --------------------------------------- | ---------------------- | ---------------------------------- | ---------------------------------------- |
+| [`import`](../import)                                      | Cloudflare Workers + Workflows + R2     | Dashboard              | 多来源内容导入和标准化             | 已独立承载 server implementation         |
+| [`converter`](../converter)                                | Cloudflare Worker + AnyDoc WASM         | 无独立 UI              | 单文件到 Markdown 的格式转换       | 已有独立服务                             |
+| [`assets-hub`](../assets-hub)                              | Node/Hono                               | Dashboard              | 上传、校验、读取与对象清理         | 分阶段推进                               |
+| [`apply`](../apply)                                        | 独立 TanStack Start 前端                | 独立 UI                | 社区申请与创建流程                 | 申请与审核流程已实现                     |
+| [`auth`](../auth)                                          | Cloudflare Worker / 本地 Node + Auth.js | 独立系统 UI            | OAuth、登录和统一会话入口          | 生产经 Edge Router 接入                  |
+| [`gateway`](../gateway)                                    | Node/Hono                               | 无独立 UI              | 稳定入口、反向代理和服务路由       | 本地 Dev Gateway，生产入口见 Edge Router |
+| [`Press`](../press)                                        | Cloudflare Workers / Hono               | Dashboard 配置         | 单向、缓存友好的官方内容输出       | 生产已硬切 Worker；Fly 已退役            |
+| [审核 AI Worker](../../backend/review-ai-worker/README.md) | Cloudflare Workers AI                   | ReviewBot              | 文本审核请求和意见映射             | 仓库已有实现                             |
+| [`posthouse`](../posthouse)                                | Node/Hono                               | Dashboard Integrations | Webhook、IM 和邮件的收发中心       | 规划中                                   |
+| [`ai`](../ai)                                              | Node/Hono                               | Dashboard、Docs 和 IM  | AI 能力编排和 provider 适配        | 规划中                                   |
+| [`co-edit`](../ideas/collaborative-editing.md)             | 独立同步服务（POC 选 Node）             | Dashboard / Community  | 富文本实时同步、在线光标和连接管理 | POC 方案，未实施                         |
+| [`risk-center`](../risk-center)                            | Node/Hono                               | Dashboard              | 风险信号查询、聚合和低延迟判定     | 规划中                                   |
+| [`umami`](../umami)                                        | 自托管 vendor application               | Dashboard              | 社区访问统计                       | Fly.io；Neon `umami-dev`                 |
 
 ## 运维服务
 

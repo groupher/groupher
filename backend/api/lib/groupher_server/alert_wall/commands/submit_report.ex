@@ -97,7 +97,7 @@ defmodule GroupherServer.AlertWall.Commands.SubmitReport do
   end
 
   defp authorize(prepared, %{id: id}) when is_integer(id), do: {:ok, prepared}
-  defp authorize(_prepared, _actor), do: {:error, CMS.passport_error_cat_permission_denied()}
+  defp authorize(_prepared, _actor), do: {:error, CMS.permission_denied_error()}
 
   defp submit(prepared, %{id: reporter_id}, operation_ref) do
     attrs = Map.put(prepared, :reporter_id, reporter_id)

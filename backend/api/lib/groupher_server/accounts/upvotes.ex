@@ -26,7 +26,7 @@ defmodule GroupherServer.Accounts.Upvotes do
   def paged_articles(%User{id: id}, filter, pagi) do
     thread = Map.get(filter, :thread)
 
-    if is_nil(thread) or thread in CMS.artiment_config_threads() do
+    if is_nil(thread) or thread in CMS.list_configured_artiment_threads() do
       visible = CMS.articles_public_binding_ids()
 
       query =

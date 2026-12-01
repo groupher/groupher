@@ -1,0 +1,90 @@
+mutation ReplyComment(
+  $comment: CommentPathInput!
+  $bodyBag: ArtimentBodyBagInput!
+  $commandId: ID!
+) {
+  replyComment(comment: $comment, bodyBag: $bodyBag, commandId: $commandId) {
+    commandId
+    comment {
+      ...ReplyCommentResultFields
+      replyToComment {
+        ...ReplyCommentResultFields
+      }
+    }
+    articleStats {
+      community
+      thread
+      innerId
+      views
+      viewsRevision
+      upvotesCount
+      commentsCount
+      collectsCount
+      commentsParticipants {
+        ref
+        login
+        nickname
+        avatar
+      }
+      commentsParticipantsCount
+      interactionRevision
+      commentsRevision
+      emotionCounts {
+        type
+        count
+      }
+      snapshotAt
+    }
+  }
+}
+
+fragment ReplyCommentResultFields on Comment {
+  innerId
+  rootInnerId
+  body {
+    html
+    json
+  }
+  bodyVersion
+  author {
+    login
+    nickname
+    avatar
+    bio
+    shortbio
+  }
+  meta {
+    isArticleAuthorUpvoted
+    isReplyToOthers
+  }
+  emotions {
+    type
+    count
+    viewerHasReacted
+    latestUsers {
+      login
+      nickname
+      avatar
+    }
+  }
+  isPinned
+  isSolution
+  floor
+  upvotesCount
+  commentInteractionRevision
+  isArticleAuthor
+  viewerHasUpvoted
+  repliesCount
+  repliesRevision
+  hasReplyEntries
+  isFolded
+  lastReplyAt
+  replyParticipants {
+    ref
+    login
+    nickname
+    avatar
+  }
+  insertedAt
+  updatedAt
+}

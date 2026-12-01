@@ -15,6 +15,11 @@ import useThemePresetMutation from './useThemePresetMutation'
 const mocks = vi.hoisted(() => ({ executeCommand: vi.fn(), browserGraphQLRequest: vi.fn() }))
 
 vi.mock('~/query/mutation/optimistic/execute', () => ({ executeCommand: mocks.executeCommand }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:test' }) }))
+vi.mock('~/query/mutation/cmdIntent', () => ({
+  runCmdIntent: async ({ executor }: { executor: (commandId: string) => Promise<unknown> }) =>
+    executor('command-1'),
+}))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.browserGraphQLRequest }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/ui/Toaster', () => ({ toast: vi.fn() }))

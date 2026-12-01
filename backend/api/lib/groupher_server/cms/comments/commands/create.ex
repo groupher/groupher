@@ -118,22 +118,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   end
 
   @doc """
-  Creates a top-level comment on an article identified by community, thread,
-  and article id.
-
-  Runs lifecycle creation, counters, participants and durable Comment effects
-  in one Article transaction. Optional mention, notification and subscription
-  jobs are scheduled only after commit.
-
-  ## Examples
-
-      CMS.Comments.Commands.Create.create(community, :post, article_id, body, user)
-
-  """
-  @spec create(T.thread(), T.article(), String.t(), User.t()) :: T.domain_res(map())
-  def create(_thread, _article, _body, %User{}), do: {:error, CmsErrorCat.command_id_required()}
-
-  @doc """
   Creates a top-level Comment from an already resolved Article identity.
 
   The Article is reloaded canonically inside the aggregate transaction before
@@ -545,7 +529,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          operation_ref,
          trigger
        ) do
-    with {:ok, configs} <- ReviewBot.configs(community_id, :comment) do
+    with {:ok, configs} <- ReviewBot.get_configs_for_target(community_id, :comment) do
       content = %{
         title: "",
         body: comment.body.plain_text,

@@ -59,14 +59,7 @@ const readCustomDomains = (value: string): Record<string, string> => {
 const platformHosts = (env: Env): readonly string[] =>
   (env.NODE_ENV as string) === 'development'
     ? [...PRODUCTION_PLATFORM_HOSTS, 'groupher.localhost', 'localhost', '127.0.0.1']
-    : (env.NODE_ENV as string) === 'preview'
-      ? [
-          ...PRODUCTION_PLATFORM_HOSTS,
-          ...env.PREVIEW_PLATFORM_HOSTS.split(',')
-            .map((host) => host.trim().toLowerCase())
-            .filter(Boolean),
-        ]
-      : PRODUCTION_PLATFORM_HOSTS
+    : PRODUCTION_PLATFORM_HOSTS
 
 const targetUrl = (base: string, pathname: string, search: string): URL => {
   const url = new URL(base)
@@ -146,12 +139,10 @@ export default {
           ? healthResponse(env)
           : target.targetKind === 'not-found'
             ? notFound()
-            : env.NODE_ENV === 'preview' && target.targetKind !== 'press'
-              ? notFound()
-              : target.targetKind === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
-                ? pressDisabled()
-                : validateGraphQLRequest(request, target) ||
-                  (await proxyRequest(request, target, env))
+            : target.targetKind === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
+              ? pressDisabled()
+              : validateGraphQLRequest(request, target) ||
+                (await proxyRequest(request, target, env))
 
       console.log(
         JSON.stringify({

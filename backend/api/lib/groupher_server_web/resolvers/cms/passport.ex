@@ -11,7 +11,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Passport do
   @doc "Returns the viewer's global root flag and sorted permission keys; denies anonymous requests."
   def current_global(_root, _args, %{context: %{cur_user: %User{} = user}}) do
     with {:ok, %{global: %{is_root: is_root, permissions: permissions}}} <-
-           CMS.passport_global_scope(user) do
+           CMS.build_global_passport_scope(user) do
       {:ok, %{is_root: is_root, permissions: permissions |> Map.keys() |> Enum.sort()}}
     end
   end

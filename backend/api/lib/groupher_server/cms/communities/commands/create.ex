@@ -66,7 +66,7 @@ defmodule GroupherServer.CMS.Communities.Commands.Create do
          {:ok, _review_bot_configs} <-
            ReviewBot.create_default_configs_for_community(community.id),
          {:ok, _admin} <- AdminSetup.add_lord(community, user),
-         {:ok, canonical} <- FrontDesk.community(community.slug, mode: :internal),
+         {:ok, canonical} <- FrontDesk.resolve_community(community.slug, mode: :internal),
          {:ok, _event} <-
            CMS.Dashboard.Effects.enqueue_presentation_changed(canonical, operation_ref),
          {:ok, _event} <-
@@ -79,7 +79,7 @@ defmodule GroupherServer.CMS.Communities.Commands.Create do
   end
 
   defp present_create(%CreateConfirmation{data: %{"community_id" => id}}) do
-    case FrontDesk.community(id, mode: :internal) do
+    case FrontDesk.resolve_community(id, mode: :internal) do
       {:ok, %Community{} = community} -> {:ok, community}
       {:error, _reason} -> {:error, CMS.ErrorCat.command_result_unavailable()}
     end

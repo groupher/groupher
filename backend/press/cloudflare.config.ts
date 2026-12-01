@@ -30,32 +30,28 @@ export default defineConfig(({ mode }) => {
     }
   }
 
-  const local = mode === 'development'
-  const preview = mode === 'preview'
-  if (preview && !process.env.PRESS_HYPERDRIVE_ID) {
-    throw new Error('PRESS_HYPERDRIVE_ID is required for isolated Press preview')
+  if (mode !== 'development' && mode !== 'production') {
+    throw new Error(`Unsupported Press Worker mode: ${mode}`)
   }
+
+  const local = mode === 'development'
   const hyperdriveId = local
     ? 'local-hyperdrive'
     : process.env.PRESS_HYPERDRIVE_ID || '00000000-0000-0000-0000-000000000000'
-  const setting = (name: string, productionFallback: string): string => {
-    const configured = process.env[name]
-    if (preview && !configured) throw new Error(`${name} is required for isolated Press preview`)
-    return configured || productionFallback
-  }
+  const setting = (name: string, fallback: string): string => process.env[name] || fallback
 
   return {
     worker: {
-      name: local ? 'press-local' : preview ? 'press-preview' : 'press',
+      name: local ? 'press-local' : 'press',
       compatibilityDate: '2026-10-03',
       // Auth/JWKS public endpoints may be Workers on this same Cloudflare zone.
       compatibilityFlags: local
         ? ['nodejs_compat']
         : ['nodejs_compat', 'global_fetch_strictly_public'],
       entrypoint: 'src/worker.ts',
-      domains: local || mode === 'preview' ? undefined : ['press.groupher.com'],
-      workersDev: local || preview,
-      previewUrls: local ? undefined : true,
+      domains: local ? undefined : ['press.groupher.com'],
+      workersDev: local,
+      previewUrls: false,
       observability: local
         ? undefined
         : {
@@ -65,7 +61,7 @@ export default defineConfig(({ mode }) => {
           },
       triggers: local ? undefined : [triggers.scheduled({ schedule: '17 4 * * *' })],
       env: {
-        NODE_ENV: bindings.text(local ? 'development' : preview ? 'preview' : 'production'),
+        NODE_ENV: bindings.text(local ? 'development' : 'production'),
         HYPERDRIVE: bindings.hyperdrive({
           id: hyperdriveId,
           ...(local ? { dev: { connectionString: localDatabaseUrl } } : {}),

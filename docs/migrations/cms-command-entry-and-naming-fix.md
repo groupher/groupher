@@ -9,7 +9,7 @@
 
 - [CMS Command](../architecture/cms-command.md)：Receipt、Confirmation、事务与恢复语义；
 - [CMS 多入口与领域用例边界](../architecture/cms-multi-entry-boundary.md)：transport、facade 与 use case 边界；
-- [CMS Command V3](../architecture/cms-command-v3.md)：Confirmation 与 result builder 边界；
+- [CMS Command V3](../architecture/roadmap/command-confirmation.md)：Confirmation 与 result builder 边界；
 - [命名规则](../rules/naming.md)：仓库级稳定术语。
 
 ## 1. 问题摘要

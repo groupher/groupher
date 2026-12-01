@@ -12,6 +12,7 @@ import type { TOptimisticOperation } from './types'
 export default function useOptimisticAction<TTarget, TInput, TResult>(
   operation: TOptimisticOperation<TTarget, TInput, TResult>,
   target: TTarget | null,
+  options?: { skipRollbackOn?: (error: unknown) => boolean },
 ) {
   const queryClient = useQueryClient()
   const account = useAccount()
@@ -34,6 +35,7 @@ export default function useOptimisticAction<TTarget, TInput, TResult>(
           operation,
           target,
           input,
+          skipRollbackOn: options?.skipRollbackOn,
         })
       } catch (error) {
         setError(error instanceof Error ? error : new Error(String(error)))
@@ -43,7 +45,7 @@ export default function useOptimisticAction<TTarget, TInput, TResult>(
         setIsSubmitting(pendingCount.current > 0)
       }
     },
-    [accountScope, operation, queryClient, target],
+    [accountScope, operation, options?.skipRollbackOn, queryClient, target],
   )
 
   return { submit, isSubmitting, error }

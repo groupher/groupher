@@ -2,9 +2,11 @@
 
 > 状态：current
 
+资源引用由根 FrontDesk 委托领域读取；修改 Article 或 Comment 的返回形状时，同时检查单项、批量和读取模式。 [根入口](../../../backend/api/lib/groupher_server/front_desk.ex) · [Article 读取](../../../backend/api/lib/groupher_server/cms/front_desk/article.ex) · [CMS 读取测试](../../../backend/api/test/groupher_server/cms/front_desk_test.exs)
+
 本文是 FrontDesk 的唯一当前合同。V1–V3 保留设计和实施历史，不需要组合多个版本才能判断新代码。
 
-> 2026-11-20 工作区已实施：[Article 读取统一与版本接口](../../migrations/frontdesk-article-unification.md)。普通读取统一返回带当前社区的扁平 Article；ArticleView/with_community 已删除；指定 Snapshot、WorkingCopy 有独立入口。读取 mode 使用 `:admin`，内部 policy mode 使用 `:owner`。命名迁移覆盖 Article、Community、Doc、Comment 和 ArticleLog；Community 的 Admin 读取允许所有者或 Admin，owner 仅所有者，并修正 `Communities.fetch` 将 owner 请求扩大为 admin 的转换。Article public 批量接受 actor，但不改变公开可见集合。本文其余旧批量包装和模式描述是历史合同，当前 Article 规则以迁移文档为准；工作区实现尚未发布。
+> 2026-11-20 工作区已实施：[Article 读取统一与版本接口](../../migrations/frontdesk-article-unification.md)。普通读取统一返回带当前社区的扁平 Article；ArticleView/with_community 已删除；指定 Snapshot、WorkingCopy 有独立入口。读取 mode 使用 `:admin`，内部 policy mode 使用 `:owner`。命名迁移覆盖 Article、Community、Doc、Comment 和 ArticleLog；Community 的 Admin 读取允许所有者或 Admin，owner 仅所有者，并修正 `Communities.fetch` 将 owner 请求扩大为 admin 的转换。Article public 批量接受 actor，但不改变公开可见集合。发布记录见上述迁移文档。
 
 FrontDesk 负责 User、Community、Article、Comment 等顶层资源的稳定读取、Article/Comment 有界批量读取，以及少量稳定业务关系。
 
@@ -32,11 +34,11 @@ GraphQL / application / cross-domain caller
 - async effect 可以按稳定 ID 重新加载当前 authority；
 - FrontDesk 不拥有 mutation、transaction lock、产品专用 projection builder 或产品专用 workflow；稳定的单资源
   projection 可以由资源自己的 FrontDesk 实现拥有。
-- `CMS.FrontDesk.article(ref)`／`comment(ref)` 读取单项，传入列表时批量读取。Article 普通读取返回 `%Article{}`，公开路径按所选公开版本填充内容并带当前 Community；`article_snapshot`、`article_working_copy` 独立读取指定版本。Article 列表和分页中的条目也使用 Article。批量输入上限、顺序和错误合同见 Article 迁移文档。SQL/Gate 实现在 Articles/Comments 所属 Query，FrontDesk 转发。`:internal` 结果不表示对匿名读者公开，不得直接展示给 GraphQL。
+- `CMS.FrontDesk.article(ref)`／`comment(ref)` 读取单项，传入列表时批量读取。Article 普通读取返回 `%Article{}`，公开路径按所选公开版本填充内容并带当前 Community；`article_snapshot`、`article_working_copy` 独立读取指定版本。Article 列表和分页中的条目也使用 Article。批量输入上限、顺序和错误见下表和 [CMS.FrontDesk 列表分发](../../../backend/api/lib/groupher_server/cms/front_desk.ex)。SQL/Gate 实现在 Articles/Comments 所属 Query，FrontDesk 转发。`:internal` 结果不表示对匿名读者公开，不得直接展示给 GraphQL。
 
 `CMS.FrontDesk.artiment_status(community, locator)` 读取单项标题、URL 和正文状态；传入已解析资源身份列表时，批量返回按输入 `key` 索引的状态供图节点组装。业务调用不传数据库超时；单项与批量都不要求存在 Mention 边。
 
-> 2026-11-14 Docs 目标：Doc 不再有 branch，公开读取身份由 ArticleBinding + ArticlePublic 决定；下表已按目标移除 `branch_id`。R9 前现有实现可能仍返回该历史字段，但它不是新合同，调用方不得继续依赖。
+Doc 的公开路径按请求社区与绑定解析，再读取已选的公开内容。目录发布、历史版本和回滚由 [Docs 发布入口](../docs/README.md)说明。
 
 批量返回形状与错误：
 
@@ -58,6 +60,4 @@ GraphQL / application / cross-domain caller
 
 ## 历史记录
 
-- [V3：全局入口与领域委托修复](./v3.md)：当前调用层级的实施记录；
-- [V2：单资源读取合同](./v2.md)：mode、actor、view 与 locator 的历史设计；
-- [V1：资源读取边界与改造合同](./v1.md)：最初迁移背景。
+[演进记录索引](roadmap/README.md)

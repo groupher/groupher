@@ -176,9 +176,9 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     assert mapping.groupher_hash =~ "doc-sync-v1:"
 
     assert {:ok, _draft} =
-             CMS.docs_editor_read(community, completed.first_imported_doc_id, actor)
+             CMS.get_doc_editor(community, completed.first_imported_doc_id, actor)
 
-    assert {:ok, tree} = CMS.docs_workspace_read(community, actor)
+    assert {:ok, tree} = CMS.get_docs_workspace_tree(community, actor)
     assert Enum.any?(tree.nodes, &(&1.doc_id == completed.first_imported_doc_id))
 
     assert {:ok, replayed} = Import.apply(community, job.job_ref)
@@ -226,7 +226,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     assert Enum.map(mappings, & &1.external_ref) == Enum.map(1..6, &"docs/page-#{&1}.md")
     assert Enum.all?(mappings, &String.starts_with?(&1.groupher_hash, "doc-sync-v1:"))
 
-    assert {:ok, tree} = CMS.docs_workspace_read(community, actor)
+    assert {:ok, tree} = CMS.get_docs_workspace_tree(community, actor)
     assert length(Enum.filter(tree.nodes, &(&1.type == :page))) == 6
   end
 
@@ -348,7 +348,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
              :count
            ) == 3
 
-    assert {:ok, %{working_copy: draft}} = CMS.docs_editor_read(community, first_doc_id, actor)
+    assert {:ok, %{working_copy: draft}} = CMS.get_doc_editor(community, first_doc_id, actor)
     assert CMS.Articles.Body.document(draft).plain_text == "Second version"
 
     assert [mapping] = Repo.all(ImportSourceMapping)
@@ -441,7 +441,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
                Ecto.UUID.generate()
              )
 
-    assert {:error, _} = CMS.docs_editor_read(community, first_doc_id, actor)
+    assert {:error, _} = CMS.get_doc_editor(community, first_doc_id, actor)
 
     trash_action = Repo.get_by!(TrashAction, community_id: community.id, root_ref: page.node_id)
 
@@ -495,7 +495,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
              :count
            ) == 3
 
-    assert {:ok, %{working_copy: draft}} = CMS.docs_editor_read(community, first_doc_id, actor)
+    assert {:ok, %{working_copy: draft}} = CMS.get_doc_editor(community, first_doc_id, actor)
     assert CMS.Articles.Body.document(draft).plain_text == "Second version"
   end
 

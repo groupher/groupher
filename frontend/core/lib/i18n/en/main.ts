@@ -1,4 +1,6 @@
 export default {
+  'pagination.return_to_pages': 'Return to paginated list',
+  'pagination.position_reset': 'This list position is unavailable. Showing the first page.',
   'mentions_graph.title': 'Mentions',
   'mentions_graph.graph': 'Directed mention relationships',
   'mentions_graph.links': 'Mention relationships as a list',
@@ -46,6 +48,8 @@ export default {
   'comment.action.edit': 'Edit',
   'comment.action.delete': 'Delete',
   'comment.action.reply': 'Reply',
+  'comment.action.retry': 'Retry',
+  'comment.action.discard': 'Discard',
   'comment.sort.expand_all': 'Expand all',
   'comment.sort.default': 'Default',
   'comment.sort.timeline': 'Timeline',
