@@ -38,4 +38,9 @@ export async function preparePostList(owner: Page, site: string, community: stri
   const homepage = new URL(`/${community}/about`, site).href
   await owner.goto(homepage)
   await updateDashboard(owner, UpdateDashboardBaseInfoDocument, { community, homepage })
+  await owner.goto(new URL(`/${community}/post`, site).href)
+  await expect(owner.getByRole('link', { name: homepage, exact: true })).toHaveAttribute(
+    'href',
+    homepage,
+  )
 }

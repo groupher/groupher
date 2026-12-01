@@ -15,7 +15,6 @@ test('owner updates the description through Dash API and another admin reads it 
   await updateDashboard(owner, UpdateDashboardBaseInfoDocument, {
     community: users.community,
     desc: description,
-    title: `Local ${users.community}`,
   })
   await visitSignedIn(editor, info)
   await expect(editor.getByPlaceholder(/一句话简介|One-line intro/)).toHaveValue(description)
