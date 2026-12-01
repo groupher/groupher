@@ -11,7 +11,6 @@ import { toast } from '~/ui/Toaster'
 import { ICON } from '../constant'
 import { getArticlePath } from '../helper'
 import S from '../schema'
-import useTouched from '../useTouched'
 import Footer from './Footer'
 import useSalon, { cn } from './salon/cat_setting'
 
@@ -26,7 +25,7 @@ const CatSetting: FC<TProps> = ({ onBack }) => {
   const { article } = useViewingArticle()
   const [cat, setCat] = useState(article.cat)
 
-  const { touched, setTouched, resetTouched } = useTouched()
+  const [touched, setTouched] = useState(false)
 
   const [result, setPostCat] = useArticleSettingMutation(S.setPostCat)
 
@@ -50,7 +49,7 @@ const CatSetting: FC<TProps> = ({ onBack }) => {
         const newCat = result.data.setPostCat.cat
         setCat(newCat)
         if (article.id) updateViewingArticle({ id: article.id, cat: newCat })
-        resetTouched()
+        setTouched(false)
       }
     })
   }
@@ -65,6 +64,7 @@ const CatSetting: FC<TProps> = ({ onBack }) => {
           <button
             type='button'
             key={item.key}
+            disabled={result.fetching}
             className={cn(s.item, $active && s.itemActive)}
             onClick={() => {
               setCat(item.key)
@@ -83,7 +83,7 @@ const CatSetting: FC<TProps> = ({ onBack }) => {
       <Footer
         onBack={onBack}
         loading={result.fetching}
-        disabled={!touched}
+        disabled={!touched || result.fetching}
         onConfirm={() => handleCat()}
         top={4}
       />

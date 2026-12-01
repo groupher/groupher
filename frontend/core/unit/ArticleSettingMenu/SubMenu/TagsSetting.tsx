@@ -18,7 +18,6 @@ import { toast } from '~/ui/Toaster'
 
 import { isWorkingCopyRevisionConflict } from '../helper'
 import S from '../schema'
-import useTouched from '../useTouched'
 import Footer from './Footer'
 import useSalon from './salon/tags_setting'
 
@@ -32,7 +31,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
 
   const [checked, setChecked] = useState<TID[]>([])
   const [revisionConflict, setRevisionConflict] = useState(false)
-  const { touched, setTouched, resetTouched } = useTouched()
+  const [touched, setTouched] = useState(false)
 
   const { slug: community } = useCommunity()
   const { article, articlePath } = useViewingArticle()
@@ -111,7 +110,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
     toast('标签已保存到默认编辑副本；公开版本未变')
     setRevisionConflict(false)
     await workingCopiesQuery.refetch()
-    resetTouched()
+    setTouched(false)
   }
 
   return (
@@ -121,7 +120,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
           type='button'
           className={s.item}
           key={item.id}
-          disabled={!workingCopy || workingCopiesQuery.isFetching}
+          disabled={!workingCopy || saveResult.fetching || workingCopiesQuery.isFetching}
           onClick={() => item.id !== undefined && handleCheck(item.id, !includes(item.id, checked))}
         >
           <TagNode
@@ -145,7 +144,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
 
       <Footer
         onBack={onBack}
-        disabled={!touched || !workingCopy || workingCopiesQuery.isFetching}
+        disabled={!touched || !workingCopy || saveResult.fetching || workingCopiesQuery.isFetching}
         onConfirm={handleUpdate}
         top={10}
         loading={saveResult.fetching || workingCopiesQuery.isFetching}

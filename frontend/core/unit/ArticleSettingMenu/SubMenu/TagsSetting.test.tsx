@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GraphQLRequestError } from '~/graphql/client'
 
@@ -66,6 +66,12 @@ const workingCopy = (revision: number, tagIds: string[]) => ({
 })
 
 describe('TagsSetting', () => {
+  beforeEach(() => {
+    mocks.browserGraphQLRequest.mockReset()
+    mocks.saveWorkingCopy.mockReset()
+    mocks.toast.mockReset()
+  })
+
   it('disables tag selection until the working copy is loaded', async () => {
     mocks.browserGraphQLRequest.mockReturnValue(new Promise(() => {}))
     const queryClient = new QueryClient({
@@ -79,6 +85,31 @@ describe('TagsSetting', () => {
     )
 
     expect(await screen.findByRole('button', { name: /Tag A/ })).toBeDisabled()
+  })
+
+  it('keeps a new tag selection after saving and refreshing the previous one', async () => {
+    const refresh = Promise.withResolvers<ReturnType<typeof workingCopy>>()
+    mocks.browserGraphQLRequest
+      .mockResolvedValueOnce(workingCopy(1, []))
+      .mockReturnValueOnce(refresh.promise)
+    mocks.saveWorkingCopy.mockResolvedValue({ data: { saveWorkingCopy: { id: 'copy-id' } } })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TagsSetting onBack={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    const tagA = await screen.findByRole('button', { name: /Tag A/ })
+    const tagB = screen.getByRole('button', { name: /Tag B/ })
+    const confirm = screen.getByRole('button', { name: '确认' })
+    await waitFor(() => expect(tagA).toBeEnabled())
+    fireEvent.click(tagA)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(tagB).toBeDisabled())
+    await act(async () => refresh.resolve(workingCopy(2, ['tag-a'])))
+    await waitFor(() => expect(tagB).toBeEnabled())
+    fireEvent.click(tagB)
+    expect(tagB.querySelector('[data-checked]')).toHaveAttribute('data-checked', 'true')
+    expect(confirm).toBeEnabled()
   })
 
   it('blocks tag edits and confirmation while refreshing a conflicted working copy', async () => {
