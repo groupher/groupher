@@ -181,6 +181,20 @@ defmodule GroupherServerWeb.ApiTokensTest do
       |> post("/api/graphql", Jason.encode!([%{query: @page, variables: vars}]))
 
     assert batch.status == 400
+    assert {:error, :limit} = CMS.consume_api_token_quota(one, 2)
+
+    document =
+      "query Product { me { login } } query Tickets($community: String!) { ticketPageInternal(community: $community) { entries { id } } }"
+
+    selected =
+      build_conn()
+      |> put_req_header("authorization", "Bearer " <> second)
+      |> post("/api/graphql", %{query: document, operationName: "Tickets", variables: vars})
+      |> json_response(200)
+
+    assert %{"ticketPageInternal" => %{"entries" => [_]}} = selected["data"]
+    refute Map.has_key?(selected["data"], "me")
+    refute Map.has_key?(selected, "errors")
   end
 
   test "analytics grant respects the community, field declaration and error nullability", ctx do

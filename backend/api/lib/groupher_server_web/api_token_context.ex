@@ -17,12 +17,12 @@ defmodule GroupherServerWeb.ApiTokenContext do
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          {:ok, secret} <- bearer_secret(get_req_header(conn, "authorization")),
          {:ok, token} <- CMS.authenticate_api_token(secret),
-         {:ok, :pass} <- single_operation(conn.params),
          {:ok, :pass} <-
            CMS.consume_api_token_quota(
              token,
              Application.get_env(:groupher_server, :api_token_requests_per_minute, 60)
-           ) do
+           ),
+         {:ok, :pass} <- single_operation(conn.params) do
       Logger.metadata(
         api_token_id: token.id,
         user_id: token.user_id,

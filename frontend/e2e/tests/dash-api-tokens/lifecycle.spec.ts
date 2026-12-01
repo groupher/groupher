@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
 
 import { expect, test } from '@playwright/test'
 
@@ -8,11 +9,14 @@ test('a Lord issues, uses and revokes a community API token', async ({
   request,
   context,
 }) => {
-  const session = await readFile('.playwright/api-token-session', 'utf8')
+  const sessionPath = '.playwright/api-token-session'
+  const session = await readFile(sessionPath, 'utf8')
+  await rm(sessionPath)
+  const name = `Report integration ${randomUUID()}`
   await context.addCookies([{ name: 'groupher-auth.token', value: session, url: baseURL! }])
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
   await page.goto('/home/third-part/api-tokens?lang=en')
-  await page.locator('input[name=name]').fill('Report integration')
+  await page.locator('input[name=name]').fill(name)
   await page.locator('input[name=expiry]').fill('2099-01-01T12:00')
   await page.getByRole('checkbox', { name: 'analysis.web.read' }).check()
   await page.getByRole('button', { name: 'Create token', exact: true }).click()
@@ -20,7 +24,8 @@ test('a Lord issues, uses and revokes a community API token', async ({
   const token = await page.evaluate(() => navigator.clipboard.readText())
   expect(token.startsWith('grp_')).toBe(true)
   await page.reload()
-  await expect(page.getByText('Report integration')).toBeVisible()
+  const row = page.getByRole('article').filter({ hasText: name })
+  await expect(row).toBeVisible()
   await expect(page.locator('input[readonly]')).toHaveCount(0)
 
   const call = (query: string, community = 'home') =>
@@ -39,7 +44,7 @@ test('a Lord issues, uses and revokes a community API token', async ({
       await call('query($community:String!){ticketPageInternal(community:$community){entries{id}}}')
     ).json(),
   ).toHaveProperty('errors')
-  await page.getByRole('button', { name: 'Revoke', exact: true }).click()
-  await expect(page.getByText('Revoked', { exact: true })).toBeVisible()
+  await row.getByRole('button', { name: 'Revoke', exact: true }).click()
+  await expect(row.getByText('Revoked', { exact: true })).toBeVisible()
   expect((await call(analytics)).status()).toBe(401)
 })

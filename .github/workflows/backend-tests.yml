@@ -161,26 +161,13 @@ jobs:
           TEST_SEED_CONCURRENCY: '1'
         run: mix test dev/seed/__test__/concurrency_test.exs
 
-      - name: Select real Dash token acceptance
-        id: token-browser
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if git diff --name-only "$BASE_SHA" HEAD | grep -Ei '(api.?tokens?|token_credentials|third-part/api-tokens|graphql/proxy|frontend/e2e/playwright[.]config[.]ts|backend-tests[.]yml)' >/dev/null; then
-            echo 'required=true' >> "$GITHUB_OUTPUT"
-          fi
-        working-directory: ${{ github.workspace }}
-
       - uses: pnpm/setup@v3
-        if: steps.token-browser.outputs.required == 'true'
         with:
           install: false
       - uses: actions/setup-node@v7
-        if: steps.token-browser.outputs.required == 'true'
         with:
           node-version: 26
       - name: Exercise Dash issuance and script access against Phoenix
-        if: steps.token-browser.outputs.required == 'true'
         working-directory: ${{ github.workspace }}
         env:
           MIX_ENV: test
