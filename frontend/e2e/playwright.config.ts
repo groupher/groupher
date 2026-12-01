@@ -51,6 +51,11 @@ const appConfig = {
     url: `http://dash.groupher.localhost:${dashPort}`,
     testDir: path.join(repoRoot, 'frontend/e2e/scenarios/dash'),
   },
+  'dash-api-tokens': {
+    cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql ${appDevCommand('@groupher/frontend-dash')}`,
+    url: 'http://dash.groupher.localhost:3103',
+    testDir: path.join(repoRoot, 'frontend/e2e/tests/dash-api-tokens'),
+  },
   landing: {
     cmd: `pnpm exec cross-env PORT=3102 ${appDevCommand('@groupher/frontend-landing')}`,
     url: 'http://localhost:3102',
@@ -92,22 +97,26 @@ const authHostResolverRules = [
   'MAP auth.groupher.localhost 127.0.0.1',
   'MAP community.groupher.localhost 127.0.0.1',
 ].join(',')
-const communityStack = app === 'community'
+const tokenStack = app === 'dash-api-tokens'
+const communityStack = app === 'community' || tokenStack
+const backendCommand = tokenStack
+  ? 'cd backend/api && mix run scripts/api_token_browser_fixture.exs && mix phx.server'
+  : 'cd backend/api && MIX_ENV=dev mix phx.server'
 const webServer: TWebServer[] = communityStack
   ? [
       {
-        ...webServerCommand('cd backend/api && MIX_ENV=dev mix phx.server'),
+        ...webServerCommand(backendCommand),
         cwd: repoRoot,
         gracefulShutdown,
         url: 'http://127.0.0.1:4001/health',
-        reuseExistingServer: true,
+        reuseExistingServer: !tokenStack,
         timeout: 120_000,
       },
       {
         ...webServerCommand(cmd),
         cwd: repoRoot,
         gracefulShutdown,
-        url,
+        url: tokenStack ? 'http://127.0.0.1:3103/health' : url,
         reuseExistingServer: false,
         timeout: 120_000,
       },
@@ -177,18 +186,18 @@ const webServer: TWebServer[] = communityStack
 export default defineConfig({
   testDir,
   testIgnore: '**/*.live.spec.ts',
-  timeout: authStack ? 60_000 : 30_000,
+  timeout: authStack || tokenStack ? 60_000 : 30_000,
   outputDir: path.join(repoRoot, '.playwright/test-results'),
   fullyParallel: !authStack,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI && !tokenStack ? 2 : 0,
   workers: authStack ? 1 : process.env.CI ? 2 : undefined,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never', outputFolder: '.playwright/report' }]]
     : [['list'], ['html', { outputFolder: '.playwright/report' }]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? url,
-    trace: 'on-first-retry',
+    trace: tokenStack ? 'off' : 'on-first-retry',
   },
 
   webServer,
@@ -200,7 +209,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // Use real Chromium's new headless mode instead of chrome-headless-shell, which can hang on CI teardown.
         channel: browserChannel,
-        ...(authStack
+        ...(authStack || tokenStack
           ? {
               launchOptions: {
                 args: [`--host-resolver-rules=${authHostResolverRules}`],

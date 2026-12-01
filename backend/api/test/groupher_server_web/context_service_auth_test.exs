@@ -91,7 +91,13 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     end
 
     assert %{"data" => %{"communityActivityConfig" => %{}}} = run.(owner)
-    assert %{"errors" => [_ | _]} = run.(outsider)
+
+    assert %{
+             "data" => nil,
+             "errors" => [
+               %{"extensions" => %{"code" => 4353}, "path" => ["communityActivityConfig"]}
+             ]
+           } = run.(outsider)
   end
 
   test "a stale delegated comment cannot write or claim a receipt as the new account", %{key: key} do

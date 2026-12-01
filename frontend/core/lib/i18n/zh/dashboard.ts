@@ -113,6 +113,7 @@ export default {
   'dsb.api_tokens.copy_once': '请复制 token，明文仅显示一次。',
   'dsb.api_tokens.issuer': '签发人',
   'dsb.api_tokens.revoked': '已撤销',
+  'dsb.api_tokens.active': '生效中',
   'dsb.api_tokens.expired': '已过期',
   'dsb.api_tokens.revoke': '撤销',
   'dsb.third_part.content_sync': '内容同步',

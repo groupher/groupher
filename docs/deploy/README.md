@@ -23,7 +23,8 @@ groupher.com/                         Landing
 groupher.com/pricing                  Landing
 groupher.com/book-demo                Landing
 groupher.com/:community/...           Community / Press
-groupher.com/api/graphql              同源浏览器 GraphQL facade
+groupher.com/graphql                  同源浏览器 GraphQL facade
+groupher.com/api/graphql              社区 token GraphQL API
 dash.groupher.com                     Dash
 apply.groupher.com                    Apply
 api.groupher.com/graphiql             Phoenix GraphQL origin

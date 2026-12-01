@@ -11,7 +11,7 @@ test('Published Ticket edits are reviewed and republished without withdrawal', a
     .addCookies([{ name: 'groupher-auth.token', value: 'dash-smoke-token', url: baseURL! }])
   const interactive = page.waitForResponse(
     (response) =>
-      response.url().includes('/graphql') &&
+      new URL(response.url()).pathname === '/graphql' &&
       (response.request().postData()?.includes('TicketAssigneeCandidates') ?? false),
   )
   await page.goto('/home/kanban/ticket/11111111-1111-4111-8111-111111111111')

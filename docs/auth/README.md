@@ -165,7 +165,7 @@ Origin/custom-header CSRF contract。
 `__Host-groupher-auth.session-token`，仅由 Hono/Auth 子应用中的 `@auth/core`
 创建、解码、刷新和删除。Main、Dashboard、Gateway 与 Phoenix 都不读取其内容。
 
-浏览器 GraphQL 请求统一访问当前产品域下的 `/api/graphql`。Gateway 仅把 HttpOnly
+浏览器 GraphQL 请求统一访问当前产品域下的 `/graphql`。Gateway 仅把 HttpOnly
 `groupher-auth.token` Cookie 以同名 Cookie 转发给 Phoenix，不解析 token、不重命名，
 也不转换成 `Authorization` header。生产环境中，产品 Login Modal 和共享 Auth
 consumer 通过带 credentials 的跨源请求直接访问 canonical Auth；OAuth CSRF
@@ -225,7 +225,7 @@ Auth 使用 Hono 承载标准 Web Request/Response，并直接调用 `@auth/core
    `groupher-auth.token` 和非敏感 hint。
 4. Main、Dashboard、Dash 和 Apply 不消费 Auth.js Session，只读取或携带 Phoenix
    token Cookie，并通过共享 `~/auth` consumer 调用 Auth。
-5. 浏览器 GraphQL 继续访问产品同源 `/api/graphql`，生产由 edge-router、开发由 Gateway
+5. 浏览器 GraphQL 继续访问产品同源 `/graphql`，生产由 edge-router、开发由 Gateway
    执行受限转发。
 
 Hono 只负责 HTTP 路由和运行时适配；OAuth provider、state、PKCE、Session 等协议

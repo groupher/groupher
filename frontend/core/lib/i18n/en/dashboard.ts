@@ -117,6 +117,7 @@ export default {
   'dsb.api_tokens.copy_once': 'Copy this token now. It is shown only once.',
   'dsb.api_tokens.issuer': 'Issued by',
   'dsb.api_tokens.revoked': 'Revoked',
+  'dsb.api_tokens.active': 'Active',
   'dsb.api_tokens.expired': 'Expired',
   'dsb.api_tokens.revoke': 'Revoke',
   'dsb.third_part.content_sync': 'Content sync',

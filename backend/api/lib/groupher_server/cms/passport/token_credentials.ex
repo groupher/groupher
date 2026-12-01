@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.Passport.TokenCredentials do
   @moduledoc """
-  Issues revocable community credentials and authenticates their bounded requests.
+  Authenticates a community API credential and accounts for requests in its shared quota.
 
-      Community Lord -> issued credential -> scoped authentication
+      Bearer credential -> active token row -> shared quota
   """
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}

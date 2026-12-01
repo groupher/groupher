@@ -54,8 +54,9 @@ describe('platform root routes', () => {
     expect(resolveRoot(pathname).targetKind).toBe('auth')
   })
 
-  it('rewrites browser GraphQL to Phoenix graphiql', () => {
-    expect(resolveRoot('/api/graphql')).toMatchObject({
+  it('routes browser and token requests to their respective Phoenix pipelines', () => {
+    expect(resolveRoot('/api/graphql')).toEqual({
+      routeClass: 'phoenix',
       targetKind: 'phoenix',
       pathname: '/api/graphql',
       requestHeaderPolicy: 'graphql-token',

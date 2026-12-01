@@ -997,7 +997,7 @@ browser Auth/API paths
   canonical-origin /api/auth/token/refresh -> Auth, credentials: include
   canonical-origin /api/auth/logout -> Auth, credentials: include
   canonical-origin /api/auth/sessions* -> Auth, credentials: include
-  current-origin /api/graphql -> Gateway -> Phoenix
+  current-origin /graphql -> Gateway -> Phoenix
 ```
 
 确切的起源注册表是基于能力的，而不是单一的许可

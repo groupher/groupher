@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import useClipboard from '~/hooks/useClipboard'
+import useInterval from '~/hooks/useInterval'
 import useTrans from '~/hooks/useTrans'
 import { Q } from '~/query'
 import { apiTokenMutationKeys } from '~/query/apiToken'
@@ -22,9 +23,16 @@ export default function ApiTokens({
   const [page, setPage] = useState(1)
   const [permissions, setPermissions] = useState<string[]>([])
   const [clipboard, copy] = useClipboard()
+  const [now, setNow] = useState(Date.now)
   const [secret, setSecret] = useState('')
   const options = useQuery(Q.apiToken.grantOptions(community, accountScope))
   const list = useQuery(Q.apiToken.list(community, accountScope, page))
+  useInterval(
+    () => setNow(Date.now()),
+    list.data?.entries.some((token) => !token.revokedAt && Date.parse(token.expiresAt) > now)
+      ? 1000
+      : null,
+  )
   const refresh = () => invalidatePrefix(client, ['apiToken', community, accountScope, 'list'])
   const create = useMutation({
     mutationKey: apiTokenMutationKeys.create(community, accountScope),
@@ -110,16 +118,19 @@ export default function ApiTokens({
           </span>
           {token.revokedAt ? (
             <span>{t('dsb.api_tokens.revoked')}</span>
-          ) : Date.parse(token.expiresAt) <= list.dataUpdatedAt ? (
+          ) : Date.parse(token.expiresAt) <= now ? (
             <span>{t('dsb.api_tokens.expired')}</span>
           ) : (
-            <button
-              type='button'
-              disabled={revoke.isPending}
-              onClick={() => revoke.mutate(token.id)}
-            >
-              {t('dsb.api_tokens.revoke')}
-            </button>
+            <>
+              <span>{t('dsb.api_tokens.active')}</span>
+              <button
+                type='button'
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate(token.id)}
+              >
+                {t('dsb.api_tokens.revoke')}
+              </button>
+            </>
           )}
         </article>
       ))}

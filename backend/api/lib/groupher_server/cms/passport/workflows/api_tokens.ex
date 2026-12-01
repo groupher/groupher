@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   @moduledoc """
-  Issues revocable community credentials and authenticates their bounded requests.
+  Lists, issues and revokes credentials under the current community Lord membership lock.
 
-      Community Lord -> issued credential -> scoped authentication
+      Community Lord -> management operation -> community API token
   """
   require Logger
   import Ecto.Query
@@ -65,10 +65,12 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   end
 
   defp execute(:create, community, user, args, options) do
+    expires_at = DateTime.truncate(args.expires_at, :second)
+
     with {:ok, permissions} <- Catalog.validate_permissions(:community, args.permissions),
          true <-
            map_size(permissions) > 0 and Enum.all?(Map.keys(args.permissions), &(&1 in options)),
-         :gt <- DateTime.compare(args.expires_at, DateTime.utc_now()) do
+         :gt <- DateTime.compare(expires_at, DateTime.utc_now()) do
       secret = "grp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
 
       changeset =
@@ -80,7 +82,7 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
           permissions: permissions,
           token_digest: :crypto.hash(:sha256, secret),
           prefix: String.slice(secret, 0, 10),
-          expires_at: DateTime.truncate(args.expires_at, :second)
+          expires_at: expires_at
         })
         |> validate_required([:name])
         |> validate_length(:name, max: 100)

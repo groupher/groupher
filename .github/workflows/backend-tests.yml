@@ -5,6 +5,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'
@@ -16,6 +18,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'
@@ -146,6 +150,37 @@ jobs:
           TEST_DB_NAME: groupher_seed_concurrency
           TEST_SEED_CONCURRENCY: '1'
         run: mix test dev/seed/__test__/concurrency_test.exs
+
+      - name: Select real Dash token acceptance
+        id: token-browser
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --name-only "$BASE_SHA" HEAD | grep -Ei '(api.?tokens?|token_credentials|third-part/api-tokens|graphql/proxy|backend-tests.yml)' >/dev/null; then
+            echo 'required=true' >> "$GITHUB_OUTPUT"
+          fi
+        working-directory: ${{ github.workspace }}
+
+      - uses: pnpm/setup@v3
+        if: steps.token-browser.outputs.required == 'true'
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        if: steps.token-browser.outputs.required == 'true'
+        with:
+          node-version: 26
+      - name: Exercise Dash issuance and script access against Phoenix
+        if: steps.token-browser.outputs.required == 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          MIX_ENV: test
+          TEST_DB_NAME: groupher_api_token_e2e_test
+          E2E_APP: dash-api-tokens
+          PLAYWRIGHT_USE_SYSTEM_CHROME: '1'
+        run: |
+          pnpm install --frozen-lockfile
+          (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
   test:
     name: Run tests (partition ${{ matrix.partition }}/8)
