@@ -64,12 +64,12 @@ const appConfig = {
   'community-ssr': {
     cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} pnpm --filter @groupher/frontend-community run dev:managed`,
     url: 'http://127.0.0.1:3107/health',
-    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/ssr'),
   },
   community: {
     cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql ${appDevCommand('@groupher/frontend-community')}`,
     url: 'http://community.groupher.localhost:3107/home/post',
-    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/pagination'),
   },
 } as const
 
@@ -176,7 +176,6 @@ const webServer: TWebServer[] = communityStack
 
 export default defineConfig({
   testDir,
-  testMatch: communityStack ? 'pagi.spec.ts' : app === 'community-ssr' ? 'ssr.spec.ts' : undefined,
   testIgnore: '**/*.live.spec.ts',
   timeout: authStack ? 60_000 : 30_000,
   outputDir: path.join(repoRoot, '.playwright/test-results'),

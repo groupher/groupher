@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { publish, publishPost } from '../../../fixtures/publisher'
+import { preparePostList, publish, publishPost } from '../../../fixtures/publisher'
 import { expect, test } from '../../../fixtures/users'
 
 test('two users publish a Post, comment and reply through Publisher; a guest reads the thread', async ({
@@ -12,6 +12,7 @@ test('two users publish a Post, comment and reply through Publisher; a guest rea
   const reader = await users.open('member')
   const community = users.community
   const list = `${sites.community}/${community}/post`
+  await preparePostList(author, sites.community, community)
   await author.goto(list)
   const { title, markdown } = await publishPost(author, community)
   await reader.goto(list)
@@ -73,6 +74,7 @@ test('a member adds and removes a vote, and a separate guest reads each count', 
   const owner = await users.open('owner')
   const member = await users.open('member')
   const list = `${sites.community}/${users.community}/post`
+  await preparePostList(owner, sites.community, users.community)
   await owner.goto(list)
   const { title } = await publishPost(owner, users.community)
   await member.goto(list)

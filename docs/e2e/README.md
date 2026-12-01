@@ -21,7 +21,7 @@ pnpm test:e2e scenarios/dash/appearance.live.spec.ts --ui
 pnpm test:e2e --project=fullstack
 ```
 
-运行真实场景时 fixture 通过当前 checkout 的 Hub 启动 Community 和 Dash 的依赖链，获取各自的 canonical URL。写设置的测试创建自己的社区。测试结束后服务继续供开发使用。HTML 报告位于 `.playwright/scenarios/report/`。
+运行真实场景时 fixture 通过当前 checkout 的 Hub 启动 Community 和 Dash 的依赖链，获取各自的 canonical URL。写设置的测试创建自己的社区。测试结束后服务继续供开发使用。HTML 报告位于 `.playwright/scenarios/report/`，失败时包含页面截图和错误上下文。
 
 ## 目录与工具链
 
@@ -42,7 +42,7 @@ pnpm test:e2e --project=fullstack
 
 本地 `fixtures/users.ts` 用现有 `theme-edit-permission` case 创建独立社区，包括 owner、能改主题的 editor 和已加入管理组但缺少该授权的 limited。每个身份使用独立 BrowserContext，匿名读取使用 Playwright 的默认空会话。业务测试从已建立的真实会话开始，OAuth 本身由 Auth 套件验证。
 
-要单独复核某个 fixture，保留报错的 run，用 `pnpm seed user list --run <run> --json` 核对成员。预览 `pnpm seed cleanup run --run <run> --json` 后加 `--apply` 执行。清理策略会保留部分内容与审计记录。详见 [seed 命令](../../backend/api/dev/seed/README.md)。访问 token 仅供测试进程使用。
+通过的场景自动清理，失败的本地场景会保留现场。报告的 `seed run` 标注给出对应的 run。用 `pnpm seed user list --run <run> --json` 核对成员。预览 `pnpm seed cleanup run --run <run> --json` 后加 `--apply` 执行。清理策略会保留部分内容与审计记录。详见 [seed 命令](../../backend/api/dev/seed/README.md)。访问 token 仅供测试进程使用。
 
 ## 各角色的场景
 
@@ -56,9 +56,11 @@ pnpm test:e2e --project=fullstack
 | 无主题授权的管理员     | 尝试保存同一设置                                   | 后端返回权限错误，owner 刷新后看到原设置                             |
 | 社区 owner             | 取消外观预览，保存社区简介和 OG 站点名             | 取消后原主题保留，另一管理员读到新简介，访客页面的 OG 元数据更新     |
 
+社区 owner 还可在 Dash 修改看板列名。独立访客打开该社区的 Kanban，核对页面显示的已保存列名。
+
 ## 场景边界
 
-发帖、评论、楼中楼回复使用用户浏览器的同源 Publisher 接口，再由其他会话从页面查找标题、正文和回复关系。当前发帖主按钮未绑定提交，评论编辑器是占位组件，故这几条不计作编辑器 UI 覆盖。投票的添加、撤销和访客回读使用真实页面控件。
+发帖、评论、楼中楼回复使用用户浏览器的同源 Publisher 接口，再由其他会话从页面查找标题、正文和回复关系。当前发帖主按钮未绑定提交，评论编辑器是占位组件，故这几条不计作编辑器 UI 覆盖。投票和表情的添加、撤销及访客回读使用真实页面控件。新社区的经典帖子侧栏在主页地址为空时会报 `Link requires either href or route`。测试通过 owner 的真实设置接口填入本社区的 About 地址，再验证发布与互动。
 
 ## GitHub Actions
 

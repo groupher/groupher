@@ -67,6 +67,15 @@ defmodule GroupherServer.Seed.Target do
 
   def check_database(_), do: {:error, :local_test_database_required}
 
+  def check_database([database, address, 5432, marker], {:scenario, database})
+      when is_binary(database) and address in @local_addresses do
+    if marker == "groupher-scenarios:" <> database do
+      {:ok, :pass}
+    else
+      {:error, :local_test_database_required}
+    end
+  end
+
   def check_database([database, address, port, comment], target) do
     with true <- is_list(target) and database == target[:database],
          true <- address in @local_addresses and port == 5432,
@@ -103,11 +112,13 @@ defmodule GroupherServer.Seed.Target do
     end
   end
 
-  defp check_actual_database([database, address, 5432, _], nil, database)
-       when is_binary(database) and address in @local_addresses, do: {:ok, :pass}
+  defp check_actual_database(identity, nil, database) when is_binary(database) do
+    check_database(identity, {:scenario, database})
+  end
 
-  defp check_actual_database([database, address, 5432, _comment], nil, nil),
-    do: check_database([database, address])
+  defp check_actual_database([database, address, 5432, _comment], nil, nil) do
+    check_database([database, address])
+  end
 
   defp check_actual_database(identity, target, nil), do: check_database(identity, target)
   defp check_actual_database(_, _, _), do: {:error, :local_test_database_required}

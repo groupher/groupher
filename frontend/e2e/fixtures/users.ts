@@ -17,7 +17,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
     async ({}, use) => {
       const origins = {} as Sites
       for (const app of ['community', 'dash'] as const) {
-        if (process.env.CI) {
+        if (process.env.CI === 'true') {
           origins[app] = new URL(process.env[`E2E_${app.toUpperCase()}_URL`]!).origin
         } else {
           await hub('start', app)
@@ -29,8 +29,9 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
     { scope: 'worker', timeout: 240_000 },
   ],
 
-  users: async ({ browser, sites }, use) => {
+  users: async ({ browser, sites }, use, testInfo) => {
     const run = `e2e-${randomUUID().slice(0, 12)}`
+    testInfo.annotations.push({ type: 'seed run', description: run })
     const contexts: BrowserContext[] = []
     try {
       await seed(run, 'case', 'theme-edit-permission', '--community', run)
@@ -54,8 +55,10 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
       })
     } finally {
       await Promise.all(contexts.map((context) => context.close()))
-      await seed(run, 'cleanup', 'run')
-      await seed(run, 'cleanup', 'run', '--apply')
+      if (testInfo.status === 'passed') {
+        await seed(run, 'cleanup', 'run')
+        await seed(run, 'cleanup', 'run', '--apply')
+      }
     }
   },
 })

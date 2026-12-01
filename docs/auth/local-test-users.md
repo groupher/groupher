@@ -17,7 +17,8 @@ The examples below use Dev Hub commands. Use `pnpm seed` to prepare fixtures for
   requests and the private key; browser login retains Origin and CSRF checks.
 - Phoenix checks the Repo configuration and the connected database. A primary Hub uses
   `groupher_server_dev` and a secondary uses its registered development database. In the full-stack
-  Actions job, `pnpm seed` uses a loopback PostgreSQL database named for that run. [E2E setup](../e2e/README.md)
+  Actions job, `GROUPHER_E2E_SEED=1` enables `pnpm seed` for its marked loopback database.
+  Production, staging, preview, other CI jobs and remote databases are rejected. The CLI has no force or target override. [E2E setup](../e2e/README.md)
 - Accounts are registered through Accounts and identified by tool-owned synthetic provider bindings
   containing run/alias provenance. Arbitrary existing accounts cannot be selected or promoted.
 - Browser cookies are ordinary HttpOnly Auth/Phoenix cookies. Sessions expire after at most eight

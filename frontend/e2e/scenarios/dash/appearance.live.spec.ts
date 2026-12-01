@@ -1,3 +1,4 @@
+import { visitSignedIn } from '../../fixtures/account-menu'
 import { expect, test } from '../../fixtures/users'
 
 test('a theme editor publishes Solarized and a visitor reads the saved palette', async ({
@@ -14,7 +15,7 @@ test('a theme editor publishes Solarized and a visitor reads the saved palette',
   const original = await color()
   expect(original).not.toBe('')
   const themeUrl = `${sites.dash}/${users.community}/appearance/theme`
-  await editor.goto(themeUrl)
+  await visitSignedIn(editor, themeUrl)
   const solarized = editor.getByRole('button', { name: 'Solarized', exact: true })
   await expect(solarized).toHaveAttribute('aria-pressed', 'false')
   await solarized.click()
@@ -35,10 +36,10 @@ test('a limited admin cannot persist the same theme change', async ({ users, sit
   const limited = await users.open('limited')
   const owner = await users.open('owner')
   const url = `${sites.dash}/${users.community}/appearance/theme`
-  await owner.goto(url)
+  await visitSignedIn(owner, url)
   const saved = owner.getByRole('button', { name: 'Solarized', exact: true })
   await expect(saved).toHaveAttribute('aria-pressed', 'false')
-  await limited.goto(url)
+  await visitSignedIn(limited, url)
   await limited.getByRole('button', { name: 'Solarized', exact: true }).click()
   const result = limited.waitForResponse(
     (response) =>
@@ -56,7 +57,7 @@ test('a limited admin cannot persist the same theme change', async ({ users, sit
 
 test('an owner can discard the unsaved appearance preview', async ({ users, sites }) => {
   const owner = await users.open('owner')
-  await owner.goto(`${sites.dash}/${users.community}/appearance/theme`)
+  await visitSignedIn(owner, `${sites.dash}/${users.community}/appearance/theme`)
   const alternative = owner.getByRole('button', { name: 'Solarized', exact: true })
   await expect(alternative).toHaveAttribute('aria-pressed', 'false')
   await alternative.click()

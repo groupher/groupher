@@ -1,3 +1,4 @@
+import { visitSignedIn } from '../../fixtures/account-menu'
 import { expect, test } from '../../fixtures/users'
 
 test('owner saves the Open Graph site name and a guest receives it in Community HTML', async ({
@@ -6,7 +7,7 @@ test('owner saves the Open Graph site name and a guest receives it in Community 
   page: guest,
 }) => {
   const owner = await users.open('owner')
-  await owner.goto(`${sites.dash}/${users.community}/seo`)
+  await visitSignedIn(owner, `${sites.dash}/${users.community}/seo`)
   const name = `Community ${users.community}`
   const input = owner.getByLabel('og:site_name', { exact: true })
   await input.fill(name)

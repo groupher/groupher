@@ -1,3 +1,5 @@
+export const scenarioPorts = { auth: 3104, phoenix: 4001, community: 3107, dash: 3103 } as const
+
 /** GitHub-hosted scenario jobs own a loopback API and a database named for the run. */
 export function ciSeedDatabase(env: NodeJS.ProcessEnv = process.env) {
   const id = env.GITHUB_RUN_ID ?? ''
@@ -16,7 +18,8 @@ export function ciSeedDatabase(env: NodeJS.ProcessEnv = process.env) {
 export async function ciSeedServices() {
   ciSeedDatabase()
   return Promise.all(
-    Object.entries({ phoenix: 4001, community: 3107, auth: 3104 }).map(async ([id, port]) => {
+    (['phoenix', 'community', 'auth'] as const).map(async (id) => {
+      const port = scenarioPorts[id]
       const localUrl = `http://127.0.0.1:${port}`
       const healthy = await fetch(`${localUrl}/health`, {
         signal: AbortSignal.timeout(5000),

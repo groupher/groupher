@@ -30,3 +30,22 @@ export async function publishPost(page: Page, community: string) {
   })
   return { title, markdown }
 }
+
+/** Post list layouts display the community homepage in their sidebar. */
+export async function preparePostList(owner: Page, site: string, community: string) {
+  const homepage = new URL(`/${community}/about`, site).href
+  const response = await owner.request.post(new URL('/api/graphql', site).href, {
+    data: {
+      query: `mutation SetScenarioHomepage($community: String!, $commandId: ID!, $homepage: String!) {
+        updateDashboardBaseInfo(community: $community, commandId: $commandId, homepage: $homepage) {
+          baseInfo { homepage }
+        }
+      }`,
+      variables: { community, commandId: randomUUID(), homepage },
+    },
+  })
+  expect(response.status()).toBe(200)
+  const payload = await response.json()
+  expect(payload.errors).toBeUndefined()
+  expect(payload.data.updateDashboardBaseInfo.baseInfo.homepage).toBe(homepage)
+}
