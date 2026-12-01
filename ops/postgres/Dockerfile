@@ -1,4 +1,4 @@
-FROM postgres:15-bookworm AS builder
+FROM postgres:15.20-bookworm AS builder
 
 ARG PG_ROARINGBITMAP_VERSION=1.2.0
 
@@ -16,7 +16,7 @@ RUN curl -fsSLO \
  && make \
  && make install
 
-FROM postgres:15-bookworm
+FROM postgres:15.20-bookworm
 
 COPY --from=builder /usr/share/postgresql/15/extension/roaringbitmap* /usr/share/postgresql/15/extension/
 COPY --from=builder /usr/lib/postgresql/15/lib/roaringbitmap.so /usr/lib/postgresql/15/lib/

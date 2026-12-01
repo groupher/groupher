@@ -9,10 +9,10 @@
 #   - https://hub.docker.com/r/hexpm/elixir/tags - for the build image
 #   - https://hub.docker.com/_/ubuntu?tab=tags&page=1&name=noble-20261110.1 - for the release image
 #   - https://pkgs.org/ - resource for finding needed packages
-#   - Ex: hexpm/elixir:1.20.5-erlang-29.1.2-ubuntu-noble-20261110.1
+#   - Ex: hexpm/elixir:1.20.5-erlang-29.1.3-ubuntu-noble-20261110.1
 #
 ARG ELIXIR_VERSION=1.20.5
-ARG OTP_VERSION=29.1.2
+ARG OTP_VERSION=29.1.3
 ARG BUILDER_OS_VERSION=ubuntu-noble-20261110.1
 ARG RUNNER_OS_VERSION=noble-20261110.1
 

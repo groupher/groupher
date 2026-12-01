@@ -45,8 +45,8 @@ jobs:
       auth: ${{ steps.filter.outputs.auth }}
       shared: ${{ steps.filter.outputs.shared }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -74,15 +74,15 @@ jobs:
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.dash == 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -102,7 +102,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-dash
           path: |
@@ -118,15 +118,15 @@ jobs:
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.landing == 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -139,7 +139,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-landing
           path: |
@@ -155,15 +155,15 @@ jobs:
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true' || needs.changes.outputs.dash == 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -176,7 +176,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-auth
           path: |

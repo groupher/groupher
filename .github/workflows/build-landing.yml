@@ -15,18 +15,18 @@ jobs:
 
     steps:
       - name: Checkout codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           repository: 'groupher/groupher'
           path: './'
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
 
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
 
@@ -34,7 +34,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore TanStack build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: frontend/landing/.tanstack
           key: ${{ runner.os }}-tanstack-landing-${{ hashFiles('pnpm-lock.yaml', 'frontend/core/**', 'frontend/landing/**') }}
