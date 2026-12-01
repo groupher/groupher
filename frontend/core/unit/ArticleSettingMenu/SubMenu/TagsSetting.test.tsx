@@ -94,7 +94,9 @@ describe('TagsSetting', () => {
       .mockReturnValueOnce(refresh.promise)
     mocks.saveWorkingCopy.mockResolvedValue({ data: { saveWorkingCopy: { id: 'copy-id' } } })
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
         <TagsSetting onBack={vi.fn()} />
       </QueryClientProvider>,
     )
@@ -105,11 +107,23 @@ describe('TagsSetting', () => {
     fireEvent.click(tagA)
     fireEvent.click(confirm)
     await waitFor(() => expect(tagB).toBeDisabled())
-    await act(async () => refresh.resolve(workingCopy(2, ['tag-a'])))
-    await waitFor(() => expect(tagB).toBeEnabled())
-    fireEvent.click(tagB)
-    expect(tagB.querySelector('[data-checked]')).toHaveAttribute('data-checked', 'true')
-    expect(confirm).toBeEnabled()
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        refresh.resolve(workingCopy(2, ['tag-a']))
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(tagB).toBeEnabled()
+      fireEvent.click(tagB)
+      // Cover the former 500 ms dirty-state reset after a successful save.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(501)
+      })
+      expect(tagB.querySelector('[data-checked]')).toHaveAttribute('data-checked', 'true')
+      expect(confirm).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('blocks tag edits and confirmation while refreshing a conflicted working copy', async () => {

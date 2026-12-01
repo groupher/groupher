@@ -86,7 +86,7 @@ describe('TitleSetting', () => {
       .mockResolvedValueOnce(workingCopy(1, 'First title'))
       .mockReturnValueOnce(refresh.promise)
     mocks.saveWorkingCopy.mockResolvedValue({ data: { saveWorkingCopy: { title: 'Saved title' } } })
-    const client = new QueryClient()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
         <TitleSetting onBack={vi.fn()} />
@@ -97,11 +97,23 @@ describe('TitleSetting', () => {
     const confirm = screen.getByRole('button', { name: '确认' })
     fireEvent.click(confirm)
     await waitFor(() => expect(input).toBeDisabled())
-    await act(async () => refresh.resolve(workingCopy(2, 'Saved title')))
-    await waitFor(() => expect(input).toBeEnabled())
-    fireEvent.change(input, { target: { value: 'Next title' } })
-    expect(input).toHaveValue('Next title')
-    expect(confirm).toBeEnabled()
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        refresh.resolve(workingCopy(2, 'Saved title'))
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(input).toBeEnabled()
+      fireEvent.change(input, { target: { value: 'Next title' } })
+      // Cover the former 500 ms dirty-state reset after a successful save.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(501)
+      })
+      expect(input).toHaveValue('Next title')
+      expect(confirm).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not show the cached title as current when the conflict refresh fails', async () => {
