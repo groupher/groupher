@@ -12,6 +12,7 @@
 
 ## Scope and Delivery
 
+- Unless the user explicitly requests backward compatibility, implement only the current target contract. Do not add or retain compatibility logic for old data, interfaces or behavior, including legacy branches, adapters, aliases or fallback paths. Do not treat backward compatibility as an implicit requirement in proposals, implementation or acceptance criteria.
 - Follow the user's stated goals, priorities and acceptance scope. Do not turn an explicitly deferred or excluded item into a delivery blocker under another name.
 - For high-risk changes, follow the [change explanation requirements](docs/infra/tooling/validation.md#high-risk-changes) in the PR or handoff.
 - When another issue or check arises, determine whether it directly affects the requested behavior, data correctness, required acceptance, CI or review. Address actual problems that do; otherwise record the finding for later instead of expanding the current task.
