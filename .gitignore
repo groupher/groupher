@@ -168,6 +168,7 @@ backend/api/priv/pipeline_graph.json
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/grstack/
+!/.agents/skills/module-docs/
 !/.agents/skills/dev-hub/
 !/.agents/skills/seed/
 !/.agents/skills/db-migration-rehearsal/
