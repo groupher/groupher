@@ -15,8 +15,7 @@ Keep actor-aware admission separate from actor-independent resource state.
 
 ## Current Contracts
 
-- Start with `docs/feature/gate/README.md`; it classifies current contracts versus implementation history.
-- Read `docs/feature/gate/v5.md` for the implemented `Scope.Query` naming and dispatch boundary, and `v4.md` when typed Access/Scope Context is involved. Use `v2.md` and `v3.md` only for the historical contract or an Article/Doc boundary they still own.
+- Start with the [current Gate guide](../../../docs/feature/gate/README.md) and its [typed Context contract](../../../docs/feature/gate/context.md).
 - Start Lifecycle work from `docs/feature/lifecycle/README.md`. Read `contract.md` for Community Lifecycle; use the target resource's own current document, such as `docs/feature/article/working-copy-snapshot-target.md`, for Article/Doc state.
 - For a write-path ownership question spanning Command, Gate, Lifecycle, and persistence, also read `docs/migrations/cms-command-gate-lifecycle-persist-boundary.md`.
 - Treat design documents as contracts to verify against current code, not automatic proof that every phase is implemented.
@@ -29,8 +28,8 @@ Reader/query caller
   -> typed Scope Context
   -> Ecto.Query
 
-Mutation command/writer
-  -> CMS.Gate.access_check/3
+Command pipeline gate stage
+  -> CMS.Gate.check_in_transaction
   -> Gate Loader + typed Access Context
   -> canonical resource
   -> Lifecycle transition / domain write
@@ -40,7 +39,7 @@ Mutation command/writer
 - Gate owns actor/action admission and composes authoritative facts from Passport, resource relationships, Lifecycle, membership, moderation, billing, and operational policy.
 - Lifecycle owns resource state, allowed transitions, blockers, capability predicates, locking, and version/concurrency guards. Lifecycle does not decide actor roles or permissions.
 - Scope constructs one composable query and does not execute Repo. List/search readers must not add per-row Gate checks or duplicate lower public-read filters.
-- Mutation callers prefer `Gate.with_check/4`: load and lock the canonical resource once, authorize it, and reuse it in the callback. Use `access_check/3` only where the caller already owns the canonical resource and lock/transaction contract.
+- Use the Gate entry appropriate to the transaction owner. Pipeline gate stages check in the existing transaction and pass the canonical result to the change stage.
 - Keep CMS Gate CMS-owned. Do not introduce a global Gate or bypass existing CMS Reader and management authorization boundaries.
 
 ## Typed and Fail-Closed Rules

@@ -15,11 +15,11 @@
 关联合同：
 
 - [部署拓扑](../README.md)
-- [Reference Map](../../feature/article/reference-map.md)
-- [ArticleLifecycle / Comment 解耦](../../feature/article/article-lifecycle-comment-decoupling.md)
+- [Reference Map](../../feature/article/roadmap/reference-map.md)
+- [ArticleLifecycle / Comment 解耦](../../feature/article/roadmap/article-lifecycle-comment-decoupling.md)
 - [Review 可见性规则](../../feature/alert-wall/review-visibility-fix.md)
-- [ReviewBot / AlertWall V2](../../feature/alert-wall/v2.md)
-- [Ticket 验收清单](../../feature/tickets/inventory.md)
+- [ReviewBot / AlertWall V2](../../feature/alert-wall/review-contract.md)
+- [Ticket 验收清单](../../feature/tickets/roadmap/inventory.md)
 
 P0 本地实现入口与准确调用参数见 [Production Seed P0 操作入口](./production-seed-p0.md)。其实现不代表本文生产前置条件全部满足；环境、容器镜像、受限/故障场景与生产证据仍逐项核对。
 

@@ -4,13 +4,13 @@
 >
 > UI：独立于 Dashboard
 >
-> 状态：planned
+> 状态：current
 >
-> 当前进度：V1 目标合同已确认；后端继续使用 Phoenix
+> 实现边界：独立 Apply 宿主与 Phoenix 申请流程
 
-详细实现合同见 [`docs/apply/v1.md`](./v1.md)。本文只保留稳定的部署定位和
-子应用边界；前端运行时、Phoenix Application 模型、Community Creation/Setup、
-迁移顺序和验收标准以 V1 文档为准。
+申请人在 Apply 提交，审核人在 review 路由处理。审核页先加载准入和队列，Phoenix 执行申请、取消和审核命令。改申请规则要验证并发提交仅生成一条阻塞申请，取消后可重新申请。[页面加载](../../frontend/apply/src/server/application.ts) · [Phoenix 操作与查询](../../backend/api/lib/groupher_server_web/resolvers/cms/community_applications.ex) · [申请状态回归](../../backend/api/test/groupher_server/cms/community_applications_test.exs) · [审核页测试](../../frontend/apply/src/components/ReviewerShell.test.tsx)
+
+早期方案、迁移和验收范围见[申请与审核设计](roadmap/application-review.md)。
 
 ## 定位
 

@@ -3,9 +3,7 @@
 > 状态：当前合同；普通 CRUD 和可表达的批量写入已直接使用 Ecto，少量 PostgreSQL/query
 > owner 例外保留参数化 SQL。
 >
-> 当前普通领域读写主要使用 Ecto；PostgreSQL advisory transaction lock 仍分别实现在
-> `Helper.Transaction` 与 `CMS.Articles.MutationLock`。实施时直接收口到 `Helper.ORM.AdvisoryLock`，删除旧实现，
-> 不保留 delegate、alias 或兼容 wrapper。
+> `Helper.ORM.AdvisoryLock` 拥有 advisory transaction lock 原语；Article MutationLock 与 Helper.Transaction 的业务入口复用该实现。
 
 ## 1. 命名与归属
 
@@ -221,7 +219,7 @@ backend/api/priv/repo/migrations/** execute/query
 - runtime 中不存在 `Database.*`、`GroupherServer.ORM` 或其他平行数据库基础设施 namespace；
 - `pg_advisory_xact_lock` 的 runtime SQL 只存在于 `Helper.ORM.AdvisoryLock`；
 - transaction-local timeout SQL 只存在于 `Helper.ORM.TransactionSettings`；
-- `Helper.Transaction.lock_global/2`、MutationLock 重复 SQL 和重复 key normalization 已删除；
+- `Helper.Transaction.lock_global/2` 与 MutationLock 调用共享原语，SQL 和 key normalization 集中在 AdvisoryLock；
 - 相同 key 的并发 transaction 串行，不同 key 不互相阻塞；
 - commit、rollback、callback error 和进程退出后 transaction lock 都会释放；
 - 多 key 调用方使用确定顺序，并有逆序输入的并发测试；

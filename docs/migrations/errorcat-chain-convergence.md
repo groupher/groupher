@@ -2,7 +2,7 @@
 
 > 状态：E2–E4 已有定点实现与合同测试；E1 的 Gate/Article binding/Command/六类 Outbox producer 迁移在当前源码中已实现，仍需完整回归验收。对六个 worker 的源码复核未发现裸 `{:error, :reason_atom}` 返回；Article/Comment/Community/Press 与 Asset/Interaction 都调用所属 catalog。Passport 测试断言内部错误 4353，GraphQL 公开错误断言 `TOKEN_INVALID`；当前测试中未发现旧的 4351 断言。全量测试尚未通过，不能据此宣布 E1 全链路验收完成。middleware-chain 合同测试按生产顺序直接运行 FrontDesk、Passport、GQLResultFmt、ChangesetErrors、GeneralError，并覆盖 Pagi mismatch；它验证中间件错误形状与输出，不启动完整 GraphQL server。已完成项与验证命令见 [基础模块执行记录](./backend-foundation-cleanup-and-codedoc.md#6-2026-10-22-实施与验证记录)。
 
-沿用 [ErrorCat 当前架构](../architecture/error-cat.md) 和 [V2 合同](../infra/diagnostics/error-catalog-v2.md)，
+沿用 [ErrorCat 当前架构](../architecture/error-cat.md) 和 [V2 合同](../infra/diagnostics/error-catalog.md)，
 不新建错误框架、不新增通用兼容层。目标是让 producer、领域传播、Gate/Command、transport 和调用方遵守同一错误合同。
 
 ## 1. 权威链路

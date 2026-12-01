@@ -2,7 +2,7 @@
 
 > 状态：当前源码已在普通 Article 与 Docs main branch 发布路径补上 Binding 可见性同步；G1 + locator 定向测试 6/6 通过。串行全量的最近一次结果（2380/2444 passed、64 failures）早于该修复，尚未复跑；整体验收仍待全量与 docs gate。细项见 [基础模块执行记录](./backend-foundation-cleanup-and-codedoc.md#6-2026-10-22-实施与验证记录)。
 
-当前合同见 [FrontDesk](../feature/front-desk/README.md)、[CMS Query V2](../architecture/cms-query-v2.md)
+当前合同见 [FrontDesk](../feature/front-desk/README.md)、[CMS Query V2](../architecture/cms-query.md)
 和 [Resource Loading Boundary](../architecture/resource-loading-boundary.md)。本文记录这些合同在实际调用链中的收口工作，
 不另建通用读取框架。读取准入统一遵守 [Gate 收口计划](./gate-admission-convergence.md)。
 

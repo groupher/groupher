@@ -1,13 +1,13 @@
 # OAuth 帐户链接和取消链接
 
-> 状态：本地实现与验收进行中。Phoenix 管理短期流程、近期认证与绑定事务，Auth 处理平台授权和换码。GitHub 使用独立 Link 回调，Linux DO 共用登录回调；具体进度和未完成验收以[多平台 OAuth 方案](./multi-provider-oauth-plan.md)为准。 新增平台和接入收敛以[多平台 OAuth V2](./multi-provider-oauth-v2.md)为后续实施依据。
+> 状态：本地实现与验收进行中。Phoenix 管理短期流程、近期认证与绑定事务，Auth 处理平台授权和换码。GitHub 使用独立 Link 回调，Linux DO 共用登录回调；具体进度和未完成验收以[多平台 OAuth 方案](roadmap/multi-provider-accounts.md)为准。 新增平台和接入收敛以[多平台 OAuth V2](roadmap/provider-integration.md)为后续实施依据。
 >
-> 下方历史设计与阶段记录保留原讨论。具体接口和当前实现以[多平台 OAuth 方案](./multi-provider-oauth-plan.md)及生成的 GraphQL schema 为准。
+> 下方历史设计与阶段记录保留原讨论。具体接口和当前实现以[多平台 OAuth 方案](roadmap/multi-provider-accounts.md)及生成的 GraphQL schema 为准。
 >
 > 本文档涵盖链接和取消链接外部 OAuth 身份
 > 已通过身份验证的 Groupher 用户。初始登录和 Browser Session
-> 生命周期仍然由 [`Auth V1`](./v1.md) 定义。第一方服务身份
-> 和用户委托仍然由 [`Auth V2`](./v2.md) 定义。
+> 生命周期仍然由 [`Auth V1`](browser-session.md) 定义。第一方服务身份
+> 和用户委托仍然由 [`Auth V2`](service-delegation.md) 定义。
 
 ## 目标
 
@@ -1422,8 +1422,8 @@ monitoring results, execution time, and final status
 
 ## 相关文档
 
-- [`docs/auth/v1.md`](./v1.md)：Browser Auth 和 Session 生命周期。
-- [`docs/auth/v2.md`](./v2.md)：服务身份和用户委托。
+- [`docs/auth/browser-session.md`](browser-session.md)：Browser Auth 和 Session 生命周期。
+- [`docs/auth/service-delegation.md`](service-delegation.md)：服务身份和用户委托。
 - [`docs/auth/oauth.md`](./oauth.md)：OAuth场景边界。
 - [Auth.js Adapter 模型](https://authjs.dev/reference/core/adapters): Auth.js
   用户/帐户适配器语义和帐户链接上下文。

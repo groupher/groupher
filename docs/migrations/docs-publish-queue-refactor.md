@@ -52,13 +52,13 @@
 
 ### 文档职责
 
-| 文档                                                                                                                             | 用途与验收边界                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 本文                                                                                                                             | Docs 专属 D/Q、目录、预览、审批、Release、去旧机制与切换的目标合同和实施状态  |
-| [Article 基座](../feature/article/working-copy-snapshot-target.md)                                                               | 通用内容存储与命令边界；其验收不替代 Docs 编排验收                            |
-| [Article Gate 收尾](./article-working-copy-gate-policy-fix.md)                                                                   | 普通 Article 编辑策略及指定本地验收；Docs 权限与锁序另按本文核验              |
-| [旧 Revision / Draft](../feature/article/revision-draft-target.md)、[旧 DocTree / ContentImport 盘点](./cms-doctree-refactor.md) | 识别旧入口、存储和消费者的历史材料，不作为新 Docs 模型的实施依据              |
-| 切换盘点与 runbook                                                                                                               | §4–§5 定义要求；R8 记录保存明确清单、克隆及实际切换证据，不从候选扫描推定放行 |
+| 文档                                                                                                                                     | 用途与验收边界                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 本文                                                                                                                                     | Docs 专属 D/Q、目录、预览、审批、Release、去旧机制与切换的目标合同和实施状态  |
+| [Article 基座](../feature/article/working-copy-snapshot-target.md)                                                                       | 通用内容存储与命令边界；其验收不替代 Docs 编排验收                            |
+| [Article Gate 收尾](./article-working-copy-gate-policy-fix.md)                                                                           | 普通 Article 编辑策略及指定本地验收；Docs 权限与锁序另按本文核验              |
+| [旧 Revision / Draft](../feature/article/roadmap/revision-draft-target.md)、[旧 DocTree / ContentImport 盘点](./cms-doctree-refactor.md) | 识别旧入口、存储和消费者的历史材料，不作为新 Docs 模型的实施依据              |
+| 切换盘点与 runbook                                                                                                                       | §4–§5 定义要求；R8 记录保存明确清单、克隆及实际切换证据，不从候选扫描推定放行 |
 
 ### 历史保留与社区删除
 
@@ -258,7 +258,7 @@ R8 前的旧 DocPublic 数据按 §1.1.1 不迁移，并在旧数据清理中删
 | 发布结果 | 选中的文档和目录事件在一个事务内发布，写入 `DocPublishRelease`、树快照及成员记录                  | 保留事务与 Release；队列锁定、核对、消费纳入同一个发布事务                                                                                         |
 | 审核     | `PublishRequest` 是未来审核模型预留，不是可用的队列审批；已有 Doc 正文 diff 和目录事件            | 退役 `PublishRequest`，建立队列专属审批记录与不可变内容快照，提供“最近获批 → 当前队列”的增量 diff                                                  |
 
-历史依据：[旧 Article Revision / Draft 盘点](../feature/article/revision-draft-target.md)、[DocTree 现状](./cms-doctree-refactor.md)、`Checklist`（旧路径已在 R7 退场）、`Selection`（旧路径已在 R7 退场）、`Publish Workflow`（旧路径已在 R7 退场）、`Release`（旧路径已在 R7 退场）。旧前端选择状态已移除，当前队列入口见 [发布队列控制器](../../frontend/core/unit/DsbThread/CMS/Docs/ActionSnackbar/Publish/usePublishQueue.ts)。
+历史依据：[旧 Article Revision / Draft 盘点](../feature/article/roadmap/revision-draft-target.md)、[DocTree 现状](./cms-doctree-refactor.md)、`Checklist`（旧路径已在 R7 退场）、`Selection`（旧路径已在 R7 退场）、`Publish Workflow`（旧路径已在 R7 退场）、`Release`（旧路径已在 R7 退场）。旧前端选择状态已移除，当前队列入口见 [发布队列控制器](../../frontend/core/unit/DsbThread/CMS/Docs/ActionSnackbar/Publish/usePublishQueue.ts)。
 
 ## 3. 目标事实与 authority
 
@@ -473,12 +473,12 @@ V1 计划对象的键为 `plan_format_version`、`base_release_id`、`public_tre
 4. **导入边界**：[Content Import](../import/import-architecture.md) 的 `target_branch` 是目标 Doc 工作区，应随队列合同退场；源仓库的 Git `source branch` 是外部来源信息，继续保留。批量 Import apply **默认只生成工作区草稿，不自动入队或发布**；这是交互式目录改动自动入队规则的明确例外。导入完成后由作者显式发起一次“批量加入发布队列”命令，可选择本批中的文档，并原子校验正文可发布性、父级壳节点和目录依赖；失败不留下半批入队结果。
 5. **合同文档**：按下方逐节清单更新当前合同，历史设计只标注“已被替代”，不机械改写其历史事实。代码切换后再同步写成新事实，不能提前把本文写成已实现。
 
-| 合同范围                                                                                                                                                               | B0 标记与 B4/B5 更新点                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [Gate 入口](../feature/gate/README.md)、[V3](../feature/gate/v3.md)、[V4](../feature/gate/v4.md) 及现行后续版本                                                        | Doc / Comment Scope、Lifecycle、公开 main 选择、preview 管理读取、发布准入和 Trash 定位 |
-| [Article Revision / Draft](../feature/article/revision-draft-target.md)、[DocTree](./cms-doctree-refactor.md)、[Docs ID 统一](../feature/docs/id-unification-plan.md)  | Doc 身份、Draft/Public/Revision、目录事件、Release 与 branch / version 假设             |
-| [AlertWall](../feature/alert-wall/README.md) 及其当前实施合同、[评论联合验收](../feature/article/mentions-graph-doc-comment-joint-acceptance.md)                       | Doc 审核限制作用域、Doc 评论父级与公开可见性；区分内容审核和发布队列审批                |
-| [Mentions Graph](../feature/article/mentions-graph-sync-contract.md) 及相关现行设计、[Article Stats](../architecture/article-stats-target.md)、[Press](../press/v1.md) | main / preview 读取边界、公开投影、缓存和统计口径                                       |
+| 合同范围                                                                                                                                                                                              | B0 标记与 B4/B5 更新点                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [Gate 入口](../feature/gate/README.md)、[V3](../feature/gate/roadmap/article-doc-boundaries.md)、[V4](../feature/gate/roadmap/typed-context.md) 及现行后续版本                                        | Doc / Comment Scope、Lifecycle、公开 main 选择、preview 管理读取、发布准入和 Trash 定位 |
+| [Article Revision / Draft](../feature/article/roadmap/revision-draft-target.md)、[DocTree](./cms-doctree-refactor.md)、[Docs ID 统一](../feature/docs/roadmap/id-unification-plan.md)                 | Doc 身份、Draft/Public/Revision、目录事件、Release 与 branch / version 假设             |
+| [AlertWall](../feature/alert-wall/README.md) 及其当前实施合同、[评论联合验收](../feature/article/roadmap/mentions-graph-doc-comment-joint-acceptance.md)                                              | Doc 审核限制作用域、Doc 评论父级与公开可见性；区分内容审核和发布队列审批                |
+| [Mentions Graph](../feature/article/mentions-graph-sync-contract.md) 及相关现行设计、[Article Stats](../architecture/roadmap/article-stats-target.md)、[Press](../press/roadmap/original-delivery.md) | main / preview 读取边界、公开投影、缓存和统计口径                                       |
 
 以上是已知清单，不代替 B0 全量扫描；B0 为每处记录“当前合同需更新 / 历史记录仅标注 / 无运行时影响”和对应章节。
 

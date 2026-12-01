@@ -6,7 +6,7 @@
 > §9/§10 中标记为“待补”或“待决策”的内容（包括 `reconcileConfirmed` 和产物计划分支测试）均为
 > v1 遗留记录，不代表 v2 现行 backlog；v2 后续工作以 Active contract 的收敛清单和验收标准为准。
 >
-> Active：[当前 theme 单独保存重构](./current-theme-save-refactor.md) ·
+> Active：[当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md) ·
 > [保存链路与数据边界](./save-pipeline-contract.md) ·
 > [响应式静态产物、历史与共享导出机制](./responsive-revisions.md) ·
 > [实时预览架构](./preview-architecture.md)
@@ -24,7 +24,7 @@
 >
 > 协议版本说明：本文记录已归档的 v1 单图实现。当前 v2 的 Profile 图片、当前 theme 单独保存、
 > Snapshot/Settings 和最近 5 次历史以 [保存链路与数据边界](./save-pipeline-contract.md) 与
-> [当前 theme 单独保存重构](./current-theme-save-refactor.md) 为准；本文不提供运行时兼容路径。
+> [当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md) 为准；本文不提供运行时兼容路径。
 > 当前方案只复用本文 §8 末段的 bundle 边界决策和 §9.10 的 Landing 静态背景决策表述；§9 的其他
 > v1 历史步骤（尤其旧的 light/dark 合并保存）均不可执行，也不构成当前迁移清单。
 

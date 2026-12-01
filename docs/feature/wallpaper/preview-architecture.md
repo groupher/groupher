@@ -8,14 +8,14 @@
 >
 > 日期：2026-09-06
 >
-> Current save contract：[当前 theme 单独保存重构](./current-theme-save-refactor.md)
+> Current save contract：[当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md)
 >
 > Active background contract：[Wallpaper NONE 与页面背景绘制边界](./content-background-fallback.md)
 >
 > Active：[保存链路与数据边界](./save-pipeline-contract.md) ·
 > [响应式静态产物、历史与共享导出机制](./responsive-revisions.md)
 >
-> 关联文档：[shaders_v1.md](./shaders-v1.md)
+> 关联文档：[shaders_v1.md](shader-preview.md)
 
 ## 1. 背景
 

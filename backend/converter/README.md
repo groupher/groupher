@@ -45,4 +45,4 @@ pnpm --filter @groupher/converter run deploy
 
 `cloudflare.config.ts` 仅提供 `development` / `production`，生产域名绑定在配置中。部署使用已有 Cloudflare CLI 身份；不需要 POC Token。
 
-[部署记录与完整验收](../../docs/import/cloudflare-workers-migration-plan.md)
+[部署记录与完整验收](../../docs/import/roadmap/cloudflare-workers-migration-plan.md)

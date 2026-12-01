@@ -4,7 +4,7 @@
 >
 > 日期：2026-09-06
 >
-> Current save contract：[当前 theme 单独保存重构](./current-theme-save-refactor.md)
+> Current save contract：[当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md)
 >
 > Active background contract：[Wallpaper NONE 与页面背景绘制边界](./content-background-fallback.md)
 >
@@ -16,7 +16,7 @@
 > Archive：[浏览器端导出与上传（v1）](./browser-export-upload.md)
 
 > 契约提示：本文早期的双 theme 聚合保存模型已被
-> [当前 theme 单独保存重构](./current-theme-save-refactor.md) 和
+> [当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md) 和
 > [保存链路与数据边界](./save-pipeline-contract.md) 取代。当前 theme 的保存粒度、Settings、Snapshot、
 > NONE 和单支指针规则以上述两篇为准；本文件继续作为 Profile 矩阵、Assets Hub、生命周期、保留和
 > 安全边界的 Active 参考，不能从旧段落恢复双支运行路径。
@@ -569,7 +569,7 @@ Dashboard Fields 提供，前端不得复制默认 source、颜色或其他 Wall
 
 > 历史章节说明：5.2–6.4 中保留的 `WallpaperThemeRevision`、旧 authoring payload 和双支保存步骤，
 > 仅用于记录迁移前的设计背景，不是当前实现清单。当前 Snapshot、Settings、单 theme 保存、NONE 和
-> restore 契约以 [当前 theme 单独保存重构](./current-theme-save-refactor.md) 与
+> restore 契约以 [当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md) 与
 > [保存链路与数据边界](./save-pipeline-contract.md) 为准。
 
 ### 5.2 WallpaperThemeRevision
@@ -1219,7 +1219,7 @@ idempotency replay，并在切换时退出旧数据生命周期。每个版本�
 ## 13. 验收标准
 
 > 本节是当前实现的验收标准。当前 theme 重构落地时，双支原子切换、candidate refs、Revision/Variant
-> 命名等条目必须按 [重构验收](./current-theme-save-refactor.md#11-验收) 同步替换。
+> 命名等条目必须按 [重构验收](roadmap/current-theme-save-refactor.md#11-验收) 同步替换。
 
 - wide、desktop、tablet、phone 分别导出，不再使用固定 `1200 × 630` Wallpaper。
 - Editor 使用同一 Profile 画布预览时，与对应静态产物保持像素语义一致。

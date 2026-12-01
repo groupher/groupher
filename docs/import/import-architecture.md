@@ -1,7 +1,7 @@
 # Import 总体架构
 
 > Runtime update (2026-10-26): production uses the Cloudflare `import` Worker,
-> R2 and Cloudflare Workflows. Current runtime details are recorded in the [migration runbook](./cloudflare-workers-migration-plan.md).
+> R2 and Cloudflare Workflows. Current runtime details are recorded in the [migration runbook](roadmap/cloudflare-workers-migration-plan.md).
 > Phoenix remains the authority for authorization, ImportJob and final writes.
 > Storage naming update (2026-11-23): Worker source uses the `groupher-import`
 > binding and `import/previews/` key prefix; production resource migration is
@@ -9,13 +9,13 @@
 
 > 状态：公开 GitHub Repo → Groupher Docs 流程已迁移并完成生产小样本 Preview/Apply 验证；生产规模的 CPU、容量与并发测试后续单独进行。
 >
-> 部署、在线验收与未完成项以 [`cloudflare-workers-migration-plan.md`](./cloudflare-workers-migration-plan.md) 为准。本地与线上统一使用 Worker composition。
+> 部署、在线验收与未完成项以 [`roadmap/cloudflare-workers-migration-plan.md`](roadmap/cloudflare-workers-migration-plan.md) 为准。本地与线上统一使用 Worker composition。
 >
 > 范围：多来源内容导入的长期边界、命名、Worker/Phoenix 职责、`ThreadDataset`、持久化映射和后续同步扩展点。首期不实现 Changelog/Post、comments/reactions、导入用户或公共资源上传。
 >
 > Source of truth：涉及 Import 的跨来源架构、Worker/Phoenix 边界和公共命名时，以本文为准。
 >
-> 关联文档：[`import-file-sdk.md`](./import-file-sdk.md) 描述首期 PreviewStore/Files SDK/PostgreSQL staging；[`bulk-import.md`](./bulk-import.md) 描述 GitHub Docs 产品流程；[`import-refactor-plan.md`](./import-refactor-plan.md) 记录历史实施与旧链路删除；[`article-publish-import-refactor.md`](./article-publish-import-refactor.md) 定义共享 Import Content、BodyBag 和 Article 写入边界；[`import-error-handling.md`](./import-error-handling.md) 记录联调错误、清理和重复来源覆盖边界。
+> 关联文档：[`import-file-sdk.md`](./import-file-sdk.md) 描述首期 PreviewStore/Files SDK/PostgreSQL staging；[`bulk-import.md`](./bulk-import.md) 描述 GitHub Docs 产品流程；[`roadmap/import-refactor-plan.md`](roadmap/import-refactor-plan.md) 记录历史实施与旧链路删除；[`article-publish-import-refactor.md`](./article-publish-import-refactor.md) 定义共享 Import Content、BodyBag 和 Article 写入边界；[`import-error-handling.md`](./import-error-handling.md) 记录联调错误、清理和重复来源覆盖边界。
 >
 > 冲突优先级：跨来源架构与术语以本文为准；Files SDK 和临时对象生命周期以 `import-file-sdk.md` 为准；产品步骤与 UI 以 `bulk-import.md` 为准；单篇格式转换与 BodyBag 以 `article-publish-import-refactor.md` 为准。
 >

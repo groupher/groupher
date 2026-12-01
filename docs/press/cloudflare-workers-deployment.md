@@ -68,7 +68,7 @@ Cloudflare live-tail 记录的 CPU 样本为 6–75ms，其中 5 MiB 为 61/75ms
 
 ## 后续观察
 
-至少 7 天的实际 CPU、请求量、Hyperdrive SQL、连接数、错误率与账单观察仍待进行；不存在自动升级步骤。日额度用尽即拒绝服务，额度重置后由平台恢复。运行实现和验收命令见 [迁移方案](./cloudflare-workers-migration.md) 与 [运维工具](../../ops/press/README.md)。
+至少 7 天的实际 CPU、请求量、Hyperdrive SQL、连接数、错误率与账单观察仍待进行；不存在自动升级步骤。日额度用尽即拒绝服务，额度重置后由平台恢复。运行实现和验收命令见 [迁移方案](roadmap/workers-cutover.md) 与 [运维工具](../../ops/press/README.md)。
 
 ## 收尾代码状态（待生产部署）
 

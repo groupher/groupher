@@ -8,7 +8,7 @@
 相关合同：
 
 - [CMS Command](../architecture/cms-command.md)：Command、Receipt 与 ambiguous commit 的长期边界；
-- [CMS Command V3](../architecture/cms-command-v3.md)：Confirmation、result builder 与同 ID 恢复；
+- [CMS Command V3](../architecture/roadmap/command-confirmation.md)：Confirmation、result builder 与同 ID 恢复；
 - [Optimistic Operation](./tanstack/optimistic-operation.md)：客户端 execute attempt、queue 与 optimistic effect；
 - [Optimistic Read Your Writes](./tanstack/optimistic-read-your-writes.md)：confirmed receipt 与刷新后收敛。
 

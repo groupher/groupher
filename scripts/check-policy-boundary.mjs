@@ -17,14 +17,18 @@ const activeRoots = [
   'backend/api/test',
   'backend/api/config',
   'docs/architecture/policy.md',
-  'docs/apply/v1.md',
-  'docs/feature/gate/v2.md',
+  'docs/apply/README.md',
+  'docs/feature/gate/README.md',
+  'docs/feature/gate/context.md',
   'docs/deploy/cloudflare.md',
-  'docs/feature/interaction/v4.md',
+  'docs/feature/interaction/README.md',
 ]
 
 const reportRoots = [
   ...activeRoots,
+  'docs/apply/roadmap',
+  'docs/feature/interaction/roadmap',
+  'docs/feature/gate/roadmap',
   'docs/architecture',
   'docs/migrations',
   'backend/api/priv/pipeline_graph.json',
@@ -61,10 +65,8 @@ const collectFiles = (root) => {
 export const classify = (file) => {
   if (file.startsWith('docs/migrations/')) return 'historical'
   if (file === 'backend/api/priv/pipeline_graph.json') return 'generated'
-  if (file.startsWith('docs/architecture/backend-module-reorganization')) return 'historical'
-  if (file.startsWith('docs/architecture/cms-facade-directory')) return 'historical'
+  if (file.startsWith('docs/') && file.includes('/roadmap/')) return 'historical'
   if (file === 'docs/architecture/public-cache-invalidation.md') return 'historical'
-  if (file === 'docs/architecture/article-stats-target.md') return 'historical'
   return 'active'
 }
 

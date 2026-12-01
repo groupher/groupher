@@ -15,9 +15,9 @@ test('current runtime and contract roots contain no legacy Policy owners', () =>
 test('legacy references remain reportable without becoming active failures', () => {
   const findings = policyBoundaryFindings([
     'docs/migrations/policy-boundary-fix.md',
-    'docs/architecture/backend-module-reorganization.md',
+    'docs/architecture/roadmap/backend-module-reorganization.md',
     'docs/architecture/public-cache-invalidation.md',
-    'docs/architecture/article-stats-target.md',
+    'docs/architecture/roadmap/article-stats-target.md',
   ])
 
   assert.ok(findings.length > 0)

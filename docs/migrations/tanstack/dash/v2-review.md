@@ -121,7 +121,7 @@ After aggregate version and service credentials exist:
 ### 3. Shared Auth refresh lifecycle
 
 Dash does not define a second token lifecycle. The target refresh/session
-consumer remains governed by `docs/auth/v1.md` and depends on its Auth endpoint
+consumer remains governed by `docs/auth/browser-session.md` and depends on its Auth endpoint
 work. Until then, protected anonymous entry shows the canonical sign-in flow;
 public Community loaders remain public and authenticated loaders forward the
 existing cookie without locally decoding or extending it.

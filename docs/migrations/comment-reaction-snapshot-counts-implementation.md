@@ -201,7 +201,7 @@ TEST_DB_NAME=groupher_comments_20261105_transport mix test test/groupher_server_
 
 本次本地提交收录共享评论 schema/writer/reader、reaction 成员摘要、replies 界面、账号物理删除 guard、测试及原始审计证据。共享文件按差异拆分；GraphQL schema 和生成文件只包含评论合同的变化。MentionsGraph 内部、Article Activity、请求取消、部署和认证的在途改动不整体纳入。
 
-Comments.Effects、评论命令和 Doc 清理中的稳定身份适配依赖当前共享工作区的 MentionsGraph 实现。该功能已完成[Doc Comment 本地联合验收](../feature/article/mentions-graph-doc-comment-joint-acceptance.md)，不再列为“等待实现”；是否已提交全部依赖及是否可发布需分别核验。既有后端运行结果来自集成工作区，不能据此声称仅检出本提交即可独立构建或发布。临时导出的暂存快照仅用于生成 GraphQL 产物及运行提交前静态检查，不改变另一会话的源码或工作目录。冻结证据按原始字节保存，保留日志和 patch 中已有的空白。
+Comments.Effects、评论命令和 Doc 清理中的稳定身份适配依赖当前共享工作区的 MentionsGraph 实现。该功能已完成[Doc Comment 本地联合验收](../feature/article/roadmap/mentions-graph-doc-comment-joint-acceptance.md)，不再列为“等待实现”；是否已提交全部依赖及是否可发布需分别核验。既有后端运行结果来自集成工作区，不能据此声称仅检出本提交即可独立构建或发布。临时导出的暂存快照仅用于生成 GraphQL 产物及运行提交前静态检查，不改变另一会话的源码或工作目录。冻结证据按原始字节保存，保留日志和 patch 中已有的空白。
 
 ## 测试隔离后续
 

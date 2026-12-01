@@ -6,7 +6,7 @@
 
 ## MentionsGraph 依赖状态
 
-[MentionsGraph Doc Comment 联合验收](../feature/article/mentions-graph-doc-comment-joint-acceptance.md) 已完成本地 B1/B3 及 B2 功能/SQL 预算出口，包含稳定 Doc/Comment 身份、通知/恢复、main 准入、GraphQL 和真实浏览器。不能继续以“等待 MentionsGraph 实现”描述本功能的当前状态。
+[MentionsGraph Doc Comment 联合验收](../feature/article/roadmap/mentions-graph-doc-comment-joint-acceptance.md) 已完成本地 B1/B3 及 B2 功能/SQL 预算出口，包含稳定 Doc/Comment 身份、通知/恢复、main 准入、GraphQL 和真实浏览器。不能继续以“等待 MentionsGraph 实现”描述本功能的当前状态。
 
 这些结果不等于所有工作区改动已经提交，也不等于目标环境已发布。该模块的代表性性能出口及 B4 仍按其自身验收合同执行；本轮不替代、不干预该工作。
 

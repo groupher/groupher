@@ -217,17 +217,17 @@ Public/Binding 可见性初始化与写入、Moderate command、i18n、salon、�
 
 | 文件                                                                                                                       | 定位（源码行 / 文档说明）    | 处理方向                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
-| [docs/architecture/cms-facade-directory.md](../../docs/architecture/cms-facade-directory.md)                               | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/architecture/roadmap/cms-facade-directory.md](../architecture/roadmap/cms-facade-directory.md)                       | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
 | [docs/architecture/resource-loading-boundary.md](../../docs/architecture/resource-loading-boundary.md)                     | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
 | [docs/import/article-publish-import-refactor.md](../../docs/import/article-publish-import-refactor.md)                     | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/activity/v1.md](../../docs/feature/activity/v1.md)                                                           | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/article/revision-draft-target.md](../../docs/feature/article/revision-draft-target.md)                       | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/gate/lifecycle-cleanup.md](../../docs/feature/gate/lifecycle-cleanup.md)                                     | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/gate/v4.md](../../docs/feature/gate/v4.md)                                                                   | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/interaction/v1.md](../../docs/feature/interaction/v1.md)                                                     | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/feature/activity/roadmap/event-storage.md](../feature/activity/roadmap/event-storage.md)                             | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/feature/article/roadmap/revision-draft-target.md](../feature/article/roadmap/revision-draft-target.md)               | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/feature/gate/roadmap/lifecycle-cleanup.md](../feature/gate/roadmap/lifecycle-cleanup.md)                             | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/feature/gate/roadmap/typed-context.md](../feature/gate/roadmap/typed-context.md)                                     | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/feature/interaction/roadmap/reaction-storage.md](../feature/interaction/roadmap/reaction-storage.md)                 | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
 | [docs/feature/post/current-contract.md](../../docs/feature/post/current-contract.md)                                       | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/feature/post/solution-v2.md](../../docs/feature/post/solution-v2.md)                                                 | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
-| [docs/infra/diagnostics/sentinel-v1.md](../../docs/infra/diagnostics/sentinel-v1.md)                                       | 全文：superseded 重定向      | 已收敛为新设计入口，不再引用收敛前行号                                       |
+| [docs/feature/post/roadmap/solution-review.md](../feature/post/roadmap/solution-review.md)                                 | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
+| [docs/infra/diagnostics/roadmap/sentinel.md](../infra/diagnostics/roadmap/sentinel.md)                                     | 全文：superseded 重定向      | 已收敛为新设计入口，不再引用收敛前行号                                       |
 | [docs/migrations/backend-non-command-write-entry-audit.md](../../docs/migrations/backend-non-command-write-entry-audit.md) | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
 | [docs/migrations/cms-command-entry-and-naming-fix.md](../../docs/migrations/cms-command-entry-and-naming-fix.md)           | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
 | [docs/migrations/cms-command-phase-5-legacy-workflows.md](../../docs/migrations/cms-command-phase-5-legacy-workflows.md)   | 当前正文（按旧协议词族定位） | 历史事实仅作退役证据；当前目标以 AlertBoard/ReviewBot 为准，不据此保留旧实现 |
@@ -240,5 +240,5 @@ Public/Binding 可见性初始化与写入、Moderate command、i18n、salon、�
 - 生产 Oban/cron 执行状态、百度账户与部署 secret store：本轮未访问。
 - 数据库实际旧列、CHECK/index 和 JSON 残留规模：本轮未连接数据库。
 - `frontend/mock-server/schema.graphql` 的共享 schema 链接随来源检查，不能单独保留旧协议。
-- 举报迁入 AlertBoard 的命令/权限矩阵见 [实施合同](../feature/alert-wall/implementation.md) §5/§8/§11；代码迁移尚未实施。
+- 举报迁入 AlertBoard 的命令/权限矩阵见 [实施合同](../feature/alert-wall/roadmap/initial-implementation.md) §5/§8/§11；代码迁移尚未实施。
 - Tesla 的共享消费者包含 Umami、Algolia、Assets provider deletion，保留对应业务；html_sanitize_ex 是旧 Audit 专用依赖，删除。

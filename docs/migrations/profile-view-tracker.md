@@ -7,7 +7,7 @@
 > `Accounts.Profiles.Effects.record_visit` / `Jobs.ProfileVisit` 过渡链路。实现已完成硬切换，不保留旧
 > facade、Job、builder 或计数 primitive。
 
-参照实现：[`CMS.ViewTracker`](../feature/interaction/v4.md#43-article-viewtracker)。Profile ViewTracker
+参照实现：[`CMS.ViewTracker`](../feature/interaction/roadmap/reaction-facade.md#43-article-viewtracker)。Profile ViewTracker
 复用同一类合同，但由 Accounts 独立拥有，不直接调用 CMS 内部模块。
 
 这里的 `implemented` 只覆盖后端 tracking contract、migration、GraphQL mutation、cleanup job 与前端

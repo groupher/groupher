@@ -3,11 +3,6 @@
 前端当前用户、Passport、Gate 以及 Dash、Community、Apply 的不同首屏认证策略见
 [`前端 Account、Passport 与 Gate`](../architecture/frontend-account-passport-gate.md)。
 
-进行中的方案：[多平台 OAuth 登录、手动 Link 与用户名冲突](./multi-provider-oauth-plan.md)，
-记录 GitHub/Linux DO 本地实现、验证和生产开放前的待办。
-后续方案：[多平台 OAuth V2：平台接入收敛与流程验收](./multi-provider-oauth-v2.md)，
-作为新增平台和接入收敛的后续实施依据；原方案未被替代的协议、安全和验收约束继续有效。
-
 > 运行形态：生产为 Cloudflare Worker；本地为独立 Node/Hono + `@auth/core` 应用
 >
 > UI：独立的系统级登录 UI
@@ -16,6 +11,8 @@
 >
 > 当前进度：Auth Worker 已上线；平台根域由 `edge-router` Service Binding 接入，独立域名为
 > `auth.groupher.com`；本地 Dev Gateway 仅用于开发
+
+浏览器 OAuth 回调通过 Auth 交给 Phoenix 建立持久会话。服务调用使用独立的服务身份和用户委托，变更前先确定凭证由谁签发、谁消费。 [浏览器会话](browser-session.md) · [服务身份](service-token.md) · [服务入口](../../backend/auth/README.md) · [服务认证测试](../../backend/auth/src/service-auth-client.test.ts)。修改会话恢复时，从 [Auth HTTP 入口](../../backend/auth/src/app.ts) 核对撤销后的响应和 cookie 清理，见[会话回归测试](../../backend/auth/src/app.test.ts)
 
 ## 定位
 
@@ -260,7 +257,7 @@ Groupher Auth 客户端；`frontend/core/lib/oauth.ts` 只保留 `signIn` / `sig
 `SameSite=Lax`。90 天 Auth Browser Session 与协议 Cookie 使用 `__Host-` 且不含
 `Domain`；30 分钟 Phoenix access token 使用父域 Domain。`groupher-auth.signed-in`
 同样使用父域 Domain，但它是浏览器可读的非敏感提示，不使用 `HttpOnly`，也不能作为
-登录证明。完整生命周期以 [`docs/auth/v1.md`](./v1.md) 为准。
+登录证明。完整生命周期以 [`docs/auth/browser-session.md`](browser-session.md) 为准。
 
 当前父域 Cookie 会被浏览器发送给 `groupher.com` 及其所有匹配子域，包括
 `landing.groupher.com`、`dash.groupher.com` 和 `auth.groupher.com`。这不表示每个子域都是
@@ -365,3 +362,9 @@ GET /api/auth/csrf
 ## 设备列表分页
 
 `GET /api/auth/sessions` 返回 Pagi 的 `entries/pageInfo`，不返回截断数组。可通过 URL 编码的 `pagi` JSON 参数传递标准 oneOf offset/cursor 输入；省略时使用平台默认第一页。Auth 校验输入结构、保留 no-store，并按原有 `auth:session:read` scope 透传 Phoenix 的 BrowserSessionPage。用户身份由当前有效 session 解析，不接收客户端 owner。过期/已撤销会话在分页前排除，cursor 绑定 owner；前端按账号隔离私有缓存，撤销操作失效整个设备页族。OAuth 绑定仍是由固定 provider 集合约束的完整配置集合，不强制分页。
+
+[会话过期后页面显示匿名](../issues/session-expiry-displays-anonymous.md)记录了从 SSR seed 到浏览器恢复的故障路径。
+
+账号平台关联与解除见 [OAuth 关联合同](link-unlink-oauth.md)。在本地复现多身份会话时，按[测试账号说明](local-test-users.md)准备账号。
+
+[演进记录索引](roadmap/README.md)

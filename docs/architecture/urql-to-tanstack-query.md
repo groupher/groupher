@@ -13,7 +13,7 @@
 > owner、confirmed reconcile 与 server-owned cache-tag revalidation 已在本地实现。执行顺序与唯一外部发布门见
 > [`workflow_query_store_reorg.md`](../dash/query-store-workflow.md)，
 > 具体缓存与 Dsb 合同见 [`tanstack_rewrite/query_sync_cache.md`](../migrations/tanstack/query-sync-cache.md)
-> 与 [`dashboard_store_reorg.md`](../dash/store-reorganization.md)。真实 Cloudflare purge/跨 PoP 证据仍需
+> 与 [`dashboard_store_reorg.md`](../dash/roadmap/store-reorganization.md)。真实 Cloudflare purge/跨 PoP 证据仍需
 > 部署凭据。
 >
 > 本文的 optimistic contract 只保证当前内存 QueryClient。跨刷新保留当前 viewer 已确认写入的
@@ -175,7 +175,7 @@ SSR 初始值还是 Valtio 中后续写入的数据。
 - 拆分 `@groupher/rich-editor/style.css`；
 - 动态加载 CommunityDigest 的 Classic、Hero、Sidebar 布局；
 - Dashboard editing/demo store 不在历史 urql Phase 中处理；本轮已按
-  [`dashboard_store_reorg.md`](../dash/store-reorganization.md) 收口；
+  [`dashboard_store_reorg.md`](../dash/roadmap/store-reorganization.md) 收口；
 - 重构 Wallpaper 编辑器/runtime。
 - 为 Kanban 卡片增加 upvote count/viewer state 和交互。当前 `groupedKanbanPosts` 不查询
   `upvotesCount` 或 viewer 字段，卡片上的 Upvote 仅为展示壳且没有 `onAction`；本轮接受该现状，
@@ -266,7 +266,6 @@ Q.SSR.article.posts
 ```ts
 // Client Component
 import { Q } from '~/query'
-
 // Server Component
 import { Q } from '~/query/server'
 ```
@@ -1034,7 +1033,7 @@ TanStack Store。
 - Dashboard store 不再持有 overview、CMS article/community list 等只读 Query 结果；`Q.dsb.slug`
   持有已确认配置，只有可编辑 Dash route 创建 `DsbEditStore`，直接持有当前编辑字段、`original/touched`
   和拖拽结果；不存在额外 `.draft` 或通用只读 `DsbStore`。具体 reconcile 与保存边界见
-  [`dashboard_store_reorg.md`](../dash/store-reorganization.md)；
+  [`dashboard_store_reorg.md`](../dash/roadmap/store-reorganization.md)；
 - Account Valtio store 已删除。SSR account 数据只作为 Query initial data，浏览器 probe 与 logout
   直接更新同一个 query key，不再经过 Query -> effect -> Valtio 镜像；
 - 无调用者且仍声明 article/community 等服务端字段的 legacy Viewing store 已删除。

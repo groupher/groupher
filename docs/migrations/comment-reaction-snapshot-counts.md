@@ -40,10 +40,10 @@
 
 相关合同：
 
-- [Interaction 当前入口](../feature/interaction/README.md)、[V5 同步事务与 Audit 退役](../feature/interaction/v5.md)。不恢复常驻 repair。
+- [Interaction 当前入口](../feature/interaction/README.md)、[V5 同步事务与 Audit 退役](../feature/interaction/roadmap/synchronous-projection.md)。不恢复常驻 repair。
 - [ArticleStats 与公共缓存](../architecture/article-stats-and-public-cache.md)。保留 count/content/viewer 分离及 owner revision。
-- [Article/Comment 社区解耦](../feature/article/article-lifecycle-comment-decoupling.md)。普通评论跨 binding 共享一次统计。
-- [MentionsGraph 执行合同](../feature/article/mentions-graph-refactor.md)。Doc/Comment 稳定 endpoint 与真实正文 token 的同步修订见 4.9，相关实现是删 Comment.branch_id 的前置依赖。
+- [Article/Comment 社区解耦](../feature/article/roadmap/article-lifecycle-comment-decoupling.md)。普通评论跨 binding 共享一次统计。
+- [MentionsGraph 执行合同](../feature/article/roadmap/mentions-graph-refactor.md)。Doc/Comment 稳定 endpoint 与真实正文 token 的同步修订见 4.9，相关实现是删 Comment.branch_id 的前置依赖。
 - [Gate](../feature/gate/README.md)、[FrontDesk](../feature/front-desk/README.md)。摘要模块不成为另一套授权系统。
 
 ## 2. B0 捕获时实现证据与删改落点
@@ -232,7 +232,7 @@ Doc 发布/重复发布初始化共享 stats 时不得重置这些运行字段�
 
 > 以下为 2026-11-05 共享评论迁移时的 MentionsGraph 在途依赖记录。2026-11-07 已移除 set／初始化／正文 token 运行时；当前发布边界见[当前关系合同](../feature/article/mentions-graph-sync-contract.md)。本节旧要求不能用于简化版验收。
 
-本计划与 [MentionsGraph 执行合同](../feature/article/mentions-graph-refactor.md)、[Article/Comment 解耦合同](../feature/article/article-lifecycle-comment-decoupling.md) 的 Doc Comment branch 例外冲突。本次同时修订目标合同，不等业务完成后才解释；初次审计的旧实现与当前在途改动须分层理解。固定快照 20261105T074802Z 的 49 项输入已静态复核并分类，见 [snapshot review](comment-reaction-snapshot-counts-snapshot-review.md)；六文件记录仅作历史证据；这不证明共享评论存储、通用 Gate 或本计划 B1–B3 已完成。
+本计划与 [MentionsGraph 执行合同](../feature/article/roadmap/mentions-graph-refactor.md)、[Article/Comment 解耦合同](../feature/article/roadmap/article-lifecycle-comment-decoupling.md) 的 Doc Comment branch 例外冲突。本次同时修订目标合同，不等业务完成后才解释；初次审计的旧实现与当前在途改动须分层理解。固定快照 20261105T074802Z 的 49 项输入已静态复核并分类，见 [snapshot review](comment-reaction-snapshot-counts-snapshot-review.md)；六文件记录仅作历史证据；这不证明共享评论存储、通用 Gate 或本计划 B1–B3 已完成。
 
 统一目标：
 

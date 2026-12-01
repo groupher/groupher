@@ -10,9 +10,9 @@
 相关文档：
 
 - [CMS 多入口与领域用例边界](./cms-multi-entry-boundary.md)：GraphQL、CLI、MCP 和 Plugin 只能调用稳定的领域 facade；
-- [CMS Query V2](./cms-query-v2.md)：FrontDesk、Domain Query、Store/Facts 和 Projection 的读取所有权；
+- [CMS Query V2](cms-query.md)：FrontDesk、Domain Query、Store/Facts 和 Projection 的读取所有权；
 - [CMS 资源加载与 Canonical Reload 边界](./resource-loading-boundary.md)：transport ref、canonical resource、Gate reload 与异步 reload；
-- [CMS Command V3](./cms-command-v3.md)：typed Confirmation、领域 result builder 与首次执行/恢复同形；
+- [CMS Command V3](roadmap/command-confirmation.md)：typed Confirmation、领域 result builder 与首次执行/恢复同形；
 - [ArticleStats 与 private state 写后同步](./article-stats-and-viewer-state-sync.md)：public stats、private state 和 owner revision 的写后读取合同；
 - [Backend Rules](../rules/be.md)：后端 facade、ErrorCat 和持久化边界。
 

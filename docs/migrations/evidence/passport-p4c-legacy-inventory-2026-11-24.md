@@ -11,7 +11,7 @@
 
 - `neondb` contains 819 `schema_migrations` rows; latest applied version is `20261123102000`.
 - The local Passport docs worktree has 816 migration files and latest local version `20261123102000`.
-- Applied versions not present in that worktree are `20260820110000`, `20260821103000`, and `20261018080000`. The two newest local migration files, `20261122120000` and `20261123102000`, are present and applied. `20261018080000` is referenced in `docs/import/cloudflare-workers-migration-plan.md` as a deployed Activity contract repair; provenance for the other two absent versions is not established here.
+- Applied versions not present in that worktree are `20260820110000`, `20260821103000`, and `20261018080000`. The two newest local migration files, `20261122120000` and `20261123102000`, are present and applied. `20261018080000` is referenced in `docs/import/roadmap/cloudflare-workers-migration-plan.md` as a deployed Activity contract repair; provenance for the other two absent versions is not established here.
 - The legacy seed database `groupher_prod_seed_20261104` has 742 migration rows (latest `20261104120000`), 33 Articles, 8 body snapshots, 32 Article publics, and no Passport rows. It is a separate seed dataset; it does not supply Passport report input.
 
 ## Passport aggregate findings

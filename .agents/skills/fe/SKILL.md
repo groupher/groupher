@@ -20,7 +20,7 @@ For motion, touch behavior, or layouts that break with real content, consult the
 ## Routing and Semantics
 
 - Ordinary navigation is a link. Use a button for state changes, mutation controls, or flows that must intercept navigation.
-- Keep route params and search values typed and owned by the route. Use the current host adapter/route-scope boundary for shared Core navigation rather than importing router internals into Core.
+- Keep route params and search values typed and owned by the route. Use the [shared Core Link](../../../docs/architecture/platform/links.md) with TanStack Router. The host owns its generated route tree.
 - Do not edit generated route trees manually or make business code depend on their internal node layout.
 - Use [TanStack Query](../../../docs/architecture/urql-to-tanstack-query.md) for GraphQL server state and the appropriate store or route boundary for local state; do not add another state layer without a demonstrated need.
 

@@ -38,4 +38,4 @@ pnpm --filter @groupher/converter run deploy:dry-run
 pnpm --filter @groupher/converter run deploy
 ```
 
-详见 [项目 README](../../backend/converter/README.md)、[运行时边界](../import/runtime-migration.md) 和 [迁移验收记录](../import/cloudflare-workers-migration-plan.md)。
+详见 [转换请求入口](../../backend/converter/src/worker.ts)、[项目 README](../../backend/converter/README.md)、[运行时边界](../import/runtime-migration.md)、[Worker 转换测试](../../backend/converter/src/worker.worker.test.ts) 和 [迁移验收记录](../import/roadmap/cloudflare-workers-migration-plan.md)。

@@ -24,7 +24,7 @@
 
 ## 后续实施阶段的剩余项（2026-11-05）
 
-MentionsGraph 已完成[Doc Comment 本地联合验收](../feature/article/mentions-graph-doc-comment-joint-acceptance.md)，不能继续列为等待实现。后续测试调度调整与当前复跑结果见[测试隔离与联合验收](comment-test-isolation.md)；下文关于未修复 pending 的观察保留为先前验收时点记录。
+MentionsGraph 已完成[Doc Comment 本地联合验收](../feature/article/roadmap/mentions-graph-doc-comment-joint-acceptance.md)，不能继续列为等待实现。后续测试调度调整与当前复跑结果见[测试隔离与联合验收](comment-test-isolation.md)；下文关于未修复 pending 的观察保留为先前验收时点记录。
 
 用户后续已授权业务实现，B1–B4/B6 的工作区交付及本轮测试见实施记录。原49项输入与07:55观测不作覆盖；实施期的新来源指纹/正文差异在 `implementation-20261105T111200Z` 目录按观察批次保存。
 

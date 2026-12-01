@@ -81,9 +81,9 @@ regular migration datetime columns use `:timestamptz`.
 
 ## Related documentation
 
-- [`docs/architecture/backend-module-reorganization.md`](../../docs/architecture/backend-module-reorganization.md)
+- [`docs/architecture/roadmap/backend-module-reorganization.md`](../../docs/architecture/roadmap/backend-module-reorganization.md)
 - [`docs/rules/be.md`](../../docs/rules/be.md)
-- [`docs/feature/gate/legacy-overview.md`](../../docs/feature/gate/legacy-overview.md)
+- [`docs/feature/gate/README.md`](../../docs/feature/gate/README.md)
 - [`docs/feature/lifecycle/contract.md`](../../docs/feature/lifecycle/contract.md)
-- [`docs/auth/v1.md`](../../docs/auth/v1.md)
+- [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
 - [`docs/architecture/apps.md`](../../docs/architecture/apps.md)

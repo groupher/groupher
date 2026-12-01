@@ -9,10 +9,8 @@ Keep Phoenix business facts separate from Assets Hub object execution, and keep 
 
 ## Current Contracts
 
-- Start with `docs/assets-hub/README.md` for version status and ownership.
-- Read `docs/feature/article/working-copy-snapshot-target.md` for current Article ownership and `docs/assets-hub/v5.md` for asset lifecycle history; verify resource-specific refs against current schemas.
-- Read `docs/migrations/cms-assets-refactor.md` for the current Phoenix facade, Command, Workflow, Persist, Query, and Effects boundaries.
-- Read `docs/assets-hub/local-runtime.md` only for provider/runtime work. Older V1-V4 documents are historical or subsystem-specific and must not override V5 ownership.
+- Start with the [Assets Hub guide](../../../docs/assets-hub/README.md) for ownership, real callers and tests. Follow the [Article contract](../../../docs/feature/article/working-copy-snapshot-target.md) for version ownership.
+- For Phoenix changes, check the [facade and workflow boundaries](../../../docs/migrations/cms-assets-refactor.md). For provider work, use the [local runtime guide](../../../docs/assets-hub/local-runtime.md).
 
 ## Ownership
 

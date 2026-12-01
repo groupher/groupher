@@ -2,7 +2,6 @@
 
 > 状态：current
 
-- [`v1.md`](./v1.md)：历史框架与产物体积比较。
-- [`v2.md`](./v2.md)：2026-08-27 的 TanStack 应用历史基线和测量口径。
-- [`v3-redact.md`](./v3-redact.md)：五个子应用在同一源码提交上的 React 与 Redact 产物对比。
-- [`graphql-request-removal.md`](./graphql-request-removal.md)：GraphQL request runtime 移除记录。
+比较体积时记录源码提交、构建模式、应用和压缩口径。Community 的可复现测量从仓库脚本开始，历史基线按采样时的提交解读。 [Community 基线测量](../../../scripts/measure-community-baseline.mjs)
+
+[演进记录索引](roadmap/README.md)

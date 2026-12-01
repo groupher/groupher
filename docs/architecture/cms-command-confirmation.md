@@ -78,6 +78,12 @@ blocklist 而进入数据库；冲突仍能报告变化的顶层字段。IntentC
 actor 来自认证上下文，不属于 params identity；`actor/actor_id/cur_user/current_user` 不持久化。command
 与 target 坐标分别在固定列中，不重复混入 `intent_params`。
 
+`command` 是冻结的 wire-level operation tag，内部身份字段为 `command` 与 `command_id`，
+不保留 `command_name/command_key` 别名。operation 编码集中在 `CMS.Command` 边界：普通命令只把
+第一个 `_` 切成 namespace，例如 `:article_update_draft -> "article.update_draft"`；`doc_tree_`
+前缀替换为 `doc.tree.`，例如 `:doc_tree_create_tab -> "doc.tree.create_tab"`。修改该身份合同必须
+同时更新测试和发布说明，不能让命名重构隐式改变 tag。
+
 ## 5. Claim 与冲突语义
 
 ```text
@@ -114,6 +120,8 @@ commandId 重放写入。
 after 30d  Receipt 删除：不再提供该 commandId 的去重承诺
 ```
 
+Receipt 过期或清理不撤销领域数据、不删除 Audit，也不允许绕过 Gate、version 或领域约束。
+
 tombstone 只守护相同 actor/commandId。客户端换新 commandId 仍可能产生第二次业务写入，所以它是
 defense-in-depth，不是永久业务幂等；领域唯一约束仍然必要。
 
@@ -132,15 +140,14 @@ anchor 重建 canonical result。`CommandOutcome` struct 留待后续；当前�
 
 ## 8. 外部副作用
 
-Action 事务内只能写领域数据、Audit 与 Outbox intent。禁止直接 HTTP、notify、Webhook、搜索服务、
-异步 task 或其他不可回滚副作用。`NoExternalEffectsInCommands` Credo rule 提供静态护栏，Outbox consumer
-负责提交后的至少一次投递和消费幂等。
+Action 通过领域 `Effects` 同事务登记 intent；投递与失败恢复由
+[Outbox 合同](./cms-outbox.md)定义。Receipt retry 不重新执行 Action，也不重复登记 intent。
 
 ## 9. Schema version 与发布
 
 当前 codec 只写 schema version 1。未来引入 v2 时必须真实演练 N/N-1：先部署可读 v1/v2、仍写 v1 的
-reader；全部节点就绪后才切换 v2 writer；rollback window 内不得部署只读 v2 的节点；retention 结束后
-才可删除 v1 decoder。
+reader；全部节点就绪后才切换 v2 writer。rollback window 内所有节点必须保留 v1/v2 reader，
+不能回退到无法读取 v2 的版本；旧结果 retention 结束且回滚窗口关闭后才可删除 v1 decoder。
 
 这项未来版本策略不等于兼容本次 legacy Receipt。本次旧数据已由 contract migration 明确清空。
 
@@ -163,5 +170,6 @@ Confirmation、原始 params 或 digest 前正文。
 | 新敏感字段名                 | 只保存 digest，不保存值                     |
 | 外部 effect                  | 只写 Outbox，retry 不重复创建 intent        |
 
-最小验证包括 format、warnings-as-errors compile、Command/Confirmation/Article recovery focused tests、
-完整 backend suite、Credo rule tests、migration 可执行性与文档链接检查。
+通用检查选择与证据报告遵循[验证指南](../infra/tooling/validation.md)。修改本协议时保留
+Command/Confirmation/Article recovery focused tests 与完整 backend suite 的验收要求；涉及静态护栏或
+migration 时，另验证对应 Credo rule 与 migration 可执行性。

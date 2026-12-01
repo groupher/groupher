@@ -6,7 +6,7 @@
 Gate、Lifecycle 或 version 规则，也不记录迁移步骤。
 
 - 业务一致性与 action matrix 见
-  [Groupher Action Matrix 与 Transition Contract](../feature/lifecycle/transition-contract-improvement.md)。
+  [Groupher Action Matrix 与 Transition Contract](../feature/lifecycle/roadmap/transition-contract-improvement.md)。
 - 从历史 `CMS.CommandReceipt.run_user_command/8` 迁移到本文目标的步骤见
   [CMS Command Receipt 重构](../migrations/cms-command-receipt-refactor.md)。
 - Command、Writer、事务和 effect 的通用领域边界见
@@ -18,15 +18,13 @@ Gate、Lifecycle 或 version 规则，也不记录迁移步骤。
 - 成功结果的 Confirmation codec 与 Receipt JSON 合同见
   [CMS Command Confirmation](./cms-command-confirmation.md)。
 - Confirmation 与提交后 result builder 的历史实施过程见
-  [CMS Command V3](./cms-command-v3.md)；它不覆盖本文的当前合同。
+  [CMS Command V3](roadmap/command-confirmation.md)；它不覆盖本文的当前合同。
 
 发生冲突时，领域行为以 Transition Contract 为准，长期模块与 API 边界以本文为准，
 阶段顺序和临时状态以迁移文档为准。
 
 当前 Confirmation 协议已经完成收敛：生产调用点只使用 `action/confirmation`，首次执行与 recovery
 都返回 typed Confirmation，领域 Command 在 Receipt transaction 提交后显式构造 canonical result。
-旧 presenter、action context、结果列与 whole-intent fingerprint 均已删除；本次 contract migration
-明确清空历史 Receipt，不承诺历史数据兼容。
 
 ## 1. 目标
 
@@ -67,11 +65,8 @@ receipt     有限窗口内证明该 commandId 已提交并可恢复结果的内
 保存 target 坐标；领域 API 使用受控 atom、struct
 和领域参数。operation 编码与 IntentCodec policy 必须集中在 `CMS.Command` 边界，不能散落在调用点。
 
-Receipt 的内部身份字段统一称为 `command` 与 `command_id`，不再保留 `command_name` 或
-`command_key` 作为兼容别名。`command` 是冻结的 wire-level operation tag，不由可变的
-atom 命名拆分规则隐式推导。Receipt 必须在 retention 窗口内支持当前版本与前一版本的
-Confirmation decoder；部署采用 reader-first、writer-later 的 expand/write/contract 顺序，
-确保滚动发布与安全回滚。
+Receipt identity、operation 编码与 intent policy 的具体合同见
+[Confirmation](./cms-command-confirmation.md#4-intentcodec唯一身份输入)。
 
 ## 3. 接入条件
 
@@ -101,7 +96,7 @@ Job 与 system command 不属于当前用户 API。未来出现真实需求时�
 | 层                              | 负责                                                                                                                   | 不负责                                      |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | GraphQL / transport             | 认证、接收客户端 `commandId`、转发领域参数                                                                             | 服务端 Receipt 字段、首次/恢复分支          |
-| 领域 Command                    | command 含义、Gate、version、Lifecycle、领域写入                                                                       | SQL claim、超时、retention                  |
+| 领域 Command                    | command 含义、Gate、version、Lifecycle、领域写入、提交后 result builder                                                | SQL claim、超时、retention                  |
 | `CMS.Command`                   | transaction、首次执行或恢复、Confirmation encode/decode、统一结果返回、effect 调度边界                                 | 猜测 Comment/Article/DocTree 返回结构       |
 | FrontDesk                       | 加载查询时刻的 current canonical projection、解析领域关系                                                              | Receipt claim、幂等判断、旧命令结果重建     |
 | `CMS.Command.Receipt` / `Store` | canonical intent params、claim、finalize、冲突与两段 retention                                                         | Gate、Lifecycle、领域 Reader、产品响应形状  |
@@ -145,8 +140,8 @@ GraphQL / CMS facade
        -> finalize receipt in the same transaction
        -> COMMIT
        -> both branches return the same Confirmation; product projection stays outside Command
-       -> first execution persists required effects to transactional outbox
-       -> return the same business result shape
+  -> domain result builder
+  -> return the same business result shape
 ```
 
 Claim、领域写入和 finalize 必须处于同一事务。失败时三者一起回滚；成功时一起提交。
@@ -171,23 +166,8 @@ command resolution pending 错误。
 `recovery`，也不暴露容易被误读为第三个顺序步骤的 `after_commit` callback。必须送达的 effect
 由 `action` 同事务写入 Outbox，提交后异步消费。
 
-`action` 写入的是 effect intent，不是在数据库事务内直接执行外部 effect：
-
-```text
-action: domain writes + OutboxEvent -> COMMIT
-worker:  search / notification / Webhook / cache purge -> mark event completed
-```
-
-事务回滚时 OutboxEvent 与领域写入一起消失；commit 后进程崩溃时 pending event 仍可重试。禁止在
-`action` 内直接发送通知、调用 Webhook、请求外部搜索服务、启动异步任务或向外部进程发消息。
-Command action 只能调用事务内领域写入、Gate/Lifecycle、以及 Outbox intent API；自定义 Credo
-规则 `NoExternalEffectsInCommands` 对 Command action 所在模块做直接调用护栏，模块依赖检查和
-Outbox 集成测试负责覆盖间接调用。
-
-`command` atom 到 Receipt 文本的编码也只发生在 `CMS.Command` 边界：普通命令只把第一个 `_`
-切成 namespace，例如 `:article_update_draft -> "article.update_draft"`；`doc_tree_` 前缀
-替换为 `doc.tree.`，其余部分保持原样，例如 `:doc_tree_create_tab -> "doc.tree.create_tab"`。
-这条规则属于 Receipt identity，修改时必须同时更新测试和发布说明。
+Action 只通过领域 `Effects` 登记事务内 intent，不直接执行外部副作用。写入、投递、消费幂等及
+`NoExternalEffectsInCommands` 静态护栏见 [Outbox 合同](./cms-outbox.md#3-写入合同)。
 
 ### 服务端 Receipt 与 Browser Receipt 的边界
 
@@ -244,9 +224,9 @@ CMS.Command.execute(command,
 
 以上仅冻结信息形状，不冻结最终 Elixir 语法。最终 API 必须满足：
 
-- 从 `resource` 派生 receipt 资源身份；
+- 从 `target` 派生 receipt 资源身份；
 - 首次成功保存 Comment 稳定引用；
-- 首次和重试都通过 FrontDesk 投影并直接返回 `%Comment{}`；
+- 首次和重试都取得 typed Confirmation，由领域 owner 在提交后构造同一产品结果；
 - 调用方看不到 Receipt、result key、payload 或 replay。
 
 ### 6.2 创建实体：Article Create
@@ -273,7 +253,7 @@ CMS.Command.execute(command,
 ```
 
 Command identity 由 actor、commandId、固定 command、真实 owner 和业务 input 绑定；成功后
-Receipt 保存新 Article 的稳定引用，最终通过 FrontDesk 返回 Article。
+Receipt 保存 typed Confirmation，领域 result builder 在提交后按 immutable revision anchor 构造 ArticleView。
 
 ### 6.3 成功后输入资源消失：Trash Restore
 
@@ -281,7 +261,7 @@ Receipt 保存新 Article 的稳定引用，最终通过 FrontDesk 返回 Articl
 
 ```text
 首次请求：stable trash ref -> restore -> save restored Article ref
-重复请求：same commandId -> read Receipt -> load restored Article through FrontDesk
+重复请求：same commandId -> decode Confirmation -> domain result builder
 ```
 
 这类差异由 `Articles.Commands.Trash` 与 `CMS.Command` 的专用组合处理。逻辑 scope tuple 只允许
@@ -300,55 +280,26 @@ DocTree execute
   -> same DocTree result
 ```
 
-完整资源快照、敏感数据以及可以通过 FrontDesk 重读的实体不得存入通用 Receipt。
+Confirmation 的内容限制与结果构造规则见
+[Result builder 与 projection](./cms-command-confirmation.md#7-result-builder-与-projection)。
 
 ## 7. FrontDesk 与结果恢复
 
-FrontDesk 统一负责根据稳定领域引用加载当前 canonical result。`CMS.Command` 负责取得该引用，
-并在返回前完成组合；普通业务调用点不额外调用 `result/1`。
+FrontDesk 负责查询时刻的 current projection；命令结果由领域 owner 在事务提交后构造：
 
 ```text
-new execution -> result ref --+
-                              +-> FrontDesk / owner codec -> canonical result
-existing receipt -> result ref+
+new execution -> Confirmation --+
+                                +-> domain result builder -> canonical result
+completed retry -> Confirmation +
 ```
 
-如果当前可见性不允许返回资源，不能把历史 command 的成功改写为“从未执行”。Command 必须保留
-已确认成功语义，并按具体产品合同返回 terminal result 或 result unavailable；Receipt 不能泄漏旧快照。
+结果锚点、可见性与无法恢复时的处理统一见
+[Confirmation 的结果构造规则](./cms-command-confirmation.md#7-result-builder-与-projection)和
+[恢复错误语义](./cms-command-confirmation.md#5-claim-与冲突语义)。
 
 ## 8. Retention
 
-`expires_at` 只表示当前发布版本内服务端承诺识别同一次 `commandId` 的最长时间，不表示领域操作或业务结果过期。
-当前服务端 Receipt 窗口为 24 小时：
-
-```text
-窗口内：相同 actor + commandId + intent params 返回已确认结果，不重复写入
-窗口外：不再保证恢复；新尝试仍必须经过 Gate、version 和领域约束
-```
-
-Receipt 过期或被清理不撤销 Article/Comment，不删除领域事实或 Audit，也不允许绕过业务约束。
-Receipt result retention 结束后可以清除 Confirmation，但可保留更小的 identity-only tombstone。
-Tombstone 有独立且有界的 `identity_expires_at`（例如 30–90 天），不允许无界增长：
-
-清理查询按 `expires_at` / `identity_expires_at` 扫描；命令 claim 只按
-`initiator_type + initiator_key + command_id` 定位 Receipt，因此不保留 whole-intent fingerprint
-列或索引。
-
-```text
-result retention 内：same actor + commandId + intent params -> decode Confirmation
-result retention 外、identity retention 内：
-  same intent params -> command_result_expired，不重新执行
-  different intent params -> command identity conflict
-identity retention 外：不再提供该 commandId 的去重保证
-```
-
-Tombstone 只防御同一 actor/commandId 的晚到重试，不提供永久幂等；客户端换用新的
-`commandId` 仍可能产生新的业务写入，因此业务层仍需自己的唯一约束。新的业务意图也必须生成新的
-`commandId`。
-部署兼容不采用清仓后切换：Confirmation decoder 使用 N/N-1 兼容窗口。先部署能读取 N-1 与 N
-但只写 N-1 的版本，确认所有节点就绪后才写 N；旧版本若不能读取 N，禁止进入 N writer 阶段。
-本次从旧协议切换时不兼容历史 Receipt：contract migration 先清空旧行，再删除 legacy 结果列和
-fingerprint 列。迁移历史文件保留，不改写或删除。以后若引入 Confirmation schema v2，仍按上述
-N/N-1 reader-first 策略演进，而不是重新引入旧 Receipt 协议。
-服务端 24 小时 Receipt TTL 与前端短期 Browser Receipt TTL 是两个独立合同：前者承诺 transport
-retry 的服务端恢复，后者承诺浏览器 optimistic read-your-writes；两者不能互相替代。
+服务端 Receipt 的保留窗口、过期语义和清理索引以
+[Confirmation 的两段 retention](./cms-command-confirmation.md#6-两段-retention)为准；
+协议版本演进与发布顺序见其 [Schema version 与发布](./cms-command-confirmation.md#9-schema-version-与发布)。
+服务端 Receipt 与前端 Browser Receipt 的有效期属于不同合同，不能相互替代。

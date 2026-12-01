@@ -5,8 +5,8 @@
 相关文档：
 
 - [Command](../artiment/command.md)
-- [Activity V1](../activity/v1.md)
-- [Gate V4](../gate/v4.md)
+- [Activity V1](../activity/roadmap/event-storage.md)
+- [Gate Context](../gate/context.md)
 
 ## 1. 领域事实
 

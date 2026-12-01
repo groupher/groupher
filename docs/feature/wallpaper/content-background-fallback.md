@@ -9,10 +9,10 @@
 > 当前实现差异：浏览器长页面与真实预览宿主仍需验收；代码侧已将 Root 基础色移到全局 `html/body`，并
 > 将 Content surface 的颜色与 blur 收敛为有 Wallpaper 才启用。具体未完成项以 §10 未勾条目为准。
 >
-> 未完成项总表：[Wallpaper 后续工作](./followups.md#3-核心链路剩余验收与编辑器接线) §3.1；本文的未勾选项
+> 未完成项总表：[Wallpaper 后续工作](roadmap/followups.md#3-核心链路剩余验收与编辑器接线) §3.1；本文的未勾选项
 > 是验收/接线任务，不代表 Root/Content 核心绘制规则尚未落地。
 >
-> 保存模型：[当前 theme 单独保存重构](./current-theme-save-refactor.md)
+> 保存模型：[当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md)
 >
 > 当前实现参考：[保存链路与数据边界](./save-pipeline-contract.md) ·
 > [实时编辑与静态发布边界（v1 主体归档）](./static-wallpaper.md) · [实时预览架构](./preview-architecture.md)

@@ -4,7 +4,7 @@
 >
 > 本文是 [Docs Mirror Fix](./docs-mirror-fix.md) D2 公共读取子批次的实现细则与专项验收清单。Mirror Fix 拥有产品目标、整体依赖和 D2 完成状态；本文拥有此子批次的实施步骤与退出条件，不重复定义产品合同。该子批次可先于 Passport / co-authors 和 Docs 发布拆分上线，不代表 D2 或 Mirror Fix 整体完成。
 >
-> 依据：[Gate 当前合同](../feature/gate/README.md)、[V4 typed Context](../feature/gate/v4.md)、[V5 Scope Query](../feature/gate/v5.md)。本文与 Mirror Fix §3.1 / §3.2 / §6.1 同步维护归属和引用，不改变作者权限、正文发布、站点删除或历史保留的产品规则。
+> 依据：[Gate 当前合同](../feature/gate/README.md)、[V4 typed Context](../feature/gate/roadmap/typed-context.md)、[V5 Scope Query](../feature/gate/roadmap/scope-query.md)。本文与 Mirror Fix §3.1 / §3.2 / §6.1 同步维护归属和引用，不改变作者权限、正文发布、站点删除或历史保留的产品规则。
 
 ## 1. 问题与范围
 

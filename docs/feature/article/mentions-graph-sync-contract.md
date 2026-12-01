@@ -1,6 +1,6 @@
 # MentionsGraph 当前关系合同
 
-> 状态：2026-11-08 工作区简化实现，尚未部署。发布目标必须是全新空库；B4 内容和旧边不带入。本合同描述当前代码；产品决策与剩余验收见[简化清单](./mentions-graph-simplification-plan.md)。2026-11-06 的同步 set 实现与初始化步骤已失效，保留在[设计评审](./mentions-graph-design-review.md)中作为历史。
+> 状态：2026-11-08 工作区简化实现，尚未部署。发布目标必须是全新空库；B4 内容和旧边不带入。本合同描述当前代码；产品决策与剩余验收见[简化清单](roadmap/mentions-graph-simplification-plan.md)。2026-11-06 的同步 set 实现与初始化步骤已失效，保留在[设计评审](roadmap/mentions-graph-design-review.md)中作为历史。
 
 > **2026-11-14 Docs 目标更新：**本文仍描述当时单 owner / branch 的 MentionsGraph 运行态，不能作为新 Docs 目标。Doc 可有多个 Community Binding；Comment / Mention 的社区范围来自显式请求和对应 Binding，Article / Snapshot 身份共享。迁移时要更新 Doc 的 Community 解析与历史清理；本文件现有代码证据保留，不代表该目标已实现。
 

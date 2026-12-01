@@ -12,7 +12,7 @@ Preserve one trusted path from raw Plate/Markdown input to canonical persisted c
 - Read `docs/architecture/content-publisher.md` first. It is the cross-application source of truth.
 - For Import Content history or converter boundaries, read `docs/import/article-publish-import-refactor.md`; it does not override the current Publisher contract.
 - For command replay and recovery, read `docs/architecture/cms-command.md` and `cms-command-confirmation.md`.
-- For version-owned body and asset relationships, read `docs/feature/article/working-copy-snapshot-target.md` and `docs/assets-hub/v5.md` only when that ownership is in scope.
+- For version-owned body and asset relationships, read `docs/feature/article/working-copy-snapshot-target.md` and `docs/assets-hub/README.md` only when that ownership is in scope.
 
 ## Invariants
 

@@ -17,7 +17,7 @@
 > - TanStack Start / Cloudflare 缓存、公共响应与 viewer 拆分：
 >   [`tanstack_rewrite/query_sync_cache.md`](../migrations/tanstack/query-sync-cache.md)
 > - Dsb 配置、`DsbEditStore`、SavingBar 和 mutation 拆分：
->   [`dashboard_store_reorg.md`](./store-reorganization.md)
+>   [`dashboard_store_reorg.md`](roadmap/store-reorganization.md)
 > - owner、projection、兼容层退出和同步正确性收口：
 >   [`query_store_boundary_hardening.md`](../architecture/query-store-boundary.md)
 
@@ -182,7 +182,7 @@ Apollo/urql/Graffle 或新的 client framework。
 
 ## Phase 4：Dsb 已确认配置进入 Query
 
-Store 边界见 [`dashboard_store_reorg.md#2-核心结论`](./store-reorganization.md#2-核心结论)。
+Store 边界见 [`dashboard_store_reorg.md#2-核心结论`](roadmap/store-reorganization.md#2-核心结论)。
 
 - [x] 建立 `Q.dsb.slug` 的 key、query options、SSR prefetch/hydration 和 cache-tag 映射。
 - [x] Community 和只读 Demo 直接读取 Query；Landing 使用静态配置，不创建 Dsb Valtio store。
@@ -201,8 +201,8 @@ Store 边界见 [`dashboard_store_reorg.md#2-核心结论`](./store-reorganizati
 ## Phase 5：按产品语义建立 DsbEditStore
 
 详细合同见
-[`dashboard_store_reorg.md#4-dsbeditstore为-dsb-编辑而设计`](./store-reorganization.md#4-dsbeditstore为-dsb-编辑而设计)
-和 [`dashboard_store_reorg.md#6-保存成功后的-reconcile`](./store-reorganization.md#6-保存成功后的-reconcile)。
+[`dashboard_store_reorg.md#4-dsbeditstore为-dsb-编辑而设计`](roadmap/store-reorganization.md#4-dsbeditstore为-dsb-编辑而设计)
+和 [`dashboard_store_reorg.md#6-保存成功后的-reconcile`](roadmap/store-reorganization.md#6-保存成功后的-reconcile)。
 
 - [x] 仅在可编辑 Dash route 中，以 `Q.dsb.slug` confirmed data 创建 `DsbEditStore`。
 - [x] 当前编辑字段直接放 store 顶层；保留 `original`、touched、`edit`、`editMany`、`rollback`、
@@ -223,7 +223,7 @@ baseline 为 B、当前值仍为 C 且保持 touched。
 ## Phase 6：把巨大保存 hook 拆成 TanStack mutations
 
 拆分原则见
-[`dashboard_store_reorg.md#7-保存层改为-tanstack-mutation`](./store-reorganization.md#7-保存层改为-tanstack-mutation)。
+[`dashboard_store_reorg.md#7-保存层改为-tanstack-mutation`](roadmap/store-reorganization.md#7-保存层改为-tanstack-mutation)。
 
 - [x] 建立 `useDsbSaveRunner`，负责 immutable submitted snapshot、mutation 生命周期、Query 更新、
       DsbEditStore reconcile、toast 和错误呈现。

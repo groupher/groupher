@@ -4,7 +4,7 @@
 >
 > 日期：2026-09-05
 >
-> 关联：[当前 theme 单独保存重构](./current-theme-save-refactor.md) ·
+> 关联：[当前 theme 单独保存重构](roadmap/current-theme-save-refactor.md) ·
 > [响应式静态产物、历史与共享导出机制](./responsive-revisions.md) ·
 > [实时预览架构](./preview-architecture.md)
 >
@@ -12,7 +12,7 @@
 >
 > Archive：[浏览器端导出与上传（v1）](./browser-export-upload.md)
 
-> 当前未完成项：[Wallpaper 后续工作](./followups.md#3-核心链路剩余验收与编辑器接线) §3.2–§3.3；当前保存主链路已按本
+> 当前未完成项：[Wallpaper 后续工作](roadmap/followups.md#3-核心链路剩余验收与编辑器接线) §3.2–§3.3；当前保存主链路已按本
 > 文档实现，未勾选项是部署联调和编辑器体验任务。
 
 ## 1. 当前唯一保存链路

@@ -392,7 +392,7 @@ Community Admin 请求 producer 已接入，列入 Messaging M2 的现有 produc
 | P3   | Community Admin 请求通知生产者接入 Messaging                                        | invite / apply / decided / cancelled / expired 的 recipient、请求身份幂等、Outbox 重试和详情授权通过；独立于 Co-authors C1。Messaging 底座的迁移及 Inbox 验收见独立文档                                                                    |
 | P4   | Passport 旧层清理与最终全消费方切换核验                                             | 旧消费者由所属领域在各自批次迁移并验收；仅最终全局残留核查、DDL / 数据迁移演练和正式切换记录等待 P2B、C3、D1 / D2 消费者切换及 D3 验收完成                                                                                                 |
 
-跨文档批次顺序与并行边界统一见 [Docs Mirror Fix §6](./docs-mirror-fix.md#6-实施批次与依赖)。P1 完成后，P2、P2B 与 H2 可并行开发，共用 Gate / Scope 修改须串行合入。Passport P3 在 P2 后独立完成 Community Admin 通知闭环；Messaging 基础设施按 [独立计划](./messaging-notices-refactor.md) 验收。Co-Authors C1 独立验收 Article 请求和 Outbox 意图，再验收 Article 通知生产者接入同一基础设施；C1 不阻塞 Passport P3。
+跨文档批次顺序与并行边界统一见 [Docs Mirror Fix §6](./docs-mirror-fix.md#6-当前实施批次与依赖)。P1 完成后，P2、P2B 与 H2 可并行开发，共用 Gate / Scope 修改须串行合入。Passport P3 在 P2 后独立完成 Community Admin 通知闭环；Messaging 基础设施按 [独立计划](./messaging-notices-refactor.md) 验收。Co-Authors C1 独立验收 Article 请求和 Outbox 意图，再验收 Article 通知生产者接入同一基础设施；C1 不阻塞 Passport P3。
 
 P4 是最终全局收口门槛，不是各领域开工或局部交付的前置条件。P4a 首轮 owner map 见 [Passport P4a 消费者归属清单](./evidence/passport-p4-inventory.md)；逐入口复核、动态调用和生成 / job 消费者对照仍在进行。P4b Passport 自有旧层清理按消费者所属批次逐项完成；各领域在切换自己的调用方时负责移除该领域旧入口并完成局部检查，不需要等待其他领域。P4c 仅负责跨领域无残留核查、最终 DDL / 数据迁移演练及正式切换记录，等待 P2B、C3、D1 / D2 消费者切换和 D3 验收完成；D2 的旧 doc.trash 消费者与查询入口必须在此之前退役。批次完成不等于可独立发布：P1 删除旧生成协议涉及的消费者尚未迁移时，该开发中间态不可发布，也不引入兼容映射。
 

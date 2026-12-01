@@ -54,8 +54,8 @@ files. Production rejects loopback or `.localhost` service targets and developme
 
 ## Related documentation
 
-- [`docs/auth/v1.md`](../../docs/auth/v1.md)
-- [`docs/auth/v2.md`](../../docs/auth/v2.md)
+- [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
+- [`docs/auth/service-delegation.md`](../../docs/auth/service-delegation.md)
 - [`docs/auth/link-unlink-oauth.md`](../../docs/auth/link-unlink-oauth.md)
 - [`docs/auth/service-token.md`](../../docs/auth/service-token.md)
 - [`docs/auth/README.md`](../../docs/auth/README.md)
@@ -68,7 +68,7 @@ Linux DO Connect exposes one callback field for the development application. Its
 
 The local `OAUTH_GITHUB_STATE` and `OAUTH_LINUXDO_STATE` values are `open`, `existing`, or `closed`. Linux DO defaults to closed in production until its deployment credentials, service scopes, callbacks and acceptance are ready.
 
-Production deployment must grant the Auth service identity `auth:oauth:flow` and `auth:oauth:register` for `phoenix:auth-api`, and configure the production Linux DO callback and secrets before enabling the provider. The local Dev Hub grants are not production grants. Update the existing Auth client registration in its authoritative `SERVICE_AUTH_CLIENTS_JSON*` secret while preserving its credential hashes, audiences and other scopes. The service token endpoint chooses the first matching `clientId` across its registries; appending a second entry with the same ID does not extend the first entry's permissions. Verify each new scope separately against the production token and Phoenix field before opening the provider, without printing the credentials or bearer tokens. The current Link runtime uses Phoenix `oauth_flows` and does not call `LINK_INTENTS`. Check deployed versions and other Worker references before cleaning up the residual binding and class; namespace deletion is a separate, destructive decision. Follow [OAuth V2 section 4](../../docs/auth/multi-provider-oauth-v2.md#4-执行顺序).
+Production deployment must grant the Auth service identity `auth:oauth:flow` and `auth:oauth:register` for `phoenix:auth-api`, and configure the production Linux DO callback and secrets before enabling the provider. The local Dev Hub grants are not production grants. Update the existing Auth client registration in its authoritative `SERVICE_AUTH_CLIENTS_JSON*` secret while preserving its credential hashes, audiences and other scopes. The service token endpoint chooses the first matching `clientId` across its registries; appending a second entry with the same ID does not extend the first entry's permissions. Verify each new scope separately against the production token and Phoenix field before opening the provider, without printing the credentials or bearer tokens. The current Link runtime uses Phoenix `oauth_flows` and does not call `LINK_INTENTS`. Check deployed versions and other Worker references before cleaning up the residual binding and class; namespace deletion is a separate, destructive decision. Follow [OAuth V2 section 4](../../docs/auth/roadmap/provider-integration.md#4-执行顺序).
 
 OAuth concurrency coverage uses committed transactions and must run only against a disposable database. Create a dedicated local test database first, then from `backend/api` run:
 

@@ -44,7 +44,8 @@ Production runs on Cloudflare Workers; the former Fly app has been deleted. Publ
 
 ## Related documentation
 
-- [`docs/press/v1.md`](../../docs/press/v1.md)
-- [`docs/press/cloudflare-workers-migration.md`](../../docs/press/cloudflare-workers-migration.md)
+- [Current module guide](../../docs/press/README.md)
+- [`docs/press/roadmap/original-delivery.md`](../../docs/press/roadmap/original-delivery.md)
+- [`docs/press/roadmap/workers-cutover.md`](../../docs/press/roadmap/workers-cutover.md)
 - [`docs/architecture/apps.md`](../../docs/architecture/apps.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)

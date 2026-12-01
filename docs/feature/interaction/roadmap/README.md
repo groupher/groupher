@@ -1,0 +1,11 @@
+# Artiment Interaction 演进记录
+
+> 状态：current
+
+当前用法见[模块入口](../README.md)。
+
+- [Artiment Interaction V3：mutation admission 与可扩展性收口](mutation-admission.md)：早期 bitmap、ShadowSync、Gate context 与 correctness 演进记录。
+- [Artiment Interaction V2：projection count 与 list 路径](projection-counts.md)
+- [Artiment Interaction V4：统一 facade、reaction 事务与 Projection](reaction-facade.md)：统一 Facade、reaction 事务与 Projection 的已实施历史记录。
+- [Artiment Interaction V1：互动存储模型](reaction-storage.md)
+- [Artiment Interaction V5：同步投影与 Audit 退役](synchronous-projection.md)：当前阶段实施记录；ReportFact/Moderation 仍按独立设计推进。

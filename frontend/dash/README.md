@@ -42,6 +42,7 @@ not be edited by hand.
 ## Related documentation
 
 - [`docs/migrations/tanstack/dash/v2.md`](../../docs/migrations/tanstack/dash/v2.md)
-- [`docs/dash/routes.md`](../../docs/dash/routes.md)
+- [Current module guide](../../docs/dash/README.md)
+- [`docs/dash/roadmap/routes.md`](../../docs/dash/roadmap/routes.md)
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
-- [`docs/auth/v1.md`](../../docs/auth/v1.md)
+- [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)

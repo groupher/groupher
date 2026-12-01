@@ -4,10 +4,10 @@
 
 相关文档：
 
-- [Gate V2：统一读取范围与操作准入](../gate/v2.md)
-- [Gate V4：资源级强类型 Context](../gate/v4.md)
-- [CMS Facade 与实现目录收口](../../architecture/cms-facade-directory.md)
-- [AuditLog 与 ActivityLog](../activity/audit-log-proposal.md)
+- [Gate](../gate/README.md)
+- [Gate Context](../gate/context.md)
+- [CMS Facade 与实现目录收口](../../architecture/roadmap/cms-facade-directory.md)
+- [AuditLog 与 ActivityLog](../activity/roadmap/audit-log-proposal.md)
 - [Post Solution](../post/current-contract.md)
 
 ## 1. 背景

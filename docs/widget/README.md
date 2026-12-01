@@ -2,8 +2,10 @@
 
 > 状态：in-progress
 
+宿主页面加载 loader，再挂载独立 Shadow DOM runtime。更改 embedding 命令时检查加载前队列及挂载后的消费行为。 [Loader](../../frontend/widget/src/loader/index.ts) · [命令队列测试](../../frontend/widget/test/commandQueue.test.ts) · [运行时测试](../../frontend/widget/test/runtime.test.ts)
+
 Widget 是可嵌入外部页面的独立前端应用。mock-first runtime、embedding protocol、构建产物和 demo 已完成；
-生产 API、持久化与部署路由仍在推进，范围见 [Widget V1](./v1.md)。
+生产 API、持久化与部署路由仍在推进，范围见 [Widget V1](roadmap/embedded-runtime.md)。
 
 ## 边界
 

@@ -43,7 +43,7 @@ listener endpoint；是否改走 Portless 域名取决于各运行时是否统�
 注入相同变量名，但值指向生产域名或内部 service discovery 地址。
 
 截至 2026-10-26，`import.groupher.com` 和
-`converter.groupher.com` 已由 Cloudflare Workers 提供服务。当前部署与完整 Apply 验收记录见 [`Docs Import Cloudflare 迁移计划`](../import/cloudflare-workers-migration-plan.md)。
+`converter.groupher.com` 已由 Cloudflare Workers 提供服务。当前部署与完整 Apply 验收记录见 [`Docs Import Cloudflare 迁移计划`](../import/roadmap/cloudflare-workers-migration-plan.md)。
 
 例如：
 

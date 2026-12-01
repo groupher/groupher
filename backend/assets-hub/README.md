@@ -53,6 +53,6 @@ files. It rejects the local storage provider and loopback service targets before
 ## Related documentation
 
 - [`docs/assets-hub/README.md`](../../docs/assets-hub/README.md)
-- [`docs/assets-hub/v1.md`](../../docs/assets-hub/v1.md)
-- [`docs/assets-hub/v4.md`](../../docs/assets-hub/v4.md)
+- [`docs/assets-hub/roadmap/upload.md`](../../docs/assets-hub/roadmap/upload.md)
+- [`docs/assets-hub/roadmap/content-identity.md`](../../docs/assets-hub/roadmap/content-identity.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)

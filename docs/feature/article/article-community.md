@@ -1,14 +1,14 @@
 # Article Community
 
 > 状态：ArticleBinding relation normalization 与公共路径编号合同已实现；Ticket 于 2026-11-01 取代 Post 的 Community-local Kanban 状态。
-> 本文第 1.1 节的 Comment 跨 mirror 共享、全局审核与无 Community 持久归属是当前实现合同；实现与验收记录见 [解耦重构合同](article-lifecycle-comment-decoupling.md)。
+> 本文第 1.1 节的 Comment 跨 mirror 共享、全局审核与无 Community 持久归属是当前实现合同；实现与验收记录见 [解耦重构合同](roadmap/article-lifecycle-comment-decoupling.md)。
 >
 > 本文是 Article 与 Community 关系的唯一产品合同。Revision、Draft、Lifecycle、
 > Moderation、Kanban 等文档只能引用本文，不能重新定义一套 `home` / `mirror` 关系角色。
 >
 > 2026-11-14 架构决定：Doc 同普通 Article 一样允许多个 ArticleBinding；Article 正文、Public 与 Lifecycle 全局共享，Docs 树、Queue 和 Release 按 Community 独立。本文此前把 Doc 排除在 mirror 规则之外的段落已由该决定取代；当前运行态切换见 [Docs 发布队列合同](../../migrations/docs-publish-queue-refactor.md)。
 
-> Ticket V2 的来源关系与 binding 保护已落地：[Ticket V2](../tickets/v2.md)用 TicketSource / cms.ticket_sources 完整替换 TicketPost，字段统一使用 type，首批仅 POST。Post 存在任意持久化 TicketSource(type=post) 时，所有 Community binding 的 move/unmirror 均拒绝，包含非关联 Community、Draft Ticket 和隐藏来源；命令与数据库 trigger 共守该约束。实现和负向测试见 [R05/R09](../tickets/inventory.md#v2-实施追踪)。
+> Ticket V2 的来源关系与 binding 保护已落地：[Ticket V2](../tickets/ticket-contract.md)用 TicketSource / cms.ticket_sources 完整替换 TicketPost，字段统一使用 type，首批仅 POST。Post 存在任意持久化 TicketSource(type=post) 时，所有 Community binding 的 move/unmirror 均拒绝，包含非关联 Community、Draft Ticket 和隐藏来源；命令与数据库 trigger 共守该约束。实现和负向测试见 [R05/R09](../tickets/roadmap/inventory.md#v2-实施追踪)。
 
 ## 1. 核心结论
 
@@ -32,7 +32,7 @@ Article
 
 普通 Article 的正文引用（Mention）同样是 Article 级事实：同一公开正文只解析、同步和保存一次。`mirror`/`move`/`unmirror` 不复制、重建或清除该 Article 的引用事实，也不重新发送 Mention 通知。引用的目标按正文中的明确公开 locator 解析为稳定资源身份；不能以当前展示 Community 重新解释同一链接。
 
-Community 的引用 Map 是读取投影：在请求的 Community 中用当前 binding、Lifecycle 和 public Gate 判断引用两端是否可见，再生成该 Community 的路径。binding 增减只改变投影可见性与缓存版本；Article 级正文或引用事实不随之改变。Comment 是挂在 Article 下的独立资源；其创建 Community 只记录操作发生的位置，不因父 Article 被 mirror 而复制 Comment 或 Comment Mention。Article MiniMap 可分页发现本篇可读 Comment 的显式引用及待同步状态，但父子归属不产生引用边；Comment 提及父 Article 是 Comment→Article，Article 自引用则过滤。Doc 与普通 Article 一样可以在多个 Community 有 binding；正文和 Review 目标按 Article 共享，Docs 目录位置与 Queue / Release 仍按各站点独立。Ticket 仍只有单 Community 身份。目标合同见 [Reference Map](./reference-map.md)。
+Community 的引用 Map 是读取投影：在请求的 Community 中用当前 binding、Lifecycle 和 public Gate 判断引用两端是否可见，再生成该 Community 的路径。binding 增减只改变投影可见性与缓存版本；Article 级正文或引用事实不随之改变。Comment 是挂在 Article 下的独立资源；其创建 Community 只记录操作发生的位置，不因父 Article 被 mirror 而复制 Comment 或 Comment Mention。Article MiniMap 可分页发现本篇可读 Comment 的显式引用及待同步状态，但父子归属不产生引用边；Comment 提及父 Article 是 Comment→Article，Article 自引用则过滤。Doc 与普通 Article 一样可以在多个 Community 有 binding；正文和 Review 目标按 Article 共享，Docs 目录位置与 Queue / Release 仍按各站点独立。Ticket 仍只有单 Community 身份。目标合同见 [Reference Map](roadmap/reference-map.md)。
 
 `ArticleBinding` 的最小合同是：
 
@@ -182,4 +182,4 @@ User Ticket Article
 - `TicketState.article_binding_id` 指向 Ticket 自己的规范 Community binding；数据库触发器禁止 Ticket 第二条 binding。
 - Community Post 不再携带 Ticket 状态；Post 进度由独立 `postTicketProgress` 读取关联 User Tickets。
 - 普通 ArticleBinding 迁移与 Ticket identity migration 分开，Ticket 不是 mirror 内容，不参与 ArticleBinding 多社区扩散。
-- 本地验证：完整后端套件 2,438 项通过、1 项按 `:later` 排除；前端 295 个测试文件/1,241 项通过；GraphQL codegen/合同和全仓 type-check 通过。目标环境数据重建和真实 URL/CDN smoke 尚未执行，见 [Ticket V2 R01/R12](../tickets/inventory.md#v2-实施追踪)。
+- 本地验证：完整后端套件 2,438 项通过、1 项按 `:later` 排除；前端 295 个测试文件/1,241 项通过；GraphQL codegen/合同和全仓 type-check 通过。目标环境数据重建和真实 URL/CDN smoke 尚未执行，见 [Ticket V2 R01/R12](../tickets/roadmap/inventory.md#v2-实施追踪)。

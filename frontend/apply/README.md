@@ -32,6 +32,6 @@ script; generated route output is not hand-maintained.
 
 ## Related documentation
 
-- [`docs/apply/v1.md`](../../docs/apply/v1.md)
+- [`docs/apply/roadmap/application-review.md`](../../docs/apply/roadmap/application-review.md)
 - [`docs/apply/README.md`](../../docs/apply/README.md)
-- [`docs/auth/v1.md`](../../docs/auth/v1.md)
+- [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
