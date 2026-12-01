@@ -37,7 +37,7 @@ test('two users publish a Post, comment and reply through Publisher; a guest rea
   })
   const parentId = String(result.comment.innerId)
   expect(parentId).toMatch(/^[1-9]\d*$/)
-  await author.goto(detail)
+  await visitSignedIn(author, detail)
   await expect(author.locator(`#comment-${parentId}`)).toContainText(question)
   await publish(author, {
     action: 'comment.create',
@@ -50,23 +50,23 @@ test('two users publish a Post, comment and reply through Publisher; a guest rea
   await expect(thread).toContainText(question)
   await thread.getByRole('button', { name: /展开回复|Expand replies/i }).click()
   await expect(thread).toContainText(answer)
-  // The existing emotion picker uses the generic icon button's placeholder name.
   const comment = author.locator(`#comment-${parentId}`)
-  await comment.getByRole('button', { name: 'TODO', exact: true }).click()
-  await author.getByRole('button', { name: '感谢', exact: true }).click()
-  const heart = 'button:has(img[src$="/emotion/heart.png"])'
-  await expect(comment.locator(heart)).toHaveText('1')
+  await comment.getByTestId('emotion-picker').getByRole('button').click()
+  await author.getByText('感谢', { exact: true }).click()
+  const authorHeart = comment.getByTestId('emotion-HEART')
+  const guestHeart = thread.getByTestId('emotion-HEART')
+  await expect(authorHeart).toHaveText('1')
   await expect(async () => {
     await guest.reload()
-    await expect(thread.locator(heart)).toHaveText('1', { timeout: 1500 })
+    await expect(guestHeart).toHaveText('1', { timeout: 1500 })
   }).toPass({ timeout: 20000 })
-  await author.reload()
-  await comment.locator(heart).click()
-  await expect(comment.locator(heart)).toHaveCount(0)
+  await visitSignedIn(author, detail)
+  await authorHeart.click()
+  await expect(authorHeart).toHaveCount(0)
   await expect(async () => {
     await guest.reload()
     await expect(thread).toContainText(question)
-    await expect(thread.locator(heart)).toHaveCount(0)
+    await expect(guestHeart).toHaveCount(0)
   }).toPass({ timeout: 20000 })
 })
 
