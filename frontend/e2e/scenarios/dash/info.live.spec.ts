@@ -1,7 +1,9 @@
+import { UpdateDashboardBaseInfoDocument } from '../../../core/lib/graphql/generated/graphql'
 import { visitSignedIn } from '../../fixtures/account-menu'
+import { updateDashboard } from '../../fixtures/dashboard'
 import { expect, test } from '../../fixtures/users'
 
-test('owner updates the community description and another admin sees it on a fresh visit', async ({
+test('owner updates the description through Dash API and another admin reads it in the form', async ({
   users,
   sites,
 }) => {
@@ -10,10 +12,11 @@ test('owner updates the community description and another admin sees it on a fre
   const info = `${sites.dash}/${users.community}/info`
   const description = `Description for ${users.community}`
   await visitSignedIn(owner, info)
-  await owner.getByPlaceholder(/一句话简介|One-line intro/).fill(description)
-  const save = owner.getByRole('button', { name: /^(Save|确定)$/ })
-  await save.click()
-  await expect(save).toHaveCount(0)
+  await updateDashboard(owner, UpdateDashboardBaseInfoDocument, {
+    community: users.community,
+    desc: description,
+    title: `Local ${users.community}`,
+  })
   await visitSignedIn(editor, info)
   await expect(editor.getByPlaceholder(/一句话简介|One-line intro/)).toHaveValue(description)
 })

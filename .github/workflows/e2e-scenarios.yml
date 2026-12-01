@@ -51,10 +51,10 @@ jobs:
         run: |
           docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
           docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1
-          for attempt in {1..60}; do
-            if docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; then break; fi
-            sleep 1
-          done
+          if ! timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done'; then
+            docker logs scenarios-db
+            exit 1
+          fi
           docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" <<'SQL'
           SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
           SQL

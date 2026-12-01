@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 
 import type { TContentPublishCommand } from '../../../packages/contracts/src/content-publish'
+import { UpdateDashboardBaseInfoDocument } from '../../core/lib/graphql/generated/graphql'
+import { updateDashboard } from './dashboard'
 
 /** The same-origin frontend endpoint takes its user identity from the browser cookie. */
 export async function publish(page: Page, command: TContentPublishCommand) {
@@ -34,18 +36,6 @@ export async function publishPost(page: Page, community: string) {
 /** Post list layouts display the community homepage in their sidebar. */
 export async function preparePostList(owner: Page, site: string, community: string) {
   const homepage = new URL(`/${community}/about`, site).href
-  const response = await owner.request.post(new URL('/api/graphql', site).href, {
-    data: {
-      query: `mutation SetScenarioHomepage($community: String!, $commandId: ID!, $homepage: String!) {
-        updateDashboardBaseInfo(community: $community, commandId: $commandId, homepage: $homepage) {
-          baseInfo { homepage }
-        }
-      }`,
-      variables: { community, commandId: randomUUID(), homepage },
-    },
-  })
-  expect(response.status()).toBe(200)
-  const payload = await response.json()
-  expect(payload.errors).toBeUndefined()
-  expect(payload.data.updateDashboardBaseInfo.baseInfo.homepage).toBe(homepage)
+  await owner.goto(homepage)
+  await updateDashboard(owner, UpdateDashboardBaseInfoDocument, { community, homepage })
 }

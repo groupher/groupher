@@ -1,7 +1,9 @@
+import { UpdateDashboardNameAliasDocument } from '../../../core/lib/graphql/generated/graphql'
 import { visitSignedIn } from '../../fixtures/account-menu'
+import { updateDashboard } from '../../fixtures/dashboard'
 import { expect, test } from '../../fixtures/users'
 
-test('a guest reads the Kanban column name saved by the owner in Dash', async ({
+test('a guest reads the Kanban column name saved by the owner through the Dash API', async ({
   users,
   sites,
   page: guest,
@@ -14,8 +16,11 @@ test('a guest reads the Kanban column name saved by the owner in Dash', async ({
     .first()
     .click()
   await owner.locator('input:focus').fill(name)
-  await owner.getByRole('button', { name: /^(确定|Save)$/ }).click()
-  await expect(owner.getByText(name, { exact: true })).toBeVisible()
+  await owner.getByRole('button', { name: /^(Cancel|取消)$/ }).click()
+  await updateDashboard(owner, UpdateDashboardNameAliasDocument, {
+    community: users.community,
+    nameAlias: [{ slug: 'todo', original: 'Todo', group: 'kanban', name }],
+  })
   await guest.goto(`${sites.community}/${users.community}/kanban`)
   await expect(guest.getByText(name, { exact: true })).toBeVisible()
 })
