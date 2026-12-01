@@ -9,8 +9,8 @@
     "start": "node ./src/index.js"
   },
   "dependencies": {
-    "@graphql-tools/mock": "^10.1.4",
-    "@graphql-tools/schema": "^11.0.9",
+    "@graphql-tools/mock": "^10.1.5",
+    "@graphql-tools/schema": "^11.0.10",
     "@groupher/contracts": "workspace:*",
     "graphql": "^17.1.0",
     "graphql-http": "^1.23.1"

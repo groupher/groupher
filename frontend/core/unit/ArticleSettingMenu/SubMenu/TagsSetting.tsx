@@ -66,7 +66,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
 
   useEffect(() => {
     setChecked([])
-    resetTouched()
+    setTouched(false)
     setRevisionConflict(false)
   }, [accountScope, article.id])
 

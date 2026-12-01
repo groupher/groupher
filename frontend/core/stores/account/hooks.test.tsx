@@ -1,5 +1,5 @@
 import { GROUPHER_AUTH_SIGNED_IN_COOKIE } from '@groupher/contracts/auth'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
@@ -30,7 +30,7 @@ describe('stores/account/hooks', () => {
   beforeEach(() => {
     document.cookie = `${GROUPHER_AUTH_SIGNED_IN_COOKIE}=1; Path=/`
     mockedUseQuery.mockReset()
-    mockedUseQueryClient.mockReturnValue({ setQueryData: vi.fn(), removeQueries: vi.fn() } as never)
+    mockedUseQueryClient.mockReturnValue(new QueryClient())
     mockedUseQuery.mockReturnValue({
       data: undefined,
       error: undefined,

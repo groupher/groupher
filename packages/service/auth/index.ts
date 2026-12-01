@@ -1,5 +1,5 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { CONTENT_HISTORY_ORIGIN_SCOPE } from '@groupher/contracts/content-publish'
+import { createRemoteJWKSet, jwtVerify } from 'jose'
 
 export type TServiceTokenRequest = {
   resource: string

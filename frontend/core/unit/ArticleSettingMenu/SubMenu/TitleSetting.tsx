@@ -53,7 +53,7 @@ const TitleSetting: FC<TProps> = ({ onBack }) => {
 
   useEffect(() => {
     setTitle(article.title ?? '')
-    resetTouched()
+    setTouched(false)
     setRevisionConflict(false)
     setConflictRefresh(null)
   }, [accountScope, article.id])

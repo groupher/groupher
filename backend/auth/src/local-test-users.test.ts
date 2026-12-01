@@ -16,9 +16,7 @@ const loginRequest = (origin = 'https://auth.groupher.localhost') =>
 
 describe('local user login boundary', () => {
   it('accepts the TLS-terminated local host but rejects a production browser Origin', async () => {
-    const backend = vi.fn(async () =>
-      Response.json({ error: 'user_unavailable' }, { status: 400 }),
-    )
+    const backend = vi.fn(async () => Response.json({ error: 'user_unavailable' }, { status: 400 }))
     expect(
       (
         await localTestUserLogin(

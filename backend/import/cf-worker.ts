@@ -110,8 +110,7 @@ export class ApplyWorkflow extends WorkflowEntrypoint<Env, WorkflowPayload> {
 }
 
 const workflowRuntime = async (env: Env): Promise<TImportRuntime> => {
-  const { createR2PreviewStore } =
-    await import('./src/lib/import/core/preview-store/cloudflare')
+  const { createR2PreviewStore } = await import('./src/lib/import/core/preview-store/cloudflare')
   const workflowStatus = async (binding: Workflow<WorkflowPayload>, id: string) => {
     const status = await (await binding.get(id)).status()
     if (status.status === 'errored') {

@@ -126,7 +126,7 @@ test('writes Wrangler environment projections privately under the temporary dire
   const written = await readFile(paths.envFile, 'utf8')
   const parsed = parseEnv(written)
 
-  assert.deepEqual(parsed, values)
+  assert.deepEqual({ ...parsed }, values)
   assert.equal((await (await import('node:fs/promises')).stat(paths.directory)).mode & 0o777, 0o700)
   assert.equal(await localEnvironmentStateMode(paths.envFile), 0o600)
   const { worktreeId } = await import('./storage-paths.ts')
