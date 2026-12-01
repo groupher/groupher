@@ -30,6 +30,10 @@ export default defineConfig(({ mode }) => {
     }
   }
 
+  if (mode !== 'development' && mode !== 'production') {
+    throw new Error(`Unsupported Press Worker mode: ${mode}`)
+  }
+
   const local = mode === 'development'
   const hyperdriveId = local
     ? 'local-hyperdrive'

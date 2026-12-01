@@ -7,6 +7,10 @@ const observability = {
 } as const
 
 export default defineConfig(({ mode }) => {
+  if (mode !== 'development' && mode !== 'production') {
+    throw new Error(`Unsupported Edge Router Worker mode: ${mode}`)
+  }
+
   const local = mode === 'development'
 
   return {

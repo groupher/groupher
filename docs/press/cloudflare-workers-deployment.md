@@ -56,9 +56,7 @@ Cloudflare live-tail 记录的 CPU 样本为 6–75ms，其中 5 MiB 为 61/75ms
 
 ## 历史隔离环境与验证边界
 
-以下记录来自 2026 年 10 月的隔离验收。当前部署只发布生产 Worker。
-
-保留用于后续发布前验收的独立环境：
+以下记录来自 2026 年 10 月的隔离验收。独立 Worker、Fly API 和 Hyperdrive 已退役，当前工作流只发布生产 Worker。
 
 - Neon project `groupher-press-preview` / `spring-dew-46030887`：业务 DB `groupher_preview`，analysis DB `press_preview`；不复制生产业务数据。
 - Hyperdrive `press-analysis-preview` / `b68f73b9cd9a4642819365c707ae3146`，query cache disabled，独立最小权限角色。

@@ -103,7 +103,9 @@ binding 不存在是这条投递路径的有效结果；Article/Community 定位
 
 ## 验证独立投递
 
-运行 [Phoenix Press 测试目录](../../backend/api/test/groupher_server/cms/press/) 中的测试。变更 review 限制后，分别检查 Press 缓存失效、Search 同步和 CDN purge 的结果。验证公开读取及时更新时，先确认 Press 失效任务完成，再立即读取公开路由。历史隔离验收见 [部署记录](./cloudflare-workers-deployment.md#隔离-preview-真实队列验收2026-10-27)。
+本地验证 ReviewBlocks 生效和解除限制时的投递边界。用 [Press invalidation 测试](../../backend/api/test/groupher_server/cms/press/invalidation_test.exs) 检查三个子事件的登记与 Press 重试，用 [Search Outbox 测试](../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs) 检查索引变动，用 [Article fanout 测试](../../backend/api/test/groupher_server/cms/articles/fanout_registration_test.exs) 检查 CDN purge 的缓存范围。
+
+生产验收按该次变更的 `operation_ref` 核对 Outbox 子事件。Press 和 CDN 对应子事件都完成后立即读取公开路由，核对内容是否按限制生效或解除。Search 跟踪其独立子事件和索引结果。历史隔离验收见 [部署记录](./cloudflare-workers-deployment.md#隔离-preview-真实队列验收2026-10-27)。
 
 ## Free guard 的统计口径
 

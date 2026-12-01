@@ -6,6 +6,20 @@
 
 本地通过 Dev Hub 验证，发布后检查生产 Press 和 edge-router 的 `/health`、实际公开路由及 Free guard。运维验收见 [Press Workers 部署记录](../../docs/press/cloudflare-workers-deployment.md)。
 
+## 公开路由验收
+
+准备一个允许清除 Press 缓存的验收社区。fixture JSON 包含 `community` 和 `articles` 数组，每个元素填写 `thread` 与 `inner_id`。最终验收使用仓库外的 0600 签名配置，字段为 `clientId`、`clientSecret`、`tokenEndpoint` 和 `resource`，其中 resource 为 `https://press.groupher.com/internal`。
+
+```sh
+node ops/press/verify-public.mjs \
+  --public-origin https://groupher.com \
+  --internal-origin https://press.groupher.com \
+  --fixtures /absolute/private-directory/fixtures.json \
+  --auth-file /absolute/private-directory/invalidation-auth.json
+```
+
+公开输出暂停时加 `--disabled`，检查公开路由返回 no-store 503 和直连 Press 内容路径返回 404。
+
 ## 数据库只读探测
 
 `backend/press` 的 `probe` mode 发布临时 `press-db-probe`，仅提供带随机 `PROBE_TOKEN` 的 `POST /internal/probe`。它执行只读 SQL 并等待 client 关闭，不读取业务内容、不写 cache/metrics。

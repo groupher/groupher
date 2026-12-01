@@ -19,9 +19,8 @@ it('keeps production Auth Worker destinations when local values are inherited', 
   vi.stubEnv('PHOENIX_GRAPHQL_ENDPOINT', 'http://127.0.0.1:14001/graphiql')
   vi.stubEnv('SERVICE_AUTH_ISSUER', 'https://auth.groupher-feature.localhost')
   const { default: config } = await import('../cloudflare.config')
-  const { worker } = config as {
-    worker: { name: string; previewUrls: boolean; env: Record<string, unknown> }
-  }
+  const { worker } = config({ mode: 'production', isPreview: false })
+  expect(() => config({ mode: 'preview', isPreview: true })).toThrow('Unsupported Auth Worker mode')
   expect(worker.name).toBe('auth')
   expect(worker.previewUrls).toBe(false)
   expect(worker.env.AUTH_URL).toBe('https://auth.groupher.com')
