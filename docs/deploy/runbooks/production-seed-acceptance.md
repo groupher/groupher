@@ -195,6 +195,11 @@ PY
 
 prod release migration 强制要求 `MIGRATION_EXPECTED_DATABASE`。在任何 migration DDL 前，入口通过同一 Repo 会话核对 `current_database()`；缺失或不匹配即拒绝。secret 的 dotenv 文件交给对应 CLI 解析，不直接 shell source；必须使用 shell 时，逐值严格引用并先执行真实连接身份断言。
 
+生产库最后一条迁移为 `20261112234000` 时，Doc Lifecycle 与通知迁移会改变共享评论
+schema 指纹。发布前在生产分支的隔离克隆上演练，核对迁移前后的指纹。Fly release
+使用 `SHARED_COMMENTS_DOC_LIFECYCLE_SOURCE_SHA256` 验证来源 catalog 和已登记指纹，
+使用 `SHARED_COMMENTS_SCHEMA_SHA256` 验证并登记目标指纹。服务启动仍只读目标指纹。
+
 原生产 Fly 配置 `auto_stop_machines = 'stop'`、`min_machines_running = 0` 不能保证 Oban Cron 执行。开跑前选择并落实一项：
 
 1. 让运行 Oban 的 API 至少一台常驻。登记自动停机策略、最低实例数及生效区域，验证目标 machine 不因无流量停止。
