@@ -20,7 +20,7 @@
 | `analysisTrendsOverview` | `analysis.web.read`    | 字段已有 Passport middleware。resolver 消费已解析的社区和查询参数。         |
 | `ticketPageInternal`     | `ticket.read_internal` | Ticket Gate 向 Passport 取 SQL 权限条件。分页列表和总数共享同一条受限查询。 |
 
-同一 action 可对应多个字段，逐字段决定是否标记 `api`。例如首版只标记 `analysisTrendsOverview`，其余分析查询继续只供现有产品入口使用。首版由当前社区 Lord 管理 token。速率、复杂度的具体阈值在第四批用实际查询确定。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L428) · [Ticket 字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L885)
+同一 action 可对应多个字段，逐字段决定是否标记 `api`。例如首版只标记 `analysisTrendsOverview`，其余分析查询继续只供现有产品入口使用。首版由当前社区 Lord 管理 token。每个请求提交一个 GraphQL operation，单枚 token 每分钟可发 60 次请求，每个 operation 的复杂度上限为 3000。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L428) · [Ticket 字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex#L885)
 
 ## 链路命名
 
@@ -35,7 +35,7 @@
 | 创建并返回一次明文 | `CreateApiToken`              | `createApiToken`       | `CMS.create_api_token`         |
 | 撤销指定 token     | `RevokeApiToken`              | `revokeApiToken`       | `CMS.revoke_api_token`         |
 
-- **Dash（本次新增）**：`/$community/third-part/api-tokens`，路由组件 `ApiTokensPage`。列表按分页设计，查询变量含 `community` 和 `pagi`。前端 operation 导出与根字段同名；缓存键用 `Q.apiToken.list(community, pagi)` 和 `Q.apiToken.grantOptions(community)`。写操作使用 `apiTokenMutationKeys.create` 和 `.revoke`。创建表单从 `apiTokenGrantOptions` 获取可选项，将选中的能力作为 `permissions` 提交。
+- **Dash（本次新增）**：`/$community/third-part/api-tokens`，路由组件 `ApiTokensPage`。列表按分页设计，查询变量含 `community` 和 `pagi`。前端 operation 导出与根字段同名；缓存键用 `Q.apiToken.list(community, accountScope, page)` 和 `Q.apiToken.grantOptions(community, accountScope)`。写操作使用 `apiTokenMutationKeys.create` 和 `.revoke`。创建表单从 `apiTokenGrantOptions` 获取可选项，将选中的能力作为 `permissions` 提交。
 - **持久化（本次新增）**：`CMS.Model.ApiToken` 对应表 `cms.api_tokens`。`user_id` 表示 token 代表的用户，`community_id` 表示授权社区，`permissions` 存 Passport action 到布尔值的映射，例如 `%{"ticket.read_internal" => true}`。名称、展示前缀、摘要、到期和撤销时间分别用 `name`、`prefix`、`token_digest`、`expires_at`、`revoked_at`。
 - **返回类型（本次新增）**：`ApiToken` 表示可列出的元数据；创建结果 `CreateApiTokenPayload` 的 `apiToken` 返回这份元数据，`token` 返回一次性明文。凭据验证后的审计引用用 `api_token_id`。
 

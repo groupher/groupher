@@ -12,9 +12,12 @@ defmodule GroupherServerWeb.ApiTokenContext do
   def init(opts), do: opts
 
   def call(conn, _) do
+    conn = fetch_query_params(conn)
+
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          ["Bearer " <> secret] <- get_req_header(conn, "authorization"),
          {:ok, token} <- CMS.authenticate_api_token(secret),
+         {:ok, :pass} <- single_operation(conn.params),
          {:ok, :pass} <-
            CMS.consume_api_token_quota(
              token,
@@ -37,6 +40,9 @@ defmodule GroupherServerWeb.ApiTokenContext do
       false ->
         reject(conn, 503, "API unavailable")
 
+      {:error, :batch} ->
+        reject(conn, 400, "Send a single GraphQL operation per API request")
+
       {:error, :limit} ->
         conn
         |> put_resp_header(
@@ -49,6 +55,10 @@ defmodule GroupherServerWeb.ApiTokenContext do
         reject(conn, 401, "Invalid API token")
     end
   end
+
+  defp single_operation(%{"_json" => _}), do: {:error, :batch}
+  defp single_operation(%{"operations" => _}), do: {:error, :batch}
+  defp single_operation(_params), do: {:ok, :pass}
 
   defp reject(conn, status, message) do
     conn

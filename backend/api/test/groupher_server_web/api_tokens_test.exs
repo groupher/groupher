@@ -135,6 +135,14 @@ defmodule GroupherServerWeb.ApiTokensTest do
              Task.async(fn -> CMS.consume_api_token_quota(one, 1) end) |> Task.await()
 
     assert {:ok, :pass} = CMS.consume_api_token_quota(two, 1)
+
+    batch =
+      build_conn()
+      |> put_req_header("authorization", "Bearer " <> first)
+      |> put_req_header("content-type", "application/json")
+      |> post("/api/graphql", Jason.encode!([%{query: @page, variables: vars}]))
+
+    assert batch.status == 400
   end
 
   test "analytics grant respects the community, field declaration and error nullability", ctx do
