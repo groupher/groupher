@@ -48,7 +48,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Commands.ReindexTagsAcrossGroups d
       |> then(fn {:ok, rows} -> reindex_confirmation(params.thread, rows) end)
     end)
 
-    present(fn _confirmation -> {:ok, :done} end)
+    present(fn _confirmation -> {:ok, :pass} end)
   end
 
   defp affected_rows(community, %{thread: thread, tags: tags}) do

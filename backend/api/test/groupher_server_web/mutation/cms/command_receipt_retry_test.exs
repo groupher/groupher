@@ -156,8 +156,10 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert {:ok, first} =
                CMS.Dashboard.save_custom_theme_preset(community, args, user, command_id)
 
-      assert {:ok, replay} =
-               CMS.Dashboard.save_custom_theme_preset(community, args, user, command_id)
+      assert {{:ok, replay}, 0} =
+               count_writes(fn ->
+                 CMS.Dashboard.save_custom_theme_preset(community, args, user, command_id)
+               end)
 
       assert first.layout.custom_theme_preset == replay.layout.custom_theme_preset
       assert receipt!(command_id).confirmation["data"]["preset"] == "claude"
