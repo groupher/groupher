@@ -13,10 +13,17 @@ import TagsEditorProvider from '~/unit/DsbThread/Tags/store/provider'
 
 import useUtils from './useUtils'
 
-const mocks = vi.hoisted(() => ({ browserGraphQLRequest: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  browserGraphQLRequest: vi.fn(),
+  runCmdIntent: vi.fn(),
+}))
 
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.browserGraphQLRequest }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:test' }) }))
+vi.mock('~/query/mutation/cmdIntent', () => ({
+  runCmdIntent: mocks.runCmdIntent,
+}))
 vi.mock('~/utils/slug', () => ({
   slugify: async (value: string) =>
     value
@@ -29,6 +36,10 @@ describe('useUtils Demo adapter', () => {
   beforeEach(() => {
     window.localStorage.clear()
     mocks.browserGraphQLRequest.mockReset()
+    mocks.runCmdIntent.mockReset()
+    mocks.runCmdIntent.mockImplementation(async ({ executor }) =>
+      executor({ commandId: 'command-1', input: { thread: THREAD.POST, tags: [] } }),
+    )
   })
 
   it('writes tag groups and tags into an isolated local Query scope', async () => {

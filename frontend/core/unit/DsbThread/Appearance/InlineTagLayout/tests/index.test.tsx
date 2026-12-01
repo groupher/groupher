@@ -11,7 +11,7 @@ vi.mock('~/hooks/useTrans', () => ({
   default: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock('../../../logic/useTags', () => ({
+vi.mock('../../../logic/useTags/useTagLayout', () => ({
   default: () => ({
     edit,
     inlineTagLayout: INLINE_TAG_LAYOUT.MORANDI,

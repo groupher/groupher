@@ -299,7 +299,17 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     doc_tree_move_node: {:fields, %{"target_id" => :raw, "args" => :digest_each}},
     doc_tree_restore_trash_item: {:fields, %{"id" => :raw, "args" => :digest_each}},
     doc_tree_permanently_delete_trash_item:
-      {:fields, %{"action_ref" => :raw, "opts" => :digest_each}}
+      {:fields, %{"action_ref" => :raw, "opts" => :digest_each}},
+    dashboard_update_section: {:fields, %{"section" => :raw, "value" => :digest}},
+    dashboard_save_custom_theme_preset:
+      {:fields,
+       %{
+         "theme_preset" => :raw,
+         "theme_preset_base" => :raw,
+         "theme_overwrite" => :digest
+       }},
+    dashboard_select_theme_preset: {:fields, %{"theme_preset" => :raw}},
+    tags_reindex_across_groups: {:fields, %{"thread" => :raw, "tags" => :digest}}
   }
 
   @doc "Encodes params using the closed policy for one operation tag."
@@ -317,6 +327,17 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     case Map.fetch(@policies, operation) do
       {:ok, policy} -> apply_policy(policy, params)
       :error -> {:error, :invalid_intent_params}
+    end
+  end
+
+  @doc "Returns the stable sha256 digest used by command confirmations."
+  @spec digest_value(term()) :: {:ok, String.t()} | {:error, :invalid_intent_params}
+  def digest_value(value) do
+    with {:ok, canonical} <- canonical(value),
+         {:ok, %{"sha256" => digest}} <- digest(canonical) do
+      {:ok, digest}
+    else
+      _ -> {:error, :invalid_intent_params}
     end
   end
 

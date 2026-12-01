@@ -6,6 +6,7 @@ import useURLSearchParams from '~/hooks/useURLSearchParams'
 import useViewingArticle from '~/hooks/useViewingArticle'
 import { hasExplicitPagiPosition } from '~/lib/pagination/viewport'
 import { articlePathKey } from '~/query/articlePath'
+import { CmdIntentRetryProvider } from '~/query/CmdIntentRetry'
 import { resolveCommentPosition } from '~/query/commentPage'
 import useCommentReceiptReconcile from '~/query/useCommentReceiptReconcile'
 import { StoreContext } from '~/stores/comments/context'
@@ -42,13 +43,15 @@ export default function RootFeed({ children }: PropsWithChildren) {
   )
     return <div role='status' aria-busy='true' />
   return (
-    <RootCollection
-      key={identity}
-      collection={collection}
-      config={position.config}
-      initialPage={position.page}
-    >
-      {children}
-    </RootCollection>
+    <CmdIntentRetryProvider article={article}>
+      <RootCollection
+        key={identity}
+        collection={collection}
+        config={position.config}
+        initialPage={position.page}
+      >
+        {children}
+      </RootCollection>
+    </CmdIntentRetryProvider>
   )
 }

@@ -117,6 +117,8 @@ export type TExecuteOptimisticOperationArgs<TTarget, TInput, TResult> = {
   target: TTarget
   input: TInput
   commandId?: string
+  /** When it returns true for a transport error, the optimistic row is kept for a bounded retry. */
+  skipRollbackOn?: (error: unknown) => boolean
 }
 
 const diagnose = (message: string, details: Record<string, unknown>): void => {
@@ -185,6 +187,7 @@ export const executeOptimisticOperation = async <TTarget, TInput, TResult>({
   target,
   input,
   commandId,
+  skipRollbackOn,
 }: TExecuteOptimisticOperationArgs<TTarget, TInput, TResult>): Promise<TResult> => {
   const queueKey =
     operation.queueKey?.(target) || `${operation.name}:${operation.entityKey(target)}`
@@ -240,7 +243,7 @@ export const executeOptimisticOperation = async <TTarget, TInput, TResult>({
 
     let plan: TOptimisticPlan = { changes: [] }
     try {
-      plan = operation.prepare?.(context, target, input) ?? { changes: [] }
+      plan = (await operation.prepare?.(context, target, input)) ?? { changes: [] }
     } catch (error) {
       requestCalibration(authorityTargets)
       if (!isOptimisticCacheError(error)) {
@@ -282,14 +285,22 @@ export const executeOptimisticOperation = async <TTarget, TInput, TResult>({
     try {
       result = await operation.execute(context, target, input)
     } catch (error) {
-      const cleanupFailures = rollbackChanges(queryClient, plan.changes)
-      diagnose('command failed; optimistic cleanup was attempted', {
-        operation: operation.name,
-        commandId: context.commandId,
-        causeName: causeName(error),
-        cleanupFailureCount: cleanupFailures.length,
-        cleanupFailureNames: cleanupFailures.map(causeName),
-      })
+      if (skipRollbackOn?.(error)) {
+        diagnose('command failed; optimistic row retained for bounded retry', {
+          operation: operation.name,
+          commandId: context.commandId,
+          causeName: causeName(error),
+        })
+      } else {
+        const cleanupFailures = rollbackChanges(queryClient, plan.changes)
+        diagnose('command failed; optimistic cleanup was attempted', {
+          operation: operation.name,
+          commandId: context.commandId,
+          causeName: causeName(error),
+          cleanupFailureCount: cleanupFailures.length,
+          cleanupFailureNames: cleanupFailures.map(causeName),
+        })
+      }
       requestCalibration(authorityTargets)
       scheduleCalibration()
       throw error

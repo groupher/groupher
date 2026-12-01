@@ -27,6 +27,10 @@ vi.mock('~/hooks/useDsbTab', () => ({
 
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: vi.fn() }))
 
+vi.mock('~/stores/account/hooks', () => ({
+  default: () => ({ accountScope: null }),
+}))
+
 function Probe() {
   const { kanbanBoards, original } = useDsbShell()
   const { isKanbanBoardsTouched } = useKanban()

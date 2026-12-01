@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { dsbKeys } from '~/query'
-import { executeCommand } from '~/query/mutation/optimistic/execute'
+import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import type { TDsb } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useDsb from '~/stores/dsb/hooks'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
@@ -20,6 +21,7 @@ export default function PagiModeSettings() {
   const s = useSalon()
   const { t } = useTrans()
   const { community, demoMode } = useDsbShellSession()
+  const { accountScope } = useAccount()
   const dashboard = useDsb()
   const dsb$ = useDsbShell()
   const liveDsb$ = useDsbShellStore()
@@ -32,27 +34,46 @@ export default function PagiModeSettings() {
   const mode = dsb$.pagiMode
   const mobileMode = dsb$.pagiMobileMode
   const save = async () => {
-    setSaving(true)
     setError(null)
-    try {
-      const submitted = { pagiMode: mode, pagiMobileMode: mobileMode }
-      if (demoMode) {
-        writeDemoFields(community, submitted)
-        liveDsb$.reconcile({
-          fields: ['pagiMode', 'pagiMobileMode'],
-          submitted,
-          confirmed: submitted,
-        })
-        return
-      }
+    const submitted = { pagiMode: mode, pagiMobileMode: mobileMode }
 
-      const result = await executeCommand({
-        request: (variables) => browserGraphQLRequest(updateDashboardPagiMode, variables),
-        variables: {
-          community,
-          mode,
-          mobileMode,
-          expectedRevision: dashboard.pagiRevision ?? 0,
+    // Demo communities persist locally: a logged-out demo visitor has no
+    // account scope, so this must run before the intent-ledger guard below.
+    if (demoMode) {
+      writeDemoFields(community, submitted)
+      liveDsb$.reconcile({
+        fields: ['pagiMode', 'pagiMobileMode'],
+        submitted,
+        confirmed: submitted,
+      })
+      return
+    }
+
+    // The intent ledger is keyed by account; without a scope there is nothing to
+    // recover a lost response from, so wait for the account instead of sending
+    // an untracked command.
+    if (!accountScope) return
+
+    setSaving(true)
+    try {
+      const params = {
+        community,
+        mode,
+        mobileMode,
+        expectedRevision: dashboard.pagiRevision ?? 0,
+      }
+      const result = await runCmdIntent({
+        accountScope,
+        operation: 'dashboard.update_section',
+        targetKey: `community:${community}`,
+        target: { community },
+        input: { field: 'pagi_mode', params },
+        executor: (intent) => {
+          const { params: persisted } = intent.input as { params: typeof params }
+          return browserGraphQLRequest(updateDashboardPagiMode, {
+            ...persisted,
+            commandId: intent.commandId,
+          })
         },
       })
       const saved = result.updateDashboardPagiMode
@@ -63,7 +84,7 @@ export default function PagiModeSettings() {
         }
         liveDsb$.reconcile({
           fields: ['pagiMode', 'pagiMobileMode'],
-          submitted: { pagiMode: mode, pagiMobileMode: mobileMode },
+          submitted,
           confirmed,
         })
         client.setQueryData<TDsb>(dsbKeys.slug(community), (previous) =>
@@ -98,7 +119,11 @@ export default function PagiModeSettings() {
       <button
         type='button'
         className={s.save}
-        disabled={saving || (mode === current && mobileMode === currentMobile)}
+        disabled={
+          saving ||
+          (!demoMode && !accountScope) ||
+          (mode === current && mobileMode === currentMobile)
+        }
         aria-busy={saving}
         onClick={() => void save()}
       >

@@ -55,6 +55,13 @@ const graphQLErrorProjection = (errors: NonNullable<TGraphQLPayload['errors']>) 
     return { code: 'command_result_unavailable', status: 422 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.COMMAND_RESULT_EXPIRED)))
     return { code: 'command_result_expired', status: 422 }
+  // Receipt runner domain errors (registered in CMS.ErrorCat, not the generated
+  // content-publish contract). These surface through the shared GraphQL
+  // extensions.code channel, so the client can classify each command outcome.
+  if (codes.has('4531')) return { code: 'command_resolution_pending', status: 422 }
+  if (codes.has('4532')) return { code: 'command_id_required', status: 422 }
+  if (codes.has('4535')) return { code: 'command_id_invalid', status: 422 }
+  if (codes.has('4538')) return { code: 'invalid_command_intent', status: 422 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.DOCS_QUEUE_VERSION_CONFLICT)))
     return { code: 'docs_queue_version_conflict', status: 409 }
   if (codes.has(String(CONTENT_PUBLISH_ERROR_CODE.DOCS_QUEUE_COPY_REVISION_CONFLICT)))

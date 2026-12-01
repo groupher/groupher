@@ -73,7 +73,11 @@ export type TOptimisticOperation<TTarget, TInput, TResult> = {
     target: TTarget,
     input: TInput,
   ) => readonly TAuthorityTarget[]
-  prepare?: (context: TOperationContext, target: TTarget, input: TInput) => TOptimisticPlan
+  prepare?: (
+    context: TOperationContext,
+    target: TTarget,
+    input: TInput,
+  ) => TOptimisticPlan | Promise<TOptimisticPlan>
   execute: (context: TOperationContext, target: TTarget, input: TInput) => Promise<TResult>
   reconcile: (context: TOperationContext, target: TTarget, input: TInput, result: TResult) => void
 }

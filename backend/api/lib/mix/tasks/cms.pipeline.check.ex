@@ -48,7 +48,7 @@ defmodule Mix.Tasks.Cms.Pipeline.Check do
     }
 
     path = ProjectPaths.expand(@manifest)
-    json = Jason.encode!(manifest, pretty: true) <> "\n"
+    json = encode_manifest(manifest) <> "\n"
 
     if check? do
       case File.read(path) do
@@ -126,6 +126,42 @@ defmodule Mix.Tasks.Cms.Pipeline.Check do
           String.starts_with?(&1, "GroupherServer.ReviewBot."))
     )
   end
+
+  # Keeps scalar arrays (stages/steps) on one line, matching the reviewed
+  # manifest. Jason's pretty mode expands every array, which turns a four-row
+  # contract change into a whole-file diff.
+  defp encode_manifest(value), do: encode_value(value, 0)
+
+  defp encode_value(value, level) when is_map(value) do
+    pad = String.duplicate("  ", level + 1)
+    close = String.duplicate("  ", level)
+
+    body =
+      value
+      |> Enum.map(fn {key, item} ->
+        pad <> Jason.encode!(key) <> ": " <> encode_value(item, level + 1)
+      end)
+      |> Enum.join(",\n")
+
+    "{\n" <> body <> "\n" <> close <> "}"
+  end
+
+  defp encode_value([], _level), do: "[]"
+
+  defp encode_value(value, level) when is_list(value) do
+    if Enum.all?(value, &(not is_map(&1) and not is_list(&1))) do
+      "[" <> Enum.map_join(value, ", ", &encode_value(&1, level)) <> "]"
+    else
+      pad = String.duplicate("  ", level + 1)
+      close = String.duplicate("  ", level)
+
+      "[\n" <>
+        Enum.map_join(value, ",\n", fn item -> pad <> encode_value(item, level + 1) end) <>
+        "\n" <> close <> "]"
+    end
+  end
+
+  defp encode_value(value, _level), do: Jason.encode!(value)
 
   defp validate!(contracts) do
     duplicate_operations =

@@ -48,6 +48,8 @@ export default {
   'comment.action.edit': '编辑',
   'comment.action.delete': '删除',
   'comment.action.reply': '回复',
+  'comment.action.retry': '重试',
+  'comment.action.discard': '放弃',
   'comment.sort.expand_all': '展开全部',
   'comment.sort.default': '默认排序',
   'comment.sort.timeline': '时间线排序',

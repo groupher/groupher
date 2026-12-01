@@ -3,6 +3,7 @@ import { type CSSProperties, type FC } from 'react'
 import useTrans from '~/hooks/useTrans'
 import useViewingArticle from '~/hooks/useViewingArticle'
 import { useArticleQueryContext } from '~/query/ArticleQueryProvider'
+import { useCmdIntentRetry } from '~/query/CmdIntentRetry'
 import type { TComment, TID } from '~/spec'
 
 import Comment from '../Comment'
@@ -32,11 +33,18 @@ const List: FC<TProps> = ({ mode, apiMode, entries, foldedIdSet }) => {
   const { foldComment } = useActions()
   const { articlePath } = useViewingArticle()
   const articleContext = useArticleQueryContext()
+  const cmdIntent = useCmdIntentRetry()
 
   return (
     <>
       {entries.map((comment, index) => {
         const isFolded = foldedIdSet.has(comment.innerId)
+        const innerId = String(comment.innerId)
+        const pendingCommandId = innerId.startsWith('pending:')
+          ? innerId.slice('pending:'.length)
+          : null
+        const canRetry =
+          !!cmdIntent && pendingCommandId !== null && cmdIntent.pendingIds.has(pendingCommandId)
 
         return (
           <div
@@ -51,6 +59,26 @@ const List: FC<TProps> = ({ mode, apiMode, entries, foldedIdSet }) => {
               hasReplies={comment.hasReplyEntries === true}
               isFolded={isFolded}
             />
+
+            {canRetry && (
+              <>
+                <button
+                  type='button'
+                  className={s.retry}
+                  disabled={cmdIntent.retryingIds.has(pendingCommandId)}
+                  onClick={() => void cmdIntent.retry(pendingCommandId)}
+                >
+                  {t('comment.action.retry')}
+                </button>
+                <button
+                  type='button'
+                  className={s.discard}
+                  onClick={() => void cmdIntent.discard(pendingCommandId)}
+                >
+                  {t('comment.action.discard')}
+                </button>
+              </>
+            )}
 
             <button
               type='button'

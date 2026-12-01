@@ -5,8 +5,10 @@ import { COLOR } from '~/const/colors'
 import { browserGraphQLRequest } from '~/graphql/client'
 import { dsbMutationKeys, Q } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
+import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TColorName, TTag, TTagGroup, TThread } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
 import S from '~/unit/DsbThread/schema/tags'
 import {
@@ -46,6 +48,8 @@ export default function useUtils(
   const tagsEditor = useTagsEditor()
   const queryClient = useQueryClient()
   const { demoMode } = useDsbShellSession()
+  const account = useAccount()
+  const accountScope = account.accountScope
   const community = tagsEditor.community
   const invalidateTags = (targetCommunity: string, thread: TThread) =>
     invalidate(queryClient, QueryInvalidation.article.tagGroups(targetCommunity, thread))
@@ -196,15 +200,36 @@ export default function useUtils(
       groups: { id: string; index: number }[]
       tags: { id: string; groupId: string; index: number }[]
     }) => {
+      // Only reindexCommunityTags is one of the four receipt-backed commands;
+      // tag-group reordering is a separate operation and keeps its one-shot ID.
+      const reindexTags = accountScope
+        ? runCmdIntent<unknown>({
+            accountScope,
+            operation: 'tags.reindex_across_groups',
+            targetKey: `community:${targetCommunity}:${thread}`,
+            target: { community: targetCommunity, thread },
+            input: { thread, tags },
+            executor: (intent) => {
+              const persisted = intent.input as { thread: TThread; tags: typeof tags }
+              return browserGraphQLRequest(S.reindexCommunityTags, {
+                community: targetCommunity,
+                thread: persisted.thread,
+                tags: persisted.tags,
+                commandId: intent.commandId,
+              })
+            },
+          })
+        : executeCommand({
+            request: (variables) => browserGraphQLRequest(S.reindexCommunityTags, variables),
+            variables: { community: targetCommunity, thread, tags },
+          })
+
       await Promise.all([
         executeCommand({
           request: (variables) => browserGraphQLRequest(S.reindexCommunityTagGroups, variables),
           variables: { community: targetCommunity, thread, groups },
         }),
-        executeCommand({
-          request: (variables) => browserGraphQLRequest(S.reindexCommunityTags, variables),
-          variables: { community: targetCommunity, thread, tags },
-        }),
+        reindexTags,
       ])
     },
     onSettled: (_data, _error, { community: targetCommunity, thread }) =>

@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { QueryClient } from '@tanstack/react-query'
 
 import { THREAD } from '~/const/thread'

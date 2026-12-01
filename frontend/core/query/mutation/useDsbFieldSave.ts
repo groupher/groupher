@@ -100,6 +100,8 @@ export default function useDsbFieldSave(): TRet {
       demoMode: requestDemoMode,
       dashboardStore: requestStore,
       execute: (commandId) => browserGraphQLRequest<unknown>(schema, { ...params, commandId }),
+      schema,
+      params,
       field,
       savedFields,
       readConfirmed,

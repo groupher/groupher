@@ -48,6 +48,8 @@ export default {
   'comment.action.edit': 'Edit',
   'comment.action.delete': 'Delete',
   'comment.action.reply': 'Reply',
+  'comment.action.retry': 'Retry',
+  'comment.action.discard': 'Discard',
   'comment.sort.expand_all': 'Expand all',
   'comment.sort.default': 'Default',
   'comment.sort.timeline': 'Timeline',

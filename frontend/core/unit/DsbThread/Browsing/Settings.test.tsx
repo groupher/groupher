@@ -6,43 +6,44 @@ import { readDemoFields } from '~/stores/dsbShell/demoFields'
 import DsbShellProvider from '~/stores/dsbShell/provider'
 
 import PagiModeSettings from './Settings'
-const state = vi.hoisted(() => ({ request: vi.fn() }))
+
+const state = vi.hoisted(() => ({
+  request: vi.fn(),
+  accountScope: 'user:test' as string | null,
+}))
+
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: state.request }))
 vi.mock('~/query', () => ({ dsbKeys: { slug: (slug: string) => ['dsb', slug] } }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'xx' }) }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: state.accountScope }) }))
 vi.mock('~/stores/dsb/hooks', () => ({
   default: () => ({ pagiMode: 'PAGE', pagiMobileMode: 'INFINITE_SCROLL', pagiRevision: 4 }),
 }))
-vi.mock('~/query/mutation/optimistic/execute', () => ({
-  executeCommand: (args: unknown) => {
-    const { request, variables } = args as {
-      request: (variables: unknown) => unknown
-      variables: unknown
-    }
-
-    return request(variables)
-  },
+vi.mock('~/query/mutation/cmdIntent', () => ({
+  runCmdIntent: (args: {
+    executor: (intent: { commandId: string; input: unknown }) => unknown
+    input: unknown
+  }) => args.executor({ commandId: 'pagination-command', input: args.input }),
 }))
-it('saves one community mode with revision and patches the canonical dashboard owner', async () => {
+
+afterEach(() => {
+  state.accountScope = 'user:test'
+})
+
+const renderSettings = (demoMode: boolean) => {
   const client = new QueryClient()
   client.setQueryData(['dsb', 'xx'], {
     pagiMode: 'PAGE',
     pagiMobileMode: 'INFINITE_SCROLL',
     pagiRevision: 4,
   })
-  state.request.mockResolvedValue({
-    updateDashboardPagiMode: {
-      pagiMode: 'INFINITE_SCROLL',
-      pagiMobileMode: 'LOAD_MORE',
-      pagiRevision: 5,
-    },
-  })
+
   render(
     <QueryClientProvider client={client}>
       <DsbShellProvider
         community='xx'
-        demoMode={false}
+        demoMode={demoMode}
         initialData={{
           ...FIELDS,
           pagiMode: 'PAGE',
@@ -54,7 +55,11 @@ it('saves one community mode with revision and patches the canonical dashboard o
       </DsbShellProvider>
     </QueryClientProvider>,
   )
-  expect(screen.getAllByRole('radio')).toHaveLength(6)
+
+  return client
+}
+
+const chooseModes = () => {
   fireEvent.click(
     within(screen.getByRole('group', { name: 'dsb.pagi.desktop' })).getByRole('radio', {
       name: 'dsb.pagi.infinite_scroll',
@@ -65,15 +70,32 @@ it('saves one community mode with revision and patches the canonical dashboard o
       name: 'dsb.pagi.load_more',
     }),
   )
+}
+
+it('saves one community mode with revision and patches the canonical dashboard owner', async () => {
+  const client = renderSettings(false)
+  state.request.mockResolvedValue({
+    updateDashboardPagiMode: {
+      pagiMode: 'INFINITE_SCROLL',
+      pagiMobileMode: 'LOAD_MORE',
+      pagiRevision: 5,
+    },
+  })
+
+  expect(screen.getAllByRole('radio')).toHaveLength(6)
+  chooseModes()
+
   const saveButton = screen.getByRole('button', { name: 'dsb.pagi.save' })
   await waitFor(() => expect(saveButton).toBeEnabled())
   fireEvent.click(saveButton)
+
   await waitFor(() => expect(state.request).toHaveBeenCalledTimes(1))
   expect(state.request.mock.calls[0][1]).toEqual({
     community: 'xx',
     mode: 'INFINITE_SCROLL',
     mobileMode: 'LOAD_MORE',
     expectedRevision: 4,
+    commandId: 'pagination-command',
   })
   await waitFor(() =>
     expect(client.getQueryData(['dsb', 'xx'])).toMatchObject({
@@ -86,41 +108,14 @@ it('saves one community mode with revision and patches the canonical dashboard o
   expect(state.request.mock.calls[0][1]).not.toHaveProperty('config')
 })
 
-it('saves Demo pagination locally without changing the shared dashboard Query', async () => {
+it('saves Demo pagination locally without an account scope', async () => {
   window.localStorage.clear()
   state.request.mockReset()
-  const client = new QueryClient()
-  client.setQueryData(['dsb', 'xx'], {
-    pagiMode: 'PAGE',
-    pagiMobileMode: 'INFINITE_SCROLL',
-    pagiRevision: 4,
-  })
-  render(
-    <QueryClientProvider client={client}>
-      <DsbShellProvider
-        community='xx'
-        demoMode
-        initialData={{
-          ...FIELDS,
-          pagiMode: 'PAGE',
-          pagiMobileMode: 'INFINITE_SCROLL',
-          pagiRevision: 4,
-        }}
-      >
-        <PagiModeSettings />
-      </DsbShellProvider>
-    </QueryClientProvider>,
-  )
-  fireEvent.click(
-    within(screen.getByRole('group', { name: 'dsb.pagi.desktop' })).getByRole('radio', {
-      name: 'dsb.pagi.infinite_scroll',
-    }),
-  )
-  fireEvent.click(
-    within(screen.getByRole('group', { name: 'dsb.pagi.mobile' })).getByRole('radio', {
-      name: 'dsb.pagi.load_more',
-    }),
-  )
+  state.accountScope = null
+  const client = renderSettings(true)
+
+  chooseModes()
+
   const saveButton = screen.getByRole('button', { name: 'dsb.pagi.save' })
   await waitFor(() => expect(saveButton).toBeEnabled())
   fireEvent.click(saveButton)
@@ -137,4 +132,19 @@ it('saves Demo pagination locally without changing the shared dashboard Query', 
     pagiRevision: 4,
   })
   expect(state.request).not.toHaveBeenCalled()
+})
+
+it('waits for the account before saving, so a lost response stays recoverable', async () => {
+  state.accountScope = null
+  state.request.mockReset()
+  renderSettings(false)
+
+  chooseModes()
+
+  const saveButton = screen.getByRole('button', { name: 'dsb.pagi.save' })
+  expect(saveButton).toBeDisabled()
+  fireEvent.click(saveButton)
+  expect(state.request).not.toHaveBeenCalled()
+
+  state.accountScope = 'user:test'
 })

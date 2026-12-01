@@ -5,7 +5,14 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import { saveDocWorkingCopy, type TSaveDocWorkingCopyInput } from '~/lib/artimentPublisher'
 import { ContentPublishError, isRejectedContentPayload } from '~/lib/contentPublisher'
 import { slugify } from '~/lib/slug'
+import {
+  createCmdIntent,
+  isCmdIntentRetryable,
+  recoverAccountIntents,
+  sendCmdIntent,
+} from '~/query/mutation/cmdIntent'
 import { createCommandHandle, executeCommand } from '~/query/mutation/optimistic/execute'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
@@ -28,17 +35,23 @@ type TParams = {
   patchSideTreeChild: (childId: string, patch: Partial<TSideTreeChild>) => void
 }
 
+const DOC_SAVE_WORKING_COPY_OPERATION = 'doc.save_working_copy'
+const CMD_INTENT_STORAGE_UNAVAILABLE =
+  'Local save failed: this draft could not be recorded, so the server was not contacted. Your edits are preserved.'
+
 /** Exposes draft auto save state and actions through the shared React hook boundary. */
 export default function useDraftAutoSave(
   draftState: TDraftEditorState,
   { patchSideTreeChild }: TParams,
 ) {
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const { registerSaveDocDraft } = useDocsEditorCommands()
   const failedAutoSaveDraftRef = useRef<TDraftEditorState['draft'] | null>(null)
   const pendingSaveRef = useRef<{
     startedDraft: TDraftEditorState['draft']
     unknown: boolean
+    tracked: boolean
     requestDraft: ReturnType<typeof composeEditorDraft>
     variables: TSaveDocWorkingCopyInput
   } | null>(null)
@@ -122,9 +135,30 @@ export default function useDraftAutoSave(
           title: nextTitle,
         })
         const input = composeDraftSaveInput(requestDraft, nextSlug)
+        const commandId = createCommandHandle({ docId: requestDocId }).commandId
+        if (accountScope) {
+          const intent = await createCmdIntent({
+            accountScope,
+            operation: DOC_SAVE_WORKING_COPY_OPERATION,
+            targetKey: `community:${community}:${input.id}:${workingCopyId}`,
+            target: { community, articleId: input.id, workingCopyId },
+            input: {
+              value: input.value,
+              slug: input.slug,
+              subtitle: input.subtitle,
+              title: input.title,
+              revision: startedDraft.version,
+            },
+            commandId,
+          })
+          // Without a local record a lost response can never be recovered, so
+          // keep the editor dirty and refuse to send (same rule as comments).
+          if (!intent) throw new Error(CMD_INTENT_STORAGE_UNAVAILABLE)
+        }
         pendingSaveRef.current = {
           startedDraft,
           unknown: false,
+          tracked: Boolean(accountScope),
           requestDraft,
           variables: {
             value: input.value,
@@ -135,7 +169,7 @@ export default function useDraftAutoSave(
             subtitle: input.subtitle,
             title: input.title,
             revision: startedDraft.version,
-            commandId: createCommandHandle({ docId: requestDocId }).commandId,
+            commandId,
           },
         }
       }
@@ -148,14 +182,19 @@ export default function useDraftAutoSave(
           variables: pending.variables,
           commandId: pending.variables.commandId,
         })
+      const runAttempt = async (): Promise<TDocWorkingCopy> =>
+        pending.tracked && accountScope
+          ? (await sendCmdIntent(pending.variables.commandId, accountScope, () => executeSave()))
+              .result
+          : executeSave()
       let savedDraft: TDocWorkingCopy
       try {
-        savedDraft = await executeSave()
+        savedDraft = await runAttempt()
       } catch (error) {
         if (!(error instanceof ContentPublishError) || error.code !== 'transport_unknown')
           throw error
         pending.unknown = true
-        savedDraft = await executeSave()
+        savedDraft = await runAttempt()
       }
       pendingSaveRef.current = null
       const requestDraft = pending.requestDraft
@@ -266,6 +305,7 @@ export default function useDraftAutoSave(
       saveInFlightRef.current = false
     }
   }, [
+    accountScope,
     activePage,
     workingCopyId,
     applySaved,
@@ -290,6 +330,61 @@ export default function useDraftAutoSave(
   )
 
   useEffect(() => registerSaveDocDraft(save), [registerSaveDocDraft, save])
+
+  useEffect(() => {
+    if (!accountScope || !activePage?.docId || !workingCopyId) return
+    let cancelled = false
+    void recoverAccountIntents(accountScope).then((intents) => {
+      if (cancelled || pendingSaveRef.current) return
+      const targetKey = `community:${community}:${activePage.docId}:${workingCopyId}`
+      const intent = intents.find(
+        (item) =>
+          item.operation === DOC_SAVE_WORKING_COPY_OPERATION &&
+          item.targetKey === targetKey &&
+          isCmdIntentRetryable(item),
+      )
+      if (!intent) return
+      const input = intent.input as {
+        value: TSaveDocWorkingCopyInput['value']
+        slug: string
+        subtitle: string
+        title: string
+        revision: number
+      }
+      const target = intent.target as {
+        community: string
+        articleId: string
+        workingCopyId: string
+      }
+      const requestDraft = composeEditorDraft({
+        bodyValue: input.value,
+        docId: target.articleId,
+        slug: input.slug,
+        subtitle: input.subtitle,
+        title: input.title,
+      })
+      pendingSaveRef.current = {
+        startedDraft: latestDraftRef.current,
+        unknown: true,
+        tracked: true,
+        requestDraft,
+        variables: {
+          value: input.value,
+          community: target.community,
+          articleId: target.articleId,
+          workingCopyId: target.workingCopyId,
+          slug: input.slug,
+          subtitle: input.subtitle,
+          title: input.title,
+          revision: input.revision,
+          commandId: intent.commandId,
+        },
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [accountScope, activePage?.docId, community, workingCopyId])
 
   useEffect(() => {
     if (!dirty || !editable || invalid || loadStatus.loading || saveStatus.saving) return

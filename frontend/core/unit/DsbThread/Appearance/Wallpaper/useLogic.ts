@@ -3,6 +3,7 @@ import { clone } from 'ramda'
 import { createContext, use, useMemo, useRef, useState } from 'react'
 
 import { GRADIENT_PALETTE, GRADIENT_WALLPAPER, WALLPAPER_TYPE } from '~/const/wallpaper'
+import { browserGraphQLRequest } from '~/graphql/client'
 import useFullWallpaper from '~/hooks/useFullWallpaper'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
@@ -23,7 +24,9 @@ import {
   wallpaperQueries,
 } from '~/query'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
+import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import type { TDsb, TParsedWallpaper, TWallpaperData, TWallpaperType } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import { writeDemoFields } from '~/stores/dsbShell/demoFields'
 import { useDsbShellSession } from '~/stores/dsbShell/hooks'
 import useDsbShell, { useDsbShellStore } from '~/stores/dsbShell/hooks'
@@ -45,6 +48,7 @@ import { buildWallpaperPublishPlan } from './publishPlan'
 import { updatePublishedWallpaperVersion } from './queryCache'
 import { resolveWallpaperCommandId, type TPendingWallpaperSave } from './requestCoordinator'
 import { executeAppearanceSave } from './saveCoordinator'
+import WallpaperS from './schema'
 import type { TTab } from './spec'
 import useWallpaperPreview, { type TWallpaperPreviewPatch } from './useWallpaperPreview'
 
@@ -179,6 +183,7 @@ export function useLogicValue(): TWallpaperLogic {
   const dsb$ = useDsbShell()
   const liveDsb$ = useDsbShellStore()
   const { community, demoMode } = useDsbShellSession()
+  const { accountScope } = useAccount()
   const { getWallpaper: getWallpaperBase } = useFullWallpaper()
   const { isDarkTheme } = useTheme()
   const { t } = useTrans()
@@ -305,7 +310,26 @@ export function useLogicValue(): TWallpaperLogic {
         return { contentShadow: plan.enabled }
       }
 
-      return executeContentShadowUpdate(plan)
+      if (!accountScope) return executeContentShadowUpdate(plan)
+
+      const params = { community: plan.community, enabled: plan.enabled }
+      return runCmdIntent({
+        accountScope,
+        operation: 'dashboard.update_section',
+        targetKey: `community:${plan.community}`,
+        target: { community: plan.community },
+        input: { field: 'content_shadow', params },
+        executor: async (intent) => {
+          const { params: persisted } = intent.input as { params: typeof params }
+          const result = await browserGraphQLRequest(WallpaperS.updateDashboardContentShadow, {
+            ...persisted,
+            commandId: intent.commandId,
+          })
+          const saved = result.updateDashboardContentShadow
+          if (!saved) throw new Error('DASHBOARD_CONTENT_SHADOW_UPDATE_EMPTY_RESPONSE')
+          return saved
+        },
+      })
     },
     onSuccess: ({ contentShadow }, { community, enabled, demoMode: requestDemoMode }) => {
       const confirmed = contentShadow ?? enabled
