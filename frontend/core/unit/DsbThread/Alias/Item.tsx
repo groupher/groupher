@@ -25,7 +25,7 @@ const Item: FC<TProps> = ({ alias }) => {
   const isChanged: boolean = alias.original !== alias.name
 
   return (
-    <div className={s.wrapper}>
+    <div className={s.wrapper} data-testid={`alias-${alias.slug}`}>
       <div className={s.header}>
         {isEditMode ? (
           <SavingBar isTouched field={FIELD.NAME_ALIAS}>
