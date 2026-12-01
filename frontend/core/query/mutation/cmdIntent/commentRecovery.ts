@@ -59,10 +59,12 @@ export const hasPendingComment = (
 export const reinsertPendingComment = async (
   queryClient: QueryClient,
   intent: TCmdIntent,
+  isActive: () => boolean,
 ): Promise<void> => {
   if (!isCommentIntent(intent)) return
   const current = await cmdIntentRepository.get(intent.commandId)
-  if (!current || !isCmdIntentRetryable(current)) return
+  if (!isActive() || !current || current.accountScope !== intent.accountScope) return
+  if (!isCmdIntentRetryable(current)) return
   const target = intent.target as TCommentLifecycleTarget
   if (hasPendingComment(queryClient, target.scope, intent.commandId)) return
   const context: TOperationContext = {

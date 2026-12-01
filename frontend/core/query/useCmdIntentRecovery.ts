@@ -1,7 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import type { TArticle } from '~/spec'
 import useAccount from '~/stores/account/hooks'
@@ -99,19 +99,25 @@ export default function useCmdIntentRecovery(article: TArticle | null | undefine
   // Derive the current article's intents so a previous article's rows never
   // leak into the next feed (no state reset needed on navigation).
   const pending = useMemo(
-    () => (articleKey ? intents.filter((intent) => intent.targetKey === articleKey) : []),
-    [intents, articleKey],
+    () =>
+      articleKey
+        ? intents.filter(
+            (intent) => intent.accountScope === accountScope && intent.targetKey === articleKey,
+          )
+        : [],
+    [intents, articleKey, accountScope],
   )
 
   // Re-insert pending rows, re-running on query-cache churn so a row lands once
   // the comment feed query finishes loading. Insertion is idempotent per command.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!accountScope || pending.length === 0) return
     const cache = queryClient.getQueryCache()
     let cancelled = false
     const reinsert = (): void => {
       if (cancelled) return
-      for (const intent of pending) void reinsertPendingComment(queryClient, intent)
+      for (const intent of pending)
+        void reinsertPendingComment(queryClient, intent, () => !cancelled)
     }
     reinsert()
     const unsubscribe = cache.subscribe((event) => {

@@ -49,7 +49,9 @@ export default function PendingSaveNotice() {
   const [intents, setIntents] = useState<readonly TCmdIntent[]>([])
   const [retrying, setRetrying] = useState(false)
 
-  const pending = accountScope && slug ? intents : []
+  const pending = intents.filter(
+    (intent) => intent.accountScope === accountScope && intent.targetKey === `community:${slug}`,
+  )
   const retryable = pending.filter((intent) => isCmdIntentRetryable(intent))
   const parked = pending.filter((intent) => !isCmdIntentRetryable(intent))
 

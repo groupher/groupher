@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.Dashboard.Presenter do
   @moduledoc """
   Loads the Dashboard payload for a command's `present` stage.
 
+      Command present -> Dashboard.Presenter -> Gate read check -> Dashboard.Persist
+
   Receipt recovery skips the write-time gate, so the present stage re-checks the
   caller's current read access instead of assuming it. A denied read surfaces
   the gate's own permission error; any other read failure stays retryable by the

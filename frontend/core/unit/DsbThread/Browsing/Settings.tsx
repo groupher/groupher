@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { dsbKeys } from '~/query'
+import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { runCmdIntent } from '~/query/mutation/cmdIntent'
 import type { TDsb } from '~/spec'
 import useAccount from '~/stores/account/hooks'
@@ -78,18 +79,19 @@ export default function PagiModeSettings() {
       })
       const saved = result.updateDashboardPagiMode
       if (saved) {
+        await invalidate(client, QueryInvalidation.community.dashboard(community))
+        const current = client.getQueryData<TDsb>(dsbKeys.slug(community))
+        const latest =
+          current && (current.pagiRevision ?? 0) >= saved.pagiRevision ? current : saved
         const confirmed = {
-          pagiMode: saved.pagiMode,
-          pagiMobileMode: saved.pagiMobileMode,
+          pagiMode: latest.pagiMode,
+          pagiMobileMode: latest.pagiMobileMode,
         }
         liveDsb$.reconcile({
           fields: ['pagiMode', 'pagiMobileMode'],
           submitted,
           confirmed,
         })
-        client.setQueryData<TDsb>(dsbKeys.slug(community), (previous) =>
-          previous ? { ...previous, ...confirmed, pagiRevision: saved.pagiRevision } : previous,
-        )
       }
     } catch (failure) {
       setError(String(failure))

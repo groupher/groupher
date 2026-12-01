@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { FIELDS } from '~/constant/dsb-fields'
 import { readDemoFields } from '~/stores/dsbShell/demoFields'
@@ -9,6 +9,7 @@ import PagiModeSettings from './Settings'
 
 const state = vi.hoisted(() => ({
   request: vi.fn(),
+  readDashboard: vi.fn(),
   accountScope: 'user:test' as string | null,
 }))
 
@@ -27,9 +28,18 @@ vi.mock('~/query/mutation/cmdIntent', () => ({
   }) => args.executor({ commandId: 'pagination-command', input: args.input }),
 }))
 
+beforeEach(() => window.localStorage.clear())
+
 afterEach(() => {
   state.accountScope = 'user:test'
+  state.readDashboard.mockReset()
+  state.request.mockReset()
 })
+
+const DashboardQuery = () => {
+  useQuery({ queryKey: ['dsb', 'xx'], queryFn: state.readDashboard, staleTime: Infinity })
+  return <PagiModeSettings />
+}
 
 const renderSettings = (demoMode: boolean) => {
   const client = new QueryClient()
@@ -51,7 +61,7 @@ const renderSettings = (demoMode: boolean) => {
           pagiRevision: 4,
         }}
       >
-        <PagiModeSettings />
+        <DashboardQuery />
       </DsbShellProvider>
     </QueryClientProvider>,
   )
@@ -72,7 +82,7 @@ const chooseModes = () => {
   )
 }
 
-it('saves one community mode with revision and patches the canonical dashboard owner', async () => {
+it('saves one community mode with revision and refreshes the canonical dashboard owner', async () => {
   const client = renderSettings(false)
   state.request.mockResolvedValue({
     updateDashboardPagiMode: {
@@ -80,6 +90,12 @@ it('saves one community mode with revision and patches the canonical dashboard o
       pagiMobileMode: 'LOAD_MORE',
       pagiRevision: 5,
     },
+  })
+
+  state.readDashboard.mockResolvedValue({
+    pagiMode: 'INFINITE_SCROLL',
+    pagiMobileMode: 'LOAD_MORE',
+    pagiRevision: 5,
   })
 
   expect(screen.getAllByRole('radio')).toHaveLength(6)
@@ -147,4 +163,48 @@ it('waits for the account before saving, so a lost response stays recoverable', 
   expect(state.request).not.toHaveBeenCalled()
 
   state.accountScope = 'user:test'
+})
+
+it('keeps the newer dashboard when an older save response arrives late', async () => {
+  const client = renderSettings(false)
+  const response = Promise.withResolvers<unknown>()
+  state.request.mockReturnValue(response.promise)
+  chooseModes()
+
+  const saveButton = screen.getByRole('button', { name: 'dsb.pagi.save' })
+  await waitFor(() => expect(saveButton).toBeEnabled())
+  fireEvent.click(saveButton)
+  await waitFor(() => expect(state.request).toHaveBeenCalledOnce())
+
+  const newer = { pagiMode: 'LOAD_MORE', pagiMobileMode: 'PAGE', pagiRevision: 6 }
+  act(() => {
+    client.setQueryData(['dsb', 'xx'], newer)
+  })
+  state.readDashboard.mockResolvedValue(newer)
+  const observedRevisions: number[] = []
+  const unsubscribe = client.getQueryCache().subscribe(({ query }) => {
+    const dashboard = query.state.data as typeof newer | undefined
+    if (dashboard) observedRevisions.push(dashboard.pagiRevision)
+  })
+
+  await act(async () => {
+    response.resolve({
+      updateDashboardPagiMode: {
+        pagiMode: 'INFINITE_SCROLL',
+        pagiMobileMode: 'LOAD_MORE',
+        pagiRevision: 5,
+      },
+    })
+  })
+
+  await waitFor(() => expect(saveButton).toHaveAttribute('aria-busy', 'false'))
+  expect(state.readDashboard).toHaveBeenCalledOnce()
+  expect(client.getQueryData(['dsb', 'xx'])).toEqual(newer)
+  expect(observedRevisions).not.toContain(5)
+  expect(
+    within(screen.getByRole('group', { name: 'dsb.pagi.desktop' })).getByRole('radio', {
+      name: 'dsb.pagi.load_more',
+    }),
+  ).toBeChecked()
+  unsubscribe()
 })

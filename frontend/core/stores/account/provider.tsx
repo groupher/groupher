@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -19,7 +20,7 @@ import { localDraftRepository } from '~/lib/localDraftHistory'
 import { Q } from '~/query'
 import { viewerQueryKeys } from '~/query/key'
 import { clearArticleUpvoteReceipts } from '~/query/mutation/articleReceipt'
-import { cmdIntentRepository } from '~/query/mutation/cmdIntent'
+import { clearPendingCommentRows } from '~/query/mutation/comment/cache'
 import { clearCommentReactionReceipts } from '~/query/mutation/commentReactionReceipt'
 import { clearCommentFeedReceipts } from '~/query/mutation/commentReceipt'
 import { clearArticleViewAcks } from '~/query/viewAck'
@@ -91,10 +92,10 @@ export default function Provider({ children, initData }: TProps) {
     clearCommentFeedReceipts(accountScope)
     clearCommentReactionReceipts(accountScope)
     clearArticleViewAcks()
+    clearPendingCommentRows(queryClient)
     clearViewerSessionCache(queryClient)
     if (accountScope) {
       void localDraftRepository.clearAccount(accountScope)
-      void cmdIntentRepository.clearAccount(accountScope)
     }
   }, [accountScope, queryClient])
 
@@ -118,14 +119,14 @@ export default function Provider({ children, initData }: TProps) {
 
   const previousAccountScope = useRef<string | null>(accountScope)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = previousAccountScope.current
     if (previous !== accountScope) {
+      clearPendingCommentRows(queryClient)
       if (previous) {
         clearArticleUpvoteReceipts(previous)
         clearCommentFeedReceipts(previous)
         clearCommentReactionReceipts(previous)
-        void cmdIntentRepository.clearAccount(previous)
       }
       void queryClient.removeQueries({
         predicate: (query) =>

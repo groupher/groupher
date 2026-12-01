@@ -177,6 +177,31 @@ export const makePendingComment = (
 const removePendingFromQuery = (data: unknown, pendingId: string): unknown =>
   mapCommentEntries(data, (entries) => patchEntries(entries, pendingId, () => null))
 
+const withoutPendingRows = (entries: TComment[]): TComment[] => {
+  const next: TComment[] = []
+  let changed = false
+
+  for (const entry of entries) {
+    if (String(entry.innerId).startsWith('pending:')) {
+      changed = true
+      continue
+    }
+    const replies = entry.replies && withoutPendingRows(entry.replies)
+    changed ||= replies !== entry.replies
+    next.push(replies === entry.replies ? entry : { ...entry, replies })
+  }
+
+  return changed ? next : entries
+}
+
+/** Removes browser-only comments from shared feeds when the account changes. */
+export const clearPendingCommentRows = (queryClient: QueryClient): void => {
+  for (const [key, data] of queryClient.getQueriesData({ queryKey: commentKeys.all })) {
+    const next = mapCommentEntries(data, withoutPendingRows)
+    if (next !== data) queryClient.setQueryData(key, next)
+  }
+}
+
 const pendingChanges = (
   queryClient: QueryClient,
   target: TCommentPendingTarget,

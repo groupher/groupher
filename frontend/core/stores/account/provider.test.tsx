@@ -1,10 +1,13 @@
+import 'fake-indexeddb/auto'
 import { GROUPHER_AUTH_SIGNED_IN_COOKIE } from '@groupher/contracts/auth'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
-import { viewerQueryKeys } from '~/query/key'
-import type { TUser } from '~/spec'
+import { commentKeys, viewerQueryKeys } from '~/query/key'
+import { cmdIntentRepository, createCmdIntent } from '~/query/mutation/cmdIntent'
+import useCmdIntentRecovery from '~/query/useCmdIntentRecovery'
+import type { TArticle, TUser } from '~/spec'
 
 import useAccount from './hooks'
 import Provider from './provider'
@@ -88,6 +91,68 @@ describe('stores/account/provider', () => {
 
     await waitFor(() => expect(result.current.accountScope).toBe('user:another'))
     await waitFor(() => expect(queryClient.getQueryData(oldKey)).toBeUndefined())
+  })
+
+  it('hides pending comments across accounts and restores the original intent on return', async () => {
+    const queryClient = new QueryClient()
+    const article = { community: { slug: 'c' }, thread: 'POST', innerId: '1' } as TArticle
+    const commentKey = commentKeys.list('c', 'POST', '1')
+    const publicRow = { innerId: '2' }
+    queryClient.setQueryData(commentKey, { entries: [publicRow] })
+
+    const intent = (await createCmdIntent({
+      accountScope: 'user:e2e',
+      operation: 'comment.create',
+      targetKey: 'c:POST:1',
+      target: {
+        scope: { community: 'c', thread: 'POST', articleInnerId: '1' },
+        articleKey: 'c:POST:1',
+      },
+      input: 'Unsent text from A',
+    }))!
+    const { result } = renderHook(
+      () => ({
+        scope: useAccount().accountScope,
+        recovery: useCmdIntentRecovery(article),
+      }),
+      { wrapper: wrapperFor(queryClient, sessionUser) },
+    )
+
+    const containsPending = () =>
+      JSON.stringify(queryClient.getQueryData(commentKey)).includes('Unsent text from A')
+    await waitFor(() => expect(containsPending()).toBe(true))
+    expect(result.current.recovery.pending[0]?.commandId).toBe(intent.commandId)
+
+    const lateRead = Promise.withResolvers<typeof intent>()
+    const get = vi.spyOn(cmdIntentRepository, 'get').mockReturnValueOnce(lateRead.promise)
+    const switchAccount = (login: string) => {
+      queryClient.setQueryData(viewerQueryKeys.session(), {
+        sessionState: { isValid: true, user: { ...sessionUser, login } },
+      })
+    }
+    try {
+      act(() =>
+        queryClient.setQueryData(commentKey, (page: object) => ({ ...page, pageNumber: 1 })),
+      )
+      expect(get).toHaveBeenCalled()
+      act(() => switchAccount('another'))
+      await waitFor(() => expect(result.current.scope).toBe('user:another'))
+      await act(async () => lateRead.resolve(intent))
+
+      expect(result.current.recovery.pending).toEqual([])
+      expect(queryClient.getQueryData(commentKey)).toMatchObject({ entries: [publicRow] })
+      expect(await cmdIntentRepository.get(intent.commandId)).toMatchObject({
+        accountScope: 'user:e2e',
+        input: 'Unsent text from A',
+      })
+
+      act(() => switchAccount('e2e'))
+      await waitFor(() => expect(containsPending()).toBe(true))
+      expect(result.current.recovery.pending[0]?.commandId).toBe(intent.commandId)
+    } finally {
+      get.mockRestore()
+      await cmdIntentRepository.remove(intent.commandId)
+    }
   })
 
   it('refreshes the canonical session profile', async () => {

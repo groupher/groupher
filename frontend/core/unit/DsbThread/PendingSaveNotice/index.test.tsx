@@ -80,8 +80,20 @@ describe('PendingSaveNotice', () => {
   it('retries every pending command with its persisted command id', async () => {
     // Newest first, as the repository lists them; replay must be oldest first.
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-save', operation: 'dashboard.save_custom_theme_preset', createdAt: 300 },
-      { commandId: 'cmd-select', operation: 'dashboard.select_theme_preset', createdAt: 100 },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-save',
+        operation: 'dashboard.save_custom_theme_preset',
+        createdAt: 300,
+      },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-select',
+        operation: 'dashboard.select_theme_preset',
+        createdAt: 100,
+      },
     ])
     mocks.retryDashboardIntent.mockResolvedValue({ result: {} })
 
@@ -98,8 +110,18 @@ describe('PendingSaveNotice', () => {
 
   it('separates retryable commands from parked ones that need review', async () => {
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-retry', operation: 'dashboard.update_section' },
-      { commandId: 'cmd-parked', operation: 'dashboard.update_section' },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-retry',
+        operation: 'dashboard.update_section',
+      },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-parked',
+        operation: 'dashboard.update_section',
+      },
     ])
     mocks.isCmdIntentRetryable.mockImplementation(
       (intent: { commandId: string }) => intent.commandId === 'cmd-retry',
@@ -137,8 +159,20 @@ describe('PendingSaveNotice', () => {
 
   it('does not send a theme selection after the custom-palette save fails', async () => {
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-select', operation: 'dashboard.select_theme_preset', createdAt: 200 },
-      { commandId: 'cmd-save', operation: 'dashboard.save_custom_theme_preset', createdAt: 100 },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-select',
+        operation: 'dashboard.select_theme_preset',
+        createdAt: 200,
+      },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-save',
+        operation: 'dashboard.save_custom_theme_preset',
+        createdAt: 100,
+      },
     ])
     mocks.retryDashboardIntent.mockResolvedValue({ result: {} })
     mocks.retryDashboardIntent.mockRejectedValueOnce(new Error('offline'))
@@ -152,8 +186,20 @@ describe('PendingSaveNotice', () => {
 
   it('sends the theme selection on a later retry once the palette save is confirmed', async () => {
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-select', operation: 'dashboard.select_theme_preset', createdAt: 200 },
-      { commandId: 'cmd-save', operation: 'dashboard.save_custom_theme_preset', createdAt: 100 },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-select',
+        operation: 'dashboard.select_theme_preset',
+        createdAt: 200,
+      },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-save',
+        operation: 'dashboard.save_custom_theme_preset',
+        createdAt: 100,
+      },
     ])
     mocks.retryDashboardIntent.mockResolvedValue({ result: {} })
     mocks.retryDashboardIntent.mockRejectedValueOnce(new Error('offline'))
@@ -172,7 +218,13 @@ describe('PendingSaveNotice', () => {
 
   it('does not report a sibling tab holding the lease as a retry failure', async () => {
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-1', operation: 'dashboard.update_section', createdAt: 100 },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-1',
+        operation: 'dashboard.update_section',
+        createdAt: 100,
+      },
     ])
     mocks.retryDashboardIntent.mockRejectedValue(
       Object.assign(new Error('cmdIntent: command_resolution_pending'), {
@@ -190,7 +242,13 @@ describe('PendingSaveNotice', () => {
 
   it('tells the user when a retried record was already resolved elsewhere', async () => {
     mocks.findDashboardIntents.mockResolvedValue([
-      { commandId: 'cmd-1', operation: 'dashboard.update_section', createdAt: 100 },
+      {
+        accountScope: 'user:alice',
+        targetKey: 'community:acme',
+        commandId: 'cmd-1',
+        operation: 'dashboard.update_section',
+        createdAt: 100,
+      },
     ])
     mocks.retryDashboardIntent.mockResolvedValue(null)
 
