@@ -6,7 +6,7 @@ defmodule GroupherServer.Repo.Migrations.CleaupForJobs do
       remove(:location)
       remove(:copy_right)
 
-      add(:copy_right, :string, default_value: "original")
+      add(:copy_right, :string)
     end
   end
 end

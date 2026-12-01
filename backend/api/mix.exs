@@ -64,7 +64,7 @@ defmodule GroupherServer.Mixfile do
       {:phoenix_live_view, "~> 1.2.15"},
       {:phoenix_live_reload, "~> 1.7.0", only: :dev},
       {:phoenix_live_dashboard, "~> 0.9.1"},
-      {:ecto_sql, "~> 3.14.0"},
+      {:ecto_sql, "~> 3.15.0"},
       {:phoenix_ecto, "~> 4.7.0"},
       {:postgrex, "~> 0.23.0"},
       # for i18n usage
@@ -74,7 +74,7 @@ defmodule GroupherServer.Mixfile do
       # GraphQl tool
       {:absinthe, "~> 1.11"},
       # Plug support for Absinthe
-      {:absinthe_plug, "~> 1.5.10"},
+      {:absinthe_plug, "~> 1.6.1"},
       # Password hashing lib
       {:comeonin, "~> 5.5"},
       # CORS
@@ -83,7 +83,7 @@ defmodule GroupherServer.Mixfile do
       {:finch, "~> 0.25"},
       {:flop, "~> 0.29.1"},
       {:guardian, "~> 2.5"},
-      {:dataloader, "~> 2.0.2"},
+      {:dataloader, "~> 2.1.0"},
       {:mix_test_watch, "~> 1.4.0", only: :dev, runtime: false},
       {:ex_unit_notifier, "~> 1.3", only: :test},
       {:pre_commit, "~> 0.3.4"},
@@ -119,7 +119,7 @@ defmodule GroupherServer.Mixfile do
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
       {:heroicons,
        github: "tailwindlabs/heroicons",
-       tag: "v2.1.1",
+       tag: "v2.2.0",
        sparse: "optimized",
        app: false,
        compile: false,

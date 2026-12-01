@@ -45,10 +45,15 @@ defmodule GroupherServer.ManagedDatabaseTargetTest do
     end)
 
     Application.put_env(:groupher_server, :env, :dev)
-    System.put_env("GROUPHER_MANAGED_MIGRATION_DATABASE", "groupher_server_dev")
-    System.put_env("GROUPHER_MANAGED_MIGRATION_HOST", "127.0.0.1")
-    System.put_env("GROUPHER_MANAGED_MIGRATION_PORT", "5432")
-    options = [database: "groupher_server_dev", hostname: "127.0.0.1", port: 5432]
+
+    options =
+      Application.get_env(:groupher_server, :managed_database_target) ||
+        [database: "groupher_server_dev", hostname: "127.0.0.1", port: 5432]
+
+    System.put_env("GROUPHER_MANAGED_MIGRATION_DATABASE", Keyword.fetch!(options, :database))
+    System.put_env("GROUPHER_MANAGED_MIGRATION_HOST", Keyword.fetch!(options, :hostname))
+    System.put_env("GROUPHER_MANAGED_MIGRATION_PORT", to_string(Keyword.fetch!(options, :port)))
+
     assert {:ok, ^options} = Repo.init(:runtime, options)
 
     assert_raise RuntimeError, ~r/verified migration target/, fn ->
