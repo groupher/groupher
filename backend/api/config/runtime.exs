@@ -53,7 +53,7 @@ service_auth_origin =
 
 if System.get_env("WEB_ANALYSIS_API_TOKEN") do
   if config_env() != :dev or
-       not GroupherLinkedCheckoutGuard.resolve!(Path.expand("../../..", __DIR__), :dev) do
+       is_nil(GroupherLinkedCheckoutGuard.resolve!(Path.expand("../../..", __DIR__), :dev)) do
     config :groupher_server, :web_analysis, api_token: System.get_env("WEB_ANALYSIS_API_TOKEN")
   end
 end
