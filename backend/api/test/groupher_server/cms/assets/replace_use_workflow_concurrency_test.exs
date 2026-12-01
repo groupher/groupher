@@ -154,11 +154,10 @@ defmodule GroupherServer.Test.CMS.Assets.ReplaceUseWorkflowConcurrency do
                            Ecto.UUID.generate()
                          ),
                        {:ok, _dashboard} <-
-                         CMS.Dashboard.update(
+                         CMS.Dashboard.update_for_operations(
                            community,
                            :enable,
                            %{post_published_editing: false},
-                           :operations,
                            Ecto.UUID.generate()
                          ) do
                     {:ok, :committed}

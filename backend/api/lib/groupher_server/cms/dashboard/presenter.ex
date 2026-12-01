@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Dashboard.Presenter do
   """
 
   alias GroupherServer.CMS
-  alias GroupherServer.CMS.Dashboard.Persist
+  alias CMS.Dashboard.Persist
 
   @spec dashboard(map(), map()) :: {:ok, map()} | {:error, term()}
   def dashboard(actor, community) do

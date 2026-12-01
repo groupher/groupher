@@ -230,7 +230,7 @@ defmodule GroupherServer.CMS.Seeds.FullCommunity do
     slug = to_string(slug)
 
     with {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :enable,
              %{
@@ -244,11 +244,10 @@ defmodule GroupherServer.CMS.Seeds.FullCommunity do
                kanban: true,
                doc: true
              },
-             :operations,
              Ecto.UUID.generate()
            ),
          {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :base_info,
              %{
@@ -260,11 +259,10 @@ defmodule GroupherServer.CMS.Seeds.FullCommunity do
                city: "Shanghai,Singapore,Berlin",
                techstack: "Elixir,Phoenix,PostgreSQL,TypeScript,React"
              },
-             :operations,
              Ecto.UUID.generate()
            ),
          {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :social_links,
              [
@@ -272,11 +270,10 @@ defmodule GroupherServer.CMS.Seeds.FullCommunity do
                %{type: "twitter", link: "https://x.com/#{slug}"},
                %{type: "website", link: "https://#{slug}.example.com"}
              ],
-             :operations,
              Ecto.UUID.generate()
            ),
          {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :media_reports,
              [
@@ -295,7 +292,6 @@ defmodule GroupherServer.CMS.Seeds.FullCommunity do
                  url: "https://techradar.example.com/#{slug}/deep-dive"
                }
              ],
-             :operations,
              Ecto.UUID.generate()
            ) do
       {:ok, :ok}

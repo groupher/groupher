@@ -45,6 +45,13 @@ defmodule GroupherServer.CMS.Dashboard do
     UpdateSection.execute(community, key, args, actor, command_id)
   end
 
+  @doc "Updates a dashboard section from a trusted internal operation."
+  @spec update_for_operations(Community.t(), atom(), map() | list() | boolean(), Ecto.UUID.t()) ::
+          T.domain_res(CommunityDashboard.t())
+  def update_for_operations(%Community{} = community, key, args, operation_ref) do
+    UpdateSection.execute_for_operations(community, key, args, operation_ref)
+  end
+
   @doc "Saves a custom theme preset with the caller-provided command identity."
   @spec save_custom_theme_preset(Community.t(), map(), term(), Ecto.UUID.t()) ::
           T.domain_res(CommunityDashboard.t())

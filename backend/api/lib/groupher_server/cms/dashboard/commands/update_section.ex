@@ -39,31 +39,54 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
             target: :community,
             params: :params
   receipt_pipeline run_update(community, key, params, actor, command_id) do
-    gate(fn candidate ->
-      action = if key == :rss, do: :dashboard_rss_update, else: :update
-      CMS.Gate.check_in_transaction(actor, action, candidate)
-    end)
+    gate(fn candidate -> check_update(actor, key, candidate) end)
 
     change(fn canonical, operation_ref ->
-      write = fn ->
-        with {:ok, dashboard} <- dashboard_for_update(canonical, key),
-             {:ok, canonical} <- maybe_update_identity(canonical, key, params.value),
-             {:ok, updated} <- update_dashboard(dashboard, key, params.value),
-             {:ok, _event} <- enqueue_effect(canonical, key, operation_ref) do
-          {:ok, updated}
-        end
-      end
-
-      if key in [:doc_faq, :layout, :enable] do
-        CMS.DocTree.Publication.Presentation.write(canonical, operation_ref, write)
-      else
-        write.()
-      end
+      write_section(canonical, key, params, operation_ref)
     end)
 
     confirm(fn updated -> confirmation(key, params.value, updated) end)
 
     present(fn _confirmation -> Presenter.dashboard(actor, community) end)
+  end
+
+  @doc "Updates one dashboard section for a trusted operations caller."
+  def execute_for_operations(%Community{} = community, key, args, operation_ref) do
+    run_operations_update(community, key, command_params(key, args), operation_ref)
+  end
+
+  @pipeline operation: :dashboard_update_section_for_operations,
+            access: :internal,
+            operation_ref: :operation_ref,
+            target: :community
+  direct_pipeline run_operations_update(community, key, params, operation_ref) do
+    gate(fn candidate -> check_update(:operations, key, candidate) end)
+
+    change(fn canonical, operation_ref ->
+      write_section(canonical, key, params, operation_ref)
+    end)
+  end
+
+  defp check_update(actor, key, community) do
+    action = if key == :rss, do: :dashboard_rss_update, else: :update
+    CMS.Gate.check_in_transaction(actor, action, community)
+  end
+
+  defp write_section(community, key, params, operation_ref) do
+    write = fn ->
+      with {:ok, dashboard} <- dashboard_for_update(community, key),
+           {:ok, community} <- maybe_update_identity(community, key, params.value),
+           {:ok, updated} <- update_dashboard(dashboard, key, params.value),
+           {:ok, _event} <- enqueue_effect(community, key, operation_ref) do
+        {:ok, updated}
+      end
+    end
+
+    if key in [:doc_faq, :layout, :enable] do
+      CMS.DocTree.Publication.Presentation.write(community, operation_ref, write)
+    else
+      write.()
+    end
   end
 
   defp command_params(:content_shadow, enabled) when is_boolean(enabled) do

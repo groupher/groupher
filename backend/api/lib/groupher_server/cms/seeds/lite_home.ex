@@ -112,7 +112,7 @@ defmodule GroupherServer.CMS.Seeds.LiteHome do
 
   defp configure_dashboard(%Community{} = community) do
     with {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :enable,
              %{
@@ -126,11 +126,10 @@ defmodule GroupherServer.CMS.Seeds.LiteHome do
                kanban: true,
                doc: false
              },
-             :operations,
              Ecto.UUID.generate()
            ),
          {:ok, _} <-
-           CMS.Dashboard.update(
+           CMS.Dashboard.update_for_operations(
              community,
              :base_info,
              %{
@@ -142,7 +141,6 @@ defmodule GroupherServer.CMS.Seeds.LiteHome do
                city: "Shanghai,Singapore",
                techstack: "Elixir,Phoenix,PostgreSQL,TypeScript,React"
              },
-             :operations,
              Ecto.UUID.generate()
            ) do
       {:ok, :ok}

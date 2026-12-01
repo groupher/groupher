@@ -14,8 +14,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Commands.ReindexTagsAcrossGroups d
   alias GroupherServer.{Accounts, CMS, Repo}
 
   alias CMS.Command.IntentCodec
-  alias CMS.Communities.Tags.Commands.TagSupport
-  alias CMS.Communities.Tags.Commands.ReindexTagsConfirmation
+  alias CMS.Communities.Tags.Commands.{ReindexTagsConfirmation, TagSupport}
   alias CMS.Communities.Tags.Mutation
   alias CMS.Gate
   alias CMS.Model.{Community, CommunityTag}

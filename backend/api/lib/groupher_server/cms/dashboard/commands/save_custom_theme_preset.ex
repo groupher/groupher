@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.SaveCustomThemePreset do
 
   alias GroupherServer.CMS
   alias CMS.Command.IntentCodec
-  alias CMS.Dashboard.{Effects, Persist, Presenter, ThemePresets}
+  alias CMS.Dashboard.{Effects, Persist, Presenter, ThemePreset, ThemePresets}
   alias CMS.Dashboard.Commands.SaveCustomThemePresetConfirmation
   alias CMS.Model.{Community, CommunityDashboard}
   alias Helper.T
@@ -44,13 +44,13 @@ defmodule GroupherServer.CMS.Dashboard.Commands.SaveCustomThemePreset do
 
     change(fn canonical, operation_ref ->
       with {:ok, dashboard} <- Persist.get_or_insert_dashboard(canonical),
-           {:ok, updated} <- ThemePresets.save_custom(dashboard, params),
+           {:ok, updated} <- ThemePresets.save_custom(dashboard, theme_args(params)),
            {:ok, _event} <- Effects.enqueue_presentation_changed(canonical, operation_ref) do
         {:ok, updated}
       end
     end)
 
-    confirm(fn _updated -> confirmation(params) end)
+    confirm(fn updated -> confirmation(params, updated) end)
 
     present(fn _confirmation -> Presenter.dashboard(actor, community) end)
   end
@@ -58,7 +58,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.SaveCustomThemePreset do
   defp command_params(args) do
     %{
       theme_preset: Map.get(args, :theme_preset),
-      theme_preset_base: Map.get(args, :theme_preset_base),
+      theme_preset_base: Map.get(args, :theme_preset_base, :use_current_base),
       # `nil` and `%{}` mean the same thing to the business merge, so the claim
       # identity must see the same value too (an omitted overwrite must not make
       # a retry with an explicit empty object look like a different intent).
@@ -66,10 +66,18 @@ defmodule GroupherServer.CMS.Dashboard.Commands.SaveCustomThemePreset do
     }
   end
 
-  defp confirmation(params) do
+  defp theme_args(%{theme_preset_base: :use_current_base} = params) do
+    Map.delete(params, :theme_preset_base)
+  end
+
+  defp theme_args(params), do: params
+
+  defp confirmation(params, updated) do
+    base = ThemePreset.custom_base_preset(updated.layout.custom_theme_preset)
+
     with {:ok, digest} <- IntentCodec.digest_value(params.theme_overwrite || %{}) do
       data = %{
-        "preset" => to_string(params.theme_preset_base),
+        "preset" => to_string(base),
         "config_digest" => digest
       }
 

@@ -1043,6 +1043,17 @@
       "target": "community"
     },
     {
+      "access": "internal",
+      "arity": 4,
+      "module": "GroupherServer.CMS.Dashboard.Commands.UpdateSection",
+      "name": "run_operations_update",
+      "operation": "dashboard_update_section_for_operations",
+      "pipeline": "direct_pipeline",
+      "stages": ["gate", "change"],
+      "steps": [],
+      "target": "community"
+    },
+    {
       "access": "user",
       "arity": 5,
       "confirmation": "GroupherServer.CMS.Dashboard.Commands.UpdateSectionConfirmation",

@@ -139,6 +139,30 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
   end
 
   describe "theme preset receipts" do
+    test "omitted theme base uses the stored base on replay", ~m(community user)a do
+      initial = %{theme_preset: :custom, theme_preset_base: :claude, theme_overwrite: %{}}
+
+      assert {:ok, _} =
+               CMS.Dashboard.save_custom_theme_preset(
+                 community,
+                 initial,
+                 user,
+                 Ecto.UUID.generate()
+               )
+
+      args = Map.delete(initial, :theme_preset_base)
+      command_id = Ecto.UUID.generate()
+
+      assert {:ok, first} =
+               CMS.Dashboard.save_custom_theme_preset(community, args, user, command_id)
+
+      assert {:ok, replay} =
+               CMS.Dashboard.save_custom_theme_preset(community, args, user, command_id)
+
+      assert first.layout.custom_theme_preset == replay.layout.custom_theme_preset
+      assert receipt!(command_id).confirmation["data"]["preset"] == "claude"
+    end
+
     test "an omitted theme overwrite and an explicit empty overwrite share the identity",
          ~m(community)a do
       conn = theme_conn(community)
@@ -501,8 +525,9 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   defp graphql_error_code(%{"errors" => [%{"extensions" => %{"code" => code}} | _]}), do: code
 
-  defp graphql_error_code(response),
-    do: flunk("expected a GraphQL error, got: #{inspect(response)}")
+  defp graphql_error_code(response) do
+    flunk("expected a GraphQL error, got: #{inspect(response)}")
+  end
 
   defp receipt!(command_id) do
     [receipt] = receipts(command_id)
