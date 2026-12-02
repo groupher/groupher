@@ -88,6 +88,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install JavaScript dependencies
+        working-directory: ${{ github.workspace }}
+        run: pnpm install --frozen-lockfile
+
       - name: Check generated Passport action contract
         run: node ../../packages/contracts/scripts/generate-gate-contract.mjs --check
 
@@ -164,12 +174,6 @@ jobs:
           TEST_SEED_CONCURRENCY: '1'
         run: mix test dev/seed/__test__/concurrency_test.exs
 
-      - uses: pnpm/setup@v3
-        with:
-          install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
       - name: Exercise Dash issuance and script access against Phoenix
         working-directory: ${{ github.workspace }}
         env:
@@ -178,7 +182,6 @@ jobs:
           E2E_APP: dash-api-tokens
           PLAYWRIGHT_USE_SYSTEM_CHROME: '1'
         run: |
-          pnpm install --frozen-lockfile
           (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
           pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
