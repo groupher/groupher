@@ -106,7 +106,7 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
      }}
   end
 
-  defp delete_expired_snapshots([]), do: :ok
+  defp delete_expired_snapshots([]), do: {:ok, :pass}
 
   defp delete_expired_snapshots(snapshots) do
     communities = snapshots |> Enum.map(& &1.community_id) |> load_communities()
@@ -127,7 +127,11 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
       CMS.Assets.delete_generated_assets(community, refs)
       Repo.delete!(snapshot)
     end)
+
+    {:ok, :pass}
   end
+
+  defp load_communities([]), do: %{}
 
   defp load_communities(ids) do
     from(community in Community, where: community.id in ^ids)

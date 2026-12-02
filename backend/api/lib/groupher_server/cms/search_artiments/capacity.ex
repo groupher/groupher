@@ -18,6 +18,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Capacity do
 
   alias CMS.Model.{
     Article,
+    ArticleBinding,
     ArticlePublic,
     ArticlePublicBody,
     Comment,
@@ -89,13 +90,17 @@ defmodule GroupherServer.CMS.SearchArtiments.Capacity do
 
   defp comment_counts do
     base =
-      from(comment in Comment, as: :capacity_comment)
+      from(comment in Comment)
       |> join(:inner, [comment], body in GroupherServer.CMS.Model.CommentBody,
         on: body.comment_id == comment.id
       )
       |> join(:inner, [comment], lifecycle in CommentLifecycle,
         as: :capacity_comment_lifecycle,
         on: lifecycle.comment_id == comment.id
+      )
+      |> join(:left, [comment], binding in ArticleBinding,
+        as: :capacity_doc_binding,
+        on: binding.article_id == comment.article_id and binding.thread == :doc
       )
       |> where([capacity_comment_lifecycle: lifecycle], lifecycle.state == :visible)
       |> where(
@@ -106,7 +111,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Capacity do
               restriction.comment_id == parent_as(:capacity_comment_lifecycle).comment_id and
                 is_nil(restriction.resolved_at) and
                 (is_nil(restriction.community_id) or
-                   restriction.community_id == parent_as(:capacity_comment).community_id),
+                   restriction.community_id == parent_as(:capacity_doc_binding).community_id),
             select: 1
           )
         )

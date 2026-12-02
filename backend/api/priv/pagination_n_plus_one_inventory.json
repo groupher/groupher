@@ -91,7 +91,7 @@
     {
       "function": "article_documents",
       "kind": "collection_read",
-      "line": 77,
+      "line": 78,
       "source": "backend/api/lib/groupher_server/cms/search_artiments/capacity.ex",
       "symbol": "Repo.one",
       "disposition": "requires_migration",

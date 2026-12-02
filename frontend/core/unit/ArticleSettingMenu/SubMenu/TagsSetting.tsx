@@ -58,7 +58,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
   const [saveResult, saveWorkingCopy] = useArticleSettingMutation(S.saveWorkingCopy)
 
   const tags = (result.data?.flatMap((group) => group.tags) || []) as unknown as TTag[]
-  const checkedIds = new Set<TID | undefined>(checked)
+  const checkedIdSet = new Set<TID | undefined>(checked)
   const serverTagIds = revisionConflict ? new Set(workingCopy?.tagIds) : undefined
   const latestTagTitles = serverTagIds
     ? tags
@@ -125,7 +125,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
           className={s.item}
           key={item.id}
           disabled={!workingCopy || saveResult.fetching || workingCopiesQuery.isFetching}
-          onClick={() => item.id !== undefined && handleCheck(item.id, !checkedIds.has(item.id))}
+          onClick={() => item.id !== undefined && handleCheck(item.id, !checkedIdSet.has(item.id))}
         >
           <TagNode
             dotSize={2.5}
@@ -136,7 +136,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
           />
           <div className={s.title}>{item.title}</div>
           <div className='grow' />
-          <Checker size='small' checked={checkedIds.has(item.id)} />
+          <Checker size='small' checked={checkedIdSet.has(item.id)} />
         </button>
       ))}
 

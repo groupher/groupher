@@ -24,21 +24,38 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
                Ecto.UUID.generate()
              )
 
+    {docs_community, doc, _, doc_author} = mock_article(:doc)
+
+    assert {:ok, doc_comment} =
+             CMS.Comments.create_comment(
+               docs_community,
+               :doc,
+               article_inner_id(doc, docs_community),
+               mock_comment("Visible Doc comment"),
+               doc_author,
+               Ecto.UUID.generate()
+             )
+
     visible = Capacity.measure().comments
-    assert visible.searchable == before.searchable + 1
-    assert visible.total == before.total + 1
+    assert visible.searchable == before.searchable + 2
+    assert visible.total == before.total + 2
     assert visible.maximum_body_bytes > 0
 
-    lifecycle = Repo.get_by!(CommentLifecycle, comment_id: comment.id)
-    now = DateTime.utc_now(:second)
+    for {comment_id, scope} <- [
+          {comment.id, "platform"},
+          {doc_comment.id, "community:#{docs_community.id}"}
+        ] do
+      assert {:ok, _} =
+               Repo.transact_result(fn ->
+                 lifecycle = Repo.get_by!(CommentLifecycle, comment_id: comment_id)
+                 attrs = restriction_attrs(lifecycle, scope, "capacity")
+                 CMS.Comments.Lifecycle.apply_review_block(lifecycle, attrs)
+               end)
+    end
 
-    Repo.update!(
-      Ecto.Changeset.change(lifecycle, state: :deleted, changed_at: now, deleted_at: now)
-    )
-
-    deleted = Capacity.measure().comments
-    assert deleted.total == visible.total
-    assert Map.delete(deleted, :total) == Map.delete(before, :total)
+    restricted = Capacity.measure().comments
+    assert restricted.total == visible.total
+    assert Map.delete(restricted, :total) == Map.delete(before, :total)
   end
 
   test "Comment creation persists a current version set without a notification recipient" do
