@@ -1,0 +1,79 @@
+name: Full-stack scenarios
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'backend/api/**'
+      - 'backend/auth/**'
+      - 'packages/**'
+      - 'local/dev-hub/**'
+      - 'ops/postgres/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/e2e-scenarios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenarios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GROUPHER_E2E_SEED: '1'
+      MIX_ENV: dev
+      DB_HOST: 127.0.0.1
+      DB_NAME: groupher_e2e_${{ github.run_id }}
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_DASH_URL: http://dash.groupher.localhost:3103
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.2'
+          elixir-version: '1.20.5'
+      - uses: pnpm/setup@v1
+        with:
+          install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Start disposable database
+        run: |
+          docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
+          docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1
+          if ! timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done'; then
+            docker logs scenarios-db
+            exit 1
+          fi
+          docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" <<'SQL'
+          SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
+          SQL
+      - uses: actions/cache@v4
+        with:
+          path: |
+            backend/api/deps
+            backend/api/_build/dev
+          key: e2e-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
+      - name: Migrate the isolated database
+        working-directory: backend/api
+        run: |
+          mix deps.get
+          mix ecto.migrate
+      - name: Run browser scenarios
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: scenarios-report
+          path: .playwright/scenarios
+          include-hidden-files: true

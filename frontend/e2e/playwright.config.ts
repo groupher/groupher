@@ -49,27 +49,27 @@ const appConfig = {
   dash: {
     cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=${dashPort} GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} ${appDevCommand('@groupher/frontend-dash')}`,
     url: `http://dash.groupher.localhost:${dashPort}`,
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/dash'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/dash'),
   },
   landing: {
     cmd: `pnpm exec cross-env PORT=3102 ${appDevCommand('@groupher/frontend-landing')}`,
     url: 'http://localhost:3102',
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/landing'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/landing'),
   },
   auth: {
     cmd: '',
     url: 'http://dash.groupher.localhost:3103',
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/auth'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/auth'),
   },
   'community-ssr': {
     cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} pnpm --filter @groupher/frontend-community run dev:managed`,
     url: 'http://127.0.0.1:3107/health',
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/community-ssr'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/ssr'),
   },
   community: {
     cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql ${appDevCommand('@groupher/frontend-community')}`,
     url: 'http://community.groupher.localhost:3107/home/post',
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/community'),
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/pagination'),
   },
 } as const
 
@@ -176,6 +176,7 @@ const webServer: TWebServer[] = communityStack
 
 export default defineConfig({
   testDir,
+  testIgnore: '**/*.live.spec.ts',
   timeout: authStack ? 60_000 : 30_000,
   outputDir: path.join(repoRoot, '.playwright/test-results'),
   fullyParallel: !authStack,

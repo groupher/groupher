@@ -4,7 +4,7 @@ The development-only Dev Hub commands create synthetic accounts, real Community 
 permissions, and isolated browser profiles. `user open` signs in through Auth and navigates directly
 to Dash; no OAuth page, login button or console request is required.
 
-The examples below use the available Dev Hub commands. The proposed primary CLI for local fixture operations is `pnpm seed`. Its design keeps the existing commands as compatible entrypoints. [Local seed toolkit proposal](../architecture/local-seed-toolkit.md)
+The examples below use Dev Hub commands. Use `pnpm seed` to prepare fixtures for browser scenarios. [Seed command reference](../../backend/api/dev/seed/README.md)
 
 ## Local-only boundary
 
@@ -15,9 +15,10 @@ The examples below use the available Dev Hub commands. The proposed primary CLI 
 - Hub supplies a purpose-separated private key only to Auth and Phoenix. CLI verifies the current
   worktree's loopback Hub before reading private state. Management transport accepts loopback
   requests and the private key; browser login retains Origin and CSRF checks.
-- Every operation checks the environment and actual Repo configuration/database identity. Only the
-  local `groupher_server_dev` database on the local standard PostgreSQL port is admitted. Production,
-  staging, preview, CI and remote database targets are rejected. There is no target or force option.
+- Phoenix checks the Repo configuration and the connected database. A primary Hub uses
+  `groupher_server_dev` and a secondary uses its registered development database. In the full-stack
+  Actions job, `GROUPHER_E2E_SEED=1` enables `pnpm seed` for its marked loopback database.
+  Production, staging, preview, other CI jobs and remote databases are rejected. The CLI has no force or target override. [E2E setup](../e2e/README.md)
 - Accounts are registered through Accounts and identified by tool-owned synthetic provider bindings
   containing run/alias provenance. Arbitrary existing accounts cannot be selected or promoted.
 - Browser cookies are ordinary HttpOnly Auth/Phoenix cookies. Sessions expire after at most eight
@@ -222,7 +223,7 @@ pnpm --filter @groupher/local-dev-hub test:local-users --clean
 | Fixture route 404                    | Confirm the development runtime and restart Phoenix through Hub. Production must stay 404.                                                                                                                            |
 | Local access denied                  | Restart Hub and affected services to receive matching private configuration. Never print the key.                                                                                                                     |
 | Environment/database required        | Repair the real local target. No override is supported.                                                                                                                                                               |
-| User unavailable                    | Check run/alias, registration and whether the run is closed.                                                                                                                                                          |
+| User unavailable                     | Check run/alias, registration and whether the run is closed.                                                                                                                                                          |
 | Community Admin required             | Grant the intended scoped membership explicitly, or use Community mode for an ordinary account.                                                                                                                       |
 | Permission dependency missing        | Supply the complete intended set from Catalog; no automatic elevation.                                                                                                                                                |
 | Login succeeds, Dash fails           | Check the viewer, Dash service identity, GraphQL path and actual resource admission separately.                                                                                                                       |

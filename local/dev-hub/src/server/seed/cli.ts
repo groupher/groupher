@@ -24,7 +24,7 @@ export const SEED_HELP = `Local development seed commands (run from the intended
 For community, admin, article and comment writes, set GROUPHER_USER_TOKEN to the selected user login result.accessToken.
 Append --json for structured output. Cleanup without --apply is read-only.
 Unconfirmed Article retention currently refuses when downstream terminal evidence is unavailable.
-Writes require this checkout's managed Hub, Phoenix and an admitted local development database.
+Local writes use this checkout's managed Hub and development database. The Actions scenario job uses its own loopback Phoenix and disposable database.
 See backend/api/dev/seed/README.md for examples and docs/architecture/local-seed-toolkit.md for recovery semantics.`
 
 /** Attach the checkout and run to machine-readable results without changing legacy output. */

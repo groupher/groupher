@@ -34,7 +34,7 @@ const EmotionSelector: FC<TProps> = ({ onAction = console.log, emotions, error }
         trigger='click'
         noPadding
       >
-        <div className={s.selectEmotion}>
+        <div className={s.selectEmotion} data-testid='emotion-picker'>
           <IconButton icon='emotion' dimWhenIdle size={18} />
         </div>
       </Tooltip>

@@ -144,7 +144,8 @@
     "check:legacy-content-audit-removal": "node scripts/check-legacy-content-audit-removal.mjs",
     "document-converter:install": "cd backend/document-converter && python3.12 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -e '.[test]'",
     "test:document-converter": "cd backend/document-converter && .venv/bin/python -m pytest",
-    "build:prod:content-import": "pnpm --filter @groupher/backend-content-import run build"
+    "build:prod:content-import": "pnpm --filter @groupher/backend-content-import run build",
+    "test:e2e": "playwright test -c frontend/e2e/playwright.scenarios.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -15,6 +15,7 @@ import {
 import { articleDispatchError, LocalFixtureError } from './local-test-error.ts'
 import { beginArticleDispatch, createLocalArticle } from './seed/article.ts'
 import { prepareCase } from './seed/cases/prepare.ts'
+import { ciSeedDatabase } from './seed/ci.ts'
 import { createLocalComment } from './seed/comment.ts'
 import {
   businessDocuments,
@@ -406,7 +407,9 @@ export const runLocalTestCommand = async (
   origin: string,
   sdk = false,
 ): Promise<unknown> => {
-  assertLocalTestTarget(origin)
+  const ciSeed = sdk && process.env.CI === 'true'
+  if (ciSeed) ciSeedDatabase()
+  else assertLocalTestTarget(origin)
   const { command, options } = parseLocalTestCommand(args)
   const status = (await checkHub()) as Array<{
     id: string
@@ -421,7 +424,9 @@ export const runLocalTestCommand = async (
   const app = options.app === 'community' ? 'community' : 'dash'
   const required =
     command === 'home.prepare'
-      ? ['phoenix', 'auth', 'assets-hub']
+      ? ciSeed
+        ? ['phoenix']
+        : ['phoenix', 'auth', 'assets-hub']
       : command === 'article.create'
         ? ['phoenix', 'auth', 'community']
         : command === 'comment.create' || command === 'comment.reply'
@@ -521,7 +526,7 @@ export const runLocalTestCommand = async (
   if (command === 'comment.create' || command === 'comment.reply') {
     const token = process.env.GROUPHER_USER_TOKEN
     if (!token) throw new Error('Set GROUPHER_USER_TOKEN from pnpm seed user login.')
-    const publicRoot = localPublicRoot(status, 'community')
+    const publicRoot = ciSeed ? 'groupher.localhost' : localPublicRoot(status, 'community')
     const input = { ...options, alias: options.as }
     const prepared = await call({ ...input, command: 'comment.prepare' })
     return createLocalComment(
@@ -543,7 +548,7 @@ export const runLocalTestCommand = async (
             app: 'community',
           })
         ).accessToken
-    const publicRoot = localPublicRoot(status, 'community')
+    const publicRoot = ciSeed ? 'groupher.localhost' : localPublicRoot(status, 'community')
     const input = { ...options, alias: options.as }
     const prepared = await call({ ...input, command: 'article.prepare', protocol: 2 })
     if (prepared.existing) {

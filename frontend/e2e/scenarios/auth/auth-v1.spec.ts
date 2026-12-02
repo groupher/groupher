@@ -9,6 +9,7 @@ import {
 } from '@playwright/test'
 
 import { AUTH_ERROR } from '../../../../packages/contracts/src/auth'
+import { openAccountMenu } from '../../fixtures/account-menu'
 
 const AUTH_ORIGIN = 'http://auth.groupher.localhost:3104'
 const DASH_ORIGIN = 'http://dash.groupher.localhost:3103'
@@ -95,26 +96,6 @@ const runProtectedOperation = async (
       return { error: error instanceof Error ? error.message : String(error) }
     }
   }, authClientModule)
-
-/** Opens the hydrated account menu without racing its SSR-only trigger markup. */
-const openAccountMenu = async (page: Page): Promise<void> => {
-  const trigger = page.getByRole('button', { name: 'Open account menu' })
-  const menuAction = page.getByRole('button', { name: /^(Log out|Login & devices)$/ })
-  await expect(trigger).toBeVisible()
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await trigger.click()
-
-    try {
-      await expect(menuAction.first()).toBeVisible({ timeout: 2_000 })
-      return
-    } catch {
-      // SSR can expose the trigger just before hydration attaches its click handler.
-    }
-  }
-
-  throw new Error('Account menu did not become interactive after hydration.')
-}
 
 const openGithubLogin = async (page: Page): Promise<void> => {
   const trigger = page.getByRole('button', { name: /sign in/i }).first()

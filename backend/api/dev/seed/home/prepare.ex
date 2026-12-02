@@ -25,7 +25,10 @@ defmodule GroupherServer.Seed.Home.Prepare do
   end
 
   defp seed_home do
-    case CMS.Seeds.LiteHome.seed(command_id_factory: &Ecto.UUID.generate/0) do
+    case CMS.Seeds.LiteHome.seed(
+           command_id_factory: &Ecto.UUID.generate/0,
+           wallpaper: System.get_env("CI") != "true"
+         ) do
       {:ok, community} ->
         {:ok,
          %{

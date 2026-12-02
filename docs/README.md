@@ -24,6 +24,7 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ## 工程与交付
 
+- [浏览器场景测试](e2e/README.md)包含 Playwright 本地与 CI 启动方式、seed 角色和跨应用场景。
 - [项目规则](rules/README.md)与[验证矩阵](infra/tooling/validation.md)给出命名、边界和各类改动对应的检查。
 - [`architecture/`](./architecture)：跨领域的工程规则和架构决策。
 - [`infra/`](./infra)：本地开发、服务寻址、公共协议、诊断和工程工具。

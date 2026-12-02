@@ -35,6 +35,7 @@ const EmotionUnit: FC<TProps> = ({ item, onAction }) => {
       <button
         type='button'
         className={s.wrapper}
+        data-testid={`emotion-${name}`}
         onClick={() => onAction?.(name as TEmotionType, hasReacted)}
       >
         <EmotionIcon name={name} />

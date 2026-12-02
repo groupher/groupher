@@ -39,6 +39,48 @@ defmodule GroupherServer.LocalTestUsersGuardTest do
     assert {:error, _} = Guard.check_database(["groupher_server_dev", "10.0.0.1"])
   end
 
+  test "CI admits only the explicitly selected run database on loopback" do
+    vars =
+      Map.merge(@variables, %{
+        "CI" => "true",
+        "GITHUB_ACTIONS" => "true",
+        "GROUPHER_E2E_SEED" => "1",
+        "GITHUB_RUN_ID" => "123"
+      })
+
+    config = [hostname: "127.0.0.1", port: 5432, database: "groupher_e2e_123"]
+    assert {:ok, :pass} = Guard.check_environment(:dev, vars, config)
+    assert {:error, _} = Guard.check_environment(:dev, vars, @config)
+    assert {:error, _} = Guard.check_environment(:prod, vars, config)
+
+    for key <- ~w(CI GITHUB_ACTIONS GROUPHER_E2E_SEED GITHUB_RUN_ID LOCAL_TEST_USERS_SECRET) do
+      assert {:error, _} = Guard.check_environment(:dev, Map.delete(vars, key), config)
+    end
+
+    for opts <- [[hostname: "db.example"], [database: "groupher_e2e_124"], [port: 5433]] do
+      assert {:error, _} = Guard.check_environment(:dev, vars, Keyword.merge(config, opts))
+    end
+  end
+
+  test "the actual CI database must carry the scenario marker and match the configured run" do
+    name = "groupher_e2e_123"
+    marker = "groupher-scenarios:" <> name
+
+    assert {:ok, :pass} =
+             Guard.check_database([name, "127.0.0.1", 5432, marker], {:scenario, name})
+
+    for identity <- [
+          [name, "127.0.0.1", 5432, nil],
+          [name, "127.0.0.1", 5432, "another job"],
+          [name, "10.0.0.1", 5432, marker],
+          [name, "127.0.0.1", 5433, marker],
+          ["groupher_e2e_124", "127.0.0.1", 5432, marker]
+        ] do
+      assert {:error, :local_test_database_required} =
+               Guard.check_database(identity, {:scenario, name})
+    end
+  end
+
   test "production compilation excludes all fixture implementation files" do
     original = Mix.env()
 
