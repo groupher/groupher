@@ -233,7 +233,7 @@ defmodule GroupherServer.CMS.Assets.ReplacementPlan do
       end
     end)
     |> case do
-      {:ok, steps} -> {:ok, Enum.reverse(steps)}
+      {:ok, steps} -> {:ok, Map.new(steps, &{&1.step_ref, &1})}
       error -> error
     end
   end
@@ -274,7 +274,7 @@ defmodule GroupherServer.CMS.Assets.ReplacementPlan do
     Enum.reduce_while(item_value(item, :usage_locators) || [], {:ok, :pass}, fn locator,
                                                                                 {:ok, :pass} ->
       step_ref = item_value(locator, :step_ref) || replacement_step_ref(locator)
-      workflow_step = Enum.find(steps, &(step_key(article_id, step_ref) == &1.step_ref))
+      workflow_step = Map.get(steps, step_key(article_id, step_ref))
 
       case Workflow.claim_step(workflow_step, owner) do
         {:completed, _step} ->
@@ -314,7 +314,7 @@ defmodule GroupherServer.CMS.Assets.ReplacementPlan do
     |> Enum.reduce_while({:ok, item, nil, revision}, fn locator,
                                                         {:ok, current_item, _last, revision} ->
       step_ref = item_value(locator, :step_ref) || replacement_step_ref(locator)
-      workflow_step = Enum.find(steps, &(step_key(article_id, step_ref) == &1.step_ref))
+      workflow_step = Map.get(steps, step_key(article_id, step_ref))
 
       case Workflow.claim_step(workflow_step, owner) do
         {:completed, _step} ->

@@ -53,7 +53,7 @@ const nonPaginationWorkflowSources = new Set([
 const allowlistedFindings = [
   {
     function: 'public_article_for',
-    line: 224,
+    line: 292,
     path_kind: 'background',
     reason: 'background reindex binding fan-out; max 500 roots per batch',
     source: 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex',

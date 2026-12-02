@@ -97,7 +97,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Capacity do
         as: :capacity_comment_lifecycle,
         on: lifecycle.comment_id == comment.id
       )
-      |> where([comment, lifecycle], lifecycle.state == :visible)
+      |> where([capacity_comment_lifecycle: lifecycle], lifecycle.state == :visible)
       |> where(
         [comment, ...],
         not exists(
@@ -112,35 +112,27 @@ defmodule GroupherServer.CMS.SearchArtiments.Capacity do
         )
       )
 
-    {p50, p95, p99} = comment_body_percentiles(base)
+    {count, average, maximum, p50, p95, p99} =
+      base
+      |> select([comment, body], {
+        count(comment.id),
+        avg(fragment("octet_length(?)", body.json)),
+        max(fragment("octet_length(?)", body.json)),
+        fragment("percentile_cont(0.50) WITHIN GROUP (ORDER BY octet_length(?))", body.json),
+        fragment("percentile_cont(0.95) WITHIN GROUP (ORDER BY octet_length(?))", body.json),
+        fragment("percentile_cont(0.99) WITHIN GROUP (ORDER BY octet_length(?))", body.json)
+      })
+      |> Repo.one()
 
     %{
-      searchable: Repo.aggregate(base, :count, :id),
+      searchable: count,
       total: Repo.aggregate(Comment, :count, :id),
-      average_body_bytes:
-        base
-        |> select([_comment, body], avg(fragment("octet_length(?)", body.json)))
-        |> Repo.one()
-        |> decimal_to_number(),
-      maximum_body_bytes:
-        base
-        |> select([_comment, body], max(fragment("octet_length(?)", body.json)))
-        |> Repo.one()
-        |> default_zero(),
+      average_body_bytes: decimal_to_number(average),
+      maximum_body_bytes: default_zero(maximum),
       body_bytes_p50: default_zero(p50),
       body_bytes_p95: default_zero(p95),
       body_bytes_p99: default_zero(p99)
     }
-  end
-
-  defp comment_body_percentiles(query) do
-    query
-    |> select([_comment, body], {
-      fragment("percentile_cont(0.50) WITHIN GROUP (ORDER BY octet_length(?))", body.json),
-      fragment("percentile_cont(0.95) WITHIN GROUP (ORDER BY octet_length(?))", body.json),
-      fragment("percentile_cont(0.99) WITHIN GROUP (ORDER BY octet_length(?))", body.json)
-    })
-    |> Repo.one()
   end
 
   defp decimal_to_number(nil), do: 0

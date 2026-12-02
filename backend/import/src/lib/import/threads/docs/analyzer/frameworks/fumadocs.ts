@@ -12,7 +12,11 @@
 import path from 'node:path'
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, linkNode, pageNode, scopeNode, sectionNode, slugify } from '../helpers'
 
 const META_READ_CONCURRENCY = 8
@@ -90,7 +94,7 @@ const loadDirectorySections = async (
  */
 export const analyzeFumadocs = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const sourceConfig = workspace.files
     .map((file) => file.path)

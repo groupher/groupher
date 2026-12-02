@@ -8,6 +8,38 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
   alias CMS.Model.{CommentLifecycle, CommentReviewBlock, CommunityAdmin, GlobalPassport}
   alias CMS.Outbox.Event, as: OutboxEvent
+  alias CMS.SearchArtiments.Capacity
+
+  test "search capacity counts visible Comment bodies and retains the all-Comment total" do
+    {community, article, _attrs, actor} = mock_article(:post)
+    before = Capacity.measure().comments
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               community,
+               :post,
+               article_inner_id(article, community),
+               mock_comment("Visible for capacity"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    visible = Capacity.measure().comments
+    assert visible.searchable == before.searchable + 1
+    assert visible.total == before.total + 1
+    assert visible.maximum_body_bytes > 0
+
+    lifecycle = Repo.get_by!(CommentLifecycle, comment_id: comment.id)
+    now = DateTime.utc_now(:second)
+
+    Repo.update!(
+      Ecto.Changeset.change(lifecycle, state: :deleted, changed_at: now, deleted_at: now)
+    )
+
+    deleted = Capacity.measure().comments
+    assert deleted.total == visible.total
+    assert Map.delete(deleted, :total) == Map.delete(before, :total)
+  end
 
   test "Comment creation persists a current version set without a notification recipient" do
     {community, article, _attrs, author} = mock_article(:post)

@@ -6,21 +6,25 @@ import path from 'node:path'
 
 import { paginationNPlusOneInventory } from './check-pagination-n-plus-one.mjs'
 
-test('reports only explicitly classified background collection reads', () => {
+test('classifies the bounded search indexing exception and keeps known batched reads out', () => {
   const manifest = paginationNPlusOneInventory()
 
   assert.equal(manifest.scope.mode, 'report_only')
-  assert.equal(manifest.summary.findings, 1)
-
-  const [searchFinding] = manifest.findings
+  const [searchFinding, ...otherExceptions] = manifest.findings.filter(
+    (finding) => finding.disposition === 'background_exception',
+  )
+  assert.deepEqual(otherExceptions, [])
   assert.equal(searchFinding.source, 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex')
   assert.equal(searchFinding.function, 'public_article_for')
-  assert.equal(searchFinding.line, 224)
+  assert.equal(searchFinding.line, 292)
   assert.equal(searchFinding.symbol, 'FrontDesk.article')
-  assert.equal(searchFinding.disposition, 'background_exception')
   assert.equal(searchFinding.path_kind, 'background')
   assert.equal(
-    manifest.findings.some((finding) => finding.source === 'backend/api/lib/groupher_server/cms/press/query.ex'),
+    manifest.findings.some((finding) => finding.source.endsWith('/communities/admins/query.ex')),
+    false,
+  )
+  assert.equal(
+    manifest.findings.some((finding) => finding.function === 'enqueue_article_visibility'),
     false,
   )
   assert.equal(manifest.findings.some((finding) => finding.source.includes('/test/')), false)

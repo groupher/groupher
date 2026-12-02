@@ -75,12 +75,7 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
       |> Repo.all()
       |> Enum.reject(&MapSet.member?(active_refs, &1.public_ref))
 
-    Enum.each(snapshots, fn snapshot ->
-      community = Repo.get!(Community, snapshot.community_id)
-      refs = Query.snapshot_images(snapshot.public_ref) |> Enum.map(& &1.asset_public_ref)
-      CMS.Assets.delete_generated_assets(community, refs)
-      Repo.delete!(snapshot)
-    end)
+    delete_expired_snapshots(snapshots)
 
     cutoff = DateTime.add(now, -@orphan_asset_grace_seconds, :second)
 
@@ -97,8 +92,10 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
       |> Repo.all()
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
+    communities = load_communities(Map.keys(orphan_assets))
+
     Enum.each(orphan_assets, fn {community_id, refs} ->
-      CMS.Assets.delete_generated_assets(Repo.get!(Community, community_id), refs)
+      CMS.Assets.delete_generated_assets(fetch_community!(communities, community_id), refs)
     end)
 
     {:ok,
@@ -109,12 +106,50 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
      }}
   end
 
+  defp delete_expired_snapshots([]), do: :ok
+
+  defp delete_expired_snapshots(snapshots) do
+    communities = snapshots |> Enum.map(& &1.community_id) |> load_communities()
+    snapshot_refs = Enum.map(snapshots, & &1.public_ref)
+
+    refs_by_snapshot =
+      from(image in WallpaperSnapshotImage,
+        where: image.wallpaper_snapshot_ref in ^snapshot_refs,
+        order_by: [asc: image.profile],
+        select: {image.wallpaper_snapshot_ref, image.asset_public_ref}
+      )
+      |> Repo.all()
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    Enum.each(snapshots, fn snapshot ->
+      community = fetch_community!(communities, snapshot.community_id)
+      refs = Map.get(refs_by_snapshot, snapshot.public_ref, [])
+      CMS.Assets.delete_generated_assets(community, refs)
+      Repo.delete!(snapshot)
+    end)
+  end
+
+  defp load_communities(ids) do
+    from(community in Community, where: community.id in ^ids)
+    |> Repo.all()
+    |> Map.new(&{&1.id, &1})
+  end
+
+  defp fetch_community!(communities, id) do
+    case Map.fetch(communities, id) do
+      {:ok, community} -> community
+      :error -> raise Ecto.NoResultsError, queryable: from(c in Community, where: c.id == ^id)
+    end
+  end
+
   @doc "Marks all but the five active/recent supported snapshots for deferred deletion."
   @spec retain_latest_snapshots(integer(), map(), DateTime.t()) ::
           {non_neg_integer(), nil}
   def retain_latest_snapshots(community_id, state, now) do
     active_refs =
-      [state.active_light_snapshot_ref, state.active_dark_snapshot_ref] |> Enum.reject(&is_nil/1)
+      [state.active_light_snapshot_ref, state.active_dark_snapshot_ref]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
 
     history_refs =
       from(snapshot in WallpaperSnapshot,
@@ -122,10 +157,12 @@ defmodule GroupherServer.CMS.Wallpaper.Retention do
         order_by: [desc: snapshot.history_used_at, desc: snapshot.inserted_at]
       )
       |> Repo.all()
-      |> Enum.filter(&Query.supported_snapshot?/1)
-      |> Enum.map(& &1.public_ref)
+      |> Stream.reject(&(&1.public_ref in active_refs))
+      |> Stream.filter(&Query.supported_snapshot?/1)
+      |> Stream.map(& &1.public_ref)
+      |> Enum.take(5 - length(active_refs))
 
-    keep_refs = (active_refs ++ history_refs) |> Enum.uniq() |> Enum.take(5)
+    keep_refs = active_refs ++ history_refs
 
     from(snapshot in WallpaperSnapshot,
       where:

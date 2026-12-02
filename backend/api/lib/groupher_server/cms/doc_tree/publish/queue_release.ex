@@ -33,6 +33,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     Article,
     ArticleBinding,
     ArticlePublic,
+    ArticleSnapshot,
     Community,
     DocsPublishApprovalArticle,
     DocsPublishQueue,
@@ -324,7 +325,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   defp initialize_stats(_article, false), do: {:ok, :pass}
 
   defp enqueue_publication(
-         _article,
          community,
          binding,
          snapshot,
@@ -430,21 +430,36 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   end
 
   defp enqueue_release_events(community, published, deleted_ids, release, operation_ref) do
+    article_ids = Enum.map(published, & &1.article_id)
+    snapshot_ids = Enum.map(published, & &1.snapshot_id)
+
+    articles =
+      from(article in Article, where: article.id in ^article_ids)
+      |> Repo.all()
+      |> Map.new(&{&1.id, &1})
+
+    snapshots =
+      from(snapshot in ArticleSnapshot, where: snapshot.id in ^snapshot_ids)
+      |> Repo.all()
+      |> Map.new(&{&1.id, &1})
+
+    bindings =
+      from(binding in ArticleBinding,
+        where:
+          binding.article_id in ^(article_ids ++ deleted_ids) and
+            binding.community_id == ^community.id
+      )
+      |> Repo.all()
+      |> Map.new(&{&1.article_id, &1})
+
     with {:ok, :pass} <-
            Enum.reduce_while(published, {:ok, :pass}, fn item, _result ->
-             article = Repo.get!(Article, item.article_id)
-
-             binding =
-               Repo.get_by!(ArticleBinding,
-                 article_id: item.article_id,
-                 community_id: community.id
-               )
-
-             snapshot = Repo.get!(CMS.Model.ArticleSnapshot, item.snapshot_id)
+             article = Map.fetch!(articles, item.article_id)
+             binding = Map.fetch!(bindings, item.article_id)
+             snapshot = Map.fetch!(snapshots, item.snapshot_id)
 
              with {:ok, _} <-
                     enqueue_publication(
-                      article,
                       community,
                       binding,
                       snapshot,
@@ -467,10 +482,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              end
            end) do
       Enum.reduce_while(deleted_ids, {:ok, :pass}, fn id, _result ->
-        binding = Repo.get_by(ArticleBinding, article_id: id, community_id: community.id)
-
-        case binding do
-          %ArticleBinding{} ->
+        case bindings[id] do
+          %ArticleBinding{} = binding ->
             case CMS.Articles.Effects.release_removed(binding, community, release, operation_ref) do
               {:ok, _} -> {:cont, {:ok, :pass}}
               {:error, reason} -> {:halt, {:error, reason}}

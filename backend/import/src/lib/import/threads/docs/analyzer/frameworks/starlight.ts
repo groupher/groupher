@@ -10,17 +10,13 @@
  */
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, linkNode, pageNode, scopeNode, sectionNode } from '../helpers'
 import { parseStaticConfig } from '../staticConfig'
-
-const bySlug = (
-  slug: string,
-  documents: ReadonlyMap<string, TDocumentTreeMetadata>,
-): TDocumentTreeMetadata | undefined =>
-  Array.from(documents.values()).find(
-    (document) => document.route === `/${slug}` || (!slug && document.route === '/'),
-  )
 
 /** Maps Starlight sidebar configuration and generated directories into SourceTree.
  *
@@ -28,7 +24,7 @@ const bySlug = (
  */
 export const analyzeStarlight = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const configPath = workspace.files
     .map((file) => file.path)
@@ -38,6 +34,11 @@ export const analyzeStarlight = async (
   const starlight = integrations.map(asRecord).find((item) => Array.isArray(item?.sidebar))
   const root = 'src/content/docs'
   const documents = await loadTreeDocuments(workspace, root, suppliedDocuments)
+  const documentsByRoute = new Map<string, TDocumentTreeMetadata>()
+  for (const document of documents.values()) {
+    if (!documentsByRoute.has(document.route)) documentsByRoute.set(document.route, document)
+  }
+
   const children: TSourceNode[] = []
 
   for (const rawItem of Array.isArray(starlight?.sidebar) ? starlight.sidebar : []) {
@@ -49,13 +50,13 @@ export const analyzeStarlight = async (
       continue
     }
     if (typeof item.slug === 'string') {
-      const document = bySlug(item.slug, documents)
+      const document = documentsByRoute.get(`/${item.slug}`)
       if (document) children.push(pageNode(document, label))
       continue
     }
     const generated = asRecord(item.autogenerate)
     if (typeof generated?.directory === 'string') {
-      const generatedDocuments = Array.from(documents.values())
+      const generatedDocuments = [...documents.values()]
         .filter((document) => document.sourcePath.startsWith(`${root}/${generated.directory}/`))
         .sort(
           (a, b) =>
@@ -75,7 +76,7 @@ export const analyzeStarlight = async (
       const nested = item.items.flatMap((rawChild): TSourceNode[] => {
         const child = asRecord(rawChild)
         if (!child || typeof child.slug !== 'string') return []
-        const document = bySlug(child.slug, documents)
+        const document = documentsByRoute.get(`/${child.slug}`)
         return document ? [pageNode(document, String(child.label || document.title))] : []
       })
       children.push(sectionNode(`sidebar:${label.toLowerCase()}`, label, nested))
