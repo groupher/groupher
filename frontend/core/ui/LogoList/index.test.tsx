@@ -43,7 +43,9 @@ describe('<LogoList />', () => {
     })
 
     for (const item of ITEMS) {
-      expect(screen.getByRole('link', { name: item.text })).toHaveAttribute('href', item.href)
+      const link = screen.getByRole('link', { name: item.text })
+      expect(link).toHaveAttribute('href', item.href)
+      expect(link.querySelector('img')).toHaveAttribute('src', item.logoSrc)
     }
     expect(screen.getByText('…')).toBeInTheDocument()
     expect(screen.getByRole('list')).not.toHaveTextContent(',')

@@ -20,6 +20,7 @@ test('a guest and a member open a Post in a new community without a homepage', a
   const { document } = new JSDOM(await response!.text()).window
   const sidebar = document.querySelector('[data-test-id="thread-sidebar"]')
   expect(sidebar).toBeTruthy()
+  expect(sidebar!.querySelector('[data-testid="community-homepage"]')).toBeNull()
   expect(Array.from(document.querySelectorAll('a'), (link) => link.textContent?.trim())).toContain(
     title,
   )

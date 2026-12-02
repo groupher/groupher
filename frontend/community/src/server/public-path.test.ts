@@ -23,6 +23,8 @@ describe('community public path context', () => {
     expect(isPlatformHost('community.groupher.localhost')).toBe(true)
     expect(isPlatformHost('community.groupher-demo.localhost')).toBe(true)
     expect(isPlatformHost('community.groupher-demo.localhost.example.com')).toBe(false)
+    expect(isPlatformHost('community.groupher-demo--branch.localhost')).toBe(false)
+    expect(isPlatformHost('groupher-demo-.localhost')).toBe(false)
     expect(isPlatformHost('home.example.com')).toBe(false)
   })
 

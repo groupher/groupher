@@ -51,7 +51,12 @@ export default function ThreadSidebar() {
               {homepageUrl && (
                 <>
                   <LinkSVG className={s.linkIcon} />
-                  <Link href={homepageUrl} navigation='document' className={s.link}>
+                  <Link
+                    data-testid='community-homepage'
+                    href={homepageUrl}
+                    navigation='document'
+                    className={s.link}
+                  >
                     {homepageUrl}
                   </Link>
                 </>

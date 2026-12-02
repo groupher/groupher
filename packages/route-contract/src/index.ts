@@ -40,7 +40,7 @@ export const isPlatformHost = (hostname: string): boolean => {
   const host = hostname.split(':')[0].toLowerCase()
   return (
     (PLATFORM_HOSTS as readonly string[]).includes(host) ||
-    /^(?:community\.)?groupher-[a-z0-9-]+\.localhost$/.test(host)
+    /^(?:community\.)?groupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost$/.test(host)
   )
 }
 
