@@ -35,6 +35,7 @@ export default function ThreadSidebar() {
   const { desc, homepage } = useCommunity()
 
   const { inView: showCommunityBadge } = useCommunityDigestViewport()
+  const homepageUrl = homepage?.trim()
   const activeTag = useActiveTag()
 
   const s = useSalon()
@@ -47,10 +48,14 @@ export default function ThreadSidebar() {
             <SocialBanner />
             <div className={s.desc}>{desc}</div>
             <div className={s.homeLinks}>
-              <LinkSVG className={s.linkIcon} />
-              <Link href={homepage ?? ''} navigation='document' className={s.link}>
-                {homepage}
-              </Link>
+              {homepageUrl && (
+                <>
+                  <LinkSVG className={s.linkIcon} />
+                  <Link href={homepageUrl} navigation='document' className={s.link}>
+                    {homepageUrl}
+                  </Link>
+                </>
+              )}
               <div className='grow' />
 
               <GetMe />

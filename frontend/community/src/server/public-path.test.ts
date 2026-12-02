@@ -21,6 +21,8 @@ describe('community public path context', () => {
 
   it('keeps the community dev host in platform-path mode', () => {
     expect(isPlatformHost('community.groupher.localhost')).toBe(true)
+    expect(isPlatformHost('community.groupher-demo.localhost')).toBe(true)
+    expect(isPlatformHost('community.groupher-demo.localhost.example.com')).toBe(false)
     expect(isPlatformHost('home.example.com')).toBe(false)
   })
 
