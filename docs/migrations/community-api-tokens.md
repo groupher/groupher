@@ -159,7 +159,7 @@ Lord 检查集中在管理用例，四个管理字段共用。首版沿用现有
 - Worker 测试验证同一 token 生成相同摘要、不同 token 生成不同摘要。binding 拒绝时返回 HTTP 429 和 `Retry-After: 60`，且没有发起源站请求。
 - 发布时回读生产 WAF 的 `http_ratelimit` 规则，按[规则集和规则 ID](../../infra/edge-router/README.md#第三方-graphql-限流)核对启用状态、精确路径 `/api/graphql`、按节点和来源 IP 计数、阈值 120 次 / 10 秒，以及超限后 `block` 10 秒。
 - 回读同一规则的 `action_parameters.response.status_code`。字段缺省时记录“未设置，生效值 429”，显式设置时记录实际配置值（400–499）。将生效值与 SDK 接入说明约定的 429 对照，例如读到 403 即标记验收不通过。[Cloudflare Block 响应码](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/#with-response-code-for-block-action)
-- 核实线上拦截响应时，用客户端响应的 Ray ID 或请求时间关联 Cloudflare Security Events 中该规则的命中记录。记录实际 HTTP 状态、Content-Type 和 `Retry-After`（可缺失），并核对实际状态码与规则生效值一致。2026-12-02 已回读生产规则配置，真实规则命中的客户端响应样本仍待核实。
+- 核实线上拦截响应时，用客户端响应的 Ray ID 或请求时间关联 Cloudflare Security Events 中该规则的命中记录。记录实际 HTTP 状态、Content-Type 和 `Retry-After`（可缺失），并核对实际状态码与规则生效值一致。2026-12-02 回读生产规则时，规则已启用，动作是 `block`，`action_parameters.response.status_code` 未设置，生效值为 429。真实规则命中的客户端响应样本仍待核实。
 - 查询预算内可执行，超预算时在 resolution 前拒绝。生产 Phoenix 拒绝绕开 Edge 的调用。请求 ID 可追踪具体集成，日志不包含密钥。
 
 ## 第五批 · Dash 三方集成与端到端验收
