@@ -1,10 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+
+async function openDashboard(page: Page, reload = false) {
+  // The anchor brings the first demo into view both before and after router scroll restoration.
+  await page.goto('/#dashboard-appearance')
+  if (reload) await page.reload()
+  await expect(page.getByRole('button', { name: 'Change demo theme color' })).toBeVisible()
+}
 
 test('reading and keyboard navigation select the same dashboard section and backdrop', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/')
+  await openDashboard(page)
   const dashboard = page.locator('[data-landing-section="dashboard"]')
   const nav = dashboard.getByRole('navigation')
   const active = nav.locator('[aria-current="location"]')
@@ -31,7 +38,7 @@ test('mobile readers see the chapter heading, demo and checklist in one column',
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
+  await openDashboard(page)
   const chapter = page.locator('#dashboard-appearance')
   await chapter.scrollIntoViewIfNeeded()
   await expect(page.locator('.dashboard-intro-nav')).toBeHidden()
@@ -48,8 +55,7 @@ test('mobile readers see the chapter heading, demo and checklist in one column',
 test('the English feature grid and dashboard demos keep their language after reload', async ({
   page,
 }) => {
-  await page.goto('/')
-  await page.reload()
+  await openDashboard(page, true)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   const grid = page.getByRole('heading', { name: 'Flexible deployment' }).locator('../..')
   await expect(grid.getByRole('heading')).toHaveCount(6)
@@ -64,4 +70,15 @@ test('the English feature grid and dashboard demos keep their language after rel
     await expect(chapter).not.toContainText(/\p{Script=Han}/u)
     await expect(chapter.getByText('--', { exact: true })).toHaveCount(0)
   }
+})
+
+test('resizing across a chapter boundary updates the highlighted chapter', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await openDashboard(page)
+  const next = page.locator('#dashboard-post')
+  const current = page.locator('.dashboard-intro-nav [aria-current="location"]')
+  await next.evaluate((section) => window.scrollBy(0, section.getBoundingClientRect().top - 400))
+  await expect(current).toHaveAttribute('href', '#dashboard-appearance')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(current).toHaveAttribute('href', '#dashboard-post')
 })

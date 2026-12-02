@@ -43,7 +43,8 @@ const Admins: FC<TProps> = ({ onHover, userHover }) => {
           <div className={s.intro}>
             <div className={s.nickname}>{t('landing.dashboard.admins.demo.user.1')}</div>
             <div className={s.desc}>
-              {t('landing.dashboard.admins.demo.permissions', { count: ACTIVE_ITMES.user2.length })}
+              <span className={s.num}>{ACTIVE_ITMES.user2.length}</span>{' '}
+              {t('landing.dashboard.admins.demo.permissions')}
             </div>
           </div>
         </div>
@@ -57,7 +58,8 @@ const Admins: FC<TProps> = ({ onHover, userHover }) => {
           <div className={s.intro}>
             <div className={s.nickname}>{t('landing.dashboard.admins.demo.user.2')}</div>
             <div className={s.desc}>
-              {t('landing.dashboard.admins.demo.permissions', { count: ACTIVE_ITMES.user3.length })}
+              <span className={s.num}>{ACTIVE_ITMES.user3.length}</span>{' '}
+              {t('landing.dashboard.admins.demo.permissions')}
             </div>
           </div>
         </div>

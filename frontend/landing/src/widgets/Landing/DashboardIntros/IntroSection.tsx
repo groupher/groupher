@@ -1,4 +1,4 @@
-import { useInView } from 'motion/react'
+import { inView, useInView } from 'motion/react'
 import { Activity, useEffect, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -17,15 +17,27 @@ type TProps = {
 export default function IntroSection({ id, inset, onVisibilityChange }: TProps) {
   const ref = useRef<HTMLElement>(null)
   const demoRef = useRef<HTMLDivElement>(null)
-  const atReadingLine = useInView(ref, { margin: `${-inset}px 0px` })
   const demoVisible = useInView(demoRef, { margin: '120px 0px' })
   const { title, desc, color, items, demo: Demo } = INTROS[id]
   const { t } = useTrans()
   const s = useSalon(id)
 
   useEffect(() => {
-    onVisibilityChange(id, atReadingLine)
-  }, [atReadingLine, id, onVisibilityChange])
+    if (!ref.current) return
+    const leave = () => onVisibilityChange(id, false)
+    const stop = inView(
+      ref.current,
+      () => {
+        onVisibilityChange(id, true)
+        return leave
+      },
+      { margin: `${-inset}px 0px` },
+    )
+    return () => {
+      stop()
+      leave()
+    }
+  }, [id, inset, onVisibilityChange])
 
   return (
     <section

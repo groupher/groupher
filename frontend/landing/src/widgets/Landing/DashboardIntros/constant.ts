@@ -61,7 +61,6 @@ const INTROS = {
     desc: 'landing.dashboard.seo.desc',
     color: COLOR.CYAN,
     icon: SpiderSVG,
-    iconClass: 'size-8 opacity-40',
 
     items: [
       'landing.dashboard.seo.feature.0',
@@ -131,7 +130,6 @@ const INTROS = {
     desc: 'landing.dashboard.inout.desc',
     color: COLOR.YELLOW,
     icon: IntroInoutSVG,
-    iconClass: 'size-8 opacity-80',
 
     items: [
       'landing.dashboard.inout.feature.0',
@@ -149,7 +147,6 @@ const INTROS = {
     desc: '三方平台导入内容 / 信息通知',
     color: COLOR.YELLOW,
     icon: IntroInoutSVG,
-    iconClass: 'size-8 opacity-80',
 
     items: [
       '主流平台内容一键导入',
@@ -167,7 +164,6 @@ const INTROS = {
     desc: '三方平台导入内容 / 信息通知',
     color: COLOR.YELLOW,
     icon: IntroInoutSVG,
-    iconClass: 'size-8 opacity-80',
 
     items: [
       '主流平台内容一键导入',

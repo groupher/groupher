@@ -50,7 +50,7 @@ export default function useSalon() {
     //
     buttonGroup: 'row-center mt-6 -ml-5 gap-x-4 w-auto',
     startButton: cn(
-      'inline-flex h-8 items-center justify-center rounded-lg px-8 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2',
+      'inline-flex h-8 items-center justify-center rounded-lg px-8 text-sm font-medium hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2',
       primary('bg'),
       fg('button.fg'),
     ),

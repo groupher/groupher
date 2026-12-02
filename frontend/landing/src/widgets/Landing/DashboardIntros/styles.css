@@ -14,7 +14,8 @@
   width: 40rem;
   height: 40rem;
   padding-inline: 5rem;
-  transform: scale(calc(100cqw / 40rem));
+  /* atan2 accepts two lengths even on engines without length-by-length division. */
+  transform: scale(tan(atan2(100cqw, 40rem)));
 }
 
 #dashboard-appearance .dashboard-intro-frame {

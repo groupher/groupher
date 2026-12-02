@@ -244,7 +244,7 @@ export default {
   'landing.dashboard.admins.feature.5': 'Public admin listings',
   'landing.dashboard.admins.feature.6': 'Admin activity statistics',
   'landing.dashboard.admins.demo.root': 'Owner',
-  'landing.dashboard.admins.demo.permissions': '{count} permissions',
+  'landing.dashboard.admins.demo.permissions': 'permissions',
   'landing.dashboard.admins.demo.user.0': 'Sparkles',
   'landing.dashboard.admins.demo.user.1': 'chatters',
   'landing.dashboard.admins.demo.user.2': 'dimples',
