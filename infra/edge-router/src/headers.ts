@@ -2,6 +2,8 @@ import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
 import { GROUPHER_COMMUNITY_SLUG_HEADER } from '@groupher/contracts/headers'
 import type { RequestHeaderPolicy } from '@groupher/route-contract'
 
+export const API_TOKEN_ORIGIN_HEADER = 'x-groupher-api-origin'
+
 const HOP_BY_HOP_HEADERS = [
   'connection',
   'content-length',
@@ -44,6 +46,7 @@ export const buildProxyHeaders = (
   const requestUrl = new URL(request.url)
 
   for (const header of HOP_BY_HOP_HEADERS) headers.delete(header)
+  headers.delete(API_TOKEN_ORIGIN_HEADER)
   headers.delete('forwarded')
   headers.delete('x-forwarded-for')
   headers.delete('x-forwarded-host')

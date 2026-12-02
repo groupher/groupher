@@ -16,6 +16,8 @@ const createEnv = () =>
     AUTH: fetcher('auth'),
     PRESS: fetcher('press'),
     API_SITE: 'https://api.groupher.com',
+    API_TOKEN_RATE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
+    API_TOKEN_ORIGIN_SECRET: 'edge-test-proof',
     PRESS_PUBLIC_DISABLED: 'false',
     CUSTOM_DOMAIN_COMMUNITIES: '{"talk.example.com":"home"}',
     NODE_ENV: 'test',
@@ -172,14 +174,46 @@ describe('edge-router', () => {
     await dispatch(
       new Request('https://groupher.com/api/graphql', {
         method: 'POST',
-        headers: { authorization: 'Bearer test', cookie: 'groupher-auth.token=test' },
+        headers: {
+          authorization: 'Bearer grp_' + 'a'.repeat(43),
+          cookie: 'groupher-auth.token=test',
+        },
         body: '{}',
       }),
     )
     const forwarded = fetchSpy.mock.calls[0][0] as Request
     expect(forwarded.url).toBe('https://api.groupher.com/api/graphql')
-    expect(forwarded.headers.get('authorization')).toBe('Bearer test')
+    expect(forwarded.headers.get('authorization')).toBe('Bearer grp_' + 'a'.repeat(43))
     expect(forwarded.headers.has('cookie')).toBe(false)
+  })
+
+  it('counts the credential digest and stops limited requests before Phoenix', async () => {
+    const env = createEnv()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
+    const limit = vi.mocked(env.API_TOKEN_RATE_LIMITER.limit)
+    limit.mockResolvedValueOnce({ success: false })
+    const token = 'grp_' + 'a'.repeat(43)
+    const request = (authorization: string) =>
+      new Request('https://groupher.com/api/graphql', {
+        method: 'POST',
+        headers: { authorization, 'x-groupher-api-origin': 'spoofed' },
+      })
+
+    const denied = await dispatch(request('bearer   ' + token), env)
+    expect(denied.status).toBe(429)
+    expect(denied.headers.get('retry-after')).toBe('60')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect((await dispatch(request('Basic invalid'), env)).status).toBe(401)
+    expect(limit).toHaveBeenCalledTimes(1)
+    await dispatch(request('Bearer ' + token), env)
+    await dispatch(request('Bearer grp_' + 'b'.repeat(43)), env)
+    const keys = limit.mock.calls.map(([{ key }]) => key)
+    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+    expect((fetchSpy.mock.calls[0][0] as Request).headers.get('x-groupher-api-origin')).toBe(
+      'edge-test-proof',
+    )
   })
 
   it('enforces browser GraphQL CSRF and keeps only the Groupher auth cookie', async () => {
