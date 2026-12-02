@@ -44,7 +44,8 @@ defmodule GroupherServerWeb.Middleware.Passport do
   alias GroupherServer.{CMS, FrontDesk}
   alias GroupherServerWeb.ErrorResponse
 
-  alias CMS.Passport.Actor
+  alias GroupherServer.Auth
+  alias Auth.Actor
   alias CMS.ErrorCat, as: CmsErrorCat
 
   @doc "Authorizes the configured action and adds a field error when access is denied."
@@ -80,7 +81,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp check_catalog_requirement(resolution, action, :global, _opts) do
-    with %Actor{} = actor <- CMS.passport_actor(resolution.context),
+    with %Actor{} = actor <- resolution.context[:actor],
          {:ok, scope} <- CMS.build_global_passport_scope(actor.user),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, action) do
       resolution
@@ -90,7 +91,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp check_catalog_requirement(resolution, action, :community, opts) do
-    with %Actor{} = actor <- CMS.passport_actor(resolution.context),
+    with %Actor{} = actor <- resolution.context[:actor],
          {:ok, slug} <- fetch_community_slug(resolution),
          {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
          {:ok, scope} <- CMS.build_community_passport_scope(actor.user, community),

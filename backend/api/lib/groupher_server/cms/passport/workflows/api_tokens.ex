@@ -6,10 +6,10 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   """
   require Logger
   import Ecto.Query
-  import Ecto.Changeset
 
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{ApiToken, CommunityAdmin}
+  alias GroupherServer.{Accounts, CMS, Repo}
+  alias Accounts.Model.ApiToken
+  alias CMS.Model.CommunityAdmin
   alias CMS.Passport.{Catalog, ErrorCat}
 
   @doc "Executes a browser management operation under the current community Lord membership lock."
@@ -47,14 +47,7 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   defp execute(:options, _, _, _, options), do: {:ok, options}
 
   defp execute(:page, community, _, args, _) do
-    query = from(t in ApiToken, where: t.community_id == ^community.id)
-    input = %{offset: args[:pagi] || %{}}
-
-    Helper.ORM.pagi(query, input,
-      for: ApiToken,
-      order: %Helper.ORM.Pagi.Order{fields: [:id], directions: [:desc], cursor_fields: [:id]},
-      surface: "cms.api_tokens"
-    )
+    Accounts.page_api_tokens(community, args)
   end
 
   defp execute(:create, community, user, args, options) do
@@ -64,25 +57,7 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
          true <-
            map_size(permissions) > 0 and Enum.all?(Map.keys(args.permissions), &(&1 in options)),
          :gt <- DateTime.compare(expires_at, DateTime.utc_now()) do
-      secret = "grp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
-
-      changeset =
-        %ApiToken{}
-        |> change(%{
-          community_id: community.id,
-          user_id: user.id,
-          name: String.trim(args.name),
-          permissions: permissions,
-          token_digest: :crypto.hash(:sha256, secret),
-          prefix: String.slice(secret, 0, 10),
-          expires_at: expires_at
-        })
-        |> validate_required([:name])
-        |> validate_length(:name, max: 100)
-
-      with {:ok, token} <- Repo.insert(changeset, log: false) do
-        {:ok, %{api_token: token, token: secret}}
-      end
+      Accounts.issue_api_token(community, user, args.name, permissions, expires_at)
     else
       {:error, reason} -> {:error, ErrorCat.invalid_passport_shape("Invalid grant: #{reason}")}
       _ -> {:error, ErrorCat.invalid_passport_shape("Invalid API token permissions or expiry")}
@@ -90,27 +65,15 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
   end
 
   defp execute(:revoke, community, _, %{id: id}, _) do
-    token =
-      with {:ok, value} <- token_id(id) do
-        Repo.one(
-          from(t in ApiToken,
-            where: t.community_id == ^community.id and t.id == ^value,
-            lock: "FOR UPDATE"
-          )
-        )
-      else
-        _ -> nil
-      end
-
-    case token do
-      nil ->
+    with {:ok, value} <- token_id(id),
+         {:ok, token} <- Accounts.revoke_api_token(community, value) do
+      {:ok, token}
+    else
+      {:error, reason} when reason in [:invalid_id, :not_found] ->
         {:error, ErrorCat.permission_denied()}
 
-      %ApiToken{revoked_at: nil} = token ->
-        Repo.update(change(token, revoked_at: DateTime.truncate(DateTime.utc_now(), :second)))
-
-      token ->
-        {:ok, token}
+      error ->
+        error
     end
   end
 
@@ -134,17 +97,23 @@ defmodule GroupherServer.CMS.Passport.Workflows.ApiTokens do
           {token.user_id, token.id}
 
         {:error, _} when operation == :create ->
-          {user_id, "none"}
+          {user_id, nil}
 
         {:error, _} ->
           case token_id(args[:id]) do
-            {:ok, id} -> {"unknown", id}
-            {:error, _} -> {"unknown", "none"}
+            {:ok, id} -> {nil, id}
+            {:error, _} -> {nil, nil}
           end
       end
 
+    identifiers =
+      for {key, value} <- [issuer: issuer, token: target],
+          value != nil,
+          into: "",
+          do: " #{key}=#{value}"
+
     Logger.info(
-      "api_token_management operation=#{operation} community=#{community_id} actor=#{user_id} issuer=#{issuer} token=#{target} result=#{elem(result, 0)}"
+      "api_token_management operation=#{operation} community=#{community_id} actor=#{user_id}#{identifiers} result=#{elem(result, 0)}"
     )
   end
 end

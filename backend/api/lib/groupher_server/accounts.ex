@@ -11,6 +11,20 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
+  @doc "Checks the digest and validity of a community credential."
+  defdelegate verify_api_token(raw_token), to: __MODULE__.ApiTokens, as: :verify
+
+  @doc "Lists the credentials of an authorized community."
+  defdelegate page_api_tokens(community, args), to: __MODULE__.ApiTokens, as: :page
+
+  @doc "Persists an authorized grant set and returns the newly issued credential once."
+  defdelegate issue_api_token(community, user, name, permissions, expires_at),
+    to: __MODULE__.ApiTokens,
+    as: :issue
+
+  @doc "Revokes a credential in the specified community under the caller's transaction."
+  defdelegate revoke_api_token(community, id), to: __MODULE__.ApiTokens, as: :revoke
+
   @doc "Returns authoritative user summaries through the Accounts Context boundary."
   @spec front_desk_user_summaries([pos_integer()]) :: {:ok, map()} | {:error, atom()}
   defdelegate front_desk_user_summaries(ids),

@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Model.ApiToken do
+defmodule GroupherServer.Accounts.Model.ApiToken do
   @moduledoc """
   Community-scoped credential issued to one user. Only its digest is persisted.
 
@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Model.ApiToken do
   alias Accounts.Model.User
   alias CMS.Model.Community
 
-  @schema_prefix Helper.Constant.DBPrefix.cms()
+  @schema_prefix Helper.Constant.DBPrefix.account()
   schema "api_tokens" do
     belongs_to(:user, User)
     belongs_to(:community, Community)

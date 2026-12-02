@@ -12,8 +12,11 @@ defmodule GroupherServer.CMS.Passport do
         -> typed Passport facts
   """
 
-  alias __MODULE__.{Actor, Authorization, Store}
+  alias __MODULE__.{Authorization, Catalog, Store}
   alias __MODULE__.Scope.{Article, Community, Global}
+  alias GroupherServer.{Accounts, Auth}
+  alias Accounts.Model.{ApiToken, User}
+  alias Auth.Actor
 
   @doc "Checks a Passport action against the supplied context."
   defdelegate check(user, action, context \\ %{}), to: Authorization
@@ -65,7 +68,7 @@ defmodule GroupherServer.CMS.Passport do
   def allowed?(_, _, _), do: {:error, :invalid_scope}
 
   def allowed?(%Actor{} = actor, %Community{community_id: id} = scope, action, thread) do
-    if Actor.permits?(actor, {:community, id}, action, thread) do
+    if token_permits?(actor, {:community, id}, action, thread) do
       allowed?(actor.user, scope, action, thread)
     else
       {:ok, false}
@@ -90,7 +93,7 @@ defmodule GroupherServer.CMS.Passport do
 
   @doc "Builds a row-level permission predicate after applying the credential's grant ceiling."
   def action_predicate(%Actor{} = actor, scope, action) do
-    if Actor.permits?(actor, scope, action, nil) do
+    if token_permits?(actor, scope, action, nil) do
       Store.action_predicate(actor.user.id, scope, action)
     else
       {:error, :invalid_scope}
@@ -366,4 +369,25 @@ defmodule GroupherServer.CMS.Passport do
       _ -> false
     end
   end
+
+  defp token_permits?(%Actor{api_token: nil}, _scope, _action, _thread), do: true
+
+  defp token_permits?(
+         %Actor{
+           user: %User{id: id},
+           api_token: %ApiToken{user_id: id, community_id: cid, permissions: permissions}
+         },
+         {:community, cid},
+         action,
+         thread
+       ) do
+    with {:ok, %{scope: :community, grantable: true}} <- Catalog.get(action),
+         {:ok, required} <- Catalog.requirements(action, thread) do
+      Enum.all?([action | required], &(Map.get(permissions, &1) == true))
+    else
+      _ -> false
+    end
+  end
+
+  defp token_permits?(_, _, _, _), do: false
 end

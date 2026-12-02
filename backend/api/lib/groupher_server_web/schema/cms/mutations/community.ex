@@ -12,7 +12,10 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
         -> resolver or domain context
         -> GraphQL response
   """
+
   use Helper.GqlSchemaSuite
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_mutation_community do
     @desc "Create an Application-scoped Community Logo upload intent"
@@ -59,7 +62,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:expected_version, non_null(:integer))
       arg(:command_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.review")
+      middleware(M.Passport, action: Action.community_application_review())
       resolve(&R.CMS.CommunityApplications.start_community_application_review/3)
     end
 
@@ -70,7 +73,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:command_id, non_null(:id))
       arg(:note, :string)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.approve")
+      middleware(M.Passport, action: Action.community_application_approve())
       resolve(&R.CMS.CommunityApplications.approve_community_application/3)
     end
 
@@ -82,7 +85,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:reason_code, non_null(:string))
       arg(:note, :string)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.reject")
+      middleware(M.Passport, action: Action.community_application_reject())
       resolve(&R.CMS.CommunityApplications.reject_community_application/3)
     end
 
@@ -92,7 +95,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:expected_version, non_null(:integer))
       arg(:command_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.retry_creation")
+      middleware(M.Passport, action: Action.community_application_retry_creation())
       resolve(&R.CMS.CommunityApplications.retry_community_creation/3)
     end
 
@@ -102,7 +105,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:expected_version, non_null(:integer))
       arg(:command_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.retry_setup")
+      middleware(M.Passport, action: Action.community_application_retry_setup())
       resolve(&R.CMS.CommunityApplications.retry_community_setup/3)
     end
 
@@ -116,7 +119,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:locale, :string)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.create")
+      middleware(M.Passport, action: Action.community_create())
 
       resolve(&R.CMS.Communities.create_community/3)
       middleware(M.Analysis.MakeContribution, for: [:user])
@@ -133,7 +136,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:locale, :string)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
       middleware(M.PutCurrentUser)
 
@@ -146,7 +149,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.request_destroy")
+      middleware(M.Passport, action: Action.community_request_destroy())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.request_destroy_community/3)
@@ -159,7 +162,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Assets.register_community_asset/3)
@@ -171,7 +174,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:file, non_null(:community_asset_upload_file_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Assets.create_community_asset_upload_intent/3)
@@ -196,7 +199,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Assets.delete_community_asset/3)
@@ -210,7 +213,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:slug, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "category.create")
+      middleware(M.Passport, action: Action.category_create())
 
       resolve(&R.CMS.Communities.create_category/3)
     end
@@ -222,7 +225,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "category.delete")
+      middleware(M.Passport, action: Action.category_delete())
 
       resolve(&R.CMS.Communities.delete_category/3)
     end
@@ -235,7 +238,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:title, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "category.update")
+      middleware(M.Passport, action: Action.category_update())
 
       resolve(&R.CMS.Communities.update_category/3)
     end
@@ -254,7 +257,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:marker, :marker_input)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.create")
+      middleware(M.Passport, action: Action.community_tag_create())
 
       resolve(&R.CMS.Communities.create_community_tag/3)
     end
@@ -275,7 +278,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:marker, :marker_input)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.update")
+      middleware(M.Passport, action: Action.community_tag_update())
 
       resolve(&R.CMS.Communities.update_community_tag/3)
     end
@@ -288,7 +291,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:thread, :thread, default_value: :post)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.create")
+      middleware(M.Passport, action: Action.community_tag_create())
 
       resolve(&R.CMS.Communities.create_community_tag_group/3)
     end
@@ -302,7 +305,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:thread, :thread, default_value: :post)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.update")
+      middleware(M.Passport, action: Action.community_tag_update())
 
       resolve(&R.CMS.Communities.update_community_tag_group/3)
     end
@@ -315,7 +318,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:thread, :thread, default_value: :post)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.delete")
+      middleware(M.Passport, action: Action.community_tag_delete())
 
       resolve(&R.CMS.Communities.delete_community_tag_group/3)
     end
@@ -328,7 +331,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
       arg(:thread, :thread, default_value: :post)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.delete")
+      middleware(M.Passport, action: Action.community_tag_delete())
 
       resolve(&R.CMS.Communities.delete_community_tag/3)
     end

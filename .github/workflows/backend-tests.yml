@@ -88,6 +88,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check generated Passport action contract
+        run: node ../../packages/contracts/scripts/generate-gate-contract.mjs --check
+
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
         with:

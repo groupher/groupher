@@ -117,7 +117,7 @@ defmodule GroupherServerWeb.Middleware.PassportTest do
   defp call_middleware(action, actor, arguments, opts \\ []) do
     resolution = %Absinthe.Resolution{
       arguments: arguments,
-      context: %{cur_user: actor},
+      context: GroupherServerWeb.Schema.context(%{cur_user: actor}),
       errors: [],
       value: nil
     }

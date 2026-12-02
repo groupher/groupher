@@ -57,7 +57,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     assert context.service_actor.subject == "service:view"
     assert context.delegated_actor.user_actor.id == user.id
-    assert %CMS.Passport.Actor{user: %{id: id}, api_token: nil} = context.actor
+    assert %GroupherServer.Auth.Actor{user: %{id: id}, api_token: nil} = context.actor
     assert id == user.id
 
     assert %Classification{
@@ -332,7 +332,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     |> put_req_header("x-groupher-user-authorization", "Bearer #{delegated_token}")
   end
 
-  defp request_context(conn), do: conn.private.absinthe.context
+  defp request_context(conn), do: GroupherServerWeb.Schema.context(conn.private.absinthe.context)
 
   defp service_token(key, overrides \\ %{}) do
     now = DateTime.utc_now() |> DateTime.to_unix()

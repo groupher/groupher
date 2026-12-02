@@ -9,9 +9,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Post do
         -> resolver or domain context
         -> GraphQL response
   """
+
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Mutations
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_post_mutations do
     @desc "set cat for a post"
@@ -21,7 +24,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Post do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "post.set_category", thread: :post)
+      middleware(M.Passport, action: Action.post_set_category(), thread: :post)
       middleware(M.FrontDesk, {:article, thread: :post})
 
       resolve(&R.CMS.Articles.set_post_cat/3)

@@ -13,10 +13,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
         -> resolver or domain context
         -> GraphQL response
   """
+
   use Helper.GqlSchemaSuite
   import GroupherServerWeb.Schema.Helper.Queries
 
   alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_queries do
     @desc "Admin candidates excluding current members and pending requests"
@@ -300,7 +302,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:pagi, :pagi_input)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "audit.read", pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity/3)
     end
@@ -311,7 +313,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:selection, non_null(:community_activity_selection_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "audit.read", pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity_stats/3)
     end
@@ -321,7 +323,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "audit.read")
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity_config/3)
     end
@@ -332,7 +334,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:event_ref, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "audit.read")
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity_event/3)
     end
@@ -354,7 +356,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :review_community_application, :community_application do
       arg(:ref, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.review")
+      middleware(M.Passport, action: Action.community_application_review())
       resolve(&R.CMS.CommunityApplications.review_community_application/3)
     end
 
@@ -363,7 +365,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, non_null(:community_applications_filter))
       arg(:pagi, :pagi_input)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.application.review")
+      middleware(M.Passport, action: Action.community_application_review())
       resolve(&R.CMS.CommunityApplications.paged_community_applications/3)
     end
 
@@ -403,7 +405,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:days, :integer, default_value: 7)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_web_summary/3)
     end
@@ -426,12 +428,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Built-in community Analysis Trends summary and chart"
     field :analysis_trends_overview, :analysis_trends_overview do
-      meta(:api, action: "analysis.web.read")
+      meta(:api, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trends_overview/3)
     end
@@ -441,7 +443,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_active_visitors/3)
     end
@@ -453,7 +455,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:dimension, non_null(:analysis_trend_pages_dimension))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trend_pages/3)
     end
@@ -465,7 +467,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:dimension, non_null(:analysis_trend_sources_dimension))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trend_sources/3)
     end
@@ -477,7 +479,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:dimension, non_null(:analysis_trend_environment_dimension))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trend_environment/3)
     end
@@ -489,7 +491,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:dimension, non_null(:analysis_trend_location_dimension))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trend_location/3)
     end
@@ -500,7 +502,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:days, :integer, default_value: 7)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "analysis.web.read")
+      middleware(M.Passport, action: Action.analysis_web_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Analysis.analysis_trend_traffic/3)
     end
@@ -608,7 +610,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:pagi, :pagi_input)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Assets.paged_community_assets/3)
     end
@@ -619,7 +621,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :community_asset_filter)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Assets.community_asset_stats/3)
     end
@@ -629,7 +631,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Assets.community_asset_usage/3)
     end
@@ -641,7 +643,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:pagi, :pagi_input)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "asset.upload")
+      middleware(M.Passport, action: Action.asset_upload())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Assets.community_asset_refs/3)
     end
@@ -884,8 +886,6 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One internal User Ticket page"
     field :ticket_page_internal, non_null(:ticket_page) do
-      meta(:api, action: "ticket.read_internal")
-
       complexity(fn args, child ->
         1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
       end)
@@ -894,6 +894,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :ticket_filter)
       arg(:pagi, :pagi_input)
       middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.ticket_read_internal())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.page_internal/3)
     end

@@ -10,6 +10,12 @@ defmodule GroupherServer.Auth do
       caller -> GroupherServer.Auth -> result
   """
 
+  @doc "Projects verified browser, delegated and token request identities into an authorization actor."
+  defdelegate actor_from_context(context), to: __MODULE__.Actor, as: :from_context
+
+  @doc "Verifies a presented Bearer token and loads its bound user."
+  defdelegate verify_api_token(raw_token), to: GroupherServer.Accounts
+
   @doc "Delegates Auth.Contract.oauth_identity_already_linked/0 through the Auth Context boundary."
   defdelegate contract_oauth_identity_already_linked(),
     to: GroupherServer.Auth.Contract,

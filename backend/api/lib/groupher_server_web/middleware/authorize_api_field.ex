@@ -1,4 +1,4 @@
-defmodule GroupherServerWeb.Middleware.ApiField do
+defmodule GroupherServerWeb.Middleware.AuthorizeApiField do
   @moduledoc """
   Restricts token requests to root fields explicitly exposed by the schema.
 
@@ -7,8 +7,8 @@ defmodule GroupherServerWeb.Middleware.ApiField do
   @behaviour Absinthe.Middleware
 
   require Logger
-  alias GroupherServer.CMS
-  alias CMS.Passport.Actor
+  alias GroupherServer.Auth
+  alias Auth.Actor
 
   def call(%{context: %{api_request: true, actor: %Actor{api_token: token}}} = resolution, :audit) do
     Logger.info(
@@ -20,9 +20,11 @@ defmodule GroupherServerWeb.Middleware.ApiField do
 
   def call(resolution, :audit), do: resolution
 
-  def call(%{context: %{api_request: true, actor: %Actor{api_token: token}}} = resolution,
-        action: action
-      ) do
+  def call(
+        %{context: %{api_request: true, actor: %Actor{api_token: token}}} = resolution,
+        action
+      )
+      when is_binary(action) do
     if token && Map.get(token.permissions, action) == true do
       resolution
     else

@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
   import Ecto.Query
 
   alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
   alias CMS.Gate.Context.Scope.Ticket, as: TicketContext
   alias CMS.Gate.ErrorCat
 
@@ -73,7 +74,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
            CMS.Passport.action_predicate(
              actor,
              {:community, context.community_id},
-             CMS.GateAction.ticket_read_internal()
+             Action.ticket_read_internal()
            ) do
       community_identity =
         dynamic(

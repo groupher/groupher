@@ -50,7 +50,6 @@ defmodule GroupherServerWeb.Context do
       conn
       |> build_context()
       |> Map.put(:anonymous_session, anonymous_session)
-      |> then(&Map.put(&1, :actor, GroupherServer.CMS.passport_actor(&1)))
       |> put_request_actor(conn)
 
     case {context, get_req_header(conn, @expected_account_header)} do

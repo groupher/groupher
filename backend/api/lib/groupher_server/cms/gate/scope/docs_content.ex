@@ -7,8 +7,10 @@ defmodule GroupherServer.CMS.Gate.Scope.DocsContent do
   History can resolve an immutable Article after workspace purge. Preview requires
   an active workspace lifecycle. Neither mode makes private content public.
   """
+
   import Ecto.Query
   alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
   alias CMS.Gate.Context.Access.Community, as: Context
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, ArticleReviewBlock, Author}
 
@@ -24,11 +26,11 @@ defmodule GroupherServer.CMS.Gate.Scope.DocsContent do
       )
       when mode in [:preview, :comparison, :history] do
     platform =
-      CMS.Passport.allowed?(actor, global_scope, CMS.GateAction.review_platform_read()) ==
+      CMS.Passport.allowed?(actor, global_scope, Action.review_platform_read()) ==
         {:ok, true}
 
     local =
-      CMS.Passport.allowed?(actor, community_scope, CMS.GateAction.review_read()) == {:ok, true}
+      CMS.Passport.allowed?(actor, community_scope, Action.review_read()) == {:ok, true}
 
     blocked =
       from(b in ArticleReviewBlock,

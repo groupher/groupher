@@ -98,12 +98,15 @@ defmodule GroupherServerWeb.Schema do
   def middleware(middleware, field, object) do
     guard =
       if object.identifier in [:query, :mutation] do
-        [{M.ApiField, Absinthe.Type.meta(field, :api)}]
+        [
+          {M.AuthorizeApiField,
+           GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)}
+        ]
       else
         []
       end
 
-    audit = if guard == [], do: [], else: [{M.ApiField, :audit}]
+    audit = if guard == [], do: [], else: [{M.AuthorizeApiField, :audit}]
 
     guard ++
       track_seed_mutation(middleware, field.identifier, object.identifier) ++
@@ -145,8 +148,11 @@ defmodule GroupherServerWeb.Schema do
     |> Dataloader.add_source(CMS, CMS.dataloader_source())
   end
 
-  @doc "Returns the request context with a fresh Dataloader under `:loader`."
+  @doc "Builds the authorization actor and Dataloader for this GraphQL operation."
   def context(ctx) do
-    ctx |> Map.put(:loader, dataloader())
+    ctx
+    |> Map.put(:actor, GroupherServer.Auth.actor_from_context(ctx))
+    |> Map.delete(:api_token)
+    |> Map.put(:loader, dataloader())
   end
 end

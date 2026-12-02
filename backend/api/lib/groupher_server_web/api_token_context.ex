@@ -6,8 +6,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
   """
   import Plug.Conn
 
-  alias GroupherServer.CMS
-  alias CMS.Passport.Actor
+  alias GroupherServer.Auth
 
   def init(opts), do: opts
 
@@ -15,13 +14,9 @@ defmodule GroupherServerWeb.ApiTokenContext do
     conn = fetch_query_params(conn)
 
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
-         {:ok, secret} <- bearer_secret(get_req_header(conn, "authorization")),
-         {:ok, token} <- CMS.authenticate_api_token(secret),
-         {:ok, :pass} <-
-           CMS.consume_api_token_quota(
-             token,
-             Application.get_env(:groupher_server, :api_token_requests_per_minute, 60)
-           ),
+         {:ok, :pass} <- verify_origin(conn),
+         {:ok, raw_token} <- bearer_token(get_req_header(conn, "authorization")),
+         {:ok, token} <- Auth.verify_api_token(raw_token),
          {:ok, :pass} <- single_operation(conn.params) do
       Logger.metadata(
         api_token_id: token.id,
@@ -31,7 +26,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
       context = %{
         cur_user: token.user,
-        actor: %Actor{user: token.user, api_token: token},
+        api_token: token,
         api_request: true
       }
 
@@ -40,23 +35,32 @@ defmodule GroupherServerWeb.ApiTokenContext do
       false ->
         reject(conn, 503, "API unavailable")
 
+      {:error, :origin} ->
+        reject(conn, 403, "Edge origin verification failed")
+
       {:error, :batch} ->
         reject(conn, 400, "Send a single GraphQL operation per API request")
-
-      {:error, :limit} ->
-        conn
-        |> put_resp_header(
-          "retry-after",
-          Integer.to_string(60 - rem(System.system_time(:second), 60))
-        )
-        |> reject(429, "Rate limit exceeded")
 
       _ ->
         reject(conn, 401, "Invalid API token")
     end
   end
 
-  defp bearer_secret([value]) do
+  defp verify_origin(conn) do
+    case {Application.fetch_env!(:groupher_server, :api_token_origin_secret),
+          get_req_header(conn, "x-groupher-api-origin")} do
+      {:local, _} ->
+        {:ok, :pass}
+
+      {secret, [proof]} when is_binary(secret) and byte_size(secret) > 0 ->
+        if Plug.Crypto.secure_compare(secret, proof), do: {:ok, :pass}, else: {:error, :origin}
+
+      _ ->
+        {:error, :origin}
+    end
+  end
+
+  defp bearer_token([value]) do
     case :binary.split(value, " ") do
       [scheme, credential] ->
         if String.downcase(scheme, :ascii) == "bearer" do
@@ -70,7 +74,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
     end
   end
 
-  defp bearer_secret(_headers), do: {:error, :credential}
+  defp bearer_token(_headers), do: {:error, :credential}
 
   defp single_operation(%{"_json" => _}), do: {:error, :batch}
   defp single_operation(%{"operations" => _}), do: {:error, :batch}
