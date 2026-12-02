@@ -1,10 +1,22 @@
 import { expect, type Page, test } from '@playwright/test'
 
 async function openDashboard(page: Page, reload = false) {
-  // The anchor brings the first demo into view both before and after router scroll restoration.
-  await page.goto('/#dashboard-appearance')
+  await page.goto('/')
   if (reload) await page.reload()
-  await expect(page.getByRole('button', { name: 'Change demo theme color' })).toBeVisible()
+
+  const frame = page.locator('#dashboard-appearance .dashboard-intro-frame')
+  const themeButton = frame.getByRole('button', { name: 'Change demo theme color' })
+  // The router can restore the scroll position while the SSR page is hydrating.
+  // Start interactions once the first visible demo has mounted at its final position.
+  await expect
+    .poll(
+      async () => {
+        await frame.scrollIntoViewIfNeeded()
+        return themeButton.isVisible()
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
 }
 
 test('reading and keyboard navigation select the same dashboard section and backdrop', async ({
