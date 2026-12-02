@@ -255,6 +255,9 @@ export const DSB_ROUTES = {
   thirdPartWebhooks: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.WEBHOOKS}`),
   thirdPartBots: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.BOTS}`),
   thirdPartEmail: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.EMAIL}`),
+  thirdPartApiTokens: createSection(
+    `${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.API_TOKENS}`,
+  ),
   thirdPartContentSync: createSection(
     `${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.CONTENT_SYNC}`,
   ),

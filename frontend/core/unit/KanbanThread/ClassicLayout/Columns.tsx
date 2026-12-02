@@ -52,7 +52,7 @@ function BodyColumn({ column, className = '' }: { column: TColumn; className?: s
   return (
     <div className={`${s.columnBase} ${className}`.trim()}>
       <div className={column.bodyClassName}>
-        {!hasEntries && <EmptyItem />}
+        {!hasEntries && !column.posts.error && !column.posts.pending && <EmptyItem />}
         {hasEntries &&
           column.posts.entries.map((item) => (
             <KanbanItem key={item.content.id} viewModel={item} internal={column.internal} />

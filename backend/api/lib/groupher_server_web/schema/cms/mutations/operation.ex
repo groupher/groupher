@@ -12,9 +12,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
         -> resolver or domain context
         -> GraphQL response
   """
+
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Mutations
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_operation_mutations do
     @desc "Create a stable Article and its default mutable WorkingCopy"
@@ -182,7 +185,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:category_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "category.set")
+      middleware(M.Passport, action: Action.category_set())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.set_category/3)
@@ -195,7 +198,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:category_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "category.unset")
+      middleware(M.Passport, action: Action.category_unset())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.unset_category/3)
@@ -230,7 +233,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:community_tag_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.set")
+      middleware(M.Passport, action: Action.community_tag_set())
       middleware(M.FrontDesk, :article)
 
       resolve(&R.CMS.Communities.set_community_tag/3)
@@ -243,7 +246,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:community_tag_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.unset")
+      middleware(M.Passport, action: Action.community_tag_unset())
       middleware(M.FrontDesk, :article)
 
       resolve(&R.CMS.Communities.unset_community_tag/3)
@@ -258,7 +261,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:tags, list_of(:reindex_tag_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.reindex")
+      middleware(M.Passport, action: Action.community_tag_reindex())
 
       resolve(&R.CMS.Communities.reindex_community_tags/3)
     end
@@ -271,7 +274,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:tags, list_of(:reindex_community_tag_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.reindex")
+      middleware(M.Passport, action: Action.community_tag_reindex())
 
       resolve(&R.CMS.Communities.reindex_community_tags_across_groups/3)
     end
@@ -284,7 +287,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:groups, list_of(:reindex_community_tag_group_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community_tag.reindex")
+      middleware(M.Passport, action: Action.community_tag_reindex())
 
       resolve(&R.CMS.Communities.reindex_community_tag_groups/3)
     end
@@ -297,7 +300,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:community_tags, list_of(:id), default_value: [])
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "article.mirror")
+      middleware(M.Passport, action: Action.article_mirror())
       middleware(M.FrontDesk, :target_community)
       middleware(M.FrontDesk, :article)
 
@@ -311,7 +314,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:target_community, non_null(:string))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "article.unmirror")
+      middleware(M.Passport, action: Action.article_unmirror())
       middleware(M.FrontDesk, :target_community)
       middleware(M.FrontDesk, :article)
 
@@ -326,7 +329,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       arg(:community_tags, list_of(:id), default_value: [])
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "article.move")
+      middleware(M.Passport, action: Action.article_move())
       middleware(M.FrontDesk, :target_community)
       middleware(M.FrontDesk, :article)
 

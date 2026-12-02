@@ -10,7 +10,7 @@ import {
   type PublicRoute,
 } from '@groupher/route-contract'
 
-import { buildProxyHeaders } from './headers'
+import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
 
 let startedAt: number | undefined
 
@@ -68,9 +68,40 @@ const targetUrl = (base: string, pathname: string, search: string): URL => {
   return url
 }
 
+const checkApiTokenLimit = async (headers: Headers, env: Env): Promise<Response | null> => {
+  const token = /^Bearer +(grp_[A-Za-z0-9_-]{43})$/i.exec(headers.get('authorization') ?? '')?.[1]
+  if (!token || !token.startsWith('grp_')) {
+    return Response.json({ errors: [{ message: 'Invalid API token' }] }, { status: 401 })
+  }
+
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+    '',
+  )
+  const { success } = await env.API_TOKEN_RATE_LIMITER.limit({ key })
+  if (!success) {
+    return Response.json(
+      { errors: [{ message: 'Rate limit exceeded' }] },
+      {
+        status: 429,
+        headers: { 'cache-control': 'no-store', 'retry-after': '60' },
+      },
+    )
+  }
+  if (env.NODE_ENV === 'production' && !env.API_TOKEN_ORIGIN_SECRET) {
+    return Response.json({ errors: [{ message: 'API unavailable' }] }, { status: 503 })
+  }
+  if (env.API_TOKEN_ORIGIN_SECRET) headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
+  return null
+}
+
 const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Promise<Response> => {
   const incomingUrl = new URL(request.url)
   const headers = buildProxyHeaders(request, target.requestHeaderPolicy, target.communitySlug)
+  if (target.requestHeaderPolicy === 'graphql-token') {
+    const rejection = await checkApiTokenLimit(headers, env)
+    if (rejection) return rejection
+  }
   const init: RequestInit = {
     method: request.method,
     headers,

@@ -94,7 +94,7 @@ Cloudflare Worker 下游使用 Service Binding，不通过公开的 `*.groupher.
    规则，以及根级单段文件规则 `^/[^/]+\.(ico|json|png|txt|webp|xml)$`，例如
    `/robots.txt`、`/llms.txt`、`/sitemap.xml` 和 favicon；该规则必须先于 community slug。
 4. `/api/auth`、`/api/auth/*` 交给 `auth`。
-5. `/api/graphql` 转发到 Phoenix `/graphiql`，并保持浏览器 cookie 清理策略。
+5. `/graphql` 转发到 Phoenix 同名浏览器入口，沿用 cookie 清理策略。`/api/graphql` 先经 Edge 的 `API_TOKEN_RATE_LIMITER`，放行后携带 Bearer 和 Edge 来源凭据转发到 Phoenix，清除 cookie。上线前在 Worker 和 Phoenix 配置相同的 `API_TOKEN_ORIGIN_SECRET`。[限流与源站验收](../../infra/edge-router/README.md#第三方-graphql-限流)
 6. `/api/utils/slugify` 交给 Community。它是用户创建内容时使用的公共 Community 工具端点，
    不需要 community slug；Dashboard 独立域名可以拥有自己的同名实现。
 7. 下列 Press 公共输出交给 Press：
@@ -123,11 +123,11 @@ Cloudflare Worker 下游使用 Service Binding，不通过公开的 `*.groupher.
 
 ### 社区自定义域名
 
-已映射的社区自定义域名不执行上述 Landing、Auth、GraphQL、旧 Dashboard API/assets 或已删除
+已映射的社区自定义域名不执行上述 Landing、Auth、第三方 API、旧 Dashboard API/assets 或已删除
 产品路径规则。Router 先把 hostname 解析为符合相同 slug 语法的 community slug，然后：
 
 1. Feed、Markdown、`llms.txt`、sitemap 等 Press 公共输出路径注入映射 slug 后交给 Press。
-2. 其他所有路径交给 Community，并携带映射 slug；例如自定义域名上的 `/api/graphql`
+2. 浏览器 `/graphql` 进入 Phoenix 浏览器 pipeline。其余页面交给 Community，并携带映射 slug；例如自定义域名上的 `/api/graphql`
    不进入平台 GraphQL facade。
 3. 未映射 hostname 返回 `404`。
 
@@ -138,6 +138,7 @@ talk.example.com/post/123       -> Community(home), internal path /home/post/123
 talk.example.com/feed.xml       -> Press, internal path /home/feed.xml
 talk.example.com/post/a.md      -> Press, internal path /home/post/a.md
 talk.example.com/doc/xyz/123.md -> Press, internal path /home/doc/xyz/123.md
+talk.example.com/graphql        -> Phoenix /graphql
 talk.example.com/api/graphql    -> Community(home), not Phoenix
 talk.example.com/api/utils/slugify -> Community, internal path /api/utils/slugify
 ```

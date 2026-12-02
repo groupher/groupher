@@ -8,6 +8,11 @@ import { maskElixir } from './check-cms-context-module-boundary.mjs'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const backendRoot = path.join(repoRoot, 'backend', 'api', 'lib', 'groupher_server')
 const registryPath = path.join(repoRoot, 'backend', 'api', '.context-registry-v2.json')
+const grantConstants = new Set(
+  JSON.parse(readFileSync(path.join(repoRoot, 'packages/contracts/gate.contract.json'), 'utf8'))
+    .permissions.map(({ action }) => action.replaceAll('.', '_')),
+)
+const isGrantConstant = (module, name) => module === 'CMS.GateAction' && grantConstants.has(name)
 const modes = new Set(['strict', 'report_only'])
 const contextPattern = /^[a-z][a-z0-9_]*$/
 const fixedRootFiles = new Set([
@@ -613,6 +618,7 @@ export const backendContextV2SemanticFindings = ({
       for (const match of line.matchAll(internalCall)) {
         const targetName = moduleToName.get(match[1])
         if (!targetName || targetName === callerName) continue
+        if (isGrantConstant(`${match[1]}.${match[2]}`, match[3])) continue
         finding(findings, {
           category: 'context_boundary',
           file,
@@ -629,6 +635,7 @@ export const backendContextV2SemanticFindings = ({
         )
         const aliasMatch = line.match(aliasCall)
         if (!aliasMatch || aliasMatch[1] === 't' || aliasMatch[1] === 'error_pattern') continue
+        if (isGrantConstant(target.targetModule, aliasMatch[1])) continue
         if (target.internal && target.targetName !== callerName) {
           finding(findings, {
             category: 'context_boundary',

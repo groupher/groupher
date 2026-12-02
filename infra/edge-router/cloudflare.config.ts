@@ -35,6 +35,11 @@ export default defineConfig(({ mode }) => {
             }),
           ],
       env: {
+        API_TOKEN_RATE_LIMITER: bindings.rateLimit({
+          namespace: '9001004',
+          simple: { limit: 60, period: 60 },
+        }),
+        API_TOKEN_ORIGIN_SECRET: local ? bindings.text('') : bindings.secret(),
         API_SITE: bindings.text(
           process.env.API_SITE || (local ? 'http://127.0.0.1:4001' : 'https://api.groupher.com'),
         ),

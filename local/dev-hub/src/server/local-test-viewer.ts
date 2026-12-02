@@ -1,6 +1,6 @@
 /** Verifies the browser's real same-origin viewer without exposing credentials or error bodies. */
 export const verifyLocalTestViewer = async (expectedLogin: string): Promise<void> => {
-  const response = await fetch('/api/graphql', {
+  const response = await fetch('/graphql', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Groupher-CSRF': '1' },
     body: JSON.stringify({ query: '{ sessionState { isValid user { login } } }' }),

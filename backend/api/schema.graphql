@@ -4,6 +4,10 @@ schema {
 }
 
 type RootQueryType {
+  apiTokenGrantOptions(community: String!): [String!]!
+
+  pagedApiTokens(community: String!, pagi: OffsetPagiInput): ApiTokenPage!
+
   oauthLinkSummary(ref: String!, browserSessionRef: String!): OauthLinkSummary
 
   "Available public OAuth providers and their admission states."
@@ -541,6 +545,10 @@ type RootQueryType {
 }
 
 type RootMutationType {
+  createApiToken(community: String!, name: String!, expiresAt: DateTime!, permissions: Json!): CreateApiTokenPayload!
+
+  revokeApiToken(community: String!, id: ID!): ApiToken!
+
   "Exchange an acceptance credential for a browser session through the Auth service."
   redeemProductionSeedLogin(credential: String!, browserSession: BrowserSessionMetadataInput): BrowserSigninResult
 
@@ -10510,6 +10518,26 @@ enum WallpaperProfile {
 
   "Image for phones."
   PHONE
+}
+
+type ApiToken {
+  id: ID!
+  userId: ID!
+  name: String!
+  prefix: String!
+  permissions: Json!
+  expiresAt: DateTime!
+  revokedAt: DateTime
+}
+
+type CreateApiTokenPayload {
+  apiToken: ApiToken!
+  token: String!
+}
+
+type ApiTokenPage {
+  entries: [ApiToken!]!
+  totalCount: Int!
 }
 
 type SessionState {

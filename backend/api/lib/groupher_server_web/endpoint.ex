@@ -64,8 +64,6 @@ defmodule GroupherServerWeb.Endpoint do
     json_decoder: Jason
   )
 
-  plug(Plug.RequestId)
-
   # plug(Sentry.PlugContext)
   plug(Plug.MethodOverride)
   plug(Plug.Head)

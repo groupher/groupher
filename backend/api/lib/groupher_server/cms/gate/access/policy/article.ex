@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   """
 
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
   alias GroupherServer.ErrorCat, as: DomainErrors
   alias DomainErrors.Error, as: DomainError
 
@@ -216,10 +217,10 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     is_list(scopes) and scopes != [] and match?(%Community{}, community) and
       Enum.all?(scopes, fn
         "platform" ->
-          passport_allowed?(context, CMS.GateAction.review_platform_read(), nil, user, community)
+          passport_allowed?(context, Action.review_platform_read(), nil, user, community)
 
         "community:" <> _community_id ->
-          passport_allowed?(context, CMS.GateAction.review_read(), nil, user, community)
+          passport_allowed?(context, Action.review_read(), nil, user, community)
 
         _scope ->
           false
@@ -232,7 +233,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
 
   defp authorize_insights(%User{id: user_id} = user, article, community, context) do
     _ = {user_id, article}
-    authorize_passport(user, CMS.GateAction.article_insights_read(), community, nil, context)
+    authorize_passport(user, Action.article_insights_read(), community, nil, context)
   end
 
   defp authorize_insights(_actor, _article, _community, _context) do
@@ -357,24 +358,24 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   defp matching_scope(_, _, _, _), do: {:error, :scope_mismatch}
 
   defp passport_action(:publish, %{thread: :doc}, _context) do
-    {:ok, CMS.GateAction.doc_queue_publish()}
+    {:ok, Action.doc_queue_publish()}
   end
 
   defp passport_action(:publish, _article, _context) do
-    {:ok, CMS.GateAction.article_publish()}
+    {:ok, Action.article_publish()}
   end
 
   defp passport_action(:edit_article, %{thread: thread}, _context)
        when thread in [:post, :blog, :changelog] do
-    {:ok, CMS.GateAction.article_update()}
+    {:ok, Action.article_update()}
   end
 
   defp passport_action(:edit_article, %{thread: :doc}, _context) do
-    {:ok, CMS.GateAction.article_update()}
+    {:ok, Action.article_update()}
   end
 
   defp passport_action(:manage_coauthors, _article, _context) do
-    {:ok, CMS.GateAction.article_author_manage()}
+    {:ok, Action.article_author_manage()}
   end
 
   defp passport_action(
@@ -383,132 +384,132 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
          _context
        )
        when action in [:edit, :discard_draft, :restore_revision_to_draft] do
-    {:ok, CMS.GateAction.doc_queue_write()}
+    {:ok, Action.doc_queue_write()}
   end
 
   defp passport_action(action, _article, _context)
        when action in [:edit, :discard_draft, :restore_revision_to_draft] do
-    {:ok, CMS.GateAction.article_update()}
+    {:ok, Action.article_update()}
   end
 
   defp passport_action(:delete, %{thread: :doc}, _context) do
     {:error, ErrorCat.unknown_action()}
   end
 
-  defp passport_action(:delete, _article, _context), do: {:ok, CMS.GateAction.article_trash()}
+  defp passport_action(:delete, _article, _context), do: {:ok, Action.article_trash()}
 
   defp passport_action(:permanently_delete, %{thread: :doc}, _context) do
-    {:ok, CMS.GateAction.doc_permanent_delete()}
+    {:ok, Action.doc_permanent_delete()}
   end
 
   defp passport_action(:permanently_delete, _article, _context) do
-    {:ok, CMS.GateAction.article_permanent_delete()}
+    {:ok, Action.article_permanent_delete()}
   end
 
   defp passport_action(:restore, %{thread: :doc}, _context) do
-    {:ok, CMS.GateAction.doc_restore()}
+    {:ok, Action.doc_restore()}
   end
 
-  defp passport_action(:restore, _article, _context), do: {:ok, CMS.GateAction.article_restore()}
+  defp passport_action(:restore, _article, _context), do: {:ok, Action.article_restore()}
 
   defp passport_action(:import_doc, %{thread: :doc}, _context) do
-    {:ok, CMS.GateAction.doc_import()}
+    {:ok, Action.doc_import()}
   end
 
-  defp passport_action(:move, _article, _context), do: {:ok, CMS.GateAction.article_move()}
-  defp passport_action(:mirror, _article, _context), do: {:ok, CMS.GateAction.article_mirror()}
+  defp passport_action(:move, _article, _context), do: {:ok, Action.article_move()}
+  defp passport_action(:mirror, _article, _context), do: {:ok, Action.article_mirror()}
 
   defp passport_action(:unmirror, _article, _context) do
-    {:ok, CMS.GateAction.article_unmirror()}
+    {:ok, Action.article_unmirror()}
   end
 
   defp passport_action(:community_tag_set, _article, _context) do
-    {:ok, CMS.GateAction.community_tag_set()}
+    {:ok, Action.community_tag_set()}
   end
 
   defp passport_action(:community_tag_unset, _article, _context) do
-    {:ok, CMS.GateAction.community_tag_unset()}
+    {:ok, Action.community_tag_unset()}
   end
 
-  defp passport_action(:pin, %{thread: :post}, _), do: {:ok, CMS.GateAction.post_pin()}
-  defp passport_action(:unpin, %{thread: :post}, _), do: {:ok, CMS.GateAction.post_undo_pin()}
-  defp passport_action(:sink, %{thread: :post}, _), do: {:ok, CMS.GateAction.post_sink()}
+  defp passport_action(:pin, %{thread: :post}, _), do: {:ok, Action.post_pin()}
+  defp passport_action(:unpin, %{thread: :post}, _), do: {:ok, Action.post_undo_pin()}
+  defp passport_action(:sink, %{thread: :post}, _), do: {:ok, Action.post_sink()}
 
   defp passport_action(:undo_sink, %{thread: :post}, _) do
-    {:ok, CMS.GateAction.post_undo_sink()}
+    {:ok, Action.post_undo_sink()}
   end
 
   defp passport_action(:set_category, %{thread: :post}, _) do
-    {:ok, CMS.GateAction.post_set_category()}
+    {:ok, Action.post_set_category()}
   end
 
   defp passport_action(:lock_comments, %{thread: :post}, _) do
-    {:ok, CMS.GateAction.post_lock_comment()}
+    {:ok, Action.post_lock_comment()}
   end
 
   defp passport_action(:unlock_comments, %{thread: :post}, _) do
-    {:ok, CMS.GateAction.post_undo_lock_comment()}
+    {:ok, Action.post_undo_lock_comment()}
   end
 
-  defp passport_action(:pin, %{thread: :blog}, _), do: {:ok, CMS.GateAction.blog_pin()}
-  defp passport_action(:unpin, %{thread: :blog}, _), do: {:ok, CMS.GateAction.blog_undo_pin()}
-  defp passport_action(:sink, %{thread: :blog}, _), do: {:ok, CMS.GateAction.blog_sink()}
+  defp passport_action(:pin, %{thread: :blog}, _), do: {:ok, Action.blog_pin()}
+  defp passport_action(:unpin, %{thread: :blog}, _), do: {:ok, Action.blog_undo_pin()}
+  defp passport_action(:sink, %{thread: :blog}, _), do: {:ok, Action.blog_sink()}
 
   defp passport_action(:undo_sink, %{thread: :blog}, _) do
-    {:ok, CMS.GateAction.blog_undo_sink()}
+    {:ok, Action.blog_undo_sink()}
   end
 
   defp passport_action(:lock_comments, %{thread: :blog}, _) do
-    {:ok, CMS.GateAction.blog_lock_comment()}
+    {:ok, Action.blog_lock_comment()}
   end
 
   defp passport_action(:unlock_comments, %{thread: :blog}, _) do
-    {:ok, CMS.GateAction.blog_undo_lock_comment()}
+    {:ok, Action.blog_undo_lock_comment()}
   end
 
-  defp passport_action(:pin, %{thread: :changelog}, _), do: {:ok, CMS.GateAction.changelog_pin()}
+  defp passport_action(:pin, %{thread: :changelog}, _), do: {:ok, Action.changelog_pin()}
 
   defp passport_action(:unpin, %{thread: :changelog}, _) do
-    {:ok, CMS.GateAction.changelog_undo_pin()}
+    {:ok, Action.changelog_undo_pin()}
   end
 
   defp passport_action(:sink, %{thread: :changelog}, _) do
-    {:ok, CMS.GateAction.changelog_sink()}
+    {:ok, Action.changelog_sink()}
   end
 
   defp passport_action(:undo_sink, %{thread: :changelog}, _) do
-    {:ok, CMS.GateAction.changelog_undo_sink()}
+    {:ok, Action.changelog_undo_sink()}
   end
 
   defp passport_action(:lock_comments, %{thread: :changelog}, _) do
-    {:ok, CMS.GateAction.changelog_lock_comment()}
+    {:ok, Action.changelog_lock_comment()}
   end
 
   defp passport_action(:unlock_comments, %{thread: :changelog}, _) do
-    {:ok, CMS.GateAction.changelog_undo_lock_comment()}
+    {:ok, Action.changelog_undo_lock_comment()}
   end
 
-  defp passport_action(:pin, %{thread: :doc}, _), do: {:ok, CMS.GateAction.doc_pin()}
-  defp passport_action(:unpin, %{thread: :doc}, _), do: {:ok, CMS.GateAction.doc_undo_pin()}
-  defp passport_action(:sink, %{thread: :doc}, _), do: {:ok, CMS.GateAction.doc_sink()}
-  defp passport_action(:undo_sink, %{thread: :doc}, _), do: {:ok, CMS.GateAction.doc_undo_sink()}
+  defp passport_action(:pin, %{thread: :doc}, _), do: {:ok, Action.doc_pin()}
+  defp passport_action(:unpin, %{thread: :doc}, _), do: {:ok, Action.doc_undo_pin()}
+  defp passport_action(:sink, %{thread: :doc}, _), do: {:ok, Action.doc_sink()}
+  defp passport_action(:undo_sink, %{thread: :doc}, _), do: {:ok, Action.doc_undo_sink()}
 
   defp passport_action(:lock_comments, %{thread: :doc}, _) do
-    {:ok, CMS.GateAction.doc_lock_comment()}
+    {:ok, Action.doc_lock_comment()}
   end
 
   defp passport_action(:unlock_comments, %{thread: :doc}, _) do
-    {:ok, CMS.GateAction.doc_undo_lock_comment()}
+    {:ok, Action.doc_undo_lock_comment()}
   end
 
-  defp passport_action(:moderate, _article, _), do: {:ok, CMS.GateAction.community_article_hide()}
+  defp passport_action(:moderate, _article, _), do: {:ok, Action.community_article_hide()}
 
   defp passport_action(:community_hide, _article, _) do
-    {:ok, CMS.GateAction.community_article_hide()}
+    {:ok, Action.community_article_hide()}
   end
 
   defp passport_action(:community_restore, _article, _) do
-    {:ok, CMS.GateAction.community_article_restore()}
+    {:ok, Action.community_article_restore()}
   end
 
   defp passport_action(:set_category, %{thread: thread}, _)

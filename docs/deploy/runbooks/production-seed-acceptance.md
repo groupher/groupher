@@ -369,7 +369,7 @@ PS-V09 中难以稳定复现的 AI 分支，用本地确定性测试补充，但
 
 - 使用 `https://groupher.com/dev` 进入主测试社区，`/mock` 作为 Y，`/tmp` 作为可删除重建社区；具体内容 URL 从 manifest 读取，不猜 thread/innerId。
 - Dash 走 `https://dash.groupher.com`，从实际 UI 进入审核页面并记录最终 URL；不沿用已删除的社区 dashboard 路径。
-- 验收浏览器同源 `/api/graphql`；另核对 API origin 健康和部署版本。仅 origin 成功不能关闭公共入口验收。
+- 验收浏览器同源 `/graphql`；另核对 API origin 健康和部署版本。仅 origin 成功不能关闭公共入口验收。
 - 匿名、登录、平台审核会话隔离。记录 Console/Network 中非预期错误；预期拒绝需与目标用例对应。
 - 记录 AI provider 请求、Oban `cms_review`、Mention/通知 Outbox 的关联 ID、重试与最终状态。空队列只有配合已完成的实际事件才有证明力。
 - 按 §4.2 常驻方案跨一次 API machine/worker 重启验证数据库、密钥、持久 manifest 和后台恢复；重启前后版本一致。无人工保活流量时等待至少一个完整 15 分钟巡检周期并确认 machine 未自动停止、Job 执行及告警接收。

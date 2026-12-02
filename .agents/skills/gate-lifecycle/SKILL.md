@@ -1,6 +1,6 @@
 ---
 name: gate-lifecycle
-description: Audit, design, implement, or repair Groupher CMS Gate admission and resource Lifecycle changes. Use when authorization, read scope, typed Gate context, lifecycle state, transitions, blockers, or their boundary is involved.
+description: Audit, design, implement, or repair Groupher CMS Gate admission and resource Lifecycle changes. Use when GraphQL Passport field admission, authorization, read scope, typed Gate context, lifecycle state, transitions, blockers, or their boundary is involved.
 ---
 
 # Gate Lifecycle
@@ -16,6 +16,7 @@ Keep actor-aware admission separate from actor-independent resource state.
 ## Current Contracts
 
 - Start with the [current Gate guide](../../../docs/feature/gate/README.md) and its [typed Context contract](../../../docs/feature/gate/context.md).
+- For GraphQL admission, inspect a sibling field and the domain Gate before proposing new metadata, middleware options or wrappers. Reuse the existing `M.Passport` middleware. For a fixed grant, use `alias GroupherServer.CMS` + `alias CMS.GateAction, as: Action` in Schema and Gate and refer to the generated grant as `Action.ticket_read_internal()`, for example. For a thread macro, bind each supported thread to the generated Action functions and check the expanded field inventory. Distinguish a field-level denial from an empty scoped result, and identify which behavior would change. [Field declarations and grant keys](../../../docs/architecture/passport-request-scope.md#graphql-字段如何声明-action)
 - Start Lifecycle work from `docs/feature/lifecycle/README.md`. Read `contract.md` for Community Lifecycle; use the target resource's own current document, such as `docs/feature/article/working-copy-snapshot-target.md`, for Article/Doc state.
 - For a write-path ownership question spanning Command, Gate, Lifecycle, and persistence, also read `docs/migrations/cms-command-gate-lifecycle-persist-boundary.md`.
 - Treat design documents as contracts to verify against current code, not automatic proof that every phase is implemented.

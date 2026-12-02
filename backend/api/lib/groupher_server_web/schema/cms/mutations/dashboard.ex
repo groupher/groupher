@@ -12,9 +12,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
         -> resolver or domain context
         -> GraphQL response
   """
+
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Fields, only: [dsb_args: 1, dsb_args: 2]
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_dsb_mutations do
     @desc "Exports Activity evidence and records the export before returning the artifact"
@@ -24,7 +27,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:format, non_null(:community_activity_export_format))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "audit.read")
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.export_community_activity/3)
     end
@@ -65,7 +68,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:input, non_null(:wallpaper_publish_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Wallpaper.publish_wallpaper/3)
@@ -78,7 +81,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Dashboard.update_dashboard_content_shadow/3)
@@ -94,7 +97,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Dashboard.update_dashboard/3)
@@ -106,7 +109,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:input, non_null(:wallpaper_upload_prepare_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Wallpaper.prepare_wallpaper_upload/3)
@@ -118,7 +121,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:input, non_null(:wallpaper_restore_snapshot_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "community.update")
+      middleware(M.Passport, action: Action.community_update())
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Wallpaper.restore_wallpaper_snapshot/3)
@@ -190,7 +193,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:theme_overwrite, :json)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "dashboard.theme.update")
+      middleware(M.Passport, action: Action.dashboard_theme_update())
       # middleware(M.PublishThrottle)
       # middleware(M.PublishThrottle, interval: 3, hour_limit: 15, day_limit: 30)
       middleware(M.FrontDesk, :community)
@@ -205,7 +208,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       arg(:theme_preset, non_null(:dsb_theme_preset))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "dashboard.theme.update")
+      middleware(M.Passport, action: Action.dashboard_theme_update())
       # middleware(M.PublishThrottle)
       # middleware(M.PublishThrottle, interval: 3, hour_limit: 15, day_limit: 30)
       middleware(M.FrontDesk, :community)
@@ -221,7 +224,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
       dsb_args(:rss)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "dashboard.rss.update")
+      middleware(M.Passport, action: Action.dashboard_rss_update())
 
       # middleware(M.PublishThrottle)
       middleware(M.PublishThrottle, interval: 3, hour_limit: 15, day_limit: 30)

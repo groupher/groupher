@@ -86,7 +86,7 @@ const runProtectedOperation = async (
       const authModule = (await import(/* @vite-ignore */ moduleUrl)) as {
         createAuthFetch: () => typeof fetch
       }
-      const response = await authModule.createAuthFetch()('/api/graphql', {
+      const response = await authModule.createAuthFetch()('/graphql', {
         body: JSON.stringify({ query: 'query AuthE2E { me { login nickname } }' }),
         headers: { 'Content-Type': 'application/json', 'X-Groupher-CSRF': '1' },
         method: 'POST',
@@ -379,7 +379,7 @@ test.describe('Auth V1 browser protocol', () => {
     const browserSessionRequests: string[] = []
     page.on('request', (request) => {
       if (
-        request.url() === `${DASH_ORIGIN}/api/graphql` &&
+        request.url() === `${DASH_ORIGIN}/graphql` &&
         request.postData()?.includes('SessionState')
       ) {
         browserSessionRequests.push(request.url())
@@ -409,7 +409,7 @@ test.describe('Auth V1 browser protocol', () => {
     const sessionRequests: string[] = []
     page.on('request', (request) => {
       if (
-        request.url() === `${COMMUNITY_ORIGIN}/api/graphql` &&
+        request.url() === `${COMMUNITY_ORIGIN}/graphql` &&
         request.postData()?.includes('SessionState')
       ) {
         sessionRequests.push(request.url())

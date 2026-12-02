@@ -17,6 +17,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
   import Ecto.Query, warn: false
 
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Gate.{ErrorCat, Scope.Policy}
@@ -202,7 +203,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
                     select: 1
                   )
                 ) or exists(subquery(platform_read?)) or
-                  exists(subquery(community_read?))))
+                exists(subquery(community_read?))))
     )
   end
 
@@ -235,13 +236,13 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
            CMS.Passport.Store.action_predicate(
              user_id,
              :global,
-             CMS.GateAction.review_platform_read()
+             Action.review_platform_read()
            ),
          {:ok, community_read?} <-
            CMS.Passport.Store.action_predicate(
              user_id,
              {:community_binding, :gate_community},
-             CMS.GateAction.review_read()
+             Action.review_read()
            ) do
       {platform_read?, community_read?}
     else

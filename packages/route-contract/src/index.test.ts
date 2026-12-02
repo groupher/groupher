@@ -54,11 +54,17 @@ describe('platform root routes', () => {
     expect(resolveRoot(pathname).targetKind).toBe('auth')
   })
 
-  it('rewrites browser GraphQL to Phoenix graphiql', () => {
+  it('routes browser and token requests to their respective Phoenix pipelines', () => {
     expect(resolveRoot('/api/graphql')).toEqual({
       routeClass: 'phoenix',
       targetKind: 'phoenix',
-      pathname: '/graphiql',
+      pathname: '/api/graphql',
+      requestHeaderPolicy: 'graphql-token',
+    })
+    expect(resolveRoot('/graphql')).toEqual({
+      routeClass: 'phoenix',
+      targetKind: 'phoenix',
+      pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',
     })
   })
@@ -149,10 +155,19 @@ describe('custom community domains', () => {
       customDomainCommunities: { 'talk.example.com': 'home' },
     })
 
+  it('routes browser GraphQL on community domains to the browser pipeline', () => {
+    expect(resolveCustom('/graphql')).toEqual({
+      routeClass: 'phoenix',
+      communitySlug: 'home',
+      targetKind: 'phoenix',
+      pathname: '/graphql',
+      requestHeaderPolicy: 'graphql-browser-clean',
+    })
+  })
+
   it.each([
     ['/', '/home'],
     ['/post/123', '/home/post/123'],
-    ['/api/graphql', '/home/api/graphql'],
   ])('routes %s to Community as %s', (pathname, internalPath) => {
     expect(resolveCustom(pathname)).toEqual({
       routeClass: 'community',

@@ -41,10 +41,11 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   require GroupherServer.CMS.ErrorCat
 
-  alias GroupherServer.{Accounts, CMS, FrontDesk}
+  alias GroupherServer.{CMS, FrontDesk}
   alias GroupherServerWeb.ErrorResponse
 
-  alias Accounts.Model.User
+  alias GroupherServer.Auth
+  alias Auth.Actor
   alias CMS.ErrorCat, as: CmsErrorCat
 
   @doc "Authorizes the configured action and adds a field error when access is denied."
@@ -80,8 +81,8 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp check_catalog_requirement(resolution, action, :global, _opts) do
-    with %User{} = actor <- current_user(resolution),
-         {:ok, scope} <- CMS.build_global_passport_scope(actor),
+    with %Actor{} = actor <- resolution.context[:actor],
+         {:ok, scope} <- CMS.build_global_passport_scope(actor.user),
          {:ok, true} <- CMS.passport_allowed?(actor, scope, action) do
       resolution
     else
@@ -90,10 +91,10 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp check_catalog_requirement(resolution, action, :community, opts) do
-    with %User{} = actor <- current_user(resolution),
+    with %Actor{} = actor <- resolution.context[:actor],
          {:ok, slug} <- fetch_community_slug(resolution),
          {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
-         {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
+         {:ok, scope} <- CMS.build_community_passport_scope(actor.user, community),
          {:ok, true} <-
            CMS.passport_allowed?(actor, scope, action, passport_thread(resolution, opts)) do
       maybe_put_passport_scope(resolution, opts, :community, scope)
@@ -169,9 +170,6 @@ defmodule GroupherServerWeb.Middleware.Passport do
       CMS.passport_error_cat_unknown_action("PassportError: unknown action #{action}.")
     )
   end
-
-  defp current_user(%{context: %{cur_user: %User{} = user}}), do: user
-  defp current_user(_), do: nil
 
   defp passport_thread(resolution, opts) do
     Keyword.get(opts, :thread) ||

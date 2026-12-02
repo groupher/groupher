@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 
+import { GraphQLRequestError } from '~/graphql/client'
 import type { TTicket } from '~/spec'
 
 import useKanbanTickets from './index'
 
 const mocks = vi.hoisted(() => ({
   kanban: vi.fn(),
+  page: vi.fn(),
   statsBatch: vi.fn(),
   statsBatches: new Map<string, number[]>(),
 }))
@@ -21,7 +23,7 @@ vi.mock('~/hooks/usePagiConfig', () => ({
 vi.mock('~/query', () => ({
   Q: {
     article: { statsBatch: mocks.statsBatch },
-    ticket: { kanban: mocks.kanban, page: vi.fn() },
+    ticket: { kanban: mocks.kanban, page: mocks.page },
   },
 }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
@@ -76,6 +78,34 @@ describe('useKanbanTickets', () => {
           })),
       }
     })
+  })
+
+  it('shows the denied board error and retains independently loaded boards', async () => {
+    const denied = new GraphQLRequestError(Response.json({}), [
+      { extensions: { code: 4353 }, path: ['ticketPageInternal'] },
+    ])
+    const head = { entries: [createTicket(1)], pageInfo: { __typename: 'OffsetPageInfo' } }
+    mocks.kanban.mockReturnValue({
+      queryKey: ['boards'],
+      queryFn: async () => ({ todo: head, wip: head, done: head }),
+    })
+    mocks.page.mockReturnValue({
+      queryKey: ['page', 2],
+      queryFn: async () => {
+        throw denied
+      },
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // Background refresh of an already cached (previously permitted) page.
+    client.setQueryData(['page', 2], head)
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => useKanbanTickets(true), { wrapper })
+    await waitFor(() => expect(result.current.todo.entries).toHaveLength(1))
+    act(() => result.current.todo.setPage(2))
+    await waitFor(() => expect(result.current.todo.error).toBe(denied))
+    expect(result.current.todo.entries).toEqual([])
+    expect(result.current.done.entries).toHaveLength(1)
   })
 
   it('batches stats for all linked Posts by the ArticleStats limit', async () => {

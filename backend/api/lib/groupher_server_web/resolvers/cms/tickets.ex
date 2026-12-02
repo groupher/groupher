@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves one internal User Ticket page."
   def page_internal(_root, %{community: %Community{} = community} = args, %{
-        context: %{cur_user: %User{} = actor}
+        context: %{actor: actor}
       }) do
     CMS.page_internal_tickets(
       community,
@@ -61,7 +61,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def activity(%{public_query: true}, _args, _info), do: {:ok, nil}
 
   def activity(%{article: %{id: ticket_id}, community: %Community{} = community}, args, %{
-        context: %{cur_user: %User{} = actor}
+        context: %{actor: actor}
       }) do
     CMS.page_internal_ticket_activity(community, ticket_id, actor, Map.get(args, :pagi))
   end

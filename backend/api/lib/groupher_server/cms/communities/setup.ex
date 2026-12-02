@@ -10,20 +10,19 @@ defmodule GroupherServer.CMS.Communities.Setup do
         -> Repo / Oban
   """
 
-  require GroupherServer.CMS.Gate.Const
   require GroupherServer.CMS.Communities.Const
   require GroupherServer.CMS.Communities.ErrorCat
 
   import Ecto.Query, warn: false
 
   alias GroupherServer.{Accounts, Analysis, CMS, Repo, ReviewBot}
+  alias CMS.GateAction, as: Action
   alias Ecto.Multi
   alias Accounts.Model.User
   alias CMS.Communities.{ErrorCat, Lifecycle}
   alias CMS.Communities.Admins.Setup, as: AdminSetup
 
   alias CMS.CommunityApplications.Lifecycle, as: ApplicationLifecycle
-  alias CMS.Gate.Const
   alias CMS.Passport
 
   alias CMS.Model.{
@@ -80,7 +79,7 @@ defmodule GroupherServer.CMS.Communities.Setup do
           {:ok, CommunityApplication.t()} | {:error, term()}
   def retry(application_ref, %User{} = reviewer, expected_version, command_id \\ nil) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_retry_setup)) do
+           review_authorized?(reviewer, Action.community_application_retry_setup()) do
       operation_ref = workflow_ref("community_setup", command_id)
       now = DateTime.utc_now(:second)
 
@@ -290,8 +289,7 @@ defmodule GroupherServer.CMS.Communities.Setup do
   defp lord_admin?(community, user) do
     Repo.exists?(
       from(admin in CommunityAdmin,
-        where:
-          admin.community_id == ^community.id and admin.user_id == ^user.id and admin.is_lord
+        where: admin.community_id == ^community.id and admin.user_id == ^user.id and admin.is_lord
       )
     )
   end

@@ -46,6 +46,10 @@ Trace the real entry point with CodeGraph. Find the existing capability, a repre
 
 For a shared contract, identify who produces the value, where it is transformed, and what each consumer does with it. State the smallest change and the check that would catch an incorrect interpretation. Explain alternatives only when the choice changes behavior or ownership.
 
+## Database access
+
+Do not write raw SQL in backend application code or tests. Use Ecto schemas, queries, changesets and transactions for reads, writes, fixture setup and assertions. Use an Ecto row lock when decisions and writes must be atomic. Do not pass SQL statements to `Repo.query`, `Repo.query!` or adapter query functions, or embed a statement in `fragment`. Keep a database-specific scalar expression such as the database clock inside the smallest Ecto expression that needs it. Use the Ecto migration DSL for schema changes. If the DSL cannot express a requested operation, call out the exact DDL in the migration plan before implementation.
+
 ## Reproduce at the reported entry point
 
 Record the original input, where the failure is observable, and the expected and actual results. Before fixing, reproduce with a focused test or repeatable runtime action. If an inner-layer probe fails, verify that the real entry point can produce its preconditions before calling it a product defect. After fixing, repeat the original observation with the same input.

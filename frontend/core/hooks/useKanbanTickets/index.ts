@@ -6,6 +6,7 @@ import TYPE from '~/const/type'
 import usePagiConfig from '~/hooks/usePagiConfig'
 import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import { Q } from '~/query'
+import { isInternalTicketPageDenied } from '~/query/ticket'
 import { splitTicketSourceStatsIds } from '~/query/ticketStats'
 import type {
   TGraphQLPagiPageInfo,
@@ -97,6 +98,8 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
   const allTickets: TTicket[] = []
   for (const board of boards) {
     const indices = pageRequests.flatMap((item, index) => (item.board === board ? [index] : []))
+    const lastIndex = indices.at(-1)
+    if (lastIndex !== undefined && isInternalTicketPageDenied(pages[lastIndex].error)) continue
     const head = query.data?.[board] as TKanbanPageData | undefined
     const loaded = indices.flatMap((index) => (pages[index].data ? [pages[index].data!] : []))
     const selectedPages = requests[board]?.length

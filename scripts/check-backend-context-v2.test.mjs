@@ -465,6 +465,8 @@ test('rejects aliased internal Passport Store calls from runtime entrypoints', (
       [
         'defmodule GroupherServerWeb.Resolvers.CMS.Passport do',
         '  alias GroupherServer.CMS.Passport.Store',
+        '  alias GroupherServer.CMS.GateAction, as: Action',
+        '  def grant, do: Action.analysis_web_read()',
         '',
         '  def current_global(user_id), do: Store.global_facts(user_id)',
         'end',
@@ -476,6 +478,8 @@ test('rejects aliased internal Passport Store calls from runtime entrypoints', (
       root,
       registry: { version: 2, contexts: { cms: { mode: 'strict' } } },
     })
+
+    assert.equal(findings.some(({ message }) => message.includes('CMS.GateAction')), false)
 
     assert.equal(
       findings.some(

@@ -20,6 +20,7 @@ const CRUMB_CONFIG = {
     { title: 'dsb.crumb.webhooks', seg: `${seg}/webhooks` },
     { title: 'dsb.crumb.bots', seg: `${seg}/bots` },
     { title: 'dsb.crumb.email', seg: `${seg}/email` },
+    { title: 'dsb.third_part.api_tokens', seg: `${seg}/api-tokens` },
     { title: 'dsb.crumb.content_sync', seg: `${seg}/content-sync` },
   ],
 } satisfies TCrumbConfig

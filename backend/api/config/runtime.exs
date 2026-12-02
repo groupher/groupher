@@ -29,7 +29,15 @@ oauth_state = fn key, default ->
   end
 end
 
+config :groupher_server,
+       :community_api_enabled,
+       System.get_env("COMMUNITY_API_ENABLED", "true") == "true"
+
 production = config_env() in [:prod, :seed_prod]
+
+config :groupher_server,
+       :api_token_origin_secret,
+       if(production, do: System.get_env("API_TOKEN_ORIGIN_SECRET"), else: :local)
 
 if production do
   for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT),
@@ -207,10 +215,6 @@ if config_env() in [:prod, :seed_prod] do
   end
 
   # cache_static_manifest: "priv/static/cache_manifest.json"
-
-  # Do not print debug messages in production
-  # config :logger, level: :info
-  config :logger, :console, format: "[$level] $message\n"
 
   # ## SSL Support
   #

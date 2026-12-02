@@ -14,6 +14,20 @@
 
 浏览器 OAuth 回调通过 Auth 交给 Phoenix 建立持久会话。服务调用使用独立的服务身份和用户委托，变更前先确定凭证由谁签发、谁消费。 [浏览器会话](browser-session.md) · [服务身份](service-token.md) · [服务入口](../../backend/auth/README.md) · [服务认证测试](../../backend/auth/src/service-auth-client.test.ts)。修改会话恢复时，从 [Auth HTTP 入口](../../backend/auth/src/app.ts) 核对撤销后的响应和 cookie 清理，见[会话回归测试](../../backend/auth/src/app.test.ts)
 
+## 社区集成凭据
+
+社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST /api/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
+
+当前分支的第三方入口只开放 `analysisTrendsOverview`，需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
+
+集成请求使用 `https://groupher.com/api/graphql`。生产环境有两层限流，各 Cloudflare 节点独立计数。WAF 按来源 IP 计数，同一出口 IP 每 10 秒超过 120 次会被拦截 10 秒。Worker 按 Bearer token 摘要近似限流，每枚 token 在单个节点的阈值为 60 次 / 60 秒。来自不同节点的请求没有共享的全球配额。
+
+SDK 应先检查 HTTP 状态，再解析 GraphQL 响应。Worker 限流返回 HTTP 429、GraphQL JSON 和 `Retry-After: 60`。当前 WAF 限流规则使用 Cloudflare 默认的 429 拦截响应，客户端应能处理非 JSON 响应体和缺少 `Retry-After` 的情况。对可安全重试的请求，按有效的 `Retry-After` 等待。该头缺失或无效时，采用带随机抖动的指数退避，并限制重试次数。
+
+通过两层限流后，Phoenix 检查凭据，token 过期或已撤销时返回 401。生产源站会拒绝绕过 Edge 的直连请求。[入口与发布验收](../../infra/edge-router/README.md#第三方-graphql-限流)
+
+浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。第三方通过 `/api/graphql` 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/api_tokens_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
+
 ## 定位
 
 `auth` 统一处理 Groupher 各前端应用的 OAuth、登录、登出和 Browser Session。
@@ -159,7 +173,7 @@ Origin/custom-header CSRF contract。
 `__Host-groupher-auth.session-token`，仅由 Hono/Auth 子应用中的 `@auth/core`
 创建、解码、刷新和删除。Main、Dashboard、Gateway 与 Phoenix 都不读取其内容。
 
-浏览器 GraphQL 请求统一访问当前产品域下的 `/api/graphql`。Gateway 仅把 HttpOnly
+浏览器 GraphQL 请求统一访问当前产品域下的 `/graphql`。Gateway 仅把 HttpOnly
 `groupher-auth.token` Cookie 以同名 Cookie 转发给 Phoenix，不解析 token、不重命名，
 也不转换成 `Authorization` header。生产环境中，产品 Login Modal 和共享 Auth
 consumer 通过带 credentials 的跨源请求直接访问 canonical Auth；OAuth CSRF
@@ -219,7 +233,7 @@ Auth 使用 Hono 承载标准 Web Request/Response，并直接调用 `@auth/core
    `groupher-auth.token` 和非敏感 hint。
 4. Main、Dashboard、Dash 和 Apply 不消费 Auth.js Session，只读取或携带 Phoenix
    token Cookie，并通过共享 `~/auth` consumer 调用 Auth。
-5. 浏览器 GraphQL 继续访问产品同源 `/api/graphql`，生产由 edge-router、开发由 Gateway
+5. 浏览器 GraphQL 继续访问产品同源 `/graphql`，生产由 edge-router、开发由 Gateway
    执行受限转发。
 
 Hono 只负责 HTTP 路由和运行时适配；OAuth provider、state、PKCE、Session 等协议
@@ -316,10 +330,7 @@ trigger，Auth 不为 Docs Import 注册 scheduler audience。
 
 2026-11-05 曾为旧 Mentions 初始化与 set 重建登记 maintenance client，并完成独立签发验证；证据见[当时的 Auth 验证](../deploy/runbooks/mentions-graph-maintenance-auth.md)。2026-11-07 的[当前关系合同](../feature/article/mentions-graph-sync-contract.md)已删除初始化、重建、专用 CLI 与运行时授权入口；这些 client/scope 不属于新版本发布要求。目标环境仍可能留有旧 Auth 登记，清理由 Auth 部署流程另行处理，不能据此恢复旧维护入口。
 
-Cloudflare Worker 部署还声明 `AUTH_REFRESH_RATE_LIMITER` 原生 Rate Limiting binding，
-同时按客户端和 `browserSessionRef` 计数。修改 `cloudflare.config.ts` 中的 namespace 时必须
-保证它在当前 Cloudflare account 内唯一；触发限制返回 `429 RATE_LIMITED` 与
-`Retry-After`。Node 和本地运行时的有界内存 limiter 只作为开发 fallback。
+浏览器会话刷新由 Auth 服务限流，分别按客户端和 `browserSessionRef` 计数。刷新处理器优先使用显式注入的 limiter，其次使用 Cloudflare 的 `AUTH_REFRESH_RATE_LIMITER` binding；两者均未提供时使用进程内的有界计数器。超限返回 `429 RATE_LIMITED` 和 `Retry-After`。binding 的 namespace 在同一 Cloudflare 账户内应唯一。社区 API token 的限流由 Edge Router 独立处理。[刷新处理器](../../backend/auth/src/app.ts) · [内存实现](../../backend/auth/src/rate-limit.ts) · [社区 API token 入口](../../infra/edge-router/README.md#第三方-graphql-限流)
 
 本地加载顺序是 `.env.local`、`.env.development`、`.env`，先出现的值优先。生产部署
 必须显式提供 `AUTH_URL`、`AUTH_COOKIE_DOMAIN` 和所有 secret，不能依赖仓库中的
