@@ -94,7 +94,7 @@ Cloudflare Worker 下游使用 Service Binding，不通过公开的 `*.groupher.
    规则，以及根级单段文件规则 `^/[^/]+\.(ico|json|png|txt|webp|xml)$`，例如
    `/robots.txt`、`/llms.txt`、`/sitemap.xml` 和 favicon；该规则必须先于 community slug。
 4. `/api/auth`、`/api/auth/*` 交给 `auth`。
-5. `/graphql` 转发到 Phoenix 同名浏览器入口，沿用 cookie 清理策略。`/api/graphql` 转发到 Phoenix 同名 token 入口，只携带 Bearer 凭据。
+5. `/graphql` 转发到 Phoenix 同名浏览器入口，沿用 cookie 清理策略。`/api/graphql` 先经 Edge 的 `API_TOKEN_RATE_LIMITER`，放行后携带 Bearer 和 Edge 来源凭据转发到 Phoenix，清除 cookie。上线前在 Worker 和 Phoenix 配置相同的 `API_TOKEN_ORIGIN_SECRET`。[限流与源站验收](../../infra/edge-router/README.md#第三方-graphql-限流)
 6. `/api/utils/slugify` 交给 Community。它是用户创建内容时使用的公共 Community 工具端点，
    不需要 community slug；Dashboard 独立域名可以拥有自己的同名实现。
 7. 下列 Press 公共输出交给 Press：
