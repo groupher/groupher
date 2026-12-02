@@ -99,7 +99,6 @@ export function isolatedServiceDefinitions(
         DB_NAME: database.database,
         DB_HOST: database.hostname,
         DB_PORT: String(database.port),
-        MIX_BUILD_PATH: path.join(service.cwd, 'backend/api/_build'),
         MIX_DEPS_PATH: path.join(service.cwd, 'backend/api/deps'),
       })
       service.localEnvironment.externalEnvKeys = service.localEnvironment.externalEnvKeys?.filter(
