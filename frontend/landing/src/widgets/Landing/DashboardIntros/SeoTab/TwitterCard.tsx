@@ -1,3 +1,4 @@
+import useTrans from '~/hooks/useTrans'
 import TwMarkSVG from '~/icons/BookMark'
 import CommentSVG from '~/icons/Comment'
 import HeartSVG from '~/icons/Heart'
@@ -8,6 +9,7 @@ import XSVG from '~/icons/X'
 import useSalon, { cn } from '../../salon/dashboard_intros/seo_tab/twitter_card'
 
 export default function TwitterCard() {
+  const { t } = useTrans()
   const s = useSalon()
 
   return (
@@ -18,8 +20,8 @@ export default function TwitterCard() {
         </div>
         <div className={s.content}>
           <div className={s.url}>https://motuojie.com</div>
-          <div className={s.title}>Motojie - (摩界)</div>
-          <div className={s.url}>发现复古摩托车的魅力。我们专..</div>
+          <div className={s.title}>{t('landing.dashboard.seo.demo.name')}</div>
+          <div className={s.url}>{t('landing.dashboard.seo.demo.teaser')}</div>
         </div>
       </div>
       <div className={s.footer}>

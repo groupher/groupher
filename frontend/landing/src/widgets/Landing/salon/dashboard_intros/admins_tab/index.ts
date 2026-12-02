@@ -5,10 +5,7 @@ export default function useSalon() {
   const { cn, fg, rainbow } = useTwBelt()
 
   return {
-    wrapper: cn(
-      'row w-full h-5/6 relative mt-5',
-      'animate-fade-up animate-duration-500 animate-ease-in-out',
-    ),
+    wrapper: 'row w-full h-5/6 relative mt-5',
     notes: cn('text-sm absolute bottom-8 left-12 opacity-80', fg('digest')),
     highlight: cn('bold-sm ml-1 mr-1', rainbow(COLOR.PINK, 'fg')),
   }

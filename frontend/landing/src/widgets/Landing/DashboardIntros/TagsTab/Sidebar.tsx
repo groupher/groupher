@@ -1,8 +1,10 @@
+import useTrans from '~/hooks/useTrans'
 import HashTagSVG from '~/icons/HashTagBold'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/tags_tab/sidebar'
 
 export default function Sidebar() {
+  const { t } = useTrans()
   const s = useSalon()
 
   return (
@@ -28,17 +30,17 @@ export default function Sidebar() {
 
       <div className={s.tag}>
         <HashTagSVG className={s.icon} />
-        <div className={s.title}>编辑器</div>
+        <div className={s.title}>{t('landing.dashboard.tags.demo.editor')}</div>
       </div>
 
       <div className={s.tag}>
         <HashTagSVG className={s.icon} />
-        <div className={s.title}>安全性</div>
+        <div className={s.title}>{t('landing.dashboard.tags.demo.security')}</div>
       </div>
 
       <div className={s.tag}>
         <HashTagSVG className={s.icon} />
-        <div className={s.title}>安装部署</div>
+        <div className={s.title}>{t('landing.dashboard.tags.demo.deployment')}</div>
       </div>
     </div>
   )

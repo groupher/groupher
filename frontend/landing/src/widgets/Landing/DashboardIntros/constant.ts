@@ -1,3 +1,5 @@
+import { keys } from 'ramda'
+
 import { COLOR } from '~/const/colors'
 import { DSB_ROUTE } from '~/const/route'
 import AdminSVG from '~/icons/Admin'
@@ -8,122 +10,137 @@ import IntroInoutSVG from '~/icons/IntroInout'
 import LayoutSVG from '~/icons/Layout'
 import SpiderSVG from '~/icons/Spider'
 
-export default {
+import AdminsTab from './AdminsTab'
+import CMSTab from './CMSTab'
+import ImportTab from './ImportTab'
+import LayoutTab from './LayoutTab'
+import LinksTab from './LinksTab'
+import SeoTab from './SeoTab'
+import TagsTab from './TagsTab'
+
+const INTROS = {
   [DSB_ROUTE.APPEARANCE]: {
-    title: '布局 & 样式',
-    desc: '社区与内容展示的各种个性化设置',
+    demo: LayoutTab,
+    title: 'landing.dashboard.appearance.title',
+    desc: 'landing.dashboard.appearance.desc',
     color: COLOR.PURPLE,
     icon: LayoutSVG,
 
     items: [
-      '社区基本信息，主题色',
-      '品牌展示样式',
-      '社区整体布局',
-      '讨论区布局',
-      '看板布局，背景颜色',
-      '更新日志布局',
-      '壁纸，辉光，毛玻璃效果',
+      'landing.dashboard.appearance.feature.0',
+      'landing.dashboard.appearance.feature.1',
+      'landing.dashboard.appearance.feature.2',
+      'landing.dashboard.appearance.feature.3',
+      'landing.dashboard.appearance.feature.4',
+      'landing.dashboard.appearance.feature.5',
+      'landing.dashboard.appearance.feature.6',
     ],
   },
 
   [DSB_ROUTE.POST]: {
-    title: '内容管理',
-    desc: '社区内容管理，文章状态设置',
+    demo: CMSTab,
+    title: 'landing.dashboard.post.title',
+    desc: 'landing.dashboard.post.desc',
     color: COLOR.BLUE,
     icon: CMSSVG,
 
     items: [
-      '功能请求等类别设置',
-      'GTD 状态转换',
-      '标签设置',
-      '置顶 / 合并 / 归档 / 删除',
-      '自定义 slug, SEO 优化',
-      '评论打开 / 关闭',
-      '详细阅读统计',
+      'landing.dashboard.post.feature.0',
+      'landing.dashboard.post.feature.1',
+      'landing.dashboard.post.feature.2',
+      'landing.dashboard.post.feature.3',
+      'landing.dashboard.post.feature.4',
+      'landing.dashboard.post.feature.5',
+      'landing.dashboard.post.feature.6',
     ],
   },
 
   [DSB_ROUTE.SEO]: {
-    title: 'SEO / RSS',
-    desc: '搜索引擎/社交媒体/RSS 优化及设置',
+    demo: SeoTab,
+    title: 'landing.dashboard.seo.title',
+    desc: 'landing.dashboard.seo.desc',
     color: COLOR.CYAN,
     icon: SpiderSVG,
     iconClass: 'size-8 opacity-40',
 
     items: [
-      'OpenGraph 信息设置',
-      'Twitter Card 自定义设置',
-      'canonical 信息设置',
-      '自定义 meta 信息',
-      '开启 / 屏蔽爬虫',
-      '自定义 RSS 输出',
+      'landing.dashboard.seo.feature.0',
+      'landing.dashboard.seo.feature.1',
+      'landing.dashboard.seo.feature.2',
+      'landing.dashboard.seo.feature.3',
+      'landing.dashboard.seo.feature.4',
+      'landing.dashboard.seo.feature.5',
     ],
   },
 
   [DSB_ROUTE.TAGS]: {
-    title: '标签设置',
-    desc: '标签增改，样式等相关设置',
+    demo: TagsTab,
+    title: 'landing.dashboard.tags.title',
+    desc: 'landing.dashboard.tags.desc',
     color: COLOR.GREEN,
     icon: HashTagBoldSVG,
 
     items: [
-      '板块标签增删改',
-      '标签颜色，样式，描述等',
-      '标签内容展示模版',
-      '自定义 URL slug',
-      '支持私有 Tag, 仅内部可见',
-      '关联内容统计',
+      'landing.dashboard.tags.feature.0',
+      'landing.dashboard.tags.feature.1',
+      'landing.dashboard.tags.feature.2',
+      'landing.dashboard.tags.feature.3',
+      'landing.dashboard.tags.feature.4',
+      'landing.dashboard.tags.feature.5',
     ],
   },
 
   [DSB_ROUTE.ADMINS]: {
-    title: '管理员 & 权限',
-    desc: '社区管理员设置，操作权限相关',
+    demo: AdminsTab,
+    title: 'landing.dashboard.admins.title',
+    desc: 'landing.dashboard.admins.desc',
     color: COLOR.RED,
     icon: AdminSVG,
 
     items: [
-      '原子级细化权限',
-      '一键设置多种管理模式',
-      '超级管理员转移',
-      '重要操作日志记录',
-      '管理员特殊标签',
-      '社区相关页面公示',
-      '活跃度统计',
+      'landing.dashboard.admins.feature.0',
+      'landing.dashboard.admins.feature.1',
+      'landing.dashboard.admins.feature.2',
+      'landing.dashboard.admins.feature.3',
+      'landing.dashboard.admins.feature.4',
+      'landing.dashboard.admins.feature.5',
+      'landing.dashboard.admins.feature.6',
     ],
   },
 
   [DSB_ROUTE.CLASSIC]: {
-    title: '页头 & 页脚',
-    desc: '链接及分组管理，展示模板设置',
+    demo: LinksTab,
+    title: 'landing.dashboard.header.title',
+    desc: 'landing.dashboard.header.desc',
     color: COLOR.BROWN,
     icon: IntroHeaderFooterSVG,
 
     items: [
-      '社区基本信息',
-      '页头/页脚链接，分组管理',
-      '可视化排序调整',
-      '个性化标签展示',
-      '多种展示模板',
-      '响应式设计',
+      'landing.dashboard.header.feature.0',
+      'landing.dashboard.header.feature.1',
+      'landing.dashboard.header.feature.2',
+      'landing.dashboard.header.feature.3',
+      'landing.dashboard.header.feature.4',
+      'landing.dashboard.header.feature.5',
     ],
   },
 
   [DSB_ROUTE.INOUT]: {
-    title: '导入 & 通知',
-    desc: '三方平台导入内容 / 信息通知',
+    demo: ImportTab,
+    title: 'landing.dashboard.inout.title',
+    desc: 'landing.dashboard.inout.desc',
     color: COLOR.YELLOW,
     icon: IntroInoutSVG,
     iconClass: 'size-8 opacity-80',
 
     items: [
-      '主流平台内容一键导入',
-      'Markdown / CSV 等手动导入',
-      '主流 IM 平台通知机器人',
-      'webhook 通知机制',
-      'RSS 内容输出',
-      '邮件精准通知',
-      '多种高模板自定义',
+      'landing.dashboard.inout.feature.0',
+      'landing.dashboard.inout.feature.1',
+      'landing.dashboard.inout.feature.2',
+      'landing.dashboard.inout.feature.3',
+      'landing.dashboard.inout.feature.4',
+      'landing.dashboard.inout.feature.5',
+      'landing.dashboard.inout.feature.6',
     ],
   },
 
@@ -162,4 +179,10 @@ export default {
       '多种高模板自定义',
     ],
   },
-}
+} as const
+
+export const SECTIONS = keys(INTROS).filter(
+  (key) => key !== DSB_ROUTE.WIDGETS && key !== DSB_ROUTE.ANALYSIS,
+)
+
+export default INTROS
