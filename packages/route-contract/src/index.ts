@@ -36,8 +36,13 @@ export const PLATFORM_ROOT_HOSTS = [
 export const PLATFORM_HOSTS = [...PLATFORM_ROOT_HOSTS, 'community.groupher.localhost'] as const
 
 /** Identifies a Groupher-owned host rather than a custom community domain. */
-export const isPlatformHost = (hostname: string): boolean =>
-  (PLATFORM_HOSTS as readonly string[]).includes(hostname.split(':')[0].toLowerCase())
+export const isPlatformHost = (hostname: string): boolean => {
+  const host = hostname.split(':')[0].toLowerCase()
+  return (
+    (PLATFORM_HOSTS as readonly string[]).includes(host) ||
+    /^(?:community\.)?groupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost$/.test(host)
+  )
+}
 
 /** Public API paths shared by frontend transports and platform routing. */
 export const API_ROUTE = {

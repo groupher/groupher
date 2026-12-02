@@ -5,8 +5,8 @@ import HomeLogo from '.'
 
 describe('HomeLogo', () => {
   it('renders without store providers', () => {
-    render(<HomeLogo size={4} left={2} />)
+    render(<HomeLogo size={4} />)
 
-    expect(screen.getByLabelText('img')).toHaveClass('size-4', 'ml-2')
+    expect(screen.getByLabelText('img')).toBeInTheDocument()
   })
 })

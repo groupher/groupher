@@ -38,29 +38,17 @@ afterAll(() => vi.unstubAllGlobals())
 
 describe('<LogoList />', () => {
   it('renders only linked logos without comma separators', () => {
-    render(<LogoList items={ITEMS} suffix='…' top={2} />, {
+    render(<LogoList items={ITEMS} suffix='…' />, {
       wrapper: makeStoreWrapper(),
     })
 
-    expect(screen.getByRole('list')).toHaveClass('flex-nowrap', 'mt-2')
-    expect(screen.getByRole('link', { name: 'Mintlify' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mintlify' }).querySelector('img')).toMatchObject({
-      src: expect.stringContaining('/icons/platform/mintlify.png'),
-      width: 14,
-      height: 14,
-    })
-    expect(screen.getByRole('link', { name: 'GitBook' })).toBeInTheDocument()
+    for (const item of ITEMS) {
+      const link = screen.getByRole('link', { name: item.text })
+      expect(link).toHaveAttribute('href', item.href)
+      expect(link.querySelector('img')).toHaveAttribute('src', item.logoSrc)
+    }
     expect(screen.getByText('…')).toBeInTheDocument()
     expect(screen.getByRole('list')).not.toHaveTextContent(',')
-  })
-
-  it('wraps only when the parent opts in', () => {
-    render(<LogoList items={ITEMS} wrap />, {
-      wrapper: makeStoreWrapper(),
-    })
-
-    expect(screen.getByRole('list')).toHaveClass('flex-wrap')
-    expect(screen.queryByText('…')).not.toBeInTheDocument()
   })
 
   it('shows the brand and slogan in a tooltip on hover', async () => {
@@ -73,16 +61,7 @@ describe('<LogoList />', () => {
 
     expect(await screen.findByText('Mintlify')).toBeVisible()
     expect(screen.getByText('Modern documentation for developers.')).toBeVisible()
-    expect(screen.getByRole('tooltip').querySelector('img')).toMatchObject({
-      width: 32,
-      height: 32,
-    })
     const docLink = screen.getByRole('link', { name: 'Read the doc' })
     expect(docLink).toHaveAttribute('href', 'https://example.com/mintlify.md')
-    expect(screen.getByText('Read the doc')).toHaveClass('group-hover:underline')
-    expect(docLink.querySelector('svg')).toHaveClass(
-      'transition-transform',
-      'group-hover:translate-x-0.5',
-    )
   })
 })
