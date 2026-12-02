@@ -10,7 +10,7 @@ export { cn } from '~/css'
 
 export default function useSalon() {
   const { isLightTheme } = useTheme()
-  const { cn, fg, bg, fill, container, rainbow, linkable, menu, landingTitle, sexyBorder } =
+  const { cn, fg, bg, fill, container, rainbow, primary, menu, landingTitle, sexyBorder } =
     useTwBelt()
   const { source } = useWallpaper()
 
@@ -49,7 +49,11 @@ export default function useSalon() {
     cyanText: cn(rainbow(COLOR.CYAN, 'fg'), colorText),
     //
     buttonGroup: 'row-center mt-6 -ml-5 gap-x-4 w-auto',
-    linkable: linkable(),
+    startButton: cn(
+      'inline-flex h-8 items-center justify-center rounded-lg px-8 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2',
+      primary('bg'),
+      fg('button.fg'),
+    ),
     //
     demoPanel: cn('column gap-x-0.5 py-0.5 w-32', menu('bg')),
     demoItem: cn(menu('bar'), 'py-1'),
