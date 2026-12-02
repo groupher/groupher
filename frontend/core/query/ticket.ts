@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
+import { getOperationAST, Kind } from 'graphql'
 
-import { browserGraphQLRequest } from '~/graphql/client'
+import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import {
   ticket as ticketDocument,
@@ -16,6 +17,25 @@ import {
   ticketTagGroups,
 } from '~/schemas/pages/ticket'
 import type { TPagiGraphQLInput, TPostTicketProgress, TTicketFilter, TTicketStatus } from '~/spec'
+
+// GraphQL error paths use response names, including aliases in the authored query.
+const internalPageRoots = getOperationAST(ticketPageInternal)?.selectionSet.selections.flatMap(
+  (field) =>
+    field.kind === Kind.FIELD && field.name.value === 'ticketPageInternal'
+      ? [field.alias?.value ?? field.name.value]
+      : [],
+)
+
+/** Checks whether Passport denied the internal ticket page at its root response path. */
+export const isInternalTicketPageDenied = (error: unknown): boolean =>
+  error instanceof GraphQLRequestError &&
+  error.errors.some(
+    ({ extensions, path }) =>
+      extensions?.code === 4353 &&
+      path?.length === 1 &&
+      typeof path[0] === 'string' &&
+      internalPageRoots?.includes(path[0]),
+  )
 
 export const ticketQueryKeys = {
   all: ['ticket'] as const,

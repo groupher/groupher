@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 
 import { KANBAN_BOARD } from '~/const/thread'
+import { GraphQLRequestError } from '~/graphql/client'
 import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 import type { TKanbanPage } from '~/hooks/useKanbanTickets'
 
@@ -16,9 +17,11 @@ const emptyTickets: TKanbanPage = {
   error: null,
 }
 
+let boardError: unknown = null
+
 vi.mock('~/hooks/useKanbanTickets', () => ({
   default: () => ({
-    todo: emptyTickets,
+    todo: { ...emptyTickets, error: boardError },
     wip: emptyTickets,
     done: emptyTickets,
   }),
@@ -80,6 +83,29 @@ vi.mock('../../KanbanItem/EmptyItem', () => ({
 }))
 
 describe('<Sections />', () => {
+  it.each([
+    [
+      new GraphQLRequestError(Response.json({}), [
+        { extensions: { code: 4353 }, path: ['ticketPageInternal'] },
+      ]),
+      'ticket.internal.denied',
+    ],
+    [new TypeError('offline'), 'ticket.management.failed'],
+  ])('shows a failed board independently of its empty neighbor', (error, message) => {
+    boardError = error
+    try {
+      const Wrapper = makeStoreWrapper()
+      render(
+        <Wrapper>
+          <Sections internal />
+        </Wrapper>,
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(String(message))
+      expect(screen.getAllByText('empty')).toHaveLength(1)
+    } finally {
+      boardError = null
+    }
+  })
   it('renders only configured boards', () => {
     const Wrapper = makeStoreWrapper()
     render(

@@ -246,6 +246,20 @@ describe('createAuthFetch', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
+  it('preserves the field path and code on a non-null root denial', async () => {
+    const error = {
+      path: ['ticketPageInternal'],
+      message: 'Permission denied',
+      extensions: { code: 4353 },
+    }
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ data: null, errors: [error] }))
+    await expect(
+      browserGraphQLRequest(parse('query { ticketPageInternal { __typename } }'), {}, { fetcher }),
+    ).rejects.toMatchObject({ errors: [error] })
+  })
+
   it('preserves oneOf validation errors returned by GraphQL', async () => {
     const message =
       'The Input Type "PagiInput" has the @oneOf directive. It must have exactly one non-null field.'

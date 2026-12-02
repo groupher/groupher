@@ -15,6 +15,7 @@ const ACCOUNT_LOGIN_ERROR_CODE = 4301
 
 type TGraphQLError = {
   message?: unknown
+  path?: readonly (string | number)[]
   extensions?: Record<string, unknown>
 }
 
@@ -70,7 +71,12 @@ const graphQLErrors = (payload: unknown): TGraphQLError[] => {
         error.extensions && typeof error.extensions === 'object'
           ? (error.extensions as Record<string, unknown>)
           : undefined
-      return { extensions, message: error.message }
+      const path =
+        Array.isArray(error.path) &&
+        error.path.every((segment) => typeof segment === 'string' || typeof segment === 'number')
+          ? error.path
+          : undefined
+      return { extensions, message: error.message, ...(path && { path }) }
     })
 }
 

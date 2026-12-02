@@ -91,7 +91,9 @@ export default function Sections({
           <div className={s.content}>
             {(section.posts.pageInfo?.__typename === 'OffsetPageInfo'
               ? section.posts.pageInfo.totalCount
-              : section.posts.entries.length) === 0 && <EmptyItem />}
+              : section.posts.entries.length) === 0 &&
+              !section.posts.error &&
+              !section.posts.pending && <EmptyItem />}
             {(section.posts.pageInfo?.__typename === 'OffsetPageInfo'
               ? section.posts.pageInfo.totalCount
               : section.posts.entries.length) !== 0 &&
