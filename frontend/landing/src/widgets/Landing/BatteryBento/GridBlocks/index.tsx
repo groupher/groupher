@@ -2,6 +2,7 @@ import { useReducedMotion } from 'motion/react'
 import { includes, keys } from 'ramda'
 import { type FC, useState } from 'react'
 
+import useTrans from '~/hooks/useTrans'
 import APISVG from '~/icons/API'
 import CircleSVG from '~/icons/CircleDuo'
 import CloudSVG from '~/icons/CloudDuo'
@@ -22,6 +23,7 @@ import Slogan from './Slogan'
 
 const GridBlocks: FC = () => {
   const shouldReduceMotion = useReducedMotion()
+  const { t } = useTrans()
   const s = useSalon()
   const [shineIdx, setShineIdx] = useState(0)
 
@@ -91,54 +93,48 @@ const GridBlocks: FC = () => {
           <div className={s.iconBox}>
             <CloudSVG className={cn(s.blockIcon, s.fillPurple, 'opacity-65')} />
           </div>
-          <h3 className={s.title}>灵活部署</h3>
-          <div className={s.desc}>支持托管，以及国内外各种云服务提供商，一键私有部署。</div>
+          <h3 className={s.title}>{t('landing.battery.deployment.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.deployment.desc')}</div>
         </div>
 
         <div className={s.block}>
           <div className={s.iconBox}>
             <SearchSVG className={cn(s.blockIcon, s.fillBlue)} />
           </div>
-          <h3 className={s.title}>全文搜索</h3>
-          <div className={s.desc}>基于业界领先的 Meilisearch，功能强大 & 快捷的全文搜索体验。</div>
+          <h3 className={s.title}>{t('landing.battery.search.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.search.desc')}</div>
         </div>
 
         <div className={s.block}>
           <div className={s.iconBox}>
             <FingerSVG className={cn(s.blockIcon, s.fillGreen)} />
           </div>
-          <h3 className={s.title}>OAuth</h3>
-          <div className={s.desc}>只需少量配置，即可支持国内外主流 Oauth 登录方式。</div>
+          <h3 className={s.title}>{t('landing.battery.oauth.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.oauth.desc')}</div>
         </div>
 
         <div className={s.block}>
           <div className={s.iconBox}>
             <UserSVG className={cn(s.blockIcon, s.fillOrange)} />
           </div>
-          <h3 className={s.title}>消息通知</h3>
-          <div className={s.desc}>
-            通过站内，邮件，微信等渠道及时通知用户，支持 webhook 自定义。
-          </div>
+          <h3 className={s.title}>{t('landing.battery.notifications.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.notifications.desc')}</div>
         </div>
 
         <div className={s.block}>
           <div className={s.iconBox}>
             <EmojiSVG className={cn(s.blockIcon, s.fillRed)} />
           </div>
-          <h3 className={s.title}>Emoji 反馈</h3>
-          <div className={s.desc}>
-            帖子、更新日志等内容以及所有评论都支持 Emoji 表情，增加用户互动乐趣。
-          </div>
+          <h3 className={s.title}>{t('landing.battery.reactions.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.reactions.desc')}</div>
         </div>
 
         <div className={s.block}>
           <div className={s.iconBox}>
             <APISVG className={cn(s.blockIcon, s.fillCyan, 'opacity-60')} />
           </div>
-          <h3 className={s.title}>开发者友好</h3>
-          <div className={s.desc}>
-            完全开源，前后端分离架构，可基于平台 API 二次开发自定义需求。
-          </div>
+          <h3 className={s.title}>{t('landing.battery.development.title')}</h3>
+          <div className={s.desc}>{t('landing.battery.development.desc')}</div>
         </div>
 
         <div className={cn(s.rowLine, 'bottom-0')} />

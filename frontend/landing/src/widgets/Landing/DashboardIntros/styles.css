@@ -1,0 +1,77 @@
+.dashboard-intro-backdrop,
+.dashboard-intro-nav {
+  display: none;
+}
+
+/* Existing demos position their cards on a fixed canvas. Scale the whole composition. */
+.dashboard-intro-frame {
+  max-width: 40rem;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.dashboard-intro-canvas {
+  width: 40rem;
+  height: 40rem;
+  padding-inline: 5rem;
+  /* atan2 accepts two lengths even on engines without length-by-length division. */
+  transform: scale(tan(atan2(100cqw, 40rem)));
+}
+
+#dashboard-appearance .dashboard-intro-frame {
+  aspect-ratio: 640 / 560;
+}
+
+#dashboard-appearance .dashboard-intro-canvas {
+  height: 35rem;
+}
+
+@media (min-width: 56rem) and (min-height: 36rem) {
+  .dashboard-intro-columns {
+    display: grid;
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+    padding-inline: 2rem;
+    gap: 2rem;
+  }
+
+  .dashboard-intro-backdrop {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    margin-bottom: -100svh;
+  }
+
+  .dashboard-intro-nav {
+    display: grid;
+    position: sticky;
+    top: 6rem;
+  }
+
+  .dashboard-intro-section {
+    padding-inline: 0;
+  }
+
+  .dashboard-intro-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dashboard-intro-summary,
+  .dashboard-intro-mobile-bg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-intro-canvas *,
+  .dashboard-intro-canvas *::before,
+  .dashboard-intro-canvas *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

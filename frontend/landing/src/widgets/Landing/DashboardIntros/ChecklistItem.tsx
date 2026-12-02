@@ -3,21 +3,21 @@ import type { FC } from 'react'
 import CheckSVG from '~/icons/CheckCircle'
 import type { TColor } from '~/spec'
 
-import useSalon from '../../salon/dashboard_intros/side_intros/feat_item'
+import useSalon from '../salon/dashboard_intros/checklist_item'
 
 type TProps = {
-  text?: string
+  text: string
 } & TColor
 
-const FeatItem: FC<TProps> = ({ text = '--', color }) => {
+const ChecklistItem: FC<TProps> = ({ text, color }) => {
   const s = useSalon({ color })
 
   return (
-    <div className={s.wrapper}>
+    <li className={s.wrapper}>
       <CheckSVG className={s.icon} />
       <div className={s.text}>{text}</div>
-    </div>
+    </li>
   )
 }
 
-export default FeatItem
+export default ChecklistItem

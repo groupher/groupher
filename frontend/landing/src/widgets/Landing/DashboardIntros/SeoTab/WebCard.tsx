@@ -1,18 +1,18 @@
 import APP from '~/const/app'
+import useTrans from '~/hooks/useTrans'
 import Img from '~/Img'
 
 import useSalon from '../../salon/dashboard_intros/seo_tab/web_card'
 
 export default function WebCard() {
+  const { t } = useTrans()
   const s = useSalon()
 
   return (
     <div className={s.wrapper}>
       <div className={s.url}>https://motojie.com</div>
-      <div className={s.title}>Motojie - (摩界)</div>
-      <div className={s.desc}>
-        发现复古摩托车的魅力。我们专注于提供全球最独特、最经典的复古摩托车信息。愿每一位对复古摩托车有热情的人...
-      </div>
+      <div className={s.title}>{t('landing.dashboard.seo.demo.name')}</div>
+      <div className={s.desc}>{t('landing.dashboard.seo.demo.description')}</div>
 
       <div className={s.footer}>
         <div className={s.logoBox}>

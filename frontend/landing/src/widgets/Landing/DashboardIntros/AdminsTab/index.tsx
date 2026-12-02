@@ -1,10 +1,13 @@
 import { useState } from 'react'
 
+import useTrans from '~/hooks/useTrans'
+
 import useSalon from '../../salon/dashboard_intros/admins_tab'
 import Admins from './Admins'
 import ContentCard from './ContentCard'
 
 export default function AdminsTab() {
+  const { t } = useTrans()
   const s = useSalon()
   const [userHover, setUserHover] = useState([false, true, false])
 
@@ -19,7 +22,8 @@ export default function AdminsTab() {
       />
       <ContentCard userHover={userHover} />
       <div className={s.notes}>
-        原子化的<span className={s.highlight}>ABAC</span>权限控制策略，灵活精确，符合直觉。
+        <span className={s.highlight}>ABAC</span>
+        {t('landing.dashboard.admins.demo.policy')}
       </div>
     </div>
   )

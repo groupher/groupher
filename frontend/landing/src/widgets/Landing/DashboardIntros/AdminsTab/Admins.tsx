@@ -1,5 +1,6 @@
 import type { FC } from 'react'
 
+import useTrans from '~/hooks/useTrans'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 
@@ -12,6 +13,7 @@ type TProps = {
 }
 
 const Admins: FC<TProps> = ({ onHover, userHover }) => {
+  const { t } = useTrans()
   const s = useSalon()
 
   const users = mockUsers(4)
@@ -27,8 +29,8 @@ const Admins: FC<TProps> = ({ onHover, userHover }) => {
         >
           <Img src={users[0]?.avatar ?? ''} className={s.avatar} />
           <div className={s.intro}>
-            <div className={s.nickname}>{users[0].nickname}</div>
-            <div className={s.rootLabel}>Root</div>
+            <div className={s.nickname}>{t('landing.dashboard.admins.demo.user.0')}</div>
+            <div className={s.rootLabel}>{t('landing.dashboard.admins.demo.root')}</div>
           </div>
         </div>
 
@@ -39,9 +41,10 @@ const Admins: FC<TProps> = ({ onHover, userHover }) => {
         >
           <Img src={users[1]?.avatar ?? ''} className={s.avatar} />
           <div className={s.intro}>
-            <div className={s.nickname}>{users[1].nickname}</div>
+            <div className={s.nickname}>{t('landing.dashboard.admins.demo.user.1')}</div>
             <div className={s.desc}>
-              <span className={s.num}>{ACTIVE_ITMES.user2.length}</span> 项权限
+              <span className={s.num}>{ACTIVE_ITMES.user2.length}</span>{' '}
+              {t('landing.dashboard.admins.demo.permissions')}
             </div>
           </div>
         </div>
@@ -53,9 +56,10 @@ const Admins: FC<TProps> = ({ onHover, userHover }) => {
         >
           <Img src={users[2]?.avatar ?? ''} className={s.avatar} />
           <div className={s.intro}>
-            <div className={s.nickname}>{users[2].nickname}</div>
+            <div className={s.nickname}>{t('landing.dashboard.admins.demo.user.2')}</div>
             <div className={s.desc}>
-              <span className={s.num}>{ACTIVE_ITMES.user3.length}</span> 项权限
+              <span className={s.num}>{ACTIVE_ITMES.user3.length}</span>{' '}
+              {t('landing.dashboard.admins.demo.permissions')}
             </div>
           </div>
         </div>

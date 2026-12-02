@@ -1,9 +1,11 @@
+import useTrans from '~/hooks/useTrans'
 import WechatSVG from '~/icons/social/WeChat'
 import TwitterSVG from '~/icons/TwitterX'
 
 import useSalon from '../../salon/dashboard_intros/links_tab/footer_card'
 
 export default function FooterCard() {
+  const { t } = useTrans()
   const s = useSalon()
 
   return (
@@ -18,23 +20,23 @@ export default function FooterCard() {
         </div>
       </div>
       <div className={s.links}>
-        <div className={s.linkTitle}>核心</div>
-        <div className={s.linkName}>梅西</div>
-        <div className={s.linkName}>哈维</div>
-        <div className={s.linkName}>小白</div>
-        <div className={s.linkName}>布教授</div>
+        <div className={s.linkTitle}>{t('landing.dashboard.header.demo.players')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.messi')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.xavi')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.iniesta')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.busquets')}</div>
       </div>
       <div className={s.links}>
-        <div className={s.linkTitle}>荣誉室</div>
-        <div className={s.linkName}>西甲</div>
-        <div className={s.linkName}>国王杯</div>
-        <div className={s.linkName}>欧冠</div>
-        <div className={s.linkName}>世俱杯</div>
+        <div className={s.linkTitle}>{t('landing.dashboard.header.demo.trophies')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.liga')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.cup')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.champions')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.worldCup')}</div>
       </div>
       <div className={s.links}>
-        <div className={s.linkTitle}>教练组</div>
-        <div className={s.linkName}>瓜帅</div>
-        <div className={s.linkName}>克鲁伊夫</div>
+        <div className={s.linkTitle}>{t('landing.dashboard.header.demo.coaches')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.guardiola')}</div>
+        <div className={s.linkName}>{t('landing.dashboard.header.demo.cruyff')}</div>
       </div>
     </div>
   )
