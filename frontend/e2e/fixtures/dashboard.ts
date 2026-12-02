@@ -16,7 +16,7 @@ export async function updateDashboard(
 ) {
   const result = await page.evaluate(
     async ({ query, variables, csrfHeader, csrfValue }) => {
-      const response = await fetch('/api/graphql', {
+      const response = await fetch('/graphql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [csrfHeader]: csrfValue },
         body: JSON.stringify({ query, variables }),
