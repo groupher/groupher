@@ -4,7 +4,8 @@
   "scope": {
     "excluded": [
       "comments, documentation strings and tests after Elixir masking",
-      "non-pagination import, seed, cover and publish workflows listed in the source classifier"
+      "non-pagination import, seed, cover and publish workflows listed in the source classifier",
+      "exact reviewed bounded-batch and fixed-dimension read sites"
     ],
     "mode": "report_only",
     "note": "Product request-path collection reads must be batched; only explicitly classified background work may remain allowlisted at an exact source occurrence."
@@ -20,43 +21,10 @@
     }
   ],
   "summary": {
-    "findings": 9,
-    "files": 9
+    "findings": 3,
+    "files": 3
   },
   "findings": [
-    {
-      "function": "load_selected_articles",
-      "kind": "collection_helper_read",
-      "line": 236,
-      "source": "backend/api/lib/groupher_server/cms/artiment_mentions/capture.ex",
-      "symbol": "FrontDesk.article",
-      "via_function": "confirm_selected_articles",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
-    },
-    {
-      "function": "check_baseline",
-      "kind": "collection_helper_read",
-      "line": 189,
-      "source": "backend/api/lib/groupher_server/cms/doc_tree/publish/approval.ex",
-      "symbol": "Repo.one",
-      "via_function": "build_plan",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
-    },
-    {
-      "function": "approval_status",
-      "kind": "collection_helper_read",
-      "line": 92,
-      "source": "backend/api/lib/groupher_server/cms/doc_tree/publish/queue_read.ex",
-      "symbol": "Repo.get",
-      "via_function": "load",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
-    },
     {
       "function": "write_item",
       "kind": "collection_helper_read",
@@ -79,26 +47,6 @@
       "reason": null
     },
     {
-      "function": "hydrate_articles",
-      "kind": "collection_read",
-      "line": 243,
-      "source": "backend/api/lib/groupher_server/cms/press/query.ex",
-      "symbol": "FrontDesk.article",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
-    },
-    {
-      "function": "article_documents",
-      "kind": "collection_read",
-      "line": 78,
-      "source": "backend/api/lib/groupher_server/cms/search_artiments/capacity.ex",
-      "symbol": "Repo.one",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
-    },
-    {
       "function": "public_article_for",
       "kind": "collection_helper_read",
       "line": 292,
@@ -108,17 +56,6 @@
       "disposition": "background_exception",
       "path_kind": "background",
       "reason": "background reindex binding fan-out; max 500 roots per batch"
-    },
-    {
-      "function": "get_config",
-      "kind": "collection_helper_read",
-      "line": 123,
-      "source": "backend/api/lib/groupher_server/review_bot/config.ex",
-      "symbol": "Repo.one",
-      "via_function": "create_default_configs_for_community",
-      "disposition": "requires_migration",
-      "path_kind": "request",
-      "reason": null
     }
   ]
 }

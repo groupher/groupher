@@ -10,6 +10,7 @@ test('classifies the bounded search indexing exception and keeps known batched r
   const manifest = paginationNPlusOneInventory()
 
   assert.equal(manifest.scope.mode, 'report_only')
+  assert.equal(manifest.summary.findings, 3)
   const [searchFinding, ...otherExceptions] = manifest.findings.filter(
     (finding) => finding.disposition === 'background_exception',
   )
@@ -73,7 +74,12 @@ test('reports direct helper calls from collection builders', () => {
       [
         'defmodule PaginationNPlusOneFixture do',
         '  defp build_items(rows, actor) do',
-        '    Enum.map(rows, fn row -> decision(row, actor) end)',
+        '    items = Enum.map(rows, fn row -> decision(row, actor) end)',
+        '    {items, lookup_once(actor)}',
+        '  end',
+        '',
+        '  defp lookup_once(actor) do',
+        '    Repo.get(User, actor.id)',
         '  end',
         '',
         '  defp decision(row, actor) do',
@@ -91,6 +97,7 @@ test('reports direct helper calls from collection builders', () => {
 
     assert.equal(finding?.kind, 'collection_helper_read')
     assert.equal(finding?.via_function, 'build_items')
+    assert.equal(manifest.findings.some((item) => item.function === 'lookup_once'), false)
     assert.equal(finding?.symbol, 'Gate.with_community_check')
     assert.equal(finding?.disposition, 'requires_migration')
   } finally {

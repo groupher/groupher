@@ -206,7 +206,9 @@ defmodule GroupherServer.AlertWall.Persist do
   end
 
   @doc "Supersedes open CMS items across permanently deleted Articles."
-  def mark_articles_deleted_in_transaction([], _operation_ref), do: {:ok, :pass}
+  def mark_articles_deleted_in_transaction([], operation_ref) when is_binary(operation_ref) do
+    require_transaction()
+  end
 
   def mark_articles_deleted_in_transaction(article_ids, operation_ref)
       when is_list(article_ids) and is_binary(operation_ref) do
@@ -216,7 +218,7 @@ defmodule GroupherServer.AlertWall.Persist do
         from(item in Item,
           where:
             item.owner == :cms and item.target_type == :article and item.status == :open and
-              fragment("split_part(?, ':', 1)", item.target_id) in ^article_ids,
+              fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id) in ^article_ids,
           order_by: [
             asc: fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id),
             asc: item.id

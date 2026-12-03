@@ -10,4 +10,4 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 ## 源数据容量
 
-运行 `mix search_artiments.capacity` 查看 Article 和 Comment 的记录数与正文大小。Comment 的总数覆盖全部评论。可搜索评论统计只纳入拥有正文且生命周期为 `visible` 的行，并排除未解除的全局审核限制和 Doc 当前绑定社区的审核限制。正文大小按原始 JSON 的字节计算。[查询实现](../../../backend/api/lib/groupher_server/cms/search_artiments/capacity.ex) · [回归用例](../../../backend/api/test/groupher_server/cms/comments/review_blocks_test.exs)
+运行 `mix search_artiments.capacity` 查看 Article 和 Comment 的记录数与正文大小。Comment 的总数覆盖全部评论。可搜索评论统计只纳入拥有正文且生命周期为 `visible` 的行，并排除未解除的全局审核限制和 Doc 任一当前绑定社区的审核限制。Article 正文大小按公开纯文本的字节计算，Comment 正文大小按原始 JSON 的字节计算。[查询实现](../../../backend/api/lib/groupher_server/cms/search_artiments/capacity.ex) · [回归用例](../../../backend/api/test/groupher_server/cms/comments/review_blocks_test.exs)

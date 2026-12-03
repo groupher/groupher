@@ -36,6 +36,14 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
                Ecto.UUID.generate()
              )
 
+    {:ok, destination} = mock_community(doc_author)
+
+    Repo.insert!(%CMS.Model.ArticleBinding{
+      article_id: doc.id,
+      community_id: destination.id,
+      thread: :doc
+    })
+
     visible = Capacity.measure().comments
     assert visible.searchable == before.searchable + 2
     assert visible.total == before.total + 2
