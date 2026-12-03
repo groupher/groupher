@@ -42,6 +42,15 @@ config :groupher_server,
        :api_token_origin_secret,
        if(production, do: System.get_env("API_TOKEN_ORIGIN_SECRET"), else: :local)
 
+widget_site_origin =
+  if config_env() == :dev do
+    "https://" <> System.get_env("DEV_HUB_PUBLIC_ROOT", "groupher.localhost")
+  else
+    "https://groupher.com"
+  end
+
+config :groupher_server, :widget_site_origin, widget_site_origin
+
 if production do
   for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT),
       value = System.get_env(key),

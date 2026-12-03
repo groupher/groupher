@@ -1,0 +1,23 @@
+defmodule GroupherServer.CMS.Model.CommunityWidget do
+  @moduledoc """
+  The single public Widget installation owned by a community.
+
+      Community Lord -> CommunityWidget -> Widget admission
+  """
+  use Ecto.Schema
+
+  alias GroupherServer.{Accounts, CMS}
+  alias Accounts.Model.User
+  alias CMS.Model.Community
+
+  @schema_prefix "cms"
+  schema "community_widgets" do
+    belongs_to(:community, Community)
+    belongs_to(:created_by, User)
+    belongs_to(:updated_by, User)
+    field(:public_id, :string)
+    field(:enabled, :boolean, default: true)
+    field(:allowed_origins, {:array, :string}, default: [])
+    timestamps(type: :utc_datetime)
+  end
+end

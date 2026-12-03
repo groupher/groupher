@@ -76,6 +76,34 @@ defmodule GroupherServer.CMS do
   """
   defdelegate logs_prune(cutoff, limit), to: __MODULE__.Logs, as: :prune
 
+
+  @doc "Consumes one Widget read from a shared request quota."
+  defdelegate consume_widget_quota(type, key), to: __MODULE__.Widgets.Quota, as: :consume
+
+  @doc "Removes expired Widget quota counters."
+  defdelegate cleanup_widget_quota(), to: __MODULE__.Widgets.Quota, as: :cleanup
+
+  @doc "Reads the default public Widget view and its community presentation."
+  defdelegate widget_bootstrap(community), to: __MODULE__.Widgets.Content, as: :bootstrap
+
+  @doc "Reads one enabled public Widget view."
+  defdelegate widget_content(community, view), to: __MODULE__.Widgets.Content, as: :view
+
+  @doc "Resolves an enabled installation for a registered origin."
+  defdelegate resolve_widget_installation(id, origin), to: __MODULE__.Widgets, as: :resolve
+
+  @doc "Checks the Widget public identifier wire format."
+  defdelegate valid_widget_public_id?(id), to: __MODULE__.Widgets, as: :valid_public_id?
+
+  @doc "Reads the installation settings as the current community Lord."
+  defdelegate widget_installation(community, user), to: __MODULE__.Widgets, as: :settings
+
+  @doc "Creates or updates this community's installation and records the management change."
+  defdelegate save_widget_installation(community, user, args), to: __MODULE__.Widgets, as: :save
+
+  @doc "Replaces the specified installation ID and invalidates the previous one."
+  defdelegate rotate_widget_installation(community, user, id), to: __MODULE__.Widgets, as: :rotate
+
   @doc "Api token grant options for the community API."
   defdelegate api_token_grant_options(community, user, options),
     to: __MODULE__.Passport.Workflows.ApiTokens,

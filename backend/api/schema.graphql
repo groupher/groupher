@@ -4,6 +4,18 @@ schema {
 }
 
 type RootQueryType {
+  widgetInstallation(community: String!): WidgetInstallation
+
+  widgetBootstrap: WidgetPublicBootstrap
+
+  widgetPostList: WidgetPublicContent
+
+  widgetKanban: WidgetPublicContent
+
+  widgetChangelog: WidgetPublicContent
+
+  widgetDocTree: WidgetPublicContent
+
   apiTokenGrantOptions(community: String!): [String!]!
 
   pagedApiTokens(community: String!, pagi: OffsetPagiInput): ApiTokenPage!
@@ -599,6 +611,10 @@ type RootQueryType {
 }
 
 type RootMutationType {
+  saveWidgetInstallation(community: String!, allowedOrigins: [String!]!, enabled: Boolean!): WidgetInstallation!
+
+  rotateWidgetInstallation(community: String!, publicId: String!): WidgetInstallation!
+
   createApiToken(community: String!, name: String!, expiresAt: DateTime!, permissions: Json!): CreateApiTokenPayload!
 
   revokeApiToken(community: String!, id: ID!): ApiToken!
@@ -11034,6 +11050,41 @@ type CreateApiTokenPayload {
 type ApiTokenPage {
   entries: [ApiToken!]!
   totalCount: Int!
+}
+
+type WidgetPublicCommunity {
+  slug: String!
+  title: String!
+  logo: String
+}
+
+type WidgetPublicItem {
+  id: ID!
+  innerId: Int
+  title: String!
+  summary: String
+  url: String
+  publishedAt: DateTime
+  group: String
+  depth: Int
+}
+
+type WidgetPublicContent {
+  view: String!
+  viewAllUrl: String!
+  items: [WidgetPublicItem!]!
+}
+
+type WidgetPublicBootstrap {
+  community: WidgetPublicCommunity!
+  views: [String!]!
+  content: WidgetPublicContent
+}
+
+type WidgetInstallation {
+  publicId: String!
+  allowedOrigins: [String!]!
+  enabled: Boolean!
 }
 
 type SessionState {
