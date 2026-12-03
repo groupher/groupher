@@ -51,6 +51,39 @@ describe('edge-router', () => {
     expect(await forwarded.text()).toBe(body)
   })
 
+  it('rejects mixed widget credentials with the installation origin decision', async () => {
+    const origin = 'https://customer.example'
+    const url = 'https://groupher.com/api/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'
+    const upstream = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 204,
+          headers: { 'access-control-allow-origin': origin },
+        }),
+    )
+    vi.stubGlobal('fetch', upstream)
+    try {
+      const response = await dispatch(
+        new Request(url, {
+          method: 'POST',
+          headers: { origin, authorization: 'Bearer example' },
+        }),
+      )
+      expect(upstream).toHaveBeenCalledTimes(1)
+      expect(upstream).toHaveBeenCalledWith(
+        new URL(url.replace('groupher.com/', 'api.groupher.com/')),
+        expect.objectContaining({ method: 'OPTIONS' }),
+      )
+      expect(response.status).toBe(400)
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+      expect(await response.json()).toMatchObject({
+        errors: [{ extensions: { code: 'WIDGET_MIXED_CREDENTIALS' } }],
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('owns only the exact health endpoint', async () => {
     const health = await dispatch(new Request('https://groupher.com/health'))
     expect(health.status).toBe(200)

@@ -107,6 +107,14 @@ describe('dev-gateway/routing', () => {
     expect(resolve('/home', 'community.groupher.localhost').targetKind).toBe('community')
   })
 
+  it('keeps nested Landing Vite modules on Landing without a referring page', () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    const pathname = '/__landing_dev/@id/virtual:tanstack-start-dev-client-entry'
+    const asset = resolve(pathname, 'groupher.localhost', '?v=123')
+    expect(asset.targetKind).toBe('landing')
+    expect(asset.targetUrl.pathname + asset.targetUrl.search).toBe(pathname + '?v=123')
+  })
+
   it('routes TanStack development assets and server functions using the originating host', () => {
     expect(
       resolve(

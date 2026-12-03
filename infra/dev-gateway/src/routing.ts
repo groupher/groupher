@@ -10,6 +10,7 @@
  */
 
 import {
+  isWidgetAssetPath,
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
   isPressRoute as isPublicPressRoute,
@@ -78,7 +79,9 @@ export const isAuthRoute = (pathname: string): boolean => isPublicAuthRoute(path
 /** Reports whether graphql route at the gateway boundary. */
 export const isGraphqlRoute = (pathname: string): boolean => isPublicGraphqlRoute(pathname)
 const isDashViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__dash_hmr')
-const isLandingViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__landing_hmr')
+const isLandingViteAssetRoute = (pathname: string): boolean =>
+  pathname.startsWith('/__landing_hmr') ||
+  (process.env.NODE_ENV !== 'production' && pathname.startsWith('/__landing_dev/'))
 const isSharedViteAssetRoute = (pathname: string): boolean =>
   pathname.startsWith('/@fs/') ||
   pathname.startsWith('/@id/') ||
@@ -229,6 +232,7 @@ const publicTarget = (
 ): TGatewayTarget => {
   const resolved = resolvePublicRoute({
     hostname: routingHost,
+    search,
     pathname,
     method,
     customDomainCommunities: customDomainCommunities(),
@@ -277,6 +281,10 @@ export const resolveGatewayTarget = ({
 
   if (isCommunityHost(routingHost)) {
     return target('community', new URL(fullPath, SITE.COMMUNITY), method)
+  }
+
+  if (isPlatformRootHost(routingHost) && isWidgetAssetPath(pathname)) {
+    return publicTarget(pathname, search, method, routingHost)
   }
 
   if (isApplyViteAssetRoute(pathname)) {

@@ -7,6 +7,7 @@ import { SERVICE_HEALTH_SCHEMA_VERSION } from '@groupher/contracts/health'
 import {
   PRODUCTION_PLATFORM_HOSTS,
   resolvePublicRoute,
+  validateWidgetRequest,
   type PublicRoute,
 } from '@groupher/route-contract'
 
@@ -102,6 +103,23 @@ const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Pr
     const rejection = await checkApiTokenLimit(headers, env)
     if (rejection) return rejection
   }
+  if (target.requestHeaderPolicy === 'widget-public') {
+    if (env.API_TOKEN_ORIGIN_SECRET)
+      headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
+    const rejection = await validateWidgetRequest(request, (preflight, signal) => {
+      if (env.API_TOKEN_ORIGIN_SECRET)
+        preflight.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
+      const ip = request.headers.get('cf-connecting-ip')
+      if (ip) preflight.set('x-forwarded-for', ip)
+      return fetch(targetUrl(env.API_SITE, target.pathname, incomingUrl.search), {
+        method: 'OPTIONS',
+        headers: preflight,
+        signal,
+        redirect: 'manual',
+      })
+    })
+    if (rejection) return rejection
+  }
   const init: RequestInit = {
     method: request.method,
     headers,
@@ -159,6 +177,7 @@ export default {
     const target = resolvePublicRoute({
       hostname: url.hostname,
       pathname: url.pathname,
+      search: url.search,
       method: request.method,
       customDomainCommunities: readCustomDomains(env.CUSTOM_DOMAIN_COMMUNITIES),
       platformHosts: platformHosts(env),
