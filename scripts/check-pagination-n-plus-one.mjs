@@ -35,11 +35,23 @@ const helperReference = (name, line) => {
     `(?:&${escapeRegExp(name)}(?:/\\d+\\b|\\s*\\()|(?<![.\\w])${escapeRegExp(name)}\\s*\\()`,
   ).test(line)
 }
-const blockOpen = /\b(?:fn|case|cond|if|unless|with|for|try|receive)\b|\bdo\b(?!:)/g
-const blockClose = /\bend\b/g
+const collectionArguments = (line, openParens) => {
+  let start = 0
+  if (openParens === 0) {
+    const call = collectionCall.exec(line)
+    if (!call) return { code: '', openParens: 0 }
+    start = call.index + call[0].length
+    openParens = 1
+  }
 
-const blockBalance = (line) =>
-  (line.match(blockOpen)?.length ?? 0) - (line.match(blockClose)?.length ?? 0)
+  for (let index = start; index < line.length; index += 1) {
+    if (line[index] === '(') openParens += 1
+    if (line[index] === ')') openParens -= 1
+    if (openParens === 0) return { code: line.slice(start, index), openParens }
+  }
+
+  return { code: line.slice(start), openParens }
+}
 
 const nonPaginationWorkflowSources = new Set([
   'backend/api/lib/groupher_server/cms/communities/tags/stats.ex',
@@ -93,24 +105,25 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
     const source = readFileSync(file, 'utf8')
     const lines = maskElixir(source).split('\n')
     let currentFunction = null
-    let collectionCallbackBalance = 0
+    let openParens = 0
+    let callbackActive = false
     const functionBodies = []
 
     lines.forEach((line, index) => {
       const functionMatch = line.match(/^\s*defp?\s+([a-z_][A-Za-z0-9_!?]*)/)
       if (functionMatch) {
         currentFunction = functionMatch[1]
-        collectionCallbackBalance = 0
+        openParens = 0
+        callbackActive = false
         functionBodies.push({ function: currentFunction, lines: [] })
       }
 
-      const collectionStart = collectionCall.exec(line)
-      const callback = collectionStart
-        ? line.slice(collectionStart.index).match(/(?:\bfn\b|&)(.*)$/)?.[0]
-        : undefined
-      const callbackCode = collectionCallbackBalance > 0 ? line : callback
-
-      if (callbackCode) collectionCallbackBalance += blockBalance(callbackCode)
+      const collection = collectionArguments(line, openParens)
+      const callbackCode = callbackActive
+        ? collection.code
+        : collection.code.match(/(?:\bfn\b|(?<!&)&(?!&)).*$/)?.[0]
+      openParens = collection.openParens
+      callbackActive = openParens > 0 && (callbackActive || Boolean(callbackCode))
 
       if (currentFunction) functionBodies.at(-1).lines.push({ line, index, callbackCode })
       const match = callbackCode?.match(perItemRead)
