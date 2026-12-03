@@ -38,6 +38,10 @@ by `cloudflare.config.ts` and built through the Cloudflare Vite plugin. Local
 development also exposes `/health` for Dev Hub and local Status checks;
 production availability is covered by Edge Router health and Gatus page probes.
 
+## Embedded community updates
+
+Set `VITE_GROUPHER_WIDGET_ID` to the public installation ID copied from Dash, then rebuild Landing. Add the Landing origin to that installation. Rotating the ID immediately invalidates existing snippets. Set the new public ID in the Landing build environment, then rebuild and redeploy Landing. For local development, update the managed Landing service environment and restart Landing through Dev Hub. The secondary footer button and the classic loader are emitted only when the ID is configured. The hashed Widget module and its styles load on first click. Both local startup and the production build copy the public loader and its reachable assets to `/widget/`. See the [Widget installation guide](../../docs/widget/README.md).
+
 ## Related documentation
 
 - [`docs/deploy/README.md`](../../docs/deploy/README.md)

@@ -12,6 +12,7 @@ export const ISOLATED_CORE_SERVICE_IDS = new Set([
   'auth',
   'phoenix',
   'community',
+  'landing',
   'dash',
   'assets-hub',
   'status',

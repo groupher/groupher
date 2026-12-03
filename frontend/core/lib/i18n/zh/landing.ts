@@ -355,6 +355,7 @@ export default {
   'landing.footer.desc.middle': '，将周边的「',
   'landing.footer.desc.chores': '杂活儿',
   'landing.footer.desc.suffix': '」交给 Groupher',
+  'landing.footer.community_updates': '社区动态',
   'landing.footer.cta': '创建新社区',
   'landing.static_footer.product': '产品',
   'landing.static_footer.pricing': '价格',

@@ -377,6 +377,7 @@ export default {
   'landing.footer.desc.middle': ', and leave the',
   'landing.footer.desc.chores': 'busywork',
   'landing.footer.desc.suffix': 'to Groupher',
+  'landing.footer.community_updates': 'Community updates',
   'landing.footer.cta': 'Create a Community',
   'landing.static_footer.product': 'Product',
   'landing.static_footer.pricing': 'Pricing',

@@ -111,6 +111,7 @@ frontend/**/public/icons/*.sprite.svg
 frontend/core/assets/icons/generated/
 frontend/dash/public/wallpaper/
 frontend/landing/public/wallpaper/
+frontend/landing/public/widget/
 frontend/core/assets/wallpaper/pattern-bak/
 
 # TanStack Router generated output
