@@ -132,14 +132,6 @@ export const DSB_THIRD_PART_ROUTE = {
   CONTENT_SYNC: 'content-sync',
 } as const
 
-const DSB_WIDGET_ROUTE = {
-  DRAWER: 'drawer',
-  MODAL: 'modal',
-  POPUP: 'popup',
-  IFRAME: 'iframe',
-  LINK: 'link',
-} as const
-
 // TODO: use safe route
 export const ROUTE = {
   BOOK_DEMO: 'book-demo',
@@ -259,17 +251,6 @@ export const DOC_LAYOUT_TABS: TDsbTabs = {
   items: [
     { title: 'dsb.doc.layout.cover', slug: DSB_DOC_LAYOUT_ROUTE.COVER },
     { title: 'dsb.doc.layout.faq', slug: DSB_DOC_LAYOUT_ROUTE.FAQ },
-  ],
-}
-
-export const WIDGET_TABS: TDsbTabs = {
-  segment: DSB_ROUTE.WIDGETS,
-  items: [
-    { title: 'dsb.widget.drawer', slug: DSB_WIDGET_ROUTE.DRAWER, segment: '' },
-    { title: 'dsb.widget.modal', slug: DSB_WIDGET_ROUTE.MODAL },
-    { title: 'dsb.widget.popup', slug: DSB_WIDGET_ROUTE.POPUP },
-    { title: 'dsb.widget.iframe', slug: DSB_WIDGET_ROUTE.IFRAME },
-    { title: 'dsb.widget.link', slug: DSB_WIDGET_ROUTE.LINK },
   ],
 }
 

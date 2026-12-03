@@ -29,6 +29,11 @@ export default defineConfig({
   envDir: process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' ? false : undefined,
   base: process.env.NODE_ENV === 'production' ? 'https://dash.groupher.com/' : '/',
   define: {
+    'process.env.NEXT_PUBLIC_WIDGET_LOADER_URL': JSON.stringify(
+      isProductionBuild
+        ? 'https://groupher.com/widget/v1.js'
+        : `https://${localRoot || 'groupher.localhost'}/widget/v1.js`,
+    ),
     'process.env.NEXT_PUBLIC_AUTH_ENDPOINT': JSON.stringify(
       buildAuthEndpoint(process.env.NEXT_PUBLIC_AUTH_ENDPOINT, isProductionBuild),
     ),

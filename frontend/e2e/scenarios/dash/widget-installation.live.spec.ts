@@ -1,0 +1,52 @@
+import { visitSignedIn } from '../../fixtures/account-menu'
+import { expect, test } from '../../fixtures/users'
+
+test('the community Lord installs, copies, rotates and re-enables the Widget', async ({
+  users,
+  sites,
+}) => {
+  const page = await users.open('owner')
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: sites.dash })
+  await visitSignedIn(page, `${sites.dash}/${users.community}/widgets?lang=en`)
+
+  const origins = page.locator('textarea[name="origins"]')
+  const enabled = page.locator('input[name="enabled"]')
+  const save = page.getByRole('button', { name: 'Save installation' })
+  const code = page.locator('pre code')
+  await origins.fill('https://customer.example')
+  await save.click()
+  await expect(code).toContainText('data-widget-id="w_')
+  const initial = await code.innerText()
+  expect(initial).toMatch(/data-widget-id="w_[A-Za-z0-9_-]{22}"/)
+  expect(initial).toContain('/widget/v1.js')
+  await page.getByRole('button', { name: 'Copy code' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(initial)
+  await page.reload()
+  await expect(code).toHaveText(initial)
+  await expect(origins).toHaveValue('https://customer.example')
+
+  await page.getByRole('button', { name: 'Rotate ID' }).click()
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: /update VITE_GROUPHER_WIDGET_ID.*rebuild and deploy Landing/ }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Replace ID' }).click()
+  await expect(page.getByRole('status')).toContainText('Copy the new code')
+  await expect(code).not.toHaveText(initial)
+  const rotated = await code.innerText()
+
+  await enabled.uncheck()
+  await save.click()
+  await expect(page.getByText('Installation disabled.', { exact: false })).toBeVisible()
+  await page.reload()
+  await expect(enabled).not.toBeChecked()
+  await enabled.check()
+  await save.click()
+  await expect(page.getByText('Installation saved.', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(enabled).toBeChecked()
+  await expect(code).toHaveText(rotated)
+})
