@@ -204,6 +204,8 @@ adapter 测试中。
 
 ## Landing 与 Workers Static Assets
 
+发布含 Widget 的 Landing 时，先记录线上 `/widget/v1.js` 当前引用的 hash 模块及其依赖。将上一版仍在分发的模块与新版资源一同纳入 Landing 发布物，逐个核对旧 URL 对应的文件内容。部署后从已登记的客户 origin 请求旧、新模块，确认两者均返回 JavaScript、HTTP 200 和允许跨域的响应头，再用新版 loader 打开面板。干净构建只复制当前 manifest，发布者需要从上次发布物保留旧模块。
+
 `frontend/landing` 继续生成静态产物，但托管方式统一为名为 `landing`
 的 Worker，使用 Workers Static Assets：
 

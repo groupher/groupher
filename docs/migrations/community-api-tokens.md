@@ -60,6 +60,8 @@
   -> Passport.action_predicate(actor, {:community, community_id}, "ticket.read_internal")
 ```
 
+同一平台路径上显式带 `widgetId` 的请求先进入 Widget 公开读取分支。网关拒绝混合凭据，Phoenix 校验安装和 Origin，执行已登记的匿名只读操作。社区 token 的 `api.action` 检查适用于无 widgetId 的 token 请求。[Widget 入口与验收](../widget/README.md)
+
 ## 未来接入 MCP 的边界
 
 当前五批只交付 GraphQL API token。实施时将凭据验证留在入口，将凭据对用户权限的限制留在 Passport。resolver 与 CMS facade 传递完整 actor，Gate 根据实际资源确定 action 和社区范围。领域查询和 Command 无需读取 `actor.api_token` 来选择执行路径。这样将来增加一种用户授权凭据时，改动可以集中在入口与 Passport 内。

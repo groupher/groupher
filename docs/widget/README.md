@@ -1,17 +1,19 @@
 # Widget
 
-> 状态：in-progress
+> 状态：current
 
-宿主页面加载 loader，再挂载独立 Shadow DOM runtime。更改 embedding 命令时检查加载前队列及挂载后的消费行为。 [Loader](../../frontend/widget/src/loader/index.ts) · [命令队列测试](../../frontend/widget/test/commandQueue.test.ts) · [运行时测试](../../frontend/widget/test/runtime.test.ts)
+Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。访客点击宿主按钮时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。
 
-Widget 是可嵌入外部页面的独立前端应用。mock-first runtime、embedding protocol、构建产物和 demo 已完成；
-原型范围见 [Widget V1](roadmap/embedded-runtime.md)。Dash 安装代码、公开安装 ID 与匿名 GraphQL 读取、四个公开 tab 和 Landing 首次真实接入见[实施评审稿](roadmap/landing-integration.md)。
+## 从 Dash 接入
 
-目标路由已确认：Landing 等自家页面的业务请求走 `/graphql`，嵌入的 Widget 走 `/api/graphql?widgetId=<public_id>`。Widget 校验安装与来源，以匿名访客身份读取公开内容。[实施与验收](roadmap/landing-integration.md)
+社区 Lord 打开 Dash 的 `/$community/widgets/`，保存允许嵌入的精确 HTTPS origin，启用安装并复制代码。把 `data-groupher-trigger` 放在一个或多个宿主按钮上，每页只安装一个 loader。重新打开 Dash 仍能复制相同公开安装 ID。轮换后更新网站上的代码。[安装管理](../../frontend/core/unit/DsbThread/Widgets/index.tsx) · [Loader](../../frontend/widget/src/loader/install.ts)
 
-## 边界
+Landing 使用相同协议。将 Dash 签发的公开 ID 填入构建环境变量 `VITE_GROUPHER_WIDGET_ID`（本地 Dev Hub 对应 landing 服务配置），发布时重新构建并部署 Landing。本地开发更新服务配置后通过 Dev Hub 重启 Landing。轮换会立即使旧 ID 失效，使用该安装的 Landing 必须同步更新构建环境变量。配置后页脚出现「社区动态」，页面未配置 ID 时省略入口和脚本。Landing 的开发启动和生产构建会先准备 Widget 静态资源。[Landing 页脚](../../frontend/landing/src/widgets/Landing/Footer/index.tsx) · [静态构建](../../frontend/landing/scripts/sync-widget-assets.mjs)
 
-- Widget 只通过公开服务合同读取或提交数据，不直接依赖其他前端应用的运行时状态；
-- 可复用 `frontend/core` 的稳定 UI、GraphQL 和 Query 能力，但不能把 Community/Dash 页面组件作为公共 API；
-- host 页面、身份传递、origin、CSP、尺寸与交互协议必须在实施前冻结；
-- 尚未落地的能力不能在根项目 README 中描述为已发布产品。
+## 数据与路由
+
+自家页面和 Dash 管理安装使用浏览器 `/graphql`。Widget 发送 `POST /api/graphql?widgetId=<public_id>`，省略凭据。Phoenix 校验安装、Origin 和公开读取范围；持久化操作 ID 映射到固定文档。有效 origin 可读取标准 GraphQL 响应及混合凭据错误。客户服务端的社区 API token 使用无 widgetId 的 `/api/graphql`。[公开入口](../../backend/api/lib/groupher_server_web/widget/public_endpoint.ex) · [操作合同](../../backend/api/lib/groupher_server_web/widget/operations.ex) · [回归测试](../../backend/api/test/groupher_server_web/widget_public_test.exs)
+
+## 验证
+
+`pnpm --filter @groupher/widget test` 验证触发器与面板；`pnpm build:prod:widget` 检查 classic loader、runtime 和两阶段 gzip 预算；`pnpm build:prod:landing` 将可达资源纳入 Landing 发布物。外站浏览器验收需要登记的客户 origin、真实安装和可读 Post，执行方式见 [Widget workspace](../../frontend/widget/README.md)。[分批实施与验收范围](roadmap/landing-integration.md) · [原型历史](roadmap/embedded-runtime.md)
