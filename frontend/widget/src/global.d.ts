@@ -1,14 +1,10 @@
-import type { GroupherWidgetApi, WidgetLoaderState } from './loader/commandQueue'
+import type { WidgetInstallation, WidgetRuntime } from './loader/install'
 
 declare global {
   const __WIDGET_RUNTIME_ASSET_PATH__: string
-
   interface Window {
-    GroupherWidget?: GroupherWidgetApi
-    __groupherWidgetLoaderState?: WidgetLoaderState
-    __groupherWidgetCreateRuntime?: () => import('./loader/commandQueue').WidgetRuntime
-    __groupherWidgetRuntimeBaseUrl?: string
+    __groupherWidgetLoaderState?: WidgetInstallation
+    __groupherWidgetCreateRuntime?: (endpoint: URL) => WidgetRuntime
   }
 }
-
 export {}

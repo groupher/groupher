@@ -1,5 +1,6 @@
 import { access, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 
 const widgetRoot = resolve(import.meta.dirname, '..')
 const distPath = resolve(widgetRoot, 'dist')
@@ -26,3 +27,31 @@ if (loaderEntry?.file !== 'v1.js' || !runtime?.file?.startsWith('assets/widget-r
 }
 
 console.log(`Verified classic loader ${loaderEntry.file} -> ${runtime.file}`)
+
+// Count each network resource once, including styles if they become separate assets.
+const collectFiles = (entry, files) => {
+  if (files.has(entry.file)) return
+  files.add(entry.file)
+  for (const css of entry.css ?? []) files.add(css)
+  for (const dependency of entry.imports ?? []) collectFiles(manifest[dependency], files)
+}
+
+const compressedBytes = async (files) => {
+  let bytes = 0
+  for (const file of files) {
+    bytes += gzipSync(await readFile(resolve(distPath, file)), { level: 9 }).length
+  }
+  return bytes
+}
+
+const beforeClick = new Set()
+collectFiles(loaderEntry, beforeClick)
+const afterClick = new Set()
+collectFiles(runtime, afterClick)
+for (const name of beforeClick) afterClick.delete(name)
+const loaderBytes = await compressedBytes(beforeClick)
+const runtimeBytes = await compressedBytes(afterClick)
+console.log(`Widget transfer (gzip -9): loader ${loaderBytes} B, first click ${runtimeBytes} B`)
+if (loaderBytes > 2 * 1024 || runtimeBytes > 22 * 1024) {
+  throw new Error('Widget transfer exceeds the 2 KiB loader or 22 KiB first-click budget.')
+}

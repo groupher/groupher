@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
 
-import tailwindcss from '@tailwindcss/vite'
 import { type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
@@ -15,21 +14,9 @@ const publicLoaderDuringDevelopment = (): Plugin => ({
       response.end(`
         ;(function () {
           var script = document.currentScript
-          var runtimeBaseUrl = script && script.src
-            ? new URL('.', script.src).href
-            : window.location.href
-          window.__groupherWidgetRuntimeBaseUrl = runtimeBaseUrl
-          var api = window.GroupherWidget = window.GroupherWidget || function () {
-            ;(window.GroupherWidget.q = window.GroupherWidget.q || []).push(arguments)
-          }
-          if (script && script.dataset.widgetKey) {
-            api('boot', {
-              widgetKey: script.dataset.widgetKey,
-              position: script.dataset.position,
-              mock: script.dataset.mock,
-            })
-          }
-          import(new URL('src/loader/index.ts', runtimeBaseUrl).href).catch(function (error) {
+          import(new URL('src/loader/install.ts', script.src).href).then(function (module) {
+            module.installWidget(script, '/src/main.ts')
+          }).catch(function (error) {
             console.error('[Groupher Widget] Unable to load the development loader.', error)
           })
         })()
@@ -62,7 +49,7 @@ export default defineConfig(({ command }) => ({
       command === 'serve' ? '/src/main.ts' : 'assets/widget-runtime.00000000.js',
     ),
   },
-  plugins: [publicLoaderDuringDevelopment(), tailwindcss(), wireRuntimeAssetIntoLoader()],
+  plugins: [publicLoaderDuringDevelopment(), wireRuntimeAssetIntoLoader()],
   build: {
     emptyOutDir: true,
     manifest: true,
@@ -74,6 +61,9 @@ export default defineConfig(({ command }) => ({
         runtime: resolve(widgetRoot, 'src/main.ts'),
       },
       output: {
+        // The classic loader shares the host's global lexical environment.
+        banner: (chunk) => (chunk.name === 'loader' ? ';(() => {' : ''),
+        footer: (chunk) => (chunk.name === 'loader' ? '})();' : ''),
         assetFileNames: 'assets/[name].[hash:8][extname]',
         chunkFileNames: 'assets/[name].[hash:8].js',
         entryFileNames: (chunk) => {
