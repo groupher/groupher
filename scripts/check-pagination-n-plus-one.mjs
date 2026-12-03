@@ -35,22 +35,45 @@ const helperReference = (name, line) => {
     `(?:&${escapeRegExp(name)}(?:/\\d+\\b|\\s*\\()|(?<![.\\w])${escapeRegExp(name)}\\s*\\()`,
   ).test(line)
 }
-const collectionArguments = (line, openParens) => {
-  let start = 0
+const collectionArguments = (line, offset, openParens) => {
+  let start = offset
   if (openParens === 0) {
-    const call = collectionCall.exec(line)
-    if (!call) return { code: '', openParens: 0 }
-    start = call.index + call[0].length
+    const call = collectionCall.exec(line.slice(offset))
+    if (!call) return null
+    start += call.index + call[0].length
     openParens = 1
   }
 
   for (let index = start; index < line.length; index += 1) {
     if (line[index] === '(') openParens += 1
     if (line[index] === ')') openParens -= 1
-    if (openParens === 0) return { code: line.slice(start, index), openParens }
+    if (openParens === 0) {
+      return { code: line.slice(start, index), openParens, next: index + 1 }
+    }
   }
 
-  return { code: line.slice(start), openParens }
+  return { code: line.slice(start), openParens, next: line.length }
+}
+
+const scanCollectionCallbacks = (line, state) => {
+  const callbacks = []
+  let offset = 0
+
+  while (offset < line.length) {
+    const collection = collectionArguments(line, offset, state.openParens)
+    if (!collection) break
+
+    const callback = state.callbackActive
+      ? collection.code
+      : collection.code.match(/(?:\bfn\b|(?<!&)&(?!&)).*$/)?.[0]
+
+    if (callback) callbacks.push(callback)
+    state.openParens = collection.openParens
+    state.callbackActive = state.openParens > 0 && (state.callbackActive || Boolean(callback))
+    offset = collection.next
+  }
+
+  return callbacks.join(' ')
 }
 
 const nonPaginationWorkflowSources = new Set([
@@ -105,25 +128,19 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
     const source = readFileSync(file, 'utf8')
     const lines = maskElixir(source).split('\n')
     let currentFunction = null
-    let openParens = 0
-    let callbackActive = false
+    const collectionState = { openParens: 0, callbackActive: false }
     const functionBodies = []
 
     lines.forEach((line, index) => {
       const functionMatch = line.match(/^\s*defp?\s+([a-z_][A-Za-z0-9_!?]*)/)
       if (functionMatch) {
         currentFunction = functionMatch[1]
-        openParens = 0
-        callbackActive = false
+        collectionState.openParens = 0
+        collectionState.callbackActive = false
         functionBodies.push({ function: currentFunction, lines: [] })
       }
 
-      const collection = collectionArguments(line, openParens)
-      const callbackCode = callbackActive
-        ? collection.code
-        : collection.code.match(/(?:\bfn\b|(?<!&)&(?!&)).*$/)?.[0]
-      openParens = collection.openParens
-      callbackActive = openParens > 0 && (callbackActive || Boolean(callbackCode))
+      const callbackCode = scanCollectionCallbacks(line, collectionState)
 
       if (currentFunction) functionBodies.at(-1).lines.push({ line, index, callbackCode })
       const match = callbackCode?.match(perItemRead)

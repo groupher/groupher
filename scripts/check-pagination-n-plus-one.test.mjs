@@ -113,7 +113,7 @@ test('reports direct helper calls from collection builders', () => {
   }
 })
 
-test('reports Repo and FrontDesk reads hidden behind collection helpers', () => {
+test('reports helper reads in later collection calls on the same line', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'pagination-n-plus-one-'))
 
   try {
@@ -122,7 +122,7 @@ test('reports Repo and FrontDesk reads hidden behind collection helpers', () => 
       [
         'defmodule PaginationNPlusOneFixture do',
         '  defp build_items(rows) do',
-        '    Enum.map(rows, fn row -> {load_item(row), load_public(row)} end)',
+        '    rows |> Enum.filter(&visible?/1) |> Enum.map(fn row -> {load_item(row), load_public(row)} end)',
         '  end',
         '',
         '  defp load_item(row) do',
