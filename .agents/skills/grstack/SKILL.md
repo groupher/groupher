@@ -17,6 +17,12 @@ Follow the repository’s [working agreements](../../../AGENTS.md) for assessmen
 - In each progress update, say what new evidence changed or ruled out, which acceptance step remains blocked, and what result would change the next decision. Identify any deliverable that can still proceed. Before submitting, verify the intended changes independently of unrelated worktree changes.
 - Before repeating a full suite, state which change or new evidence makes the previous result insufficient and why a focused check cannot answer the question. Use focused tests while iterating and run the required suite on the final candidate.
 
+## Run independent subtasks in parallel
+
+Use subagents in parallel when the time saved exceeds coordination and integration costs. Settle shared contracts first. Subtasks can proceed independently when either can finish first with the same behavior and valid checks. Give each subagent a deliverable, a distinct write scope and an acceptance check. Follow the repository’s working agreements for authorization and worktree use.
+
+Account for shared runtime state as well as files. For example, if two checks need to reset the same test database, isolate their data or run those checks in sequence while implementation proceeds in parallel. If a new dependency emerges, the main agent resolves it while unaffected work continues. The main agent integrates the results and verifies the original acceptance path end to end.
+
 ## Prepare worktree dependencies
 
 When preparing a new or existing linked worktree for development, tests or Dev Hub startup, check its existing dependencies and compatible caches before installing or compiling. Reuse the pnpm store and compatible backend caches, while keeping workspace links and writable build outputs owned by the target checkout. Never point an active checkout at another checkout's writable build directory. Use the [dependency preparation procedure](references/pr-integration.md#reuse-caches-without-mixing-checkouts), verify that the target actually loads its own code, and report cache reuse, reinstalls or recompiles and their reasons. Creating or switching a worktree still requires the authorization in AGENTS.md.

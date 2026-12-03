@@ -8,4 +8,6 @@ GraphQL 将操作交给 CMS。ArticleLifecycle 管发布状态，Ticket Lifecycl
 
 本地迁移演练与当时的回归结果见[实施记录](roadmap/inventory.md#v2-实施追踪)。Goal 的[交互原型](goal-ui-prototype.html)用于讨论后续产品方向。
 
+社区 Cards、Timeline 与 Ticket 依赖的实施范围见[看板与时间线设计](roadmap/board-timeline.md)。
+
 [演进记录索引](roadmap/README.md)

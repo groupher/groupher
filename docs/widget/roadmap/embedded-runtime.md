@@ -1,6 +1,6 @@
 # Groupher Widget v1
 
-> 本文记录该阶段的设计与验收范围。当前入口见[模块说明](../README.md)。
+> 本文记录该阶段的设计与验收范围。当前入口见[模块说明](../README.md)。本文中的 REST 端点是原型阶段设想，真实数据接入请评审 [Landing 与 GraphQL 实施稿](landing-integration.md)。
 
 > 状态：前端 mock-first 原型在 2026-08-07 完成。
 > 生产 API 集成、真实反馈持久化、Rich Editor 和部署路由延后到 v2。
@@ -129,7 +129,7 @@ workspace:     frontend/widget
 package:       @groupher/widget
 custom element:<groupher-widget>
 global API:    window.GroupherWidget
-Dashboard:     /dashboard/widgets
+Dash 源码路由: /$community/widgets/
 REST prefix:   /api/widgets/v1
 public key:    widgetKey
 ```
@@ -469,9 +469,9 @@ Groupher 把 asset 移动到 Vercel、Cloudflare、对象存储或其他 CDN 之
 静态 asset 可以使用宽松的跨域读头，因为它们是公开的构建产物。REST API 必
 须单独校验持久化的 Widget 状态和请求 Origin。
 
-## 后端边界（v2）
+## 后端边界（历史 REST 草案，已被 GraphQL 实施稿取代）
 
-Widget 使用专属的 REST API。浏览器代码不能直接调用内部 GraphQL schema。
+本节保留原型阶段的 REST 设计记录。当前真实接入拟采用受限 GraphQL 入口与匿名公开读取，入口与分批验收见 [Landing 实施稿](landing-integration.md)。
 
 建议的 Phoenix 路由前缀：
 
@@ -525,11 +525,11 @@ REST controller 调用 `CMS.Widgets`，后者可以把内容生命周期工作�
 有的 CMS context。它不能重复 Post、Changelog、Doc 或 Article 的生命周期
 逻辑。
 
-Dashboard 管理面使用已鉴权的 GraphQL 查询和 mutation。外部浏览器代码使用
+当时的草案为 Dashboard 管理面选择已鉴权的 GraphQL 查询和 mutation，为外部浏览器选择
 受限的 Widget REST API。两种 transport 共享 `CMS.Widgets` 作为它们各自
 的领域边界。
 
-## 最小 REST API（v2）
+## 已归档的最小 REST API 草案
 
 ### Bootstrap
 
@@ -733,7 +733,7 @@ v1 可以为 `/home` 的开发和端到端测试 seed 一个 `CommunityWidget`�
 
 ```text
 menu:   Widgets
-route:  /dashboard/widgets
+route:  /$community/widgets/
 unit:   DashboardThread/Widgets
 ```
 
@@ -985,7 +985,7 @@ v2 已经同意的截图和标注方向：
 
 ### 结论
 
-v1 前端雏形已经完成。当前真实入口是 TanStack Dashboard 的
+此条为 2026-08-08 的验证记录。当前 Dash 源码路由为 `/$community/widgets/`。当时验证的入口是
 `/:community/dash/widgets`；兼容的 Next 页面为
 `/:community/dashboard/widgets`。两个入口都通过 `~/platform` 的共享
 `Script` 能力加载 Widget loader，不再各自维护手写脚本注入逻辑。
