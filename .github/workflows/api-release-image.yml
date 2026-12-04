@@ -1,0 +1,57 @@
+name: API release image
+
+on:
+  pull_request:
+    paths:
+      - 'backend/api/**'
+      - '.github/workflows/api-release-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tls:
+    name: Verify release TLS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build API release
+        run: docker build --tag groupher-api:ci backend/api
+
+      - name: Check the release can negotiate hybrid TLS
+        run: |
+          docker run --rm -i --entrypoint /bin/sh groupher-api:ci -eu <<'SH'
+          cd "$(mktemp -d)"
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 1 \
+            -subj '/CN=API TLS Test CA' -addext basicConstraints=critical,CA:TRUE \
+            -keyout ca-key.pem -out ca.pem
+          openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+            -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.csr
+          openssl x509 -req -in cert.csr -CA ca.pem -CAkey ca-key.pem -days 1 \
+            -copy_extensions copy -out cert.pem
+
+          boot=$(echo /app/releases/*/start_clean.boot)
+          /app/erts-*/bin/erl -boot "${boot%.boot}" -boot_var RELEASE_LIB /app/lib -noshell -eval "$(cat <<'ERL'
+            {ok, _} = application:ensure_all_started(ssl),
+            io:format("Crypto library: ~p~n", [crypto:info_lib()]),
+            true = lists:member(x25519mlkem768, ssl:groups(default)),
+            {ok, Listener} = ssl:listen(0, [{ip, {127,0,0,1}}, {versions, ['tlsv1.3']},
+              {certfile, "cert.pem"}, {keyfile, "key.pem"}]),
+            {ok, {_, Port}} = ssl:sockname(Listener),
+            Server = spawn_link(fun() ->
+              {ok, Transport} = ssl:transport_accept(Listener, 5000),
+              {ok, _} = ssl:handshake(Transport, 5000),
+              receive done -> ok end
+            end),
+            {ok, Client} = ssl:connect({127,0,0,1}, Port, [{versions, ['tlsv1.3']},
+              {verify, verify_peer}, {cacertfile, "ca.pem"}, {server_name_indication, "localhost"},
+              {supported_groups, [x25519mlkem768]}], 5000),
+            {ok, [{selected_group, x25519mlkem768}]} = ssl:connection_information(Client, [selected_group]),
+            io:format("Negotiated TLS 1.3 group: x25519mlkem768~n"),
+            ssl:close(Client),
+            Server ! done,
+            halt(0).
+          ERL
+          )"
+          SH

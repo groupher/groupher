@@ -1,7 +1,5 @@
 import Config
 
-import Helper.Utils, only: [get_host_from_url: 1]
-
 scenario_job? =
   System.get_env("GITHUB_ACTIONS") == "true" and System.get_env("GROUPHER_E2E_SEED") == "1" and
     System.get_env("CI") == "true" and System.get_env("DB_HOST") == "127.0.0.1" and
@@ -285,10 +283,6 @@ if config_env() in [:prod, :seed_prod] do
     issuer: "groupher:phoenix",
     secret_key: System.get_env("PHX_JWT_SECRET")
 
-  # You can generate a new secret by running:
-  # mix phx.gen.secret
-  # should use RDS 内网地址
-  # see https://neon.tech/docs/guides/elixir-ecto for Neon DB connection guidance
   database_url = System.fetch_env!("DATABASE_URL")
 
   database_options =
@@ -302,11 +296,7 @@ if config_env() in [:prod, :seed_prod] do
          Keyword.merge(database_options,
            adapter: Ecto.Adapters.Postgres,
            pool_size: String.to_integer(System.get_env("DB_POOL_SIZE") || "20"),
-           ssl: true,
-           ssl_opts: [
-             server_name_indication: get_host_from_url(database_url) |> String.to_charlist(),
-             verify: :verify_none
-           ]
+           ssl: true
          )
 
   config :groupher_server, :github_oauth,
