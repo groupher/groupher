@@ -1,3 +1,3 @@
 interface:
-  display_name: "Groupher FE"
-  short_description: "Apply Groupher frontend architecture and UI conventions"
+  display_name: "Groupher 前端"
+  short_description: "按 Groupher 前端约定开发和评审组件、样式、路由及查询"

@@ -1,65 +1,65 @@
 ---
 name: gate-lifecycle
-description: Audit, design, implement, or repair Groupher CMS Gate admission and resource Lifecycle changes. Use when GraphQL Passport field admission, authorization, read scope, typed Gate context, lifecycle state, transitions, blockers, or their boundary is involved.
+description: 审计、设计、实现或修复 Groupher CMS Gate 准入与资源 Lifecycle 的变更。涉及 GraphQL Passport 字段准入、授权、读取范围、类型化 Gate 上下文、生命周期状态、状态转换、阻断条件或它们的职责边界时使用。
 ---
 
-# Gate Lifecycle
+# Gate 与 Lifecycle
 
-Keep actor-aware admission separate from actor-independent resource state.
+准入取决于执行者（actor），资源自身的状态独立于执行者。分别处理这两类判断。
 
-## Choose the failing behavior
+## 按故障现象排查
 
-- A user unexpectedly sees or can mutate a resource. Reproduce with the same actor, action, resource and community. Check the scoped Passport facts, membership and resource state, then verify one allowed and one denied case. [Passport scope](../../../docs/architecture/passport-request-scope.md) · [Gate](../../../docs/feature/gate/README.md)
-- A resource moves to the wrong state. Start from its current state and requested transition, inspect the blockers, then check persistence and subsequent read visibility. Exercise both the allowed transition and a rejected one. [Lifecycle](../../../docs/feature/lifecycle/README.md)
-- A write times out or a retry produces duplicate effects. Follow the command identity through confirmation, transaction and effect delivery. Start from the [Command contract](../../../docs/architecture/cms-command.md) and the affected domain's own workflow.
+- 用户意外地看到了某项资源，或可以修改它。用相同的执行者、动作、资源和社区复现。核对该范围内的 Passport 事实、成员关系和资源状态，再各验证一个允许和拒绝的案例。[Passport 作用域](../../../docs/architecture/passport-request-scope.md) · [Gate](../../../docs/feature/gate/README.md)
+- 资源进入了错误的状态。从当前状态和请求的转换开始，检查阻断条件，再核对持久化结果和后续读取的可见性。分别验证允许和拒绝的状态转换。[Lifecycle](../../../docs/feature/lifecycle/README.md)
+- 写入超时，或重试引发重复副作用。从[Command 契约](../../../docs/architecture/cms-command.md)和受影响领域的工作流开始，按命令标识追踪确认、事务和副作用投递。
 
-## Current Contracts
+## 当前契约
 
-- Start with the [current Gate guide](../../../docs/feature/gate/README.md) and its [typed Context contract](../../../docs/feature/gate/context.md).
-- For GraphQL admission, inspect a sibling field and the domain Gate before proposing new metadata, middleware options or wrappers. Reuse the existing `M.Passport` middleware. For a fixed grant, use `alias GroupherServer.CMS` + `alias CMS.GateAction, as: Action` in Schema and Gate and refer to the generated grant as `Action.ticket_read_internal()`, for example. For a thread macro, bind each supported thread to the generated Action functions and check the expanded field inventory. Distinguish a field-level denial from an empty scoped result, and identify which behavior would change. [Field declarations and grant keys](../../../docs/architecture/passport-request-scope.md#graphql-字段如何声明-action)
-- Start Lifecycle work from `docs/feature/lifecycle/README.md`. Read `contract.md` for Community Lifecycle; use the target resource's own current document, such as `docs/feature/article/working-copy-snapshot-target.md`, for Article/Doc state.
-- For a write-path ownership question spanning Command, Gate, Lifecycle, and persistence, also read `docs/migrations/cms-command-gate-lifecycle-persist-boundary.md`.
-- Treat design documents as contracts to verify against current code, not automatic proof that every phase is implemented.
+- 先查阅[现行 Gate 指南](../../../docs/feature/gate/README.md)和[类型化 Context 契约](../../../docs/feature/gate/context.md)。
+- 涉及 GraphQL 准入时，先检查相邻字段和所属领域的 Gate，再考虑增加元数据、中间件选项或封装。复用现有 `M.Passport` 中间件。对于固定授权项，在 Schema 和 Gate 中使用 `alias GroupherServer.CMS` 和 `alias CMS.GateAction, as: Action` 引用生成的授权项，例如 `Action.ticket_read_internal()`。使用 thread 宏时，将每种支持的 thread 绑定到生成的 Action 函数，检查宏展开后的字段清单。分别考虑字段级拒绝与按作用域过滤后返回空结果，说明本次改动影响哪一种行为。[字段声明与授权键](../../../docs/architecture/passport-request-scope.md#graphql-字段如何声明-action)
+- Lifecycle 工作从 `docs/feature/lifecycle/README.md` 开始。Community Lifecycle 参考 `contract.md`；Article 或 Doc 状态以对应资源的现行文档为准，例如 `docs/feature/article/working-copy-snapshot-target.md`。
+- 当写入路径的职责横跨 Command、Gate、Lifecycle 和持久化时，同时阅读 `docs/migrations/cms-command-gate-lifecycle-persist-boundary.md`。
+- 将设计文档中的契约与当前代码逐项核对。各阶段是否已实现，要以实际代码为依据。
 
-## Ownership
+## 职责归属
 
 ```text
-Reader/query caller
+Reader 或查询调用方
   -> CMS.Gate.scope/4
-  -> typed Scope Context
+  -> 类型化的 Scope Context
   -> Ecto.Query
 
-Command pipeline gate stage
+Command 管道的 gate 阶段
   -> CMS.Gate.check_in_transaction
-  -> Gate Loader + typed Access Context
-  -> canonical resource
-  -> Lifecycle transition / domain write
-  -> audit and post-commit effects
+  -> Gate Loader + 类型化的 Access Context
+  -> 权威资源对象
+  -> Lifecycle 状态转换或领域写入
+  -> 审计和提交后的副作用
 ```
 
-- Gate owns actor/action admission and composes authoritative facts from Passport, resource relationships, Lifecycle, membership, moderation, billing, and operational policy.
-- Lifecycle owns resource state, allowed transitions, blockers, capability predicates, locking, and version/concurrency guards. Lifecycle does not decide actor roles or permissions.
-- Scope constructs one composable query and does not execute Repo. List/search readers must not add per-row Gate checks or duplicate lower public-read filters.
-- Use the Gate entry appropriate to the transaction owner. Pipeline gate stages check in the existing transaction and pass the canonical result to the change stage.
-- Keep CMS Gate CMS-owned. Do not introduce a global Gate or bypass existing CMS Reader and management authorization boundaries.
+- Gate 负责判断执行者能否执行指定动作，综合 Passport、资源关系、Lifecycle、成员关系、内容治理、计费和运维策略提供的权威事实。
+- Lifecycle 负责资源状态、允许的转换、阻断条件、能力判断、锁和版本或并发保护。它不判断执行者的角色或权限。
+- Scope 构造一条可组合的查询，不执行 Repo 操作。列表和搜索的读取方不得逐行检查 Gate，也不能重复底层对公开读取的过滤。
+- 根据事务归属选择 Gate 入口。管道的 gate 阶段在现有事务内检查，将权威结果传给 change 阶段。
+- CMS Gate 归 CMS 所有。不得引入全局 Gate，或绕过现有 CMS Reader 和管理操作的授权边界。
 
-## Typed and Fail-Closed Rules
+## 类型与默认拒绝规则
 
-- Preserve resource-specific `Gate.Context.Scope.*` and `Gate.Context.Access.*` types; do not replace them with one optional-field map.
-- Actor remains explicit. `policy_mode` changes read semantics but is never a permission credential.
-- Root schema and Context mismatches, missing Context, unknown threads, and invalid branch combinations fail closed.
-- Article and Doc contexts remain distinct even where Doc reuses an Article query implementation or loader dispatch path.
-- Keep Versioning, TreeVersioning, snapshots, release coordination, and scheduling outside Lifecycle state authority.
+- 保留资源专属的 `Gate.Context.Scope.*` 和 `Gate.Context.Access.*` 类型。不要统一替换为字段均可选的 map。
+- 显式传入执行者。`policy_mode` 只改变读取语义，不能作为权限凭据。
+- 根 schema 与 Context 不匹配、缺少 Context、thread 未知或分支组合无效时，一律拒绝。
+- 即使 Doc 复用了 Article 的查询实现或 loader 分派路径，也要区分 Article 与 Doc 的上下文。
+- Versioning、TreeVersioning、快照、发布协调和调度均在 Lifecycle 的状态职责之外。
 
-## Workflow
+## 工作步骤
 
-1. If the user has not authorized code changes, produce a read-only map of the public facade, context constructor, policy/Scope implementation, Lifecycle authority, callers, tests, and relevant docs.
-2. Use CodeGraph first for structural symbol/caller/impact questions. Use literal search for actions, error codes, documentation wording, and migration residue.
-3. State whether the request changes public admission behavior, query visibility, Lifecycle state, error protocol, or only internal structure/naming.
-4. Trace every changed action or state through its producer, Gate admission, Lifecycle transition, Reader/Scope visibility, GraphQL/product surface, tests, and docs. Do not update only one layer of the contract.
-5. Keep locks and transaction ownership explicit. A Gate admission lock is not a permanent freeze; the transition or write must enforce its own current-state and version guards.
-6. Validate focused Gate/Scope/Lifecycle tests and `mix compile --warnings-as-errors`. Add query-count or SQL-shape coverage when a read-path change could introduce N+1 checks or duplicate filtering.
+1. 用户尚未授权修改代码时，只读梳理公开接口、上下文构造器、策略与 Scope 的实现、Lifecycle 的职责、调用方、测试及相关文档。
+2. 查询符号结构、调用关系和影响范围时优先使用 CodeGraph。查找具体动作、错误码、文档措辞和迁移残留时使用文本搜索。
+3. 说明本次需求影响对外准入行为、查询可见性、Lifecycle 状态、错误协议，还是仅涉及内部结构或命名。
+4. 对每个变更的动作或状态，从产生它的地方开始，逐层核对 Gate 准入、Lifecycle 转换、Reader/Scope 可见性、GraphQL 或产品入口、测试和文档，使各层契约一致。
+5. 明确锁和事务的归属。Gate 准入时取得的锁不能永久冻结资源，实际转换或写入仍要执行自己的当前状态检查和版本保护。
+6. 运行相关的 Gate、Scope、Lifecycle 测试及 `mix compile --warnings-as-errors`。读取路径变更可能造成 N+1 检查或重复过滤时，补充对查询次数或 SQL 结构的验证。
 
-## Documentation Standard
+## 文档要求
 
-When implementation changes ownership or flow, update the source-of-truth domain document and accurate source-level moduledocs/ASCII flow. Do not preserve superseded names as current behavior merely for compatibility with stale documentation.
+实现改变职责或流程时，同步更新作为契约依据的领域文档、源码模块文档（moduledoc）和 ASCII 流程图，使其与实现相符。不要为了迁就过期文档，继续用已替代的名称描述当前行为。

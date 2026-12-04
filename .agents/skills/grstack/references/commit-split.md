@@ -1,36 +1,36 @@
-# Commit Split
+# 分批提交
 
-Keep every commit reviewable and keep user-owned work outside the requested slice.
+每个提交应能独立审阅。只纳入用户指定范围内的改动。
 
-## Authorization
+## 授权范围
 
-- Treat invocation as permission only for the operations stated in the prompt. An audit request is read-only; a commit request permits local commits; push requires an explicit push request.
-- Work on the current branch and worktree. Do not create another branch or worktree unless the user approves it.
-- Do not restore, delete, clean, or rewrite unrelated changes. Avoid destructive Git operations.
+- 按用户明确要求执行操作。审查请求只读；提交请求允许本地 commit；push 需要明确要求。
+- 在当前分支和 worktree 操作。新建分支或 worktree 需要用户同意。
+- 保留无关改动，不要还原、删除、清理或改写。避免破坏性 Git 操作。
 
-## Workflow
+## 操作步骤
 
-1. Inspect the current branch, worktree status, unstaged diff, staged diff, and untracked files before staging anything.
-2. Audit the existing index independently. `git add` does not isolate files that were already staged.
-3. Group changes by product or implementation boundary, not merely by file type. Keep generated noise and unrelated adjacent work separate.
-4. If the requested boundaries are ambiguous, present the proposed batches before mutating the index. Otherwise proceed through the explicitly requested batches.
-5. Stage explicit paths for one batch at a time. Use hunk staging only when a shared file contains separable work, and inspect the cached patch afterward.
-6. Validate the staged boundary with all of:
+1. 暂存前先检查当前分支、worktree 状态、未暂存差异、已暂存差异和未跟踪文件。
+2. 单独审查现有暂存区。`git add` 不会隔离此前已经暂存的文件。
+3. 按产品或实现边界分批，避免仅按文件类型划分。排除无关的生成文件变动和相邻改动。
+4. 若用户要求的范围有歧义，先说明建议的批次，再改动暂存区。范围清楚时按指定批次继续。
+5. 每批只暂存明确列出的路径。同一文件包含可分离的改动时才按 hunk 暂存，之后检查暂存补丁。
+6. 每批都要执行以下检查，以核实暂存范围：
    - `git diff --cached --name-only`
    - `git diff --cached --stat`
    - `git diff --cached --check`
-   - focused compile, type-check, lint, or tests appropriate to that batch
-7. Commit using the repository format `X(fe/be): description`, where `X` is `feat`, `chore`, `style`, or `refactor`. Choose `fe` or `be` from the owning boundary, including for documentation coupled to that boundary.
-8. Recheck the index and worktree after every commit. Continue until the requested batches are complete, leaving unrelated changes untouched.
-9. Push only when explicitly requested, and report the branch and push result separately from local commit results.
+   - 适用于该批次的定向编译、类型检查、lint 或测试。
+7. 按仓库格式 `X(fe/be): description` 提交，`X` 取 `feat`、`chore`、`style` 或 `refactor`。按归属选 `fe` 或 `be`，与该部分实现配套的文档也按同一归属选择。
+8. 每次提交后复查暂存区和 worktree，直至完成指定批次，保留无关改动。
+9. 仅在用户明确要求时 push。将推送分支和推送结果与本地提交结果分开报告。
 
-## Edge Cases
+## 特殊情况
 
-- Classify generated files by generator, consumer, CI expectation, and tracking policy before including or excluding them.
-- Do not blindly remove `.git/index.lock`; identify its owner first.
-- If the real index cannot safely be used because of a verified lock or mixed staged state, a temporary `GIT_INDEX_FILE` is acceptable only after reconstructing it from `HEAD` and validating the resulting cached patch.
-- Do not bypass hooks merely for convenience. If a hook fails because of unrelated repository state, prove the staged scope and focused validation before deciding how to proceed, and disclose any bypass.
+- 先确认生成文件由谁生成、由谁使用、CI 对它的要求及 Git 跟踪策略，再决定是否纳入。
+- 遇到 `.git/index.lock`，先查明持有它的进程，切勿直接删除。
+- 确认存在锁或暂存区混有其他改动，导致无法安全使用实际索引时，可以用临时 `GIT_INDEX_FILE`。先从 `HEAD` 重建临时索引，并验证得到的暂存补丁，再用于提交。
+- 不因图方便跳过 hook。若 hook 因无关的仓库状态失败，先核实暂存范围并给出定向验证结果，再决定如何处理；如有跳过，须在报告中说明。
 
-## Completion Report
+## 交付说明
 
-List each commit hash and subject, its functional scope, validation performed, remaining unrelated changes, and whether anything was pushed.
+列出各提交的哈希、标题、功能范围和已执行的验证，并说明余下的无关改动及是否已推送。

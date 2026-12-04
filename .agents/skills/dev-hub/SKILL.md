@@ -1,15 +1,15 @@
 ---
 name: dev-hub
-description: Manage and diagnose Groupher local development services through Dev Hub and Portless. Use when starting, stopping, or restarting application servers, diagnosing local service, browser login, session or HTTPS failures, or preparing browser acceptance. Excludes production operations and checks that do not need a running service.
+description: 通过 Dev Hub 和 Portless 管理 Groupher 本地开发服务。启动、停止或重启服务，排查本地服务、浏览器登录、会话或 HTTPS 故障，或准备浏览器验收时使用。生产运维和无需启动服务的检查不在适用范围内。
 ---
 
-# Groupher Dev Hub
+# Groupher Dev Hub 本地开发
 
-Keep local application processes under Dev Hub and validate browser flows through their canonical Portless URLs. Loading this skill does not authorize a service restart, system initialization, login, or business mutation beyond the user's task. For read-only diagnosis, use status, logs, and doctor without starting or changing anything.
+本地应用进程交给 Dev Hub 管理，浏览器流程使用 Portless 提供的规范 URL 验证。服务重启、系统初始化、登录和业务写入都以用户授权的任务范围为准。只读排查使用 status、logs 和 doctor，保持服务及配置的现状。
 
-## Establish the Runtime
+## 确认运行环境
 
-Run commands from the current repository root. Use the repository-pinned CLI; do not use a global Portless binary or download another version on demand.
+在当前仓库根目录运行命令，使用仓库锁定版本的 CLI。不要使用全局 Portless，也不要临时下载其他版本。
 
 ```bash
 pnpm devhub status
@@ -17,30 +17,25 @@ pnpm devhub logs <service-id>
 pnpm devhub doctor
 ```
 
-Use returned service IDs and URLs. Do not reconstruct names or ports from memory. The CLI checks `/api/identity` against the current worktree before controlling Hub services.
+使用命令实际返回的服务 ID 和 URL，不要凭记忆拼名称或端口。CLI 在控制 Hub 服务之前，会核对 `/api/identity` 是否与当前 worktree 一致。
 
-On a revision providing managed secondary environments, use the registered checkout’s own `pnpm devhub up`, allocated product URLs and database targets. See `docs/architecture/dev-hub-multi-worktree.md` on that revision. `pnpm devhub doctor` reports registration, verified service snapshots and database migration status; it does not by itself prove browser traffic reached the intended backend. Creating or switching worktrees and handing over a shared runtime still require the authorization described in AGENTS.md.
+如果当前版本支持托管辅助环境，在已注册的 checkout 中运行该版本的 `pnpm devhub up`，使用分配给它的产品 URL 和数据库。详见该版本的 `docs/architecture/dev-hub-multi-worktree.md`。`pnpm devhub doctor` 会报告注册情况、已核验的服务快照和数据库迁移状态；浏览器请求是否到达预期后端，还需单独验证。创建或切换 worktree、交接共享运行环境，仍须取得 AGENTS.md 规定的授权。
 
-The workspace uses `verifyDepsBeforeRun: warn`: dependency drift is reported without an implicit install before scripts. If startup or a missing CLI dependency requires preparing a linked checkout, follow [GrStack worktree dependency preparation](../grstack/SKILL.md#prepare-worktree-dependencies) before installing. Treat missing dependencies as a separate installation step within the task's authorization; do not make status/log commands download the workspace or suppress missing CLI dependencies by starting a substitute server.
+工作区采用 `verifyDepsBeforeRun: warn`：运行脚本时会提示依赖差异，不会自动安装依赖。如果启动失败或缺少 CLI 依赖，需要为关联 checkout 准备依赖，先按 [GrStack 的 worktree 依赖准备流程](../grstack/SKILL.md#prepare-worktree-dependencies)检查，再安装。将补依赖作为任务授权范围内的独立步骤。不要让状态或日志命令触发工作区依赖下载，也不要靠启动替代服务来绕过 CLI 缺失的依赖。
 
-Editable local configuration is managed in the service configuration drawer and stored under `local/dev-hub/config/<serviceId>.env`. Use that entry for declared DB/cache settings rather than changing `services.ts`; saving applies only on the next service start. The drawer shows next-start sources and redacts secrets, not a live process snapshot. Move needed allowlisted external credentials from legacy app dotenv files into this entry; those files are no longer runtime sources for Hub. See [central local configuration](../../../docs/architecture/dev-hub-local-config.md).
+在服务配置抽屉里编辑本地配置，数据保存在 `local/dev-hub/config/<serviceId>.env`。已声明的数据库和缓存设置应在此处修改，不要改 `services.ts`。保存后，下次启动服务时才生效。抽屉显示下次启动将采用的配置来源，并隐藏密钥值；要了解当前进程，还需查看它实际加载的配置。如果旧版应用 dotenv 文件中有仍需使用、且位于允许列表内的外部凭证，将其移入服务配置。Hub 已不再从这些旧文件加载运行配置。详见[本地集中配置](../../../docs/architecture/dev-hub-local-config.md)。
 
-Service credentials are prepared automatically by Dev Hub and kept in its private state. Follow [local Auth debugging](references/local-auth.md) for browser user login, which is separate from service identity.
+Dev Hub 会自动准备服务凭证并保存在私有状态中。浏览器用户登录有独立的身份流程，见[本地登录排查](references/local-auth.md)。
 
-- Hub is unavailable: when runtime startup is in scope, use the target checkout’s supported startup command. Use `pnpm devhub up` for a registered secondary. For the legacy primary use `make dev` or open the installed Dev Hub app. Use `make dev.dev` only when developing Hub itself.
-- An existing Hub returns HTML instead of the current API: it needs a normal restart. Check the impact on its managed services before restarting; stop it through its own terminal or app. Do not launch a competing Hub or bypass identity validation with raw process-control requests.
-- Hub belongs to another worktree, or a port/domain is owned by another process: report the conflict. Do not change ports, take over aliases, or kill an unverified process.
+- **Hub 不可用。** 任务需要启动环境时，使用目标 checkout 支持的启动命令。已注册的辅助环境使用 `pnpm devhub up`。旧版主环境使用 `make dev` 或打开已安装的 Dev Hub 应用。仅在开发 Hub 自身时使用 `make dev.dev`。
+- **现有 Hub 的 API 返回 HTML。** 需要正常重启 Hub。先检查对托管服务的影响，再通过原终端或应用停止 Hub。不要启动第二个 Hub，也不要直接发送进程控制请求来绕过身份校验。
+- **Hub 属于其他 worktree，或端口、域名已被其他进程占用。** 报告冲突。不要改端口、抢占别名或结束身份未经核实的进程。
 
-Keep the current branch/worktree as the default under [AGENTS.md](../../../AGENTS.md#branch-and-worktree-ownership). Only for a runtime switch explicitly authorized by the user, use [dev-hub-worktree](references/shared-runtime-handoff.md), which records the original service set and restores it after acceptance. Use [pr-integration](../grstack/references/pr-integration.md) to prepare a temporary PR checkout and its caches before switching.
+默认在当前分支和 worktree 中工作，遵循[分支与 worktree 归属约定](../../../AGENTS.md#branch-and-worktree-ownership)。用户明确授权切换运行环境后，按[共享运行环境交接流程](references/shared-runtime-handoff.md)记录原服务集合，并在验收后恢复。切换前按 [PR 集成流程](../grstack/references/pr-integration.md)准备临时 PR checkout 及其缓存。
 
-## Operate Through Hub
+## 通过 Hub 操作
 
-For local database inspection, use `pnpm devhub db inspect --target dev --sql 'SELECT …'`
-for a single query, or `--interactive` for one read statement per line. The target is
-verified against the current checkout; the temporary database role is read-only and
-normal exit removes it. Use `--target test` for the test database. This is not a
-sandbox for untrusted SQL or database functions with external side effects. See the
-[multi-worktree database contract](../../../docs/architecture/dev-hub-multi-worktree.md).
+检查本地数据库时，单条查询使用 `pnpm devhub db inspect --target dev --sql 'SELECT …'`；交互检查使用 `--interactive`，每行一条只读语句。命令会根据当前 checkout 核验目标数据库，创建临时只读角色，并在正常退出时删除该角色。检查测试数据库时使用 `--target test`。此机制无法隔离不受信任的 SQL 或具有外部副作用的数据库函数。详见[多 worktree 数据库契约](../../../docs/architecture/dev-hub-multi-worktree.md)。
 
 ```bash
 pnpm devhub start <service-id>
@@ -49,41 +44,41 @@ pnpm devhub stop <service-id>
 pnpm devhub url <service-id>
 ```
 
-`start` preserves the service's default dependency chain. Use explicit `chain`, `related`, or `self` modes only when the intended debugging scope calls for them; do not switch to `self` to bypass a failed dependency or startup check. Preserve healthy services and restart only what the task needs.
+`start` 会沿服务的默认依赖链启动。仅在调试范围需要时才显式选择 `chain`、`related` 或 `self`。不要切换到 `self` 来绕过失败的依赖或启动检查。保留运行正常的服务，只重启任务需要的部分。
 
-`url` asks Hub to prepare Portless again before returning the canonical URL. Wait for the target service to be running and inspect its logs if readiness fails. Do not substitute a raw listener URL when a canonical URL is unavailable.
+`url` 会让 Hub 再次准备 Portless，然后返回规范 URL。等待目标服务进入运行状态；未就绪时查看日志。无法获取规范 URL 时，不要改用直接监听地址。
 
-Root `dev:*` scripts and public Make development targets are Hub aliases. Service definitions call their paired internal `:managed` scripts or `.managed` Make targets; those are for Dev Hub to invoke. Do not run managed targets or application package `dev` scripts directly. Do not invoke Vite, Phoenix, Uvicorn, Workers, or another server launcher to create an alternative instance, and do not background an ad hoc server with `&`, `nohup`, or another launcher.
+仓库根目录的 `dev:*` 脚本和公开的 Make 开发目标都是 Hub 的别名。服务定义中配套的内部 `:managed` 脚本或 `.managed` Make 目标仅供 Dev Hub 调用。不要直接运行这些目标或应用包的 `dev` 脚本，不要直接用 Vite、Phoenix、Uvicorn、Workers 或其他启动器另起实例，也不要用 `&`、`nohup` 或其他工具把临时服务器放到后台。
 
-## Portless Initialization and Recovery
+## 初始化和恢复 Portless
 
-Hub shares one preparation path across Web startup, the development API, and desktop cold startup. Start/restart and CLI URL lookup recheck the environment. It validates the HTTPS proxy, CA trust, and static aliases generated from service definitions.
+Hub 的 Web 启动、开发 API 和桌面端冷启动共用一套准备流程。启动、重启服务及通过 CLI 查询 URL 时都会重新检查环境，包括 HTTPS 代理、CA 信任和根据服务定义生成的静态别名。
 
-- No OS startup service is required. `Installed: no` alone is not a failure.
-- On macOS, cold startup explicitly uses `--unprivileged --https --port 443`. Ordinary preparation does not run CA trust or hosts writes. Linux low-port permissions depend on machine configuration; do not change system policy automatically.
-- Initial CA trust and hosts initialization belong to the explicit `pnpm portless:setup` command. Run it when initialization or repair is authorized. If it requests a password, explain the actual requirement and hand that terminal step to the user; do not handle or store their password.
-- Existing initialization normally persists. CA removal or additional hostnames may require setup again; do not promise that authorization can never recur.
-- A healthy existing proxy is reused. CLI package version and a running daemon's version are separate facts; upgrading the package does not prove the daemon has restarted.
-- `pnpm portless:sync` shares normal preparation. Do not replace it with a hand-maintained alias list or `--force` takeover.
+- 无需安装操作系统开机服务。单独出现 `Installed: no` 并不表示故障。
+- macOS 冷启动显式使用 `--unprivileged --https --port 443`。常规准备流程不会写入 CA 信任或 hosts。Linux 的低端口权限取决于机器配置，不要自动修改系统策略。
+- 首次建立 CA 信任和初始化 hosts 使用 `pnpm portless:setup`。用户授权初始化或修复后才运行。如果命令提示输入密码，向用户说明具体用途，请用户在终端完成这一步。不要接收或保存密码。
+- 初始化结果通常会保留。移除 CA 或增加主机名后可能需要再次执行 setup，也可能再次需要授权。
+- 已有代理运行正常时会复用。CLI 包的版本和运行中守护进程的版本需要分别确认；升级包本身无法证明守护进程已重启。
+- `pnpm portless:sync` 复用常规准备流程，不要用手工维护的别名清单替代，也不要用 `--force` 抢占别名。
 
-If proxy, TLS, trust, aliases, or service dependencies fail, report the exact boundary and stop dependent browser acceptance. Continue independent checks. Do not change ports, disable TLS, ignore browser certificate errors, rewrite hosts or auth/proxy settings, or add a bypass switch to make the task appear successful.
+代理、TLS、CA 信任、别名或服务依赖失败时，指出具体失败环节，暂停依赖它的浏览器验收，继续其他独立检查。不要通过改端口、关闭 TLS、忽略浏览器证书错误、重写 hosts 或认证/代理设置、增加绕过检查的开关来制造验收通过的结果。
 
-When repairing that boundary is within the authorized task, fix the owning source or configuration and rerun the Hub preparation path. A failure does not authorize a substitute server or broaden the task.
+若修复该环节在授权范围内，修正实际负责它的代码或配置，再重新运行 Hub 准备流程。故障本身不构成另起替代服务或扩大任务范围的授权。
 
-## Validate and Report
+## 验证与报告
 
-Verify the actual canonical product page and requested interaction. Login, cookies, callbacks, navigation, and writes must use the relevant product entrypoint. Internal loopback requests remain valid for Hub APIs, service communication, and health diagnosis; they do not prove a browser flow works. A healthy proxy or GraphQL `__typename` response also does not establish end-to-end business correctness.
+在实际产品的规范页面验证用户要求的交互。登录、Cookie、回调、导航和写入应走对应的产品入口。Hub API、服务通信与健康排查可使用内部回环请求；这些请求只能验证相应的内部环节。代理正常或 GraphQL `__typename` 返回成功，也无法证明端到端业务流程正确。
 
-Type-checks, builds, and ordinary unit tests may run directly. Existing named E2E or parity runners may own isolated test listeners; keep them within their documented purpose instead of using them as a replacement development environment. For data-dependent browser checks, use the `/home/xx` community and place screenshots under `.playwright/`.
+类型检查、构建和普通单元测试可直接运行。已有的具名 E2E 或一致性测试可按文档自行启动隔离的测试监听器，仅用于对应测试，不要用作替代开发环境。依赖数据的浏览器检查使用 `/home/xx` 社区，截图存放在 `.playwright/`。
 
-Report separately: changes on disk, what the currently running Hub/daemon has loaded, checks performed, and remaining blockers. Redact credentials and cookies from diagnostics. Do not claim acceptance if an environment prerequisite prevented it.
+报告时列清磁盘上的改动、当前 Hub 或守护进程实际加载的内容、执行过的检查及尚存的阻碍。诊断信息中的凭证和 Cookie 必须脱敏。因环境前置条件未满足而中断的验收，按实际状态报告。
 
-## Sources of Truth
+## 参考资料
 
-Read only the material needed for the current issue:
+按当前问题选读：
 
-- [Local development runbook](../../../docs/infra/local-development.md): runtime topology, product routes, and named parity workflows.
-- [Portless integration](../../../docs/infra/portless.md): preparation, initialization, aliases, and worktree limits.
-- [Dev Hub README](../../../local/dev-hub/README.md): Web/desktop entrypoints, process ownership, and log locations.
+- [本地开发手册](../../../docs/infra/local-development.md)说明运行拓扑、产品路由和具名的一致性验证流程。
+- [Portless 集成](../../../docs/infra/portless.md)说明环境准备、初始化、别名和 worktree 限制。
+- [Dev Hub README](../../../local/dev-hub/README.md)说明 Web 与桌面端入口、进程归属和日志位置。
 
-When implementation details are needed, use CodeGraph for `local/dev-hub/src/server/services.ts` (service definitions), `portless.ts` (shared preparation), and `cli.ts` (CLI/API behavior). Do not duplicate their port table or executable logic in this skill.
+需要了解实现时，用 CodeGraph 查看 `local/dev-hub/src/server/services.ts`（服务定义）、`portless.ts`（共用准备流程）和 `cli.ts`（CLI 与 API 行为）。不要在本 skill 中复制端口表或执行逻辑。

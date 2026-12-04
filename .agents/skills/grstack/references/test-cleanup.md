@@ -1,33 +1,35 @@
-# Test Cleanup and Findings
+# 测试资源清理与问题记录
 
-Use one small resource ledger for a test run so cleanup does not require rediscovering ownership. Follow the existing domain tools and retention contracts. Cleanup is complete when temporary access and resources are removed or explicitly retained with a reason, and any interrupted original runtime is restored.
+每轮测试使用一份简短的资源清单，便于清理时直接确认归属。遵循现有领域工具的清理和保留约定。移除临时权限和资源，或明确保留理由，并恢复测试期间中断的原运行时后，才算清理完成。
 
-## Record while creating
+## 创建资源时同步记录
 
-Keep a non-secret record under `.playwright/<run>/cleanup.md` or the acceptance runner's existing evidence file. Reuse the current run record rather than creating a parallel registry. Record only resources this task actually owns:
+在 `.playwright/<run>/cleanup.md` 或验收工具已有的证据文件中，保存不含机密的记录。沿用当前运行记录，避免再建一份清单。只记本任务实际持有的资源：
 
-| Resource                 | Identity and ownership evidence                                    | Planned disposition                    | Actual result |
-| ------------------------ | ------------------------------------------------------------------ | -------------------------------------- | ------------- |
-| Fixture run              | run name, aliases, recorded Community/Article refs                 | clean/close; retain content per policy | pending       |
-| Browser/session          | user alias, owned profile/session handle                           | revoke and close                       | pending       |
-| Isolated database/branch | exact host/database or provider project/branch ID; creation result | remove or retain for follow-up         | pending       |
-| Temporary checkout/cache | path, base SHA, task-created overlay, owned process handles        | remove target-owned checkout/cache     | pending       |
-| Runtime handoff          | original root and active service set                               | restore original identity/health       | pending       |
+| 资源               | 标识和归属证据                                          | 计划处置                           | 实际结果 |
+| ------------------ | ------------------------------------------------------- | ---------------------------------- | -------- |
+| 本轮 fixture       | 运行名、别名、已记录的 Community/Article 引用           | 清理或关闭，按策略保留内容         | 待处理   |
+| 浏览器与会话       | 用户别名、本轮持有的浏览器配置或会话句柄                | 撤销会话并关闭配置                 | 待处理   |
+| 隔离数据库或分支   | 确切的主机和库名，或提供商的项目和分支 ID，以及创建结果 | 删除或保留供后续使用               | 待处理   |
+| 临时工作副本与缓存 | 路径、base SHA、本任务叠加的改动和持有的进程句柄        | 移除归目标副本所有的工作副本和缓存 | 待处理   |
+| 运行时交接         | 原根目录和当时活跃的服务集合                            | 恢复原运行时身份和健康状态         | 待处理   |
 
-Record an exact identity, not a name prefix. Different worktrees and run names can still share a database. A pre-existing resource or another task's live process is not owned by this run.
+记录资源的精确标识，名称前缀不足以确认归属。不同 worktree 和运行名仍可能共用数据库。预先存在的资源和其他任务仍在运行的进程均不属于本轮。
 
-## Finish in dependency order
+<a id="finish-in-dependency-order"></a>
 
-1. Save test results and evidence before teardown. Check any still-running job by its session/process handle. A tool observation timeout alone does not justify stopping or replacing it.
-2. While the test code and schema are available, preview and apply fixture cleanup through [seed](../../seed/SKILL.md): `pnpm seed cleanup run --run <run>`, then `--apply` when cleanup is within scope. Inspect blockers and remaining grants/requests. Use `pnpm devhub user close --run <run>` for final session revocation and run closure if not already closed. Preserve Article/account/history records according to the tool's policy; do not force-delete rows or disable triggers.
-3. Close owned browser profiles and verify revoked sessions through the fixture tool's report or existing session verifier. Closing a browser window alone does not revoke its session. Record any deliberately retained user session.
-4. After test processes release their connections, remove only the exact disposable local test databases created by this run and verify absence. For registered secondary checkouts, use `pnpm devhub db drop --target test` or `--target dev` after the run's fixture cleanup and service shutdown; do not override the registered database name. Unregistered isolated test runners may use `MIX_ENV=test TEST_DB_NAME=<unique-name-containing-test>`; `DB_NAME` does not select the test database. Never reset/drop shared `groupher_server_test` or terminate unrelated sessions to make cleanup succeed. For remote clones, follow the provider tool's deletion authorization and recovery retention requirements; mark retained branches explicitly if deletion is not authorized.
-5. Follow [dev-hub-worktree](../../dev-hub/references/shared-runtime-handoff.md) to restore any planned temporary schema/runtime handoff. Verify original Hub identity and the original service set. For a disposable PR checkout, use [pr-integration](pr-integration.md); check for unrecorded edits before removing it, and remove only target-owned caches, never the source dependency/build cache. Delete private temporary credential files when no longer needed; keep the redacted evidence.
+## 按依赖顺序清理
 
-If one cleanup step fails, continue independent cleanup and keep the affected ledger rows open. Report the exact remaining identity, impact and next action. Do not call a partial cleanup successful or remove evidence needed to diagnose it.
+1. 拆除环境前，先保存测试结果和证据。通过会话或进程句柄检查仍在运行的任务。工具等待观察结果超时，不能单独作为停止或替换任务的依据。
+2. 趁测试代码和 schema 仍可用，通过[测试数据工具](../../seed/SKILL.md)运行 `pnpm seed cleanup run --run <run>` 预览 fixture 清理；若清理属于本次任务，再加 `--apply` 执行。检查阻塞项、残留的授权和请求。若该轮尚未关闭，用 `pnpm devhub user close --run <run>` 最终撤销会话并关闭本轮。按工具策略保留 Article、账号和历史记录，不要强制删行或禁用触发器。
+3. 关闭本轮持有的浏览器配置，通过 fixture 工具报告或现有会话验证工具确认会话已撤销。关闭浏览器窗口本身不会撤销会话。有意保留的用户会话要记入清单。
+4. 等待测试进程释放连接，仅删除标识已核实且由本轮创建的一次性本地测试数据库，并验证确已删除。对已登记的次级工作副本，须先清理本轮 fixture 并关闭服务，再执行 `pnpm devhub db drop --target test` 或 `--target dev`，不得覆盖已登记的数据库名。未登记的隔离测试运行器可以使用 `MIX_ENV=test TEST_DB_NAME=<unique-name-containing-test>`；`DB_NAME` 不用于指定测试库。禁止重置或删除共享的 `groupher_server_test`，也不得为完成清理而终止无关会话。远程克隆按提供商工具要求取得删除授权并遵守恢复保留期；未获删除授权时，明确标记保留的分支。
+5. 按[共享运行时交接](../../dev-hub/references/shared-runtime-handoff.md)恢复按计划临时移交的 schema 或运行时，核对原 Hub 身份和原有服务集合。一次性 PR 工作副本按[PR 集成验收](pr-integration.md)处理，移除前检查有无未记录的编辑。只删除归目标副本所有的缓存，保留来源副本的依赖和构建缓存。临时凭据文件用完后删除，保留脱敏证据。
 
-## Record findings that prevent repeat work
+某一步清理失败时，继续执行不依赖它的清理，清单中对应项目保持待处理。报告剩余资源的精确标识、影响和下一步。只完成部分清理时如实说明，并保留诊断所需的证据。
 
-For a fixture or cleanup defect, record the failing command/test, current code/schema versions, cause, narrow fix, focused rerun result and resource disposition. Distinguish a product defect from a stale fixture, environment mismatch and shared-data contamination. Append to the active batch's existing evidence record; use `docs/migrations/evidence/` only when the work belongs to a migration batch.
+## 记录问题，避免重复排查
 
-Before the next acceptance attempt, read unresolved rows and reuse verified retained fixtures where their intent still matches. Do not recreate accounts, repeat schema discovery or rerun a completed expensive suite merely because the previous result was not included in a status message.
+遇到 fixture 或清理缺陷时，记录失败的命令或测试、当前代码和 schema 版本、原因、最小修复、定向重跑结果和资源处置情况。区分产品缺陷、fixture 过期、环境不匹配和共享数据污染。将结果追加到当前批次的既有证据记录。只有迁移批次的工作才写入 `docs/migrations/evidence/`。
+
+下次验收前先读未解决项。已验证并保留的 fixture 仍符合目标时，直接复用。不要仅因先前结果未写进状态消息就重建账号、重新摸查 schema 或重跑已完成且耗时的测试套件。

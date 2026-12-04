@@ -1,21 +1,21 @@
 ---
 name: seed
-description: Use pnpm seed to prepare and clean up local development users, communities, admin permissions, articles, scenarios and home content through the managed application.
+description: 使用 pnpm seed，通过托管应用准备和清理本地开发用户、社区、管理员权限、文章、测试场景及首页内容。
 ---
 
-# Local Development Seed
+# 本地开发测试数据
 
-Use the [seed README](../../../backend/api/dev/seed/README.md) in the checkout under test. It contains the prerequisites, executable examples for all supported actions, and JSON result conventions.
+以被测 checkout 中的 [seed README](../../../backend/api/dev/seed/README.md) 为准。其中列出了前置条件、所有受支持操作的可执行示例，以及 JSON 结果的格式约定。
 
-| Task                                                             | Examples                                                                                  |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Create or list local test users and create their community       | [Users and community](../../../backend/api/dev/seed/README.md#账号与社区)                 |
-| Invite or accept an admin, change permissions or remove a member | [Admin workflow](../../../backend/api/dev/seed/README.md#管理员邀请与权限)                |
-| Prepare an owner-bound draft or published Post                   | [Article creation](../../../backend/api/dev/seed/README.md#创建文章)                      |
-| Comment on an article or reply to a comment                      | [Comments and replies](../../../backend/api/dev/seed/README.md#评论与回复)                |
-| Archive a run-owned community, preview cleanup or apply it       | [Archive and cleanup](../../../backend/api/dev/seed/README.md#归档与清理)                 |
-| Prepare theme-edit permissions or an admin invitation case       | [Typical test cases](../../../backend/api/dev/seed/README.md#典型测试-case)               |
-| Prepare persistent development home content                      | [Home setup](../../../backend/api/dev/seed/README.md#常驻-home)                           |
-| Diagnose an article with an unconfirmed dispatch                 | [Recovery and isolated tests](../../../backend/api/dev/seed/README.md#文章恢复与隔离测试) |
+| 任务                                     | 示例                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| 创建或列出本地测试用户，并为其创建社区   | [账号与社区](../../../backend/api/dev/seed/README.md#账号与社区)                 |
+| 发出或接受管理员邀请、更改权限或移除成员 | [管理员邀请与权限](../../../backend/api/dev/seed/README.md#管理员邀请与权限)     |
+| 为指定所有者准备草稿或已发布的 Post      | [创建文章](../../../backend/api/dev/seed/README.md#创建文章)                     |
+| 在文章下发表评论或回复评论               | [评论与回复](../../../backend/api/dev/seed/README.md#评论与回复)                 |
+| 归档本轮运行创建的社区、预览或执行清理   | [归档与清理](../../../backend/api/dev/seed/README.md#归档与清理)                 |
+| 准备编辑主题所需的权限或管理员邀请场景   | [典型测试用例](../../../backend/api/dev/seed/README.md#典型测试-case)            |
+| 准备长期保留的本地开发首页内容           | [常驻首页](../../../backend/api/dev/seed/README.md#常驻-home)                    |
+| 排查已发送但提交结果待确认的文章         | [文章恢复与隔离测试](../../../backend/api/dev/seed/README.md#文章恢复与隔离测试) |
 
-For browser sessions, UI actions, co-author grants and commands on older revisions, use the target revision’s [local test users runbook](../../../docs/auth/local-test-users.md). For cross-environment login isolation, follow the [same-profile procedure](../grstack/SKILL.md#reproduce-at-the-reported-entry-point). For teardown involving databases, worktrees or runtime handoffs, use the [resource cleanup procedure](../grstack/references/test-cleanup.md).
+浏览器会话、UI 操作、共同作者授权，以及旧版本上可用的命令，见目标版本的[本地测试用户手册](../../../docs/auth/local-test-users.md)。验证不同环境的登录隔离时，按[同一浏览器配置文件的验证步骤](../grstack/SKILL.md#reproduce-at-the-reported-entry-point)操作。清理涉及数据库、worktree 或运行环境交接时，使用[测试资源清理流程](../grstack/references/test-cleanup.md)。

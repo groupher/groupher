@@ -1,66 +1,66 @@
-# Code Documentation Audit
+# 源码文档审查
 
-Audit code documentation against the current implementation and business boundaries. Treat `docs/` as supporting domain context, not as this skill's audit target.
+对照当前实现和业务边界审查源码文档。需要了解领域背景时查阅 `docs/`。
 
-## Scope
+## 审查范围
 
-Include:
+检查以下内容：
 
-- Elixir `@moduledoc` and public `@doc` coverage.
-- JS/TS documentation on shared exported callables.
-- Python module docstrings.
-- ASCII flows that show a module's business position and major handoffs.
-- Application-level source READMEs covered by the repository checker.
-- Existing comments whose ownership, flow, API, or runtime claims have become stale.
+- Elixir 的 `@moduledoc` 和公开函数的 `@doc` 覆盖。
+- JS/TS 共享导出函数等可调用对象的文档。
+- Python 模块的文档字符串。
+- 用 ASCII 图说明模块在业务流程中的位置和主要交接点。
+- 仓库检查脚本覆盖的各应用源码 README。
+- 现有注释中关于职责、流程、API 或运行时行为的过时表述。
 
-Exclude unless the user explicitly expands the task:
+除非用户明确扩大范围，否则跳过以下内容：
 
-- Status classification, movement, or rewriting of documents under `docs/`.
-- Generic inline comments that merely narrate implementation syntax.
-- Tests, fixtures, generated files, route components, and local Salon factories excluded by the current checker.
-- Product or executable-code refactors discovered during the audit.
+- 对 `docs/` 下的文档做状态分类、移动或改写。
+- 仅复述语法的行内注释。
+- 当前检查脚本排除的测试、fixture、生成文件、路由组件和局部 Salon 工厂。
+- 审查时发现的产品或可执行代码重构。
 
-## Workflow
+## 操作步骤
 
-1. Determine whether the request is read-only audit, focused repair, repository sweep, or documentation-only delivery. Do not edit until the user authorizes changes.
-2. Read `scripts/check-documentation.mjs` before relying on its coverage because its explicit roots and boundary lists can evolve.
-3. Run the root `docs:check` script with the package manager declared by `package.json` (`pnpm docs:check` currently) to capture the automated baseline. Attribute each finding to the audited scope; do not blame focused changes for unrelated existing failures. If dependencies are unavailable, report that validation gap instead of installing packages or changing the lockfile without authorization.
-4. For structural meaning, use CodeGraph to inspect the documented module or callable, its callers, callees, and ownership. Use `rg` only for literal documentation markers or residual wording.
-5. Consult the smallest relevant file under `docs/` when business semantics are unclear. If implementation and documentation still do not establish the meaning, list the unresolved item instead of inventing prose or examples.
-6. Audit existing documentation as well as missing documentation. Check that it describes the current owner, problem solved, input/output boundary, side effects, errors, and major cross-module handoffs where those details matter.
-7. When repair is authorized, change documentation only. Preserve executable behavior and unrelated dirty-worktree changes. Do not add placeholder examples, generic templates, or field-by-field narration.
-8. Re-run the repository checker and validation appropriate to the touched language. Also run `git diff --check` and inspect the final diff for accidental behavior changes.
+1. 确认用户要的是只读审查、定点修订、全仓检查，还是仅交付文档。获得修改授权后再编辑。
+2. 先读 `scripts/check-documentation.mjs`，确认当前实际扫描的根目录和边界清单。这些范围可能变化。
+3. 按 `package.json` 声明的包管理器运行根目录的 `docs:check` 脚本（当前为 `pnpm docs:check`），记录自动检查基线。逐项区分本次范围内的问题和既有无关失败。缺少依赖时报告验证缺口，安装依赖或修改锁文件须先获得授权。
+4. 用 CodeGraph 查看模块或可调用对象的职责、调用方及其调用的下游。仅在查找文档标记或残留原文时使用 `rg`。
+5. 业务语义不清时，只查阅 `docs/` 下最相关的文件。若结合实现和文档仍无法确认，列为待核实项，不编造说明或示例。
+6. 同时检查缺失和已有的文档。根据模块职责核对当前归属、解决的问题、输入输出边界、副作用、错误和主要跨模块交接点。
+7. 获准修订时只改文档，保留可执行行为与工作区中无关的改动。避免占位示例、通用模板或逐字段复述。
+8. 重跑仓库检查脚本及所涉语言的相应验证，执行 `git diff --check`，并审阅最终差异，确认没有误改行为。
 
-## Documentation Standard
+## 文档要求
 
-### Modules
+### 模块
 
-Explain why the module exists, what it owns, what it delegates, and where it sits in the business flow. Include a concise ASCII flow for modules required by the checker. A small schema, seed, support, or adapter module still needs an accurate boundary description; it does not need exhaustive field prose.
+说明模块为何存在、负责什么、把哪些工作交给其他模块，以及它在业务流程中的位置。对检查脚本要求提供流程图的模块，附一张简短的 ASCII 图。小型 schema、seed、辅助或适配模块也要交代准确的职责边界，可省去逐字段解释。
 
-### Public callables
+### 公开的可调用对象
 
-Document the purpose or problem solved rather than restating the function name or type signature. Include non-obvious side effects, error/result semantics, caching, authorization, or lifecycle constraints when they affect callers.
+写清用途或解决的问题，避免重复函数名和类型签名。调用方需要了解的副作用、错误和结果语义、缓存、授权或生命周期约束，应明确写出。
 
-### Examples
+### 示例
 
-Use examples only when the real call and arguments are verified. Never generate placeholder `iex>` calls or speculative API usage to satisfy coverage mechanically.
+只使用已经核实的真实调用和参数。不要为满足覆盖率生成占位的 `iex>` 调用或未经核实的 API 用法。
 
-## Coverage Limits
+## 覆盖边界
 
-The root `docs:check` script is the repository regression gate, not proof of complete semantic coverage. In particular, its Elixir public-function audit follows explicit shared and boundary lists rather than every deep production module. When the user requests complete domain or repository coverage, perform an additional scope inventory and report both:
+根目录的 `docs:check` 用于发现已配置范围内的回归。它按明确列出的共享模块和边界模块检查 Elixir 公开函数，不能据此推断所有深层业务模块的语义都已覆盖。用户要求全领域或全仓覆盖时，另行盘点范围，并分别报告：
 
-- automated checker results;
-- semantic or deep-coverage findings outside the checker.
+- 自动检查脚本的结果。
+- 脚本覆盖范围之外，通过语义审查或深入模块发现的问题。
 
-Do not report a clean repository-wide audit when only the configured gate or a focused subset passed.
+只有配置范围或局部检查通过时，报告应写明实际范围。
 
-## Completion Report
+## 交付说明
 
-State:
+列出以下信息：
 
-- the audited scope;
-- missing, stale, and unresolved documentation separately;
-- automated checker results and any unrelated baseline failures;
-- additional semantic/deep-coverage findings;
-- files changed and language-specific validation when repair was requested;
-- whether commit or push was requested and performed.
+- 本次审查范围。
+- 分别列出缺失、过时和仍待核实的文档。
+- 自动检查结果和基线中已有的无关失败。
+- 深入模块或核对业务语义时发现的其他问题。
+- 获准修订时，列出修改的文件和各语言的验证结果。
+- 用户是否要求 commit 或 push，以及各自的实际执行情况。

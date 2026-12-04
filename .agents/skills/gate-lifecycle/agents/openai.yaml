@@ -1,3 +1,3 @@
 interface:
-  display_name: "Gate Lifecycle"
-  short_description: "Keep Gate admission and Lifecycle state aligned"
+  display_name: "Gate 与 Lifecycle"
+  short_description: "核对 Gate 准入规则与 Lifecycle 资源状态，保持权限和状态边界一致"
