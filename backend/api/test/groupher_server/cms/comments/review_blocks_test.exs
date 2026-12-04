@@ -8,6 +8,63 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
   alias CMS.Model.{CommentLifecycle, CommentReviewBlock, CommunityAdmin, GlobalPassport}
   alias CMS.Outbox.Event, as: OutboxEvent
+  alias CMS.SearchArtiments.Capacity
+
+  test "search capacity counts visible Comment bodies and retains the all-Comment total" do
+    {community, article, _attrs, actor} = mock_article(:post)
+    before = Capacity.measure().comments
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               community,
+               :post,
+               article_inner_id(article, community),
+               mock_comment("Visible for capacity"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    {docs_community, doc, _, doc_author} = mock_article(:doc)
+
+    assert {:ok, doc_comment} =
+             CMS.Comments.create_comment(
+               docs_community,
+               :doc,
+               article_inner_id(doc, docs_community),
+               mock_comment("Visible Doc comment"),
+               doc_author,
+               Ecto.UUID.generate()
+             )
+
+    {:ok, destination} = mock_community(doc_author)
+
+    Repo.insert!(%CMS.Model.ArticleBinding{
+      article_id: doc.id,
+      community_id: destination.id,
+      thread: :doc
+    })
+
+    visible = Capacity.measure().comments
+    assert visible.searchable == before.searchable + 2
+    assert visible.total == before.total + 2
+    assert visible.maximum_body_bytes > 0
+
+    for {comment_id, scope} <- [
+          {comment.id, "platform"},
+          {doc_comment.id, "community:#{docs_community.id}"}
+        ] do
+      assert {:ok, _} =
+               Repo.transact_result(fn ->
+                 lifecycle = Repo.get_by!(CommentLifecycle, comment_id: comment_id)
+                 attrs = restriction_attrs(lifecycle, scope, "capacity")
+                 CMS.Comments.Lifecycle.apply_review_block(lifecycle, attrs)
+               end)
+    end
+
+    restricted = Capacity.measure().comments
+    assert restricted.total == visible.total
+    assert Map.delete(restricted, :total) == Map.delete(before, :total)
+  end
 
   test "Comment creation persists a current version set without a notification recipient" do
     {community, article, _attrs, author} = mock_article(:post)

@@ -287,7 +287,8 @@ defmodule GroupherServer.CMS.Artiment.Status do
           {comment.thread, owner.id}
         end)
         |> Enum.flat_map(fn {{thread, owner_id}, items} ->
-          ids = Enum.map(items, & &1.comment_id)
+          keys_by_id = first_key_by_id(items, :comment_id)
+          ids = Map.keys(keys_by_id)
 
           CMS.Gate.scope(
             Comment,
@@ -299,10 +300,11 @@ defmodule GroupherServer.CMS.Artiment.Status do
           |> where([comment], comment.id in ^ids)
           |> select([comment], comment.id)
           |> Repo.all()
-          |> Enum.map(fn id -> Enum.find(items, &(&1.comment_id == id)).key end)
+          |> Enum.map(&Map.fetch!(keys_by_id, &1))
         end)
       else
-        ids = Enum.map(group, & &1.article_id)
+        keys_by_id = first_key_by_id(group, :article_id)
+        ids = Map.keys(keys_by_id)
 
         scope =
           case type do
@@ -328,10 +330,16 @@ defmodule GroupherServer.CMS.Artiment.Status do
               |> select([article, ...], article.id)
 
         Repo.all(query)
-        |> Enum.map(fn id -> Enum.find(group, &(&1.article_id == id)).key end)
+        |> Enum.map(&Map.fetch!(keys_by_id, &1))
       end
     end)
     |> MapSet.new()
+  end
+
+  defp first_key_by_id(refs, id_field) do
+    Enum.reduce(refs, %{}, fn ref, keys ->
+      Map.put_new(keys, Map.fetch!(ref, id_field), ref.key)
+    end)
   end
 
   defp resolve(community, :comment, locator) do

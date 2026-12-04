@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { equals, includes, reject, uniq } from 'ramda'
+import { equals, reject, uniq } from 'ramda'
 import { type FC, useEffect, useState } from 'react'
 
 // import { mockTags } from '~/mock'
@@ -58,10 +58,14 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
   const [saveResult, saveWorkingCopy] = useArticleSettingMutation(S.saveWorkingCopy)
 
   const tags = (result.data?.flatMap((group) => group.tags) || []) as unknown as TTag[]
-  const latestTagTitles = tags
-    .filter((tag) => tag.id !== undefined && workingCopy?.tagIds?.includes(tag.id as TID))
-    .map((tag) => tag.title)
-    .join('、')
+  const checkedIdSet = new Set<TID | undefined>(checked)
+  const serverTagIds = revisionConflict ? new Set(workingCopy?.tagIds) : undefined
+  const latestTagTitles = serverTagIds
+    ? tags
+        .filter((tag) => tag.id !== undefined && serverTagIds.has(tag.id))
+        .map((tag) => tag.title)
+        .join('、')
+    : ''
 
   useEffect(() => {
     setChecked([])
@@ -121,7 +125,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
           className={s.item}
           key={item.id}
           disabled={!workingCopy || saveResult.fetching || workingCopiesQuery.isFetching}
-          onClick={() => item.id !== undefined && handleCheck(item.id, !includes(item.id, checked))}
+          onClick={() => item.id !== undefined && handleCheck(item.id, !checkedIdSet.has(item.id))}
         >
           <TagNode
             dotSize={2.5}
@@ -132,7 +136,7 @@ const TagSetting: FC<TProps> = ({ onBack }) => {
           />
           <div className={s.title}>{item.title}</div>
           <div className='grow' />
-          <Checker size='small' checked={includes(item.id, checked)} />
+          <Checker size='small' checked={checkedIdSet.has(item.id)} />
         </button>
       ))}
 

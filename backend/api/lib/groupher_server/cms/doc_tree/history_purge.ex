@@ -60,14 +60,13 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
 
     deletable_ids = Enum.reject(ids, &MapSet.member?(retained_ids, &1))
 
-    Enum.each(deletable_ids, fn raw_id ->
-      article_id = Ecto.UUID.load!(raw_id)
-
-      case AlertWall.mark_target_deleted_in_transaction(:article, article_id, operation_ref) do
-        {:ok, _} -> {:ok, :pass}
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    case AlertWall.mark_articles_deleted_in_transaction(
+           Enum.map(deletable_ids, &Ecto.UUID.load!/1),
+           operation_ref
+         ) do
+      {:ok, :pass} -> {:ok, :pass}
+      {:error, reason} -> Repo.rollback(reason)
+    end
 
     Repo.query!(
       "UPDATE cms.docs_publish_queues SET latest_approval_id=NULL, public_release_id=NULL WHERE community_id=$1",

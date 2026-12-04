@@ -12,7 +12,11 @@
 import YAML from 'yaml'
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, directoryTree, linkNode, pageNode, scopeNode, sectionNode } from '../helpers'
 
 const navItems = (
@@ -51,7 +55,7 @@ const navItems = (
  */
 export const analyzeMkDocs = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const configPath = workspace.files
     .map((file) => file.path)

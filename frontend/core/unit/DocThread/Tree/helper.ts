@@ -15,13 +15,17 @@ export const collectGroupIds = (
 ): readonly string[] => {
   const groupIds: string[] = []
 
-  for (const node of nodes) {
-    if (normalizeNodeType(node.type) !== 'group') continue
+  const visit = (items: readonly TDocPublicTreeNavigationNode[]) => {
+    for (const node of items) {
+      if (normalizeNodeType(node.type) !== 'group') continue
 
-    const group = node as TDocPublicTreeGroup
-    groupIds.push(group.id, ...collectGroupIds(group.pages ?? []))
+      const group = node as TDocPublicTreeGroup
+      groupIds.push(group.id)
+      if (group.pages) visit(group.pages)
+    }
   }
 
+  visit(nodes)
   return groupIds
 }
 
@@ -68,25 +72,30 @@ export const filterTreeNodes = (
   query: string,
 ): readonly TDocPublicTreeNavigationNode[] => {
   const normalizedQuery = query.trim().toLowerCase()
-  if (!normalizedQuery) return nodes
+  return normalizedQuery ? filterByTitle(nodes, normalizedQuery) : nodes
+}
 
+const filterByTitle = (
+  nodes: readonly TDocPublicTreeNavigationNode[],
+  query: string,
+): TDocPublicTreeNavigationNode[] => {
   const filteredNodes: TDocPublicTreeNavigationNode[] = []
 
   for (const node of nodes) {
-    const matched = (node.title || '').toLowerCase().includes(normalizedQuery)
-    const group = normalizeNodeType(node.type) === 'group' ? (node as TDocPublicTreeGroup) : null
-    const matchedChildren = group ? filterTreeNodes(group.pages ?? [], query) : []
+    const matched = (node.title || '').toLowerCase().includes(query)
+    if (normalizeNodeType(node.type) !== 'group') {
+      if (matched) filteredNodes.push(node)
+      continue
+    }
 
-    if (!matched && matchedChildren.length === 0) continue
+    const group = node as TDocPublicTreeGroup
+    if (matched) {
+      filteredNodes.push({ ...group, pages: group.pages })
+      continue
+    }
 
-    filteredNodes.push(
-      group
-        ? {
-            ...group,
-            pages: matched ? group.pages : matchedChildren,
-          }
-        : node,
-    )
+    const pages = filterByTitle(group.pages ?? [], query)
+    if (pages.length > 0) filteredNodes.push({ ...group, pages })
   }
 
   return filteredNodes

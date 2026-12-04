@@ -363,21 +363,25 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   end
 
   defp prune_empty_private(nodes, public_ids) do
-    empty =
+    parents =
       nodes
-      |> Enum.filter(fn node ->
-        node.type in [:group, :tab] and not MapSet.member?(public_ids, node.node_id) and
-          Enum.all?(nodes, &(&1.parent_node_id != node.node_id))
-      end)
-      |> MapSet.new(& &1.node_id)
+      |> Enum.filter(&(&1.type in [:group, :tab] and not MapSet.member?(public_ids, &1.node_id)))
+      |> Map.new(&{&1.node_id, &1.parent_node_id})
 
-    if MapSet.size(empty) == 0 do
-      nodes
-    else
-      nodes
-      |> Enum.reject(&MapSet.member?(empty, &1.node_id))
-      |> prune_empty_private(public_ids)
-    end
+    child_counts = Enum.frequencies_by(nodes, & &1.parent_node_id)
+    leaves = Enum.reject(Map.keys(parents), &Map.has_key?(child_counts, &1))
+    removed = prune_leaves(leaves, parents, child_counts, MapSet.new())
+    Enum.reject(nodes, &MapSet.member?(removed, &1.node_id))
+  end
+
+  defp prune_leaves([], _parents, _child_counts, removed), do: removed
+
+  defp prune_leaves([id | rest], parents, child_counts, removed) do
+    parent = Map.fetch!(parents, id)
+    remaining = Map.fetch!(child_counts, parent) - 1
+    child_counts = Map.put(child_counts, parent, remaining)
+    pending = if remaining == 0 and Map.has_key?(parents, parent), do: [parent | rest], else: rest
+    prune_leaves(pending, parents, child_counts, MapSet.put(removed, id))
   end
 
   defp authorize_queue(_community, false, _actor), do: {:ok, :pass}

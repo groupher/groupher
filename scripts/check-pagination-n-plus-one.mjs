@@ -35,11 +35,46 @@ const helperReference = (name, line) => {
     `(?:&${escapeRegExp(name)}(?:/\\d+\\b|\\s*\\()|(?<![.\\w])${escapeRegExp(name)}\\s*\\()`,
   ).test(line)
 }
-const blockOpen = /\b(?:fn|case|cond|if|unless|with|for|try|receive)\b|\bdo\b(?!:)/g
-const blockClose = /\bend\b/g
+const collectionArguments = (line, offset, openParens) => {
+  let start = offset
+  if (openParens === 0) {
+    const call = collectionCall.exec(line.slice(offset))
+    if (!call) return null
+    start += call.index + call[0].length
+    openParens = 1
+  }
 
-const blockBalance = (line) =>
-  (line.match(blockOpen)?.length ?? 0) - (line.match(blockClose)?.length ?? 0)
+  for (let index = start; index < line.length; index += 1) {
+    if (line[index] === '(') openParens += 1
+    if (line[index] === ')') openParens -= 1
+    if (openParens === 0) {
+      return { code: line.slice(start, index), openParens, next: index + 1 }
+    }
+  }
+
+  return { code: line.slice(start), openParens, next: line.length }
+}
+
+const scanCollectionCallbacks = (line, state) => {
+  const callbacks = []
+  let offset = 0
+
+  while (offset < line.length) {
+    const collection = collectionArguments(line, offset, state.openParens)
+    if (!collection) break
+
+    const callback = state.callbackActive
+      ? collection.code
+      : collection.code.match(/(?:\bfn\b|(?<!&)&(?!&)).*$/)?.[0]
+
+    if (callback) callbacks.push(callback)
+    state.openParens = collection.openParens
+    state.callbackActive = state.openParens > 0 && (state.callbackActive || Boolean(callback))
+    offset = collection.next
+  }
+
+  return callbacks.join(' ')
+}
 
 const nonPaginationWorkflowSources = new Set([
   'backend/api/lib/groupher_server/cms/communities/tags/stats.ex',
@@ -50,10 +85,21 @@ const nonPaginationWorkflowSources = new Set([
   'backend/api/lib/groupher_server/cms/seeds/lite_home.ex',
 ])
 
+// These exact reads iterate over bounded batches or fixed configuration dimensions.
+const nonRowReadSites = new Set([
+  'cms/artiment_mentions/capture.ex:load_selected_articles:236:FrontDesk.article',
+  'cms/press/query.ex:hydrate_articles:243:FrontDesk.article',
+  'cms/search_artiments/capacity.ex:article_documents:78:Repo.one',
+  'review_bot/config.ex:get_config:123:Repo.one',
+])
+
+const isNonRowRead = ({ source, function: name, line, symbol }) =>
+  nonRowReadSites.has(`${source.replace(/^backend\/api\/lib\/groupher_server\//, '')}:${name}:${line}:${symbol}`)
+
 const allowlistedFindings = [
   {
     function: 'public_article_for',
-    line: 224,
+    line: 292,
     path_kind: 'background',
     reason: 'background reindex binding fan-out; max 500 roots per batch',
     source: 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex',
@@ -82,40 +128,26 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
     const source = readFileSync(file, 'utf8')
     const lines = maskElixir(source).split('\n')
     let currentFunction = null
-    let hasCollection = false
-    let collectionCallbackBalance = 0
-    const collectionFunctions = []
+    const collectionState = { openParens: 0, callbackActive: false }
     const functionBodies = []
 
     lines.forEach((line, index) => {
       const functionMatch = line.match(/^\s*defp?\s+([a-z_][A-Za-z0-9_!?]*)/)
       if (functionMatch) {
         currentFunction = functionMatch[1]
-        hasCollection = false
-        collectionCallbackBalance = 0
-        functionBodies.push({ function: currentFunction, start: index, lines: [] })
+        collectionState.openParens = 0
+        collectionState.callbackActive = false
+        functionBodies.push({ function: currentFunction, lines: [] })
       }
 
-      if (collectionCall.test(line)) {
-        hasCollection = true
-        if (currentFunction) collectionFunctions.push(currentFunction)
-      }
+      const callbackCode = scanCollectionCallbacks(line, collectionState)
 
-      const inCollectionCallback =
-        collectionCallbackBalance > 0 || (collectionCall.test(line) && /\bfn\b/.test(line))
-
-      if (inCollectionCallback) {
-        collectionCallbackBalance += blockBalance(line)
-      }
-
-      if (currentFunction) functionBodies.at(-1).lines.push({ line, index })
-      const match = line.match(perItemRead)
+      if (currentFunction) functionBodies.at(-1).lines.push({ line, index, callbackCode })
+      const match = callbackCode?.match(perItemRead)
 
       if (
         match &&
         currentFunction &&
-        hasCollection &&
-        inCollectionCallback &&
         listFunction.test(currentFunction)
       ) {
         const finding = {
@@ -140,19 +172,15 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
       const wrapper = body.lines.find(({ line }) => collectionHelperRead.test(line))
       if (!wrapper) return
 
-      const root = collectionFunctions.find((name) =>
-        functionBodies.some((candidate) => {
-          if (candidate.function !== name || !listFunction.test(candidate.function)) return false
-          const collectionLine = candidate.lines.find(({ line }) => collectionCall.test(line))
-          return collectionLine
-            ? candidate.lines.some(
-                ({ line, index }) =>
-                  index >= collectionLine.index && helperReference(body.function, line),
-              )
-            : false
-        }),
+      const root = functionBodies.find(
+        (candidate) =>
+          candidate.function !== body.function &&
+          listFunction.test(candidate.function) &&
+          candidate.lines.some(
+            ({ callbackCode }) => callbackCode && helperReference(body.function, callbackCode),
+          ),
       )
-      if (!root || root === body.function || !listFunction.test(root)) return
+      if (!root) return
 
       const match = wrapper.line.match(collectionHelperRead)
       const finding = {
@@ -161,7 +189,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
         line: wrapper.index + 1,
         source: relativePath(file),
         symbol: match[0].replace(/\s*\($/, ''),
-        via_function: root,
+        via_function: root.function,
       }
       const allowlist = allowlistEntry(finding)
 
@@ -175,7 +203,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
   }
 
   const uniqueFindings = Array.from(
-    new Map(findings.map((finding) => [
+    new Map(findings.filter((finding) => !isNonRowRead(finding)).map((finding) => [
       `${finding.source}:${finding.line}:${finding.symbol}:${finding.function}`,
       finding,
     ])).values(),
@@ -190,6 +218,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
       excluded: [
         'comments, documentation strings and tests after Elixir masking',
         'non-pagination import, seed, cover and publish workflows listed in the source classifier',
+        'exact reviewed bounded-batch and fixed-dimension read sites',
       ],
       mode: 'report_only',
       note: 'Product request-path collection reads must be batched; only explicitly classified background work may remain allowlisted at an exact source occurrence.',

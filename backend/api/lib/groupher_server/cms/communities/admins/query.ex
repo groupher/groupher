@@ -76,7 +76,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
 
   @doc "Pages Admin permission projections for a Community manager."
   def page_admins(%Community{id: community_id}, pagi) when is_integer(community_id) do
-    query = from(admin in CommunityAdmin, where: admin.community_id == ^community_id)
+    query =
+      from(admin in CommunityAdmin, where: admin.community_id == ^community_id, preload: [:user])
 
     with {:ok, page} <-
            ORM.pagi(query, pagi,
@@ -89,7 +90,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
              surface: "communities.admins",
              query_fingerprint: :erlang.term_to_binary(community_id) |> Base.encode64()
            ) do
-      {:ok, %{page | entries: Enum.map(page.entries, &present_admin/1)}}
+      {:ok, %{page | entries: Enum.map(page.entries, &admin_projection(&1, &1.user))}}
     end
   end
 
@@ -118,7 +119,21 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
              query_fingerprint:
                :erlang.term_to_binary({community_id, actor.id, is_manager}) |> Base.encode64()
            ) do
-      {:ok, %{page | entries: Enum.map(page.entries, &present_request_data/1)}}
+      user_ids = Enum.flat_map(page.entries, &[&1.subject_user_id, &1.created_by_id])
+
+      users =
+        from(user in User, where: user.id in ^user_ids) |> Repo.all() |> Map.new(&{&1.id, &1})
+
+      entries =
+        Enum.map(page.entries, fn request ->
+          request_projection(
+            request,
+            users[request.subject_user_id],
+            users[request.created_by_id]
+          )
+        end)
+
+      {:ok, %{page | entries: entries}}
     end
   end
 
@@ -217,18 +232,22 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
 
   @doc "Maps a CommunityAdmin row into its GraphQL-facing projection."
   def present_admin(%CommunityAdmin{} = admin) do
+    admin_projection(admin, Repo.get(User, admin.user_id))
+  end
+
+  @doc "Projects an Admin membership using an already-loaded user record."
+  def present_admin(%CommunityAdmin{} = admin, %User{} = user) do
+    admin_projection(admin, user)
+  end
+
+  defp admin_projection(admin, user) do
     %{
       member_id: admin.id,
       revision: admin.revision,
       is_lord: admin.is_lord,
       permissions: for({key, true} <- admin.permissions, do: key),
-      user: Repo.get(User, admin.user_id)
+      user: user
     }
-  end
-
-  @doc "Projects an Admin membership using an already-loaded user record."
-  def present_admin(%CommunityAdmin{} = admin, %User{} = user) do
-    %{present_admin(admin) | user: user}
   end
 
   @doc "Maps an Admin request row and related identities into its GraphQL-facing projection."
@@ -238,6 +257,14 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
 
   @doc "Builds the request projection and loads the subject and requester identities."
   def present_request_data(%CommunityAdminRequest{} = request) do
+    request_projection(
+      request,
+      Repo.get(User, request.subject_user_id),
+      Repo.get(User, request.created_by_id)
+    )
+  end
+
+  defp request_projection(request, subject_user, created_by) do
     %{
       id: request.id,
       community_id: request.community_id,
@@ -257,8 +284,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
       reason: request.reason,
       inserted_at: request.inserted_at,
       updated_at: request.updated_at,
-      subject_user: Repo.get(User, request.subject_user_id),
-      created_by: Repo.get(User, request.created_by_id)
+      subject_user: subject_user,
+      created_by: created_by
     }
   end
 

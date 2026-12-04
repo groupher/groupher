@@ -10,7 +10,11 @@
  */
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, linkNode, pageNode, scopeNode, sectionNode } from '../helpers'
 import { parseStaticConfig } from '../staticConfig'
 
@@ -90,7 +94,7 @@ const items = (
  */
 export const analyzeDocusaurus = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const configPaths = workspace.files
     .map((file) => file.path)

@@ -1,6 +1,7 @@
 defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
   use GroupherServer.TestMate, async: false
-  alias GroupherServer.CMS
+  alias GroupherServer.{AlertWall, CMS}
+  alias AlertWall.Model.Item
 
   alias CMS.Model.{
     Article,
@@ -22,6 +23,19 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     {community, doc, _, user} = mock_article(:doc)
     {_, ordinary, _, _} = mock_article(:post, community, user)
     {_, other, _, _} = mock_article(:post)
+
+    [global_item, scoped_item, unrelated_item] =
+      for target_id <- [doc.id, "#{doc.id}:#{community.id}", other.id] do
+        assert {:ok, {:ok, item}} =
+                 Repo.transaction(fn ->
+                   AlertWall.add_in_transaction(
+                     %{owner: :cms, target_type: :article, target_id: target_id, sus_notes: []},
+                     Ecto.UUID.generate()
+                   )
+                 end)
+
+        item
+      end
 
     Repo.insert!(%ArticleHistoryOwner{article_id: ordinary.id, community_id: community.id},
       on_conflict: :nothing
@@ -65,6 +79,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     assert Repo.get!(ArticlePublic, doc.id).snapshot_id == snapshot.id
     assert Repo.get!(ArticleBody, snapshot.body_id)
     assert Repo.get_by!(ArticleHistoryOwner, article_id: doc.id)
+    assert Repo.get!(Item, global_item.id).status == :open
+    assert Repo.get!(Item, scoped_item.id).status == :open
     Repo.query!("DROP TRIGGER reject_history_purge_test ON cms.doc_publish_releases")
     Repo.query!("DROP FUNCTION cms.reject_history_purge_test()")
 
@@ -77,6 +93,9 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     assert Repo.get!(Article, ordinary.id)
     refute Repo.get_by(ArticleHistoryOwner, article_id: ordinary.id, community_id: community.id)
     assert Repo.get!(Article, other.id)
+    assert Repo.get!(Item, global_item.id).status == :superseded
+    assert Repo.get!(Item, scoped_item.id).status == :superseded
+    assert Repo.get!(Item, unrelated_item.id).status == :open
   end
 
   test "Community destroy removes Queue members before purging their body history" do

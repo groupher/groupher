@@ -4,7 +4,8 @@
   "scope": {
     "excluded": [
       "comments, documentation strings and tests after Elixir masking",
-      "non-pagination import, seed, cover and publish workflows listed in the source classifier"
+      "non-pagination import, seed, cover and publish workflows listed in the source classifier",
+      "exact reviewed bounded-batch and fixed-dimension read sites"
     ],
     "mode": "report_only",
     "note": "Product request-path collection reads must be batched; only explicitly classified background work may remain allowlisted at an exact source occurrence."
@@ -12,7 +13,7 @@
   "allowlist": [
     {
       "function": "public_article_for",
-      "line": 224,
+      "line": 292,
       "path_kind": "background",
       "reason": "background reindex binding fan-out; max 500 roots per batch",
       "source": "backend/api/lib/groupher_server/cms/search_artiments/indexer.ex",
@@ -20,14 +21,35 @@
     }
   ],
   "summary": {
-    "findings": 1,
-    "files": 1
+    "findings": 3,
+    "files": 3
   },
   "findings": [
     {
+      "function": "write_item",
+      "kind": "collection_helper_read",
+      "line": 238,
+      "source": "backend/api/lib/groupher_server/cms/doc_tree/workflows/import.ex",
+      "symbol": "Repo.get",
+      "via_function": "write_items",
+      "disposition": "requires_migration",
+      "path_kind": "request",
+      "reason": null
+    },
+    {
+      "function": "parent_article_for_notification",
+      "kind": "collection_read",
+      "line": 301,
+      "source": "backend/api/lib/groupher_server/cms/events/notify.ex",
+      "symbol": "FrontDesk.article",
+      "disposition": "requires_migration",
+      "path_kind": "request",
+      "reason": null
+    },
+    {
       "function": "public_article_for",
       "kind": "collection_helper_read",
-      "line": 224,
+      "line": 292,
       "source": "backend/api/lib/groupher_server/cms/search_artiments/indexer.ex",
       "symbol": "FrontDesk.article",
       "via_function": "load_public_articles",

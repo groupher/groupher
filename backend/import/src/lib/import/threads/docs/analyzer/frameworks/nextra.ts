@@ -12,7 +12,11 @@
 import path from 'node:path'
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, linkNode, pageNode, scopeNode, sectionNode } from '../helpers'
 import { parseStaticConfig } from '../staticConfig'
 
@@ -78,7 +82,7 @@ const directoryItems = async (
  */
 export const analyzeNextra = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const appRouter = workspace.files.some((file) => file.path === 'app/_meta.global.tsx')
   const root = appRouter ? 'app' : 'content'

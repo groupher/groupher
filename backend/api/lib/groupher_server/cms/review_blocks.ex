@@ -415,11 +415,13 @@ defmodule GroupherServer.CMS.ReviewBlocks do
           where(query, [binding], binding.community_id == ^community_id)
         end
 
-      query
+      from(binding in query,
+        left_join: community in Community,
+        on: community.id == binding.community_id,
+        select: {binding, community}
+      )
       |> Repo.all()
-      |> Enum.reduce_while({:ok, :pass}, fn binding, {:ok, :pass} ->
-        community = Repo.get(Community, binding.community_id)
-
+      |> Enum.reduce_while({:ok, :pass}, fn {binding, community}, {:ok, :pass} ->
         case community do
           %Community{} = community ->
             case CMS.Articles.Effects.visibility_changed(binding, community, operation_ref) do

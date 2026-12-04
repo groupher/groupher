@@ -6,21 +6,26 @@ import path from 'node:path'
 
 import { paginationNPlusOneInventory } from './check-pagination-n-plus-one.mjs'
 
-test('reports only explicitly classified background collection reads', () => {
+test('classifies the bounded search indexing exception and keeps known batched reads out', () => {
   const manifest = paginationNPlusOneInventory()
 
   assert.equal(manifest.scope.mode, 'report_only')
-  assert.equal(manifest.summary.findings, 1)
-
-  const [searchFinding] = manifest.findings
+  assert.equal(manifest.summary.findings, 3)
+  const [searchFinding, ...otherExceptions] = manifest.findings.filter(
+    (finding) => finding.disposition === 'background_exception',
+  )
+  assert.deepEqual(otherExceptions, [])
   assert.equal(searchFinding.source, 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex')
   assert.equal(searchFinding.function, 'public_article_for')
-  assert.equal(searchFinding.line, 224)
+  assert.equal(searchFinding.line, 292)
   assert.equal(searchFinding.symbol, 'FrontDesk.article')
-  assert.equal(searchFinding.disposition, 'background_exception')
   assert.equal(searchFinding.path_kind, 'background')
   assert.equal(
-    manifest.findings.some((finding) => finding.source === 'backend/api/lib/groupher_server/cms/press/query.ex'),
+    manifest.findings.some((finding) => finding.source.endsWith('/communities/admins/query.ex')),
+    false,
+  )
+  assert.equal(
+    manifest.findings.some((finding) => finding.function === 'enqueue_article_visibility'),
     false,
   )
   assert.equal(manifest.findings.some((finding) => finding.source.includes('/test/')), false)
@@ -35,7 +40,10 @@ test('reports inline helper captures with question-mark function names', () => {
       [
         'defmodule PaginationNPlusOneFixture do',
         '  defp collect_usages(rows, actor) do',
-        '    Enum.filter(rows, &usage_visible?(&1, actor))',
+        '    Enum.filter(',
+        '      rows,',
+        '      &usage_visible?(&1, actor)',
+        '    )',
         '  end',
         '',
         '  defp usage_visible?(row, actor) do',
@@ -69,7 +77,17 @@ test('reports direct helper calls from collection builders', () => {
       [
         'defmodule PaginationNPlusOneFixture do',
         '  defp build_items(rows, actor) do',
-        '    Enum.map(rows, fn row -> decision(row, actor) end)',
+        '    items = Enum.map(',
+        '      rows,',
+        '      fn row ->',
+        '        decision(row, actor)',
+        '      end',
+        '    )',
+        '    {items, lookup_once(actor)}',
+        '  end',
+        '',
+        '  defp lookup_once(actor) do',
+        '    Repo.get(User, actor.id)',
         '  end',
         '',
         '  defp decision(row, actor) do',
@@ -87,6 +105,7 @@ test('reports direct helper calls from collection builders', () => {
 
     assert.equal(finding?.kind, 'collection_helper_read')
     assert.equal(finding?.via_function, 'build_items')
+    assert.equal(manifest.findings.some((item) => item.function === 'lookup_once'), false)
     assert.equal(finding?.symbol, 'Gate.with_community_check')
     assert.equal(finding?.disposition, 'requires_migration')
   } finally {
@@ -94,7 +113,7 @@ test('reports direct helper calls from collection builders', () => {
   }
 })
 
-test('reports Repo and FrontDesk reads hidden behind collection helpers', () => {
+test('reports helper reads in later collection calls on the same line', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'pagination-n-plus-one-'))
 
   try {
@@ -103,7 +122,7 @@ test('reports Repo and FrontDesk reads hidden behind collection helpers', () => 
       [
         'defmodule PaginationNPlusOneFixture do',
         '  defp build_items(rows) do',
-        '    Enum.map(rows, fn row -> {load_item(row), load_public(row)} end)',
+        '    rows |> Enum.filter(&visible?/1) |> Enum.map(fn row -> {load_item(row), load_public(row)} end)',
         '  end',
         '',
         '  defp load_item(row) do',

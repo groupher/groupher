@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -77,6 +78,35 @@ describe('Docs framework analyzer', () => {
       await expect(analyzeSourceWorkspace(workspace)).resolves.toMatchObject({ tree: expected })
     },
   )
+
+  it('reads each Markdown file once for navigation, provenance, byte size and raw content hash', async () => {
+    const path = 'src/content/docs/index.md'
+    const markdown = '---\ntitle: 文档首页\n---\n\nA guide.\n'
+    const workspace = createSourceWorkspace(
+      'a'.repeat(40),
+      new Map([
+        ['astro.config.mjs', "export default { integrations: [{ sidebar: [{ slug: '' }] }] }"],
+        [path, markdown],
+        ['src/content/docs/second.md', '---\nslug: /\n---\n# Same route'],
+      ]),
+    )
+    const markdownReads: string[] = []
+    const analysis = await analyzeSourceWorkspace({
+      ...workspace,
+      readText: (path) => {
+        if (path.endsWith('.md')) markdownReads.push(path)
+        return workspace.readText(path)
+      },
+    })
+
+    expect(markdownReads).toEqual([path, 'src/content/docs/second.md'])
+    expect(analysis.documents[0]).toMatchObject({
+      title: '文档首页',
+      sizeBytes: Buffer.byteLength(markdown),
+      contentHash: `source-md-v1:${createHash('sha256').update(markdown).digest('hex')}`,
+    })
+    expect(analysis.tree.navigation[0]).toMatchObject({ pages: [{ sourcePath: path }] })
+  })
 
   it('supports the VitePress additional-config static function pattern', async () => {
     const analysis = await analyzeSourceWorkspace(await loadFixture('vitepress/additional_config'))

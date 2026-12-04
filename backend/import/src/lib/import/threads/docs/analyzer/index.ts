@@ -14,8 +14,6 @@
  * @see docs/import/import-architecture.md
  * @see docs/import/markdown-title-normalization.md
  */
-import { createHash } from 'node:crypto'
-
 import { DocsImportError } from '../../../core/errors'
 import {
   SOURCE_ANALYSIS_SCHEMA_VERSION,
@@ -25,7 +23,11 @@ import {
 } from '../contracts'
 import { detectFramework } from './detectFramework'
 import type { TDocsFramework } from './detectFramework'
-import { loadDocuments, type TDocumentTreeMetadata } from './documentFile'
+import {
+  loadAnalyzedDocuments,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from './documentFile'
 import { analyzeDocusaurus } from './frameworks/docusaurus'
 import { analyzeFumadocs } from './frameworks/fumadocs'
 import { analyzeMkDocs } from './frameworks/mkdocs'
@@ -36,10 +38,7 @@ import { analyzeVitePress } from './frameworks/vitepress'
 
 const analyzers: Record<
   TDocsFramework,
-  (
-    workspace: TSourceWorkspace,
-    documents?: ReadonlyMap<string, TDocumentTreeMetadata>,
-  ) => Promise<TSourceTree>
+  (workspace: TSourceWorkspace, documents?: TDocumentTreeSource) => Promise<TSourceTree>
 > = {
   docusaurus: analyzeDocusaurus,
   fumadocs: analyzeFumadocs,
@@ -73,26 +72,29 @@ export const analyzeSourceWorkspace = async (
   workspace: TSourceWorkspace,
 ): Promise<TSourceAnalysis> => {
   const framework = frameworkFor(workspace)
-  const tree: TSourceTree = await analyzers[framework](workspace)
-  const documents = await loadDocuments(workspace, tree.source.root)
+  const documentsByRoot = new Map<string, ReturnType<typeof loadAnalyzedDocuments>>()
+  const loadForRoot = (root: string) => {
+    const existing = documentsByRoot.get(root)
+    if (existing) return existing
+    const documents = loadAnalyzedDocuments(workspace, root)
+    documentsByRoot.set(root, documents)
+    return documents
+  }
+
+  const tree = await analyzers[framework](workspace, loadForRoot)
+  const documents = await loadForRoot(tree.source.root)
 
   return {
     badSmells: [],
-    documents: await Promise.all(
-      Array.from(documents.values()).map(async (document) => {
-        const markdown = await workspace.readText(document.sourcePath)
-        return {
-          contentHash: `source-md-v1:${createHash('sha256').update(markdown).digest('hex')}`,
-          metadataTitle: document.metadataTitle,
-          route: document.route,
-          sizeBytes:
-            workspace.files.find((file) => file.path === document.sourcePath)?.sizeBytes ?? 0,
-          sourceRef: document.sourcePath,
-          title: document.title,
-          titleSource: document.titleSource,
-        }
-      }),
-    ),
+    documents: Array.from(documents.values(), (document) => ({
+      contentHash: document.contentHash,
+      metadataTitle: document.metadataTitle,
+      route: document.route,
+      sizeBytes: document.sizeBytes,
+      sourceRef: document.sourcePath,
+      title: document.title,
+      titleSource: document.titleSource,
+    })),
     schemaVersion: SOURCE_ANALYSIS_SCHEMA_VERSION,
     tree,
   }
