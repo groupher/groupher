@@ -133,6 +133,15 @@ type RootQueryType {
     thread: DocThread
   ): DocPage
 
+  "社区诊断日志"
+  pagedCommunityLogs(community: String!, filter: CommunityLogFilter, cursor: String): CommunityLogs
+
+  "社区诊断日志"
+  communityLogStats(community: String!, filter: CommunityLogFilter): [CommunityLogBucket]
+
+  "社区诊断日志"
+  communityLog(community: String!, filter: CommunityLogFilter, eventId: ID!): CommunityLog
+
   "Admin candidates excluding current members and pending requests"
   adminCandidates(communityRef: String!, name: String!): [CommonUser!]!
 
@@ -3852,6 +3861,55 @@ type CommunityAdminRequestPage {
   pageInfo: PageInfo!
 }
 
+input CommunityLogFilter {
+  login: String
+  ticketId: ID
+  component: String
+  level: String
+  httpRequestId: String
+  operationRef: ID
+  jobId: Int
+  after: DateTime
+  before: DateTime
+}
+
+type CommunityLogInput {
+  changeId: Int
+  ticketId: ID
+  operationRef: ID
+}
+
+type CommunityLog {
+  relatedEvents: [CommunityLog]
+  inputs: [CommunityLogInput]
+  eventId: ID!
+  occurredAt: DateTime!
+  component: String!
+  event: String!
+  level: String!
+  outcome: String!
+  httpRequestId: String
+  operationRef: ID
+  jobId: Int
+  attempt: Int
+  phase: String
+  durationMs: Int
+  errorCode: String
+}
+
+type CommunityLogs {
+  entries: [CommunityLog!]!
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type CommunityLogBucket {
+  day: Date!
+  info: Int!
+  warning: Int!
+  error: Int!
+}
+
 enum PassportAction {
   "Identifies the Gate action `admin.apply`."
   ADMIN_APPLY
@@ -4089,6 +4147,12 @@ enum PassportAction {
 
   "Identifies the Gate action `doc.undo_sink`."
   DOC_UNDO_SINK
+
+  "Identifies the Gate action `logger.read`."
+  LOGGER_READ
+
+  "Identifies the Gate action `logger.user.read`."
+  LOGGER_USER_READ
 
   "Identifies the Gate action `post.lock_comment`."
   POST_LOCK_COMMENT

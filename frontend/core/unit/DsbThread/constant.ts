@@ -186,6 +186,11 @@ export const MENU: TDsbMenu = {
         slug: DSB_ROUTE.ASSETS,
       },
       {
+        icon: 'content',
+        title: 'dsb.menu.logs',
+        slug: DSB_ROUTE.LOGS,
+      },
+      {
         icon: 'communities',
         title: 'dsb.menu.communities',
         slug: DSB_ROUTE.COMMUNITIES,

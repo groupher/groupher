@@ -1520,6 +1520,7 @@ export default {
   'dsb.menu.header': 'Header',
   'dsb.menu.footer': 'Footer',
   'dsb.menu.cms': 'Contents',
+  'dsb.menu.logs': 'Logs',
   'dsb.menu.assets': 'Assets',
   'dsb.menu.communities': 'Communities',
   'dsb.menu.tags': 'Tags',

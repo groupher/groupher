@@ -1,0 +1,79 @@
+import { GATE_ACTION } from '@groupher/contracts/gate'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { browserGraphQLRequest } from '~/graphql/client'
+import useGate from '~/hooks/useGate'
+import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
+import useAccount from '~/stores/account/hooks'
+import useCommunity from '~/stores/community/hooks'
+
+import type { TLogProps, TLogSearch } from './spec'
+
+/** Shares authorized URL filters between daily counts and paged community logs. */
+export default function useLogic({ search, onSearch }: TLogProps) {
+  const { slug, ref } = useCommunity()
+  const { accountScope } = useAccount()
+  const gate = useGate({ community: { slug, ref: ref ?? '' } })
+  const allowed = gate.can(GATE_ACTION.LOGGER_READ, { scope: 'community', community: slug })
+  const userAllowed = gate.can(GATE_ACTION.LOGGER_USER_READ, {
+    scope: 'community',
+    community: slug,
+  })
+  const { login = '', level = '', ticketId = '', cursor } = search
+  const [initialTime] = useState(() => new Date().toISOString())
+  const before = search.before ?? initialTime
+  const after = search.after ?? new Date(new Date(before).getTime() - 30 * 86_400_000).toISOString()
+  const window = { after, before }
+  const selection =
+    search.selectedAfter && search.selectedBefore
+      ? { after: search.selectedAfter, before: search.selectedBefore }
+      : undefined
+  const dimensions = {
+    ...(userAllowed && login ? { login } : {}),
+    ...(search.component ? { component: search.component } : {}),
+    ...(search.httpRequestId ? { httpRequestId: search.httpRequestId } : {}),
+    ...(search.operationRef ? { operationRef: search.operationRef } : {}),
+    ...(level ? { level } : {}),
+    ...(ticketId ? { ticketId } : {}),
+  }
+  const statsFilter = { ...dimensions, ...window }
+  const filter = { ...dimensions, ...(selection ?? window) }
+  const stats = useQuery({
+    queryKey: ['community-logger', accountScope, slug, 'stats', statsFilter],
+    queryFn: () =>
+      browserGraphQLRequest(communityLogStats, { community: slug, filter: statsFilter }),
+    enabled: allowed && (!login || userAllowed),
+  })
+  const list = useQuery({
+    queryKey: ['community-logger', accountScope, slug, 'list', filter, cursor],
+    queryFn: () => browserGraphQLRequest(pagedCommunityLogs, { community: slug, filter, cursor }),
+    enabled: allowed && (!login || userAllowed),
+  })
+  const update = (patch: Partial<TLogSearch>) =>
+    onSearch({ after, before, ...patch, cursor: undefined })
+
+  return {
+    slug,
+    gate,
+    allowed,
+    userAllowed,
+    login,
+    level,
+    ticketId,
+    selection,
+    window,
+    stats,
+    list,
+    filter,
+    setLogin: (value: string) => update({ login: value }),
+    setLevel: (value: string) => update({ level: value }),
+    setTicketId: (value: string) => update({ ticketId: value }),
+    setSelection: (value: typeof selection) =>
+      update({ selectedAfter: value?.after, selectedBefore: value?.before }),
+    setWindow: (value: typeof window) =>
+      update({ ...value, selectedAfter: undefined, selectedBefore: undefined }),
+    update,
+    setCursor: (value: string | undefined) => onSearch({ after, before, cursor: value }),
+  }
+}

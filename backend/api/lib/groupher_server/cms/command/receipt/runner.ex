@@ -117,14 +117,33 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
 
            case Store.claim(initiator_key, command_id, command, resource_type, resource_id, data) do
              {:ok, :recovery, receipt} ->
-               resolve_confirmation(receipt, confirmation)
+               {state, result} = resolve_confirmation(receipt, confirmation)
+
+               CMS.Logger.CommandEvents.record(
+                 initiator_key,
+                 command_id,
+                 receipt.operation_ref,
+                 "recovered"
+               )
+
+               {state, result}
 
              {:ok, :new, receipt} ->
                TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
                case Ecto.UUID.cast(receipt.operation_ref) do
                  {:ok, operation_ref} ->
-                   execute_and_finalize(receipt, execute, confirmation, operation_ref)
+                   {state, result} =
+                     execute_and_finalize(receipt, execute, confirmation, operation_ref)
+
+                   CMS.Logger.CommandEvents.record(
+                     initiator_key,
+                     command_id,
+                     operation_ref,
+                     "committed"
+                   )
+
+                   {state, result}
 
                  :error ->
                    Repo.rollback(ErrorCat.command_result_unavailable())
@@ -138,6 +157,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
         {:ok, result}
 
       {:error, reason} ->
+        CMS.Logger.CommandEvents.record(initiator_key, command_id, nil, "rolled_back")
         {:error, reason}
     end
   end

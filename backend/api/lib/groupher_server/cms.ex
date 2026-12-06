@@ -47,6 +47,35 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Interactions.MemberPreviews,
     as: :profile_changed
 
+  @doc """
+  按社区授权读取日志列表、统计或详情。
+
+  ## Examples
+
+      logger_read(community, actor, :list, filter, scope)
+  """
+  defdelegate logger_read(community, actor, action, filter, scope),
+    to: GroupherServer.CMS.Logger.Workflow,
+    as: :read
+
+  @doc """
+  保存一条社区诊断事件。
+
+  ## Examples
+
+      logger_record(event)
+  """
+  defdelegate logger_record(attrs), to: __MODULE__.Logger, as: :record
+
+  @doc """
+  清理一批过期社区日志。
+
+  ## Examples
+
+      logger_prune(cutoff, 1000)
+  """
+  defdelegate logger_prune(cutoff, limit), to: __MODULE__.Logger, as: :prune
+
   @doc "Api token grant options for the community API."
   defdelegate api_token_grant_options(community, user, options),
     to: __MODULE__.Passport.Workflows.ApiTokens,

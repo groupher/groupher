@@ -1,0 +1,49 @@
+defmodule GroupherServer.CMS.Logger.CommandEvents do
+  @moduledoc """
+  把 Receipt 的提交、回放与回滚关联到当前 HTTP 请求。
+
+      Receipt Runner -> CommandEvents -> Logger
+  """
+
+  @doc """
+  按可信请求元数据记录一次命令结果。
+
+  ## Examples
+
+      record(user_key, command_id, operation_ref, "committed")
+  """
+  def record(initiator_key, command_id, operation_ref, outcome) do
+    metadata = Logger.metadata()
+
+    case {metadata[:http_request_id], metadata[:community_id]} do
+      {request_id, community_id} when is_binary(request_id) and is_integer(community_id) ->
+        attrs = %{
+          event_id: Ecto.UUID.generate(),
+          community_id: community_id,
+          http_request_id: request_id,
+          initiator_key: initiator_key,
+          command_id: command_id,
+          operation_ref: operation_ref,
+          component: "command",
+          event: "command." <> outcome,
+          level: if(outcome == "rolled_back", do: "error", else: "info"),
+          outcome: outcome
+        }
+
+        case GroupherServer.CMS.Logger.record(attrs) do
+          {:ok, event} -> {:ok, event}
+          {:error, _reason} -> dropped()
+        end
+
+      _ ->
+        {:ok, :pass}
+    end
+  rescue
+    _error in [DBConnection.ConnectionError, Postgrex.Error, Ecto.NoResultsError] -> dropped()
+  end
+
+  defp dropped do
+    :telemetry.execute([:groupher, :logger, :dropped], %{count: 1}, %{component: :command})
+    {:ok, :dropped}
+  end
+end

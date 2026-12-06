@@ -1,0 +1,65 @@
+defmodule GroupherServer.CMS.Logger.Store do
+  @moduledoc """
+  社区诊断事件的持久化入口。写入者提供稳定事件 ID，重投保持原记录。
+
+      请求 / Receipt / worker -> Logger -> PostgreSQL
+  """
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Logger.Model.{Event, ReadAudit}
+
+  @doc """
+  保存事件，重复 ID 返回数据库中原事件。
+
+  ## Examples
+
+      record(%{event_id: id, community_id: community.id, component: "command",
+        event: "command.completed", level: "info", outcome: "committed"})
+  """
+  def record(attrs) do
+    attrs = Map.put_new(attrs, :occurred_at, DateTime.utc_now() |> DateTime.truncate(:second))
+    changeset = Event.changeset(%Event{}, attrs)
+
+    case Repo.insert(changeset,
+           mode: :savepoint,
+           on_conflict: :nothing,
+           conflict_target: [:event_id]
+         ) do
+      {:ok, event} -> {:ok, Repo.get!(Event, event.event_id)}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  按固定上限清理过期事件，外键同时清理关联明细。
+
+  ## Examples
+
+      prune(DateTime.utc_now() |> DateTime.add(-30, :day), 1000)
+  """
+  def prune(cutoff, limit) when is_integer(limit) and limit > 0 and limit <= 10_000 do
+    expired =
+      from(e in Event,
+        where: e.occurred_at < ^cutoff,
+        order_by: [e.occurred_at, e.event_id],
+        limit: ^limit,
+        select: e.event_id
+      )
+
+    {count, _} = Repo.delete_all(from(e in Event, where: e.event_id in subquery(expired)))
+
+    audit_ids =
+      from(a in ReadAudit,
+        where: a.occurred_at < ^cutoff,
+        order_by: [a.occurred_at, a.event_id],
+        limit: ^limit,
+        select: a.event_id
+      )
+
+    {audits, _} =
+      Repo.delete_all(from(a in ReadAudit, where: a.event_id in subquery(audit_ids)))
+
+    {:ok, %{events: count, audits: audits, more?: count == limit or audits == limit}}
+  end
+end

@@ -138,5 +138,9 @@ export default function useGate(options: TUseGateOptions = {}) {
     [community, global, isLogin, options.community?.slug],
   )
 
-  return useMemo(() => ({ can, isLogin }), [can, isLogin])
+  const loading =
+    isLogin && (globalPassport.isPending || (!!options.community?.ref && currentAdmin.isPending))
+  const error = globalPassport.error || currentAdmin.error
+
+  return useMemo(() => ({ can, isLogin, loading, error }), [can, isLogin, loading, error])
 }

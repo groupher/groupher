@@ -1,4 +1,6 @@
 export default {
+  'passport.logger.read': 'View community logs',
+  'passport.logger.user.read': 'Query community logs by user',
   'passport.scope.global': 'Global',
   'passport.scope.global.desc':
     'Permissions that apply across communities and system-level operations.',

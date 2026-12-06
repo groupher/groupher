@@ -643,6 +643,22 @@
       "requires_thread": {}
     },
     {
+      "action": "logger.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "logger.user.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["logger.read"],
+      "requires_thread": {}
+    },
+    {
       "action": "post.lock_comment",
       "scope": "community",
       "grantable": true,

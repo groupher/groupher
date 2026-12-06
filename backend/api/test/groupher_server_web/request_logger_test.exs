@@ -6,6 +6,13 @@ defmodule GroupherServerWeb.RequestLoggerTest do
 
   alias GroupherServerWeb.{RequestLogger, Middleware.LoggerScope}
 
+  setup do
+    level = Logger.level()
+    Logger.configure(level: :info)
+    on_exit(fn -> Logger.configure(level: level) end)
+    :ok
+  end
+
   test "生产格式中请求起始、完成、响应头和 assigns 共用可信 ID" do
     formatter =
       Config.Reader.read!("config/config.exs", env: :prod, target: :host)
