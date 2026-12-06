@@ -200,6 +200,8 @@ defmodule GroupherServer.CMS.Logger.Workflow do
   end
 
   defp audit(community, actor, action, filter, outcome) do
+    options = if Repo.in_transaction?(), do: [mode: :savepoint], else: []
+
     Repo.insert(
       %ReadAudit{
         community_id: community.id,
@@ -212,7 +214,7 @@ defmodule GroupherServer.CMS.Logger.Workflow do
           |> Map.take([:login, :component, :level, :http_request_id])
           |> Map.new(fn {k, v} -> {to_string(k), v} end)
       },
-      mode: :savepoint
+      options
     )
   end
 end

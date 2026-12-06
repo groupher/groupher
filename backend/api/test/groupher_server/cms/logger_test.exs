@@ -4,6 +4,19 @@ defmodule GroupherServer.Test.CMS.LoggerTest do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Logger.Model.Event
 
+  test "事务外写入使用普通语句，约束错误返回 changeset" do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      assert {:error, %Ecto.Changeset{}} =
+               CMS.logger_record(%{
+                 community_id: -1,
+                 component: "command",
+                 event: "command.failed",
+                 level: "error",
+                 outcome: "rolled_back"
+               })
+    end)
+  end
+
   test "同秒事件分页按完整排序键继续，日统计与原始条数一致" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)

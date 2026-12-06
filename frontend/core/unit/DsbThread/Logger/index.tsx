@@ -165,8 +165,7 @@ export default function Logger(props: TLogProps) {
         <button
           type='button'
           onClick={() => {
-            state.list.refetch()
-            state.stats.refetch()
+            state.update({ before: new Date().toISOString() })
           }}
         >
           {t('logger.refresh')}

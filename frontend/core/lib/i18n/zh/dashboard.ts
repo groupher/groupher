@@ -1,4 +1,7 @@
+import logger from './logger'
+
 export default {
+  ...logger,
   'dsb.doc.publication.body_changes': '正文变化',
   'dsb.doc.publication.added': '新增',
   'dsb.doc.publication.removed': '删除',

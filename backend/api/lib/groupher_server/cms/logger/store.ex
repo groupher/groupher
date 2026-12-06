@@ -21,11 +21,12 @@ defmodule GroupherServer.CMS.Logger.Store do
     attrs = Map.put_new(attrs, :occurred_at, DateTime.utc_now() |> DateTime.truncate(:second))
     changeset = Event.changeset(%Event{}, attrs)
 
-    case Repo.insert(changeset,
-           mode: :savepoint,
-           on_conflict: :nothing,
-           conflict_target: [:event_id]
-         ) do
+    options = [on_conflict: :nothing, conflict_target: [:event_id]]
+
+    options =
+      if Repo.in_transaction?(), do: Keyword.put(options, :mode, :savepoint), else: options
+
+    case Repo.insert(changeset, options) do
       {:ok, event} -> {:ok, Repo.get!(Event, event.event_id)}
       {:error, reason} -> {:error, reason}
     end

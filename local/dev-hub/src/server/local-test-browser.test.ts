@@ -218,3 +218,19 @@ test('an interrupted ephemeral owner is reaped only after it exits', async (t) =
   await cleanAbandonedBrowserRuns(root)
   await assert.rejects(access(run), { code: 'ENOENT' })
 })
+
+test('log filter query keys stay within the selected community route', () => {
+  assert.doesNotThrow(() =>
+    assertUserUIPageLocation(
+      'https://dash.groupher.localhost/demo-one/logs?login=alice&after=2026-12-01T00%3A00%3A00Z',
+      'demo-one',
+      'dash',
+    ),
+  )
+  for (const url of [
+    'https://dash.groupher.localhost/demo-one/logs?redirect=https://example.com',
+    'https://dash.groupher.localhost/other/logs?login=alice',
+    'https://dash.groupher.localhost/demo-one/docs?login=alice',
+  ])
+    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
+})

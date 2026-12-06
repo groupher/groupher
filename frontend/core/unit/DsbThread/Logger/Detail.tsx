@@ -20,7 +20,9 @@ export default function Detail({ title, ...variables }: TProps) {
   const event = query.data?.communityLog
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{title}</summary>
+      <summary role='button' aria-expanded={open}>
+        {title}
+      </summary>
       {query.isPending ? (
         <p>{t('logger.loadingDetail')}</p>
       ) : query.isError ? (

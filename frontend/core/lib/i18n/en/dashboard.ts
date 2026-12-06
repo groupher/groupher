@@ -1,4 +1,7 @@
+import logger from './logger'
+
 export default {
+  ...logger,
   'dsb.doc.publication.body_changes': 'Body changes',
   'dsb.doc.publication.added': 'Added',
   'dsb.doc.publication.removed': 'Removed',

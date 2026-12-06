@@ -314,7 +314,27 @@ export const assertUserUIPageLocation = (
 ): void => {
   const current = new URL(pageUrl)
   const origin = `https://${app}.${publicRoot(root)}`
-  if (current.origin !== origin || current.search || current.hash)
+  const logKeys = new Set([
+    'login',
+    'level',
+    'ticketId',
+    'component',
+    'httpRequestId',
+    'operationRef',
+    'jobId',
+    'after',
+    'before',
+    'selectedAfter',
+    'selectedBefore',
+    'cursor',
+  ])
+  const logSearch =
+    app === 'dash' &&
+    current.pathname === '/' + community + '/logs' &&
+    Array.from(current.searchParams).every(
+      ([key, value]) => logKeys.has(key) && value.length <= 512,
+    )
+  if (current.origin !== origin || (current.search && !logSearch) || current.hash)
     throw new Error('User browser is outside its allowed application route.')
   assertUserUIPath(current.pathname, community, app, root)
 }
