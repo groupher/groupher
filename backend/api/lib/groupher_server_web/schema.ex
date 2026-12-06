@@ -99,6 +99,7 @@ defmodule GroupherServerWeb.Schema do
     guard =
       if object.identifier in [:query, :mutation] do
         [
+          {M.LoggerScope, :begin},
           {M.AuthorizeApiField,
            GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)}
         ]
@@ -110,7 +111,8 @@ defmodule GroupherServerWeb.Schema do
 
     guard ++
       track_seed_mutation(middleware, field.identifier, object.identifier) ++
-      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError] ++ audit
+      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError] ++
+      audit ++ if(guard == [], do: [], else: [{M.LoggerScope, :reset}])
   end
 
   if Application.compile_env(:groupher_server, :env) == :dev do

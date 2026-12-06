@@ -7,7 +7,7 @@ config :groupher_server, GroupherServerWeb.Endpoint,
   check_origin: false,
   watchers: []
 
-config :logger, :console, format: "[$level] $message\n"
+config :logger, :default_formatter, format: "[$level] $metadata$message\n"
 
 config :groupher_server, Helper.Guardian,
   issuer: "groupher_server",

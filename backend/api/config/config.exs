@@ -81,10 +81,10 @@ config :groupher_server, GroupherServerWeb.Endpoint,
   pubsub_server: GroupherServer.PubSub
 
 # Configures Elixir's Logger
-config :logger, :console,
+config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
-    :request_id,
+    :http_request_id,
     :platform,
     :index,
     :task_id,

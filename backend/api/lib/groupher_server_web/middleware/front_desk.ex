@@ -76,6 +76,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   defp fetch_community(%{arguments: arguments} = resolution, slug, community_key \\ :community) do
     case FrontDesk.resolve_community(slug) do
       {:ok, community} ->
+        Logger.metadata(community_id: community.id)
         %{resolution | arguments: Map.put(arguments, community_key, community)}
 
       {:error, err_msg} ->
