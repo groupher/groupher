@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,50 @@ export class PortlessError extends Error {
   readonly statusCode = 409
 }
 
+/** Reclaim only a published owner whose process is confirmed gone. */
+async function reclaimPortlessLock(lock: string): Promise<void> {
+  let original: string
+  let pid: number
+  try {
+    original = await readFile(path.join(lock, 'owner.json'), 'utf8')
+    const owner = JSON.parse(original)
+    if (!Number.isSafeInteger(owner.pid) || owner.pid <= 0 || typeof owner.token !== 'string')
+      return
+    pid = owner.pid
+    process.kill(pid, 0)
+    return
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return
+  }
+
+  // Claim recovery inside this exact directory, so concurrent reclaimers cannot
+  // rename a replacement lock published by a new owner.
+  const recovery = path.join(lock, 'recovering')
+  try {
+    await mkdir(recovery, { mode: 0o700 })
+  } catch (error) {
+    if (['EEXIST', 'ENOENT'].includes((error as NodeJS.ErrnoException).code ?? '')) return
+    throw error
+  }
+  const retired = lock + '.retired-' + randomUUID()
+  try {
+    if ((await readFile(path.join(lock, 'owner.json'), 'utf8')) !== original!) return
+    try {
+      process.kill(pid!, 0)
+      return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return
+    }
+    await rename(lock, retired)
+    await rm(retired, { recursive: true, force: true })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  } finally {
+    const current = await readFile(path.join(lock, 'owner.json'), 'utf8').catch(() => '')
+    if (current === original!) await rm(recovery, { recursive: true, force: true })
+  }
+}
+
 /** Serialize shared Portless route changes across independently running Hubs. */
 export async function withPortlessLock<T>(directory: string, action: () => Promise<T>): Promise<T> {
   await mkdir(directory, { recursive: true, mode: 0o700 })
@@ -34,6 +78,7 @@ export async function withPortlessLock<T>(directory: string, action: () => Promi
       break
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      await reclaimPortlessLock(lock)
       if (Date.now() >= deadline)
         throw new Error('Portless route lock is held; inspect its owner before recovery.')
       await new Promise((resolve) => setTimeout(resolve, 25))

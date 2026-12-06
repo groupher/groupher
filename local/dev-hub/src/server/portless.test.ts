@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -199,4 +200,58 @@ test('a live proxy with the wrong certificate cannot pass preparation', async ()
     calls.some(([command]) => command === 'alias'),
     false,
   )
+})
+
+test('an exited owner is reclaimed once while concurrent callers remain serialized', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-stale-'))
+  try {
+    const child = spawnSync(process.execPath, ['-e', ''])
+    assert.equal(child.status, 0)
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    writeFileSync(
+      path.join(lock, 'owner.json'),
+      JSON.stringify({ pid: child.pid, token: 'abandoned' }),
+    )
+    let active = 0
+    let completed = 0
+    await Promise.all(
+      Array.from({ length: 8 }, () =>
+        withPortlessLock(directory, async () => {
+          assert.equal(active++, 0)
+          await new Promise((resolve) => setTimeout(resolve, 5))
+          assert.equal(active--, 1)
+          completed++
+        }),
+      ),
+    )
+    assert.equal(completed, 8)
+    assert.equal(existsSync(lock), false)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a process killed inside the lock does not prevent the next setup', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-killed-'))
+  try {
+    const moduleUrl = new URL('./portless.ts', import.meta.url).href
+    const script = [
+      'import { withPortlessLock } from ' + JSON.stringify(moduleUrl),
+      'await withPortlessLock(' +
+        JSON.stringify(directory) +
+        ', async () => { process.kill(process.pid, "SIGKILL") })',
+    ].join(';')
+    const child = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', '--input-type=module', '-e', script],
+      { timeout: 15000 },
+    )
+    assert.equal(child.signal, 'SIGKILL', child.stderr?.toString())
+    assert.equal(existsSync(path.join(directory, 'portless.lock', 'owner.json')), true)
+    assert.equal(await withPortlessLock(directory, async () => 'recovered'), 'recovered')
+    assert.equal(existsSync(path.join(directory, 'portless.lock')), false)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
