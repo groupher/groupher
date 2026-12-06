@@ -112,6 +112,8 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
        )
        when is_binary(initiator_key) and is_binary(command_id) and
               is_function(execute, 1) and is_atom(confirmation) do
+    started = System.monotonic_time(:millisecond)
+
     case execute_receipt_transaction(fn ->
            TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
 
@@ -123,7 +125,9 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
                  initiator_key,
                  command_id,
                  receipt.operation_ref,
-                 "recovered"
+                 "recovered",
+                 nil,
+                 System.monotonic_time(:millisecond) - started
                )
 
                {state, result}
@@ -140,7 +144,9 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
                      initiator_key,
                      command_id,
                      operation_ref,
-                     "committed"
+                     "committed",
+                     nil,
+                     System.monotonic_time(:millisecond) - started
                    )
 
                    {state, result}
@@ -157,7 +163,15 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
         {:ok, result}
 
       {:error, reason} ->
-        CMS.Logger.CommandEvents.record(initiator_key, command_id, nil, "rolled_back")
+        CMS.Logger.CommandEvents.record(
+          initiator_key,
+          command_id,
+          nil,
+          "rolled_back",
+          reason,
+          System.monotonic_time(:millisecond) - started
+        )
+
         {:error, reason}
     end
   end

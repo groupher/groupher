@@ -30,6 +30,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
       ? { after: search.selectedAfter, before: search.selectedBefore }
       : undefined
   const dimensions = {
+    ...(search.jobId ? { jobId: Number(search.jobId) } : {}),
     ...(userAllowed && login ? { login } : {}),
     ...(search.component ? { component: search.component } : {}),
     ...(search.httpRequestId ? { httpRequestId: search.httpRequestId } : {}),

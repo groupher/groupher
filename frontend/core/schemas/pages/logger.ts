@@ -18,6 +18,7 @@ export const pagedCommunityLogs = graphql(`
         durationMs
         errorCode
       }
+      retainedAfter
       hasNextPage
       endCursor
     }

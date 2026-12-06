@@ -1,4 +1,5 @@
 export default {
+  'logger.retention': '可查窗口起点（采集缺口及采样可能影响条数）',
   'logger.overview': '概览范围',
   'logger.days': '天',
   'logger.histogram': '每日日志条数',

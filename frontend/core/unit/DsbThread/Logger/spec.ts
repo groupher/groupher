@@ -5,6 +5,7 @@ export type TLogSearch = {
   component?: string
   httpRequestId?: string
   operationRef?: string
+  jobId?: string
   after?: string
   before?: string
   selectedAfter?: string

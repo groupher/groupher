@@ -1,4 +1,5 @@
 export default {
+  'logger.retention': 'Retention starts at (collection gaps and sampling may affect counts)',
   'logger.overview': 'Overview',
   'logger.days': 'days',
   'logger.histogram': 'Daily log counts',

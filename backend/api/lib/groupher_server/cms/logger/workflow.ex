@@ -20,7 +20,13 @@ defmodule GroupherServer.CMS.Logger.Workflow do
          {:ok, normalized} <- normalize(filter),
          {:ok, normalized} <- validate_dimensions(normalized),
          {:ok, normalized} <- resolve_login(normalized) do
+      retained_after =
+        DateTime.utc_now()
+        |> DateTime.add(-Application.fetch_env!(:groupher_server, :logger_retention_days), :day)
+
+      normalized = Map.put(normalized, :retained_after, retained_after)
       query = Query.scoped(community.id, normalized)
+      query = where(query, [e], e.occurred_at >= ^retained_after)
 
       query =
         where(
@@ -103,6 +109,7 @@ defmodule GroupherServer.CMS.Logger.Workflow do
     last = List.last(entries)
 
     %{
+      retained_after: filter.retained_after,
       entries: entries,
       has_next_page: length(rows) > 50,
       end_cursor: if(last, do: encode_cursor(last), else: nil)

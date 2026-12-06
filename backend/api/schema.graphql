@@ -3898,6 +3898,7 @@ type CommunityLog {
 }
 
 type CommunityLogs {
+  retainedAfter: DateTime!
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
   endCursor: String

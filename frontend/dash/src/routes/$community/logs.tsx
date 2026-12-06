@@ -10,6 +10,7 @@ const keys: (keyof TLogSearch)[] = [
   'component',
   'httpRequestId',
   'operationRef',
+  'jobId',
   'after',
   'before',
   'selectedAfter',

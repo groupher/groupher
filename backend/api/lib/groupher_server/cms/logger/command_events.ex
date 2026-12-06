@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Logger.CommandEvents do
 
       record(user_key, command_id, operation_ref, "committed")
   """
-  def record(initiator_key, command_id, operation_ref, outcome) do
+  def record(initiator_key, command_id, operation_ref, outcome, reason \\ nil, duration_ms \\ nil) do
     metadata = Logger.metadata()
 
     case {metadata[:http_request_id], metadata[:community_id]} do
@@ -27,6 +27,9 @@ defmodule GroupherServer.CMS.Logger.CommandEvents do
           component: "command",
           event: "command." <> outcome,
           level: if(outcome == "rolled_back", do: "error", else: "info"),
+          error_code: error_code(reason),
+          phase: "command",
+          duration_ms: duration_ms,
           outcome: outcome
         }
 
@@ -41,6 +44,9 @@ defmodule GroupherServer.CMS.Logger.CommandEvents do
   rescue
     _error in [DBConnection.ConnectionError, Postgrex.Error, Ecto.NoResultsError] -> dropped()
   end
+
+  defp error_code(%{code: code}) when is_integer(code), do: Integer.to_string(code)
+  defp error_code(_), do: nil
 
   defp dropped do
     :telemetry.execute([:groupher, :logger, :dropped], %{count: 1}, %{component: :command})

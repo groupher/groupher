@@ -43,6 +43,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logger do
   end
 
   object :community_logs do
+    field(:retained_after, non_null(:datetime))
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)

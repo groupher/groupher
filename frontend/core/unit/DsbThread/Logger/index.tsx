@@ -33,6 +33,17 @@ export default function Logger(props: TLogProps) {
       )}
       <div className={s.filters}>
         <label>
+          Job ID
+          <input
+            type='number'
+            min='1'
+            step='1'
+            className={s.input}
+            value={props.search.jobId ?? ''}
+            onChange={(e) => state.update({ jobId: e.target.value })}
+          />
+        </label>
+        <label>
           {t('logger.overview')}
           <select
             className={s.input}
@@ -161,6 +172,11 @@ export default function Logger(props: TLogProps) {
           {t('logger.refresh')}
         </button>
       </div>
+      {state.list.data?.pagedCommunityLogs?.retainedAfter && (
+        <p className='text-sm'>
+          {t('logger.retention')} {state.list.data.pagedCommunityLogs.retainedAfter} UTC
+        </p>
+      )}
       {state.selection && (
         <p>
           {state.selection.after} — {state.selection.before} UTC
