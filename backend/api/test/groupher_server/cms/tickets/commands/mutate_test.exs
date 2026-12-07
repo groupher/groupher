@@ -705,6 +705,23 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                command_id
              )
 
+    assert {:ok, dev_intent} =
+             CMS.Command.IntentCodec.encode(:ticket_link_source, %{
+               command_params: %{
+                 "type" => "link_source",
+                 "ticket_id" => ticket.id,
+                 "source_type" => "post",
+                 "post_id" => linked_post.id,
+                 "expected_version" => state.workflow_version
+               }
+             })
+
+    assert Repo.get_by!(CommandReceipt,
+             initiator_key: to_string(actor.id),
+             command_id: command_id
+           ).intent_params ==
+             dev_intent
+
     assert Repo.aggregate(
              from(log in PostLog,
                where:

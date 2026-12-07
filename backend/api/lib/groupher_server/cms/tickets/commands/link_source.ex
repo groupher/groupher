@@ -11,13 +11,14 @@ defmodule GroupherServer.CMS.Tickets.Commands.LinkSource do
   @doc "Executes the link_source command through the canonical receipt boundary."
   def execute(community, ticket_id, type, id, expected_version, actor, command_id) do
     with {:ok, {type, source_id}} <- parse_target(type, id) do
-      command_params = %{
-        "type" => "link_source",
-        "ticket_id" => ticket_id,
-        "source_type" => to_string(type),
-        "source_id" => source_id,
-        "expected_version" => expected_version
-      }
+      command_params =
+        %{
+          "type" => "link_source",
+          "ticket_id" => ticket_id,
+          "source_type" => to_string(type),
+          "expected_version" => expected_version
+        }
+        |> put_source_intent(type, id, source_id)
 
       run(
         community,
@@ -31,6 +32,16 @@ defmodule GroupherServer.CMS.Tickets.Commands.LinkSource do
       )
     end
   end
+
+  defp put_source_intent(params, :post, %{source_id: id, source_path: nil}, source) do
+    put_source_intent(params, :post, id, source)
+  end
+
+  defp put_source_intent(params, :post, id, _source) when is_binary(id) do
+    Map.put(params, "post_id", id)
+  end
+
+  defp put_source_intent(params, _type, _input, source), do: Map.put(params, "source_id", source)
 
   defp parse_target(type, %{source_id: id, source_path: nil}) when is_binary(id) do
     CMS.Tickets.Model.Source.parse_target(type, id)
