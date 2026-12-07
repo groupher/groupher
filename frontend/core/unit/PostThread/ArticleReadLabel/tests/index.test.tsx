@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { render } from '@testing-library/react'
 
 import ArticleReadLabel from '..'
 
@@ -9,9 +9,7 @@ vi.mock('~/stores/account/hooks', () => ({
   default: () => ({ isLogin: mockIsLogin, loading: mockLoading }),
 }))
 
-vi.mock('../salon', () => ({
-  default: () => ({ wrapper: 'mock-wrapper' }),
-}))
+vi.mock('../salon', () => ({ default: () => ({}) }))
 
 describe('<ArticleReadLabel />', () => {
   beforeEach(() => {
@@ -35,10 +33,7 @@ describe('<ArticleReadLabel />', () => {
   it('renders the label when user is logged in and not viewed', () => {
     mockIsLogin = true
     const { container } = render(<ArticleReadLabel viewed={false} />)
-    return waitFor(() => {
-      expect(container.firstChild).not.toBeNull()
-      expect(container.firstChild).toHaveClass('mock-wrapper')
-    })
+    expect(container.firstChild).not.toBeNull()
   })
 
   it('returns null when user is logged in and viewed is true', () => {
@@ -50,9 +45,6 @@ describe('<ArticleReadLabel />', () => {
   it('renders the label when user is logged in and viewed is undefined', () => {
     mockIsLogin = true
     const { container } = render(<ArticleReadLabel />)
-    return waitFor(() => {
-      expect(container.firstChild).not.toBeNull()
-      expect(container.firstChild).toHaveClass('mock-wrapper')
-    })
+    expect(container.firstChild).not.toBeNull()
   })
 })

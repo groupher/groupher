@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
   import Ecto.Query, warn: false
 
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext
@@ -324,13 +325,13 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
            CMS.Passport.Store.action_predicate(
              user_id,
              :global,
-             CMS.GateAction.review_platform_read()
+             Action.review_platform_read()
            ),
          {:ok, community_read?} <-
            CMS.Passport.Store.action_predicate(
              user_id,
              {:community_binding, :gate_community},
-             CMS.GateAction.review_read()
+             Action.review_read()
            ) do
       {platform_read?, community_read?}
     else

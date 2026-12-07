@@ -10,12 +10,11 @@ defmodule GroupherServer.CMS.CommunityApplications do
         -> Repo / external boundary
   """
 
-  require GroupherServer.CMS.Gate.Const
-
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
 
   alias Accounts.Model.User
-  alias CMS.{Communities.ErrorCat, FrontDesk, Gate.Const, Passport}
+  alias CMS.{Communities.ErrorCat, FrontDesk, Passport}
 
   alias CMS.CommunityApplications.{
     Admission,
@@ -49,7 +48,7 @@ defmodule GroupherServer.CMS.CommunityApplications do
   @spec review_queue(map(), term(), User.t()) :: T.domain_res(term())
   def review_queue(filter, pagi, %User{} = reviewer) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_review)) do
+           review_authorized?(reviewer, Action.community_application_review()) do
       Query.review_queue(filter, pagi)
     end
   end
@@ -58,7 +57,7 @@ defmodule GroupherServer.CMS.CommunityApplications do
   @spec review_detail(String.t(), User.t()) :: T.domain_res(term())
   def review_detail(public_ref, %User{} = reviewer) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_review)) do
+           review_authorized?(reviewer, Action.community_application_review()) do
       Query.review_detail(public_ref)
     end
   end
@@ -124,7 +123,7 @@ defmodule GroupherServer.CMS.CommunityApplications do
   @spec review_queue_by_public_filter(map(), term(), User.t()) :: T.domain_res(map())
   def review_queue_by_public_filter(filter, pagi, %User{} = reviewer) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_review)),
+           review_authorized?(reviewer, Action.community_application_review()),
          {:ok, filter} <- normalize_public_filter(filter) do
       Query.review_queue(filter, pagi)
     end

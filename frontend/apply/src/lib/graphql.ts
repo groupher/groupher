@@ -1,4 +1,5 @@
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
+import { GROUPHER_AUTH_CSRF_HEADER, GROUPHER_AUTH_CSRF_VALUE } from '@groupher/contracts/auth'
 import { print } from 'graphql'
 
 type GraphQLResponse<T> = {
@@ -21,10 +22,13 @@ export const clientGraphQL = async <TData, TVariables extends object>(
   query: TypedDocumentNode<TData, TVariables>,
   variables: TVariables,
 ): Promise<TData> => {
-  const response = await fetch('/apply/api/graphql', {
+  const response = await fetch('/apply/graphql', {
     method: 'POST',
     credentials: 'include',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
+    },
     body: JSON.stringify({ query: print(query), variables }),
   })
   const responseText = await response.text()

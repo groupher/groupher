@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
   """
 
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities
@@ -143,15 +144,15 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
 
   defp action_allowed(%User{} = user, :undo_pin, context) do
     with {:ok, community} <- community(context) do
-      authorize_passport(user, CMS.GateAction.comment_undo_pin(), community, context)
+      authorize_passport(user, Action.comment_undo_pin(), community, context)
     end
   end
 
   defp action_allowed(_user, _action, _context), do: {:error, ErrorCat.unknown_action()}
 
-  defp passport_action(:edit), do: {:ok, CMS.GateAction.comment_update()}
-  defp passport_action(:delete), do: {:ok, CMS.GateAction.comment_delete()}
-  defp passport_action(:pin), do: {:ok, CMS.GateAction.comment_pin()}
+  defp passport_action(:edit), do: {:ok, Action.comment_update()}
+  defp passport_action(:delete), do: {:ok, Action.comment_delete()}
+  defp passport_action(:pin), do: {:ok, Action.comment_pin()}
 
   defp authorize_passport(user, action, _community, context) do
     with {:ok, %{scope: :article}} <- CMS.Passport.Catalog.get(action),

@@ -1,8 +1,10 @@
+import useTrans from '~/hooks/useTrans'
 import SpiderSVG from '~/icons/Spider'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/seo_tab/content'
 
 export default function Content() {
+  const { t } = useTrans()
   const s = useSalon()
 
   return (
@@ -11,9 +13,9 @@ export default function Content() {
         <div className={s.title}>ogUrl</div>
         <div className={s.desc}>https://motuojie.com</div>
         <div className={s.title}>ogTitle</div>
-        <div className={s.desc}>Motuojie - (摩界)</div>
+        <div className={s.desc}>{t('landing.dashboard.seo.demo.name')}</div>
         <div className={s.title}>ogDescription</div>
-        <div className={s.desc}>发现复古摩托车的魅力...</div>
+        <div className={s.desc}>{t('landing.dashboard.seo.demo.teaser')}</div>
         <div className={cn(s.bar, 'w-16 -bottom-2 left-6')} />
         <div className={cn(s.bar, '-bottom-5 opacity-15 left-6')} />
       </div>
@@ -25,9 +27,9 @@ export default function Content() {
         <div className={s.title}>twUrl</div>
         <div className={s.desc}>https://motuojie.com</div>
         <div className={s.title}>twTitle</div>
-        <div className={s.desc}>Motuojie - (摩界)</div>
+        <div className={s.desc}>{t('landing.dashboard.seo.demo.name')}</div>
         <div className={s.title}>twDescription</div>
-        <div className={s.desc}>发现复古摩托车的魅力...</div>
+        <div className={s.desc}>{t('landing.dashboard.seo.demo.teaser')}</div>
         <div className={cn(s.bar, 'w-20 -bottom-2 left-12')} />
         <div className={cn(s.bar, '-bottom-5 opacity-15 left-12')} />
       </div>

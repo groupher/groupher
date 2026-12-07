@@ -290,7 +290,11 @@ defmodule TicketFeedbackCapacity.Outbox do
       undo_attempts: Enum.frequencies_by(removed, & &1.attempts),
       undo_completed_in_window: undo_before_end,
       undo_checkpoints: undo_checkpoints,
-      comments: Map.merge(comment_checks, %{cdn_tag: ctx.comment_tag, cdn_purges: purges(2) - ctx.comment_purges}),
+      comments:
+        Map.merge(comment_checks, %{
+          cdn_tag: ctx.comment_tag,
+          cdn_purges: purges(2) - ctx.comment_purges
+        }),
       search_completed: search_done,
       checkpoints: checkpoints,
       mode: mode,
@@ -345,7 +349,9 @@ defmodule TicketFeedbackCapacity.Outbox do
     types = Map.new(grouped, fn {name, rows} -> {name, length(rows)} end)
     expected = MapSet.new(operation_refs)
     intents = Map.get(grouped, "comment.post_created", [])
-    names = if intents == [], do: ["comment.created", "comment.changed"], else: ["comment.post_created"]
+
+    names =
+      if intents == [], do: ["comment.created", "comment.changed"], else: ["comment.post_created"]
 
     unless MapSet.new(names) == MapSet.new(Map.keys(grouped)) do
       raise "评论创建投递类型混用 #{inspect(types)}"
@@ -454,7 +460,10 @@ defmodule TicketFeedbackCapacity.Outbox do
 
     comments =
       Repo.all(
-        from(c in CMS.Model.Comment, where: c.article_id == ^ctx.post, select: {c.id, c.author_id})
+        from(c in CMS.Model.Comment,
+          where: c.article_id == ^ctx.post,
+          select: {c.id, c.author_id}
+        )
       )
       |> Map.new()
 
@@ -469,17 +478,20 @@ defmodule TicketFeedbackCapacity.Outbox do
       unless event.resource_type == "article" and event.resource_id == ctx.post and
                data["actor_id"] == actor_id and data["community_id"] == ctx.community and
                not is_nil(event.projections_applied_at) and not event.wakeup_pending and
-               Enum.sort(data["review_ids"]) == Enum.sort(Map.fetch!(reviews_by_ref, event.operation_ref)) do
+               Enum.sort(data["review_ids"]) ==
+                 Enum.sort(Map.fetch!(reviews_by_ref, event.operation_ref)) do
         raise "已提交的评论与异步投递载荷未对齐 #{event.operation_ref}"
       end
     end)
 
-    ages = intents |> Enum.map(&DateTime.diff(&1.completed_at, &1.inserted_at, :second)) |> Enum.sort()
+    ages =
+      intents |> Enum.map(&DateTime.diff(&1.completed_at, &1.inserted_at, :second)) |> Enum.sort()
 
     %{
       checkpoints: length(intents),
       count_changes: Enum.count(intents, & &1.data["count_changed"]),
-      distinct_revisions: intents |> Enum.map(& &1.data["comments_revision"]) |> Enum.uniq() |> length(),
+      distinct_revisions:
+        intents |> Enum.map(& &1.data["comments_revision"]) |> Enum.uniq() |> length(),
       ticket_changes: Enum.count(intents, & &1.data["ticket_changed"]),
       p95_completion_age_seconds: Enum.at(ages, ceil(length(ages) * 0.95) - 1),
       max_completion_age_seconds: List.last(ages)
@@ -492,7 +504,9 @@ defmodule TicketFeedbackCapacity.Outbox do
         from(j in Oban.Job,
           where: j.queue == "cms_review" and j.worker == "GroupherServer.Jobs.CMSArtimentReview",
           select: j.args["event_id"]
-        ), prefix: Oban.config().prefix)
+        ),
+        prefix: Oban.config().prefix
+      )
 
     expected = MapSet.new(ids)
     selected = Enum.filter(job_ids, &MapSet.member?(expected, &1))

@@ -1,3 +1,3 @@
-import type INTROS from './constant'
+import type { SECTIONS } from './constant'
 
-export type TIntroTab = keyof typeof INTROS
+export type TIntroSection = (typeof SECTIONS)[number]

@@ -10,7 +10,7 @@
  */
 
 import type { TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, type TDocumentTreeMetadata } from '../documentFile'
+import { loadTreeDocuments, type TDocumentTreeSource } from '../documentFile'
 import { asRecord, directoryTree } from '../helpers'
 import { parseStaticConfig } from '../staticConfig'
 import { analyzeVitePress } from './vitepress'
@@ -23,7 +23,7 @@ const CONFIG = /^rspress\.config\.(?:[cm]?[jt]s)$/
  */
 export const analyzeRspress = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const configPath = workspace.files.map((file) => file.path).find((file) => CONFIG.test(file))!
   const config = asRecord(parseStaticConfig(await workspace.readText(configPath), configPath))

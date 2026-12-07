@@ -226,6 +226,36 @@ defmodule GroupherServer.AlertWall.Persist do
     {:error, AlertWall.ErrorCat.invalid_item()}
   end
 
+  @doc "Supersedes open CMS items across permanently deleted Articles."
+  def mark_articles_deleted_in_transaction([], operation_ref) when is_binary(operation_ref) do
+    require_transaction()
+  end
+
+  def mark_articles_deleted_in_transaction(article_ids, operation_ref)
+      when is_list(article_ids) and is_binary(operation_ref) do
+    with {:ok, :pass} <- require_transaction() do
+      # Article Wall identities use the UUID alone or the UUID with a colon-delimited scope.
+      items =
+        from(item in Item,
+          where:
+            item.owner == :cms and item.target_type == :article and item.status == :open and
+              fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id) in ^article_ids,
+          order_by: [
+            asc: fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id),
+            asc: item.id
+          ],
+          lock: "FOR UPDATE"
+        )
+        |> Repo.all()
+
+      supersede_deleted_targets(items, operation_ref)
+    end
+  end
+
+  def mark_articles_deleted_in_transaction(_article_ids, _operation_ref) do
+    {:error, AlertWall.ErrorCat.invalid_item()}
+  end
+
   @doc "Ends open account items when their target account is removed."
   def mark_account_target_deleted_in_transaction(:user, target_id, operation_ref)
       when is_binary(target_id) and is_binary(operation_ref) do

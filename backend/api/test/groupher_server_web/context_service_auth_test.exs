@@ -57,6 +57,8 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     assert context.service_actor.subject == "service:view"
     assert context.delegated_actor.user_actor.id == user.id
+    assert %GroupherServer.Auth.Actor{user: %{id: id}, api_token: nil} = context.actor
+    assert id == user.id
 
     assert %Classification{
              type: :agent,
@@ -67,6 +69,35 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     refute Map.has_key?(context, :delegation_auth_failure)
     refute Map.has_key?(context, :request_actor_failure)
+  end
+
+  test "Passport checks the delegated user on a browser-only field", %{key: key} do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, outsider} = db_insert(:user)
+
+    run = fn user ->
+      {:ok, session} = BrowserSessions.create(user)
+
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{service_token(key)}")
+      |> put_req_header("x-groupher-user-authorization", "Bearer #{session.access_token}")
+      |> post("/graphiql",
+        query:
+          "query($community: String!) { communityActivityConfig(community: $community) { __typename } }",
+        variables: %{community: community.slug}
+      )
+      |> json_response(200)
+    end
+
+    assert %{"data" => %{"communityActivityConfig" => %{}}} = run.(owner)
+
+    assert %{
+             "data" => nil,
+             "errors" => [
+               %{"extensions" => %{"code" => 4353}, "path" => ["communityActivityConfig"]}
+             ]
+           } = run.(outsider)
   end
 
   test "a stale delegated comment cannot write or claim a receipt as the new account", %{key: key} do
@@ -145,6 +176,15 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
       |> put_req_header("authorization", "Bearer #{service_token(key)}")
       |> Context.call([])
       |> request_context()
+
+    assert is_nil(service_context.actor)
+
+    assert is_nil(
+             conn(:post, "/graphql")
+             |> Context.call([])
+             |> request_context()
+             |> Map.fetch!(:actor)
+           )
 
     assert %Classification{classified_by: :agent_credential} = service_context.request_actor
     refute Map.has_key?(service_context, :delegation_auth_failure)
@@ -292,7 +332,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     |> put_req_header("x-groupher-user-authorization", "Bearer #{delegated_token}")
   end
 
-  defp request_context(conn), do: conn.private.absinthe.context
+  defp request_context(conn), do: GroupherServerWeb.Schema.context(conn.private.absinthe.context)
 
   defp service_token(key, overrides \\ %{}) do
     now = DateTime.utc_now() |> DateTime.to_unix()

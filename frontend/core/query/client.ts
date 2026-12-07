@@ -1,4 +1,5 @@
 import { activityQueries } from './activity'
+import { apiTokenQueries } from './apiToken'
 import { articleQueries } from './article'
 import { articleActivityQueries } from './articleActivity'
 import { commentQueries } from './comment'
@@ -12,6 +13,7 @@ import { wallpaperQueries } from './wallpaper'
 import { wallpaperEditorQueries } from './wallpaperEditor'
 
 export const Q = {
+  apiToken: apiTokenQueries,
   activity: activityQueries,
   article: articleQueries,
   articleActivity: articleActivityQueries,

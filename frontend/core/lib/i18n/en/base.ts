@@ -153,6 +153,7 @@ export default {
   'ticket.filter.any': 'Any',
   'ticket.filter.clear': 'Clear filters',
   'ticket.case_list.loading': 'Loading Cases…',
+  'ticket.internal.denied': 'You do not have permission to view internal tickets.',
   'ticket.case_list.empty': 'No Cases match these filters.',
   'ticket.case_list.members': '{count} members',
   'ticket.workbench.workers': 'Workers',

@@ -42,7 +42,7 @@ describe('gateway/proxy', () => {
   })
 
   it('cleans browser GraphQL credentials and forwards only the Groupher auth token', () => {
-    const request = new Request('https://groupher.com/api/graphql', {
+    const request = new Request('https://groupher.com/graphql', {
       headers: {
         authorization: 'Bearer browser-token',
         cookie: [
@@ -66,8 +66,17 @@ describe('gateway/proxy', () => {
     expect(headers.get('cookie')).toBe(`${GROUPHER_AUTH_TOKEN_COOKIE}=phoenix%20token`)
   })
 
-  it('removes browser GraphQL cookies when the Groupher auth token is absent', () => {
+  it('preserves API authorization and strips cookies', () => {
     const request = new Request('https://groupher.com/api/graphql', {
+      headers: { authorization: 'Bearer api-token', cookie: 'private=yes' },
+    })
+    const headers = buildProxyHeaders(request, makeTarget({ requestHeaderPolicy: 'graphql-token' }))
+    expect(headers.get('authorization')).toBe('Bearer api-token')
+    expect(headers.has('cookie')).toBe(false)
+  })
+
+  it('removes browser GraphQL cookies when the Groupher auth token is absent', () => {
+    const request = new Request('https://groupher.com/graphql', {
       headers: {
         authorization: 'Bearer browser-token',
         cookie: 'other=value',
@@ -102,7 +111,7 @@ describe('gateway/proxy', () => {
   it('forwards method, headers, body, redirect policy, and duplex explicitly', async () => {
     const response = new Response('ok')
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response)
-    const request = new Request('https://gateway.groupher.com/api/graphql', {
+    const request = new Request('https://gateway.groupher.com/graphql', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ query: '{me{id}}' }),
@@ -112,7 +121,7 @@ describe('gateway/proxy', () => {
       request,
       makeTarget({
         targetKind: 'phoenix',
-        targetUrl: new URL('https://api.groupher.com/graphiql'),
+        targetUrl: new URL('https://api.groupher.com/graphql'),
         requiresBodyProxy: true,
       }),
       { fetcher },
@@ -123,7 +132,7 @@ describe('gateway/proxy', () => {
 
     expect(fetcher).toHaveBeenCalledTimes(1)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toEqual(new URL('https://api.groupher.com/graphiql'))
+    expect(url).toEqual(new URL('https://api.groupher.com/graphql'))
     expect(init?.method).toBe('POST')
     expect(init?.headers).toBeInstanceOf(Headers)
     expect(init?.body).toBe(request.body)

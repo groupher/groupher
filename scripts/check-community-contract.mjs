@@ -22,7 +22,7 @@ const requiredPaths = [
   '/$community/doc/$id/$slug',
   '/$community/$',
   '/health',
-  '/api/graphql',
+  '/graphql',
   '/api/utils/slugify',
 ]
 
@@ -106,7 +106,7 @@ for (const query of [
   }
 }
 
-const graphqlProxy = readFileSync(path.join(communityRoot, 'src/routes/api/graphql.ts'), 'utf8')
+const graphqlProxy = readFileSync(path.join(communityRoot, 'src/routes/graphql.ts'), 'utf8')
 if (
   !graphqlProxy.includes('POST: ({ request }) => proxyGraphQLRequest(request)') ||
   /waitUntil|purgeCommunityTags|mutationCacheEffect|revalidation/.test(graphqlProxy)
@@ -217,7 +217,7 @@ for (const dependency of [
     throw new Error(`Missing Community dependency ${dependency}`)
 }
 
-for (const file of ['README.md', 'src/routes/api/graphql.ts', 'src/query/queries.ts']) {
+for (const file of ['README.md', 'src/routes/graphql.ts', 'src/query/queries.ts']) {
   if (!existsSync(path.join(communityRoot, file))) throw new Error(`Missing Community file ${file}`)
 }
 

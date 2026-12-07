@@ -14,6 +14,12 @@ Passport 持久化与 Action 合同见
 该字段的下游授权检查复用。Passport Store 提供权限事实，Gate 继续组合 Passport、
 资源关系和 Lifecycle 作最终准入判断。沿用现有 middleware，不恢复 `PassportLoader`。
 
+## GraphQL 字段如何声明 action
+
+在 `gate.contract.json` 定义 grant。Schema 与 Gate 用 `alias GroupherServer.CMS` + `alias CMS.GateAction, as: Action` 引入生成的函数。字段写作 `middleware(M.Passport, action: Action.ticket_read_internal())`；thread 宏为每种支持的 thread 显式选择生成的 grant。CI 校验生成产物、源代码声明和宏展开后的根字段清单。[权限合同](../../packages/contracts/gate.contract.json) · [声明与清单测试](../../backend/api/test/groupher_server_web/schema/passport_action_contract_test.exs)
+
+`meta(:api, true)` 表示允许 token 调用。API 字段守卫和 Dash 签发读取同一条 Passport 声明。Passport 检查 token 绑定的社区、action 和签发用户的当前权限。Gate 继续限制资源行范围。工单分页在产品入口显式声明读取权限，仅开放给产品调用方。[工单与统计的入口合同](../auth/README.md#社区集成凭据)
+
 ## 已实施：`communityActivity` Community scope 传递
 
 现有字段依次执行 `M.Authorize`、`M.Passport(action: "audit.read")`、

@@ -47,6 +47,26 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Interactions.MemberPreviews,
     as: :profile_changed
 
+  @doc "Api token grant options for the community API."
+  defdelegate api_token_grant_options(community, user, options),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :options
+
+  @doc "Page api tokens for the community API."
+  defdelegate page_api_tokens(community, user, args),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :page
+
+  @doc "Create api token for the community API."
+  defdelegate create_api_token(community, user, args, options),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :create
+
+  @doc "Revoke api token for the community API."
+  defdelegate revoke_api_token(community, user, id),
+    to: __MODULE__.Passport.Workflows.ApiTokens,
+    as: :revoke
+
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
   defdelegate redeem_production_seed_login(credential, metadata),
     to: GroupherServer.CMS.ProductionSeed.Logins,

@@ -14,7 +14,7 @@ describe('proxyGraphQLRequest', () => {
   it('forwards only Groupher auth and viewer session cookies', async () => {
     const token = 'phoenix token'
     const fetcher = vi.fn(async () => Response.json({ data: { me: { login: 'dev' } } }))
-    const request = new Request('https://groupher.test/api/graphql?query=%7Bme%7Blogin%7D%7D', {
+    const request = new Request('https://groupher.test/graphql?query=%7Bme%7Blogin%7D%7D', {
       headers: {
         accept: 'application/json',
         authorization: 'Bearer browser-token',
@@ -34,7 +34,7 @@ describe('proxyGraphQLRequest', () => {
     const [url, init] = fetcher.mock.calls[0]! as unknown as [URL, RequestInit]
     const headers = init.headers as Headers
 
-    expect(String(url)).toBe('https://api.groupher.test/graphiql?query=%7Bme%7Blogin%7D%7D')
+    expect(String(url)).toBe('https://api.groupher.test/graphql?query=%7Bme%7Blogin%7D%7D')
     expect(headers.has('authorization')).toBe(false)
     expect(headers.get('cookie')).toBe(
       'groupher-auth.token=phoenix%20token; groupher-viewer=visitor-1',
@@ -52,7 +52,7 @@ describe('proxyGraphQLRequest', () => {
         { headers: { 'set-cookie': 'groupher-viewer=visitor-2; Path=/; HttpOnly' } },
       ),
     )
-    const request = new Request('https://groupher.test/api/graphql', {
+    const request = new Request('https://groupher.test/graphql', {
       body: JSON.stringify({ query: 'mutation { trackArticleView { tracked } }' }),
       headers: {
         cookie: 'theme=dark; groupher-viewer=visitor-1',
@@ -71,7 +71,7 @@ describe('proxyGraphQLRequest', () => {
 
   it('keeps anonymous GraphQL requests anonymous', async () => {
     const fetcher = vi.fn(async () => Response.json({ data: { me: null } }))
-    const request = new Request('https://groupher.test/api/graphql', {
+    const request = new Request('https://groupher.test/graphql', {
       body: JSON.stringify({ query: '{ me { login } }' }),
       headers: {
         'content-type': 'application/json',
@@ -102,7 +102,7 @@ describe('proxyGraphQLRequest', () => {
         ),
       )
     const response = await proxyGraphQLRequest(
-      new Request('https://groupher.test/api/graphql', {
+      new Request('https://groupher.test/graphql', {
         body: JSON.stringify({ query: 'mutation Save { save }' }),
         headers: {
           'content-type': 'application/json',
@@ -133,7 +133,7 @@ describe('proxyGraphQLRequest', () => {
     )
 
     const response = await proxyGraphQLRequest(
-      new Request('https://groupher.test/api/graphql?query=%7Bme%7D'),
+      new Request('https://groupher.test/graphql?query=%7Bme%7D'),
       fetcher,
     )
 
@@ -149,7 +149,7 @@ describe('proxyGraphQLRequest', () => {
     const fetcher = vi.fn(async () => new Response('{"data":{}}', { headers: upstream }))
 
     const response = await proxyGraphQLRequest(
-      new Request('https://groupher.test/api/graphql'),
+      new Request('https://groupher.test/graphql'),
       fetcher,
     )
 

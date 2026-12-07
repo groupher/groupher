@@ -50,4 +50,11 @@ defmodule Helper.ORM.ConnectionConfigTest do
     assert {:error, :invalid_database_url} = ConnectionConfig.from_url(nil)
     assert {:error, :invalid_database_url} = ConnectionConfig.from_url("not a database URL")
   end
+
+  test "URL SSL options cannot disable or replace verified TLS" do
+    for query <- ["ssl=false", "ssl=true&ssl=false", "ssl=invalid"] do
+      assert {:error, :invalid_database_ssl} =
+               ConnectionConfig.from_url("ecto://probe:private@localhost/example?#{query}")
+    end
+  end
 end

@@ -26,6 +26,7 @@ defmodule GroupherServerWeb.Schema do
   import_types(Account.Mutations)
 
   # cms
+  import_types(CMS.ApiTokens)
   import_types(CMS.Spec)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
@@ -59,6 +60,7 @@ defmodule GroupherServerWeb.Schema do
   import_article_fields(:mutations, :module)
 
   query do
+    import_fields(:api_token_queries)
     import_fields(:account_queries)
     import_fields(:cms_queries)
     import_fields(:cms_review_queries)
@@ -70,6 +72,7 @@ defmodule GroupherServerWeb.Schema do
 
   mutation do
     # account
+    import_fields(:api_token_mutations)
     import_fields(:account_mutations)
     # cms
     import_fields(:cms_mutation_community)
@@ -93,8 +96,21 @@ defmodule GroupherServerWeb.Schema do
 
   @doc "Appends result and error formatting to each field's middleware chain."
   def middleware(middleware, field, object) do
-    track_seed_mutation(middleware, field.identifier, object.identifier) ++
-      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
+    guard =
+      if object.identifier in [:query, :mutation] do
+        [
+          {M.AuthorizeApiField,
+           GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)}
+        ]
+      else
+        []
+      end
+
+    audit = if guard == [], do: [], else: [{M.AuthorizeApiField, :audit}]
+
+    guard ++
+      track_seed_mutation(middleware, field.identifier, object.identifier) ++
+      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError] ++ audit
   end
 
   if Application.compile_env(:groupher_server, :env) == :dev do
@@ -132,8 +148,11 @@ defmodule GroupherServerWeb.Schema do
     |> Dataloader.add_source(CMS, CMS.dataloader_source())
   end
 
-  @doc "Returns the request context with a fresh Dataloader under `:loader`."
+  @doc "Builds the authorization actor and Dataloader for this GraphQL operation."
   def context(ctx) do
-    ctx |> Map.put(:loader, dataloader())
+    ctx
+    |> Map.put(:actor, GroupherServer.Auth.actor_from_context(ctx))
+    |> Map.delete(:api_token)
+    |> Map.put(:loader, dataloader())
   end
 end

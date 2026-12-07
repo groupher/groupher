@@ -7,24 +7,6 @@ defmodule GroupherServer.CMS.Gate.Const do
 
   use GroupherServer.Const
 
-  enum passport_action do
-    [
-      community_application_review: "community.application.review",
-      community_application_approve: "community.application.approve",
-      community_application_reject: "community.application.reject",
-      community_application_retry_creation: "community.application.retry_creation",
-      community_application_retry_setup: "community.application.retry_setup",
-      community_update: "community.update",
-      category_create: "category.create",
-      category_update: "category.update",
-      category_delete: "category.delete",
-      category_set: "category.set",
-      category_unset: "category.unset",
-      community_request_destroy: "community.request_destroy",
-      article_insights_read: "article.insights.read"
-    ]
-  end
-
   enum gate_action do
     [
       read: :read,

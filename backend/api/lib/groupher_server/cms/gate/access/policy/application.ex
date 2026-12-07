@@ -5,12 +5,10 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Application do
       Command -> Application Gate -> applicant/reviewer policy -> allowed or denial
   """
 
-  require GroupherServer.CMS.Gate.Const
-
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
   alias Accounts.Model.User
   alias CMS.Communities.ErrorCat
-  alias CMS.Gate.Const
   alias CMS.Model.CommunityApplication
   alias CMS.Passport
 
@@ -42,22 +40,22 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Application do
   end
 
   defp passport_action(:application_review) do
-    Const.passport_action(:community_application_review)
+    Action.community_application_review()
   end
 
   defp passport_action(:application_approve) do
-    Const.passport_action(:community_application_approve)
+    Action.community_application_approve()
   end
 
   defp passport_action(:application_reject) do
-    Const.passport_action(:community_application_reject)
+    Action.community_application_reject()
   end
 
   defp passport_action(:application_retry_creation) do
-    Const.passport_action(:community_application_retry_creation)
+    Action.community_application_retry_creation()
   end
 
   defp passport_action(:application_retry_setup) do
-    Const.passport_action(:community_application_retry_setup)
+    Action.community_application_retry_setup()
   end
 end

@@ -182,7 +182,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     value
     |> Enum.with_index()
     |> Enum.reduce(acc, fn {child, index}, current ->
-      index_node(child, path ++ [index], current, parent_id, index)
+      index_node(child, [index | path], current, parent_id, index)
     end)
   end
 
@@ -192,10 +192,14 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
 
     key =
       if is_binary(id) do
-        if Map.has_key?(acc, id), do: "duplicate:#{id}:#{Enum.join(path, ".")}", else: id
+        if Map.has_key?(acc, id) do
+          "duplicate:#{id}:#{Enum.join(Enum.reverse(path), ".")}"
+        else
+          id
+        end
       else
         if is_binary(type) do
-          "position:#{Enum.join(path, ".")}"
+          "position:#{Enum.join(Enum.reverse(path), ".")}"
         else
           nil
         end
@@ -220,7 +224,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     value
     |> Enum.sort_by(fn {key, _child} -> to_string(key) end)
     |> Enum.reduce(acc, fn {key, child}, current ->
-      index_node(child, path ++ [to_string(key)], current, next_parent, nil)
+      index_node(child, [to_string(key) | path], current, next_parent, nil)
     end)
   end
 
@@ -267,7 +271,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
         end)
 
       if parent_changed? or order_changed? do
-        [%{id: id, from: left.path, to: right.path}]
+        [%{id: id, from: Enum.reverse(left.path), to: Enum.reverse(right.path)}]
       else
         []
       end

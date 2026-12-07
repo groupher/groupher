@@ -6,6 +6,7 @@ import type { TicketCardFieldsFragment } from '~/graphql/generated/graphql'
 import usePagiConfig from '~/hooks/usePagiConfig'
 import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import { Q } from '~/query'
+import { isInternalTicketPageDenied } from '~/query/ticket'
 import type {
   TGraphQLPagiPageInfo,
   TPagiRequest,
@@ -95,6 +96,8 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
   const boardPages: Partial<Record<Board, TKanbanPageData>> = {}
   for (const board of boards) {
     const indices = pageRequests.flatMap((item, index) => (item.board === board ? [index] : []))
+    const lastIndex = indices.at(-1)
+    if (lastIndex !== undefined && isInternalTicketPageDenied(pages[lastIndex].error)) continue
     const head = query.isError ? undefined : query.data?.[board]
     for (const ticket of head?.entries ?? []) retryForTicket.set(ticket.id, query.refetch)
     for (const index of indices) {

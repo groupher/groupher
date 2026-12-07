@@ -22,15 +22,14 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
       #=> {:ok, :pass} | {:error, reason}
   """
 
-  require GroupherServer.CMS.Gate.Const
-
   require GroupherServer.CMS.Gate.ErrorCat
 
   alias GroupherServer.{Accounts, CMS}
+  alias CMS.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities.Lifecycle
-  alias CMS.Gate.{Const, ErrorCat}
+  alias CMS.Gate.ErrorCat
   alias CMS.Gate.Context.Access.Community, as: CommunityContext
   alias CMS.Model.{Community, CommunityLifecycle}
   alias CMS.Passport
@@ -128,9 +127,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
 
   def check_access(user, :admin_invite, %Community{} = community, %CommunityContext{} = context) do
     with {:ok, true} <- lifecycle_allowed(community, :command, context) do
-      relation_allowed(
-        passport_allowed?(user, community, CMS.GateAction.admin_invite(), context, nil)
-      )
+      relation_allowed(passport_allowed?(user, community, Action.admin_invite(), context, nil))
     end
   end
 
@@ -145,7 +142,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   end
 
   def check_access(%User{}, :admin_request_decide, %Community{}, %CommunityContext{} = context) do
-    admit_admin_operation(context, CMS.GateAction.admin_request_decide())
+    admit_admin_operation(context, Action.admin_request_decide())
   end
 
   def check_access(
@@ -154,11 +151,11 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
         %Community{},
         %CommunityContext{} = context
       ) do
-    admit_admin_operation(context, CMS.GateAction.admin_permissions_update())
+    admit_admin_operation(context, Action.admin_permissions_update())
   end
 
   def check_access(%User{}, :admin_remove, %Community{}, %CommunityContext{} = context) do
-    admit_admin_operation(context, CMS.GateAction.admin_remove())
+    admit_admin_operation(context, Action.admin_remove())
   end
 
   def check_access(_actor, action, %Community{}, %CommunityContext{})
@@ -275,22 +272,22 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
       passport_allowed?(
         user,
         community,
-        Const.passport_action(:community_request_destroy),
+        Action.community_request_destroy(),
         context,
         nil
       )
   end
 
   defp command_binding_allowed?(user, community, :dashboard_theme_update, context) do
-    passport_allowed?(user, community, CMS.GateAction.dashboard_theme_update(), context, nil)
+    passport_allowed?(user, community, Action.dashboard_theme_update(), context, nil)
   end
 
   defp command_binding_allowed?(user, community, :dashboard_rss_update, context) do
-    passport_allowed?(user, community, CMS.GateAction.dashboard_rss_update(), context, nil)
+    passport_allowed?(user, community, Action.dashboard_rss_update(), context, nil)
   end
 
   defp command_binding_allowed?(user, community, :import_docs, context) do
-    passport_allowed?(user, community, CMS.GateAction.doc_import(), context, nil)
+    passport_allowed?(user, community, Action.doc_import(), context, nil)
   end
 
   defp command_binding_allowed?(user, community, action, context)
@@ -329,53 +326,53 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
 
   defp command_binding_allowed?(user, community, _action, context) do
     base_command_binding_allowed?(user, community, context) or
-      passport_allowed?(user, community, Const.passport_action(:community_update), context, nil)
+      passport_allowed?(user, community, Action.community_update(), context, nil)
   end
 
-  defp category_passport_action(:category_create), do: Const.passport_action(:category_create)
-  defp category_passport_action(:category_update), do: Const.passport_action(:category_update)
-  defp category_passport_action(:category_delete), do: Const.passport_action(:category_delete)
-  defp category_passport_action(:category_set), do: Const.passport_action(:category_set)
-  defp category_passport_action(:category_unset), do: Const.passport_action(:category_unset)
+  defp category_passport_action(:category_create), do: Action.category_create()
+  defp category_passport_action(:category_update), do: Action.category_update()
+  defp category_passport_action(:category_delete), do: Action.category_delete()
+  defp category_passport_action(:category_set), do: Action.category_set()
+  defp category_passport_action(:category_unset), do: Action.category_unset()
 
   defp community_tag_passport_action(:community_tag_create) do
-    CMS.GateAction.community_tag_create()
+    Action.community_tag_create()
   end
 
   defp community_tag_passport_action(:community_tag_update) do
-    CMS.GateAction.community_tag_update()
+    Action.community_tag_update()
   end
 
   defp community_tag_passport_action(:community_tag_delete) do
-    CMS.GateAction.community_tag_delete()
+    Action.community_tag_delete()
   end
 
   defp community_tag_passport_action(:community_tag_reindex) do
-    CMS.GateAction.community_tag_reindex()
+    Action.community_tag_reindex()
   end
 
-  defp docs_passport_action(:docs_queue_preview), do: CMS.GateAction.doc_queue_preview()
-  defp docs_passport_action(:docs_queue_write), do: CMS.GateAction.doc_queue_write()
-  defp docs_passport_action(:docs_queue_approve), do: CMS.GateAction.doc_queue_approve()
-  defp docs_passport_action(:docs_queue_configure), do: CMS.GateAction.doc_queue_configure()
-  defp docs_passport_action(:docs_queue_publish), do: CMS.GateAction.doc_queue_publish()
-  defp docs_passport_action(:docs_history_read), do: CMS.GateAction.doc_history_read()
+  defp docs_passport_action(:docs_queue_preview), do: Action.doc_queue_preview()
+  defp docs_passport_action(:docs_queue_write), do: Action.doc_queue_write()
+  defp docs_passport_action(:docs_queue_approve), do: Action.doc_queue_approve()
+  defp docs_passport_action(:docs_queue_configure), do: Action.doc_queue_configure()
+  defp docs_passport_action(:docs_queue_publish), do: Action.doc_queue_publish()
+  defp docs_passport_action(:docs_history_read), do: Action.doc_history_read()
 
   defp docs_passport_action(:community_article_trash_read) do
-    CMS.GateAction.community_article_trash_read()
+    Action.community_article_trash_read()
   end
 
-  defp docs_passport_action(:docs_trash_purge), do: "doc.permanent_delete"
+  defp docs_passport_action(:docs_trash_purge), do: Action.doc_permanent_delete()
 
-  defp ticket_passport_action(:ticket_create), do: CMS.GateAction.ticket_create()
-  defp ticket_passport_action(:ticket_link_source), do: CMS.GateAction.ticket_link_source()
-  defp ticket_passport_action(:ticket_update), do: CMS.GateAction.ticket_update()
-  defp ticket_passport_action(:ticket_transition), do: CMS.GateAction.ticket_transition()
-  defp ticket_passport_action(:ticket_assign), do: CMS.GateAction.ticket_assign()
-  defp ticket_passport_action(:ticket_manage_case), do: CMS.GateAction.ticket_manage_case()
+  defp ticket_passport_action(:ticket_create), do: Action.ticket_create()
+  defp ticket_passport_action(:ticket_link_source), do: Action.ticket_link_source()
+  defp ticket_passport_action(:ticket_update), do: Action.ticket_update()
+  defp ticket_passport_action(:ticket_transition), do: Action.ticket_transition()
+  defp ticket_passport_action(:ticket_assign), do: Action.ticket_assign()
+  defp ticket_passport_action(:ticket_manage_case), do: Action.ticket_manage_case()
 
   defp ticket_passport_action(:ticket_manage_visibility) do
-    CMS.GateAction.ticket_manage_visibility()
+    Action.ticket_manage_visibility()
   end
 
   defp management_binding_allowed?(:operations, _community, _context), do: true

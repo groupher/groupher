@@ -815,6 +815,9 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
 
       assert {:ok, usages} = result
       assert length(usages) == 202
+      keys = Enum.map(usages, &{DateTime.to_unix(&1.inserted_at), &1.id})
+      assert keys == Enum.sort(keys, :desc)
+      assert length(Enum.uniq(keys)) == 202
       assert Enum.frequencies_by(usages, & &1.lifecycle) == %{draft: 101, historical: 101}
       refute Enum.any?(usages, &Map.has_key?(&1, :resource_lifecycle))
       refute Enum.any?(usages, &Map.has_key?(&1, :community_lifecycle))

@@ -1,47 +1,47 @@
 export const LIST = [
   {
     key: 0,
-    title: '修改帖子标题',
+    title: 'landing.dashboard.admins.demo.permission.0',
   },
   {
     key: 1,
-    title: '新增社区标签',
+    title: 'landing.dashboard.admins.demo.permission.1',
   },
   {
     key: 2,
-    title: '邀请管理员/志愿者',
+    title: 'landing.dashboard.admins.demo.permission.2',
   },
   {
     key: 3,
-    title: '变更 GTD 状态',
+    title: 'landing.dashboard.admins.demo.permission.3',
   },
   {
     key: 4,
-    title: '发布更新日志',
+    title: 'landing.dashboard.admins.demo.permission.4',
   },
   {
     key: 5,
-    title: '更改社区 SEO 信息',
+    title: 'landing.dashboard.admins.demo.permission.5',
   },
   {
     key: 6,
-    title: '关闭帖子评论',
+    title: 'landing.dashboard.admins.demo.permission.6',
   },
   {
     key: 7,
-    title: '软删除用户评论',
+    title: 'landing.dashboard.admins.demo.permission.7',
   },
   {
     key: 8,
-    title: '更改社区基本信息',
+    title: 'landing.dashboard.admins.demo.permission.8',
   },
   {
     key: 9,
-    title: '改变社区布局',
+    title: 'landing.dashboard.admins.demo.permission.9',
   },
   {
     key: 10,
-    title: '外部导入内容',
+    title: 'landing.dashboard.admins.demo.permission.10',
   },
   {
     key: 11,
@@ -55,7 +55,7 @@ export const LIST = [
     key: 13,
     title: '',
   },
-]
+] as const
 
 export const ACTIVE_ITMES = {
   user1: [],

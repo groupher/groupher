@@ -11,18 +11,16 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
         -> Repo / Oban
   """
 
-  require GroupherServer.CMS.Gate.Const
-
   import Ecto.Query, warn: false
 
   alias GroupherServer.{Accounts, CMS, Repo}
+  alias CMS.GateAction, as: Action
   alias Ecto.Multi
   alias Accounts.Model.User
   alias CMS.Communities.{ErrorCat, NameAvailability, SlugClaims}
 
   alias CMS.CommunityApplications.Lifecycle, as: ApplicationLifecycle
   alias CMS.CommunityApplications.Transaction
-  alias CMS.Gate.Const
   alias CMS.Model.CommunityApplication
   alias CMS.Passport
 
@@ -43,7 +41,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
           {:ok, CommunityApplication.t()} | {:error, term()}
   def start(public_ref, %User{} = reviewer, expected_version) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_review)) do
+           review_authorized?(reviewer, Action.community_application_review()) do
       transition(public_ref, reviewer, expected_version, :reviewing, %{expires_at: nil}, fn multi,
                                                                                             application,
                                                                                             now ->
@@ -56,7 +54,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
           {:ok, CommunityApplication.t()} | {:error, term()}
   def approve(public_ref, %User{} = reviewer, expected_version, metadata, command_id \\ nil) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_approve)) do
+           review_authorized?(reviewer, Action.community_application_approve()) do
       operation_ref = workflow_ref("community_creation", command_id)
 
       transition(
@@ -88,7 +86,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
           {:ok, CommunityApplication.t()} | {:error, term()}
   def reject(public_ref, %User{} = reviewer, expected_version, reason) do
     with {:ok, _} <-
-           review_authorized?(reviewer, Const.passport_action(:community_application_reject)) do
+           review_authorized?(reviewer, Action.community_application_reject()) do
       now = DateTime.utc_now(:second)
 
       transition(
@@ -116,7 +114,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
     with {:ok, _} <-
            review_authorized?(
              reviewer,
-             Const.passport_action(:community_application_retry_creation)
+             Action.community_application_retry_creation()
            ),
          {:ok, application} <- fetch(public_ref),
          {:ok, _slug} <-

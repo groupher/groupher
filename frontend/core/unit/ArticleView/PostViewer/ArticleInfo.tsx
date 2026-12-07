@@ -25,7 +25,7 @@ const ArticleInfo: FC<TProps> = ({ article, stats, viewerState }) => {
         <Upvote
           type={UPVOTE_LAYOUT.DEFAULT}
           count={count}
-          avatarList={meta?.latestUpvotedUsers}
+          avatarList={meta?.latestUpvotedUsers ?? undefined}
           noLazyLoad
           viewerHasUpvoted={isUpvoted}
           error={error}

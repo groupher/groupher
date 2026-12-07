@@ -17,6 +17,12 @@ Follow the repository’s [working agreements](../../../AGENTS.md) for assessmen
 - In each progress update, say what new evidence changed or ruled out, which acceptance step remains blocked, and what result would change the next decision. Identify any deliverable that can still proceed. Before submitting, verify the intended changes independently of unrelated worktree changes.
 - Before repeating a full suite, state which change or new evidence makes the previous result insufficient and why a focused check cannot answer the question. Use focused tests while iterating and run the required suite on the final candidate.
 
+## Run independent subtasks in parallel
+
+Use subagents in parallel when the time saved exceeds coordination and integration costs. Settle shared contracts first. Subtasks can proceed independently when either can finish first with the same behavior and valid checks. Give each subagent a deliverable, a distinct write scope and an acceptance check. Follow the repository’s working agreements for authorization and worktree use.
+
+Account for shared runtime state as well as files. For example, if two checks need to reset the same test database, isolate their data or run those checks in sequence while implementation proceeds in parallel. If a new dependency emerges, the main agent resolves it while unaffected work continues. The main agent integrates the results and verifies the original acceptance path end to end.
+
 ## Prepare worktree dependencies
 
 When preparing a new or existing linked worktree for development, tests or Dev Hub startup, check its existing dependencies and compatible caches before installing or compiling. Reuse the pnpm store and compatible backend caches, while keeping workspace links and writable build outputs owned by the target checkout. Never point an active checkout at another checkout's writable build directory. Use the [dependency preparation procedure](references/pr-integration.md#reuse-caches-without-mixing-checkouts), verify that the target actually loads its own code, and report cache reuse, reinstalls or recompiles and their reasons. Creating or switching a worktree still requires the authorization in AGENTS.md.
@@ -50,6 +56,10 @@ For a shared contract, identify who produces the value, where it is transformed,
 ## Database column names
 
 Name classification columns `type`, or use a domain-qualified `*_type` when needed. Database column names must never contain `kind` in any position or case. Use a direct column rename and update all writers and readers in the same cutover; omit aliases, dual writes and fallback reads. See [naming](../../../docs/rules/naming.md). In the checkout-owned migrated database run `MIX_ENV=test mix lint.db_columns` from `backend/api`. CI checks the final API and Press PostgreSQL catalogs, the Press schema tests and the D1 migrations. Applied historical migrations remain replayable.
+
+## Database access
+
+Do not write raw SQL in backend application code or tests. Use Ecto schemas, queries, changesets and transactions for reads, writes, fixture setup and assertions. Use an Ecto row lock when decisions and writes must be atomic. Do not pass SQL statements to `Repo.query`, `Repo.query!` or adapter query functions, or embed a statement in `fragment`. Keep a database-specific scalar expression such as the database clock inside the smallest Ecto expression that needs it. Use the Ecto migration DSL for schema changes. If the DSL cannot express a requested operation, call out the exact DDL in the migration plan before implementation.
 
 ## Reproduce at the reported entry point
 

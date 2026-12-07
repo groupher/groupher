@@ -16,7 +16,6 @@ import DiscussSVG from '~/icons/DiscussSolid'
 import KanbanSVG from '~/icons/Kanban'
 import LinkSVG from '~/icons/LinkOutside'
 import { mockUsers } from '~/mock'
-import BorderButton from '~/ui/Buttons/BorderButton'
 import Button from '~/ui/Buttons/Button'
 import Facepile from '~/ui/Facepile'
 import Tooltip from '~/ui/Tooltip'
@@ -96,10 +95,8 @@ export default function Landing() {
           <div className={cn(s.desc, 'mt-2')}>{t('landing.hero.subline')}</div>
 
           <div className={s.buttonGroup}>
-            <a href={ROUTE.APPLY} className={s.linkable}>
-              <BorderButton space={8} className='bold-sm'>
-                {t('landing.hero.cta.start')}
-              </BorderButton>
+            <a href={ROUTE.APPLY} className={s.startButton}>
+              {t('landing.hero.cta.start')}
             </a>
 
             <Tooltip

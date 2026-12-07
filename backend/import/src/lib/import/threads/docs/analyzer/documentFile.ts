@@ -5,6 +5,7 @@
  *
  * @see docs/import/markdown-title-normalization.md
  */
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 
 import YAML from 'yaml'
@@ -43,6 +44,10 @@ export type TDocumentTreeMetadata = Omit<
   >,
   'frontmatter'
 > & { frontmatter: TDocumentTreeFrontmatter }
+
+export type TDocumentTreeSource =
+  | ReadonlyMap<string, TDocumentTreeMetadata>
+  | ((root: string) => Promise<ReadonlyMap<string, TDocumentTreeMetadata>>)
 
 export type TDocumentSource = {
   body: string
@@ -155,46 +160,44 @@ const mapWithConcurrency = async <TInput, TOutput>(
   return results
 }
 
-/** Loads and parses all Markdown/MDX documents below the framework content root. */
-export const loadDocuments = async (
+const readDocuments = async <TDocument>(
   workspace: TSourceWorkspace,
   root: string,
-): Promise<Map<string, TDocumentMetadata>> => {
-  const documents = new Map<string, TDocumentMetadata>()
+  project: (document: TDocumentMetadata, source: string) => TDocument,
+): Promise<Map<string, TDocument>> => {
   const files = workspace.files.filter(
     (file) => (!root || file.path.startsWith(`${root}/`)) && MARKDOWN.test(file.path),
   )
-  const entries = await mapWithConcurrency(
-    files,
-    DOCUMENT_READ_CONCURRENCY,
-    async (file) =>
-      [
-        file.path,
-        parseDocument(file.path, await workspace.readText(file.path), root, file.sizeBytes),
-      ] as const,
-  )
+  const entries = await mapWithConcurrency(files, DOCUMENT_READ_CONCURRENCY, async (file) => {
+    const source = await workspace.readText(file.path)
+    const document = parseDocument(file.path, source, root, file.sizeBytes)
+    return [file.path, project(document, source)] as const
+  })
 
-  for (const [path, document] of entries) {
-    documents.set(path, document)
-  }
-
-  return documents
+  return new Map(entries)
 }
+
+/** Loads and parses all Markdown/MDX documents below the framework content root. */
+export const loadDocuments = (
+  workspace: TSourceWorkspace,
+  root: string,
+): Promise<Map<string, TDocumentMetadata>> => readDocuments(workspace, root, (document) => document)
+
+/** Builds navigation metadata and hashes the original Markdown in the same read. */
+export const loadAnalyzedDocuments = (workspace: TSourceWorkspace, root: string) =>
+  readDocuments(workspace, root, (document, source) => ({
+    ...toDocumentTreeMetadata(document),
+    contentHash: `source-md-v1:${createHash('sha256').update(source).digest('hex')}`,
+  }))
 
 /** Loads tree-only metadata, projecting away Markdown bodies and unused frontmatter. */
 export const loadTreeDocuments = async (
   workspace: TSourceWorkspace,
   root: string,
-  supplied?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  supplied?: TDocumentTreeSource,
 ): Promise<ReadonlyMap<string, TDocumentTreeMetadata>> => {
-  if (supplied) return supplied
-  const documents = await loadDocuments(workspace, root)
-  return new Map(
-    Array.from(documents, ([sourcePath, document]) => [
-      sourcePath,
-      toDocumentTreeMetadata(document),
-    ]),
-  )
+  if (typeof supplied === 'function') return supplied(root)
+  return supplied ?? readDocuments(workspace, root, toDocumentTreeMetadata)
 }
 
 /** Resolves a normalized route to the existing Markdown/MDX source candidate. */

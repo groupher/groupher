@@ -319,7 +319,7 @@ createServer((req, res) => {
     return
   }
 
-  if (req.url?.startsWith(GRAPHQL_PATH)) {
+  if (req.url?.startsWith(GRAPHQL_PATH) || req.url?.split('?')[0] === '/graphql') {
     const url = new URL(req.url, `http://${req.headers.host ?? `localhost:${PORT}`}`)
 
     // Browser open "http://.../graphiql" will be a GET without query.

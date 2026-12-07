@@ -173,9 +173,8 @@ defmodule GroupherServer.CMS.Assets.Query do
   This is a replacement-plan snapshot, not a public paged collection: rows are
   read in fixed 100-row batches, and draft visibility is expressed by the
   page-level predicates matching the Gate edit lifecycle contract. The bounded
-  workflow keeps the asset delete / replace contract deterministic without
-  loading an unbounded ref set at once or opening one mutation transaction per
-  draft row.
+  query uses a stable cursor across batches. The workflow still materializes
+  the complete result for replacement planning.
 
   ## Examples
 
@@ -198,7 +197,7 @@ defmodule GroupherServer.CMS.Assets.Query do
           draft_ids,
           public_usage_ids(community.id)
         ),
-        1,
+        nil,
         [],
         &format_usage_row/1
       )
@@ -227,7 +226,7 @@ defmodule GroupherServer.CMS.Assets.Query do
           draft_ids,
           public_usage_ids(community.id)
         ),
-        1,
+        nil,
         [],
         &format_replacement_usage_row/1
       )
@@ -341,12 +340,12 @@ defmodule GroupherServer.CMS.Assets.Query do
     end
   end
 
-  defp collect_usage_batches(query, page, batches, formatter) do
+  defp collect_usage_batches(query, cursor, batches, formatter) do
     rows =
       query
       |> order_by([ref], desc: ref.inserted_at, desc: ref.id)
       |> limit(^@usage_batch_size)
-      |> offset(^((page - 1) * @usage_batch_size))
+      |> after_usage_cursor(cursor)
       |> Repo.all()
 
     batch =
@@ -354,10 +353,27 @@ defmodule GroupherServer.CMS.Assets.Query do
       |> Enum.map(formatter)
 
     if length(rows) == @usage_batch_size do
-      collect_usage_batches(query, page + 1, [batch | batches], formatter)
+      {ref, _, _, _, _, _, _, _} = List.last(rows)
+      collect_usage_batches(query, {ref.inserted_at, ref.id}, [batch | batches], formatter)
     else
       {:ok, (batches |> Enum.reverse() |> List.flatten()) ++ batch}
     end
+  end
+
+  defp after_usage_cursor(query, nil), do: query
+
+  defp after_usage_cursor(query, {inserted_at, id}) do
+    where(
+      query,
+      [ref],
+      fragment(
+        "(?, ?) < (?, ?)",
+        ref.inserted_at,
+        ref.id,
+        type(^inserted_at, :utc_datetime),
+        type(^id, :id)
+      )
+    )
   end
 
   defp format_usage_row({ref, article, public, trash, article_lifecycle, _, _, _}) do

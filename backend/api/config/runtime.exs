@@ -1,7 +1,5 @@
 import Config
 
-import Helper.Utils, only: [get_host_from_url: 1]
-
 scenario_job? =
   System.get_env("GITHUB_ACTIONS") == "true" and System.get_env("GROUPHER_E2E_SEED") == "1" and
     System.get_env("CI") == "true" and System.get_env("DB_HOST") == "127.0.0.1" and
@@ -29,12 +27,20 @@ oauth_state = fn key, default ->
   end
 end
 
+config :groupher_server,
+       :community_api_enabled,
+       System.get_env("COMMUNITY_API_ENABLED", "true") == "true"
+
 production = config_env() in [:prod, :seed_prod]
 
 config :groupher_server, GroupherServer.Analysis.Config,
   hourly_upvotes_enabled:
     System.get_env("ARTICLE_HOURLY_UPVOTES_ENABLED", if(production, do: "false", else: "true")) ==
       "true"
+
+config :groupher_server,
+       :api_token_origin_secret,
+       if(production, do: System.get_env("API_TOKEN_ORIGIN_SECRET"), else: :local)
 
 if production do
   for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT),
@@ -213,10 +219,6 @@ if config_env() in [:prod, :seed_prod] do
 
   # cache_static_manifest: "priv/static/cache_manifest.json"
 
-  # Do not print debug messages in production
-  # config :logger, level: :info
-  config :logger, :console, format: "[$level] $message\n"
-
   # ## SSL Support
   #
   # To get SSL working, you will need to add the `https` key
@@ -286,10 +288,6 @@ if config_env() in [:prod, :seed_prod] do
     issuer: "groupher:phoenix",
     secret_key: System.get_env("PHX_JWT_SECRET")
 
-  # You can generate a new secret by running:
-  # mix phx.gen.secret
-  # should use RDS 内网地址
-  # see https://neon.tech/docs/guides/elixir-ecto for Neon DB connection guidance
   database_url = System.fetch_env!("DATABASE_URL")
 
   database_options =
@@ -303,11 +301,7 @@ if config_env() in [:prod, :seed_prod] do
          Keyword.merge(database_options,
            adapter: Ecto.Adapters.Postgres,
            pool_size: String.to_integer(System.get_env("DB_POOL_SIZE") || "20"),
-           ssl: true,
-           ssl_opts: [
-             server_name_indication: get_host_from_url(database_url) |> String.to_charlist(),
-             verify: :verify_none
-           ]
+           ssl: true
          )
 
   config :groupher_server, :github_oauth,

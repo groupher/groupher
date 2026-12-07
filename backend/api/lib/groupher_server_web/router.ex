@@ -65,6 +65,31 @@ defmodule GroupherServerWeb.Router do
     get("/og-info", GroupherServerWeb.Controller.OG, :index)
   end
 
+  pipeline :api_graphql do
+    plug(:accepts, ["json"])
+    plug(GroupherServerWeb.ApiTokenContext)
+  end
+
+  scope "/api/graphql" do
+    pipe_through([:graph_no_store, :api_graphql])
+
+    forward("/", Absinthe.Plug,
+      schema: GroupherServerWeb.Schema,
+      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
+      analyze_complexity: true,
+      max_complexity: 3000
+    )
+  end
+
+  scope "/graphql" do
+    pipe_through([:api, :graph_no_store])
+
+    forward("/", Absinthe.Plug,
+      schema: GroupherServerWeb.Schema,
+      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline}
+    )
+  end
+
   scope "/graphiql" do
     pipe_through([:api, :graph_no_store])
 

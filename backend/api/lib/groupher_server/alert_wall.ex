@@ -79,6 +79,9 @@ defmodule GroupherServer.AlertWall do
   defdelegate mark_target_deleted_in_transaction(target_type, target_id, operation_ref),
     to: Persist
 
+  @doc "Marks open items for permanently deleted CMS Articles in the owning transaction."
+  defdelegate mark_articles_deleted_in_transaction(article_ids, operation_ref), to: Persist
+
   @doc "Marks open account items as ended when their target account is removed."
   defdelegate mark_account_target_deleted_in_transaction(target_type, target_id, operation_ref),
     to: Persist

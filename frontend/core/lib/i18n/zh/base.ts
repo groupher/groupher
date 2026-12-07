@@ -152,6 +152,7 @@ export default {
   'ticket.filter.any': '不限',
   'ticket.filter.clear': '清除筛选',
   'ticket.case_list.loading': '正在加载 Case…',
+  'ticket.internal.denied': '无权查看内部工单',
   'ticket.case_list.empty': '没有符合筛选条件的 Case。',
   'ticket.case_list.members': '{count} 个成员',
   'ticket.workbench.workers': 'Worker 列表',

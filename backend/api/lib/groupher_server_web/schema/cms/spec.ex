@@ -735,6 +735,10 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Paged activity history for this ticket."
     field :activity, :ticket_activity_connection do
+      complexity(fn args, child ->
+        1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
+      end)
+
       arg(:pagi, :pagi_input)
       resolve(&R.CMS.Tickets.activity/3)
     end

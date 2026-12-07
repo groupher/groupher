@@ -94,3 +94,5 @@ Docs 两个脚本在 `groupher_docs_b0_r03` 上执行，设置同名 `TEST_DB_NA
 这里的 Search 验收覆盖本地真实加载 / 投影 / Indexer 与测试平台 adapter，不代表真实外部索引投递；Press 验收也不代表生产 Workers / CDN 投递。全量后端套件、真实浏览器、真实服务身份和正式切换未执行。
 
 已知范围外问题：Search 总容量接口的 Comment 分支仍存在错误 join 绑定及对已删除 comment.community_id 的依赖。修正第一处后发现第二处，因此未继续扩展 Comment 改造，保留原代码；R3 的 Article 容量能力单独验收，不能宣称整个 Comment 容量接口已修复。R2 记录的生产社区创建旧 Docs 初始化、Assets usage 的 branch_id 依赖也未改动。
+
+后续更新：Comment 容量查询已改用命名生命周期绑定，并从 Doc 当前绑定取得社区审核范围。当前口径与测试见 [Search 源数据容量](../feature/search/README.md#源数据容量)。

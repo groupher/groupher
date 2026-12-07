@@ -10,7 +10,12 @@
  */
 
 import type { TSourceNode, TSourceTree, TSourceWorkspace } from '../../contracts'
-import { loadTreeDocuments, sourcePathForRoute, type TDocumentTreeMetadata } from '../documentFile'
+import {
+  loadTreeDocuments,
+  sourcePathForRoute,
+  type TDocumentTreeMetadata,
+  type TDocumentTreeSource,
+} from '../documentFile'
 import { asRecord, linkNode, pageNode, scopeNode, sectionNode, slugify } from '../helpers'
 import { parseStaticConfig } from '../staticConfig'
 
@@ -72,7 +77,7 @@ const referencedSourcePaths = (nodes: TSourceNode[]): Set<string> => {
  */
 export const analyzeVitePress = async (
   workspace: TSourceWorkspace,
-  suppliedDocuments?: ReadonlyMap<string, TDocumentTreeMetadata>,
+  suppliedDocuments?: TDocumentTreeSource,
 ): Promise<TSourceTree> => {
   const configPaths = workspace.files.map((file) => file.path).filter((file) => CONFIG.test(file))
   const baseRoot = configPaths[0]?.startsWith('.vitepress/')

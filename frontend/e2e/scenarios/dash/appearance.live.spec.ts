@@ -43,7 +43,7 @@ test('a limited admin cannot persist the same theme change', async ({ users, sit
   await limited.getByRole('button', { name: 'Solarized', exact: true }).click()
   const result = limited.waitForResponse(
     (response) =>
-      response.url().endsWith('/api/graphql') &&
+      new URL(response.url()).pathname === '/graphql' &&
       !!response.request().postData()?.includes('SelectThemePreset'),
   )
   await limited.getByRole('button', { name: /^(Save|确定)$/ }).click()

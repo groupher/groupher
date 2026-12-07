@@ -1,5 +1,6 @@
 import type { FC } from 'react'
 
+import useTrans from '~/hooks/useTrans'
 import type { TColorName } from '~/spec'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/layout_tab/banner_tab'
@@ -9,16 +10,19 @@ type TProps = {
 }
 
 const BannerTab: FC<TProps> = ({ primaryColor }) => {
+  const { t } = useTrans()
   const s = useSalon({ color: primaryColor })
 
   return (
     <div className={s.wrapper}>
       <div className={s.itemsWrapper}>
-        <div className={cn(s.item, s.itemActive)}>通用</div>
-        <div className={s.item}>主题/背景</div>
-        <div className={s.item}>讨论区</div>
-        <div className={s.item}>看板</div>
-        <div className={s.item}>更新日志</div>
+        <div className={cn(s.item, s.itemActive)}>
+          {t('landing.dashboard.appearance.demo.general')}
+        </div>
+        <div className={s.item}>{t('landing.dashboard.appearance.demo.theme')}</div>
+        <div className={s.item}>{t('landing.articles.tab.post.title')}</div>
+        <div className={s.item}>{t('landing.articles.tab.kanban.title')}</div>
+        <div className={s.item}>{t('landing.articles.tab.changelog.title')}</div>
         <div className={s.item}>..</div>
       </div>
       <div className={s.divider} />

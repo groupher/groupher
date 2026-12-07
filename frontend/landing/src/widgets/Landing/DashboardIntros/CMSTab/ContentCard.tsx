@@ -1,4 +1,5 @@
 import { COLOR } from '~/const/colors'
+import useTrans from '~/hooks/useTrans'
 import AuthSVG from '~/icons/Account'
 import CurveLineSVG from '~/icons/CurveLine'
 import PostSVG from '~/icons/Post'
@@ -12,6 +13,7 @@ import CommentsCount from '~/unit/CommentsCount'
 import useSalon, { cn } from '../../salon/dashboard_intros/cms_tab/content_card'
 
 export default function ContentCard() {
+  const { t } = useTrans()
   const s = useSalon()
 
   const users = mockUsers(3)
@@ -20,15 +22,15 @@ export default function ContentCard() {
     <div className={s.wrapper}>
       <div className={cn(s.tip, 'top-24 left-20')}>
         <AuthSVG className={s.tipLogo} />
-        支持先审核后发布
+        {t('landing.dashboard.post.demo.moderate')}
       </div>
       <div className={cn(s.tip, 'top-36 left-16')}>
         <WebhookSVG className={s.tipLogo} />
-        Webhook 回调
+        {t('landing.dashboard.post.demo.webhook')}
       </div>
       <div className={cn(s.tip, 'top-48 left-12')}>
         <PostSVG className={s.tipLogo} />
-        日志追溯
+        {t('landing.dashboard.post.demo.audit')}
       </div>
 
       <CurveLineSVG className={s.curveLine} />
@@ -63,7 +65,7 @@ export default function ContentCard() {
       </div>
       <div className={cn(s.item, s.itemBlue, 'opacity-70 pl-6')}>
         <Checker checked size='small' color={COLOR.BLUE} />
-        <div className={s.title}>支持离线同步</div>
+        <div className={s.title}>{t('landing.dashboard.post.demo.offline')}</div>
         <ArticleCatStatus left={2} right={3} />
         <CommentsCount count={8} size='medium' left={3} right={4} />
 

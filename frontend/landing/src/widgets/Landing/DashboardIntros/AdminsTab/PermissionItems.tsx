@@ -1,6 +1,7 @@
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
+import useTrans from '~/hooks/useTrans'
 import CheckSVG from '~/icons/CheckBold'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/admins_tab/permision_items'
@@ -21,6 +22,7 @@ const getActiveItemKeys = (userHover: boolean[]) => {
 }
 
 const PermissionItems: FC<TProps> = ({ userHover }) => {
+  const { t } = useTrans()
   const s = useSalon()
 
   const activeKeys = getActiveItemKeys(userHover)
@@ -31,7 +33,7 @@ const PermissionItems: FC<TProps> = ({ userHover }) => {
         const { key, title } = item
         const active = includes(key, activeKeys)
 
-        if (key > 10) {
+        if (!title) {
           return (
             <div key={key} className={s.holderItem}>
               <CheckSVG className={cn(s.checkIcon, !active || 'opacity-50')} />
@@ -43,7 +45,7 @@ const PermissionItems: FC<TProps> = ({ userHover }) => {
         return (
           <div key={key} className={cn(s.item, !active || 'opacity-50')}>
             <CheckSVG className={cn(s.checkIcon, !active || 'opacity-50')} />
-            <div className={s.title}>{title}</div>
+            <div className={s.title}>{t(title)}</div>
           </div>
         )
       })}

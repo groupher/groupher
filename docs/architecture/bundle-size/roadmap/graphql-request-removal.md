@@ -41,19 +41,19 @@ Groupher 始终显式使用 `POST`，也没有消费 operation name，因此这�
 
 ## 职责边界
 
-| 能力 | 责任方 | `graphql-request` 是否必要 |
-| --- | --- | --- |
-| 查询结果缓存与并发去重 | TanStack Query | 否 |
-| `staleTime`、GC、失焦重取 | TanStack Query | 否 |
-| 查询网络错误重试 | TanStack Query `QueryClient` policy | 否 |
-| mutation 是否重试 | TanStack Query，当前为不重试 | 否 |
-| SSR dehydration/hydration | TanStack Query | 否 |
-| Cookie、CSRF header | `GRAPHQL_FETCH_OPTIONS()` | 否 |
-| token refresh 与单次 replay | `createAuthFetch()` / `withAuthRetry()` | 否 |
-| 请求取消 | 原生 `fetch` 的 `AbortSignal` | 否 |
-| Typed document 类型 | GraphQL Codegen / `TypedDocumentNode` | 否 |
-| AST 序列化 | `graphql.print()` | 否 |
-| GraphQL response/error 解码 | 小型本地 transport | 否 |
+| 能力                        | 责任方                                  | `graphql-request` 是否必要 |
+| --------------------------- | --------------------------------------- | -------------------------- |
+| 查询结果缓存与并发去重      | TanStack Query                          | 否                         |
+| `staleTime`、GC、失焦重取   | TanStack Query                          | 否                         |
+| 查询网络错误重试            | TanStack Query `QueryClient` policy     | 否                         |
+| mutation 是否重试           | TanStack Query，当前为不重试            | 否                         |
+| SSR dehydration/hydration   | TanStack Query                          | 否                         |
+| Cookie、CSRF header         | `GRAPHQL_FETCH_OPTIONS()`               | 否                         |
+| token refresh 与单次 replay | `createAuthFetch()` / `withAuthRetry()` | 否                         |
+| 请求取消                    | 原生 `fetch` 的 `AbortSignal`           | 否                         |
+| Typed document 类型         | GraphQL Codegen / `TypedDocumentNode`   | 否                         |
+| AST 序列化                  | `graphql.print()`                       | 否                         |
+| GraphQL response/error 解码 | 小型本地 transport                      | 否                         |
 
 `graphql-request` 可以提供 batch request、GET query、request/response middleware、动态 headers、
 自定义 JSON serializer 和多种 error policy。当前 Groupher 浏览器调用没有使用这些能力。
@@ -67,10 +67,10 @@ Groupher 始终显式使用 `POST`，也没有消费 operation name，因此这�
 以 2026-08-27 的 `79d795a94` 为 V2 基准，并对 2026-09-03 当前实现执行 production build、
 source-map 归属分析和临时 A/B 构建：
 
-| 指标 | 移除前 | 临时 A/B | 最终实现 |
-| --- | ---: | ---: | ---: |
-| Community 全部 client assets gzip | 992,357 B | 983,417 B | 983,580 B |
-| 相对移除前变化 | - | **-8,940 B** | **-8,777 B** |
+| 指标                              |    移除前 |     临时 A/B |     最终实现 |
+| --------------------------------- | --------: | -----------: | -----------: |
+| Community 全部 client assets gzip | 992,357 B |    983,417 B |    983,580 B |
+| 相对移除前变化                    |         - | **-8,940 B** | **-8,777 B** |
 
 A/B 只替换 `browserGraphQLRequest()` 内部 transport，其余源码和依赖版本保持一致。最终实现
 还包含 `GraphQLResponseError`、运行时 envelope 校验和错误上下文保留，因此比最小 A/B 多
@@ -126,7 +126,7 @@ graphql-request                    +8,940 B
 `browserGraphQLRequest()` 继续作为唯一公共入口，不允许调用方散落地直接拼装 GraphQL
 `fetch`。内部原生 transport 必须保持以下行为：
 
-1. 请求 same-origin `API_ROUTE.GRAPHQL`，使用 `POST`。
+1. 使用 `POST` 请求浏览器的同源 GraphQL 路由。社区 API token 拆分入口后，浏览器使用 `BROWSER_GRAPHQL_ROUTE`（`/graphql`）。[路由合同](../../../../packages/route-contract/src/index.ts) · [浏览器客户端](../../../../frontend/core/lib/graphql/client.ts)
 2. 保留 `credentials: 'include'`、CSRF header 和 `cache: 'no-store'`。
 3. 将 `DocumentNode`/`TypedDocumentNode` 通过 `print()` 转为字符串，并序列化
    `{ query, variables }`。
@@ -155,13 +155,13 @@ Community 和 Dash 的 server-side fetcher 已经使用相同的最小 wire body
 
 替换后必须保持这条语义边界：
 
-| 失败类型 | 当前外部错误 | 替换后错误 | Query 自动重试 |
-| --- | --- | --- | --- |
-| `fetch()` reject，尚未收到响应 | 通常为 `TypeError` | 保留原始 `TypeError` | 是，直到现有 policy 上限 |
-| HTTP 非 2xx | `ClientError` 被映射为 `GraphQLRequestError` | `GraphQLRequestError` | 否 |
-| 2xx + GraphQL `errors` | `ClientError` 被映射为 `GraphQLRequestError` | `GraphQLRequestError` | 否 |
-| 2xx + 非法 JSON | 裸 `SyntaxError` | `GraphQLResponseError` | 否 |
-| 2xx + 缺少 `data` 和 `errors` | transport 返回 `undefined`；query-core 再抛通用错误 | `GraphQLResponseError` | 否 |
+| 失败类型                       | 当前外部错误                                        | 替换后错误             | Query 自动重试           |
+| ------------------------------ | --------------------------------------------------- | ---------------------- | ------------------------ |
+| `fetch()` reject，尚未收到响应 | 通常为 `TypeError`                                  | 保留原始 `TypeError`   | 是，直到现有 policy 上限 |
+| HTTP 非 2xx                    | `ClientError` 被映射为 `GraphQLRequestError`        | `GraphQLRequestError`  | 否                       |
+| 2xx + GraphQL `errors`         | `ClientError` 被映射为 `GraphQLRequestError`        | `GraphQLRequestError`  | 否                       |
+| 2xx + 非法 JSON                | 裸 `SyntaxError`                                    | `GraphQLResponseError` | 否                       |
+| 2xx + 缺少 `data` 和 `errors`  | transport 返回 `undefined`；query-core 再抛通用错误 | `GraphQLResponseError` | 否                       |
 
 这里把“传输失败”限定为尚未收到 HTTP 响应的 `fetch` reject。HTTP 状态失败、JSON 解码失败和
 GraphQL envelope 不完整都说明服务端已经产生了响应，不能通过继承 `TypeError` 意外进入网络

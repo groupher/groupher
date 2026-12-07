@@ -78,7 +78,7 @@ Portless 解决的是本地寻址问题；Gateway 解决的是产品路由问题
 
 浏览器会访问的 Groupher 前端和 API 统一挂在 `*.groupher.localhost` 下，例如
 `main.groupher.localhost`、`dashboard.groupher.localhost` 和
-`api.groupher.localhost`。产品页面的 GraphQL 请求使用同源 `/api/graphql`，由
+`api.groupher.localhost`。产品页面的 GraphQL 请求使用同源 `/graphql`，由
 Gateway 把 `groupher-auth.token` HttpOnly Cookie 以同名 Cookie 转发给 Phoenix；
 `api.groupher.localhost` 保留给 GraphiQL、诊断和服务间调用。这样不需要依赖浏览器
 对本地跨子域 Cookie 的具体策略。
@@ -243,7 +243,7 @@ portless clean
 1. 使用仓库锁定的 Portless 版本，执行 `pnpm run portless:setup` 安装并信任本地 CA。
 2. 使用 `pnpm run portless:sync` 为 Gateway、Main、Dashboard、Landing、Auth、Phoenix
    和 Converter 重建固定 alias。
-3. 将浏览器 GraphQL endpoint 改为同源 `/api/graphql`，由 Gateway 转发到 Phoenix。
+3. 将浏览器 GraphQL endpoint 改为同源 `/graphql`，由 Gateway 转发到 Phoenix。
 4. 补充 Phoenix 本地 CORS 和 Auth Session 所需的域名配置。
 5. Dev Hub 以 Portless 名称标识服务，在地址提示中同时保留 Portless URL 和真实
    listener 地址。

@@ -110,7 +110,7 @@ try {
   assert.equal(await login(), 204)
   const viewer = () =>
     page.evaluate(async () => {
-      const response = await fetch('/api/graphql', {
+      const response = await fetch('/graphql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Groupher-CSRF': '1' },
         body: JSON.stringify({ query: '{ sessionState { isValid user { login } } }' }),

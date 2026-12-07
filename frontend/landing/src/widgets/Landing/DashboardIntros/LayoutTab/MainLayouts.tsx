@@ -1,5 +1,6 @@
 import type { FC } from 'react'
 
+import useTrans from '~/hooks/useTrans'
 import type { TColorName } from '~/spec'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/layout_tab/main_layouts'
@@ -9,6 +10,7 @@ type TProps = {
 }
 
 const MainLayouts: FC<TProps> = ({ primaryColor }) => {
+  const { t } = useTrans()
   const s = useSalon({ color: primaryColor })
 
   return (
@@ -38,7 +40,7 @@ const MainLayouts: FC<TProps> = ({ primaryColor }) => {
           <div className={cn(s.bar, 'top-12 right-2 w-8 h-10 opacity-10')} />
         </div>
       </div>
-      <div className={s.title}>整体布局</div>
+      <div className={s.title}>{t('landing.dashboard.appearance.demo.layout')}</div>
     </div>
   )
 }

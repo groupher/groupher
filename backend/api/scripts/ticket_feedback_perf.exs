@@ -261,11 +261,15 @@ defmodule TicketFeedbackCapacity do
     worker = GroupherServer.Jobs.ArticleInsightsAggregation
     since = DateTime.utc_now()
     mid_window = DateTime.add(since, div(duration, 2) + 1_500, :millisecond)
+
     job =
       if mode == :full and System.get_env("TICKET_FEEDBACK_LIVE_ANALYSIS") == "1" do
-        {:ok, job} = Oban.insert(worker.new(%{}, queue: :analysis_bench, scheduled_at: mid_window))
+        {:ok, job} =
+          Oban.insert(worker.new(%{}, queue: :analysis_bench, scheduled_at: mid_window))
+
         job
       end
+
     rounds = div(duration, period)
     consumer = if mode == :full, do: Task.async(fn -> consume(c, start_at + duration, 0) end)
 
@@ -293,14 +297,22 @@ defmodule TicketFeedbackCapacity do
       |> Enum.flat_map(fn {:ok, list} -> list end)
 
     try do
-      OutboxAcceptance.after_run(outbox, results, DateTime.add(since, 1_500, :millisecond), duration)
+      OutboxAcceptance.after_run(
+        outbox,
+        results,
+        DateTime.add(since, 1_500, :millisecond),
+        duration
+      )
     rescue
       error ->
-        path = Path.join(System.fetch_env!("TICKET_FEEDBACK_PERF_OUTPUT"), "failed-commands.json.gz")
+        path =
+          Path.join(System.fetch_env!("TICKET_FEEDBACK_PERF_OUTPUT"), "failed-commands.json.gz")
+
         samples = Enum.map(results, &Map.update!(&1, :status, fn status -> inspect(status) end))
         File.write!(path, :zlib.gzip(Jason.encode!(samples)))
         reraise error, __STACKTRACE__
     end
+
     send(preview_observer.pid, :writers_done)
 
     pending =
@@ -318,7 +330,10 @@ defmodule TicketFeedbackCapacity do
     if job do
       job = Repo.get!(Oban.Job, job.id, prefix: Oban.config().prefix)
       post_ids = Enum.map(posts, & &1.id)
-      events = from(e in GroupherServer.Analysis.Model.MetricEvent, where: e.article_id in ^post_ids)
+
+      events =
+        from(e in GroupherServer.Analysis.Model.MetricEvent, where: e.article_id in ^post_ids)
+
       consumed = Repo.aggregate(from(e in events, where: not is_nil(e.aggregated_at)), :count)
       pending_metrics = Repo.aggregate(from(e in events, where: is_nil(e.aggregated_at)), :count)
 
@@ -329,12 +344,22 @@ defmodule TicketFeedbackCapacity do
 
       File.write!(
         Path.join(System.fetch_env!("TICKET_FEEDBACK_PERF_OUTPUT"), "analysis-mid-window.json"),
-        Jason.encode!(%{
-          worker: job.worker, job_id: job.id, state: job.state, attempts: job.attempt,
-          scheduled_at: job.scheduled_at, attempted_at: job.attempted_at, completed_at: job.completed_at,
-          execution_ms: DateTime.diff(job.completed_at, job.attempted_at, :millisecond),
-          consumed_by_job: consumed, pending_at_end: pending_metrics, workload_launched_at: since
-        }, pretty: true)
+        Jason.encode!(
+          %{
+            worker: job.worker,
+            job_id: job.id,
+            state: job.state,
+            attempts: job.attempt,
+            scheduled_at: job.scheduled_at,
+            attempted_at: job.attempted_at,
+            completed_at: job.completed_at,
+            execution_ms: DateTime.diff(job.completed_at, job.attempted_at, :millisecond),
+            consumed_by_job: consumed,
+            pending_at_end: pending_metrics,
+            workload_launched_at: since
+          },
+          pretty: true
+        )
       )
     end
 
@@ -438,6 +463,7 @@ defmodule TicketFeedbackCapacity do
 
   def observe_request(_event, _, %{batch_id: batch_id}, _) do
     OutboxAcceptance.observe_preview(batch_id)
+
     if stats = Process.get(:feedback_perf_sql) do
       Process.put(:feedback_perf_sql, Map.put(stats, :preview_batch_id, batch_id))
     end
@@ -507,7 +533,9 @@ defmodule TicketFeedbackCapacity do
     {:ok, _} =
       Repo.transact(fn ->
         [real_actor | seed_rest] = ids
+
         insert_seed_votes(post, Repo.get!(Accounts.Model.User, real_actor), [admin.id | seed_rest])
+
         {:ok, :pass}
       end)
   end

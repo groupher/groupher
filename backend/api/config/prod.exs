@@ -20,7 +20,7 @@ config :groupher_server, GroupherServerWeb.Endpoint, load_from_system_env: true
 
 # Do not print debug messages in production
 # config :logger, level: :info
-config :logger, :console, format: "[$level] $message\n"
+config :logger, :console, format: "[$level] $metadata$message\n", metadata: [:request_id]
 
 # ## SSL Support
 #

@@ -606,10 +606,19 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
   }
 
   const updates: readonly TTicketUpdate[] = ticket.updates
-  const supersededUpdateIds = new Set(
-    updates.flatMap((update) => (update.supersedesId ? [update.supersedesId] : [])),
-  )
-  const correctionTarget = updates.find((update) => update.id === correctionTargetId)
+  const { updatesById, supersededUpdateIds } = useMemo(() => {
+    const updatesById = new Map<string, TTicketUpdate>()
+    const supersededUpdateIds = new Set<string>()
+
+    for (const update of updates) {
+      if (!updatesById.has(update.id)) updatesById.set(update.id, update)
+      if (update.supersedesId) supersededUpdateIds.add(update.supersedesId)
+    }
+
+    return { updatesById, supersededUpdateIds }
+  }, [updates])
+  const correctionTarget =
+    correctionTargetId === null ? undefined : updatesById.get(correctionTargetId)
 
   return (
     <main className='mx-auto w-full max-w-5xl space-y-8 px-5 py-8'>
@@ -1005,9 +1014,7 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
               {update.supersedesId && (
                 <p className='text-digest mt-1 text-xs'>
                   {t('ticket.workbench.correction_for', {
-                    date:
-                      updates.find((original) => original.id === update.supersedesId)
-                        ?.publishedAt || '',
+                    date: updatesById.get(update.supersedesId)?.publishedAt || '',
                   })}
                 </p>
               )}

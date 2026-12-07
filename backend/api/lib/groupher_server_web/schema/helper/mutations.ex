@@ -16,8 +16,11 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         -> resolver or domain context
         -> GraphQL response
   """
+
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   @doc "Expands the selected mutation pairs for one article thread."
   defmacro article_react_mutations(thread, reactions) do
@@ -104,6 +107,15 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
 
   @doc "Declares mutations to pin or unpin an article in its community."
   defmacro article_pin_mutation(thread) do
+    actions = %{
+      post: {Action.post_pin(), Action.post_undo_pin()},
+      blog: {Action.blog_pin(), Action.blog_undo_pin()},
+      changelog: {Action.changelog_pin(), Action.changelog_undo_pin()},
+      doc: {Action.doc_pin(), Action.doc_undo_pin()}
+    }
+
+    {grant, undo_grant} = Map.fetch!(actions, thread)
+
     quote do
       @desc unquote("Pin this #{thread} in its community.")
       field unquote(:"pin_#{thread}"), unquote(thread) do
@@ -115,7 +127,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.pin"),
+          action: unquote(grant),
           thread: unquote(thread)
         )
 
@@ -134,7 +146,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.undo_pin"),
+          action: unquote(undo_grant),
           thread: unquote(thread)
         )
 
@@ -182,6 +194,15 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
 
   @doc "Declares mutations to apply or clear the article's sunk state."
   defmacro article_sink_mutation(thread) do
+    actions = %{
+      post: {Action.post_sink(), Action.post_undo_sink()},
+      blog: {Action.blog_sink(), Action.blog_undo_sink()},
+      changelog: {Action.changelog_sink(), Action.changelog_undo_sink()},
+      doc: {Action.doc_sink(), Action.doc_undo_sink()}
+    }
+
+    {grant, undo_grant} = Map.fetch!(actions, thread)
+
     quote do
       @desc unquote("Mark this #{thread} as sunk.")
       field unquote(:"sink_#{thread}"), :article do
@@ -193,7 +214,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.sink"),
+          action: unquote(grant),
           thread: unquote(thread)
         )
 
@@ -212,7 +233,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.undo_sink"),
+          action: unquote(undo_grant),
           thread: unquote(thread)
         )
 
@@ -225,6 +246,15 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
 
   @doc "Declares mutations to lock or reopen an article's comments."
   defmacro article_lock_comment_mutation(thread) do
+    actions = %{
+      post: {Action.post_lock_comment(), Action.post_undo_lock_comment()},
+      blog: {Action.blog_lock_comment(), Action.blog_undo_lock_comment()},
+      changelog: {Action.changelog_lock_comment(), Action.changelog_undo_lock_comment()},
+      doc: {Action.doc_lock_comment(), Action.doc_undo_lock_comment()}
+    }
+
+    {grant, undo_grant} = Map.fetch!(actions, thread)
+
     quote do
       @desc unquote("Lock comments on this #{thread}.")
       field unquote(:"lock_#{thread}_comment"), :article do
@@ -236,7 +266,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.lock_comment"),
+          action: unquote(grant),
           thread: unquote(thread)
         )
 
@@ -255,7 +285,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         middleware(M.Authorize, :login)
 
         middleware(M.Passport,
-          action: unquote("#{to_string(thread)}.undo_lock_comment"),
+          action: unquote(undo_grant),
           thread: unquote(thread)
         )
 

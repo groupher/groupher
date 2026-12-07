@@ -87,6 +87,8 @@ export const buildProxyHeaders = (request: Request, target: TGatewayTarget): Hea
     }
   }
 
+  if (target.requestHeaderPolicy === 'graphql-token') headers.delete('cookie')
+
   if (target.requestHeaderPolicy === 'public-output') {
     headers.delete('authorization')
     headers.delete('cookie')

@@ -1,59 +1,16 @@
-import { DSB_ROUTE } from '~/const/route'
 import useTheme from '~/hooks/useTheme'
 import useTwBelt from '~/hooks/useTwBelt'
 
-import type { TIntroTab } from '../../DashboardIntros/spec'
-
-type TProps = {
-  tab: TIntroTab
-}
-
-export default function useSalon({ tab }: TProps) {
+export default function useSalon() {
   const { isDarkTheme } = useTheme()
   const { cn, fg, landingTitle } = useTwBelt()
-
-  const bgGradient = 'absolute top-0 left-0 s-full opacity-0 transition-opacity duration-500 -z-10'
-
   return {
-    wrapper: 'column-align-both w-full mt-20 mb-16',
-    slogan: 'column align-both mb-8',
+    wrapper: 'w-full my-20',
+    slogan: 'text-center px-6 mb-12',
     title: landingTitle(),
-    desc: cn('text-lg mt-3', fg('digest'), isDarkTheme && 'opacity-65'),
-    //
-    content: 'column items-center relative isolate w-full px-30 h-[720px] overflow-hidden',
-    inner: 'row-between w-10/12 h-full pl-16 -mt-8',
-    graphDemo: 'align-both w-1/2 h-full mr-2',
-
-    bgGradientPurple: cn(
-      bgGradient,
-      'landing-gradient-purple',
-      tab === DSB_ROUTE.APPEARANCE && 'opacity-100',
-    ),
-    bgGradientBlue: cn(
-      bgGradient,
-      'landing-gradient-blue',
-      tab === DSB_ROUTE.POST && 'opacity-100',
-    ),
-    bgGradientGreen: cn(
-      bgGradient,
-      'landing-gradient-green',
-      tab === DSB_ROUTE.TAGS && 'opacity-100',
-    ),
-    bgGradientBrown: cn(
-      bgGradient,
-      'landing-gradient-brown',
-      tab === DSB_ROUTE.CLASSIC && 'opacity-100',
-    ),
-    bgGradientRed: cn(
-      bgGradient,
-      'landing-gradient-red',
-      tab === DSB_ROUTE.ADMINS && 'opacity-100',
-    ),
-    bgGradientCyan: cn(bgGradient, 'landing-gradient-cyan', tab === DSB_ROUTE.SEO && 'opacity-100'),
-    bgGradientYellow: cn(
-      bgGradient,
-      'landing-gradient-yellow',
-      tab === DSB_ROUTE.INOUT && 'opacity-100',
-    ),
+    desc: cn('text-lg mt-3 text-balance', fg('digest'), isDarkTheme && 'opacity-65'),
+    body: 'relative isolate',
+    columns: 'dashboard-intro-columns mx-auto max-w-5xl',
+    chapters: 'min-w-0',
   }
 }

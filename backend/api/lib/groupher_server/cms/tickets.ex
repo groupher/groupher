@@ -48,7 +48,7 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Pages internal User Tickets after Community and Ticket Gate admission."
-  def page_internal(%Community{} = community, %User{} = actor, filter \\ %{}, pagi \\ nil) do
+  def page_internal(%Community{} = community, actor, filter \\ %{}, pagi \\ nil) do
     Query.page_internal(community, actor, filter, pagi)
   end
 
@@ -61,7 +61,7 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Pages internal Activity for one Ticket after Ticket Gate admission."
-  def activity_internal(%Community{} = community, ticket_id, %User{} = actor, pagi \\ nil) do
+  def activity_internal(%Community{} = community, ticket_id, actor, pagi \\ nil) do
     Query.activity_internal(community, ticket_id, actor, pagi)
   end
 

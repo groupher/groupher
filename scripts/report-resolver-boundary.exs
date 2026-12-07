@@ -1,6 +1,13 @@
 defmodule ResolverBoundaryReport do
   @moduledoc false
 
+  @grant_constants "../packages/contracts/gate.contract.json"
+                   |> Path.expand(__DIR__)
+                   |> File.read!()
+                   |> JSON.decode!()
+                   |> Map.fetch!("permissions")
+                   |> Enum.map(fn %{"action" => action} -> action |> String.replace(".", "_") |> String.to_atom() end)
+
   @persistence ["GroupherServer.Repo", "Helper.ORM", "Ecto.Query"]
   @query_imports ~w(from where or_where join select select_merge order_by group_by having limit offset distinct preload lock union union_all subquery dynamic exclude windows)a
   @types [:spec, :type, :typep, :opaque, :callback, :macrocallback]
@@ -184,6 +191,9 @@ defmodule ResolverBoundaryReport do
 
   defp record(acc, _, meta, "Helper.OgInfo", :get, arity, form),
     do: manual(acc, meta, "link_metadata_owner", "Helper.OgInfo", :get, arity, form)
+
+  defp record(acc, _, _, "GroupherServer.CMS.GateAction", name, 0, "call")
+       when name in @grant_constants, do: acc
 
   defp record(acc, contexts, meta, target, name, arity, form) do
     rules =

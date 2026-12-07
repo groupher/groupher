@@ -8,6 +8,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
   """
 
   use Helper.GqlSchemaSuite
+  alias GroupherServer.CMS
+  alias CMS.GateAction, as: Action
 
   object :cms_ticket_mutations do
     @desc "Create a User Ticket Draft from a public Post"
@@ -19,7 +21,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:digest, :string)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.create")
+      middleware(M.Passport, action: Action.ticket_create())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.create_from_post/3)
     end
@@ -34,7 +36,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:digest, :string)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.create")
+      middleware(M.Passport, action: Action.ticket_create())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.create_worker/3)
     end
@@ -49,7 +51,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:member_ticket_id, :id)
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_case")
+      middleware(M.Passport, action: Action.ticket_manage_case())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.create_case/3)
     end
@@ -63,7 +65,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.transition")
+      middleware(M.Passport, action: Action.ticket_transition())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.transition/3)
     end
@@ -78,7 +80,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.transition")
+      middleware(M.Passport, action: Action.ticket_transition())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.move/3)
     end
@@ -110,7 +112,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.update/3)
     end
@@ -123,7 +125,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_lifecycle_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.ensure_draft/3)
     end
@@ -138,7 +140,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_lifecycle_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.save_draft/3)
     end
@@ -155,7 +157,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_visibility")
+      middleware(M.Passport, action: Action.ticket_manage_visibility())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.publish/3)
     end
@@ -169,7 +171,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_lifecycle_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_visibility")
+      middleware(M.Passport, action: Action.ticket_manage_visibility())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.move_to_draft/3)
     end
@@ -186,7 +188,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.add_update/3)
     end
@@ -202,7 +204,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.link_source")
+      middleware(M.Passport, action: Action.ticket_link_source())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.link_source/3)
     end
@@ -216,7 +218,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.link_source")
+      middleware(M.Passport, action: Action.ticket_link_source())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.unlink_source/3)
     end
@@ -230,7 +232,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_case")
+      middleware(M.Passport, action: Action.ticket_manage_case())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.add_case_member/3)
     end
@@ -244,7 +246,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_case")
+      middleware(M.Passport, action: Action.ticket_manage_case())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.remove_case_member/3)
     end
@@ -258,7 +260,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.manage_case")
+      middleware(M.Passport, action: Action.ticket_manage_case())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.add_case_worker/3)
     end
@@ -272,7 +274,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.assign")
+      middleware(M.Passport, action: Action.ticket_assign())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.set_assignees/3)
     end
@@ -286,7 +288,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.set_tags/3)
     end
@@ -300,7 +302,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.set_facets/3)
     end
