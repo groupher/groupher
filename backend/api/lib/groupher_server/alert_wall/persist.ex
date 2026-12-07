@@ -118,11 +118,11 @@ defmodule GroupherServer.AlertWall.Persist do
   def withdraw_report_in_transaction(report_id, reporter_id)
       when is_integer(report_id) and is_integer(reporter_id) do
     with {:ok, :pass} <- require_transaction(),
-         %UserReport{} = report <- lock_report(report_id),
+         %Item{id: item_id} <- lock_report_item(report_id),
+         %UserReport{item_id: ^item_id} = report <- lock_report(report_id),
          true <- report.reporter_id == reporter_id,
-         {:ok, updated} <- withdraw_report(report),
-         item_ids <- report_item_ids(report.id) do
-      {:ok, %{report: updated, item_ids: item_ids}}
+         {:ok, updated} <- withdraw_report(report) do
+      {:ok, %{report: updated, item_ids: [item_id]}}
     else
       nil -> {:error, AlertWall.ErrorCat.report_not_found()}
       false -> {:error, AlertWall.ErrorCat.invalid_report()}
@@ -727,11 +727,15 @@ defmodule GroupherServer.AlertWall.Persist do
     |> Repo.update()
   end
 
-  defp report_item_ids(report_id) do
-    case Repo.get(UserReport, report_id) do
-      %UserReport{item_id: item_id} -> [item_id]
-      nil -> []
-    end
+  defp lock_report_item(report_id) do
+    Repo.one(
+      from(item in Item,
+        join: report in UserReport,
+        on: report.item_id == item.id,
+        where: report.id == ^report_id,
+        lock: fragment("FOR UPDATE OF ?", item)
+      )
+    )
   end
 
   defp supersede_items(items, operation_ref) do

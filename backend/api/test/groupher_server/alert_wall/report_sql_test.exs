@@ -193,7 +193,16 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
     assert {:ok, moved} = submit(mirror_input, actor, id)
     assert moved.errors != []
 
-    assert {:ok, _} = AlertWall.withdraw_report(report_id, actor, Ecto.UUID.generate())
+    {{:ok, _}, %{queries: withdrawal_queries}} =
+      capture("withdraw", fn ->
+        AlertWall.withdraw_report(report_id, actor, Ecto.UUID.generate())
+      end)
+
+    assert [%{source: "items"}, %{source: "user_reports"}] =
+             Enum.filter(withdrawal_queries, fn %{source: source, sql: sql} ->
+               source in ["items", "user_reports"] and String.contains?(sql, "FOR UPDATE")
+             end)
+
     assert {:ok, replay} = submit(input, actor, id)
     refute Map.has_key?(replay, :errors)
     report = Repo.get!(UserReport, report_id)
