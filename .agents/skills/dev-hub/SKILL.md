@@ -27,7 +27,7 @@ pnpm devhub doctor
 
 Dev Hub 会自动准备服务凭证并保存在私有状态中。浏览器用户登录有独立的身份流程，见[本地登录排查](references/local-auth.md)。
 
-- **Hub 不可用。** 任务需要启动环境时，使用目标 checkout 支持的启动命令。已注册的辅助环境使用 `pnpm devhub up`。旧版主环境使用 `make dev` 或打开已安装的 Dev Hub 应用。仅在开发 Hub 自身时使用 `make dev.dev`。
+- **Hub 不可用。** 先用 `pnpm devhub status` 区分进程退出、残留监听、无响应和身份冲突。任务需要启动环境且状态为 `stopped` 时，已注册环境可使用 `pnpm devhub up` 安全回收失效运行登记后启动。出现 `orphaned` 时，按输出的服务和端口核实残留归属，不清空登记或另起一套服务。旧版主环境使用 `make dev` 或打开已安装的 Dev Hub 应用。仅在开发 Hub 自身时使用 `make dev.dev`。
 - **现有 Hub 的 API 返回 HTML。** 需要正常重启 Hub。先检查对托管服务的影响，再通过原终端或应用停止 Hub。不要启动第二个 Hub，也不要直接发送进程控制请求来绕过身份校验。
 - **Hub 属于其他 worktree，或端口、域名已被其他进程占用。** 报告冲突。不要改端口、抢占别名或结束身份未经核实的进程。
 

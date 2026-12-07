@@ -84,6 +84,7 @@ test('primary full-mode identity is retained across up and down', async () => {
       logDirectory: path.join(base, 'logs'),
       ports: [port],
       mode: 'full' as const,
+      serviceIds: ['test-app'],
     }
     const first = await upControlOnly(identity, registry, options)
     started = true
@@ -139,7 +140,6 @@ test('secondary full-mode startup retains independent reserved service ports', a
     ])
     await assert.rejects(
       downControlOnly(identity, registry, async () => {
-        assert.ok(await readRegisteredRun(registry, identity!))
         throw new Error('alias cleanup failed')
       }),
       /alias cleanup failed/,

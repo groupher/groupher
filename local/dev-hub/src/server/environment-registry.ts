@@ -4,6 +4,7 @@ import { createServer } from 'node:net'
 import path from 'node:path'
 
 import { createCheckoutClaim, verifyCheckoutClaim } from './checkout-claim.ts'
+import { processStartTime } from './hub-process.ts'
 import { checkoutSlug, resolveCheckout, type TCheckoutIdentity } from './worktree-identity.ts'
 
 export type TEnvironment = {
@@ -468,19 +469,33 @@ export async function markRunReady(
   })
 }
 
-async function assertRunStopped(run: TRun): Promise<void> {
+async function assertRunStopped(
+  run: TRun,
+  servicePorts: Record<string, number> = {},
+  exiting = false,
+): Promise<void> {
   if (!(await isPortAvailable(run.port)))
     throw new Error('Hub port is still listening; retain the run for diagnosis.')
-  for (const port of Object.values(run.servicePorts || {})) {
+  for (const [service, port] of Object.entries({ ...run.servicePorts, ...servicePorts })) {
     if (!(await isPortAvailable(port)))
-      throw new Error('A product service port is still listening; retain the run for diagnosis.')
+      throw new Error(
+        `A product service port is still listening (${service}:${port}); retain the run for diagnosis.`,
+      )
   }
   for (const port of run.retiredPorts || []) {
     if (!(await isPortAvailable(port)))
       throw new Error('A previous Hub port is still listening; retain the run for diagnosis.')
   }
-  if (run.phase === 'running' && run.pid && isProcessAlive(run.pid))
+  if (exiting) {
+    if (
+      run.phase !== 'running' ||
+      run.pid !== process.pid ||
+      (await processStartTime(process.pid)) !== run.processStartedAt
+    )
+      throw new Error('Only the verified exiting Hub may release its own run.')
+  } else if (run.phase === 'running' && run.pid && isProcessAlive(run.pid)) {
     throw new Error('Recorded Hub process may still be alive; retain the run for diagnosis.')
+  }
 }
 
 /** Check that a reservation is stopped while continuing to reserve all of its ports. */
@@ -488,13 +503,14 @@ export async function verifyStoppedRun(
   directory: string,
   identity: TCheckoutIdentity,
   instanceId: string,
+  servicePorts: Record<string, number> = {},
 ): Promise<void> {
   await locked(directory, async () => {
     const registry = await registeredRegistry(directory, identity)
     const run = registry.runs[identity.worktreeId]
     if (!run || run.instanceId !== instanceId)
       throw new Error('Run reservation no longer belongs to this instance.')
-    await assertRunStopped(run)
+    await assertRunStopped(run, servicePorts)
   })
 }
 
@@ -503,13 +519,20 @@ export async function releaseRun(
   directory: string,
   identity: TCheckoutIdentity,
   instanceId: string,
+  options: {
+    servicePorts?: Record<string, number>
+    exiting?: boolean
+    /** 在登记锁内执行；不得重入登记 API。失败时保留原运行记录。 */
+    beforeRelease?: () => Promise<void>
+  } = {},
 ): Promise<void> {
   await locked(directory, async () => {
     const registry = await registeredRegistry(directory, identity)
     const run = registry.runs[identity.worktreeId]
     if (!run || run.instanceId !== instanceId)
       throw new Error('Run reservation no longer belongs to this instance.')
-    await assertRunStopped(run)
+    await assertRunStopped(run, options.servicePorts, options.exiting)
+    await options.beforeRelease?.()
     delete registry.runs[identity.worktreeId]
     await writeJson(path.join(directory, 'registry.json'), registry)
   })

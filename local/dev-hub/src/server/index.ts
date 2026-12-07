@@ -23,6 +23,7 @@ import {
   isBrowserMetricOriginAllowed,
 } from './browser-origins.ts'
 import { ServiceConfigError, ServiceConfigReader } from './config-reader.ts'
+import { releaseExitingHub } from './control-lifecycle.ts'
 import { verifyManagedDatabase } from './database-ready.ts'
 import { verifyStartingRun, readRegisteredRun } from './environment-registry.ts'
 import { GitMonitor, GitMonitorError } from './git-monitor.ts'
@@ -428,8 +429,23 @@ const prepareShutdown = (): Promise<void> => {
 const finishShutdown = () => {
   if (exitScheduled) return
   exitScheduled = true
-  server.close(() => process.exit(0))
-  setTimeout(() => process.exit(0), 1_500).unref()
+  server.close(() => {
+    void (async () => {
+      try {
+        if (managedIdentity)
+          await releaseExitingHub(
+            await resolveCheckout(REPO_ROOT),
+            registryRoot(),
+            managedIdentity.instanceId,
+          )
+        process.exit(0)
+      } catch (error) {
+        console.error('Hub 已关闭，但运行登记清理失败；保留登记供下一次恢复。', error)
+        process.exit(1)
+      }
+    })()
+  })
+  setTimeout(() => process.exit(1), 5_000).unref()
 }
 
 const shutdown = async (signal: NodeJS.Signals) => {
