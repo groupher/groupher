@@ -18,6 +18,11 @@ defmodule GroupherServer.Test.Analysis.Contribution do
   end
 
   describe "[analysis contribution user] " do
+    test "recording a missing user contribution returns the standard lookup error" do
+      assert {:error, reason} = Helper.ORM.find(User, -1)
+      assert {:error, ^reason} = Analysis.make_contribution(%User{id: -1})
+    end
+
     test "list_contributes return empty list when theres no records", ~m(user)a do
       {:ok, contributes} = Analysis.list_contributions_digest(%User{id: user.id})
 

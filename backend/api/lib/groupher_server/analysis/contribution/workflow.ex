@@ -15,7 +15,7 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
   alias Accounts.Model.User
   alias CMS.Model.Community
   alias Analysis.Contribution.{Effects, Persist, Query}
-  alias Helper.ORM
+  import Helper.Utils, only: [done: 3]
 
   @doc """
   Records today's user contribution and refreshes the embedded digest.
@@ -105,7 +105,7 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
 
   defp transact_user(user_id) do
     Repo.transact(fn ->
-      with {:ok, user} <- ORM.find(contribution_owner(), user_id) do
+      with {:ok, user} <- done(Repo.get(contribution_owner(), user_id), User, user_id) do
         persist_user(user, Helper.Datetime.today())
       end
     end)
