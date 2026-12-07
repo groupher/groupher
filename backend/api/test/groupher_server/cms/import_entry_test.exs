@@ -114,14 +114,14 @@ defmodule GroupherServer.CMS.ImportEntryTest do
     assert {:ok, job} = CMS.start_doc_import(community, actor, input)
 
     assert {:ok, %{job_ref: same_ref}} =
-             CMS.get_doc_import_job(community, String.upcase(job.job_ref), actor)
+             CMS.doc_import_job(community, String.upcase(job.job_ref), actor)
 
     assert same_ref == job.job_ref
 
     item = body_item("docs/entry.md")
 
     for operation <- [
-          &CMS.get_doc_import_job(&1, &2, actor),
+          &CMS.doc_import_job(&1, &2, actor),
           &CMS.stage_doc_import_bodies(&1, &2, principal, [item]),
           &CMS.apply_doc_import(&1, &2, principal),
           &CMS.fail_doc_import(&1, &2, principal, "", ""),
@@ -220,17 +220,17 @@ defmodule GroupherServer.CMS.ImportEntryTest do
     }
 
     assert {:ok, job} = CMS.start_doc_import(community, actor, input)
-    assert {:ok, %{job_ref: job_ref}} = CMS.get_doc_import_job(community, job.job_ref, actor)
+    assert {:ok, %{job_ref: job_ref}} = CMS.doc_import_job(community, job.job_ref, actor)
     assert job_ref == job.job_ref
 
     assert {:error, %{reason: :import_job_not_found}} =
-             CMS.get_doc_import_job(community, Ecto.UUID.generate(), actor)
+             CMS.doc_import_job(community, Ecto.UUID.generate(), actor)
 
     assert {:error, %{reason: :import_actor_not_found}} =
              CMS.start_doc_import(community, nil, input)
 
     assert {:error, %{reason: :import_actor_not_found}} =
-             CMS.get_doc_import_job(community, job.job_ref, nil)
+             CMS.doc_import_job(community, job.job_ref, nil)
 
     assert {:error, %{reason: :import_service_principal_invalid}} =
              CMS.build_import_service_principal(%{})

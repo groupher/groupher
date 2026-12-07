@@ -405,6 +405,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
           user_id: editor.id,
           community_id: community.id,
           permissions: %{
+            "doc.restore" => true,
             "doc.queue.write" => true,
             "doc.queue.preview" => true,
             "community.article.trash.read" => true

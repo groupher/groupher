@@ -97,7 +97,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Store do
         compact_ids =
           from(receipt in CommandReceipt,
             where:
-              receipt.expires_at <= ^now and
+              receipt.expires_at <= ^now and not is_nil(receipt.confirmation) and
                 not is_nil(receipt.identity_expires_at) and
                 receipt.identity_expires_at > ^now,
             order_by: [asc: receipt.expires_at, asc: receipt.id],
@@ -108,7 +108,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Store do
         {updated, _} =
           Repo.update_all(
             from(receipt in CommandReceipt,
-              where: receipt.id in subquery(compact_ids)
+              where: receipt.id in subquery(compact_ids) and not is_nil(receipt.confirmation)
             ),
             set: [confirmation: nil]
           )

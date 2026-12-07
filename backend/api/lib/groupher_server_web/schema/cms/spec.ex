@@ -326,6 +326,11 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :article_stats do
+    @desc "Article-wide cumulative participation and its historical coverage."
+    field(:participation, :article_participation_summary,
+      resolve: &GroupherServerWeb.Resolvers.CMS.Analysis.public_participation/3
+    )
+
     @desc "Community slug in the article path."
     field(:community, non_null(:string))
     @desc "Thread in the article path."
@@ -386,8 +391,26 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   enum :ticket_source_type_enum do
-    @desc "A post linked as a ticket source."
     value(:post)
+    value(:blog)
+    value(:changelog)
+    value(:doc)
+    value(:ticket)
+    value(:comment)
+  end
+
+  enum :ticket_source_article_thread do
+    value(:post)
+    value(:blog)
+    value(:changelog)
+    value(:doc)
+    value(:ticket)
+  end
+
+  input_object :ticket_source_path_input do
+    field(:parent_thread, non_null(:ticket_source_article_thread))
+    field(:parent_number, non_null(:integer))
+    field(:comment_number, :integer)
   end
 
   enum :ticket_update_visibility_enum do
@@ -395,6 +418,128 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     value(:public)
     @desc "Update restricted to internal readers."
     value(:internal)
+  end
+
+  enum :ticket_endpoint do
+    value(:start)
+    value(:finish)
+  end
+
+  enum :feedback_state do
+    value(:ready)
+    value(:pending)
+    value(:unavailable)
+  end
+
+  enum :feedback_reason do
+    value(:author)
+    value(:comment)
+    value(:upvote)
+    value(:emotion)
+  end
+
+  input_object :feedback_source_input do
+    field(:source_type, non_null(:ticket_source_type_enum))
+    field(:source_ref, non_null(:id))
+  end
+
+  object :feedback_participation do
+    field(:state, non_null(:feedback_state))
+    field(:participants_count, :integer)
+    field(:preview_users, list_of(non_null(:participant_snapshot_user)))
+    field(:membership_revision, :id)
+  end
+
+  object :ticket_feedback_summary do
+    field(:source_count, non_null(:integer))
+    field(:upvotes_count, non_null(:integer))
+    field(:comments_count, non_null(:integer))
+    field(:views, non_null(:integer))
+    field(:participation, non_null(:feedback_participation))
+  end
+
+  object :ticket_board_feedback do
+    field(:tickets_count, non_null(:integer))
+    field(:source_count, non_null(:integer))
+    field(:participation, non_null(:feedback_participation))
+  end
+
+  object :feedback_source do
+    field(:parent_thread, non_null(:ticket_source_article_thread))
+    field(:parent_number, non_null(:integer))
+    field(:parent_slug, :string)
+    field(:comment_number, :integer)
+    field(:can_read_participants, non_null(:boolean))
+    field(:source_type, non_null(:ticket_source_type_enum))
+    field(:source_ref, non_null(:id))
+    field(:title, non_null(:string))
+    field(:upvotes_count, :integer)
+    field(:comments_count, :integer)
+    field(:views, :integer)
+    field(:participation, non_null(:feedback_participation))
+    field(:reasons, list_of(non_null(:feedback_reason)))
+  end
+
+  object :feedback_participant do
+    field(:user_ref, non_null(:id))
+    field(:login, non_null(:string))
+    field(:nickname, :string)
+    field(:avatar, :string)
+    field(:reasons, non_null(list_of(non_null(:feedback_reason))))
+  end
+
+  object :feedback_ticket do
+    field(:inner_id, non_null(:integer))
+    field(:title, non_null(:string))
+  end
+
+  object :feedback_source_page do
+    field(:revision, :id)
+    field(:scope_participation, :feedback_participation)
+    field(:state, non_null(:feedback_state))
+    field(:entries, list_of(non_null(:feedback_source)))
+    field(:page_info, :page_info)
+    field(:total_count, :integer)
+  end
+
+  object :feedback_participant_page do
+    field(:revision, :id)
+    field(:state, non_null(:feedback_state))
+    field(:entries, list_of(non_null(:feedback_participant)))
+    field(:page_info, :page_info)
+    field(:total_count, :integer)
+  end
+
+  object :feedback_ticket_page do
+    field(:revision, :id)
+    field(:state, non_null(:feedback_state))
+    field(:entries, list_of(non_null(:feedback_ticket)))
+    field(:page_info, :page_info)
+    field(:total_count, :integer)
+  end
+
+  object :ticket_dependency do
+    field(:predecessor_id, non_null(:id))
+    field(:predecessor_endpoint, non_null(:ticket_endpoint))
+    field(:predecessor_title, non_null(:string))
+    field(:successor_id, non_null(:id))
+    field(:successor_endpoint, non_null(:ticket_endpoint))
+    field(:successor_title, non_null(:string))
+    field(:waiting, non_null(:boolean))
+  end
+
+  object :ticket_timeline_row do
+    field(:id, non_null(:id))
+    field(:title, non_null(:string))
+    field(:status, non_null(:ticket_status_enum))
+    field(:planned_start_at, :datetime)
+    field(:planned_end_at, :datetime)
+  end
+
+  object :ticket_timeline_page do
+    field(:entries, non_null(list_of(non_null(:ticket_timeline_row))))
+    field(:dependencies, non_null(list_of(non_null(:ticket_dependency))))
+    field(:has_next_page, non_null(:boolean))
   end
 
   input_object :ticket_filter do
@@ -460,9 +605,13 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:id, non_null(:id))
     @desc "Kind of content linked as a source."
     field(:type, non_null(:ticket_source_type_enum))
-    @desc "Community-local number of the source post."
+    field(:parent_thread, :ticket_source_article_thread)
+    field(:parent_slug, :string)
+    field(:parent_number, :integer)
+    field(:comment_number, :integer)
+    @desc "来源编号。"
     field(:inner_id, :integer)
-    @desc "Title of the source post."
+    @desc "来源标题。"
     field(:title, :string)
     @desc "Whether the source is public."
     field(:is_public, non_null(:boolean))
@@ -568,6 +717,10 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Normalized classification dimensions and values."
     field(:facets, non_null(list_of(non_null(:ticket_facet))))
     @desc "Source records linked to this ticket."
+    field(:feedback_summary, non_null(:ticket_feedback_summary),
+      resolve: &GroupherServerWeb.Resolvers.CMS.Tickets.feedback_summary/3
+    )
+
     field(:sources, non_null(list_of(non_null(:ticket_source_ref))))
     @desc "Worker tickets belonging to this user ticket."
     field(:workers, non_null(list_of(non_null(:ticket_relation_ref))))
@@ -677,6 +830,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :article_reaction_result do
+    @desc "Whether this command requested a member preview refresh."
+    field(:preview_requested, non_null(:boolean))
     @desc "Identifier of the reaction command."
     field(:command_id, non_null(:id))
     @desc "Whether the command changed the reaction."
@@ -688,6 +843,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :article_collect_result do
+    @desc "Whether this command requested a member preview refresh."
+    field(:preview_requested, non_null(:boolean))
     @desc "Identifier of the collection command."
     field(:command_id, non_null(:id))
     @desc "Collection folder affected by the command."
@@ -2041,42 +2198,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).json}
+        {:ok, CMS.article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown}
+        {:ok, CMS.article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).html}
+        {:ok, CMS.article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown_toc}
+        {:ok, CMS.article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).plain_text}
+        {:ok, CMS.article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).thumbnail}
+        {:ok, CMS.article_body_document(owner).thumbnail}
       end
     )
 
@@ -2092,7 +2249,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:thread_fields, non_null(:json),
       resolve: fn result, _, _ ->
         work = Map.get(result, :working_copy, result)
-        CMS.get_working_copy_thread_fields(work)
+        CMS.working_copy_thread_fields(work)
       end
     )
 
@@ -2125,42 +2282,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).json}
+        {:ok, CMS.article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown}
+        {:ok, CMS.article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).html}
+        {:ok, CMS.article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown_toc}
+        {:ok, CMS.article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).plain_text}
+        {:ok, CMS.article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).thumbnail}
+        {:ok, CMS.article_body_document(owner).thumbnail}
       end
     )
 
@@ -2174,7 +2331,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Additional article fields specific to its thread."
     field(:thread_fields, non_null(:json),
-      resolve: fn snapshot, _, _ -> CMS.get_snapshot_thread_fields(snapshot) end
+      resolve: fn snapshot, _, _ -> CMS.snapshot_thread_fields(snapshot) end
     )
 
     @desc "Account that captured this version."
@@ -2917,7 +3074,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Base preset used by the current custom theme preset."
     field :theme_preset_base, :dsb_theme_preset do
       resolve(fn layout, _, _ ->
-        {:ok, CMS.get_dashboard_custom_theme_base(layout.custom_theme_preset)}
+        {:ok, CMS.dashboard_custom_theme_base(layout.custom_theme_preset)}
       end)
     end
 
@@ -3136,14 +3293,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Published wallpaper renditions for the community."
     field(:wallpaper, non_null(:wallpaper)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.get_wallpaper(dashboard.community_id)}
+        {:ok, CMS.wallpaper(dashboard.community_id)}
       end)
     end
 
     @desc "Editable wallpaper settings by theme."
     field(:wallpaper_settings, non_null(:wallpaper_settings_by_theme)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.get_wallpaper_settings(dashboard.community_id)}
+        {:ok, CMS.wallpaper_settings(dashboard.community_id)}
       end)
     end
 
@@ -3369,6 +3526,21 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:today_contents_count, :integer)
   end
 
+  enum :reaction_member_preview_type do
+    value(:upvote)
+    value(:collect)
+    value(:emotion)
+  end
+
+  object :reaction_member_preview do
+    @desc "Most recent members in fact order."
+    field(:latest_users, non_null(list_of(non_null(:common_user))))
+    @desc "Revision of the persisted list."
+    field(:preview_revision, non_null(:integer))
+    @desc "Whether a refresh has been scheduled for this exact reaction."
+    field(:preview_pending, non_null(:boolean))
+  end
+
   object :emotion_stat do
     @desc "Emotion being counted."
     field(:type, :emotion_type)
@@ -3376,6 +3548,10 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:count, :integer)
     @desc "Whether the viewer added this reaction."
     field(:viewer_has_reacted, :boolean)
+    @desc "Revision of the persisted emotion preview."
+    field(:preview_revision, :integer)
+    @desc "Whether this emotion has a scheduled preview refresh."
+    field(:preview_pending, :boolean)
     @desc "Recent users who added this reaction."
     field(:latest_users, list_of(:common_user))
   end
@@ -3426,6 +3602,12 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :comment_meta do
+    @desc "Revision of the persisted upvote preview."
+    field(:upvote_preview_revision, :integer)
+    @desc "Whether a refresh of the upvote preview is pending."
+    field(:upvote_preview_pending, :boolean)
+    @desc "Recent users who upvoted the comment."
+    field(:latest_upvoted_users, list_of(:common_user))
     @desc "Whether the article author upvoted the comment."
     field(:is_article_author_upvoted, :boolean)
     @desc "Whether the comment replies to another participant."
@@ -3438,6 +3620,34 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     comment_general_fields()
     @desc "Whether this reply is the accepted solution."
     field(:is_solution, :boolean)
+  end
+
+  object :comment_editor_body do
+    field(:json, non_null(:string))
+  end
+
+  object :mentioned_comment_body do
+    field(:html, non_null(:string))
+  end
+
+  object :comment_editor_content do
+    field(:inner_id, :id)
+
+    field(:body, non_null(:comment_editor_body),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
+    )
+
+    field(:body_version, non_null(:integer),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
+    )
+  end
+
+  object :mentioned_comment_content do
+    field(:inner_id, :id)
+
+    field(:body, non_null(:mentioned_comment_body),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
+    )
   end
 
   object :comment do
@@ -3774,8 +3984,27 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     pagi_fields()
   end
 
+  @desc "Bounded upvote member preview available on public Article list entries."
+  object :article_lite_meta do
+    @desc "Revision of the persisted upvote preview."
+    field(:upvote_preview_revision, non_null(:integer))
+    @desc "Whether a refresh of the upvote preview is pending."
+    field(:upvote_preview_pending, non_null(:boolean))
+    @desc "Recent users who upvoted the article."
+    field(:latest_upvoted_users, non_null(list_of(non_null(:common_user))))
+  end
+
   @desc "article meta info"
   object :article_meta do
+    import_fields(:article_lite_meta)
+    @desc "Persisted previews for article emotions."
+    field(:emotions, non_null(list_of(non_null(:emotion_stat))))
+    @desc "Recent users who collected the article."
+    field(:latest_collected_users, non_null(list_of(non_null(:common_user))))
+    @desc "Revision of the persisted collection preview."
+    field(:collect_preview_revision, non_null(:integer))
+    @desc "Whether the collection preview has a scheduled refresh."
+    field(:collect_preview_pending, non_null(:boolean))
     @desc "Thread to which the article belongs."
     field(:thread, :thread)
     @desc "Whether the article has been edited."
@@ -3784,8 +4013,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:is_comment_locked, :boolean)
     @desc "When activity was last recorded on the article."
     field(:last_active_at, :datetime)
-    @desc "Recent users who upvoted the article."
-    field(:latest_upvoted_users, list_of(:common_user))
   end
 
   object :community_meta do

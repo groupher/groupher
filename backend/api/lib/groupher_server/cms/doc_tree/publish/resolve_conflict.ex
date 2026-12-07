@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.ResolveConflict do
          {:ok, :acquired} <- SiteLock.acquire(community),
          %User{} <- Repo.get(User, actor_id),
          %Article{thread: :doc} <-
-           Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE")),
+           Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR KEY SHARE")),
          %ArticleBinding{thread: :doc} <-
            Repo.one(
              from(b in ArticleBinding,

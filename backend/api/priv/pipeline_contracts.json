@@ -499,7 +499,7 @@
     },
     {
       "access": "user",
-      "arity": 8,
+      "arity": 9,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Create",
       "name": "run_create",
@@ -1667,6 +1667,18 @@
       "module": "GroupherServer.CMS.Tickets.Commands.SetAssignees",
       "name": "run",
       "operation": "ticket_set_assignees",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "community"
+    },
+    {
+      "access": "user",
+      "arity": 7,
+      "confirmation": "GroupherServer.CMS.Tickets.Commands.MutationConfirmation",
+      "module": "GroupherServer.CMS.Tickets.Commands.SetDependency",
+      "name": "run",
+      "operation": "ticket_set_dependency",
       "pipeline": "receipt_pipeline",
       "stages": ["gate", "change", "confirm", "present"],
       "steps": [],

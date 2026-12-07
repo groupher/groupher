@@ -1,0 +1,202 @@
+defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.{CMS, Jobs}
+  alias CMS.Outbox
+  alias Outbox.{DedupeKey, Dispatcher, Event, ScheduleCheck}
+  alias Jobs.{CMSOutboxComment, CMSOutboxInteraction}
+
+  setup do
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    env = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+    on_exit(fn -> Application.put_env(:groupher_server, :env, env) end)
+    :ok
+  end
+
+  test "appending and replaying a Post vote persists one intent without a foreground job" do
+    attrs = attrs()
+
+    assert {:ok, %Event{wakeup_pending: true} = event} =
+             Repo.transact_result(fn -> Outbox.send(attrs) end)
+
+    assert {:ok, %{id: id}} = Repo.transact_result(fn -> Outbox.send(attrs) end)
+    assert id == event.id
+    assert jobs(event) == []
+
+    stale_at = DateTime.add(DateTime.utc_now(:second), -86_401, :second)
+    Repo.update_all(from(row in Event, where: row.id == ^id), set: [available_at: stale_at])
+    assert {:ok, _summary} = ScheduleCheck.reconcile()
+    assert jobs(event) == []
+
+    assert {:error, {:outbox_payload_conflict, ^id}} =
+             Repo.transact_result(fn -> Outbox.send(%{attrs | data: data(101)}) end)
+
+    assert {:ok, _count} = Dispatcher.dispatch()
+    refute Repo.get!(Event, event.id).wakeup_pending
+    assert [%Oban.Job{queue: "cms_outbox", worker: worker}] = jobs(event)
+    assert worker == inspect(CMSOutboxInteraction)
+    assert {:ok, _count} = Dispatcher.dispatch()
+    assert length(jobs(event)) == 1
+  end
+
+  test "rolling back the vote leaves neither an event nor a wakeup" do
+    assert {:error, event} =
+             Repo.transaction(fn ->
+               assert {:ok, event} = Outbox.send(attrs())
+               Repo.rollback(event)
+             end)
+
+    refute Repo.get(Event, event.id)
+    assert jobs(event) == []
+  end
+
+  test "a batch schedules each deferred event with its own registered worker" do
+    article_id = Ecto.UUID.generate()
+
+    comment = %{
+      event: "comment.created",
+      worker: CMSOutboxComment,
+      operation_ref: Ecto.UUID.generate(),
+      dedupe_key: DedupeKey.encode([article_id, 12]),
+      resource_type: "comment",
+      resource_id: 12,
+      data: %{article_id: article_id, community_id: 2, actor_id: 1},
+      defer_wakeup: true
+    }
+
+    assert {:error, :outbox_worker_invalid} =
+             Repo.transact_result(fn ->
+               Outbox.send(%{comment | worker: CMSOutboxInteraction})
+             end)
+
+    assert {:ok,
+            [
+              %Event{wakeup_pending: true} = vote_event,
+              %Event{wakeup_pending: true} = comment_event
+            ]} =
+             Repo.transact_result(fn ->
+               with {:ok, vote} <- Outbox.send(attrs()),
+                    {:ok, comment} <- Outbox.send(comment) do
+                 {:ok, [vote, comment]}
+               end
+             end)
+
+    assert jobs(vote_event) == []
+    assert jobs(comment_event) == []
+    assert {:ok, _count} = Dispatcher.dispatch()
+    assert [%Oban.Job{worker: worker}] = jobs(vote_event)
+    assert worker == inspect(CMSOutboxInteraction)
+    assert [%Oban.Job{worker: worker}] = jobs(comment_event)
+    assert worker == inspect(CMSOutboxComment)
+  end
+
+  test "an unknown worker fails its event and leaves the rest of the batch dispatchable" do
+    assert {:ok, invalid} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+    assert {:ok, valid} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+
+    Repo.update_all(from(event in Event, where: event.id == ^invalid.id),
+      set: [worker: "UnknownOutboxWorker"]
+    )
+
+    assert {:ok, _count} = Dispatcher.dispatch()
+
+    assert %Event{
+             status: :failed,
+             wakeup_pending: false,
+             last_error_code: "outbox_worker_invalid",
+             failure_generation: 1
+           } = Repo.get!(Event, invalid.id)
+
+    assert jobs(invalid) == []
+    refute Repo.get!(Event, valid.id).wakeup_pending
+    assert [%Oban.Job{}] = jobs(valid)
+  end
+
+  test "a rolled-back handoff keeps the intent pending; concurrent dispatchers enqueue it once" do
+    attrs = attrs()
+
+    {:ok, event} =
+      Sandbox.unboxed_run(Repo, fn ->
+        Repo.transact_result(fn -> Outbox.send(attrs) end)
+      end)
+
+    on_exit(fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        Repo.delete_all(jobs_query(event))
+        Repo.delete_all(from(e in Event, where: e.id == ^event.id))
+      end)
+    end)
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:error, :simulated_crash} =
+               Repo.transaction(fn ->
+                 assert {:ok, _count} = Dispatcher.dispatch()
+                 refute Repo.get!(Event, event.id).wakeup_pending
+                 assert length(jobs(event)) == 1
+                 Repo.rollback(:simulated_crash)
+               end)
+
+      assert Repo.get!(Event, event.id).wakeup_pending
+      assert jobs(event) == []
+    end)
+
+    parent = self()
+
+    workers =
+      for _ <- 1..2 do
+        Task.async(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            send(parent, {:ready, self()})
+
+            receive do
+              :dispatch -> Dispatcher.dispatch()
+            end
+          end)
+        end)
+      end
+
+    Enum.each(workers, fn task ->
+      pid = task.pid
+      assert_receive {:ready, ^pid}, 5_000
+    end)
+
+    Enum.each(workers, &send(&1.pid, :dispatch))
+    Enum.each(workers, fn task -> assert {:ok, _count} = Task.await(task, 10_000) end)
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert length(jobs(event)) == 1
+      refute Repo.get!(Event, event.id).wakeup_pending
+    end)
+  end
+
+  defp attrs do
+    operation_ref = Ecto.UUID.generate()
+
+    %{
+      event: "interaction.post_upvote_added",
+      worker: CMSOutboxInteraction,
+      operation_ref: operation_ref,
+      dedupe_key: DedupeKey.encode([operation_ref, "interaction.post_upvote_added"]),
+      resource_type: "article",
+      resource_id: Ecto.UUID.generate(),
+      data: data(1)
+    }
+  end
+
+  defp data(actor_id) do
+    %{
+      actor_id: actor_id,
+      community_id: 2,
+      author_user_id: 3,
+      origin_key: DedupeKey.encode([actor_id, 2, 3]),
+      operation: "add"
+    }
+  end
+
+  defp jobs_query(event), do: from(job in Oban.Job, where: job.args["event_id"] == ^event.id)
+  defp jobs(event), do: Repo.all(jobs_query(event))
+end

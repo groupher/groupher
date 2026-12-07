@@ -64,6 +64,9 @@ defmodule GroupherServer.CMS.Interactions.Projection do
     end
   end
 
+  @doc "Repairs fixed and emotion counters from their owner bitmaps."
+  defdelegate rebuild_counts(article), to: Sync
+
   @doc "Returns public Interaction presentation state for one Artiment."
   defdelegate public_state(artiment, opts \\ []), to: Query
 
@@ -91,6 +94,12 @@ defmodule GroupherServer.CMS.Interactions.Projection do
   """
   @spec add_upvote(struct(), User.t()) :: {:ok, map()} | {:error, term()}
   defdelegate add_upvote(artiment, actor), to: Sync
+
+  @doc "Updates a Post counter and returns its write-time snapshot."
+  defdelegate add_post_upvote(article_id, user_id), to: Sync
+
+  @doc "Updates a Post counter for a committed undo and returns its write-time snapshot."
+  defdelegate remove_post_upvote(article_id, user_id), to: Sync
 
   @doc """
   Removes a changed upvote fact from derived read state.

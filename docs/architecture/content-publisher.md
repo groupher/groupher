@@ -853,3 +853,7 @@ Article 存储在 R2 / R3 改为独占 ArticleBody 和独立 ArticlePublicBody�
 - 旧 Publisher package、`document` 正文字段和旧 Comment body 路径均无兼容层；
 - Node-to-Phoenix operations 在 PR 前完成 codegen 和 freshness validation；
 - 聚焦 unit、contract、Phoenix、type-check 和 E2E 测试通过。
+
+### 顶层 Post 评论
+
+`CreateComment` 通过请求社区、频道开关和公开范围确定 Post 身份。评论事务使用请求绑定检查当前写入准入，并在提交时登记评论创建事件。用户贡献随该事件异步入账，按评论发生的 UTC 日期更新。同一个命令回执重放时返回已创建的评论。首次返回与回执重放都复用结果查询确认的当前社区和文章编号。文章统计读取持久化的评论参与者头像预览，列表查询可以另行刷新显示缓存。

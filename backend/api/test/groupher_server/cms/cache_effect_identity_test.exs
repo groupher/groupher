@@ -12,6 +12,7 @@ defmodule GroupherServer.Test.CMS.CacheEffectIdentityTest do
 
   test "independent config and reaction operations survive a return to earlier state" do
     {:ok, community} = db_insert(:community)
+    article_id = Ecto.UUID.generate()
     first = Ecto.UUID.generate()
     second = Ecto.UUID.generate()
 
@@ -25,7 +26,7 @@ defmodule GroupherServer.Test.CMS.CacheEffectIdentityTest do
       end,
       fn ref ->
         CMS.Interactions.Effects.upvote_changed(
-          %CMS.Model.Article{id: "same-article"},
+          %CMS.Model.Article{id: article_id},
           %GroupherServer.Accounts.Model.User{id: 1},
           :add,
           ref

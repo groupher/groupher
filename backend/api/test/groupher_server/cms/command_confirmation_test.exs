@@ -27,6 +27,24 @@ defmodule GroupherServer.Test.CMS.CommandConfirmationTest do
       field_types: %{"value" => :string}
   end
 
+  test "report confirmation persists only identity and discards execution-only report state on decode" do
+    alias GroupherServer.AlertWall
+    alias AlertWall.Commands.SubmitReport.Confirmation
+    alias AlertWall.Model.UserReport
+    report = %UserReport{id: 42, details: "Private report details"}
+    value = %Confirmation{data: %{"report_id" => 42}, report: report}
+    assert {:ok, payload} = Confirmation.encode(value, :alert_wall_submit_report)
+    assert payload["data"] == %{"report_id" => 42}
+    refute Jason.encode!(payload) =~ "Private report details"
+    assert {:ok, decoded} = Confirmation.decode(payload, :alert_wall_submit_report)
+    assert decoded.report == nil
+    assert decoded.data == value.data
+    assert {:ok, hydrated} = Confirmation.execution_result(decoded, value)
+    assert hydrated.report == report
+    assert hydrated.data == decoded.data
+    refute function_exported?(PublishArticleConfirmation, :execution_result, 2)
+  end
+
   test "Article publishArticle confirmation round-trips strict Snapshot JSON" do
     value = %PublishArticleConfirmation{
       data: %{

@@ -153,13 +153,52 @@ defmodule GroupherServer.CMS.Articles.Pagination do
     {:error, ErrorCat.invalid_body("Too many ArticleLite paths")}
   end
 
+  @doc "读取一个绑定的列表摘要，复用 ArticleLite 的查询和字段投影。"
+  def lite_article(article, actor, mode) do
+    with {:ok, order} <- order_for(article.thread, %{}) do
+      rows =
+        article.thread
+        |> public_query(
+          %{community: article.community.slug},
+          order,
+          [include_pinned: true, read_mode: mode],
+          actor
+        )
+        |> where(
+          [article: row, article_binding: binding],
+          row.id == ^article.id and binding.inner_id == ^article.inner_id
+        )
+        |> select_merge(%{
+          is_pinned:
+            exists(
+              from(pin in PinnedArticle,
+                where: pin.article_binding_id == parent_as(:article_binding).id
+              )
+            )
+        })
+        |> Repo.all()
+        |> present_lite_entries()
+
+      case rows do
+        [entry] -> {:ok, entry}
+        [] -> {:error, CMS.Articles.ErrorCat.article_not_found("article not found")}
+      end
+    end
+  end
+
   @doc "Returns the binding identities admitted by the canonical public Lite scope."
   def public_binding_ids(thread, actor \\ nil) do
+    binding_ids(thread, actor, :public)
+  end
+
+  defp binding_ids(thread, actor, mode) do
+    policy_mode = if mode == :admin, do: :owner, else: :public
+
     context =
       if thread == :doc do
-        CMS.Gate.Context.Scope.Doc.public()
+        CMS.Gate.Context.Scope.Doc.public(policy_mode: policy_mode)
       else
-        CMS.Gate.Context.Scope.Article.public(thread)
+        CMS.Gate.Context.Scope.Article.public(thread, policy_mode: policy_mode)
       end
 
     Article
@@ -214,7 +253,7 @@ defmodule GroupherServer.CMS.Articles.Pagination do
           {[:published_at, :binding_id], [:desc_nulls_last, :desc], []}
 
         :upvotes ->
-          stats_order(:upvotes_count, :desc_nulls_last)
+          {[:upvotes_count, :binding_id], [:desc_nulls_last, :desc], [:article_reaction]}
 
         :comments ->
           stats_order(:comments_count, :desc_nulls_last)
@@ -271,7 +310,7 @@ defmodule GroupherServer.CMS.Articles.Pagination do
   end
 
   defp public_scope(thread, filter, opts, viewer) do
-    visible = public_binding_ids(thread, viewer)
+    visible = binding_ids(thread, viewer, Keyword.get(opts, :read_mode, :public))
     include_pinned = Keyword.get(opts, :include_pinned, false)
 
     from(article in Article,

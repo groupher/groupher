@@ -14,8 +14,8 @@ defmodule GroupherServer.AlertWall do
   @doc "Returns the invalid AlertWall report error."
   defdelegate invalid_report_error(), to: GroupherServer.AlertWall.ErrorCat, as: :invalid_report
 
-  @doc "Lists open items visible to a scoped reviewer."
-  defdelegate list_items(scope, filter, actor, pagi \\ nil), to: Query
+  @doc "Pages items visible to a scoped reviewer."
+  defdelegate page_items(scope, filter, actor, pagi \\ nil), to: Query, as: :list_items
 
   @doc "Loads one reviewer-visible item."
   defdelegate get_item(item_id, actor), to: Query, as: :item
@@ -38,6 +38,9 @@ defmodule GroupherServer.AlertWall do
   defdelegate submit_report(target, report_type, details, actor, command_id),
     to: GroupherServer.AlertWall.Commands.SubmitReport,
     as: :execute
+
+  @doc "Evaluates the review threshold for a committed report."
+  defdelegate evaluate_report_threshold(report_id), to: AlertWall.ReportReview, as: :evaluate
 
   @doc "Withdraws one report owned by the current account through a Receipt-backed command."
   defdelegate withdraw_report(report_id, actor, command_id),

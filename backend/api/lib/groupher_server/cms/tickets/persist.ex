@@ -41,140 +41,98 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     TicketWorker
   }
 
-  alias CMS.Tickets.{ErrorCat, PublicPosts, Lifecycle, Model.Source, Notifications}
+  alias CMS.Tickets.{ErrorCat, Lifecycle, Model.Source, Notifications, VisibleSources}
   alias Activity.Model.TicketLog
 
-  @doc "Reconciles every Ticket linked to a Post that became hidden."
-  def hold_linked_to_post(community, post_id, actor, command_id, visibility_cause)
-      when is_binary(post_id) and is_binary(command_id) and is_binary(visibility_cause) do
-    states =
-      from(state in TicketState,
-        as: :ticket_state,
-        join: link in Source,
-        on: link.ticket_id == state.article_id,
-        join: binding in ArticleBinding,
-        on: binding.id == state.article_binding_id and binding.community_id == ^community.id,
-        join: article in Article,
-        on: article.id == state.article_id and article.thread == :ticket,
-        join: lifecycle in ArticleLifecycle,
-        on: lifecycle.article_id == article.id and lifecycle.thread == :ticket,
-        where: link.post_id == ^post_id and state.type == :user,
-        order_by: [asc: state.article_id],
-        lock: "FOR UPDATE",
-        select: {state, binding, article, lifecycle}
+  @doc "按当前来源可见性更新该卡的发布资格与缓存。"
+  def refresh_source_visibility(community, link, _actor, :source_publication, operation_ref) do
+    with {:ok, state, _article, binding} <- lock_state(community, link.ticket_id),
+         {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
+      {:ok, :pass}
+    end
+  end
+
+  def refresh_source_visibility(community, link, actor, cause, operation_ref) do
+    with {:ok, state, article, binding} <- lock_state(community, link.ticket_id),
+         {:ok, lifecycle} <- lock_ticket_lifecycle(article),
+         {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <-
+           withdraw_if_sole_source_hidden(
+             community,
+             article,
+             lifecycle,
+             link,
+             actor,
+             CMS.Tickets.Const.cause_value(cause),
+             operation_ref
+           ),
+         {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
+      {:ok, :pass}
+    end
+  end
+
+  @doc "文章永久删除前，解除它和其下评论在所有社区的 Ticket 关联。"
+  def unlink_sources_for_article_in_transaction(%Community{} = community, article_id, actor, ref) do
+    with {:ok, _parent, _binding} <- lock_article_source(community, article_id) do
+      unlink_article_sources(Repo.all(linked_sources(article_id)), article_id, actor, ref)
+    end
+  end
+
+  @doc "永久移除已独占准入的文档绑定时，仅解除同社区的 Ticket 关联。"
+  def unlink_sources_for_binding_in_transaction(%Community{} = community, article_id, actor, ref) do
+    links =
+      from([source_community: owner] in linked_sources(article_id),
+        where: owner.id == ^community.id
       )
-      |> Repo.all()
 
-    Enum.reduce_while(states, {:ok, :pass}, fn {state, binding, article, lifecycle}, {:ok, _} ->
-      link_count =
-        Repo.aggregate(
-          from(link in Source, where: link.ticket_id == ^state.article_id),
-          :count
-        )
+    case Repo.all(links) do
+      [] ->
+        {:ok, :pass}
 
-      with {:ok, state} <- Lifecycle.increment_version(state),
-           {:ok, state, _lifecycle} <-
-             maybe_move_single_source_to_draft(
-               community,
+      links ->
+        with {:ok, _parent, _binding} <- lock_article_source(community, article_id) do
+          unlink_article_sources(links, article_id, actor, ref)
+        end
+    end
+  end
+
+  defp linked_sources(article_id) do
+    from(link in Source.for_parent(article_id),
+      join: state in TicketState,
+      on: state.article_id == link.ticket_id and state.type == :user,
+      join: binding in ArticleBinding,
+      on: binding.id == state.article_binding_id,
+      join: owner in Community,
+      as: :source_community,
+      on: owner.id == binding.community_id,
+      order_by: [asc: link.ticket_id, asc: link.id],
+      select: {link, owner}
+    )
+  end
+
+  defp unlink_article_sources(links, article_id, actor, ref) do
+    Enum.reduce_while(links, {:ok, :pass}, fn {link, owner}, {:ok, :pass} ->
+      source_binding =
+        Repo.get_by!(ArticleBinding, article_id: article_id, community_id: owner.id)
+
+      with {:ok, state, article, binding} <- lock_state(owner, link.ticket_id),
+           {:ok, :pass} <-
+             unlink_source_in_transaction(
+               owner,
                state,
                article,
                binding,
-               lifecycle,
-               link_count,
+               link,
+               source_binding.inner_id,
                actor,
-               command_id,
-               visibility_cause,
-               post_id
-             ),
-           {:ok, _cache} <-
-             invalidate_user_ticket_cache(
-               community,
-               state,
-               binding,
-               command_id
+               ref
              ) do
         {:cont, {:ok, :pass}}
       else
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
-  end
-
-  @doc "Enqueues cache invalidations for every User Ticket linked to a Post."
-  def invalidate_cache_linked_to_post(community, post_id, operation_ref)
-      when is_binary(post_id) and is_binary(operation_ref) do
-    states =
-      from(state in TicketState,
-        join: link in Source,
-        on: link.ticket_id == state.article_id,
-        join: binding in ArticleBinding,
-        on: binding.id == state.article_binding_id and binding.community_id == ^community.id,
-        where: link.post_id == ^post_id and state.type == :user,
-        order_by: [asc: state.article_id],
-        lock: "FOR UPDATE OF t0",
-        select: {state, binding}
-      )
-      |> Repo.all()
-
-    Enum.reduce_while(states, {:ok, :pass}, fn {state, binding}, {:ok, _} ->
-      with {:ok, state} <- Lifecycle.increment_version(state),
-           {:ok, _cache} <-
-             invalidate_user_ticket_cache(community, state, binding, operation_ref) do
-        {:cont, {:ok, :pass}}
-      else
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
-    end)
-  end
-
-  @doc "Unlinks all Ticket sources before a Post is permanently deleted, in the caller transaction."
-  def unlink_sources_for_post_in_transaction(
-        %Community{} = community,
-        post_id,
-        actor,
-        command_id
-      )
-      when is_binary(post_id) and is_binary(command_id) do
-    with {:ok, _post, _post_binding} <- lock_post_source(community, post_id) do
-      links =
-        from(link in Source,
-          join: state in TicketState,
-          on: state.article_id == link.ticket_id and state.type == :user,
-          join: binding in ArticleBinding,
-          on: binding.id == state.article_binding_id,
-          join: owner in Community,
-          on: owner.id == binding.community_id,
-          where: link.type == :post and link.post_id == ^post_id,
-          order_by: [asc: link.ticket_id],
-          select: {link, owner}
-        )
-        |> Repo.all()
-
-      Enum.reduce_while(links, {:ok, :pass}, fn {link, owner}, {:ok, :pass} ->
-        post_binding = Repo.get_by!(ArticleBinding, article_id: post_id, community_id: owner.id)
-
-        with {:ok, state, article, ticket_binding} <- lock_state(owner, link.ticket_id),
-             {:ok, :pass} <-
-               unlink_source_in_transaction(
-                 owner,
-                 state,
-                 article,
-                 ticket_binding,
-                 link,
-                 post_binding.inner_id,
-                 actor,
-                 command_id
-               ) do
-          {:cont, {:ok, :pass}}
-        else
-          {:error, reason} -> {:halt, {:error, reason}}
-        end
-      end)
-    end
-  end
-
-  def unlink_sources_for_post_in_transaction(_community, _post_id, _actor, _command_id) do
-    {:error, ErrorCat.invalid_ticket_content()}
   end
 
   @doc "Advances the internal lifecycle version and cache after a Ticket ReviewBlock changes."
@@ -184,6 +142,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          {:ok, lifecycle} <-
            reconcile_ticket_review_lifecycle(state, article, lifecycle, actor, command_id),
+         {:ok, _} <-
+           CMS.Tickets.SourceVisibility.update_all_in_transaction(
+             ticket_id,
+             actor,
+             :ticket_source_visibility,
+             command_id
+           ),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(community, state, binding, command_id) do
       {:ok, lifecycle}
@@ -210,15 +175,16 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              article,
              lifecycle,
              actor,
-             link.post_id,
+             link,
              command_id
            ),
          {:ok, _activity} <-
            log_ticket_activity(article, :source_unlinked, actor, command_id,
+             event_ref: Activity.event_ref_derive({command_id, :ticket_source_unlinked, link.id}),
              metadata: %{
                ticket_source_id: link.id,
-               source_type: "post",
-               source_id: link.post_id
+               source_type: to_string(link.type),
+               source_id: Source.target_id(link)
              }
            ),
          {:ok, _cache} <-
@@ -227,7 +193,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              updated_state,
              binding,
              command_id,
-             [old_post_inner_id]
+             post_numbers(link.type, old_post_inner_id)
            ) do
       {:ok, :pass}
     end
@@ -239,7 +205,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          article,
          %ArticleLifecycle{state: :published} = lifecycle,
          actor,
-         post_id,
+         link,
          command_id
        ) do
     remaining_count =
@@ -250,7 +216,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
 
     should_move_to_draft? =
       remaining_count == 0 or
-        (remaining_count == 1 and not all_linked_posts_public?(community.id, article.id))
+        (remaining_count == 1 and not has_visible_source?(community, article.id))
 
     if should_move_to_draft? do
       with {:ok, author} <- review_author(article, actor),
@@ -264,9 +230,16 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                metadata: %{
                  lifecycle_version: updated_lifecycle.version,
                  reason: "ticket_source_unlinked",
-                 source_type: "post",
-                 source_id: post_id
+                 source_type: to_string(link.type),
+                 source_id: Source.target_id(link)
                }
+             ),
+           {:ok, _} <-
+             CMS.Tickets.SourceVisibility.update_all_in_transaction(
+               article.id,
+               actor,
+               :ticket_source_visibility,
+               command_id
              ) do
         {:ok, updated_lifecycle}
       end
@@ -287,53 +260,51 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:ok, lifecycle}
   end
 
-  defp maybe_move_single_source_to_draft(
-         _community,
-         state,
-         _article,
-         _binding,
-         lifecycle,
-         link_count,
-         _actor,
-         _command_id,
-         _visibility_cause,
-         _post_id
-       )
-       when link_count != 1 or lifecycle.state != :published do
-    {:ok, state, lifecycle}
-  end
-
-  defp maybe_move_single_source_to_draft(
-         _community,
-         state,
+  defp withdraw_if_sole_source_hidden(
+         community,
          article,
-         _binding,
-         lifecycle,
-         1,
+         %ArticleLifecycle{state: :published} = lifecycle,
+         link,
          actor,
-         command_id,
-         visibility_cause,
-         post_id
+         cause,
+         ref
        ) do
-    with {:ok, author} <- review_author(article, actor),
-         {:ok, _draft} <-
-           CMS.Tickets.Content.ensure_workspace(article, author,
-             expected_lifecycle_version: lifecycle.version
-           ),
-         {:ok, updated_lifecycle} <- CMS.Articles.Lifecycle.transition(lifecycle, :draft),
-         {:ok, _activity} <-
-           log_ticket_activity(article, :moved_to_draft, actor, command_id,
-             metadata: %{
-               lifecycle_version: updated_lifecycle.version,
-               reason: "linked_post_hidden",
-               source_type: "post",
-               visibility_cause: visibility_cause,
-               source_id: post_id
-             }
-           ) do
-      {:ok, state, updated_lifecycle}
+    other_links = from(s in Source, where: s.ticket_id == ^article.id and s.id != ^link.id)
+
+    if Repo.exists?(other_links) or has_visible_source?(community, article.id) do
+      {:ok, lifecycle}
+    else
+      with {:ok, author} <- review_author(article, actor),
+           {:ok, _draft} <-
+             CMS.Tickets.Content.ensure_workspace(article, author,
+               expected_lifecycle_version: lifecycle.version
+             ),
+           {:ok, updated} <- CMS.Articles.Lifecycle.transition(lifecycle, :draft),
+           {:ok, _} <-
+             log_ticket_activity(article, :moved_to_draft, actor, ref,
+               metadata: %{
+                 lifecycle_version: updated.version,
+                 reason: hidden_reason(link.type),
+                 source_type: to_string(link.type),
+                 visibility_cause: cause,
+                 source_id: Source.target_id(link)
+               }
+             ),
+           {:ok, _} <-
+             CMS.Tickets.SourceVisibility.update_all_in_transaction(
+               article.id,
+               actor,
+               :ticket_source_visibility,
+               ref
+             ) do
+        {:ok, updated}
+      end
     end
   end
+
+  defp withdraw_if_sole_source_hidden(_, _, lifecycle, _, _, _, _), do: {:ok, lifecycle}
+  defp hidden_reason(:post), do: "linked_post_hidden"
+  defp hidden_reason(_), do: "linked_source_hidden"
 
   defp reconcile_ticket_review_lifecycle(state, article, lifecycle, actor, command_id) do
     active_types =
@@ -671,6 +642,25 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   @doc false
+  def set_dependency(community, ticket_id, attrs, expected_version, context) do
+    # The command Gate already holds FOR UPDATE on this community until receipt commit.
+    with {:ok, _} <- Ecto.UUID.cast(ticket_id),
+         {:ok, _} <- Ecto.UUID.cast(attrs.predecessor_id),
+         {:ok, _pred, _article, _binding} <- lock_state(community, attrs.predecessor_id),
+         {:ok, state, _article, binding} <- lock_state(community, ticket_id),
+         {:ok, :pass} <- Lifecycle.ensure_version(state, expected_version),
+         {:ok, changed?} <- CMS.Tickets.Dependencies.change(community, ticket_id, attrs),
+         {:ok, state} <- maybe_increment_version(state, changed?),
+         {:ok, _} <-
+           invalidate_user_ticket_cache(community, state, binding, context.operation_ref) do
+      {:ok, ticket_id}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, ErrorCat.not_found()}
+    end
+  end
+
+  @doc false
   def update(community, ticket_id, attrs, expected_version, context) do
     with {:ok, state, _article, binding} <- lock_state(community, ticket_id),
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_version),
@@ -744,7 +734,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
         expected_preview,
         context
       ) do
-    with {:ok, :pass} <- lock_ticket_source_posts(ticket_id),
+    with {:ok, :pass} <- lock_ticket_sources(ticket_id),
          {:ok, state, article, binding} <- lock_state(community, ticket_id),
          true <- state.type == :user,
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_workflow_version),
@@ -752,9 +742,9 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          true <- lifecycle.version == expected_lifecycle_version,
          {:ok, draft} <- CMS.Tickets.Content.get_workspace(article),
          true <- draft.revision == expected_revision,
-         true <- public_ticket_publish_allowed?(community.id, ticket_id),
+         true <- public_ticket_publish_allowed?(community, ticket_id),
          true <-
-           expected_preview == CMS.Tickets.Publication.preview_anchor(community.id, ticket_id),
+           expected_preview == CMS.Tickets.Publication.preview_anchor(community, ticket_id),
          {:ok, result} <-
            record_visibility_change(
              community,
@@ -840,63 +830,78 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   @doc false
-  def link_source(community, ticket_id, :post, post_id, expected_version, context) do
-    with {:ok, post, _public, _revision, post_binding} <- lock_public_post(community, post_id),
-         {:ok, state, _article, binding} <- lock_state(community, ticket_id),
+  def link_source(community, ticket_id, type, id, expected_version, context) do
+    target = Source.target_attrs(type, id)
+
+    with {:ok, parent, source_binding} <- lock_target(community, type, id),
+         {:ok, state, ticket, binding} <- lock_state(community, ticket_id),
          {:ok, :pass} <- ensure_linkable(state),
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_version) do
-      case Repo.get_by(Source,
-             ticket_id: ticket_id,
-             type: :post,
-             post_id: post.id
-           ) do
-        %Source{} ->
-          {:ok, ticket_id}
+      attrs = Map.put(target, :ticket_id, ticket_id)
+
+      case Repo.get_by(Source, Map.to_list(attrs)) do
+        %Source{} = link ->
+          with {:ok, :pass} <- ensure_source_visible(community, link.id), do: {:ok, ticket_id}
 
         nil ->
-          with {:ok, link} <- insert_post_link(%Article{id: ticket_id}, post),
+          with {:ok, link} <- insert_link(attrs),
+               {:ok, :pass} <- ensure_source_visible(community, link.id),
                {:ok, state} <- Lifecycle.increment_version(state),
-               {:ok, _post_activity} <-
-                 insert_post_ticket_activity(
-                   post,
-                   post_binding,
-                   :ticket_linked,
-                   Repo.get!(Article, ticket_id),
-                   binding,
-                   context.actor,
-                   context.operation_ref
-                 ),
-               {:ok, _activity} <-
-                 log_ticket_activity(
-                   Repo.get!(Article, ticket_id),
-                   :source_linked,
-                   context.actor,
-                   context.operation_ref,
+               {:ok, _} <- log_source_link(type, parent, source_binding, ticket, binding, context),
+               {:ok, _} <-
+                 log_ticket_activity(ticket, :source_linked, context.actor, context.operation_ref,
                    metadata: %{
                      ticket_source_id: link.id,
-                     source_type: "post",
-                     source_id: post.id
+                     source_type: to_string(type),
+                     source_id: id
                    }
                  ),
-               {:ok, _cache} <-
+               {:ok, _} <-
                  invalidate_user_ticket_cache(
                    community,
                    state,
                    binding,
                    context.operation_ref,
-                   [post_binding.inner_id]
+                   post_numbers(type, source_binding.inner_id)
                  ) do
             {:ok, ticket_id}
           end
       end
-    else
-      error -> error
     end
   end
 
+  defp ensure_source_visible(community, link_id) do
+    if Repo.exists?(
+         from(s in subquery(VisibleSources.links(community)), where: s.source_id == ^link_id)
+       ) do
+      {:ok, :pass}
+    else
+      {:error, ErrorCat.post_not_public()}
+    end
+  end
+
+  defp log_source_link(:post, post, source_binding, ticket, binding, context) do
+    insert_post_ticket_activity(
+      post,
+      source_binding,
+      :ticket_linked,
+      ticket,
+      binding,
+      context.actor,
+      context.operation_ref
+    )
+  end
+
+  defp log_source_link(_type, _parent, _source_binding, _ticket, _binding, _context) do
+    {:ok, :pass}
+  end
+
+  defp post_numbers(:post, number) when is_integer(number), do: [number]
+  defp post_numbers(_, _), do: []
+
   @doc false
   def unlink_source(community, ticket_id, source_id, expected_version, context) do
-    case Repo.get_by(Source, id: source_id, ticket_id: ticket_id, type: :post) do
+    case Repo.get_by(Source, id: source_id, ticket_id: ticket_id) do
       nil ->
         with {:ok, state, _article, _binding} <- lock_state(community, ticket_id),
              true <- state.type == :user,
@@ -907,8 +912,9 @@ defmodule GroupherServer.CMS.Tickets.Persist do
           error -> error
         end
 
-      %Source{post_id: post_id} = source ->
-        with {:ok, _post, post_binding} <- lock_post_source(community, post_id),
+      %Source{} = source ->
+        with {:ok, _parent, post_binding} <-
+               lock_target(community, source.type, Source.target_id(source)),
              {:ok, state, article, binding} <- lock_state(community, ticket_id),
              true <- state.type == :user,
              {:ok, :pass} <- Lifecycle.ensure_version(state, expected_version),
@@ -988,6 +994,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              community,
              updated_state,
              updated_binding,
+             context.operation_ref
+           ),
+         {:ok, _} <-
+           CMS.Tickets.SourceVisibility.update_all_in_transaction(
+             article.id,
+             context.actor,
+             :ticket_source_visibility,
              context.operation_ref
            ) do
       {:ok, article.id}
@@ -1109,19 +1122,23 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     end
   end
 
-  defp lock_ticket_source_posts(ticket_id) do
-    post_ids =
+  defp lock_ticket_sources(ticket_id) do
+    sources =
       from(link in Source,
-        where: link.ticket_id == ^ticket_id and link.type == :post,
-        order_by: [asc: link.post_id],
-        select: link.post_id
+        left_join: c in CMS.Model.Comment,
+        on: c.id == link.comment_id,
+        where: link.ticket_id == ^ticket_id,
+        select: {coalesce(link.post_id, c.article_id), link.comment_id}
       )
       |> Repo.all()
+
+    post_ids = Enum.map(sources, &elem(&1, 0)) |> Enum.uniq()
+    comment_ids = for {_, id} <- sources, not is_nil(id), do: id
 
     _locked_posts =
       from(article in Article,
         join: lifecycle in ArticleLifecycle,
-        on: lifecycle.article_id == article.id and lifecycle.thread == :post,
+        on: lifecycle.article_id == article.id,
         where: article.id in ^post_ids,
         order_by: [asc: article.id],
         lock: "FOR UPDATE"
@@ -1136,6 +1153,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
       )
       |> Repo.all()
 
+    from(c in CMS.Model.CommentLifecycle,
+      where: c.comment_id in ^comment_ids,
+      order_by: c.comment_id,
+      lock: "FOR UPDATE"
+    )
+    |> Repo.all()
+
     {:ok, :pass}
   end
 
@@ -1147,19 +1171,42 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     end
   end
 
-  defp lock_post_source(community, post_id) do
+  defp lock_target(community, :comment, id) do
+    with %CMS.Model.Comment{article_id: parent} <- Repo.get(CMS.Model.Comment, id),
+         {:ok, article, binding} <- lock_article_source(community, parent),
+         %CMS.Model.CommentLifecycle{} <-
+           Repo.one(
+             from(c in CMS.Model.CommentLifecycle, where: c.comment_id == ^id, lock: "FOR UPDATE")
+           ) do
+      {:ok, article, binding}
+    else
+      nil -> {:error, ErrorCat.post_not_public()}
+      error -> error
+    end
+  end
+
+  defp lock_target(community, type, id) do
+    case lock_article_source(community, id) do
+      {:ok, %Article{thread: ^type}, _} = result -> result
+      _ -> {:error, ErrorCat.post_not_public()}
+    end
+  end
+
+  defp lock_post_source(community, id), do: lock_target(community, :post, id)
+
+  defp lock_article_source(community, post_id) do
     {:ok, :pass} = CMS.Articles.MutationLock.lock_community_admission(post_id)
 
     article =
       from(article in Article,
-        where: article.id == ^post_id and article.thread == :post,
+        where: article.id == ^post_id,
         lock: "FOR UPDATE"
       )
       |> Repo.one()
 
     lifecycle =
       from(lifecycle in ArticleLifecycle,
-        where: lifecycle.article_id == ^post_id and lifecycle.thread == :post,
+        where: lifecycle.article_id == ^post_id,
         lock: "FOR UPDATE"
       )
       |> Repo.one()
@@ -1180,7 +1227,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
       |> Repo.one()
 
     case {article, lifecycle, binding} do
-      {%Article{thread: :post} = article, %ArticleLifecycle{}, %ArticleBinding{} = binding} ->
+      {%Article{} = article, %ArticleLifecycle{}, %ArticleBinding{} = binding} ->
         {:ok, article, binding}
 
       _ ->
@@ -1191,7 +1238,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   defp lock_source(source_id, ticket_id) do
     Repo.one(
       from(link in Source,
-        where: link.id == ^source_id and link.ticket_id == ^ticket_id and link.type == :post,
+        where: link.id == ^source_id and link.ticket_id == ^ticket_id,
         lock: "FOR UPDATE"
       )
     )
@@ -1551,9 +1598,29 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   defp insert_post_link(ticket, post) do
-    %Source{}
-    |> Source.changeset(%{ticket_id: ticket.id, type: :post, post_id: post.id})
-    |> Repo.insert()
+    insert_link(%{ticket_id: ticket.id, type: :post, post_id: post.id})
+  end
+
+  defp insert_link(attrs) do
+    with {:ok, link} <- Repo.insert(Source.changeset(%Source{}, attrs)),
+         {:ok, _} <- CMS.Tickets.InteractionSources.register(link.type, Source.target_id(link)) do
+      {:ok, link}
+    else
+      {:error, %Ecto.Changeset{} = changeset} ->
+        if Enum.any?(changeset.errors, fn {_, {_, meta}} ->
+             meta[:constraint_name] in [
+               "ticket_source_scope_guard",
+               "ticket_sources_ticket_post_check"
+             ]
+           end) do
+          {:error, ErrorCat.post_not_public()}
+        else
+          {:error, changeset}
+        end
+
+      error ->
+        error
+    end
   end
 
   defp insert_post_ticket_activity(
@@ -1837,7 +1904,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
             on:
               post_binding.article_id == link.post_id and
                 post_binding.community_id == ^community.id,
-            where: link.ticket_id == ^state.article_id,
+            where: link.ticket_id == ^state.article_id and link.type == :post,
             select: post_binding.inner_id
           )
           |> Repo.all()
@@ -1860,24 +1927,14 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:ok, :pass}
   end
 
-  defp all_linked_posts_public?(community_id, ticket_id) do
-    case PublicPosts.ids_query(community_id) do
-      {:ok, public_post_ids} ->
-        visible_post =
-          from(link in Source,
-            where: link.ticket_id == ^ticket_id and link.post_id in subquery(public_post_ids),
-            select: 1
-          )
-
-        Repo.exists?(visible_post)
-
-      {:error, _reason} ->
-        false
-    end
+  defp has_visible_source?(community, ticket_id) do
+    Repo.exists?(
+      from(s in subquery(VisibleSources.links(community)), where: s.ticket_id == ^ticket_id)
+    )
   end
 
-  defp public_ticket_publish_allowed?(community_id, ticket_id) do
-    all_linked_posts_public?(community_id, ticket_id) and
+  defp public_ticket_publish_allowed?(community, ticket_id) do
+    has_visible_source?(community, ticket_id) and
       not Repo.exists?(
         from(block in ArticleReviewBlock,
           where: block.article_id == ^ticket_id and is_nil(block.resolved_at)
@@ -1952,9 +2009,10 @@ defmodule GroupherServer.CMS.Tickets.Persist do
         resource = article |> Map.from_struct() |> Map.put(:community_id, community_id)
 
         Activity.log(resource, action,
-          actor: actor || :system,
-          source: :api,
+          actor: if(actor in [nil, :operations], do: :system, else: actor),
+          source: if(actor == :operations, do: :operations, else: :api),
           operation_ref: operation_ref,
+          event_ref: Keyword.get(opts, :event_ref),
           payload: Keyword.get(opts, :payload, %{}),
           metadata: Keyword.get(opts, :metadata, %{}),
           changed_fields: Keyword.get(opts, :changed_fields, [])

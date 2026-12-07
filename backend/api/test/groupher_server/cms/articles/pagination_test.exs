@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
   alias CMS.Articles.Pagination
   alias CMS.Articles.Query.Contract
   alias GroupherServer.CMS
-  alias CMS.Model.ArticleStats
+  alias CMS.Model.PostReactionInfo
   alias GroupherServer.ErrorCat
   alias Helper.ORM.Pagi.Config
 
@@ -174,12 +174,13 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
              MapSet.new([first_entry.id, next_entry.id])
   end
 
-  test "stats cursor treats a missing stats row as zero without omissions" do
+  test "upvote cursor pages share the owner count and treat an absent owner as zero" do
     {community, first_article, _attrs, user} = mock_article(:post)
     {_, second_article, _attrs, _user} = mock_article(:post, community, user)
     {_, third_article, _attrs, _user} = mock_article(:post, community, user)
 
-    Repo.delete_all(from(stats in ArticleStats, where: stats.article_id == ^second_article.id))
+    assert {:ok, _} = CMS.Interactions.upvote(first_article, user, Ecto.UUID.generate())
+    refute Repo.exists?(from(r in PostReactionInfo, where: r.article_id == ^second_article.id))
 
     config = %Config{
       api: :cursor,
@@ -242,6 +243,11 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
                nil,
                config: config
              )
+
+    assert first.id == first_article.id
+    assert {:ok, %{upvotes_count: 1}} = CMS.ArticleStats.fetch(:post, first.id)
+    assert {:ok, %{upvotes_count: 0}} = CMS.ArticleStats.fetch(:post, second.id)
+    assert {:ok, %{upvotes_count: 0}} = CMS.ArticleStats.fetch(:post, third.id)
 
     assert MapSet.new([first.id, second.id, third.id]) ==
              MapSet.new([first_article.id, second_article.id, third_article.id])
@@ -364,7 +370,7 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
            end)
   end
 
-  test "joins ArticleStats only for a stats order" do
+  test "joins ReactionInfo only for an upvote order" do
     {community, _article, _attrs, _user} = mock_article(:post)
     base_filter = %{community: community.slug, page: 1, size: 20, config_revision: 0}
 
@@ -395,8 +401,8 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
         )
       end)
 
-    refute Enum.any?(active_queries, &String.contains?(&1, "article_stats"))
-    assert Enum.count(stats_queries, &String.contains?(&1, "article_stats")) == 1
+    refute Enum.any?(active_queries, &String.contains?(&1, "post_reaction_infos"))
+    assert Enum.count(stats_queries, &String.contains?(&1, "post_reaction_infos")) == 1
   end
 
   test "Dashboard config is loaded once on a cold cache and reused by list pages" do

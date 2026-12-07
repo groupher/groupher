@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.FrontDesk.Relation do
   alias Accounts.Model.User
   alias CMS.Artiment.Threads
   alias CMS.FrontDesk.Article, as: ArticleFrontDesk
-  alias CMS.Model.{Article, ArticleBinding, Comment, Community}
+  alias CMS.Model.{Article, Comment, Community}
 
   @doc "Returns the author of an Article or Comment."
   @spec author_of(Comment.t()) :: {:ok, map()} | {:error, map()}
@@ -40,31 +40,27 @@ defmodule GroupherServer.CMS.FrontDesk.Relation do
     |> done()
   end
 
-  @doc "Returns the parent Article through an explicit current Comment request Community."
+  @doc "Returns the visible parent Article identity in the Comment's request Community."
   @spec article_of(Comment.t()) :: {:ok, map()} | {:error, map()}
 
   def article_of(%Comment{} = comment) do
     with {:ok, thread} <- thread_of(comment),
-         {:ok, %Community{} = community} <- CMS.Comments.RequestCommunity.resolve(comment),
-         %ArticleBinding{inner_id: inner_id} <-
-           Repo.get_by(ArticleBinding,
-             article_id: comment.article_id,
-             community_id: community.id
-           ),
-         {:ok, projection} <-
-           ArticleFrontDesk.read(
-             %{community: community.slug, thread: thread, inner_id: inner_id},
-             nil,
-             []
-           ) do
-      {:ok, projection}
-    else
-      nil -> {:error, ErrorCat.custom("invalid article")}
-      {:error, _} = error -> error
+         {:ok, community_ref} <- request_community_ref(comment) do
+      ArticleFrontDesk.comment_parent(community_ref, thread, {:id, comment.article_id}, nil, [])
     end
   end
 
   def article_of(_), do: {:error, ErrorCat.custom("only support comment")}
+
+  defp request_community_ref(%Comment{request_community_slug: slug}) when is_binary(slug) do
+    {:ok, slug}
+  end
+
+  defp request_community_ref(comment) do
+    with {:ok, %Community{id: id}} <- CMS.Comments.RequestCommunity.resolve(comment) do
+      {:ok, id}
+    end
+  end
 
   @doc "Returns the canonical thread of a Comment or Article projection."
   @spec thread_of(Comment.t() | map()) :: {:ok, atom()} | {:error, map()}

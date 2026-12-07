@@ -9,5 +9,7 @@ export type TEmotion = {
   type?: TEmotionRawType
   count?: number
   viewerHasReacted?: boolean
+  previewRevision?: number
+  previewPending?: boolean
   latestUsers?: TSimpleUser[]
 }

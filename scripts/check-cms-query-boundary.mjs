@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { maskElixir } from './check-cms-context-module-boundary.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cmsRoot = path.join(repoRoot, 'backend', 'api', 'lib', 'groupher_server', 'cms')
@@ -69,6 +70,41 @@ export const resourceLookupFindings = (relative, source) => {
   return findings
 }
 
+/** Detects rebuilding a public path from a binding just queried by Article ID. */
+export const articlePathRoundTripFindings = (relative, source) => {
+  const code = maskElixir(source)
+  const articleReaders = new Set(['CMS.FrontDesk.Article', 'GroupherServer.CMS.FrontDesk.Article'])
+
+  for (const [, alias = 'Article'] of code.matchAll(
+    /^[ \t]*alias\s+(?:GroupherServer\.)?CMS\.FrontDesk\.Article(?:,\s*as:\s*([A-Z]\w*))?\s*$/gm,
+  )) {
+    articleReaders.add(alias)
+  }
+
+  const owners = [...articleReaders].map((owner) => owner.replaceAll('.', '\\.')).join('|')
+  const definitions = [...code.matchAll(/^[ \t]*defp?\s+[a-z_]\w*[!?]?\b/gm)]
+  const findings = []
+
+  for (const [index, definition] of definitions.entries()) {
+    const body = code.slice(definition.index, definitions[index + 1]?.index)
+    const binding = /%(?:[A-Z]\w*\.)*ArticleBinding\s*\{[^{}]*\binner_id:\s*([a-z_]\w*)[^{}]*\}\s*<-\s*(?:GroupherServer\.)?Repo\.get_by\(\s*(?:[A-Z]\w*\.)*ArticleBinding\s*,[^()]*\barticle_id:\s*[^(),]+/g
+
+    for (const match of body.matchAll(binding)) {
+      const read = new RegExp(
+        `\\b(?:${owners})\\.read\\(\\s*%\\{[^{}]*\\binner_id:\\s*${match[1]}\\b`,
+      )
+      if (read.test(body.slice(match.index + match[0].length))) {
+        const line = code.slice(0, definition.index + match.index).split('\n').length
+        findings.push(
+          `${relative}:${line}: do not turn an existing Article ID into a public path just to reload the Article through FrontDesk`,
+        )
+      }
+    }
+  }
+
+  return findings
+}
+
 const collectElixirFiles = (directory) => {
   const files = []
 
@@ -103,6 +139,7 @@ const check = () => collectElixirFiles(cmsRoot).flatMap((absolute) => {
   })
 
   findings.push(...resourceLookupFindings(relative, source))
+  findings.push(...articlePathRoundTripFindings(relative, source))
 
   return findings
 })
@@ -115,5 +152,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1)
   }
 
-  console.log('CMS Query boundary is clean: no CMS Reader modules or forbidden top-level resource lookup.')
+  console.log('CMS Query boundary is clean.')
 }

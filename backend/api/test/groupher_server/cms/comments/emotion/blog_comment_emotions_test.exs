@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Test}
+  alias Test.MemberPreviewFixture
   alias CMS.Comments.InteractionResponse
   alias CMS.Model.CommentUserEmotion
 
@@ -44,28 +45,35 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(first_comment, :beer, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(first_comment, :popcorn, user, Ecto.UUID.generate())
 
-      {:ok, paged_comments} =
-        comment_page(
-          :blog,
-          blog.id,
-          %{page: page_number, size: page_size},
-          :replies,
-          user
-        )
+      read_target = fn ->
+        {:ok, paged_comments} =
+          comment_page(
+            :blog,
+            blog.id,
+            %{page: page_number, size: page_size},
+            :replies,
+            user
+          )
 
-      target = Enum.find(paged_comments.entries, &(&1.id == first_comment.id))
+        Enum.find(paged_comments.entries, &(&1.id == first_comment.id))
+      end
 
+      target = read_target.()
       assert target.emotions.downvote_count == 1
-      assert user_exist_in?(user, target.emotions.latest_downvote_users)
       assert target.emotions.viewer_has_downvoteed
 
       assert target.emotions.beer_count == 1
-      assert user_exist_in?(user, target.emotions.latest_beer_users)
       assert target.emotions.viewer_has_beered
 
       assert target.emotions.popcorn_count == 1
-      assert user_exist_in?(user, target.emotions.latest_popcorn_users)
       assert target.emotions.viewer_has_popcorned
+      assert target.emotions.latest_downvote_users == []
+
+      MemberPreviewFixture.refresh_emotions!(first_comment)
+      target = read_target.()
+      assert user_exist_in?(user, target.emotions.latest_downvote_users)
+      assert user_exist_in?(user, target.emotions.latest_beer_users)
+      assert user_exist_in?(user, target.emotions.latest_popcorn_users)
     end
 
     test "reacted comment should return valid viewer_has status",
@@ -173,6 +181,11 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       emotions = parent_comment.emotions
 
       assert emotions.downvote_count == 2
+      assert emotions.viewer_has_downvoteed
+      assert emotions.latest_downvote_users == []
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, %{emotions: emotions}} = InteractionResponse.one(parent_comment, user)
       assert user_exist_in?(user, emotions.latest_downvote_users)
       assert user_exist_in?(user2, emotions.latest_downvote_users)
     end
@@ -195,6 +208,11 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       emotions = parent_comment.emotions
 
       assert emotions.downvote_count == 2
+      assert emotions.viewer_has_downvoteed
+      assert emotions.latest_downvote_users == []
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, %{emotions: emotions}} = InteractionResponse.one(parent_comment, user)
       assert user_exist_in?(user, emotions.latest_downvote_users)
       assert user_exist_in?(user2, emotions.latest_downvote_users)
 
@@ -207,6 +225,11 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
       assert emotions.downvote_count == 0
+      refute emotions.viewer_has_downvoteed
+      assert user_exist_in?(user, emotions.latest_downvote_users)
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, %{emotions: emotions}} = InteractionResponse.one(parent_comment, user)
       assert not user_exist_in?(user, emotions.latest_downvote_users)
       assert not user_exist_in?(user2, emotions.latest_downvote_users)
     end
@@ -228,6 +251,10 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
 
       assert parent_comment.emotions.downvote_count == 1
+      assert parent_comment.emotions.viewer_has_downvoteed
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       assert user_exist_in?(user, parent_comment.emotions.latest_downvote_users)
     end
 
@@ -250,8 +277,10 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
 
       parent_comment = %{parent_comment | request_community_slug: community.slug}
 
-      {:ok, records} = ORM.find_all(CommentUserEmotion, %{})
-      assert length(records) == 2
+      {:ok, records} =
+        ORM.find_all(CommentUserEmotion, %{comment_id: parent_comment.id, user_id: user.id})
+
+      assert Enum.sort(Enum.map(records, & &1.emotion)) == ["downvote", "heart"]
 
       {:ok, _downvote_record} =
         ORM.find_by(CommentUserEmotion, %{
@@ -288,6 +317,10 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       emotions = parent_comment.emotions
 
       assert emotions.beer_count == 3
+      assert emotions.viewer_has_beered
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, %{emotions: emotions}} = InteractionResponse.one(parent_comment, user)
       assert user_exist_in?(user, emotions.latest_beer_users)
       assert user_exist_in?(user2, emotions.latest_beer_users)
       assert user_exist_in?(user3, emotions.latest_beer_users)
@@ -315,24 +348,25 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       emotions = parent_comment.emotions
 
       assert emotions.downvote_count == 1
-      assert user_exist_in?(user, emotions.latest_downvote_users)
-
       assert emotions.beer_count == 1
-      assert user_exist_in?(user, emotions.latest_beer_users)
-
       assert emotions.heart_count == 1
-      assert user_exist_in?(user, emotions.latest_heart_users)
-
       assert emotions.orz_count == 1
-      assert user_exist_in?(user, emotions.latest_orz_users)
-
       assert emotions.pill_count == 0
-      assert not user_exist_in?(user, emotions.latest_pill_users)
-
       assert emotions.biceps_count == 0
-      assert not user_exist_in?(user, emotions.latest_biceps_users)
-
       assert emotions.confused_count == 0
+      assert emotions.viewer_has_downvoteed
+      assert emotions.viewer_has_beered
+      assert emotions.viewer_has_hearted
+      assert emotions.viewer_has_orzed
+
+      MemberPreviewFixture.refresh_emotions!(parent_comment)
+      {:ok, %{emotions: emotions}} = InteractionResponse.one(parent_comment, user)
+      assert user_exist_in?(user, emotions.latest_downvote_users)
+      assert user_exist_in?(user, emotions.latest_beer_users)
+      assert user_exist_in?(user, emotions.latest_heart_users)
+      assert user_exist_in?(user, emotions.latest_orz_users)
+      assert not user_exist_in?(user, emotions.latest_pill_users)
+      assert not user_exist_in?(user, emotions.latest_biceps_users)
       assert not user_exist_in?(user, emotions.latest_confused_users)
     end
   end

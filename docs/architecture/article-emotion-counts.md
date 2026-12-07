@@ -1,11 +1,8 @@
 # Article emotion counts direct cutover
 
-> 文档角色：historical implementation record。本文记录已经落地的 physical
-> `(thread, article_id)` direct cutover；当前 ArticleStats 总体合同见
-> [ArticleStats 与公共页面缓存](./article-stats-and-public-cache.md)。
-> [Article Revision / Draft 目标架构](../feature/article/roadmap/revision-draft-target.md) 发布时，
-> emotion facts 将与其他 runtime relations 一次性迁到 stable Article identity；本文不是
-> stable identity 的并行长期方案。Doc 届时仍按 `article_id + branch_id` 保持 branch 隔离。
+> 本文保留早期 JSONB → typed-row 迁移记录。当前版本按稳定 Article ID 从各 thread 的 EmotionInfo
+> 读取表情计数，ReactionInfo 持有互动 revision，公共 DTO 继续使用 `ArticleEmotionCount`。
+> [ArticleStats 当前合同](./article-stats-and-public-cache.md) · [互动 owner 与并发验收](../migrations/reaction-locks-and-member-previews.md)
 
 > 状态：本地实现完成；生产迁移窗口、CDN purge 与线上 smoke test 待验收。
 >

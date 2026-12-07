@@ -14,8 +14,29 @@ defmodule GroupherServerWeb.Resolvers.CMS.Analysis do
   @doc "Reads the article insights trend using its public path, filters, and optional viewer."
   def article_insights(_root, %{article: article_path} = args, info) do
     viewer = Map.get(info.context, :cur_user)
+
     Analysis.get_article_insights_trend_by_public_filter(article_path, viewer, args)
   end
+
+  @doc "Reads participation counts within the authorized scope and period."
+  def article_participation(_, %{article: path} = args, %{context: %{cur_user: viewer}}) do
+    Analysis.article_participation(path, viewer, args)
+  end
+
+  @doc "Returns the roster after checking the viewer and each current association."
+  def article_interaction_members(_, %{article: path} = args, %{context: %{cur_user: viewer}}) do
+    Analysis.article_interaction_members(path, viewer, args)
+  end
+
+  @doc "Batches coverage and cumulative counts for articles admitted by the enclosing public read."
+  def public_participation(%{article_id: id}, _, _) when is_binary(id) do
+    Absinthe.Resolution.Helpers.batch({Analysis, :public_participation_summaries}, id, fn
+      {:ok, summaries} -> {:ok, Map.get(summaries, id)}
+      {:error, _} = error -> error
+    end)
+  end
+
+  def public_participation(_, _, _), do: {:ok, nil}
 
   @doc "Returns a community's web analytics summary for the requested query parameters."
   def analysis_web_summary(_root, %{community: %Community{} = community} = args, _info) do

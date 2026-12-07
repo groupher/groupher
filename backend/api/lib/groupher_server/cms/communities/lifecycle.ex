@@ -34,6 +34,7 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
   ]
   @destroy_blockers [:moderation_suspend, :moderation_archive, :ops_legal_hold]
   @recoverable_archive_blockers [:owner_archive, :moderation_archive]
+  @writable_states [:active]
   @public_readable_states [:active, :read_only]
   @management_readable_states [
     :setting_up,
@@ -90,6 +91,9 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
   def readable_states(:owner), do: @management_readable_states
   def readable_states(:admin_management), do: @management_readable_states
   def readable_states(:operations), do: @operations_readable_states
+
+  @doc "Returns Community states that admit ordinary writes."
+  def writable_states, do: @writable_states
 
   @doc "Checks a Community Lifecycle state for an explicit read policy mode."
   @spec can_read_mode(Community.t() | CommunityLifecycle.t(), read_mode(), map()) ::
@@ -609,7 +613,9 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
     {:ok, lifecycle.state in @public_readable_states}
   end
 
-  defp capability_allowed(:write, lifecycle, _context), do: {:ok, lifecycle.state == :active}
+  defp capability_allowed(:write, lifecycle, _context) do
+    {:ok, lifecycle.state in @writable_states}
+  end
 
   defp capability_allowed(:manage, lifecycle, _context) do
     {:ok, lifecycle.state in [:active, :read_only, :suspended, :archived, :pending_destroy]}

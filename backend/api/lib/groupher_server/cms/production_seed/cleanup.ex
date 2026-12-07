@@ -494,7 +494,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
   end
 
   defp purge_article!(%Article{thread: :ticket} = article, community, actor, commands) do
-    internal = command!(CMS.Tickets.get_internal(community, article.id, actor), "ticket-load")
+    internal = command!(CMS.Tickets.internal_ticket(community, article.id, actor), "ticket-load")
 
     if Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: article.id).state == :published do
       command!(

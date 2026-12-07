@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{Accounts, CMS, Jobs}
-  alias Accounts.Model.User
+  alias Accounts.Model.{Achievement, User}
   alias CMS.Interactions.Effects
   alias CMS.Model.{Article, GlobalPassport}
   alias CMS.Outbox.{Event, Retry}
@@ -89,6 +89,73 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
 
       assert_refused(event, f.root, :interaction_target_invalid)
     end
+  end
+
+  test "manual retry credits the original Post after its real request binding is removed", f do
+    {:ok, mirror} = mock_community(f.author)
+
+    assert {:ok, _} =
+             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(f.article, mirror) end)
+
+    event = dead_command_event(:upvote, %{f | view: Map.put(f.view, :community, mirror)})
+
+    before_count =
+      Repo.one(
+        from(a in Achievement, where: a.user_id == ^f.author.id, select: a.articles_upvotes_count)
+      ) || 0
+
+    assert {:ok, :done} =
+             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(f.article, mirror) end)
+
+    with_jobs(fn ->
+      assert {:ok, %{outcome: :requeued}} =
+               CMS.retry_outbox_event(
+                 event.id,
+                 event.failure_generation,
+                 f.root,
+                 "original binding removed"
+               )
+    end)
+
+    assert {:ok, :pass} =
+             Jobs.CMSOutboxInteraction.perform(%Oban.Job{
+               args: %{"event_id" => event.id},
+               attempt: 1,
+               max_attempts: 8
+             })
+
+    assert Repo.get!(Event, event.id).status == :done
+
+    assert Repo.get_by!(Achievement, user_id: f.author.id).articles_upvotes_count ==
+             before_count + 1
+
+    refute Repo.get_by(CMS.Model.CommunitySubscriber,
+             user_id: f.actor.id,
+             community_id: f.community.id
+           )
+
+    refute Repo.get_by(CMS.Model.CommunitySubscriber,
+             user_id: f.actor.id,
+             community_id: mirror.id
+           )
+  end
+
+  test "an invalid recorded author is diagnosed before worker side effects", f do
+    event = dead_command_event(:upvote, f)
+
+    invalid =
+      Repo.update!(Ecto.Changeset.change(event, data: Map.put(event.data, "author_user_id", nil)))
+
+    assert_refused(invalid, f.root, :interaction_target_invalid)
+    assert {:ok, %{pending: pending}} = CMS.diagnose_outbox_failures(f.root, 100)
+
+    assert Enum.any?(pending, fn
+             %{event_id: id, contract_error: %{reason: :interaction_target_invalid}} ->
+               id == event.id
+
+             _ ->
+               false
+           end)
   end
 
   test "the worker rechecks a target trashed after a successful recovery", f do

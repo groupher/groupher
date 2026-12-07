@@ -93,6 +93,8 @@ User/Community 关系页以返回实体为排序和 cursor owner，关联表只�
 
 Posts、Blogs、Changelogs、Docs 与用户发表读取 ArticleLite Page，返回真实路径身份、title/digest、author、community/tags、时间和所需 cat/status。Ticket Kanban 使用独立 Ticket Page 与 Ticket 专属 projection，不把 Ticket 伪装成 ArticleLite。正文、assets、完整 operational state、aggregate stats 和 viewer state 不混入普通 Article 列表。
 
+列表卡片可以按需选择 `meta: ArticleLiteMeta!`，字段限于 `latestUpvotedUsers`、`upvotePreviewRevision` 和 `upvotePreviewPending`。其中头像来自持久化的有界点赞预览，按页内文章 ID 批量读取。未选择这些字段时不会触发预览读取。文章路径仍使用 Lite 自身的 `thread`、`community` 和 `innerId`。详情使用 `ArticleMeta` 查询收藏、表情和编辑状态。 [Lite 契约测试](../../backend/api/test/groupher_server_web/query/pagi/contract_test.exs)
+
 普通社区 feed 的 pinnedEntries 在第一页独立返回，与普通 entries/count/cursor 分开；owner Post list 需要全部身份时以明确 include_pinned 策略参与该集合。Ticket Kanban 按 TicketState 读取，不把 Post pin 策略移植为 Ticket 状态。不能在前端把 Lite 伪装成富 Article 或补造 meta.thread。
 
 Press 读取不可变 published revision/body 的专用 publication batch；完整发布内容不通过普通列表旧响应 adapter 获取。ArticleStats、viewer batches 和正文读取分别拥有自己的权限与缓存。

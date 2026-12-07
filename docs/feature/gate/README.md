@@ -27,6 +27,12 @@ gate(fn candidate -> Gate.check_in_transaction(actor, :category_create, candidat
 
 选择写入口时先看事务由谁持有。Pipeline 使用对应资源的 in-transaction 检查；绑定依赖请求社区时显式传入 Community。回调式写入通过 `with_check/4` 或对应的 community 入口在锁内消费授权后的资源。单独调用 `access_check/3` 只完成该次检查，后续独立写入不能借用先前的锁。具体资源的 overload 和 Workflow 入口见 [Gate facade](../../../backend/api/lib/groupher_server/cms/gate.ex)。
 
+### 互动与内容写入的并发准入
+
+社区生命周期先按 ID 排序取得共享保护。对单个访问 binding 的普通命令使用其共享键，隐藏或解绑使用对应 binding 的排他键。所有访问社区共用 `article_lifecycle:<article_id>` 父键。点赞、收藏、表情、发表评论和只保存 WorkingCopy 持有父共享锁，整篇隐藏、删除和发布资格变化持有父排他锁。以评论为目标时，在父键之后保护该评论，再从当前社区重读可见性、生命周期和权限。[准入实现](../../../backend/api/lib/groupher_server/cms/gate/access/query.ex) · [锁序](../../../backend/api/lib/groupher_server/cms/articles/mutation_lock.ex)
+
+保存草稿在 WorkingCopy 行上核对 revision。新增评论沿用 Article 的原子编号和 ArticleStats 的评论摘要。独立连接回归在审核记录与草稿历史事件的写入点暂停真实命令，验证点赞能提前提交，并核对跨社区全局隐藏时等待的 advisory key。[并发验收](../../../backend/api/test/groupher_server/cms/interactions/admission_concurrency_test.exs)
+
 ## 验证与演进
 
 改变读取条件时，验证允许和拒绝的 actor／资源组合，并覆盖实际产品入口。社区测试包含公开状态、受限状态、显式管理模式和 terminal state；事务测试覆盖缺少 runner 事务时的拒绝。从 `backend/api` 可运行：

@@ -241,48 +241,8 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   """
   @spec with_authorized(term(), atom(), tuple(), (struct() -> term())) ::
           {:ok, term()} | {:error, term()}
-  def with_authorized(actor, action, {community, thread, article, %Comment{} = comment}, callback)
-      when is_function(callback, 1) do
-    with {:ok, context} <- Load.comment(actor, community, thread, article, comment),
-         %Decision{allowed: true} = decision <-
-           Decision.from_result(
-             Policy.comment(actor, action, context),
-             context
-           ) do
-      decision.context.comment
-      |> Map.put(:community, decision.context.community)
-      |> Map.put(:request_community_slug, decision.context.community.slug)
-      |> callback.()
-      |> normalize_callback_result()
-    else
-      %Decision{} = decision -> {:error, decision}
-      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
-    end
-  end
-
-  @spec with_authorized(
-          term(),
-          atom(),
-          tuple(),
-          (struct(), struct() -> term())
-        ) ::
-          {:ok, term()} | {:error, term()}
-  def with_authorized(actor, action, {community, thread, article, %Comment{} = comment}, callback)
-      when is_function(callback, 2) do
-    with {:ok, context} <- Load.comment(actor, community, thread, article, comment),
-         %Decision{allowed: true} = decision <-
-           Decision.from_result(
-             Policy.comment(actor, action, context),
-             context
-           ) do
-      parent = canonical_resource(decision.context.article, decision.context.community)
-
-      callback.(decision.context.comment, parent)
-      |> normalize_callback_result()
-    else
-      %Decision{} = decision -> {:error, decision}
-      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
-    end
+  def with_authorized(actor, action, {_, _, _, %Comment{}} = target, callback) do
+    with_authorized_comment(actor, action, target, callback, :locked)
   end
 
   def with_authorized(actor, action, {community, article}, callback)
@@ -306,13 +266,47 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
     end
   end
 
+  @doc "Uses caller-protected facts for Comment authorization and canonical parent reuse."
+  def with_authorized_comment(
+        actor,
+        action,
+        {community, thread, article, comment},
+        callback,
+        mode
+      ) do
+    with {:ok, context} <- Load.comment(actor, community, thread, article, comment, mode),
+         %Decision{allowed: true} <-
+           Decision.from_result(Policy.comment(actor, action, context), context) do
+      if is_function(callback, 2) do
+        callback.(context.comment, canonical_resource(context.article, context.community))
+      else
+        canonical =
+          context.comment
+          |> Map.put(:community, context.community)
+          |> Map.put(:request_community_slug, context.community.slug)
+
+        callback.(canonical)
+      end
+      |> normalize_callback_result()
+    else
+      %Decision{} = decision -> {:error, decision}
+      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
+    end
+  end
+
   @doc "Authorizes an ordinary Article operation against an explicit ArticleBinding binding."
   @spec with_authorized_article_binding(term(), atom(), tuple(), (Article.t() -> term())) ::
           {:ok, term()} | {:error, term()}
-  def with_authorized_article_binding(actor, action, {community, article}, callback)
+  def with_authorized_article_binding(
+        actor,
+        action,
+        {community, article},
+        callback,
+        mode \\ :locked
+      )
       when is_function(callback, 1) do
     with {:ok, thread} <- article_thread(article),
-         {:ok, context} <- Load.article_in_community(actor, community, thread, article),
+         {:ok, context} <- Load.article_in_community(actor, community, thread, article, mode),
          {:ok, context} <- Articles.EditingPolicy.load(context, action),
          %Decision{allowed: true} = decision <-
            Decision.from_result(

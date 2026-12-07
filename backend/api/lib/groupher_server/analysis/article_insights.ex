@@ -41,7 +41,10 @@ defmodule GroupherServer.Analysis.ArticleInsights do
       Analysis.ArticleInsights.trend_by_public_filter(article_path, viewer, %{metrics: [:views]})
   """
   @spec trend_by_public_filter(map(), term(), map()) :: {:ok, map()} | {:error, term()}
-  defdelegate trend_by_public_filter(article_path, viewer, filter), to: Query
+  def trend_by_public_filter(article_path, viewer, filter) do
+    Query.trend_by_public_filter(article_path, viewer, filter)
+    |> GroupherServer.Analysis.ErrorCat.report_result()
+  end
 
   @doc """
   Returns the current closed metric vocabulary for Article Insights.

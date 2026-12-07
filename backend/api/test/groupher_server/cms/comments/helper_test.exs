@@ -19,6 +19,15 @@ defmodule GroupherServer.Test.CMS.Comments.SupportModules do
     {:ok, ~m(community user user2 post)a}
   end
 
+  test "new Comments reserve independent inner IDs and floors together", ~m(post)a do
+    {:ok, 1} = Numbering.next_inner_id(post, :post_id)
+    assert {:ok, {2, 1}} = Numbering.allocate_comment(post)
+    assert {:ok, {3, 2}} = Numbering.allocate_comment(post)
+    updated = Repo.reload(post)
+    assert updated.next_comment_inner_id == 4
+    assert updated.next_floor == 3
+  end
+
   describe "next_floor/2" do
     test "should return 1 for first comment", ~m(post)a do
       {:ok, floor} = Numbering.next_floor(post, :post_id)

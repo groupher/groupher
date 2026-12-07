@@ -10,8 +10,10 @@ export default function useSalon() {
     status: cn('rounded px-1.5 py-0.5', fg('title'), bg('hoverBg')),
     title: cn('block line-clamp-2 text-left text-base font-medium', fg('title')),
     digest: cn('mt-2 line-clamp-3 text-sm', fg('digest')),
-    footer: cn('row-between mt-3 gap-2 text-xs', fg('digest')),
-    posts: cn('mt-2 space-y-1 border-t pt-2 text-xs', br('divider')),
-    postLink: cn('line-clamp-1', fg('digest')),
+    feedbackState: cn('mt-2 text-xs', fg('digest')),
+    source: 'ml-auto whitespace-nowrap',
+    stat: 'inline-flex items-center gap-1 tabular-nums',
+    statIcon: 'size-3 shrink-0 fill-current',
+    footer: cn('flex flex-wrap items-center mt-3 gap-2 text-xs', fg('digest')),
   }
 }

@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Repo, Test}
+  alias Test.PostUpvoteFixture
 
   alias CMS.Model.{
     ArticleUpvote,
@@ -36,6 +37,9 @@ defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
     assert {:ok, _} = CMS.Interactions.undo_emotion(article, :beer, newest, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.undo_collect(article, newest, Ecto.UUID.generate())
     expected = users |> Enum.drop(1) |> Enum.drop(-1) |> Enum.reverse() |> Enum.map(& &1.id)
+
+    PostUpvoteFixture.project!(article)
+    refresh_previews(:article_id, article.id)
 
     fixed =
       Repo.one!(
@@ -99,6 +103,8 @@ defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
     assert {:ok, _} = CMS.Interactions.undo_emotion(comment, :heart, newest, Ecto.UUID.generate())
     expected = users |> Enum.drop(1) |> Enum.drop(-1) |> Enum.reverse() |> Enum.map(& &1.id)
 
+    refresh_previews(:comment_id, comment.id)
+
     fixed =
       Repo.one!(
         from(i in CommentReactionInfo,
@@ -136,6 +142,14 @@ defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
                where: f.article_id == ^article.id and f.user_id == ^actor.id
              )
            )
+  end
+
+  defp refresh_previews(target, id) do
+    query = from(b in CMS.Interactions.Model.MemberPreviewBatch, where: field(b, ^target) == ^id)
+    Repo.update_all(query, set: [available_at: DateTime.utc_now()])
+
+    for batch <- Repo.all(query),
+        do: assert({:ok, :pass} = CMS.refresh_member_preview(batch.batch_id))
   end
 
   defp ids(users), do: Enum.map(users, &(Map.get(&1, "id") || Map.get(&1, :id)))

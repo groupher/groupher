@@ -9,6 +9,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Affected do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.MutationLock
   alias CMS.DocTree.Publish.{TargetTree, TreeCodec, TreeOperations}
   alias CMS.Model.{Article, ArticleBinding, Community, DocsTreeNode}
 
@@ -42,28 +43,33 @@ defmodule GroupherServer.CMS.DocTree.Publish.Affected do
         |> Enum.uniq()
         |> Enum.sort()
 
-      locked =
-        Repo.all(from(a in Article, where: a.id in ^affected, order_by: a.id, lock: "FOR UPDATE"))
-
-      bindings =
-        Repo.all(
-          from(b in ArticleBinding,
-            where: b.article_id in ^affected and b.community_id == ^community.id,
-            order_by: b.article_id,
-            lock: "FOR SHARE"
-          )
-        )
-
-      cond do
-        length(locked) != length(affected) or Enum.any?(locked, &(&1.thread != :doc)) ->
-          {:error, :invalid_doc_identity}
-
-        length(bindings) != length(affected) or Enum.any?(bindings, &(&1.thread != :doc)) ->
-          {:error, :invalid_doc_binding}
-
-        true ->
-          {:ok, %{deleted: deleted, article_ids: affected}}
+      with {:ok, :pass} <- MutationLock.admit(affected, [community.id], :exclusive) do
+        verify(affected, deleted, community.id)
       end
+    end
+  end
+
+  defp verify(affected, deleted, community_id) do
+    locked =
+      Repo.all(from(a in Article, where: a.id in ^affected, order_by: a.id, lock: "FOR UPDATE"))
+
+    bindings =
+      Repo.all(
+        from(b in ArticleBinding,
+          where: b.article_id in ^affected and b.community_id == ^community_id,
+          order_by: b.article_id
+        )
+      )
+
+    cond do
+      length(locked) != length(affected) or Enum.any?(locked, &(&1.thread != :doc)) ->
+        {:error, :invalid_doc_identity}
+
+      length(bindings) != length(affected) or Enum.any?(bindings, &(&1.thread != :doc)) ->
+        {:error, :invalid_doc_binding}
+
+      true ->
+        {:ok, %{deleted: deleted, article_ids: affected}}
     end
   end
 

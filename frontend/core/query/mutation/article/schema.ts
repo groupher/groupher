@@ -5,6 +5,7 @@ export const upvotePost = graphql(`
   mutation UpvotePost($article: ArticlePathInput!, $commandId: ID!) {
     upvotePost(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -21,6 +22,7 @@ export const undoUpvotePost = graphql(`
   mutation UndoUpvotePost($article: ArticlePathInput!, $commandId: ID!) {
     undoUpvotePost(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -37,6 +39,7 @@ export const upvoteBlog = graphql(`
   mutation UpvoteBlog($article: ArticlePathInput!, $commandId: ID!) {
     upvoteBlog(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -53,6 +56,7 @@ export const undoUpvoteBlog = graphql(`
   mutation UndoUpvoteBlog($article: ArticlePathInput!, $commandId: ID!) {
     undoUpvoteBlog(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -69,6 +73,7 @@ export const upvoteChangelog = graphql(`
   mutation UpvoteChangelog($article: ArticlePathInput!, $commandId: ID!) {
     upvoteChangelog(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -85,6 +90,7 @@ export const undoUpvoteChangelog = graphql(`
   mutation UndoUpvoteChangelog($article: ArticlePathInput!, $commandId: ID!) {
     undoUpvoteChangelog(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -100,6 +106,7 @@ export const upvoteDoc = graphql(`
   mutation UpvoteDoc($article: ArticlePathInput!, $commandId: ID!) {
     upvoteDoc(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -115,6 +122,7 @@ export const undoUpvoteDoc = graphql(`
   mutation UndoUpvoteDoc($article: ArticlePathInput!, $commandId: ID!) {
     undoUpvoteDoc(article: $article, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -131,6 +139,7 @@ export const emotionToPost = graphql(`
   mutation EmotionToPost($article: ArticlePathInput!, $emotion: ArticleEmotion!, $commandId: ID!) {
     emotionToPost(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -151,6 +160,7 @@ export const undoEmotionToPost = graphql(`
   ) {
     undoEmotionToPost(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -167,6 +177,7 @@ export const emotionToBlog = graphql(`
   mutation EmotionToBlog($article: ArticlePathInput!, $emotion: ArticleEmotion!, $commandId: ID!) {
     emotionToBlog(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -187,6 +198,7 @@ export const undoEmotionToBlog = graphql(`
   ) {
     undoEmotionToBlog(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -207,6 +219,7 @@ export const emotionToChangelog = graphql(`
   ) {
     emotionToChangelog(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -227,6 +240,7 @@ export const undoEmotionToChangelog = graphql(`
   ) {
     undoEmotionToChangelog(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -242,6 +256,7 @@ export const emotionToDoc = graphql(`
   mutation EmotionToDoc($article: ArticlePathInput!, $emotion: ArticleEmotion!, $commandId: ID!) {
     emotionToDoc(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -261,6 +276,7 @@ export const undoEmotionToDoc = graphql(`
   ) {
     undoEmotionToDoc(article: $article, emotion: $emotion, commandId: $commandId) {
       commandId
+      previewRequested
       reactionOutcome
       articleStats {
         ...ArticleStatsFields
@@ -277,6 +293,7 @@ export const addToCollect = graphql(`
   mutation AddToCollect($article: ArticlePathInput!, $folderId: ID!, $commandId: ID!) {
     addToCollect(article: $article, folderId: $folderId, commandId: $commandId) {
       commandId
+      previewRequested
       folder {
         id
         title
@@ -313,6 +330,7 @@ export const removeFromCollect = graphql(`
   mutation RemoveFromCollect($article: ArticlePathInput!, $folderId: ID!, $commandId: ID!) {
     removeFromCollect(article: $article, folderId: $folderId, commandId: $commandId) {
       commandId
+      previewRequested
       folder {
         id
         title

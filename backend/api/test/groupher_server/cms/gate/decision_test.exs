@@ -1,7 +1,7 @@
 defmodule GroupherServer.Test.CMS.Gate.Decision do
   @moduledoc false
 
-  use GroupherServer.TestMate, async: false
+  use ExUnit.Case, async: true
 
   alias GroupherServer.{CMS, ErrorCat}
   alias CMS.Gate.Decision

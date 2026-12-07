@@ -45,10 +45,18 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
         max_batches
       )
 
+    daily = transaction(fn -> Analysis.MetricArchive.prune!(now, limit) end)
+    pruned = transaction(fn -> Analysis.HourlySnapshots.prune!(hourly_cutoff, limit) end)
+
+    expired_participation = transaction(fn -> Analysis.Participation.prune!(now, limit) end)
+
     %{
       metric_events: metric_events,
       hourly_metrics: hourly_metrics,
-      more?: raw_more? or hourly_more?
+      more?:
+        raw_more? or hourly_more? or pruned == limit or expired_participation == limit or
+          daily == limit or Analysis.MetricArchive.expired?(now) or
+          Analysis.HourlySnapshots.expired?(hourly_cutoff) or Analysis.Participation.expired?(now)
     }
   end
 
@@ -71,7 +79,7 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       end
     end)
     |> case do
-      {total, false} -> {total, false}
+      {total, pending?} -> {total, pending?}
       total -> {total, more?.()}
     end
   end

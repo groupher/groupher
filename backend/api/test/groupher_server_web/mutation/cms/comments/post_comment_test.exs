@@ -33,6 +33,71 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
       assert result["articleStats"]["commentsRevision"] == 2
     end
 
+    test "returns the same Post comment and stored participant previews on replay",
+         ~m(community post user owner_conn)a do
+      variables = %{
+        article: article_path(community, post, :post),
+        body: mock_comment("stored participant preview"),
+        commandId: Ecto.UUID.generate()
+      }
+
+      mutation = File.read!("sdk/gql/comment/create_comment.gql")
+      first = gq_mutation(owner_conn, mutation, variables)
+
+      assert [participant] = first["articleStats"]["commentsParticipants"]
+      assert participant["avatar"] == user.avatar
+
+      assert {:ok, :pass} =
+               CMS.Snapshot.Cache.put_summaries(
+                 %{user.id => %{avatar: "/different-cached-avatar.png"}},
+                 :user,
+                 nil,
+                 []
+               )
+
+      assert gq_mutation(owner_conn, mutation, variables) == first
+      assert first["articleStats"]["community"] == community.slug
+      assert first["articleStats"]["innerId"] == to_string(article_inner_id(post, community))
+    end
+
+    test "records a published Post contribution once across command replay and Outbox retry",
+         ~m(community post user owner_conn)a do
+      command_id = Ecto.UUID.generate()
+
+      variables = %{
+        article: article_path(community, post, :post),
+        body: mock_comment(),
+        commandId: command_id
+      }
+
+      mutation = S.Comment.m(:create_comment_with_command_id)
+      first = gq_mutation(owner_conn, mutation, variables)
+      replay = gq_mutation(owner_conn, mutation, variables)
+
+      assert first["commandId"] == command_id
+      assert first["comment"]["innerId"] == replay["comment"]["innerId"]
+
+      assert first["articleStats"]["commentsRevision"] ==
+               replay["articleStats"]["commentsRevision"]
+
+      event = Repo.get_by!(CMS.Outbox.Event, event: "comment.post_created", resource_id: post.id)
+      assert event.data["record_contribution"]
+
+      # Simulate delivery on the day after the event's original UTC date.
+      occurred_at = DateTime.utc_now(:second) |> DateTime.add(-86_400, :second)
+      data = Map.put(event.data, "occurred_at", DateTime.to_iso8601(occurred_at))
+      event = Repo.update!(Ecto.Changeset.change(event, data: data))
+      date = DateTime.to_date(occurred_at)
+      schema = GroupherServer.Analysis.Contribution.Model.UserContribute
+
+      refute Repo.get_by(schema, user_id: user.id, date: date)
+      refute Repo.get_by(schema, user_id: user.id, date: Helper.Datetime.today())
+      assert {:ok, :applied} = CMS.Comments.PostCreated.project(event)
+      assert Repo.get_by!(schema, user_id: user.id, date: date).count == 1
+      assert {:ok, :already_applied} = CMS.Comments.PostCreated.project(event)
+      assert Repo.get_by!(schema, user_id: user.id, date: date).count == 1
+    end
+
     test "login user can reply to a comment", ~m(community post user user_conn)a do
       {:ok, comment} =
         CMS.Comments.create_comment(

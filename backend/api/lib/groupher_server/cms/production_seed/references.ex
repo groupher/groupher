@@ -126,7 +126,7 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
 
   defp update!(%{"thread" => "ticket", "articleId" => id} = resource, entry, admin, _author) do
     community = Repo.get_by!(Community, slug: resource["community"])
-    internal = command!(CMS.Tickets.get_internal(community, id, admin))
+    internal = command!(CMS.Tickets.internal_ticket(community, id, admin))
 
     command!(
       CMS.Tickets.ensure_draft(
@@ -138,7 +138,7 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
       )
     )
 
-    internal = command!(CMS.Tickets.get_internal(community, id, admin))
+    internal = command!(CMS.Tickets.internal_ticket(community, id, admin))
 
     command!(
       CMS.Tickets.save_draft(
@@ -152,7 +152,7 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
       )
     )
 
-    internal = command!(CMS.Tickets.get_internal(community, id, admin))
+    internal = command!(CMS.Tickets.internal_ticket(community, id, admin))
 
     command!(
       CMS.Tickets.publish(
@@ -164,7 +164,7 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
         internal.workflow_version,
         admin,
         entry["commands"]["publish"],
-        CMS.Tickets.Publication.preview_anchor(community.id, id)
+        CMS.Tickets.Publication.preview_anchor(community, id)
       )
     )
 

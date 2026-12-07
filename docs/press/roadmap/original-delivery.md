@@ -425,19 +425,19 @@ Press 拥有独立缓存层。Phoenix 只提供当前公开 projection 和 revis
 单篇内容：
 
 ```text
-communityRef + thread + articleRef + articleRevision + rendererVersion + outputKind
+communityRef + thread + articleRef + articleRevision + rendererVersion + outputType
 ```
 
 Feed：
 
 ```text
-communityRef + feedConfigRevision + feedRevision + rendererVersion + outputKind
+communityRef + feedConfigRevision + feedRevision + rendererVersion + outputType
 ```
 
 Site output：
 
 ```text
-communityRef + siteRevision + rendererVersion + outputKind
+communityRef + siteRevision + rendererVersion + outputType
 ```
 
 相同 key 必须产生 byte-stable output。`generated_at = now()` 这类非确定字段不能破坏
@@ -504,7 +504,7 @@ Press 至少记录以下聚合维度：
 
 ```text
 community_ref
-output_kind         # markdown | rss | atom | json_feed | llms | sitemap
+output_type         # markdown | rss | atom | json_feed | llms | sitemap
 thread
 status
 cache_status        # hit | miss | stale | bypass
@@ -538,7 +538,7 @@ MetricEvent（事件明细）
 ├─ community_ref
 ├─ thread
 ├─ content_ref（无内容时为空）
-├─ output_kind           # markdown | rss | atom | json_feed | llms | sitemap
+├─ output_type           # markdown | rss | atom | json_feed | llms | sitemap
 ├─ status_code
 ├─ cache_status          # hit | miss | stale | bypass
 ├─ duration_ms           # total/request/origin/render 可分字段
@@ -562,7 +562,7 @@ MetricEvent（事件明细）
 - `community_ref, content_ref, hour_bucket` -> `requests_total`
 - `community_ref, content_ref, bot_family, hour_bucket` -> `bot_requests`
 - `community_ref, content_ref, cache_status, hour_bucket` -> `cache_mix`
-- `community_ref, thread, output_kind, hour_bucket` -> `thread_activity`
+- `community_ref, thread, output_type, hour_bucket` -> `thread_activity`
 
 `v1` 中 bot 识别优先级可先用 `ua regex` + `request cadence` 规则：
 

@@ -16,6 +16,17 @@ defmodule GroupherServer.CMS.Passport.Scope.Query do
   @doc "Restricts an Article query to the actor's registered Article permission."
   def articles(query, %User{id: id}, %Scope.Global{actor_id: id, global: global}, action)
       when is_integer(id) do
+    article_query(query, id, global.is_root, action)
+  end
+
+  def articles(_, _, _, _), do: {:error, :invalid_scope}
+
+  @doc "Restricts an Article query to owner and member grants without applying a global role."
+  def local_articles(query, id, action) when is_integer(id) do
+    article_query(query, id, false, action)
+  end
+
+  defp article_query(query, id, root?, action) do
     with {:ok, %{scope: :article} = metadata} <- Catalog.get(action),
          %Ecto.Query{from: %{source: {"articles", Article}}} = query <-
            Ecto.Queryable.to_query(query),
@@ -87,7 +98,7 @@ defmodule GroupherServer.CMS.Passport.Scope.Query do
         )
 
       cond do
-        global.is_root ->
+        root? ->
           {:ok, from(article in query, where: article.id not in subquery(invalid_members))}
 
         CMS.Passport.owner_article_action?(action) and metadata.grantable ->
@@ -111,6 +122,4 @@ defmodule GroupherServer.CMS.Passport.Scope.Query do
       _ -> {:error, :invalid_scope}
     end
   end
-
-  def articles(_, _, _, _), do: {:error, :invalid_scope}
 end

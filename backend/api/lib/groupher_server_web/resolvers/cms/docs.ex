@@ -30,7 +30,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads a Doc editor source without creating a default copy."
   def docs_editor(_root, %{community: community, article_id: id}, %{context: %{cur_user: actor}}) do
-    CMS.get_doc_editor(community, id, actor)
+    CMS.doc_editor(community, id, actor)
   end
 
   @doc "Explicitly initializes a default copy from the selected public Snapshot."
@@ -55,7 +55,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   def docs_post_publish_conflict(_root, %{community: community, article_id: article_id}, %{
         context: %{cur_user: actor}
       }) do
-    CMS.get_doc_post_publish_conflict(community, article_id, actor)
+    CMS.doc_post_publish_conflict(community, article_id, actor)
   end
 
   @doc "Applies one choice per field; unresolved fields are returned as data, stale revisions as errors."
@@ -195,12 +195,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads the public document tree, resolving a community reference without counting a view."
   def doc_public_tree(_root, %{community: %Community{} = community}, _info) do
-    CMS.get_public_doc_tree(community)
+    CMS.public_doc_tree(community)
   end
 
   def doc_public_tree(_root, %{community: community}, _info) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.get_public_doc_tree(community)
+      CMS.public_doc_tree(community)
     end
   end
 
@@ -209,7 +209,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: %Community{} = community} = args,
         %{context: %{cur_user: user}}
       ) do
-    CMS.get_doc_cover(community, doc_cover_view(args), user)
+    CMS.doc_cover(community, doc_cover_view(args), user)
   end
 
   def doc_cover(
@@ -218,24 +218,24 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: %{cur_user: user}}
       ) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.get_doc_cover(community, doc_cover_view(args), user)
+      CMS.doc_cover(community, doc_cover_view(args), user)
     end
   end
 
   @doc "Reads the community's document publication queue on behalf of the signed-in actor."
   def docs_publish_queue(_root, %{community: community}, %{context: %{cur_user: actor}}) do
-    CMS.get_docs_publish_queue(community, actor)
+    CMS.docs_publish_queue(community, actor)
   end
 
   @doc "Reads the editable document tree for the community and signed-in actor."
   def docs_queue_member(_root, %{community: community, article_id: article_id}, %{
         context: %{cur_user: actor}
       }) do
-    CMS.get_docs_queue_member(community, article_id, actor)
+    CMS.docs_queue_member(community, article_id, actor)
   end
 
   def docs_workspace_tree(_root, %{community: community}, %{context: %{cur_user: actor}}) do
-    CMS.get_docs_workspace_tree(community, actor)
+    CMS.docs_workspace_tree(community, actor)
   end
 
   @doc "Previews removal of the selected articles from a specific queue revision."
@@ -618,7 +618,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads only configuration visible to a policy administrator."
   def docs_queue_policy(_, %{community: site}, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.get_docs_queue_policy(site, actor))
+    publication_read_result(CMS.docs_queue_policy(site, actor))
   end
 
   @doc "Restores one historical Snapshot under independent edit admission."
@@ -653,7 +653,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   @doc "Reads an explicit approval comparison baseline."
   def docs_approval_diff(_, %{community: site} = args, %{context: %{cur_user: actor}}) do
-    publication_read_result(CMS.get_docs_approval_diff(site, actor, Map.to_list(args)))
+    publication_read_result(CMS.docs_approval_diff(site, actor, Map.to_list(args)))
   end
 
   @doc "Reads authorized Release summaries."
@@ -665,7 +665,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   def docs_release_detail(_, %{community: site, release_id: id} = args, %{
         context: %{cur_user: actor}
       }) do
-    publication_read_result(CMS.get_docs_release_detail(site, actor, id, args[:article_id]))
+    publication_read_result(CMS.docs_release_detail(site, actor, id, args[:article_id]))
   end
 
   @doc "Reads authorized Snapshot summaries and content."

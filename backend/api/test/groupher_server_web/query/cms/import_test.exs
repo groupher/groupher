@@ -62,7 +62,7 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
     assert applied["counts"]["pages"] == 1
 
     assert {:ok, %{status: :completed, counts: %{pages: 1}}} =
-             CMS.get_doc_import_job(community, job.job_ref, actor)
+             CMS.doc_import_job(community, job.job_ref, actor)
   end
 
   test "rejects missing identity, missing scope and generic credentials precisely" do

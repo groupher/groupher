@@ -11,6 +11,60 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   alias CMS.Model.Community
   alias Accounts.Model.User
 
+  @doc "Batches the nested field across Ticket cards and the three Kanban columns."
+  def feedback_summary(%{community: community, article: %{id: id}}, _, _) do
+    Absinthe.Resolution.Helpers.batch({CMS, :list_ticket_feedback_summaries, community}, id, fn
+      {:ok, summaries} -> {:ok, Map.fetch!(summaries, id)}
+      {:error, _} = error -> error
+    end)
+  end
+
+  @doc "Reads the entire public feedback board."
+  def board_feedback(_, args, _), do: CMS.ticket_board_feedback(args.community)
+
+  @doc "Returns one public feedback sources page."
+  def feedback_sources(_, args, %{context: context}) do
+    CMS.page_ticket_feedback(:sources, args.community, args, context[:cur_user])
+  end
+
+  @doc "按当前用户的来源名单权限返回一页互动用户。"
+  def feedback_participants(_, args, %{context: context}) do
+    CMS.page_ticket_feedback(:participants, args.community, args, context[:cur_user])
+  end
+
+  @doc "在已经授权的来源内核验用户关联。"
+  def feedback_participant_sources(_, args, %{context: context}) do
+    CMS.page_ticket_feedback(:participant_sources, args.community, args, context[:cur_user])
+  end
+
+  @doc "Returns one public feedback source tickets page."
+  def feedback_source_tickets(_, args, _) do
+    CMS.page_ticket_feedback(:source_tickets, args.community, args)
+  end
+
+  @doc "Reads a window of visible Ticket schedules."
+  def timeline(_, args, _), do: CMS.page_ticket_timeline(args.community, args)
+
+  @doc "Loads an internal Ticket's dependency neighborhood."
+  def dependencies(_, args, %{context: %{cur_user: %User{} = actor}}) do
+    CMS.list_ticket_dependencies(args.community, args.id, actor)
+  end
+
+  @doc "Changes an advisory scheduling dependency."
+  def set_dependency(_, args, %{context: %{cur_user: %User{} = actor}}) do
+    attrs =
+      Map.take(args, [:predecessor_id, :predecessor_endpoint, :successor_endpoint, :present])
+
+    CMS.set_ticket_dependency(
+      args.community,
+      args.id,
+      attrs,
+      args.expected_workflow_version,
+      actor,
+      args.command_id
+    )
+  end
+
   @doc "Resolves the public three-column Ticket Kanban."
   def grouped_public(_root, %{community: %Community{} = community} = args, _info) do
     CMS.list_grouped_public_tickets(community, Map.get(args, :pagi))
@@ -47,14 +101,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves a public User Ticket by Community number."
   def get_public(_root, %{community: %Community{} = community, inner_id: inner_id}, _info) do
-    CMS.get_public_ticket(community, inner_id)
+    CMS.public_ticket(community, inner_id)
   end
 
   @doc "Resolves an internal Ticket by stable Article id."
   def get_internal(_root, %{community: %Community{} = community, id: id}, %{
         context: %{cur_user: %User{} = actor}
       }) do
-    CMS.get_internal_ticket(community, to_string(id), actor)
+    CMS.internal_ticket(community, to_string(id), actor)
   end
 
   @doc "Resolves one paginated internal Ticket Activity stream."
@@ -81,7 +135,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Resolves batched public progress records for Post Community numbers."
   def post_progress(_root, %{community: %Community{} = community, post_inner_ids: ids}, _info) do
-    with {:ok, progress} <- CMS.get_post_ticket_progress(community, ids) do
+    with {:ok, progress} <- CMS.post_ticket_progress(community, ids) do
       {:ok,
        Enum.map(progress, fn {post_inner_id, values} ->
          Map.put(values, :post_inner_id, post_inner_id)
@@ -247,7 +301,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
       args.community,
       to_string(args.ticket_id),
       args.type,
-      to_string(args.source_id),
+      %{source_id: args[:source_id], source_path: args[:source_path]},
       args.expected_workflow_version,
       actor,
       args.command_id

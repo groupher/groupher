@@ -2,12 +2,20 @@
 
 > 状态：current
 
-GraphQL 将操作交给 CMS。ArticleLifecycle 管发布状态，Ticket Lifecycle 管工作状态；关联 Post 通过 TicketSource 查找。变更时一起核对命令、列表读取和来源可见性。 [GraphQL 入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/tickets.ex) · [写入测试](../../../backend/api/test/groupher_server/cms/tickets/commands/mutate_test.exs) · [查询测试](../../../backend/api/test/groupher_server_web/query/cms/tickets_test.exs)
+GraphQL 将操作交给 CMS。ArticleLifecycle 管发布状态，Ticket Lifecycle 管工作状态；TicketSource 保存工单和来源的多对多关联。变更时一起核对命令、列表读取和来源可见性。 [GraphQL 入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/tickets.ex) · [写入测试](../../../backend/api/test/groupher_server/cms/tickets/commands/mutate_test.exs) · [查询测试](../../../backend/api/test/groupher_server_web/query/cms/tickets_test.exs)
 
-[Ticket 领域合同](ticket-contract.md)涵盖发布、审核、可见性与通知。[来源关联](ticket-contract.md#4-ticketsource-与首批-post-规则)使用 TicketSource，当前支持 Post。关联 Post 的进度从 Ticket 事实读取，变更触发[缓存刷新和通知](ticket-contract.md#53-首批异步联动相关-post-的处理进度)。
+[Ticket 领域合同](ticket-contract.md)涵盖发布、审核、可见性与通知。[来源关联](ticket-contract.md#4-ticketsource-与首批-post-规则)支持同社区的 Post、Blog、Changelog、Doc、公开 User Ticket 和一条具体评论。在 Dash 工单详情粘贴来源链接即可关联；评论链接保留其父文章的路径和评论锚点。关联 Post 的进度从 Ticket 事实读取，变更触发[缓存刷新和通知](ticket-contract.md#53-首批异步联动相关-post-的处理进度)。
 
 本地迁移演练与当时的回归结果见[实施记录](roadmap/inventory.md#v2-实施追踪)。Goal 的[交互原型](goal-ui-prototype.html)用于讨论后续产品方向。
 
-社区 Cards、Timeline 与 Ticket 依赖的实施范围见[看板与时间线设计](roadmap/board-timeline.md)。
+社区看板的 Cards 展示公开来源汇总，Timeline 按窗口读取排期，用连线和端点斜纹展示可见依赖。管理员在 Dash 工单详情维护前置条件，依赖以提示模式运行。工作状态、查询入口与验收范围见[看板与时间线](roadmap/board-timeline.md)。
+
+### 看板上的互动人数和来源详情
+
+在社区 `/home/kanban` 打开 Cards。卡片的互动摘要展示当前去重人数与最多六个预览头像。小林给帖子 A 点赞，又回复文档 D 下的评论 E；同一张卡关联 A 和 E 时只计小林一次。撤赞后还剩公开回复，仍计一人。两项互动都失效后，后台刷新会将小林从当前人数中移除。署名和共同编辑身份本身不产生互动。[当前实现与验收记录](roadmap/source-feedback.md#当前卡片来源和压测验收2026-12-04)
+
+点开卡片的互动摘要，抽屉按当前可见来源列出统计，评论链接直接定位到父文章中的评论。只有文章作者或获该篇名单权的共同编辑者能展开对应来源的用户，再按点赞、表情或评论筛选。每次翻页重查这一来源的名单权限。仅持社区统计权的管理员同样只能看到公开摘要。[抽屉组件](../../../frontend/core/unit/KanbanThread/Feedback/Directory.tsx) · [名单权限回归](../../../backend/api/test/groupher_server/cms/tickets/source_feedback_test.exs)
+
+CMS 保存基础互动与来源的当前可见性。Analysis 根据互动事实提供来源用户；Ticket 在关联或互动发生变化后更新账号 ID 位图、去重人数、预览和版本。卡片读取已保存的摘要，待更新时显示 `PENDING`。回填既有社区时，在核实归属的数据库先运行 `mix cms.ticket_feedback.rebuild --community SLUG --dry-run`，确认差异后去掉 `--dry-run` 分批修复，最后再用 dry-run 核对。[投影更新](../../../backend/api/lib/groupher_server/cms/tickets/feedback_projection.ex) · [目录读取](../../../backend/api/lib/groupher_server/cms/tickets/feedback_directory.ex)
 
 [演进记录索引](roadmap/README.md)

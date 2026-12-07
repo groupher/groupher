@@ -14,7 +14,18 @@ defmodule GroupherServer.CMS.Comments.Persist do
   alias Accounts.Model.User
   alias CMS.Artiment.BodyBag
   alias CMS.Comments.Numbering
-  alias CMS.Model.{Article, Comment, CommentBody, CommentReply, Community, Embeds, PostState}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    Comment,
+    CommentBody,
+    CommentReply,
+    Community,
+    Embeds,
+    PostState
+  }
+
   alias Helper.{ORM, T}
 
   @default_emotions Embeds.CommentEmotion.default_persisted_emotions()
@@ -40,18 +51,43 @@ defmodule GroupherServer.CMS.Comments.Persist do
         %User{id: user_id},
         reply_to_comment \\ nil
       ) do
-    stable_article = struct(Article, Map.from_struct(article))
-
     with {:ok, payload} <- BodyBag.cast(body, thread: :comment),
-         {:ok, _article_inner_id} <- article_inner_id(article, community),
-         {:ok, inner_id} <- Numbering.next_inner_id(stable_article, foreign_key),
-         {:ok, floor} <- Numbering.next_floor(stable_article, foreign_key) do
+         {:ok, _inner_id} <- article_inner_id(article, community) do
+      insert_numbered(
+        payload,
+        thread,
+        foreign_key,
+        article,
+        user_id,
+        reply_to_comment,
+        is_nil(reply_to_comment) and question_post?(article)
+      )
+    end
+  end
+
+  @doc "Inserts a top-level Post comment using the current article binding and Post category."
+  def insert_post_comment(
+        body,
+        %Article{id: id, thread: :post} = article,
+        %ArticleBinding{article_id: id, inner_id: inner_id},
+        question,
+        %User{id: user_id}
+      )
+      when is_integer(inner_id) and is_boolean(question) do
+    with {:ok, payload} <- BodyBag.cast(body, thread: :comment) do
+      insert_numbered(payload, :post, :article_id, article, user_id, nil, question)
+    end
+  end
+
+  defp insert_numbered(payload, thread, foreign_key, article, user_id, reply_to_comment, question) do
+    with {:ok, {inner_id, floor}} <- Numbering.allocate_comment(article) do
       attrs = %{
         author_id: user_id,
         emotions: @default_emotions,
         inner_id: inner_id,
         floor: floor,
         is_article_author: user_id == article.author.user.id,
+        is_for_question: question,
         thread: thread,
         meta: @default_comment_meta,
         root_comment_id: root_comment_id(reply_to_comment)
@@ -60,8 +96,8 @@ defmodule GroupherServer.CMS.Comments.Persist do
       attrs = put_comment_identity(attrs, article, foreign_key)
 
       with {:ok, comment} <- ORM.create(Comment, attrs),
-           {:ok, _body} <- insert_body(comment, payload) do
-        {:ok, Repo.preload(comment, :body)}
+           {:ok, body} <- insert_body(comment, payload) do
+        {:ok, %{comment | body: body}}
       end
     end
   end
@@ -74,21 +110,6 @@ defmodule GroupherServer.CMS.Comments.Persist do
       reply_to_comment_id: reply_to_comment_id
     })
   end
-
-  @doc "Updates the question flag for a newly created Comment."
-  @spec update_question_flag(Article.t(), Comment.t()) :: T.domain_res(Comment.t())
-  def update_question_flag(%Article{thread: :post, id: article_id}, %Comment{} = comment) do
-    question_type = @article_cat.qa
-
-    cat =
-      Repo.one(
-        from(state in PostState, where: state.article_id == ^article_id, select: state.cat)
-      )
-
-    ORM.update(comment, %{is_for_question: cat == question_type})
-  end
-
-  def update_question_flag(_article, %Comment{} = comment), do: {:ok, comment}
 
   @doc "Associates a newly created reply with its parent Comment row."
   @spec associate_reply(Comment.t(), Comment.t()) :: T.domain_res(Comment.t())
@@ -165,6 +186,16 @@ defmodule GroupherServer.CMS.Comments.Persist do
         {:error, CMS.ErrorCat.comment_body_not_found()}
     end
   end
+
+  defp question_post?(%Article{thread: :post, id: article_id}) do
+    Repo.exists?(
+      from(state in PostState,
+        where: state.article_id == ^article_id and state.cat == ^@article_cat.qa
+      )
+    )
+  end
+
+  defp question_post?(_article), do: false
 
   defp insert_body(%Comment{} = comment, payload) do
     %CommentBody{}

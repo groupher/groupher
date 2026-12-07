@@ -129,7 +129,7 @@ defmodule GroupherServer.LocalTestUsers.Grants do
                        subject,
                        Ecto.UUID.generate()
                      ) do
-                CMS.get_current_article_co_author_permissions(article_id, subject)
+                CMS.current_article_co_author_permissions(article_id, subject)
               end
             end
           else
@@ -147,7 +147,7 @@ defmodule GroupherServer.LocalTestUsers.Grants do
                    manager,
                    Ecto.UUID.generate()
                  ) do
-            CMS.get_current_article_co_author_permissions(article_id, subject)
+            CMS.current_article_co_author_permissions(article_id, subject)
           end
       end
     else

@@ -55,60 +55,15 @@ defmodule GroupherServer.CMS.Comments do
   @spec fetch_full_comment(T.id()) :: T.domain_res(T.article_info())
   def fetch_full_comment(comment_id), do: Reconcile.fetch_full_comment(comment_id)
 
-  @doc """
-  Returns one hydrated Comment without viewer-specific state.
-
-  A CommentPath map is a public locator. An integer id is reserved for trusted
-  internal callers and is loaded through the FrontDesk internal mode.
-
-  ## Examples
-
-      CMS.Comments.one_comment(comment_id)
-  """
-  @spec one_comment(T.id() | Comment.t()) :: T.domain_res(Comment.t())
-  def one_comment(%Comment{} = comment), do: InteractionResponse.one(comment, nil)
-
-  def one_comment(%{article: _} = comment_path) do
-    with {:ok, comment} <- FrontDesk.comment(comment_path) do
-      InteractionResponse.one(comment, nil)
-    end
-  end
-
-  def one_comment(comment_id) when is_integer(comment_id) do
-    with {:ok, comment} <- FrontDesk.comment(comment_id, mode: :internal) do
-      InteractionResponse.one(comment, nil)
-    end
+  @doc "Assembles the interaction fields for a Comment already resolved by FrontDesk."
+  @spec comment_view(Comment.t(), User.t() | nil) :: T.domain_res(Comment.t())
+  def comment_view(%Comment{} = comment, viewer \\ nil) do
+    InteractionResponse.one(comment, viewer)
   end
 
   @doc "Reads one Comment reached through a stored Mention, without reading its parent body."
   def mentioned_comment(community, locator, viewer \\ nil) do
-    with {:ok, comment} <- FrontDesk.mentioned_comment(community, locator, viewer) do
-      InteractionResponse.one(comment, viewer)
-    end
-  end
-
-  @doc """
-  Returns one Comment hydrated for the supplied viewer.
-
-  ## Examples
-
-      CMS.Comments.one_comment(comment_id, viewer)
-  """
-  @spec one_comment(T.id() | Comment.t(), User.t()) :: T.domain_res(Comment.t())
-  def one_comment(%Comment{} = comment, %User{} = user) do
-    InteractionResponse.one(comment, user)
-  end
-
-  def one_comment(%{article: _} = comment_path, %User{} = user) do
-    with {:ok, comment} <- FrontDesk.comment(comment_path, user) do
-      InteractionResponse.one(comment, user)
-    end
-  end
-
-  def one_comment(comment_id, %User{} = user) when is_integer(comment_id) do
-    with {:ok, comment} <- FrontDesk.comment(comment_id, mode: :internal) do
-      InteractionResponse.one(comment, user)
-    end
+    FrontDesk.mentioned_comment(community, locator, viewer)
   end
 
   @doc "Returns one bounded Article-scoped Comment reconciliation batch."
@@ -189,6 +144,13 @@ defmodule GroupherServer.CMS.Comments do
           T.domain_res(map())
   def create_comment_payload(thread, article, body, %User{} = user, command_id) do
     Create.execute(thread, article, body, user, command_id)
+  end
+
+  @doc "Creates a public Post comment and captures its user contribution in the creation event."
+  def create_published_post_comment(post, body, %User{} = user, command_id) do
+    post
+    |> Create.published_post(body, user, command_id)
+    |> CommandResult.build_post_creation()
   end
 
   @doc "Runs comment creation and assembles the canonical result for the article path."

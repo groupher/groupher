@@ -26,9 +26,7 @@ export const blog = graphql(`
       meta {
         thread
         isEdited
-        latestUpvotedUsers {
-          ...CommonUserFields
-        }
+        ...ArticlePreviewFields
       }
       body {
         json

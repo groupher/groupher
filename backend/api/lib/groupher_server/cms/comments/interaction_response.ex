@@ -110,7 +110,9 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
   defp comment_meta(comment, state, author_upvoted_ids) do
     meta =
       (comment.meta || %{})
-      |> Map.put(:latest_upvoted_users, state.latest_upvoted_users)
+      |> Map.merge(
+        Map.take(state, [:latest_upvoted_users, :upvote_preview_revision, :upvote_preview_pending])
+      )
       |> Map.put(:is_article_author_upvoted, MapSet.member?(author_upvoted_ids, comment.id))
 
     meta
@@ -121,6 +123,8 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
       acc
       |> Map.put(:"#{emotion.emotion}_count", emotion.count)
       |> Map.put(:"latest_#{emotion.emotion}_users", emotion.latest_users)
+      |> Map.put(:"#{emotion.emotion}_preview_revision", emotion.preview_revision)
+      |> Map.put(:"#{emotion.emotion}_preview_pending", emotion.preview_pending)
       |> Map.put(:"viewer_has_#{emotion.emotion}ed", emotion.viewer_has_reacted)
     end)
   end

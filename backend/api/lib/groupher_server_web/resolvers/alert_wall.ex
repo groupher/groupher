@@ -12,7 +12,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   alias GroupherServer.{Accounts, AlertWall, CMS, FrontDesk}
   alias Accounts.Model.User
   alias AlertWall.Model.UserReport
-  alias CMS.Model.{Comment, Community}
+  alias CMS.Model.Community
 
   @doc "Reads a validated opinion's JSON keys without depending on atom-keyed fixtures."
   def sus_note_field(note, _args, %{definition: %{schema_node: %{identifier: field}}}) do
@@ -24,14 +24,14 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   applying the optional item filter.
   """
   def alert_items(_parent, %{scope: %{type: :platform}} = args, %{context: %{cur_user: actor}}) do
-    AlertWall.list_items(%{type: :platform}, Map.get(args, :filter), actor, Map.get(args, :pagi))
+    AlertWall.page_items(%{type: :platform}, Map.get(args, :filter), actor, Map.get(args, :pagi))
   end
 
   def alert_items(_parent, %{scope: %{type: :community, community: slug}} = args, %{
         context: %{cur_user: actor}
       }) do
     with {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal) do
-      AlertWall.list_items(
+      AlertWall.page_items(
         %{type: :community, community: community},
         Map.get(args, :filter),
         actor,
@@ -213,9 +213,8 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :article, article: path} = input, actor)
        when is_map(path) do
-    with {:ok, projection} <- FrontDesk.resolve_article(path, actor),
-         article_id when is_binary(article_id) <- Map.get(projection, :id),
-         {:ok, %Community{} = community} <- FrontDesk.resolve_community(path.community, actor, []) do
+    with {:ok, %{id: article_id, community: %Community{} = community}} <-
+           FrontDesk.article(path, actor, view: :identity) do
       {:ok,
        %{
          owner: :cms,
@@ -231,16 +230,22 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :comment, comment: path} = input, actor)
        when is_map(path) do
-    with {:ok, %Comment{} = comment} <- FrontDesk.resolve_comment(path, actor),
-         {:ok, %Community{} = reported_in} <-
-           FrontDesk.resolve_community(path.article.community, actor, []) do
+    with {:ok,
+          %{
+            comment_id: id,
+            article_id: article_id,
+            thread: thread,
+            community: %Community{} = reported_in
+          }} <-
+           FrontDesk.comment(path, actor, view: :identity) do
       {:ok,
        %{
          owner: :cms,
          target_type: :comment,
-         target_id: to_string(comment.id),
+         target_id: to_string(id),
+         parent_article_id: article_id,
          observed_version: Map.get(input, :observed_version),
-         community_id: if(comment.thread == :doc, do: reported_in.id, else: nil),
+         community_id: if(thread == :doc, do: reported_in.id, else: nil),
          reported_in_community_id: reported_in.id
        }}
     else

@@ -24,6 +24,7 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Article do
     :thread,
     :stage,
     :policy_mode,
+    insights_range: :binding,
     passport_granted_community_slugs: []
   ]
 
@@ -31,6 +32,7 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Article do
           thread: atom(),
           stage: :public | :draft,
           policy_mode: atom(),
+          insights_range: :article | :binding | :participants,
           passport_granted_community_slugs: [String.t()]
         }
 
@@ -65,6 +67,7 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Article do
       thread: thread,
       stage: stage,
       policy_mode: policy_mode,
+      insights_range: Keyword.get(opts, :insights_range, :binding),
       passport_granted_community_slugs:
         opts
         |> Keyword.get(:passport_granted_community_slugs, [])

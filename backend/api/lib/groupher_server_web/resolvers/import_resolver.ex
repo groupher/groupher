@@ -74,7 +74,7 @@ defmodule GroupherServerWeb.Resolvers.Import do
         %{community: %Community{} = community, job_ref: job_ref},
         %{context: %{cur_user: %User{} = user}}
       ) do
-    CMS.get_doc_import_job(community, job_ref, user)
+    CMS.doc_import_job(community, job_ref, user)
   end
 
   @doc "Applies a ready Job through the atomic Import Workflow."

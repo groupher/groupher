@@ -106,6 +106,12 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.Query do
   defp maybe_after_edge(query, nil), do: query
   defp maybe_after_edge(query, edge_key), do: where(query, [edge], edge.edge_key > ^edge_key)
 
+  defp focus_page(community, revision, %{endpoint_id: nil} = node, after_cursor, _first) do
+    with {:ok, _} <- decode_cursor(after_cursor, community.id, revision, node.identity) do
+      {:ok, %{rows: [], raw_rows: [], has_more?: false, cursor: nil}}
+    end
+  end
+
   defp focus_page(community, revision, node, after_cursor, first) do
     with {:ok, after_key} <-
            decode_cursor(after_cursor, community.id, revision, node.identity) do

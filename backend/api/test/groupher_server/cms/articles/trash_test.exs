@@ -9,7 +9,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
   alias PublicCache.Tags
 
   alias CMS.Model.{
-    ArticleEmotionCount,
+    PostEmotionInfo,
     Article,
     ArticleLifecycle,
     ArticleStats,
@@ -98,9 +98,33 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
+    reset_publish_throttle(user)
+    {_, source, _, _} = mock_article(:blog, community, user)
+
+    assert {:ok, %{edge_count: 1}} =
+             Repo.transact(fn ->
+               CMS.ArtimentMentions.Capture.execute(
+                 %{type: :blog, article_id: source.id},
+                 %{
+                   ast: [
+                     %{
+                       "type" => "mention",
+                       "key" => "comment:#{comment.id}",
+                       "value" => "comment",
+                       "children" => [%{"text" => "comment"}]
+                     }
+                   ],
+                   community_id: community.id,
+                   published_revision_identity: Ecto.UUID.generate(),
+                   mentioned_at: DateTime.utc_now(:second)
+                 },
+                 Ecto.UUID.generate()
+               )
+             end)
+
+    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
     comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    parent_endpoint = Repo.get!(Endpoint, comment_endpoint.parent_endpoint_id)
-    assert parent_endpoint.article_id == post.id
+    assert Repo.get_by!(Edge, target_endpoint_id: comment_endpoint.id)
 
     {:ok, before_trash} = Revision.current()
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)
@@ -116,6 +140,8 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
 
     assert Repo.get!(Endpoint, comment_endpoint.id).parent_endpoint_id ==
              parent_endpoint.id
+
+    assert Repo.get!(Endpoint, parent_endpoint.id).article_id == post.id
   end
 
   test "restore receipt replays after the Trash membership is gone" do
@@ -279,7 +305,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.publish(
@@ -291,10 +317,10 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                internal.workflow_version,
                ticket_actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
-    assert {:ok, ticket} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+    assert {:ok, ticket} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
     assert is_integer(ticket.inner_id)
 
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)
@@ -471,7 +497,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
 
     refute Repo.get(CMS.Model.Article, post.id)
     refute Repo.get_by(ArticleStats, thread: :post, article_id: post.id)
-    refute Repo.get_by(ArticleEmotionCount, thread: :post, article_id: post.id)
+    refute Repo.exists?(from(e in PostEmotionInfo, where: e.article_id == ^post.id))
   end
 
   test "permanent parent delete removes Comment identity and clears projections" do

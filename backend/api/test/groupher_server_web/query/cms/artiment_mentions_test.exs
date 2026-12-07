@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
   alias GroupherServer.{CMS, Pagi, Repo, ReviewBot}
   alias ReviewBot.Model.ReviewBotConfig
   alias CMS.ArtimentMentions
-  alias CMS.Model.Mentions.Endpoint
+  alias CMS.Model.Mentions.{Edge, Endpoint}
   alias Pagi.Params
 
   @site_host ArtimentMentions.Config.site_host()
@@ -252,7 +252,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    {:ok, draft_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, draft_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _} =
              CMS.Tickets.publish(
@@ -264,10 +264,10 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
                draft_ticket.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
-    {:ok, published_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, published_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     body =
       Jason.encode!([
@@ -532,8 +532,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    assert %Endpoint{} = Repo.get!(Endpoint, endpoint.id)
+    refute comment_has_mention_edges?(comment.id)
 
     focus = %{type: "BLOG", article_inner_id: article_inner_id(blog, community)}
 
@@ -579,7 +578,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    project_comment(comment)
+    refute comment_has_mention_edges?(comment.id)
 
     focus = %{
       type: "COMMENT",
@@ -614,6 +613,15 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
              "/#{community.slug}/post/#{article_inner_id(post, community)}#comment-#{comment.inner_id}"
 
     refute String.contains?(Jason.encode!(page), "\"#{comment.id}\"")
+
+    Repo.delete_all(from(endpoint in Endpoint, where: endpoint.comment_id == ^comment.id))
+
+    assert query_error?(
+             guest_conn,
+             @mentioned_comment_query,
+             %{community: community.slug, locator: focus},
+             4412
+           )
   end
 
   test "Article discovers its own Comment references without inventing parent edges",
@@ -659,14 +667,45 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
       comment_inner_id: comment.inner_id
     }
 
-    selected =
-      gq_query(guest_conn, @mentioned_comment_query, %{
-        community: community.slug,
-        locator: selected_locator
-      })
+    {selected, body_sql} =
+      capture_mentioned_body_queries(fn ->
+        gq_query(guest_conn, @mentioned_comment_query, %{
+          community: community.slug,
+          locator: selected_locator
+        })
+      end)
+
+    refute Enum.any?(
+             body_sql,
+             &String.contains?(&1, [
+               "comment_reaction_infos",
+               "comments_upvotes",
+               "comment_emotion_infos",
+               "post_solutions",
+               "interaction_reactions",
+               ~s("users")
+             ])
+           )
+
+    # 图节点状态读取正文摘要，最终正文读取保留独立的 Comment Gate。
+    assert Enum.count(body_sql, &String.contains?(&1, "comment_bodies")) == 2
+    selected_sql = Enum.find(body_sql, &Regex.match?(~r/^SELECT .*"inner_id".*"html" FROM/s, &1))
+    assert is_binary(selected_sql)
+    refute String.contains?(selected_sql, [~s(."json"), ~s(."markdown"), ~s(."plain_text")])
+    IO.puts("FrontDesk SQL: mentioned body=#{length(body_sql)}")
 
     assert selected["innerId"] == to_string(comment.inner_id)
     assert is_binary(selected["body"]["html"])
+
+    body = Repo.get_by!(CMS.Model.CommentBody, comment_id: comment.id)
+    Repo.delete!(body)
+
+    assert query_error?(guest_conn, @mentioned_comment_query, %{
+             community: community.slug,
+             locator: selected_locator
+           })
+
+    Repo.insert!(Ecto.put_meta(body, state: :built))
 
     Repo.update_all(
       from(l in CMS.Model.ArticleLifecycle, where: l.article_id == ^post.id),
@@ -728,7 +767,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    project_comment(unrelated)
+    refute comment_has_mention_edges?(unrelated.id)
 
     focus = %{type: "POST", article_inner_id: post_id}
 
@@ -909,7 +948,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
                  &1["to"] == blog_node["id"])
            )
 
-    project_comment(pending_comment)
+    refute comment_has_mention_edges?(pending_comment.id)
 
     delete_command = Ecto.UUID.generate()
 
@@ -1536,6 +1575,16 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     {article, %{inner_id: article_inner_id(article, community)}}
   end
 
+  defp comment_has_mention_edges?(comment_id) do
+    Repo.exists?(
+      from(edge in Edge,
+        join: endpoint in Endpoint,
+        on: endpoint.id == edge.source_endpoint_id or endpoint.id == edge.target_endpoint_id,
+        where: endpoint.type == :comment and endpoint.comment_id == ^comment_id
+      )
+    )
+  end
+
   defp project_comment(comment) do
     endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
     project_endpoint(endpoint)
@@ -1548,5 +1597,36 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
 
   defp project_endpoint(endpoint) do
     assert %Endpoint{} = Repo.get!(Endpoint, endpoint.id)
+  end
+
+  defp capture_mentioned_body_queries(fun) do
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        ref,
+        event,
+        fn _, _, metadata, {owner, ref} ->
+          if self() == owner or owner in Process.get(:"$callers", []) do
+            send(owner, {ref, metadata.query})
+          end
+        end,
+        {self(), ref}
+      )
+
+    try do
+      {fun.(), drain_mentioned_body_queries(ref, [])}
+    after
+      :telemetry.detach(ref)
+    end
+  end
+
+  defp drain_mentioned_body_queries(ref, queries) do
+    receive do
+      {^ref, sql} -> drain_mentioned_body_queries(ref, [sql | queries])
+    after
+      0 -> queries
+    end
   end
 end

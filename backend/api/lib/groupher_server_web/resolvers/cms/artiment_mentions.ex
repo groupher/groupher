@@ -29,7 +29,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.ArtimentMentions do
 
   @doc "Returns the revision of the community mention graph for the requested focus."
   def mentions_graph_revision(_root, %{community: community, focus: focus}, _info) do
-    CMS.get_mention_graph_revision(community, focus)
+    CMS.mention_graph_revision(community, focus)
   end
 
   @doc "Pages article comments for the graph focus using the supplied cursor and limit."

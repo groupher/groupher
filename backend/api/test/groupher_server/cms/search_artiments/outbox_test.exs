@@ -160,6 +160,45 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
     assert Repo.get!(Event, child.id).status == :done
   end
 
+  test "index rebuild and incremental metrics read the same reaction owner" do
+    {_community, article, _, actor} = mock_article(:post)
+    assert {:ok, :pass} = Indexer.reindex_articles()
+    assert [%{upvotes_count: 0}] = entries(article)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, :pass} = Indexer.sync_article_metrics(:post, article.id)
+    assert [%{upvotes_count: 1}] = entries(article)
+  end
+
+  test "Post metrics update each public mirror using the public publication timestamp" do
+    {source, article, _attrs, actor} = mock_article(:post)
+    {:ok, mirror} = db_insert(:community)
+
+    Repo.insert!(
+      ArticleBinding.changeset(%ArticleBinding{}, %{
+        article_id: article.id,
+        community_id: mirror.id,
+        inner_id: 42
+      })
+    )
+
+    assert {:ok, :pass} = Indexer.upsert_article(:post, article.id)
+    original = Enum.sort_by(entries(article), & &1.community_ref)
+    assert Enum.map(original, & &1.community_ref) == Enum.sort([source.slug, mirror.slug])
+
+    published_at = Repo.get!(ArticlePublic, article.id).published_at
+
+    Repo.update_all(
+      from(p in ArticlePublic, where: p.article_id == ^article.id),
+      set: [updated_at: DateTime.add(published_at, 60)]
+    )
+
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, :pass} = Indexer.sync_article_metrics(:post, article.id)
+
+    assert Enum.sort_by(entries(article), & &1.community_ref) ==
+             Enum.map(original, &%{&1 | upvotes_count: 1, updated_at: published_at})
+  end
+
   test "a broken Snapshot projection fails indexing without deleting the last search record" do
     {community, article, _attrs, _actor} = mock_article(:post)
     assert {:ok, :pass} = Indexer.upsert_article(:post, article.id)

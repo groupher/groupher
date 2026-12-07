@@ -25,7 +25,7 @@ unknown；登录状态使用独立 boolean，不编码进类型。是否把筛�
 业务 owner transaction
 ├─ ViewTracker       counted view
 ├─ Interactions      upvote / collect / emotion add/remove
-└─ Comments          comment create/delete
+└─ Comments          replies / other article comments / comment delete
           |
           v
     Analysis.MetricEvent        append-only 指标事实
@@ -43,7 +43,16 @@ unknown；登录状态使用独立 boolean，不编码进类型。是否把筛�
 - Activity 保存可解释的业务历史，不承载高频 pageview 或报表计算；
 - 当前 Article totals 继续从各业务 owner 的当前投影读取，不能用历史趋势之和替代。
 - MetricEvent 是业务 mutation 的事务内必写项；append 失败时整个 mutation 回滚，不能 commit 后
-  best-effort 发送。未来若要解除可用性耦合，应设计业务 owner 的 transactional outbox。
+  best-effort 发送。
+
+顶层 Post 评论随业务事务写入 `comment.post_created`。Analysis 单独分批锁定这一批待办，按
+请求社区、绑定 ID 和发生时间更新小时次数和参与分项，在同一个事务确认消费。发生时的账号
+来自待办，随机参与键由 Analysis 在消费时解析。解绑后仍保留原绑定的历史维度，API 按
+当前 Gate 和绑定授权返回分项。[待办消费](../../../backend/api/lib/groupher_server/analysis/aggregator/comment_events.ex)
+
+先应用 [待办与历史维度迁移](../../../backend/api/priv/repo/migrations/20261206000001_consume_post_comment_metrics_from_outbox.exs)，
+再切换写入和两个消费者。回退前要停新写入并排空评论投递及统计待办。旧外键无法表达已解绑
+的小时或日记录，有这类历史时需要用迁移前备份恢复，保留现库供核对。
 
 ## 3. 为什么需要 append-only 指标事件
 
@@ -140,7 +149,7 @@ SELECT ... FOR UPDATE SKIP LOCKED
 ```
 
 因此并发 worker 可以横向扩展；事务回滚不会留下“聚合已加、事件未完成”的半状态。每批大小使用
-`aggregation_batch_size` 配置；一次 Job 最多执行 `aggregation_max_batches`。最后一批仍满载时
+`aggregation_batch_size` 配置；每次 Job 对指标事件和评论投影队列分别执行最多 `aggregation_max_batches_per_queue` 批。任一队列的最后一批仍满载时
 worker 返回 `{:snooze, aggregation_snooze_seconds}` 复用当前 Job，而不是从 executing Job 自我 enqueue。
 如果一批聚合抛错，事务会同时回滚小时聚合和 `aggregated_at`，并在事务外为本批 pending event 增加
 `attempts`、记录 `last_error`；Job 返回错误交给 Oban 的 retry 策略处理。每次 drain 后发出
@@ -150,6 +159,7 @@ worker 返回 `{:snooze, aggregation_snooze_seconds}` 复用当前 Job，而不�
 新 Job 继续 drain。若未来改为自我 enqueue，必须同步调整 unique states/period 并用集成测试证明后继 Job
 不会被 executing Job 阻挡。首版只有一个消费者，
 不需要额外 receipt 表；出现多个独立 consumer 时再引入 consumer receipt/outbox offset。
+评论聚合批次失败时，事务回滚，Oban 记录该批次的 intent ID 和异常并重试。CMS 投递状态独立。持续失败的 intent 会留在聚合队列中，需要根据错误记录排查。
 
 迟到事件按其 `occurred_at` 回写原小时桶。所有时间均为 UTC；GraphQL 可按 viewer timezone 仅做展示转换。
 
@@ -162,7 +172,7 @@ Analysis 使用以下明确配置名，不保留 Maintenance 内的散落硬编�
 metric_event_retention_days: 90
 hourly_metric_retention_months: 13
 aggregation_batch_size: 100
-aggregation_max_batches: 10
+aggregation_max_batches_per_queue: 10
 aggregation_snooze_seconds: 5
 ```
 
@@ -183,6 +193,8 @@ upvotesNet      = upvotesAdded - upvotesRemoved
 
 首版作者图表默认展示 views、upvotesAdded、collectsAdded、commentsCreated。管理面可以额外展示 Removed
 和 Net；某小时撤销了窗口外的旧点赞时 `upvotesNet` 可以为负数，但不能显示为“新增点赞 -N”。
+
+V1 的动作事件以 1 计次，当前文章赞数仍由 CMS 投影提供。请求 `articleInsights(metrics: [UPVOTES_AT_END])` 可读取整篇文章的小时末赞数。每个点用 `bucketEndedAt` 标时，`metrics.upvotes_at_end` 含 `value`、`status` 和 UTC 观测时间 `as_of`；仅 `complete` 返回数值。省略 metrics 时仍按 V1 查询绑定的动作次数。[文章互动的小时统计](roadmap/article-interaction-hourly-metrics.md)
 
 ## 5. 查询合同
 
@@ -209,7 +221,7 @@ Analysis.ArticleInsights.trend(article, viewer,
   可读 Article，再加载 canonical Article；`:read_insights` 和 `:insights_management` 是本版本新增合同，
   不能假设现有 `owner_management` 已经包含 Article author，也不能由 resolver 在 author 与 moderator
   mode 之间二选一；
-- 默认窗口最近 48 小时，首版只提供 hour interval；
+- 默认小时窗口最近 48 小时。其他 interval 的日历、留存、权限与接口见[文章互动的小时统计](roadmap/article-interaction-hourly-metrics.md)；
 - 返回连续时间桶，缺失桶补零；
 - actor/auth filter 只作用于支持该维度的 metric，首版至少是 `article_view`；
 - 默认将同一小时、metric、actor type、认证状态下的不同 `policy_version` 求和后返回；`policy_version` 是诊断和
@@ -340,7 +352,7 @@ Gate 实施范围必须包括：
 5. 实现最近 48 小时图表与 actor/auth filter；
 6. 增加 backlog、消费延迟、失败次数和最老 pending event 指标；retention 与 aggregation budget 使用
    `metric_event_retention_days`、`hourly_metric_retention_months`、`aggregation_batch_size`、
-   `aggregation_max_batches` 和 `aggregation_snooze_seconds`，不保留散落硬编码。
+   `aggregation_max_batches_per_queue` 和 `aggregation_snooze_seconds`，不保留散落硬编码。
 
 必须测试 producer 幂等、MetricEvent 失败导致业务回滚、并发聚合、added/removed/net、迟到事件、
 负 net、不可空唯一维度、策略版本合并、权限隔离、补零、UTC 小时边界、最大查询窗口和 actor/auth

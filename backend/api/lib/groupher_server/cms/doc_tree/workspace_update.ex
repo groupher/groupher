@@ -267,8 +267,14 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
 
     ids = ids |> Enum.uniq() |> Enum.sort()
 
+    with {:ok, :pass} <- CMS.Articles.MutationLock.admit(ids, [community.id], :shared) do
+      check_docs(community, ids, actor)
+    end
+  end
+
+  defp check_docs(community, ids, actor) do
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
 
     if length(articles) != length(ids) do
       {:error, :invalid_doc_identity}
@@ -278,7 +284,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
                actor,
                :edit,
                {community, article},
-               fn _ -> {:ok, :pass} end
+               fn _ -> {:ok, :pass} end,
+               :snapshot
              ) do
           {:ok, :pass} -> {:cont, {:ok, :pass}}
           {:error, _reason} = error -> {:halt, error}

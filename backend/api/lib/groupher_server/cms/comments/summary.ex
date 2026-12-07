@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.Comments.Summary do
   @moduledoc """
   Maintains Comment-owned summaries around one canonical fact change.
 
-      caller transaction + stable Article lock
+      caller transaction + ArticleStats row lock
         -> before contribution -> fact mutation -> after contribution
         -> atomic Article/root counters, bounded members and owner revisions
 
@@ -31,6 +31,32 @@ defmodule GroupherServer.CMS.Comments.Summary do
           {:ok, term()} | {:error, term()}
   def with_change(%Comment{} = comment, operation_ref, fun)
       when is_binary(operation_ref) and is_function(fun, 0) do
+    track_change(comment, operation_ref, fun, %{})
+  end
+
+  @doc "Tracks a freshly inserted Comment before its command initializes the Lifecycle."
+  def with_creation(
+        %Article{id: article_id} = article,
+        %Comment{article_id: article_id, body: %CommentBody{}} = comment,
+        operation_ref,
+        fun
+      ) do
+    track_change(comment, operation_ref, fun, %{article: article})
+  end
+
+  @doc "Updates the current Post summary and returns the effects to record in the creation intent."
+  def with_post_creation(
+        %Article{id: article_id, thread: :post} = article,
+        %Comment{article_id: article_id, root_comment_id: nil, body: %CommentBody{}} = comment,
+        %User{id: author_id} = author,
+        operation_ref,
+        fun
+      )
+      when author_id == comment.author_id do
+    track_change(comment, operation_ref, fun, %{article: article, post_author: author})
+  end
+
+  defp track_change(comment, operation_ref, fun, opts) do
     active = Process.get(@active_key, MapSet.new())
 
     cond do
@@ -44,13 +70,16 @@ defmodule GroupherServer.CMS.Comments.Summary do
         Process.put(@active_key, MapSet.put(active, comment.id))
 
         try do
-          with %Article{} = article <- lock_article(comment.article_id),
+          creating_article = opts[:article]
+
+          with %Article{} = article <- creating_article || Repo.get(Article, comment.article_id),
                %ArticleStats{} = stats <- lock_stats(article),
-               {:ok, before} <- contribution(comment.id),
+               {:ok, before} <- before_change(creating_article, comment),
                {:ok, value} <- fun.(),
-               {:ok, after_change} <- contribution(comment.id),
-               {:ok, :pass} <- persist_change(article, stats, before, after_change, operation_ref) do
-            {:ok, value}
+               {:ok, current} <- after_change(comment, before, value, opts),
+               {:ok, change} <-
+                 persist_change(article, stats, before, current, opts[:post_author]) do
+            complete_change(article, before, current, change, operation_ref, value, opts)
           else
             nil -> {:error, :comment_summary_owner_missing}
             {:error, _reason} = error -> error
@@ -69,7 +98,7 @@ defmodule GroupherServer.CMS.Comments.Summary do
   @spec for_lifecycle(struct(), Ecto.UUID.t(), (-> {:ok, term()} | {:error, term()})) ::
           {:ok, term()} | {:error, term()}
   def for_lifecycle(%CommentLifecycle{comment_id: id}, operation_ref, fun) do
-    if Repo.in_transaction?() do
+    if Repo.in_transaction?() and not MapSet.member?(Process.get(@active_key, MapSet.new()), id) do
       case Repo.get(Comment, id) do
         %Comment{} = comment -> with_change(comment, operation_ref, fun)
         nil -> {:error, :comment_summary_target_missing}
@@ -81,10 +110,6 @@ defmodule GroupherServer.CMS.Comments.Summary do
 
   def for_lifecycle(_lifecycle, _operation_ref, fun), do: fun.()
 
-  defp lock_article(id) do
-    Article |> where([a], a.id == ^id) |> lock("FOR UPDATE") |> Repo.one()
-  end
-
   defp lock_stats(article) do
     ArticleStats
     |> where([s], s.article_id == ^article.id and s.thread == ^article.thread)
@@ -92,8 +117,37 @@ defmodule GroupherServer.CMS.Comments.Summary do
     |> Repo.one()
   end
 
+  defp before_change(nil, comment), do: contribution(comment.id)
+
+  defp before_change(%Article{}, %Comment{body: body} = comment) do
+    {:ok,
+     %{
+       comment: comment,
+       body_version: body.version,
+       state: nil,
+       blocked_scopes: nil,
+       visible?: false,
+       entry?: false
+     }}
+  end
+
+  # The top-level Post creation only stores review requests. Its system and
+  # Community reviews cannot add an initial restriction to the shared Comment.
+  defp after_change(_comment, before, %{comment_lifecycle: %CommentLifecycle{state: :visible}}, %{
+         post_author: %User{}
+       }) do
+    {:ok, %{before | state: :visible, visible?: true, entry?: true}}
+  end
+
+  defp after_change(comment, _before, _value, _opts), do: contribution(comment.id)
+
   defp contribution(id) do
-    blocks = active_blocks()
+    scopes =
+      from(block in CommentReviewBlock,
+        where: block.comment_id == parent_as(:summary_comment).id and is_nil(block.resolved_at),
+        select:
+          fragment("array_agg(DISTINCT ? ORDER BY ?)", block.community_id, block.community_id)
+      )
 
     query =
       from(c in Comment,
@@ -107,7 +161,7 @@ defmodule GroupherServer.CMS.Comments.Summary do
           comment: c,
           state: lifecycle.state,
           body_version: body.version,
-          blocked: exists(subquery(blocks))
+          blocked_scopes: subquery(scopes)
         }
       )
 
@@ -116,10 +170,12 @@ defmodule GroupherServer.CMS.Comments.Summary do
         {:error, :comment_summary_target_missing}
 
       row ->
+        unblocked? = is_nil(row.blocked_scopes)
+
         {:ok,
          row
-         |> Map.put(:visible?, row.state == :visible and not row.blocked)
-         |> Map.put(:entry?, row.state in [:visible, :deleted] and not row.blocked)}
+         |> Map.put(:visible?, row.state == :visible and unblocked?)
+         |> Map.put(:entry?, row.state in [:visible, :deleted] and unblocked?)}
     end
   end
 
@@ -141,39 +197,111 @@ defmodule GroupherServer.CMS.Comments.Summary do
     )
   end
 
-  defp persist_change(article, stats, before, current, operation_ref) do
+  defp persist_change(article, stats, before, current, author) do
     if public_change?(before, current) do
-      comment = current.comment
       delta = contribution_delta(before.visible?, current.visible?)
 
-      other_participation? =
-        delta != 0 and
-          effective_comments()
-          |> where(
-            [c],
-            c.article_id == ^article.id and c.author_id == ^comment.author_id and
-              c.id != ^comment.id
-          )
-          |> Repo.exists?()
-
-      participant_delta = if other_participation?, do: 0, else: delta
-
       with {:ok, participants} <-
-             next_members(stats.comments_participants, article.id, nil, before, current, 10),
-           {:ok, :pass} <-
-             update_article(stats, delta, participant_delta, participants),
-           {:ok, :pass} <- update_root(article.id, before, current),
-           {:ok, :pass} <-
-             CMS.Comments.Effects.summary_changed(
-               article,
-               stats.comments_revision + 1,
-               delta != 0,
+             article_members(stats, article, before, current, author),
+           {:ok, participant_delta} <-
+             update_article(stats, current.comment, delta, author, participants),
+           {:ok, :pass} <- update_root(article.id, before, current) do
+        {:ok,
+         %{
+           revision: stats.comments_revision + 1,
+           count_changed?: delta != 0,
+           participant_delta: participant_delta
+         }}
+      end
+    else
+      {:ok, %{revision: nil, count_changed?: false, participant_delta: 0}}
+    end
+  end
+
+  defp participant_in_preview?(stats, %User{id: author_id}) do
+    # The row is locked and its preview predates this new Comment. A present
+    # user already has a visible Comment.
+    Enum.any?(stats.comments_participants || [], &(&1.id == author_id))
+  end
+
+  defp participant_in_preview?(_stats, nil), do: false
+
+  defp article_members(stats, _article, _before, %{visible?: true}, %User{login: login} = author)
+       when is_binary(login) and login != "" do
+    Members.promote(stats.comments_participants, author, 10)
+  end
+
+  defp article_members(stats, article, before, current, _author) do
+    next_members(stats.comments_participants, article.id, nil, before, current, 10)
+  end
+
+  defp complete_change(_article, _before, _current, change, _operation_ref, value, %{
+         post_author: %User{}
+       }) do
+    summary = %{
+      revision: change.revision,
+      count_changed?: change.count_changed?,
+      ticket_changed?: change.participant_delta != 0
+    }
+
+    {:ok, {value, summary}}
+  end
+
+  defp complete_change(article, before, current, change, operation_ref, value, _opts) do
+    with {:ok, :pass} <- summary_changed(article, change, operation_ref),
+         {:ok, :pass} <-
+           update_ticket_sources(
+             article,
+             before,
+             current,
+             change.participant_delta,
+             operation_ref
+           ) do
+      {:ok, value}
+    end
+  end
+
+  defp summary_changed(_article, %{revision: nil}, _operation_ref), do: {:ok, :pass}
+
+  defp summary_changed(article, change, operation_ref) do
+    CMS.Comments.Effects.summary_changed(
+      article,
+      change.revision,
+      change.count_changed?,
+      operation_ref,
+      false
+    )
+  end
+
+  defp update_ticket_sources(article, before, current, participant_delta, operation_ref) do
+    if source_visibility(article.thread, before) != source_visibility(article.thread, current) do
+      # 普通文章里同一作者还有公开评论时，文章成员资格未变；Doc 还须按社区重查。
+      with {:ok, :pass} <-
+             CMS.Tickets.FeedbackChanges.comment_visibility_changed(
+               current.comment,
+               before.state,
                operation_ref
              ) do
-        {:ok, :pass}
+        if article.thread == :doc or participant_delta != 0 do
+          CMS.Tickets.FeedbackChanges.source_changed(article, current.comment.author_id)
+        else
+          {:ok, :pass}
+        end
       end
     else
       {:ok, :pass}
+    end
+  end
+
+  # 与公开评论 Gate 一致。平台限制对所有绑定生效，Doc 还须考虑单社区限制。
+  defp source_visibility(_thread, %{state: state}) when state != :visible, do: :hidden
+  defp source_visibility(_thread, %{blocked_scopes: nil}), do: :visible
+
+  defp source_visibility(thread, %{blocked_scopes: scopes}) do
+    cond do
+      nil in scopes -> :hidden
+      thread == :doc -> {:hidden_in, scopes}
+      true -> :visible
     end
   end
 
@@ -184,31 +312,64 @@ defmodule GroupherServer.CMS.Comments.Summary do
        current.comment.is_folded, current.comment.is_pinned, current.comment.meta}
   end
 
-  defp update_article(stats, delta, participant_delta, participants) do
+  defp update_article(stats, comment, delta, author, participants) do
     query =
       from(s in ArticleStats,
-        where:
-          s.id == ^stats.id and
-            s.comments_count >= ^max(-delta, 0) and
-            s.comments_participants_count >= ^max(-participant_delta, 0),
+        where: s.id == ^stats.id and s.comments_count >= ^max(-delta, 0),
         update: [
-          inc: [
-            comments_count: ^delta,
-            comments_participants_count: ^participant_delta,
-            comments_revision: 1
-          ],
+          inc: [comments_count: ^delta, comments_revision: 1],
           set: [
             comments_participants: ^participants,
             snapshot_at: fragment("date_trunc('second', clock_timestamp())"),
             updated_at: fragment("date_trunc('second', clock_timestamp())")
           ]
-        ]
+        ],
+        select: s.comments_participants_count
       )
 
+    query =
+      if delta == 0 or participant_in_preview?(stats, author) do
+        where(query, [s], s.comments_participants_count >= 0)
+      else
+        update_participant_count(query, stats.id, comment, delta)
+      end
+
     case Repo.update_all(query, []) do
-      {1, _} -> {:ok, :pass}
+      {1, [count]} -> {:ok, count - stats.comments_participants_count}
       _ -> {:error, :comment_summary_not_updated}
     end
+  end
+
+  defp update_participant_count(query, stats_id, comment, delta) do
+    other_comments =
+      from(c in effective_comments(),
+        where:
+          c.article_id == ^comment.article_id and c.author_id == ^comment.author_id and
+            c.id != ^comment.id,
+        select: 1
+      )
+
+    change =
+      from(s in ArticleStats,
+        where: s.id == ^stats_id,
+        select: %{
+          id: s.id,
+          delta:
+            fragment(
+              "CASE WHEN ? THEN 0 ELSE ? END",
+              exists(subquery(other_comments)),
+              type(^delta, :integer)
+            )
+        }
+      )
+
+    from(s in query,
+      join: change in "comment_participant_change",
+      on: s.id == change.id,
+      where: s.comments_participants_count + change.delta >= 0,
+      update: [inc: [comments_participants_count: change.delta]]
+    )
+    |> with_cte("comment_participant_change", as: ^change, materialized: true)
   end
 
   defp update_root(_article_id, _before, %{comment: %{reply_to_comment_id: nil}}) do

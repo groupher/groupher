@@ -10,7 +10,7 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
 
   alias GroupherServer.{CMS, Repo, Support}
   alias CMS.Articles.Numbering
-  alias CMS.Model.ArticleBinding
+  alias CMS.Model.{ArticleBinding, DocsTreeNode}
 
   @doc "Builds two published Docs in X and numbered peer bindings without public pages in Y."
   def two_sites(opts \\ []) do
@@ -31,6 +31,38 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
       {:ok,
        base |> Map.merge(extra) |> Map.merge(%{x_bindings: x_bindings, y_bindings: y_bindings})}
     end
+  end
+
+  @doc "Adds a numbered binding and reachable public page in a new peer fixture Community."
+  def publish_peer(doc, community) do
+    binding =
+      Repo.insert!(
+        ArticleBinding.changeset(%ArticleBinding{}, %{
+          article_id: doc.id,
+          community_id: community.id,
+          inner_id: doc.inner_id + 9
+        })
+      )
+
+    Enum.reduce([:tab, :group, :page], nil, fn type, parent ->
+      node =
+        Repo.insert!(
+          DocsTreeNode.changeset(%DocsTreeNode{}, %{
+            community_id: community.id,
+            node_id: Ecto.UUID.generate(),
+            parent_node_id: parent,
+            stage: :public,
+            type: type,
+            title: doc.title,
+            index: 0,
+            doc_id: if(type == :page, do: doc.id)
+          })
+        )
+
+      node.node_id
+    end)
+
+    binding
   end
 
   defp bind_all(docs, community) do

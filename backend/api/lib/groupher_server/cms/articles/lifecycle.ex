@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Articles.Lifecycle do
   import Ecto.Query, warn: false
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Articles.Workflow
+  alias CMS.Articles.{MutationLock, Workflow}
   alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Articles.{Bindings, Effects, ErrorCat}
   alias CMS.Model.{Article, ArticleLifecycle}
@@ -170,13 +170,21 @@ defmodule GroupherServer.CMS.Articles.Lifecycle do
         |> select([lifecycle, article], {lifecycle.id, article.id})
         |> Repo.all()
 
-      Enum.reduce_while(candidates, 0, fn {lifecycle_id, article_id}, count ->
-        case archive_candidate(lifecycle_id, article_id, thread, threshold, operation_ref) do
-          {:ok, :skipped} -> {:cont, count}
-          {:ok, :archived} -> {:cont, count + 1}
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
+      ids = Enum.map(candidates, &elem(&1, 1))
+
+      case MutationLock.admit(ids, [], :exclusive) do
+        {:ok, :pass} ->
+          Enum.reduce_while(candidates, 0, fn {lifecycle_id, article_id}, count ->
+            case archive_candidate(lifecycle_id, article_id, thread, threshold, operation_ref) do
+              {:ok, :skipped} -> {:cont, count}
+              {:ok, :archived} -> {:cont, count + 1}
+              {:error, reason} -> Repo.rollback(reason)
+            end
+          end)
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
     end)
   end
 

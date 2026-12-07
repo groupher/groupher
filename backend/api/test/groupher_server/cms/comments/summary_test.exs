@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{ArticleStats, Comment, CommentLifecycle}
+  alias CMS.Outbox.Event
 
   setup do
     {community, article, _, author} = mock_article(:post)
@@ -32,6 +33,59 @@ defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
     assert stats.comments_count == 3
     assert stats.comments_participants_count == 2
     assert Enum.map(stats.comments_participants, & &1.id) == [ctx.second.id, ctx.author.id]
+  end
+
+  test "a returning author outside the preview is counted only once", ctx do
+    assert {:ok, _} = create(ctx, ctx.author)
+
+    for _ <- 1..10 do
+      assert {:ok, user} = db_insert(:user)
+      assert {:ok, _} = create(ctx, user)
+    end
+
+    before = stats(ctx.article)
+    assert before.comments_participants_count == 11
+    refute Enum.any?(before.comments_participants, &(&1.id == ctx.author.id))
+
+    assert {:ok, _} = create(ctx, ctx.author)
+    assert %{comments_count: 12, comments_participants_count: 11} = stats(ctx.article)
+  end
+
+  test "Post creation commits one deferred review intent", ctx do
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    previous_env = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+    on_exit(fn -> Application.put_env(:groupher_server, :env, previous_env) end)
+
+    {:ok, comment} = create(ctx, ctx.second)
+    created = Repo.get_by!(Event, event: "comment.post_created", resource_id: ctx.article.id)
+    events = Repo.all(from(e in Event, where: e.operation_ref == ^created.operation_ref))
+
+    assert events == [created]
+    assert created.data["comment_id"] == comment.id
+    assert created.data["count_changed"] == true
+    assert created.data["ticket_changed"] == true
+    assert [_, _] = created.data["review"]["scopes"]
+    refute Repo.exists?(from(r in CMS.Model.ArtimentReview, where: r.comment_id == ^comment.id))
+
+    assert created.wakeup_pending
+    refute Repo.exists?(from(job in Oban.Job, where: job.args["event_id"] == ^created.id))
+
+    assert stats(ctx.article).comments_count == 1
+
+    {:ok, reply} =
+      CMS.Comments.reply_comment(comment, mock_comment(), ctx.author, Ecto.UUID.generate())
+
+    replied = Repo.get_by!(Event, event: "comment.replied", resource_id: to_string(reply.id))
+    reply_events = Repo.all(from(e in Event, where: e.operation_ref == ^replied.operation_ref))
+
+    assert Enum.sort(Enum.map(reply_events, & &1.event)) ==
+             ["cms.artiment_review", "cms.artiment_review", "comment.changed", "comment.replied"]
+
+    for event <- reply_events do
+      refute event.wakeup_pending
+      assert Repo.exists?(from(job in Oban.Job, where: job.args["event_id"] == ^event.id))
+    end
   end
 
   test "nested replies maintain the canonical root, deleted placeholders remain entries", ctx do

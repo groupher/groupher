@@ -48,7 +48,16 @@ defmodule GroupherServer.CMS.Articles.Commands.Move do
                      actor,
                      command_id
                    ) do
-    gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :move, candidate, source) end)
+    gate(fn candidate ->
+      with {:ok, :pass} <-
+             CMS.Articles.MutationLock.admit(
+               [candidate.id],
+               [source.id, destination.id],
+               :binding_write
+             ) do
+        CMS.Gate.check_in_transaction(actor, :move, candidate, source)
+      end
+    end)
 
     change(fn canonical, operation_ref ->
       with {:ok, source_binding} <- source_binding(source, canonical.id),

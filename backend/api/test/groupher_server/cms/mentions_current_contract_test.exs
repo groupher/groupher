@@ -8,6 +8,80 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
   alias CMS.Model.Mentions.{Edge, Endpoint}
   alias CMS.Model.{ArticleBinding, ArticleLifecycle}
 
+  test "a new plain Post Comment is queryable and creates its endpoint at the first incoming mention" do
+    {community, post, _, author} = mock_article(:post)
+    {_, other, _, _} = mock_article(:blog, community, author)
+    parent = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
+    assert {:ok, revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               community,
+               :post,
+               article_inner_id(post, community),
+               mock_comment("plain"),
+               author,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
+    refute Repo.get_by(Endpoint, type: :comment, comment_id: comment.id)
+
+    focus = %{
+      type: :comment,
+      article_inner_id: article_inner_id(post, community),
+      comment_inner_id: comment.inner_id
+    }
+
+    assert {:ok, %{nodes: [%{status: :readable}], edges: []}} =
+             CMS.page_mention_graph(community.slug, focus, nil, 20)
+
+    assert {:ok, %{edge_count: 1}} =
+             capture(
+               other,
+               community,
+               mention_ast(:comment, comment.id, 1),
+               DateTime.utc_now(:second)
+             )
+
+    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    assert endpoint.parent_endpoint_id == parent.id
+    assert edge_for(other).target_endpoint_id == endpoint.id
+    assert {:ok, revision_after_edge} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
+    assert revision_after_edge > revision
+  end
+
+  test "the first Comment mention also initializes a missing parent endpoint" do
+    {community, post, _, author} = mock_article(:post)
+    {_, other, _, _} = mock_article(:blog, community, author)
+    Repo.delete!(Repo.get_by!(Endpoint, type: :post, article_id: post.id))
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               community,
+               :post,
+               article_inner_id(post, community),
+               mock_comment("plain"),
+               author,
+               Ecto.UUID.generate()
+             )
+
+    refute Repo.get_by(Endpoint, type: :post, article_id: post.id)
+
+    assert {:ok, %{edge_count: 1}} =
+             capture(
+               other,
+               community,
+               mention_ast(:comment, comment.id, 1),
+               DateTime.utc_now(:second)
+             )
+
+    parent = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
+
+    assert Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id).parent_endpoint_id ==
+             parent.id
+  end
+
   test "two Plate mentions of one target form one edge with count two" do
     {community, source, _, author} = mock_article(:post)
     {_, target, _, _} = mock_article(:blog, community, author)

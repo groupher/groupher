@@ -10,9 +10,11 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
             -> review Effect
   """
 
-  alias GroupherServer.ReviewBot
-  alias GroupherServer.{AlertWall, CMS, Repo}
-  alias CMS.Model.ArtimentReview
+  import Ecto.Query
+
+  alias GroupherServer.{AlertWall, CMS, Repo, ReviewBot}
+  alias CMS.Articles.MutationLock
+  alias CMS.Model.{ArtimentReview, Comment, CommentBody, CommentLifecycle, Community}
 
   @doc "Creates scoped requests with immutable content and complete configuration snapshots."
   @spec register_in_transaction(map(), map(), map(), :publish | :edit | :recheck | :binding) ::
@@ -46,25 +48,134 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
     CMS.Comments.Summary.for_lifecycle(
       Map.get(target, :lifecycle),
       Map.get(target, :operation_ref),
-      fn ->
-        with true <- Repo.in_transaction?(),
-             {:ok, operation_ref} <- Ecto.UUID.cast(Map.get(target, :operation_ref)),
-             {:ok, scopes} <- review_policy_snapshots(configs, trigger, requested_scope),
-             {:ok, attrs} <- target_attrs(target, content, scopes, operation_ref),
-             {:ok, :pass} <- end_previous_wall_items(target, trigger),
-             {:ok, requests} <- insert_scoped_requests(attrs, target) do
-          {:ok, requests}
-        else
-          false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
-          {:error, _reason} = error -> error
-          _ -> {:error, CMS.ErrorCat.invalid_review_block()}
-        end
-      end
+      fn -> persist_requests(target, content, configs, trigger, requested_scope) end
     )
   end
 
   def register_in_transaction(_target, _content, _configs, _trigger, _scope) do
     {:error, CMS.ErrorCat.invalid_review_block()}
+  end
+
+  @doc "Freezes the creation review of an initially visible top-level Post comment."
+  def freeze_post_comment(
+        %Comment{thread: :post, root_comment_id: nil, body: body},
+        community_id,
+        configs
+      ) do
+    with {:ok, scopes} <- review_policy_snapshots(configs, :publish, :all) do
+      {:ok,
+       %{
+         body_version: body.version,
+         body_hash: body.body_hash,
+         images: CMS.Review.Media.comment_images(body.json, community_id),
+         scopes: scopes
+       }}
+    end
+  end
+
+  @doc "Validates the frozen creation input before publishing its outbox intent."
+  def valid_post_comment_snapshot?(
+        %{"body_version" => version, "body_hash" => hash, "images" => images, "scopes" => scopes},
+        community_id
+      )
+      when is_integer(version) and version > 0 and is_binary(hash) and is_list(images) do
+    case scopes do
+      [%{"community_id" => nil, "policy_snapshot" => %{"scope" => "system"}}] ->
+        true
+
+      [
+        %{"community_id" => nil, "policy_snapshot" => %{"scope" => "system"}},
+        %{"community_id" => ^community_id, "policy_snapshot" => %{"scope" => scope}}
+      ] ->
+        scope == "community:#{community_id}"
+
+      _ ->
+        false
+    end
+  end
+
+  def valid_post_comment_snapshot?(_, _), do: false
+
+  @doc "Materializes creation requests while the frozen body is still current."
+  def materialize_post_comment(article_id, data, operation_ref) do
+    %{
+      "comment_id" => comment_id,
+      "community_id" => community_id,
+      "occurred_at" => occurred_at,
+      "review" => snapshot
+    } = data
+
+    {:ok, submitted_at, 0} = DateTime.from_iso8601(occurred_at)
+    expires_at = DateTime.add(submitted_at, 86_400, :second)
+
+    with true <- DateTime.after?(expires_at, DateTime.utc_now(:second)),
+         {:ok, :pass} <- MutationLock.lock_comment(comment_id, :exclusive) do
+      body = current_post_comment_body(article_id, comment_id, snapshot)
+
+      insert_post_comment_reviews(
+        body,
+        snapshot,
+        comment_id,
+        community_id,
+        operation_ref,
+        expires_at
+      )
+    else
+      false -> {:ok, []}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp current_post_comment_body(article_id, comment_id, snapshot) do
+    from(c in Comment,
+      join: body in CommentBody,
+      on: body.comment_id == c.id,
+      join: lifecycle in CommentLifecycle,
+      on: lifecycle.comment_id == c.id,
+      where:
+        c.id == ^comment_id and c.article_id == ^article_id and c.thread == :post and
+          is_nil(c.root_comment_id) and lifecycle.state != :deleted and
+          body.version == ^snapshot["body_version"] and body.body_hash == ^snapshot["body_hash"],
+      select: body.plain_text
+    )
+    |> Repo.one()
+  end
+
+  defp insert_post_comment_reviews(nil, _snapshot, _id, _community, _operation, _expiry) do
+    {:ok, []}
+  end
+
+  defp insert_post_comment_reviews(body, snapshot, id, community, operation, expiry) do
+    community_exists? = Repo.exists?(from(c in Community, where: c.id == ^community))
+
+    rows =
+      for scope <- snapshot["scopes"], is_nil(scope["community_id"]) or community_exists? do
+        %{
+          target_type: :comment,
+          comment_id: id,
+          community_id: scope["community_id"],
+          operation_ref: operation,
+          policy_snapshot: scope["policy_snapshot"],
+          payload: %{"text" => %{"title" => "", "body" => body}, "images" => snapshot["images"]},
+          payload_expires_at: expiry
+        }
+      end
+
+    CMS.Review.Requests.insert_new_post_comment(rows)
+  end
+
+  defp persist_requests(target, content, configs, trigger, requested_scope) do
+    with true <- Repo.in_transaction?(),
+         {:ok, operation_ref} <- Ecto.UUID.cast(Map.get(target, :operation_ref)),
+         {:ok, scopes} <- review_policy_snapshots(configs, trigger, requested_scope),
+         {:ok, attrs} <- target_attrs(target, content, scopes, operation_ref),
+         {:ok, :pass} <- end_previous_wall_items(target, trigger) do
+      insert_scoped_requests(attrs, target)
+    else
+      false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+      {:error, _reason} = error -> error
+      _ -> {:error, CMS.ErrorCat.invalid_review_block()}
+    end
   end
 
   defp review_policy_snapshots(configs, trigger, scope) do
@@ -128,8 +239,10 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
   end
 
   defp insert_scoped_requests(scopes, target) do
+    opts = Map.take(target, [:new_comment, :defer_wakeup])
+
     Enum.reduce_while(scopes, {:ok, []}, fn attrs, {:ok, requests} ->
-      case CMS.Review.Requests.create_in_transaction(attrs) do
+      case CMS.Review.Requests.create_in_transaction(attrs, opts) do
         {:ok, request} ->
           case apply_initial_hold(request, target) do
             {:ok, :pass} -> {:cont, {:ok, [request | requests]}}
@@ -190,6 +303,9 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
 
   defp request_scope(%ArtimentReview{community_id: nil}), do: "platform"
   defp request_scope(%ArtimentReview{community_id: id}), do: "community:#{id}"
+
+  # 新插入的评论尚无旧审核内容或告警；编辑与复审仍走原有失效流程。
+  defp end_previous_wall_items(%{type: :comment, new_comment: true}, :publish), do: {:ok, :pass}
 
   defp end_previous_wall_items(_target, trigger) when trigger in [:recheck, :binding] do
     {:ok, :pass}

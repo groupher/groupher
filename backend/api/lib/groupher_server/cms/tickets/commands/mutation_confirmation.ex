@@ -24,6 +24,7 @@ defmodule GroupherServer.CMS.Tickets.Commands.MutationConfirmation do
       :ticket_remove_case_member,
       :ticket_save_draft,
       :ticket_set_assignees,
+      :ticket_set_dependency,
       :ticket_set_facets,
       :ticket_set_tags,
       :ticket_transition,

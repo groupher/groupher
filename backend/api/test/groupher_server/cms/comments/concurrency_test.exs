@@ -72,6 +72,77 @@ defmodule GroupherServer.Test.CMS.Comments.ConcurrencyTest do
     end)
   end
 
+  test "concurrent comments by one author count once until their last comment is deleted" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, actor} = mock_article(:post)
+
+      try do
+        [first, second] =
+          simultaneous([actor, actor], fn user ->
+            CMS.Comments.create_comment(
+              community,
+              :post,
+              article.inner_id,
+              mock_comment(),
+              user,
+              Ecto.UUID.generate()
+            )
+          end)
+
+        assert first.id != second.id
+
+        assert %{comments_count: 2, comments_participants_count: 1} =
+                 Repo.get_by!(ArticleStats, article_id: article.id)
+
+        assert {:ok, _} = CMS.Comments.delete_comment(first, actor, Ecto.UUID.generate())
+
+        assert %{comments_count: 1, comments_participants_count: 1} =
+                 Repo.get_by!(ArticleStats, article_id: article.id)
+
+        assert {:ok, _} = CMS.Comments.delete_comment(second, actor, Ecto.UUID.generate())
+
+        assert %{comments_count: 0, comments_participants_count: 0} =
+                 Repo.get_by!(ArticleStats, article_id: article.id)
+      after
+        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
+      end
+    end)
+  end
+
+  test "concurrent owner rebuild, upvote and emotion retain both facts and every revision" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, actor} = mock_article(:post)
+
+      try do
+        simultaneous([:rebuild, :vote, :emotion], fn
+          :rebuild -> CMS.ArticleStats.rebuild_interaction_fields(article)
+          :vote -> CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+          :emotion -> CMS.Interactions.emotion(article, :beer, actor, Ecto.UUID.generate())
+        end)
+
+        assert Repo.aggregate(
+                 from(f in CMS.Model.ArticleUpvote, where: f.article_id == ^article.id),
+                 :count
+               ) == 1
+
+        assert Repo.aggregate(
+                 from(f in CMS.Model.ArticleUserEmotion, where: f.article_id == ^article.id),
+                 :count
+               ) == 1
+
+        assert {:ok,
+                %{
+                  upvotes_count: 1,
+                  interaction_revision: 3,
+                  emotion_counts: [%{type: :beer, count: 1}]
+                }} =
+                 CMS.ArticleStats.fetch(:post, article.id)
+      after
+        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
+      end
+    end)
+  end
+
   defp reaction_info(article_id) do
     Repo.one!(
       from(info in PostReactionInfo,

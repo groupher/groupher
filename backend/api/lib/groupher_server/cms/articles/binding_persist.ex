@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias Accounts.Model.CollectFolderEntry
-  alias CMS.Articles.Numbering
+  alias CMS.Articles.{MutationLock, Numbering}
 
   alias CMS.Model.{
     Article,
@@ -53,7 +53,9 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          %Community{} = destination
        )
        when thread in @ordinary_threads do
-    with %Article{} = article <- lock_article(article.id),
+    with {:ok, :pass} <-
+           MutationLock.admit([article.id], [source_community_id, destination.id], :binding_write),
+         %Article{} = article <- lock_article(article),
          {:ok, binding} <- source_binding(article.id, source_community_id),
          {:ok, :pass} <- ensure_no_ticket_link(thread, article.id, source_community_id),
          {:ok, :different_community} <- ensure_different_community(source, destination),
@@ -90,7 +92,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
           {:ok, ArticleBinding.t()} | {:error, term()}
   def ensure_binding(%Article{thread: thread} = article, %Community{} = community)
       when thread in @ordinary_threads do
-    with %Article{} = canonical <- lock_article(article.id),
+    with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
+         %Article{} = canonical <- lock_article(article),
          {:ok, binding} <- upsert_binding(canonical, community) do
       {:ok, binding}
     else
@@ -114,7 +117,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   defp mirror_in_transaction(%Article{thread: thread} = article, %Community{} = community)
        when thread in @ordinary_threads do
-    with %Article{} = article <- lock_article(article.id),
+    with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
+         %Article{} = article <- lock_article(article),
          existing <-
            Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
          {:ok, binding} <- upsert_binding(article, community),
@@ -156,7 +160,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   defp unmirror_in_transaction(%Article{thread: thread} = article, %Community{} = community)
        when thread in @ordinary_threads do
-    with %Article{} = locked_article <- lock_article(article.id),
+    with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
+         %Article{} = locked_article <- lock_article(article),
          %ArticleBinding{} = binding <- lock_binding(locked_article.id, community.id),
          {:ok, :pass} <- ensure_no_ticket_link(thread, locked_article.id, community.id),
          {:ok, :pass} <- ensure_can_remove_published_article(locked_article.id, binding),
@@ -180,20 +185,13 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   defp unmirror_in_transaction(_, _), do: {:error, :invalid_article_binding}
 
-  defp ensure_no_ticket_link(:post, post_id, _community_id) do
-    linked_ticket =
-      from(link in Source,
-        where: link.post_id == ^post_id
-      )
-
-    if Repo.exists?(linked_ticket) do
+  defp ensure_no_ticket_link(_thread, article_id, _community_id) do
+    if Repo.exists?(Source.for_parent(article_id)) do
       {:error, ArticleErrorCat.post_linked_to_ticket()}
     else
       {:ok, :pass}
     end
   end
-
-  defp ensure_no_ticket_link(_thread, _post_id, _community_id), do: {:ok, :pass}
 
   defp lock_binding(article_id, community_id) do
     ArticleBinding
@@ -244,10 +242,17 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     end
   end
 
-  defp lock_article(article_id) do
+  # Serializes the last-public-binding check among Post binding writers. Comment
+  # numbering can still update the Post row while a different binding is removed.
+  defp lock_article(%Article{id: id, thread: :post}) do
+    {:ok, :acquired} = Helper.ORM.AdvisoryLock.acquire!("article_bindings:#{id}")
+    Repo.one(from(a in Article, where: a.id == ^id, lock: "FOR KEY SHARE"))
+  end
+
+  defp lock_article(%Article{id: article_id}) do
     Article
     |> where([article], article.id == ^article_id)
-    |> lock("FOR UPDATE")
+    |> lock("FOR NO KEY UPDATE")
     |> Repo.one()
   end
 

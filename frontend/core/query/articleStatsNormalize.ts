@@ -14,13 +14,16 @@ import type { ResultOf } from '@graphql-typed-document-node/core'
 import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
 import type { TArticleStats, TArticleThread } from '~/spec'
 
-export type TArticleStatsResponse = ResultOf<typeof articleStatsDocument>['articleStats'][number]
+type TPublicStats = ResultOf<typeof articleStatsDocument>['articleStats'][number]
+export type TArticleStatsResponse = Omit<TPublicStats, 'participation'> &
+  Partial<Pick<TPublicStats, 'participation'>>
 
 /** Converts a transport DTO into the strict ArticleStats value accepted by every cache writer. */
 export const normalizeArticleStats = (stats: TArticleStatsResponse): TArticleStats => ({
   community: stats.community,
   thread: stats.thread as TArticleThread,
   innerId: String(stats.innerId),
+  participation: stats.participation,
   views: stats.views,
   viewsRevision: stats.viewsRevision,
   upvotesCount: stats.upvotesCount,

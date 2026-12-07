@@ -22,7 +22,6 @@ defmodule GroupherServer.CMS.Articles.Trash do
     ArticleBinding,
     ArticleBindingTag,
     ArticlePublic,
-    ArticleStats,
     Comment,
     Community,
     CommunityTag,
@@ -237,7 +236,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
           action_id = item.trash_action_id
 
           with {:ok, :pass} <-
-                 unlink_ticket_sources_before_post_delete(
+                 unlink_ticket_sources_before_delete(
                    canonical,
                    community,
                    actor,
@@ -282,7 +281,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
 
     with {:ok, opts} <- validate_operation_ref_opts(opts),
          {:ok, :pass} <-
-           unlink_ticket_sources_before_post_delete(
+           unlink_ticket_sources_before_delete(
              canonical,
              Repo.get(Community, item.community_id),
              actor,
@@ -322,13 +321,13 @@ defmodule GroupherServer.CMS.Articles.Trash do
     end
   end
 
-  defp unlink_ticket_sources_before_post_delete(
-         %Article{thread: :post} = article,
+  defp unlink_ticket_sources_before_delete(
+         %Article{} = article,
          %Community{} = community,
          actor,
          command_id
        ) do
-    CMS.Tickets.Persist.unlink_sources_for_post_in_transaction(
+    CMS.Tickets.Persist.unlink_sources_for_article_in_transaction(
       community,
       article.id,
       actor,
@@ -336,12 +335,8 @@ defmodule GroupherServer.CMS.Articles.Trash do
     )
   end
 
-  defp unlink_ticket_sources_before_post_delete(%Article{thread: :post}, _community, _actor, _id) do
+  defp unlink_ticket_sources_before_delete(%Article{}, _community, _actor, _command_id) do
     {:error, ArticleErrorCat.article_not_found()}
-  end
-
-  defp unlink_ticket_sources_before_post_delete(%Article{}, _community, _actor, _command_id) do
-    {:ok, :pass}
   end
 
   defp mark_comment_items_deleted(comment_ids, operation_ref) do
@@ -419,22 +414,14 @@ defmodule GroupherServer.CMS.Articles.Trash do
       |> join(:left, [item, _article, _community], public in ArticlePublic,
         on: public.article_id == item.article_id
       )
-      |> join(:left, [item, article, _community, _public], stats in ArticleStats,
-        on: stats.article_id == item.article_id and stats.thread == article.thread
-      )
-      |> join(:left, [item, _article, _community, _public, _stats], binding in ArticleBinding,
+      |> join(:left, [item], binding in ArticleBinding,
         on: binding.article_id == item.article_id and binding.community_id == item.community_id
       )
-      |> join(
-        :inner,
-        [item, _article, _community, _public, _stats, _binding],
-        action in TrashAction,
-        on: action.id == item.trash_action_id
-      )
+      |> join(:inner, [item], action in TrashAction, on: action.id == item.trash_action_id)
       |> where([item], item.community_id == ^community.id)
       |> select(
-        [item, article, community, public, stats, binding, action],
-        {item, article, community, public, stats, binding.inner_id, action}
+        [item, article, community, public, binding, action],
+        {item, article, community, public, binding.inner_id, action}
       )
 
     query =
@@ -482,7 +469,17 @@ defmodule GroupherServer.CMS.Articles.Trash do
   end
 
   defp hydrate_page_items(entries) do
-    Enum.map(entries, fn {item, article, community, public, stats, inner_id, action} ->
+    snapshots =
+      entries
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.group_by(& &1.thread)
+      |> Enum.reduce(%{}, fn {thread, articles}, acc ->
+        Map.merge(acc, CMS.ArticleStats.for_articles(thread, articles))
+      end)
+
+    Enum.map(entries, fn {item, article, community, public, inner_id, action} ->
+      stats = snapshots[{article.thread, article.id}]
+
       projection =
         article
         |> Map.from_struct()
@@ -499,7 +496,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
 
   defp hydrate_item(%TrashedArticle{article: %Article{} = article} = item) do
     public = Repo.get(ArticlePublic, article.id)
-    stats = Repo.get_by(ArticleStats, article_id: article.id, thread: article.thread)
+    stats = CMS.ArticleStats.for_articles(article.thread, [article])[{article.thread, article.id}]
     community = Repo.get!(Community, item.community_id)
 
     inner_id =
@@ -557,7 +554,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
   end
 
   defp reconcile_linked_tickets(
-         %Article{thread: :post, id: post_id},
+         %Article{id: post_id},
          _community,
          actor,
          command_id,

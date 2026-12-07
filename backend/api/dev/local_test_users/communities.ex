@@ -10,7 +10,7 @@ defmodule GroupherServer.LocalTestUsers.Communities do
     with {:ok, community} <-
            CMS.fetch_community(slug, user, inc_views: false, policy_mode: :admin),
          {:ok, %{member_id: member_id} = member} <-
-           CMS.get_current_community_admin_membership(community.ref, user) do
+           CMS.current_community_admin_membership(community.ref, user) do
       {:ok, community,
        %{
          memberId: member_id,

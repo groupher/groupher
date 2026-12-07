@@ -57,4 +57,14 @@ for migration in \
   fi
 done
 
-echo "Fresh database migrations passed through add_cms_outbox_worker_route."
+# Include Press in the final PostgreSQL catalog check on this disposable database.
+export PGHOST="${DB_HOST:-localhost}" PGPORT="${DB_PORT:-5432}"
+export PGUSER="${DB_USERNAME:-postgres}" PGPASSWORD="${DB_PASSWORD:-postgres}"
+press_tags="$(python3 -c 'import json; print("\n".join(entry["tag"] for entry in json.load(open("../press/drizzle/meta/_journal.json"))["entries"]))')"
+while IFS= read -r tag; do
+  psql -X -v ON_ERROR_STOP=1 --single-transaction -d "$db_name" -f "../press/drizzle/$tag.sql"
+done <<<"$press_tags"
+DB_NAME="$db_name" mix lint.db_columns
+python3 ../../scripts/check-d1-column-naming.py
+
+echo "Fresh database migrations and column naming checks passed."

@@ -20,9 +20,9 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
 
       middleware(M.Authorize, :login)
       middleware(M.BodyBagTrust, scope: "content:comment:write")
-      middleware(M.FrontDesk, {:article, preload: [[author: :user], :community]})
+      middleware(M.FrontDesk, :comment_create_article)
       resolve(&R.CMS.Comments.create_comment/3)
-      middleware(M.Analysis.MakeContribution, for: :user)
+      middleware(M.Analysis.MakeContribution, for: :user, except_thread: :post)
     end
 
     @desc "update a comment"

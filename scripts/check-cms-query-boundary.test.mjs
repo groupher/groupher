@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resourceLookupFindings } from './check-cms-query-boundary.mjs'
+import { articlePathRoundTripFindings, resourceLookupFindings } from './check-cms-query-boundary.mjs'
 
 test('rejects deleted top-level lookup definitions in domain Query modules', () => {
   const findings = resourceLookupFindings(
@@ -63,4 +63,41 @@ test('allows named Facts, Docs branch context, and canonical FrontDesk loads', (
   )
 
   assert.deepEqual(findings, [])
+})
+
+const oldArticleOf = `
+defmodule Relation do
+  alias CMS.FrontDesk.Article, as: ArticleFrontDesk
+
+  def article_of(comment, community) do
+    with %ArticleBinding{inner_id: inner_id} <-
+           Repo.get_by(ArticleBinding, article_id: comment.article_id, community_id: community.id),
+         {:ok, article} <-
+           ArticleFrontDesk.read(
+             %{community: community.slug, thread: comment.thread, inner_id: inner_id},
+             nil, []
+           ) do
+      {:ok, article}
+    end
+  end
+end
+`
+
+test('rejects the old Article ID to binding path to full read sequence', () => {
+  const findings = articlePathRoundTripFindings('relation.ex', oldArticleOf)
+  assert.equal(findings.length, 1)
+  assert.match(findings[0], /relation\.ex:6: .*existing Article ID/)
+})
+
+test('allows using a binding number in a URL and unresolved paths in a different function', () => {
+  const source = oldArticleOf.replace(
+    /ArticleFrontDesk\.read\([\s\S]*?nil, \[\]\s*\)/,
+    'build_url(%{community: community.slug, inner_id: inner_id})',
+  ) + '\ndef from_path(inner_id), do: CMS.FrontDesk.Article.read(%{inner_id: inner_id}, nil, [])'
+
+  assert.deepEqual(articlePathRoundTripFindings('relation.ex', source), [])
+})
+
+test('ignores documentation examples of the old round trip', () => {
+  assert.deepEqual(articlePathRoundTripFindings('relation.ex', '@moduledoc """\n' + oldArticleOf + '"""'), [])
 })

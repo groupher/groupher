@@ -22,17 +22,17 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
 
   import Ecto.Query
 
-  alias GroupherServer.{CommandPipeline, CMS, Repo}
+  alias GroupherServer.{Accounts, CommandPipeline, CMS, Repo}
   alias CommandPipeline.StageContext
 
-  alias CMS.Gate.Access.Check
+  alias Accounts.Model.User
+  alias CMS.Gate.Access.{Check, Load, Policy}
   alias CMS.Gate.Access.Policy.Application, as: ApplicationPolicy
   alias CMS.Gate.{Decision, ErrorCat}
   alias CMS.{Articles, FrontDesk}
   alias CMS.Model.{Article, Comment, Community}
   alias CMS.Model.CommunityApplication
   alias CMS.Articles.MutationLock
-  alias Helper.ORM.AdvisoryLock
 
   @article_models [Article]
 
@@ -134,17 +134,8 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
 
   def check_in_transaction(actor, action, %Comment{} = comment) do
     with {:ok, :pass} <- require_transaction(),
-         {:ok, thread} <- FrontDesk.thread_of(comment),
-         {:ok, article} <- parent_article(comment),
-         {:ok, %Community{} = community} <- CMS.Comments.RequestCommunity.resolve(comment),
-         {:ok, :pass} <- acquire_comment_parent_lock(community, article, comment) do
-      Check.with_authorized(actor, action, {community, thread, article, comment}, fn value ->
-        {:ok, value}
-      end)
-      |> normalize_join_decision()
-    else
-      nil -> {:error, ErrorCat.resource_not_found()}
-      {:error, reason} -> {:error, reason}
+         {:ok, %Community{} = community} <- CMS.Comments.RequestCommunity.resolve(comment) do
+      admit_comment(actor, action, comment, community, fn value -> {:ok, value} end)
     end
   end
 
@@ -177,6 +168,64 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
     {:error, ErrorCat.unsupported_resource()}
   end
 
+  @doc "Checks Post discussion admission using only the requested community."
+  def post_comment(%User{} = actor, article_id, %Community{id: community_id})
+      when is_binary(article_id) and is_integer(community_id) do
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- MutationLock.admit_post_comment(article_id, community_id) do
+      CMS.Gate.Access.PostComment.load(actor, article_id, community_id)
+    end
+  end
+
+  def post_comment(_actor, _id, _community), do: {:error, ErrorCat.scope_context_missing()}
+
+  @doc "Restricts an INSERT SELECT to the requested public, writable Post binding."
+  def post_upvote_query(
+        %User{id: user_id},
+        %{id: article_id, thread: :post, community: %Community{id: community_id}}
+      )
+      when is_integer(user_id) and is_binary(article_id) and is_integer(community_id) do
+    with {:ok, :pass} <- require_transaction(),
+         %Ecto.Query{} = public <-
+           CMS.Gate.scope(Article, nil, :read, CMS.Gate.Context.Scope.Article.public(:post)) do
+      query =
+        from(
+          [a, gate_article_binding: b, gate_article_lifecycle: al, gate_community_lifecycle: cl] in public,
+          where: a.id == ^article_id and b.community_id == ^community_id and b.thread == :post,
+          where:
+            al.state == ^Policy.Article.interaction_state() and
+              cl.state in ^CMS.Communities.Lifecycle.writable_states(),
+          lock: fragment("FOR KEY SHARE OF ?", b)
+        )
+
+      {:ok, query}
+    end
+  end
+
+  def post_upvote_query(%User{}, _target), do: {:error, ErrorCat.scope_context_missing()}
+  def post_upvote_query(_actor, _target), do: {:error, ErrorCat.permission_denied()}
+
+  @doc "Reuses the regular write policy to distinguish a duplicate from denied admission."
+  def post_upvote_denial(
+        %User{} = actor,
+        %{id: article_id, thread: :post, community: %Community{} = community}
+      ) do
+    with {:ok, :pass} <- require_caller_transaction(),
+         %Article{} = article <- Repo.get(Article, article_id),
+         {:ok, context} <- Load.article_in_community(nil, community, :post, article, :snapshot),
+         {:ok, :pass} <- Policy.article(actor, :upvote, context),
+         {:ok, _article} <-
+           visible_interaction_target(%{context.article | community: context.community}, :upvote) do
+      {:ok, :pass}
+    else
+      nil -> {:error, ErrorCat.resource_not_found()}
+      {:error, _} = error -> normalize_decision(error)
+    end
+  end
+
+  def post_upvote_denial(%User{}, _target), do: {:error, ErrorCat.scope_context_missing()}
+  def post_upvote_denial(_actor, _target), do: {:error, ErrorCat.permission_denied()}
+
   @doc "Joins the pipeline transaction for one Article or Comment interaction target."
   def check_interaction_in_transaction(actor, action, %Comment{} = comment) do
     check_in_transaction(actor, action, comment)
@@ -208,20 +257,27 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
 
   @doc "Locks the requested parent binding before checking Comment write permission."
   def check_comment_in_transaction(actor, action, %Comment{} = comment, %Community{} = community) do
-    with {:ok, :pass} <- require_transaction(),
-         {:ok, thread} <- FrontDesk.thread_of(comment),
+    with {:ok, :pass} <- require_transaction() do
+      admit_comment(actor, action, comment, community, fn canonical, parent ->
+        {:ok, {canonical, parent}}
+      end)
+    end
+  end
+
+  defp admit_comment(actor, action, comment, community, callback) do
+    mode = if action in [:upvote, :emotion, :reply_comment], do: :shared, else: :exclusive
+
+    with {:ok, thread} <- FrontDesk.thread_of(comment),
          {:ok, article} <- parent_article(comment),
-         {:ok, :pass} <- acquire_comment_parent_lock(community, article, comment) do
-      Check.with_authorized(
+         {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :shared),
+         {:ok, :pass} <- MutationLock.lock_comment(comment.id, mode) do
+      Check.with_authorized_comment(
         actor,
         action,
         {community, thread, article, comment},
-        fn canonical, parent -> {:ok, {canonical, parent}} end
+        callback,
+        :snapshot
       )
-      |> normalize_join_decision()
-    else
-      nil -> {:error, ErrorCat.resource_not_found()}
-      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -229,13 +285,8 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   def check_in_transaction(actor, action, resource, community)
 
   def check_in_transaction(actor, action, %Article{} = article, %Community{} = community) do
-    with {:ok, :pass} <- require_transaction(),
-         {:ok, :pass} <- MutationLock.lock_community_admission(article.id),
-         {:ok, :pass} <- acquire_article_lock(community, article) do
-      Check.with_authorized_article_binding(actor, action, {community, article}, fn value ->
-        {:ok, value}
-      end)
-      |> normalize_join_decision()
+    with {:ok, :pass} <- require_transaction() do
+      admit_article(actor, action, article, community, article_lock_mode(action))
     end
   end
 
@@ -255,6 +306,88 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
     end
   end
 
+  @doc "Checks a draft-only edit in a pipeline transaction under shared Article admission."
+  def check_working_copy_save_in_transaction(
+        actor,
+        action,
+        %Article{thread: thread} = article,
+        %Community{} = community
+      )
+      when thread in [:post, :blog, :changelog, :doc] and action in [:edit, :edit_article] do
+    with {:ok, :pass} <- require_transaction() do
+      admit_article(actor, action, article, community, :shared)
+    end
+  end
+
+  def check_working_copy_save_in_transaction(_, _, _, _) do
+    {:error, ErrorCat.unsupported_resource()}
+  end
+
+  @doc "Rechecks edit access when returning the saved draft to its editor."
+  def check_working_copy_read_in_transaction(
+        actor,
+        %Article{thread: thread} = article,
+        %Community{} = community
+      )
+      when thread in [:post, :blog, :changelog, :doc] do
+    with {:ok, :pass} <- require_caller_transaction() do
+      admit_article(actor, :edit, article, community, :shared)
+    end
+  end
+
+  def check_working_copy_read_in_transaction(_, _, _) do
+    {:error, ErrorCat.unsupported_resource()}
+  end
+
+  defp article_lock_mode(action) when action in [:upvote, :collect, :emotion, :create_comment] do
+    :shared
+  end
+
+  defp article_lock_mode(action)
+       when action in [:move, :mirror, :unmirror, :community_hide, :community_restore] do
+    :binding_write
+  end
+
+  defp article_lock_mode(_action), do: :exclusive
+
+  defp admit_article(actor, action, article, community, mode) do
+    with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], mode) do
+      Check.with_authorized_article_binding(
+        actor,
+        action,
+        {community, article},
+        fn value -> visible_interaction_target(value, action) end,
+        :snapshot
+      )
+    end
+  end
+
+  defp visible_interaction_target(
+         %Article{thread: thread, community: community} = article,
+         action
+       )
+       when action in [:upvote, :emotion, :collect] do
+    context =
+      if thread == :doc do
+        CMS.Gate.Context.Scope.Doc.public()
+      else
+        CMS.Gate.Context.Scope.Article.public(thread)
+      end
+
+    visible =
+      Article
+      |> CMS.Gate.scope(nil, :read, context)
+      |> where(
+        [a, gate_article_binding: b],
+        a.id == ^article.id and b.community_id == ^community.id
+      )
+      |> Repo.exists?()
+
+    if visible, do: {:ok, article}, else: {:error, Decision.deny(ErrorCat.permission_denied())}
+  end
+
+  defp visible_interaction_target(article, _action), do: {:ok, article}
+
   defp require_transaction do
     cond do
       not Repo.in_transaction?() -> {:error, ErrorCat.gate_transaction_required()}
@@ -269,32 +402,6 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
     else
       {:error, ErrorCat.gate_transaction_required()}
     end
-  end
-
-  defp acquire_article_lock(%Community{} = community, %Article{thread: thread, id: article_id})
-       when thread in [:post, :blog, :changelog, :doc] do
-    AdvisoryLock.acquire!(MutationLock.key(community, thread, article_id))
-    {:ok, :pass}
-  end
-
-  defp acquire_article_lock(_community, _article), do: {:error, ErrorCat.unsupported_resource()}
-
-  defp acquire_comment_parent_lock(
-         %Community{} = community,
-         %Article{thread: :doc, id: id},
-         _comment
-       ) do
-    AdvisoryLock.acquire!(MutationLock.key(community, :doc, id))
-    {:ok, :pass}
-  end
-
-  defp acquire_comment_parent_lock(
-         %Community{} = community,
-         %Article{thread: thread, id: id},
-         _comment
-       ) do
-    AdvisoryLock.acquire!(MutationLock.key(community, thread, id))
-    {:ok, :pass}
   end
 
   @doc """

@@ -144,7 +144,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryConcurrencyTest do
         assert retry.original_operation_ref == fixture.event.operation_ref
         refute retry.retry_operation_ref == retry.original_operation_ref
 
-        case retry.initiator_kind do
+        case retry.initiator_type do
           "user" ->
             assert retry.actor_id == fixture.root.id
             assert retry.reason == "provider incident resolved"

@@ -377,9 +377,9 @@ defmodule GroupherServer.CMS.Articles do
   end
 
   @doc "Gets one current Trash membership inside its public Community/thread scope."
-  @spec get_trashed(Ecto.UUID.t(), Community.t(), atom(), term()) ::
+  @spec trashed_article(Ecto.UUID.t(), Community.t(), atom(), term()) ::
           T.domain_res(CMS.Model.TrashedArticle.t())
-  def get_trashed(ref, %Community{id: community_id}, thread, actor) do
+  def trashed_article(ref, %Community{id: community_id}, thread, actor) do
     Trash.get_in_scope(ref, community_id, thread, actor)
   end
 

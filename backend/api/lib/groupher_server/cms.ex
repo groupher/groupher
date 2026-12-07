@@ -16,6 +16,37 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc """
+  Builds the public interaction fact query for an article or an individual comment.
+
+  ## Examples
+
+      CMS.current_interaction_facts(community.id, {:article, :post, post.id})
+  """
+  defdelegate current_interaction_facts(community_id, source),
+    to: __MODULE__.Insights.InteractionFacts,
+    as: :facts
+
+  @doc "Schedules initial reaction member previews from effective facts at cutover."
+  defdelegate generate_member_previews(),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :generate
+
+  @doc "Publishes the current top five users for one due reaction preview batch."
+  defdelegate refresh_member_preview(batch_id),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :refresh
+
+  @doc "Replaces abandoned terminal reaction preview jobs."
+  defdelegate recover_member_previews(),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :recover
+
+  @doc "Refreshes reaction previews currently displaying a changed user profile."
+  defdelegate refresh_member_preview_profile(user),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :profile_changed
+
   @doc "Api token grant options for the community API."
   defdelegate api_token_grant_options(community, user, options),
     to: __MODULE__.Passport.Workflows.ApiTokens,
@@ -121,7 +152,7 @@ defmodule GroupherServer.CMS do
     as: :leave
 
   @doc "Returns the current actor's Community Admin membership."
-  defdelegate get_current_community_admin_membership(community_ref, actor),
+  defdelegate current_community_admin_membership(community_ref, actor),
     to: GroupherServer.CMS.Communities.Admins,
     as: :current
 
@@ -166,7 +197,7 @@ defmodule GroupherServer.CMS do
     as: :list_own_pending_requests
 
   @doc "Returns the actor's effective Article permissions."
-  defdelegate get_current_article_co_author_permissions(article_id, actor),
+  defdelegate current_article_co_author_permissions(article_id, actor),
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :permissions
 
@@ -262,6 +293,21 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "Batch-loads reaction metadata for one thread of Gate-scoped Article details."
+  defdelegate list_article_preview_meta(thread, article_ids),
+    to: GroupherServer.CMS.Articles.Response,
+    as: :preview_meta
+
+  @doc "批量读取同一文章类型的列表点赞预览。"
+  defdelegate list_article_upvote_previews(thread, article_ids),
+    to: GroupherServer.CMS.Interactions.Projection.Query,
+    as: :article_upvote_previews
+
+  @doc "Reads one Gate-scoped Article or Comment reaction preview from its projection owner."
+  defdelegate reaction_member_preview(article_path, comment_inner_id, type, emotion, viewer),
+    to: GroupherServer.CMS.Interactions.Projection.Query,
+    as: :member_preview
+
   @doc "Applies one collect fact and its synchronous projections in the caller-owned transaction."
   @spec apply_collect_change_in_transaction(struct(), struct(), :add | :remove, Ecto.UUID.t()) ::
           {:ok, {struct(), :changed | :unchanged}} | {:error, term()}
@@ -328,12 +374,15 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Review,
     as: :load_for_update
 
-  @doc "Checks the public content version a reporter observed inside the report transaction."
+  @doc "Checks the observed public content version and returns the locked target."
   defdelegate validate_report_target_in_transaction(target),
     to: GroupherServer.CMS.Review
 
+  @doc "Returns the configured count of active reporters required for an automatic hold."
+  defdelegate report_threshold(), to: __MODULE__.Review.Config
+
   @doc "Applies the report threshold restriction from the current locked CMS target."
-  defdelegate apply_report_threshold_in_transaction(report),
+  defdelegate apply_report_threshold_in_transaction(report, locked_target),
     to: GroupherServer.CMS.Review.Threshold,
     as: :apply_report_in_transaction
 
@@ -346,7 +395,7 @@ defmodule GroupherServer.CMS do
   end
 
   @doc "Returns a safe review status for the author of a CMS target."
-  defdelegate get_review_notice_for_author(target, actor),
+  defdelegate review_notice_for_author(target, actor),
     to: GroupherServer.CMS.Review,
     as: :notice_for_author
 
@@ -404,7 +453,7 @@ defmodule GroupherServer.CMS do
     as: :current
 
   @doc "Returns the current request for one canonical CMS review scope."
-  defdelegate get_current_review_for_scope(attrs),
+  defdelegate current_review_for_scope(attrs),
     to: GroupherServer.CMS.Review.Requests,
     as: :current_for_scope
 
@@ -616,8 +665,14 @@ defmodule GroupherServer.CMS do
     as: :authorize
 
   @doc "Resolves and authorizes a public Article path for an Insights read."
-  @spec resolve_article_for_insights(map(), term(), keyword()) ::
-          {:ok, map()} | {:error, term()}
+  @spec resolve_insights_binding(map(), term(), keyword()) ::
+          {:ok, {map(), integer()}} | {:error, term()}
+  defdelegate resolve_insights_binding(article_path, viewer, opts),
+    to: Insights,
+    as: :resolve_with_binding
+
+  @doc "Resolves the authorized article at its current community path."
+  @spec resolve_article_for_insights(map(), term(), keyword()) :: {:ok, map()} | {:error, term()}
   defdelegate resolve_article_for_insights(article_path, viewer, opts),
     to: Insights,
     as: :resolve
@@ -677,7 +732,7 @@ defmodule GroupherServer.CMS do
     as: :for_article
 
   @doc "Delegates GroupherServer.CMS.ArticleStats.read_public/3 through the CMS Context boundary."
-  defdelegate get_public_article_stats(arg1, arg2, arg3),
+  defdelegate public_article_stats(arg1, arg2, arg3),
     to: GroupherServer.CMS.ArticleStats,
     as: :read_public
 
@@ -700,7 +755,7 @@ defmodule GroupherServer.CMS do
     as: :count_published
 
   @doc "Delegates GroupherServer.CMS.Articles.cover_edit_info/2 through the CMS Context boundary."
-  defdelegate get_article_cover_edit_info(arg1, arg2),
+  defdelegate article_cover_edit_info(arg1, arg2),
     to: GroupherServer.CMS.Articles,
     as: :cover_edit_info
 
@@ -765,7 +820,7 @@ defmodule GroupherServer.CMS do
     as: :verify_creation
 
   @doc "Reads one Article history event through its history permission boundary."
-  defdelegate get_article_history_event(article_id, event_id, actor, opts),
+  defdelegate article_history_event(article_id, event_id, actor, opts),
     to: GroupherServer.CMS.Articles,
     as: :history_event
 
@@ -780,7 +835,7 @@ defmodule GroupherServer.CMS do
     as: :access_check
 
   @doc "Returns the typed fields owned by one WorkingCopy."
-  defdelegate get_working_copy_thread_fields(working_copy),
+  defdelegate working_copy_thread_fields(working_copy),
     to: GroupherServer.CMS.Articles.WorkingCopy,
     as: :working_copy_thread_fields
 
@@ -790,12 +845,12 @@ defmodule GroupherServer.CMS do
     as: :working_copy_tag_ids
 
   @doc "Returns the typed fields fixed into one Article Snapshot."
-  defdelegate get_snapshot_thread_fields(snapshot),
+  defdelegate snapshot_thread_fields(snapshot),
     to: GroupherServer.CMS.Articles.WorkingCopy,
     as: :snapshot_thread_fields
 
   @doc "Reads the complete body of an authorized Article content owner."
-  defdelegate get_article_body_document(owner),
+  defdelegate article_body_document(owner),
     to: GroupherServer.CMS.Articles.Body,
     as: :document
 
@@ -804,10 +859,10 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles.WorkingCopy,
     as: :snapshot_tag_ids
 
-  @doc "Delegates GroupherServer.CMS.Articles.get_trashed/4 through the CMS Context boundary."
-  defdelegate get_trashed_article(arg1, arg2, arg3, actor),
+  @doc "Delegates GroupherServer.CMS.Articles.trashed_article/4 through the CMS Context boundary."
+  defdelegate trashed_article(arg1, arg2, arg3, actor),
     to: GroupherServer.CMS.Articles,
-    as: :get_trashed
+    as: :trashed_article
 
   @doc "Pages current Trash memberships through the CMS Context boundary."
   defdelegate page_trashed_articles(community, filter, pagi, actor),
@@ -847,6 +902,54 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles,
     as: :page
 
+  @doc "Adds or removes a Ticket dependency using the successor workflow version."
+  defdelegate set_ticket_dependency(
+                community,
+                ticket_id,
+                attrs,
+                expected_version,
+                actor,
+                command_id
+              ), to: GroupherServer.CMS.Tickets, as: :set_dependency
+
+  @doc "Refreshes the published feedback previews containing an updated public account."
+  defdelegate refresh_ticket_feedback_profile(user),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :profile_changed
+
+  @doc "Reconciles a committed batch of public Ticket feedback changes."
+  defdelegate consume_ticket_feedback(community_id, change_id),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :consume
+
+  @doc "Marks a feedback projection unavailable after the last job attempt."
+  defdelegate mark_ticket_feedback_failed(change_id),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :failed
+
+  @doc "Returns the public Ticket board counts and unique participants."
+  defdelegate ticket_board_feedback(community),
+    to: GroupherServer.CMS.Tickets,
+    as: :board_feedback
+
+  @doc "Batches public source totals and participants for the selected Tickets."
+  defdelegate list_ticket_feedback_summaries(community, ids),
+    to: GroupherServer.CMS.Tickets,
+    as: :feedback_summaries
+
+  @doc "Pages visible feedback sources, participants and their scoped relations."
+  defdelegate page_ticket_feedback(kind, community, args, actor \\ nil),
+    to: GroupherServer.CMS.Tickets,
+    as: :feedback_page
+
+  @doc "Pages public Ticket Timeline rows by overlapping plan dates."
+  defdelegate page_ticket_timeline(community, args), to: GroupherServer.CMS.Tickets, as: :timeline
+
+  @doc "Lists visible scheduling dependencies for an internal Ticket."
+  defdelegate list_ticket_dependencies(community, id, actor),
+    to: GroupherServer.CMS.Tickets,
+    as: :dependencies
+
   @doc "Pages public User Tickets through the dedicated Ticket query boundary."
   defdelegate page_public_tickets(community, filter, pagi),
     to: GroupherServer.CMS.Tickets,
@@ -858,14 +961,14 @@ defmodule GroupherServer.CMS do
     as: :page_internal
 
   @doc "Loads a public User Ticket by its Community-shared number."
-  defdelegate get_public_ticket(community, inner_id),
+  defdelegate public_ticket(community, inner_id),
     to: GroupherServer.CMS.Tickets,
-    as: :get_public
+    as: :public_ticket
 
   @doc "Loads an internal Ticket after Ticket Gate admission."
-  defdelegate get_internal_ticket(community, ticket_id, actor),
+  defdelegate internal_ticket(community, ticket_id, actor),
     to: GroupherServer.CMS.Tickets,
-    as: :get_internal
+    as: :internal_ticket
 
   @doc "Pages internal Ticket Activity through the Ticket Gate."
   defdelegate page_internal_ticket_activity(community, ticket_id, actor, pagi \\ nil),
@@ -898,7 +1001,7 @@ defmodule GroupherServer.CMS do
     as: :search_internal
 
   @doc "Computes current public User Ticket progress for a batch of Post ids."
-  defdelegate get_post_ticket_progress(community, post_ids),
+  defdelegate post_ticket_progress(community, post_ids),
     to: GroupherServer.CMS.Tickets,
     as: :post_progress
 
@@ -1159,12 +1262,12 @@ defmodule GroupherServer.CMS do
     as: :public_binding_ids
 
   @doc "Delegates GroupherServer.CMS.Articles.paged_published/4 through the CMS Context boundary."
-  defdelegate articles_paged_published(arg1, arg2, arg3, arg4),
+  defdelegate page_published_articles(arg1, arg2, arg3, arg4),
     to: GroupherServer.CMS.Articles,
     as: :paged_published
 
   @doc "Delegates GroupherServer.CMS.Articles.paged_published/5 through the CMS Context boundary."
-  defdelegate articles_paged_published(arg1, arg2, arg3, arg4, arg5),
+  defdelegate page_published_articles(arg1, arg2, arg3, arg4, arg5),
     to: GroupherServer.CMS.Articles,
     as: :paged_published
 
@@ -1296,12 +1399,12 @@ defmodule GroupherServer.CMS do
     as: :page
 
   @doc "Reads Artiment status independently of graph relationships."
-  defdelegate get_artiment_status(community, locator),
+  defdelegate artiment_status(community, locator),
     to: GroupherServer.CMS.FrontDesk,
     as: :artiment_status
 
   @doc "Reads the opaque MentionsGraph revision after validating its focus."
-  defdelegate get_mention_graph_revision(community, focus),
+  defdelegate mention_graph_revision(community, focus),
     to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
     as: :revision
 
@@ -1354,7 +1457,7 @@ defmodule GroupherServer.CMS do
     as: :validate!
 
   @doc "Delegates GroupherServer.CMS.Assets.origin_info/1 through the CMS Context boundary."
-  defdelegate get_asset_origin_info(arg1), to: GroupherServer.CMS.Assets, as: :origin_info
+  defdelegate asset_origin_info(arg1), to: GroupherServer.CMS.Assets, as: :origin_info
 
   @doc "Pages community assets using separate business filters and Pagi parameters."
   defdelegate page_community_assets(community, filter, pagi),
@@ -1372,13 +1475,13 @@ defmodule GroupherServer.CMS do
     as: :register_to_community
 
   @doc "Delegates GroupherServer.CMS.Assets.stats/1 through the CMS Context boundary."
-  defdelegate get_community_asset_stats(arg1), to: GroupherServer.CMS.Assets, as: :stats
+  defdelegate community_asset_stats(arg1), to: GroupherServer.CMS.Assets, as: :stats
 
   @doc "Delegates GroupherServer.CMS.Assets.stats/2 through the CMS Context boundary."
-  defdelegate get_community_asset_stats(arg1, arg2), to: GroupherServer.CMS.Assets, as: :stats
+  defdelegate community_asset_stats(arg1, arg2), to: GroupherServer.CMS.Assets, as: :stats
 
   @doc "Delegates GroupherServer.CMS.Assets.usage/1 through the CMS Context boundary."
-  defdelegate get_community_asset_usage(arg1), to: GroupherServer.CMS.Assets, as: :usage
+  defdelegate community_asset_usage(arg1), to: GroupherServer.CMS.Assets, as: :usage
 
   @doc "Delegates GroupherServer.CMS.Comments.accept_solution/3 through the CMS Context boundary."
   defdelegate accept_comment_solution(arg1, arg2, command_id),
@@ -1386,7 +1489,7 @@ defmodule GroupherServer.CMS do
     as: :accept_solution
 
   @doc "Reads a Comment summary in its requested Community."
-  defdelegate get_article_comments_state(thread, article_id, viewer, community_slug),
+  defdelegate article_comments_state(thread, article_id, viewer, community_slug),
     to: Comments,
     as: :comments_state
 
@@ -1400,6 +1503,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Comments,
     as: :create_comment_result
 
+  @doc """
+  Creates a published Post comment and records its contribution intent.
+
+  ## Examples
+
+      CMS.create_published_post_comment(post, body_bag, user, command_id)
+  """
+  defdelegate create_published_post_comment(post, body_bag, user, command_id),
+    to: Comments
+
   @doc "Delegates GroupherServer.CMS.Comments.delete_comment_result/3 through the CMS Context boundary."
   defdelegate delete_comment(arg1, arg2, command_id),
     to: GroupherServer.CMS.Comments,
@@ -1410,14 +1523,14 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Comments,
     as: :delete_comment_result
 
-  @doc "Delegates GroupherServer.CMS.Comments.one_comment/1 through the CMS Context boundary."
-  defdelegate get_comment(arg1), to: GroupherServer.CMS.Comments, as: :one_comment
+  @doc "Delegates GroupherServer.CMS.Comments.comment_view/1 through the CMS Context boundary."
+  defdelegate comment_view(arg1), to: GroupherServer.CMS.Comments, as: :comment_view
 
-  @doc "Delegates GroupherServer.CMS.Comments.one_comment/2 through the CMS Context boundary."
-  defdelegate get_comment(arg1, arg2), to: GroupherServer.CMS.Comments, as: :one_comment
+  @doc "Delegates GroupherServer.CMS.Comments.comment_view/2 through the CMS Context boundary."
+  defdelegate comment_view(arg1, arg2), to: GroupherServer.CMS.Comments, as: :comment_view
 
   @doc "Reads one graph-confirmed Comment independently of its parent body."
-  defdelegate get_mentioned_comment(community, locator, viewer),
+  defdelegate mentioned_comment(community, locator, viewer),
     to: GroupherServer.CMS.Comments,
     as: :mentioned_comment
 
@@ -1437,7 +1550,7 @@ defmodule GroupherServer.CMS do
     as: :page
 
   @doc "Pages published Comments through the CMS Context boundary."
-  defdelegate comments_paged_published_comments(user, thread, filter, pagi, viewer),
+  defdelegate page_published_comments(user, thread, filter, pagi, viewer),
     to: GroupherServer.CMS.Comments,
     as: :paged_published_comments
 
@@ -1482,7 +1595,7 @@ defmodule GroupherServer.CMS do
     as: :update_comment_result
 
   @doc "Delegates GroupherServer.CMS.Comments.viewer_states/3 through the CMS Context boundary."
-  defdelegate get_comment_viewer_states(arg1, arg2, arg3),
+  defdelegate comment_viewer_states(arg1, arg2, arg3),
     to: GroupherServer.CMS.Comments,
     as: :viewer_states
 
@@ -1497,7 +1610,7 @@ defmodule GroupherServer.CMS do
     as: :check_name
 
   @doc "Delegates GroupherServer.CMS.Communities.count/2 through the CMS Context boundary."
-  defdelegate get_community_count_by_type(arg1, arg2),
+  defdelegate community_count_by_type(arg1, arg2),
     to: GroupherServer.CMS.Communities,
     as: :count
 
@@ -1655,10 +1768,10 @@ defmodule GroupherServer.CMS do
   defdelegate list_community_tag_groups(arg1), to: GroupherServer.CMS.Communities, as: :tag_groups
 
   @doc "Delegates GroupherServer.CMS.Communities.tag_stats/1 through the CMS Context boundary."
-  defdelegate get_community_tag_stats(arg1), to: GroupherServer.CMS.Communities, as: :tag_stats
+  defdelegate community_tag_stats(arg1), to: GroupherServer.CMS.Communities, as: :tag_stats
 
   @doc "Delegates GroupherServer.CMS.Communities.tag_stats/3 through the CMS Context boundary."
-  defdelegate get_community_tag_stats(arg1, arg2, arg3),
+  defdelegate community_tag_stats(arg1, arg2, arg3),
     to: GroupherServer.CMS.Communities,
     as: :tag_stats
 
@@ -1708,12 +1821,12 @@ defmodule GroupherServer.CMS do
     as: :update
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.applicant/1 through the CMS Context boundary."
-  defdelegate get_community_application_applicant(arg1),
+  defdelegate community_application_applicant(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :applicant
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.application_community/1 through the CMS Context boundary."
-  defdelegate get_application_community(arg1),
+  defdelegate application_community(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :application_community
 
@@ -1738,7 +1851,7 @@ defmodule GroupherServer.CMS do
     as: :create_logo_upload_intent
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.event_actor/1 through the CMS Context boundary."
-  defdelegate get_community_application_event_actor(arg1),
+  defdelegate community_application_event_actor(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :event_actor
 
@@ -1758,17 +1871,17 @@ defmodule GroupherServer.CMS do
     as: :expire_logo_uploads
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.get_owned/2 through the CMS Context boundary."
-  defdelegate get_own_community_application(arg1, arg2),
+  defdelegate own_community_application(arg1, arg2),
     to: GroupherServer.CMS.CommunityApplications,
     as: :get_owned
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.logo_origin/1 through the CMS Context boundary."
-  defdelegate get_community_application_logo_origin(arg1),
+  defdelegate community_application_logo_origin(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :logo_origin
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.logo/1 through the CMS Context boundary."
-  defdelegate get_community_application_logo(arg1),
+  defdelegate community_application_logo(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :logo
 
@@ -1793,7 +1906,7 @@ defmodule GroupherServer.CMS do
     as: :retry_setup
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.review_detail/2 through the CMS Context boundary."
-  defdelegate get_community_application_review_detail(arg1, arg2),
+  defdelegate community_application_review_detail(arg1, arg2),
     to: GroupherServer.CMS.CommunityApplications,
     as: :review_detail
 
@@ -1803,7 +1916,7 @@ defmodule GroupherServer.CMS do
     as: :review_queue_by_public_filter
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.reviewer/1 through the CMS Context boundary."
-  defdelegate get_community_application_reviewer(arg1),
+  defdelegate community_application_reviewer(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :reviewer
 
@@ -1813,7 +1926,7 @@ defmodule GroupherServer.CMS do
     as: :start_review
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.state/1 through the CMS Context boundary."
-  defdelegate get_community_application_state(arg1),
+  defdelegate community_application_state(arg1),
     to: GroupherServer.CMS.CommunityApplications,
     as: :state
 
@@ -1856,13 +1969,13 @@ defmodule GroupherServer.CMS do
     as: :pin_doc
 
   @doc "Delegates GroupherServer.CMS.DocCover.read/1 through the CMS Context boundary."
-  defdelegate get_doc_cover(arg1), to: GroupherServer.CMS.DocCover, as: :read
+  defdelegate doc_cover(arg1), to: GroupherServer.CMS.DocCover, as: :read
 
   @doc "Delegates GroupherServer.CMS.DocCover.read/2 through the CMS Context boundary."
-  defdelegate get_doc_cover(arg1, arg2), to: GroupherServer.CMS.DocCover, as: :read
+  defdelegate doc_cover(arg1, arg2), to: GroupherServer.CMS.DocCover, as: :read
 
   @doc "Delegates GroupherServer.CMS.DocCover.read/3 through the CMS Context boundary."
-  defdelegate get_doc_cover(arg1, arg2, arg3), to: GroupherServer.CMS.DocCover, as: :read
+  defdelegate doc_cover(arg1, arg2, arg3), to: GroupherServer.CMS.DocCover, as: :read
 
   @doc "Delegates GroupherServer.CMS.DocCover.remove_card/4 through the CMS Context boundary."
   defdelegate remove_doc_cover_card(arg1, arg2, arg3, arg4),
@@ -1895,7 +2008,7 @@ defmodule GroupherServer.CMS do
     as: :update_pinned_doc_appearance
 
   @doc "Delegates GroupherServer.CMS.DocTree.read_public/1 through the CMS Context boundary."
-  defdelegate get_public_doc_tree(arg1), to: GroupherServer.CMS.DocTree, as: :read_public
+  defdelegate public_doc_tree(arg1), to: GroupherServer.CMS.DocTree, as: :read_public
 
   @doc "Reads an authorized Docs publication queue."
   defdelegate save_docs_queue_copy(
@@ -1921,12 +2034,12 @@ defmodule GroupherServer.CMS do
               ), to: GroupherServer.CMS.DocTree.Commands.MergeQueue, as: :execute
 
   @doc "Reads one Article's existing Docs Queue member through its scoped reader."
-  defdelegate get_docs_queue_member(community, article_id, actor),
+  defdelegate docs_queue_member(community, article_id, actor),
     to: GroupherServer.CMS.DocTree.Commands.QueueAccess,
     as: :read_member
 
   @doc "Reads the default working copy and public snapshot, when present, without creating a copy."
-  defdelegate get_doc_editor(community, article_id, actor),
+  defdelegate doc_editor(community, article_id, actor),
     to: GroupherServer.CMS.DocTree.DefaultCopy,
     as: :read
 
@@ -1936,7 +2049,7 @@ defmodule GroupherServer.CMS do
     as: :execute
 
   @doc "Reads the working tree and its tree and queue revisions without initializing an empty queue."
-  defdelegate get_docs_workspace_tree(community, actor),
+  defdelegate docs_workspace_tree(community, actor),
     to: GroupherServer.CMS.DocTree.WorkspaceRead,
     as: :read
 
@@ -1966,7 +2079,7 @@ defmodule GroupherServer.CMS do
     as: :execute
 
   @doc "Reads the Doc's post-publish conflict and current revisions, or returns nil when no conflict exists."
-  defdelegate get_doc_post_publish_conflict(community, article_id, actor),
+  defdelegate doc_post_publish_conflict(community, article_id, actor),
     to: GroupherServer.CMS.DocTree.PostPublishConflictRead,
     as: :read
 
@@ -2090,7 +2203,7 @@ defmodule GroupherServer.CMS do
   defdelegate docs_trash_in_use(), to: GroupherServer.CMS.ErrorCat
 
   @doc "Reads the authorized queue members, staged tree changes and revision without initializing an empty queue."
-  defdelegate get_docs_publish_queue(community, actor),
+  defdelegate docs_publish_queue(community, actor),
     to: GroupherServer.CMS.DocTree.Publish.QueueRead,
     as: :read
 
@@ -2121,12 +2234,12 @@ defmodule GroupherServer.CMS do
     as: :resource_not_found
 
   @doc "Delegates GroupherServer.CMS.Interactions.article_states_for_paths/2 through the CMS Context boundary."
-  defdelegate get_article_interaction_states_for_paths(arg1, arg2),
+  defdelegate article_interaction_states_for_paths(arg1, arg2),
     to: GroupherServer.CMS.Interactions,
     as: :article_states_for_paths
 
   @doc "Delegates GroupherServer.CMS.Interactions.article_states_for_paths/3 through the CMS Context boundary."
-  defdelegate get_article_interaction_states_for_paths(arg1, arg2, arg3),
+  defdelegate article_interaction_states_for_paths(arg1, arg2, arg3),
     to: GroupherServer.CMS.Interactions,
     as: :article_states_for_paths
 
@@ -2214,31 +2327,31 @@ defmodule GroupherServer.CMS do
     as: :perform
 
   @doc "Delegates GroupherServer.CMS.Press.article/1 through the CMS Context boundary."
-  defdelegate get_press_article(arg1), to: GroupherServer.CMS.Press, as: :article
+  defdelegate press_article(arg1), to: GroupherServer.CMS.Press, as: :article
 
   @doc "Delegates GroupherServer.CMS.Press.community_rss_feed/1 through the CMS Context boundary."
-  defdelegate get_community_rss_feed(arg1),
+  defdelegate community_rss_feed(arg1),
     to: GroupherServer.CMS.Press,
     as: :community_rss_feed
 
   @doc "Delegates GroupherServer.CMS.Press.community_rss_feed/2 through the CMS Context boundary."
-  defdelegate get_community_rss_feed(arg1, arg2),
+  defdelegate community_rss_feed(arg1, arg2),
     to: GroupherServer.CMS.Press,
     as: :community_rss_feed
 
   @doc "Delegates GroupherServer.CMS.Press.config/1 through the CMS Context boundary."
-  defdelegate get_press_config(arg1), to: GroupherServer.CMS.Press, as: :config
+  defdelegate press_config(arg1), to: GroupherServer.CMS.Press, as: :config
 
   @doc "Delegates GroupherServer.CMS.Press.site_manifest/1 through the CMS Context boundary."
-  defdelegate get_press_site_manifest(arg1), to: GroupherServer.CMS.Press, as: :site_manifest
+  defdelegate press_site_manifest(arg1), to: GroupherServer.CMS.Press, as: :site_manifest
 
   @doc "Delegates GroupherServer.CMS.Press.thread_rss_feed/2 through the CMS Context boundary."
-  defdelegate get_thread_rss_feed(arg1, arg2),
+  defdelegate thread_rss_feed(arg1, arg2),
     to: GroupherServer.CMS.Press,
     as: :thread_rss_feed
 
   @doc "Delegates GroupherServer.CMS.Press.thread_rss_feed/3 through the CMS Context boundary."
-  defdelegate get_thread_rss_feed(arg1, arg2, arg3),
+  defdelegate thread_rss_feed(arg1, arg2, arg3),
     to: GroupherServer.CMS.Press,
     as: :thread_rss_feed
 
@@ -2291,12 +2404,12 @@ defmodule GroupherServer.CMS do
     as: :track
 
   @doc "Delegates GroupherServer.CMS.ViewTracker.viewer_states_for_paths/2 through the CMS Context boundary."
-  defdelegate get_article_view_states_for_paths(arg1, arg2),
+  defdelegate article_view_states_for_paths(arg1, arg2),
     to: GroupherServer.CMS.ViewTracker,
     as: :viewer_states_for_paths
 
   @doc "Delegates GroupherServer.CMS.ViewTracker.viewer_states_for_paths/3 through the CMS Context boundary."
-  defdelegate get_article_view_states_for_paths(arg1, arg2, arg3),
+  defdelegate article_view_states_for_paths(arg1, arg2, arg3),
     to: GroupherServer.CMS.ViewTracker,
     as: :viewer_states_for_paths
 
@@ -2329,12 +2442,12 @@ defmodule GroupherServer.CMS do
     as: :wallpaper_history
 
   @doc "Delegates GroupherServer.CMS.Wallpaper.wallpaper_settings/1 through the CMS Context boundary."
-  defdelegate get_wallpaper_settings(arg1),
+  defdelegate wallpaper_settings(arg1),
     to: GroupherServer.CMS.Wallpaper,
     as: :wallpaper_settings
 
   @doc "Delegates GroupherServer.CMS.Wallpaper.wallpaper/1 through the CMS Context boundary."
-  defdelegate get_wallpaper(arg1), to: GroupherServer.CMS.Wallpaper, as: :wallpaper
+  defdelegate wallpaper(arg1), to: GroupherServer.CMS.Wallpaper, as: :wallpaper
 
   @doc "Delegates CMS.Command.execute/2 through the CMS Context boundary."
   defdelegate command_execute(arg1, arg2), to: GroupherServer.CMS.Command, as: :execute
@@ -2551,6 +2664,16 @@ defmodule GroupherServer.CMS do
     to: ErrorCat,
     as: :dashboard_not_found
 
+  @doc """
+  Resolves the public Post and request Community for comment creation.
+
+  ## Examples
+
+      CMS.locate_post_for_comment(article_path, actor)
+  """
+  defdelegate locate_post_for_comment(article_path, actor),
+    to: GroupherServer.CMS.FrontDesk.Article
+
   @doc "Delegates CMS.FrontDesk.comment/1 through the CMS Context boundary."
   defdelegate front_desk_comment(arg1), to: GroupherServer.CMS.FrontDesk, as: :comment
 
@@ -2558,16 +2681,29 @@ defmodule GroupherServer.CMS do
   defdelegate front_desk_comment(arg1, arg2), to: GroupherServer.CMS.FrontDesk, as: :comment
 
   @doc "Delegates CMS.FrontDesk.comment/3 through the CMS Context boundary."
-  defdelegate front_desk_comment(arg1, arg2, arg3), to: GroupherServer.CMS.FrontDesk, as: :comment
+  defdelegate front_desk_comment(arg1, arg2, arg3),
+    to: GroupherServer.CMS.FrontDesk,
+    as: :comment
+
+  @doc "读取与 ArticleLite 列表一致的发布摘要。"
+  defdelegate front_desk_article_lite(ref), to: GroupherServer.CMS.FrontDesk, as: :article_lite
+
+  defdelegate front_desk_article_lite(ref, opts),
+    to: GroupherServer.CMS.FrontDesk,
+    as: :article_lite
+
+  defdelegate front_desk_article_lite(ref, actor, opts),
+    to: GroupherServer.CMS.FrontDesk,
+    as: :article_lite
 
   @doc "Delegates CMS.FrontDesk.article/1 through the CMS Context boundary."
-  defdelegate resolve_article_ref(arg1), to: GroupherServer.CMS.FrontDesk, as: :article
+  defdelegate front_desk_article(arg1), to: GroupherServer.CMS.FrontDesk, as: :article
 
   @doc "Delegates CMS.FrontDesk.article/2 through the CMS Context boundary."
-  defdelegate resolve_article_ref(arg1, arg2), to: GroupherServer.CMS.FrontDesk, as: :article
+  defdelegate front_desk_article(arg1, arg2), to: GroupherServer.CMS.FrontDesk, as: :article
 
   @doc "Delegates CMS.FrontDesk.article/3 through the CMS Context boundary."
-  defdelegate resolve_article_ref(arg1, arg2, arg3),
+  defdelegate front_desk_article(arg1, arg2, arg3),
     to: GroupherServer.CMS.FrontDesk,
     as: :article
 
@@ -2603,7 +2739,7 @@ defmodule GroupherServer.CMS do
     as: :article_author
 
   @doc "Delegates CMS.FrontDesk.article_of/1 through the CMS Context boundary."
-  defdelegate front_desk_article_of(arg1), to: GroupherServer.CMS.FrontDesk, as: :article_of
+  defdelegate article_of(comment), to: GroupherServer.CMS.FrontDesk
 
   @doc "Delegates CMS.FrontDesk.thread_of/1 through the CMS Context boundary."
   defdelegate front_desk_thread_of(arg1), to: GroupherServer.CMS.FrontDesk, as: :thread_of
@@ -2826,7 +2962,7 @@ defmodule GroupherServer.CMS do
     as: :options
 
   @doc "Returns the saved custom theme's base, if present."
-  defdelegate get_dashboard_custom_theme_base(custom),
+  defdelegate dashboard_custom_theme_base(custom),
     to: GroupherServer.CMS.Dashboard,
     as: :custom_theme_base
 
@@ -2851,7 +2987,7 @@ defmodule GroupherServer.CMS do
     as: :start
 
   @doc "Reads a community Import Job."
-  defdelegate get_doc_import_job(community, job_ref, actor),
+  defdelegate doc_import_job(community, job_ref, actor),
     to: GroupherServer.CMS.Import.Entry,
     as: :get
 
@@ -2876,7 +3012,7 @@ defmodule GroupherServer.CMS do
     as: :cancel
 
   @doc "Delegates CMS.Dashboard.Fields.macro_schema/1 through the CMS Context boundary."
-  defdelegate get_dashboard_field_macro_schema(arg1),
+  defdelegate dashboard_field_macro_schema(arg1),
     to: GroupherServer.CMS.Dashboard.Fields,
     as: :macro_schema
 
@@ -2901,7 +3037,7 @@ defmodule GroupherServer.CMS do
     as: :preview
 
   @doc "Reads the explicit public or approval comparison."
-  defdelegate get_docs_approval_diff(site, actor, opts),
+  defdelegate docs_approval_diff(site, actor, opts),
     to: GroupherServer.CMS.DocTree.Publication,
     as: :diff
 
@@ -2911,7 +3047,7 @@ defmodule GroupherServer.CMS do
     as: :releases
 
   @doc "Reads one immutable Docs release."
-  defdelegate get_docs_release_detail(site, actor, id, article_id),
+  defdelegate docs_release_detail(site, actor, id, article_id),
     to: GroupherServer.CMS.DocTree.Publication,
     as: :release
 
@@ -2931,7 +3067,7 @@ defmodule GroupherServer.CMS do
     as: :execute
 
   @doc "Reads approval policy without content-preview permission."
-  defdelegate get_docs_queue_policy(site, actor),
+  defdelegate docs_queue_policy(site, actor),
     to: GroupherServer.CMS.DocTree.Publication,
     as: :policy
 
@@ -2975,7 +3111,7 @@ defmodule GroupherServer.CMS do
     as: :page
 
   @doc "Reads one Community Article Trash record through the CMS Context boundary."
-  defdelegate get_community_trash(community_ref, actor, thread, trash_id),
+  defdelegate community_trash(community_ref, actor, thread, trash_id),
     to: GroupherServer.CMS.Articles.CommunityTrash,
     as: :get
 

@@ -18,6 +18,13 @@ defmodule GroupherServer.Analysis.MetricEvent do
           {:ok, :pass} | {:error, term()}
   defdelegate append_article_action(article, operation_id, metric, opts \\ []), to: Persist
 
+  @doc "Resolves Post metric attribution before the producer takes its target row lock."
+  defdelegate prepare_post_action(article_id, community_id, user_id, action), to: Persist
+
+  @doc "Appends the Post vote snapshot using its prepared attribution."
+  defdelegate append_post_upvote(context, operation, operation_ref, fact_id, projection),
+    to: Persist
+
   @doc """
   Appends one idempotent metric fact.
 

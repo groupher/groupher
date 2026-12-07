@@ -11,6 +11,7 @@ defmodule GroupherServer.CMS.Review.Target do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.MutationLock
   alias CMS.Review.SnapshotVersion
 
   alias CMS.Model.{
@@ -33,11 +34,13 @@ defmodule GroupherServer.CMS.Review.Target do
       #=> {:ok, %{type: :comment, target: comment, lifecycle: lifecycle}} | {:error, reason}
   """
   @spec load_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  def load_for_update(target_key, scope_key)
-      when is_binary(target_key) and is_binary(scope_key) do
+  def load_for_update(target_key, scope_key), do: load_for_update(target_key, scope_key, nil)
+
+  defp load_for_update(target_key, scope_key, report)
+       when is_binary(target_key) and is_binary(scope_key) do
     with true <- Repo.in_transaction?(),
          {:ok, target} <- parse_target(target_key),
-         {:ok, locked} <- lock_target(target, scope_key) do
+         {:ok, locked} <- lock_target(target, scope_key, report) do
       {:ok, locked}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -46,25 +49,27 @@ defmodule GroupherServer.CMS.Review.Target do
     end
   end
 
-  def load_for_update(_target_key, _scope_key) do
+  defp load_for_update(_target_key, _scope_key, _report) do
     {:error, CMS.ErrorCat.invalid_review_block()}
   end
 
-  @doc "Checks that a report still refers to the target's current public content."
-  def validate_report_target_in_transaction(%{
-        owner: :cms,
-        target_type: type,
-        target_id: id,
-        community_id: community_id,
-        observed_version: version
-      })
+  @doc "Checks the reported public version and returns the target locked in this transaction."
+  def validate_report_target_in_transaction(
+        %{
+          owner: :cms,
+          target_type: type,
+          target_id: id,
+          community_id: community_id,
+          observed_version: version
+        } = report
+      )
       when type in [:article, :comment] and is_binary(id) and is_integer(version) and
              version > 0 do
     scope_key = if is_nil(community_id), do: "platform", else: "community:#{community_id}"
 
-    with {:ok, context} <- load_for_update("#{type}:#{id}", scope_key),
+    with {:ok, context} <- load_for_update("#{type}:#{id}", scope_key, report),
          true <- current_public_version(context) == version do
-      {:ok, :pass}
+      {:ok, Map.put(context, :reported_target_id, id)}
     else
       false -> {:error, CMS.ErrorCat.review_content_changed()}
       {:error, _reason} = error -> error
@@ -95,13 +100,10 @@ defmodule GroupherServer.CMS.Review.Target do
 
   defp current_public_version(%{
          type: :comment,
-         target: comment,
+         body_version: version,
          lifecycle: %{state: :visible}
        }) do
-    case Repo.get_by(CommentBody, comment_id: comment.id) do
-      %CommentBody{version: version} -> version
-      nil -> nil
-    end
+    version
   end
 
   defp current_public_version(_context), do: nil
@@ -122,8 +124,10 @@ defmodule GroupherServer.CMS.Review.Target do
 
   defp parse_target(_target_key), do: {:error, CMS.ErrorCat.invalid_review_block()}
 
-  defp lock_target({:article, article_id}, scope_key) do
-    with {:ok, article} <- lock_article(article_id),
+  defp lock_target({:article, article_id}, scope_key, _report) do
+    with {:ok, entries} <- scope_entries(scope_key),
+         {:ok, :pass} <- admit_article(article_id, entries),
+         {:ok, article} <- load_article(article_id),
          {:ok, :pass} <- lock_article_scope(article, scope_key),
          %ArticleLifecycle{} = lifecycle <- lock_article_lifecycle(article_id) do
       {:ok,
@@ -140,11 +144,14 @@ defmodule GroupherServer.CMS.Review.Target do
     end
   end
 
-  defp lock_target({:comment, comment_id}, scope_key) do
-    with %Comment{} = snapshot <- Repo.get(Comment, comment_id),
-         {:ok, article} <- lock_article(snapshot.article_id),
-         %Comment{} = comment <- lock_comment(comment_id),
-         %CommentLifecycle{} = lifecycle <- lock_comment_lifecycle(comment_id),
+  defp lock_target({:comment, comment_id}, scope_key, report) do
+    with {:ok, entries} <- scope_entries(scope_key),
+         parent_id when is_binary(parent_id) <- comment_parent_id(comment_id, report),
+         {:ok, :pass} <- admit_article(parent_id, entries),
+         {:ok, :pass} <- MutationLock.lock_comment(comment_id, :exclusive),
+         {%Article{} = article, %Comment{} = comment, %CommentLifecycle{} = lifecycle,
+          body_version} <-
+           lock_comment_target(comment_id, parent_id, report),
          {:ok, :pass} <- lock_comment_scope(comment, scope_key) do
       {:ok,
        %{
@@ -152,6 +159,7 @@ defmodule GroupherServer.CMS.Review.Target do
          target: comment,
          parent: article,
          lifecycle: lifecycle,
+         body_version: body_version,
          target_key: "comment:#{comment.id}",
          scope_key: scope_key
        }}
@@ -161,10 +169,34 @@ defmodule GroupherServer.CMS.Review.Target do
     end
   end
 
-  defp lock_article(article_id) do
-    {:ok, :pass} = CMS.Articles.MutationLock.lock_community_admission(article_id)
+  defp comment_parent_id(_comment_id, %{parent_article_id: id}) when is_binary(id), do: id
 
-    case Repo.one(from(article in Article, where: article.id == ^article_id, lock: "FOR UPDATE")) do
+  defp comment_parent_id(comment_id, _report) do
+    Repo.one(
+      from(comment in Comment, where: comment.id == ^comment_id, select: comment.article_id)
+    )
+  end
+
+  defp scope_entries("platform"), do: {:ok, []}
+
+  defp scope_entries("community:" <> value) do
+    case Integer.parse(value) do
+      {id, ""} when id > 0 -> {:ok, [id]}
+      _ -> {:error, CMS.ErrorCat.invalid_review_block()}
+    end
+  end
+
+  defp scope_entries(_scope), do: {:error, CMS.ErrorCat.invalid_review_block()}
+
+  defp admit_article(id, entries) do
+    case MutationLock.lock_review_admission(id, entries) do
+      {:error, :community_admission_missing} -> {:error, CMS.ErrorCat.invalid_review_block()}
+      result -> result
+    end
+  end
+
+  defp load_article(id) do
+    case Repo.get(Article, id) do
       %Article{} = article -> {:ok, article}
       nil -> {:error, CMS.ErrorCat.lifecycle_not_found()}
     end
@@ -179,16 +211,31 @@ defmodule GroupherServer.CMS.Review.Target do
     )
   end
 
-  defp lock_comment(comment_id) do
-    Repo.one(from(comment in Comment, where: comment.id == ^comment_id, lock: "FOR UPDATE"))
+  defp lock_comment_target(comment_id, parent_id, report) do
+    query =
+      from(comment in Comment,
+        join: parent in Article,
+        on: parent.id == comment.article_id,
+        join: lifecycle in CommentLifecycle,
+        on: lifecycle.comment_id == comment.id,
+        where: comment.id == ^comment_id and parent.id == ^parent_id,
+        lock: fragment("FOR UPDATE OF ?, ?", comment, lifecycle)
+      )
+
+    query
+    |> select_comment_target(report)
+    |> Repo.one()
   end
 
-  defp lock_comment_lifecycle(comment_id) do
-    Repo.one(
-      from(lifecycle in CommentLifecycle,
-        where: lifecycle.comment_id == ^comment_id,
-        lock: "FOR UPDATE"
-      )
+  defp select_comment_target(query, nil) do
+    from([comment, parent, lifecycle] in query, select: {parent, comment, lifecycle, nil})
+  end
+
+  defp select_comment_target(query, _report) do
+    from([comment, parent, lifecycle] in query,
+      left_join: body in CommentBody,
+      on: body.comment_id == comment.id,
+      select: {parent, comment, lifecycle, body.version}
     )
   end
 

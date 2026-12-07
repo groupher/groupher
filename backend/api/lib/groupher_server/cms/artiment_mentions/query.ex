@@ -29,7 +29,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
   }
 
   @doc "Reads existing and undelivered User recipients for one Mention source."
-  def previous_user_state(source_id) do
+  def previous_user_state(source_id, source_identity) do
     ids =
       from(edge in Edge,
         where: edge.source_endpoint_id == ^source_id and edge.target_type == :user,
@@ -38,16 +38,23 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
       )
       |> Repo.all()
 
-    pending = if ids == [], do: [], else: pending_user_ids(source_id)
+    pending = if ids == [], do: [], else: pending_user_ids(source_id, source_identity)
     %{ids: ids, pending: pending}
   end
 
-  defp pending_user_ids(source_id) do
+  defp pending_user_ids(source_id, source_identity) do
+    notifier =
+      dynamic(
+        [event],
+        event.event == "mention.notify" and event.resource_type == "mention_source" and
+          event.resource_id == ^source_id
+      )
+
+    creation = pending_comment_creation(source_id, source_identity)
+
     events =
       from(event in Event,
-        where:
-          event.event == "mention.notify" and event.resource_type == "mention_source" and
-            event.resource_id == ^source_id,
+        where: ^dynamic([event], ^notifier or ^creation),
         select: {event.data, event.status}
       )
       |> Repo.all()
@@ -59,11 +66,26 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
     pending =
       Enum.flat_map(events, fn
         {_data, :done} -> []
+        {%{"mention_notification" => %{"notify_user_ids" => ids}}, _status} -> ids
         {data, _status} -> Map.get(data, "notify_user_ids", [])
       end)
 
     Enum.uniq(pending) -- Enum.uniq(consumed)
   end
+
+  defp pending_comment_creation(source_id, %{
+         type: :comment,
+         parent: %{type: :post, article_id: id}
+       }) do
+    dynamic(
+      [event],
+      event.event == "comment.post_created" and event.resource_id == ^id and
+        is_nil(event.projections_applied_at) and
+        event.data["mention_notification"]["source_endpoint_id"] == ^source_id
+    )
+  end
+
+  defp pending_comment_creation(_source_id, _source_identity), do: dynamic(false)
 
   def selected_source(%{type: :comment, comment_id: id}) do
     with {:ok, %Comment{} = comment} <- CMS.FrontDesk.comment(id, mode: :internal),
@@ -251,7 +273,8 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
     end
   end
 
-  defp constrain_list_root(query, :outgoing, %{endpoint_id: endpoint_id}) do
+  defp constrain_list_root(query, :outgoing, %{endpoint_id: endpoint_id})
+       when is_binary(endpoint_id) do
     where(query, [edge], edge.source_endpoint_id == ^endpoint_id)
   end
 

@@ -33,6 +33,11 @@ config :groupher_server,
 
 production = config_env() in [:prod, :seed_prod]
 
+config :groupher_server, GroupherServer.Analysis.Config,
+  hourly_upvotes_enabled:
+    System.get_env("ARTICLE_HOURLY_UPVOTES_ENABLED", if(production, do: "false", else: "true")) ==
+      "true"
+
 config :groupher_server,
        :api_token_origin_secret,
        if(production, do: System.get_env("API_TOKEN_ORIGIN_SECRET"), else: :local)

@@ -6,12 +6,12 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Articles.MutationLock
+  alias CMS.Articles.{BindingPersist, BindingTrashPersist, MutationLock}
   alias CMS.Model.{Article, ArticleBinding, CommunityAdmin, CommunityLifecycle}
 
   @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
   @tag timeout: 60_000
-  test "cross-site Doc binding changes are rechecked after the shared Article row lock" do
+  test "cross-site Doc binding changes are rechecked under the stable parent advisory lock" do
     Sandbox.unboxed_run(Repo, fn ->
       {x, public, _, actor} = mock_article(:post)
       {:ok, y} = mock_community(actor)
@@ -38,12 +38,8 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
           Task.async(fn ->
             Sandbox.unboxed_run(Repo, fn ->
               Repo.transaction(fn ->
-                Repo.one!(
-                  from(l in CommunityLifecycle, where: l.community_id == ^y.id, lock: "FOR SHARE")
-                )
-
-                Repo.one!(from(a in Article, where: a.id == ^doc.id, lock: "FOR UPDATE"))
-                send(parent, {:locked, self()})
+                assert {:ok, :pass} = MutationLock.admit([doc.id], [x.id, y.id], :exclusive)
+                send(parent, {:locked, self(), backend_pid()})
 
                 receive do
                   :insert ->
@@ -62,41 +58,25 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
             end)
           end)
 
-        assert_receive {:locked, holder_pid}, 10_000
+        assert_receive {:locked, holder_pid, holder_db}, 10_000
 
         writer =
           Task.async(fn ->
             Sandbox.unboxed_run(Repo, fn ->
-              MutationLock.transact_article(x, doc, fn -> {:ok, :written} end)
+              Repo.checkout(fn ->
+                send(parent, {:waiting, backend_pid()})
+                MutationLock.transact_article(x, doc, fn -> {:ok, :written} end)
+              end)
             end)
           end)
 
-        <<x_key::signed-64, _::binary>> = :crypto.hash(:sha256, MutationLock.key(x, :doc, doc.id))
-        <<y_key::signed-64, _::binary>> = :crypto.hash(:sha256, MutationLock.key(y, :doc, doc.id))
-        assert x_key != y_key
+        assert MutationLock.key(x, :doc, doc.id) == "article_lifecycle:#{doc.id}"
+        assert MutationLock.key(x, :doc, doc.id) == MutationLock.key(y, :doc, doc.id)
+        assert_receive {:waiting, waiter_db}, 10_000
+        refute holder_db == waiter_db
 
-        probe = fn key ->
-          Repo.transaction(fn ->
-            {:ok, result} = Repo.query("SELECT pg_try_advisory_xact_lock($1)", [key])
-            result.rows == [[true]]
-          end)
-        end
+        assert wait_for_lock(holder_db, waiter_db, "ExclusiveLock")
 
-        assert_eventually = fn ->
-          Enum.reduce_while(1..100, false, fn _, _ ->
-            if probe.(x_key) == {:ok, false} do
-              {:halt, true}
-            else
-                (
-                  Process.sleep(20)
-                  {:cont, false}
-                )
-            end
-          end)
-        end
-
-        assert assert_eventually.()
-        assert probe.(y_key) == {:ok, true}
         send(holder_pid, :insert)
         assert {:ok, :inserted} = Task.await(holder, 10_000)
         assert {:error, %{reason: :community_admission_changed}} = Task.await(writer, 10_000)
@@ -120,5 +100,127 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
         CMS.Seeds.FullCommunity.delete(x.slug)
       end
     end)
+  end
+
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  @tag timeout: 60_000
+  test "a binding change waits only for readers on its own community" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {x, public, _, actor} = mock_article(:post)
+      {:ok, y} = mock_community(actor)
+      post = Repo.get!(Article, public.id)
+      parent = self()
+
+      try do
+        assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, y) end)
+
+        reader =
+          Task.async(fn ->
+            Sandbox.unboxed_run(Repo, fn ->
+              Repo.transact(fn ->
+                assert {:ok, :pass} = MutationLock.admit([post.id], [x.id], :shared)
+                send(parent, {:reader, self(), backend_pid()})
+
+                receive do
+                  :release -> {:ok, :released}
+                after
+                  10_000 -> {:error, :timeout}
+                end
+              end)
+            end)
+          end)
+
+        assert_receive {:reader, pid, reader_db}, 10_000
+        assert {:ok, :done} = Repo.transact(fn -> BindingPersist.unmirror(post, y) end)
+
+        hide =
+          Task.async(fn ->
+            Sandbox.unboxed_run(Repo, fn ->
+              Repo.transact(fn ->
+                send(parent, {:writer, backend_pid()})
+                BindingTrashPersist.hide(post, x, actor)
+              end)
+            end)
+          end)
+
+        assert_receive {:writer, writer_db}, 10_000
+        assert wait_for_lock(reader_db, writer_db, "ShareLock")
+        send(pid, :release)
+        assert {:ok, :released} = Task.await(reader, 10_000)
+        assert {:ok, %{changed?: true}} = Task.await(hide, 10_000)
+      after
+        Repo.delete_all(from(t in CMS.Model.ArticleBindingTrash, where: t.article_id == ^post.id))
+        CMS.Seeds.FullCommunity.delete(y.slug)
+        CMS.Seeds.FullCommunity.delete(x.slug)
+      end
+    end)
+  end
+
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  test "publication can ensure its binding while a local writer waits on its parent" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, public, _, _actor} = mock_article(:post)
+      post = Repo.get!(Article, public.id)
+      parent = self()
+
+      try do
+        assert {:ok, writer} =
+                 Repo.transact(fn ->
+                   assert {:ok, :pass} = MutationLock.admit([post.id], [community.id], :exclusive)
+                   holder = backend_pid()
+
+                   writer =
+                     Task.async(fn ->
+                       Sandbox.unboxed_run(Repo, fn ->
+                         Repo.transact(fn ->
+                           send(parent, {:attempt, backend_pid()})
+                           MutationLock.admit([post.id], [community.id], :binding_write)
+                         end)
+                       end)
+                     end)
+
+                   assert_receive {:attempt, waiter}, 10_000
+                   assert wait_for_lock(holder, waiter, "ExclusiveLock", "ShareLock")
+                   assert {:ok, _} = BindingPersist.ensure_binding(post, community)
+                   {:ok, writer}
+                 end)
+
+        assert {:ok, :pass} = Task.await(writer, 10_000)
+      after
+        CMS.Seeds.FullCommunity.delete(community.slug)
+      end
+    end)
+  end
+
+  defp wait_for_lock(holder, waiter, held_mode, requested_mode \\ "ExclusiveLock") do
+    Enum.any?(1..100, fn _ ->
+      if waiting_on_advisory?(holder, waiter, held_mode, requested_mode) do
+        true
+      else
+        Process.sleep(20)
+        false
+      end
+    end)
+  end
+
+  defp backend_pid do
+    Repo.one!(
+      from(a in "pg_stat_activity", where: a.pid == fragment("pg_backend_pid()"), select: a.pid)
+    )
+  end
+
+  defp waiting_on_advisory?(holder, waiter, held_mode, requested_mode) do
+    Repo.exists?(
+      from(w in "pg_locks",
+        join: h in "pg_locks",
+        on:
+          w.database == h.database and w.classid == h.classid and w.objid == h.objid and
+            w.objsubid == h.objsubid,
+        where:
+          w.pid == ^waiter and h.pid == ^holder and w.locktype == "advisory" and
+            h.locktype == "advisory",
+        where: not w.granted and h.granted and w.mode == ^requested_mode and h.mode == ^held_mode
+      )
+    )
   end
 end

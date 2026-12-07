@@ -225,11 +225,11 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     end
   end
 
-  test "a report for a previous public version does not create an item" do
+  test "a report records its observed version without locking current content" do
     {_community, article, _attrs, _author} = mock_article(:post)
     {:ok, reporter} = db_insert(:user)
 
-    assert {:error, %{code: 4548}} =
+    assert {:ok, report} =
              AlertWall.submit_report(
                %{
                  owner: :cms,
@@ -244,7 +244,8 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
                Ecto.UUID.generate()
              )
 
-    refute Repo.get_by(Item, target_type: :article, target_id: article.id)
+    assert report.observed_version == 2
+    assert Repo.get!(Item, report.item_id).target_id == article.id
   end
 
   test "only a reviewer in the item's scope can read report details" do
@@ -283,12 +284,12 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     assert {:error, _reason} = AlertWall.page_item_reports(report.item_id, legacy_reviewer)
 
     assert {:ok, %{entries: wall_items}} =
-             AlertWall.list_items(%{type: :community, community: community}, nil, reviewer)
+             AlertWall.page_items(%{type: :community, community: community}, nil, reviewer)
 
     assert Enum.any?(wall_items, &(&1.id == report.item_id))
 
     assert {:error, _reason} =
-             AlertWall.list_items(%{type: :community, community: community}, nil, legacy_reviewer)
+             AlertWall.page_items(%{type: :community, community: community}, nil, legacy_reviewer)
   end
 
   test "resolve CommandPipeline returns GraphQL fields and rejects a stale item version" do
@@ -459,7 +460,7 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     |> Repo.update!()
 
     assert {:ok, %{entries: []}} =
-             AlertWall.list_items(%{type: :platform}, %{has_reports: true}, reviewer)
+             AlertWall.page_items(%{type: :platform}, %{has_reports: true}, reviewer)
   end
 
   test "closed Wall items remain available in the review history" do
@@ -479,10 +480,10 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
                AlertWall.supersede_in_transaction(item.id, Ecto.UUID.generate(), :cms)
              end)
 
-    assert {:ok, %{entries: []}} = AlertWall.list_items(%{type: :platform}, nil, reviewer)
+    assert {:ok, %{entries: []}} = AlertWall.page_items(%{type: :platform}, nil, reviewer)
 
     assert {:ok, %{entries: [historical]}} =
-             AlertWall.list_items(%{type: :platform}, %{closed: true}, reviewer)
+             AlertWall.page_items(%{type: :platform}, %{closed: true}, reviewer)
 
     assert historical.id == item.id
     assert historical.status == :superseded

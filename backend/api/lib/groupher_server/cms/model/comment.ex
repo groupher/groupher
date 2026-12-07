@@ -105,6 +105,8 @@ defmodule GroupherServer.CMS.Model.Comment do
     field(:viewer_has_upvoted, :boolean, default: false, virtual: true)
     # Command metadata is attached to mutation responses only.
     field(:command_id, Ecto.UUID, virtual: true)
+    field(:reaction_outcome, Ecto.Enum, values: [:changed, :unchanged], virtual: true)
+    field(:preview_requested, :boolean, virtual: true)
     field(:request_community_slug, :string, virtual: true)
 
     belongs_to(:reply_to_comment, Comment, foreign_key: :reply_to_comment_id)

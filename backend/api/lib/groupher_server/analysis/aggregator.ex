@@ -18,7 +18,7 @@ defmodule GroupherServer.Analysis.Aggregator do
   defdelegate run(limit \\ GroupherServer.Analysis.Config.aggregation_batch_size()), to: Workflow
 
   @doc """
-  Drains several bounded batches and reports whether more work remains.
+  Drains bounded batches from each queue and reports whether more work remains.
 
   ## Examples
 
@@ -28,7 +28,7 @@ defmodule GroupherServer.Analysis.Aggregator do
           {:ok, non_neg_integer(), boolean()} | {:error, term()}
   defdelegate drain(
                 limit \\ GroupherServer.Analysis.Config.aggregation_batch_size(),
-                max_batches \\ GroupherServer.Analysis.Config.aggregation_max_batches()
+                max_batches_per_queue \\ GroupherServer.Analysis.Config.aggregation_max_batches_per_queue()
               ),
               to: Workflow
 end

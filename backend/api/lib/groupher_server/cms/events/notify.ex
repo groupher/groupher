@@ -20,13 +20,38 @@ defmodule GroupherServer.CMS.Events.Notify do
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.{ErrorCat, Events.Event, FrontDesk}
-  alias CMS.Model.{ArticleBinding, Comment, Community}
+  alias CMS.Model.{Article, ArticleBinding, Author, Comment, Community}
 
   @behaviour CMS.Events.Handler
 
   @type notify_result :: {:ok, map()} | {:error, map()}
   @type handle_result :: {:ok, term()} | {:error, term()}
   @type notify_action :: :comment | :reply | :upvote | :collect
+
+  @doc "Sends an upvote notice using a Post already loaded in its public request community."
+  def post_upvote(
+        %Article{thread: :post, author: %Author{user_id: owner}, community: %Community{} = site} =
+          post,
+        %User{} = actor,
+        delivery_key
+      )
+      when is_binary(delivery_key) do
+    settings = if is_nil(site.dashboard), do: nil, else: site
+
+    with {:ok, :post} <- CMS.Communities.Enable.thread?(settings, :post) do
+      Messaging.send_notice(
+        %{
+          type: :upvote,
+          thread: :post,
+          article_id: post.id,
+          title: post.title,
+          user_id: owner,
+          delivery_key: delivery_key
+        },
+        actor
+      )
+    end
+  end
 
   @doc """
   Handles notify events by converting them into persisted Messaging notifications.

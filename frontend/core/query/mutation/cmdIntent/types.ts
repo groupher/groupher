@@ -1,5 +1,8 @@
 export const CMD_INTENT_SCHEMA_VERSION = 1
 
+/** Hours a client keeps retrying one command before the server's 24h result window closes. */
+export const CMD_INTENT_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000
+
 export type TCmdIntentStatus = 'pending' | 'sending' | 'unknown' | 'rejected' | 'superseded'
 
 /**

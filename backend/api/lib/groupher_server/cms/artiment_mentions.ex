@@ -17,6 +17,9 @@ defmodule GroupherServer.CMS.ArtimentMentions do
     to: Capture,
     as: :execute
 
+  @doc "Initializes a new top-level Post Comment's graph in the create transaction."
+  defdelegate capture_created_post_comment(source, body, operation_ref), to: Capture
+
   @doc "Keeps a restricted source's edges and invalidates graph cursors in its owner's transaction."
   defdelegate hide_source(source_identity), to: Persist, as: :hide_outgoing_mentions
 

@@ -27,11 +27,11 @@ This replaces the current `approve / deny / release` contract: `deny` becomes `r
 
 A report is a moderation signal. One report alone does not hide content. A configured threshold of distinct reporters can apply a temporary restriction to CMS content.
 
-Count active reports for the same Alert item. The item is bound to one observed public content version: content edits supersede the old item and mark its reports outdated before a new version can be reported. The submit path must validate this invariant under the CMS target lock; add tests proving reports for different observed versions never combine. Withdrawn, outdated, and resolved reports do not count, and one reporter contributes at most one active report to an item.
+举报提交保存观察版本、处理项、动作及命令回执。CMS 举报同时登记耐久审核任务。提交事务不取得内容及其社区的审核锁。Account 举报不登记 CMS 阈值任务。
 
-The `SubmitReport` command owns threshold evaluation. For CMS targets, in the existing target-locked transaction it records the report, counts distinct active reporters for that item, and applies `report_threshold_hold` once the configured threshold is reached. Use the stable source reference `report_threshold:item:<item_id>` for idempotency. Keep the lock order target -> Alert item/report -> restriction rows; do not acquire the target lock after locking the Alert item. Account reports do not apply content restrictions.
+审核任务按开放处理项和观察版本统计不同有效举报人。已撤回、已过期或已解决的举报不计入。达到阈值时按审核目标、处理项、限制行的顺序加锁，校验当前公开版本并复查人数。版本发生变化时跳过该版本。应用限制复用 `report_threshold:item:<item_id>` 作为来源标识。阈值仍从 `CMS.Review.Config` 读取。
 
-If threshold restriction application fails, the transaction rolls back the threshold-crossing report too; retry uses the same `commandId`. This keeps accepted report state and the visibility restriction atomic. Runtime policy is three distinct active reporters per Wall item and current observed version, with no time window and platform-wide scope. `CMS.Review.Config` reads the threshold from `:cms_review_report_threshold`.
+审核任务失败可单独重试。已提交的举报仍可查询，跨阈值的内容在审核成功前可能继续可见。
 
 `resolveAlertItem` resolves only the Wall item. It must never clear `report_threshold_hold`; only `approve` or `reject` in the matching CMS review scope may clear it. `reject` clears the automatic threshold restriction and applies `manual_hold`, so the content stays hidden pending any later human approval.
 

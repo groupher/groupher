@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{Article, Author, GlobalPassport}
+  alias CMS.Model.{Article, ArticleCoAuthor, Author, CommunityAdmin, GlobalPassport}
   alias CMS.Passport
 
   test "owner and root use actor bound Article facts without inventing membership" do
@@ -44,6 +44,68 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
     assert {:error, :invalid_scope} =
              Passport.load_article_scope(owner, %{article | author: %Ecto.Association.NotLoaded{}})
   end
+
+  test "一次查询取得与各作用域相同的授权事实，缺席或被撤销的身份不会继承权限" do
+    {community, public, _, owner} = mock_article(:post)
+    article = Repo.get!(Article, public.id) |> Repo.preload(:author)
+    {:ok, actor} = db_insert(:user)
+    {:ok, stranger} = db_insert(:user)
+    author = Repo.insert!(%Author{user_id: actor.id})
+    global = Repo.insert!(%GlobalPassport{user_id: actor.id, is_root: true})
+    admin = Repo.insert!(%CommunityAdmin{user_id: actor.id, community_id: community.id})
+
+    member =
+      Repo.insert!(%ArticleCoAuthor{
+        article_id: article.id,
+        author_id: author.id,
+        joined_at: DateTime.utc_now(:second),
+        permissions: %{"article.read_draft" => true}
+      })
+
+    missing_actor = %GroupherServer.Accounts.Model.User{id: -1}
+    refute Repo.get(GroupherServer.Accounts.Model.User, missing_actor.id)
+
+    for user <- [actor, owner, stranger, missing_actor] do
+      assert {:ok, global_scope} = Passport.load_global_scope(user)
+      assert {:ok, community_scope} = Passport.load_community_scope(user, community)
+      assert {:ok, article_scope} = Passport.load_article_scope(user, article)
+      handler = make_ref()
+      event = Repo.config()[:telemetry_prefix] ++ [:query]
+      :ok = :telemetry.attach(handler, event, &__MODULE__.count_query/4, {self(), handler})
+
+      try do
+        assert {:ok,
+                %{global: ^global_scope, community: ^community_scope, article: ^article_scope}} =
+                 Passport.load_access_scopes(user, community, article)
+
+        assert_received ^handler
+        refute_received ^handler
+      after
+        :telemetry.detach(handler)
+      end
+    end
+
+    for {scope, row} <- [{:global, global}, {:community, admin}, {:article, member}] do
+      row |> Ecto.Changeset.change(permissions: %{"invalid.action" => true}) |> Repo.update!()
+
+      assert {:error, {^scope, :unknown_action}} =
+               Passport.load_access_scopes(actor, community, article)
+
+      Repo.delete!(row)
+    end
+
+    assert {:ok, scopes} = Passport.load_access_scopes(actor, community, article)
+    refute scopes.global.global.is_root
+    assert is_nil(scopes.community.community.member_id)
+    assert is_nil(scopes.article.membership)
+  end
+
+  @doc false
+  def count_query(_event, _measurements, _metadata, {pid, tag}) when pid == self() do
+    send(pid, tag)
+  end
+
+  def count_query(_event, _measurements, _metadata, _config), do: :ok
 
   test "global scope rejects actor and scope mismatches" do
     {:ok, actor} = db_insert(:user)

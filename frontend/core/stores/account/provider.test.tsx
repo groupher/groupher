@@ -77,6 +77,11 @@ describe('stores/account/provider', () => {
     })
     const oldKey = viewerQueryKeys.myReports('user:e2e', 1)
     queryClient.setQueryData(oldKey, { entries: ['private'] })
+    const privateTicket = ['ticket', 'internal-detail', 'home', 'uuid']
+    const privateBoard = ['ticket', 'kanban', 'internal', 'home', 20, {}]
+    const publicBoard = ['ticket', 'feedback', 'home', 'board']
+    for (const key of [privateTicket, privateBoard, publicBoard])
+      queryClient.setQueryData(key, { ticketsCount: 1 })
 
     const { result } = renderHook(() => useAccount(), {
       wrapper: wrapperFor(queryClient, sessionUser),
@@ -91,6 +96,9 @@ describe('stores/account/provider', () => {
 
     await waitFor(() => expect(result.current.accountScope).toBe('user:another'))
     await waitFor(() => expect(queryClient.getQueryData(oldKey)).toBeUndefined())
+    expect(queryClient.getQueryData(privateTicket)).toBeUndefined()
+    expect(queryClient.getQueryData(privateBoard)).toBeUndefined()
+    expect(queryClient.getQueryData(publicBoard)).toEqual({ ticketsCount: 1 })
   })
 
   it('hides pending comments across accounts and restores the original intent on return', async () => {

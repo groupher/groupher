@@ -35,6 +35,45 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
      }}
   end
 
+  test "editing a Post comment carries an unscheduled mention into its new revision", ctx do
+    {_, post, _, _} = mock_article(:post, ctx.community, ctx.author)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(:post, post, bag(ctx), ctx.author, command)
+
+    parent = Repo.get_by!(Event, event: "comment.post_created", resource_id: post.id)
+    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+
+    assert %{
+             "source_endpoint_id" => endpoint_id,
+             "notify_user_ids" => [recipient_id]
+           } = parent.data["mention_notification"]
+
+    assert endpoint_id == endpoint.id
+    assert recipient_id == ctx.recipient.id
+    refute Repo.get_by(Event, event: "mention.notify", resource_id: endpoint.id)
+
+    body = Repo.get_by!(CommentBody, comment_id: comment.id)
+
+    assert {:ok, _} =
+             CMS.Comments.update_comment(
+               comment,
+               bag(ctx, "Edited "),
+               body.version,
+               ctx.author,
+               Ecto.UUID.generate()
+             )
+
+    notification = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
+    assert notification.data["notify_user_ids"] == [ctx.recipient.id]
+    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, :pass} = project(endpoint.id)
+
+    assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
+             1
+  end
+
   test "multiple discussion Comments share the stable Doc parent and notify once", ctx do
     comments =
       for _ <- 1..2 do
@@ -409,13 +448,13 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
              1
   end
 
-  defp bag(ctx) do
+  defp bag(ctx, prefix \\ "Hello ") do
     ast = [
       %{
         "type" => "p",
         "id" => "joint",
         "children" => [
-          %{"text" => "Hello "},
+          %{"text" => prefix},
           %{
             "type" => "mention",
             "key" => "blog:#{ctx.target.id}",

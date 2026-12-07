@@ -5,7 +5,13 @@ type TSessionReceipt = {
 
 type TReceiptGuard<T extends TSessionReceipt> = (receipt: T) => boolean
 
-const storage = (): Storage | null => (typeof window === 'undefined' ? null : window.sessionStorage)
+const storage = (): Storage | null => {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null
+  }
+}
 
 const decode = <T extends TSessionReceipt>(
   raw: string | null,

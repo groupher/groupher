@@ -17,7 +17,13 @@ defmodule GroupherServer.Accounts.Profiles.Commands.LinkOauth do
             params: [:provider]
 
   direct_pipeline execute_pipeline(login, provider) do
-    change(fn _login, _operation_ref -> Oauth.link_in_transaction(login, provider) end)
+    change(fn _login, _operation_ref ->
+      case Oauth.link_in_transaction(login, provider) do
+        {:ok, {user, :linked}} -> Effects.enqueue_projection_refresh({:ok, user})
+        {:ok, {user, :unchanged}} -> {:ok, user}
+        {:error, _reason} = error -> error
+      end
+    end)
 
     present(fn user ->
       _ = Effects.revalidate_user(user)

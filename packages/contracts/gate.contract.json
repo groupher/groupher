@@ -73,6 +73,22 @@
       "requires_thread": {}
     },
     {
+      "action": "article.insights.delegated_read",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.insights.participants.read",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": ["article.insights.delegated_read"],
+      "requires_thread": {}
+    },
+    {
       "action": "article.insights.read",
       "scope": "community",
       "grantable": true,

@@ -1,6 +1,8 @@
+import type { TicketCardFieldsFragment } from '~/graphql/generated/graphql'
 import type {
   TicketPublicationState,
   TicketSourceTypeEnum,
+  TicketSourceArticleThread,
   TicketStatusEnum,
   TicketTypeEnum,
   TicketUpdateVisibilityEnum,
@@ -14,6 +16,10 @@ export type TTicketPublicationState = TicketPublicationState
 export type TTicketSourceRef = {
   id: string
   type: TicketSourceTypeEnum
+  parentThread: TicketSourceArticleThread | null
+  parentSlug: string | null
+  parentNumber: number | null
+  commentNumber: number | null
   innerId: number | null
   title: string | null
   isPublic?: boolean
@@ -127,6 +133,17 @@ export type TTicket = {
   assignees: readonly TTicketAssignee[]
   tags: readonly TTicketTagRef[]
   facets: readonly TTicketFacet[]
+  feedbackSummary: TTicketStats & {
+    sourceCount: number
+    participation: {
+      state: 'PENDING' | 'UNAVAILABLE' | 'READY'
+      participantsCount: number | null
+      membershipRevision: string | null
+      previewUsers:
+        | readonly { ref: string; login: string; nickname: string | null; avatar: string | null }[]
+        | null
+    }
+  }
   sources: readonly TTicketSourceRef[]
   workers: readonly TTicketRelationRef[]
   members: readonly TTicketRelationRef[]
@@ -144,8 +161,9 @@ export type TTicketStats = {
 }
 
 export type TTicketViewModel = {
-  content: TTicket
+  content: TicketCardFieldsFragment
   stats: TTicketStats
+  retryFeedback: () => void
 }
 
 export type TPagedTickets = {

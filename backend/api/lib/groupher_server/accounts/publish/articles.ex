@@ -8,7 +8,7 @@ defmodule GroupherServer.Accounts.Publish.Articles do
 
   Business position:
 
-      profile read -> CMS.articles_paged_published -> public article page
+      profile read -> CMS.page_published_articles -> public article page
       publication -> Publish.Projection -> User.meta count
   """
 
@@ -25,6 +25,6 @@ defmodule GroupherServer.Accounts.Publish.Articles do
   @spec paged(User.t(), atom(), map(), GroupherServer.Pagi.Params.input(), User.t() | nil) ::
           term()
   def paged(%User{} = target_user, thread, filter, pagi, actor \\ nil) do
-    CMS.articles_paged_published(thread, filter, pagi, target_user, actor)
+    CMS.page_published_articles(thread, filter, pagi, target_user, actor)
   end
 end

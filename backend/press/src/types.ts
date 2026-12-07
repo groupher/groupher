@@ -9,7 +9,7 @@
  *     -> public response
  */
 
-export type OutputKind = 'markdown' | 'rss' | 'atom' | 'json_feed' | 'llms' | 'sitemap'
+export type OutputType = 'markdown' | 'rss' | 'atom' | 'json_feed' | 'llms' | 'sitemap'
 export type Thread = 'post' | 'blog' | 'changelog' | 'doc'
 
 export type PressConfig = {

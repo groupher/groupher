@@ -69,7 +69,11 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     :collect,
     :report
   ]
+  @interaction_state :published
   @interaction_actions [:upvote, :emotion, :collect, :report]
+
+  @doc "Returns the Article state in which interactions are admitted."
+  def interaction_state, do: @interaction_state
 
   @doc "Checks Article or Doc mutation admission without loading or locking resources."
   @spec check_access(User.t() | atom() | nil, atom(), ArticleContext.t() | DocContext.t()) ::
@@ -90,7 +94,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   end
 
   defp check_loaded(:operations, action, article, context)
-       when action in [:delete, :permanently_delete, :moderate] do
+       when action in [:delete, :permanently_delete, :moderate, :read_insights] do
     check_allowed(:operations, action, article, context)
   end
 
@@ -231,8 +235,35 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
 
   defp authorize_insights(:operations, _article, _community, _context), do: {:ok, :pass}
 
-  defp authorize_insights(%User{id: user_id} = user, article, community, context) do
-    _ = {user_id, article}
+  defp authorize_insights(%User{} = user, article, community, %{insights_range: range} = context)
+       when range in [:article, :binding, :participants] do
+    action =
+      if range == :participants,
+        do: CMS.GateAction.article_insights_participants_read(),
+        else: CMS.GateAction.article_insights_delegated_read()
+
+    allowed =
+      passport_allowed?(
+        context,
+        action,
+        article.thread,
+        user,
+        nil
+      )
+
+    cond do
+      allowed ->
+        {:ok, :pass}
+
+      range == :binding ->
+        authorize_passport(user, CMS.GateAction.article_insights_read(), community, nil, context)
+
+      true ->
+        {:error, ErrorCat.permission_denied()}
+    end
+  end
+
+  defp authorize_insights(%User{} = user, _article, community, context) do
     authorize_passport(user, Action.article_insights_read(), community, nil, context)
   end
 
@@ -590,7 +621,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   # Article interactions are mutation actions, not read-side decoration. Phase
   # 1 deliberately denies both add and remove unless the Article is public and
   # its Community remains writable; a future undo-only policy must be explicit.
-  defp action_allowed(action, %{state: :published}, _article)
+  defp action_allowed(action, %{state: @interaction_state}, _article)
        when action in @interaction_actions do
     {:ok, :pass}
   end

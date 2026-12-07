@@ -279,11 +279,37 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:from, :datetime)
       arg(:to, :datetime)
       arg(:metrics, list_of(non_null(:article_insights_metric)))
+      arg(:interval, :article_insights_interval, default_value: :hour)
+      arg(:emotion, :article_emotion)
       arg(:actor_types, list_of(non_null(:article_insights_actor_type)))
       arg(:is_authenticated, :boolean)
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.Analysis.article_insights/3)
+    end
+
+    @desc "Distinct accounts interacting in a period, by method and emotion."
+    field :article_participation, non_null(:article_participation_counts) do
+      arg(:interval, :article_insights_interval)
+      arg(:article, non_null(:article_path_input))
+      arg(:scope, non_null(:article_participation_scope))
+      arg(:from, non_null(:datetime))
+      arg(:to, non_null(:datetime))
+      middleware(M.Authorize, :login)
+      resolve(&R.CMS.Analysis.article_participation/3)
+    end
+
+    @desc "Currently disclosable accounts for historical interactions at this article path."
+    field :article_interaction_members, non_null(:article_interaction_member_page) do
+      arg(:article, non_null(:article_path_input))
+      arg(:scope, non_null(:article_participation_scope))
+      arg(:from, non_null(:datetime))
+      arg(:to, non_null(:datetime))
+      arg(:method, :article_interaction_kind)
+      arg(:emotion, :article_emotion)
+      arg(:pagi, :pagi_input)
+      middleware(M.Authorize, :login)
+      resolve(&R.CMS.Analysis.article_interaction_members/3)
     end
 
     @desc "Current public Article headline stats for one Community/thread batch"
@@ -731,6 +757,15 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.ViewTracker.article_viewer_states/3)
     end
 
+    @desc "Read the latest persisted reaction preview after a command under the current public Gate."
+    field :reaction_member_preview, non_null(:reaction_member_preview) do
+      arg(:article, non_null(:article_path_input))
+      arg(:comment_inner_id, :id)
+      arg(:type, non_null(:reaction_member_preview_type))
+      arg(:emotion, :emotion_type)
+      resolve(&R.CMS.Interactions.member_preview/3)
+    end
+
     @desc "Reads the current private Article interaction projection for confirmed-write reconciliation"
     field :article_interaction_states, non_null(list_of(non_null(:article_interaction_state))) do
       arg(:paths, non_null(list_of(non_null(:article_path_input))))
@@ -762,8 +797,14 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Comments.one_comment/3)
     end
 
+    @desc "Reads only the Comment number, body and body revision for editing"
+    field :comment_body, :comment_editor_content do
+      arg(:comment, non_null(:comment_path_input))
+      resolve(&R.CMS.Comments.comment_body/3)
+    end
+
     @desc "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-    field :mentioned_comment, :comment do
+    field :mentioned_comment, :mentioned_comment_content do
       arg(:community, non_null(:string))
       arg(:locator, non_null(:mentions_graph_locator_input))
 
@@ -855,6 +896,74 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:category, :string)
 
       resolve(&R.CMS.Search.search_communities/3)
+    end
+
+    @desc "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
+    field :ticket_timeline, non_null(:ticket_timeline_page) do
+      arg(:community, non_null(:string))
+      arg(:window_start, non_null(:datetime))
+      arg(:window_end, non_null(:datetime))
+      arg(:unscheduled, :boolean, default_value: false)
+      arg(:filter, :ticket_filter)
+      arg(:pagi, :pagi_input)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.timeline/3)
+    end
+
+    @desc "Incoming and outgoing edges visible in the Ticket workbench."
+    field :ticket_dependencies_internal, non_null(list_of(non_null(:ticket_dependency))) do
+      arg(:community, non_null(:string))
+      arg(:id, non_null(:id))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.dependencies/3)
+    end
+
+    @desc "The complete public board and its distinct feedback participants."
+    field :ticket_board_feedback, non_null(:ticket_board_feedback) do
+      arg(:community, non_null(:string))
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.board_feedback/3)
+    end
+
+    @desc "Public feedback sources in the requested scope."
+    field :ticket_feedback_sources, non_null(:feedback_source_page) do
+      arg(:community, non_null(:string))
+      arg(:ticket_number, :integer)
+      arg(:pagi, :pagi_input)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.feedback_sources/3)
+    end
+
+    @desc "查询获授权来源的互动名单。"
+    field :ticket_feedback_participants, non_null(:feedback_participant_page) do
+      arg(:community, non_null(:string))
+      arg(:ticket_number, :integer)
+      arg(:source, :feedback_source_input)
+      arg(:reason, :feedback_reason)
+      arg(:pagi, :pagi_input)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.feedback_participants/3)
+    end
+
+    @desc "Public feedback participant sources in the requested scope."
+    field :ticket_feedback_participant_sources, non_null(:feedback_source_page) do
+      arg(:community, non_null(:string))
+      arg(:ticket_number, :integer)
+      arg(:source, :feedback_source_input)
+      arg(:user_ref, non_null(:id))
+      arg(:pagi, :pagi_input)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.feedback_participant_sources/3)
+    end
+
+    @desc "Public feedback source tickets in the requested scope."
+    field :ticket_feedback_source_tickets, non_null(:feedback_ticket_page) do
+      arg(:community, non_null(:string))
+      arg(:source, non_null(:feedback_source_input))
+      arg(:pagi, :pagi_input)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.feedback_source_tickets/3)
     end
 
     @desc "Public User Ticket Kanban columns"

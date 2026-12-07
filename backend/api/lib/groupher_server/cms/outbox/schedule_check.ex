@@ -88,6 +88,7 @@ defmodule GroupherServer.CMS.Outbox.ScheduleCheck do
     Repo.all(
       from(event in Event,
         as: :event,
+        where: not event.wakeup_pending,
         where:
           (event.status in [:waiting, :retrying] and event.available_at <= ^waiting_cutoff) or
             (event.status == :running and

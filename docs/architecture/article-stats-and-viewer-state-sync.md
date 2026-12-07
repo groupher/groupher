@@ -408,6 +408,12 @@ type TArticleState<T> = {
 
 调用方不接触 path key、Map、query key、revision merge 或 receipt。
 
+### 活跃页面的互动头像
+
+普通列表、详情、评论和回复读取各自的持久化头像、`previewRevision` 和 `previewPending`。Post、Changelog 分页和文章详情复用 Article state 的合并规则。评论页按当前 binding 的文章路径和评论 `innerId` 单独订阅；普通访问不轮询。共享 Doc 在不同社区可以有不同的公开编号。
+
+有效点赞、收藏或某个表情的命令确认会返回 `previewRequested`。当前账号在可见页面通过 `reactionMemberPreview` 发起 no-store 请求，读到 pending 时按 250 ms 到 4 s 的退避间隔重取，清除 pending 或卸载页面后停止。新确认取消该键之前的请求。头像按各自预览版本合并，票数与本人按钮沿用互动版本。网络中断或回执处理中时，Core 使用同一账号、相同输入和同一个 commandId 恢复，明确拒绝继续走现有回滚。 [Core Query](../../frontend/core/query/memberPreview.ts) · [恢复逻辑](../../frontend/core/query/mutation/optimistic/reactionRecovery.ts) · [评论投票测试](../../frontend/core/query/mutation/useCommentUpvote.test.tsx)
+
 ### 6.2 删除 entity cache 和 disabled observers
 
 目标只保留页面实际读取的 query：

@@ -144,7 +144,11 @@ defmodule GroupherServer.Mixfile do
       "doc.report": ["inch.report"],
       "lint.context": [
         "cmd node --test ../../scripts/check-backend-context-v2.test.mjs",
-        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict"
+        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict",
+        "cmd node --test ../../scripts/check-cms-query-boundary.test.mjs",
+        "cmd node ../../scripts/check-cms-query-boundary.mjs",
+        "cmd node --test ../../scripts/check-cms-facade-boundary.test.mjs",
+        "cmd node ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
         "cmd node ../../scripts/check-elixir-module-style.mjs",

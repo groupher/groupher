@@ -38,29 +38,66 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
 
   def execute(_, _, _), do: {:error, :invalid_mention_capture}
 
-  def execute(
-        source_identity,
-        %{
-          published_revision_identity: revision_identity,
-          ast: ast,
-          community_id: community_id,
-          mentioned_at: mentioned_at
-        },
-        operation_ref,
-        opts
-      )
-      when is_map(source_identity) and is_binary(revision_identity) and is_list(ast) and
-             (is_nil(community_id) or is_integer(community_id)) and
-             is_struct(mentioned_at, DateTime) and is_binary(operation_ref) and
-             is_list(opts) do
+  def execute(source_identity, selected_body, operation_ref, opts) do
+    capture(source_identity, selected_body, operation_ref, opts, :update)
+  end
+
+  @doc "Captures an inserted Post Comment before any other transaction can edit its body."
+  def capture_created_post_comment(source_identity, selected_body, operation_ref) do
+    capture(source_identity, selected_body, operation_ref, [], :create_post_comment)
+  end
+
+  defp capture(
+         source_identity,
+         %{
+           published_revision_identity: revision_identity,
+           ast: ast,
+           community_id: community_id,
+           mentioned_at: mentioned_at
+         } = selected_body,
+         operation_ref,
+         opts,
+         mode
+       )
+       when is_map(source_identity) and is_binary(revision_identity) and is_list(ast) and
+              (is_nil(community_id) or is_integer(community_id)) and
+              is_struct(mentioned_at, DateTime) and is_binary(operation_ref) and
+              is_list(opts) do
     with true <- Repo.in_transaction?(),
          {:ok, :pass} <- validate_options(opts),
-         {:ok, written} <- Parser.mentions(ast),
-         {:ok, confirmed} <- target_mentions(written, community_id),
+         {:ok, written} <- Parser.mentions(ast) do
+      persist_mentions(source_identity, selected_body, operation_ref, written, mode)
+    else
+      false -> {:error, :mention_capture_requires_transaction}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp capture(_, _, _, _, _), do: {:error, :invalid_mention_capture}
+
+  defp persist_mentions(
+         %{type: :comment, parent: %{type: :post}},
+         _body,
+         _operation_ref,
+         [],
+         :create_post_comment
+       ) do
+    # Target resolution creates the endpoint on its first inbound reference.
+    {:ok, %{edge_count: 0, selection_changed: false, dispatch_result: :no_notifications}}
+  end
+
+  defp persist_mentions(source_identity, selected_body, operation_ref, written, mode) do
+    %{
+      published_revision_identity: revision_identity,
+      community_id: community_id,
+      mentioned_at: mentioned_at
+    } = selected_body
+
+    with {:ok, confirmed} <- target_mentions(written, community_id),
          resolved_mentions <-
            Enum.reject(confirmed, &self_reference?(source_identity, &1)),
          {:ok, source} <- Persist.lock_source(source_identity),
-         previous_users <- Query.previous_user_state(source.id),
+         previous_users <- Query.previous_user_state(source.id, source_identity),
          mentions <- retain_link_urls(written, resolved_mentions),
          {:ok, saved} <-
            Persist.update_graph(source, %{
@@ -75,16 +112,12 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
              community_id,
              operation_ref,
              source_identity.type,
-             recipients
+             recipients,
+             mode
            ) do
       {:ok, saved |> Map.delete(:mentions) |> Map.put(:dispatch_result, dispatch_result)}
-    else
-      false -> {:error, :mention_capture_requires_transaction}
-      {:error, _reason} = error -> error
     end
   end
-
-  def execute(_, _, _, _), do: {:error, :invalid_mention_capture}
 
   defp validate_options(opts) do
     if opts == [] do
@@ -100,20 +133,31 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
          community_id,
          operation_ref,
          source_type,
-         notification_user_ids
+         notification_user_ids,
+         mode
        ) do
     recipients = if source_type == :ticket, do: [], else: notification_user_ids
 
-    if recipients == [] do
-      {:ok, :no_notifications}
-    else
-      Effects.enqueue_notifications(
-        saved.source_endpoint_id,
-        revision_identity,
-        operation_ref,
-        community_id,
-        recipients
-      )
+    case {recipients, mode} do
+      {[], _} ->
+        {:ok, :no_notifications}
+
+      {ids, :create_post_comment} ->
+        {:ok,
+         %{
+           source_endpoint_id: saved.source_endpoint_id,
+           published_revision_identity: revision_identity,
+           notify_user_ids: ids
+         }}
+
+      {ids, _} ->
+        Effects.enqueue_notifications(
+          saved.source_endpoint_id,
+          revision_identity,
+          operation_ref,
+          community_id,
+          ids
+        )
     end
   end
 

@@ -90,7 +90,7 @@ CHECK ((actor_type = 'user' AND actor_id IS NOT NULL) OR
 ```
 
 - occurred_at 是服务端接受本次业务操作的 UTC 时间，inserted_at 是事件行写入时间；两者首版通常相同。禁止使用客户端时间伪造修改先后，排序始终使用 sequence。
-- sequence 在 Article 锁内分配，严格递增，用于排序 / 游标，不用时间或 UUID 推导先后；首次分配 1，之后从该 Article 最大值推进，索引支持查尾部。
+- 写入者在事务内取得 `article_history:<article_id>` 专用排他 advisory lock，随后读取上一事件、分配 sequence 并插入新事件。每篇文章的首个 sequence 为 1，后续从最大值逐一推进。排序和游标使用 sequence。
 - operation_ref 使用 Receipt 持久化的全局 operation UUID，与该次命令的 Activity / Outbox 共用；客户端 commandId 保留为 Receipt 的外部重试身份。Job / workflow 使用各自持久化的 operation UUID；一个命令可产生多个不同 type 或涉及多个 Article，operation_index 在整个 operation 内唯一分配，不能每个 Article 从 0 重置；按固定 operation_index 排列，例如 create + publish。Receipt 重试不重复插入。资产批量替换以持久化 workflow step 的 operation_ref UUID 标识单步操作，operation_index 固定为 0；租约重试和恢复复用该 UUID，不能从字符串引用临时生成或在重试时重建。
 - actor 从已认证 delegated user 或真实系统 actor 确定，禁止 payload 指定任意用户。导入创建记 create，导入替换记 edit，source = import，不为入口单独增加一种修改语义；有 delegated user 时归因该用户并记录 service_ref，无 delegated user 的可信系统任务以 system actor 记录，不能将 service 名冒充作者。actor_snapshot 保存既有账号展示快照；账号删除后展示“已删除用户”，不把新账号同名 login 当历史身份。
 - Snapshot 已有 UNIQUE(article_id, id)，本事件表同样声明该约束以支持自引用复合 FK。previous_event 必须是同 WorkingCopy 的较早非 publish 事件，在锁内验证，不允许环。

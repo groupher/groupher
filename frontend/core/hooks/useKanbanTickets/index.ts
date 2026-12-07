@@ -1,22 +1,18 @@
-import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useQuery, useQueries } from '@tanstack/react-query'
+import { useState } from 'react'
 
-import { THREAD } from '~/const/thread'
 import TYPE from '~/const/type'
+import type { TicketCardFieldsFragment } from '~/graphql/generated/graphql'
 import usePagiConfig from '~/hooks/usePagiConfig'
 import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import { Q } from '~/query'
 import { isInternalTicketPageDenied } from '~/query/ticket'
-import { splitTicketSourceStatsIds } from '~/query/ticketStats'
 import type {
   TGraphQLPagiPageInfo,
-  TPagedTickets,
   TPagiRequest,
   TPaginationMode,
   TResState,
-  TTicket,
   TTicketFilter,
-  TTicketStats,
   TTicketStatus,
   TTicketViewModel,
 } from '~/spec'
@@ -25,7 +21,10 @@ import useDsb from '~/stores/dsb/hooks'
 
 const boards = ['todo', 'wip', 'done'] as const
 type Board = (typeof boards)[number]
-type TKanbanPageData = TPagedTickets & { pageInfo: TGraphQLPagiPageInfo }
+type TKanbanPageData = {
+  entries: readonly TicketCardFieldsFragment[]
+  pageInfo: TGraphQLPagiPageInfo
+}
 
 export type TKanbanPage = {
   entries: readonly TTicketViewModel[]
@@ -40,10 +39,9 @@ export type TKanbanPage = {
 
 type TRes = Record<Board, TKanbanPage> & { resState: TResState }
 
-/** Reads the dedicated public or internal Ticket board and batches linked Post stats. */
+/** Reads the dedicated public or internal Ticket board with server-computed source totals. */
 export default function useKanbanTickets(internal = false, filter: TTicketFilter = {}): TRes {
   const { slug } = useCommunity()
-  const queryClient = useQueryClient()
   const { config, ready } = usePagiConfig(useDsb(), slug)
   const initialPagi = toPagiGraphQLInput({
     api: 'offset',
@@ -94,14 +92,21 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
     ),
   })
 
+  const retryForTicket = new Map<string, () => void>()
   const boardPages: Partial<Record<Board, TKanbanPageData>> = {}
-  const allTickets: TTicket[] = []
   for (const board of boards) {
     const indices = pageRequests.flatMap((item, index) => (item.board === board ? [index] : []))
     const lastIndex = indices.at(-1)
     if (lastIndex !== undefined && isInternalTicketPageDenied(pages[lastIndex].error)) continue
-    const head = query.data?.[board] as TKanbanPageData | undefined
-    const loaded = indices.flatMap((index) => (pages[index].data ? [pages[index].data!] : []))
+    const head = query.isError ? undefined : query.data?.[board]
+    for (const ticket of head?.entries ?? []) retryForTicket.set(ticket.id, query.refetch)
+    for (const index of indices) {
+      for (const ticket of pages[index].data?.entries ?? [])
+        retryForTicket.set(ticket.id, pages[index].refetch)
+    }
+    const loaded = indices.flatMap((index) =>
+      !pages[index].isError && pages[index].data ? [pages[index].data!] : [],
+    )
     const selectedPages = requests[board]?.length
       ? config.mode === 'PAGE'
         ? loaded.slice(-1)
@@ -120,61 +125,18 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
     const last = selectedPages.at(-1)
     if (last) {
       boardPages[board] = { ...last, entries }
-      allTickets.push(...entries)
     }
   }
-
-  const postIds = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          allTickets
-            .flatMap((ticket) => ticket.sources.map((source) => source.innerId))
-            .filter((innerId): innerId is number => innerId !== null)
-            .map(String),
-        ),
-      ).sort(),
-    [allTickets],
-  )
-  const statsChunks = splitTicketSourceStatsIds(postIds.map(Number))
-  const statsQueries = useQueries({
-    queries: statsChunks.map((innerIds) =>
-      Q.article.statsBatch(queryClient, slug, THREAD.POST, innerIds),
-    ),
-  })
-  const statsByInnerId = useMemo(() => {
-    const result = new Map<string, { upvotesCount: number; commentsCount: number; views: number }>()
-    for (const statsQuery of statsQueries) {
-      for (const stats of statsQuery.data || []) {
-        result.set(String(stats.innerId), {
-          upvotesCount: stats.upvotesCount,
-          commentsCount: stats.commentsCount,
-          views: stats.views,
-        })
-      }
-    }
-    return result
-  }, [statsQueries])
 
   const toViewModels = (board: Board): TKanbanPage => {
     const page = boardPages[board]
     const index = pageRequests.map((item) => item.board).lastIndexOf(board)
     const active = index < 0 ? undefined : pages[index]
-    const entries = (page?.entries || []).map((ticket) => {
-      const stats: TTicketStats = ticket.sources.reduce(
-        (total, post) => {
-          const linked = post.innerId ? statsByInnerId.get(String(post.innerId)) : undefined
-          if (!linked) return total
-          return {
-            upvotesCount: total.upvotesCount + linked.upvotesCount,
-            commentsCount: total.commentsCount + linked.commentsCount,
-            views: total.views + linked.views,
-          }
-        },
-        { upvotesCount: 0, commentsCount: 0, views: 0 },
-      )
-      return { content: ticket, stats }
-    })
+    const entries = (page?.entries || []).map((ticket) => ({
+      content: ticket,
+      stats: ticket.feedbackSummary,
+      retryFeedback: retryForTicket.get(ticket.id) ?? query.refetch,
+    }))
 
     return {
       pageInfo: page?.pageInfo,

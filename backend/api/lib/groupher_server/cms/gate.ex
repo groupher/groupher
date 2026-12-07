@@ -38,6 +38,22 @@ defmodule GroupherServer.CMS.Gate do
 
   alias __MODULE__.{Access, Scope}
 
+  @doc "Admits a top-level Post comment on its request community binding."
+  defdelegate post_comment(actor, article_id, community), to: Access
+
+  @doc "Builds the public, writable binding query used to insert a Post upvote."
+  defdelegate post_upvote_query(actor, target), to: Access
+
+  @doc "Explains a Post upvote that inserted no row in the caller's transaction."
+  defdelegate post_upvote_denial(actor, target), to: Access
+
+  @doc "Authorizes a WorkingCopy-only save under shared Article admission in the Gate stage."
+  defdelegate check_working_copy_save_in_transaction(actor, action, article, community),
+    to: Access
+
+  @doc "Authorizes the returned WorkingCopy in its caller-owned transaction."
+  defdelegate check_working_copy_read_in_transaction(actor, article, community), to: Access
+
   @doc """
   Builds a read query with a resource-specific Scope Context.
 

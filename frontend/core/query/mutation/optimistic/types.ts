@@ -62,6 +62,7 @@ export type TOperationContext = TReadOperationContext & {
 
 export type TOptimisticOperation<TTarget, TInput, TResult> = {
   name: string
+  recoverReaction?: boolean
   entityKey: (target: TTarget) => string
   queueKey?: (target: TTarget) => string
   queriesToCancel: (

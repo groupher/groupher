@@ -39,6 +39,11 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
           field(:title, non_null(:string))
           @desc "Short preview of the article body."
           field(:digest, :string)
+          @desc "Bounded upvote member preview for this list entry."
+          field(:meta, non_null(:article_lite_meta),
+            resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_lite_preview_meta/3
+          )
+
           @desc "User who authored the article."
           field(:author, non_null(:common_user))
           @desc "Community for this listing."

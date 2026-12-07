@@ -20,8 +20,8 @@ defmodule GroupherServer.CMS.SearchArtiments.ObanQueue do
   Enqueues one search indexing job through the Oban queue.
 
   In seed environments enqueueing is skipped. Enqueue failures are logged and
-  reported via telemetry but still return `{:ok, :pass}` so search
-  infrastructure never rolls back content transactions.
+  reported via telemetry. Post metrics insert contention with no durable
+  pending job is returned to the Outbox so it can retry delivery.
 
   ## Examples
 
@@ -40,6 +40,9 @@ defmodule GroupherServer.CMS.SearchArtiments.ObanQueue do
     case Jobs.search_index(action, thread, ref) do
       {:ok, _job} ->
         {:ok, :pass}
+
+      {:error, :search_metrics_enqueue_in_progress} = error ->
+        error
 
       {:error, reason} ->
         report_failure(job, reason)

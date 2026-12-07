@@ -73,14 +73,14 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       assert {:error, %{reason: :permission_denied}} =
                CMS.page_community_trash(community.slug, unauthorized, :doc, pagi)
 
-      assert {:ok, detail} = CMS.get_community_trash(community.slug, actor, :doc, action.hash_id)
+      assert {:ok, detail} = CMS.community_trash(community.slug, actor, :doc, action.hash_id)
       assert detail.id == action.hash_id
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.get_community_trash(community.slug, actor, :doc, "member-node-id")
+               CMS.community_trash(community.slug, actor, :doc, "member-node-id")
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.get_community_trash(community.slug, unauthorized, :doc, action.hash_id)
+               CMS.community_trash(community.slug, unauthorized, :doc, action.hash_id)
 
       members_query = """
       query DocTrashMembers($communityRef: String!, $id: ID!, $pagi: PagiInput, $revision: String) {
@@ -169,7 +169,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       b_action = insert_trash_action(site_b, owner)
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.get_community_trash(community.slug, actor, :doc, b_action.hash_id)
+               CMS.community_trash(community.slug, actor, :doc, b_action.hash_id)
 
       assert {:error, %{reason: :resource_not_found}} =
                CMS.page_community_trash_doc_members(

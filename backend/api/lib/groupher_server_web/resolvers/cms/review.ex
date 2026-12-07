@@ -36,7 +36,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
     with {:ok, attrs} <- resolve_target(target, actor),
          {:ok, scope, permission, params} <- target_scope(attrs),
          {:ok, :pass} <- authorize(actor, permission, params),
-         {:ok, request} <- CMS.get_current_review_for_scope(attrs) do
+         {:ok, request} <- CMS.current_review_for_scope(attrs) do
       {:ok, if(request, do: present(request, scope), else: nil)}
     end
   end
@@ -48,7 +48,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   @doc "Reads the author-facing review notice for the resolved target and actor."
   def artiment_review_notice(_parent, %{target: target}, %{context: %{cur_user: actor}}) do
     with {:ok, attrs} <- resolve_target(target, actor) do
-      CMS.get_review_notice_for_author(attrs, actor)
+      CMS.review_notice_for_author(attrs, actor)
     end
   end
 
@@ -174,7 +174,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   defp resolve_scope(_scope), do: {:error, CMS.permission_denied_error()}
 
   defp resolve_target(%{type: :article, article: path}, actor) when is_map(path) do
-    with {:ok, projection} <- FrontDesk.resolve_article(path, actor),
+    with {:ok, projection} <- FrontDesk.article(path, actor),
          id when is_binary(id) <- Map.get(projection, :id),
          {:ok, community} <- FrontDesk.resolve_community(path.community, actor, []) do
       {:ok, %{type: :article, article_id: id, community_id: community.id}}
@@ -182,7 +182,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp resolve_target(%{type: :article, article_id: id} = input, _actor) when is_binary(id) do
-    with {:ok, article} <- FrontDesk.resolve_article(id, mode: :internal),
+    with {:ok, article} <- FrontDesk.article(id, mode: :internal),
          {:ok, scope, _permission, _params} <-
            target_scope(%{
              type: :article,
@@ -194,15 +194,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Review do
   end
 
   defp resolve_target(%{type: :comment, comment: path}, actor) when is_map(path) do
-    with {:ok, comment} <- FrontDesk.resolve_comment(path, actor),
-         {:ok, %CMS.Model.Community{} = community} <-
-           FrontDesk.resolve_community(path.article.community, actor, []) do
-      {:ok, %{type: :comment, comment_id: comment.id, community_id: community.id}}
+    with {:ok, %{comment_id: id, community: %CMS.Model.Community{} = community}} <-
+           FrontDesk.comment(path, actor, view: :identity) do
+      {:ok, %{type: :comment, comment_id: id, community_id: community.id}}
     end
   end
 
   defp resolve_target(%{type: :comment, comment_id: id} = input, _actor) when is_binary(id) do
-    case FrontDesk.resolve_comment(id, mode: :internal, view: :with_author) do
+    case FrontDesk.comment(id, mode: :internal) do
       {:ok, comment} ->
         requested_community_id = Map.get(input, :community_id)
 

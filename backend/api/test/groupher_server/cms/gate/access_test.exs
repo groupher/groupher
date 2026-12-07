@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, CommandPipeline}
+  alias CommandPipeline.StageContext
   alias CMS.Gate.{Access.Check, Decision}
   alias CMS.Gate.Access.Policy.Article, as: ArticlePolicy
   alias CMS.Gate.Access.Policy.Comment, as: CommentPolicy
@@ -20,6 +21,103 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
 
     assert {:error, %Decision{primary: %{reason: :unsupported_resource}}} =
              Check.article(nil, :upvote, %{community_id: 1})
+  end
+
+  test "conditional Post upvote admission follows the public binding and write policies" do
+    {community, public, _, author} = mock_article(:post)
+    {:ok, other} = mock_community(author)
+    target = %{id: public.id, thread: :post, community: community}
+
+    assert {:error, %{reason: :permission_denied}} = CMS.Gate.post_upvote_query(nil, target)
+
+    assert {:error, %{reason: :scope_context_missing}} =
+             CMS.Gate.post_upvote_query(author, %{target | thread: :blog})
+
+    assert {:ok, :pass} =
+             Repo.transact(fn ->
+               assert {:error, %{reason: :gate_stage_required}} =
+                        CMS.Gate.post_upvote_query(author, target)
+
+               check = fn input, expected ->
+                 assert {:ok, query} =
+                          StageContext.run(:gate, fn ->
+                            CMS.Gate.post_upvote_query(author, input)
+                          end)
+
+                 assert Repo.all(select(query, [a], a.id)) ==
+                          if(expected == :pass, do: [public.id], else: [])
+
+                 case expected do
+                   :pass ->
+                     assert {:ok, :pass} = CMS.Gate.post_upvote_denial(author, input)
+
+                   reason ->
+                     assert {:error, %{reason: ^reason}} =
+                              CMS.Gate.post_upvote_denial(author, input)
+                 end
+               end
+
+               check.(target, :pass)
+               check.(%{target | id: Ecto.UUID.generate()}, :resource_not_found)
+               check.(%{target | community: other}, :lifecycle_not_found)
+
+               assert {:ok, _} =
+                        CMS.Articles.BindingTrashPersist.hide(
+                          Repo.get!(Article, public.id),
+                          community,
+                          author
+                        )
+
+               check.(target, :permission_denied)
+
+               Repo.update_all(from(l in ArticleLifecycle, where: l.article_id == ^public.id),
+                 set: [state: :archived]
+               )
+
+               check.(target, :article_archived)
+
+               Repo.update_all(
+                 from(l in CommunityLifecycle, where: l.community_id == ^community.id),
+                 set: [state: :read_only]
+               )
+
+               check.(target, :ancestor_community_not_writable)
+               {:ok, :pass}
+             end)
+  end
+
+  test "ordinary Article admission reads the canonical author, binding and lifecycle after locking" do
+    {community, public, _, owner} = mock_article(:post)
+    {:ok, other} = mock_community(owner)
+    canonical = Repo.get!(Article, public.id)
+    input = %{canonical | comments_locked: !canonical.comments_locked, author: nil}
+
+    for actor <- [owner, nil] do
+      assert {:ok, expected} =
+               Repo.transact(fn ->
+                 LoadQuery.article_in_community(actor, community, :post, input, :locked)
+               end)
+
+      assert {:ok, ^expected} =
+               LoadQuery.article_in_community(actor, community, :post, input, :snapshot)
+
+      assert expected.article.comments_locked == canonical.comments_locked
+      assert expected.article.author.user.id == owner.id
+      assert expected.community_lifecycle.community_id == community.id
+      assert expected.article_lifecycle.article_id == canonical.id
+    end
+
+    assert {:error, %{reason: :lifecycle_not_found}} =
+             LoadQuery.article_in_community(owner, other, :post, input, :snapshot)
+
+    assert {:error, %{reason: :gate_resource_mismatch}} =
+             LoadQuery.article_in_community(
+               owner,
+               community,
+               :blog,
+               %{input | thread: :blog},
+               :snapshot
+             )
   end
 
   test "community access rejects unregistered actions" do

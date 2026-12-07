@@ -46,6 +46,9 @@ defmodule GroupherServer.CMS.Passport do
   @doc "Loads Article facts for one authenticated actor and canonical Article."
   defdelegate load_article_scope(actor, article), to: Store
 
+  @doc "在同一次读取中取得当前账号在文章及所属社区的三层权限事实。"
+  defdelegate load_access_scopes(actor, community, article), to: Store
+
   @doc "Checks actor-bound Community facts for one Action."
   def allowed?(%Actor{api_token: nil, user: user}, scope, action) do
     allowed?(user, scope, action)

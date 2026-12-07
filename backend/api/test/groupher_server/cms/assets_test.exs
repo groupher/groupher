@@ -161,7 +161,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert {:ok, public_usages} = CMS.Assets.usages(community, asset.id, nil)
       refute Enum.any?(public_usages, &(&1.thread == :ticket))
 
-      assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       assert {:ok, _published} =
                CMS.Tickets.publish(
@@ -173,7 +173,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                  internal.workflow_version,
                  ticket_actor,
                  Ecto.UUID.generate(),
-                 CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+                 CMS.Tickets.Publication.preview_anchor(community, ticket.id)
                )
 
       assert {:ok, internal_usages} = CMS.Assets.usages(community, asset.id, ticket_actor)
@@ -182,7 +182,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert {:ok, public_usages} = CMS.Assets.usages(community, asset.id, nil)
       assert Enum.any?(public_usages, &(&1.thread == :ticket and &1.lifecycle == :live))
 
-      assert {:ok, published} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      assert {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       assert {:ok, _draft} =
                CMS.Tickets.ensure_draft(
@@ -2430,7 +2430,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
         assert second_step.operation_ref != first_operation_ref
 
         assert %CMS.Outbox.Retry{
-                 initiator_kind: "owner",
+                 initiator_type: "owner",
                  reason_code: "provider_delete_retry",
                  original_operation_ref: ^first_operation_ref,
                  retry_operation_ref: retry_operation_ref

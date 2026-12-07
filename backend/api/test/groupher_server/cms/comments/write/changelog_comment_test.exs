@@ -4,6 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
   use GroupherServer.TestMate
 
   alias GroupherServer.CMS
+  alias Test.CommentTimeFixture
   alias CMS.Comments.{InteractionResponse, Lifecycle}
   alias CMS.Model.PinnedComment
 
@@ -18,9 +19,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
     {:ok, user2} = db_insert(:user)
     {:ok, user3} = db_insert(:user)
 
-    cur_date = DateTime.utc_now() |> DateTime.to_date()
-
-    {:ok, ~m(community user user2 user3 changelog cur_date)a}
+    {:ok, ~m(community user user2 user3 changelog)a}
   end
 
   describe "[comments state]" do
@@ -161,9 +160,10 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "create comment should update active timestamp of changelog",
+    test "a comment by another user updates a recent changelog's activity",
          ~m(community changelog user2)a do
-      Process.sleep(1000)
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(changelog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -175,28 +175,14 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
           Ecto.UUID.generate()
         )
 
-      changelog_after = Repo.get!(CMS.Model.Article, changelog.id)
-
-      assert not is_nil(changelog.active_at)
-      assert changelog_after.active_at > changelog.inserted_at
+      updated = Repo.get!(CMS.Model.Article, changelog.id)
+      assert DateTime.compare(updated.active_at, previous) == :gt
     end
 
-    test "changelog author create comment will not update active timestamp",
-         ~m(community user)a do
-      changelog_attrs = mock_attrs(:changelog, %{community_id: community.id})
-
-      {:ok, changelog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :changelog,
-          changelog_attrs,
-          user
-        )
-
-      article_before = Repo.get!(CMS.Model.Article, changelog.id)
-
-      Process.sleep(1000)
-      author = changelog.author.user
+    test "the changelog author's comment keeps its activity timestamp",
+         ~m(community changelog)a do
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(changelog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -204,33 +190,19 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
           :changelog,
           article_inner_id(changelog, community),
           mock_comment(),
-          author,
+          changelog.author.user,
           Ecto.UUID.generate()
         )
 
-      article_after = Repo.get!(CMS.Model.Article, changelog.id)
-
-      assert not is_nil(article_after.active_at)
-      assert article_after.active_at == article_before.active_at
+      updated = Repo.get!(CMS.Model.Article, changelog.id)
+      assert updated.active_at == previous
     end
 
-    test "old changelogs will not update active after comment created",
-         ~m(community user cur_date)a do
-      active_period_days = @active_period[:changelog] || @active_period[:default]
-      # inserted_at =
-      #   Datetime.shift(Datetime.now(), days: -(active_period_days - 1)) |> Datetime.to_datetime()
-
-      changelog_attrs = mock_attrs(:changelog)
-
-      {:ok, changelog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :changelog,
-          changelog_attrs,
-          user
-        )
-
-      Process.sleep(1000)
+    test "a comment by another user keeps an old changelog's activity timestamp",
+         ~m(community changelog user2)a do
+      active_days = @active_period[:changelog] || @active_period[:default]
+      previous = DateTime.add(DateTime.utc_now(:second), -(active_days + 1), :day)
+      CommentTimeFixture.set_article_time!(changelog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -238,51 +210,12 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
           :changelog,
           article_inner_id(changelog, community),
           mock_comment(),
-          user,
+          user2,
           Ecto.UUID.generate()
         )
 
-      article = Repo.get!(CMS.Model.Article, changelog.id)
-
-      assert article.active_at |> DateTime.to_date() == cur_date
-
-      #####
-      inserted_at =
-        Datetime.shift(Datetime.now(), days: -(active_period_days + 1))
-        |> DateTime.truncate(:second)
-        |> Datetime.to_datetime()
-
-      changelog_attrs = mock_attrs(:changelog)
-
-      {:ok, changelog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :changelog,
-          changelog_attrs,
-          user
-        )
-
-      article = Repo.get!(CMS.Model.Article, changelog.id)
-
-      {:ok, _article} =
-        article
-        |> Ecto.Changeset.change(%{inserted_at: inserted_at, active_at: inserted_at})
-        |> Repo.update()
-
-      Process.sleep(1000)
-
-      {:ok, _} =
-        CMS.Comments.create_comment(
-          community,
-          :changelog,
-          article_inner_id(changelog, community),
-          mock_comment(),
-          user,
-          Ecto.UUID.generate()
-        )
-
-      article = Repo.get!(CMS.Model.Article, changelog.id)
-      assert article.active_at == inserted_at
+      updated = Repo.get!(CMS.Model.Article, changelog.id)
+      assert updated.active_at == previous
     end
 
     test "comment can be updated", ~m(community changelog user)a do

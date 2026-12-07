@@ -237,9 +237,9 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Store do
     attrs = normalize_cover_attrs(attrs)
 
     with {:ok, :pass} <- require_transaction(),
-         {:ok, article} <- lock_article(work.article_id),
          %ArticleWorkingCopy{revision: ^revision} = locked <-
-           lock_save_work(work.id, article.id, body_source),
+           lock_save_work(work.id, work.article_id, body_source),
+         article = Repo.get!(Article, locked.article_id),
          locked = Repo.preload(locked, :body, force: true),
          {:ok, body_attrs} <- selected_body_attrs(body_source, attrs, article, locked),
          {:ok, tags} <- requested_tags(attrs, article, locked, community_id),
@@ -443,13 +443,6 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Store do
 
   defp changed_fields?(work, changes) do
     Enum.any?(changes, fn {key, value} -> Map.get(work, key) != value end)
-  end
-
-  defp lock_article(article_id) do
-    case Repo.one(from(article in Article, where: article.id == ^article_id, lock: "FOR UPDATE")) do
-      %Article{} = article -> {:ok, article}
-      nil -> {:error, :article_not_found}
-    end
   end
 
   defp lock_save_work(id, article_id, {:stored, %ArticleWorkingCopy{id: source_id}})

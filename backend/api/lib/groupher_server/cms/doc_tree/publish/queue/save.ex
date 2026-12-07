@@ -70,7 +70,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Save do
 
   @doc "Locks and validates one Doc Queue member and its working-copy revision for saving."
   def lock_member(community, queue, article_id, work_revision) do
-    article = Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE"))
+    article = Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR KEY SHARE"))
 
     binding =
       Repo.one(

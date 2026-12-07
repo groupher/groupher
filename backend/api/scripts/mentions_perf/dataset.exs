@@ -237,7 +237,7 @@ defmodule MentionsPerf.Dataset do
         Ecto.UUID.generate()
       )
 
-    {:ok, draft} = CMS.Tickets.get_internal(post.community, ticket.id, actor)
+    {:ok, draft} = CMS.Tickets.internal_ticket(post.community, ticket.id, actor)
 
     {:ok, _} =
       CMS.Tickets.publish(
@@ -249,10 +249,10 @@ defmodule MentionsPerf.Dataset do
         draft.workflow_version,
         actor,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(post.community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(post.community, ticket.id)
       )
 
-    {:ok, ticket} = CMS.Tickets.get_internal(post.community, ticket.id, actor)
+    {:ok, ticket} = CMS.Tickets.internal_ticket(post.community, ticket.id, actor)
     entry(:ticket, ticket.id, nil, post.community, ticket.inner_id, ticket)
   end
 

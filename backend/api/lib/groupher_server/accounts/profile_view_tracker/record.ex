@@ -82,7 +82,7 @@ defmodule GroupherServer.Accounts.ProfileViewTracker.Record do
 
   defp maybe_revalidate({:ok, %{counted: true, profile: profile}} = result) do
     try do
-      {:ok, :pass} = Accounts.Profiles.Effects.revalidate_user(profile)
+      {:ok, :pass} = Accounts.Publish.revalidate_user(profile)
     rescue
       error ->
         report_revalidation_failure(profile.id, Exception.message(error))

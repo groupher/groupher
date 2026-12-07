@@ -168,6 +168,7 @@ backend/api/priv/pipeline_graph.json
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/grstack/
+!/.agents/skills/backend-sql-performance/
 !/.agents/skills/module-docs/
 !/.agents/skills/dev-hub/
 !/.agents/skills/seed/
@@ -192,3 +193,5 @@ backend/api/priv/pipeline_graph.json
 .trae/
 .windsurf/
 skills-lock.json
+/backend/api/esbuild-darwin-arm64
+/backend/api/tailwind-macos-arm64-3.4.0

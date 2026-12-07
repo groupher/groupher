@@ -139,7 +139,13 @@ defmodule GroupherServer.Test.CMS.Articles.FanoutRegistrationTest do
       assert {:ok, tags} =
                GroupherServer.PublicCache.scope_tags(:article_visibility_changed, cdn.data)
 
-      assert length(tags) == 2
+      assert GroupherServer.PublicCache.Tags.comments(
+               community.slug,
+               cdn.data["thread"],
+               binding.inner_id
+             ) in tags
+
+      assert length(tags) == 3
       assert Repo.get!(Event, parent.id).status == :done
       assert {:ok, %{registered: repeated}} = Effects.dispatch(parent)
       assert repeated == children

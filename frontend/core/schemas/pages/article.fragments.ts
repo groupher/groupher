@@ -20,6 +20,40 @@ export const CommonUserFields = graphql(`
   }
 `)
 
+export const ArticleLitePreviewFields = graphql(`
+  fragment ArticleLitePreviewFields on ArticleLiteMeta {
+    upvotePreviewRevision
+    upvotePreviewPending
+    latestUpvotedUsers {
+      ...CommonUserFields
+    }
+  }
+`)
+
+export const ArticlePreviewFields = graphql(`
+  fragment ArticlePreviewFields on ArticleMeta {
+    upvotePreviewRevision
+    upvotePreviewPending
+    latestUpvotedUsers {
+      ...CommonUserFields
+    }
+    collectPreviewRevision
+    collectPreviewPending
+    latestCollectedUsers {
+      ...CommonUserFields
+    }
+    emotions {
+      type
+      count
+      previewRevision
+      previewPending
+      latestUsers {
+        ...CommonUserFields
+      }
+    }
+  }
+`)
+
 export const CommunityFields = graphql(`
   fragment CommunityFields on Community {
     title
@@ -91,9 +125,7 @@ export const PostDetailFields = graphql(`
     meta {
       thread
       isEdited
-      latestUpvotedUsers {
-        ...CommonUserFields
-      }
+      ...ArticlePreviewFields
     }
     body {
       json
@@ -150,9 +182,7 @@ export const ChangelogDetailFields = graphql(`
     meta {
       thread
       isEdited
-      latestUpvotedUsers {
-        ...CommonUserFields
-      }
+      ...ArticlePreviewFields
     }
     body {
       json
@@ -208,9 +238,7 @@ export const DocDetailFields = graphql(`
     meta {
       thread
       isEdited
-      latestUpvotedUsers {
-        ...CommonUserFields
-      }
+      ...ArticlePreviewFields
     }
     body {
       json
@@ -262,6 +290,9 @@ export const PostLiteFields = graphql(`
   fragment PostLiteFields on PostLite {
     id
     thread
+    meta {
+      ...ArticleLitePreviewFields
+    }
     innerId
     title
     digest
@@ -296,6 +327,9 @@ export const ChangelogLiteFields = graphql(`
   fragment ChangelogLiteFields on ChangelogLite {
     id
     thread
+    meta {
+      ...ArticleLitePreviewFields
+    }
     innerId
     title
     digest
@@ -331,6 +365,9 @@ export const DocLiteFields = graphql(`
   fragment DocLiteFields on DocLite {
     id
     thread
+    meta {
+      ...ArticleLitePreviewFields
+    }
     innerId
     title
     digest

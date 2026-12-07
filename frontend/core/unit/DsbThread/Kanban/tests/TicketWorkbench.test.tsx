@@ -17,6 +17,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: mocks.useQuery,
   useQueryClient: () => mocks.queryClient,
 }))
+vi.mock('~/unit/KanbanThread/Feedback/salon', () => ({ default: () => ({}) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: vi.fn() }))
 vi.mock('~/hooks/useTrans', () => ({
   default: () => ({
@@ -123,10 +124,26 @@ const draftTicket: TTicket = {
   assignees: [],
   tags: [],
   facets: [],
+  feedbackSummary: {
+    sourceCount: 0,
+    upvotesCount: 0,
+    commentsCount: 0,
+    views: 0,
+    participation: {
+      state: 'READY',
+      participantsCount: 0,
+      membershipRevision: '0',
+      previewUsers: [],
+    },
+  },
   sources: [
     {
       id: 'post-id',
       type: 'POST',
+      parentThread: 'POST',
+      parentSlug: null,
+      parentNumber: 71,
+      commentNumber: null,
       innerId: 71,
       title: 'Blocked Post',
       isPublic: false,
@@ -176,10 +193,62 @@ describe('<TicketWorkbench />', () => {
     mocks.invalidate.mockResolvedValue({ failures: [] })
     mocks.invalidatePrefix.mockResolvedValue(undefined)
     mocks.useQuery.mockImplementation((options: { queryKey: string[] }) => {
+      if (options.queryKey[1] === 'dependency-search')
+        return { data: { entries: [{ id: 'a', title: 'Requirement A' }] } }
+      if (options.queryKey[1] === 'dependencies') return { data: [] }
       if (options.queryKey[1] === 'assignee-candidates') return { data: [] }
       if (options.queryKey[1] === 'tag-groups') return { data: [] }
       return { data: { entries: [] } }
     })
+  })
+
+  it('shows zero public feedback for a Draft while its managed source remains linked', () => {
+    render(<TicketWorkbench ticket={draftTicket} />)
+    expect(screen.getByRole('heading', { name: 'ticket.feedback.public' })).toBeVisible()
+    expect(screen.getByText('ticket.feedback.people 0')).toBeVisible()
+    expect(screen.getByText('ticket.card.source 0')).toBeVisible()
+    expect(screen.getByText(/Blocked Post/)).toBeVisible()
+  })
+
+  it('links a document comment by its own URL through the receipt-backed command', async () => {
+    render(<TicketWorkbench ticket={draftTicket} />)
+    fireEvent.change(screen.getByPlaceholderText('ticket.workbench.source_url'), {
+      target: { value: '/home/doc/42/architecture#comment-8' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'ticket.workbench.link_source' }))
+    await waitFor(() =>
+      expect(mocks.executeCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variables: expect.objectContaining({
+            type: 'COMMENT',
+            ticketId: draftTicket.id,
+            sourcePath: { parentThread: 'DOC', parentNumber: 42, commentNumber: 8 },
+          }),
+        }),
+      ),
+    )
+  })
+
+  it('saves the selected predecessor and both endpoints through the workbench receipt path', async () => {
+    render(<TicketWorkbench ticket={draftTicket} />)
+    fireEvent.change(screen.getByPlaceholderText('ticket.board.search'), {
+      target: { value: 'Requirement' },
+    })
+    fireEvent.change(screen.getByLabelText('ticket.board.matches'), { target: { value: 'a' } })
+    fireEvent.change(screen.getByLabelText('ticket.board.when'), { target: { value: 'START' } })
+    fireEvent.change(screen.getByLabelText('ticket.board.then'), { target: { value: 'FINISH' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ticket.board.add' }))
+    await waitFor(() => expect(mocks.executeCommand).toHaveBeenCalledTimes(1))
+    expect(mocks.executeCommand.mock.calls[0][0].variables).toEqual({
+      community: 'home',
+      id: draftTicket.id,
+      predecessorId: 'a',
+      predecessorEndpoint: 'START',
+      successorEndpoint: 'FINISH',
+      present: true,
+      expectedWorkflowVersion: draftTicket.workflowVersion,
+    })
+    expect(mocks.invalidatePrefix).toHaveBeenCalledWith(mocks.queryClient, ['ticket'])
   })
 
   it('keeps Draft Ticket updates internal and shows the linked Post review block', async () => {
@@ -189,7 +258,7 @@ describe('<TicketWorkbench />', () => {
     expect(updateVisibility).toHaveValue('INTERNAL')
     expect(screen.getByRole('option', { name: 'ticket.workbench.public' })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'ticket.workbench.review_blocked_post manual_hold',
+      'ticket.workbench.review_blocked_source manual_hold',
     )
 
     fireEvent.change(screen.getByPlaceholderText('ticket.workbench.update_placeholder'), {

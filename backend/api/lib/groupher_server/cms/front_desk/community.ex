@@ -37,11 +37,11 @@ defmodule GroupherServer.CMS.FrontDesk.Community do
     view = Keyword.get(opts, :view, :default)
     {policy_mode, actor} = effective_policy(mode, actor)
 
-    with {:ok, _} <- validate_view(view),
+    with {:ok, preloads} <- view_preloads(view),
          {:ok, context} <- scope_context(policy_mode),
          %Ecto.Query{} = query <- Gate.scope(Community, actor, :read, context),
          %Ecto.Query{} = query <- where_ref(query, ref),
-         query <- preload(query, [:dashboard, :lifecycle]),
+         query <- preload_view(query, preloads),
          {:ok, community} <- query |> Repo.one() |> done() do
       ORM.fill_meta(community)
     end
@@ -72,8 +72,18 @@ defmodule GroupherServer.CMS.FrontDesk.Community do
   defp effective_policy(:internal, _actor), do: {:operations, :operations}
   defp effective_policy(mode, actor), do: {mode, actor}
 
-  defp validate_view(:default), do: {:ok, :pass}
-  defp validate_view(_view), do: {:error, CommunityErrorCat.not_exist("unsupported read view")}
+  defp view_preloads(:default), do: {:ok, [:dashboard, :lifecycle]}
+  defp view_preloads(:dashboard), do: {:ok, [:dashboard]}
+  defp view_preloads(_view), do: {:error, CommunityErrorCat.not_exist("unsupported read view")}
+
+  defp preload_view(query, [:dashboard]) do
+    from(community in query,
+      left_join: dashboard in assoc(community, :dashboard),
+      preload: [dashboard: dashboard]
+    )
+  end
+
+  defp preload_view(query, preloads), do: preload(query, ^preloads)
 
   @doc "Reads one Community Tag by database id."
   @spec tag(T.id()) :: T.domain_res(CommunityTag.t())

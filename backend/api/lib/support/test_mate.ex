@@ -110,10 +110,10 @@ defmodule GroupherServer.TestMate do
       end
 
       @doc "Reads an Article through the production ArticlePath-only FrontDesk contract."
-      def read_article(article_path), do: FrontDesk.resolve_article(article_path)
+      def read_article(article_path), do: FrontDesk.article(article_path)
 
       def read_article(article_path, actor) when is_map(article_path) do
-        FrontDesk.resolve_article(article_path, actor)
+        FrontDesk.article(article_path, actor)
       end
 
       def read_article(community, thread, inner_id) do
@@ -128,7 +128,7 @@ defmodule GroupherServer.TestMate do
         article_path = %{community: community, thread: thread, inner_id: inner_id}
 
         actor = if is_list(actor_or_opts), do: nil, else: actor_or_opts
-        FrontDesk.resolve_article(article_path, actor)
+        FrontDesk.article(article_path, actor)
       end
 
       def comment_path(%Community{} = community, article, thread, %Comment{} = comment) do

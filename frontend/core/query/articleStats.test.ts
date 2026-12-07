@@ -45,6 +45,29 @@ afterEach(() => vi.restoreAllMocks())
 beforeEach(() => browserGraphQLRequest.mockReset())
 
 describe('ArticleStats freshness and ordering', () => {
+  it('merges participation independently of reaction revisions and retains it after a command replay', () => {
+    const coverageFrom = '2026-09-01T13:20:00Z'
+    const current = stats({ participation: { count: 0, coverageFrom } })
+    const observed = stats({ participation: { count: 2, coverageFrom } })
+    const updated = mergeArticleStats(current, observed).stats
+    expect(updated.participation?.count).toBe(2)
+    expect(mergeArticleStats(updated, current).stats.participation?.count).toBe(2)
+    expect(mergeArticleStats(updated, stats()).stats.participation).toEqual(observed.participation)
+    expect(current.participation?.count).toBe(0)
+  })
+
+  it('refreshes Ticket feedback in the community of a committed Post change', () => {
+    const client = new QueryClient()
+    const board = ['ticket', 'feedback', 'home', 'board']
+    const otherBoard = ['ticket', 'feedback', 'elsewhere', 'board']
+    const cards = ['ticket', 'kanban', 'public', 'home', 20]
+    for (const key of [board, otherBoard, cards]) client.setQueryData(key, {})
+    articleStatsCache.apply(client, stats())
+    expect(client.getQueryState(board)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(cards)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherBoard)?.isInvalidated).toBe(false)
+  })
+
   it('matches only detail and batch queries containing the exact Article path', () => {
     const path = { community: 'home', thread: THREAD.POST, innerId: '42' }
     expect(

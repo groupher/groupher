@@ -216,8 +216,18 @@ type RootQueryType {
 
   "Hourly business metrics for one readable Article"
   articleInsights(
-    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
+    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], interval: ArticleInsightsInterval, emotion: ArticleEmotion, actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
   ): ArticleInsightsTrend!
+
+  "Distinct accounts interacting in a period, by method and emotion."
+  articleParticipation(
+    interval: ArticleInsightsInterval, article: ArticlePathInput!, scope: ArticleParticipationScope!, from: DateTime!, to: DateTime!
+  ): ArticleParticipationCounts!
+
+  "Currently disclosable accounts for historical interactions at this article path."
+  articleInteractionMembers(
+    article: ArticlePathInput!, scope: ArticleParticipationScope!, from: DateTime!, to: DateTime!, method: ArticleInteractionKind, emotion: ArticleEmotion, pagi: PagiInput
+  ): ArticleInteractionMemberPage!
 
   "Current public Article headline stats for one Community\/thread batch"
   articleStats(community: String!, thread: Thread!, innerIds: [ID!]!): [ArticleStats!]!
@@ -360,6 +370,11 @@ type RootQueryType {
   "Reads current viewer state for up to 100 canonical Article paths; anonymous requests return an empty list"
   articleViewerStates(paths: [ArticlePathInput!]!): [ViewerArticleState!]!
 
+  "Read the latest persisted reaction preview after a command under the current public Gate."
+  reactionMemberPreview(
+    article: ArticlePathInput!, commentInnerId: ID, type: ReactionMemberPreviewType!, emotion: EmotionType
+  ): ReactionMemberPreview!
+
   "Reads the current private Article interaction projection for confirmed-write reconciliation"
   articleInteractionStates(paths: [ArticlePathInput!]!): [ArticleInteractionState!]!
 
@@ -372,8 +387,11 @@ type RootQueryType {
   "Read one comment by its article path and local comment number."
   oneComment(comment: CommentPathInput!): Comment
 
+  "Reads only the Comment number, body and body revision for editing"
+  commentBody(comment: CommentPathInput!): CommentEditorContent
+
   "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): Comment
+  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): MentionedCommentContent
 
   "Comment Lite page using the shared offset\/cursor pagination contract"
   commentPage(article: ArticlePathInput!, mode: CommentsMode, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
@@ -404,6 +422,33 @@ type RootQueryType {
 
   "search communities by title"
   searchCommunities(title: String!, category: String): [Community!]!
+
+  "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
+  ticketTimeline(
+    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean, filter: TicketFilter, pagi: PagiInput
+  ): TicketTimelinePage!
+
+  "Incoming and outgoing edges visible in the Ticket workbench."
+  ticketDependenciesInternal(community: String!, id: ID!): [TicketDependency!]!
+
+  "The complete public board and its distinct feedback participants."
+  ticketBoardFeedback(community: String!): TicketBoardFeedback!
+
+  "Public feedback sources in the requested scope."
+  ticketFeedbackSources(community: String!, ticketNumber: Int, pagi: PagiInput): FeedbackSourcePage!
+
+  "查询获授权来源的互动名单。"
+  ticketFeedbackParticipants(
+    community: String!, ticketNumber: Int, source: FeedbackSourceInput, reason: FeedbackReason, pagi: PagiInput
+  ): FeedbackParticipantPage!
+
+  "Public feedback participant sources in the requested scope."
+  ticketFeedbackParticipantSources(
+    community: String!, ticketNumber: Int, source: FeedbackSourceInput, userRef: ID!, pagi: PagiInput
+  ): FeedbackSourcePage!
+
+  "Public feedback source tickets in the requested scope."
+  ticketFeedbackSourceTickets(community: String!, source: FeedbackSourceInput!, pagi: PagiInput): FeedbackTicketPage!
 
   "Public User Ticket Kanban columns"
   ticketKanban(community: String!, pagi: PagiInput): TicketKanbanColumns!
@@ -1412,6 +1457,11 @@ type RootMutationType {
     commandId: ID!, community: String!, id: ID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
   ): Ticket
 
+  "Add or remove an advisory dependency on the successor Ticket."
+  setTicketDependency(
+    community: String!, commandId: ID!, id: ID!, predecessorId: ID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
+  ): Ticket
+
   "Update Ticket priority or planned dates"
   updateTicket(
     commandId: ID!, community: String!, id: ID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
@@ -1438,9 +1488,9 @@ type RootMutationType {
     commandId: ID!, community: String!, id: ID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: ID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
   ): Ticket
 
-  "Link a typed source to a User Ticket; currently only POST is supported"
+  "Link a visible article or comment to a User Ticket"
   linkTicketSource(
-    commandId: ID!, community: String!, ticketId: ID!, type: TicketSourceTypeEnum!, sourceId: ID!, expectedWorkflowVersion: Int!
+    commandId: ID!, community: String!, ticketId: ID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Unlink a TicketSource relation by its relation ID"
@@ -2600,9 +2650,108 @@ type AlertReportPage {
   pageInfo: PageInfo!
 }
 
+enum ArticleInsightsInterval {
+  HOUR
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+enum ArticleParticipationScope {
+  ARTICLE
+  BINDING
+}
+
+enum ArticleInteractionKind {
+  UPVOTE
+  EMOTION
+  COMMENT
+}
+
+type ArticleParticipationBucket {
+  bucketStartedAt: DateTime!
+
+  bucketEndedAt: DateTime!
+
+  "Distinct accounts across all interaction methods in this period."
+  total: Int!
+
+  "Distinct accounts that upvoted."
+  upvote: Int!
+
+  "Distinct accounts that reacted with any emotion."
+  emotion: Int!
+
+  "Distinct accounts that submitted a comment or reply."
+  comment: Int!
+
+  "Distinct accounts by canonical emotion name."
+  emotions: Json!
+}
+
+type ArticleParticipationCounts {
+  "Period breakdown for the requested interval."
+  items: [ArticleParticipationBucket!]!
+
+  "Distinct accounts across all interaction methods in this period."
+  total: Int!
+
+  "Distinct accounts that upvoted."
+  upvote: Int!
+
+  "Distinct accounts that reacted with any emotion."
+  emotion: Int!
+
+  "Distinct accounts that submitted a comment or reply."
+  comment: Int!
+
+  "Distinct accounts by canonical emotion name."
+  emotions: Json!
+}
+
+type ArticleInteractionMember {
+  "Current public login of a disclosable account."
+  login: String!
+
+  "Current display name."
+  nickname: String
+
+  "Current avatar."
+  avatar: String
+}
+
+type ArticleInteractionMemberPage {
+  "Accounts visible in this response."
+  entries: [ArticleInteractionMember!]!
+
+  "Distinct currently disclosable accounts across all pages."
+  totalCount: Int!
+
+  "Distinct historical accounts for the same filters."
+  historicalCount: Int!
+
+  "Pagination state for the authorized result."
+  pageInfo: PageInfo!
+}
+
+type ArticleParticipationSummary {
+  "Distinct accounts that interacted since coverage began."
+  count: Int
+
+  "Earliest instant covered by this cumulative count."
+  coverageFrom: DateTime
+}
+
 enum ArticleInsightsMetric {
+  "Article-wide total for the selected emotion at the end of the bucket."
+  EMOTION_AT_END
+
   "Counted article views after the view policy and deduplication checks."
   ARTICLE_VIEW
+
+  "Article-wide upvote total at the end of the UTC hour. Requires article statistics access."
+  UPVOTES_AT_END
 
   "Upvotes added to the article during the bucket."
   UPVOTE_ADDED
@@ -2647,12 +2796,15 @@ type ArticleInsightsBucket {
   "Start of the UTC hour covered by this bucket."
   bucketStartedAt: DateTime!
 
-  "Counts keyed by requested metric. Each entry has a value and policy_versions; missing data yields zero and an empty list."
+  "Exclusive end of the UTC hour and observation point for the end total."
+  bucketEndedAt: DateTime!
+
+  "Action counts have value and policy_versions. upvotes_at_end has value, status and as_of."
   metrics: Json!
 }
 
 type ArticleInsightsTrend {
-  "Bucket size, currently hour."
+  "UTC reporting interval."
   interval: String!
 
   "Inclusive start of the first UTC hour in the result."
@@ -3728,6 +3880,12 @@ enum PassportAction {
   "Identifies the Gate action `article.history.restore`."
   ARTICLE_HISTORY_RESTORE
 
+  "Identifies the Gate action `article.insights.delegated_read`."
+  ARTICLE_INSIGHTS_DELEGATED_READ
+
+  "Identifies the Gate action `article.insights.participants.read`."
+  ARTICLE_INSIGHTS_PARTICIPANTS_READ
+
   "Identifies the Gate action `article.insights.read`."
   ARTICLE_INSIGHTS_READ
 
@@ -4413,6 +4571,9 @@ type ArticleEmotionCount {
 }
 
 type ArticleStats {
+  "Article-wide cumulative participation and its historical coverage."
+  participation: ArticleParticipationSummary
+
   "Community slug in the article path."
   community: String!
 
@@ -4493,8 +4654,26 @@ enum TicketPublicationState {
 }
 
 enum TicketSourceTypeEnum {
-  "A post linked as a ticket source."
   POST
+  BLOG
+  CHANGELOG
+  DOC
+  TICKET
+  COMMENT
+}
+
+enum TicketSourceArticleThread {
+  POST
+  BLOG
+  CHANGELOG
+  DOC
+  TICKET
+}
+
+input TicketSourcePathInput {
+  parentThread: TicketSourceArticleThread!
+  parentNumber: Int!
+  commentNumber: Int
 }
 
 enum TicketUpdateVisibilityEnum {
@@ -4503,6 +4682,128 @@ enum TicketUpdateVisibilityEnum {
 
   "Update restricted to internal readers."
   INTERNAL
+}
+
+enum TicketEndpoint {
+  START
+  FINISH
+}
+
+enum FeedbackState {
+  READY
+  PENDING
+  UNAVAILABLE
+}
+
+enum FeedbackReason {
+  AUTHOR
+  COMMENT
+  UPVOTE
+  EMOTION
+}
+
+input FeedbackSourceInput {
+  sourceType: TicketSourceTypeEnum!
+  sourceRef: ID!
+}
+
+type FeedbackParticipation {
+  state: FeedbackState!
+  participantsCount: Int
+  previewUsers: [ParticipantSnapshotUser!]
+  membershipRevision: ID
+}
+
+type TicketFeedbackSummary {
+  sourceCount: Int!
+  upvotesCount: Int!
+  commentsCount: Int!
+  views: Int!
+  participation: FeedbackParticipation!
+}
+
+type TicketBoardFeedback {
+  ticketsCount: Int!
+  sourceCount: Int!
+  participation: FeedbackParticipation!
+}
+
+type FeedbackSource {
+  parentThread: TicketSourceArticleThread!
+  parentNumber: Int!
+  parentSlug: String
+  commentNumber: Int
+  canReadParticipants: Boolean!
+  sourceType: TicketSourceTypeEnum!
+  sourceRef: ID!
+  title: String!
+  upvotesCount: Int
+  commentsCount: Int
+  views: Int
+  participation: FeedbackParticipation!
+  reasons: [FeedbackReason!]
+}
+
+type FeedbackParticipant {
+  userRef: ID!
+  login: String!
+  nickname: String
+  avatar: String
+  reasons: [FeedbackReason!]!
+}
+
+type FeedbackTicket {
+  innerId: Int!
+  title: String!
+}
+
+type FeedbackSourcePage {
+  revision: ID
+  scopeParticipation: FeedbackParticipation
+  state: FeedbackState!
+  entries: [FeedbackSource!]
+  pageInfo: PageInfo
+  totalCount: Int
+}
+
+type FeedbackParticipantPage {
+  revision: ID
+  state: FeedbackState!
+  entries: [FeedbackParticipant!]
+  pageInfo: PageInfo
+  totalCount: Int
+}
+
+type FeedbackTicketPage {
+  revision: ID
+  state: FeedbackState!
+  entries: [FeedbackTicket!]
+  pageInfo: PageInfo
+  totalCount: Int
+}
+
+type TicketDependency {
+  predecessorId: ID!
+  predecessorEndpoint: TicketEndpoint!
+  predecessorTitle: String!
+  successorId: ID!
+  successorEndpoint: TicketEndpoint!
+  successorTitle: String!
+  waiting: Boolean!
+}
+
+type TicketTimelineRow {
+  id: ID!
+  title: String!
+  status: TicketStatusEnum!
+  plannedStartAt: DateTime
+  plannedEndAt: DateTime
+}
+
+type TicketTimelinePage {
+  entries: [TicketTimelineRow!]!
+  dependencies: [TicketDependency!]!
+  hasNextPage: Boolean!
 }
 
 input TicketFilter {
@@ -4588,10 +4889,18 @@ type TicketSourceRef {
   "Kind of content linked as a source."
   type: TicketSourceTypeEnum!
 
-  "Community-local number of the source post."
+  parentThread: TicketSourceArticleThread
+
+  parentSlug: String
+
+  parentNumber: Int
+
+  commentNumber: Int
+
+  "来源编号。"
   innerId: Int
 
-  "Title of the source post."
+  "来源标题。"
   title: String
 
   "Whether the source is public."
@@ -4736,6 +5045,8 @@ type Ticket {
   facets: [TicketFacet!]!
 
   "Source records linked to this ticket."
+  feedbackSummary: TicketFeedbackSummary!
+
   sources: [TicketSourceRef!]!
 
   "Worker tickets belonging to this user ticket."
@@ -4864,6 +5175,9 @@ type TicketUpdate {
 }
 
 type ArticleReactionResult {
+  "Whether this command requested a member preview refresh."
+  previewRequested: Boolean!
+
   "Identifier of the reaction command."
   commandId: ID!
 
@@ -4878,6 +5192,9 @@ type ArticleReactionResult {
 }
 
 type ArticleCollectResult {
+  "Whether this command requested a member preview refresh."
+  previewRequested: Boolean!
+
   "Identifier of the collection command."
   commandId: ID!
 
@@ -8517,6 +8834,23 @@ type CommunityTagStat {
   todayContentsCount: Int
 }
 
+enum ReactionMemberPreviewType {
+  UPVOTE
+  COLLECT
+  EMOTION
+}
+
+type ReactionMemberPreview {
+  "Most recent members in fact order."
+  latestUsers: [CommonUser!]!
+
+  "Revision of the persisted list."
+  previewRevision: Int!
+
+  "Whether a refresh has been scheduled for this exact reaction."
+  previewPending: Boolean!
+}
+
 type EmotionStat {
   "Emotion being counted."
   type: EmotionType
@@ -8526,6 +8860,12 @@ type EmotionStat {
 
   "Whether the viewer added this reaction."
   viewerHasReacted: Boolean
+
+  "Revision of the persisted emotion preview."
+  previewRevision: Int
+
+  "Whether this emotion has a scheduled preview refresh."
+  previewPending: Boolean
 
   "Recent users who added this reaction."
   latestUsers: [CommonUser]
@@ -8589,6 +8929,15 @@ type ViewerCommentState {
 }
 
 type CommentMeta {
+  "Revision of the persisted upvote preview."
+  upvotePreviewRevision: Int
+
+  "Whether a refresh of the upvote preview is pending."
+  upvotePreviewPending: Boolean
+
+  "Recent users who upvoted the comment."
+  latestUpvotedUsers: [CommonUser]
+
   "Whether the article author upvoted the comment."
   isArticleAuthorUpvoted: Boolean
 
@@ -8626,6 +8975,9 @@ type CommentReply {
 
   "ID of the write command associated with this result, when available."
   commandId: ID
+
+  "Whether this command requested a member preview refresh."
+  previewRequested: Boolean
 
   "Outcome of the requested reaction change."
   reactionOutcome: ReactionOutcome
@@ -8679,6 +9031,25 @@ type CommentReply {
   isSolution: Boolean
 }
 
+type CommentEditorBody {
+  json: String!
+}
+
+type MentionedCommentBody {
+  html: String!
+}
+
+type CommentEditorContent {
+  innerId: ID
+  body: CommentEditorBody!
+  bodyVersion: Int!
+}
+
+type MentionedCommentContent {
+  innerId: ID
+  body: MentionedCommentBody!
+}
+
 type Comment {
   "Comment ID within its article."
   innerId: ID
@@ -8709,6 +9080,9 @@ type Comment {
 
   "ID of the write command associated with this result, when available."
   commandId: ID
+
+  "Whether this command requested a member preview refresh."
+  previewRequested: Boolean
 
   "Outcome of the requested reaction change."
   reactionOutcome: ReactionOutcome
@@ -8848,6 +9222,9 @@ type PostLite {
   "Short preview of the article body."
   digest: String
 
+  "Bounded upvote member preview for this list entry."
+  meta: ArticleLiteMeta!
+
   "User who authored the article."
   author: CommonUser!
 
@@ -8896,6 +9273,9 @@ type BlogLite {
 
   "Short preview of the article body."
   digest: String
+
+  "Bounded upvote member preview for this list entry."
+  meta: ArticleLiteMeta!
 
   "User who authored the article."
   author: CommonUser!
@@ -8949,6 +9329,9 @@ type ChangelogLite {
   "Short preview of the article body."
   digest: String
 
+  "Bounded upvote member preview for this list entry."
+  meta: ArticleLiteMeta!
+
   "User who authored the article."
   author: CommonUser!
 
@@ -9000,6 +9383,9 @@ type DocLite {
 
   "Short preview of the article body."
   digest: String
+
+  "Bounded upvote member preview for this list entry."
+  meta: ArticleLiteMeta!
 
   "User who authored the article."
   author: CommonUser!
@@ -9306,8 +9692,41 @@ type SearchArtimentPage {
   pageInfo: PageInfo!
 }
 
+"Bounded upvote member preview available on public Article list entries."
+type ArticleLiteMeta {
+  "Revision of the persisted upvote preview."
+  upvotePreviewRevision: Int!
+
+  "Whether a refresh of the upvote preview is pending."
+  upvotePreviewPending: Boolean!
+
+  "Recent users who upvoted the article."
+  latestUpvotedUsers: [CommonUser!]!
+}
+
 "article meta info"
 type ArticleMeta {
+  "Revision of the persisted upvote preview."
+  upvotePreviewRevision: Int!
+
+  "Whether a refresh of the upvote preview is pending."
+  upvotePreviewPending: Boolean!
+
+  "Recent users who upvoted the article."
+  latestUpvotedUsers: [CommonUser!]!
+
+  "Persisted previews for article emotions."
+  emotions: [EmotionStat!]!
+
+  "Recent users who collected the article."
+  latestCollectedUsers: [CommonUser!]!
+
+  "Revision of the persisted collection preview."
+  collectPreviewRevision: Int!
+
+  "Whether the collection preview has a scheduled refresh."
+  collectPreviewPending: Boolean!
+
   "Thread to which the article belongs."
   thread: Thread
 
@@ -9319,9 +9738,6 @@ type ArticleMeta {
 
   "When activity was last recorded on the article."
   lastActiveAt: DateTime
-
-  "Recent users who upvoted the article."
-  latestUpvotedUsers: [CommonUser]
 }
 
 type CommunityMeta {
