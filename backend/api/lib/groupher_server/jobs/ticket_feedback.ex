@@ -6,6 +6,8 @@ defmodule GroupherServer.Jobs.TicketFeedback do
   """
   use Oban.Worker, queue: :ticket_feedback, max_attempts: 8
 
+  require Logger
+
   alias GroupherServer.CMS
 
   @doc """
@@ -26,8 +28,25 @@ defmodule GroupherServer.Jobs.TicketFeedback do
     exception -> fail(job, job.args["change_id"], Exception.message(exception))
   end
 
-  defp fail(job, id, reason) do
-    if job.attempt >= job.max_attempts, do: CMS.mark_ticket_feedback_failed(id)
+  defp fail(%Oban.Job{attempt: attempt, max_attempts: max}, _id, reason) when attempt < max do
     {:error, reason}
+  end
+
+  defp fail(_job, id, reason) do
+    case CMS.mark_ticket_feedback_failed(id) do
+      {:ok, _} -> {:error, reason}
+      {:error, marker_error} -> retry_failure_marker(id, marker_error)
+    end
+  rescue
+    exception -> retry_failure_marker(id, Exception.message(exception))
+  end
+
+  defp retry_failure_marker(id, error) do
+    Logger.warning("Ticket feedback failure marker could not be persisted",
+      change_id: id,
+      marker_error: inspect(error)
+    )
+
+    {:snooze, 30}
   end
 end

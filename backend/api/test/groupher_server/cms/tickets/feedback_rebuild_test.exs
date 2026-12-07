@@ -174,6 +174,42 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, %{participation: %{state: :ready}}} = CMS.Tickets.board_feedback(c)
   end
 
+  test "the final attempt keeps its wakeup when persisting failure also fails", ctx do
+    community_id = ctx.community.id
+    assert {:ok, :pass} = FeedbackChanges.enqueue(community_id, ctx.post.id, nil, [ctx.ticket])
+
+    [[id]] =
+      Repo.query!(
+        "SELECT change_id FROM cms.ticket_feedback_wakeups WHERE community_id=$1 AND post_id=$2",
+        [community_id, Ecto.UUID.dump!(ctx.post.id)]
+      ).rows
+
+    Repo.query!("""
+    CREATE FUNCTION pg_temp.reject_feedback_wakeup_delete() RETURNS trigger
+    LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'feedback wakeup temporarily unavailable'; END; $$
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER reject_feedback_wakeup_delete
+    BEFORE DELETE ON cms.ticket_feedback_wakeups
+    FOR EACH ROW WHEN (OLD.change_id = #{id})
+    EXECUTE FUNCTION pg_temp.reject_feedback_wakeup_delete()
+    """)
+
+    job = %Oban.Job{
+      args: %{"community_id" => community_id, "change_id" => id},
+      attempt: 8,
+      max_attempts: 8
+    }
+
+    assert {:snooze, 30} = GroupherServer.Jobs.TicketFeedback.perform(job)
+    refute Repo.get!(FeedbackChange, id).failed
+
+    Repo.query!("DROP TRIGGER reject_feedback_wakeup_delete ON cms.ticket_feedback_wakeups")
+    assert {:ok, :pass} = GroupherServer.Jobs.TicketFeedback.perform(job)
+    refute Repo.get(FeedbackChange, id)
+  end
+
   test "a discarded intent hides old participation until successful recovery", ctx do
     c = ctx.community
     assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :ok end)
