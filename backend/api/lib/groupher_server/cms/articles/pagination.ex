@@ -168,6 +168,14 @@ defmodule GroupherServer.CMS.Articles.Pagination do
           [article: row, article_binding: binding],
           row.id == ^article.id and binding.inner_id == ^article.inner_id
         )
+        |> select_merge(%{
+          is_pinned:
+            exists(
+              from(pin in PinnedArticle,
+                where: pin.article_binding_id == parent_as(:article_binding).id
+              )
+            )
+        })
         |> Repo.all()
         |> present_lite_entries()
 

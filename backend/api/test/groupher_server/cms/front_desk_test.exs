@@ -377,6 +377,17 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
     assert lite == entry
     assert lite.body == nil
     assert lite.title != nil
+
+    binding =
+      Repo.get_by!(CMS.Model.ArticleBinding, article_id: article.id, community_id: community.id)
+
+    Repo.insert!(%CMS.Model.PinnedArticle{
+      community_id: community.id,
+      thread: :post,
+      article_binding_id: binding.id
+    })
+
+    assert {:ok, %{is_pinned: true}} = FrontDesk.article_lite(path)
     assert {:error, _} = FrontDesk.article(path, view: :unknown)
     assert {:error, _} = FrontDesk.article(path, mode: :unknown, view: :identity)
     assert {:error, _} = FrontDesk.article_lite(path, mode: :internal)
