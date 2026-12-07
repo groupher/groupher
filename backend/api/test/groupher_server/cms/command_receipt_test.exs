@@ -918,6 +918,7 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
   end
 
   test "prunes only receipts past the replay window" do
+    isolate_retention_rows()
     expired_key = Ecto.UUID.generate()
     active_key = Ecto.UUID.generate()
 
@@ -955,6 +956,7 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
   end
 
   test "compacts expired results while retaining an identity tombstone" do
+    isolate_retention_rows()
     command_id = Ecto.UUID.generate()
 
     receipt =
@@ -980,4 +982,61 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
     assert compacted.confirmation == nil
     assert compacted.identity_expires_at
   end
+  test "compaction advances past cleared results and becomes a no-op" do
+    isolate_retention_rows()
+    now = DateTime.utc_now(:second)
+    cleared = retention_receipt(now, -180, nil)
+    first = retention_receipt(now, -120, %{"result" => "first"})
+    second = retention_receipt(now, -60, %{"result" => "second"})
+    active = retention_receipt(now, 3600, %{"result" => "active"})
+
+    assert Store.prune_expired(1) == 1
+    assert Repo.get!(CMS.Model.CommandReceipt, first.id).confirmation == nil
+    assert Repo.get!(CMS.Model.CommandReceipt, second.id).confirmation != nil
+    assert Store.prune_expired(1) == 1
+    assert Repo.get!(CMS.Model.CommandReceipt, second.id).confirmation == nil
+    assert Store.prune_expired(1) == 0
+    assert Repo.get!(CMS.Model.CommandReceipt, cleared.id)
+    assert Repo.get!(CMS.Model.CommandReceipt, active.id).confirmation == active.confirmation
+  end
+
+  test "tombstone deletion and result compaction share the bounded budget" do
+    isolate_retention_rows()
+    now = DateTime.utc_now(:second)
+    tombstone = retention_receipt(now, -180, nil, -60)
+    pending = retention_receipt(now, -120, %{"result" => "pending"})
+    active = retention_receipt(now, 3600, %{"result" => "active"})
+
+    assert Store.prune_expired(1) == 1
+    refute Repo.get(CMS.Model.CommandReceipt, tombstone.id)
+    assert Repo.get!(CMS.Model.CommandReceipt, pending.id).confirmation == pending.confirmation
+    assert Store.prune_expired(1) == 1
+    assert Repo.get!(CMS.Model.CommandReceipt, pending.id).confirmation == nil
+    assert Store.prune_expired(1) == 0
+    assert Repo.get!(CMS.Model.CommandReceipt, active.id).confirmation == active.confirmation
+  end
+
+  defp isolate_retention_rows do
+    # 清理器读取全表；仅隔离当前 Sandbox 事务视图，测试结束回滚。
+    Repo.delete_all(CMS.Model.CommandReceipt)
+  end
+
+  defp retention_receipt(now, expiry_offset, confirmation, identity_offset \\ 7200) do
+    Repo.insert!(
+      CMS.Model.CommandReceipt.changeset(%CMS.Model.CommandReceipt{}, %{
+        initiator_type: "user",
+        initiator_key: "retention-fixture",
+        command_id: Ecto.UUID.generate(),
+        command: "article.update",
+        resource_type: "post",
+        resource_id: "retention-fixture",
+        intent_params: %{},
+        confirmation: confirmation,
+        expires_at: DateTime.add(now, expiry_offset, :second),
+        identity_expires_at: DateTime.add(now, identity_offset, :second)
+      })
+    )
+  end
+
+
 end

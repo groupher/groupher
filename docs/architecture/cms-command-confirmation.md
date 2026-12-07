@@ -150,6 +150,10 @@ builder 不伪装 Ecto schema，不实现 `__schema__/1,2` compatibility delegat
 anchor 重建 canonical result。`CommandOutcome` struct 留待后续；当前只接受
 `{:ok, confirmation}` 这一种成功形状。
 
+过期结果压缩只选择仍有 `confirmation` 的回执，UPDATE 时再次检查，避免重复处理已清空的行。
+结果压缩与身份墓碑删除共用每批预算；已压缩但身份未过期的墓碑保留，不再占用压缩额度。
+重复运行在没有待处理行时返回 0。结果与身份保留期限、过期重放判断不变。
+
 ## 8. 外部副作用
 
 Action 通过领域 `Effects` 同事务登记 intent；投递与失败恢复由
