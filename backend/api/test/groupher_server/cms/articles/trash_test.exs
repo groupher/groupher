@@ -98,16 +98,33 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
-    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
+    reset_publish_throttle(user)
+    {_, source, _, _} = mock_article(:blog, community, user)
 
-    comment_endpoint =
-      %Endpoint{}
-      |> Endpoint.changeset(%{
-        type: :comment,
-        comment_id: comment.id,
-        parent_endpoint_id: parent_endpoint.id
-      })
-      |> Repo.insert!()
+    assert {:ok, %{edge_count: 1}} =
+             Repo.transact(fn ->
+               CMS.ArtimentMentions.Capture.execute(
+                 %{type: :blog, article_id: source.id},
+                 %{
+                   ast: [
+                     %{
+                       "type" => "mention",
+                       "key" => "comment:#{comment.id}",
+                       "value" => "comment",
+                       "children" => [%{"text" => "comment"}]
+                     }
+                   ],
+                   community_id: community.id,
+                   published_revision_identity: Ecto.UUID.generate(),
+                   mentioned_at: DateTime.utc_now(:second)
+                 },
+                 Ecto.UUID.generate()
+               )
+             end)
+
+    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
+    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    assert Repo.get_by!(Edge, target_endpoint_id: comment_endpoint.id)
 
     {:ok, before_trash} = Revision.current()
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)
@@ -123,6 +140,8 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
 
     assert Repo.get!(Endpoint, comment_endpoint.id).parent_endpoint_id ==
              parent_endpoint.id
+
+    assert Repo.get!(Endpoint, parent_endpoint.id).article_id == post.id
   end
 
   test "restore receipt replays after the Trash membership is gone" do

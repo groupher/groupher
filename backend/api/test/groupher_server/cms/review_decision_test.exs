@@ -841,6 +841,10 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
 
     assert {:ok, :skipped} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
 
+    source_ref = "report_threshold:item:#{report.item_id}"
+    refute Repo.exists?(from(block in ArticleReviewBlock, where: block.source_ref == ^source_ref))
+    refute Repo.exists?(from(block in CommentReviewBlock, where: block.source_ref == ^source_ref))
+
     refute Repo.exists?(
              from(job in Oban.Job,
                where: job.worker == "GroupherServer.Jobs.ReportThreshold",
