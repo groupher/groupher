@@ -5,6 +5,10 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
     Before deletion is released the saved Queue tree is reinstated. After a
     release only the working tree returns; content must be enqueued again.
 
+  命令先通过站点的 manage_docs Gate。根据加锁后的工作区计算受影响的页面，
+  再统一为待恢复和现有页面获取 Article admission，最后执行会取得行锁的
+  Doc Gate。这样各页面按同一顺序加锁，写入之前仍逐一核验权限。
+
       RestoreWorkspaceNode command -> WorkspaceRestore -> draft and Queue tree
   """
   import Ecto.Query
