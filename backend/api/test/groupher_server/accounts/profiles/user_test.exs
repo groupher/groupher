@@ -42,13 +42,16 @@ defmodule GroupherServer.Test.Accounts.Profiles.User do
   end
 
   describe "[update user]" do
-    test "persists independent public projection jobs with the updated profile" do
+    test "consecutive profile updates share one pending job per projection" do
       {:ok, user} = db_insert(:user)
 
       assert {:ok, %{nickname: "Updated nickname"} = updated} =
                Accounts.Profiles.update_profile(user, %{nickname: "Updated nickname"})
 
-      assert {:ok, _} = Accounts.Profiles.update_profile(updated, %{nickname: "Latest nickname"})
+      assert {:ok, %{nickname: "Latest nickname"}} =
+               Accounts.Profiles.update_profile(updated, %{nickname: "Latest nickname"})
+
+      assert Repo.get!(User, user.id).nickname == "Latest nickname"
 
       jobs =
         Repo.all(
