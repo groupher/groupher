@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Workflow do
+defmodule GroupherServer.CMS.Logs.Workflow do
   @moduledoc """
   经过社区 Passport 授权的诊断读取入口，统计和分页共享筛选。
 
@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Logger.Workflow do
   """
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
-  alias CMS.Logger.{Query, Model.ReadAudit, Model.Input}
+  alias CMS.Logs.{Query, Model.ReadAudit, Model.Input}
 
   @doc """
   执行一次列表、统计或详情读取并记录审计。
@@ -78,7 +78,7 @@ defmodule GroupherServer.CMS.Logger.Workflow do
   defp validate_dimensions(filter) do
     valid =
       (is_nil(filter[:component]) or
-         filter[:component] in ["http", "command", "ticket_projection"]) and
+         filter[:component] in ["command", "ticket_projection"]) and
         (is_nil(filter[:level]) or filter[:level] in ["info", "warning", "error"]) and
         Enum.all?([:ticket_id, :operation_ref, :event_id], fn key ->
           is_nil(filter[key]) or match?({:ok, _}, Ecto.UUID.cast(filter[key]))
@@ -122,16 +122,6 @@ defmodule GroupherServer.CMS.Logger.Workflow do
         nil
 
       event ->
-        related =
-          cond do
-            event.operation_ref -> where(query, [e], e.operation_ref == ^event.operation_ref)
-            event.job_id -> where(query, [e], e.job_id == ^event.job_id)
-            true -> where(query, [e], e.event_id == ^event.event_id)
-          end
-          |> order_by([e], asc: e.occurred_at, asc: e.event_id)
-          |> limit(100)
-          |> Repo.all()
-
         inputs =
           from(i in Input,
             where: i.community_id == ^event.community_id and i.event_id == ^event.event_id
@@ -139,6 +129,54 @@ defmodule GroupherServer.CMS.Logger.Workflow do
 
         inputs = input_filter(inputs, :initiator_key, filter[:initiator_key])
         inputs = input_filter(inputs, :ticket_id, filter[:ticket_id])
+
+        refs =
+          Repo.all(
+            from(i in inputs,
+              where: not is_nil(i.operation_ref),
+              distinct: true,
+              select: i.operation_ref
+            )
+          )
+
+        refs = if event.operation_ref, do: [event.operation_ref | refs], else: refs
+
+        linked =
+          from(i in Input,
+            where:
+              i.community_id == ^event.community_id and
+                i.operation_ref in ^refs,
+            select: i.event_id
+          )
+
+        related_query =
+          Query.scoped(event.community_id, Map.take(filter, [:initiator_key, :ticket_id]))
+
+        related_query =
+          where(
+            related_query,
+            [e],
+            e.occurred_at >= ^filter.retained_after and
+              e.occurred_at >= ^filter.after and e.occurred_at < ^filter.before
+          )
+
+        related =
+          related_query
+          |> where(
+            [e],
+            e.event_id == ^event.event_id or e.operation_ref in ^refs or
+              e.event_id in subquery(linked) or
+              (not is_nil(e.job_id) and e.job_id == ^(event.job_id || -1))
+          )
+          |> order_by([e],
+            asc: e.occurred_at,
+            asc_nulls_first: e.job_id,
+            asc: e.attempt,
+            asc: e.phase,
+            asc: e.event_id
+          )
+          |> limit(100)
+          |> Repo.all()
 
         inputs =
           Repo.all(
@@ -165,16 +203,19 @@ defmodule GroupherServer.CMS.Logger.Workflow do
       )
       |> Map.new(fn {day, level, count} -> {{day, level}, count} end)
 
-    for day <- Date.range(DateTime.to_date(filter.after), DateTime.to_date(filter.before)),
-        Date.compare(day, DateTime.to_date(filter.before)) == :lt or
-          Time.compare(DateTime.to_time(filter.before), ~T[00:00:00]) == :gt do
-      %{
-        day: day,
-        info: Map.get(counts, {day, "info"}, 0),
-        warning: Map.get(counts, {day, "warning"}, 0),
-        error: Map.get(counts, {day, "error"}, 0)
-      }
-    end
+    buckets =
+      for day <- Date.range(DateTime.to_date(filter.after), DateTime.to_date(filter.before)),
+          Date.compare(day, DateTime.to_date(filter.before)) == :lt or
+            Time.compare(DateTime.to_time(filter.before), ~T[00:00:00]) == :gt do
+        %{
+          day: day,
+          info: Map.get(counts, {day, "info"}, 0),
+          warning: Map.get(counts, {day, "warning"}, 0),
+          error: Map.get(counts, {day, "error"}, 0)
+        }
+      end
+
+    %{retained_after: filter.retained_after, buckets: buckets}
   end
 
   defp input_filter(query, _field, nil), do: query

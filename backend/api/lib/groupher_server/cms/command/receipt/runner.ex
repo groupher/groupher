@@ -121,7 +121,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
              {:ok, :recovery, receipt} ->
                {state, result} = resolve_confirmation(receipt, confirmation)
 
-               CMS.Logger.CommandEvents.record(
+               CMS.Logs.CommandEvents.record(
                  initiator_key,
                  command_id,
                  receipt.operation_ref,
@@ -140,7 +140,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
                    {state, result} =
                      execute_and_finalize(receipt, execute, confirmation, operation_ref)
 
-                   CMS.Logger.CommandEvents.record(
+                   CMS.Logs.CommandEvents.record(
                      initiator_key,
                      command_id,
                      operation_ref,
@@ -163,7 +163,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
         {:ok, result}
 
       {:error, reason} ->
-        CMS.Logger.CommandEvents.record(
+        CMS.Logs.CommandEvents.record(
           initiator_key,
           command_id,
           nil,

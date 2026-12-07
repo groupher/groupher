@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.CommandEvents do
+defmodule GroupherServer.CMS.Logs.CommandEvents do
   @moduledoc """
   把 Receipt 的提交、回放与回滚关联到当前 HTTP 请求。
 
@@ -33,7 +33,7 @@ defmodule GroupherServer.CMS.Logger.CommandEvents do
           outcome: outcome
         }
 
-        case GroupherServer.CMS.Logger.record(attrs) do
+        case GroupherServer.CMS.Logs.record(attrs) do
           {:ok, event} -> {:ok, event}
           {:error, _reason} -> dropped()
         end

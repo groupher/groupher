@@ -20,6 +20,16 @@ Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确
 
 `pagedCommunityLogs`、`communityLogStats` 和 `communityLog` 共用维度筛选。概览与列表选区独立，列表使用时间和事件 ID 的游标。URL 保存筛选与游标；切换社区重置。事件写入和回放保留稳定 ID，完成关联通过输入同时约束用户和 Ticket。
 
-[日志能力入口](../../../backend/api/lib/groupher_server/cms/logger.ex) · [读取实现](../../../backend/api/lib/groupher_server/cms/logger/workflow.ex) · [页面](../../../frontend/core/unit/DsbThread/Logger/index.tsx) · [GraphQL 验收](../../../backend/api/test/groupher_server_web/query/cms/community_logger_test.exs)
+[日志能力入口](../../../backend/api/lib/groupher_server/cms/logs.ex) · [读取实现](../../../backend/api/lib/groupher_server/cms/logs/workflow.ex) · [页面](../../../frontend/core/unit/DsbThread/Logger/index.tsx) · [GraphQL 验收](../../../backend/api/test/groupher_server_web/query/cms/community_logger_test.exs)
 
-当前日志事件、关联表及读取审计位于 `cms` schema。保留期由 `:logger_retention_days` 配置，当前默认 30 天，Oban 每日调用有界清理任务，余项通过 snooze 继续。Ticket feedback 的写入接线等待其时间线代码提交后集成，端到端验收包含该待实施路径。
+当前日志事件、关联表及读取审计位于 `cms` schema。保留期由 `:logger_retention_days` 配置，当前默认 30 天，Oban 每日调用有界清理任务，余项通过 snooze 继续。Ticket feedback 的意图写入保存 `operation_ref` 与发起人身份，避免后续 Receipt 清理影响用户筛选。常规 worker 把 `job_id + attempt` 传入确认事务；删除意图前保存锁等待、发布耗时及每条输入登记的 Ticket 关联。完成关联写入失败会回滚投影事务。失败事务回滚后单独保存失败事件与已领取输入，后续成功保留前次失败历史；rebuild 在确认前保存 `rebuilt` 事件及输入快照。详情通过 `operation_ref` 与 `job_id` 关联请求和处理阶段。真实 HTTP 点赞/取消与 Dash 查询已验收：用户和 Ticket 联合筛选、UTC 日期选区、统计与列表同源计数、按 HTTP ID 查看请求及后台阶段，以及无授权用户拒绝。详情的定位 ID 不限制关联阶段，但社区、用户、Ticket 和保留窗口仍约束关联查询；同秒事件按任务、尝试和阶段排序。
+
+[批次关联写入](../../../backend/api/lib/groupher_server/cms/logs/batch_events.ex) · [Ticket 消费事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [事务回滚测试](../../../backend/api/test/groupher_server/cms/logs_test.exs)
+
+内部日志能力统一命名为 `CMS.Logs`；Elixir `Logger` 继续承担通用输出。Ticket 待处理意图使用 `InteractionIntent / InteractionIntents`，对应表为 `cms.ticket_interaction_intents`。权限 action `logger.read` 和 `logger.user.read` 保持原合同。
+
+2026-12-08 本地验收使用独立日志 worktree 的测试账号与 `home` 社区。后端相关回归 57 项通过；补充文章/评论请求绑定、定位筛选与详情关联回归通过。前端类型检查、文档和 Context 检查通过；这些是本地结果，不代表已提交、CI 或部署完成。
+
+统计返回 `{retainedAfter, buckets}`，列表也返回独立的 `retainedAfter`，两个入口均声明自己的可查窗口。首版 component 只支持 `command` 与 `ticket_projection`；HTTP 访问日志仍由 Elixir Logger 输出，HTTP ID 可用于筛选命令事件。
+
+`InteractionIntent.failed` 表示上次自动处理失败，读取端展示 `unavailable`；新输入唤醒或 rebuild 可重新处理并在成功后删除意图，并非永久终止。图表在图外释放、取消指针或窗口失焦时清理拖选起点，键盘选择始终从当前日期开始。

@@ -277,13 +277,17 @@ defmodule GroupherServer.CMS.Comments.Summary do
     if source_visibility(article.thread, before) != source_visibility(article.thread, current) do
       # 普通文章里同一作者还有公开评论时，文章成员资格未变；Doc 还须按社区重查。
       with {:ok, :pass} <-
-             CMS.Tickets.FeedbackChanges.comment_visibility_changed(
+             CMS.Tickets.InteractionIntents.comment_visibility_changed(
                current.comment,
                before.state,
                operation_ref
              ) do
         if article.thread == :doc or participant_delta != 0 do
-          CMS.Tickets.FeedbackChanges.source_changed(article, current.comment.author_id)
+          CMS.Tickets.InteractionIntents.source_changed(
+            article,
+            current.comment.author_id,
+            operation_ref
+          )
         else
           {:ok, :pass}
         end

@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Store do
+defmodule GroupherServer.CMS.Logs.Store do
   @moduledoc """
   社区诊断事件的持久化入口。写入者提供稳定事件 ID，重投保持原记录。
 
@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Logger.Store do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Logger.Model.{Event, ReadAudit}
+  alias CMS.Logs.Model.{Event, ReadAudit}
 
   @doc """
   保存事件，重复 ID 返回数据库中原事件。

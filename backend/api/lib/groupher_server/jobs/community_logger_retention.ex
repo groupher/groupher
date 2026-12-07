@@ -2,7 +2,7 @@ defmodule GroupherServer.Jobs.CommunityLoggerRetention do
   @moduledoc """
   分批清理社区诊断事件和读取审计。
 
-      Oban cron -> CMS.logger_prune -> 事件及审计表
+      Oban cron -> CMS.logs_prune -> 事件及审计表
   """
   use Oban.Worker, queue: :default, max_attempts: 3
 
@@ -18,7 +18,7 @@ defmodule GroupherServer.Jobs.CommunityLoggerRetention do
     days = Application.fetch_env!(:groupher_server, :logger_retention_days)
     cutoff = DateTime.utc_now() |> DateTime.add(-days, :day)
 
-    case GroupherServer.CMS.logger_prune(cutoff, 1000) do
+    case GroupherServer.CMS.logs_prune(cutoff, 1000) do
       {:ok, %{more?: true}} -> {:snooze, 1}
       {:ok, %{more?: false}} -> {:ok, :pass}
       {:error, reason} -> {:error, reason}

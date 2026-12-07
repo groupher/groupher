@@ -29,17 +29,17 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Logger.list/3)
+      resolve(&R.CMS.Logs.list/3)
     end
 
     @desc "社区诊断日志"
-    field :community_log_stats, list_of(:community_log_bucket) do
+    field :community_log_stats, :community_log_stats do
       arg(:community, non_null(:string))
       arg(:filter, :community_log_filter)
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Logger.stats/3)
+      resolve(&R.CMS.Logs.stats/3)
     end
 
     @desc "社区诊断日志"
@@ -50,7 +50,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Logger.detail/3)
+      resolve(&R.CMS.Logs.detail/3)
     end
 
     @desc "Admin candidates excluding current members and pending requests"

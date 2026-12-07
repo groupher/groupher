@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Model.Input do
+defmodule GroupherServer.CMS.Logs.Model.Input do
   @moduledoc """
   保存尝试实际领取的输入及其登记的 Ticket，供用户和资源联合筛选。
 

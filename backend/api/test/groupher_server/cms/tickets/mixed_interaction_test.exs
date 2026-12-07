@@ -6,8 +6,8 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   alias Test.PostUpvoteFixture
   alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.Model.Interaction.RoaringBitmap
-  alias CMS.Tickets.{FeedbackChanges, FeedbackProjection}
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackSummary}
+  alias CMS.Tickets.{InteractionIntents, FeedbackProjection}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackSummary}
 
   require RoaringBitmap
 
@@ -221,13 +221,13 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   defp drain(community) do
     PostUpvoteFixture.project!(community)
 
-    from(c in FeedbackChange,
+    from(c in InteractionIntent,
       where: c.community_id == ^community.id,
       order_by: c.id,
       select: c.id
     )
     |> Repo.all()
-    |> Enum.each(fn id -> assert {:ok, :pass} = FeedbackChanges.consume(community.id, id) end)
+    |> Enum.each(fn id -> assert {:ok, :pass} = InteractionIntents.consume(community.id, id) end)
   end
 
   defp uuid, do: Ecto.UUID.generate()

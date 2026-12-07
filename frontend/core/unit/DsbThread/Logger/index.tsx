@@ -16,9 +16,12 @@ export default function Logger(props: TLogProps) {
   if (state.login && !state.userAllowed) return <p className='p-6'>{t('logger.userDenied')}</p>
   const entries = state.list.data?.pagedCommunityLogs?.entries ?? []
   const buckets =
-    state.stats.data?.communityLogStats
+    state.stats.data?.communityLogStats?.buckets
       ?.filter((b) => b != null)
       .map((b) => ({ ...b, day: String(b.day) })) ?? []
+  const retainedAfter =
+    state.stats.data?.communityLogStats?.retainedAfter ??
+    state.list.data?.pagedCommunityLogs?.retainedAfter
   return (
     <section className={s.wrapper}>
       <h1 className='text-xl font-semibold'>
@@ -78,7 +81,6 @@ export default function Logger(props: TLogProps) {
             onChange={(e) => state.update({ component: e.target.value })}
           >
             <option value=''>{t('logger.all')}</option>
-            <option value='http'>HTTP</option>
             <option value='command'>Command</option>
             <option value='ticket_projection'>{t('logger.ticketProjection')}</option>
           </select>
@@ -171,9 +173,9 @@ export default function Logger(props: TLogProps) {
           {t('logger.refresh')}
         </button>
       </div>
-      {state.list.data?.pagedCommunityLogs?.retainedAfter && (
+      {retainedAfter && (
         <p className='text-sm'>
-          {t('logger.retention')} {state.list.data.pagedCommunityLogs.retainedAfter} UTC
+          {t('logger.retention')} {retainedAfter} UTC
         </p>
       )}
       {state.selection && (

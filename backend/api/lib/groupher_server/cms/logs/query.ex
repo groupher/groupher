@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Query do
+defmodule GroupherServer.CMS.Logs.Query do
   @moduledoc """
   统计与列表共用的诊断事件筛选。调用方先完成社区和用户准入。
 
@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Logger.Query do
   """
   import Ecto.Query
   alias GroupherServer.CMS
-  alias CMS.Logger.Model.{Event, Input}
+  alias CMS.Logs.Model.{Event, Input}
 
   @doc """
   构造单社区查询，用户和 Ticket 在同一输入上联合匹配。
@@ -19,8 +19,7 @@ defmodule GroupherServer.CMS.Logger.Query do
     base = from(e in Event, where: e.community_id == ^community_id)
 
     base =
-      Enum.reduce([:component, :level, :http_request_id, :operation_ref, :job_id], base, fn key,
-                                                                                            query ->
+      Enum.reduce([:component, :level, :http_request_id, :job_id], base, fn key, query ->
         case Map.get(filter, key) do
           nil -> query
           value -> where(query, [e], field(e, ^key) == ^value)
@@ -31,10 +30,36 @@ defmodule GroupherServer.CMS.Logger.Query do
     inputs = match_input(inputs, :initiator_key, filter[:initiator_key])
     inputs = match_input(inputs, :ticket_id, filter[:ticket_id])
 
+    operation_inputs = match_input(inputs, :operation_ref, filter[:operation_ref])
+
+    base =
+      case filter[:operation_ref] do
+        nil ->
+          base
+
+        ref ->
+          where(base, [e], e.operation_ref == ^ref or e.event_id in subquery(operation_inputs))
+      end
+
     case {filter[:initiator_key], filter[:ticket_id]} do
-      {nil, nil} -> base
-      {key, nil} -> where(base, [e], e.initiator_key == ^key or e.event_id in subquery(inputs))
-      _ -> where(base, [e], e.event_id in subquery(inputs))
+      {nil, nil} ->
+        base
+
+      {key, nil} ->
+        where(base, [e], e.initiator_key == ^key or e.event_id in subquery(inputs))
+
+      _ ->
+        operations =
+          inputs
+          |> exclude(:select)
+          |> where([i], not is_nil(i.operation_ref))
+          |> select([i], i.operation_ref)
+
+        where(
+          base,
+          [e],
+          e.event_id in subquery(inputs) or e.operation_ref in subquery(operations)
+        )
     end
   end
 

@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Model.Event do
+defmodule GroupherServer.CMS.Logs.Model.Event do
   @moduledoc """
   社区诊断事件。稳定 event_id 用于投递去重，用户与异步处理分别保留可查询的身份。
 
@@ -33,7 +33,7 @@ defmodule GroupherServer.CMS.Logger.Model.Event do
     event
     |> cast(attrs, __schema__(:fields) -- [:inserted_at, :updated_at])
     |> validate_required([:community_id, :occurred_at, :component, :event, :level, :outcome])
-    |> validate_inclusion(:component, ["http", "command", "ticket_projection"])
+    |> validate_inclusion(:component, ["command", "ticket_projection"])
     |> validate_inclusion(:level, ["info", "warning", "error"])
     |> validate_number(:duration_ms, greater_than_or_equal_to: 0)
     |> validate_number(:attempt, greater_than: 0)

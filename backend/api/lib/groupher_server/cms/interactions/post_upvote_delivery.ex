@@ -22,6 +22,7 @@ defmodule GroupherServer.CMS.Interactions.PostUpvoteDelivery do
   def project(%Event{
         event: kind,
         id: event_id,
+        operation_ref: operation_ref,
         resource_type: "article",
         resource_id: post_id,
         data: %{"author_user_id" => author, "actor_id" => actor, "operation" => op}
@@ -35,7 +36,7 @@ defmodule GroupherServer.CMS.Interactions.PostUpvoteDelivery do
 
     with {:ok, _} <- checkpoint(event_id, :preview_requested_at, fn -> request_preview(post) end) do
       checkpoint(event_id, :projections_applied_at, fn ->
-        with {:ok, _} <- CMS.Tickets.FeedbackChanges.source_changed(post, actor),
+        with {:ok, _} <- CMS.Tickets.InteractionIntents.source_changed(post, actor, operation_ref),
              {:ok, _} <- credit_author(op, author) do
           {:ok, :applied}
         end

@@ -19,13 +19,36 @@ defmodule GroupherServer.Jobs.TicketFeedback do
   """
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"community_id" => community, "change_id" => id}} = job) do
-    case CMS.consume_ticket_feedback(community, id) do
+    Logger.metadata(
+      community_id: community,
+      job_id: job.id,
+      attempt: job.attempt,
+      http_request_id: nil
+    )
+
+    case CMS.consume_ticket_feedback(community, id, %{job_id: job.id, attempt: job.attempt}) do
       {:ok, :pass} = done -> done
       {:ok, :more} -> {:snooze, 1}
       {:error, reason} -> fail(job, id, reason)
     end
   rescue
-    exception -> fail(job, job.args["change_id"], Exception.message(exception))
+    exception ->
+      CMS.logs_record(%{
+        event_id: Ecto.UUID.generate(),
+        community_id: job.args["community_id"],
+        component: "ticket_projection",
+        event: "ticket_projection.failed",
+        level: "error",
+        outcome: "failed",
+        phase: "failed",
+        job_id: job.id,
+        attempt: job.attempt,
+        error_code: "projection_failed"
+      })
+
+      fail(job, job.args["change_id"], exception.__struct__)
+  after
+    Logger.metadata(community_id: nil, job_id: nil, attempt: nil)
   end
 
   defp fail(%Oban.Job{attempt: attempt, max_attempts: max}, _id, reason) when attempt < max do

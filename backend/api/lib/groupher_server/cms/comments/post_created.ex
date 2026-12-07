@@ -133,7 +133,13 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
     with {:ok, _} <- enqueue_reviews(event),
          {:ok, _} <-
            enqueue_notice(data["mention_notification"], data["community_id"], event.operation_ref),
-         {:ok, _} <- update_ticket(data["ticket_changed"], article_id, data["actor_id"]),
+         {:ok, _} <-
+           update_ticket(
+             data["ticket_changed"],
+             article_id,
+             data["actor_id"],
+             event.operation_ref
+           ),
          {:ok, _} <- sync_search(data["count_changed"], article_id),
          {:ok, _} <- subscribe(event),
          {:ok, _} <- record_contribution(data) do
@@ -208,10 +214,14 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
     )
   end
 
-  defp update_ticket(false, _id, _actor), do: {:ok, :pass}
+  defp update_ticket(false, _id, _actor, _operation_ref), do: {:ok, :pass}
 
-  defp update_ticket(true, id, actor) do
-    CMS.Tickets.FeedbackChanges.source_changed(%Article{id: id, thread: :post}, actor)
+  defp update_ticket(true, id, actor, operation_ref) do
+    CMS.Tickets.InteractionIntents.source_changed(
+      %Article{id: id, thread: :post},
+      actor,
+      operation_ref
+    )
   end
 
   defp sync_search(false, _id), do: {:ok, :pass}

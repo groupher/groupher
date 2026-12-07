@@ -1,6 +1,6 @@
 # Logger Context · 跨模块排障日志设计
 
-> 状态：待实施。首版选用 PostgreSQL 作为 Dash 社区日志的查询源，先覆盖点赞请求到 Ticket 汇总完成的排障链路。
+> 状态：首版已实施。当前合同与验收见 [Diagnostics README](../README.md)。本文保留设计记录。首版选用 PostgreSQL 作为 Dash 社区日志的查询源，先覆盖点赞请求到 Ticket 汇总完成的排障链路。
 
 用户反馈「点赞成功，Ticket 的人数过了一会儿才变」。值班人员应能从请求 ID 找到这次写入，再找到处理它的后台任务，看清时间花在排队、等锁、更新来源、更新 Ticket 还是更新看板。反过来，只知道社区、Ticket 和大概时间，也应能找到负责这次更新的任务。
 
@@ -30,9 +30,9 @@ request R3 -----> operation B --> change 302 --+              |
                                                               +--> board
 ```
 
-- **HTTP 入口。** 本工作树的 Endpoint 在 `Plug.Logger` 前后各执行一次 `Plug.RequestId`。请求缺少有效入站 ID 时，访问日志的请求行和完成行可能带不同的 ID。首版在 Endpoint 的第一个请求 ID 处理步骤用 `Plug.Conn.delete_req_header(conn, "x-request-id")` 清除入站值，紧接着执行唯一的 `Plug.RequestId`，设置 `assign_as: :http_request_id` 和 `logger_metadata_key: :http_request_id`，再执行 `Plug.Logger`。移除解析器后的第二次调用。该 Plug 生成的同一值写入 conn assigns、Logger metadata 和响应头 `x-request-id`；GraphQL 请求上下文从 assigns 取得它，再传到命令边界。[Endpoint](../../../../backend/api/lib/groupher_server_web/endpoint.ex)
+- **HTTP 入口。** 本工作树的 Endpoint 原先在 `Plug.Logger` 前后各执行一次 `Plug.RequestId`，请求缺少有效入站 ID 时，访问日志的请求行和完成行可能带不同的 ID。首版改为在 Endpoint 的第一个请求 ID 处理步骤用 `Plug.Conn.delete_req_header(conn, "x-request-id")` 清除入站值，紧接着执行唯一的 `Plug.RequestId`，设置 `assign_as: :http_request_id` 和 `logger_metadata_key: :http_request_id`，再执行 `Plug.Logger`。该 Plug 生成的同一值写入 conn assigns、Logger metadata 和响应头 `x-request-id`；GraphQL 请求上下文从 assigns 取得它，再传到命令边界。[Endpoint](../../../../backend/api/lib/groupher_server_web/endpoint.ex)
 - **命令首次执行与回放。** 在 Receipt 确认本次调用属于首次执行或回放时，将当前 HTTP 请求、发起人作用域内的 `command_id`、Receipt 的 `operation_ref`、目标社区和执行结果关联到一条请求事件。R1 和 R2 有各自的请求事件，均能查到 A，只有 R1 产生 change 301。首次执行回滚时，新建的 Receipt 和事务内的请求事件一起撤销。事务结束后另记失败事件，保留 HTTP 请求 ID 和错误码，`operation_ref` 留空。[Receipt 执行与回放](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [操作身份合同](../../../architecture/command-operation-identity.md)
-- **Ticket 意图。** 当前意图已有社区、Post 和受影响的 Ticket。同一来源的多个意图可共用一次唤醒。首版把写入口已有的 `operation_ref` 随意图持久化；定时对账等独立工作记录实际来源。[变更写入](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_changes.ex) · [变更模型](../../../../backend/api/lib/groupher_server/cms/tickets/model/feedback_change.ex)
+- **Ticket 意图。** 当前意图已有社区、Post 和受影响的 Ticket。同一来源的多个意图可共用一次唤醒。首版把写入口已有的 `operation_ref` 随意图持久化；定时对账等独立工作记录实际来源。[变更写入](../../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [变更模型](../../../../backend/api/lib/groupher_server/cms/tickets/model/interaction_intent.ex)
 - **尝试与完成。** 一次常规 worker 尝试用 `job_id + attempt` 标识。worker 在社区锁内读取同一社区、同一 Post 的至多 128 条 change，确认后为余项重新唤醒。Job 参数中的 change ID 只标识唤醒来源。确认事务在删除 change 前，按每条已领取 change 自己的 `ticket_ids` 保存操作身份和输入目标。若 301 登记 T7、302 登记 T8，即使同批执行，按 T7 反查输入也只能命中 301。当前 rebuild 的确认路径只取 change ID；接入时须在删除前一并读取操作身份与各自的 Ticket 集合，并标明 rebuild 来源。[Ticket worker](../../../../backend/api/lib/groupher_server/jobs/ticket_feedback.ex) · [rebuild 确认](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_rebuild.ex)
 
 详情分别标注「已处理的输入」和「批次投影结果」。前者取自产生意图时保存的 Ticket 集合；后者反映该批对当前事实的汇总。比如同一用户先点赞再取消，两条输入都可能完成，而人数净变化为 0。当前 `refresh/3` 在内部累计各 scope 的变化，调用 `publish/2` 后返回 `{:ok, :pass}`。如需显示某个 Ticket 在该批的实际人数变化，须在发布边界保存对应的批次结果。首版只将操作关联到其输入和处理尝试，不据批次净变化推断某个用户或某条 change 的贡献。[投影汇总与发布](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_projection.ex)
@@ -83,7 +83,7 @@ Dash 在当前社区的管理导航提供「日志」入口。管理员可以从
 
 页面从上到下依次展示每日堆叠柱状图、筛选栏和日志列表。统计和列表绑定同一个 `community_id`，共用用户 login、Ticket、逻辑组件、级别和 ID 等维度筛选。图表使用概览时间窗；列表使用选区，未选时使用整个概览窗口。同一事件经多条关联命中时，按记录 ID 只计一次。每条日志按 `occurred_at` 计入一个 UTC 自然日，时间轴、日期输入和提示均标明 UTC。图例和柱子提示同时标明级别与条数，例如「错误 3、警告 5、信息 12」。
 
-模块筛选使用登记的逻辑组件，首版包括 HTTP、Command 和 Ticket 投影，公开值独立于 Elixir 模块路径。社区视图将 `info`、`notice` 归入信息，`warning` 归入警告，`error`、`critical`、`alert`、`emergency` 归入错误；社区统计、列表和详情均排除 `debug`，技术排障另行读取。
+模块筛选使用登记的逻辑组件，首版为 Command 和 Ticket 投影，公开值独立于 Elixir 模块路径；HTTP 访问日志仍由 Elixir Logger 输出，只以 HTTP ID 参与命令事件筛选。社区视图将 `info`、`notice` 归入信息，`warning` 归入警告，`error`、`critical`、`alert`、`emergency` 归入错误；社区统计、列表和详情均排除 `debug`，技术排障另行读取。
 
 | 管理员的操作                                                           | 柱状图                                                                             | 日志列表                                                                                                                     |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

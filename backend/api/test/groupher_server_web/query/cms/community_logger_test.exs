@@ -10,7 +10,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
       entries { eventId event level httpRequestId }
       hasNextPage
     }
-    communityLogStats(community: $community, filter: $filter) { day info warning error }
+    communityLogStats(community: $community, filter: $filter) { retainedAfter buckets { day info warning error } }
   }
   """
 
@@ -20,7 +20,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logger_record(%{
+      CMS.logs_record(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -37,6 +37,8 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
 
     assert [%{"eventId" => id}] = data["pagedCommunityLogs"]["entries"]
     assert id == event.event_id
+    assert is_binary(data["communityLogStats"]["retainedAfter"])
+    assert Enum.sum(Enum.map(data["communityLogStats"]["buckets"], & &1["info"])) == 1
 
     assert {:ok, %{errors: [_ | _]}} =
              Absinthe.run(@query, Schema, variables: variables, context: %{cur_user: member})
@@ -48,7 +50,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, other} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logger_record(%{
+      CMS.logs_record(%{
         community_id: other.id,
         component: "command",
         event: "command.completed",
@@ -94,7 +96,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
 
     for query <- [
           "query($community: String!, $filter: CommunityLogFilter) { pagedCommunityLogs(community: $community, filter: $filter) { entries { eventId } } }",
-          "query($community: String!, $filter: CommunityLogFilter) { communityLogStats(community: $community, filter: $filter) { info } }"
+          "query($community: String!, $filter: CommunityLogFilter) { communityLogStats(community: $community, filter: $filter) { retainedAfter buckets { info } } }"
         ] do
       assert {:ok, %{errors: [_ | _]}} =
                Absinthe.run(query, Schema,

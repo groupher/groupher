@@ -28,7 +28,7 @@ defmodule GroupherServerWeb.Schema do
   # cms
   import_types(CMS.ApiTokens)
   import_types(CMS.Spec)
-  import_types(CMS.Logger)
+  import_types(CMS.Logs)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
   import_types(CMS.Review.Spec)

@@ -19,3 +19,5 @@ GraphQL 将操作交给 CMS。ArticleLifecycle 管发布状态，Ticket Lifecycl
 CMS 保存基础互动与来源的当前可见性。Analysis 根据互动事实提供来源用户；Ticket 在关联或互动发生变化后更新账号 ID 位图、去重人数、预览和版本。卡片读取已保存的摘要，待更新时显示 `PENDING`。回填既有社区时，在核实归属的数据库先运行 `mix cms.ticket_feedback.rebuild --community SLUG --dry-run`，确认差异后去掉 `--dry-run` 分批修复，最后再用 dry-run 核对。[投影更新](../../../backend/api/lib/groupher_server/cms/tickets/feedback_projection.ex) · [目录读取](../../../backend/api/lib/groupher_server/cms/tickets/feedback_directory.ex)
 
 [演进记录索引](roadmap/README.md)
+
+互动变化的待处理意图由 `InteractionIntents` 写入 `cms.ticket_interaction_intents`。`InteractionIntent` 保存输入身份，Oban worker 按来源合批重新计算统计；它与 Ecto Changeset 无关。[意图与确认事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [日志关联](../../infra/diagnostics/README.md)

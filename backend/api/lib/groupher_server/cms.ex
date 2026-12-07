@@ -52,10 +52,10 @@ defmodule GroupherServer.CMS do
 
   ## Examples
 
-      logger_read(community, actor, :list, filter, scope)
+      logs_read(community, actor, :list, filter, scope)
   """
-  defdelegate logger_read(community, actor, action, filter, scope),
-    to: GroupherServer.CMS.Logger.Workflow,
+  defdelegate logs_read(community, actor, action, filter, scope),
+    to: GroupherServer.CMS.Logs.Workflow,
     as: :read
 
   @doc """
@@ -63,18 +63,18 @@ defmodule GroupherServer.CMS do
 
   ## Examples
 
-      logger_record(event)
+      logs_record(event)
   """
-  defdelegate logger_record(attrs), to: __MODULE__.Logger, as: :record
+  defdelegate logs_record(attrs), to: __MODULE__.Logs, as: :record
 
   @doc """
   清理一批过期社区日志。
 
   ## Examples
 
-      logger_prune(cutoff, 1000)
+      logs_prune(cutoff, 1000)
   """
-  defdelegate logger_prune(cutoff, limit), to: __MODULE__.Logger, as: :prune
+  defdelegate logs_prune(cutoff, limit), to: __MODULE__.Logs, as: :prune
 
   @doc "Api token grant options for the community API."
   defdelegate api_token_grant_options(community, user, options),
@@ -943,17 +943,17 @@ defmodule GroupherServer.CMS do
 
   @doc "Refreshes the published feedback previews containing an updated public account."
   defdelegate refresh_ticket_feedback_profile(user),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :profile_changed
 
   @doc "Reconciles a committed batch of public Ticket feedback changes."
-  defdelegate consume_ticket_feedback(community_id, change_id),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+  defdelegate consume_ticket_feedback(community_id, change_id, context \\ %{}),
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
 
   @doc "Marks a feedback projection unavailable after the last job attempt."
   defdelegate mark_ticket_feedback_failed(change_id),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :failed
 
   @doc "Returns the public Ticket board counts and unique participants."

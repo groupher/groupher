@@ -21,7 +21,12 @@ defmodule GroupherServer.CMS.Tickets.Effects do
   def projection_changed(community, state, binding, post_inner_ids, operation_ref) do
     with {:ok, cache_intents} <-
            Cache.projection_changed(community, state, binding, post_inner_ids, operation_ref),
-         {:ok, _} <- CMS.Tickets.FeedbackChanges.ticket_changed(community, state.article_id) do
+         {:ok, _} <-
+           CMS.Tickets.InteractionIntents.ticket_changed(
+             community,
+             state.article_id,
+             operation_ref
+           ) do
       {:ok, cache_intents}
     end
   end

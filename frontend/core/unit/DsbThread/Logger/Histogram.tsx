@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -11,6 +11,19 @@ type TProps = {
 export default function Histogram({ buckets, onSelect, selection }: TProps) {
   const { t } = useTrans()
   const start = useRef<string | null>(null)
+  useEffect(() => {
+    const clear = () => {
+      start.current = null
+    }
+    window.addEventListener('pointerup', clear)
+    window.addEventListener('pointercancel', clear)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('pointerup', clear)
+      window.removeEventListener('pointercancel', clear)
+      window.removeEventListener('blur', clear)
+    }
+  }, [])
   const max = Math.max(1, ...buckets.map((b) => b.info + b.warning + b.error))
   const select = (day: string) => {
     const dates = [start.current ?? day, day].sort()
@@ -52,6 +65,7 @@ export default function Histogram({ buckets, onSelect, selection }: TProps) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
+                start.current = null
                 select(b.day)
               }
             }}

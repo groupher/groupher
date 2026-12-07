@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo, Test}
   alias Test.PostUpvoteFixture
-  alias CMS.Tickets.{FeedbackChanges, FeedbackProjection, FeedbackRebuild}
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackSummary}
+  alias CMS.Tickets.{InteractionIntents, FeedbackProjection, FeedbackRebuild}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackSummary}
 
   setup do
     {community, post, _, actor} = mock_article(:post)
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
        ctx do
     c = ctx.community
     scope = FeedbackProjection.post(ctx.post.id)
-    queue = from(ch in FeedbackChange, where: ch.community_id == ^c.id)
+    queue = from(ch in InteractionIntent, where: ch.community_id == ^c.id)
     assert Repo.exists?(queue)
     checkpoint = fn data -> send(self(), {:checkpoint, data.after}) end
 
@@ -59,6 +59,16 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert Repo.exists?(queue)
     assert {:ok, _} = FeedbackRebuild.run(c, [batch_size: 1], checkpoint)
     refute Repo.exists?(queue)
+
+    assert Repo.exists?(
+             from(e in CMS.Logs.Model.Event,
+               join: i in CMS.Logs.Model.Input,
+               on: i.event_id == e.event_id,
+               where:
+                 e.community_id == ^c.id and e.phase == "rebuilt" and i.ticket_id == ^ctx.ticket
+             )
+           )
+
     assert_received {:checkpoint, last}
 
     assert {:ok, %{sources: 0, ticket_differences: 0, board_differences: 0}} =
@@ -161,21 +171,26 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     c = ctx.community
     assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :pass end)
     other = Ecto.UUID.generate()
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [ctx.ticket])
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [other])
+    assert {:ok, :pass} = InteractionIntents.enqueue(c.id, ctx.post.id, nil, [ctx.ticket])
+    assert {:ok, :pass} = InteractionIntents.enqueue(c.id, ctx.post.id, nil, [other])
 
     query =
-      from(ch in FeedbackChange, where: ch.community_id == ^c.id and ch.post_id == ^ctx.post.id)
+      from(ch in InteractionIntent,
+        where: ch.community_id == ^c.id and ch.post_id == ^ctx.post.id
+      )
 
     id = Repo.one!(select(query, [ch], min(ch.id)))
     non_owner = Repo.one!(select(query, [ch], max(ch.id)))
     assert non_owner > id
-    assert {:ok, 0} = FeedbackChanges.failed(non_owner)
+    assert {:ok, 0} = InteractionIntents.failed(non_owner)
     refute Repo.exists?(where(query, [ch], ch.failed))
-    assert {:ok, 2} = FeedbackChanges.failed(id)
-    assert {:ok, 0} = FeedbackChanges.failed(id)
+    assert {:ok, 2} = InteractionIntents.failed(id)
+    assert {:ok, 0} = InteractionIntents.failed(id)
     refute Repo.exists?(where(query, [ch], not ch.failed))
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, ctx.actor.id, [ctx.ticket])
+    assert {:ok, %{participation: %{state: :unavailable}}} = CMS.Tickets.board_feedback(c)
+
+    assert {:ok, :pass} =
+             InteractionIntents.enqueue(c.id, ctx.post.id, ctx.actor.id, [ctx.ticket])
 
     [[new]] =
       Repo.query!(
@@ -184,14 +199,14 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
       ).rows
 
     assert new > id
-    assert {:ok, :pass} = FeedbackChanges.consume(c.id, new)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, new)
     refute Repo.exists?(query)
     assert {:ok, %{participation: %{state: :ready}}} = CMS.Tickets.board_feedback(c)
   end
 
   test "the final attempt keeps its wakeup when persisting failure also fails", ctx do
     community_id = ctx.community.id
-    assert {:ok, :pass} = FeedbackChanges.enqueue(community_id, ctx.post.id, nil, [ctx.ticket])
+    assert {:ok, :pass} = InteractionIntents.enqueue(community_id, ctx.post.id, nil, [ctx.ticket])
 
     [[id]] =
       Repo.query!(
@@ -218,11 +233,25 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     }
 
     assert {:snooze, 30} = GroupherServer.Jobs.TicketFeedback.perform(job)
-    refute Repo.get!(FeedbackChange, id).failed
+    refute Repo.get!(InteractionIntent, id).failed
+
+    failure =
+      Repo.one!(
+        from(e in CMS.Logs.Model.Event,
+          join: i in CMS.Logs.Model.Input,
+          on: i.event_id == e.event_id,
+          where: i.change_id == ^id and e.phase == "failed",
+          distinct: true,
+          select: e
+        )
+      )
+
+    assert failure.level == "error"
+    assert failure.attempt == 8
 
     Repo.query!("DROP TRIGGER reject_feedback_wakeup_delete ON cms.ticket_feedback_wakeups")
     assert {:ok, :pass} = GroupherServer.Jobs.TicketFeedback.perform(job)
-    refute Repo.get(FeedbackChange, id)
+    refute Repo.get(InteractionIntent, id)
   end
 
   test "a discarded intent hides old participation until successful recovery", ctx do
@@ -230,19 +259,19 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :ok end)
 
     assert {:ok, :pass} =
-             FeedbackChanges.source_changed(
+             InteractionIntents.source_changed(
                Repo.get!(CMS.Model.Article, ctx.post.id),
                ctx.actor.id
              )
 
-    id = Repo.one!(from(ch in FeedbackChange, where: ch.community_id == ^c.id, select: ch.id))
-    assert {:ok, 1} = FeedbackChanges.failed(id)
+    id = Repo.one!(from(ch in InteractionIntent, where: ch.community_id == ^c.id, select: ch.id))
+    assert {:ok, 1} = InteractionIntents.failed(id)
 
     assert {:ok,
             %{participation: %{state: :unavailable, participants_count: nil, preview_users: nil}}} =
              CMS.Tickets.board_feedback(c)
 
-    assert {:ok, :pass} = FeedbackChanges.consume(c.id, id)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
 
     assert {:ok, %{participation: %{state: :ready, participants_count: 1}}} =
              CMS.Tickets.board_feedback(c)

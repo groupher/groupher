@@ -1,8 +1,8 @@
-defmodule GroupherServerWeb.Resolvers.CMS.Logger do
+defmodule GroupherServerWeb.Resolvers.CMS.Logs do
   @moduledoc """
   将社区日志字段交给 CMS，并保留字段内已加载的 Passport scope。
 
-      GraphQL -> CMS.logger_read
+      GraphQL -> CMS.logs_read
   """
 
   alias GroupherServer.CMS
@@ -18,6 +18,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logger do
     filter = Map.get(args, :filter, %{})
     filter = Map.merge(filter, Map.take(args, [:event_id, :cursor]))
     scope = get_in(args, [:passport_scopes, :community])
-    CMS.logger_read(args.community, info.context.cur_user, action, filter, scope)
+    CMS.logs_read(args.community, info.context.cur_user, action, filter, scope)
   end
 end

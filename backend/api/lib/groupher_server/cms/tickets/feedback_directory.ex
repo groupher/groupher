@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
   import Ecto.Query
   alias GroupherServer.{Accounts, Analysis, CMS, Repo}
   alias CMS.Tickets.{ErrorCat, FeedbackProjection, FeedbackReads}
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackMember, FeedbackRow, FeedbackSummary}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackMember, FeedbackRow, FeedbackSummary}
   alias Helper.ORM.Pagi
   alias Helper.ORM.Pagi.{Order, Page}
 
@@ -210,7 +210,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
   defp continuation_state(%{after: cursor}, community_id, scope) when is_binary(cursor) do
     structural =
-      from(c in FeedbackChange, where: c.community_id == ^community_id and is_nil(c.user_id))
+      from(c in InteractionIntent, where: c.community_id == ^community_id and is_nil(c.user_id))
 
     query =
       case scope do

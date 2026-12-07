@@ -1,8 +1,8 @@
-defmodule GroupherServerWeb.Schema.CMS.Logger do
+defmodule GroupherServerWeb.Schema.CMS.Logs do
   @moduledoc """
   社区日志的筛选与返回类型。
 
-      Dash -> GraphQL Logger 类型 -> CMS.logger_read
+      Dash -> GraphQL Logger 类型 -> CMS.logs_read
   """
   use Absinthe.Schema.Notation
 
@@ -47,6 +47,11 @@ defmodule GroupherServerWeb.Schema.CMS.Logger do
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)
+  end
+
+  object :community_log_stats do
+    field(:retained_after, non_null(:datetime))
+    field(:buckets, non_null(list_of(non_null(:community_log_bucket))))
   end
 
   object :community_log_bucket do

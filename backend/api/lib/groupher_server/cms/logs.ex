@@ -1,8 +1,8 @@
-defmodule GroupherServer.CMS.Logger do
+defmodule GroupherServer.CMS.Logs do
   @moduledoc """
   社区诊断日志的能力入口。
 
-      CMS -> Logger -> Store
+      CMS -> Logs -> Store
   """
 
   @doc """
@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Logger do
       read(community, actor, :list, filter, scope)
   """
   defdelegate read(community, actor, action, filter, scope),
-    to: GroupherServer.CMS.Logger.Workflow,
+    to: GroupherServer.CMS.Logs.Workflow,
     as: :read
 
   @doc """
@@ -24,6 +24,11 @@ defmodule GroupherServer.CMS.Logger do
       record(event)
   """
   defdelegate record(attrs), to: __MODULE__.Store
+
+  @doc "在确认事务内保存 Ticket 批次与输入关联。"
+  defdelegate record_batch(community_id, changes, context, phase, duration_ms),
+    to: __MODULE__.BatchEvents,
+    as: :record
 
   @doc """
   分批清理过期事件与审计。

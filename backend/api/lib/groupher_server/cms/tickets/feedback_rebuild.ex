@@ -10,9 +10,9 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
   alias GroupherServer.{CMS, Repo}
 
   alias CMS.Tickets.{
-    FeedbackChanges,
+    InteractionIntents,
     FeedbackProjection,
-    Model.FeedbackChange,
+    Model.InteractionIntent,
     Model.FeedbackMember,
     Model.FeedbackPath,
     Model.FeedbackSummary,
@@ -59,7 +59,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
       )
 
     queued =
-      from(c in FeedbackChange,
+      from(c in InteractionIntent,
         where: c.community_id == ^community.id,
         select: %{post_id: c.post_id}
       )
@@ -82,7 +82,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
       ids ->
         result =
           Repo.transact_result(fn ->
-            if not dry, do: FeedbackChanges.lock(community.id)
+            if not dry, do: InteractionIntents.lock(community.id)
 
             Enum.reduce_while(ids, {:ok, report}, fn id, {:ok, prior} ->
               with {:ok, different} <- source_difference(community, id),
@@ -113,16 +113,29 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
 
   defp reconcile(community, post_id, different, false) do
     queue =
-      from(c in FeedbackChange, where: c.community_id == ^community.id and c.post_id == ^post_id)
+      from(c in InteractionIntent,
+        where: c.community_id == ^community.id and c.post_id == ^post_id
+      )
 
-    ids = Repo.all(select(queue, [c], c.id))
+    inputs = Repo.all(queue)
+    ids = Enum.map(inputs, & &1.id)
+    started = System.monotonic_time(:millisecond)
 
     with {:ok, _} <- FeedbackProjection.refresh(community, post_id, :all) do
       if different == 1 do
         FeedbackProjection.repair_scope(community.id, FeedbackProjection.post(post_id), [])
       end
 
-      FeedbackChanges.acknowledge(community.id, post_id, ids)
+      with {:ok, _} <-
+             CMS.Logs.record_batch(
+               community.id,
+               inputs,
+               %{},
+               "rebuilt",
+               System.monotonic_time(:millisecond) - started
+             ) do
+        InteractionIntents.acknowledge(community.id, post_id, ids)
+      end
     end
   end
 
@@ -217,7 +230,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
   defp finalize(community, dry, report) do
     Repo.transact(
       fn ->
-        unless dry, do: FeedbackChanges.lock(community.id)
+        unless dry, do: InteractionIntents.lock(community.id)
 
         with {:ok, paths} <- CMS.Tickets.FeedbackReads.paths(community) do
           links = Repo.all(from(p in subquery(paths), select: {p.post_id, p.ticket_id}))

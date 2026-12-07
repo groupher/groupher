@@ -28,10 +28,13 @@ export const pagedCommunityLogs = graphql(`
 export const communityLogStats = graphql(`
   query CommunityLogStats($community: String!, $filter: CommunityLogFilter) {
     communityLogStats(community: $community, filter: $filter) {
-      day
-      info
-      warning
-      error
+      retainedAfter
+      buckets {
+        day
+        info
+        warning
+        error
+      }
     }
   }
 `)

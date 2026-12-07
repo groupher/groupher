@@ -137,7 +137,7 @@ type RootQueryType {
   pagedCommunityLogs(community: String!, filter: CommunityLogFilter, cursor: String): CommunityLogs
 
   "社区诊断日志"
-  communityLogStats(community: String!, filter: CommunityLogFilter): [CommunityLogBucket]
+  communityLogStats(community: String!, filter: CommunityLogFilter): CommunityLogStats
 
   "社区诊断日志"
   communityLog(community: String!, filter: CommunityLogFilter, eventId: ID!): CommunityLog
@@ -3902,6 +3902,11 @@ type CommunityLogs {
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
   endCursor: String
+}
+
+type CommunityLogStats {
+  retainedAfter: DateTime!
+  buckets: [CommunityLogBucket!]!
 }
 
 type CommunityLogBucket {

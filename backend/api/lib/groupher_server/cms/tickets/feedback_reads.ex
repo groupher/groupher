@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackReads do
   alias CMS.Model.TicketState
   alias CMS.Gate.Context.Scope.Ticket, as: TicketContext
   alias CMS.Tickets.FeedbackProjection
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackPath, FeedbackSummary}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackPath, FeedbackSummary}
 
   @doc "Shares a PostgreSQL snapshot across authorization, membership and metrics."
   def snapshot(read) do
@@ -178,7 +178,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackReads do
     types = %{key: :string, board: :boolean, post_id: Ecto.UUID, ticket_id: Ecto.UUID}
 
     changes =
-      from(c in FeedbackChange,
+      from(c in InteractionIntent,
         where: c.community_id == ^community_id,
         where:
           parent_as(:scope).board or c.post_id == parent_as(:scope).post_id or

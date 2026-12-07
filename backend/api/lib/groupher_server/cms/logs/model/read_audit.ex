@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logger.Model.ReadAudit do
+defmodule GroupherServer.CMS.Logs.Model.ReadAudit do
   @moduledoc """
   保存社区日志读取的操作者、动作和经过裁剪的条件。
 
