@@ -30,20 +30,20 @@ export const Route = createFileRoute('/$community/ticket/$id')({
     ) {
       throw notFound()
     }
-    if (numbered) {
-      const ticket = await context.queryClient.fetchQuery({
-        ...communityQueries.ticket(params.community, innerId),
-        staleTime: 0,
-      })
-      if (!ticket) throw notFound()
-      return { ticket: ticket as unknown as TTicket, restricted: null }
-    }
-    const { restricted } = await loadResourceWithStatus(async () => null, params.community, {
-      type: 'TICKET',
-      articleInnerId: params.id,
-    })
-    if (!restricted) throw notFound()
-    return { ticket: null, restricted }
+    const { resource: ticket, restricted } = await loadResourceWithStatus(
+      () =>
+        numbered
+          ? context.queryClient.fetchQuery({
+              ...communityQueries.ticket(params.community, innerId),
+              staleTime: 0,
+            })
+          : Promise.resolve(null),
+      params.community,
+      { type: 'TICKET', articleInnerId: params.id },
+    )
+    if (restricted) return { ticket: null, restricted }
+    if (!ticket) throw notFound()
+    return { ticket: ticket as unknown as TTicket, restricted: null }
   },
   head: ({ loaderData, params, matches }) => ({
     meta:
