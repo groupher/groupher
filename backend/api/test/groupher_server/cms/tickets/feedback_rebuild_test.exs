@@ -37,7 +37,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
         internal.workflow_version,
         actor,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(community.id, internal.id)
+        CMS.Tickets.Publication.preview_anchor(community, internal.id)
       )
 
     {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())

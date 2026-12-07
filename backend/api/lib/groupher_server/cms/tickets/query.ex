@@ -616,7 +616,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
     relations = related_records(ids, public?)
 
     previews =
-      if public?, do: %{}, else: CMS.Tickets.Publication.preview_anchors(community.id, ids)
+      if public?, do: %{}, else: CMS.Tickets.Publication.preview_anchors(community, ids)
 
     Enum.map(states, fn state ->
       article = Map.fetch!(articles, state.article_id)

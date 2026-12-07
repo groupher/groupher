@@ -713,7 +713,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          true <- draft.revision == expected_revision,
          true <- public_ticket_publish_allowed?(community, ticket_id),
          true <-
-           expected_preview == CMS.Tickets.Publication.preview_anchor(community.id, ticket_id),
+           expected_preview == CMS.Tickets.Publication.preview_anchor(community, ticket_id),
          {:ok, result} <-
            record_visibility_change(
              community,

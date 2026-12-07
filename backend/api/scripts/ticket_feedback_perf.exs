@@ -138,7 +138,7 @@ defmodule TicketFeedbackCapacity do
               t.workflow_version,
               admin,
               Ecto.UUID.generate(),
-              CMS.Tickets.Publication.preview_anchor(c.id, t.id)
+              CMS.Tickets.Publication.preview_anchor(c, t.id)
             )
 
           t.id
@@ -520,7 +520,7 @@ defmodule TicketFeedbackCapacity do
             t.workflow_version,
             admin,
             Ecto.UUID.generate(),
-            CMS.Tickets.Publication.preview_anchor(community.id, t.id)
+            CMS.Tickets.Publication.preview_anchor(community, t.id)
           )
       end
     end

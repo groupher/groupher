@@ -839,7 +839,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                publish_command_id,
-               CMS.Tickets.Publication.preview_anchor(community.id, draft.id)
+               CMS.Tickets.Publication.preview_anchor(community, draft.id)
              )
 
     {:ok, published} = CMS.Tickets.internal_ticket(community, draft.id, actor)
@@ -954,7 +954,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
     assert {:ok, _published} = CMS.Tickets.public_ticket(community, ticket.inner_id)
@@ -1189,7 +1189,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
   end
 
@@ -1399,7 +1399,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   test "publishing a new Post revision invalidates its linked Ticket cache", context do
     %{community: community, post: post, actor: actor, ticket: ticket} = context
     before_version = Repo.get!(TicketState, ticket.id).workflow_version
-    before_preview = CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+    before_preview = CMS.Tickets.Publication.preview_anchor(community, ticket.id)
     article = Repo.get!(Article, post.id)
 
     work =
@@ -1433,7 +1433,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              )
 
     assert Repo.get!(TicketState, ticket.id).workflow_version > before_version
-    refute CMS.Tickets.Publication.preview_anchor(community.id, ticket.id) == before_preview
+    refute CMS.Tickets.Publication.preview_anchor(community, ticket.id) == before_preview
 
     assert Enum.any?(Repo.all(Event), fn event ->
              event.event == "ticket.cache_invalidation" and event.resource_id == ticket.id and
@@ -1538,7 +1538,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, second_ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, second_ticket.id)
              )
 
     assert {:ok, search_page} =
@@ -2186,7 +2186,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
         internal.workflow_version,
         actor,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(community, ticket.id)
       )
 
     {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, actor)

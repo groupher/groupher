@@ -249,7 +249,7 @@ defmodule MentionsPerf.Dataset do
         draft.workflow_version,
         actor,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(post.community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(post.community, ticket.id)
       )
 
     {:ok, ticket} = CMS.Tickets.internal_ticket(post.community, ticket.id, actor)

@@ -245,7 +245,7 @@ defmodule GroupherServer.Test.CMS.Articles.PublicBodyTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(ctx.community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(ctx.community, ticket.id)
              )
 
     assert {:ok, published} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, actor)

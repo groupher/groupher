@@ -173,7 +173,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                  internal.workflow_version,
                  ticket_actor,
                  Ecto.UUID.generate(),
-                 CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+                 CMS.Tickets.Publication.preview_anchor(community, ticket.id)
                )
 
       assert {:ok, internal_usages} = CMS.Assets.usages(community, asset.id, ticket_actor)

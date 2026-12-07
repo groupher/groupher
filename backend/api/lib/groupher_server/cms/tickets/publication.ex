@@ -17,13 +17,13 @@ defmodule GroupherServer.CMS.Tickets.Publication do
               ), to: CMS.Tickets.Persist, as: :review_block_changed
 
   @doc "Hashes the currently visible source heads and effective PUBLIC Updates without persisting a version."
-  def preview_anchor(community_id, ticket_id) do
-    Map.fetch!(preview_anchors(community_id, [ticket_id]), ticket_id)
+  def preview_anchor(%Community{} = community, ticket_id) do
+    Map.fetch!(preview_anchors(community, [ticket_id]), ticket_id)
   end
 
-  @doc "Builds all preview anchors with two set-based queries for an internal page."
-  def preview_anchors(community_id, ticket_ids) do
-    visible = CMS.Tickets.VisibleSources.links(Repo.get!(Community, community_id))
+  @doc "Builds preview anchors for a page using its existing Community and set-based reads."
+  def preview_anchors(%Community{} = community, ticket_ids) do
+    visible = CMS.Tickets.VisibleSources.links(community)
 
     sources =
       Repo.all(

@@ -264,7 +264,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
                draft_ticket.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
     {:ok, published_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)

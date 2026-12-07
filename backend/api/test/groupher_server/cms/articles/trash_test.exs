@@ -298,7 +298,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                internal.workflow_version,
                ticket_actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
     assert {:ok, ticket} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)

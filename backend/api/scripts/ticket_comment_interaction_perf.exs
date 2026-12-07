@@ -386,7 +386,7 @@ defmodule TicketCommentPerf do
         t.workflow_version,
         owner,
         uuid(),
-        Tickets.Publication.preview_anchor(c.id, t.id)
+        Tickets.Publication.preview_anchor(c, t.id)
       )
     )
 

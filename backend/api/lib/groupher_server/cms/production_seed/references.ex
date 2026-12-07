@@ -164,7 +164,7 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
         internal.workflow_version,
         admin,
         entry["commands"]["publish"],
-        CMS.Tickets.Publication.preview_anchor(community.id, id)
+        CMS.Tickets.Publication.preview_anchor(community, id)
       )
     )
 

@@ -844,7 +844,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
                current.workflow_version,
                user,
                uuid(),
-               CMS.Tickets.Publication.preview_anchor(c.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(c, ticket.id)
              )
   end
 
@@ -907,7 +907,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         internal.workflow_version,
         actor,
         uuid(),
-        CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(community, ticket.id)
       )
 
     ticket
