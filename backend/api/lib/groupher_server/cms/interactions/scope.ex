@@ -100,7 +100,7 @@ defmodule GroupherServer.CMS.Interactions.Scope do
     |> then(fn query ->
       from(article in query,
         left_join: stats in ^info.reaction_info_model,
-        on: stats.article_id == article.id,
+        on: stats.article_id == article.id and fragment("?.branch_id IS NULL", stats),
         order_by: [
           desc: coalesce(field(stats, ^count_field), 0),
           asc: article.id
