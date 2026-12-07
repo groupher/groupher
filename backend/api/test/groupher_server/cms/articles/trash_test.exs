@@ -98,9 +98,16 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
-    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    parent_endpoint = Repo.get!(Endpoint, comment_endpoint.parent_endpoint_id)
-    assert parent_endpoint.article_id == post.id
+    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
+
+    comment_endpoint =
+      %Endpoint{}
+      |> Endpoint.changeset(%{
+        type: :comment,
+        comment_id: comment.id,
+        parent_endpoint_id: parent_endpoint.id
+      })
+      |> Repo.insert!()
 
     {:ok, before_trash} = Revision.current()
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)

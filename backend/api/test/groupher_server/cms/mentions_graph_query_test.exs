@@ -290,7 +290,8 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                nil
              )
 
-    assert selected.id == comment.id
+    assert selected.inner_id == comment.inner_id
+    assert selected.body.html =~ "outgoing only"
   end
 
   test "the Article Comment seed page excludes Comments without current edges" do

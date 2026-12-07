@@ -4,8 +4,8 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   CMS FrontDesk facade.
 
   Ordinary public lookup follows the parent Article path and Comment Gate scope.
-  `read_mentioned/3` resolves a Comment through a bound parent path, or
-  confirms an adjacent Community Mention edge when the parent has no binding.
+  `read_mentioned/3` resolves a persisted Comment endpoint through a bound parent
+  path, or confirms an adjacent Community Mention edge when the parent has no binding.
   It then applies Comment's own Gate without opening the parent body or list.
   `:body` 和提及正文只返回编号与正文文档，不加载作者或组装互动状态。
   Stable Comment database IDs are accepted only in internal mode. `:article_context`
@@ -58,10 +58,11 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
          {:ok, [focus]} <-
            MentionsGraph.NodeStatus.resolve_locators(community, [locator]),
          {:comment, _, comment_id, _} <- focus.identity,
+         endpoint_id when is_binary(endpoint_id) <- focus.endpoint_id,
          %Comment{} = candidate <- Repo.get(Comment, comment_id),
          true <- candidate.inner_id == inner_id,
          true <-
-           reachable_community_comment?(focus.endpoint_id, community.id, candidate.article_id),
+           reachable_community_comment?(endpoint_id, community.id, candidate.article_id),
          scope <- CommentScopeContext.mentioned_target(candidate.thread, community.id),
          %Ecto.Query{} = query <- CMS.Gate.scope(Comment, actor, :read, scope),
          {:ok, comment} <-
@@ -82,8 +83,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
         )
       )
 
-    parent_bound_here? or
-      (is_binary(endpoint_id) and adjacent_edge_in_community?(endpoint_id, community_id))
+    parent_bound_here? or adjacent_edge_in_community?(endpoint_id, community_id)
   end
 
   defp adjacent_edge_in_community?(endpoint_id, community_id) do
