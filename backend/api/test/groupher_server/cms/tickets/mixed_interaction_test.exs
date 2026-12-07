@@ -47,6 +47,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, lin, uuid())
     assert {:ok, _} = CMS.Interactions.upvote(comment, lin, uuid())
     assert {:ok, _} = CMS.Interactions.emotion(post, :heart, mei, uuid())
+    assert {:ok, _} = CMS.Interactions.emotion(post, :heart, lin, uuid())
     assert {:ok, _} = CMS.Comments.reply_comment(comment, mock_comment("Doc reply"), yan, uuid())
     drain(community)
 
@@ -85,6 +86,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
 
     assert {:ok, %{entries: post_users}} = directory.(post_roster, post_author)
     assert MapSet.new(Enum.map(post_users, & &1.login)) == MapSet.new([lin.login, mei.login])
+    assert Enum.find(post_users, &(&1.login == lin.login)).reasons == [:upvote, :emotion]
     assert {:error, _} = directory.(comment_roster, post_author)
     assert {:error, _} = directory.(post_roster, doc_author)
     assert {:error, _} = directory.(comment_roster, admin)
@@ -101,6 +103,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
     assert_card(community, both, [lin, mei, yan], lin)
     assert_card(community, only_comment, [yan], lin)
     assert {:ok, _} = CMS.Interactions.undo_upvote(post, lin, uuid())
+    assert {:ok, _} = CMS.Interactions.undo_emotion(post, :heart, lin, uuid())
     drain(community)
     assert_card(community, both, [mei, yan], lin)
 

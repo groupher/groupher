@@ -7,15 +7,29 @@ defmodule GroupherServer.Analysis.Participation.Current do
   import Ecto.Query
   alias GroupherServer.CMS
 
+  @reason_order ~w(comment upvote emotion)
+
   @doc "Groups current facts on a single source into one row and the effective methods per account."
   def users(community_id, target) do
-    current = CMS.current_interaction_facts(community_id, target)
+    facts = CMS.current_interaction_facts(community_id, target)
 
-    from(f in subquery(current),
+    reasons =
+      from(f in subquery(facts),
+        distinct: true,
+        select: %{user_id: f.user_id, method: f.method}
+      )
+
+    from(f in subquery(reasons),
       group_by: f.user_id,
       select: %{
         user_id: f.user_id,
-        reasons: fragment("array_agg(DISTINCT ? ORDER BY ?)", f.method, f.method)
+        reasons:
+          fragment(
+            "array_agg(? ORDER BY array_position(?::text[], ?))",
+            f.method,
+            type(^@reason_order, {:array, :string}),
+            f.method
+          )
       }
     )
   end
