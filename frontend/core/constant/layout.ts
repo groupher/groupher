@@ -15,7 +15,6 @@ import {
   DsbKanbanLayout,
   DsbNavActiveLayout,
   DsbPostLayout,
-  DsbRssFeedType,
   DsbTagLayout,
 } from '~/lib/graphql/generated/enums'
 
@@ -68,5 +67,3 @@ export const DOC_FAQ_LAYOUT = valueKeyedEnum(DsbDocFaqLayout)
 export const HEADER_LAYOUT = valueKeyedEnum(DsbHeaderLayout)
 
 export const FOOTER_LAYOUT = valueKeyedEnum(DsbFooterLayout)
-
-export const RSS_TYPE = valueKeyedEnum(DsbRssFeedType)

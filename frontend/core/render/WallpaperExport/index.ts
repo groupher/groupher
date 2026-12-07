@@ -4,11 +4,7 @@ import {
   WALLPAPER_VARIANT_SPECS,
   type TWallpaperProfile,
 } from '~/lib/wallpaperProfiles'
-import type {
-  TVgpuWallpaperExportJob,
-  TVgpuWallpaperExport,
-  TVgpuWallpaperExportOptions,
-} from '~/render/BgRenderer/vgpu/export'
+import type { TVgpuWallpaperExportJob } from '~/render/BgRenderer/vgpu/export'
 import { checksumImageFile } from '~/render/ImageExport'
 import type {
   TExportedImageVariant,
@@ -132,19 +128,4 @@ export const exportWallpaperBatch = async ({
     }
     throw error
   }
-}
-
-/**
- * Exports a wallpaper through the lazy vgpu renderer boundary.
- *
- * Keeping the implementation behind this function prevents WebGPU and WGSL code from entering
- * the normal editor bundle before an export is requested.
- */
-export const exportWallpaperAsset = async (
-  renderSpec: TBgRenderSpec,
-  options?: TVgpuWallpaperExportOptions,
-): Promise<TVgpuWallpaperExport> => {
-  const { exportVgpuWallpaper } = await loadExportRuntime()
-
-  return exportVgpuWallpaper(renderSpec, options)
 }

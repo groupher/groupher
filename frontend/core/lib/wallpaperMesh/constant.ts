@@ -80,5 +80,3 @@ export const WALLPAPER_TEXTURE_OPTIONS = [
     labelKey: 'dsb.appearance.wallpaper.texture.oil',
   },
 ] as const
-
-export const WALLPAPER_TEXTURE_TYPES = WALLPAPER_TEXTURE_OPTIONS.map(({ type }) => type)

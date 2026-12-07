@@ -87,3 +87,25 @@ export const getFlowEndpoints = (flow: number, width = CANVAS_WIDTH, height = CA
     y1: height * (0.5 + y * 0.5),
   }
 }
+
+/** 将纹理强度归一化并应用 smoothstep。 */
+export const easeTextureIntensity = (intensity: number): number => {
+  const amount = clamp(intensity / 100, 0, 1)
+
+  return amount * amount * (3 - 2 * amount)
+}
+
+/** 按整数坐标采样 RGB，越界坐标限制到画布边缘。 */
+export const sampleTextureRgb = (
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): [number, number, number] => {
+  const sampleX = Math.floor(clamp(x, 0, width - 1))
+  const sampleY = Math.floor(clamp(y, 0, height - 1))
+  const index = (sampleY * width + sampleX) * 4
+
+  return [data[index], data[index + 1], data[index + 2]]
+}

@@ -11,10 +11,6 @@
     ],
     "overrides": [
       {
-        "files": ["lib/thirdPartyAnalytics/ThirdPartyAnalyticsScripts.tsx"],
-        "rules": ["react/no-danger"]
-      },
-      {
         "files": ["lib/css/index.ts"],
         "rules": ["eslint/no-restricted-imports"]
       },

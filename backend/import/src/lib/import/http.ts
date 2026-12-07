@@ -20,6 +20,8 @@
  */
 import { createHmac, randomUUID } from 'node:crypto'
 
+import { jsonResponse as json } from '@groupher/service/http'
+
 import { GroupherGraphQLError } from '../groupherGraphql'
 import { DocsImportError } from './core/errors'
 import {
@@ -77,9 +79,6 @@ const resolveRuntime = async (runtime: TImportRuntime | undefined): Promise<TImp
   if (!runtime) throw new Error('Cloudflare import runtime is not configured.')
   return runtime
 }
-
-const json = (body: unknown, status = 200): Response =>
-  Response.json(body, { headers: { 'Cache-Control': 'no-store' }, status })
 
 const previewErrorStatus: Record<string, number> = {
   preview_not_found: 404,

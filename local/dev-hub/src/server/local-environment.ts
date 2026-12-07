@@ -400,11 +400,6 @@ export const withLocalEnvironmentLock = async <T>(
   }
 }
 
-export const writeLocalEnvironmentState = async (
-  statePath: string,
-  state: TLocalEnvironmentState,
-): Promise<void> => writeStateAtomically(statePath, state)
-
 export const validateLocalEnvironmentState = (
   state: TLocalEnvironmentState,
   repoRoot: string,

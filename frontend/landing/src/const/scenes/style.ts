@@ -21,9 +21,6 @@ export type TSceneSurface = {
   shadow?: TSceneEffect
 }
 
-/** Serializes the background for scene consumers that do not need border or shadow declarations. */
-export const sceneSurface = (surface: TSceneSurface): string => sceneBackground(surface.background)
-
 const COLOR_TOKENS = {
   pageBg: '--color-pageBg',
   cardColor: '--color-card',

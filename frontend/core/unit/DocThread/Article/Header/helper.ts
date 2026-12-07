@@ -5,12 +5,7 @@ import type {
   TDocPublicTreeNavigationNode,
 } from '~/spec'
 
-const normalizePath = (path?: string | null): string => {
-  if (!path) return ''
-  if (path === '/') return path
-
-  return path.endsWith('/') ? path.slice(0, -1) : path
-}
+import { normalizePath } from '../../helper'
 
 const itemMatchesDoc = (item: TDocPublicTreeItem, doc: TDoc, pathname?: string | null): boolean => {
   if (item.docId && doc.id && String(item.docId) === String(doc.id)) return true

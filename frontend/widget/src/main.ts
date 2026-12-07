@@ -3,7 +3,7 @@ import {
   GROUPHER_WIDGET_TAG,
   GroupherWidgetElement,
 } from './element/GroupherWidget'
-import type { WidgetCommand, WidgetRuntime } from './loader/commandQueue'
+import type { WidgetRuntime } from './loader/commandQueue'
 
 const findWidget = (): GroupherWidgetElement | null =>
   document.querySelector<GroupherWidgetElement>(GROUPHER_WIDGET_TAG)

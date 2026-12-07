@@ -2,7 +2,7 @@ import { serializeGraphQLError } from '@dash/utils/graphql-error'
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import {
   AUTH_ERROR,
-  GROUPHER_AUTH_SIGNED_IN_COOKIE,
+  hasSignedInHintCookie,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '@groupher/contracts/auth'
 import { LOCAL_PHOENIX_GRAPHQL_ENDPOINT } from '@groupher/contracts/endpoint'
@@ -35,13 +35,6 @@ export class GraphQLRequestError extends Error {
 
 /** Returns the request's opaque Phoenix token for the server-to-Phoenix GraphQL hop. */
 export const getAuthToken = (): string | null => readPhoenixTokenCookie(getRequest())
-
-/** Returns whether the active request carries the non-sensitive login hint. */
-export const hasSignedInHint = (cookieHeader = getRequest().headers.get('cookie')): boolean => {
-  return Boolean(
-    cookieHeader?.split(';').some((item) => item.trim() === `${GROUPHER_AUTH_SIGNED_IN_COOKIE}=1`),
-  )
-}
 
 // Dashboard HTML and loader data are scoped to the current session.
 /** Runs the set private cache header operation at the frontend shared boundary. */
@@ -106,3 +99,7 @@ export async function fetchGraphQL<TData>(
 
   return payload
 }
+
+/** 从当前服务端请求读取非敏感登录提示。 */
+export const hasSignedInHint = (cookieHeader = getRequest().headers.get('cookie')): boolean =>
+  hasSignedInHintCookie(cookieHeader)

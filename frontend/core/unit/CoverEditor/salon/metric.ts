@@ -132,9 +132,6 @@ const rotatePoint = (point: TCoverPoint, rotate: number): TCoverPoint => {
   }
 }
 
-export const getImageCanvasSize = (size: TImageSize): { width: number; height: number } =>
-  getImageSizeNumber(size)
-
 const getResizeHandleOffset = (
   handle: TImageResizeHandle,
   size: TImageSize,

@@ -216,8 +216,8 @@ Assets/Trash/Command 的其他审计记录、非内容审核的 pending 状态�
 `cms/communities/lifecycle.ex:271` 的 :audit_action（Lifecycle 操作审计，缺失会回滚）。
 分类必须以调用目标和字段语义为准，禁止按 audit 字样批量删除。
 `accounts/front_desk/query.ex` 和对应测试的 `:audit` 是非法 read-mode 测试语义，非旧 provider，保留。
-百度网站统计 `frontend/core/lib/analytics/baidu.ts`、`spec/index.ts` 的 _hmt 以及 Landing 的百度 SEO logo 均保留，
-`NEXT_PUBLIC_BAIDU_TRACING_ID` 与旧审核 AUDIT_TOKEN 无关。外部参考资料中的 moderation/illegal、crash dump、历史说明不作为运行时消费者处理。
+百度网站统计与旧内容审核无关；其无消费者的统计模块及 `_hmt` 类型声明已在后续死代码清理中删除。
+Landing 的百度 SEO logo 保留。外部参考资料中的 moderation/illegal、crash dump、历史说明不作为运行时消费者处理。
 
 详细施工文件、测试和命令见 [实施批次](../feature/alert-wall/roadmap/initial-delivery.md)。
 

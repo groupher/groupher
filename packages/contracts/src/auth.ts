@@ -48,3 +48,9 @@ export const getAuthCookieNames = (secure: boolean) => {
 /** Returns auth session cookie name for the contracts workflow. */
 export const getAuthSessionCookieName = (secure: boolean): string =>
   getAuthCookieNames(secure).sessionToken
+
+/** 精确匹配登录提示 cookie，不将相似名称或其他值视为已登录。 */
+export const hasSignedInHintCookie = (cookieHeader?: string | null): boolean =>
+  Boolean(
+    cookieHeader?.split(';').some((item) => item.trim() === `${GROUPHER_AUTH_SIGNED_IN_COOKIE}=1`),
+  )

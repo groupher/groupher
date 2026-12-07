@@ -4,18 +4,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { THREAD } from '~/const/thread'
 import { themePresets } from '~/schemas/pages/misc'
 import { ticketInternal } from '~/schemas/pages/ticket'
-import type {
-  TPagiGraphQLInput,
-  TPagedArticles,
-  TPagedTickets,
-  TTagGroup,
-  TThemePresetOption,
-} from '~/spec'
+import type { TPagiGraphQLInput, TPagedArticles, TPagedTickets, TThemePresetOption } from '~/spec'
 import type { TPagedAssets } from '~/unit/DsbThread/AssetsHub/spec'
 import type { TRawPagedTrashedPosts } from '~/unit/DsbThread/CMS/Trash/spec'
 import DashboardAssetsSchema from '~/unit/DsbThread/schema/assets'
 import DashboardContentSchema from '~/unit/DsbThread/schema/content'
-import DashboardTagsSchema from '~/unit/DsbThread/schema/tags'
 import KanbanSchema from '~/unit/KanbanThread/schema'
 
 import { fetchGraphQL, getAuthToken, setPrivateCacheHeader } from './graphql'
@@ -105,21 +98,6 @@ export type TTagGroupsInput = {
   community: string
   thread?: string
 }
-
-export const loadTagGroups = createServerFn({ method: 'GET', strict: false })
-  .validator((data: TTagGroupsInput) => data)
-  .handler(async ({ data }): Promise<TTagGroup[] | null> => {
-    const token = getAuthToken()
-    setPrivateCacheHeader()
-
-    const result = await fetchGraphQL<ResultOf<typeof DashboardTagsSchema.communityTagGroups>>(
-      DashboardTagsSchema.communityTagGroups,
-      { community: data.community, thread: data.thread || THREAD.POST },
-      token,
-    )
-
-    return (result.data?.communityTagGroups as unknown as TTagGroup[] | null) ?? null
-  })
 
 export type TTrashInput = {
   community: string

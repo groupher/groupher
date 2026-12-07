@@ -1,5 +1,6 @@
 import { GROUPHER_USER_AUTHORIZATION_HEADER } from '@groupher/contracts/headers'
 import { createServiceAuthClientFromEnv, type TServiceAuthClient } from '@groupher/service/auth'
+import { requestBody } from '@groupher/service/http'
 
 type TProxyOptions = {
   backendToken?: string | null
@@ -24,11 +25,6 @@ const configuredImportUrl = (): URL | Response => {
   } catch {
     return serviceUnavailable('Import endpoint is not configured correctly.')
   }
-}
-
-const requestBody = async (request: Request): Promise<ArrayBuffer | undefined> => {
-  if (request.method === 'GET' || request.method === 'HEAD') return undefined
-  return request.arrayBuffer()
 }
 
 /** Proxies one authenticated Dash server request to the standalone Import service. */

@@ -24,10 +24,6 @@ export const THREAD_PATH = {
   DASHBOARD: 'dashboard',
 } as const
 
-export const TICKET_PATH = 'ticket' as const
-
-export const TAG_THREADS = [THREAD.POST, THREAD.BLOG, THREAD.CHANGELOG, THREAD.DOC] as const
-
 export const COMMUNITY_THREADS = [
   { title: 'Posts', slug: THREAD_PATH.POST, index: 0 },
   { title: 'Blogs', slug: THREAD_PATH.BLOG, index: 1 },

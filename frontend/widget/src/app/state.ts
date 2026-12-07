@@ -116,9 +116,3 @@ export const resolveCommunityFromWidgetKey = (widgetKey: string): string => {
 
   return ''
 }
-
-/**
- * Narrow an untyped command payload to a supported Widget view.
- */
-export const isWidgetView = (value: unknown): value is WidgetView =>
-  typeof value === 'string' && WIDGET_VIEWS.includes(value as WidgetView)

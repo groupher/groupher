@@ -77,20 +77,6 @@ export const titleCase = (str: string): string => {
   })
 }
 
-/** Runs the title case hm operation at the frontend shared boundary. */
-export const titleCaseHM = (input: string): string => {
-  // First, split the input string into words
-  const words = input.split(/[-_\s]|(?=[A-Z])/).filter((word) => word.length > 0)
-
-  // Then, capitalize the first letter of each word and lowercase the rest
-  const titleCasedWords = words.map(
-    (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-  )
-
-  // Finally, join the words with spaces
-  return titleCasedWords.join(' ')
-}
-
 /**
  * camelize a string
  * e.g: GREEN_APPLE -> greenApple
@@ -136,16 +122,6 @@ export const plural = (value: string, opt: TCovert = null): string => {
 }
 
 /**
- * @param num The number to round
- * @param precision The number of decimal places to preserve
- * see: https://stackoverflow.com/questions/5191088/how-to-round-up-a-number-in-javascript
- */
-export const roundUpNumber = (num: number, precision = 0): number => {
-  const precisionPow = 10 ** precision
-  return Math.ceil(num * precisionPow) / precisionPow
-}
-
-/**
  *  make url pretty
  *  https://bobbyhadz.com -> bobbyhadz.com
  *  http://bobbyhadz.com -> bobbyhadz.com
@@ -185,50 +161,6 @@ export const blurRGB = (color, blur = 100) => {
   if (color === '') return '#fff'
   if (!blur || blur === 100) return color
   return `color-mix(in srgb, ${color} ${blur}%, transparent)`
-}
-
-/**
- * format opacity to tw style
- * e.g: '0.65' => 65 '1' => 100
- */
-export const fmtOpacity = (str): number => {
-  const num = Number.parseFloat(str)
-  if (Number.isNaN(num)) {
-    return 0
-  }
-  if (num >= 0 && num <= 1) {
-    return Math.round(num * 100)
-  }
-  if (num >= 1 && num <= 100) {
-    return Math.round(num)
-  }
-  return 0
-}
-
-/**
- * covert css style string into react component style tag way
- * e.g: background-size: cover -> {backgroundSize: cover}
- */
-export const fmt2CompStyle = (styleString: string): { [key: string]: string } => {
-  if (styleString === '') {
-    return {}
-  }
-
-  const styles = styleString.split(';').map((style) => style.trim())
-  const result: { [key: string]: string } = {}
-
-  for (const style of styles) {
-    if (style) {
-      const [property, value] = style.split(':').map((item) => item.trim())
-      const propertyKey = property.startsWith('--')
-        ? property
-        : property.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase())
-
-      result[propertyKey] = value
-    }
-  }
-
-  return result
 }
 
 // for relative time

@@ -42,14 +42,6 @@ export type TSpace = {
   right?: number | 'px'
 }
 
-// google analytis format
-export type TGAEvent = {
-  action: string
-  category: string
-  label: string
-  value: string
-}
-
 export type TLink = {
   href: string
 }

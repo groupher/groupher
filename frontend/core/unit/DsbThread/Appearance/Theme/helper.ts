@@ -1,5 +1,6 @@
 import { THEME_PRESET } from '~/const/theme_preset'
 import { blurRGB } from '~/fmt'
+import { toCssOpacity } from '~/lib/opacity'
 import type { TDsbFieldMap } from '~/spec'
 
 import { resolveRawBg } from './DetailsPanel/CustomPageBg/hooks'
@@ -13,25 +14,6 @@ import type {
   TThemePresetOption,
   TThemePresetPreviewOptions,
 } from './spec'
-
-/**
- * Normalize a dashboard opacity percentage into the CSS opacity scale.
- *
- * Intent: dashboard sliders store 0-100, while CSS variables expect 0-1. Keep
- * the clamp here so preview rendering and future persistence code do not
- * duplicate boundary handling.
- *
- * Example:
- *   toCssOpacity(75) // 0.75
- *   toCssOpacity(200) // 1
- */
-export const toCssOpacity = (opacity = 100): number => {
-  const percent = Number(opacity)
-
-  if (Number.isNaN(percent)) return 1
-
-  return Math.min(Math.max(percent, 0), 100) / 100
-}
 
 /**
  * Merge resolved preset tokens with a sparse overwrite payload.

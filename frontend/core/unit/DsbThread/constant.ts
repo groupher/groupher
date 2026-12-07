@@ -379,13 +379,3 @@ export const BASEINFO_KEYS: (keyof TDsbFieldMap)[] = [
   ...BASEINFO_LOGOS_KEYS,
   ...BASEINFO_OTHER_KEYS,
 ]
-
-// export const BROADCAST_KEYS = [
-//   'broadcastTab',
-//   'broadcastLayout',
-//   'broadcastBg',
-//   'broadcastEnable',
-//   'broadcastArticleLayout',
-//   'broadcastArticleBg',
-//   'broadcastArticleEnable',
-// ]

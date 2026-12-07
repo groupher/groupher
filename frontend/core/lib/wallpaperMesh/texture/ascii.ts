@@ -1,4 +1,5 @@
 import { WALLPAPER_TEXTURE_SURFACE } from '../constant'
+import { easeTextureIntensity, sampleTextureRgb } from '../helper'
 import { clamp, getLuminance } from '../helper'
 import type { TTextureSurface } from '../spec'
 
@@ -6,17 +7,11 @@ export const ASCII_WEBGL_ID = 6
 
 const ASCII_GLYPHS = ['-', '=', '+', 'x', 'X', '8', '#', '@'] as const
 
-const easeAsciiIntensity = (intensity: number): number => {
-  const amount = clamp(intensity / 100, 0, 1)
-
-  return amount * amount * (3 - 2 * amount)
-}
-
 const getCellSize = (
   intensity: number,
   surface: TTextureSurface,
 ): { width: number; height: number } => {
-  const amount = easeAsciiIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const minWidth =
     surface === WALLPAPER_TEXTURE_SURFACE.WALLPAPER
       ? 8
@@ -54,20 +49,6 @@ const pickGlyph = (luminance: number): string => {
   return ASCII_GLYPHS[index] ?? '@'
 }
 
-const readPixel = (
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-): [number, number, number] => {
-  const sampleX = Math.floor(clamp(x, 0, width - 1))
-  const sampleY = Math.floor(clamp(y, 0, height - 1))
-  const index = (sampleY * width + sampleX) * 4
-
-  return [data[index], data[index + 1], data[index + 2]]
-}
-
 /**
  * Draw an ASCII glyph field sampled from the current wallpaper luminance.
  *
@@ -82,7 +63,7 @@ export const renderAsciiTexture = (
   intensity: number,
   surface: TTextureSurface,
 ): void => {
-  const amount = easeAsciiIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const sourceCtx = source.getContext('2d')
   if (!sourceCtx) return
 
@@ -107,7 +88,7 @@ export const renderAsciiTexture = (
 
   for (let y = cell.height / 2; y < height; y += cell.height) {
     for (let x = cell.width / 2; x < width; x += cell.width) {
-      const [red, green, blue] = readPixel(imageData.data, width, height, x, y)
+      const [red, green, blue] = sampleTextureRgb(imageData.data, width, height, x, y)
       const luminance = getLuminance(red, green, blue)
       const glyph = pickGlyph(luminance)
       const alpha = alphaBase * (0.32 + luminance * 0.78)

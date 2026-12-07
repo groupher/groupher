@@ -12,7 +12,6 @@ import {
   createSpawnEnvironment,
   filterParentEnvironment,
   localEnvironmentPaths,
-  localWorkerEnvironmentPaths,
   localEnvironmentStateMode,
   MANAGED_ENV_KEYS,
   prepareLocalEnvironment,

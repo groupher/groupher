@@ -1,12 +1,5 @@
 import type { Value } from 'platejs'
 
-export const EMPTY_DOC_VALUE: Value = [
-  {
-    type: 'p',
-    children: [{ text: '' }],
-  },
-]
-
 const fallbackValue = (text?: string | null): Value => [
   {
     type: 'p',

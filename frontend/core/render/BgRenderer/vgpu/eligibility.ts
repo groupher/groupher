@@ -12,9 +12,3 @@ export const isVgpuWallpaperSpec = (renderSpec: TBgRenderSpec): boolean =>
         renderSpec.meshRecipe?.renderer === GRADIENT_RENDERER.LIQUID))) &&
   (!renderSpec.hasTexture ||
     Object.values(WALLPAPER_TEXTURE).includes(renderSpec.texture.type as WALLPAPER_TEXTURE))
-
-/** Backwards-compatible name for the earlier gradient-only slice. */
-export const isVgpuGradientSpec = isVgpuWallpaperSpec
-
-/** Backwards-compatible name for callers that only knew the original mesh slice. */
-export const isVgpuMeshSpec = isVgpuWallpaperSpec

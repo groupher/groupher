@@ -75,8 +75,6 @@ defmodule GroupherServer.Mixfile do
       {:absinthe, "~> 1.11"},
       # Plug support for Absinthe
       {:absinthe_plug, "~> 1.6.1"},
-      # Password hashing lib
-      {:comeonin, "~> 5.5"},
       # CORS
       {:corsica, "~> 2.1.3"},
       {:tesla, "~> 1.23"},
@@ -109,8 +107,6 @@ defmodule GroupherServer.Mixfile do
       {:accessible, "~> 0.3.0"},
       {:floki, "~> 0.38.5"},
       {:req, "~> 0.7.5"},
-      # rss feed parser
-      {:fiet, "~> 0.3"},
       {:ogp, "~> 1.1.2"},
       {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.15"},

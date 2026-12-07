@@ -48,9 +48,6 @@ interface IWindow extends Window {
   safari?: unknown
   StyleMedia?: unknown
   HTMLElement?: typeof HTMLElement
-
-  // for baidu analysis
-  _hmt?: Array<unknown>
 }
 
 export type TWindow = IWindow | null
