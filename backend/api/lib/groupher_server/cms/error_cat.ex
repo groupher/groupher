@@ -92,6 +92,8 @@ defmodule GroupherServer.CMS.ErrorCat do
   error(:import_service_principal_invalid, code: 4585)
   error(:import_community_invalid, code: 4586)
   error(:import_input_invalid, code: 4587)
+  error(:invalid_log_filter, code: 4588)
+  error(:invalid_log_time_window, code: 4589)
   error(:invalid_mention_notification_event, code: 4555)
   error(:mention_url_too_long, code: 4556)
 end

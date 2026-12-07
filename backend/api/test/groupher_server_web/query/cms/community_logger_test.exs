@@ -14,6 +14,33 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
   }
   """
 
+  test "显式 null filter 与省略筛选一样可读列表、统计和详情" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+
+    {:ok, event} =
+      CMS.logs_record(%{
+        community_id: community.id,
+        component: "command",
+        event: "command.committed",
+        level: "info",
+        outcome: "completed",
+        occurred_at: DateTime.add(DateTime.utc_now(), -60, :second)
+      })
+
+    query =
+      "query($community:String!,$id:ID!){pagedCommunityLogs(community:$community,filter:null){entries{eventId}} communityLogStats(community:$community,filter:null){retainedAfter} communityLog(community:$community,eventId:$id,filter:null){eventId}}"
+
+    assert {:ok, %{data: data}} =
+             Absinthe.run(query, Schema,
+               variables: %{"community" => community.slug, "id" => event.event_id},
+               context: %{cur_user: owner}
+             )
+
+    assert data["communityLog"]["eventId"] == event.event_id
+    assert is_binary(data["communityLogStats"]["retainedAfter"])
+  end
+
   test "社区所有者可以查询本社区列表及统计，普通用户被拒绝" do
     {:ok, owner} = db_insert(:user)
     {:ok, member} = db_insert(:user)

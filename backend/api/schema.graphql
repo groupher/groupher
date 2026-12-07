@@ -3863,13 +3863,23 @@ type CommunityAdminRequestPage {
 
 input CommunityLogFilter {
   login: String
+
   ticketId: ID
+
+  "诊断组件：command 或 ticket_projection。"
   component: String
+
+  "日志级别：info、warning 或 error。"
   level: String
+
   httpRequestId: String
+
   operationRef: ID
+
   jobId: Int
+
   after: DateTime
+
   before: DateTime
 }
 

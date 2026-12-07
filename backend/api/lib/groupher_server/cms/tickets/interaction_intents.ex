@@ -12,20 +12,20 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   alias CMS.Tickets.{FeedbackProjection, Model.InteractionIntent, Model.FeedbackPath}
 
   @doc "将文章或评论的直接互动投递给引用该来源的 Ticket。"
-  def source_changed(resource, user_id, operation_ref \\ nil)
+  def source_changed(resource, user_id, operation_ref \\ nil, initiator \\ nil)
 
-  def source_changed(%Article{id: id}, user_id, operation_ref) do
-    enqueue_source(id, user_id, operation_ref)
+  def source_changed(%Article{id: id}, user_id, operation_ref, initiator) do
+    enqueue_source(id, user_id, operation_ref, initiator)
   end
 
-  def source_changed(%Comment{id: id}, user_id, operation_ref) do
+  def source_changed(%Comment{id: id}, user_id, operation_ref, initiator) do
     case Repo.one(from(s in InteractionSource, where: s.comment_id == ^id, select: s.id)) do
       nil -> {:ok, :pass}
-      key -> enqueue_source(key, user_id, operation_ref)
+      key -> enqueue_source(key, user_id, operation_ref, initiator)
     end
   end
 
-  defp enqueue_source(id, user_id, operation_ref) do
+  defp enqueue_source(id, user_id, operation_ref, initiator \\ nil) do
     published =
       from(p in FeedbackPath,
         where: p.post_id == ^id,
@@ -47,7 +47,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
     |> Enum.group_by(& &1.community_id, & &1.ticket_id)
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.reduce_while({:ok, :pass}, fn {community, tickets}, _ ->
-      case enqueue(community, id, user_id, tickets, operation_ref) do
+      case enqueue(community, id, user_id, tickets, operation_ref, initiator) do
         {:ok, _} -> {:cont, {:ok, :pass}}
         error -> {:halt, error}
       end
@@ -219,14 +219,14 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
     end
   end
 
-  def enqueue(community_id, post_id, user_id, ticket_ids, operation_ref \\ nil) do
+  def enqueue(community_id, post_id, user_id, ticket_ids, operation_ref \\ nil, initiator \\ nil) do
     change = %InteractionIntent{
       community_id: community_id,
       post_id: post_id,
       user_id: user_id,
       ticket_ids: Enum.uniq(ticket_ids),
       operation_ref: operation_ref,
-      initiator_key: initiator_key(operation_ref),
+      initiator_key: initiator || initiator_key(operation_ref),
       failed: false
     }
 
@@ -269,15 +269,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       change ->
         case Repo.transact(fn -> consume_source(change, context) end, timeout: 120_000) do
           {:error, {:batch_failed, reason, inputs}} ->
-            Repo.transact(fn ->
-              CMS.Logs.record_batch(
-                community_id,
-                inputs,
-                Map.put(context, :outcome, "failed"),
-                "failed",
-                nil
-              )
-            end)
+            record_failure(community_id, inputs, context)
 
             {:error, reason}
 
@@ -285,6 +277,23 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
             result
         end
     end
+  end
+
+  defp record_failure(community_id, inputs, context) do
+    Repo.transact(fn ->
+      CMS.Logs.record_batch(
+        community_id,
+        inputs,
+        Map.put(context, :outcome, "failed"),
+        "failed",
+        nil
+      )
+    end)
+  rescue
+    _exception ->
+      require Logger
+      Logger.warning("Ticket feedback diagnostic event could not be persisted")
+      {:ok, :dropped}
   end
 
   defp consume_source(%{community_id: community_id, post_id: post_id}, context) do
@@ -311,15 +320,10 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   defp process_batch(community_id, post_id, changes, context, started, locked) do
     community = Repo.get!(Community, community_id)
     actors = Enum.uniq(Enum.map(changes, & &1.user_id))
+    ids = Enum.map(changes, & &1.id)
 
     with {:ok, _} <-
-           CMS.Logs.record_batch(
-             community_id,
-             changes,
-             context,
-             "lock_wait",
-             locked - started
-           ),
+           CMS.Logs.record_batch(community_id, changes, context, "lock_wait", locked - started),
          projection_started = System.monotonic_time(:millisecond),
          {:ok, _} <-
            FeedbackProjection.refresh(
@@ -327,24 +331,22 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
              post_id,
              if(nil in actors, do: :all, else: actors)
            ),
-         {:ok, _} <- CMS.Tickets.Effects.Cache.feedback_published(community, changes) do
-      ids = Enum.map(changes, & &1.id)
-
-      with {:ok, _} <-
-             CMS.Logs.record_batch(
-               community_id,
-               changes,
-               context,
-               "published",
-               System.monotonic_time(:millisecond) - projection_started
-             ) do
-        acknowledge(community_id, post_id, ids)
-      end
+         {:ok, _} <- CMS.Tickets.Effects.Cache.feedback_published(community, changes),
+         {:ok, _} <-
+           CMS.Logs.record_batch(
+             community_id,
+             changes,
+             context,
+             "published",
+             System.monotonic_time(:millisecond) - projection_started
+           ),
+         {:ok, _} <- acknowledge(community_id, post_id, ids) do
+      {:ok, :pass}
     else
       {:error, reason} -> {:error, {:batch_failed, reason, changes}}
     end
   rescue
-    exception -> {:error, {:batch_failed, {:projection_exception, exception.__struct__}, changes}}
+    exception -> {:error, {:batch_failed, Exception.message(exception), changes}}
   end
 
   @doc "Withdraws a completed wakeup just before commit and schedules any remaining events."

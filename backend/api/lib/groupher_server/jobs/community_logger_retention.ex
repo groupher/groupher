@@ -4,7 +4,10 @@ defmodule GroupherServer.Jobs.CommunityLoggerRetention do
 
       Oban cron -> CMS.logs_prune -> 事件及审计表
   """
-  use Oban.Worker, queue: :default, max_attempts: 3
+  use Oban.Worker,
+    queue: :default,
+    max_attempts: 3,
+    unique: [period: :infinity, states: :incomplete]
 
   @doc """
   清理一个批次，仍有过期记录时稍后继续。

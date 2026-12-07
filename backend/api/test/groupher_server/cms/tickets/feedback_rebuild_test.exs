@@ -45,6 +45,50 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     %{community: community, post: post, actor: actor, ticket: internal.id}
   end
 
+  test "数据库异常且诊断写入也失败时仍进入终态 marker 的 snooze", ctx do
+    caller = self()
+    ref = make_ref()
+    :ok = Ecto.Adapters.SQL.Sandbox.mode(Repo, :manual)
+
+    try do
+      {pid, monitor} =
+        spawn_monitor(fn ->
+          result =
+            GroupherServer.Jobs.TicketFeedback.perform(%Oban.Job{
+              id: 42,
+              args: %{"community_id" => ctx.community.id, "change_id" => -1},
+              attempt: 8,
+              max_attempts: 8
+            })
+
+          send(caller, {ref, result})
+        end)
+
+      assert_receive {^ref, {:snooze, 30}}, 5000
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}
+    after
+      Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
+    end
+  end
+
+  test "Receipt 已清理的延迟点赞仍保存 outbox 发起人", ctx do
+    {:ok, actor} = db_insert(:user)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.post, actor, command)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+    Repo.delete_all(from(r in CMS.Model.CommandReceipt, where: r.id == ^receipt.id))
+    PostUpvoteFixture.project!(ctx.post)
+
+    input =
+      Repo.one!(
+        from(i in InteractionIntent,
+          where: i.operation_ref == ^receipt.operation_ref and i.user_id == ^actor.id
+        )
+      )
+
+    assert input.initiator_key == Integer.to_string(actor.id)
+  end
+
   test "重复扫描已一致且没有待办的来源不新增 rebuild 事件", ctx do
     run = fn -> FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end) end
     assert {:ok, _} = run.()

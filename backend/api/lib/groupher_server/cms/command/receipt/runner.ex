@@ -114,65 +114,86 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
               is_function(execute, 1) and is_atom(confirmation) do
     started = System.monotonic_time(:millisecond)
 
-    case execute_receipt_transaction(fn ->
-           TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
+    try do
+      case execute_receipt_transaction(fn ->
+             TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
 
-           case Store.claim(initiator_key, command_id, command, resource_type, resource_id, data) do
-             {:ok, :recovery, receipt} ->
-               {state, result} = resolve_confirmation(receipt, confirmation)
+             case Store.claim(
+                    initiator_key,
+                    command_id,
+                    command,
+                    resource_type,
+                    resource_id,
+                    data
+                  ) do
+               {:ok, :recovery, receipt} ->
+                 {state, result} = resolve_confirmation(receipt, confirmation)
 
-               CMS.Logs.CommandEvents.record(
-                 initiator_key,
-                 command_id,
-                 receipt.operation_ref,
-                 "recovered",
-                 nil,
-                 System.monotonic_time(:millisecond) - started
-               )
+                 CMS.Logs.CommandEvents.record(
+                   initiator_key,
+                   command_id,
+                   receipt.operation_ref,
+                   "recovered",
+                   nil,
+                   System.monotonic_time(:millisecond) - started
+                 )
 
-               {state, result}
+                 {state, result}
 
-             {:ok, :new, receipt} ->
-               TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
+               {:ok, :new, receipt} ->
+                 TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
-               case Ecto.UUID.cast(receipt.operation_ref) do
-                 {:ok, operation_ref} ->
-                   {state, result} =
-                     execute_and_finalize(receipt, execute, confirmation, operation_ref)
+                 case Ecto.UUID.cast(receipt.operation_ref) do
+                   {:ok, operation_ref} ->
+                     {state, result} =
+                       execute_and_finalize(receipt, execute, confirmation, operation_ref)
 
-                   CMS.Logs.CommandEvents.record(
-                     initiator_key,
-                     command_id,
-                     operation_ref,
-                     "committed",
-                     nil,
-                     System.monotonic_time(:millisecond) - started
-                   )
+                     CMS.Logs.CommandEvents.record(
+                       initiator_key,
+                       command_id,
+                       operation_ref,
+                       "committed",
+                       nil,
+                       System.monotonic_time(:millisecond) - started
+                     )
 
-                   {state, result}
+                     {state, result}
 
-                 :error ->
-                   Repo.rollback(ErrorCat.command_result_unavailable())
-               end
+                   :error ->
+                     Repo.rollback(ErrorCat.command_result_unavailable())
+                 end
 
-             {:error, reason} ->
-               Repo.rollback(reason)
-           end
-         end) do
-      {:ok, {_state, result}} ->
-        {:ok, result}
+               {:error, reason} ->
+                 Repo.rollback(reason)
+             end
+           end) do
+        {:ok, {_state, result}} ->
+          {:ok, result}
 
-      {:error, reason} ->
+        {:error, reason} ->
+          CMS.Logs.CommandEvents.record(
+            initiator_key,
+            command_id,
+            nil,
+            "rolled_back",
+            reason,
+            System.monotonic_time(:millisecond) - started
+          )
+
+          {:error, reason}
+      end
+    rescue
+      exception ->
         CMS.Logs.CommandEvents.record(
           initiator_key,
           command_id,
           nil,
           "rolled_back",
-          reason,
+          nil,
           System.monotonic_time(:millisecond) - started
         )
 
-        {:error, reason}
+        reraise exception, __STACKTRACE__
     end
   end
 

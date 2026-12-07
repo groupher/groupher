@@ -36,7 +36,13 @@ defmodule GroupherServer.CMS.Interactions.PostUpvoteDelivery do
 
     with {:ok, _} <- checkpoint(event_id, :preview_requested_at, fn -> request_preview(post) end) do
       checkpoint(event_id, :projections_applied_at, fn ->
-        with {:ok, _} <- CMS.Tickets.InteractionIntents.source_changed(post, actor, operation_ref),
+        with {:ok, _} <-
+               CMS.Tickets.InteractionIntents.source_changed(
+                 post,
+                 actor,
+                 operation_ref,
+                 Integer.to_string(actor)
+               ),
              {:ok, _} <- credit_author(op, author) do
           {:ok, :applied}
         end

@@ -207,15 +207,9 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
     {:ok, :pass}
   end
 
-  defp bind_log_community(%Comment{request_community_slug: slug}) when is_binary(slug) do
-    case FrontDesk.resolve_community(slug) do
-      {:ok, community} ->
-        Logger.metadata(community_id: community.id)
-        {:ok, :pass}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+  defp bind_log_community(%Comment{request_community_id: id}) when is_integer(id) do
+    Logger.metadata(community_id: id)
+    {:ok, :pass}
   end
 
   defp bind_log_community(_), do: {:ok, :pass}

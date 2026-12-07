@@ -87,6 +87,8 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
     :http_request_id,
+    :job_id,
+    :attempt,
     :platform,
     :index,
     :task_id,

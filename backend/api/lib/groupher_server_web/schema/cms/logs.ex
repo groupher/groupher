@@ -9,7 +9,9 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   input_object :community_log_filter do
     field(:login, :string)
     field(:ticket_id, :id)
+    @desc "诊断组件：command 或 ticket_projection。"
     field(:component, :string)
+    @desc "日志级别：info、warning 或 error。"
     field(:level, :string)
     field(:http_request_id, :string)
     field(:operation_ref, :id)

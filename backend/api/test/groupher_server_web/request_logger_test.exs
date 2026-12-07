@@ -50,7 +50,11 @@ defmodule GroupherServerWeb.RequestLoggerTest do
 
   test "已验证的 API token 在根字段开始绑定社区，结束清理" do
     conn = RequestLogger.call(Plug.Test.conn(:get, "/"), [])
-    resolution = %{context: %{api_token: %{community_id: 42}}}
+    user = %GroupherServer.Accounts.Model.User{id: 1}
+    token = %GroupherServer.Accounts.Model.ApiToken{community_id: 42, user: user}
+    context = GroupherServerWeb.Schema.context(%{api_request: true, api_token: token})
+    refute Map.has_key?(context, :api_token)
+    resolution = %{context: context}
     LoggerScope.call(resolution, :begin)
     assert Logger.metadata()[:community_id] == 42
     LoggerScope.call(resolution, :reset)

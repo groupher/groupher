@@ -16,8 +16,18 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       read(community, actor, :list, filter, scope)
   """
   def read(community, actor, action, filter, scope) do
-    with {:ok, :pass} <- authorize(community, actor, filter, scope),
-         {:ok, normalized} <- normalize(filter),
+    case authorize(community, actor, filter, scope) do
+      {:ok, :pass} ->
+        read_authorized(community, actor, action, filter)
+
+      {:error, reason} ->
+        audit(community, actor, action, filter, "denied")
+        {:error, reason}
+    end
+  end
+
+  defp read_authorized(community, actor, action, filter) do
+    with {:ok, normalized} <- normalize(filter),
          {:ok, normalized} <- validate_dimensions(normalized),
          {:ok, normalized} <- resolve_login(normalized) do
       retained_after =
@@ -40,7 +50,7 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       {:ok, result}
     else
       {:error, reason} ->
-        audit(community, actor, action, filter, "denied")
+        audit(community, actor, action, filter, "invalid")
         {:error, reason}
     end
   end
@@ -72,14 +82,15 @@ defmodule GroupherServer.CMS.Logs.Workflow do
          DateTime.diff(before_time, after_time) <= 31 * 86_400 do
       {:ok, Map.merge(filter, %{after: after_time, before: before_time})}
     else
-      {:error, :invalid_log_time_window}
+      {:error, CMS.ErrorCat.invalid_log_time_window()}
     end
   end
 
   defp validate_dimensions(filter) do
     valid =
-      (is_nil(filter[:component]) or
-         filter[:component] in ["command", "ticket_projection"]) and
+      (is_nil(filter[:job_id]) or (is_integer(filter[:job_id]) and filter[:job_id] > 0)) and
+        (is_nil(filter[:component]) or
+           filter[:component] in ["command", "ticket_projection"]) and
         (is_nil(filter[:level]) or filter[:level] in ["info", "warning", "error"]) and
         Enum.all?([:ticket_id, :operation_ref, :event_id], fn key ->
           is_nil(filter[key]) or match?({:ok, _}, Ecto.UUID.cast(filter[key]))
@@ -88,7 +99,7 @@ defmodule GroupherServer.CMS.Logs.Workflow do
           is_nil(filter[key]) or (is_binary(filter[key]) and byte_size(filter[key]) <= 512)
         end)
 
-    if valid, do: {:ok, filter}, else: {:error, :invalid_log_filter}
+    if valid, do: {:ok, filter}, else: {:error, CMS.ErrorCat.invalid_log_filter()}
   end
 
   defp resolve_login(%{login: login} = filter) when is_binary(login) do

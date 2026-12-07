@@ -790,7 +790,9 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         )
       )
 
-    Enum.each(ids, fn id -> assert {:ok, :pass} = InteractionIntents.consume(community.id, id) end)
+    Enum.each(ids, fn id ->
+      assert {:ok, :pass} = InteractionIntents.consume(community.id, id)
+    end)
   end
 
   defp assert_board(c, tickets, people) do

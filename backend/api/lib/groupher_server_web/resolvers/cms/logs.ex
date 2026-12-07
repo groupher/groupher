@@ -15,7 +15,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
   def detail(_root, args, info), do: read(args, info, :detail)
 
   defp read(args, info, action) do
-    filter = Map.get(args, :filter, %{})
+    filter = Map.get(args, :filter) || %{}
     filter = Map.merge(filter, Map.take(args, [:event_id, :cursor]))
     scope = get_in(args, [:passport_scopes, :community])
     CMS.logs_read(args.community, info.context.cur_user, action, filter, scope)

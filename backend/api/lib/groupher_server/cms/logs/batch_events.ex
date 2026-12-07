@@ -35,7 +35,10 @@ defmodule GroupherServer.CMS.Logs.BatchEvents do
           }
         end
 
-      Repo.insert_all(Input, rows, on_conflict: :nothing)
+      rows
+      |> Enum.chunk_every(1000)
+      |> Enum.each(&Repo.insert_all(Input, &1, on_conflict: :nothing))
+
       {:ok, event}
     end
   end

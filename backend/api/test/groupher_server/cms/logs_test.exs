@@ -1,8 +1,126 @@
 defmodule GroupherServer.Test.CMS.LogsTest do
   use GroupherServer.TestMate, async: false
 
+  import Ecto.Query
+
   alias GroupherServer.{CMS, Repo}
   alias CMS.Logs.Model.Event
+
+  test "命令事件丢弃有可见 warning 且不阻断原事务" do
+    import ExUnit.CaptureLog
+    Logger.metadata(http_request_id: "dropped-request", community_id: -1)
+
+    output =
+      capture_log(fn ->
+        assert {:ok, :dropped} =
+                 Repo.transact(fn ->
+                   CMS.Logs.CommandEvents.record("1", Ecto.UUID.generate(), nil, "committed")
+                 end)
+      end)
+
+    assert output =~ "Community diagnostic command event dropped"
+    Logger.reset_metadata()
+  end
+
+  test "校验错误使用声明错误并记为 invalid，而非权限拒绝" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+
+    for id <- [0, -1, "1", false] do
+      assert {:error, %{code: 4588}} =
+               CMS.logs_read(community, owner, :stats, %{job_id: id}, scope)
+    end
+
+    assert {:error, %{code: 4589}} =
+             CMS.logs_read(
+               community,
+               owner,
+               :stats,
+               %{after: DateTime.utc_now(), before: DateTime.add(DateTime.utc_now(), -1, :day)},
+               scope
+             )
+
+    audits =
+      Repo.all(
+        from(a in CMS.Logs.Model.ReadAudit,
+          where: a.community_id == ^community.id,
+          select: a.outcome
+        )
+      )
+
+    assert audits == List.duplicate("invalid", 5)
+  end
+
+  test "超大 rebuild 输入在同一事务内分块保存" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    ticket = Ecto.UUID.generate()
+
+    changes =
+      for id <- 1..12_000 do
+        %{
+          id: id,
+          ticket_ids: [ticket],
+          operation_ref: Ecto.UUID.generate(),
+          initiator_key: to_string(id)
+        }
+      end
+
+    assert {:ok, event} =
+             Repo.transact(fn ->
+               CMS.Logs.record_batch(community.id, changes, %{}, "rebuilt", 1)
+             end)
+
+    assert Repo.aggregate(
+             from(i in CMS.Logs.Model.Input, where: i.event_id == ^event.event_id),
+             :count,
+             :id
+           ) == 12_000
+  end
+
+  test "Receipt 中抛出的异常仍记录回滚事件并保留原异常" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    command_id = Ecto.UUID.generate()
+    Logger.metadata(http_request_id: "exception-request", community_id: community.id)
+
+    assert_raise RuntimeError, "forced command exception", fn ->
+      CMS.Command.Receipt.execute(
+        owner,
+        command_id,
+        "article.update",
+        "post",
+        "1",
+        %{},
+        fn _ -> raise "forced command exception" end,
+        CMS.Interactions.Reactions.UpvoteConfirmation
+      )
+    end
+
+    assert %{outcome: "rolled_back", operation_ref: nil} =
+             Repo.get_by!(Event, command_id: command_id)
+
+    Logger.reset_metadata()
+  end
+
+  test "retention 的 snooze 排期任务与下一次 cron 合并" do
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    worker = GroupherServer.Jobs.CommunityLoggerRetention
+    assert {:ok, first} = Oban.insert(worker.new(%{}))
+
+    Repo.update_all(from(j in Oban.Job, where: j.id == ^first.id),
+      set: [
+        state: "scheduled",
+        scheduled_at: DateTime.add(DateTime.utc_now(), 1, :day),
+        inserted_at: DateTime.add(DateTime.utc_now(), -2, :day)
+      ]
+    )
+
+    assert {:ok, duplicate} = Oban.insert(worker.new(%{}))
+    assert duplicate.id == first.id
+    assert duplicate.conflict?
+  end
 
   test "新事件在命令事务内插入后不重复查询" do
     {:ok, owner} = db_insert(:user)
@@ -49,7 +167,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     {:ok, community} = mock_community(owner)
     {:ok, scope} = CMS.build_community_passport_scope(owner, community)
 
-    assert {:error, :invalid_log_filter} =
+    assert {:error, %{code: 4588}} =
              CMS.logs_read(community, owner, :stats, %{component: "http"}, scope)
 
     assert {:error, %Ecto.Changeset{}} =

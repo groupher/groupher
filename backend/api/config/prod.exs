@@ -22,7 +22,7 @@ config :groupher_server, GroupherServerWeb.Endpoint, load_from_system_env: true
 # config :logger, level: :info
 config :logger, :default_formatter,
   format: "[$level] $metadata$message\n",
-  metadata: [:http_request_id, :community_id]
+  metadata: [:http_request_id, :community_id, :job_id, :attempt]
 
 # ## SSL Support
 #

@@ -947,7 +947,7 @@ defmodule GroupherServer.CMS do
     as: :profile_changed
 
   @doc "Reconciles a committed batch of public Ticket feedback changes."
-  defdelegate consume_ticket_feedback(community_id, change_id, context \\ %{}),
+  defdelegate consume_ticket_feedback(community_id, change_id, context),
     to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
 
