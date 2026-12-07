@@ -8,6 +8,9 @@ defmodule GroupherServer.Jobs do
       Context caller -> Jobs -> Oban job -> owning Context Facade
   """
 
+  @doc "在资料写入事务中登记一个公开用户摘要投影任务。"
+  defdelegate refresh_profile_projection(user_id, projection), to: GroupherServer.Jobs.Workflow
+
   @doc """
   在提交举报的事务中登记审核任务。
 

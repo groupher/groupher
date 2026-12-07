@@ -27,6 +27,19 @@ defmodule GroupherServer.Jobs.Workflow do
 
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
+  @doc "按用户 ID 登记可独立重试的资料投影任务。"
+  def refresh_profile_projection(user_id, projection)
+      when is_integer(user_id) and projection in [:ticket_feedback, :member_preview] do
+    job = Jobs.ProfileProjection.new(%{user_id: user_id, projection: Atom.to_string(projection)})
+
+    if Config.skip_enqueue?() do
+      prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
+      Repo.insert(job, prefix: prefix)
+    else
+      Oban.insert(job)
+    end
+  end
+
   @doc """
   在提交举报的事务中登记审核任务。
 

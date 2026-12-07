@@ -42,6 +42,28 @@ defmodule GroupherServer.Test.Accounts.Profiles.User do
   end
 
   describe "[update user]" do
+    test "persists independent public projection jobs with the updated profile" do
+      {:ok, user} = db_insert(:user)
+
+      assert {:ok, %{nickname: "Updated nickname"}} =
+               Accounts.Profiles.update_profile(user, %{nickname: "Updated nickname"})
+
+      jobs =
+        Repo.all(
+          from(job in Oban.Job,
+            where: job.worker == "GroupherServer.Jobs.ProfileProjection",
+            where: fragment("?->>'user_id' = ?", job.args, ^to_string(user.id))
+          )
+        )
+
+      assert Enum.sort(Enum.map(jobs, & &1.args["projection"])) ==
+               ["member_preview", "ticket_feedback"]
+
+      for job <- jobs do
+        assert {:ok, _} = GroupherServer.Jobs.ProfileProjection.perform(job)
+      end
+    end
+
     test "profile update cannot change the Groupher login" do
       {:ok, user} = db_insert(:user)
 

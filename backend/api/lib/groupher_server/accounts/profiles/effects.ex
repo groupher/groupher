@@ -5,7 +5,7 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
       committed profile row -> Effects -> FrontDesk / response preload
   """
 
-  alias GroupherServer.{Accounts, CMS, FrontDesk, Messaging, Repo}
+  alias GroupherServer.{Accounts, FrontDesk, Jobs, Messaging, Repo}
   alias Accounts.Model.User
 
   @doc """
@@ -16,16 +16,23 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
       Accounts.Profiles.Effects.revalidate_user(user)
   """
   @spec revalidate_user(User.t()) :: {:ok, :pass}
-  def revalidate_user(%User{login: login} = user) when is_binary(login) do
+  def revalidate_user(%User{login: login}) when is_binary(login) do
     FrontDesk.revalidate_user(login)
 
-    with {:ok, _count} <- CMS.refresh_ticket_feedback_profile(user),
-         {:ok, :pass} <- CMS.refresh_member_preview_profile(user) do
-      {:ok, :pass}
-    end
+    {:ok, :pass}
   end
 
   def revalidate_user(%User{}), do: {:ok, :pass}
+
+  @doc "把变更后的公开资料投影和用户写入一起提交。"
+  def enqueue_projection_refresh({:ok, %User{id: id} = user}) do
+    with {:ok, _} <- Jobs.refresh_profile_projection(id, :ticket_feedback),
+         {:ok, _} <- Jobs.refresh_profile_projection(id, :member_preview) do
+      {:ok, user}
+    end
+  end
+
+  def enqueue_projection_refresh({:error, _reason} = error), do: error
 
   @doc """
   Applies post-commit effects for a newly registered OAuth account.
