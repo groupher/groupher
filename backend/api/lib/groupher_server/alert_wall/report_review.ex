@@ -76,6 +76,9 @@ defmodule GroupherServer.AlertWall.ReportReview do
            ] ->
         {:ok, :skipped}
 
+      {:error, :article_not_found} ->
+        {:ok, :skipped}
+
       {:error, _reason} = error ->
         error
 

@@ -150,6 +150,7 @@ defmodule GroupherServer.CMS.Communities.Enable do
   defp dsb_enable(nil), do: nil
 
   defp dsb_enable(%{dashboard: %{enable: enable}}), do: enable
+  defp dsb_enable(%{dashboard: nil}), do: nil
 
   defp dsb_enable(%{community: community_slug}) when is_binary(community_slug) do
     dsb_enable(community_slug)

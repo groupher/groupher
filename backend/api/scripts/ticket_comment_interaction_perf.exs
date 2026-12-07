@@ -358,7 +358,7 @@ defmodule TicketCommentPerf do
         )
       )
 
-    state = fn -> ok!(Tickets.get_internal(c, draft.id, owner)) end
+    state = fn -> ok!(Tickets.internal_ticket(c, draft.id, owner)) end
 
     ok!(
       Tickets.link_source(
