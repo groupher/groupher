@@ -278,7 +278,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
     community_ids = (manifest["communities"] || %{}) |> Map.values() |> Enum.uniq()
 
     with {:ok, :pass} <- MutationLock.admit(article_ids, community_ids, :exclusive),
-         {:ok, :pass} <- verify_resources(article_ids),
+         {:ok, :pass} <- MutationLock.lock_article_rows(article_ids),
          {:ok, :pass} <- lock_mentioned_users!(manifest, bodies, mentioned_users),
          true <- referenced_targets!(bodies) == {referenced_ids, mentioned_users} do
       {:ok, :pass}
@@ -286,11 +286,6 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
       false -> Repo.rollback(:seed_mention_targets_changed)
       {:error, reason} -> Repo.rollback(reason)
     end
-  end
-
-  defp verify_resources(ids) do
-    count = Repo.aggregate(from(a in CMS.Model.Article, where: a.id in ^ids), :count)
-    if count == length(ids), do: {:ok, :pass}, else: {:error, :article_not_found}
   end
 
   defp referenced_targets!(bodies) do
