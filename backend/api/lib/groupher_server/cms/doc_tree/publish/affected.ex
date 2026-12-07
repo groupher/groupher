@@ -51,7 +51,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Affected do
 
   defp verify(affected, deleted, community_id) do
     locked =
-      Repo.all(from(a in Article, where: a.id in ^affected, order_by: a.id))
+      Repo.all(from(a in Article, where: a.id in ^affected, order_by: a.id, lock: "FOR UPDATE"))
 
     bindings =
       Repo.all(
