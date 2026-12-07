@@ -86,14 +86,19 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
 
     assert [before_lock, after_lock] = bindings
     admission = Enum.find_index(sql, &String.contains?(&1.sql, "FOR SHARE"))
-    parent_lock = Enum.find_index(sql, &String.contains?(&1.sql, "pg_advisory_xact_lock_shared"))
-    comment_lock = Enum.find_index(sql, &String.contains?(&1.sql, "pg_advisory_xact_lock("))
 
-    lifecycle_lock =
-      Enum.find_index(sql, &(&1.source == "comments" and String.contains?(&1.sql, "FOR UPDATE")))
+    parent_lock =
+      Enum.find_index(sql, &(&1.source == "articles" and String.contains?(&1.sql, "FOR UPDATE")))
 
+    comment_lock =
+      Enum.find_index(
+        sql,
+        &(&1.source == "comments" and String.contains?(&1.sql, "FOR UPDATE OF"))
+      )
+
+    assert Enum.all?([admission, parent_lock, comment_lock], &is_integer/1)
     assert before_lock < admission and admission < parent_lock and parent_lock < after_lock
-    assert after_lock < comment_lock and comment_lock < lifecycle_lock
+    assert after_lock < comment_lock
 
     assert Enum.uniq(Enum.map([first_result, existing_result, threshold_result], & &1["id"]))
            |> length() == 3

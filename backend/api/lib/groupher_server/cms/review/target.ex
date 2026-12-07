@@ -147,8 +147,7 @@ defmodule GroupherServer.CMS.Review.Target do
   defp lock_target({:comment, comment_id}, scope_key, report) do
     with {:ok, entries} <- scope_entries(scope_key),
          parent_id when is_binary(parent_id) <- comment_parent_id(comment_id, report),
-         {:ok, :pass} <- MutationLock.admit([parent_id], entries, :shared),
-         {:ok, :pass} <- MutationLock.lock_comment(comment_id, :exclusive),
+         {:ok, :pass} <- admit_article(parent_id, entries),
          {%Article{} = article, %Comment{} = comment, %CommentLifecycle{} = lifecycle,
           body_version} <-
            lock_comment_target(comment_id, parent_id, report),
@@ -191,9 +190,13 @@ defmodule GroupherServer.CMS.Review.Target do
   defp admit_article(id, []), do: MutationLock.lock_community_admission(id)
 
   defp admit_article(id, entries) do
-    case MutationLock.admit([id], entries, :binding_write) do
+    with {:ok, plan} <- MutationLock.lock_community_plan([id], entries),
+         {:ok, :pass} <- MutationLock.lock_article_rows([id]),
+         {:ok, :pass} <- MutationLock.verify_community_plan(plan) do
+      {:ok, :pass}
+    else
       {:error, :community_admission_missing} -> {:error, CMS.ErrorCat.invalid_review_block()}
-      result -> result
+      {:error, _reason} = error -> error
     end
   end
 
@@ -221,7 +224,7 @@ defmodule GroupherServer.CMS.Review.Target do
         join: lifecycle in CommentLifecycle,
         on: lifecycle.comment_id == comment.id,
         where: comment.id == ^comment_id and parent.id == ^parent_id,
-        lock: fragment("FOR UPDATE OF ?", lifecycle)
+        lock: fragment("FOR UPDATE OF ?, ?", comment, lifecycle)
       )
 
     query
