@@ -237,6 +237,12 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
       CMS.set_ticket_dependency(ctx.community, target.id, attrs, version, ctx.actor, cmd)
     end
 
+    assert {:error, reason} = edit.(a, a.workflow_version, attrs, Ecto.UUID.generate())
+    assert reason == CMS.Tickets.ErrorCat.dependency_cycle()
+
+    assert {:ok, _} =
+             edit.(a, a.workflow_version, %{attrs | present: false}, Ecto.UUID.generate())
+
     assert {:ok, _} = edit.(b, b.workflow_version, attrs, id)
     assert {:ok, _} = edit.(b, b.workflow_version, attrs, id)
 

@@ -33,7 +33,7 @@ defmodule GroupherServer.CMS.Tickets.Dependencies do
       )
 
     cond do
-      pred == successor ->
+      present and pred == successor ->
         {:error, ErrorCat.dependency_cycle()}
 
       not present ->
