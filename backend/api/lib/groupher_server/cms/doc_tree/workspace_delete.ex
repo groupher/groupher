@@ -37,7 +37,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
         node_id,
         %User{} = actor
       ) do
-    with {:ok, plan} <- plan(community, queue, tree_revision, queue_revision, node_id, actor),
+    with {:ok, plan} <-
+           plan(community, queue, tree_revision, queue_revision, node_id, actor, :preview),
          {:ok, confirmation} <- confirmation(plan, queue_revision) do
       {:ok,
        Map.merge(confirmation, %{public_count: plan.public_count, draft_count: plan.draft_count})}
@@ -55,7 +56,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
         %User{} = actor,
         operation_ref
       ) do
-    with {:ok, plan} <- plan(community, queue, tree_revision, queue_revision, node_id, actor),
+    with {:ok, plan} <-
+           plan(community, queue, tree_revision, queue_revision, node_id, actor, :delete),
          {:ok, removed_queue, advanced?} <-
            remove_copies(community, queue, queue_revision, plan, proof, operation_ref),
          {:ok, action} <- trash(community, plan, actor),
@@ -80,7 +82,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
     end
   end
 
-  defp plan(community, queue, tree_revision, queue_revision, node_id, actor)
+  defp plan(community, queue, tree_revision, queue_revision, node_id, actor, mode)
        when is_integer(tree_revision) and tree_revision >= 0 and is_integer(queue_revision) and
               queue_revision >= 0 and is_binary(node_id) do
     with {:ok, queue} <-
@@ -104,7 +106,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
          member_ids <- member_ids(queue, removed_ids),
          {:ok, :pass} <-
            authorize_queue(community, queued != queue_target or member_ids != [], actor),
-         {:ok, :pass} <- CMS.Articles.MutationLock.admit(removed_ids, [community.id], :exclusive),
+         {:ok, :pass} <- admit_removed_docs(mode, community, removed_ids),
          {:ok, locked} <- lock_members(community, queue, member_ids),
          public_ids <- MapSet.new(page_ids(public, Enum.map(public, & &1.node_id))),
          operation <- %{
@@ -136,7 +138,13 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
     end
   end
 
-  defp plan(_, _, _, _, _, _), do: {:error, :invalid_tree_input}
+  defp plan(_, _, _, _, _, _, _), do: {:error, :invalid_tree_input}
+
+  defp admit_removed_docs(:preview, _community, _ids), do: {:ok, :pass}
+
+  defp admit_removed_docs(:delete, community, ids) do
+    CMS.Articles.MutationLock.admit(ids, [community.id], :exclusive)
+  end
 
   defp subtree(nodes, id) do
     if Enum.any?(nodes, &(&1.node_id == id)) do

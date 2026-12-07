@@ -159,8 +159,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
 
   defp authorize_edit(community, article_id, actor, action) do
     with {:ok, id} <- Ecto.UUID.cast(article_id),
-         {:ok, :pass} <- CMS.Articles.MutationLock.admit([id], [community.id], :shared),
-         %Article{thread: :doc} = article <- Repo.get(Article, id) do
+         %Article{thread: :doc} = article <- Repo.get(Article, id),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit([id], [community.id], :shared) do
       CMS.Gate.Access.Check.with_authorized_article_binding(
         actor,
         action,
