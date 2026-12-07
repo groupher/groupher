@@ -11,6 +11,7 @@ defmodule GroupherServer.CMS.Tickets.Const do
 
   @visibility_causes [
     :source_publication,
+    :ticket_source_visibility,
     :comment_visibility,
     :doc_tree_visibility,
     :post_trash,

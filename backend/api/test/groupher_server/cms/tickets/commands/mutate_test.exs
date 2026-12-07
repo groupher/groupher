@@ -1399,6 +1399,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   test "publishing a new Post revision invalidates its linked Ticket cache", context do
     %{community: community, post: post, actor: actor, ticket: ticket} = context
     before_version = Repo.get!(TicketState, ticket.id).workflow_version
+    before_lifecycle = Repo.get_by!(ArticleLifecycle, article_id: ticket.id)
+    log_query = from(log in TicketLog, where: log.article_id == ^ticket.id)
+    before_logs = Repo.aggregate(log_query, :count)
     before_preview = CMS.Tickets.Publication.preview_anchor(community, ticket.id)
     article = Repo.get!(Article, post.id)
 
@@ -1433,6 +1436,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              )
 
     assert Repo.get!(TicketState, ticket.id).workflow_version > before_version
+    assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id) == before_lifecycle
+    assert Repo.aggregate(log_query, :count) == before_logs
     refute CMS.Tickets.Publication.preview_anchor(community, ticket.id) == before_preview
 
     assert Enum.any?(Repo.all(Event), fn event ->

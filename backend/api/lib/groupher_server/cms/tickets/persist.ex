@@ -45,6 +45,14 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   alias Activity.Model.TicketLog
 
   @doc "按当前来源可见性更新该卡的发布资格与缓存。"
+  def refresh_source_visibility(community, link, _actor, :source_publication, operation_ref) do
+    with {:ok, state, _article, binding} <- lock_state(community, link.ticket_id),
+         {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
+      {:ok, :pass}
+    end
+  end
+
   def refresh_source_visibility(community, link, actor, cause, operation_ref) do
     with {:ok, state, article, binding} <- lock_state(community, link.ticket_id),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
@@ -56,7 +64,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              lifecycle,
              link,
              actor,
-             cause,
+             CMS.Tickets.Const.cause_value(cause),
              operation_ref
            ),
          {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
@@ -66,17 +74,27 @@ defmodule GroupherServer.CMS.Tickets.Persist do
 
   @doc "文章永久删除前，解除它和其下评论在所有社区的 Ticket 关联。"
   def unlink_sources_for_article_in_transaction(%Community{} = community, article_id, actor, ref) do
-    unlink_article_sources(community, article_id, actor, ref, linked_sources(article_id))
+    with {:ok, _parent, _binding} <- lock_article_source(community, article_id) do
+      unlink_article_sources(Repo.all(linked_sources(article_id)), article_id, actor, ref)
+    end
   end
 
-  @doc "永久移除一个文档绑定时，仅解除同社区的 Ticket 关联。"
+  @doc "永久移除已独占准入的文档绑定时，仅解除同社区的 Ticket 关联。"
   def unlink_sources_for_binding_in_transaction(%Community{} = community, article_id, actor, ref) do
     links =
       from([source_community: owner] in linked_sources(article_id),
         where: owner.id == ^community.id
       )
 
-    unlink_article_sources(community, article_id, actor, ref, links)
+    case Repo.all(links) do
+      [] ->
+        {:ok, :pass}
+
+      links ->
+        with {:ok, _parent, _binding} <- lock_article_source(community, article_id) do
+          unlink_article_sources(links, article_id, actor, ref)
+        end
+    end
   end
 
   defp linked_sources(article_id) do
@@ -93,30 +111,28 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     )
   end
 
-  defp unlink_article_sources(community, article_id, actor, ref, links) do
-    with {:ok, _parent, _binding} <- lock_article_source(community, article_id) do
-      Enum.reduce_while(Repo.all(links), {:ok, :pass}, fn {link, owner}, {:ok, :pass} ->
-        source_binding =
-          Repo.get_by!(ArticleBinding, article_id: article_id, community_id: owner.id)
+  defp unlink_article_sources(links, article_id, actor, ref) do
+    Enum.reduce_while(links, {:ok, :pass}, fn {link, owner}, {:ok, :pass} ->
+      source_binding =
+        Repo.get_by!(ArticleBinding, article_id: article_id, community_id: owner.id)
 
-        with {:ok, state, article, binding} <- lock_state(owner, link.ticket_id),
-             {:ok, :pass} <-
-               unlink_source_in_transaction(
-                 owner,
-                 state,
-                 article,
-                 binding,
-                 link,
-                 source_binding.inner_id,
-                 actor,
-                 ref
-               ) do
-          {:cont, {:ok, :pass}}
-        else
-          {:error, reason} -> {:halt, {:error, reason}}
-        end
-      end)
-    end
+      with {:ok, state, article, binding} <- lock_state(owner, link.ticket_id),
+           {:ok, :pass} <-
+             unlink_source_in_transaction(
+               owner,
+               state,
+               article,
+               binding,
+               link,
+               source_binding.inner_id,
+               actor,
+               ref
+             ) do
+        {:cont, {:ok, :pass}}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
   end
 
   @doc "Advances the internal lifecycle version and cache after a Ticket ReviewBlock changes."
@@ -127,7 +143,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, lifecycle} <-
            reconcile_ticket_review_lifecycle(state, article, lifecycle, actor, command_id),
          {:ok, _} <-
-           CMS.Tickets.SourceVisibility.revalidate_cache_in_transaction(ticket_id, command_id),
+           CMS.Tickets.SourceVisibility.update_all_in_transaction(
+             ticket_id,
+             actor,
+             :ticket_source_visibility,
+             command_id
+           ),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(community, state, binding, command_id) do
       {:ok, lifecycle}
@@ -214,7 +235,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                }
              ),
            {:ok, _} <-
-             CMS.Tickets.SourceVisibility.revalidate_cache_in_transaction(article.id, command_id) do
+             CMS.Tickets.SourceVisibility.update_all_in_transaction(
+               article.id,
+               actor,
+               :ticket_source_visibility,
+               command_id
+             ) do
         {:ok, updated_lifecycle}
       end
     else
@@ -265,7 +291,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                }
              ),
            {:ok, _} <-
-             CMS.Tickets.SourceVisibility.revalidate_cache_in_transaction(article.id, ref) do
+             CMS.Tickets.SourceVisibility.update_all_in_transaction(
+               article.id,
+               actor,
+               :ticket_source_visibility,
+               ref
+             ) do
         {:ok, updated}
       end
     end
@@ -966,8 +997,10 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              context.operation_ref
            ),
          {:ok, _} <-
-           CMS.Tickets.SourceVisibility.revalidate_cache_in_transaction(
+           CMS.Tickets.SourceVisibility.update_all_in_transaction(
              article.id,
+             context.actor,
+             :ticket_source_visibility,
              context.operation_ref
            ) do
       {:ok, article.id}

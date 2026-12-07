@@ -36,7 +36,7 @@ defmodule GroupherServer.CMS.Tickets.SourceVisibility do
     refresh(Source, community, actor, :community_visibility, operation_ref)
   end
 
-  @doc "新公开版本会改变 Ticket 的发布预览及来源缓存。"
+  @doc "按新公开版本更新 Ticket 工作流版本和缓存，保留发布状态与 Activity。"
   def revalidate_cache_in_transaction(article_id, operation_ref) do
     update_all_in_transaction(article_id, nil, :source_publication, operation_ref)
   end
@@ -72,13 +72,7 @@ defmodule GroupherServer.CMS.Tickets.SourceVisibility do
       )
       |> Repo.all()
       |> Enum.reduce_while({:ok, :pass}, fn link, _ ->
-        case Persist.refresh_source_visibility(
-               community,
-               link,
-               actor,
-               CMS.Tickets.Const.cause_value(cause),
-               ref
-             ) do
+        case Persist.refresh_source_visibility(community, link, actor, cause, ref) do
           {:ok, _} -> {:cont, {:ok, :pass}}
           error -> {:halt, error}
         end
