@@ -32,7 +32,8 @@ defmodule GroupherServer.Accounts.Profiles.Oauth.Workflow do
 
       Accounts.Profiles.Oauth.link_in_transaction("alice", provider_payload)
   """
-  @spec link_in_transaction(String.t(), map()) :: {:ok, User.t()} | {:error, term()}
+  @spec link_in_transaction(String.t(), map()) ::
+          {:ok, {User.t(), :linked | :unchanged}} | {:error, term()}
   def link_in_transaction(login, provider) do
     provider = normalize_oauth_provider(provider)
 
@@ -42,7 +43,7 @@ defmodule GroupherServer.Accounts.Profiles.Oauth.Workflow do
           # Linking the same identity again is idempotent. Only binding
           # metadata may be refreshed; User/Profile/Social remain untouched.
           with {:ok, :pass} <- OauthPersist.refresh_binding(oauth_provider, provider) do
-            {:ok, user}
+            {:ok, {user, :unchanged}}
           end
 
         {:ok, _oauth_provider} ->
@@ -71,7 +72,7 @@ defmodule GroupherServer.Accounts.Profiles.Oauth.Workflow do
 
   defp create_provider_binding(user, provider) do
     case OauthPersist.create_profile(user, provider) do
-      {:ok, _binding} -> {:ok, user}
+      {:ok, _binding} -> {:ok, {user, :linked}}
       {:error, changeset} -> {:error, classify_link_insert_error(changeset, provider, user)}
     end
   end

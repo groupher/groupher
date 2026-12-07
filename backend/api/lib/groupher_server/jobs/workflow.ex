@@ -18,7 +18,7 @@ defmodule GroupherServer.Jobs.Workflow do
 
   require Logger
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, lock: 2]
 
   alias GroupherServer.{Jobs, Repo}
   alias Jobs.Config
@@ -36,10 +36,30 @@ defmodule GroupherServer.Jobs.Workflow do
   """
   def refresh_profile_projection(user_id, projection)
       when is_integer(user_id) and projection in [:ticket_feedback, :member_preview] do
-    job = Jobs.ProfileProjection.new(%{user_id: user_id, projection: Atom.to_string(projection)})
+    args = %{user_id: user_id, projection: Atom.to_string(projection)}
+    prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
+
+    # Keep a pending job unclaimable until the caller commits the profile write.
+    pending =
+      Oban.Job.query(
+        args: args,
+        worker: Jobs.ProfileProjection,
+        state: [:available, :scheduled, :retryable]
+      )
+      |> Ecto.Query.first()
+      |> lock("FOR UPDATE")
+      |> Repo.one(prefix: prefix)
+
+    case pending do
+      %Oban.Job{} = job -> {:ok, job}
+      nil -> insert_profile_projection(args, prefix)
+    end
+  end
+
+  defp insert_profile_projection(args, prefix) do
+    job = Jobs.ProfileProjection.new(args)
 
     if Config.skip_enqueue?() do
-      prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
       Repo.insert(job, prefix: prefix)
     else
       Oban.insert(job)

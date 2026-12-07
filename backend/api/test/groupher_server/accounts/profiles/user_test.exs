@@ -45,8 +45,10 @@ defmodule GroupherServer.Test.Accounts.Profiles.User do
     test "persists independent public projection jobs with the updated profile" do
       {:ok, user} = db_insert(:user)
 
-      assert {:ok, %{nickname: "Updated nickname"}} =
+      assert {:ok, %{nickname: "Updated nickname"} = updated} =
                Accounts.Profiles.update_profile(user, %{nickname: "Updated nickname"})
+
+      assert {:ok, _} = Accounts.Profiles.update_profile(updated, %{nickname: "Latest nickname"})
 
       jobs =
         Repo.all(
