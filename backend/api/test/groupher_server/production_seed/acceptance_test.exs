@@ -177,6 +177,24 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
 
     assert event.data["community_id"] == linked["communities"]["dev"]
 
+    cloudflare = GroupherServer.PublicCache.Cloudflare
+    previous = Application.fetch_env(:groupher_server, cloudflare)
+
+    Application.put_env(:groupher_server, cloudflare,
+      zone_id: "test",
+      api_token: "test",
+      req_options: [plug: {Req.Test, __MODULE__}]
+    )
+
+    on_exit(fn ->
+      case previous do
+        {:ok, config} -> Application.put_env(:groupher_server, cloudflare, config)
+        :error -> Application.delete_env(:groupher_server, cloudflare)
+      end
+    end)
+
+    Req.Test.stub(__MODULE__, &Req.Test.json(&1, %{"success" => true}))
+
     assert {:ok, :pass} =
              CMS.Outbox.Workflow.Comment.perform(%Oban.Job{
                args: %{"event_id" => event.id},
