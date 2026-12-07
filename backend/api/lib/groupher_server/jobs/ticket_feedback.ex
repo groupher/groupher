@@ -35,16 +35,16 @@ defmodule GroupherServer.Jobs.TicketFeedback do
   defp fail(_job, id, reason) do
     case CMS.mark_ticket_feedback_failed(id) do
       {:ok, _} -> {:error, reason}
-      {:error, marker_error} -> retry_failure_marker(id, marker_error)
+      {:error, marker_error} -> retry_failure_marker(id, reason, marker_error)
     end
   rescue
-    exception -> retry_failure_marker(id, Exception.message(exception))
+    exception -> retry_failure_marker(id, reason, Exception.message(exception))
   end
 
-  defp retry_failure_marker(id, error) do
-    Logger.warning("Ticket feedback failure marker could not be persisted",
-      change_id: id,
-      marker_error: inspect(error)
+  defp retry_failure_marker(id, reason, marker_error) do
+    Logger.warning(
+      "Ticket feedback failure marker could not be persisted " <>
+        "change_id=#{id} consume_error=#{inspect(reason)} marker_error=#{inspect(marker_error)}"
     )
 
     {:snooze, 30}

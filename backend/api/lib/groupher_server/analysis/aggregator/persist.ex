@@ -49,7 +49,10 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
       aggregate_events([], intents)
     rescue
       exception ->
-        Repo.rollback({:comment_aggregation_failed, Enum.map(intents, & &1.id), exception})
+        Repo.rollback(
+          {:comment_aggregation_failed, Enum.map(intents, & &1.id),
+           Exception.format(:error, exception, __STACKTRACE__)}
+        )
     end
   end
 
