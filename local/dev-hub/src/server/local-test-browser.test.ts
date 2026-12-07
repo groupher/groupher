@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -233,4 +234,61 @@ test('log filter query keys stay within the selected community route', () => {
     'https://dash.groupher.localhost/demo-one/docs?login=alice',
   ])
     assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
+})
+
+test('log query guard rejects wrong apps, oversized values, duplicates and typed invalid values', () => {
+  assert.throws(() =>
+    assertUserUIPageLocation(
+      'https://community.groupher.localhost/demo-one/logs?login=alice',
+      'demo-one',
+      'community',
+    ),
+  )
+  for (const query of [
+    'login=' + 'a'.repeat(513),
+    'login=alice&login=bob',
+    'before=not-a-date',
+    'before=2026-02-30T00%3A00%3A00Z',
+    'before=2026-12-01',
+    'jobId=01',
+    'ticketId=unfinished',
+    'operationRef=bad',
+    'jobId=abc',
+    'jobId=0',
+    'jobId=2147483648',
+    'jobId=1.5',
+    'component=http',
+    'level=debug',
+  ])
+    assert.throws(
+      () =>
+        assertUserUIPageLocation(
+          'https://dash.groupher.localhost/demo-one/logs?' + query,
+          'demo-one',
+          'dash',
+        ),
+      query,
+    )
+  assert.doesNotThrow(() =>
+    assertUserUIPageLocation(
+      'https://dash.groupher.localhost/demo-one/logs?jobId=42&level=warning&component=command',
+      'demo-one',
+      'dash',
+    ),
+  )
+})
+
+test('managed browser log key allowlist matches the frontend search contract', () => {
+  const contract = readFileSync(
+    new URL('../../../../frontend/core/unit/DsbThread/Logger/spec.ts', import.meta.url),
+    'utf8',
+  )
+  const guard = readFileSync(new URL('./local-test-browser.ts', import.meta.url), 'utf8')
+  const keys = (source: string) =>
+    [...source.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort()
+  const expected = contract.match(/LOG_SEARCH_KEYS = \[([\s\S]*?)\]/)?.[1]
+  const actual = guard.match(/const logKeys = new Set\(\[([\s\S]*?)\]\)/)?.[1]
+  assert.ok(expected)
+  assert.ok(actual)
+  assert.deepEqual(keys(actual), keys(expected))
 })

@@ -1,11 +1,16 @@
-import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { buildPortlessAliases, PortlessManager, withPortlessLock } from './portless.ts'
+import {
+  buildPortlessAliases,
+  PortlessManager,
+  reclaimPortlessLock,
+  withPortlessLock,
+} from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
 
 const definitions = SERVICE_DEFINITIONS.filter(({ id }) => id === 'dash')
@@ -251,6 +256,98 @@ test('a process killed inside the lock does not prevent the next setup', async (
     assert.equal(existsSync(path.join(directory, 'portless.lock', 'owner.json')), true)
     assert.equal(await withPortlessLock(directory, async () => 'recovered'), 'recovered')
     assert.equal(existsSync(path.join(directory, 'portless.lock')), false)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('unknown or truncated owner metadata is diagnosed without taking the lock', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-unknown-'))
+  try {
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    for (const value of [undefined, '', '{', '{}']) {
+      if (value !== undefined) writeFileSync(path.join(lock, 'owner.json'), value)
+      assert.match((await reclaimPortlessLock(lock)) ?? '', /owner metadata is missing or invalid/)
+      assert.equal(existsSync(lock), true)
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a reused PID with a different process start does not retain an abandoned lock', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-reused-'))
+  try {
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    writeFileSync(
+      path.join(lock, 'owner.json'),
+      JSON.stringify({
+        pid: process.pid,
+        token: 'old-owner',
+        processStart: 'Mon Jan  1 00:00:00 1900',
+      }),
+    )
+    await reclaimPortlessLock(lock)
+    assert.equal(existsSync(lock), false)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('an abandoned recovery claim is diagnosed rather than racing a replacement claim', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-recovery-'))
+  try {
+    const dead = spawnSync(process.execPath, ['-e', '']).pid
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: dead, token: 'dead-owner' }))
+    writeFileSync(
+      path.join(lock, 'recovering-dead-owner'),
+      JSON.stringify({ pid: dead, token: 'dead-reclaimer' }),
+    )
+    assert.match((await reclaimPortlessLock(lock)) ?? '', /recovery claim is abandoned/)
+    assert.equal(existsSync(lock), true)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('an owner change does not leave this reclaimer marker in the replacement lock', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-replaced-'))
+  const originalKill = process.kill
+  try {
+    const dead = spawnSync(process.execPath, ['-e', '']).pid
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    const replacement = JSON.stringify({ pid: process.pid, token: 'new-owner' })
+    writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: dead, token: 'old-owner' }))
+    process.kill = ((pid: number, signal: NodeJS.Signals | number = 0) => {
+      if (pid === dead) writeFileSync(path.join(lock, 'owner.json'), replacement)
+      return originalKill(pid, signal)
+    }) as typeof process.kill
+    await reclaimPortlessLock(lock)
+    assert.equal(readFileSync(path.join(lock, 'owner.json'), 'utf8'), replacement)
+    assert.equal(existsSync(path.join(lock, 'recovering-old-owner')), false)
+  } finally {
+    process.kill = originalKill
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a live recovery claimant retains exclusive recovery ownership', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-live-recovery-'))
+  try {
+    const dead = spawnSync(process.execPath, ['-e', '']).pid
+    const lock = path.join(directory, 'portless.lock')
+    mkdirSync(lock)
+    writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: dead, token: 'dead-owner' }))
+    const claim = JSON.stringify({ pid: process.pid, token: 'live-reclaimer' })
+    writeFileSync(path.join(lock, 'recovering-dead-owner'), claim)
+    assert.equal(await reclaimPortlessLock(lock), undefined)
+    assert.equal(readFileSync(path.join(lock, 'recovering-dead-owner'), 'utf8'), claim)
+    assert.equal(existsSync(lock), true)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

@@ -328,12 +328,35 @@ export const assertUserUIPageLocation = (
     'selectedBefore',
     'cursor',
   ])
+  const seen = new Set<string>()
+  const validLogValue = (key: string, value: string): boolean => {
+    if (!logKeys.has(key) || value.length > 512 || seen.has(key)) return false
+    seen.add(key)
+    if (!value) return true
+    if (['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)) {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return false
+      const time = new Date(value)
+      return (
+        Number.isFinite(time.getTime()) && time.toISOString().slice(0, 19) === value.slice(0, 19)
+      )
+    }
+    if (['ticketId', 'operationRef'].includes(key))
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    if (key === 'jobId')
+      return (
+        /^[1-9]\d*$/.test(value) &&
+        Number.isSafeInteger(Number(value)) &&
+        Number(value) > 0 &&
+        Number(value) <= 2_147_483_647
+      )
+    if (key === 'component') return ['command', 'ticket_projection'].includes(value)
+    if (key === 'level') return ['info', 'warning', 'error'].includes(value)
+    return true
+  }
   const logSearch =
     app === 'dash' &&
     current.pathname === '/' + community + '/logs' &&
-    Array.from(current.searchParams).every(
-      ([key, value]) => logKeys.has(key) && value.length <= 512,
-    )
+    Array.from(current.searchParams).every(([key, value]) => validLogValue(key, value))
   if (current.origin !== origin || (current.search && !logSearch) || current.hash)
     throw new Error('User browser is outside its allowed application route.')
   assertUserUIPath(current.pathname, community, app, root)
