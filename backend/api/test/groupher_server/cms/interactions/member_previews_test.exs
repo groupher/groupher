@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Jobs, PublicCache, Repo, Test}
+  alias GroupherServer.{Accounts, CMS, Jobs, PublicCache, Repo, Test}
   alias Test.PostUpvoteFixture
   alias CMS.Interactions.{MemberPreviews, Model.MemberPreviewBatch}
   alias CMS.Model.{ArticleBinding, PostReactionInfo}
@@ -109,15 +109,30 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
     PostUpvoteFixture.project!(article)
     flush(:article_id, article.id)
     before = preview(article.id)
-    actor = actor |> Ecto.Changeset.change(nickname: "Updated preview profile") |> Repo.update!()
-    assert {:ok, :pass} = GroupherServer.Accounts.Profiles.Effects.revalidate_user(actor)
+
+    assert {:ok, updated} =
+             Accounts.Profiles.update_profile(actor, %{nickname: "Updated preview profile"})
+
+    refute Repo.get_by(MemberPreviewBatch, article_id: article.id)
+    actor_id = actor.id
+
+    job =
+      Repo.one!(
+        from(job in Oban.Job,
+          where: job.worker == "GroupherServer.Jobs.ProfileProjection",
+          where: job.args["user_id"] == ^actor_id,
+          where: job.args["projection"] == "member_preview"
+        )
+      )
+
+    assert {:ok, _} = Jobs.ProfileProjection.perform(job)
     flush(:article_id, article.id)
     after_edit = preview(article.id)
     assert after_edit.interaction_revision == before.interaction_revision
     assert after_edit.upvote_preview_revision == before.upvote_preview_revision + 1
     assert [member] = after_edit.latest_upvoted_users
     assert member["id"] == actor.id
-    assert member["nickname"] == actor.nickname
+    assert member["nickname"] == updated.nickname
   end
 
   test "removing the target deletes pending work and a late worker succeeds" do
