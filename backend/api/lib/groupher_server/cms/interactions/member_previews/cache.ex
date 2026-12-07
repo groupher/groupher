@@ -15,7 +15,10 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.Cache do
 
     thread
     |> Pagination.public_binding_ids()
-    |> where([article], article.id == ^article_id)
+    |> where(
+      [article, gate_article_binding: binding],
+      article.id == ^article_id and binding.inner_id > 0
+    )
     |> exclude(:select)
     |> order_by([gate_article_binding: b], b.id)
     |> select(
