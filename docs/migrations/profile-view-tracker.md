@@ -58,7 +58,7 @@ Profile query 不 enqueue、不计数。客户端只在 Profile 已成功显示�
 transaction 或写库。
 
 实际递增成功后，`ProfileViewTracker.Record` 在事务提交后调用
-`Accounts.Profiles.Effects.revalidate_user/1`，使公开 Profile 缓存观察到 committed `views`。窗口内
+`Accounts.Publish.revalidate_user/1`，使公开 Profile 缓存读取到已经提交的 `views`。窗口内
 duplicate 和 policy-excluded 请求没有改变 counter，不重复失效缓存。revalidate 失败只记录 telemetry
 和 error log，不回滚已经提交的 dedupe state 与计数，也不把成功的 tracking mutation 改成失败。
 
