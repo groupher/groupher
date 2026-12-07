@@ -27,7 +27,7 @@ defmodule GroupherServer.Analysis.ArticleInsights.Calendar do
 
   defp normalize(%DateTime{} = from, %DateTime{} = to, interval, limit) do
     first = floor(from, interval)
-    last = floor(to, interval)
+    last = range_end(to, interval)
 
     cond do
       not DateTime.after?(to, from) ->
@@ -41,12 +41,18 @@ defmodule GroupherServer.Analysis.ArticleInsights.Calendar do
         {:error, :insights_range_too_large}
 
       true ->
-        ending = if first == last, do: shift(first, interval, 1), else: last
-        {:ok, %{from: first, to: ending, interval: interval}}
+        {:ok, %{from: first, to: last, interval: interval}}
     end
   end
 
   defp normalize(_, _, _, _), do: {:error, :invalid_insights_range}
+
+  defp range_end(to, :hour) do
+    start = floor(to, :hour)
+    if DateTime.compare(start, to) == :eq, do: start, else: shift(start, :hour, 1)
+  end
+
+  defp range_end(to, interval), do: floor(to, interval)
 
   @doc "枚举闭开区间内的各周期起点。"
   def buckets(%{from: first, to: last} = range) do

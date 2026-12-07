@@ -61,6 +61,18 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
              Calendar.range(interval: :month, from: monday, to: ~U[2026-02-01 00:00:00Z])
   end
 
+  test "小时范围包含与显式时间窗口相交的小时", _ do
+    from = ~U[2026-01-01 09:15:00Z]
+
+    assert {:ok, range} = Calendar.range(from: from, to: ~U[2026-01-01 11:30:00Z])
+
+    assert Calendar.buckets(range) ==
+             [~U[2026-01-01 09:00:00Z], ~U[2026-01-01 10:00:00Z], ~U[2026-01-01 11:00:00Z]]
+
+    assert {:ok, aligned} = Calendar.range(from: from, to: ~U[2026-01-01 11:00:00Z])
+    assert Calendar.buckets(aligned) == [~U[2026-01-01 09:00:00Z], ~U[2026-01-01 10:00:00Z]]
+  end
+
   test "一年按月十二点，独立表情末值、动作分项、小时清理和迟到修正", ctx do
     jan = ctx.first
     feb = Calendar.shift(jan, :month, 1)
