@@ -1165,7 +1165,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     {:ok, unauthorized_actor} = db_insert(:user)
 
-    assert {:error, _reason} = CMS.Tickets.internal_ticket(community, ticket.id, unauthorized_actor)
+    assert {:error, _reason} =
+             CMS.Tickets.internal_ticket(community, ticket.id, unauthorized_actor)
   end
 
   test "completed Ticket reordering preserves completed_at", context do

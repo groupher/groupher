@@ -982,6 +982,7 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
     assert compacted.confirmation == nil
     assert compacted.identity_expires_at
   end
+
   test "compaction advances past cleared results and becomes a no-op" do
     isolate_retention_rows()
     now = DateTime.utc_now(:second)
@@ -1037,6 +1038,4 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
       })
     )
   end
-
-
 end
