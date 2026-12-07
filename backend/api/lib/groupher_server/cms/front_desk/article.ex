@@ -60,6 +60,7 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
     ArticlePublicBody,
     Comment,
     Community,
+    CommunityDashboard,
     ArticleSnapshot,
     ArticleSnapshotTag,
     ArticleWorkingCopy,
@@ -393,7 +394,6 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
   end
 
   defp read_published_id(article_id, actor, community, opts) do
-    community = Repo.preload(community, :dashboard)
     view = Keyword.get(opts, :view, :default)
 
     if view in [:default, :identity] do
@@ -424,7 +424,20 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
           query = Enum.reduce(rest, first, fn next, acc -> union_all(acc, ^next) end)
 
           if view == :identity do
-            read_identity(query, community)
+            query =
+              from(identity in subquery(query),
+                left_join: dashboard in CommunityDashboard,
+                on: dashboard.community_id == ^community.id,
+                select: {identity, dashboard}
+              )
+
+            case Repo.one(query) do
+              {identity, dashboard} ->
+                finish_identity(identity, %{community | dashboard: dashboard})
+
+              nil ->
+                finish_identity(nil, community)
+            end
           else
             query =
               from(article in Article,
@@ -432,10 +445,18 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
                 on: visible.id == article.id,
                 join: binding in ArticleBinding,
                 on: binding.article_id == article.id and binding.community_id == ^community.id,
-                select: {article, binding}
+                left_join: dashboard in CommunityDashboard,
+                on: dashboard.community_id == binding.community_id,
+                select: {article, binding, dashboard}
               )
 
-            finish_detail(Repo.one(query), community)
+            case Repo.one(query) do
+              {article, binding, dashboard} ->
+                finish_detail({article, binding}, %{community | dashboard: dashboard})
+
+              nil ->
+                finish_detail(nil, community)
+            end
           end
 
         error ->
@@ -446,19 +467,23 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
     end
   end
 
-  defp read_identity(query, community) do
-    case Repo.one(query) do
-      %{id: id, thread: thread, inner_id: inner_id, projection_complete: true} ->
-        with {:ok, _thread} <- Enable.thread?(community, thread) do
-          {:ok, %Article{id: id, thread: thread, inner_id: inner_id, community: community}}
-        end
+  defp read_identity(query, community), do: finish_identity(Repo.one(query), community)
 
-      %{projection_complete: false} ->
-        {:error, :article_snapshot_projection_missing}
-
-      nil ->
-        {:error, ArticleErrorCat.article_not_found("article not found")}
+  defp finish_identity(
+         %{id: id, thread: thread, inner_id: inner_id, projection_complete: true},
+         community
+       ) do
+    with {:ok, _thread} <- Enable.thread?(community, thread) do
+      {:ok, %Article{id: id, thread: thread, inner_id: inner_id, community: community}}
     end
+  end
+
+  defp finish_identity(%{projection_complete: false}, _community) do
+    {:error, :article_snapshot_projection_missing}
+  end
+
+  defp finish_identity(nil, _community) do
+    {:error, ArticleErrorCat.article_not_found("article not found")}
   end
 
   defp read_detail(query, community) do

@@ -147,5 +147,12 @@ defmodule GroupherServer.Test.Query.Articles.Post do
 
     assert {:error, %DomainErrorCat.Error{reason: :thread_not_visible}} =
              CMS.FrontDesk.article(post.id, user, mode: :admin, community: community)
+
+    assert {:error, %DomainErrorCat.Error{reason: :thread_not_visible}} =
+             CMS.FrontDesk.article(post.id, nil,
+               mode: :public,
+               view: :identity,
+               community: community
+             )
   end
 end
