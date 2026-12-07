@@ -118,20 +118,24 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
   defp confirmation({folder, requested}, article, folder_id, operation) do
     {:ok,
      %MembershipConfirmation{
+       preview_requested: requested,
        data: %{
          "folder_id" => to_string(folder_id),
          "article_id" => to_string(article.id),
          "operation" => Atom.to_string(operation),
-         "total_count" => folder.total_count,
-         "preview_requested" => requested
+         "total_count" => folder.total_count
        }
      }}
   end
 
-  defp present_confirmation(%MembershipConfirmation{data: data}, command_id) do
+  defp present_confirmation(%MembershipConfirmation{data: data} = confirmation, command_id) do
     with {:ok, folder} <- ORM.find(Accounts.Model.CollectFolder, data["folder_id"]) do
       {:ok,
-       %{folder: folder, command_id: command_id, preview_requested: data["preview_requested"]}}
+       %{
+         folder: folder,
+         command_id: command_id,
+         preview_requested: confirmation.preview_requested != false
+       }}
     end
   end
 end

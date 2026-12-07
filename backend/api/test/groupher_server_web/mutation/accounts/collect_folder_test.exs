@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.CollectFolder
   alias Accounts.Profiles.ErrorCat
-  alias CMS.Model.ArticleCollect
+  alias CMS.Model.{ArticleCollect, CommandReceipt}
 
   setup do
     {community, post, _, user} = mock_article(:post)
@@ -161,6 +161,19 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       }
 
       first = user_conn |> gq_mutation(@query, variables)
+
+      receipt =
+        Repo.get_by!(CommandReceipt, initiator_key: to_string(user.id), command_id: command_id)
+
+      assert %{"data" => data} = receipt.confirmation
+
+      assert data == %{
+               "article_id" => post.id,
+               "folder_id" => to_string(folder.id),
+               "operation" => "add",
+               "total_count" => 1
+             }
+
       replay = user_conn |> gq_mutation(@query, variables)
 
       assert replay == first
