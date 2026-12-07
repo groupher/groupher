@@ -269,7 +269,7 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
     Enum.each(1..3, fn _ ->
       {:ok, reporter} = db_insert(:user)
 
-      assert {:ok, _report} =
+      assert {:ok, report} =
                GroupherServer.AlertWall.Commands.SubmitReport.execute(
                  %{
                    owner: :cms,
@@ -283,6 +283,8 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
                  reporter,
                  Ecto.UUID.generate()
                )
+
+      assert {:ok, _} = AlertWall.evaluate_report_threshold(report.id)
     end)
 
     query = """
@@ -366,6 +368,18 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
         author,
         Ecto.UUID.generate()
       )
+
+    event =
+      Repo.one!(
+        from(event in CMS.Outbox.Event,
+          where:
+            event.event == "comment.post_created" and event.resource_id == ^post.id and
+              event.data["comment_id"] == ^comment.id
+        )
+      )
+
+    assert {:ok, :applied} = CMS.Comments.PostCreated.project(event)
+    assert {:ok, :already_applied} = CMS.Comments.PostCreated.project(event)
 
     {:ok, reviewer} = db_insert(:user)
     reviewer = grant_global_permissions(reviewer, %{"review.platform.read" => true})
