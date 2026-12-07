@@ -6,7 +6,7 @@ defmodule GroupherServer.Analysis.Config do
   """
 
   @defaults [
-    hourly_upvotes_enabled: true,
+    hourly_upvotes_enabled: false,
     metric_event_retention_days: 90,
     hourly_metric_retention_months: 13,
     aggregation_batch_size: 100,

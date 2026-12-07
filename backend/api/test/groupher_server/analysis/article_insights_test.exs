@@ -46,7 +46,7 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
              GroupherServer.Analysis.Maintenance.metrics()
   end
 
-  test "pausing the end-total read keeps binding action counts available" do
+  test "an absent end-total flag keeps binding action counts available" do
     {community, article, _, owner} = mock_article(:post)
     previous = Application.get_env(:groupher_server, Analysis.Config, [])
     on_exit(fn -> Application.put_env(:groupher_server, Analysis.Config, previous) end)
@@ -54,7 +54,7 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
     Application.put_env(
       :groupher_server,
       Analysis.Config,
-      Keyword.put(previous, :hourly_upvotes_enabled, false)
+      Keyword.delete(previous, :hourly_upvotes_enabled)
     )
 
     opts = [community: community.slug]
