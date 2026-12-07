@@ -18,7 +18,7 @@ FrontDesk 成功解析社区后绑定 `community_id`。Schema 在根字段开始
 
 Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确筛选用户。基础读取使用 `logger.read`，按用户检索另需 `logger.user.read`。查询分别经过会话、Passport 和 FrontDesk，领域入口复核 scope 与 actor、社区的一致性。
 
-`pagedCommunityLogs`、`communityLogStats` 和 `communityLog` 共用维度筛选。概览与列表选区独立，列表使用时间和事件 ID 的游标。URL 保存筛选与游标；切换社区重置。事件写入和回放保留稳定 ID，完成关联通过输入同时约束用户和 Ticket。
+`pagedCommunityLogs`、`communityLogStats` 和 `communityLog` 共用维度筛选。概览保留完整时间窗，列表查询选区与概览的交集，列表使用时间和事件 ID 的游标。点击刷新时，即使历史选区时间窗不变，也重新读取列表。URL 保存筛选与游标；切换社区重置。事件写入和回放保留稳定 ID，完成关联通过输入同时约束用户和 Ticket。
 
 [日志能力入口](../../../backend/api/lib/groupher_server/cms/logs.ex) · [读取实现](../../../backend/api/lib/groupher_server/cms/logs/workflow.ex) · [页面](../../../frontend/core/unit/DsbThread/Logger/index.tsx) · [GraphQL 验收](../../../backend/api/test/groupher_server_web/query/cms/community_logger_test.exs)
 

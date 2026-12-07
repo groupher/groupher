@@ -164,12 +164,7 @@ export default function Logger(props: TLogProps) {
         <button type='button' onClick={() => state.setSelection(undefined)}>
           {t('logger.clear')}
         </button>
-        <button
-          type='button'
-          onClick={() => {
-            state.update({ before: new Date().toISOString() })
-          }}
-        >
+        <button type='button' onClick={state.refresh}>
           {t('logger.refresh')}
         </button>
       </div>

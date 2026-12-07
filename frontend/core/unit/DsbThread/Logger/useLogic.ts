@@ -39,7 +39,17 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     ...(ticketId ? { ticketId } : {}),
   }
   const statsFilter = { ...dimensions, ...window }
-  const filter = { ...dimensions, ...(selection ?? window) }
+  const listWindow = selection
+    ? {
+        after: new Date(
+          Math.max(Date.parse(window.after), Date.parse(selection.after)),
+        ).toISOString(),
+        before: new Date(
+          Math.min(Date.parse(window.before), Date.parse(selection.before)),
+        ).toISOString(),
+      }
+    : window
+  const filter = { ...dimensions, ...listWindow }
   const stats = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'stats', statsFilter],
     queryFn: () =>
@@ -49,7 +59,8 @@ export default function useLogic({ search, onSearch }: TLogProps) {
   const list = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'list', filter, cursor],
     queryFn: () => browserGraphQLRequest(pagedCommunityLogs, { community: slug, filter, cursor }),
-    enabled: allowed && (!login || userAllowed),
+    enabled:
+      allowed && (!login || userAllowed) && Date.parse(filter.after) < Date.parse(filter.before),
   })
   const update = (patch: Partial<TLogSearch>) =>
     onSearch({ after, before, ...patch, cursor: undefined })
@@ -75,6 +86,10 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     setWindow: (value: typeof window) =>
       update({ ...value, selectedAfter: undefined, selectedBefore: undefined }),
     update,
+    refresh: () => {
+      update({ before: new Date().toISOString() })
+      if (!cursor) void list.refetch()
+    },
     setCursor: (value: string | undefined) => onSearch({ after, before, cursor: value }),
   }
 }
