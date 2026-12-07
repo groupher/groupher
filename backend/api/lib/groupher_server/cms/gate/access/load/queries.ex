@@ -62,7 +62,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Queries do
     |> Repo.one()
   end
 
-  @doc "Reads canonical ordinary Article, author, binding and lifecycle rows after mutation admission."
+  @doc "Reads canonical ordinary Article, author, binding and lifecycle rows for a lock-free snapshot."
   def article_access_snapshot(article_id, community_id) do
     from(article in CMS.Model.Article,
       join: community in CMS.Model.Community,

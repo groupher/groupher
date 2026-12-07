@@ -1,6 +1,6 @@
 defmodule GroupherServer.Analysis.Model.ArticleParticipationHour do
   @moduledoc """
-  每个绑定、小时、互动方式及账号只保留一条历史参与关系。
+  每个文章、绑定、小时、互动方式、表情及账号组合只保留一条历史参与关系。
 
       互动事件 -> 小时聚合 -> 人数与名单查询
   """

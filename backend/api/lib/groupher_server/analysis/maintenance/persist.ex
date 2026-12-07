@@ -44,7 +44,7 @@ defmodule GroupherServer.Analysis.Maintenance.Persist do
   end
 
   @doc """
-  Deletes one bounded batch of expired hourly metric projections.
+  将一批过期小时指标归档到 ArticleDailyMetric，再删除该批小时记录。
 
   ## Examples
 
