@@ -107,7 +107,7 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
 
   @doc """
   Locks and transitions an existing Comment Lifecycle row. When passed an
-  already locked `CommentLifecycle` struct, it performs only the transition.
+  already admitted and locked `CommentLifecycle` struct, it performs only the transition.
 
   This is a command-internal primitive, not a standalone delete or destroy
   business operation. Callers that change Comment visibility must reconcile
@@ -135,8 +135,10 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
           {:ok, CommentLifecycle.t()} | {:error, term()}
   def transition(%CommentLifecycle{} = lifecycle, state, operation_ref)
       when state in @states and is_binary(operation_ref) do
-    with {:ok, :pass} <- admit_change(lifecycle.comment_id) do
+    if Repo.in_transaction?() do
       transition_with_summary(lifecycle, state, operation_ref)
+    else
+      {:error, CMS.ErrorCat.review_transition_requires_transaction()}
     end
   end
 

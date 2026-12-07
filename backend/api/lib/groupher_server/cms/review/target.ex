@@ -148,6 +148,7 @@ defmodule GroupherServer.CMS.Review.Target do
     with {:ok, entries} <- scope_entries(scope_key),
          parent_id when is_binary(parent_id) <- comment_parent_id(comment_id, report),
          {:ok, :pass} <- admit_article(parent_id, entries),
+         {:ok, :pass} <- MutationLock.lock_comment(comment_id, :exclusive),
          {%Article{} = article, %Comment{} = comment, %CommentLifecycle{} = lifecycle,
           body_version} <-
            lock_comment_target(comment_id, parent_id, report),

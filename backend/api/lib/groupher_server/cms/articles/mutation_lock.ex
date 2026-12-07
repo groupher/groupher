@@ -95,10 +95,11 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
     end
   end
 
-  @doc "Locks Communities and Article rows and verifies their bindings within the caller transaction."
+  @doc "Locks Community admission, exclusive Article admission, and the Article row in that order."
   def lock_review_admission(article_id, entry_ids) do
     if Repo.in_transaction?() do
       with {:ok, plan} <- do_lock_community_plan([article_id], entry_ids),
+           {:ok, :acquired} <- AdvisoryLock.acquire!(article_key(article_id), :exclusive),
            {:ok, :pass} <- lock_article_rows([article_id]) do
         if binding_community_ids([article_id]) == plan.binding_ids do
           {:ok, :pass}

@@ -830,7 +830,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
     {:ok, reporter} = db_insert(:user)
     {:ok, reported_user} = db_insert(:user)
 
-    assert {:ok, _report} =
+    assert {:ok, report} =
              GroupherServer.AlertWall.Commands.SubmitReport.execute(
                %{owner: :accounts, target_type: :user, target_id: to_string(reported_user.id)},
                :spam,
@@ -839,7 +839,14 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                Ecto.UUID.generate()
              )
 
-    assert Repo.aggregate(ArticleReviewBlock, :count, :id) == 0
+    assert {:ok, :skipped} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
+
+    refute Repo.exists?(
+             from(job in Oban.Job,
+               where: job.worker == "GroupherServer.Jobs.ReportThreshold",
+               where: fragment("?->>'report_id' = ?", job.args, ^to_string(report.id))
+             )
+           )
   end
 
   test "review block SQL vocabularies match the canonical enum values" do
