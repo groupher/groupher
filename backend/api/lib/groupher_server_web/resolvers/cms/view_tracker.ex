@@ -17,7 +17,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.ViewTracker do
     {viewer, actor_opts} = view_actor(info.context)
 
     with {:ok, classification} <- Map.fetch(info.context, :request_actor),
-         {:ok, article} <- FrontDesk.article(article_path) do
+         {:ok, article} <- FrontDesk.article(article_path, view: :identity) do
       CMS.track_article_view(
         article,
         viewer,

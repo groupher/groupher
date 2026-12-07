@@ -63,8 +63,8 @@ Comment Gate 校验；两者均不进入 `Comments.InteractionResponse`。
 
 SQL 回归在 `cms/front_desk_test.exs`、`comments/comment_body_sql_test.exs` 和
 `cms/artiment_mentions_test.exs` 中采集请求及其关联任务的 Repo Telemetry，检查实际 SQL
-来源和字段。SQL 次数减少不表示端到端 p95 已改善。提及同步、浏览统计、发评论入口和举报
-不属于本批迁移范围。
+来源和字段。SQL 次数减少不表示端到端 p95 已改善。Article 发布提及直接消费所选快照；
+浏览统计使用身份读取并保留锁内重新确认。发评论入口和举报未在这次读取收口中迁移。
 
 `CMS.FrontDesk.artiment_status(community, locator)` 读取单项标题、URL 和正文状态；传入已解析资源身份列表时，批量返回按输入 `key` 索引的状态供图节点组装。业务调用不传数据库超时；单项与批量都不要求存在 Mention 边。
 

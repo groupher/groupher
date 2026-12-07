@@ -358,12 +358,112 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
            end)
 
     stats_reads = Enum.filter(queries, &article_stats_select_query?/1)
-    # Parent content reads its bounded participant snapshot; the counted result
-    # independently reads the post-increment aggregate. Neither reads Comment facts.
-    assert length(stats_reads) == 2
-    assert Enum.count(stats_reads, &String.contains?(&1, ~s["cms"."article_emotion_counts"])) == 1
-    assert Enum.any?(stats_reads, &String.starts_with?(&1, ~s[SELECT a0."comments_participants"]))
+    # 只在计数后读取统计，锁内身份确认不读取评论参与者快照。
+    assert length(stats_reads) == 1
+    assert Enum.count(stats_reads, &String.contains?(&1, ~s["cms"."post_emotion_infos"])) == 1
+    refute Enum.any?(stats_reads, &String.starts_with?(&1, ~s[SELECT a0."comments_participants"]))
+
+    refute Enum.any?(
+             queries,
+             &String.contains?(&1, [
+               ~s[FROM "cms"."authors"],
+               ~s[FROM "account"."users"],
+               ~s[FROM "cms"."community_tags"],
+               ~s[FROM "cms"."article_asset_refs"]
+             ])
+           )
+
+    assert_query_order(queries, [
+      &key_share_query?/1,
+      &(String.contains?(&1, ~s[FROM "cms"."articles"]) and
+          String.contains?(&1, "article_public_bodies") and not key_share_query?(&1)),
+      &dedupe_state_upsert_query?/1
+    ])
+
     refute Enum.any?(queries, &String.contains?(&1, ~s[FROM "cms"."comments"]))
+  end
+
+  test "tracking rechecks visibility after the supplied projection was loaded" do
+    for reason <- [:review_hold, :disabled_thread, :removed_binding] do
+      {community, post, _, user} = mock_article(:post)
+
+      case reason do
+        :review_hold ->
+          Repo.insert!(%CMS.Model.ArticleReviewBlock{
+            article_id: post.id,
+            type: :human_review_hold,
+            source: :request,
+            source_ref: Ecto.UUID.generate(),
+            applied_at: DateTime.utc_now(:second)
+          })
+
+        :disabled_thread ->
+          dashboard = Repo.get_by!(CMS.Model.CommunityDashboard, community_id: community.id)
+
+          dashboard
+          |> Ecto.Changeset.change()
+          |> Ecto.Changeset.put_embed(
+            :enable,
+            Ecto.Changeset.change(dashboard.enable, post: false)
+          )
+          |> Repo.update!()
+
+          assert Repo.get_by!(CMS.Model.CommunityDashboard, community_id: community.id).enable.post ==
+                   false
+
+        :removed_binding ->
+          Repo.delete_all(
+            from(binding in CMS.Model.ArticleBinding,
+              where: binding.article_id == ^post.id and binding.community_id == ^community.id
+            )
+          )
+      end
+
+      {result, queries} =
+        capture_repo_queries(fn ->
+          track_article_view(post, user, read_purpose: :public_read)
+        end)
+
+      assert match?({:error, _}, result), "recheck failed for #{reason}"
+      assert Enum.any?(queries, &key_share_query?/1)
+      refute Enum.any?(queries, &dedupe_state_upsert_query?/1)
+      assert Repo.get_by!(ArticleStats, article_id: post.id).views == 0
+      refute Repo.get_by(ViewerState, article_id: post.id, user_id: user.id)
+      refute Repo.get_by(MetricEvent, metric: :article_view, article_id: post.id)
+    end
+  end
+
+  test "tracking rejects a supplied thread that differs from the locked Article" do
+    {_community, post, _, user} = mock_article(:post)
+
+    assert {:error, _} =
+             track_article_view(%{post | thread: :blog}, user, read_purpose: :public_read)
+
+    assert Repo.get_by!(ArticleStats, article_id: post.id).views == 0
+    refute Repo.get_by(ViewDedupeState, article_id: post.id)
+  end
+
+  test "identity tracking keeps published body validation for ordinary Articles and Docs" do
+    for thread <- [:blog, :changelog, :doc] do
+      {_community, article, _, user} = mock_article(thread)
+
+      assert {:ok, %{article_stats: %{views: 1}}} =
+               track_article_view(article, user, read_purpose: :public_read)
+
+      Repo.delete_all(
+        from(body in CMS.Model.ArticlePublicBody, where: body.article_id == ^article.id)
+      )
+
+      assert {:error, _} = track_article_view(article, user, read_purpose: :public_read)
+      assert Repo.get_by!(ArticleStats, article_id: article.id).views == 1
+
+      assert Repo.aggregate(
+               from(event in MetricEvent,
+                 where: event.article_id == ^article.id and event.metric == :article_view
+               ),
+               :count
+             ) == 1
+    end
   end
 
   test "ArticleStats reads persisted comment summaries without relationship aggregation" do

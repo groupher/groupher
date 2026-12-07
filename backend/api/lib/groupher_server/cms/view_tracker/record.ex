@@ -1,6 +1,9 @@
 defmodule GroupherServer.CMS.ViewTracker.Record do
   @moduledoc """
-  Commits one Article view synchronously.
+  同步提交一次 Article 浏览，只读取计数所需的文章身份。
+
+  入口身份不能代替锁内确认；物理行 FOR KEY SHARE 后强制刷新 Dashboard，
+  重新确认当前绑定、公开 Gate 和发布投影，随后才处理去重及计数。
 
       public Article + request-scoped classification
         -> physical Article key-share lock and Gate revalidation
@@ -233,21 +236,22 @@ defmodule GroupherServer.CMS.ViewTracker.Record do
        when is_binary(article_id) and thread in [:post, :blog, :changelog, :doc] do
     received_at = DateTime.utc_now(:second)
 
-    with %Article{} = locked <-
+    with %Article{id: ^article_id, thread: ^thread} = locked <-
            Article
            |> where([article], article.id == ^article_id)
+           |> select([article], struct(article, [:id, :thread]))
            |> lock("FOR KEY SHARE")
            |> Repo.one(),
          %Community{} = community <- projection_community(projection),
          %ArticleBinding{inner_id: inner_id} <-
            Repo.get_by(ArticleBinding, article_id: locked.id, community_id: community.id),
-         {:ok, current} <-
+         {:ok, %Article{id: ^article_id, thread: ^thread} = current} <-
            ArticleFrontDesk.read_published(
              Repo.preload(community, :dashboard, force: true),
              thread,
              inner_id,
              nil,
-             []
+             view: :identity
            ) do
       {:ok, current, community, received_at}
     else

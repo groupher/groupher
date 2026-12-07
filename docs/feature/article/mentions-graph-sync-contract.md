@@ -6,6 +6,17 @@
 
 > 图节点 ID、资源 URL 入口及 Effects 文件收口已在工作区实现；发布验收仍按简化清单执行。FrontDesk 在本轮提供资源 URL 与 Artiment 状态读取，并继续承担原有的资源读取边界；普通外链规范化留在 Mentions 的关系键处理流程。
 
+## 发布时的来源读取
+
+普通 Article 发布由 `Articles.Publication.capture_mentions` 将选定 Snapshot 的正文直接交给
+`ArtimentMentions.update`，沿用发布命令的事务和 `operation_ref`。捕获不通过 UUID 查 Binding、
+拼公开路径后再加载来源文章详情。无调用方的 `Articles.Store.load_article_for_mentions/2`
+已删除；通知所需的独立 Store 入口保持原有职责。
+
+[发布链路 SQL 回归](../../../backend/api/test/groupher_server/cms/read_path_sql_test.exs) 从真实
+`Articles.publish_article` 入口核对已保存的边，并检查没有新增来源正文、置顶或评论参与者详情读取。
+目标解析和来源端点的锁与版本确认保持不变；不能把删除闲置入口计作真实发布路径的 SQL 降幅。
+
 ## 写入
 
 > **历史实现说明：**下方 `Doc main / preview branch`、Doc branch token 与单一 owner 的运行态描述保留作代码证据；新 Docs 目标按共享 Article 身份和 ArticlePublic 选版，并按请求社区校验 Binding。当前切换与验收以 [Docs 发布队列合同](../../migrations/docs-publish-queue-refactor.md) 为准。
