@@ -14,8 +14,9 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   @doc "将文章或评论的直接互动投递给引用该来源的 Ticket。"
   def source_changed(resource, user_id, operation_ref \\ nil)
 
-  def source_changed(%Article{id: id}, user_id, operation_ref),
-    do: enqueue_source(id, user_id, operation_ref)
+  def source_changed(%Article{id: id}, user_id, operation_ref) do
+    enqueue_source(id, user_id, operation_ref)
+  end
 
   def source_changed(%Comment{id: id}, user_id, operation_ref) do
     case Repo.one(from(s in InteractionSource, where: s.comment_id == ^id, select: s.id)) do

@@ -134,8 +134,9 @@ defmodule GroupherServer.CMS.Interactions.Effects do
     {:error, :interaction_effect_identity_required}
   end
 
-  defp feedback_change("interaction.collect_changed", _resource, _actor, _operation_ref),
-    do: {:ok, :pass}
+  defp feedback_change("interaction.collect_changed", _resource, _actor, _operation_ref) do
+    {:ok, :pass}
+  end
 
   defp feedback_change(_event, resource, actor, operation_ref) do
     CMS.Tickets.InteractionIntents.source_changed(resource, actor, operation_ref)

@@ -58,8 +58,9 @@ defmodule GroupherServer.CMS.Logs.Workflow do
 
   defp user_allowed(_actor, _scope, nil), do: {:ok, true}
 
-  defp user_allowed(actor, scope, _login),
-    do: CMS.Passport.Store.allowed_community?(actor, scope, "logger.user.read")
+  defp user_allowed(actor, scope, _login) do
+    CMS.Passport.Store.allowed_community?(actor, scope, "logger.user.read")
+  end
 
   defp normalize(filter) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
