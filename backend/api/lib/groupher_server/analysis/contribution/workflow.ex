@@ -26,8 +26,7 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
   """
   @spec make_contribution(User.t()) :: {:ok, struct()} | {:error, term()}
   def make_contribution(%User{id: id}) do
-    with {:ok, user} <- ORM.find(User, id),
-         {:ok, %{contribute: contribute, user: user}} <- transact_user(user) do
+    with {:ok, %{contribute: contribute, user: user}} <- transact_user(id) do
       Effects.revalidate_user(user)
       {:ok, contribute}
     end
@@ -69,11 +68,9 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
   """
   def record_comment_in_transaction(user_id, %Date{} = date) do
     if Repo.in_transaction?() do
-      query = from(u in User, where: u.id == ^user_id, lock: "FOR KEY SHARE", select: u.id)
-
-      case Repo.one(query) do
+      case Repo.get(contribution_owner(), user_id) do
         nil -> {:ok, :user_removed}
-        id -> persist_user(%User{id: id}, date)
+        %User{} = user -> persist_user(user, date)
       end
     else
       {:error, :transaction_required}
@@ -102,15 +99,15 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
     end
   end
 
-  defp transact_user(user) do
-    case Repo.transaction(fn ->
-           case persist_user(user, Helper.Datetime.today()) do
-             {:ok, result} -> result
-             {:error, reason} -> Repo.rollback(reason)
-           end
-         end) do
-      {:ok, result} -> {:ok, result}
-      {:error, reason} -> {:error, reason}
-    end
+  defp contribution_owner do
+    from(user in User, lock: "FOR NO KEY UPDATE")
+  end
+
+  defp transact_user(user_id) do
+    Repo.transact(fn ->
+      with {:ok, user} <- ORM.find(contribution_owner(), user_id) do
+        persist_user(user, Helper.Datetime.today())
+      end
+    end)
   end
 end
