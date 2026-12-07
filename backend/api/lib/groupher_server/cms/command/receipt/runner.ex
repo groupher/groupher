@@ -178,12 +178,21 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
     with {:ok, payload} <- encode_confirmation(confirmation, value, receipt.command),
          {:ok, :pass} <- validate_confirmation_tag(payload, receipt.command),
          {:ok, _finalized_receipt} <- Store.finalize(receipt, %{confirmation: payload}),
-         {:ok, decoded} <- decode_confirmation(confirmation, payload, receipt.command) do
-      {:executed, decoded}
+         {:ok, decoded} <- decode_confirmation(confirmation, payload, receipt.command),
+         {:ok, result} <- execution_result(confirmation, decoded, value) do
+      {:executed, result}
     else
       {:error, %Ecto.Changeset{} = changeset} -> Repo.rollback(changeset)
       {:error, reason} -> Repo.rollback({:invalid_command_result, reason})
       other -> Repo.rollback({:invalid_command_result, other})
+    end
+  end
+
+  defp execution_result(module, decoded, executed) do
+    if function_exported?(module, :execution_result, 2) do
+      module.execution_result(decoded, executed)
+    else
+      {:ok, decoded}
     end
   end
 

@@ -15,11 +15,19 @@ defmodule GroupherServer.AlertWall.Persist do
   @doc "Adds or updates one open Wall item and records an idempotent add action."
   @spec add_in_transaction(map(), Ecto.UUID.t()) :: {:ok, Item.t()} | {:error, term()}
   def add_in_transaction(attrs, operation_ref) when is_map(attrs) and is_binary(operation_ref) do
+    with {:ok, item, _status} <- add_item_in_transaction(attrs, operation_ref, :lookup, :lookup) do
+      {:ok, item}
+    end
+  end
+
+  def add_in_transaction(_attrs, _operation_ref), do: {:error, AlertWall.ErrorCat.invalid_item()}
+
+  defp add_item_in_transaction(attrs, operation_ref, selected_item, operation_status) do
     with {:ok, :pass} <- require_transaction(),
          {:ok, normalized} <- validate_item(attrs),
          digest <- digest(normalized),
-         {:ok, :new} <- prior_action(:add, operation_ref, digest),
-         {:ok, item} <- get_or_create_item(normalized),
+         {:ok, :new} <- prior_add_action(operation_status, operation_ref, digest),
+         {:ok, item, status} <- get_or_create_item(normalized, selected_item),
          {:ok, item} <- update_ai_opinion(item, normalized),
          {:ok, _action} <-
            record_action(
@@ -31,14 +39,18 @@ defmodule GroupherServer.AlertWall.Persist do
              digest,
              item_result(item)
            ) do
-      {:ok, item}
+      {:ok, item, status}
     else
-      {:ok, %Item{} = item} -> {:ok, item}
+      {:ok, %Item{} = item} -> {:ok, item, :existing}
       {:error, _reason} = error -> error
     end
   end
 
-  def add_in_transaction(_attrs, _operation_ref), do: {:error, AlertWall.ErrorCat.invalid_item()}
+  defp prior_add_action(:new_receipt, _operation_ref, _digest), do: {:ok, :new}
+
+  defp prior_add_action(:lookup, operation_ref, digest) do
+    prior_action(:add, operation_ref, digest)
+  end
 
   @doc "Resolves an item while preserving its history."
   @spec resolve_in_transaction(pos_integer(), String.t(), Ecto.UUID.t(), struct() | nil) ::
@@ -89,6 +101,15 @@ defmodule GroupherServer.AlertWall.Persist do
 
   def submit_report_in_transaction(_attrs, _operation_ref) do
     {:error, AlertWall.ErrorCat.invalid_report()}
+  end
+
+  @doc "Writes a report for the operation reference of a newly claimed command receipt."
+  def submit_new_receipt_report_in_transaction(attrs, operation_ref)
+      when is_map(attrs) and is_binary(operation_ref) do
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, normalized} <- validate_report(attrs, operation_ref) do
+      write_new_report(normalized, operation_ref, :new_receipt)
+    end
   end
 
   @doc "Withdraws one reporter-owned report and returns every affected item id."
@@ -381,40 +402,39 @@ defmodule GroupherServer.AlertWall.Persist do
     {:ok, :pass}
   end
 
-  defp get_or_create_item(attrs) do
+  defp get_or_create_item(attrs, :lookup) do
     query = current_item_query(attrs)
+    get_or_create_item(attrs, Repo.one(query))
+  end
 
-    case Repo.one(query) do
-      %Item{} = item ->
-        {:ok, item}
+  defp get_or_create_item(_attrs, %Item{} = item), do: {:ok, item, :existing}
 
-      nil ->
-        item_attrs =
-          attrs
-          |> Map.take([
-            :owner,
-            :target_type,
-            :target_id,
-            :community_id,
-            :ai_source_ref,
-            :sus_notes,
-            :summary
-          ])
-          |> Map.merge(%{status: :open, version: 1, opened_at: DateTime.utc_now(:second)})
+  defp get_or_create_item(attrs, nil) do
+    item_attrs =
+      attrs
+      |> Map.take([
+        :owner,
+        :target_type,
+        :target_id,
+        :community_id,
+        :ai_source_ref,
+        :sus_notes,
+        :summary
+      ])
+      |> Map.merge(%{status: :open, version: 1, opened_at: DateTime.utc_now(:second)})
 
-        case Repo.insert(Item.changeset(%Item{}, item_attrs), on_conflict: :nothing) do
-          {:ok, %Item{id: id} = item} when not is_nil(id) ->
-            {:ok, item}
+    case Repo.insert(Item.changeset(%Item{}, item_attrs), on_conflict: :nothing) do
+      {:ok, %Item{id: id} = item} when not is_nil(id) ->
+        {:ok, item, :created}
 
-          {:ok, _item} ->
-            case Repo.one(query) do
-              %Item{} = item -> {:ok, item}
-              nil -> {:error, AlertWall.ErrorCat.invalid_item()}
-            end
-
-          {:error, _reason} = error ->
-            error
+      {:ok, _item} ->
+        case Repo.one(current_item_query(attrs)) do
+          %Item{} = item -> {:ok, item, :existing}
+          nil -> {:error, AlertWall.ErrorCat.invalid_item()}
         end
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -571,9 +591,15 @@ defmodule GroupherServer.AlertWall.Persist do
   defp submit_new_report(%UserReport{} = report, _attrs, _operation_ref), do: {:ok, report}
 
   defp submit_new_report(nil, attrs, operation_ref) do
-    with {:ok, decision_community_id} <- comment_decision_scope(attrs),
-         {:ok, item} <-
-           add_in_transaction(
+    with {:ok, report, _item_status} <- write_new_report(attrs, operation_ref, :lookup) do
+      {:ok, report}
+    end
+  end
+
+  defp write_new_report(attrs, operation_ref, operation_status) do
+    with {:ok, {decision_community_id, selected_item}} <- report_item_scope(attrs),
+         {:ok, item, item_status} <-
+           add_item_in_transaction(
              %{
                owner: attrs.owner,
                target_type: attrs.target_type,
@@ -583,7 +609,9 @@ defmodule GroupherServer.AlertWall.Persist do
                sus_notes: [],
                summary: ""
              },
-             operation_ref
+             operation_ref,
+             selected_item,
+             operation_status
            ),
          {:ok, report} <-
            Repo.insert(
@@ -601,11 +629,11 @@ defmodule GroupherServer.AlertWall.Persist do
              }),
              mode: :savepoint
            ) do
-      {:ok, report}
+      {:ok, report, item_status}
     end
   end
 
-  defp comment_decision_scope(%{target_type: :comment} = attrs) do
+  defp report_item_scope(%{target_type: :comment} = attrs) do
     open_items =
       Item
       |> where(
@@ -618,8 +646,8 @@ defmodule GroupherServer.AlertWall.Persist do
       |> Repo.all()
 
     case Enum.find(open_items, &is_nil(&1.community_id)) do
-      %Item{} ->
-        {:ok, nil}
+      %Item{} = item ->
+        {:ok, {nil, item}}
 
       nil ->
         case {attrs.community_id, open_items} do
@@ -627,17 +655,17 @@ defmodule GroupherServer.AlertWall.Persist do
             case Repo.update(
                    Item.changeset(item, %{community_id: nil, version: item.version + 1})
                  ) do
-              {:ok, _item} -> {:ok, nil}
+              {:ok, item} -> {:ok, {nil, item}}
               {:error, _reason} = error -> error
             end
 
           {community_id, _} ->
-            {:ok, community_id}
+            {:ok, {community_id, Enum.find(open_items, &(&1.community_id == community_id))}}
         end
     end
   end
 
-  defp comment_decision_scope(attrs), do: {:ok, attrs.community_id}
+  defp report_item_scope(attrs), do: {:ok, {attrs.community_id, :lookup}}
 
   defp report_matches?(report, attrs) do
     report.reporter_id == attrs.reporter_id and report.owner == attrs.owner and

@@ -30,6 +30,9 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
   alias CMS.Comments.ErrorCat, as: CommentErrorCat
   alias CMS.FrontDesk.Relation
+  alias CMS.FrontDesk.Article, as: ArticleFrontDesk
+  alias CMS.FrontDesk.Community, as: CommunityFrontDesk
+  alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.Gate.Context.Scope.Comment, as: CommentScopeContext
   alias CMS.ArtimentMentions.MentionsGraph
   alias CMS.Model.Mentions.{Edge, Endpoint}
@@ -199,8 +202,56 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
     end
   end
 
+  defp read_public(:identity, community_ref, thread, article_inner_id, inner_id, actor, opts) do
+    with {:ok, community} <-
+           CommunityFrontDesk.read(community_ref, actor, Keyword.put(opts, :view, :dashboard)),
+         {:ok, parent} <-
+           ArticleFrontDesk.comment_parent_scope(community, thread, article_inner_id, actor, opts),
+         %Ecto.Query{} = comments <-
+           CMS.Gate.scope(
+             Comment,
+             actor,
+             :read,
+             CommentScopeContext.for_thread(thread, community_id: community.id)
+           ) do
+      comments =
+        from([comment, gate_community: scoped] in comments,
+          where:
+            comment.inner_id == ^inner_id and comment.thread == ^thread and
+              scoped.id == ^community.id,
+          select: %{id: comment.id, article_id: comment.article_id}
+        )
+
+      query =
+        from(parent in subquery(parent),
+          left_join: comment in subquery(comments),
+          on: comment.article_id == parent.id,
+          select: %{
+            article_id: parent.id,
+            thread: parent.thread,
+            projection_complete: parent.projection_complete,
+            comment_id: comment.id
+          }
+        )
+
+      case Repo.one(query) do
+        nil ->
+          {:error, ArticleErrorCat.article_not_found("article not found")}
+
+        %{projection_complete: false} ->
+          {:error, :article_snapshot_projection_missing}
+
+        %{comment_id: nil} ->
+          {:error, CommentErrorCat.not_exist("comment not found")}
+
+        target ->
+          {:ok, target |> Map.delete(:projection_complete) |> Map.put(:community, community)}
+      end
+    end
+  end
+
   defp read_public(view, community, thread, article_inner_id, inner_id, actor, opts)
-       when view in [:default, :identity, :body] do
+       when view in [:default, :body] do
     with {:ok, article} <-
            CMS.FrontDesk.Article.comment_parent(
              community,
@@ -216,22 +267,6 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
   defp read_public(_view, _community, _thread, _article_inner_id, _inner_id, _actor, _opts) do
     {:error, CommentErrorCat.not_exist("unsupported Comment read view")}
-  end
-
-  defp public_view(:identity, query, article, _community_slug) do
-    case Repo.one(from(comment in query, select: comment.id)) do
-      nil ->
-        {:error, CommentErrorCat.not_exist("comment not found")}
-
-      id ->
-        {:ok,
-         %{
-           comment_id: id,
-           article_id: article.id,
-           thread: article.thread,
-           community: article.community
-         }}
-    end
   end
 
   defp public_view(:body, query, _article, community_slug) do

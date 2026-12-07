@@ -25,6 +25,8 @@ Gate、Lifecycle 或 version 规则，也不记录迁移步骤。
 
 当前 Confirmation 协议已经完成收敛：生产调用点只使用 `action/confirmation`，首次执行与 recovery
 都返回 typed Confirmation，领域 Command 在 Receipt transaction 提交后显式构造 canonical result。
+首次执行可以携带 owner 声明的临时内存结果，复用刚完成的写入；临时字段不进入 Receipt JSON，
+恢复仍按持久锚点读取。具体合同见 [Confirmation](./cms-command-confirmation.md)。
 
 ## 1. 目标
 

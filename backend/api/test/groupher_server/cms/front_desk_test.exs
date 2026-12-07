@@ -145,10 +145,13 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
     assert {:ok, %{comment_id: ^id, thread: :post, community: %{id: community_id}}} = identity
     assert community_id == community.id
 
-    for queries <- [full_queries, identity_queries] do
-      assert Enum.sort(Enum.map(queries, &elem(&1, 0))) ==
-               ~w(articles comments communities)
-    end
+    assert Enum.sort(Enum.map(full_queries, &elem(&1, 0))) == ~w(articles comments communities)
+    assert length(identity_queries) == 2
+
+    assert Enum.any?(identity_queries, fn {_, sql} ->
+             String.contains?(sql, ["articles", "comments"]) and
+               String.contains?(sql, "LEFT OUTER JOIN")
+           end)
 
     assert Enum.any?(full_queries, fn {_, sql} ->
              String.contains?(sql, "comment_bodies") and String.contains?(sql, ~s("users"))
@@ -404,6 +407,47 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
     assert {:ok, identity} = FrontDesk.article(article.id, community: community, view: :identity)
     assert identity.thread == :doc
     assert identity.body == nil
+  end
+
+  test "combined Comment identity preserves parent and Comment read errors" do
+    {community, post, _, author} = mock_article(:post)
+
+    {:ok, comment} =
+      CMS.Comments.create_comment(
+        community,
+        :post,
+        article_inner_id(post, community),
+        mock_comment("Combined identity errors"),
+        author,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, viewer} = db_insert(:user)
+
+    path = %{
+      article: %{
+        community: community.slug,
+        thread: :post,
+        inner_id: article_inner_id(post, community)
+      },
+      inner_id: comment.inner_id
+    }
+
+    for invalid <- [%{path | inner_id: 999_999}, put_in(path, [:article, :inner_id], 999_999)] do
+      assert {:error, reason} = CMS.FrontDesk.comment(invalid, viewer)
+      assert {:error, ^reason} = CMS.FrontDesk.comment(invalid, viewer, view: :identity)
+    end
+
+    Repo.insert!(%CMS.Model.CommentReviewBlock{
+      comment_id: comment.id,
+      type: :human_review_hold,
+      source: :request,
+      source_ref: Ecto.UUID.generate(),
+      applied_at: DateTime.utc_now(:second)
+    })
+
+    assert {:error, reason} = CMS.FrontDesk.comment(path, viewer)
+    assert {:error, ^reason} = CMS.FrontDesk.comment(path, viewer, view: :identity)
   end
 
   defp capture_queries(fun) do

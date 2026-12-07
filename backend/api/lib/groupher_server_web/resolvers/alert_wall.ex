@@ -213,9 +213,8 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
 
   defp resolve_report_target(%{type: :article, article: path} = input, actor)
        when is_map(path) do
-    with {:ok, projection} <- FrontDesk.article(path, actor),
-         article_id when is_binary(article_id) <- Map.get(projection, :id),
-         {:ok, %Community{} = community} <- FrontDesk.resolve_community(path.community, actor, []) do
+    with {:ok, %{id: article_id, community: %Community{} = community}} <-
+           FrontDesk.article(path, actor, view: :identity) do
       {:ok,
        %{
          owner: :cms,

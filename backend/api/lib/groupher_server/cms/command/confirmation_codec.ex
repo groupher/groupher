@@ -20,4 +20,8 @@ defmodule GroupherServer.CMS.Command.ConfirmationCodec do
   @callback operations() :: nonempty_list(atom())
   @callback encode(struct(), atom()) :: {:ok, map()} | {:error, term()}
   @callback decode(map(), atom()) :: {:ok, struct()} | {:error, term()}
+
+  @doc "严格 decode 后可选择复用本次执行的临时字段；不得改变持久数据或执行数据库操作。"
+  @callback execution_result(struct(), struct()) :: {:ok, struct()} | {:error, term()}
+  @optional_callbacks execution_result: 2
 end

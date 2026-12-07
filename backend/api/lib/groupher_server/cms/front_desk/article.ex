@@ -302,11 +302,8 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
   def comment_parent(community_ref, thread, article_ref, actor, opts) do
     with {:ok, community} <-
            CommunityFrontDesk.read(community_ref, actor, Keyword.put(opts, :view, :dashboard)),
-         {:ok, _thread} <- Enable.thread?(community, thread),
-         {:ok, article_ref} <- comment_parent_ref(article_ref),
-         %Ecto.Query{} = query <-
-           stable_article_query(community, thread, article_ref, actor, opts) do
-      case Repo.one(comment_parent_query(query, thread)) do
+         {:ok, query} <- comment_parent_scope(community, thread, article_ref, actor, opts) do
+      case Repo.one(query) do
         %{id: id, inner_id: inner_id, projection_complete: true} ->
           {:ok, %Article{id: id, thread: thread, inner_id: inner_id, community: community}}
 
@@ -322,6 +319,19 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
 
       _ ->
         {:error, ArticleErrorCat.article_not_found("article not found")}
+    end
+  end
+
+  @doc "构造父文章身份查询，供同一 CMS FrontDesk 内组合评论身份读取；不执行 SQL。"
+  def comment_parent_scope(%Community{} = community, thread, article_ref, actor, opts) do
+    with {:ok, _thread} <- Enable.thread?(community, thread),
+         {:ok, article_ref} <- comment_parent_ref(article_ref),
+         %Ecto.Query{} = query <-
+           stable_article_query(community, thread, article_ref, actor, opts) do
+      {:ok, comment_parent_query(query, thread)}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, ArticleErrorCat.article_not_found("article not found")}
     end
   end
 

@@ -26,6 +26,8 @@ defmodule GroupherServer.CMS.Command.ConfirmationDefinition do
 
   Required option: `:operation`. Optional options include `:operations`,
   `:data_keys`, `:field_types`, `:variant_key`, and schema version settings.
+  `:transient_fields` 只声明首次执行可复用的内存字段；encode 不持久化它们，
+  decode 后这些字段为 nil，领域 present 负责按原合同读取当前结果。
   """
   @spec __using__(keyword()) :: Macro.t()
   defmacro __using__(opts) do
@@ -37,6 +39,7 @@ defmodule GroupherServer.CMS.Command.ConfirmationDefinition do
     schema_version = Keyword.get(opts, :schema_version, 1)
     supported_schema_versions = Keyword.get(opts, :supported_schema_versions, [schema_version])
     fields = ["schema_version", "operation", "data"]
+    transient_fields = Keyword.get(opts, :transient_fields, [])
 
     quote do
       alias GroupherServer.CMS
@@ -50,7 +53,14 @@ defmodule GroupherServer.CMS.Command.ConfirmationDefinition do
       @data_keys unquote(data_keys)
       @field_types unquote(field_types)
       @variant_key unquote(variant_key)
-      defstruct [:data]
+      defstruct [:data] ++ unquote(transient_fields)
+
+      if unquote(transient_fields) != [] do
+        @impl true
+        def execution_result(%__MODULE__{} = decoded, %__MODULE__{} = executed) do
+          {:ok, Map.merge(decoded, Map.take(executed, unquote(transient_fields)))}
+        end
+      end
 
       @impl true
       def operations, do: @operations

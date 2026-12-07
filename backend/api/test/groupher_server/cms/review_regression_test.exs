@@ -16,16 +16,47 @@ defmodule GroupherServer.Test.CMS.ReviewRegressionTest do
   test "report threshold rejects incomplete versioned facts" do
     assert {:error, %{reason: :invalid_review_block}} =
              Repo.transact_result(fn ->
-               CMS.apply_report_threshold_in_transaction(%{
-                 owner: :cms,
-                 item_id: 1,
-                 target_type: :article,
-                 target_id: Ecto.UUID.generate(),
-                 community_id: 1,
-                 observed_version: 1,
-                 operation_ref: Ecto.UUID.generate()
-               })
+               target_id = Ecto.UUID.generate()
+
+               CMS.apply_report_threshold_in_transaction(
+                 %{
+                   owner: :cms,
+                   item_id: 1,
+                   target_type: :article,
+                   target_id: target_id,
+                   community_id: 1,
+                   observed_version: 1,
+                   operation_ref: Ecto.UUID.generate()
+                 },
+                 %{type: :article, reported_target_id: target_id}
+               )
              end)
+  end
+
+  test "a comment report rechecks the parent supplied by the entrance" do
+    {community, _article, _author, comment} = doc_comment()
+    {:ok, reporter} = db_insert(:user)
+
+    assert {:error, _} =
+             AlertWall.submit_report(
+               %{
+                 owner: :cms,
+                 target_type: :comment,
+                 target_id: to_string(comment.id),
+                 parent_article_id: Ecto.UUID.generate(),
+                 community_id: community.id,
+                 observed_version: 1
+               },
+               :spam,
+               "",
+               reporter,
+               Ecto.UUID.generate()
+             )
+
+    refute Repo.get_by(AlertWall.Model.UserReport,
+             target_id: to_string(comment.id),
+             target_type: :comment
+           )
   end
 
   for target_type <- [:article, :comment, :doc, :doc_comment] do
