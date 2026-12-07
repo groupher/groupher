@@ -10,12 +10,12 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
   """
 
   import Ecto.Query
+  import Helper.Utils, only: [done: 3]
 
   alias GroupherServer.{Accounts, Analysis, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Model.Community
   alias Analysis.Contribution.{Effects, Persist, Query}
-  import Helper.Utils, only: [done: 3]
 
   @doc """
   Records today's user contribution and refreshes the embedded digest.
