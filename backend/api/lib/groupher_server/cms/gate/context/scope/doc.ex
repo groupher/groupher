@@ -48,10 +48,16 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Doc do
       raise ArgumentError, "draft Doc scope requires a management policy mode"
     end
 
+    insights_range = Keyword.get(opts, :insights_range, :binding)
+
+    unless insights_range in [:article, :binding, :participants] do
+      raise ArgumentError, "invalid Doc insights range"
+    end
+
     %__MODULE__{
       stage: stage,
       policy_mode: policy_mode,
-      insights_range: Keyword.get(opts, :insights_range, :binding),
+      insights_range: insights_range,
       passport_granted_community_slugs:
         opts
         |> Keyword.get(:passport_granted_community_slugs, [])
