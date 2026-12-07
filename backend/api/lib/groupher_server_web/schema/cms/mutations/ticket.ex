@@ -96,7 +96,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       arg(:present, non_null(:boolean))
       arg(:expected_workflow_version, non_null(:integer))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: "ticket.update")
+      middleware(M.Passport, action: Action.ticket_update())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.set_dependency/3)
     end

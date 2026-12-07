@@ -48,6 +48,7 @@
 {:mutation, :set_community_tag, "community_tag.set", nil}
 {:mutation, :set_post_cat, "post.set_category", :post}
 {:mutation, :set_ticket_assignees, "ticket.assign", nil}
+{:mutation, :set_ticket_dependency, "ticket.update", nil}
 {:mutation, :set_ticket_facets, "ticket.update", nil}
 {:mutation, :set_ticket_tags, "ticket.update", nil}
 {:mutation, :sink_blog, "blog.sink", :blog}
