@@ -18,7 +18,7 @@ defmodule GroupherServer.Test.CMS.Articles.Versioning.MutationLock do
              MutationLock.key(first, :post, Ecto.UUID.generate())
   end
 
-  test "Doc lock keys use the stable Article and owner Community" do
+  test "Doc lock keys use the stable Article across Communities" do
     community = %CMS.Model.Community{id: 1}
     other = %CMS.Model.Community{id: 2}
     article_id = Ecto.UUID.generate()
@@ -26,7 +26,7 @@ defmodule GroupherServer.Test.CMS.Articles.Versioning.MutationLock do
     assert MutationLock.key(community, :doc, article_id) ==
              MutationLock.key(community, :doc, article_id)
 
-    refute MutationLock.key(community, :doc, article_id) ==
+    assert MutationLock.key(community, :doc, article_id) ==
              MutationLock.key(other, :doc, article_id)
 
     refute MutationLock.key(community, :doc, article_id) ==

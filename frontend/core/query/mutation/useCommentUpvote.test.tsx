@@ -83,4 +83,49 @@ describe('useCommentUpvote', () => {
       expect(result.current).toMatchObject({ count: 3, isUpvoted: false })
     })
   })
+  it('shows the confirmed count while a hot reply waits for its own member preview', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const listKey = commentKeys.list('home', THREAD.POST, '42')
+    queryClient.setQueryData(listKey, {
+      entries: [{ ...comment, innerId: '9', replies: [comment] }],
+    })
+    mocks.browserGraphQLRequest.mockReset()
+    mocks.browserGraphQLRequest
+      .mockResolvedValueOnce({
+        upvoteComment: {
+          ...comment,
+          upvotesCount: 4,
+          viewerHasUpvoted: true,
+          previewRequested: true,
+        },
+      })
+      .mockResolvedValueOnce({
+        reactionMemberPreview: { latestUsers: [], previewRevision: 0, previewPending: true },
+      })
+      .mockResolvedValueOnce({
+        reactionMemberPreview: {
+          latestUsers: [{ login: 'alice' }],
+          previewRevision: 1,
+          previewPending: false,
+        },
+      })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result, unmount } = renderHook(() => useCommentUpvote(comment), { wrapper })
+    act(() => {
+      result.current.toggle()
+    })
+    await waitFor(() => expect(result.current).toMatchObject({ count: 4, latestUsers: [] }))
+    await waitFor(() => expect(result.current.latestUsers).toEqual([{ login: 'alice' }]))
+    const fresh = mocks.browserGraphQLRequest.mock.calls[1]
+    expect(fresh[1]).toEqual({
+      article: { community: 'home', thread: 'POST', innerId: '42' },
+      commentInnerId: '1',
+      type: 'UPVOTE',
+      emotion: undefined,
+    })
+    expect(fresh[2].accountScope).toBe('user:alice')
+    unmount()
+  })
 })

@@ -225,11 +225,11 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     end
   end
 
-  test "a report for a previous public version does not create an item" do
+  test "a report records its observed version without locking current content" do
     {_community, article, _attrs, _author} = mock_article(:post)
     {:ok, reporter} = db_insert(:user)
 
-    assert {:error, %{code: 4548}} =
+    assert {:ok, report} =
              AlertWall.submit_report(
                %{
                  owner: :cms,
@@ -244,7 +244,8 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
                Ecto.UUID.generate()
              )
 
-    refute Repo.get_by(Item, target_type: :article, target_id: article.id)
+    assert report.observed_version == 2
+    assert Repo.get!(Item, report.item_id).target_id == article.id
   end
 
   test "only a reviewer in the item's scope can read report details" do

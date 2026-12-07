@@ -14,6 +14,8 @@
 
 该规则覆盖变量、函数参数、结构字段、数据库列、GraphQL 字段/enum、TypeScript 类型和文档术语。存量字段若违反此规则也必须迁移，不能以“已经存在”为由豁免；可按明确批次完成，但不得在新设计、新协议或触及该字段的改动中继续使用旧名。重命名直接切换，不保留 alias、双写或兼容读取。仅修改无关代码时不要求顺带扩大迁移范围。
 
+数据库 lint 检查实际列名（含 ORM 映射后的列名）。API 在迁移后的目标库执行 `mix lint.db_columns`；fresh DB CI 同时重放 Press 迁移，Status D1 使用 `python3 scripts/check-d1-column-naming.py` 检查迁移后的列。
+
 `type` 及领域限定的 `<domain>_type` 表示分类，boolean 表示相互独立的二元事实。不要为了把多个维度塞进一个 enum 而制造组合类型。
 例如访问者协议使用：
 

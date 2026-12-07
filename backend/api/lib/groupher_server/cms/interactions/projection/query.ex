@@ -18,6 +18,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
   alias CMS.{Artiment.Matcher, EmotionFormatter, Model.Interaction.RoaringBitmap}
   alias CMS.Interactions.{Config, DefaultViewerState, ErrorCat, Reactions, Projection}
 
+  alias CMS.Model.Embeds
+  alias CMS.Interactions.Model.MemberPreviewBatch
+
   @article_threads Config.article_threads()
   @supported_threads [:comment | @article_threads]
 
@@ -103,6 +106,52 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
        end)}
     end
   end
+
+  @doc "Reads one persisted member preview after resolving its public Article or Comment path through Gate."
+  def member_preview(article_path, comment_inner_id, type, emotion, viewer) do
+    resource =
+      if is_nil(comment_inner_id) do
+        CMS.FrontDesk.article(article_path, viewer)
+      else
+        CMS.FrontDesk.Comment.read(
+          %{article: article_path, inner_id: comment_inner_id},
+          viewer,
+          []
+        )
+      end
+
+    with {:ok, target} <- resource,
+         state when is_map(state) <- viewer_state(target, viewer) do
+      member_list(state, type, emotion)
+    end
+  end
+
+  defp member_list(state, :upvote, nil) do
+    {:ok,
+     %{
+       latest_users: state.latest_upvoted_users,
+       preview_revision: state.upvote_preview_revision,
+       preview_pending: state.upvote_preview_pending
+     }}
+  end
+
+  defp member_list(%{collects_count: _} = state, :collect, nil) do
+    {:ok,
+     %{
+       latest_users: state.latest_collected_users,
+       preview_revision: state.collect_preview_revision,
+       preview_pending: state.collect_preview_pending
+     }}
+  end
+
+  defp member_list(state, :emotion, emotion) do
+    case Enum.find(state.emotions, &(&1.emotion == emotion)) do
+      nil -> {:error, ErrorCat.unknown_emotion()}
+      entry -> {:ok, Map.take(entry, [:latest_users, :preview_revision, :preview_pending])}
+    end
+  end
+
+  defp member_list(_state, _type, _emotion), do: {:error, ErrorCat.unsupported_artiment()}
 
   @doc "Returns public presentation state without viewer bitmap membership checks."
   @spec public_state(struct(), keyword()) :: map() | {:error, term()}
@@ -193,7 +242,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     |> Map.merge(%{
       upvotes_count: value(state, :upvotes_count, 0),
       interaction_revision: value(state, :interaction_revision, 0),
-      latest_upvoted_users: value(state, :latest_upvoted_users, []),
+      latest_upvoted_users:
+        Enum.map(value(state, :latest_upvoted_users, []), &Embeds.User.normalize/1),
+      upvote_preview_revision: value(state, :upvote_preview_revision, 0),
+      upvote_preview_pending: value(state, :upvote_preview_pending, false),
       emotions: emotions(state, :comment),
       viewer_has_upvoted: value(state, :viewer_has_upvoted, false)
     })
@@ -205,8 +257,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       upvotes_count: value(state, :upvotes_count, 0),
       interaction_revision: value(state, :interaction_revision, 0),
       collects_count: value(state, :collects_count, 0),
-      latest_upvoted_users: value(state, :latest_upvoted_users, []),
-      latest_collected_users: value(state, :latest_collected_users, []),
+      latest_upvoted_users:
+        Enum.map(value(state, :latest_upvoted_users, []), &Embeds.User.normalize/1),
+      upvote_preview_revision: value(state, :upvote_preview_revision, 0),
+      upvote_preview_pending: value(state, :upvote_preview_pending, false),
+      latest_collected_users:
+        Enum.map(value(state, :latest_collected_users, []), &Embeds.User.normalize/1),
+      collect_preview_revision: value(state, :collect_preview_revision, 0),
+      collect_preview_pending: value(state, :collect_preview_pending, false),
       emotions: emotions(state, :article),
       viewer_has_upvoted: value(state, :viewer_has_upvoted, false),
       viewer_has_collected: value(state, :viewer_has_collected, false),
@@ -232,7 +290,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
 
       Map.merge(default, %{
         count: value(values, :"#{emotion}_count", 0),
-        latest_users: value(values, :"latest_#{emotion}_users", []),
+        latest_users:
+          Enum.map(value(values, :"latest_#{emotion}_users", []), &Embeds.User.normalize/1),
+        preview_revision: value(values, :"#{emotion}_preview_revision", 0),
+        preview_pending: value(values, :"#{emotion}_preview_pending", false),
         viewer_has_reacted: value(values, :"viewer_has_#{emotion}ed", false)
       })
     end)
@@ -273,21 +334,45 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
 
     query =
       from(info_row in info.reaction_info_model,
+        as: :fixed_info,
+        left_join: batch in MemberPreviewBatch,
+        on:
+          field(batch, ^target_id_field) == field(info_row, ^target_id_field) and
+            batch.type == :upvote and is_nil(batch.emotion),
         where: field(info_row, ^target_id_field) in ^target_ids,
         select: %{
           target_id: field(info_row, ^target_id_field),
           latest_upvoted_users: info_row.latest_upvoted_users,
+          upvote_preview_revision: info_row.upvote_preview_revision,
+          upvote_preview_pending: not is_nil(batch.batch_id),
           upvotes_count: info_row.upvotes_count,
           interaction_revision: info_row.interaction_revision
         }
       )
 
     query
+    |> include_post_upvote_intent(info)
     |> select_fixed_viewer_state(user_id)
     |> maybe_select_collection_stats(info, user_id)
     |> Repo.all()
     |> Map.new(fn fixed -> {fixed.target_id, Map.merge(empty_state(info), fixed)} end)
   end
+
+  defp include_post_upvote_intent(query, %{artiment: :post}) do
+    intents =
+      from(e in CMS.Interactions.Effects.pending_post_upvotes(),
+        where:
+          is_nil(e.preview_requested_at) and
+            e.resource_id == type(parent_as(:fixed_info).article_id, :string),
+        select: 1
+      )
+
+    select_merge(query, [_row, batch], %{
+      upvote_preview_pending: not is_nil(batch.batch_id) or exists(subquery(intents))
+    })
+  end
+
+  defp include_post_upvote_intent(query, _info), do: query
 
   defp emotion_stats_by_target(
          %{emotion_info_model: schema, foreign_key: target_id_field},
@@ -298,11 +383,17 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     user_id = if match?(%User{}, user), do: user.id
 
     from(info in schema,
+      left_join: batch in MemberPreviewBatch,
+      on:
+        field(batch, ^target_id_field) == field(info, ^target_id_field) and batch.type == :emotion and
+          batch.emotion == info.emotion,
       where: field(info, ^target_id_field) in ^target_ids,
       select: %{
         target_id: field(info, ^target_id_field),
         emotion: info.emotion,
         latest_users: info.latest_users,
+        preview_revision: info.preview_revision,
+        preview_pending: not is_nil(batch.batch_id),
         count: info.users_count
       }
     )
@@ -321,6 +412,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
         %{
           :"#{emotion}_count" => row.count,
           :"latest_#{emotion}_users" => row.latest_users,
+          :"#{emotion}_preview_revision" => row.preview_revision,
+          :"#{emotion}_preview_pending" => row.preview_pending,
           :"viewer_has_#{emotion}ed" => Map.get(row, :viewer_has_reacted, false)
         }
 
@@ -366,20 +459,28 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     })
   end
 
-  defp maybe_select_collection_stats(query, %{collection?: true}, nil) do
-    select_merge(query, [info], %{
-      collects_count: info.collects_count,
-      latest_collected_users: info.latest_collected_users,
-      viewer_has_collected: false
-    })
-  end
+  defp maybe_select_collection_stats(query, %{collection?: true, foreign_key: key}, user_id) do
+    query =
+      from([info] in query,
+        left_join: batch in MemberPreviewBatch,
+        on:
+          field(batch, ^key) == field(info, ^key) and batch.type == :collect and
+            is_nil(batch.emotion),
+        select_merge: %{
+          collects_count: info.collects_count,
+          latest_collected_users: info.latest_collected_users,
+          collect_preview_revision: info.collect_preview_revision,
+          collect_preview_pending: not is_nil(batch.batch_id)
+        }
+      )
 
-  defp maybe_select_collection_stats(query, %{collection?: true}, user_id) do
-    select_merge(query, [info], %{
-      collects_count: info.collects_count,
-      latest_collected_users: info.latest_collected_users,
-      viewer_has_collected: RoaringBitmap.contains(info.collected_user_ids, ^user_id)
-    })
+    if is_nil(user_id) do
+      select_merge(query, %{viewer_has_collected: false})
+    else
+      select_merge(query, [info], %{
+        viewer_has_collected: RoaringBitmap.contains(info.collected_user_ids, ^user_id)
+      })
+    end
   end
 
   defp maybe_select_collection_stats(query, _info, _user_id), do: query

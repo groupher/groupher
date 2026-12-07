@@ -51,6 +51,43 @@ defmodule GroupherServerWeb.Resolvers.CMS.Interactions do
     CMS.remove_reaction(article, emotion, user, Map.get(args, :command_id))
   end
 
+  @article_preview_fields ~w(latest_upvoted_users latest_collected_users upvote_preview_revision upvote_preview_pending collect_preview_revision collect_preview_pending emotions)a
+
+  @doc "Batch-loads selected member previews on ordinary detail and list reads."
+  def article_preview_meta(%{id: id, thread: thread} = article, _args, info) do
+    base =
+      Map.get(article, :meta) ||
+        %{
+          thread: thread,
+          is_edited: Map.get(article, :is_edited),
+          is_comment_locked: Map.get(article, :comments_locked),
+          last_active_at: Map.get(article, :last_active_at)
+        }
+
+    if Enum.any?(
+         Absinthe.Resolution.project(info),
+         &(&1.schema_node.identifier in @article_preview_fields)
+       ) do
+      Absinthe.Resolution.Helpers.batch({CMS, :list_article_preview_meta, thread}, id, fn
+        {:ok, rows} -> {:ok, Map.merge(base, Map.fetch!(rows, id))}
+        {:error, _reason} = error -> error
+      end)
+    else
+      {:ok, base}
+    end
+  end
+
+  @doc "Reads a persisted preview and its current pending state under the requested binding."
+  def member_preview(_root, %{article: path, type: type} = args, %{context: context}) do
+    CMS.reaction_member_preview(
+      path,
+      args[:comment_inner_id],
+      type,
+      args[:emotion],
+      context[:cur_user]
+    )
+  end
+
   @doc "Reads viewer interaction state for up to 100 article paths; anonymous viewers get an empty list."
   def article_interaction_states(_root, %{paths: paths}, info) do
     with {:ok, :pass} <- validate_viewer_batch(paths) do

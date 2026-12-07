@@ -245,7 +245,7 @@ defmodule GroupherServer.CMS.Articles.Pagination do
           {[:published_at, :binding_id], [:desc_nulls_last, :desc], []}
 
         :upvotes ->
-          stats_order(:upvotes_count, :desc_nulls_last)
+          {[:upvotes_count, :binding_id], [:desc_nulls_last, :desc], [:article_reaction]}
 
         :comments ->
           stats_order(:comments_count, :desc_nulls_last)

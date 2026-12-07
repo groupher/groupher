@@ -1119,6 +1119,8 @@ export default {
   'dsb.cms.coauthors.status.decided': '已处理',
   'dsb.cms.coauthors.status.cancelled': '已取消',
   'dsb.cms.coauthors.status.expired': '已过期',
+  'dsb.cms.coauthors.permission.insights_read': '查看本篇文章统计',
+  'dsb.cms.coauthors.permission.participants_read': '查看本篇互动名单（需文章统计权）',
   'dsb.cms.coauthors.permission.history_read': '查看历史',
   'dsb.cms.coauthors.permission.history_restore': '恢复历史版本',
   'dsb.cms.coauthors.permission.publish': '发布',

@@ -2,10 +2,10 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History do
   @moduledoc """
   Appends Article history facts inside the caller's existing write transaction.
 
-      Article lock -> sequence and previous content event -> immutable event insert
+      WorkingCopy revision -> immutable snapshots -> history sequence lock -> event insert
 
   The command owns admission, snapshots, operation identity and transaction rollback.
-  Callers must acquire all needed site locks before the Article lock.
+  Acquire the WorkingCopy or Public head before appending its history event.
   """
 
   alias GroupherServer.{Accounts, CMS}
@@ -195,7 +195,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History do
     end
   end
 
-  @doc "Appends one event after taking the Article lock in the caller transaction."
+  @doc "Appends one event after locking its history sequence in the caller transaction."
   def append_in_transaction(%Article{id: article_id}, attrs) when is_map(attrs) do
     Persist.append_article_event_in_transaction(article_id, attrs)
   end

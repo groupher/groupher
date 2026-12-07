@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
   def load(community, article_id) do
     with true <- Repo.in_transaction?(),
          %Article{thread: :doc} = article <-
-           Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE")),
+           Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR KEY SHARE")),
          true <-
            Repo.exists?(
              from(b in ArticleBinding,

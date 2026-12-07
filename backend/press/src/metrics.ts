@@ -16,7 +16,7 @@ import { isbot } from 'isbot'
 
 import type { PressDatabase } from './db/client'
 import { pressMetricEvents, pressMetricHourly } from './db/schema'
-import type { OutputKind, Thread } from './types'
+import type { OutputType, Thread } from './types'
 
 export type BotFamily = 'googlebot' | 'bingbot' | 'openai' | 'anthropic' | 'others' | 'unknown'
 
@@ -25,7 +25,7 @@ export type MetricEvent = {
   communityRef: string
   thread?: Thread
   contentRef?: string
-  outputKind: OutputKind
+  outputType: OutputType
   statusCode: number
   cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass'
   durationMs: number
@@ -88,7 +88,7 @@ export const persistMetric = async (db: PressDatabase, event: MetricEvent): Prom
       communityRef: event.communityRef,
       thread: event.thread || '',
       contentRef: event.contentRef || '',
-      outputKind: event.outputKind,
+      outputType: event.outputType,
       statusCode: event.statusCode,
       cacheStatus: event.cacheStatus,
       botFamily: event.botFamily,
@@ -102,7 +102,7 @@ export const persistMetric = async (db: PressDatabase, event: MetricEvent): Prom
         pressMetricHourly.communityRef,
         pressMetricHourly.thread,
         pressMetricHourly.contentRef,
-        pressMetricHourly.outputKind,
+        pressMetricHourly.outputType,
         pressMetricHourly.statusCode,
         pressMetricHourly.cacheStatus,
         pressMetricHourly.botFamily,

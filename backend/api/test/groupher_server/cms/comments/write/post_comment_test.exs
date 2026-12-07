@@ -4,6 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
   use GroupherServer.TestMate
 
   alias GroupherServer.CMS
+  alias Test.CommentTimeFixture
   alias CMS.Comments.InteractionResponse
   alias CMS.Model.PinnedComment
 
@@ -19,9 +20,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
     {:ok, user2} = db_insert(:user)
     {:ok, user3} = db_insert(:user)
 
-    cur_date = DateTime.utc_now() |> DateTime.to_date()
-
-    {:ok, ~m(community user user2 user3 post cur_date)a}
+    {:ok, ~m(community user user2 user3 post)a}
   end
 
   describe "[comments state]" do
@@ -163,10 +162,8 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert exist_in?(post_comment_2, comments.entries)
     end
 
-    test "create command creates a Comment endpoint without spurious edges or notifications",
+    test "a plain create persists no Mention endpoint or notification",
          ~m(user community post)a do
-      command_id = Ecto.UUID.generate()
-
       assert {:ok, comment} =
                CMS.Comments.create_comment(
                  community,
@@ -174,28 +171,12 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
                  article_inner_id(post, community),
                  mock_comment(),
                  user,
-                 command_id
+                 Ecto.UUID.generate()
                )
 
-      endpoint =
-        GroupherServer.Repo.get_by!(
-          CMS.Model.Mentions.Endpoint,
-          type: :comment,
-          comment_id: comment.id
-        )
-
-      refute Repo.exists?(
-               Ecto.Query.from(edge in CMS.Model.Mentions.Edge,
-                 where: edge.source_endpoint_id == ^endpoint.id
-               )
-             )
-
-      refute Repo.get_by(
-               CMS.Outbox.Event,
-               event: "mention.notify",
-               operation_ref: command_id,
-               resource_id: endpoint.id
-             )
+      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
+      event = Repo.get_by!(CMS.Outbox.Event, event: "comment.post_created", resource_id: post.id)
+      assert event.data["mention_notification"] == nil
     end
 
     test "comment should have default meta after create", ~m(user post community)a do
@@ -212,7 +193,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "soft delete keeps the Comment endpoint without creating notifications",
+    test "soft delete does not create a missing Comment endpoint",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -229,32 +210,15 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert {:ok, %{comment: deleted}} =
                CMS.Comments.delete_comment(comment, user, delete_command_id)
 
-      endpoint =
-        Repo.get_by!(
-          CMS.Model.Mentions.Endpoint,
-          type: :comment,
-          comment_id: comment.id
-        )
-
+      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
       body = Repo.get_by!(CMS.Model.CommentBody, comment_id: comment.id)
-
-      refute Repo.exists?(
-               Ecto.Query.from(edge in CMS.Model.Mentions.Edge,
-                 where: edge.source_endpoint_id == ^endpoint.id
-               )
-             )
-
-      refute Repo.get_by(CMS.Outbox.Event,
-               event: "mention.notify",
-               operation_ref: delete_command_id,
-               resource_id: endpoint.id
-             )
-
       assert deleted.body.body_hash == body.body_hash
     end
 
-    test "create comment should update active timestamp of post", ~m(community post user2)a do
-      Process.sleep(1000)
+    test "a comment by another user updates a recent post's activity",
+         ~m(community post user2)a do
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(post, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -266,27 +230,13 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
           Ecto.UUID.generate()
         )
 
-      post_after = Repo.get!(CMS.Model.Article, post.id)
-
-      assert not is_nil(post.active_at)
-      assert post_after.active_at > post.inserted_at
+      updated = Repo.get!(CMS.Model.Article, post.id)
+      assert DateTime.compare(updated.active_at, previous) == :gt
     end
 
-    test "post author create comment will not update active timestamp", ~m(community user)a do
-      post_attrs = mock_attrs(:post, %{community_id: community.id})
-
-      {:ok, post} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :post,
-          post_attrs,
-          user
-        )
-
-      article_before = Repo.get!(CMS.Model.Article, post.id)
-
-      Process.sleep(1000)
-      author = post.author.user
+    test "the post author's comment keeps its activity timestamp", ~m(community post)a do
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(post, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -294,32 +244,19 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
           :post,
           article_inner_id(post, community),
           mock_comment(),
-          author,
+          post.author.user,
           Ecto.UUID.generate()
         )
 
-      article_after = Repo.get!(CMS.Model.Article, post.id)
-
-      assert not is_nil(article_after.active_at)
-      assert article_after.active_at == article_before.active_at
+      updated = Repo.get!(CMS.Model.Article, post.id)
+      assert updated.active_at == previous
     end
 
-    test "old posts will not update active after comment created", ~m(community user cur_date)a do
-      active_period_days = @active_period[:post] || @active_period[:default]
-      # inserted_at =
-      #   Datetime.shift(Datetime.now(), days: -(active_period_days - 1)) |> Datetime.to_datetime()
-
-      post_attrs = mock_attrs(:post)
-
-      {:ok, post} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :post,
-          post_attrs,
-          user
-        )
-
-      Process.sleep(1000)
+    test "a comment by another user keeps an old post's activity timestamp",
+         ~m(community post user2)a do
+      active_days = @active_period[:post] || @active_period[:default]
+      previous = DateTime.add(DateTime.utc_now(:second), -(active_days + 1), :day)
+      CommentTimeFixture.set_article_time!(post, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -327,51 +264,12 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
           :post,
           article_inner_id(post, community),
           mock_comment(),
-          user,
+          user2,
           Ecto.UUID.generate()
         )
 
-      article = Repo.get!(CMS.Model.Article, post.id)
-
-      assert article.active_at |> DateTime.to_date() == cur_date
-
-      #####
-      inserted_at =
-        Datetime.shift(Datetime.now(), days: -(active_period_days + 1))
-        |> DateTime.truncate(:second)
-        |> Datetime.to_datetime()
-
-      post_attrs = mock_attrs(:post)
-
-      {:ok, post} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :post,
-          post_attrs,
-          user
-        )
-
-      article = Repo.get!(CMS.Model.Article, post.id)
-
-      {:ok, _article} =
-        article
-        |> Ecto.Changeset.change(%{inserted_at: inserted_at, active_at: inserted_at})
-        |> Repo.update()
-
-      Process.sleep(1000)
-
-      {:ok, _} =
-        CMS.Comments.create_comment(
-          community,
-          :post,
-          article_inner_id(post, community),
-          mock_comment(),
-          user,
-          Ecto.UUID.generate()
-        )
-
-      article = Repo.get!(CMS.Model.Article, post.id)
-      assert article.active_at == inserted_at
+      updated = Repo.get!(CMS.Model.Article, post.id)
+      assert updated.active_at == previous
     end
 
     test "comment can be updated", ~m(community post user)a do

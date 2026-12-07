@@ -2,15 +2,16 @@ import RestrictedResource from '@community/components/RestrictedResource'
 import { communityQueries } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
 import { communityPublicPath } from '@community/server/public-path'
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
-import { THREAD } from '~/const/thread'
 import useTrans from '~/hooks/useTrans'
-import { loadTicketSourceStats } from '~/query/ticketStats'
+import { Link } from '~/platform'
+import { ticketSourceHref } from '~/query/ticketSourcePath'
 import type { TTicket } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
-import CommunityPreviewLink from '~/ui/CommunityPreviewLink'
+import Summary from '~/unit/KanbanThread/Feedback/Summary'
 import MentionsGraph from '~/unit/MentionsGraph'
 
 const STATUS_LABEL = {
@@ -29,41 +30,20 @@ export const Route = createFileRoute('/$community/ticket/$id')({
     ) {
       throw notFound()
     }
-    const { resource: ticket, restricted } = await loadResourceWithStatus(
-      () =>
-        numbered
-          ? context.queryClient.fetchQuery({
-              ...communityQueries.ticket(params.community, innerId),
-              staleTime: 0,
-            })
-          : Promise.resolve(null),
-      params.community,
-      { type: 'TICKET', articleInnerId: params.id },
-    )
-    if (restricted) return { ticket: null, restricted, stats: null }
-    if (!ticket) throw notFound()
-    const publicTicket = ticket as unknown as TTicket
-    const postInnerIds = Array.from(
-      new Set(
-        publicTicket.sources.flatMap((source) => (source.innerId === null ? [] : [source.innerId])),
-      ),
-    )
-    const postStats = postInnerIds.length
-      ? await loadTicketSourceStats(postInnerIds, (batch) =>
-          context.queryClient.ensureQueryData(
-            communityQueries.stats(context.queryClient, params.community, THREAD.POST, batch),
-          ),
-        )
-      : []
-    return {
-      ticket: publicTicket,
-      restricted: null,
-      stats: {
-        upvotesCount: postStats.reduce((sum, stats) => sum + stats.upvotesCount, 0),
-        commentsCount: postStats.reduce((sum, stats) => sum + stats.commentsCount, 0),
-        views: postStats.reduce((sum, stats) => sum + stats.views, 0),
-      },
+    if (numbered) {
+      const ticket = await context.queryClient.fetchQuery({
+        ...communityQueries.ticket(params.community, innerId),
+        staleTime: 0,
+      })
+      if (!ticket) throw notFound()
+      return { ticket: ticket as unknown as TTicket, restricted: null }
     }
+    const { restricted } = await loadResourceWithStatus(async () => null, params.community, {
+      type: 'TICKET',
+      articleInnerId: params.id,
+    })
+    if (!restricted) throw notFound()
+    return { ticket: null, restricted }
   },
   head: ({ loaderData, params, matches }) => ({
     meta:
@@ -81,7 +61,14 @@ export const Route = createFileRoute('/$community/ticket/$id')({
 })
 
 function TicketDetail() {
-  const { ticket, restricted, stats } = Route.useLoaderData()
+  const { ticket: initialTicket, restricted } = Route.useLoaderData()
+  const { community, id } = Route.useParams()
+  const current = useQuery({
+    ...communityQueries.ticket(community, Number(id)),
+    enabled: !!initialTicket,
+  })
+  const ticket = current.data === undefined ? initialTicket : current.data
+  const stats = ticket?.feedbackSummary
   const { slug } = useCommunity()
   const { t } = useTrans()
   const [mentionsOpen, setMentionsOpen] = useState(false)
@@ -90,6 +77,7 @@ function TicketDetail() {
     setMentionsOpen(false)
   }, [slug, ticket?.innerId])
 
+  if (current.isError) throw current.error
   if (restricted) return <RestrictedResource node={restricted} />
   if (!ticket || !stats) throw notFound()
   const statusLabel = STATUS_LABEL[ticket.status as keyof typeof STATUS_LABEL]
@@ -104,11 +92,8 @@ function TicketDetail() {
       </div>
       <h1 className='text-3xl font-semibold'>{ticket.title}</h1>
       {ticket.digest && <p className='text-digest mt-4 text-lg'>{ticket.digest}</p>}
-      <div className='text-digest mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm'>
-        <span>{t('ticket.stats.upvotes', { count: stats.upvotesCount })}</span>
-        <span>{t('ticket.stats.comments', { count: stats.commentsCount })}</span>
-        <span>{t('ticket.stats.views', { count: stats.views })}</span>
-        <span>{t('ticket.original_posts', { count: ticket.sources.length })}</span>
+      <div className='mt-4'>
+        <Summary summary={stats} retry={() => void current.refetch()} />
       </div>
       <section className='border-divider mt-6 border-t pt-4'>
         <h2 className='text-sm font-medium'>{t('ticket.public.plan')}</h2>
@@ -124,20 +109,26 @@ function TicketDetail() {
       {ticket.sources.length > 0 && (
         <section className='border-divider mt-10 border-t pt-5'>
           <h2 className='mb-3 text-sm font-medium'>
-            {t('ticket.original_posts', { count: ticket.sources.length })}
+            {t('ticket.original_sources', { count: stats.sourceCount })}
           </h2>
           <ul className='space-y-2'>
-            {ticket.sources.map((source) => (
-              <li key={source.id}>
-                <CommunityPreviewLink
-                  href={`/${slug}/post/${source.innerId}`}
-                  previewId={String(source.innerId ?? source.id)}
-                  className='text-accent hover:underline'
-                >
-                  {source.title || `Post #${source.innerId}`}
-                </CommunityPreviewLink>
-              </li>
-            ))}
+            {ticket.sources.map((source) => {
+              if (!source.parentThread || !source.parentNumber) return null
+              const href = ticketSourceHref(slug, {
+                parentThread: source.parentThread,
+                parentNumber: source.parentNumber,
+                parentSlug: source.parentSlug,
+                commentNumber: source.commentNumber,
+              })
+              return (
+                <li key={source.id}>
+                  <Link href={href} className='text-accent hover:underline' navigation='router'>
+                    {source.title || `#${source.parentNumber}`}
+                    {source.commentNumber && ` · #${source.commentNumber}`}
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}

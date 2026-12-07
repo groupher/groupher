@@ -124,6 +124,7 @@ export function useArticleStatesByChunks<T extends TArticle>(
           interaction: privateState.interactionStates?.[key],
           viewAcknowledged: privateState.viewAcks.has(key),
           receipt: privateState.receipts.get(key) || null,
+          previews: privateState.previews.get(key),
         })
       }),
     [normalizedArticles, privateState, statsByRef],

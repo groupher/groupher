@@ -64,7 +64,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryContractTest do
                    Ecto.UUID.generate(),
                    GroupherServer.Jobs.CMSOutboxAsset,
                    %{
-                     initiator_kind: "owner",
+                     initiator_type: "owner",
                      owner_ref: "provider-reconciliation:test",
                      reason_code: "provider_delete_retry"
                    }
@@ -143,7 +143,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryContractTest do
                    1,
                    Ecto.UUID.generate(),
                    GroupherServer.Jobs.CMSOutboxArticle,
-                   %{initiator_kind: "user", actor_id: ctx.root.id, reason: "investigated"}
+                   %{initiator_type: "user", actor_id: ctx.root.id, reason: "investigated"}
                  )
                end)
     end)
@@ -183,7 +183,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryContractTest do
     recover = fn operation_ref, lease_owner ->
       with_jobs(fn ->
         Recovery.requeue(event.id, 1, operation_ref, GroupherServer.Jobs.CMSOutboxAsset, %{
-          initiator_kind: "owner",
+          initiator_type: "owner",
           owner_ref: "provider-reconciliation:#{workflow_ref}",
           reason_code: "provider_delete_retry",
           lease_owner: lease_owner

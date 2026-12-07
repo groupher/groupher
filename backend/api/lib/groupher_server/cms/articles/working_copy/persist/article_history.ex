@@ -3,7 +3,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Persist.ArticleHistory do
   Persists immutable Article history events inside the command transaction.
 
       WorkingCopy.History
-        -> verify caller transaction and lock Article
+        -> serialize this Article history sequence
         -> link the previous event and assign sequence
         -> insert ArticleEvent
         -> caller commits or rolls back command and history together
@@ -13,15 +13,14 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Persist.ArticleHistory do
 
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{Article, ArticleEvent}
+  alias Helper.ORM.AdvisoryLock
 
   @doc "Appends an immutable Article event with a serialized sequence and previous-event link in the caller transaction."
   def append_article_event_in_transaction(article_id, attrs)
       when is_binary(article_id) and is_map(attrs) do
     with {:ok, :pass} <- require_transaction(),
-         %Article{} <-
-           Repo.one(
-             from(article in Article, where: article.id == ^article_id, lock: "FOR UPDATE")
-           ),
+         {:ok, :acquired} <- AdvisoryLock.acquire!("article_history:#{article_id}"),
+         true <- Repo.exists?(from(article in Article, where: article.id == ^article_id)),
          {:ok, previous_id} <- previous_event(article_id, attrs),
          sequence <- next_sequence(article_id),
          {:ok, event} <-
@@ -35,7 +34,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Persist.ArticleHistory do
            |> Repo.insert() do
       {:ok, event}
     else
-      nil -> {:error, :article_not_found}
+      false -> {:error, :article_not_found}
       {:error, _reason} = error -> error
     end
   end

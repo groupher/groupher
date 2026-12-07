@@ -82,6 +82,7 @@ defmodule GroupherServer.Test.CMS.CommandConfirmationTest do
        %{
          "article_id" => "article-1",
          "folder_id" => "7",
+         "preview_requested" => true,
          "operation" => "add",
          "total_count" => 1
        }},

@@ -8,6 +8,13 @@
       "when": 1786032000000,
       "tag": "0000_press_v1",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796256000000,
+      "tag": "0001_rename_metric_output_type",
+      "breakpoints": true
     }
   ]
 }

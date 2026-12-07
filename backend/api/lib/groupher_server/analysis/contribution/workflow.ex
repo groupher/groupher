@@ -9,6 +9,8 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
           -> Effects cache and revalidation
   """
 
+  import Ecto.Query
+
   alias GroupherServer.{Accounts, Analysis, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Model.Community
@@ -56,14 +58,54 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
     end
   end
 
+  @doc """
+  Records a dated contribution within the caller's durable event transaction.
+
+  The consumer claims the event checkpoint before calling this function.
+
+  ## Examples
+
+      Analysis.Contribution.Workflow.record_comment_in_transaction(actor_id, event_date)
+  """
+  def record_comment_in_transaction(user_id, %Date{} = date) do
+    if Repo.in_transaction?() do
+      query = from(u in User, where: u.id == ^user_id, lock: "FOR KEY SHARE", select: u.id)
+
+      case Repo.one(query) do
+        nil -> {:ok, :user_removed}
+        id -> persist_user(%User{id: id}, date)
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  @doc """
+  Refreshes the user cache after the event transaction commits.
+
+  ## Examples
+
+      Analysis.Contribution.Workflow.revalidate_comment_user(actor_id)
+  """
+  def revalidate_comment_user(user_id) do
+    case Repo.one(from(u in User, where: u.id == ^user_id, select: u.login)) do
+      nil -> {:ok, :user_removed}
+      login -> Effects.revalidate_user(%User{login: login})
+    end
+  end
+
+  defp persist_user(user, date) do
+    with {:ok, contribute} <- Persist.record_user(user, date),
+         {:ok, digest} <- Query.list_contributions_digest(user),
+         {:ok, user} <- Accounts.profiles_refresh_contributions(user.id, digest) do
+      {:ok, %{contribute: contribute, user: user}}
+    end
+  end
+
   defp transact_user(user) do
     case Repo.transaction(fn ->
-           with {:ok, contribute} <- Persist.record_user(user),
-                digest <- Query.list_contributions_digest(user),
-                {:ok, user} <-
-                  Accounts.profiles_refresh_contributions(user.id, unwrap(digest)) do
-             %{contribute: contribute, user: user}
-           else
+           case persist_user(user, Helper.Datetime.today()) do
+             {:ok, result} -> result
              {:error, reason} -> Repo.rollback(reason)
            end
          end) do
@@ -71,7 +113,4 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
       {:error, reason} -> {:error, reason}
     end
   end
-
-  defp unwrap({:ok, value}), do: value
-  defp unwrap({:error, reason}), do: Repo.rollback(reason)
 end

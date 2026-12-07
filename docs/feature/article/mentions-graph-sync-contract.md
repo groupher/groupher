@@ -34,6 +34,10 @@ Article / Doc main / Comment（含回复）/ Ticket 所属 Command 事务
 
 普通草稿编辑和 Doc 非 main branch 发布不替换关系。Doc 的 main 和 preview 共用稳定 Doc ID；只有公开 main 的正文产生 Doc 出边。Comment 软删写入 tombstone，但保留删除前的关系；永久删除清理该 endpoint 的入边、出边和从属 Comment 关系。其他状态变化保留边并推进全局图 revision。
 
+正文没有关系的顶层 Post 评论可立即通过父文章绑定读取，也可以在图里作为无边节点打开。
+首次建立入边时创建稳定 endpoint，已有关系的评论沿用当前关系写入事务。
+[首次引用用例](../../../backend/api/test/groupher_server/cms/mentions_current_contract_test.exs)
+
 关系键区分目标身份、mention case 和规范化 URL。两个独立 Plate 节点指向同一关系时只存一条边，`occurrences_count` 为 2。编辑后仍在的边沿用 `mentioned_at`；移除后重新加入使用新发布时间。正文和关系提交在同一所属事务，失败回滚。结构化 `@ Article` 以稳定 ID 和类型确认，目标即使处于 draft 也保存关系；普通链接按当前 URL 确认规则处理，不沿用旧版本事实。Ticket 不产生 User 提及通知。
 
 ## 存储和接口

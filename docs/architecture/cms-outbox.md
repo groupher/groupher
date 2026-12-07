@@ -16,7 +16,7 @@ CMS Command transaction
   -> Domain.Effects.enqueue(...)
        -> CMS.Outbox.send(event)
             -> insert Event
-            -> insert Oban Job
+            -> insert Oban Job or mark for post-commit scheduling
   -> COMMIT
 
 Jobs.CMSOutbox<Domain>.perform(job)
@@ -28,6 +28,12 @@ Jobs.CMSOutbox<Domain>.perform(job)
                  -> execute the domain effect
                  -> done / retrying / failed
 ```
+
+普通 Post 的点赞、撤赞和顶层评论使用延后调度。业务事务写入带 `wakeup_pending` 的 Outbox 后就可以完成回执。后台每 250 ms 在有索引的待办上批量领取，根据已登记的 worker 路由写入 Oban，并在同一事务清除标志。多个节点跳过已锁住的待办。领取事务中断时，该批仍可重做。评论审核的初始状态和限制在写入评论时就生效，审核任务由已登记的 worker 接手。具体副作用见[互动写入合同](../feature/interaction/README.md)。
+
+普通 Post 的顶层评论在提交时写入一条 `comment.post_created`，携带请求绑定、评论发生时间、审核策略和摘要变化。同一事件的投影事务生成审核及提及通知的子任务、登记 Ticket、搜索和订阅工作，并保存处理进度。GraphQL 发表的顶层 Post 评论还在该事务按原发生日期登记用户贡献并刷新资料摘要。事件检查点与贡献写入一起提交，命令回执重放与后台重试都只记一次。提交后刷新用户缓存和公开页面缓存。Ticket 在消费者接手前也会识别这条事件。
+
+部署时先应用新增索引的迁移，然后停用旧版 Outbox 调度器、评论及互动消费者，再启用新版调度器、消费者与写入口。旧版调度器会把延后事件交给互动 worker，旧版互动消费者也可能将新事件名标为已完成。回退前先停止新增延后事件，再排空已接受的事件或处置失败项。
 
 ## 2. 目录与 owner
 
@@ -93,7 +99,7 @@ end
 
 `operation_ref` 记录首次登记该效果的来源操作；`dedupe_key` 由具体 Effects 按固定顺序的
 业务维度生成。同一业务效果跨操作命中时复用首次 Event，不覆盖其来源。`send/1` 要求调用方
-已处于领域事务中，并在同一事务内写 Event 与 Oban wakeup。禁止在事务提交后再补写 Event：
+已处于领域事务中。常规路径同时写 Event 与 Oban wakeup。普通 Post 点赞、撤赞和顶层评论在 Event 上保存待调度标记。禁止在事务提交后再补写 Event：
 
 ```text
 domain COMMIT

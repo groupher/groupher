@@ -29,6 +29,7 @@ defmodule GroupherServer.Accounts.CollectFolders.CommandResult do
       {:ok,
        %{
          command_id: result.command_id,
+         preview_requested: result.preview_requested,
          folder: result.folder,
          article_stats: article_stats,
          interaction_state: CMS.interactions_article_state(article_stats, interaction)

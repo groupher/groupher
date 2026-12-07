@@ -32,7 +32,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
                  1,
                  retry_operation_ref,
                  GroupherServer.Jobs.CMSOutboxArticle,
-                 %{initiator_kind: "user", actor_id: 1, reason: "retry after provider recovery"}
+                 %{initiator_type: "user", actor_id: 1, reason: "retry after provider recovery"}
                )
 
       assert %Retry{
@@ -51,7 +51,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
                  2,
                  Ecto.UUID.generate(),
                  GroupherServer.Jobs.CMSOutboxArticle,
-                 %{initiator_kind: "user", actor_id: 1, reason: "stale retry"}
+                 %{initiator_type: "user", actor_id: 1, reason: "stale retry"}
                )
 
       assert {:ok, %{outcome: :already_retried}} =
@@ -60,7 +60,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
                  1,
                  Ecto.UUID.generate(),
                  GroupherServer.Jobs.CMSOutboxArticle,
-                 %{initiator_kind: "user", actor_id: 1, reason: "duplicate retry"}
+                 %{initiator_type: "user", actor_id: 1, reason: "duplicate retry"}
                )
 
       assert Repo.aggregate(
@@ -122,7 +122,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
                CMS.retry_outbox_event(event.id, 2, root, "second failure handled")
 
       assert %Retry{
-               initiator_kind: "user",
+               initiator_type: "user",
                actor_id: actor_id,
                reason: "provider incident resolved",
                original_operation_ref: original_operation_ref,

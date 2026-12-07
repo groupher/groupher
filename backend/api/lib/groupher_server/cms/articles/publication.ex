@@ -363,14 +363,12 @@ defmodule GroupherServer.CMS.Articles.Publication do
 
   defp mark_edited_on_republish(%Article{} = article, _public, _snapshot), do: {:ok, article}
 
-  defp revalidate_linked_tickets(%Article{thread: :post, id: post_id}, _snapshot, operation_ref) do
+  defp revalidate_linked_tickets(%Article{id: post_id}, _snapshot, operation_ref) do
     CMS.Tickets.SourceVisibility.revalidate_cache_in_transaction(
       post_id,
       operation_ref
     )
   end
-
-  defp revalidate_linked_tickets(%Article{}, _snapshot, _operation_ref), do: {:ok, :pass}
 
   defp transition_lifecycle(%ArticleLifecycle{state: :published} = lifecycle) do
     {:ok, lifecycle}

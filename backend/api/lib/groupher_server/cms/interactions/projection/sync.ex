@@ -14,8 +14,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
 
   alias Accounts.Model.User
   alias CMS.Artiment.Matcher
-  alias CMS.FrontDesk
-  alias CMS.Interactions.{Config, ErrorCat}
+  alias CMS.Interactions.{ErrorCat, MemberPreviews}
 
   alias CMS.Model.{
     BlogReactionInfo,
@@ -27,6 +26,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
   }
 
   alias CMS.Model.Interaction.RoaringBitmap
+
+  @upvote_snapshot_fields [:id, :upvotes_count, :interaction_revision, :interaction_snapshot_at]
 
   @interaction_revision_schemas [
     BlogReactionInfo,
@@ -45,7 +46,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
           -> projection row update
     """
     @enforce_keys [:schema]
-    defstruct [:bitmap_field, :count_field, :latest_field | @enforce_keys]
+    defstruct [:bitmap_field, :count_field | @enforce_keys]
   end
 
   defmodule ProjectionChange do
@@ -57,7 +58,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
           -> projection row update
     """
     @enforce_keys [:user_id, :operation, :increment_revision?]
-    defstruct [:latest_users | @enforce_keys]
+    defstruct @enforce_keys
   end
 
   @doc """
@@ -178,13 +179,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
 
   defp sync_article_fixed(article, reaction, %User{} = user, operation)
        when reaction in [:collect, :report, :upvote] and operation in [:add, :remove] do
-    with {:ok, _thread} <- FrontDesk.thread_of(article),
-         {:ok, info} <- Matcher.match_interaction(article) do
-      with {:ok, projection} <-
-             sync_fixed(info, article.id, reaction, user, operation),
-           {:ok, _} <- maybe_sync_article_stats(article, reaction) do
-        {:ok, projection}
-      end
+    with {:ok, info} <- Matcher.match_interaction(article) do
+      sync_fixed(info, article.id, reaction, user, operation)
     end
   end
 
@@ -195,21 +191,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
 
   defp sync_article_emotion(article, emotion, %User{} = user, operation)
        when is_atom(emotion) and operation in [:add, :remove] do
-    with {:ok, _thread} <- FrontDesk.thread_of(article),
-         {:ok, info} <- Matcher.match_interaction(article) do
-      with {:ok, projection} <-
-             sync_emotion(info, article.id, emotion, user, operation),
-           {:ok, _} <- CMS.ArticleStats.apply_interaction_counts(article),
-           {:ok, _} <- CMS.ArticleStats.apply_emotion_count(article, emotion) do
-        {:ok, projection}
-      end
+    with {:ok, info} <- Matcher.match_interaction(article) do
+      sync_emotion(info, article.id, emotion, user, operation)
     end
-  end
-
-  defp maybe_sync_article_stats(_article, :report), do: {:ok, :pass}
-
-  defp maybe_sync_article_stats(article, _reaction) do
-    CMS.ArticleStats.apply_interaction_counts(article)
   end
 
   defp sync_comment_emotion(comment, emotion, %User{} = user, operation)
@@ -217,79 +201,199 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
     sync_emotion(interaction_info(:comment), comment.id, emotion, user, operation)
   end
 
+  defp sync_fixed(
+         %{reaction_info_model: PostReactionInfo} = info,
+         article_id,
+         :upvote,
+         user,
+         :add
+       ) do
+    with {:ok, updated} <- add_post_upvote(article_id, user.id),
+         {:ok, _} <- MemberPreviews.request(info, article_id, :upvote) do
+      {:ok, updated}
+    end
+  end
+
   defp sync_fixed(info, target_id, reaction, user, operation) do
-    bitmap_field = bitmap_field(reaction)
-    latest_field = latest_field(reaction)
-    count_field = count_field(reaction)
     reaction_info = lock_reaction_info(info, target_id)
 
-    latest_users =
-      case latest_field do
-        nil ->
-          {:ok, nil}
-
-        field ->
-          next_latest_users(
-            Map.get(reaction_info, field, []),
-            user,
-            operation,
-            info,
-            target_id,
-            reaction
-          )
-      end
-
-    with {:ok, latest_users} <- latest_users,
-         {:ok, _} <-
+    with {:ok, updated} <-
            update_projection!(
              reaction_info.id,
              %ProjectionSpec{
                schema: info.reaction_info_model,
-               bitmap_field: bitmap_field,
-               count_field: count_field,
-               latest_field: latest_field
+               bitmap_field: bitmap_field(reaction),
+               count_field: count_field(reaction)
              },
              %ProjectionChange{
                user_id: user.id,
                operation: operation,
-               latest_users: latest_users,
                increment_revision?: reaction in [:upvote, :collect]
              }
-           ) do
-      {:ok, reaction_info}
+           ),
+         {:ok, _} <- MemberPreviews.request(info, target_id, reaction) do
+      {:ok, updated}
+    end
+  end
+
+  @doc "Updates the Post counter for a producer that durably schedules its own preview."
+  def add_post_upvote(article_id, user_id) do
+    input = [%{article_id: article_id, user_id: user_id}]
+    now = DateTime.utc_now(:second)
+
+    first_vote =
+      from(v in values(input, %{article_id: Ecto.UUID, user_id: :integer}),
+        select: %{
+          article_id: v.article_id,
+          upvoted_user_ids: RoaringBitmap.add(nil, v.user_id),
+          upvotes_count: 1,
+          interaction_revision: 1,
+          inserted_at: type(^now, :utc_datetime),
+          updated_at: type(^now, :utc_datetime)
+        }
+      )
+
+    next_vote =
+      from(r in PostReactionInfo,
+        update: [
+          inc: [upvotes_count: 1, interaction_revision: 1],
+          set: [
+            upvoted_user_ids: RoaringBitmap.add(r.upvoted_user_ids, ^user_id),
+            interaction_snapshot_at: fragment("date_trunc('second', clock_timestamp())"),
+            updated_at: fragment("date_trunc('second', clock_timestamp())")
+          ]
+        ]
+      )
+
+    case Repo.insert_all(PostReactionInfo, first_vote,
+           on_conflict: next_vote,
+           conflict_target: projection_conflict_target(:article_id),
+           returning: @upvote_snapshot_fields
+         ) do
+      {1, [%{interaction_snapshot_at: nil, id: id}]} ->
+        # 首建也可能等待另一个建行事务回滚。得到唯一键后再取时间，避免跨小时记早。
+        stamp_first_post_vote(id)
+
+      {1, [updated]} ->
+        {:ok, Map.take(updated, @upvote_snapshot_fields)}
+
+      {0, _} ->
+        {:error, ErrorCat.projection_not_updated()}
+    end
+  end
+
+  @doc "Removes the committed vote from the Post bitmap and returns the new total and revision."
+  def remove_post_upvote(article_id, user_id) do
+    query =
+      from(r in PostReactionInfo,
+        where: r.article_id == ^article_id and r.upvotes_count > 0,
+        update: [
+          inc: [upvotes_count: -1, interaction_revision: 1],
+          set: [
+            upvoted_user_ids: RoaringBitmap.remove(r.upvoted_user_ids, ^user_id),
+            interaction_snapshot_at: fragment("date_trunc('second', clock_timestamp())"),
+            updated_at: fragment("date_trunc('second', clock_timestamp())")
+          ]
+        ],
+        select: map(r, ^@upvote_snapshot_fields)
+      )
+
+    case Repo.update_all(query, []) do
+      {1, [updated]} -> {:ok, updated}
+      {0, _} -> {:error, ErrorCat.projection_not_updated()}
+    end
+  end
+
+  defp stamp_first_post_vote(id) do
+    query =
+      from(r in PostReactionInfo,
+        where: r.id == ^id,
+        update: [
+          set: [interaction_snapshot_at: fragment("date_trunc('second', clock_timestamp())")]
+        ],
+        select: map(r, ^@upvote_snapshot_fields)
+      )
+
+    case Repo.update_all(query, []) do
+      {1, [updated]} -> {:ok, updated}
+      {0, _} -> {:error, ErrorCat.projection_not_updated()}
     end
   end
 
   defp sync_emotion(info, target_id, emotion, user, operation) do
     emotion_info = lock_emotion_info(info, target_id, emotion)
 
-    with {:ok, latest_users} <-
-           next_latest_users(
-             emotion_info.latest_users,
-             user,
-             operation,
-             info,
-             target_id,
-             {:emotion, emotion}
-           ),
-         {:ok, _} <-
+    with {:ok, updated} <-
            update_projection!(
              emotion_info.id,
              %ProjectionSpec{
                schema: info.emotion_info_model,
                bitmap_field: :user_ids,
-               count_field: :users_count,
-               latest_field: :latest_users
+               count_field: :users_count
              },
-             %ProjectionChange{
-               user_id: user.id,
-               operation: operation,
-               latest_users: latest_users,
-               increment_revision?: false
-             }
+             %ProjectionChange{user_id: user.id, operation: operation, increment_revision?: false}
            ),
-         {:ok, _} <- bump_interaction_revision(info, target_id) do
-      {:ok, emotion_info}
+         {:ok, revision} <- bump_interaction_revision(info, target_id),
+         {:ok, _} <- MemberPreviews.request(info, target_id, {:emotion, emotion}) do
+      {:ok, Map.merge(updated, revision)}
+    end
+  end
+
+  @doc "Repairs owner counters from the current bitmaps under the online writers' lock order."
+  def rebuild_counts(%CMS.Model.Article{} = article) do
+    with {:ok, info} <- Matcher.match_interaction(article) do
+      Repo.transact(fn ->
+        with id when not is_nil(id) <-
+               Repo.one(
+                 from(a in CMS.Model.Article,
+                   where: a.id == ^article.id,
+                   select: a.id,
+                   lock: "FOR KEY SHARE"
+                 )
+               ) do
+          # Lock only existing emotion rows. A concurrent first write creates
+          # its own correctly initialized row and advances the shared revision.
+          rows =
+            Repo.all(
+              from(e in info.emotion_info_model,
+                where: e.article_id == ^id,
+                order_by: e.emotion,
+                select: e.id,
+                lock: "FOR UPDATE"
+              )
+            )
+
+          Repo.update_all(
+            from(e in info.emotion_info_model,
+              where: e.id in ^rows,
+              update: [set: [users_count: RoaringBitmap.cardinality(e.user_ids)]]
+            ),
+            []
+          )
+
+          fixed = lock_reaction_info(info, id)
+
+          Repo.update_all(
+            from(r in info.reaction_info_model,
+              where: r.id == ^fixed.id,
+              update: [
+                inc: [interaction_revision: 1],
+                set: [
+                  upvotes_count: RoaringBitmap.cardinality(r.upvoted_user_ids),
+                  collects_count: RoaringBitmap.cardinality(r.collected_user_ids),
+                  interaction_snapshot_at: fragment("date_trunc('second', clock_timestamp())"),
+                  updated_at: ^DateTime.utc_now(:second)
+                ]
+              ]
+            ),
+            []
+          )
+
+          {:ok, :pass}
+        else
+          nil -> {:error, :article_not_found}
+        end
+      end)
     end
   end
 
@@ -299,34 +403,39 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
        ) do
     insert_info(schema, target_id_field, target_id)
 
-    case from(info in schema, where: field(info, ^target_id_field) == ^target_id)
-         |> Repo.update_all(
+    fields =
+      if schema == CommentReactionInfo do
+        [:interaction_revision]
+      else
+        [:interaction_revision, :interaction_snapshot_at]
+      end
+
+    query =
+      from(info in schema,
+        where: field(info, ^target_id_field) == ^target_id,
+        select: map(info, ^fields)
+      )
+
+    case Repo.update_all(query,
            inc: [interaction_revision: 1],
-           set: [updated_at: DateTime.utc_now(:second)]
+           set: revision_fields(schema, updated_at: DateTime.utc_now(:second))
          ) do
-      {1, _} -> {:ok, :pass}
+      {1, [revision]} -> {:ok, revision}
       {0, _} -> {:error, ErrorCat.projection_not_updated()}
     end
   end
 
   defp lock_reaction_info(
-         %{reaction_info_model: schema, foreign_key: target_id_field} = reaction_info,
+         %{reaction_info_model: schema, foreign_key: target_id_field},
          target_id
        ) do
     insert_info(schema, target_id_field, target_id)
 
-    query =
-      from(info in schema,
-        where: field(info, ^target_id_field) == ^target_id,
-        lock: "FOR UPDATE",
-        select: %{id: info.id, latest_upvoted_users: info.latest_upvoted_users}
-      )
-
-    if Map.get(reaction_info, :collection?, false) do
-      select_merge(query, [info], %{latest_collected_users: info.latest_collected_users})
-    else
-      query
-    end
+    from(info in schema,
+      where: field(info, ^target_id_field) == ^target_id,
+      lock: "FOR UPDATE",
+      select: %{id: info.id}
+    )
     |> Repo.one!()
   end
 
@@ -340,7 +449,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
     from(info in schema,
       where: field(info, ^target_id_field) == ^target_id and info.emotion == ^to_string(emotion),
       lock: "FOR UPDATE",
-      select: %{id: info.id, latest_users: info.latest_users}
+      select: %{id: info.id}
     )
     |> Repo.one!()
   end
@@ -381,7 +490,6 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
        ) do
     set = [{:updated_at, DateTime.utc_now(:second)}]
     set = maybe_put_bitmap(set, spec.bitmap_field, change)
-    set = maybe_put_latest(set, spec.latest_field, change.latest_users)
     updates = [set: set]
 
     updates =
@@ -410,15 +518,34 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
         query
       end
 
+    query =
+      cond do
+        spec.count_field == :users_count ->
+          select(query, [info], map(info, [:id, :users_count]))
+
+        spec.count_field == :upvotes_count and spec.schema != CommentReactionInfo ->
+          select(
+            query,
+            [info],
+            map(info, ^@upvote_snapshot_fields)
+          )
+
+        true ->
+          query
+      end
+
     case Repo.update_all(query, updates) do
-      {1, _} -> {:ok, :pass}
+      {1, [updated]} -> {:ok, updated}
+      {1, nil} -> {:ok, %{id: info_id}}
       {0, _} -> {:error, ErrorCat.projection_not_updated()}
     end
   end
 
   defp maybe_increment_revision(updates, schema) do
     if schema in @interaction_revision_schemas do
-      Keyword.update(updates, :inc, [], fn existing ->
+      updates
+      |> Keyword.update!(:set, &revision_fields(schema, &1))
+      |> Keyword.update(:inc, [], fn existing ->
         [{:interaction_revision, 1} | existing]
       end)
     else
@@ -426,47 +553,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
     end
   end
 
-  defp next_latest_users(users, %User{} = user, :add, _info, _target_id, _reaction) do
-    with {:ok, users} <- CMS.Snapshot.Members.promote(users, user, Config.latest_users_limit()) do
-      {:ok, Enum.map(users, &Map.from_struct/1)}
-    end
+  defp revision_fields(CommentReactionInfo, fields), do: fields
+
+  defp revision_fields(_article_schema, fields) do
+    [
+      {:interaction_snapshot_at, dynamic([], fragment("date_trunc('second', clock_timestamp())"))}
+      | fields
+    ]
   end
-
-  defp next_latest_users(_users, %User{}, :remove, info, target_id, reaction) do
-    schema = reaction_fact_schema(info.artiment, reaction)
-    foreign_key = info.foreign_key
-    query = from(fact in schema, where: field(fact, ^foreign_key) == ^target_id)
-
-    query =
-      case reaction do
-        {:emotion, emotion} -> where(query, [fact], fact.emotion == ^to_string(emotion))
-        _ -> query
-      end
-
-    users =
-      from(fact in query,
-        join: user in User,
-        on: user.id == fact.user_id,
-        order_by: [desc: fact.inserted_at, desc: fact.id],
-        limit: ^Config.latest_users_limit(),
-        select: struct(user, [:id, :login, :nickname, :avatar])
-      )
-      |> Repo.all()
-
-    with {:ok, members} <- CMS.Snapshot.Members.bounded(users, Config.latest_users_limit()) do
-      {:ok, Enum.map(members, &Map.from_struct/1)}
-    end
-  end
-
-  defp reaction_fact_schema(:comment, :upvote), do: CMS.Model.CommentUpvote
-  defp reaction_fact_schema(:comment, {:emotion, _}), do: CMS.Model.CommentUserEmotion
-  defp reaction_fact_schema(_thread, :upvote), do: CMS.Model.ArticleUpvote
-  defp reaction_fact_schema(_thread, :collect), do: CMS.Model.ArticleCollect
-  defp reaction_fact_schema(_thread, {:emotion, _}), do: CMS.Model.ArticleUserEmotion
-
-  defp latest_field(:upvote), do: :latest_upvoted_users
-  defp latest_field(:collect), do: :latest_collected_users
-  defp latest_field(_reaction), do: nil
 
   defp bitmap_field(:collect), do: :collected_user_ids
   defp bitmap_field(:report), do: nil
@@ -475,9 +569,6 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
   defp count_field(:upvote), do: :upvotes_count
   defp count_field(:collect), do: :collects_count
   defp count_field(:report), do: :reports_count
-  defp maybe_put_latest(attrs, nil, _latest_users), do: attrs
-  defp maybe_put_latest(attrs, field, latest_users), do: [{field, latest_users} | attrs]
-
   defp maybe_put_bitmap(attrs, nil, _change), do: attrs
 
   defp maybe_put_bitmap(attrs, field, %ProjectionChange{operation: :add, user_id: user_id}) do

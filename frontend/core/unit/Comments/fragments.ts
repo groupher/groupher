@@ -15,6 +15,8 @@ export const CommentEmotionFields = graphql(`
     type
     count
     viewerHasReacted
+    previewRevision
+    previewPending
     latestUsers {
       login
       nickname
@@ -25,6 +27,13 @@ export const CommentEmotionFields = graphql(`
 
 export const CommentMetaFields = graphql(`
   fragment CommentMetaFields on CommentMeta {
+    upvotePreviewRevision
+    upvotePreviewPending
+    latestUpvotedUsers {
+      login
+      nickname
+      avatar
+    }
     isArticleAuthorUpvoted
     isReplyToOthers
   }
@@ -77,6 +86,8 @@ export const CommentPublicEmotionFields = graphql(`
   fragment CommentPublicEmotionFields on EmotionStat {
     type
     count
+    previewRevision
+    previewPending
     latestUsers {
       login
       nickname

@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
          %CommunityLifecycle{} = community_lifecycle <-
            site_community_lifecycle(community.id, mode),
          %ArticleLifecycle{} = doc_lifecycle <-
-           site_doc_lifecycle(canonical.id, community.id, mode),
+           site_article_lifecycle(canonical.id, mode),
          review_scope_keys <-
            Queries.article_review_scope_keys_for_article(canonical.id, community.id) do
       {:ok,
@@ -109,13 +109,8 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   defp site_community_lifecycle(id, :locked), do: Queries.community_lifecycle(id)
   defp site_community_lifecycle(id, :snapshot), do: Queries.community_lifecycle_snapshot(id)
 
-  defp site_doc_lifecycle(article_id, community_id, :locked) do
-    Queries.doc_site_lifecycle(article_id, community_id)
-  end
-
-  defp site_doc_lifecycle(article_id, community_id, :snapshot) do
-    Queries.doc_site_lifecycle_snapshot(article_id, community_id)
-  end
+  defp site_article_lifecycle(id, :locked), do: Queries.article_lifecycle(id)
+  defp site_article_lifecycle(id, :snapshot), do: Queries.article_lifecycle_snapshot(id)
 
   @doc """
   Loads the canonical Community lifecycle and builds its typed Access Context.
@@ -158,8 +153,8 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
-  defp load_article_binding(article_id, community_id) do
-    case Queries.article_binding(article_id, community_id) do
+  defp load_article_binding(article_id, community_id, mode) do
+    case site_binding(article_id, community_id, mode) do
       %ArticleBinding{} = binding ->
         {:ok, binding}
 
@@ -240,36 +235,77 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   end
 
   @doc "Loads an ordinary Article against an explicit ArticleBinding binding."
+  def article_in_community(actor, community, thread, article, mode \\ :locked)
+
   def article_in_community(
         actor,
         %Community{} = community,
         thread,
-        %Article{thread: thread} = resource
+        %Article{thread: thread} = resource,
+        mode
       )
       when thread in @article_threads do
-    with %Community{} = community <- Repo.get(Community, community.id),
-         %Article{thread: ^thread} = canonical <- Queries.resource(Article, resource.id),
-         {:ok, %ArticleBinding{thread: ^thread}} <-
-           load_article_binding(canonical.id, community.id),
-         canonical <- preload_article_author(canonical),
-         {:ok, passport_scopes} <- community_passport_scopes(actor, community),
-         {:ok, article_passport_scope} <- article_passport_scope(actor, canonical),
-         %CommunityLifecycle{} = community_lifecycle <- Queries.community_lifecycle(community.id),
-         %ArticleLifecycle{} = article_lifecycle <- Queries.article_lifecycle(canonical.id),
-         review_scope_keys <-
-           Queries.article_review_scope_keys(article_lifecycle.id, community.id) do
+    with {:ok, {canonical, community, community_lifecycle, article_lifecycle}} <-
+           ordinary_article_facts(resource.id, community.id, thread, mode),
+         {:ok, scopes} <- access_scopes(actor, community, canonical) do
+      review_scope_keys =
+        Queries.article_review_scope_keys_for_article(canonical.id, community.id)
+
       {:ok,
        %ArticleContext{
          article: canonical,
          community: %{community | lifecycle: community_lifecycle},
          community_lifecycle: community_lifecycle,
          article_lifecycle: article_lifecycle,
-         passport_global_scope: passport_scopes.global,
-         community_passport_scope: passport_scopes.community,
-         article_passport_scope: article_passport_scope,
+         passport_global_scope: scopes.global,
+         community_passport_scope: scopes.community,
+         article_passport_scope: scopes.article,
          review_scope_keys: review_scope_keys,
          review_restricted?: review_scope_keys != []
        }}
+    end
+  end
+
+  def article_in_community(
+        actor,
+        %Community{} = community,
+        :doc,
+        %Article{thread: :doc} = resource,
+        mode
+      ) do
+    load_doc_site(actor, community, resource, mode)
+  end
+
+  def article_in_community(_actor, _community, _thread, _resource, _mode) do
+    {:error, ErrorCat.gate_resource_mismatch()}
+  end
+
+  defp ordinary_article_facts(id, community_id, thread, :snapshot) do
+    case Queries.article_access_snapshot(id, community_id) do
+      {%Article{thread: ^thread} = article, community, ^thread, %CommunityLifecycle{} = cl,
+       %ArticleLifecycle{} = al} ->
+        {:ok, {article, community, cl, al}}
+
+      {%Article{thread: ^thread}, _, nil, _, _} ->
+        {:error, ErrorCat.lifecycle_not_found(%{missing: :article_binding})}
+
+      {%Article{thread: actual}, _, binding, _, _} when actual != thread or binding != thread ->
+        {:error, ErrorCat.gate_resource_mismatch()}
+
+      _ ->
+        {:error, ErrorCat.lifecycle_not_found()}
+    end
+  end
+
+  defp ordinary_article_facts(id, community_id, thread, :locked) do
+    with %Community{} = community <- Repo.get(Community, community_id),
+         %Article{thread: ^thread} = article <- site_article(id, :locked),
+         {:ok, %ArticleBinding{thread: ^thread}} <-
+           load_article_binding(id, community_id, :locked),
+         article <- preload_article_author(article),
+         %CommunityLifecycle{} = cl <- site_community_lifecycle(community_id, :locked),
+         %ArticleLifecycle{} = al <- site_article_lifecycle(id, :locked) do
+      {:ok, {article, community, cl, al}}
     else
       nil -> {:error, ErrorCat.lifecycle_not_found()}
       %Article{} -> {:error, ErrorCat.gate_resource_mismatch()}
@@ -278,17 +314,15 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
-  def article_in_community(
-        actor,
-        %Community{} = community,
-        :doc,
-        %Article{thread: :doc} = resource
-      ) do
-    doc_site(actor, community, resource)
+  defp access_scopes(%User{} = actor, community, article) do
+    case CMS.Passport.load_access_scopes(actor, community, article) do
+      {:ok, scopes} -> {:ok, scopes}
+      {:error, _reason} -> {:error, ErrorCat.permission_denied()}
+    end
   end
 
-  def article_in_community(_actor, _community, _thread, _resource) do
-    {:error, ErrorCat.gate_resource_mismatch()}
+  defp access_scopes(_actor, _community, _article) do
+    {:ok, %{global: nil, community: nil, article: nil}}
   end
 
   @doc """
@@ -298,12 +332,19 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   and all lifecycle rows required by Comment policy evaluation. Any identity
   mismatch fails closed rather than authorizing from caller-supplied structs.
   """
-  def comment(actor, %Community{} = community, thread, article, %Comment{} = comment) do
+  def comment(
+        actor,
+        %Community{} = community,
+        thread,
+        article,
+        %Comment{} = comment,
+        mode \\ :locked
+      ) do
     with %Community{} = community <- Repo.get(Community, community.id),
-         canonical when not is_nil(canonical) <- Queries.resource(Comment, comment.id),
+         canonical when not is_nil(canonical) <- comment_resource(comment.id, mode),
          true <- same_comment_identity?(canonical, comment, article, community, thread),
-         {:ok, parent_context} <- parent_context(actor, community, thread, article),
-         %CommentLifecycle{} = comment_lifecycle <- Queries.comment_lifecycle(canonical.id) do
+         {:ok, parent_context} <- article_in_community(actor, community, thread, article, mode),
+         %CommentLifecycle{} = comment_lifecycle <- comment_lifecycle(canonical.id, mode) do
       {:ok,
        %CommentContext{
          comment: canonical,
@@ -337,13 +378,11 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     |> Repo.exists?()
   end
 
-  defp parent_context(actor, community, :doc, %Article{thread: :doc} = article) do
-    doc_site(actor, community, article)
-  end
+  defp comment_resource(id, :locked), do: Queries.resource(Comment, id)
+  defp comment_resource(id, :snapshot), do: Repo.get(Comment, id)
 
-  defp parent_context(actor, community, thread, article) do
-    article(actor, community, thread, article)
-  end
+  defp comment_lifecycle(id, :locked), do: Queries.comment_lifecycle(id)
+  defp comment_lifecycle(id, :snapshot), do: Repo.get_by(CommentLifecycle, comment_id: id)
 
   defp parent_resource(%ArticleContext{article: article}), do: article
   defp parent_resource(%DocContext{doc: doc}), do: doc

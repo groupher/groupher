@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Gate.Context.Access.Article do
     :article_passport_scope,
     :published_article_editable?,
     :published_article_editing_error,
+    insights_range: :binding,
     review_scope_keys: [],
     review_restricted?: false
   ]
@@ -34,6 +35,7 @@ defmodule GroupherServer.CMS.Gate.Context.Access.Article do
           article_passport_scope: struct() | nil,
           published_article_editable?: boolean() | nil,
           published_article_editing_error: term() | nil,
+          insights_range: :binding | :article | :participants,
           review_scope_keys: [String.t()],
           review_restricted?: boolean()
         }

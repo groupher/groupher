@@ -13,7 +13,6 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
   alias CMS.Model.GlobalPassport
   alias Accounts.Model.User
   alias CMS.Articles.MutationLock
-  alias Helper.ORM.AdvisoryLock
 
   @platform_permissions Map.new(
                           ~w(review.platform.read review.platform.decide review.platform.configure),
@@ -278,10 +277,8 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
     article_ids = Enum.sort(Enum.uniq(article_ids ++ referenced_ids))
     community_ids = (manifest["communities"] || %{}) |> Map.values() |> Enum.uniq()
 
-    with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, community_ids),
-         {:ok, :pass} <- lock_article_keys(article_ids),
-         {:ok, :pass} <- MutationLock.lock_article_rows(article_ids),
-         {:ok, :pass} <- MutationLock.verify_community_plan(plan),
+    with {:ok, :pass} <- MutationLock.admit(article_ids, community_ids, :exclusive),
+         {:ok, :pass} <- verify_resources(article_ids),
          {:ok, :pass} <- lock_mentioned_users!(manifest, bodies, mentioned_users),
          true <- referenced_targets!(bodies) == {referenced_ids, mentioned_users} do
       {:ok, :pass}
@@ -289,6 +286,11 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
       false -> Repo.rollback(:seed_mention_targets_changed)
       {:error, reason} -> Repo.rollback(reason)
     end
+  end
+
+  defp verify_resources(ids) do
+    count = Repo.aggregate(from(a in CMS.Model.Article, where: a.id in ^ids), :count)
+    if count == length(ids), do: {:ok, :pass}, else: {:error, :article_not_found}
   end
 
   defp referenced_targets!(bodies) do
@@ -332,30 +334,6 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
   defp lock_mentioned_users!(manifest, _bodies, users) do
     ids = (Map.values(manifest["users"] || %{}) ++ users) |> Enum.uniq()
     lock_users!(ids)
-    {:ok, :pass}
-  end
-
-  defp lock_article_keys(article_ids) do
-    keys =
-      Repo.all(
-        from(a in CMS.Model.Article,
-          left_join: b in CMS.Model.ArticleBinding,
-          on: b.article_id == a.id,
-          where: a.id in ^article_ids,
-          select: {a.id, a.thread, b.community_id}
-        )
-      )
-      |> Enum.flat_map(fn
-        {_id, :doc, nil} ->
-          []
-
-        {id, thread, community_id} ->
-          [MutationLock.key(%CMS.Model.Community{id: community_id || 0}, thread, id)]
-      end)
-      |> Enum.uniq()
-      |> Enum.sort()
-
-    Enum.each(keys, fn key -> {:ok, :acquired} = AdvisoryLock.acquire!(key) end)
     {:ok, :pass}
   end
 

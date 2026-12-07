@@ -15,12 +15,14 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Doc do
   defstruct [
     :stage,
     :policy_mode,
+    insights_range: :binding,
     passport_granted_community_slugs: []
   ]
 
   @type t :: %__MODULE__{
           stage: :public | :draft,
           policy_mode: atom(),
+          insights_range: :article | :binding | :participants,
           passport_granted_community_slugs: [String.t()]
         }
 
@@ -49,6 +51,7 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Doc do
     %__MODULE__{
       stage: stage,
       policy_mode: policy_mode,
+      insights_range: Keyword.get(opts, :insights_range, :binding),
       passport_granted_community_slugs:
         opts
         |> Keyword.get(:passport_granted_community_slugs, [])

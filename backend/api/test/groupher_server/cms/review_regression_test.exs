@@ -33,30 +33,20 @@ defmodule GroupherServer.Test.CMS.ReviewRegressionTest do
              end)
   end
 
-  test "a comment report rechecks the parent supplied by the entrance" do
+  test "a restriction action rejects a mismatched comment parent" do
     {community, _article, _author, comment} = doc_comment()
-    {:ok, reporter} = db_insert(:user)
 
     assert {:error, _} =
-             AlertWall.submit_report(
-               %{
+             Repo.transact_result(fn ->
+               CMS.validate_report_target_in_transaction(%{
                  owner: :cms,
                  target_type: :comment,
                  target_id: to_string(comment.id),
                  parent_article_id: Ecto.UUID.generate(),
                  community_id: community.id,
                  observed_version: 1
-               },
-               :spam,
-               "",
-               reporter,
-               Ecto.UUID.generate()
-             )
-
-    refute Repo.get_by(AlertWall.Model.UserReport,
-             target_id: to_string(comment.id),
-             target_type: :comment
-           )
+               })
+             end)
   end
 
   for target_type <- [:article, :comment, :doc, :doc_comment] do
@@ -165,6 +155,7 @@ defmodule GroupherServer.Test.CMS.ReviewRegressionTest do
         report
       end)
 
+    assert {:ok, :pass} = AlertWall.evaluate_report_threshold(List.last(reports).id)
     item_id = List.last(reports).item_id
     assert Enum.all?(reports, &(&1.item_id == item_id))
     assert Repo.get!(AlertWall.Model.Item, item_id).community_id == community.id

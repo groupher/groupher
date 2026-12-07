@@ -6,14 +6,16 @@ defmodule GroupherServer.CMS.Review.Restrictions do
   """
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, Community}
+  alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, CommentLifecycle, Community}
   alias CMS.ReviewBlocks
 
   @doc "Applies a restriction and its source visibility consequences in the caller transaction."
   def apply(lifecycle, %{operation_ref: operation_ref} = attrs)
       when is_binary(operation_ref) do
-    with {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
          {:ok, _schema, target} <- ReviewBlocks.scope_target(lifecycle, attrs),
+         {:ok, :pass} <- admit(lifecycle, target),
          {:ok, restriction} <-
            ReviewBlocks.apply(lifecycle, Map.put(attrs, :operation_ref, operation_ref)),
          {:ok, :pass} <-
@@ -31,11 +33,40 @@ defmodule GroupherServer.CMS.Review.Restrictions do
 
   @doc "Resolves restrictions and reconciles every affected projection in the caller transaction."
   def end_blocks(lifecycle, scope_key, ids, operation_ref, resolution) do
-    with {:ok, _schema, target} <- ReviewBlocks.scope_target(lifecycle, %{scope_key: scope_key}),
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, _schema, target} <- ReviewBlocks.scope_target(lifecycle, %{scope_key: scope_key}),
+         {:ok, :pass} <- admit(lifecycle, target),
          {:ok, :pass} <-
            ReviewBlocks.end_blocks(lifecycle, scope_key, ids, operation_ref, resolution),
          {:ok, :pass} <- reconcile_ticket_review_block(lifecycle, target, nil, operation_ref) do
       {:ok, :pass}
+    end
+  end
+
+  defp admit(%ArticleLifecycle{article_id: id}, %{community_id: community_id})
+       when is_integer(community_id) do
+    case CMS.Articles.MutationLock.admit([id], [community_id], :binding_write) do
+      {:error, :community_admission_missing} -> {:error, CMS.ErrorCat.invalid_review_block()}
+      result -> result
+    end
+  end
+
+  defp admit(%ArticleLifecycle{article_id: id}, _target) do
+    CMS.Articles.MutationLock.lock_community_admission(id)
+  end
+
+  defp admit(%CommentLifecycle{comment_id: id}, %{community_id: community_id}) do
+    case CMS.Comments.Lifecycle.admit_change(id, List.wrap(community_id)) do
+      {:error, :community_admission_missing} -> {:error, CMS.ErrorCat.invalid_review_block()}
+      result -> result
+    end
+  end
+
+  defp require_transaction do
+    if Repo.in_transaction?() do
+      {:ok, :pass}
+    else
+      {:error, CMS.ErrorCat.review_transition_requires_transaction()}
     end
   end
 
@@ -46,7 +77,7 @@ defmodule GroupherServer.CMS.Review.Restrictions do
          operation_ref
        ) do
     case Repo.get(Article, article_id) do
-      %Article{thread: :post} ->
+      %Article{thread: thread} when thread in [:post, :blog, :changelog, :doc] ->
         article_bindings_query =
           from(binding in ArticleBinding,
             where: binding.article_id == ^article_id,
@@ -136,7 +167,7 @@ defmodule GroupherServer.CMS.Review.Restrictions do
             {:error, CMS.ErrorCat.lifecycle_not_found()}
         end
 
-      %Article{thread: :post} ->
+      %Article{thread: thread} when thread in [:post, :blog, :changelog, :doc] ->
         invalidate_linked_post_tickets(article_id, Map.get(target, :community_id), operation_ref)
 
       %Article{} ->

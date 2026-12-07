@@ -1173,6 +1173,9 @@ export default {
   'dsb.cms.coauthors.status.decided': 'Decided',
   'dsb.cms.coauthors.status.cancelled': 'Cancelled',
   'dsb.cms.coauthors.status.expired': 'Expired',
+  'dsb.cms.coauthors.permission.insights_read': 'View article statistics',
+  'dsb.cms.coauthors.permission.participants_read':
+    'View interaction identities (requires article statistics)',
   'dsb.cms.coauthors.permission.history_read': 'Read history',
   'dsb.cms.coauthors.permission.history_restore': 'Restore history',
   'dsb.cms.coauthors.permission.publish': 'Publish',

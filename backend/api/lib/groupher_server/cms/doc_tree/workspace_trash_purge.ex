@@ -73,9 +73,15 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
              )
            ),
          true <- nodes != [],
+         {:ok, :pass} <-
+           CMS.Articles.MutationLock.admit(
+             Enum.map(docs, & &1.article_id),
+             [community.id],
+             :exclusive
+           ),
          {:ok, articles} <- authorize(community, docs, actor),
          {:ok, :pass} <- unreferenced(community, queue, action, nodes, docs),
-         {:ok, :pass} <- purge_documents(community, docs, articles, command_id),
+         {:ok, :pass} <- purge_documents(community, docs, articles, actor, command_id),
          {:ok, :pass} <- remove_trash(action, nodes, docs),
          {:ok, _event} <- log_purge_activity(community, action, docs, actor, command_id),
          {:ok, :pass} <- CMS.DocTree.Effects.enqueue_invalidation(community, command_id) do
@@ -94,7 +100,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
     ids = Enum.map(docs, & &1.article_id)
 
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
 
     if length(articles) != length(ids) do
       {:error, :invalid_doc_identity}
@@ -164,22 +170,29 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
     )
   end
 
-  defp purge_documents(community, docs, articles, command_id) do
+  defp purge_documents(community, docs, articles, actor, command_id) do
     Enum.reduce_while(docs, {:ok, :pass}, fn doc, _ ->
-      case purge_document(community, doc, articles[doc.article_id], command_id) do
+      case purge_document(community, doc, articles[doc.article_id], actor, command_id) do
         {:ok, :pass} -> {:cont, {:ok, :pass}}
         {:error, _} = error -> {:halt, error}
       end
     end)
   end
 
-  defp purge_document(community, _doc, %Article{thread: :doc} = article, command_id) do
+  defp purge_document(community, _doc, %Article{thread: :doc} = article, actor, command_id) do
     with %ArticleLifecycle{} = _lifecycle <-
            Repo.one(
              from(l in ArticleLifecycle,
                where: l.article_id == ^article.id,
                lock: "FOR UPDATE"
              )
+           ),
+         {:ok, :pass} <-
+           CMS.Tickets.Persist.unlink_sources_for_binding_in_transaction(
+             community,
+             article.id,
+             actor,
+             command_id
            ),
          {:ok, work} <- load_optional_default(article),
          {:ok, :pass} <- CMS.ArtimentMentions.mark_deleted(%{type: :doc, article_id: article.id}),
@@ -210,7 +223,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
     end
   end
 
-  defp purge_document(_, _, _, _), do: {:error, :invalid_doc_identity}
+  defp purge_document(_, _, _, _, _), do: {:error, :invalid_doc_identity}
 
   defp load_optional_default(article) do
     case Repo.one(

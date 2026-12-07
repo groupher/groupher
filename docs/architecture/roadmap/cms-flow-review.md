@@ -105,11 +105,11 @@ B1 验收分别构造审批前队列变化、审批后来源变化和仅预览�
 
 FrontDesk 是跨域定位入口，CommandPipeline 是执行设施，均在上述注册表之外。Mentions 则横跨 CMS 内容关系和 Messaging 收件箱。用户举报对应 AlertWall.UserReport；仓库里另有 public-read report 和 Passport legacy report 等诊断工具，不能按名字把它们归成一个 Report Context。[FrontDesk](../../../backend/api/lib/groupher_server/front_desk.ex) · [举报模型](../../../backend/api/lib/groupher_server/alert_wall/model/user_report.ex)
 
-### 举报与 AlertWall：优先收敛同一事务中的往返依赖
+### 举报与 AlertWall：同步链路拆分前的评审
 
-**当前链路。** SubmitReport 为 CMS 已解析和授权的目标提交举报，在事务内重新校验并锁定目标、写入 AlertWall 举报记录，由 AlertWall 按 item_id 与 observed_version 统计有效举报人，再将版本、计数及目标事实交给 CMS.apply_report_threshold_in_transaction。CMS.Review.Threshold 按事实施加内容限制；展示 Receipt 时仍需按 ID 读取举报。Resolve 则处理 Wall 条目，并为社区权限直接读取 CMS 的 Community schema。两个域各自拥有数据；独立连接跨阈值及限制写入失败已有回归，其他目标和版本切换仍按下方场景验收。[提交举报](../../../backend/api/lib/groupher_server/alert_wall/commands/submit_report.ex) · [阈值与锁](../../../backend/api/lib/groupher_server/cms/review/threshold.ex) · [墙内处置](../../../backend/api/lib/groupher_server/alert_wall/commands/resolve.ex)
+**拆分前链路。** 现行行为见[举报提交与异步审核合同](../../feature/alert-wall/README.md#举报读取重放与锁)。以下保留拆分前的评审记录。SubmitReport 为 CMS 已解析和授权的目标提交举报，在事务内重新校验并锁定目标、写入 AlertWall 举报记录，由 AlertWall 按 item_id 与 observed_version 统计有效举报人，再将版本、计数及目标事实交给 CMS.apply_report_threshold_in_transaction。CMS.Review.Threshold 按事实施加内容限制；展示 Receipt 时仍需按 ID 读取举报。Resolve 则处理 Wall 条目，并为社区权限直接读取 CMS 的 Community schema。两个域各自拥有数据；独立连接跨阈值及限制写入失败已有回归，其他目标和版本切换仍按下方场景验收。[提交举报](../../../backend/api/lib/groupher_server/alert_wall/commands/submit_report.ex) · [阈值与锁](../../../backend/api/lib/groupher_server/cms/review/threshold.ex) · [墙内处置](../../../backend/api/lib/groupher_server/alert_wall/commands/resolve.ex)
 
-**场景与建议。** 假设两个用户同时举报同一版本，第二笔使有效人数达到阈值。若提前异步计数，会出现举报已提交而限制尚未生效的窗口；若只按条目汇总，新版本可能继承旧版本的计数。当前提交事务按既有锁序校验目标，记录举报并取得与该版本绑定的计数，再由 CMS 应用限制；传入的事实包括条目、观察版本、有效人数及操作标识。写入步骤直接使用返回的举报，Receipt 展示仍按 ID 读回以保持重放语义。独立数据库连接并发跨阈值时，测试核对版本计数和唯一有效限制；限制写入失败回滚另有测试。Wall 自身的“已处理”与内容恢复继续独立。现有两种 owner 的提交条件如下。
+**场景与建议。** 假设两个用户同时举报同一版本，第二笔使有效人数达到阈值。若提前异步计数，会出现举报已提交而限制尚未生效的窗口；若只按条目汇总，新版本可能继承旧版本的计数。拆分前的提交事务按既有锁序校验目标，记录举报并取得与该版本绑定的计数，再由 CMS 应用限制；传入的事实包括条目、观察版本、有效人数及操作标识。写入步骤直接使用返回的举报，Receipt 展示仍按 ID 读回以保持重放语义。独立数据库连接并发跨阈值时，测试核对版本计数和唯一有效限制；限制写入失败回滚另有测试。Wall 自身的“已处理”与内容恢复继续独立。现有两种 owner 的提交条件如下。
 
 | owner               | 已实现                                                                                         | B3 退出条件                                                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |

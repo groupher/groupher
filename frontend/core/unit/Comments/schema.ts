@@ -173,11 +173,12 @@ const upvoteComment = graphql(`
     upvoteComment(comment: $comment, commandId: $commandId) {
       innerId
       meta {
-        isArticleAuthorUpvoted
+        ...CommentMetaFields
       }
       upvotesCount
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       emotions {
         ...CommentEmotionFields
       }
@@ -195,11 +196,12 @@ const undoUpvoteComment = graphql(`
     undoUpvoteComment(comment: $comment, commandId: $commandId) {
       innerId
       meta {
-        isArticleAuthorUpvoted
+        ...CommentMetaFields
       }
       upvotesCount
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       emotions {
         ...CommentEmotionFields
       }
@@ -224,6 +226,7 @@ const emotionToComment = graphql(`
       viewerHasUpvoted
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       replyToComment {
         innerId
       }
@@ -247,6 +250,7 @@ const undoEmotionToComment = graphql(`
       viewerHasUpvoted
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       replyToComment {
         innerId
       }

@@ -244,6 +244,11 @@ provider adapter 迁入基础 `ai/` 模块；保留可用 HTTP 解析能力，�
 
 ## 7. CMS 的可靠执行、版本与可见性
 
+顶层 Post 评论随正文事务冻结系统和请求社区策略、正文版本及图片身份，提交后由
+`comment.post_created` 投递审核申请。只有冻结版本仍有效时才读取该版本的正文，编辑或删除后
+到达的旧待办不会重建已失效的审核。投递重试与审核入队共用同一个提交检查点。
+[版本护栏与审核验收](../../../backend/api/test/groupher_server/cms/comments/review_blocks_test.exs)
+
 > 本节中 Doc branch 版本、审核记录和隐藏投影的实现细节为 V2 当时状态；当前 Docs 使用 Article Review target / ArticleLifecycle / ArticlePublic，站点历史由 Release 保留。相关旧表和断言只供 R9 盘点，不是目标数据模型。
 
 ### 7.1 领域检查记录

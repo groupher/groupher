@@ -18,6 +18,21 @@ defmodule GroupherServer.CMS.Comments.Numbering do
   alias CMS.Model.Article
   alias Helper.T
 
+  @doc "Reserves a Comment's inner identifier and floor together under the Article row lock."
+  @spec allocate_comment(Article.t()) :: T.domain_res({integer(), integer()})
+  def allocate_comment(%Article{id: article_id}) do
+    query =
+      from(article in Article,
+        where: article.id == ^article_id,
+        select: {article.next_comment_inner_id, article.next_floor}
+      )
+
+    case Repo.update_all(query, inc: [next_comment_inner_id: 1, next_floor: 1]) do
+      {1, [{next_id, next_floor}]} -> {:ok, {next_id - 1, next_floor - 1}}
+      _ -> {:error, ErrorCat.custom(%{reason: :article_counter_not_updated})}
+    end
+  end
+
   @doc """
   Allocates the next comment floor for an article.
 

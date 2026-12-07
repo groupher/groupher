@@ -169,9 +169,18 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
        }}
     end
 
+    tag = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(tag, event, &__MODULE__.report_receipt_query/4, {self(), tag})
+    on_exit(fn -> :telemetry.detach(tag) end)
+
     assert {:ok, first} =
              Command.execute(command, action: action, confirmation: UpvoteConfirmation)
 
+    assert_received {^tag, :timeouts}
+    assert_received {^tag, :timeouts}
+    refute_received {^tag, :timeouts}
+    refute_received {^tag, :receipt_read}
     assert_receive :action_called
 
     assert {:ok, second} =
@@ -183,6 +192,9 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
                confirmation: UpvoteConfirmation
              )
 
+    assert_received {^tag, :timeouts}
+    refute_received {^tag, :timeouts}
+    assert_received {^tag, :receipt_read}
     assert first == second
     refute_receive :must_not_execute
 
@@ -867,29 +879,41 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
 
     run = fn execute ->
       Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
-        CommandReceipt.execute(
-          user,
-          command_id,
-          "article.update",
-          "post",
-          "timeout-post",
-          %{body: "same"},
-          execute,
-          ReceiptConfirmation
-        )
+        initial = transaction_timeouts()
+
+        result =
+          CommandReceipt.execute(
+            user,
+            command_id,
+            "article.update",
+            "post",
+            "timeout-post",
+            %{body: "same"},
+            execute,
+            ReceiptConfirmation
+          )
+
+        assert transaction_timeouts() == initial
+        result
       end)
     end
 
     first =
       Task.async(fn ->
         run.(fn _operation_ref ->
-          send(parent, :claim_owned)
-          Process.sleep(5_000)
+          send(parent, {:claim_owned, transaction_timeouts()})
+
+          receive do
+            :finish -> :ok
+          after
+            10_000 -> flunk("competing command did not finish")
+          end
+
           {:ok, %ReceiptConfirmation{value: %{"id" => "post-1"}}}
         end)
       end)
 
-    assert_receive :claim_owned, 1_000
+    assert_receive {:claim_owned, {"30s", "4s"}}, 2_000
 
     second =
       Task.async(fn ->
@@ -903,7 +927,9 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
             }} =
              Task.await(second, 6_000)
 
-    assert {:ok, _result} = Task.await(first, 6_000)
+    send(first.pid, :finish)
+    assert {:ok, expected} = Task.await(first, 6_000)
+    assert {:ok, ^expected} = run.(fn _ -> flunk("replay executed the command again") end)
 
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       Repo.delete_all(
@@ -1036,6 +1062,30 @@ defmodule GroupherServer.Test.CMS.CommandReceiptTest do
         expires_at: DateTime.add(now, expiry_offset, :second),
         identity_expires_at: DateTime.add(now, identity_offset, :second)
       })
+    )
+  end
+
+  def report_receipt_query(_event, _measurements, %{query: sql}, {owner, tag})
+      when self() == owner do
+    cond do
+      String.contains?(sql, "set_config(") ->
+        send(owner, {tag, :timeouts})
+
+      String.starts_with?(sql, "SELECT") and String.contains?(sql, ~s("command_receipts")) ->
+        send(owner, {tag, :receipt_read})
+
+      true ->
+        :ok
+    end
+  end
+
+  def report_receipt_query(_event, _measurements, _meta, _config), do: :ok
+
+  defp transaction_timeouts do
+    Repo.one!(
+      from(s in fragment("current_setting('statement_timeout')"),
+        select: {fragment("?", s), fragment("current_setting('lock_timeout')")}
+      )
     )
   end
 end

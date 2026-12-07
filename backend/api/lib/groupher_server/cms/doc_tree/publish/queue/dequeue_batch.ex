@@ -25,6 +25,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
       when is_integer(revision) and revision >= 0 and is_list(ids) do
     with {:ok, ids} <- Dequeue.normalize_ids(ids),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit(ids, [community.id], :shared),
          {:ok, :pass} <- authorize(community, ids, actor),
          {:ok, locked} <- Dequeue.load_locked(community, queue, ids) do
       case Queue.check_discard(operation(ids), revision, locked.documents) do
@@ -60,6 +61,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
       when is_integer(revision) and revision >= 0 and is_list(ids) do
     with {:ok, ids} <- Dequeue.normalize_ids(ids),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit(ids, [community.id], :shared),
          {:ok, :pass} <- authorize(community, ids, actor),
          public <- public_nodes(community),
          {:ok, changes} <- queue_changes(queue) |> TreeCodec.decode_changes(),
@@ -96,7 +98,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
 
   defp authorize(community, ids, actor) do
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
 
     if length(articles) != length(ids) do
       {:error, :invalid_doc_identity}
@@ -106,7 +108,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
                actor,
                :edit,
                {community, article},
-               fn _ -> {:ok, :pass} end
+               fn _ -> {:ok, :pass} end,
+               :snapshot
              ) do
           {:ok, :pass} -> {:cont, {:ok, :pass}}
           {:error, _reason} = error -> {:halt, error}

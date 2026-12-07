@@ -187,16 +187,10 @@ defmodule GroupherServer.CMS.Review.Target do
 
   defp scope_entries(_scope), do: {:error, CMS.ErrorCat.invalid_review_block()}
 
-  defp admit_article(id, []), do: MutationLock.lock_community_admission(id)
-
   defp admit_article(id, entries) do
-    with {:ok, plan} <- MutationLock.lock_community_plan([id], entries),
-         {:ok, :pass} <- MutationLock.lock_article_rows([id]),
-         {:ok, :pass} <- MutationLock.verify_community_plan(plan) do
-      {:ok, :pass}
-    else
+    case MutationLock.lock_review_admission(id, entries) do
       {:error, :community_admission_missing} -> {:error, CMS.ErrorCat.invalid_review_block()}
-      {:error, _reason} = error -> error
+      result -> result
     end
   end
 

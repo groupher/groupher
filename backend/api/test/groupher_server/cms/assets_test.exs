@@ -2427,7 +2427,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
         assert second_step.operation_ref != first_operation_ref
 
         assert %CMS.Outbox.Retry{
-                 initiator_kind: "owner",
+                 initiator_type: "owner",
                  reason_code: "provider_delete_retry",
                  original_operation_ref: ^first_operation_ref,
                  retry_operation_ref: retry_operation_ref

@@ -19,6 +19,8 @@ defmodule GroupherServer.CMS.GateAction do
     "article.author.manage",
     "article.history.read",
     "article.history.restore",
+    "article.insights.delegated_read",
+    "article.insights.participants.read",
     "article.insights.read",
     "article.mirror",
     "article.move",
@@ -182,6 +184,20 @@ defmodule GroupherServer.CMS.GateAction do
       grantable: true,
       owner_only: true,
       requires: ["article.history.read", "article.update", "article.read_draft"],
+      requires_thread: %{}
+    },
+    "article.insights.delegated_read" => %{
+      scope: :article,
+      grantable: true,
+      owner_only: true,
+      requires: [],
+      requires_thread: %{}
+    },
+    "article.insights.participants.read" => %{
+      scope: :article,
+      grantable: true,
+      owner_only: true,
+      requires: ["article.insights.delegated_read"],
       requires_thread: %{}
     },
     "article.insights.read" => %{
@@ -882,6 +898,14 @@ defmodule GroupherServer.CMS.GateAction do
   @doc "Returns the stable `article.history.restore` Gate action name."
   @spec article_history_restore() :: String.t()
   def article_history_restore, do: "article.history.restore"
+
+  @doc "Returns the stable `article.insights.delegated_read` Gate action name."
+  @spec article_insights_delegated_read() :: String.t()
+  def article_insights_delegated_read, do: "article.insights.delegated_read"
+
+  @doc "Returns the stable `article.insights.participants.read` Gate action name."
+  @spec article_insights_participants_read() :: String.t()
+  def article_insights_participants_read, do: "article.insights.participants.read"
 
   @doc "Returns the stable `article.insights.read` Gate action name."
   @spec article_insights_read() :: String.t()

@@ -6,6 +6,7 @@ defmodule GroupherServer.Analysis.Config do
   """
 
   @defaults [
+    hourly_upvotes_enabled: true,
     metric_event_retention_days: 90,
     hourly_metric_retention_months: 13,
     aggregation_batch_size: 100,
@@ -87,6 +88,9 @@ defmodule GroupherServer.Analysis.Config do
       Analysis.Config.retention_snooze_seconds()
   """
   def retention_snooze_seconds, do: positive!(:retention_snooze_seconds)
+
+  @doc "Allows the article-wide history read after deployment reconciliation."
+  def hourly_upvotes_enabled?, do: value(:hourly_upvotes_enabled) == true
 
   defp value(key) do
     Application.get_env(:groupher_server, __MODULE__, []) |> Keyword.get(key, @defaults[key])

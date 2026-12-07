@@ -284,7 +284,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   defp load_body_comment(query, fields) do
     query =
       from(comment in query,
-        left_join: body in CommentBody,
+        join: body in CommentBody,
         on: body.comment_id == comment.id,
         select: %{inner_id: comment.inner_id, body: struct(body, ^fields)}
       )

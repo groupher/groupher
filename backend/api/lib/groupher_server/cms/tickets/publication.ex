@@ -6,8 +6,7 @@ defmodule GroupherServer.CMS.Tickets.Publication do
   """
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{ArticlePublic, TicketUpdate}
-  alias CMS.Tickets.Model.Source
+  alias CMS.Model.{Community, TicketUpdate}
 
   @doc "Reconciles a Ticket review change in the caller's existing resource transaction."
   defdelegate reconcile_restrictions_in_transaction(
@@ -24,16 +23,14 @@ defmodule GroupherServer.CMS.Tickets.Publication do
 
   @doc "Builds all preview anchors with two set-based queries for an internal page."
   def preview_anchors(community_id, ticket_ids) do
-    {:ok, visible} = CMS.Tickets.PublicPosts.ids_query(community_id)
+    visible = CMS.Tickets.VisibleSources.links(Repo.get!(Community, community_id))
 
     sources =
       Repo.all(
-        from(source in Source,
-          join: public in ArticlePublic,
-          on: public.article_id == source.post_id,
-          where: source.ticket_id in ^ticket_ids and source.post_id in subquery(visible),
-          order_by: source.id,
-          select: {source.ticket_id, {source.id, source.post_id, public.snapshot_id}}
+        from(s in subquery(visible),
+          where: s.ticket_id in ^ticket_ids,
+          order_by: s.source_id,
+          select: {s.ticket_id, {s.source_id, s.post_id, s.snapshot_id}}
         )
       )
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))

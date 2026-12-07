@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.Articles.Commands.SaveWorkingCopy do
   @moduledoc """
   Saves one complete WorkingCopy patch after Gate admission and the client revision check.
 
-      saveWorkingCopy -> Gate / Article lock -> revision check -> content owner writes
+      saveWorkingCopy -> shared Gate admission -> WorkingCopy lock and revision check -> content writes
         -> incremented revision confirmation -> Receipt replay result
   """
 
@@ -36,9 +36,10 @@ defmodule GroupherServer.CMS.Articles.Commands.SaveWorkingCopy do
                    ) do
     gate(fn _article ->
       action = if article.thread in [:post, :blog, :changelog], do: :edit_article, else: :edit
+
       with {:ok, :pass} <-
              CMS.Articles.CoAuthors.reject_member_working_copy_access(article, actor) do
-        WorkingCopyAccess.check_in_transaction(actor, action, article, community)
+        CMS.Gate.check_working_copy_save_in_transaction(actor, action, article, community)
       end
     end)
 
@@ -184,16 +185,18 @@ defmodule GroupherServer.CMS.Articles.Commands.SaveWorkingCopy do
          community,
          actor
        ) do
-    with {:ok, canonical} <- WorkingCopyAccess.access_check(actor, :edit, article, community),
-         %ArticleWorkingCopy{article_id: article_id, revision: ^revision} = work <-
-           Repo.get(ArticleWorkingCopy, id),
-         true <- article_id == canonical.id,
-         {:ok, :pass} <- WorkingCopyAccess.generic_save(canonical, work) do
-      {:ok, work}
-    else
-      {:error, _reason} -> {:error, CMS.ErrorCat.command_result_unavailable()}
-      _ -> {:error, CMS.ErrorCat.command_result_unavailable()}
-    end
+    Repo.transact(fn ->
+      with {:ok, canonical} <-
+             CMS.Gate.check_working_copy_read_in_transaction(actor, article, community),
+           %ArticleWorkingCopy{article_id: article_id, revision: ^revision} = work <-
+             Repo.get(ArticleWorkingCopy, id),
+           true <- article_id == canonical.id,
+           {:ok, :pass} <- WorkingCopyAccess.generic_save(canonical, work) do
+        {:ok, work}
+      else
+        _ -> {:error, CMS.ErrorCat.command_result_unavailable()}
+      end
+    end)
   end
 
   defp present_confirmation(_confirmation, _article, _community, _actor) do

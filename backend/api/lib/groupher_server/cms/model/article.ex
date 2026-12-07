@@ -48,11 +48,6 @@ defmodule GroupherServer.CMS.Model.Article do
         inner_id: [binding: :article_binding, field: :inner_id, ecto_type: :integer],
         binding_id: [binding: :article_binding, field: :id, ecto_type: :integer],
         views: [binding: :article_stats, field: :views, ecto_type: :integer],
-        upvotes_count: [
-          binding: :article_stats,
-          field: :upvotes_count,
-          ecto_type: :integer
-        ],
         comments_count: [
           binding: :article_stats,
           field: :comments_count,
@@ -60,6 +55,11 @@ defmodule GroupherServer.CMS.Model.Article do
         ]
       ],
       custom_fields: [
+        upvotes_count: [
+          field_dynamic: {GroupherServer.CMS.Articles.ArticleLite, :upvotes_field, []},
+          ecto_type: :integer,
+          bindings: [:article_reaction]
+        ],
         doc_active_at: [
           field_dynamic: {GroupherServer.CMS.Articles.ActivityTime, :effective_doc, []},
           ecto_type: :utc_datetime,

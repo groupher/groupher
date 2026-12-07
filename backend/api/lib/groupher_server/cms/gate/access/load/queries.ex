@@ -62,6 +62,26 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Queries do
     |> Repo.one()
   end
 
+  @doc "Reads canonical ordinary Article, author, binding and lifecycle rows after mutation admission."
+  def article_access_snapshot(article_id, community_id) do
+    from(article in CMS.Model.Article,
+      join: community in CMS.Model.Community,
+      on: community.id == ^community_id,
+      left_join: binding in ArticleBinding,
+      on: binding.article_id == article.id and binding.community_id == community.id,
+      left_join: author in assoc(article, :author),
+      left_join: user in assoc(author, :user),
+      left_join: community_state in CommunityLifecycle,
+      on: community_state.community_id == community.id,
+      left_join: article_state in ArticleLifecycle,
+      on: article_state.article_id == article.id,
+      where: article.id == ^article_id,
+      preload: [author: {author, user: user}],
+      select: {article, community, binding.thread, community_state, article_state}
+    )
+    |> Repo.one()
+  end
+
   @doc "Reads the Article binding inside an already admitted transaction."
   def article_binding_snapshot(article_id, community_id) do
     Repo.one(
@@ -136,21 +156,9 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Queries do
     end)
   end
 
-  @doc "Locks the shared Lifecycle for a Doc."
-  def doc_site_lifecycle(article_id, _community_id) do
-    ArticleLifecycle
-    |> where([lifecycle], lifecycle.article_id == ^article_id)
-    |> lock("FOR UPDATE")
-    |> Repo.one()
-  end
-
-  @doc "Reads the shared Doc lifecycle."
-  def doc_site_lifecycle_snapshot(article_id, _community_id) do
-    Repo.one(
-      from(lifecycle in ArticleLifecycle,
-        where: lifecycle.article_id == ^article_id
-      )
-    )
+  @doc "Reads current Article lifecycle facts after shared admission or in a read snapshot."
+  def article_lifecycle_snapshot(article_id) do
+    Repo.get_by(ArticleLifecycle, article_id: article_id)
   end
 
   @doc """

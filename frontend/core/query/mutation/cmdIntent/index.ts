@@ -8,6 +8,7 @@ import {
 } from './repository'
 import {
   CMD_INTENT_SCHEMA_VERSION,
+  CMD_INTENT_RETRY_WINDOW_MS,
   type TCmdIntent,
   type TCmdIntentCreateInput,
   type TCmdIntentReason,
@@ -18,9 +19,6 @@ import {
 export { cmdIntentRepository } from './repository'
 export type { TCmdIntentRepository } from './repository'
 export * from './types'
-
-/** Hours a client keeps retrying one command before the server's 24h result window closes. */
-export const CMD_INTENT_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000
 
 /**
  * How long a `sending` lease stays exclusive before another tab may reclaim it

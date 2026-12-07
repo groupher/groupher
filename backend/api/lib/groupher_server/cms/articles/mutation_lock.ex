@@ -2,8 +2,8 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
   @moduledoc """
   Serializes commands that mutate the same logical Article aggregate.
 
-      ordinary Article: article_id (shared across all Community bindings)
-      Doc Article:      community + article_id
+      Article or Doc: article_id across all Community bindings
+      shared admission / exclusive eligibility change
                                   |
                                   v
                     advisory transaction lock
@@ -66,7 +66,9 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
   def lock_community_plan(article_ids, entry_ids)
       when is_list(article_ids) and is_list(entry_ids) do
     if Repo.in_transaction?() do
-      do_lock_community_plan(article_ids, entry_ids)
+      with {:ok, plan} <- do_lock_community_plan(article_ids, entry_ids) do
+        {:ok, Map.put(plan, :transaction_id, transaction_id())}
+      end
     else
       {:error, :transaction_required}
     end
@@ -87,9 +89,25 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
       )
 
     if locked == ids do
-      {:ok, %{article_ids: article_ids, binding_ids: bindings, transaction_id: transaction_id()}}
+      {:ok, %{article_ids: article_ids, binding_ids: bindings}}
     else
       {:error, :community_admission_missing}
+    end
+  end
+
+  @doc "Locks Communities and Article rows and verifies their bindings within the caller transaction."
+  def lock_review_admission(article_id, entry_ids) do
+    if Repo.in_transaction?() do
+      with {:ok, plan} <- do_lock_community_plan([article_id], entry_ids),
+           {:ok, :pass} <- lock_article_rows([article_id]) do
+        if binding_community_ids([article_id]) == plan.binding_ids do
+          {:ok, :pass}
+        else
+          {:error, GateErrorCat.community_admission_changed()}
+        end
+      end
+    else
+      {:error, :transaction_required}
     end
   end
 
@@ -131,17 +149,13 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
       transaction_id != transaction_id() ->
         {:error, :invalid_lock_plan}
 
-      binding_community_ids(ids) != expected ->
-        {:error, GateErrorCat.community_admission_changed()}
-
       true ->
-        {:ok, :pass}
+        verify_bindings(ids, expected)
     end
   end
 
   defp transaction_id do
-    %{rows: [[id]]} = Repo.query!("SELECT txid_current()")
-    id
+    Repo.one!(from(tx in fragment("txid_current()"), select: fragment("?", tx)))
   end
 
   defp binding_community_ids(article_ids) do
@@ -155,14 +169,85 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
     )
   end
 
-  @doc "Locks all binding Communities before a global Article mutation acquires its Article lock."
-  def lock_community_admission(article_id) do
-    with {:ok, plan} <- lock_community_plan([article_id], []),
-         {:ok, :pass} <- lock_article_rows([article_id]),
-         {:ok, :pass} <- verify_community_plan(plan) do
+  defp verify_bindings(ids, expected) do
+    if binding_community_ids(ids) == expected do
       {:ok, :pass}
+    else
+      {:error, GateErrorCat.community_admission_changed()}
     end
   end
+
+  @doc "Protects Community admission and the stable Article identities, then checks the binding set again."
+  def admit(article_ids, entry_ids, mode) when mode in [:exclusive, :shared, :binding_write] do
+    ids = clean_identities(article_ids)
+
+    if Repo.in_transaction?() do
+      with {:ok, plan} <- do_lock_community_plan(ids, entry_ids) do
+        acquire_admission(ids, clean_identities(entry_ids), mode)
+        verify_bindings(ids, plan.binding_ids)
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp acquire_admission(ids, _entries, :exclusive) do
+    Enum.each(ids, &AdvisoryLock.acquire!(article_key(&1), :exclusive))
+  end
+
+  defp acquire_admission(ids, entries, mode) do
+    binding_mode = if mode == :binding_write, do: :exclusive, else: :shared
+
+    for id <- ids, community_id <- entries do
+      AdvisoryLock.acquire_scoped!(
+        "article_binding:#{id}:#{community_id}",
+        binding_mode,
+        article_key(id)
+      )
+    end
+
+    Enum.each(ids, &AdvisoryLock.acquire!(article_key(&1), :shared))
+  end
+
+  @doc "Holds the request community, its binding and the shared Post discussion admission."
+  def admit_post_comment(article_id, community_id) do
+    lifecycle =
+      from(cl in CMS.Model.CommunityLifecycle,
+        where: cl.community_id == ^community_id,
+        select: cl.id,
+        lock: "FOR SHARE"
+      )
+
+    case AdvisoryLock.try_shared_admission(
+           lifecycle,
+           "article_binding:#{article_id}:#{community_id}",
+           article_key(article_id)
+         ) do
+      {:error, :lock_owner_missing} ->
+        {:error, :community_admission_missing}
+
+      {:ok, :acquired} ->
+        {:ok, :pass}
+
+      {:ok, :scoped_busy} ->
+        acquire_admission([article_id], [community_id], :shared)
+        {:ok, :pass}
+    end
+  end
+
+  @doc "Protects one Comment after its parent Article has been admitted."
+  def lock_comment(id, mode) when is_integer(id) and mode in [:exclusive, :shared] do
+    if Repo.in_transaction?() do
+      with {:ok, :acquired} <- AdvisoryLock.acquire!("comment_lifecycle:#{id}", mode) do
+        {:ok, :pass}
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  @doc "Acquires exclusive admission for a change affecting the whole Article."
+  def lock_community_admission(article_id), do: admit([article_id], [], :exclusive)
 
   @doc "Uses an already-loaded Article struct to select its aggregate lock identity."
   @spec with_article(Community.t(), struct(), (-> term())) ::
@@ -221,15 +306,11 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
     ordered_lock(community, article_ids, keys, fun)
   end
 
-  @doc "Returns the logical lock key for one ordinary Article."
+  @doc "All bindings of an Article or Doc use the same lifecycle key."
   @spec key(Community.t(), T.thread(), Ecto.UUID.t()) :: String.t()
-  def key(%Community{}, thread, article_id) when thread in @article_threads do
-    "article_lifecycle:#{article_id}"
-  end
+  def key(%Community{}, _thread, article_id), do: article_key(article_id)
 
-  def key(%Community{} = community, thread, article_id) do
-    "article_lifecycle:#{community.id}:#{thread}:#{article_id}"
-  end
+  defp article_key(article_id), do: "article_lifecycle:#{article_id}"
 
   defp clean_identities(identities) do
     identities
@@ -334,7 +415,6 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
   end
 
   defp lock_metadata(lock_key) do
-    scope = if String.starts_with?(lock_key, "doc_article_lifecycle:"), do: :doc, else: :article
-    %{aggregate: scope, lock_key_hash: :erlang.phash2(lock_key)}
+    %{aggregate: :article, lock_key_hash: :erlang.phash2(lock_key)}
   end
 end

@@ -65,6 +65,7 @@ export default function useArticleState<T extends TArticle>(
       interaction: privateState.interactionStates?.[key],
       viewAcknowledged: privateState.viewAcks.has(key),
       receipt: privateState.receipts.get(key) || null,
+      previews: privateState.previews.get(key),
     })
   }, [article, path, privateState, statsQuery.data])
 }

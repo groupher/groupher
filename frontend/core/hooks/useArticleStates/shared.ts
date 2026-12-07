@@ -17,10 +17,12 @@
 import { useQueries, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 
+import useMemberPreviews from '~/hooks/useMemberPreviews'
 import { Q } from '~/query'
 import { articlePathKey, type TArticlePath } from '~/query/articlePath'
 import { isArticleStatsSnapshotStale } from '~/query/articleStats'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
+import { overlayArticlePreviews, type TMemberPreview } from '~/query/memberPreview'
 import {
   clearArticleUpvoteReceipt,
   overlayArticleUpvoteReceiptOnViewerState,
@@ -74,6 +76,7 @@ export const composeArticleState = <T extends TArticle>({
   interaction,
   viewAcknowledged,
   receipt,
+  previews = [],
 }: {
   content: T
   path: TArticlePath
@@ -82,6 +85,7 @@ export const composeArticleState = <T extends TArticle>({
   interaction?: TArticleViewerState
   viewAcknowledged: boolean
   receipt: TArticleUpvoteReceipt | null
+  previews?: readonly TMemberPreview[]
 }): TArticleState<T> => {
   const viewerState: TArticleViewerState = {
     articleKey: articlePathKey(path),
@@ -91,7 +95,7 @@ export const composeArticleState = <T extends TArticle>({
   }
 
   return {
-    content,
+    content: overlayArticlePreviews(content, previews, stats),
     stats,
     viewerState: overlayArticleUpvoteReceiptOnViewerState(stats, viewerState, receipt),
   }
@@ -123,6 +127,7 @@ export const useArticlePrivateStatesByChunks = (
   const account = useAccount()
   const accountScope = account.accountScope || ''
   const paths = useMemo(() => pathChunks.flat(), [pathChunks])
+  const previews = useMemberPreviews(accountScope, paths)
   const viewerQueries = useQueries({
     queries: pathChunks.map((chunk) => Q.viewer.articleStates(accountScope, chunk)),
   })
@@ -173,6 +178,7 @@ export const useArticlePrivateStatesByChunks = (
 
   return {
     accountScope,
+    previews,
     interactionStates,
     viewerStates,
     viewAcks: localState.viewAcks,

@@ -7,7 +7,8 @@ defmodule GroupherServer.CMS.DocTree.Archive do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{Article, ArticleLifecycle, ArticlePublic}
+  alias CMS.Articles.MutationLock
+  alias CMS.Model.{ArticleLifecycle, ArticlePublic}
 
   @doc "Archives a bounded batch of old public Docs through the shared lifecycle."
   def before(threshold) do
@@ -33,29 +34,32 @@ defmodule GroupherServer.CMS.DocTree.Archive do
 
   defp archive(lifecycle_id, article_id, threshold) do
     Repo.transact(fn ->
-      _article =
-        Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE"))
-
-      lifecycle =
-        Repo.one(
-          from(l in ArticleLifecycle,
-            where: l.id == ^lifecycle_id and l.article_id == ^article_id,
-            lock: "FOR UPDATE"
-          )
-        )
-
-      public = Repo.get(ArticlePublic, article_id)
-
-      if match?(%ArticleLifecycle{state: :published}, lifecycle) and
-           match?(%ArticlePublic{}, public) and
-           DateTime.compare(public.inserted_at, threshold) == :lt do
-        case CMS.Articles.Lifecycle.transition(lifecycle, :archived) do
-          {:ok, _archived} -> {:ok, 1}
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      else
-        {:ok, 0}
+      with {:ok, :pass} <- MutationLock.lock_community_admission(article_id) do
+        archive_locked(lifecycle_id, article_id, threshold)
       end
     end)
+  end
+
+  defp archive_locked(lifecycle_id, article_id, threshold) do
+    lifecycle =
+      Repo.one(
+        from(l in ArticleLifecycle,
+          where: l.id == ^lifecycle_id and l.article_id == ^article_id,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    public = Repo.get(ArticlePublic, article_id)
+
+    if match?(%ArticleLifecycle{state: :published}, lifecycle) and
+         match?(%ArticlePublic{}, public) and
+         DateTime.compare(public.inserted_at, threshold) == :lt do
+      case CMS.Articles.Lifecycle.transition(lifecycle, :archived) do
+        {:ok, _archived} -> {:ok, 1}
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    else
+      {:ok, 0}
+    end
   end
 end

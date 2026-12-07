@@ -2,14 +2,14 @@ defmodule GroupherServer.CMS.Review.Threshold do
   @moduledoc """
   Applies the report-count visibility restriction from a locked current target.
 
-      SubmitReport transaction
+      ReportReview job transaction
         -> Review.Threshold
           -> Review.Restrictions
   """
 
   alias GroupherServer.{CMS, Repo}
 
-  @doc "Applies a report threshold hold atomically with the report that crosses it."
+  @doc "Applies a report threshold hold atomically with the review decision."
   def apply_report_in_transaction(
         %{owner: :cms, active_reporter_count: count} = report,
         %{type: type, reported_target_id: target_id} = locked_target

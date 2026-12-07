@@ -38,7 +38,6 @@ import type {
   TDocPublicTree,
   TPagiGraphQLInput,
   TPagedArticlesParams,
-  TPagedTickets,
   TPostTicketProgress,
   TPost,
   TDsb,
@@ -231,27 +230,31 @@ const loadChangelog = createServerFn({ method: 'GET', strict: false })
 const loadKanban = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string; pagi: TPagiGraphQLInput }) => data)
   .handler(async ({ data }) => {
+    setPrivateCacheHeader()
     setCommunityPageCacheHeaders(data.community, [CACHE_TAG.ticketListCache(data.community)])
     const result = await fetchGraphQL<ResultOf<typeof ticketKanban>>(ticketKanban, {
       community: data.community,
       pagi: data.pagi,
     })
-    return result.data?.ticketKanban as unknown as Record<
-      'todo' | 'wip' | 'done',
-      TPagedTickets
-    > | null
+    return result.data?.ticketKanban ?? null
   })
 
 const loadTicket = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string; innerId: number }) => data)
   .handler(async ({ data }) => {
+    setPrivateCacheHeader()
     setCommunityPageCacheHeaders(data.community, [
       CACHE_TAG.ticketDetailCache(data.community, data.innerId),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof ticketDocument>>(ticketDocument, {
-      community: data.community,
-      innerId: data.innerId,
-    })
+    const result = await fetchGraphQL<ResultOf<typeof ticketDocument>>(
+      ticketDocument,
+      {
+        community: data.community,
+        innerId: data.innerId,
+      },
+      null,
+      { allowErrorCodes: [6301] },
+    )
     return result.data?.ticket ?? null
   })
 

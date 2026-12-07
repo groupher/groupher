@@ -83,6 +83,22 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       resolve(&R.CMS.Tickets.move/3)
     end
 
+    @desc "Add or remove an advisory dependency on the successor Ticket."
+    field :set_ticket_dependency, :ticket do
+      arg(:community, non_null(:string))
+      arg(:command_id, non_null(:id))
+      arg(:id, non_null(:id))
+      arg(:predecessor_id, non_null(:id))
+      arg(:predecessor_endpoint, non_null(:ticket_endpoint))
+      arg(:successor_endpoint, non_null(:ticket_endpoint))
+      arg(:present, non_null(:boolean))
+      arg(:expected_workflow_version, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: "ticket.update")
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Tickets.set_dependency/3)
+    end
+
     @desc "Update Ticket priority or planned dates"
     field :update_ticket, :ticket do
       arg(:command_id, non_null(:id))
@@ -175,13 +191,14 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
       resolve(&R.CMS.Tickets.add_update/3)
     end
 
-    @desc "Link a typed source to a User Ticket; currently only POST is supported"
+    @desc "Link a visible article or comment to a User Ticket"
     field :link_ticket_source, :ticket do
       arg(:command_id, non_null(:id))
       arg(:community, non_null(:string))
       arg(:ticket_id, non_null(:id))
       arg(:type, non_null(:ticket_source_type_enum))
-      arg(:source_id, non_null(:id))
+      arg(:source_id, :id)
+      arg(:source_path, :ticket_source_path_input)
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)

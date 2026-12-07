@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
 
   alias GroupherServer.{CMS, ErrorCat, Repo}
   alias CMS.Model.{Article, Comment, Community}
-  alias CMS.Interactions.Effects
+  alias CMS.Interactions.{Effects, PostUpvoteDelivery}
   alias CMS.SearchArtiments.Indexer
   alias CMS.Events
 
@@ -48,6 +48,20 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
     end
   end
 
+  defp cleanup(%{event: kind} = event)
+       when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
+    post = %Article{id: event.resource_id, thread: :post}
+
+    with {:ok, :pass} <- Effects.validate_post_upvote(event),
+         {:ok, _} <- PostUpvoteDelivery.project(event),
+         {:ok, context} <- PostUpvoteDelivery.notification_context(event),
+         {:ok, _} <- notify_post_upvote(context, event),
+         {:ok, _} <- maybe_sync_search(post),
+         {:ok, _} <- purge_ticket_cache(post) do
+      {:ok, :delivered}
+    end
+  end
+
   defp cleanup(event) do
     data = Map.put_new(event.data, "delivery_key", "outbox:#{event.id}:notification")
 
@@ -56,6 +70,19 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
          {:ok, _} <- maybe_sync_search(target),
          {:ok, _} <- purge_ticket_cache(target) do
       {:ok, :delivered}
+    end
+  end
+
+  defp notify_post_upvote(:unavailable, _event), do: {:ok, :no_public_target}
+
+  defp notify_post_upvote({%Article{author: %{user_id: id}} = post, %{id: id} = actor}, event) do
+    subscribe_community(post, actor, event.data)
+  end
+
+  defp notify_post_upvote({post, actor}, event) do
+    with {:ok, _} <- Events.Notify.post_upvote(post, actor, "outbox:#{event.id}:notification"),
+         {:ok, _} <- subscribe_community(post, actor, event.data) do
+      {:ok, :pass}
     end
   end
 

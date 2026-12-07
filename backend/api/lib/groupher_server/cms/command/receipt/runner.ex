@@ -113,23 +113,14 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
        when is_binary(initiator_key) and is_binary(command_id) and
               is_function(execute, 1) and is_atom(confirmation) do
     case execute_receipt_transaction(fn ->
-           configure_claim_timeout!()
+           TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
 
-           case Store.claim(
-                  initiator_key,
-                  command_id,
-                  command,
-                  resource_type,
-                  resource_id,
-                  data
-                ) do
+           case Store.claim(initiator_key, command_id, command, resource_type, resource_id, data) do
              {:ok, :recovery, receipt} ->
-               configure_transaction_timeouts!()
-
                resolve_confirmation(receipt, confirmation)
 
              {:ok, :new, receipt} ->
-               configure_transaction_timeouts!()
+               TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
                case Ecto.UUID.cast(receipt.operation_ref) do
                  {:ok, operation_ref} ->
@@ -310,13 +301,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   end
 
   defp execute_receipt_transaction(fun) when is_function(fun, 0) do
-    case Repo.transaction(
-           fn ->
-             configure_transaction_timeouts!()
-             fun.()
-           end,
-           timeout: @database_transaction_timeout_ms
-         ) do
+    case Repo.transaction(fun, timeout: @database_transaction_timeout_ms) do
       {:ok, result} -> {:ok, result}
       {:error, reason} -> {:error, normalize_transaction_error(reason)}
     end
@@ -330,18 +315,6 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
       )
 
       {:error, normalize_transaction_error(reason)}
-  end
-
-  defp configure_transaction_timeouts! do
-    configure_timeouts!(@database_transaction_timeout_ms, @database_lock_timeout_ms)
-  end
-
-  defp configure_claim_timeout! do
-    configure_timeouts!(@database_lock_timeout_ms, @database_lock_timeout_ms)
-  end
-
-  defp configure_timeouts!(statement_timeout_ms, lock_timeout_ms) do
-    TransactionSettings.configure!(statement_timeout_ms, lock_timeout_ms)
   end
 
   defp normalize_transaction_error(%Postgrex.Error{postgres: %{code: code}})

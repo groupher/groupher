@@ -123,7 +123,21 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
     end
   end
 
-  @doc "Creates a comment from the body bag after resolving the article's community."
+  @doc "Creates a comment from the trusted body and its resolved article path."
+  def create_comment(
+        _root,
+        %{
+          article: %CMS.Model.Article{} = post,
+          article_path: %{thread: :post},
+          body_bag: body_bag,
+          command_id: command_id
+        },
+        %{context: %{cur_user: user}}
+      )
+      when is_struct(post.community, Community) do
+    CMS.create_published_post_comment(post, body_bag, user, command_id)
+  end
+
   def create_comment(
         _root,
         %{

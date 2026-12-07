@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { TTicketFilter } from '~/spec'
 
-import Actions from './Actions'
 import { BodyRow, HeaderRow, useColumnsData } from './Columns'
 import useSalon from './salon'
 
@@ -77,7 +76,6 @@ export default function ClassicLayout({
 
   return (
     <div className={s.wrapper}>
-      <Actions />
       <div ref={boardRef} className={s.boardFrame}>
         <div ref={headerRef} className={s.headerRow(isHeaderSticky)}>
           <HeaderRow columns={columns} trackRef={headerTrackRef} />

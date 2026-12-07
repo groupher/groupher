@@ -46,6 +46,26 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
              GroupherServer.Analysis.Maintenance.metrics()
   end
 
+  test "pausing the end-total read keeps binding action counts available" do
+    {community, article, _, owner} = mock_article(:post)
+    previous = Application.get_env(:groupher_server, Analysis.Config, [])
+    on_exit(fn -> Application.put_env(:groupher_server, Analysis.Config, previous) end)
+
+    Application.put_env(
+      :groupher_server,
+      Analysis.Config,
+      Keyword.put(previous, :hourly_upvotes_enabled, false)
+    )
+
+    opts = [community: community.slug]
+
+    assert {:ok, _} =
+             ArticleInsights.trend(article, owner, Keyword.put(opts, :metrics, [:upvote_added]))
+
+    assert {:error, :article_hourly_upvotes_unavailable} =
+             ArticleInsights.trend(article, owner, Keyword.put(opts, :metrics, [:upvotes_at_end]))
+  end
+
   test "rejects a binding and Community pair that identify different scopes" do
     {community, article, _attrs, _user} = mock_article(:post)
     {:ok, other_community} = db_insert(:community)

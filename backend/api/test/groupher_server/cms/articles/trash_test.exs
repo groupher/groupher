@@ -9,7 +9,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
   alias PublicCache.Tags
 
   alias CMS.Model.{
-    ArticleEmotionCount,
+    PostEmotionInfo,
     Article,
     ArticleLifecycle,
     ArticleStats,
@@ -471,7 +471,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
 
     refute Repo.get(CMS.Model.Article, post.id)
     refute Repo.get_by(ArticleStats, thread: :post, article_id: post.id)
-    refute Repo.get_by(ArticleEmotionCount, thread: :post, article_id: post.id)
+    refute Repo.exists?(from(e in PostEmotionInfo, where: e.article_id == ^post.id))
   end
 
   test "permanent parent delete removes Comment identity and clears projections" do

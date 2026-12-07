@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { buildSchema, parse, validate } from 'graphql'
+import { buildSchema, parse, validate, visit } from 'graphql'
 import type { DocumentNode, SelectionSetNode } from 'graphql'
 import { describe, expect, it } from 'vitest'
 
@@ -34,6 +34,7 @@ import PostThreadSchema from '../unit/PostThread/schema'
 import RichEditorSchema from '../unit/RichEditor/schema'
 import { pageDocuments } from './pages/contract-inventory'
 import PressSchema from './pages/press'
+import { ticketKanban, ticketPage } from './pages/ticket'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const schemaPath = path.join(__dirname, '../../../backend/api/schema.graphql')
@@ -134,6 +135,41 @@ const documents = Object.entries(featureDocuments).flatMap(([feature, registry])
 )
 
 describe('feature GraphQL documents', () => {
+  it.each([
+    ['initial columns', ticketKanban],
+    ['column pagination', ticketPage],
+  ] as const)('loads only card summaries for public Ticket board %s', (_scope, document) => {
+    const fields = new Set<string>()
+    visit(document, {
+      Field(node) {
+        fields.add(node.name.value)
+      },
+    })
+    for (const name of [
+      'feedbackSummary',
+      'sourceCount',
+      'upvotesCount',
+      'commentsCount',
+      'views',
+      'state',
+      'previewUsers',
+      'participantsCount',
+    ]) {
+      expect(fields.has(name), name).toBe(true)
+    }
+    for (const name of [
+      'sources',
+      'body',
+      'activity',
+      'ticketFeedbackParticipants',
+      'workers',
+      'cases',
+      'updates',
+    ]) {
+      expect(fields.has(name), name).toBe(false)
+    }
+  })
+
   it.each(documents)('$name matches the current GraphQL schema', ({ name, document }) => {
     const errors = validate(schema, document)
 

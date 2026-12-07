@@ -21,6 +21,7 @@ defmodule GroupherServer.CMS.Gate.Context.Access.Doc do
     :article_passport_scope,
     :public_available?,
     trashed?: false,
+    insights_range: :binding,
     review_scope_keys: [],
     review_restricted?: false
   ]
@@ -34,6 +35,7 @@ defmodule GroupherServer.CMS.Gate.Context.Access.Doc do
           community_passport_scope: struct() | nil,
           article_passport_scope: struct() | nil,
           trashed?: boolean(),
+          insights_range: :binding | :article | :participants,
           review_scope_keys: [String.t()],
           review_restricted?: boolean()
         }

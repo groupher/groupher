@@ -82,6 +82,10 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     with {:ok, _} <- CMS.Articles.Effects.search_context(event), do: {:ok, :pass}
   end
 
+  defp validate_current_target(%Event{event: "comment.post_created"} = event) do
+    CMS.Comments.PostCreated.validate_event(event)
+  end
+
   defp validate_current_target(%Event{event: kind} = event)
        when kind in ["comment.created", "comment.deleted"] do
     with {:ok, _} <- CMS.Comments.Effects.delivery_context(event), do: {:ok, :pass}
@@ -128,6 +132,15 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     CMS.Review.Requests.validate_recovery_event(event)
   end
 
+  defp validate_effect(
+         %Event{event: kind} = event,
+         _operation_ref,
+         _initiator
+       )
+       when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
+    CMS.Interactions.Effects.validate_post_upvote(event)
+  end
+
   defp validate_effect(%Event{event: kind} = event, _operation_ref, _initiator)
        when kind in [
               "interaction.upvote_changed",
@@ -142,7 +155,7 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
   defp validate_effect(_event, _operation_ref, _initiator), do: {:ok, :pass}
 
   defp validate_recovery_owner(target, _event, operation_ref, %{
-         initiator_kind: "owner",
+         initiator_type: "owner",
          owner_ref: "provider-reconciliation:" <> workflow_ref,
          reason_code: "provider_delete_retry",
          lease_owner: lease_owner
@@ -155,7 +168,7 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     )
   end
 
-  defp validate_recovery_owner(_target, _event, _operation_ref, %{initiator_kind: "owner"}) do
+  defp validate_recovery_owner(_target, _event, _operation_ref, %{initiator_type: "owner"}) do
     {:error, :provider_delete_recovery_lease_invalid}
   end
 
@@ -164,7 +177,7 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
   # A competing recovery may already have cleared last_error_code. Only a new
   # reset needs failure classification; the one-per-generation fact proves a replay.
   defp validate_reset_eligibility(%Event{event: kind, last_error_code: code}, %{
-         initiator_kind: "owner"
+         initiator_type: "owner"
        })
        when kind in ["asset.provider_delete", "asset.application_upload_provider_delete"] and
               code != "5603" do

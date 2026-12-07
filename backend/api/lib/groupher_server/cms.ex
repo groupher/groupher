@@ -16,6 +16,37 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc """
+  Builds the public interaction fact query for an article or an individual comment.
+
+  ## Examples
+
+      CMS.current_interaction_facts(community.id, {:article, :post, post.id})
+  """
+  defdelegate current_interaction_facts(community_id, source),
+    to: __MODULE__.Insights.InteractionFacts,
+    as: :facts
+
+  @doc "Schedules initial reaction member previews from effective facts at cutover."
+  defdelegate generate_member_previews(),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :generate
+
+  @doc "Publishes the current top five users for one due reaction preview batch."
+  defdelegate refresh_member_preview(batch_id),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :refresh
+
+  @doc "Replaces abandoned terminal reaction preview jobs."
+  defdelegate recover_member_previews(),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :recover
+
+  @doc "Refreshes reaction previews currently displaying a changed user profile."
+  defdelegate refresh_member_preview_profile(user),
+    to: GroupherServer.CMS.Interactions.MemberPreviews,
+    as: :profile_changed
+
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
   defdelegate redeem_production_seed_login(credential, metadata),
     to: GroupherServer.CMS.ProductionSeed.Logins,
@@ -242,6 +273,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "Batch-loads reaction metadata for one thread of Gate-scoped ArticleLite rows."
+  defdelegate list_article_preview_meta(thread, article_ids),
+    to: GroupherServer.CMS.Articles.Response,
+    as: :preview_meta
+
+  @doc "Reads one Gate-scoped Article or Comment reaction preview from its projection owner."
+  defdelegate reaction_member_preview(article_path, comment_inner_id, type, emotion, viewer),
+    to: GroupherServer.CMS.Interactions.Projection.Query,
+    as: :member_preview
+
   @doc "Applies one collect fact and its synchronous projections in the caller-owned transaction."
   @spec apply_collect_change_in_transaction(struct(), struct(), :add | :remove, Ecto.UUID.t()) ::
           {:ok, {struct(), :changed | :unchanged}} | {:error, term()}
@@ -311,6 +352,9 @@ defmodule GroupherServer.CMS do
   @doc "Checks the observed public content version and returns the locked target."
   defdelegate validate_report_target_in_transaction(target),
     to: GroupherServer.CMS.Review
+
+  @doc "Returns the configured count of active reporters required for an automatic hold."
+  defdelegate report_threshold(), to: __MODULE__.Review.Config
 
   @doc "Applies the report threshold restriction from the current locked CMS target."
   defdelegate apply_report_threshold_in_transaction(report, locked_target),
@@ -596,8 +640,14 @@ defmodule GroupherServer.CMS do
     as: :authorize
 
   @doc "Resolves and authorizes a public Article path for an Insights read."
-  @spec resolve_article_for_insights(map(), term(), keyword()) ::
-          {:ok, map()} | {:error, term()}
+  @spec resolve_insights_binding(map(), term(), keyword()) ::
+          {:ok, {map(), integer()}} | {:error, term()}
+  defdelegate resolve_insights_binding(article_path, viewer, opts),
+    to: Insights,
+    as: :resolve_with_binding
+
+  @doc "Resolves the authorized article at its current community path."
+  @spec resolve_article_for_insights(map(), term(), keyword()) :: {:ok, map()} | {:error, term()}
   defdelegate resolve_article_for_insights(article_path, viewer, opts),
     to: Insights,
     as: :resolve
@@ -826,6 +876,54 @@ defmodule GroupherServer.CMS do
   defdelegate page_articles(thread, filter, pagi, viewer, opts),
     to: GroupherServer.CMS.Articles,
     as: :page
+
+  @doc "Adds or removes a Ticket dependency using the successor workflow version."
+  defdelegate set_ticket_dependency(
+                community,
+                ticket_id,
+                attrs,
+                expected_version,
+                actor,
+                command_id
+              ), to: GroupherServer.CMS.Tickets, as: :set_dependency
+
+  @doc "Refreshes the published feedback previews containing an updated public account."
+  defdelegate refresh_ticket_feedback_profile(user),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :profile_changed
+
+  @doc "Reconciles a committed batch of public Ticket feedback changes."
+  defdelegate consume_ticket_feedback(community_id, change_id),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :consume
+
+  @doc "Marks a feedback projection unavailable after the last job attempt."
+  defdelegate mark_ticket_feedback_failed(change_id),
+    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    as: :failed
+
+  @doc "Returns the public Ticket board counts and unique participants."
+  defdelegate ticket_board_feedback(community),
+    to: GroupherServer.CMS.Tickets,
+    as: :board_feedback
+
+  @doc "Batches public source totals and participants for the selected Tickets."
+  defdelegate list_ticket_feedback_summaries(community, ids),
+    to: GroupherServer.CMS.Tickets,
+    as: :feedback_summaries
+
+  @doc "Pages visible feedback sources, participants and their scoped relations."
+  defdelegate page_ticket_feedback(kind, community, args, actor \\ nil),
+    to: GroupherServer.CMS.Tickets,
+    as: :feedback_page
+
+  @doc "Pages public Ticket Timeline rows by overlapping plan dates."
+  defdelegate page_ticket_timeline(community, args), to: GroupherServer.CMS.Tickets, as: :timeline
+
+  @doc "Lists visible scheduling dependencies for an internal Ticket."
+  defdelegate list_ticket_dependencies(community, id, actor),
+    to: GroupherServer.CMS.Tickets,
+    as: :dependencies
 
   @doc "Pages public User Tickets through the dedicated Ticket query boundary."
   defdelegate page_public_tickets(community, filter, pagi),
@@ -1379,6 +1477,16 @@ defmodule GroupherServer.CMS do
   defdelegate create_comment(thread, article, body_bag, user, command_id),
     to: GroupherServer.CMS.Comments,
     as: :create_comment_result
+
+  @doc """
+  Creates a published Post comment and records its contribution intent.
+
+  ## Examples
+
+      CMS.create_published_post_comment(post, body_bag, user, command_id)
+  """
+  defdelegate create_published_post_comment(post, body_bag, user, command_id),
+    to: Comments
 
   @doc "Delegates GroupherServer.CMS.Comments.delete_comment_result/3 through the CMS Context boundary."
   defdelegate delete_comment(arg1, arg2, command_id),

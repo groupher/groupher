@@ -190,12 +190,12 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
     assert {:ok, _} = ProductionSeed.Cleanup.delete_tmp("content", db)
     refute Repo.get(CMS.Model.Community, old_tmp)
     assert Repo.get(CMS.Model.Comment, linked["resources"]["deleteProbeComment"]["commentId"])
-    probe_comment_id = to_string(linked["resources"]["deleteProbeComment"]["commentId"])
+    probe_comment_id = linked["resources"]["deleteProbeComment"]["commentId"]
 
     created_event =
       Repo.one!(
         from(e in CMS.Outbox.Event,
-          where: e.event == "comment.created" and e.resource_id == ^probe_comment_id
+          where: e.event == "comment.post_created" and e.data["comment_id"] == ^probe_comment_id
         )
       )
 

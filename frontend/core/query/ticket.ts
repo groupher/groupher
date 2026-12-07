@@ -17,6 +17,9 @@ import {
 } from '~/schemas/pages/ticket'
 import type { TPagiGraphQLInput, TPostTicketProgress, TTicketFilter, TTicketStatus } from '~/spec'
 
+import { feedbackBoardOptions, feedbackDirectoryOptions } from './ticketFeedback'
+import { feedbackRefreshMs } from './ticketFeedbackRefresh'
+
 export const ticketQueryKeys = {
   all: ['ticket'] as const,
   kanban: (
@@ -74,14 +77,26 @@ const kanban = (
       pagi.offset?.size || 20,
       filter,
     ),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (internal) {
-        const data = await browserGraphQLRequest(ticketKanbanInternal, { community, pagi, filter })
+        const data = await browserGraphQLRequest(
+          ticketKanbanInternal,
+          { community, pagi, filter },
+          { signal },
+        )
         return data.ticketKanbanInternal
       }
-      const data = await browserGraphQLRequest(ticketKanban, { community, pagi })
+      const data = await browserGraphQLRequest(ticketKanban, { community, pagi }, { signal })
       return data.ticketKanban
     },
+    staleTime: 0,
+    refetchInterval: ({ state }) =>
+      feedbackRefreshMs(
+        [state.data?.todo, state.data?.wip, state.data?.done].some((page) =>
+          page?.entries.some((ticket) => ticket.feedbackSummary.participation.state === 'PENDING'),
+        ),
+        state.dataUpdateCount,
+      ),
     enabled: !!community,
     ...(internal ? {} : { meta: { hydration: 'public' as const } }),
   })
@@ -101,18 +116,34 @@ const page = (
       internal ? 'internal' : 'public',
       filters,
     ),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (internal) {
-        const data = await browserGraphQLRequest(ticketPageInternal, {
-          community,
-          filter: { ...filters, status },
-          pagi,
-        })
+        const data = await browserGraphQLRequest(
+          ticketPageInternal,
+          {
+            community,
+            filter: { ...filters, status },
+            pagi,
+          },
+          { signal },
+        )
         return data.ticketPageInternal
       }
-      const data = await browserGraphQLRequest(ticketPage, { community, filter: { status }, pagi })
+      const data = await browserGraphQLRequest(
+        ticketPage,
+        { community, filter: { status }, pagi },
+        { signal },
+      )
       return data.ticketPage
     },
+    staleTime: 0,
+    refetchInterval: ({ state }) =>
+      feedbackRefreshMs(
+        !!state.data?.entries.some(
+          (ticket) => ticket.feedbackSummary.participation.state === 'PENDING',
+        ),
+        state.dataUpdateCount,
+      ),
     enabled: !!community,
     ...(internal ? {} : { meta: { hydration: 'public' as const } }),
   })
@@ -120,13 +151,23 @@ const page = (
 const detail = (community: string, innerId: string | number) =>
   queryOptions({
     queryKey: ticketQueryKeys.detail(community, innerId),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketDocument, {
-        community,
-        innerId: Number(innerId),
-      })
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketDocument,
+        {
+          community,
+          innerId: Number(innerId),
+        },
+        { signal },
+      )
       return data.ticket
     },
+    staleTime: 0,
+    refetchInterval: ({ state }) =>
+      feedbackRefreshMs(
+        state.data?.feedbackSummary.participation.state === 'PENDING',
+        state.dataUpdateCount,
+      ),
     enabled: !!community && Number.isInteger(Number(innerId)) && Number(innerId) > 0,
     meta: { hydration: 'public' as const },
   })
@@ -219,6 +260,8 @@ const tagGroups = (community: string) =>
   })
 
 export const ticketQueries = {
+  boardFeedback: feedbackBoardOptions,
+  feedbackDirectory: feedbackDirectoryOptions,
   kanban,
   page,
   detail,

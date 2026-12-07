@@ -118,7 +118,7 @@ export const communityQueries = {
   ticket: (community: string, innerId: number) =>
     queryOptions({
       ...ticketQueries.detail(community, innerId),
-      queryFn: () => loadTicket({ data: { community, innerId } }),
+      queryFn: ({ signal }) => loadTicket({ data: { community, innerId }, signal }),
       meta: { hydration: 'public' },
     }),
   postTicketProgress: (community: string, postInnerIds: number[]) =>

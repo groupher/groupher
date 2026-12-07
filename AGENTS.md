@@ -8,6 +8,7 @@
 - When module ownership, public usage, behavior or its documentation changes, use [module-docs](.agents/skills/module-docs/SKILL.md) to maintain the current guide.
 - Follow [docs/rules/naming.md](docs/rules/naming.md) for cross-project naming, including GraphQL operation and frontend Query names.
 - Select checks and report evidence using the [validation guide](docs/infra/tooling/validation.md).
+- 后端改动验收使用 [后端 SQL 与性能 skill](.agents/skills/backend-sql-performance/SKILL.md)，核对受影响入口的实际数据库访问及耗时。
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.
 
 ## Scope and Delivery

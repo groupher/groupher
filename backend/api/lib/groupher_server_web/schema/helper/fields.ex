@@ -14,7 +14,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.Model.{Author, Community}
+  alias CMS.Model.{Author, Comment, Community}
 
   @emotions CMS.list_configured_artiment_emotions()
   @comment_emotions CMS.list_configured_comment_emotions()
@@ -415,21 +415,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
       @desc "Article metadata, including edit and comment-lock state."
       field(:meta, :article_meta,
-        resolve: fn source, _, _ ->
-          case Map.fetch(source, :meta) do
-            {:ok, meta} when is_map(meta) ->
-              {:ok, meta}
-
-            _ ->
-              {:ok,
-               %{
-                 thread: Map.get(source, :thread),
-                 is_edited: Map.get(source, :is_edited),
-                 is_comment_locked: Map.get(source, :comments_locked),
-                 last_active_at: Map.get(source, :last_active_at)
-               }}
-          end
-        end
+        resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_preview_meta/3
       )
 
       @desc "ID of the write command associated with this result, when available."
@@ -612,7 +598,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       )
 
       @desc "User who wrote the comment."
-      field(:author, :user, resolve: dataloader(CMS, :author))
+      field(:author, :user, resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_author/3)
       @desc "Whether the comment is pinned."
       field(:is_pinned, :boolean)
       @desc "Article-local ID of the root comment in this reply thread."
@@ -629,6 +615,8 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
         resolve: &GroupherServerWeb.Resolvers.CMS.CommandPayload.command_id/3
       )
 
+      @desc "Whether this command requested a member preview refresh."
+      field(:preview_requested, :boolean)
       @desc "Outcome of the requested reaction change."
       field(:reaction_outcome, :reaction_outcome)
       @desc "Whether the commenter is the author of the article."
@@ -682,6 +670,13 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
       timestamp_fields()
     end
+  end
+
+  @doc "Resolves the Comment author from the loaded result or the shared association loader."
+  def comment_author(%Comment{author: %User{} = author}, _, _), do: {:ok, author}
+
+  def comment_author(comment, args, resolution) do
+    dataloader(CMS, :author).(comment, args, resolution)
   end
 
   @doc "Resolves a Comment body from a preloaded projection or the shared body loader."

@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Outbox.ManualRetry do
                expected_failure_generation,
                operation_ref,
                worker,
-               %{initiator_kind: "user", actor_id: actor.id, reason: reason}
+               %{initiator_type: "user", actor_id: actor.id, reason: reason}
              ) do
         manual_result({:ok, result})
       else

@@ -17,6 +17,17 @@ defmodule GroupherServer.Analysis do
   alias __MODULE__.ArticleInsights
 
   @doc """
+  Groups a public source's effective interactions by account for authorized directory readers.
+
+  ## Examples
+
+      Analysis.current_interaction_users(community.id, {:comment, :doc, comment.id})
+  """
+  defdelegate current_interaction_users(community_id, source),
+    to: __MODULE__.Participation.Current,
+    as: :users
+
+  @doc """
   Rebuilds one Community contribution cache from a stable id.
 
   ## Examples
@@ -35,6 +46,24 @@ defmodule GroupherServer.Analysis do
       Analysis.make_contribution(user)
   """
   defdelegate make_contribution(subject), to: Contribution
+
+  @doc """
+  Records a dated comment contribution in the caller's event transaction.
+
+  ## Examples
+
+      Analysis.record_comment_in_transaction(actor_id, event_date)
+  """
+  defdelegate record_comment_in_transaction(user_id, date), to: Contribution
+
+  @doc """
+  Refreshes the user's contribution cache after the event transaction commits.
+
+  ## Examples
+
+      Analysis.revalidate_comment_user(actor_id)
+  """
+  defdelegate revalidate_comment_user(user_id), to: Contribution
 
   @doc """
   Returns the contribution digest associated with the supplied subject.
@@ -86,6 +115,34 @@ defmodule GroupherServer.Analysis do
   defdelegate web_provision_community(arg1),
     to: GroupherServer.Analysis.Web,
     as: :provision_community
+
+  @doc """
+  Resolves Post metric attribution before the producer takes its target row lock.
+
+  ## Examples
+
+      {:ok, context} = Analysis.metric_event_prepare_post_action(post.id, community.id, actor.id, :upvote)
+  """
+  defdelegate metric_event_prepare_post_action(article_id, community_id, user_id, action),
+    to: GroupherServer.Analysis.MetricEvent,
+    as: :prepare_post_action
+
+  @doc """
+  Appends the Post vote snapshot using its prepared attribution.
+
+  ## Examples
+
+      Analysis.metric_event_append_post_upvote(context, :add, operation_ref, vote.id, projection)
+  """
+  defdelegate metric_event_append_post_upvote(
+                context,
+                operation,
+                operation_ref,
+                fact_id,
+                projection
+              ),
+              to: GroupherServer.Analysis.MetricEvent,
+              as: :append_post_upvote
 
   @doc """
   Delegates Analysis.MetricEvent.append_article_action/3 through the Analysis Context boundary.
@@ -343,4 +400,37 @@ defmodule GroupherServer.Analysis do
   defdelegate get_web_traffic_trends(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trend_traffic
+
+  @doc """
+  Returns period participation counts at an authorized article path.
+
+  ## Examples
+
+      Analysis.article_participation(path, viewer, %{scope: :binding, from: start, to: finish})
+  """
+  defdelegate article_participation(path, viewer, opts),
+    to: __MODULE__.ParticipationQuery,
+    as: :counts
+
+  @doc """
+  Returns only currently disclosable account associations at an authorized path.
+
+  ## Examples
+
+      Analysis.article_interaction_members(path, owner, %{scope: :article, from: start, to: finish})
+  """
+  defdelegate article_interaction_members(path, viewer, opts),
+    to: __MODULE__.ParticipationQuery,
+    as: :members
+
+  @doc """
+  Resolves public participation for a batch of already visible articles.
+
+  ## Examples
+
+      Analysis.public_participation_summaries([], [post.id, blog.id])
+  """
+  def public_participation_summaries(_config, ids) do
+    __MODULE__.Participation.public_summaries(ids)
+  end
 end

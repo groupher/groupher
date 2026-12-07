@@ -5,6 +5,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'backend/press/drizzle/**'
+      - 'ops/status/migrations/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'
@@ -16,6 +18,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'backend/press/drizzle/**'
+      - 'ops/status/migrations/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'

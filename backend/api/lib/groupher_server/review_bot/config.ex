@@ -14,12 +14,27 @@ defmodule GroupherServer.ReviewBot.Config do
   @spec configs_for_target(pos_integer() | nil, :article | :comment) ::
           {:ok, %{system: ReviewBotConfig.t(), community: ReviewBotConfig.t() | nil}}
           | {:error, term()}
+  def configs_for_target(nil, subject_type) when subject_type in [:article, :comment] do
+    with {:ok, system} <- get_config(nil, subject_type) do
+      {:ok, %{system: system, community: nil}}
+    end
+  end
+
   def configs_for_target(community_id, subject_type)
-      when subject_type in [:article, :comment] and
-             (is_integer(community_id) or is_nil(community_id)) do
-    with {:ok, system} <- get_config(nil, subject_type),
-         {:ok, community} <- get_optional_config(community_id, subject_type) do
-      {:ok, %{system: system, community: community}}
+      when is_integer(community_id) and subject_type in [:article, :comment] do
+    configs =
+      from(config in ReviewBotConfig,
+        where: config.subject_type == ^subject_type,
+        where: is_nil(config.community_id) or config.community_id == ^community_id
+      )
+      |> Repo.all()
+
+    case Enum.split_with(configs, &is_nil(&1.community_id)) do
+      {[system], [community]} ->
+        {:ok, %{system: system, community: community}}
+
+      _ ->
+        {:error, ReviewBot.ErrorCat.config_not_found()}
     end
   end
 
@@ -136,7 +151,4 @@ defmodule GroupherServer.ReviewBot.Config do
   end
 
   def config_by_id(_config_id), do: {:error, ReviewBot.ErrorCat.config_not_found()}
-
-  defp get_optional_config(nil, _subject_type), do: {:ok, nil}
-  defp get_optional_config(community_id, subject_type), do: get_config(community_id, subject_type)
 end

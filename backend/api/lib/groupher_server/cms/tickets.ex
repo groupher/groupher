@@ -12,8 +12,35 @@ defmodule GroupherServer.CMS.Tickets do
 
   alias GroupherServer.{Accounts, CMS}
   alias CMS.Model.Community
-  alias CMS.Tickets.{Commands, Query}
+  alias CMS.Tickets.{Commands, Query, SourceFeedback}
   alias Accounts.Model.User
+
+  @doc "Returns community-wide public Ticket and feedback counts."
+  def board_feedback(community) do
+    CMS.Tickets.FeedbackReads.snapshot(fn ->
+      CMS.Tickets.FeedbackReads.board_summary(community)
+    end)
+  end
+
+  @doc "Batches summaries across only the Tickets selected by the reader."
+  def feedback_summaries(community, ids) do
+    CMS.Tickets.FeedbackReads.snapshot(fn ->
+      CMS.Tickets.FeedbackReads.ticket_summaries(community, ids)
+    end)
+  end
+
+  @doc "Returns a Gate-scoped feedback directory page."
+  def feedback_page(kind, community, args, actor \\ nil) do
+    CMS.Tickets.FeedbackReads.snapshot(fn ->
+      CMS.Tickets.FeedbackDirectory.page(kind, community, args, actor)
+    end)
+  end
+
+  @doc "Returns one public Timeline page with scoped dependency edges."
+  defdelegate timeline(community, args), to: Query
+
+  @doc "Reads both directions of an internal Ticket dependency."
+  defdelegate dependencies(community, id, actor), to: Query
 
   @doc "Pages public User Tickets for one Community."
   def page_public(%Community{} = community, filter \\ %{}, pagi \\ nil) do
@@ -66,6 +93,21 @@ defmodule GroupherServer.CMS.Tickets do
   @doc "Returns current public target projections for a batch of Activity Ticket IDs."
   def public_activity_targets(%Community{} = community, ticket_ids) when is_list(ticket_ids) do
     Query.public_activity_targets(community, ticket_ids)
+  end
+
+  @doc "Reads one public Post as fixed feedback facts for Ticket sources."
+  def post_feedback(%Community{} = community, post_id) do
+    SourceFeedback.post(community, post_id)
+  end
+
+  @doc "Returns public User Tickets linked to one Post in the supplied Community."
+  def linked_tickets(%Community{} = community, post_id) do
+    SourceFeedback.linked_tickets(community, post_id)
+  end
+
+  @doc "Unions the visible sources of one public User Ticket as fixed feedback facts."
+  def ticket_feedback(%Community{} = community, ticket_id) do
+    SourceFeedback.ticket(community, ticket_id)
   end
 
   @doc "Returns all internally readable User Tickets linked to one Post."
@@ -261,6 +303,11 @@ defmodule GroupherServer.CMS.Tickets do
       command_id
     )
   end
+
+  @doc "Sets or removes one directed dependency at the successor Ticket."
+  defdelegate set_dependency(community, ticket_id, attrs, expected_version, actor, command_id),
+    to: Commands.SetDependency,
+    as: :execute
 
   @doc "Replaces a prior progress update while checking both lifecycle and workflow versions."
   def add_update(

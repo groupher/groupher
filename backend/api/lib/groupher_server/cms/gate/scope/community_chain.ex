@@ -31,7 +31,7 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
     Community,
     CommunityLifecycle,
     CommunityAdmin,
-    Author
+    Article
   }
 
   @community_normal CMS.Communities.Const.pending_state(:normal)
@@ -147,21 +147,45 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
   end
 
   @doc false
-  @spec insights_actor(Ecto.Query.t(), term(), [String.t()]) ::
+  @spec insights_actor(Ecto.Query.t(), term(), [String.t()], :article | :binding | :participants) ::
           Ecto.Query.t() | {:error, ErrorCat.error()}
-  def insights_actor(query, actor, granted_community_slugs)
-      when is_list(granted_community_slugs) and
+  def insights_actor(query, actor, granted_community_slugs, range)
+      when range in [:article, :binding, :participants] and is_list(granted_community_slugs) and
              (actor == :operations or actor == %{type: :operations}) do
     query
   end
 
-  def insights_actor(query, %{id: actor_id}, granted_community_slugs)
+  def insights_actor(query, %{id: actor_id}, _slugs, range)
+      when is_integer(actor_id) and range in [:article, :participants] do
+    action =
+      if range == :participants,
+        do: CMS.GateAction.article_insights_participants_read(),
+        else: CMS.GateAction.article_insights_delegated_read()
+
+    {:ok, permitted} =
+      CMS.Passport.Scope.Query.local_articles(
+        query,
+        actor_id,
+        action
+      )
+
+    permitted
+  end
+
+  def insights_actor(query, %{id: actor_id}, granted_community_slugs, :binding)
       when is_integer(actor_id) and is_list(granted_community_slugs) do
-    author_ids = from(author in Author, where: author.user_id == ^actor_id, select: author.id)
+    {:ok, permitted} =
+      CMS.Passport.Scope.Query.local_articles(
+        Article,
+        actor_id,
+        CMS.GateAction.article_insights_delegated_read()
+      )
+
+    article_ids = select(permitted, [a], a.id)
 
     from([article, gate_community: community] in query,
       where:
-        article.author_id in subquery(author_ids) or
+        article.id in subquery(article_ids) or
           community.user_id == ^actor_id or
           (community.slug in ^granted_community_slugs and
              exists(
@@ -180,7 +204,7 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
     )
   end
 
-  def insights_actor(_query, _actor, _granted_community_slugs) do
+  def insights_actor(_query, _actor, _granted_community_slugs, _range) do
     {:error, ErrorCat.scope_policy_actor_mismatch()}
   end
 

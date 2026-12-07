@@ -28,13 +28,16 @@ defmodule GroupherServer.CMS.Review.Requests do
   def shared_comment_community_request?(_request), do: false
 
   @doc "Creates the current request inside the resource command's transaction."
-  @spec create_in_transaction(map()) :: {:ok, ArtimentReview.t()} | {:error, term()}
-  def create_in_transaction(attrs) when is_map(attrs) do
+  @spec create_in_transaction(map(), map()) :: {:ok, ArtimentReview.t()} | {:error, term()}
+  def create_in_transaction(attrs, opts \\ %{})
+
+  def create_in_transaction(attrs, opts) when is_map(attrs) and is_map(opts) do
     with true <- Repo.in_transaction?(),
          {:ok, attrs} <- validate_attrs(attrs),
-         {:ok, :pass} <- supersede_current(attrs),
+         {:ok, :pass} <- supersede_current(attrs, opts),
          {:ok, request} <- insert_request(attrs),
-         {:ok, _event} <- Effects.enqueue_artiment_review(request) do
+         {:ok, _event} <-
+           Effects.enqueue_artiment_review(request, Map.get(opts, :defer_wakeup, false)) do
       {:ok, request}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -43,7 +46,33 @@ defmodule GroupherServer.CMS.Review.Requests do
     end
   end
 
-  def create_in_transaction(_attrs), do: {:error, CMS.ErrorCat.invalid_review_block()}
+  def create_in_transaction(_attrs, _opts), do: {:error, CMS.ErrorCat.invalid_review_block()}
+
+  @doc "Inserts a newly created Post Comment's frozen system and community requests in one statement."
+  def insert_new_post_comment(scopes) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.reduce_while(scopes, {:ok, []}, fn attrs, {:ok, rows} ->
+        case validate_attrs(attrs) do
+          {:ok, row} ->
+            {:cont, {:ok, [Map.merge(row, %{inserted_at: now, updated_at: now}) | rows]}}
+
+          {:error, _reason} = error ->
+            {:halt, error}
+        end
+      end)
+
+    with {:ok, rows} <- rows do
+      {_count, requests} =
+        Repo.insert_all(ArtimentReview, Enum.reverse(rows),
+          on_conflict: :nothing,
+          returning: true
+        )
+
+      {:ok, requests}
+    end
+  end
 
   @doc "Loads a request only while it is current and its private payload is live."
   @spec current(Ecto.UUID.t()) :: {:ok, ArtimentReview.t()} | {:error, term()}
@@ -407,7 +436,9 @@ defmodule GroupherServer.CMS.Review.Requests do
     end
   end
 
-  defp supersede_current(attrs) do
+  defp supersede_current(%{target_type: :comment}, %{new_comment: true}), do: {:ok, :pass}
+
+  defp supersede_current(attrs, _opts) do
     now = DateTime.utc_now(:second)
     query = current_scope_query(attrs)
     Repo.all(lock(query))

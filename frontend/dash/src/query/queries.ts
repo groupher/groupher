@@ -8,13 +8,19 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { DEFAULT_EFFECTIVE_PAGI_CONFIG } from '~/lib/pagination/params'
 import { articleQueryKeys, ticketQueryKeys } from '~/query'
+import { feedbackRefreshMs } from '~/query/ticketFeedbackRefresh'
 
 export const dashQueries = {
   ticketInternal: (community: string, id: string) =>
     queryOptions({
       queryKey: ticketQueryKeys.internalDetail(community, id),
-      queryFn: () => loadTicketInternal({ data: { community, id } }),
-      staleTime: 60_000,
+      queryFn: ({ signal }) => loadTicketInternal({ data: { community, id }, signal }),
+      staleTime: 0,
+      refetchInterval: ({ state }) =>
+        feedbackRefreshMs(
+          state.data?.feedbackSummary.participation.state === 'PENDING',
+          state.dataUpdateCount,
+        ),
     }),
   posts: (community: string, config = DEFAULT_EFFECTIVE_PAGI_CONFIG) =>
     queryOptions({
@@ -66,6 +72,6 @@ export const dashQueries = {
             },
           },
         }),
-      staleTime: 60_000,
+      staleTime: 0,
     }),
 }

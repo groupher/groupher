@@ -12,10 +12,15 @@ defmodule GroupherServer.CMS.Review.Effects do
   alias CMS.Outbox.DedupeKey
 
   @doc "Writes the request's reliable review event in the caller-owned transaction."
-  @spec enqueue_artiment_review(ArtimentReview.t()) :: {:ok, struct()} | {:error, term()}
-  def enqueue_artiment_review(%ArtimentReview{id: request_id, operation_ref: operation_ref}) do
+  @spec enqueue_artiment_review(ArtimentReview.t(), boolean()) ::
+          {:ok, struct()} | {:error, term()}
+  def enqueue_artiment_review(
+        %ArtimentReview{id: request_id, operation_ref: operation_ref},
+        defer_wakeup
+      ) do
     CMS.Outbox.send(%{
       event: "cms.artiment_review",
+      defer_wakeup: defer_wakeup,
       worker: GroupherServer.Jobs.CMSArtimentReview,
       resource_type: "artiment_review",
       resource_id: request_id,

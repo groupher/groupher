@@ -4,6 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
   use GroupherServer.TestMate
 
   alias GroupherServer.CMS
+  alias Test.CommentTimeFixture
   alias CMS.Comments.{InteractionResponse, Lifecycle}
   alias CMS.Model.PinnedComment
 
@@ -18,9 +19,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
     {:ok, user2} = db_insert(:user)
     {:ok, user3} = db_insert(:user)
 
-    cur_date = DateTime.utc_now() |> DateTime.to_date()
-
-    {:ok, ~m(community user user2 user3 blog cur_date)a}
+    {:ok, ~m(community user user2 user3 blog)a}
   end
 
   describe "[comments state]" do
@@ -156,9 +155,10 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "create comment should update active timestamp of blog",
+    test "a comment by another user updates a recent blog's activity",
          ~m(community blog user2)a do
-      Process.sleep(1000)
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(blog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -170,28 +170,13 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
           Ecto.UUID.generate()
         )
 
-      blog_after = Repo.get!(CMS.Model.Article, blog.id)
-
-      assert not is_nil(blog.active_at)
-      assert blog_after.active_at > blog.inserted_at
+      updated = Repo.get!(CMS.Model.Article, blog.id)
+      assert DateTime.compare(updated.active_at, previous) == :gt
     end
 
-    test "blog author create comment will not update active timestamp",
-         ~m(community user)a do
-      blog_attrs = mock_attrs(:blog, %{community_id: community.id})
-
-      {:ok, blog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :blog,
-          blog_attrs,
-          user
-        )
-
-      article_before = Repo.get!(CMS.Model.Article, blog.id)
-
-      Process.sleep(1000)
-      author = blog.author.user
+    test "the blog author's comment keeps its activity timestamp", ~m(community blog)a do
+      previous = DateTime.add(DateTime.utc_now(:second), -60, :second)
+      CommentTimeFixture.set_article_time!(blog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -199,33 +184,19 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
           :blog,
           article_inner_id(blog, community),
           mock_comment(),
-          author,
+          blog.author.user,
           Ecto.UUID.generate()
         )
 
-      article_after = Repo.get!(CMS.Model.Article, blog.id)
-
-      assert not is_nil(article_after.active_at)
-      assert article_after.active_at == article_before.active_at
+      updated = Repo.get!(CMS.Model.Article, blog.id)
+      assert updated.active_at == previous
     end
 
-    test "old blogs will not update active after comment created",
-         ~m(community user cur_date)a do
-      active_period_days = @active_period[:blog] || @active_period[:default]
-      # inserted_at =
-      #   Datetime.shift(Datetime.now(), days: -(active_period_days - 1)) |> Datetime.to_datetime()
-
-      blog_attrs = mock_attrs(:blog)
-
-      {:ok, blog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :blog,
-          blog_attrs,
-          user
-        )
-
-      Process.sleep(1000)
+    test "a comment by another user keeps an old blog's activity timestamp",
+         ~m(community blog user2)a do
+      active_days = @active_period[:blog] || @active_period[:default]
+      previous = DateTime.add(DateTime.utc_now(:second), -(active_days + 1), :day)
+      CommentTimeFixture.set_article_time!(blog, previous)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -233,51 +204,12 @@ defmodule GroupherServer.Test.CMS.Comments.BlogComment do
           :blog,
           article_inner_id(blog, community),
           mock_comment(),
-          user,
+          user2,
           Ecto.UUID.generate()
         )
 
-      article = Repo.get!(CMS.Model.Article, blog.id)
-
-      assert article.active_at |> DateTime.to_date() == cur_date
-
-      #####
-      inserted_at =
-        Datetime.shift(Datetime.now(), days: -(active_period_days + 1))
-        |> DateTime.truncate(:second)
-        |> Datetime.to_datetime()
-
-      blog_attrs = mock_attrs(:blog)
-
-      {:ok, blog} =
-        GroupherServer.Support.Factory.create_published_article(
-          community,
-          :blog,
-          blog_attrs,
-          user
-        )
-
-      article = Repo.get!(CMS.Model.Article, blog.id)
-
-      {:ok, _article} =
-        article
-        |> Ecto.Changeset.change(%{inserted_at: inserted_at, active_at: inserted_at})
-        |> Repo.update()
-
-      Process.sleep(1000)
-
-      {:ok, _} =
-        CMS.Comments.create_comment(
-          community,
-          :blog,
-          article_inner_id(blog, community),
-          mock_comment(),
-          user,
-          Ecto.UUID.generate()
-        )
-
-      article = Repo.get!(CMS.Model.Article, blog.id)
-      assert article.active_at == inserted_at
+      updated = Repo.get!(CMS.Model.Article, blog.id)
+      assert updated.active_at == previous
     end
 
     test "comment can be updated", ~m(community blog user)a do

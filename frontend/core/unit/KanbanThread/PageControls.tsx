@@ -1,13 +1,15 @@
 import type { TKanbanPage } from '~/hooks/useKanbanTickets'
+import useTrans from '~/hooks/useTrans'
 import Pagi from '~/ui/Pagi'
 import CursorPagination from '~/ui/Pagi/CursorPagination'
 
 /** Each board owns its continuation and retry independently of adjacent boards. */
 export default function PageControls({ page }: { page: TKanbanPage }) {
+  const { t } = useTrans()
   if (page.error)
     return (
       <button type='button' onClick={page.retry}>
-        重试
+        {t('operation.failed_retry')}
       </button>
     )
   if (page.pageInfo?.__typename === 'OffsetPageInfo' && page.mode === 'PAGE')

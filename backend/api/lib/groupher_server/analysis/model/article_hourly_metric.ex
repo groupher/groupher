@@ -23,6 +23,7 @@ defmodule GroupherServer.Analysis.Model.ArticleHourlyMetric do
     field(:actor_type, Ecto.Enum, values: Const.actor_dimensions())
     field(:is_authenticated, :boolean, default: false)
     field(:policy_version, :integer, default: 0)
+    field(:emotion, :string, default: "")
     field(:value, :integer, default: 0)
 
     timestamps(type: :utc_datetime)

@@ -27,7 +27,8 @@ const Main: FC<TProps> = ({ children }) => {
   const { pathname } = useLocation()
   const isDocArticleRoute = /^\/[^/]+\/doc\/[^/]+\/[^/]+(?:\/)?$/.test(pathname || '')
   const containerMetric: TContainerMetric | null = isDocArticleRoute ? 'community-doc' : null
-  const s = useSalon({ containerMetric })
+  const isKanbanBoard = /^\/[^/]+\/kanban\/?$/.test(pathname)
+  const s = useSalon({ containerMetric, isKanbanBoard })
 
   /**
    * this is tricky, when client-side changed locale, we force render hte entire app here

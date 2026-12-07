@@ -104,47 +104,17 @@ defmodule GroupherServer.AlertWall.Commands.SubmitReport do
   defp submit(prepared, %{id: reporter_id}, operation_ref) do
     attrs = Map.put(prepared, :reporter_id, reporter_id)
 
-    with {:ok, locked_target} <- validate_current_target(attrs),
-         {:ok, %UserReport{} = report, item_status} <-
+    with {:ok, :pass} <- validate_reporter_target(attrs),
+         {:ok, %UserReport{} = report, _item_status} <-
            AlertWall.Persist.submit_new_receipt_report_in_transaction(attrs, operation_ref),
-         {:ok, :pass} <- apply_threshold(report, locked_target, item_status) do
+         {:ok, _intent} <- AlertWall.ReportReview.enqueue(report) do
       {:ok, %Confirmation{data: %{"report_id" => report.id}, report: report}}
     end
   end
 
-  defp apply_threshold(%UserReport{owner: :cms} = report, locked_target, item_status) do
-    facts =
-      report
-      |> Map.take([
-        :owner,
-        :item_id,
-        :target_type,
-        :target_id,
-        :community_id,
-        :observed_version,
-        :operation_ref
-      ])
-      |> Map.put(
-        :active_reporter_count,
-        active_reporter_count(report, item_status)
-      )
+  defp validate_reporter_target(%{owner: :cms}), do: {:ok, :pass}
 
-    CMS.apply_report_threshold_in_transaction(facts, locked_target)
-  end
-
-  defp apply_threshold(_report, :pass, _item_status), do: {:ok, :pass}
-
-  defp active_reporter_count(_report, :created), do: 1
-
-  defp active_reporter_count(report, :existing) do
-    AlertWall.Persist.active_reporter_count(report.item_id, report.observed_version)
-  end
-
-  defp validate_current_target(%{owner: :cms} = attrs) do
-    CMS.validate_report_target_in_transaction(attrs)
-  end
-
-  defp validate_current_target(%{
+  defp validate_reporter_target(%{
          owner: :accounts,
          target_id: target_id,
          reporter_id: reporter_id

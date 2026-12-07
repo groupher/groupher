@@ -70,7 +70,9 @@ defmodule GroupherServer.CMS.EmotionFormatter do
               type: emotion,
               count: count,
               viewer_has_reacted: viewer_has_reacted,
-              latest_users: latest_users
+              latest_users: latest_users,
+              preview_revision: Map.get(emotions, :"#{emotion}_preview_revision", 0),
+              preview_pending: Map.get(emotions, :"#{emotion}_preview_pending", false)
             }
           ]
       else

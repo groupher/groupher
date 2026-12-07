@@ -155,11 +155,9 @@ Receipt 在 claim 事务中生成并传入，只供服务端执行链使用。`a
 不在 Receipt transaction 内运行，由领域 owner 在 execute 成功后调用 result builder。异常继续按 Elixir
 异常语义向外传播，不转换成领域错误。
 
-超时分成三层是为了让并发冲突快速失败，同时给真正的领域事务足够时间：claim 阶段的
-`lock_timeout` 为 4 秒；外层 transaction 和 statement 的上限为 30 秒。4 秒只限制等待其他
-事务释放唯一键/资源锁的时间，不限制整个命令执行；30 秒分别限制事务总时长和单条 SQL，避免
-慢查询或连接异常无限占用连接。它们不是三次重试，也不改变幂等语义，超时统一转为可重试的
-command resolution pending 错误。
+回执事务从登记命令到提交共用一套期限。外层事务的超时参数为 30 秒。开启事务后，Runner 用一次数据库调用设置事务局部的 `lock_timeout = 4s` 和 `statement_timeout = 30s`，随后直接插入回执。每次等锁最多 4 秒，单条语句最多 30 秒。事务结束后连接恢复原设置，使用同一连接池的后台任务沿用各自的期限。
+
+以点赞为例，新 `commandId` 在业务开始前有三次数据库往返：开启事务、设置期限、插入回执。只有同一发起人的命令 ID 冲突时才读取旧回执并核对意图。相同请求返回原确认结果，意图不同返回冲突。若第一次请求仍未提交，第二次可能在唯一键上等待；锁等待或语句执行超时返回 `command_resolution_pending`，客户端可用原 ID 重试。[回执事务](../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [回执登记和冲突恢复](../../backend/api/lib/groupher_server/cms/command/receipt/store.ex)
 
 已完成重试不是调用方需要处理的 replay-status 分支。领域 owner 提供版本化 Confirmation codec，
 `CMS.Command` 只保存和取回 opaque JSON。面向领域 Command 作者的 API 使用 `action` 与

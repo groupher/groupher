@@ -478,10 +478,7 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
     {_community, post, _attrs, _user} = mock_article(:post)
     article = Repo.get!(CMS.Model.Article, post.id)
 
-    from(stats in ArticleStats,
-      where: stats.thread == :post and stats.article_id == ^post.id
-    )
-    |> Repo.update_all(set: [upvotes_count: 9, interaction_revision: 0])
+    Repo.insert!(%CMS.Model.PostReactionInfo{article_id: article.id, upvotes_count: 9})
 
     assert {:ok, :pass} = CMS.ArticleStats.rebuild_interaction_fields(article)
 
@@ -496,7 +493,6 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
 
   test "ArticleStats snapshot default and every owner update use database clock" do
     {community, post, _attrs, user} = mock_article(:post)
-    article = Repo.get!(CMS.Model.Article, post.id)
 
     %{rows: [[default_expression]]} =
       Repo.query!("""
@@ -522,14 +518,26 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
       end)
 
     {_result, interaction_queries} =
-      capture_repo_queries(fn -> CMS.ArticleStats.apply_interaction_counts(article) end)
+      capture_repo_queries(fn -> CMS.Interactions.upvote(post, user, Ecto.UUID.generate()) end)
 
     {_result, view_queries} =
       capture_repo_queries(fn ->
         track_article_view(post, user, read_purpose: :public_read)
       end)
 
-    for queries <- [comment_queries, interaction_queries, view_queries] do
+    refute Enum.any?(
+             interaction_queries,
+             &(article_stats_upsert_query?(&1) or
+                 String.contains?(&1, ~s(UPDATE "cms"."article_stats")))
+           )
+
+    assert Enum.any?(
+             interaction_queries,
+             &(String.contains?(&1, ~s(UPDATE "cms"."post_reaction_infos")) and
+                 String.contains?(&1, "clock_timestamp()"))
+           )
+
+    for queries <- [comment_queries, view_queries] do
       assert Enum.any?(queries, fn query ->
                (article_stats_upsert_query?(query) or
                   String.contains?(query, ~s(UPDATE "cms"."article_stats"))) and

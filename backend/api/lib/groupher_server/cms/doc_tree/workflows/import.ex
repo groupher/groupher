@@ -122,16 +122,12 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
     end
   end
 
-  # Existing targets share the Article lock with ordinary editor saves. Validate
-  # the reviewed version only after every selected target is serialized.
+  # Reimport may restore trashed targets. Admit the complete set before rechecking versions.
   defp lock_targets(community, ready_items) do
     target_ids = Enum.map(ready_items, & &1.target_ref)
     ids = Repo.all(from(a in Article, where: a.id in ^target_ids, select: a.id))
 
-    with {:ok, plan} <- MutationLock.lock_community_plan(ids, [community.id]),
-         {:ok, :pass} <- MutationLock.lock_article_rows(ids) do
-      MutationLock.verify_community_plan(plan)
-    end
+    MutationLock.admit(ids, [community.id], :exclusive)
   end
 
   defp lock_items(job_id) do

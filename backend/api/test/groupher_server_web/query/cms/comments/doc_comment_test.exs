@@ -3,6 +3,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
   use GroupherServer.TestMate
 
+  alias Test.CommentTimeFixture
+
   defp emotion_entry(emotions, type) do
     Enum.find(emotions || [], &(&1["type"] == String.upcase(to_string(type))))
   end
@@ -414,8 +416,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       {:ok, pinned_comment} = CMS.Comments.pin_comment(comment, user, Ecto.UUID.generate())
 
-      Process.sleep(1000)
-
       {:ok, comment} =
         CMS.Comments.create_comment(
           community,
@@ -427,6 +427,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
         )
 
       {:ok, pinned_comment2} = CMS.Comments.pin_comment(comment, user, Ecto.UUID.generate())
+
+      CommentTimeFixture.set_pin_order!([pinned_comment2, pinned_comment])
 
       variables = %{
         article: %{
@@ -440,11 +442,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert results["pinnedEntries"] |> List.first() |> Map.get("innerId") ==
-               to_string(pinned_comment2.inner_id)
-
-      assert results["pinnedEntries"] |> Enum.at(1) |> Map.get("innerId") ==
-               to_string(pinned_comment.inner_id)
+      assert Enum.map(results["pinnedEntries"], & &1["innerId"]) ==
+               [to_string(pinned_comment.inner_id), to_string(pinned_comment2.inner_id)]
 
       assert results["pageInfo"]["totalCount"] == total_count
     end
@@ -455,8 +454,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
       thread = :doc
       page_size = 10
 
-      Enum.reduce(1..total_count, [], fn _, acc ->
-        {:ok, comment} =
+      Enum.each(1..total_count, fn _ ->
+        {:ok, _comment} =
           CMS.Comments.create_comment(
             community,
             thread,
@@ -465,9 +464,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
             user,
             Ecto.UUID.generate()
           )
-
-        Process.sleep(1000)
-        acc ++ [comment]
       end)
 
       variables = %{
@@ -482,8 +478,7 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert results["entries"] |> List.first() |> Map.get("floor") == 1
-      assert results["entries"] |> List.last() |> Map.get("floor") == 5
+      assert Enum.map(results["entries"], & &1["floor"]) == Enum.to_list(1..total_count)
     end
 
     test "the comments is loaded in default asc order",
@@ -501,9 +496,7 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           Ecto.UUID.generate()
         )
 
-      Process.sleep(1000)
-
-      {:ok, _comment2} =
+      {:ok, comment2} =
         CMS.Comments.create_comment(
           community,
           thread,
@@ -512,8 +505,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           user,
           Ecto.UUID.generate()
         )
-
-      Process.sleep(1000)
 
       {:ok, comment3} =
         CMS.Comments.create_comment(
@@ -524,6 +515,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           user,
           Ecto.UUID.generate()
         )
+
+      CommentTimeFixture.set_comment_order!([comment3, comment, comment2])
 
       variables = %{
         article: %{
@@ -538,8 +531,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert List.first(results["entries"]) |> Map.get("innerId") == to_string(comment.inner_id)
-      assert List.last(results["entries"]) |> Map.get("innerId") == to_string(comment3.inner_id)
+      assert Enum.map(results["entries"], & &1["innerId"]) ==
+               Enum.map([comment3, comment, comment2], &to_string(&1.inner_id))
     end
 
     test "the comments can be loaded in desc order in timeline-mode",
@@ -557,9 +550,7 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           Ecto.UUID.generate()
         )
 
-      Process.sleep(1000)
-
-      {:ok, _comment2} =
+      {:ok, comment2} =
         CMS.Comments.create_comment(
           community,
           thread,
@@ -568,8 +559,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           user,
           Ecto.UUID.generate()
         )
-
-      Process.sleep(1000)
 
       {:ok, comment3} =
         CMS.Comments.create_comment(
@@ -580,6 +569,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
           user,
           Ecto.UUID.generate()
         )
+
+      CommentTimeFixture.set_comment_order!([comment3, comment, comment2])
 
       variables = %{
         article: %{
@@ -594,8 +585,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert List.first(results["entries"]) |> Map.get("innerId") == to_string(comment3.inner_id)
-      assert List.last(results["entries"]) |> Map.get("innerId") == to_string(comment.inner_id)
+      assert Enum.map(results["entries"], & &1["innerId"]) ==
+               Enum.map([comment2, comment, comment3], &to_string(&1.inner_id))
     end
 
     test "the comments can be loaded in desc order in replies-mode",
@@ -619,8 +610,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
       {:ok, _reply_comment} =
         CMS.Comments.reply_comment(comment, mock_comment(), user2, Ecto.UUID.generate())
 
-      Process.sleep(1000)
-
       {:ok, comment2} =
         CMS.Comments.create_comment(
           community,
@@ -636,8 +625,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       {:ok, _reply_comment} =
         CMS.Comments.reply_comment(comment2, mock_comment(), user2, Ecto.UUID.generate())
-
-      Process.sleep(1000)
 
       {:ok, comment3} =
         CMS.Comments.create_comment(
@@ -655,6 +642,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
       {:ok, _reply_comment} =
         CMS.Comments.reply_comment(comment3, mock_comment(), user2, Ecto.UUID.generate())
 
+      CommentTimeFixture.set_comment_order!([comment3, comment, comment2])
+
       variables = %{
         article: %{
           inner_id: article_inner_id(doc, community),
@@ -667,8 +656,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert List.first(results["entries"]) |> Map.get("innerId") == to_string(comment3.inner_id)
-      assert List.last(results["entries"]) |> Map.get("innerId") == to_string(comment.inner_id)
+      assert Enum.map(results["entries"], & &1["innerId"]) ==
+               Enum.map([comment2, comment, comment3], &to_string(&1.inner_id))
     end
 
     test "guest user can get paged comment with upvotes_count",
@@ -689,7 +678,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
               Ecto.UUID.generate()
             )
 
-          Process.sleep(1000)
           acc ++ [comment]
         end)
 
@@ -711,10 +699,15 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       results = guest_conn |> gq_query(@query, variables)
 
-      assert results["entries"] |> Enum.at(3) |> Map.get("upvotesCount") == 1
-      assert results["entries"] |> Enum.at(4) |> Map.get("upvotesCount") == 2
-      assert results["entries"] |> List.first() |> Map.get("upvotesCount") == 0
-      assert results["entries"] |> List.last() |> Map.get("upvotesCount") == 0
+      counts = Map.new(results["entries"], &{&1["innerId"], &1["upvotesCount"]})
+
+      expected =
+        all_comment
+        |> Map.new(&{to_string(&1.inner_id), 0})
+        |> Map.put(to_string(upvote_comment.inner_id), 1)
+        |> Map.put(to_string(upvote_comment2.inner_id), 2)
+
+      assert counts == expected
     end
 
     test "article author upvote a comment can get is_article_author and/or is_article_author_upvoted flag",
@@ -798,7 +791,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
               Ecto.UUID.generate()
             )
 
-          Process.sleep(1000)
           acc ++ [comment]
         end)
 
@@ -819,36 +811,28 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
         filter: %{}
       }
 
+      emotions_for = fn results, item ->
+        Enum.find(results["entries"], &(&1["innerId"] == to_string(item.inner_id)))["emotions"]
+      end
+
       results = guest_conn |> gq_query(@query, variables)
+      first = emotions_for.(results, comment)
+      second = emotions_for.(results, comment2)
 
-      comment_emotion =
-        Enum.find(results["entries"], &(&1["innerId"] == to_string(comment.inner_id)))
-        |> Map.get("emotions")
+      assert is_nil(emotion_entry(first, :popcorn))
 
-      assert is_nil(emotion_entry(comment_emotion, :popcorn))
+      assert %{"count" => 2, "viewerHasReacted" => false, "latestUsers" => []} =
+               emotion_entry(first, :downvote)
 
-      downvote_emotion = emotion_entry(comment_emotion, :downvote)
-      assert downvote_emotion["count"] == 2
-      assert downvote_emotion["latestUsers"] |> length == 2
-      assert not downvote_emotion["viewerHasReacted"]
+      assert %{"count" => 1, "viewerHasReacted" => false, "latestUsers" => []} =
+               emotion_entry(second, :beer)
 
-      latest_downvote_users_logins =
-        Enum.map(downvote_emotion["latestUsers"], & &1["login"])
-
-      assert user.login in latest_downvote_users_logins
-      assert user2.login in latest_downvote_users_logins
-
-      comment2_emotion =
-        Enum.find(results["entries"], &(&1["innerId"] == to_string(comment2.inner_id)))
-        |> Map.get("emotions")
-
-      beer_emotion = emotion_entry(comment2_emotion, :beer)
-      assert beer_emotion["count"] == 1
-      assert beer_emotion["latestUsers"] |> length == 1
-      assert not beer_emotion["viewerHasReacted"]
-
-      latest_beer_users_logins = Enum.map(beer_emotion["latestUsers"], & &1["login"])
-      assert user2.login in latest_beer_users_logins
+      GroupherServer.Test.MemberPreviewFixture.refresh_emotions!([comment, comment2])
+      results = guest_conn |> gq_query(@query, variables)
+      downvotes = emotion_entry(emotions_for.(results, comment), :downvote)["latestUsers"]
+      beer = emotion_entry(emotions_for.(results, comment2), :beer)["latestUsers"]
+      assert Enum.map(downvotes, & &1["login"]) == [user2.login, user.login]
+      assert Enum.map(beer, & &1["login"]) == [user2.login]
     end
 
     test "user make emotion can get paged comment with emotions has_motioned field",
@@ -869,7 +853,6 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
               Ecto.UUID.generate()
             )
 
-          Process.sleep(1000)
           acc ++ [comment]
         end)
 

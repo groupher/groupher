@@ -43,7 +43,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.NodeStatus do
     refs =
       Enum.map(endpoints, fn endpoint ->
         %{
-          key: endpoint.id,
+          key: status_key(endpoint),
           type: endpoint.type,
           article_id: endpoint.article_id,
           comment_id: endpoint.comment_id
@@ -51,11 +51,11 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.NodeStatus do
       end)
 
     with {:ok, statuses} <- CMS.FrontDesk.artiment_status(community, refs) do
-      if Enum.all?(endpoints, &valid_node_metadata?(&1, Map.get(statuses, &1.id))) do
+      if Enum.all?(endpoints, &valid_node_metadata?(&1, Map.get(statuses, status_key(&1)))) do
         nodes =
           Enum.map(endpoints, fn endpoint ->
             identity = endpoint_identity(endpoint)
-            build_node(community, identity, endpoint, Map.get(statuses, endpoint.id))
+            build_node(community, identity, endpoint, Map.get(statuses, status_key(endpoint)))
           end)
 
         {:ok, Map.new(nodes, &{&1.identity, &1})}
@@ -68,6 +68,9 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.NodeStatus do
   def load_endpoints(_community, _endpoints) do
     {:error, :invalid_mentions_graph_endpoints}
   end
+
+  defp status_key(%Endpoint{id: nil} = endpoint), do: endpoint_identity(endpoint)
+  defp status_key(%Endpoint{id: id}), do: id
 
   defp valid_node_metadata?(%Endpoint{type: :comment}, %{
          article_id: article_id,
@@ -292,9 +295,8 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.NodeStatus do
                 candidate = {:comment, nil, comment_id, nil}
                 endpoint = Map.get(endpoints_by_identity, candidate)
 
-                if endpoint &&
-                     (MapSet.member?(stable_bindings, stable_id) or
-                        MapSet.member?(stable_mentions, endpoint.id)) do
+                if MapSet.member?(stable_bindings, stable_id) or
+                     (endpoint && MapSet.member?(stable_mentions, endpoint.id)) do
                   candidate
                 end
             end
@@ -334,10 +336,16 @@ defmodule GroupherServer.CMS.ArtimentMentions.MentionsGraph.NodeStatus do
 
       case Map.get(endpoints_by_identity, identity) do
         %Endpoint{} = endpoint -> Map.put(acc, locator_key(locator), endpoint)
-        nil -> acc
+        nil -> put_unreferenced_comment(acc, locator, identity)
       end
     end)
   end
+
+  defp put_unreferenced_comment(acc, locator, {:comment, nil, id, nil}) do
+    Map.put(acc, locator_key(locator), %Endpoint{type: :comment, comment_id: id})
+  end
+
+  defp put_unreferenced_comment(acc, _locator, _identity), do: acc
 
   defp query_all(query), do: Repo.all(query)
 

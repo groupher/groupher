@@ -104,6 +104,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
          member_ids <- member_ids(queue, removed_ids),
          {:ok, :pass} <-
            authorize_queue(community, queued != queue_target or member_ids != [], actor),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit(removed_ids, [community.id], :exclusive),
          {:ok, locked} <- lock_members(community, queue, member_ids),
          public_ids <- MapSet.new(page_ids(public, Enum.map(public, & &1.node_id))),
          operation <- %{

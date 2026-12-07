@@ -53,6 +53,14 @@ external ref/path
 
 资源不存在时在该入口直接返回稳定的领域错误，不进入 Command。
 
+评论审核和举报通过 `FrontDesk.comment(path, actor, view: :identity)` 读取评论 ID、文章类型和本次请求的社区。
+该读取沿用父文章和评论的公开范围检查，供后续审核或举报流程继续按自身权限处理。
+公开单条评论默认在同一条查询中加载评论作者和正文，身份视图只返回目标身份。两种视图共用父文章查询，在同一条 SQL 中
+检查公开可见性、正文和快照是否匹配，以及快照扩展是否存在。举报事务校验正文版本后复用锁定的目标执行阈值判断。
+FrontDesk 将已确认的父文章 ID 传给举报命令。事务按该 ID 取得准入和评论锁，再确认评论仍属于该文章，并读取正文版本。
+从已有评论读取父文章用 `FrontDesk.article_of(comment)`，返回可读的文章身份和当前社区。
+举报命令只在成功取得新回执时执行写入。直接使用 AlertWall 持久化入口时，仍按 `operation_ref` 核对已有举报和动作。
+
 GraphQL 以外的同步 transport adapter 如果只有 public ref，也必须先调用 FrontDesk，再进入相同的资源型 CMS facade。不得因为调用方不是 GraphQL，就让 Command 同时承担 ref 解析。
 
 Post-commit effect、Oban Job 和 replay 不属于这里的同步 transport 路径；它们必须携带稳定 identity，并在实际执行时重新加载当前权威资源，具体见 §2.6。

@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Outbox.Retry do
   schema "outbox_retries" do
     field(:event_id, Ecto.UUID)
     field(:failure_generation, :integer)
-    field(:initiator_kind, :string)
+    field(:initiator_type, :string)
     field(:actor_id, :integer)
     field(:reason, :string)
     field(:owner_ref, :string)
@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.Outbox.Retry do
     |> cast(attrs, [
       :event_id,
       :failure_generation,
-      :initiator_kind,
+      :initiator_type,
       :actor_id,
       :reason,
       :owner_ref,
@@ -52,14 +52,14 @@ defmodule GroupherServer.CMS.Outbox.Retry do
     |> validate_required([
       :event_id,
       :failure_generation,
-      :initiator_kind,
+      :initiator_type,
       :failed_error_code,
       :failed_error_at,
       :original_operation_ref,
       :retry_operation_ref,
       :occurred_at
     ])
-    |> validate_inclusion(:initiator_kind, ["user", "owner"])
+    |> validate_inclusion(:initiator_type, ["user", "owner"])
     |> validate_number(:failure_generation, greater_than: 0)
     |> validate_user_or_owner()
     |> unique_constraint([:event_id, :failure_generation],
@@ -69,7 +69,7 @@ defmodule GroupherServer.CMS.Outbox.Retry do
   end
 
   defp validate_user_or_owner(changeset) do
-    case get_field(changeset, :initiator_kind) do
+    case get_field(changeset, :initiator_type) do
       "user" ->
         changeset
         |> validate_required([:actor_id, :reason])

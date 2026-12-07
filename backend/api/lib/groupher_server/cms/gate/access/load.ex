@@ -5,6 +5,14 @@ defmodule GroupherServer.CMS.Gate.Access.Load do
       caller -> GroupherServer.CMS.Gate.Access.Load -> result
   """
 
+  @doc "Loads binding-scoped policy facts under the caller's admission lock."
+  defdelegate article_in_community(actor, community, thread, article, mode),
+    to: GroupherServer.CMS.Gate.Access.Load.Query
+
+  @doc "Loads Comment and parent facts under the caller's admission locks."
+  defdelegate comment(actor, community, thread, article, comment, mode),
+    to: GroupherServer.CMS.Gate.Access.Load.Query
+
   @doc "Delegates actor-scoped article_in_community/4 to the owning implementation."
   defdelegate article_in_community(actor, community, thread, article),
     to: GroupherServer.CMS.Gate.Access.Load.Query

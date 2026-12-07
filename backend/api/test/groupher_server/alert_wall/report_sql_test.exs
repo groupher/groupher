@@ -13,7 +13,7 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
   }
   """
 
-  test "four report paths keep canonical results, idempotency and atomic threshold" do
+  test "four report paths keep canonical results, idempotency and a separate threshold action" do
     old = Application.fetch_env!(:groupher_server, :cms_review_report_threshold)
     Application.put_env(:groupher_server, :cms_review_report_threshold, 3)
     on_exit(fn -> Application.put_env(:groupher_server, :cms_review_report_threshold, old) end)
@@ -66,8 +66,12 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
 
     {first, first_sql} = capture(:first, fn -> run.(first_actor, command_id) end)
     {replay, replay_sql} = capture(:replay, fn -> run.(first_actor, command_id) end)
-    {existing, _} = capture(:existing_item, fn -> run.(second_actor, Ecto.UUID.generate()) end)
-    {threshold, _} = capture(:threshold, fn -> run.(third_actor, Ecto.UUID.generate()) end)
+
+    {existing, existing_sql} =
+      capture(:existing_item, fn -> run.(second_actor, Ecto.UUID.generate()) end)
+
+    {threshold, threshold_sql} =
+      capture(:threshold, fn -> run.(third_actor, Ecto.UUID.generate()) end)
 
     [first_result, replay_result, existing_result, threshold_result] =
       Enum.map([first, replay, existing, threshold], fn result ->
@@ -77,28 +81,30 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
       end)
 
     assert replay_result == first_result
-    sql = first_sql.queries
 
-    bindings =
-      Enum.with_index(sql)
-      |> Enum.filter(fn {row, _} -> row.source == "article_bindings" end)
-      |> Enum.map(&elem(&1, 1))
+    for sample <- [first_sql, replay_sql, existing_sql, threshold_sql] do
+      refute Enum.any?(sample.queries, fn %{sql: sql, source: source} ->
+               resource_lock? =
+                 source in [
+                   "articles",
+                   "article_lifecycles",
+                   "comments",
+                   "comment_lifecycles",
+                   "communities",
+                   "community_lifecycles",
+                   "article_bindings"
+                 ] and
+                   String.contains?(sql, "FOR UPDATE")
 
-    assert [before_lock, after_lock] = bindings
-    admission = Enum.find_index(sql, &String.contains?(&1.sql, "FOR SHARE"))
-
-    parent_lock =
-      Enum.find_index(sql, &(&1.source == "articles" and String.contains?(&1.sql, "FOR UPDATE")))
-
-    comment_lock =
-      Enum.find_index(
-        sql,
-        &(&1.source == "comments" and String.contains?(&1.sql, "FOR UPDATE OF"))
-      )
-
-    assert Enum.all?([admission, parent_lock, comment_lock], &is_integer/1)
-    assert before_lock < admission and admission < parent_lock and parent_lock < after_lock
-    assert after_lock < comment_lock
+               resource_lock? or
+                 String.contains?(sql, [
+                   "FOR SHARE",
+                   "FOR UPDATE OF",
+                   "pg_advisory",
+                   ~s(INSERT INTO "cms"."comment_review_blocks")
+                 ])
+             end)
+    end
 
     assert Enum.uniq(Enum.map([first_result, existing_result, threshold_result], & &1["id"]))
            |> length() == 3
@@ -111,14 +117,25 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
     assert Repo.get!(Item, item_id).status == :open
     assert Repo.aggregate(from(action in Action, where: action.item_id == ^item_id), :count) == 3
 
-    assert Repo.aggregate(
-             from(block in CommentReviewBlock,
-               where:
-                 block.comment_id == ^comment.id and
-                   block.type == :report_threshold_hold and is_nil(block.resolved_at)
-             ),
-             :count
-           ) == 1
+    blocks =
+      from(block in CommentReviewBlock,
+        where:
+          block.comment_id == ^comment.id and
+            block.type == :report_threshold_hold and is_nil(block.resolved_at)
+      )
+
+    refute Repo.exists?(blocks)
+
+    jobs =
+      Repo.all(from(job in Oban.Job, where: job.worker == "GroupherServer.Jobs.ReportThreshold"))
+
+    report_ids = Enum.map(reports, & &1.id)
+    jobs = Enum.filter(jobs, &(&1.args["report_id"] in report_ids))
+    assert Enum.sort(Enum.map(jobs, & &1.args["report_id"])) == Enum.sort(report_ids)
+    [job | _] = jobs
+    assert {:ok, :pass} = GroupherServer.Jobs.ReportThreshold.perform(job)
+    assert {:ok, :pass} = GroupherServer.Jobs.ReportThreshold.perform(job)
+    assert Repo.aggregate(blocks, :count) == 1
 
     # 沿用当前合同：目标已不可见时，入口拒绝；不会绕过准入直接返回旧回执。
     assert {:ok, hidden} = run.(first_actor, command_id)
@@ -209,16 +226,88 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
     assert anonymous.errors != []
   end
 
-  test "failure after report insertion rolls back the report, item, action and receipt" do
+  test "report persists an observed version and review skips it after content changes" do
     {_community, _post, comment, actor, input} = report_fixture()
     old = Application.fetch_env!(:groupher_server, :cms_review_report_threshold)
-    Application.put_env(:groupher_server, :cms_review_report_threshold, 0)
+    Application.put_env(:groupher_server, :cms_review_report_threshold, 1)
     on_exit(fn -> Application.put_env(:groupher_server, :cms_review_report_threshold, old) end)
+
+    body = Repo.get_by!(CommentBody, comment_id: comment.id)
+
+    Repo.update_all(from(row in CommentBody, where: row.comment_id == ^comment.id),
+      inc: [version: 1]
+    )
+
     command_id = Ecto.UUID.generate()
-    assert_raise ArgumentError, fn -> submit(input, actor, command_id) end
-    refute Repo.get_by(CommandReceipt, command_id: command_id)
-    refute Repo.get_by(UserReport, target_id: to_string(comment.id))
-    refute Repo.get_by(Item, target_type: :comment, target_id: to_string(comment.id))
+    assert {:ok, result} = submit(input, actor, command_id)
+    refute Map.has_key?(result, :errors)
+    report = Repo.get!(UserReport, result.data["submitReport"]["id"])
+    assert report.observed_version == body.version
+    assert Repo.get_by(CommandReceipt, command_id: command_id)
+    assert {:ok, :skipped} = AlertWall.evaluate_report_threshold(report.id)
+    refute Repo.exists?(from(block in CommentReviewBlock, where: block.comment_id == ^comment.id))
+  end
+
+  test "review job insertion failure rolls back the submission and the same command can retry" do
+    {_community, _post, comment, actor, input} = report_fixture()
+    command_id = Ecto.UUID.generate()
+    target_id = to_string(comment.id)
+
+    Repo.query!("""
+    CREATE FUNCTION pg_temp.reject_report_threshold_job() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.worker = 'GroupherServer.Jobs.ReportThreshold' THEN
+        RAISE lock_not_available USING MESSAGE = 'injected report review job insertion failure';
+      END IF;
+      RETURN NEW;
+    END;
+    $$
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER reject_report_threshold_job
+    BEFORE INSERT ON oban_jobs
+    FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_report_threshold_job()
+    """)
+
+    {{:ok, failed}, sample} =
+      try do
+        capture(:enqueue_failure, fn -> submit(input, actor, command_id) end)
+      after
+        Repo.query!("DROP TRIGGER reject_report_threshold_job ON oban_jobs")
+      end
+
+    assert [%{extensions: %{code: 4531}} | _] = failed.errors
+
+    for table <- ["items", "actions", "user_reports", "oban_jobs"] do
+      assert Enum.any?(
+               sample.queries,
+               &(&1.source == table and String.starts_with?(&1.sql, "INSERT"))
+             )
+    end
+
+    refute Repo.get_by(CommandReceipt, command_id: command_id, initiator_key: to_string(actor.id))
+    refute Repo.get_by(UserReport, target_id: target_id, reporter_id: actor.id)
+    refute Repo.get_by(Item, target_type: :comment, target_id: target_id)
+
+    assert {:ok, %{data: %{"submitReport" => %{"id" => report_id}}}} =
+             submit(input, actor, command_id)
+
+    report = Repo.get!(UserReport, report_id)
+
+    assert Repo.aggregate(
+             from(action in Action, where: action.item_id == ^report.item_id),
+             :count
+           ) == 1
+
+    assert Repo.aggregate(
+             from(job in Oban.Job,
+               where:
+                 job.worker == "GroupherServer.Jobs.ReportThreshold" and
+                   fragment("?->>'report_id' = ?", job.args, ^report_id)
+             ),
+             :count
+           ) == 1
   end
 
   defp report_fixture do

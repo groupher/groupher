@@ -2,14 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 
-import type { TTicket } from '~/spec'
+import type { TicketCardFieldsFragment } from '~/graphql/generated/graphql'
 
 import useKanbanTickets from './index'
 
 const mocks = vi.hoisted(() => ({
   kanban: vi.fn(),
   statsBatch: vi.fn(),
-  statsBatches: new Map<string, number[]>(),
 }))
 
 vi.mock('~/hooks/usePagiConfig', () => ({
@@ -27,22 +26,26 @@ vi.mock('~/query', () => ({
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
 vi.mock('~/stores/dsb/hooks', () => ({ default: () => ({}) }))
 
-const createTicket = (postInnerId: number): TTicket =>
-  ({
-    id: `ticket-${postInnerId}`,
-    sources: [
-      {
-        id: `source-${postInnerId}`,
-        type: 'POST',
-        innerId: postInnerId,
-        title: `Post ${postInnerId}`,
-      },
-    ],
-  }) as unknown as TTicket
+const createTicket = (innerId: number): TicketCardFieldsFragment => ({
+  id: `ticket-${innerId}`,
+  innerId,
+  status: 'TODO',
+  title: `Ticket ${innerId}`,
+  digest: '',
+  plannedStartAt: null,
+  plannedEndAt: null,
+  feedbackSummary: {
+    sourceCount: 1,
+    upvotesCount: 1,
+    commentsCount: 2,
+    views: 3,
+    participation: { state: 'READY', participantsCount: 0, previewUsers: [] },
+  },
+})
 
 describe('useKanbanTickets', () => {
   beforeEach(() => {
-    mocks.statsBatches.clear()
+    mocks.statsBatch.mockClear()
     const entries = Array.from({ length: 205 }, (_, index) => createTicket(index + 1))
     mocks.kanban.mockImplementation((community: string) => ({
       queryKey: ['ticket', 'kanban', community],
@@ -63,39 +66,68 @@ describe('useKanbanTickets', () => {
         done: { entries: [], pageInfo: { __typename: 'OffsetPageInfo' } },
       }),
     }))
-    mocks.statsBatch.mockImplementation((_client, _community, _thread, innerIds: number[]) => {
-      mocks.statsBatches.set(innerIds.join(','), [...innerIds])
-      return {
-        queryKey: ['article', 'ticket-stats', ...innerIds],
-        queryFn: async () =>
-          innerIds.map((innerId) => ({
-            innerId,
-            upvotesCount: 1,
-            commentsCount: 2,
-            views: 3,
-          })),
-      }
+  })
+
+  it('uses the server summary for both populated and empty cards', async () => {
+    const first = createTicket(1)
+    mocks.kanban.mockReturnValue({
+      queryKey: ['ticket', 'source-sums'],
+      queryFn: async () => ({
+        todo: {
+          entries: [
+            {
+              ...first,
+              feedbackSummary: {
+                ...first.feedbackSummary,
+                sourceCount: 2,
+                upvotesCount: 2,
+                commentsCount: 4,
+                views: 6,
+              },
+            },
+            {
+              ...createTicket(3),
+              feedbackSummary: {
+                ...first.feedbackSummary,
+                sourceCount: 0,
+                upvotesCount: 0,
+                commentsCount: 0,
+                views: 0,
+              },
+            },
+          ],
+          pageInfo: { page: 1 },
+        },
+      }),
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => useKanbanTickets(), { wrapper })
+    await waitFor(() => expect(result.current.todo.entries[0]?.stats.views).toBe(6))
+    expect(result.current.todo.entries).toHaveLength(2)
+    expect(result.current.todo.entries[0].content.feedbackSummary.sourceCount).toBe(2)
+    expect(result.current.todo.entries[0].stats).toMatchObject({
+      upvotesCount: 2,
+      commentsCount: 4,
+      views: 6,
+    })
+    expect(result.current.todo.entries[1].stats).toMatchObject({
+      upvotesCount: 0,
+      commentsCount: 0,
+      views: 0,
     })
   })
 
-  it('batches stats for all linked Posts by the ArticleStats limit', async () => {
+  it('reads a full board without fetching Post stats from the browser', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client }, children)
     const { result } = renderHook(() => useKanbanTickets(), { wrapper })
 
     await waitFor(() => expect(result.current.todo.entries).toHaveLength(205))
-    await waitFor(() => expect(mocks.statsBatches.size).toBe(3))
-
-    const batches = [...mocks.statsBatches.values()]
-    const batchSizes = batches.map((batch) => batch.length)
-    expect(batchSizes).toEqual([100, 100, 5])
-    expect(batches.flat()).toEqual(
-      Array.from({ length: 205 }, (_, index) => String(index + 1))
-        .sort()
-        .map(Number),
-    )
-    expect(result.current.todo.entries[0].stats).toEqual({
+    expect(mocks.statsBatch).not.toHaveBeenCalled()
+    expect(result.current.todo.entries[0].stats).toMatchObject({
       upvotesCount: 1,
       commentsCount: 2,
       views: 3,

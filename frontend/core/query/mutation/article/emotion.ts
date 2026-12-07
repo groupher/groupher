@@ -18,6 +18,7 @@ import type { TArticle, TEmotionType } from '~/spec'
 
 import { articlePathKey, articlePathOf } from '../../articlePath'
 import { articleStatsCache } from '../../articleStats'
+import { requestMemberPreview } from '../../memberPreview'
 import { articleInteractionStateQueries } from '../../viewer'
 import { executeOptimisticOperation } from '../optimistic/execute'
 import type { TOptimisticOperation, TOperationContext } from '../optimistic/types'
@@ -52,6 +53,7 @@ const requestArticleEmotion = async (
     browserGraphQLRequest<Record<string, TArticleEmotionResult | null>, typeof variables>(
       document as never,
       variables,
+      { accountScope: context.accountScope || undefined },
     )
 
   const result =
@@ -78,6 +80,7 @@ const requestArticleEmotion = async (
 /** Thread-aware emotion operation used by the generic optimistic executor. */
 export const articleEmotionOperation = {
   name: 'article.emotion',
+  recoverReaction: true,
   entityKey: (target: TArticleEmotionTarget) =>
     `${articlePathKey(articlePathOf(target.article))}:${target.emotion}`,
   queueKey: (target: TArticleEmotionTarget) =>
@@ -98,6 +101,13 @@ export const articleEmotionOperation = {
     articleInteractionAuthorityTargets(context, target.article),
   execute: requestArticleEmotion,
   reconcile: (context, target, _next, result) => {
+    if (result.previewRequested)
+      requestMemberPreview(
+        context.queryClient,
+        context.accountScope,
+        articlePathOf(target.article),
+        { type: 'EMOTION', emotion: target.emotion, commandId: result.commandId },
+      )
     applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,

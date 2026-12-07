@@ -146,6 +146,13 @@ defmodule GroupherServer.CMS.Comments do
     Create.execute(thread, article, body, user, command_id)
   end
 
+  @doc "Creates a public Post comment and captures its user contribution in the creation event."
+  def create_published_post_comment(post, body, %User{} = user, command_id) do
+    post
+    |> Create.published_post(body, user, command_id)
+    |> CommandResult.build_post_creation()
+  end
+
   @doc "Runs comment creation and assembles the canonical result for the article path."
   @spec create_comment_result(T.thread(), T.article(), map(), User.t(), String.t()) ::
           T.domain_res(map())

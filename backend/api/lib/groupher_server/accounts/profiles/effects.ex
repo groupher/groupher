@@ -5,7 +5,7 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
       committed profile row -> Effects -> FrontDesk / response preload
   """
 
-  alias GroupherServer.{Accounts, FrontDesk, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, FrontDesk, Messaging, Repo}
   alias Accounts.Model.User
 
   @doc """
@@ -16,9 +16,13 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
       Accounts.Profiles.Effects.revalidate_user(user)
   """
   @spec revalidate_user(User.t()) :: {:ok, :pass}
-  def revalidate_user(%User{login: login}) when is_binary(login) do
+  def revalidate_user(%User{login: login} = user) when is_binary(login) do
     FrontDesk.revalidate_user(login)
-    {:ok, :pass}
+
+    with {:ok, _count} <- CMS.refresh_ticket_feedback_profile(user),
+         {:ok, :pass} <- CMS.refresh_member_preview_profile(user) do
+      {:ok, :pass}
+    end
   end
 
   def revalidate_user(%User{}), do: {:ok, :pass}

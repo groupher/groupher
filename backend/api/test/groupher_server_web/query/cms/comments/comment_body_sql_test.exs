@@ -371,6 +371,23 @@ defmodule GroupherServer.Test.Query.CMS.Comments.CommentBodySqlTest do
     assert denied.errors != []
   end
 
+  test "editor content returns a lookup error when the comment body is missing" do
+    {community, post, _, author} = mock_article(:post)
+    {:ok, comment} = create_comment(community, post, author, "Missing editor body")
+    Repo.delete!(Repo.get_by!(CommentBody, comment_id: comment.id))
+
+    query = """
+    query EditorBody($comment: CommentPathInput!) {
+      commentBody(comment: $comment) { innerId body { json } bodyVersion }
+    }
+    """
+
+    assert {:ok, %{data: %{"commentBody" => nil}, errors: [_ | _]}} =
+             Absinthe.run(query, Schema,
+               variables: %{"comment" => comment_input(community, post, comment)}
+             )
+  end
+
   defp capture_all_queries(fun) do
     owner = self()
     ref = make_ref()

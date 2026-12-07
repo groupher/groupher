@@ -1676,6 +1676,18 @@
       "access": "user",
       "arity": 7,
       "confirmation": "GroupherServer.CMS.Tickets.Commands.MutationConfirmation",
+      "module": "GroupherServer.CMS.Tickets.Commands.SetDependency",
+      "name": "run",
+      "operation": "ticket_set_dependency",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "community"
+    },
+    {
+      "access": "user",
+      "arity": 7,
+      "confirmation": "GroupherServer.CMS.Tickets.Commands.MutationConfirmation",
       "module": "GroupherServer.CMS.Tickets.Commands.SetFacets",
       "name": "run",
       "operation": "ticket_set_facets",

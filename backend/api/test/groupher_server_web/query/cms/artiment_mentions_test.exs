@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
   alias GroupherServer.{CMS, Pagi, Repo, ReviewBot}
   alias ReviewBot.Model.ReviewBotConfig
   alias CMS.ArtimentMentions
-  alias CMS.Model.Mentions.Endpoint
+  alias CMS.Model.Mentions.{Edge, Endpoint}
   alias Pagi.Params
 
   @site_host ArtimentMentions.Config.site_host()
@@ -532,7 +532,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    refute Repo.get_by(Endpoint, type: :comment, comment_id: comment.id)
+    refute comment_has_mention_edges?(comment.id)
 
     focus = %{type: "BLOG", article_inner_id: article_inner_id(blog, community)}
 
@@ -578,7 +578,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    refute Repo.get_by(Endpoint, type: :comment, comment_id: comment.id)
+    refute comment_has_mention_edges?(comment.id)
 
     focus = %{
       type: "COMMENT",
@@ -613,6 +613,15 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
              "/#{community.slug}/post/#{article_inner_id(post, community)}#comment-#{comment.inner_id}"
 
     refute String.contains?(Jason.encode!(page), "\"#{comment.id}\"")
+
+    Repo.delete_all(from(endpoint in Endpoint, where: endpoint.comment_id == ^comment.id))
+
+    assert query_error?(
+             guest_conn,
+             @mentioned_comment_query,
+             %{community: community.slug, locator: focus},
+             4412
+           )
   end
 
   test "Article discovers its own Comment references without inventing parent edges",
@@ -688,6 +697,16 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     assert selected["innerId"] == to_string(comment.inner_id)
     assert is_binary(selected["body"]["html"])
 
+    body = Repo.get_by!(CMS.Model.CommentBody, comment_id: comment.id)
+    Repo.delete!(body)
+
+    assert query_error?(guest_conn, @mentioned_comment_query, %{
+             community: community.slug,
+             locator: selected_locator
+           })
+
+    Repo.insert!(Ecto.put_meta(body, state: :built))
+
     Repo.update_all(
       from(l in CMS.Model.ArticleLifecycle, where: l.article_id == ^post.id),
       set: [state: :draft]
@@ -748,7 +767,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
         Ecto.UUID.generate()
       )
 
-    refute Repo.get_by(Endpoint, type: :comment, comment_id: unrelated.id)
+    refute comment_has_mention_edges?(unrelated.id)
 
     focus = %{type: "POST", article_inner_id: post_id}
 
@@ -929,7 +948,7 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
                  &1["to"] == blog_node["id"])
            )
 
-    refute Repo.get_by(Endpoint, type: :comment, comment_id: pending_comment.id)
+    refute comment_has_mention_edges?(pending_comment.id)
 
     delete_command = Ecto.UUID.generate()
 
@@ -1554,6 +1573,16 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
       )
 
     {article, %{inner_id: article_inner_id(article, community)}}
+  end
+
+  defp comment_has_mention_edges?(comment_id) do
+    Repo.exists?(
+      from(edge in Edge,
+        join: endpoint in Endpoint,
+        on: endpoint.id == edge.source_endpoint_id or endpoint.id == edge.target_endpoint_id,
+        where: endpoint.type == :comment and endpoint.comment_id == ^comment_id
+      )
+    )
   end
 
   defp project_comment(comment) do

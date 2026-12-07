@@ -106,6 +106,13 @@ defmodule GroupherServer.CMS.Insights.Query do
   @doc "Resolves and authorizes a public Article path for an Insights read."
   @spec resolve(map(), term(), keyword()) :: {:ok, map()} | {:error, term()}
   def resolve(article_path, viewer, opts) do
+    with {:ok, {article, _binding_id}} <- resolve_with_binding(article_path, viewer, opts) do
+      {:ok, article}
+    end
+  end
+
+  @doc "Returns both the authorized article and the exact binding admitted by Gate."
+  def resolve_with_binding(article_path, viewer, opts) do
     with {:ok, %{community: community, thread: thread, inner_id: inner_id}} <-
            CMS.ArticlePath.parse(article_path),
          {inner_id, ""} <- Integer.parse(to_string(inner_id)),
@@ -116,8 +123,13 @@ defmodule GroupherServer.CMS.Insights.Query do
                article.thread == ^thread and as(:gate_article_binding).inner_id == ^inner_id and
                  (community_row.slug == ^community or community_row.aka == ^community)
            ),
-         %Article{} = article <- Repo.one(query) do
-      {:ok, article}
+         {%Article{}, _id} = result <-
+           Repo.one(
+             from([article, gate_article_binding: binding] in query,
+               select: {article, binding.id}
+             )
+           ) do
+      {:ok, result}
     else
       {:error, _reason} = error -> error
       _ -> {:error, ArticleErrorCat.article_not_found("article not found")}
@@ -157,9 +169,7 @@ defmodule GroupherServer.CMS.Insights.Query do
   end
 
   defp authorize_scoped_article(id, viewer, context, opts) do
-    scope_actor = if global_root?(viewer), do: :operations, else: viewer
-
-    case scope_query(context, scope_actor) do
+    case scope_query(context, viewer) do
       %Ecto.Query{} = query ->
         query = scope_community_option(query, opts)
 
@@ -223,7 +233,25 @@ defmodule GroupherServer.CMS.Insights.Query do
   defp global_root?(_viewer), do: false
 
   defp passport_opts(opts) do
+    metrics = Keyword.get(opts, :metrics, [])
+
+    range =
+      cond do
+        opts[:insights_range] == :participants ->
+          :participants
+
+        opts[:insights_range] == :article ->
+          :article
+
+        is_list(metrics) and Enum.any?(metrics, &(&1 in [:emotion_at_end, :upvotes_at_end])) ->
+          :article
+
+        true ->
+          :binding
+      end
+
     [
+      insights_range: range,
       passport_granted_community_slugs:
         opts
         |> Keyword.get(:passport_granted_community_slugs, [])

@@ -254,7 +254,17 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                Ecto.UUID.generate()
              )
 
-    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: parent.id)
+
+    comment_endpoint =
+      %Endpoint{}
+      |> Endpoint.changeset(%{
+        type: :comment,
+        comment_id: comment.id,
+        parent_endpoint_id: parent_endpoint.id
+      })
+      |> Repo.insert!()
+
     target_endpoint = Repo.get_by!(Endpoint, type: :blog, article_id: target.id)
 
     %Edge{}

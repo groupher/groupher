@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { invalidateExact } from '../../invalidation'
 import { clearChanges, markChange, rollbackChanges } from './effects'
 import { isOptimisticCacheError, OptimisticCacheError } from './errors'
+import { pendingReaction, sendReaction } from './reactionRecovery'
 import type { TAuthorityTarget, TOptimisticPlan, TOptimisticOperation, TQueryTarget } from './types'
 
 /**
@@ -194,7 +195,22 @@ export const executeOptimisticOperation = async <TTarget, TInput, TResult>({
   const lane = `${accountScope || 'anonymous'}:${queueKey}`
 
   return enqueue(queryClient, lane, async () => {
-    const context = { queryClient, accountScope, commandId: commandId || createCommandId() }
+    const reaction =
+      operation.recoverReaction && accountScope && typeof input === 'boolean'
+        ? pendingReaction(
+            accountScope,
+            queueKey,
+            operation.name,
+            operation.entityKey(target),
+            input,
+            commandId,
+          )
+        : null
+    const context = {
+      queryClient,
+      accountScope,
+      commandId: reaction?.commandId || commandId || createCommandId(),
+    }
     const cancelTargets = operation.queriesToCancel(context, target, input)
     const authorityTargets = operation.authorityTargets(context, target, input)
     const pendingCalibrationTargets = new Map<string, TAuthorityTarget>()
@@ -283,7 +299,8 @@ export const executeOptimisticOperation = async <TTarget, TInput, TResult>({
 
     let result: TResult
     try {
-      result = await operation.execute(context, target, input)
+      const send = () => operation.execute(context, target, input)
+      result = reaction ? await sendReaction(reaction, context.commandId, send) : await send()
     } catch (error) {
       if (skipRollbackOn?.(error)) {
         diagnose('command failed; optimistic row retained for bounded retry', {

@@ -12,9 +12,90 @@ defmodule GroupherServerWeb.Schema.Analysis.Spec do
 
   use Absinthe.Schema.Notation
 
+  enum :article_insights_interval do
+    value(:hour)
+    value(:day)
+    value(:week)
+    value(:month)
+    value(:year)
+  end
+
+  enum :article_participation_scope do
+    value(:article)
+    value(:binding)
+  end
+
+  enum :article_interaction_kind do
+    value(:upvote)
+    value(:emotion)
+    value(:comment)
+  end
+
+  object :article_participation_bucket do
+    field(:bucket_started_at, non_null(:datetime))
+    field(:bucket_ended_at, non_null(:datetime))
+    @desc "Distinct accounts across all interaction methods in this period."
+    field(:total, non_null(:integer))
+    @desc "Distinct accounts that upvoted."
+    field(:upvote, non_null(:integer))
+    @desc "Distinct accounts that reacted with any emotion."
+    field(:emotion, non_null(:integer))
+    @desc "Distinct accounts that submitted a comment or reply."
+    field(:comment, non_null(:integer))
+    @desc "Distinct accounts by canonical emotion name."
+    field(:emotions, non_null(:json))
+  end
+
+  object :article_participation_counts do
+    @desc "Period breakdown for the requested interval."
+    field(:items, non_null(list_of(non_null(:article_participation_bucket))))
+    @desc "Distinct accounts across all interaction methods in this period."
+    field(:total, non_null(:integer))
+    @desc "Distinct accounts that upvoted."
+    field(:upvote, non_null(:integer))
+    @desc "Distinct accounts that reacted with any emotion."
+    field(:emotion, non_null(:integer))
+    @desc "Distinct accounts that submitted a comment or reply."
+    field(:comment, non_null(:integer))
+    @desc "Distinct accounts by canonical emotion name."
+    field(:emotions, non_null(:json))
+  end
+
+  object :article_interaction_member do
+    @desc "Current public login of a disclosable account."
+    field(:login, non_null(:string))
+    @desc "Current display name."
+    field(:nickname, :string)
+    @desc "Current avatar."
+    field(:avatar, :string)
+  end
+
+  object :article_interaction_member_page do
+    @desc "Accounts visible in this response."
+    field(:entries, non_null(list_of(non_null(:article_interaction_member))))
+    @desc "Distinct currently disclosable accounts across all pages."
+    field(:total_count, non_null(:integer))
+    @desc "Distinct historical accounts for the same filters."
+    field(:historical_count, non_null(:integer))
+    @desc "Pagination state for the authorized result."
+    field(:page_info, non_null(:page_info))
+  end
+
+  object :article_participation_summary do
+    @desc "Distinct accounts that interacted since coverage began."
+    field(:count, :integer)
+    @desc "Earliest instant covered by this cumulative count."
+    field(:coverage_from, :datetime)
+  end
+
   enum :article_insights_metric do
+    @desc "Article-wide total for the selected emotion at the end of the bucket."
+    value(:emotion_at_end)
     @desc "Counted article views after the view policy and deduplication checks."
     value(:article_view)
+
+    @desc "Article-wide upvote total at the end of the UTC hour. Requires article statistics access."
+    value(:upvotes_at_end)
     @desc "Upvotes added to the article during the bucket."
     value(:upvote_added)
     @desc "Upvotes removed from the article during the bucket."
@@ -50,12 +131,15 @@ defmodule GroupherServerWeb.Schema.Analysis.Spec do
     @desc "Start of the UTC hour covered by this bucket."
     field(:bucket_started_at, non_null(:datetime))
 
-    @desc "Counts keyed by requested metric. Each entry has a value and policy_versions; missing data yields zero and an empty list."
+    @desc "Exclusive end of the UTC hour and observation point for the end total."
+    field(:bucket_ended_at, non_null(:datetime))
+
+    @desc "Action counts have value and policy_versions. upvotes_at_end has value, status and as_of."
     field(:metrics, non_null(:json))
   end
 
   object :article_insights_trend do
-    @desc "Bucket size, currently hour."
+    @desc "UTC reporting interval."
     field(:interval, non_null(:string))
     @desc "Inclusive start of the first UTC hour in the result."
     field(:from, non_null(:datetime))

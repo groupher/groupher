@@ -31,6 +31,11 @@ end
 
 production = config_env() in [:prod, :seed_prod]
 
+config :groupher_server, GroupherServer.Analysis.Config,
+  hourly_upvotes_enabled:
+    System.get_env("ARTICLE_HOURLY_UPVOTES_ENABLED", if(production, do: "false", else: "true")) ==
+      "true"
+
 if production do
   for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT),
       value = System.get_env(key),

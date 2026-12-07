@@ -8,6 +8,15 @@ export const ticketFields = graphql(`
     status
     publicationState
     canPublishPublicUpdates
+    feedbackSummary {
+      sourceCount
+      upvotesCount
+      commentsCount
+      views
+      participation {
+        ...FeedbackParticipationFields
+      }
+    }
     priority
     lifecycleVersion
     workflowVersion
@@ -54,6 +63,10 @@ export const ticketFields = graphql(`
     sources {
       id
       type
+      parentThread
+      parentSlug
+      parentNumber
+      commentNumber
       innerId
       title
       isPublic
@@ -182,18 +195,68 @@ export const ticketPageFields = graphql(`
   }
 `)
 
+export const ticketCardFields = graphql(`
+  fragment TicketCardFields on Ticket {
+    id
+    innerId
+    status
+    title
+    digest
+    plannedStartAt
+    plannedEndAt
+    feedbackSummary {
+      sourceCount
+      upvotesCount
+      commentsCount
+      views
+      participation {
+        state
+        participantsCount
+        previewUsers {
+          login
+          nickname
+          avatar
+        }
+      }
+    }
+  }
+`)
+
+export const ticketCardPageFields = graphql(`
+  fragment PagedTicketCardFields on TicketPage {
+    entries {
+      ...TicketCardFields
+    }
+    pageInfo {
+      __typename
+      hasNextPage
+      hasPreviousPage
+      ... on OffsetPageInfo {
+        page
+        size
+        totalCount
+        totalPages
+      }
+      ... on CursorPageInfo {
+        startCursor
+        endCursor
+      }
+    }
+  }
+`)
+
 export const ticketKanban = graphql(`
   "Public User Ticket Kanban columns"
   query TicketKanban($community: String!, $pagi: PagiInput) {
     ticketKanban(community: $community, pagi: $pagi) {
       todo {
-        ...PagedTicketsFields
+        ...PagedTicketCardFields
       }
       wip {
-        ...PagedTicketsFields
+        ...PagedTicketCardFields
       }
       done {
-        ...PagedTicketsFields
+        ...PagedTicketCardFields
       }
     }
   }
@@ -216,11 +279,90 @@ export const ticketKanbanInternal = graphql(`
   }
 `)
 
+export const timelineDependencies = graphql(`
+  fragment TimelineDependencyFields on TicketDependency {
+    predecessorId
+    predecessorTitle
+    predecessorEndpoint
+    successorId
+    successorTitle
+    successorEndpoint
+    waiting
+  }
+`)
+
+export const ticketTimelinePage = graphql(`
+  query TicketTimelinePage(
+    $community: String!
+    $windowStart: DateTime!
+    $windowEnd: DateTime!
+    $unscheduled: Boolean!
+    $pagi: PagiInput!
+    $filter: TicketFilter
+  ) {
+    ticketTimeline(
+      community: $community
+      windowStart: $windowStart
+      windowEnd: $windowEnd
+      unscheduled: $unscheduled
+      pagi: $pagi
+      filter: $filter
+    ) {
+      entries {
+        id
+        title
+        status
+        plannedStartAt
+        plannedEndAt
+      }
+      dependencies {
+        ...TimelineDependencyFields
+      }
+      hasNextPage
+    }
+  }
+`)
+
+export const ticketDependencyList = graphql(`
+  query TicketDependenciesInternal($community: String!, $id: ID!) {
+    ticketDependenciesInternal(community: $community, id: $id) {
+      ...TimelineDependencyFields
+    }
+  }
+`)
+
+export const setTicketDependency = graphql(`
+  mutation SetTicketDependency(
+    $community: String!
+    $id: ID!
+    $predecessorId: ID!
+    $predecessorEndpoint: TicketEndpoint!
+    $successorEndpoint: TicketEndpoint!
+    $expectedWorkflowVersion: Int!
+    $present: Boolean!
+    $commandId: ID!
+  ) {
+    setTicketDependency(
+      community: $community
+      id: $id
+      predecessorId: $predecessorId
+      predecessorEndpoint: $predecessorEndpoint
+      successorEndpoint: $successorEndpoint
+      expectedWorkflowVersion: $expectedWorkflowVersion
+      present: $present
+      commandId: $commandId
+    ) {
+      id
+      workflowVersion
+    }
+  }
+`)
+
 export const ticketPage = graphql(`
   "One public User Ticket page"
   query PagedTickets($community: String!, $filter: TicketFilter, $pagi: PagiInput) {
     ticketPage(community: $community, filter: $filter, pagi: $pagi) {
-      ...PagedTicketsFields
+      ...PagedTicketCardFields
     }
   }
 `)
@@ -345,13 +487,14 @@ export const createTicketFromPost = graphql(`
 `)
 
 export const linkTicketSource = graphql(`
-  "Link a typed source to a User Ticket; currently only POST is supported"
+  "Link a visible article or comment to a User Ticket"
   mutation LinkTicketSource(
     $commandId: ID!
     $community: String!
     $ticketId: ID!
     $type: TicketSourceTypeEnum!
-    $sourceId: ID!
+    $sourceId: ID
+    $sourcePath: TicketSourcePathInput
     $expectedWorkflowVersion: Int!
   ) {
     linkTicketSource(
@@ -360,6 +503,7 @@ export const linkTicketSource = graphql(`
       ticketId: $ticketId
       type: $type
       sourceId: $sourceId
+      sourcePath: $sourcePath
       expectedWorkflowVersion: $expectedWorkflowVersion
     ) {
       ...TicketFields

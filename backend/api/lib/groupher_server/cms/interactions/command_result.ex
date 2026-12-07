@@ -21,7 +21,10 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
   @spec build({:ok, struct()} | {:error, term()}, User.t()) ::
           {:ok, map() | struct()} | {:error, term()}
   def build({:ok, %Comment{} = comment}, %User{} = viewer) do
-    InteractionResponse.one(comment, viewer)
+    InteractionResponse.one(
+      %{comment | preview_requested: comment.reaction_outcome == :changed},
+      viewer
+    )
   end
 
   def build({:ok, article}, %User{} = viewer) do
@@ -37,6 +40,7 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
        %{
          command_id: command_id,
          reaction_outcome: reaction_outcome,
+         preview_requested: reaction_outcome == :changed,
          article_stats: article_stats,
          interaction_state: CMS.Interactions.Projection.article_state(article_stats, interaction)
        }}

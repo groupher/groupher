@@ -87,7 +87,10 @@ defmodule GroupherServer.Application do
     if test_env?() or seed_env?() do
       []
     else
-      [{Oban, Application.fetch_env!(:groupher_server, Oban)}]
+      [
+        {Oban, Application.fetch_env!(:groupher_server, Oban)},
+        GroupherServer.CMS.Outbox.Dispatcher
+      ]
     end
   end
 

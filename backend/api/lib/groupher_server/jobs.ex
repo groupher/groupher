@@ -9,6 +9,43 @@ defmodule GroupherServer.Jobs do
   """
 
   @doc """
+  在提交举报的事务中登记审核任务。
+
+  ## Examples
+
+      Jobs.report_threshold(42)
+  """
+  defdelegate report_threshold(report_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  Adds the scheduled preview job to the same transaction as its pending batch.
+
+  ## Examples
+
+      Jobs.schedule_member_preview(multi, batch_id, available_at)
+  """
+  defdelegate schedule_member_preview(multi, batch_id, available_at),
+    to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  Resolves the job table used by the reaction preview recovery scanner.
+
+  ## Examples
+
+      Jobs.member_preview_job_prefix()
+  """
+  defdelegate member_preview_job_prefix(), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  Schedules reconciliation for a committed Ticket feedback change.
+
+  ## Examples
+
+      Jobs.ticket_feedback(42, 301)
+  """
+  defdelegate ticket_feedback(community_id, change_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   Enqueues one typed Accounts event.
 
   ## Examples

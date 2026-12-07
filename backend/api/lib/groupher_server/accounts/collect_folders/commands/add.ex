@@ -28,7 +28,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Add do
     end)
 
     change(fn prepared, _operation_ref -> apply_add(prepared, article, user) end)
-    confirm(fn folder -> confirmation(folder, article, folder_id, :add) end)
+    confirm(fn result -> confirmation(result, article, folder_id, :add) end)
     present(fn confirmation -> present_confirmation(confirmation, command_id) end)
   end
 
@@ -37,7 +37,10 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Add do
   direct_pipeline execute_direct(article, folder_id, user) do
     gate(fn _article -> prepare_gated_add(article, folder_id, user, Ecto.UUID.generate()) end)
     change(fn prepared, _operation_ref -> apply_add(prepared, article, user) end)
-    present(fn folder -> {:ok, %{folder: folder, command_id: nil}} end)
+
+    present(fn {folder, requested} ->
+      {:ok, %{folder: folder, command_id: nil, preview_requested: requested}}
+    end)
   end
 
   @doc """
@@ -73,7 +76,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Add do
   end
 
   defp apply_add(prepared, article, user) do
-    with {:ok, _canonical} <-
+    with {:ok, {_canonical, change}} <-
            CMS.apply_collect_change_in_transaction(
              prepared.canonical,
              user,
@@ -88,25 +91,27 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Add do
            ),
          {:ok, _attached} <-
            CMS.interactions_attach_collect_folder(article, user, folder) do
-      {:ok, folder}
+      {:ok, {folder, change == :changed}}
     end
   end
 
-  defp confirmation(folder, article, folder_id, operation) do
+  defp confirmation({folder, requested}, article, folder_id, operation) do
     {:ok,
      %MembershipConfirmation{
        data: %{
          "folder_id" => to_string(folder_id),
          "article_id" => to_string(article.id),
          "operation" => Atom.to_string(operation),
-         "total_count" => folder.total_count
+         "total_count" => folder.total_count,
+         "preview_requested" => requested
        }
      }}
   end
 
   defp present_confirmation(%MembershipConfirmation{data: data}, command_id) do
     with {:ok, folder} <- ORM.find(Accounts.Model.CollectFolder, data["folder_id"]) do
-      {:ok, %{folder: folder, command_id: command_id}}
+      {:ok,
+       %{folder: folder, command_id: command_id, preview_requested: data["preview_requested"]}}
     end
   end
 end

@@ -18,10 +18,64 @@ defmodule GroupherServer.Jobs.Workflow do
 
   require Logger
 
-  alias GroupherServer.Jobs
+  import Ecto.Query, only: [from: 2]
+
+  alias GroupherServer.{Jobs, Repo}
   alias Jobs.Config
 
+  @pending_search_states [:scheduled, :available]
+
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
+
+  @doc """
+  在提交举报的事务中登记审核任务。
+
+  ## Examples
+
+      Jobs.report_threshold(42)
+  """
+  def report_threshold(report_id) when is_integer(report_id) do
+    job = Jobs.ReportThreshold.new(%{report_id: report_id})
+
+    if Config.skip_enqueue?() do
+      prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
+      GroupherServer.Repo.insert(job, prefix: prefix)
+    else
+      Oban.insert(job)
+    end
+  end
+
+  @doc """
+  Adds a durable scheduled job, including in test/seed environments without queue consumers.
+
+  ## Examples
+
+      Workflow.schedule_member_preview(multi, batch_id, available_at)
+  """
+  def schedule_member_preview(multi, batch_id, available_at) do
+    changeset = Jobs.MemberPreview.new(%{batch_id: batch_id}, scheduled_at: available_at)
+
+    if Config.skip_enqueue?() do
+      Ecto.Multi.insert(multi, :job, changeset, prefix: member_preview_job_prefix())
+    else
+      Oban.insert(multi, :job, changeset)
+    end
+  end
+
+  @doc """
+  Resolves the configured schema for the preview recovery scanner.
+
+  ## Examples
+
+      Workflow.member_preview_job_prefix()
+  """
+  def member_preview_job_prefix do
+    if Config.skip_enqueue?() do
+      Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
+    else
+      Oban.config().prefix
+    end
+  end
 
   @doc """
   Enqueues one typed Accounts event using only stable user ids.
@@ -141,10 +195,61 @@ defmodule GroupherServer.Jobs.Workflow do
     if Config.skip_enqueue?() do
       {:ok, :pass}
     else
-      %{action: Atom.to_string(action), thread: Atom.to_string(thread), ref: ref}
-      |> Jobs.SearchIndex.new()
-      |> Oban.insert()
+      args = %{action: Atom.to_string(action), thread: Atom.to_string(thread), ref: ref}
+
+      case args |> Jobs.SearchIndex.new(search_index_options(action, thread)) |> Oban.insert() do
+        {:ok, %Oban.Job{id: nil, conflict?: true}}
+        when action == :sync_article_metrics and thread == :post ->
+          confirm_pending_search_job(args)
+
+        result ->
+          result
+      end
     end
+  end
+
+  defp search_index_options(:sync_article_metrics, :post) do
+    [schedule_in: 60, unique: [period: :infinity, states: @pending_search_states]]
+  end
+
+  defp search_index_options(_action, _thread), do: []
+
+  defp confirm_pending_search_job(args) do
+    # The Basic engine may report a lock conflict before the winning insert commits.
+    query =
+      Oban.Job.query(
+        args: args,
+        queue: Config.queue(:search_index),
+        state: @pending_search_states,
+        worker: Jobs.SearchIndex
+      )
+
+    case Repo.one(Ecto.Query.first(query), prefix: Oban.config().prefix) do
+      %Oban.Job{} = job -> {:ok, %{job | conflict?: true}}
+      nil -> {:error, :search_metrics_enqueue_in_progress}
+    end
+  end
+
+  @doc """
+  Checks whether an earlier unfinished Post metrics job can still publish.
+
+  ## Examples
+
+      Workflow.older_post_search_metrics_job(job_id, worker, article_id, prefix)
+  """
+  @spec older_post_search_metrics_job(integer(), String.t(), String.t(), String.t() | false) ::
+          {:ok, boolean()}
+  def older_post_search_metrics_job(id, worker, article_id, prefix) do
+    older_jobs =
+      from(job in Oban.Job,
+        where:
+          job.id < ^id and job.worker == ^worker and
+            job.state in ["scheduled", "available", "executing", "retryable"] and
+            job.args["action"] == "sync_article_metrics" and job.args["thread"] == "post" and
+            job.args["ref"] == ^article_id
+      )
+
+    {:ok, Repo.exists?(older_jobs, prefix: prefix)}
   end
 
   @doc """
@@ -167,6 +272,25 @@ defmodule GroupherServer.Jobs.Workflow do
         opts: Map.new(opts)
       }
       |> Jobs.SnapshotRefresh.new()
+      |> Oban.insert()
+    end
+  end
+
+  @doc """
+  Schedules one committed feedback intent for coalesced source reconciliation.
+
+  ## Examples
+
+      Jobs.Workflow.ticket_feedback(42, 301)
+  """
+  def ticket_feedback(community_id, change_id) do
+    if Config.skip_enqueue?() do
+      {:ok, :pass}
+    else
+      %{community_id: community_id, change_id: change_id}
+      |> Jobs.TicketFeedback.new(
+        scheduled_at: DateTime.add(DateTime.utc_now(), 250, :millisecond)
+      )
       |> Oban.insert()
     end
   end

@@ -26,6 +26,12 @@ export type TArticleMeta = {
   isEdited?: boolean
   lastActiveAt?: string
   latestUpvotedUsers?: readonly TUser[]
+  upvotePreviewRevision?: number
+  upvotePreviewPending?: boolean
+  latestCollectedUsers?: readonly TUser[]
+  collectPreviewRevision?: number
+  collectPreviewPending?: boolean
+  emotions?: TEmotion[]
 }
 
 export type TDocument = {
@@ -46,6 +52,7 @@ export type TViewingInfo = {
 export type TParticipantUser = TSimpleUser & { ref: string }
 
 export type TArticleStats = {
+  participation?: { count: number | null; coverageFrom: string | null } | null
   community: string
   thread: TArticleThread
   innerId: string
@@ -196,11 +203,15 @@ export type TComment = {
   replyToComment?: TComment | null
   upvotesCount?: number
   commentInteractionRevision?: number
+  previewRequested?: boolean
   reactionOutcome?: ReactionOutcome
   viewerHasUpvoted?: boolean
   isArticleAuthor?: boolean
   emotions?: TEmotion[]
   meta?: {
+    latestUpvotedUsers?: readonly TUser[]
+    upvotePreviewRevision?: number
+    upvotePreviewPending?: boolean
     isArticleAuthorUpvoted?: boolean
     isReplyToOthers?: boolean
   }

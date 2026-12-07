@@ -1,0 +1,199 @@
+defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
+  use GroupherServer.TestMate
+  import Ecto.Query
+  alias GroupherServer.{Accounts, CMS, Repo, Test}
+  alias Test.PostUpvoteFixture
+  alias CMS.Tickets.{FeedbackChanges, FeedbackProjection, FeedbackRebuild}
+  alias CMS.Tickets.Model.{FeedbackChange, FeedbackSummary}
+
+  setup do
+    {community, post, _, actor} = mock_article(:post)
+
+    {:ok, _} =
+      GroupherServer.Test.PassportFixture.grant_community(
+        actor,
+        community.slug,
+        Map.new(~w(ticket.create ticket.read_internal ticket.manage_visibility), &{&1, true})
+      )
+
+    {:ok, draft} =
+      CMS.Tickets.create_from_post(
+        community,
+        post.id,
+        %{title: "Repair test", digest: "source feedback"},
+        actor,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, internal} = CMS.Tickets.get_internal(community, draft.id, actor)
+
+    {:ok, _} =
+      CMS.Tickets.publish(
+        community,
+        internal.id,
+        "Reviewed",
+        internal.working_copy_revision,
+        internal.lifecycle_version,
+        internal.workflow_version,
+        actor,
+        Ecto.UUID.generate(),
+        CMS.Tickets.Publication.preview_anchor(community.id, internal.id)
+      )
+
+    {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    PostUpvoteFixture.project!(post)
+    %{community: community, post: post, actor: actor, ticket: internal.id}
+  end
+
+  test "dry run preserves queued evidence; apply repairs counts, clears only covered intents and resumes",
+       ctx do
+    c = ctx.community
+    scope = FeedbackProjection.post(ctx.post.id)
+    queue = from(ch in FeedbackChange, where: ch.community_id == ^c.id)
+    assert Repo.exists?(queue)
+    checkpoint = fn data -> send(self(), {:checkpoint, data.after}) end
+
+    assert {:ok, %{sources: 1, source_differences: 1}} =
+             FeedbackRebuild.run(c, [dry_run: true, batch_size: 1], checkpoint)
+
+    assert Repo.exists?(queue)
+    assert {:ok, _} = FeedbackRebuild.run(c, [batch_size: 1], checkpoint)
+    refute Repo.exists?(queue)
+    assert_received {:checkpoint, last}
+
+    assert {:ok, %{sources: 0, ticket_differences: 0, board_differences: 0}} =
+             FeedbackRebuild.run(c, [dry_run: true, after: last], checkpoint)
+
+    Repo.update_all(
+      from(s in FeedbackSummary, where: s.community_id == ^c.id and s.scope == ^scope),
+      set: [participants_count: 17]
+    )
+
+    assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [dry_run: true], checkpoint)
+    assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [], checkpoint)
+
+    assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} =
+             FeedbackRebuild.run(c, [dry_run: true], checkpoint)
+  end
+
+  test "an incorrect contribution count and swapped preview identity both register as drift",
+       ctx do
+    {:ok, _} = CMS.Interactions.upvote(ctx.post, elem(db_insert(:user), 1), Ecto.UUID.generate())
+    run = fn opts -> FeedbackRebuild.run(ctx.community, opts, fn _ -> :pass end) end
+    assert {:ok, _} = run.([])
+    ticket = FeedbackProjection.ticket(ctx.ticket)
+
+    Repo.update_all(
+      from(m in FeedbackSummary,
+        where: m.community_id == ^ctx.community.id and m.scope == ^ticket
+      ),
+      set: [participants_count: 7]
+    )
+
+    Repo.query!(
+      "UPDATE cms.ticket_feedback_summaries SET preview_users = ARRAY[preview_users[2],preview_users[1]] WHERE community_id=$1 AND scope='board'",
+      [ctx.community.id]
+    )
+
+    assert {:ok, %{source_differences: 0, ticket_differences: 1, board_differences: 1}} =
+             run.(dry_run: true)
+
+    assert {:ok, _} = run.([])
+
+    assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} =
+             run.(dry_run: true)
+  end
+
+  test "repair detects a wrong bitmap identity even when the headcount matches", ctx do
+    run = fn opts -> FeedbackRebuild.run(ctx.community, opts, fn _ -> :pass end) end
+    assert {:ok, _} = run.([])
+    scope = FeedbackProjection.ticket(ctx.ticket)
+    {:ok, other} = db_insert(:user)
+
+    from(s in FeedbackSummary,
+      where: s.community_id == ^ctx.community.id and s.scope == ^scope,
+      update: [set: [interaction_user_ids: fragment("rb64_build(?::bigint[])", ^[other.id])]]
+    )
+    |> Repo.update_all([])
+
+    assert {:ok, %{ticket_differences: 1}} = run.(dry_run: true)
+    assert {:ok, %{ticket_differences: 1}} = run.([])
+    assert {:ok, %{ticket_differences: 0}} = run.(dry_run: true)
+  end
+
+  test "profile writes update the stored preview and retain the scoped membership version", ctx do
+    assert {:ok, _} = FeedbackRebuild.run(ctx.community, [], fn _ -> :ok end)
+    scope = FeedbackProjection.ticket(ctx.ticket)
+    read = fn -> Repo.get_by!(FeedbackSummary, community_id: ctx.community.id, scope: scope) end
+    before = read.()
+
+    assert {:ok, _} =
+             Accounts.Profiles.update_profile(ctx.actor, %{
+               nickname: "Updated participant",
+               avatar: "/updated.png"
+             })
+
+    after_profile = read.()
+    assert after_profile.membership_revision == before.membership_revision
+    assert after_profile.participants_count == 1
+
+    assert [%{nickname: "Updated participant", avatar: "/updated.png"}] =
+             after_profile.preview_users
+  end
+
+  test "a final failed wakeup covers distinct Ticket intents and a later write wakes the source",
+       ctx do
+    c = ctx.community
+    assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :pass end)
+    other = Ecto.UUID.generate()
+    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [ctx.ticket])
+    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [other])
+
+    query =
+      from(ch in FeedbackChange, where: ch.community_id == ^c.id and ch.post_id == ^ctx.post.id)
+
+    id = Repo.one!(select(query, [ch], min(ch.id)))
+    non_owner = Repo.one!(select(query, [ch], max(ch.id)))
+    assert non_owner > id
+    assert {:ok, 0} = FeedbackChanges.failed(non_owner)
+    refute Repo.exists?(where(query, [ch], ch.failed))
+    assert {:ok, 2} = FeedbackChanges.failed(id)
+    assert {:ok, 0} = FeedbackChanges.failed(id)
+    refute Repo.exists?(where(query, [ch], not ch.failed))
+    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, ctx.actor.id, [ctx.ticket])
+
+    [[new]] =
+      Repo.query!(
+        "SELECT change_id FROM cms.ticket_feedback_wakeups WHERE community_id=$1 AND post_id=$2",
+        [c.id, Ecto.UUID.dump!(ctx.post.id)]
+      ).rows
+
+    assert new > id
+    assert {:ok, :pass} = FeedbackChanges.consume(c.id, new)
+    refute Repo.exists?(query)
+    assert {:ok, %{participation: %{state: :ready}}} = CMS.Tickets.board_feedback(c)
+  end
+
+  test "a discarded intent hides old participation until successful recovery", ctx do
+    c = ctx.community
+    assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :ok end)
+
+    assert {:ok, :pass} =
+             FeedbackChanges.source_changed(
+               Repo.get!(CMS.Model.Article, ctx.post.id),
+               ctx.actor.id
+             )
+
+    id = Repo.one!(from(ch in FeedbackChange, where: ch.community_id == ^c.id, select: ch.id))
+    assert {:ok, 1} = FeedbackChanges.failed(id)
+
+    assert {:ok,
+            %{participation: %{state: :unavailable, participants_count: nil, preview_users: nil}}} =
+             CMS.Tickets.board_feedback(c)
+
+    assert {:ok, :pass} = FeedbackChanges.consume(c.id, id)
+
+    assert {:ok, %{participation: %{state: :ready, participants_count: 1}}} =
+             CMS.Tickets.board_feedback(c)
+  end
+end

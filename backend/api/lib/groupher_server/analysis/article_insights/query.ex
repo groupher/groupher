@@ -11,13 +11,13 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
   import Ecto.Query
 
   alias GroupherServer.{Analysis, CMS, Repo}
-  alias Analysis.{Const, Model.ArticleHourlyMetric}
+  alias Analysis.{Const, MetricArchive, Model.ArticleHourlyMetric, Model.ArticleDailyMetric}
+  alias Analysis.ArticleInsights.Calendar
 
-  @default_hours 48
-  @max_buckets 720
+  @snapshot_metrics [:upvotes_at_end, :emotion_at_end]
 
   @doc """
-  Returns an authorized Article hourly trend with zero-filled buckets.
+  返回有权读取的 UTC 周期统计；只在统计覆盖期内将缺失动作补零。
 
   ## Examples
 
@@ -28,28 +28,114 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
 
   def trend(%{id: _id} = article, viewer, opts) when is_list(opts) do
     with {:ok, article_type} <- CMS.article_insights_type(article),
-         {:ok, _} <- authorize_if_needed(article, viewer, article_type, opts),
-         {:ok, metrics} <- requested_metrics(opts),
-         {:ok, actor_types} <- requested_actor_types(opts),
-         {:ok, is_authenticated} <- requested_authentication(opts),
-         {:ok, range} <- requested_range(opts),
-         {:ok, binding} <- resolve_binding(article, opts),
-         rows <-
-           fetch_rows(
-             binding.community_id,
-             binding.id,
-             article_type,
-             article.id,
-             metrics,
-             actor_types,
-             is_authenticated,
-             range
-           ) do
-      {:ok, build_result(range, metrics, rows)}
+         {:ok, _} <- CMS.authorize_article_insights(article, viewer, article_type, opts) do
+      read_trend(article, article_type, opts)
     end
   end
 
   def trend(_article, _viewer, _opts), do: {:error, :invalid_article_insights_request}
+
+  defp read_trend(article, article_type, opts) do
+    with {:ok, metrics} <- requested_metrics(opts),
+         {:ok, actor_types} <- requested_actor_types(opts),
+         {:ok, is_authenticated} <- requested_authentication(opts),
+         {:ok, range} <- Calendar.range(opts),
+         {:ok, emotion} <- requested_emotion(opts, metrics),
+         coverage = MetricArchive.coverage(),
+         range = Map.put(range, :coverage_from, coverage.archive_from),
+         {:ok, {snapshots, rows}} <-
+           projection(
+             article,
+             article_type,
+             range,
+             metrics,
+             actor_types,
+             is_authenticated,
+             emotion,
+             opts
+           ) do
+      {:ok,
+       build_result(
+         range,
+         metrics -- @snapshot_metrics,
+         rows,
+         snapshots,
+         coverage,
+         article,
+         emotion
+       )}
+    end
+  end
+
+  defp projection(article, type, range, metrics, actors, auth, emotion, opts) do
+    action_metrics = metrics -- @snapshot_metrics
+    snapshot_metrics = Enum.filter(metrics, &(&1 in @snapshot_metrics))
+
+    with {:ok, query} <-
+           action_query(action_metrics, article, type, actors, auth, emotion, range, opts) do
+      case snapshot_metrics do
+        [] ->
+          {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+
+        requested ->
+          keys =
+            Enum.map(requested, fn
+              :upvotes_at_end -> "upvote"
+              :emotion_at_end -> "emotion:" <> emotion
+            end)
+
+          with {:ok, {series, rows}} <-
+                 Analysis.HourlySnapshots.read_series(article, range, keys, query) do
+            points =
+              Map.new(Enum.zip(requested, keys), fn {metric, key} ->
+                {metric, Map.fetch!(series, key)}
+              end)
+
+            {:ok, {points, rows}}
+          end
+      end
+    end
+  end
+
+  defp action_query([], _, _, _, _, _, _, _), do: {:ok, nil}
+
+  defp action_query(metrics, article, type, actors, auth, emotion, range, opts) do
+    with {:ok, binding} <- resolve_binding(article, opts) do
+      rows = fn schema ->
+        action_rows(schema, binding, type, article.id, metrics, actors, auth, emotion, range)
+      end
+
+      hourly = rows.(ArticleHourlyMetric)
+
+      selected =
+        if range.interval == :hour do
+          hourly
+        else
+          daily = rows.(ArticleDailyMetric)
+          union_all(hourly, ^daily)
+        end
+
+      # 用数据库先合并周期与维度，读一年报表不把全年小时行送回应用。
+      {:ok,
+       from(r in subquery(selected),
+         group_by: [
+           r.bucket_started_at,
+           r.metric,
+           r.actor_type,
+           r.is_authenticated,
+           r.policy_version
+         ],
+         select: %{
+           bucket_started_at: r.bucket_started_at,
+           metric: r.metric,
+           actor_type: r.actor_type,
+           is_authenticated: r.is_authenticated,
+           policy_version: r.policy_version,
+           value: type(sum(r.value), :integer)
+         }
+       )}
+    end
+  end
 
   @doc """
   Resolves a public Article path through the Insights Gate scope and returns its trend.
@@ -62,20 +148,10 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
   def trend_by_path(article_path, viewer, opts \\ [])
 
   def trend_by_path(article_path, viewer, opts) when is_list(opts) do
-    case CMS.resolve_article_for_insights(article_path, viewer, opts) do
-      {:ok, article} ->
-        opts =
-          opts
-          |> Keyword.put(:skip_authorize, true)
-          |> Keyword.put(
-            :community,
-            Map.get(article_path, :community) || Map.get(article_path, "community")
-          )
-
-        trend(article, viewer, opts)
-
-      {:error, _reason} = error ->
-        error
+    with {:ok, article} <- CMS.resolve_article_for_insights(article_path, viewer, opts),
+         {:ok, article_type} <- CMS.article_insights_type(article) do
+      community = Map.get(article_path, :community) || Map.get(article_path, "community")
+      read_trend(article, article_type, Keyword.put(opts, :community, community))
     end
   end
 
@@ -99,6 +175,8 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
           from: Map.get(filter, :from),
           to: Map.get(filter, :to),
           metrics: Map.get(filter, :metrics),
+          interval: Map.get(filter, :interval),
+          emotion: Map.get(filter, :emotion),
           actor_types: Map.get(filter, :actor_types),
           is_authenticated: Map.get(filter, :is_authenticated),
           passport_granted_community_slugs: granted_slugs
@@ -116,7 +194,7 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
 
       Analysis.ArticleInsights.metrics()
   """
-  def metrics, do: Const.metrics()
+  def metrics, do: @snapshot_metrics ++ Const.metrics()
 
   @doc "Returns the communities where the viewer has the Insights Passport grant."
   @spec passport_granted_community_slugs(term()) :: {:ok, [String.t()]} | {:error, term()}
@@ -124,21 +202,18 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
     to: CMS,
     as: :insights_granted_community_slugs
 
-  defp authorize_if_needed(article, viewer, article_type, opts) do
-    if Keyword.get(opts, :skip_authorize, false) do
-      {:ok, :pass}
-    else
-      CMS.authorize_article_insights(article, viewer, article_type, opts)
-    end
-  end
-
   defp requested_metrics(opts) do
     metrics = Keyword.get(opts, :metrics, Const.metrics())
 
-    if is_list(metrics) and Enum.all?(metrics, &(&1 in Const.metrics())) do
-      {:ok, Enum.uniq(metrics)}
-    else
-      {:error, :invalid_insights_metric}
+    cond do
+      not is_list(metrics) or not Enum.all?(metrics, &(&1 in metrics())) ->
+        {:error, :invalid_insights_metric}
+
+      :upvotes_at_end in metrics and not Analysis.Config.hourly_upvotes_enabled?() ->
+        {:error, :article_hourly_upvotes_unavailable}
+
+      true ->
+        {:ok, Enum.uniq(metrics)}
     end
   end
 
@@ -172,54 +247,52 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
     end
   end
 
-  defp requested_range(opts) do
-    now = DateTime.utc_now(:second)
-    from = Keyword.get(opts, :from, DateTime.add(now, -@default_hours, :hour))
-    to = Keyword.get(opts, :to, now)
-
-    with true <- match?(%DateTime{}, from),
-         true <- match?(%DateTime{}, to),
-         :gt <- DateTime.compare(to, from) do
-      start_bucket = hour_start(from)
-      end_bucket = hour_start(to)
-
-      end_bucket =
-        if DateTime.compare(end_bucket, start_bucket) == :eq,
-          do: DateTime.add(end_bucket, 3600, :second),
-          else: end_bucket
-
-      if DateTime.diff(end_bucket, start_bucket, :hour) <= @max_buckets do
-        {:ok, %{from: start_bucket, to: end_bucket}}
-      else
-        {:error, :insights_range_too_large}
+  defp requested_emotion(opts, metrics) do
+    emotion =
+      case opts[:emotion] do
+        nil -> nil
+        value when is_atom(value) or is_binary(value) -> to_string(value)
+        _ -> :invalid
       end
-    else
-      _ -> {:error, :invalid_insights_range}
+
+    cond do
+      is_nil(emotion) and :emotion_at_end in metrics ->
+        {:error, :insights_emotion_required}
+
+      is_nil(emotion) ->
+        {:ok, nil}
+
+      Enum.any?(CMS.list_configured_artiment_emotions(), &(to_string(&1) == emotion)) ->
+        {:ok, emotion}
+
+      true ->
+        {:error, :invalid_insights_emotion}
     end
   end
 
-  defp fetch_rows(
-         community_id,
-         binding_id,
+  defp action_rows(
+         schema,
+         binding,
          article_type,
          article_id,
          metrics,
          actor_types,
          is_authenticated,
-         %{from: from, to: to}
+         emotion,
+         range
        ) do
+    interval = Atom.to_string(range.interval)
+
     query =
-      from(row in ArticleHourlyMetric,
+      from(row in schema,
         where:
-          row.community_id == ^community_id and
-            row.binding_id == ^binding_id and
-            row.article_type == ^article_type and
-            row.article_id == ^article_id and
-            row.bucket_started_at >= ^from and
-            row.bucket_started_at < ^to and
+          row.community_id == ^binding.community_id and row.binding_id == ^binding.id and
+            row.article_type == ^article_type and row.article_id == ^article_id and
+            row.bucket_started_at >= ^range.from and row.bucket_started_at < ^range.to and
             row.metric in ^metrics,
         select: %{
-          bucket_started_at: row.bucket_started_at,
+          bucket_started_at:
+            type(fragment("date_trunc(?, ?)", ^interval, row.bucket_started_at), :utc_datetime),
           metric: row.metric,
           actor_type: row.actor_type,
           is_authenticated: row.is_authenticated,
@@ -228,12 +301,17 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
         }
       )
 
-    view_dimension_filter = view_dimension_filter(actor_types, is_authenticated)
+    view_filter = view_dimension_filter(actor_types, is_authenticated)
+    metric_filter = dynamic([row], row.metric != ^:article_view or ^view_filter)
+    query = from(row in query, where: ^metric_filter)
 
-    metric_filter = dynamic([row], row.metric != ^:article_view or ^view_dimension_filter)
-
-    from(row in query, where: ^metric_filter)
-    |> Repo.all()
+    if is_nil(emotion) do
+      query
+    else
+      from(row in query,
+        where: row.metric not in [:emotion_added, :emotion_removed] or row.emotion == ^emotion
+      )
+    end
   end
 
   defp view_dimension_filter(nil, nil), do: dynamic([row], true)
@@ -279,7 +357,7 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
       (not is_nil(community.aka) and to_string(community.aka) == to_string(ref))
   end
 
-  defp build_result(%{from: from, to: to} = range, metrics, rows) do
+  defp build_result(range, metrics, rows, snapshots, coverage, article, emotion) do
     grouped =
       Enum.group_by(rows, &{&1.bucket_started_at, &1.metric})
       |> Map.new(fn {key, values} ->
@@ -288,19 +366,57 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
         {key, %{value: total, policy_versions: versions}}
       end)
 
+    now = DateTime.utc_now(:second)
+
+    retention_start =
+      if range.interval == :hour do
+        Helper.Datetime.shift(now, months: -Analysis.Config.hourly_metric_retention_months())
+      else
+        MetricArchive.cutoff(now)
+      end
+
+    coverage_start =
+      if range.interval == :hour do
+        retention_start
+      else
+        Enum.max_by([coverage.archive_from, retention_start], &DateTime.to_unix/1)
+      end
+
     items =
-      from
-      |> buckets_until(to)
+      range
+      |> Calendar.buckets()
       |> Enum.map(fn bucket ->
+        ending = Calendar.shift(bucket, range.interval, 1)
+
+        unavailable? =
+          not DateTime.after?(ending, retention_start) or
+            (DateTime.before?(bucket, coverage_start) and predates?(article, coverage_start))
+
         bucket_metrics =
           Map.new(metrics, fn metric ->
-            case Map.get(grouped, {bucket, metric}) do
-              nil -> {metric, %{value: 0, policy_versions: []}}
-              value -> {metric, value}
+            typed? = not is_nil(emotion) and metric in [:emotion_added, :emotion_removed]
+
+            missing_emotion? =
+              (typed? && DateTime.before?(bucket, coverage.emotion_from)) and
+                predates?(article, coverage.emotion_from)
+
+            if unavailable? or missing_emotion? do
+              {metric, %{value: nil, status: :unknown, policy_versions: []}}
+            else
+              {metric, Map.get(grouped, {bucket, metric}, %{value: 0, policy_versions: []})}
             end
           end)
 
-        %{bucket_started_at: bucket, metrics: bucket_metrics}
+        bucket_metrics =
+          Enum.reduce(snapshots, bucket_metrics, fn {metric, points}, acc ->
+            Map.put(acc, metric, Map.fetch!(points, bucket))
+          end)
+
+        %{
+          bucket_started_at: bucket,
+          bucket_ended_at: ending,
+          metrics: bucket_metrics
+        }
       end)
 
     policy_versions =
@@ -310,7 +426,7 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
       |> Enum.sort()
 
     %{
-      interval: :hour,
+      interval: range.interval,
       from: range.from,
       to: range.to,
       items: items,
@@ -319,13 +435,9 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
     }
   end
 
-  defp buckets_until(from, to) do
-    count = div(DateTime.diff(to, from, :second), 3600)
-
-    Enum.map(0..(count - 1), &DateTime.add(from, &1 * 3600, :second))
+  defp predates?(%{inserted_at: %DateTime{} = created}, boundary) do
+    DateTime.before?(created, boundary)
   end
 
-  defp hour_start(%DateTime{} = datetime) do
-    DateTime.from_unix!(div(DateTime.to_unix(datetime), 3600) * 3600)
-  end
+  defp predates?(_article, _boundary), do: true
 end

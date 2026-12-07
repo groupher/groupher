@@ -25,7 +25,7 @@ describe('machine traffic classification', () => {
     const event = {
       requestTimeUtc: new Date('2026-08-08T12:34:56Z'),
       communityRef: 'home',
-      outputKind: 'markdown' as const,
+      outputType: 'markdown' as const,
       statusCode: 200,
       cacheStatus: 'miss' as const,
       durationMs: 20,
