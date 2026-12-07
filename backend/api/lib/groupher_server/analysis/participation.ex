@@ -17,6 +17,8 @@ defmodule GroupherServer.Analysis.Participation do
   defdelegate detach_account(user_id), to: Persist
   @doc "分批清理精确窗口以外的参与明细及到期的匿名标识。"
   defdelegate prune!(now, limit), to: Persist
+  @doc "检查是否还有超出保留期的参与记录。"
+  defdelegate expired?(now), to: Persist
   @doc "按文章批量返回公开累计互动人数及覆盖起点。"
   defdelegate public_summaries(ids), to: Query
   @doc "在已获授权的文章或绑定范围内按账号去重。"

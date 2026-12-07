@@ -182,17 +182,22 @@ defmodule GroupherServer.Analysis.Participation.Persist do
     end)
   end
 
-  @doc "独立清理五年窗口以外的明细。公开累计只保留数量。"
-  def prune!(now, limit) do
+  @doc "检查是否还有超出保留期的参与记录，包括其他事务暂时锁住的行。"
+  def expired?(now), do: Enum.any?(expired_queries(now), &Repo.exists?/1)
+
+  defp expired_queries(now) do
     cutoff = Datetime.shift(now, years: -5)
 
-    queries = [
+    [
       from(h in ArticleParticipationHour, where: h.hour < ^cutoff),
       from(f in ArticleParticipationFact, where: f.hour < ^cutoff),
       from(p in ArticleParticipant, where: not is_nil(p.detached_at) and p.detached_at < ^cutoff)
     ]
+  end
 
-    queries
+  @doc "独立清理五年窗口以外的明细。公开累计只保留数量。"
+  def prune!(now, limit) do
+    expired_queries(now)
     |> Enum.map(fn query ->
       expired =
         from(row in query,

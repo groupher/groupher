@@ -55,7 +55,8 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       hourly_metrics: hourly_metrics,
       more?:
         raw_more? or hourly_more? or pruned == limit or expired_participation == limit or
-          daily == limit
+          daily == limit or Analysis.MetricArchive.expired?(now) or
+          Analysis.HourlySnapshots.expired?(hourly_cutoff) or Analysis.Participation.expired?(now)
     }
   end
 
@@ -78,7 +79,7 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       end
     end)
     |> case do
-      {total, false} -> {total, false}
+      {total, pending?} -> {total, pending?}
       total -> {total, more?.()}
     end
   end

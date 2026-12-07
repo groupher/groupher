@@ -543,6 +543,24 @@ defmodule GroupherServer.Analysis.HourlySnapshots do
 
   @doc "保留每篇文章在保留窗口起点前的最近发布值，分批清理其余已过期快照。"
   def prune!(cutoff, limit) do
+    ids =
+      Repo.all(
+        from(s in expired_rows(cutoff),
+          order_by: [s.bucket_started_at, s.id],
+          limit: ^limit,
+          select: s.id,
+          lock: "FOR UPDATE SKIP LOCKED"
+        )
+      )
+
+    {count, _} = Repo.delete_all(from(s in ArticleHourlySnapshot, where: s.id in ^ids))
+    count
+  end
+
+  @doc "检查是否还有可清理的小时快照，包括其他事务暂时锁住的行。"
+  def expired?(cutoff), do: Repo.exists?(expired_rows(cutoff))
+
+  defp expired_rows(cutoff) do
     long_boundary =
       Analysis.MetricArchive.cutoff(DateTime.utc_now(:second))
       |> Helper.Datetime.beginning_of_day()
@@ -564,22 +582,12 @@ defmodule GroupherServer.Analysis.HourlySnapshots do
         select: 1
       )
 
-    ids =
-      Repo.all(
-        from(s in ArticleHourlySnapshot,
-          as: :old,
-          where:
-            s.pending_count == 0 and s.bucket_started_at < ^hour_start(cutoff) and
-              exists(subquery(newer)),
-          order_by: [s.bucket_started_at, s.id],
-          limit: ^limit,
-          select: s.id,
-          lock: "FOR UPDATE SKIP LOCKED"
-        )
-      )
-
-    {count, _} = Repo.delete_all(from(s in ArticleHourlySnapshot, where: s.id in ^ids))
-    count
+    from(s in ArticleHourlySnapshot,
+      as: :old,
+      where:
+        s.pending_count == 0 and s.bucket_started_at < ^hour_start(cutoff) and
+          exists(subquery(newer))
+    )
   end
 
   defp hour_start(datetime), do: DateTime.from_unix!(div(DateTime.to_unix(datetime), 3600) * 3600)

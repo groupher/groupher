@@ -50,14 +50,19 @@ defmodule GroupherServer.Analysis.MetricArchive do
     )
   end
 
+  @doc "检查是否还有可清理的动作日合计，包括其他事务暂时锁住的行。"
+  def expired?(now), do: Repo.exists?(expired_rows(now))
+
+  defp expired_rows(now) do
+    earliest = Helper.Datetime.beginning_of_day(cutoff(now))
+    from(row in ArticleDailyMetric, where: row.bucket_started_at < ^earliest)
+  end
+
   @doc "分批清理超过五年保留期的动作日合计。"
   def prune!(now, limit) do
-    earliest = Helper.Datetime.beginning_of_day(cutoff(now))
-
     ids =
       Repo.all(
-        from(r in ArticleDailyMetric,
-          where: r.bucket_started_at < ^earliest,
+        from(r in expired_rows(now),
           limit: ^limit,
           order_by: r.bucket_started_at,
           select: r.id,
