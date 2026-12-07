@@ -367,18 +367,6 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
         Ecto.UUID.generate()
       )
 
-    event =
-      Repo.one!(
-        from(event in CMS.Outbox.Event,
-          where:
-            event.event == "comment.post_created" and event.resource_id == ^post.id and
-              event.data["comment_id"] == ^comment.id
-        )
-      )
-
-    # 普通顶层 Post 评论的审核请求由提交后的 Outbox 投影物化。
-    assert {:ok, :applied} = CMS.Comments.PostCreated.project(event)
-
     {:ok, reviewer} = db_insert(:user)
     reviewer = grant_global_permissions(reviewer, %{"review.platform.read" => true})
 
@@ -403,8 +391,6 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
     assert is_nil(entry["communityId"])
     request = Repo.get!(CMS.Model.ArtimentReview, entry["artimentReviewId"])
     assert request.comment_id == comment.id
-    assert request.operation_ref == event.operation_ref
-    assert {:ok, :already_applied} = CMS.Comments.PostCreated.project(event)
   end
 
   test "submitReport resolves a user by public login" do

@@ -297,7 +297,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
        when is_binary(result_key) do
     with {result_id, ""} <- Integer.parse(result_key),
          {:ok, %Comment{} = comment} <-
-           FrontDesk.comment(result_id, mode: :internal, view: :with_author),
+           FrontDesk.comment(result_id, mode: :internal),
          {:ok, %Community{} = community} <-
            replay_community(comment, request_community),
          {:ok, canonical_article} <- replay_article(article, community) do

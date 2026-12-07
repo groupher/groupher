@@ -76,6 +76,7 @@ defmodule GroupherServer.Test.CMS.ReadPathSqlTest do
           &String.contains?(&1, ~s(INSERT INTO "cms"."article_view_dedupe_states"))
         )
 
+      assert is_integer(dedupe_index)
       assert lock_index + 1 + scope_index < dedupe_index
       lock_sql = Enum.at(queries, lock_index)
       refute String.contains?(lock_sql, "author_id")
