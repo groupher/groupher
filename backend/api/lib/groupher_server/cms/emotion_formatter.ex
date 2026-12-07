@@ -18,7 +18,9 @@ defmodule GroupherServer.CMS.EmotionFormatter do
           type: :beer,
           count: 2,
           viewer_has_reacted: true,
-          latest_users: [%{login: "alice"}, %{login: "bob"}]
+          latest_users: [%{login: "alice"}, %{login: "bob"}],
+          preview_revision: 0,
+          preview_pending: false
         }
       ]
 
@@ -47,7 +49,10 @@ defmodule GroupherServer.CMS.EmotionFormatter do
   ## Examples
 
       EmotionFormatter.format(%{beer_count: 2, latest_beer_users: users, viewer_has_beered: true}, :article)
-      #=> [%{type: :beer, count: 2, viewer_has_reacted: true, latest_users: users}]
+      #=> [%{
+      #=>   type: :beer, count: 2, viewer_has_reacted: true, latest_users: users,
+      #=>   preview_revision: 0, preview_pending: false
+      #=> }]
 
   """
   @spec format(map() | nil, :article | :comment | nil) :: [map()]
