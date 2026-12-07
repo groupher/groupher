@@ -63,7 +63,14 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
           )
         )
 
-      enqueue(events)
+      {valid, invalid} =
+        Enum.split_with(events, fn {_id, worker} ->
+          match?({:ok, _module}, WorkerRegistry.worker_for(worker))
+        end)
+
+      with {:ok, count} <- enqueue(valid) do
+        {:ok, count + fail_invalid(invalid)}
+      end
     end)
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error, RuntimeError] -> {:error, error}
@@ -87,6 +94,29 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
       {:error, _reason} = error -> error
       _ -> {:error, :outbox_wakeup_batch_incomplete}
     end
+  end
+
+  defp fail_invalid([]), do: 0
+
+  defp fail_invalid(events) do
+    ids = Enum.map(events, &elem(&1, 0))
+    now = DateTime.utc_now(:second)
+
+    {count, _} =
+      Repo.update_all(from(event in Event, where: event.id in ^ids),
+        set: [
+          status: :failed,
+          wakeup_pending: false,
+          last_error_code: "outbox_worker_invalid",
+          last_error_at: now,
+          locked_at: nil,
+          locked_by: nil,
+          updated_at: now
+        ],
+        inc: [failure_generation: 1]
+      )
+
+    count
   end
 
   defp jobs_for(events) do

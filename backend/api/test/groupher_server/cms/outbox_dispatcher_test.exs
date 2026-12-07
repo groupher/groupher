@@ -94,6 +94,28 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     assert worker == inspect(CMSOutboxComment)
   end
 
+  test "an unknown worker fails its event and leaves the rest of the batch dispatchable" do
+    assert {:ok, invalid} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+    assert {:ok, valid} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+
+    Repo.update_all(from(event in Event, where: event.id == ^invalid.id),
+      set: [worker: "UnknownOutboxWorker"]
+    )
+
+    assert {:ok, _count} = Dispatcher.dispatch()
+
+    assert %Event{
+             status: :failed,
+             wakeup_pending: false,
+             last_error_code: "outbox_worker_invalid",
+             failure_generation: 1
+           } = Repo.get!(Event, invalid.id)
+
+    assert jobs(invalid) == []
+    refute Repo.get!(Event, valid.id).wakeup_pending
+    assert [%Oban.Job{}] = jobs(valid)
+  end
+
   test "a rolled-back handoff keeps the intent pending; concurrent dispatchers enqueue it once" do
     attrs = attrs()
 
