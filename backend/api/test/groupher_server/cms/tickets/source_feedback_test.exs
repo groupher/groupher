@@ -450,7 +450,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
              CMS.Tickets.feedback_page(:sources, c, %{})
 
     assert remaining.source_ref == to_string(ctx.p2.inner_id)
-    assert {:error, _} = CMS.Tickets.get_public(c, number(ctx.ticket_b))
+    assert {:error, _} = CMS.Tickets.public_ticket(c, number(ctx.ticket_b))
     drain(c)
     assert_board(c, 1, 2)
 
@@ -463,7 +463,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     drain(c)
     assert_board(c, 1, 5)
     assert_metrics(c, ctx.ticket_a, {3, 4, 150, 5})
-    assert {:error, _} = CMS.Tickets.get_public(c, number(ctx.ticket_b))
+    assert {:error, _} = CMS.Tickets.public_ticket(c, number(ctx.ticket_b))
     republish(c, ctx.ticket_b, ctx.admin)
     drain(c)
     assert_board(c, 2, 5)
@@ -831,7 +831,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
   end
 
   defp republish(c, ticket, user) do
-    assert {:ok, current} = CMS.Tickets.get_internal(c, ticket.id, user)
+    assert {:ok, current} = CMS.Tickets.internal_ticket(c, ticket.id, user)
     reset_publish_throttle(user)
 
     assert {:ok, _} =
@@ -894,7 +894,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         uuid()
       )
 
-    {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     reset_publish_throttle(actor)
 
     {:ok, _ticket_id} =

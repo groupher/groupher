@@ -25,7 +25,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
         Ecto.UUID.generate()
       )
 
-    {:ok, internal} = CMS.Tickets.get_internal(community, draft.id, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, draft.id, actor)
 
     {:ok, _} =
       CMS.Tickets.publish(

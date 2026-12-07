@@ -499,7 +499,7 @@
     },
     {
       "access": "user",
-      "arity": 8,
+      "arity": 9,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Create",
       "name": "run_create",

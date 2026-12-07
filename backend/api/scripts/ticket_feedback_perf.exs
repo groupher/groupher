@@ -126,7 +126,7 @@ defmodule TicketFeedbackCapacity do
               Ecto.UUID.generate()
             )
 
-          {:ok, t} = CMS.Tickets.get_internal(c, draft.id, admin)
+          {:ok, t} = CMS.Tickets.internal_ticket(c, draft.id, admin)
 
           {:ok, _} =
             CMS.Tickets.publish(
@@ -187,7 +187,7 @@ defmodule TicketFeedbackCapacity do
             Ecto.UUID.generate()
           )
 
-        {:ok, internal} = CMS.Tickets.get_internal(community, draft.id, author)
+        {:ok, internal} = CMS.Tickets.internal_ticket(community, draft.id, author)
         id = "ticket-feedback-link-#{System.unique_integer()}"
         Process.put(:member_scans, 0)
 
@@ -508,7 +508,7 @@ defmodule TicketFeedbackCapacity do
             Ecto.UUID.generate()
           )
 
-        {:ok, t} = CMS.Tickets.get_internal(community, draft.id, admin)
+        {:ok, t} = CMS.Tickets.internal_ticket(community, draft.id, admin)
 
         {:ok, _} =
           CMS.Tickets.publish(

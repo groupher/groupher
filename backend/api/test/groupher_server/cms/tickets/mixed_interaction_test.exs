@@ -130,7 +130,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
              end)
 
     assert {:error, _} = directory.(next, doc_author)
-    assert {:error, _} = CMS.Tickets.get_public(community, only_comment.inner_id)
+    assert {:error, _} = CMS.Tickets.public_ticket(community, only_comment.inner_id)
     drain(community)
     assert_card(community, both, [mei], lin)
     assert {:error, _} = directory.(next, doc_author)
@@ -171,7 +171,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
                )
     end
 
-    assert {:ok, draft} = CMS.Tickets.get_internal(community, ticket.id, admin)
+    assert {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, admin)
 
     assert {:ok, _} =
              CMS.Tickets.publish(
@@ -186,7 +186,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
                draft.publication_preview
              )
 
-    assert {:ok, published} = CMS.Tickets.get_internal(community, ticket.id, admin)
+    assert {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, admin)
     published
   end
 
