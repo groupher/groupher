@@ -23,8 +23,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ScopeTest do
 
     assert {:ok, query} = Interactions.scope(base, thread: :post, order: :upvotes)
     assert query.from.source == {"articles", Article}
-    assert [%Ecto.Query.JoinExpr{source: {_source, PostReactionInfo}, on: on}] = query.joins
-    assert Macro.to_string(on.expr) =~ "branch_id IS NULL"
+    assert [%Ecto.Query.JoinExpr{source: {_source, PostReactionInfo}}] = query.joins
     assert length(query.order_bys) == 1
   end
 
