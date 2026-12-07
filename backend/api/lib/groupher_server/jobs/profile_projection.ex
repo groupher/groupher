@@ -11,6 +11,15 @@ defmodule GroupherServer.Jobs.ProfileProjection do
 
   alias GroupherServer.CMS
 
+  @doc """
+  根据任务参数刷新指定的公开用户投影。
+
+  ## Examples
+
+      Jobs.ProfileProjection.perform(%Oban.Job{
+        args: %{"user_id" => user.id, "projection" => "member_preview"}
+      })
+  """
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"user_id" => id, "projection" => "ticket_feedback"}}) do
     CMS.refresh_ticket_feedback_profile(%{id: id})

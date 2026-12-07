@@ -24,7 +24,13 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
 
   def revalidate_user(%User{}), do: {:ok, :pass}
 
-  @doc "把变更后的公开资料投影和用户写入一起提交。"
+  @doc """
+  把变更后的公开资料投影和用户写入一起提交。
+
+  ## Examples
+
+      Accounts.Profiles.Effects.enqueue_projection_refresh({:ok, user})
+  """
   def enqueue_projection_refresh({:ok, %User{id: id} = user}) do
     with {:ok, _} <- Jobs.refresh_profile_projection(id, :ticket_feedback),
          {:ok, _} <- Jobs.refresh_profile_projection(id, :member_preview) do

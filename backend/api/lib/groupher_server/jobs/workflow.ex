@@ -27,7 +27,13 @@ defmodule GroupherServer.Jobs.Workflow do
 
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
-  @doc "按用户 ID 登记可独立重试的资料投影任务。"
+  @doc """
+  按用户 ID 登记可独立重试的资料投影任务。
+
+  ## Examples
+
+      Jobs.Workflow.refresh_profile_projection(user.id, :member_preview)
+  """
   def refresh_profile_projection(user_id, projection)
       when is_integer(user_id) and projection in [:ticket_feedback, :member_preview] do
     job = Jobs.ProfileProjection.new(%{user_id: user_id, projection: Atom.to_string(projection)})
