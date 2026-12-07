@@ -1,4 +1,5 @@
 export default {
+  'logger.invalidId': '请输入完整的 UUID 后再应用筛选。',
   'logger.retention': '可查窗口起点（采集缺口及采样可能影响条数）',
   'logger.overview': '概览范围',
   'logger.days': '天',

@@ -8,6 +8,7 @@ import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
+import { isCompleteLogId } from './filters'
 import type { TLogProps, TLogSearch } from './spec'
 
 /** Shares authorized URL filters between daily counts and paged community logs. */
@@ -50,17 +51,19 @@ export default function useLogic({ search, onSearch }: TLogProps) {
       }
     : window
   const filter = { ...dimensions, ...listWindow }
+  const validIds = isCompleteLogId(ticketId) && isCompleteLogId(search.operationRef ?? '')
+  const canRead = allowed && (!login || userAllowed) && validIds
+  const listEnabled = canRead && Date.parse(filter.after) < Date.parse(filter.before)
   const stats = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'stats', statsFilter],
     queryFn: () =>
       browserGraphQLRequest(communityLogStats, { community: slug, filter: statsFilter }),
-    enabled: allowed && (!login || userAllowed),
+    enabled: canRead,
   })
   const list = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'list', filter, cursor],
     queryFn: () => browserGraphQLRequest(pagedCommunityLogs, { community: slug, filter, cursor }),
-    enabled:
-      allowed && (!login || userAllowed) && Date.parse(filter.after) < Date.parse(filter.before),
+    enabled: listEnabled,
   })
   const update = (patch: Partial<TLogSearch>) =>
     onSearch({ after, before, ...patch, cursor: undefined })
@@ -87,8 +90,17 @@ export default function useLogic({ search, onSearch }: TLogProps) {
       update({ ...value, selectedAfter: undefined, selectedBefore: undefined }),
     update,
     refresh: () => {
-      update({ before: new Date().toISOString() })
-      if (!cursor) void list.refetch()
+      const now = new Date()
+      const duration = Date.parse(before) - Date.parse(after)
+      const boundedDuration =
+        Number.isFinite(duration) && duration > 0
+          ? Math.min(duration, 31 * 86_400_000)
+          : 30 * 86_400_000
+      update({
+        before: now.toISOString(),
+        after: new Date(now.getTime() - boundedDuration).toISOString(),
+      })
+      if (!cursor && listEnabled) void list.refetch()
     },
     setCursor: (value: string | undefined) => onSearch({ after, before, cursor: value }),
   }

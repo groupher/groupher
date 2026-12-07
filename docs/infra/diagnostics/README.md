@@ -33,3 +33,5 @@ Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确
 统计返回 `{retainedAfter, buckets}`，列表也返回独立的 `retainedAfter`，两个入口均声明自己的可查窗口。首版 component 只支持 `command` 与 `ticket_projection`；HTTP 访问日志仍由 Elixir Logger 输出，HTTP ID 可用于筛选命令事件。
 
 `InteractionIntent.failed` 表示上次自动处理失败，读取端展示 `unavailable`；新输入唤醒或 rebuild 可重新处理并在成功后删除意图，并非永久终止。图表在图外释放、取消指针或窗口失焦时清理拖选起点，键盘选择始终从当前日期开始。
+
+文本筛选在失焦或 Enter 后提交；Ticket ID 和 Operation 必须是完整 UUID，未完成输入和 URL 中的无效 UUID 不发起查询。结束日期按包含当天展示，转换为次日 UTC 零点的排他上界；刷新同时移动概览起止点并保持最长 31 天，列表仍取选区与概览的交集。

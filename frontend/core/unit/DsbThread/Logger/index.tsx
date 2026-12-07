@@ -1,6 +1,8 @@
 import useTrans from '~/hooks/useTrans'
 
 import Detail from './Detail'
+import FilterInput from './FilterInput'
+import { inclusiveEndDate, exclusiveEndDate } from './filters'
 import Histogram from './Histogram'
 import useSalon from './salon'
 import type { TLogProps } from './spec'
@@ -85,37 +87,39 @@ export default function Logger(props: TLogProps) {
             <option value='ticket_projection'>{t('logger.ticketProjection')}</option>
           </select>
         </label>
-        <label>
+        <label htmlFor='logger-http-request-id'>
           HTTP ID
-          <input
-            className={s.input}
+          <FilterInput
+            id='logger-http-request-id'
             value={props.search.httpRequestId ?? ''}
-            onChange={(e) => state.update({ httpRequestId: e.target.value })}
+            onCommit={(httpRequestId) => state.update({ httpRequestId })}
           />
         </label>
-        <label>
+        <label htmlFor='logger-operation-ref'>
           Operation
-          <input
-            className={s.input}
+          <FilterInput
+            id='logger-operation-ref'
+            uuid
             value={props.search.operationRef ?? ''}
-            onChange={(e) => state.update({ operationRef: e.target.value })}
+            onCommit={(operationRef) => state.update({ operationRef })}
           />
         </label>
-        <label>
+        <label htmlFor='logger-user-login'>
           {t('logger.user')}
-          <input
-            className={s.input}
+          <FilterInput
+            id='logger-user-login'
             disabled={!state.userAllowed}
             value={state.login}
-            onChange={(e) => state.setLogin(e.target.value)}
+            onCommit={state.setLogin}
           />
         </label>
-        <label>
+        <label htmlFor='logger-ticket-id'>
           {t('logger.ticket')}
-          <input
-            className={s.input}
+          <FilterInput
+            id='logger-ticket-id'
+            uuid
             value={state.ticketId}
-            onChange={(e) => state.setTicketId(e.target.value)}
+            onCommit={state.setTicketId}
           />
         </label>
         <label>
@@ -151,12 +155,12 @@ export default function Logger(props: TLogProps) {
           <input
             className={s.input}
             type='date'
-            value={(state.selection?.before ?? state.window.before).slice(0, 10)}
+            value={inclusiveEndDate(state.selection?.before ?? state.window.before)}
             onChange={(e) => {
               if (e.target.value)
                 state.setSelection({
                   after: state.selection?.after ?? state.window.after,
-                  before: new Date(e.target.value).toISOString(),
+                  before: exclusiveEndDate(e.target.value),
                 })
             }}
           />

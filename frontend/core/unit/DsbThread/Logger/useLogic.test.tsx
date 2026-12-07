@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useState, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import { pagedCommunityLogs } from '~/schemas/pages/logger'
@@ -25,7 +25,12 @@ const wrapper = () => {
 }
 const overview = { after: '2026-12-01T12:00:00.000Z', before: '2026-12-08T12:00:00.000Z' }
 
-beforeEach(() => request.mockClear())
+beforeEach(() => {
+  request.mockClear()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-08T13:00:00.000Z'))
+})
+afterEach(() => vi.useRealTimers())
 
 describe('日志选区与刷新', () => {
   it.each([
@@ -78,5 +83,35 @@ describe('日志选区与刷新', () => {
     act(() => result.current.refresh())
     await waitFor(() => expect(listCalls()).toHaveLength(2))
     expect(result.current.filter).toEqual(filter)
+  })
+  it('旧概览刷新后保持原时长，仍在服务端 31 天限制内', () => {
+    const onSearch = vi.fn()
+    const { result } = renderHook(
+      () =>
+        useLogic({
+          search: { after: '2026-10-01T12:00:00.000Z', before: '2026-10-08T12:00:00.000Z' },
+          onSearch,
+          onCommunity: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    )
+    act(() => result.current.refresh())
+    const next = onSearch.mock.calls[0][0]
+    expect(next.before).toBe('2026-12-08T13:00:00.000Z')
+    expect(Date.parse(next.before) - Date.parse(next.after)).toBe(7 * 86_400_000)
+  })
+
+  it('URL 中未完成的 UUID 不触发统计或列表请求', () => {
+    const { result } = renderHook(
+      () =>
+        useLogic({
+          search: { ...overview, ticketId: 'abc' },
+          onSearch: vi.fn(),
+          onCommunity: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    )
+    act(() => result.current.refresh())
+    expect(request).not.toHaveBeenCalled()
   })
 })

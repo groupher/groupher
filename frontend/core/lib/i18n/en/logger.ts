@@ -1,4 +1,5 @@
 export default {
+  'logger.invalidId': 'Enter a complete UUID before applying this filter.',
   'logger.retention': 'Retention starts at (collection gaps and sampling may affect counts)',
   'logger.overview': 'Overview',
   'logger.days': 'days',
