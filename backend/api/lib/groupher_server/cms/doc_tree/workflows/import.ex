@@ -127,7 +127,9 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
     target_ids = Enum.map(ready_items, & &1.target_ref)
     ids = Repo.all(from(a in Article, where: a.id in ^target_ids, select: a.id))
 
-    MutationLock.admit(ids, [community.id], :exclusive)
+    with {:ok, :pass} <- MutationLock.admit(ids, [community.id], :exclusive) do
+      MutationLock.lock_article_rows(ids)
+    end
   end
 
   defp lock_items(job_id) do
