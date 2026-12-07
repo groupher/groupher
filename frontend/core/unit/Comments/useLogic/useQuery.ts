@@ -106,14 +106,14 @@ export default function useQuery(): TRet {
 
   const openUpdateEditor = (comment: TComment): void => {
     commentsStore.commit({ showUpdateEditor: true })
-    browserGraphQLRequest(S.oneComment, {
+    browserGraphQLRequest(S.commentBody, {
       comment: buildCommentPath(comment),
-    }).then(({ oneComment }) => {
-      if (!oneComment?.innerId) return
+    }).then(({ commentBody }) => {
+      if (!commentBody?.innerId) return
       commentsStore.commit({
-        updateInnerId: oneComment.innerId,
-        updateBody: oneComment.body?.json ?? '',
-        updateBodyVersion: oneComment.bodyVersion ?? null,
+        updateInnerId: commentBody.innerId,
+        updateBody: commentBody.body?.json ?? '',
+        updateBodyVersion: commentBody.bodyVersion ?? null,
       })
     })
   }

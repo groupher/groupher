@@ -828,7 +828,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
   @doc "Expands to the field names accepted for casting a dashboard section."
   defmacro dsb_cast_fields(section \\ :layout) do
-    schema = GroupherServer.CMS.get_dashboard_field_macro_schema(section) |> Macro.escape()
+    schema = GroupherServer.CMS.dashboard_field_macro_schema(section) |> Macro.escape()
 
     quote do
       Enum.reduce(unquote(schema), [], fn [k, _, _], acc ->
@@ -842,7 +842,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
     except = Keyword.get(opts, :except, [])
 
     fields =
-      GroupherServer.CMS.get_dashboard_field_macro_schema(section)
+      GroupherServer.CMS.dashboard_field_macro_schema(section)
       |> Enum.reject(fn [key, _type, _default_v] -> key in except end)
       |> Enum.map(fn item ->
         [key, type, _default_v] = item
@@ -864,7 +864,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
   @doc "Declares Ecto fields and defaults from the dashboard section registry."
   defmacro dsb_fields(section \\ :layout) do
-    GroupherServer.CMS.get_dashboard_field_macro_schema(section)
+    GroupherServer.CMS.dashboard_field_macro_schema(section)
     |> Enum.map(fn item ->
       [key, type, default_v] = item
       default_ast = Macro.escape(default_v)
@@ -915,7 +915,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   defp build_dsb_gq_fields(section, opts) do
     except = Keyword.get(opts, :except, [])
 
-    GroupherServer.CMS.get_dashboard_field_macro_schema(section)
+    GroupherServer.CMS.dashboard_field_macro_schema(section)
     |> Enum.reject(fn [key, _type, _default_v] -> key in except end)
     |> Enum.map(fn item ->
       [key, type, _default_v] = item
@@ -954,7 +954,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
   @doc "Builds a map of the registered defaults for one dashboard section."
   defmacro dsb_default(section \\ :layout) do
-    schema = GroupherServer.CMS.get_dashboard_field_macro_schema(section) |> Macro.escape()
+    schema = GroupherServer.CMS.dashboard_field_macro_schema(section) |> Macro.escape()
 
     quote do
       Enum.reduce(unquote(schema), %{}, fn [k, _t, v], acc ->

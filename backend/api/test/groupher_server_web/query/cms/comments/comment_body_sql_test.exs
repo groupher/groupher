@@ -313,6 +313,96 @@ defmodule GroupherServer.Test.Query.CMS.Comments.CommentBodySqlTest do
     comments |> Enum.map(&Integer.to_string(&1.inner_id)) |> Enum.sort()
   end
 
+  test "editor content skips interactions while deep links keep the complete Comment" do
+    {community, post, _, author} = mock_article(:post)
+    {:ok, comment} = create_comment(community, post, author, "Editor body")
+
+    query = """
+    query EditorBody($comment: CommentPathInput!) {
+      commentBody(comment: $comment) { innerId body { json } bodyVersion }
+    }
+    """
+
+    variables = %{"comment" => comment_input(community, post, comment)}
+
+    {{:ok, result}, sql} =
+      capture_all_queries(fn -> Absinthe.run(query, Schema, variables: variables) end)
+
+    refute Map.has_key?(result, :errors)
+    content = result.data["commentBody"]
+    assert content["innerId"] == to_string(comment.inner_id)
+    assert content["body"]["json"] != ""
+    assert content["bodyVersion"] == Repo.get_by!(CommentBody, comment_id: comment.id).version
+
+    refute Enum.any?(
+             sql,
+             &String.contains?(&1, [
+               "comment_reaction_infos",
+               "comments_upvotes",
+               "comment_emotion_infos",
+               "post_solutions",
+               "interaction_reactions",
+               ~s("users")
+             ])
+           )
+
+    assert Enum.count(sql, &String.contains?(&1, "comment_bodies")) == 1
+    body_sql = Enum.find(sql, &String.contains?(&1, "comment_bodies"))
+    refute String.contains?(body_sql, [~s(."html"), ~s(."markdown"), ~s(."plain_text")])
+    IO.puts("FrontDesk SQL: editor body=#{length(sql)}")
+
+    {{:ok, full}, full_sql} =
+      capture_all_queries(fn -> Absinthe.run(@one_comment, Schema, variables: variables) end)
+
+    refute Map.has_key?(full, :errors)
+    assert full.data["oneComment"]["bodyVersion"] == content["bodyVersion"]
+    assert Enum.any?(full_sql, &String.contains?(&1, "comment_reaction_infos"))
+
+    Repo.insert!(%CMS.Model.ArticleReviewBlock{
+      article_id: post.id,
+      type: :human_review_hold,
+      source: :request,
+      source_ref: Ecto.UUID.generate(),
+      applied_at: DateTime.utc_now(:second)
+    })
+
+    assert {:ok, denied} = Absinthe.run(query, Schema, variables: variables)
+    assert denied.data["commentBody"] == nil
+    assert denied.errors != []
+  end
+
+  defp capture_all_queries(fun) do
+    owner = self()
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        ref,
+        event,
+        fn _, _, meta, {owner, ref} ->
+          if self() == owner or owner in Process.get(:"$callers", []) do
+            send(owner, {ref, meta.query})
+          end
+        end,
+        {owner, ref}
+      )
+
+    try do
+      {fun.(), drain_all_queries(ref, [])}
+    after
+      :telemetry.detach(ref)
+    end
+  end
+
+  defp drain_all_queries(ref, acc) do
+    receive do
+      {^ref, sql} -> drain_all_queries(ref, [sql | acc])
+    after
+      0 -> acc
+    end
+  end
+
   defp create_comment!(community, post, user, text) do
     {:ok, comment} = create_comment(community, post, user, text)
     comment

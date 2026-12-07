@@ -55,7 +55,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Interactions do
   def article_interaction_states(_root, %{paths: paths}, info) do
     with {:ok, :pass} <- validate_viewer_batch(paths) do
       case Map.get(info.context, :cur_user) do
-        %User{} = user -> CMS.get_article_interaction_states_for_paths(paths, user)
+        %User{} = user -> CMS.article_interaction_states_for_paths(paths, user)
         _ -> {:ok, []}
       end
     end

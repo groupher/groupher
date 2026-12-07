@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.ArticleCoAuthors do
 
   @doc "Reads the signed-in actor's co-author permissions for an article."
   def permissions(_root, %{article_id: article_id}, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.get_current_article_co_author_permissions(article_id, actor)
+    CMS.current_article_co_author_permissions(article_id, actor)
   end
 
   def permissions(_root, _args, _resolution), do: {:error, :permission_denied}

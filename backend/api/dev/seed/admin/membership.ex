@@ -10,7 +10,7 @@ defmodule GroupherServer.Seed.Admin.Membership do
   def prepare(action, input, subject, community) do
     with {:ok, permissions} <- permissions(action, input),
          {:ok, member} when is_map(member) <-
-           CMS.get_current_community_admin_membership(community.ref, subject),
+           CMS.current_community_admin_membership(community.ref, subject),
          {:ok, revision} <- revision(input["revision"], member.revision) do
       {:ok, %{member_id: member.member_id, revision: revision, permissions: permissions}}
     else

@@ -368,8 +368,11 @@ type RootQueryType {
   "Read one comment by its article path and local comment number."
   oneComment(comment: CommentPathInput!): Comment
 
+  "Reads only the Comment number, body and body revision for editing"
+  commentBody(comment: CommentPathInput!): CommentEditorContent
+
   "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): Comment
+  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): MentionedCommentContent
 
   "Comment Lite page using the shared offset\/cursor pagination contract"
   commentPage(article: ArticlePathInput!, mode: CommentsMode, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
@@ -8669,6 +8672,25 @@ type CommentReply {
 
   "Whether this reply is the accepted solution."
   isSolution: Boolean
+}
+
+type CommentEditorBody {
+  json: String!
+}
+
+type MentionedCommentBody {
+  html: String!
+}
+
+type CommentEditorContent {
+  innerId: ID
+  body: CommentEditorBody!
+  bodyVersion: Int!
+}
+
+type MentionedCommentContent {
+  innerId: ID
+  body: MentionedCommentBody!
 }
 
 type Comment {

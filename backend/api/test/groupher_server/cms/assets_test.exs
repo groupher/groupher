@@ -161,7 +161,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert {:ok, public_usages} = CMS.Assets.usages(community, asset.id, nil)
       refute Enum.any?(public_usages, &(&1.thread == :ticket))
 
-      assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       assert {:ok, _published} =
                CMS.Tickets.publish(
@@ -182,7 +182,7 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert {:ok, public_usages} = CMS.Assets.usages(community, asset.id, nil)
       assert Enum.any?(public_usages, &(&1.thread == :ticket and &1.lifecycle == :live))
 
-      assert {:ok, published} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      assert {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       assert {:ok, _draft} =
                CMS.Tickets.ensure_draft(

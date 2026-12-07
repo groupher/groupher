@@ -60,7 +60,7 @@ with {:ok, target_comment} <- CMS.Comments.fetch_comment(comment_id) do
     Enum.filter(supported_comment_emotions, fn emotion ->
       match?(
         {:ok, _},
-        CMS.CanCan.allow_emotion(article.community_slug, :comment, thread, emotion)
+        CMS.CanCan.allow_emotion(article.community.slug, :comment, thread, emotion)
       )
     end)
 
@@ -90,13 +90,14 @@ with {:ok, target_comment} <- CMS.Comments.fetch_comment(comment_id) do
     end)
     |> Enum.reverse()
 
-  {:ok, seeded_comment} = CMS.Comments.one_comment(comment_id)
+  {:ok, seeded_comment} = CMS.front_desk_comment(comment_id, mode: :internal)
+  {:ok, seeded_comment} = CMS.comment_view(seeded_comment)
 
   IO.puts("✓ Comment emotions reset complete")
   IO.puts("  deleted emotion rows: #{deleted_count}")
   IO.puts("  reset comments: #{reset_count}")
   IO.puts("  target comment id: #{comment_id}")
-  IO.puts("  article community: #{article.community_slug}")
+  IO.puts("  article community: #{article.community.slug}")
   IO.puts("  thread: #{thread}")
   IO.puts("  allowed emotions: #{Enum.join(Enum.map(allowed_emotions, &to_string/1), ", ")}")
   IO.puts("  seeded users: #{seed_user_count}")

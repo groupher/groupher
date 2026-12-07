@@ -239,7 +239,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Content do
 
     internal =
       command!(
-        CMS.Tickets.get_internal(communities["dev"], ticket.id, admin),
+        CMS.Tickets.internal_ticket(communities["dev"], ticket.id, admin),
         "ticket-get-internal"
       )
 

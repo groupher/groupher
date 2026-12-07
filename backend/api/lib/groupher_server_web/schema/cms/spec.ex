@@ -2037,42 +2037,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).json}
+        {:ok, CMS.article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown}
+        {:ok, CMS.article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).html}
+        {:ok, CMS.article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown_toc}
+        {:ok, CMS.article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).plain_text}
+        {:ok, CMS.article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).thumbnail}
+        {:ok, CMS.article_body_document(owner).thumbnail}
       end
     )
 
@@ -2088,7 +2088,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:thread_fields, non_null(:json),
       resolve: fn result, _, _ ->
         work = Map.get(result, :working_copy, result)
-        CMS.get_working_copy_thread_fields(work)
+        CMS.working_copy_thread_fields(work)
       end
     )
 
@@ -2121,42 +2121,42 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Rich-text document serialized as JSON."
     field(:body_json, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).json}
+        {:ok, CMS.article_body_document(owner).json}
       end
     )
 
     @desc "Markdown representation of the article body."
     field(:body_markdown, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown}
+        {:ok, CMS.article_body_document(owner).markdown}
       end
     )
 
     @desc "HTML rendering of the article body."
     field(:body_html, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).html}
+        {:ok, CMS.article_body_document(owner).html}
       end
     )
 
     @desc "Table of contents derived from the article body."
     field(:body_markdown_toc, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).markdown_toc}
+        {:ok, CMS.article_body_document(owner).markdown_toc}
       end
     )
 
     @desc "Article text without rich-text formatting."
     field(:body_plain_text, non_null(:string),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).plain_text}
+        {:ok, CMS.article_body_document(owner).plain_text}
       end
     )
 
     @desc "Thumbnail metadata derived from the article body."
     field(:body_thumbnail, non_null(:json),
       resolve: fn owner, _, _ ->
-        {:ok, CMS.get_article_body_document(owner).thumbnail}
+        {:ok, CMS.article_body_document(owner).thumbnail}
       end
     )
 
@@ -2170,7 +2170,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Additional article fields specific to its thread."
     field(:thread_fields, non_null(:json),
-      resolve: fn snapshot, _, _ -> CMS.get_snapshot_thread_fields(snapshot) end
+      resolve: fn snapshot, _, _ -> CMS.snapshot_thread_fields(snapshot) end
     )
 
     @desc "Account that captured this version."
@@ -2913,7 +2913,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Base preset used by the current custom theme preset."
     field :theme_preset_base, :dsb_theme_preset do
       resolve(fn layout, _, _ ->
-        {:ok, CMS.get_dashboard_custom_theme_base(layout.custom_theme_preset)}
+        {:ok, CMS.dashboard_custom_theme_base(layout.custom_theme_preset)}
       end)
     end
 
@@ -3132,14 +3132,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Published wallpaper renditions for the community."
     field(:wallpaper, non_null(:wallpaper)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.get_wallpaper(dashboard.community_id)}
+        {:ok, CMS.wallpaper(dashboard.community_id)}
       end)
     end
 
     @desc "Editable wallpaper settings by theme."
     field(:wallpaper_settings, non_null(:wallpaper_settings_by_theme)) do
       resolve(fn dashboard, _, _ ->
-        {:ok, CMS.get_wallpaper_settings(dashboard.community_id)}
+        {:ok, CMS.wallpaper_settings(dashboard.community_id)}
       end)
     end
 
@@ -3434,6 +3434,34 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     comment_general_fields()
     @desc "Whether this reply is the accepted solution."
     field(:is_solution, :boolean)
+  end
+
+  object :comment_editor_body do
+    field(:json, non_null(:string))
+  end
+
+  object :mentioned_comment_body do
+    field(:html, non_null(:string))
+  end
+
+  object :comment_editor_content do
+    field(:inner_id, :id)
+
+    field(:body, non_null(:comment_editor_body),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
+    )
+
+    field(:body_version, non_null(:integer),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
+    )
+  end
+
+  object :mentioned_comment_content do
+    field(:inner_id, :id)
+
+    field(:body, non_null(:mentioned_comment_body),
+      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
+    )
   end
 
   object :comment do

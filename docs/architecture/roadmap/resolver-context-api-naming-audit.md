@@ -178,7 +178,7 @@ query OneComment($comment: CommentPathInput!) {
 
 将社区解析、权限、thread 检查和命令调用收进 CMS 用例。当前已知消费方是 GraphQL；本阶段验收覆盖现有 GraphQL 行为及直接调用 CMS 时的相同约束。未来入口复用是设计收益。
 
-本批统一根入口命名：`CMS.page_community_trash/4`、`CMS.get_community_trash/4`、`CMS.page_community_trash_doc_members/5`、`CMS.hide_community_trash/5`、`CMS.restore_community_trash/7`。五个入口中只有 `page_community_trash_doc_members/5` 接收已解析的 `%Community{}`；其余四个接收有效的 `community_ref`，由 CMS 解析 public→admin。
+本批统一根入口命名：`CMS.page_community_trash/4`、`CMS.community_trash/4`、`CMS.page_community_trash_doc_members/5`、`CMS.hide_community_trash/5`、`CMS.restore_community_trash/7`。五个入口中只有 `page_community_trash_doc_members/5` 接收已解析的 `%Community{}`；其余四个接收有效的 `community_ref`，由 CMS 解析 public→admin。
 
 - hide/restore 保留 public 后 admin 的社区解析顺序。对支持的 thread，无操作权限或文章 thread 不匹配均返回 `resource_not_found`；不支持的写入 thread 返回 `unsupported_community_trash_thread`。验证 restore 传递原记录 revision，同一 command ID 重试只产生一次写入。
 - 读取行为按现有可观察结果冻结。表内请求均指向有效社区；`doc_members` 接收已解析的 `%Community{}`，其余四个入口接收有效的 `community_ref`，由 CMS 解析：

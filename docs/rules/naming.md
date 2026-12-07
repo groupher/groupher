@@ -28,6 +28,20 @@ is_authenticated
 来源或验证方式使用独立字段表达，例如 `classified_by = account_session | signed_anonymous_id |
 agent_credential | delegation_credential | verified_crawler | self_reported | fallback`。
 
+## CMS 门面命名
+
+CMS 根门面和产品门面的公开函数、委托和宏禁止使用 `get_` 前缀。直接读取资源用资源名，
+例如 `doc_cover`、`doc_import_job` 和 `press_config`。如果名字需要表达不同职责，
+用能说明该职责的词，例如 `comment` 读取评论、`comment_view` 组装已定位评论的展示状态。
+
+`pnpm check:cms-facade-boundary` 检查此规则，`pnpm docs:check` 和 API 的 `mix lint.context` 均会执行。
+
+## 后端分页门面命名
+
+Elixir Context 根门面的单一资源分页入口统一使用 `page_<资源>` 或 `page_<限定词>_<资源>`，
+例如 `page_article_co_authors`、`page_published_articles` 和 `page_items`。分组查询和搜索按业务动作命名，
+例如按列返回多个独立分页结果的 `list_grouped_internal_tickets`。
+
 ## GraphQL operation 与前端 Query 命名
 
 GraphQL operation 名描述资源和读取形态，不描述页面、加载过程或缓存实现。先确定资源，再判断是否为

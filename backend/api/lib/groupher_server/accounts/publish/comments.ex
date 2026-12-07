@@ -7,7 +7,7 @@ defmodule GroupherServer.Accounts.Publish.Comments do
 
   Business position:
 
-      profile read -> CMS.comments_paged_published_comments -> comment page
+      profile read -> CMS.page_published_comments -> comment page
   """
 
   alias GroupherServer.CMS
@@ -20,6 +20,6 @@ defmodule GroupherServer.Accounts.Publish.Comments do
       Accounts.Publish.Comments.paged(user, :post, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20}, viewer)
   """
   def paged(user, thread, filter, pagi, viewer) do
-    CMS.comments_paged_published_comments(user, thread, filter, pagi, viewer)
+    CMS.page_published_comments(user, thread, filter, pagi, viewer)
   end
 end

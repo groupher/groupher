@@ -68,8 +68,8 @@ Application、GraphQL transport 和跨领域调用统一使用扁平的 Root Fro
 ```elixir
 GroupherServer.FrontDesk.resolve_user(ref)
 GroupherServer.FrontDesk.resolve_community(ref, actor_or_opts)
-GroupherServer.FrontDesk.resolve_article(ref, actor_or_opts)
-GroupherServer.FrontDesk.resolve_comment(ref, actor_or_opts)
+GroupherServer.FrontDesk.article(ref, actor_or_opts)
+GroupherServer.FrontDesk.comment(ref, actor_or_opts)
 GroupherServer.FrontDesk.article_author(resource)
 GroupherServer.FrontDesk.article_of(comment)
 GroupherServer.FrontDesk.thread_of(resource)
@@ -109,8 +109,8 @@ Accounts -> CMS    -> GroupherServer.FrontDesk -> CMS -> CMS.FrontDesk
 本次不引入第二套 `FrontDesk.Article.get/1`、`FrontDesk.Comment.get/1` 公共 API。稳定通用入口继续是：
 
 ```elixir
-FrontDesk.resolve_article(...)
-FrontDesk.resolve_comment(...)
+FrontDesk.article(...)
+FrontDesk.comment(...)
 FrontDesk.resolve_community(...)
 FrontDesk.resolve_user(...)
 ```
@@ -153,13 +153,13 @@ facade 重构混为一次行为修改。
 
 V2 §2.4 曾保留 ViewTracker 和 Insights 的三个具名 FrontDesk 入口。V3 根据实际调用链重新分类：
 
-| 当前入口                           | 当前行为与调用者                                                                     | V3 处置              | 目标边界                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
-| `article_revision/4`               | 根据 Article/Revision ID 加载历史 projection；无生产调用者                           | 删除，不保留 wrapper | 未来需要时由 `CMS.Articles.RevisionProjection.load/4` 明确拥有               |
-| `article_revision_parts/4`         | 从已加载 Article、Community、Revision 构造 result；由 `Articles.RevisionResult` 调用 | 迁移后删除           | `CMS.Articles.RevisionProjection.build/4`                                    |
-| `article_for_view_tracking/1`      | 只是默认 public `article` read 的别名；resolver 调用                                 | 删除                 | 上层使用 Root `FrontDesk.resolve_article/1` 后调用 `CMS.ViewTracker.track/4` |
-| `lock_article_for_view_tracking/1` | ViewTracker 事务内 `FOR KEY SHARE`、重新加载与 public revalidation                   | 迁移后删除           | `CMS.ViewTracker.ArticleLock.lock_and_revalidate/1` 或 `Record` 私有实现     |
-| `article_insights/3`               | path load 加 `:read_insights` admission；GraphQL middleware 调用                     | 迁移后删除           | `Analysis.ArticleInsights.trend_by_path/3` 统一 orchestration                |
+| 当前入口                           | 当前行为与调用者                                                                     | V3 处置              | 目标边界                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------ |
+| `article_revision/4`               | 根据 Article/Revision ID 加载历史 projection；无生产调用者                           | 删除，不保留 wrapper | 未来需要时由 `CMS.Articles.RevisionProjection.load/4` 明确拥有           |
+| `article_revision_parts/4`         | 从已加载 Article、Community、Revision 构造 result；由 `Articles.RevisionResult` 调用 | 迁移后删除           | `CMS.Articles.RevisionProjection.build/4`                                |
+| `article_for_view_tracking/1`      | 只是默认 public `article` read 的别名；resolver 调用                                 | 删除                 | 上层使用 Root `FrontDesk.article/1` 后调用 `CMS.ViewTracker.track/4`     |
+| `lock_article_for_view_tracking/1` | ViewTracker 事务内 `FOR KEY SHARE`、重新加载与 public revalidation                   | 迁移后删除           | `CMS.ViewTracker.ArticleLock.lock_and_revalidate/1` 或 `Record` 私有实现 |
+| `article_insights/3`               | path load 加 `:read_insights` admission；GraphQL middleware 调用                     | 迁移后删除           | `Analysis.ArticleInsights.trend_by_path/3` 统一 orchestration            |
 
 ### 4.1 Revision projection
 
@@ -188,7 +188,7 @@ BodySnapshot 读取、revision metadata、stable lifecycle/tags/extensions 和 A
 
 ```text
 ArticlePath
-  -> GroupherServer.FrontDesk.resolve_article/1
+  -> GroupherServer.FrontDesk.article/1
   -> CMS.ViewTracker.track/4
 ```
 
@@ -237,8 +237,8 @@ grant 语义。Analysis 只组合 CMS 的 path/Gate 能力，不复制 Article p
 Root 和 CMS facade 当前同时暴露：
 
 ```elixir
-FrontDesk.resolve_comment(article_path, inner_id)
-FrontDesk.resolve_comment(article_path, inner_id, opts)
+FrontDesk.comment(article_path, inner_id)
+FrontDesk.comment(article_path, inner_id, opts)
 ```
 
 这组公开 overload 已无生产调用者，而且与 canonical `CommentPath`、internal stable comment id 两种
@@ -251,10 +251,10 @@ Root `comment/1` 必须像 CMS facade 一样对非法 locator 返回标准 error
 `FunctionClauseError`。目标行为至少覆盖：
 
 ```elixir
-FrontDesk.resolve_comment(comment_path)                   # public CommentPath
-FrontDesk.resolve_comment(comment_id, mode: :internal)   # trusted stable id
-FrontDesk.resolve_comment(comment_id)                    # fail-closed error tuple
-FrontDesk.resolve_comment(invalid_ref)                   # fail-closed error tuple
+FrontDesk.comment(comment_path)                   # public CommentPath
+FrontDesk.comment(comment_id, mode: :internal)   # trusted stable id
+FrontDesk.comment(comment_id)                    # fail-closed error tuple
+FrontDesk.comment(invalid_ref)                   # fail-closed error tuple
 ```
 
 Root/CMS facade 的双参、三参 comment locator 已删除；CMS Comment reader 内部仍可使用结构化

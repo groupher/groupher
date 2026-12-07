@@ -2,7 +2,7 @@
 
 > 状态：current
 
-发布队列时，Docs resolver 调用 `CMS.release_docs_queue`，公开导航随后从 `CMS.get_public_doc_tree` 读取。修改发布要核对队列 revision、公开树与选定的 Article Snapshot，以及事务回滚后的 Outbox。[发布和读取调用](../../../backend/api/lib/groupher_server_web/resolvers/cms/docs.ex) · [DocTree](../../../backend/api/lib/groupher_server/cms/doc_tree.ex) · [发布、重放与回滚测试](../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)
+发布队列时，Docs resolver 调用 `CMS.release_docs_queue`，公开导航随后从 `CMS.public_doc_tree` 读取。修改发布要核对队列 revision、公开树与选定的 Article Snapshot，以及事务回滚后的 Outbox。[发布和读取调用](../../../backend/api/lib/groupher_server_web/resolvers/cms/docs.ex) · [DocTree](../../../backend/api/lib/groupher_server/cms/doc_tree.ex) · [发布、重放与回滚测试](../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)
 
 本目录记录 Docs 产品特有的 Tree、Snapshot、Cover、ID 和编辑模型。
 

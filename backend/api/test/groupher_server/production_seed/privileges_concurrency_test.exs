@@ -195,7 +195,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
           Ecto.UUID.generate()
         )
 
-      {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       {:ok, _} =
         CMS.Tickets.publish(
@@ -210,7 +210,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
           CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
         )
 
-      {:ok, ticket} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+      {:ok, ticket} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
       ast = [
         %{

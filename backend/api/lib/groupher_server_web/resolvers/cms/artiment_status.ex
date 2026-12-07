@@ -9,6 +9,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.ArtimentStatus do
 
   @doc "Looks up resource status by community and locator through the CMS FrontDesk."
   def read(_root, %{community: community, locator: locator}, _info) do
-    CMS.get_artiment_status(community, locator)
+    CMS.artiment_status(community, locator)
   end
 end

@@ -104,6 +104,19 @@ const commentsState = graphql(`
   }
 `)
 
+const commentBody = graphql(`
+  "Reads the body and revision used by the comment editor"
+  query CommentBody($comment: CommentPathInput!) {
+    commentBody(comment: $comment) {
+      innerId
+      body {
+        json
+      }
+      bodyVersion
+    }
+  }
+`)
+
 const oneComment = graphql(`
   "Got spec comment by ref"
   query OneComment($comment: CommentPathInput!) {
@@ -289,6 +302,7 @@ export default {
   commentReplyPage,
   createComment,
   oneComment,
+  commentBody,
   reconcileComments,
   commentsState,
   updateComment,

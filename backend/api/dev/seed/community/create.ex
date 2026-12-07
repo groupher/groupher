@@ -27,7 +27,7 @@ defmodule GroupherServer.Seed.Community.Create do
                    Ecto.UUID.generate()
                  ),
                {:ok, %{member_id: lord_id, is_lord: true}} <-
-                 CMS.get_current_community_admin_membership(community.ref, user),
+                 CMS.current_community_admin_membership(community.ref, user),
                {:ok, _} <-
                  binding
                  |> Ecto.Changeset.change(

@@ -4,7 +4,7 @@ defmodule GroupherServer.Seed.Comment.Create do
 
       run + user + key -> stable command identity -> Publisher -> retained reference
   """
-  alias GroupherServer.{CMS, Repo, Seed.Run}
+  alias GroupherServer.{FrontDesk, Repo, Seed.Run}
 
   @threads %{"post" => :post, "blog" => :blog, "changelog" => :changelog, "doc" => :doc}
 
@@ -44,7 +44,8 @@ defmodule GroupherServer.Seed.Comment.Create do
          inner_id when is_binary(inner_id) <- input["commentInnerId"],
          true <- Regex.match?(~r/\A[1-9][0-9]*\z/, inner_id),
          true <- is_nil(entry["commentInnerId"]) or entry["commentInnerId"] == inner_id,
-         {:ok, comment} <- CMS.get_comment(comment_path(context, inner_id), context.user),
+         {:ok, comment} <-
+           FrontDesk.comment(comment_path(context, inner_id), context.user),
          true <- comment.author_id == context.user.id,
          {:ok, :pass} <- verify_parent(context, comment),
          {:ok, _} <-
@@ -140,7 +141,7 @@ defmodule GroupherServer.Seed.Comment.Create do
   defp verify_parent(%{parent: nil}, %{reply_to_comment_id: nil}), do: {:ok, :pass}
 
   defp verify_parent(%{parent: parent} = context, comment) when is_binary(parent) do
-    case CMS.get_comment(comment_path(context, parent), context.user) do
+    case FrontDesk.comment(comment_path(context, parent), context.user) do
       {:ok, %{id: id}} when id == comment.reply_to_comment_id -> {:ok, :pass}
       _ -> {:error, :invalid_local_test_comment_result}
     end

@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { maskElixir } from './check-cms-context-module-boundary.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cmsRoot = path.join(repoRoot, 'backend', 'api', 'lib', 'groupher_server', 'cms')
+const rootFacadeFile = 'backend/api/lib/groupher_server/cms.ex'
 
 /** Canonical product facades covered by the focused Phase 2/3 audit. */
 export const facadeFiles = [
@@ -68,6 +70,17 @@ export const facadeBoundaryFindings = (source) => {
   return findings
 }
 
+/** Reports forbidden public names while ignoring comments and examples in strings. */
+export const facadeNamingFindings = (source) => {
+  const declaration = /^[ \t]*(?:def|defdelegate|defmacro)\s+(get_[\w!?]*)/gm
+
+  return [...maskElixir(source).matchAll(declaration)].map((match) => ({
+    line: source.slice(0, match.index).split('\n').length,
+    message: 'CMS 门面函数名禁止 get_ 前缀，请使用资源名或表达职责的动词',
+    source: match[1],
+  }))
+}
+
 /** Verifies the command directory manifest and each command's public execute entrypoint. */
 export const commandManifestFindings = (root = cmsRoot) => {
   const findings = []
@@ -94,11 +107,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       file: path.join('backend/api/lib/groupher_server/cms', relative),
     }))
   })
+  const namingFiles = [
+    rootFacadeFile,
+    ...facadeFiles.map((file) => path.posix.join('backend/api/lib/groupher_server/cms', file)),
+  ]
+  const namingViolations = namingFiles.flatMap((file) =>
+    facadeNamingFindings(readFileSync(path.join(repoRoot, file), 'utf8')).map((finding) => ({
+      ...finding,
+      file,
+    })),
+  )
   const manifestViolations = commandManifestFindings()
 
-  if (violations.length > 0 || manifestViolations.length > 0) {
+  if (violations.length > 0 || namingViolations.length > 0 || manifestViolations.length > 0) {
     const messages = [
-      ...violations.map(({ file, line, message, source }) => `- ${file}:${line}: ${message}: ${source}`),
+      ...[...violations, ...namingViolations].map(
+        ({ file, line, message, source }) => `- ${file}:${line}: ${message}: ${source}`,
+      ),
       ...manifestViolations.map(({ file, message }) => `- backend/api/lib/groupher_server/cms/${file}: ${message}`),
     ]
     console.error(`CMS facade boundary violations found:\n${messages.join('\n')}`)

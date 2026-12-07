@@ -16,8 +16,6 @@ defmodule GroupherServer.Jobs.Workflow do
         -> log safely on enqueue failure, preserve caller result
   """
 
-  require Logger
-
   alias GroupherServer.Jobs
   alias Jobs.Config
 

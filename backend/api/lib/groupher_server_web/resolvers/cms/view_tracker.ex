@@ -17,7 +17,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.ViewTracker do
     {viewer, actor_opts} = view_actor(info.context)
 
     with {:ok, classification} <- Map.fetch(info.context, :request_actor),
-         {:ok, article} <- FrontDesk.resolve_article(article_path) do
+         {:ok, article} <- FrontDesk.article(article_path) do
       CMS.track_article_view(
         article,
         viewer,
@@ -31,7 +31,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.ViewTracker do
   def article_viewer_states(_root, %{paths: paths}, info) do
     with {:ok, :pass} <- validate_viewer_batch(paths) do
       case Map.get(info.context, :cur_user) do
-        %User{} = user -> CMS.get_article_view_states_for_paths(paths, user)
+        %User{} = user -> CMS.article_view_states_for_paths(paths, user)
         _ -> {:ok, []}
       end
     end

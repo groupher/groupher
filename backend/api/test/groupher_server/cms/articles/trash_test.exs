@@ -279,7 +279,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.publish(
@@ -294,7 +294,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
              )
 
-    assert {:ok, ticket} = CMS.Tickets.get_internal(community, ticket.id, ticket_actor)
+    assert {:ok, ticket} = CMS.Tickets.internal_ticket(community, ticket.id, ticket_actor)
     assert is_integer(ticket.inner_id)
 
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)

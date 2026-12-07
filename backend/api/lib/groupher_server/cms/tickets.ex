@@ -26,10 +26,10 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Returns the public User Ticket selected by its Community number."
-  def get_public(%Community{} = community, inner_id), do: Query.get_public(community, inner_id)
+  def public_ticket(%Community{} = community, inner_id), do: Query.get_public(community, inner_id)
 
   @doc "Returns one internal Ticket after read_internal Gate admission."
-  def get_internal(%Community{} = community, ticket_id, %User{} = actor) do
+  def internal_ticket(%Community{} = community, ticket_id, %User{} = actor) do
     Query.get_internal(community, ticket_id, actor)
   end
 

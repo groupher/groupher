@@ -13,11 +13,11 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
 
   @doc "Reads cover editing information for the parent article and optional viewer."
   def cover_edit_info(article, _, %{context: %{cur_user: user}}) do
-    CMS.get_article_cover_edit_info(article, user)
+    CMS.article_cover_edit_info(article, user)
   end
 
   def cover_edit_info(article, _, _) do
-    CMS.get_article_cover_edit_info(article, nil)
+    CMS.article_cover_edit_info(article, nil)
   end
 
   @doc "Reads an article for the current viewer using the default path parsing options."
@@ -68,7 +68,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{article_id: article_id, community: %Community{} = community},
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
+    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
          {:ok, canonical} <- working_copy_read_access(user, article, community),
          {:ok, rows} <- CMS.list_article_working_copies(canonical, community) do
       {:ok, rows}
@@ -90,7 +90,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{article_id: article_id, community: %Community{} = community},
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
+    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
          {:ok, canonical} <-
            CMS.check_article_working_copy_access(user, :edit, article, community),
          {:ok, rows} <- CMS.list_article_snapshots(canonical, community) do
@@ -122,7 +122,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   def article_event(_root, %{article_id: article_id, event_id: event_id} = args, %{
         context: %{cur_user: user}
       }) do
-    CMS.get_article_history_event(
+    CMS.article_history_event(
       article_id,
       event_id,
       user,
@@ -202,7 +202,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{context: %{cur_user: user} = context}
       ) do
     with {:ok, origin} <- GroupherServerWeb.Resolvers.CMS.HistoryOrigin.from_context(context),
-         {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal) do
+         {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal) do
       attrs =
         Map.drop(args, [:community, :article_id, :working_copy_id, :revision, :command_id])
 
@@ -265,7 +265,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{context: %{cur_user: user} = context}
       ) do
     with {:ok, origin} <- GroupherServerWeb.Resolvers.CMS.HistoryOrigin.from_context(context),
-         {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
+         {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
          {:ok, source} <- publish_source(source) do
       CMS.publish_article(
         article,
@@ -303,7 +303,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         } = args,
         %{context: %{cur_user: user}}
       ) do
-    with {:ok, article} <- CMS.resolve_article_ref(article_id, mode: :internal),
+    with {:ok, article} <- CMS.front_desk_article(article_id, mode: :internal),
          {:ok, _deleted} <-
            CMS.delete_article_working_copy(
              article,
@@ -396,7 +396,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
         %{id: id, community: %Community{} = community, thread: thread},
         %{context: %{cur_user: actor}}
       ) do
-    CMS.get_trashed_article(id, community, thread, actor)
+    CMS.trashed_article(id, community, thread, actor)
   end
 
   @doc "Pins the article in the community identified by its request path."
@@ -463,7 +463,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
          %{context: context}
        ) do
     article_path = %{community: community, thread: thread, inner_id: inner_id}
-    FrontDesk.resolve_article(article_path, Map.get(context, :cur_user))
+    FrontDesk.article(article_path, Map.get(context, :cur_user))
   end
 
   defp article_path_community(%{community: %Community{} = community}) do

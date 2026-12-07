@@ -20,7 +20,7 @@ const relativePath = (file) => path.relative(repoRoot, file).split(path.sep).joi
 
 const collectionCall = /\bEnum\.(?:map|flat_map|filter|reduce|reduce_while|each)\s*\(/
 const perItemRead =
-  /\b(?:FrontDesk\.(?:article|article_of|resolve_article)|Repo\.(?:get|get!|get_by|get_by!|one)|ORM\.(?:find|find_by)|(?:CMS\.)?Gate\.with_(?:community_)?check|(?:CMS\.)?Articles\.MutationLock\.transact_(?:article|doc))\s*\(/
+  /\b(?:FrontDesk\.(?:article|article_of)|Repo\.(?:get|get!|get_by|get_by!|one)|ORM\.(?:find|find_by)|(?:CMS\.)?Gate\.with_(?:community_)?check|(?:CMS\.)?Articles\.MutationLock\.transact_(?:article|doc))\s*\(/
 // A helper reachable from a collection builder must use the same read contract
 // as an inline collection body; otherwise Repo/FrontDesk reads can hide behind
 // a local helper while Gate/MutationLock are the only patterns being reported.

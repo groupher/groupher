@@ -7,6 +7,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   `read_mentioned/3` resolves a Comment through a bound parent path, or
   confirms an adjacent Community Mention edge when the parent has no binding.
   It then applies Comment's own Gate without opening the parent body or list.
+  `:body` 和提及正文只返回编号与正文文档，不加载作者或组装互动状态。
   Stable Comment database IDs are accepted only in internal mode. `:article_context`
   is a trusted internal view used by command code that needs the Comment and
   its resolved Article context; it does not bypass write authorization.
@@ -32,7 +33,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   alias CMS.Gate.Context.Scope.Comment, as: CommentScopeContext
   alias CMS.ArtimentMentions.MentionsGraph
   alias CMS.Model.Mentions.{Edge, Endpoint}
-  alias CMS.Model.{Article, ArticleBinding, ArticlePublic, Comment, Community}
+  alias CMS.Model.{Article, ArticleBinding, ArticlePublic, Comment, CommentBody, Community}
   alias Helper.{ORM, T}
 
   @doc "Builds a Comment URL from its parent's canonical resource path."
@@ -61,8 +62,8 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
          scope <- CommentScopeContext.mentioned_target(candidate.thread, community.id),
          %Ecto.Query{} = query <- CMS.Gate.scope(Comment, actor, :read, scope),
          {:ok, comment} <-
-           load_public_comment(where(query, [comment], comment.id == ^comment_id), :default) do
-      ORM.fill_meta(%{comment | request_community_slug: community_slug})
+           load_body_comment(where(query, [comment], comment.id == ^comment_id), [:html]) do
+      {:ok, %{comment | request_community_slug: community_slug}}
     else
       _ -> {:error, CommentErrorCat.not_exist("comment not found")}
     end
@@ -70,8 +71,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
   def read_mentioned(_, _, _), do: {:error, CommentErrorCat.not_exist("comment not found")}
 
-  defp reachable_community_comment?(endpoint_id, community_id, article_id)
-       when is_binary(endpoint_id) do
+  defp reachable_community_comment?(endpoint_id, community_id, article_id) do
     parent_bound_here? =
       Repo.exists?(
         from(binding in ArticleBinding,
@@ -79,10 +79,9 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
         )
       )
 
-    parent_bound_here? or adjacent_edge_in_community?(endpoint_id, community_id)
+    parent_bound_here? or
+      (is_binary(endpoint_id) and adjacent_edge_in_community?(endpoint_id, community_id))
   end
-
-  defp reachable_community_comment?(_, _, _), do: false
 
   defp adjacent_edge_in_community?(endpoint_id, community_id) do
     incoming =
@@ -133,7 +132,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   def read(comment_id, opts) when is_integer(comment_id) and is_list(opts) do
     case {Keyword.get(opts, :mode, :public), Keyword.get(opts, :view, :default)} do
       {:internal, :article_context} -> full(comment_id)
-      {:internal, view} when view in [:default, :with_author] -> load_internal(comment_id, view)
+      {:internal, :default} -> load_internal(comment_id)
       _ -> {:error, CommentErrorCat.not_exist("comment not found")}
     end
   end
@@ -155,9 +154,9 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
   ## Examples
 
-      FrontDesk.Comment.read(comment_path, actor, mode: :public, view: :with_author)
+      FrontDesk.Comment.read(comment_path, actor, mode: :public)
   """
-  @spec read(map(), term(), keyword()) :: T.domain_res(Comment.t())
+  @spec read(map(), term(), keyword()) :: T.domain_res(Comment.t() | map())
   def read(%{article: _} = comment_path, actor, opts) when is_list(opts) do
     case Keyword.get(opts, :mode, :public) do
       mode when mode in [:public, :admin] ->
@@ -170,12 +169,12 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
     end
   end
 
-  @spec read(map(), integer() | String.t(), keyword()) :: T.domain_res(Comment.t())
+  @spec read(map(), integer() | String.t(), keyword()) :: T.domain_res(Comment.t() | map())
   def read(article_path, inner_id, opts) when is_map(article_path) and is_list(opts) do
     read(article_path, inner_id, nil, opts)
   end
 
-  defp load_internal(comment_id, _view) do
+  defp load_internal(comment_id) do
     with {:ok, comment} <- ORM.find(Comment, comment_id, preload: :author) do
       ORM.fill_meta(comment)
     end
@@ -188,34 +187,91 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
       FrontDesk.Comment.read(article_path, comment_inner_id, actor, mode: :public)
   """
-  @spec read(map(), integer() | String.t(), term(), keyword()) :: T.domain_res(Comment.t())
+  @spec read(map(), integer() | String.t(), term(), keyword()) ::
+          T.domain_res(Comment.t() | map())
   def read(article_path, inner_id, actor, opts) do
     view = Keyword.get(opts, :view, :default)
 
     with {:ok, %{community: community, thread: thread, inner_id: article_inner_id}} <-
            ArticlePath.parse(article_path),
-         {:ok, inner_id} <- parse_comment_inner_id(inner_id),
-         {:ok, article} <-
-           CMS.FrontDesk.Article.read(
-             %{community: community, thread: thread, inner_id: article_inner_id},
-             actor,
-             opts
-           ),
-         %Ecto.Query{} = query <- stable_comment_query(article, thread, inner_id, actor),
-         {:ok, comment} <- load_public_comment(query, view) do
-      ORM.fill_meta(%{comment | request_community_slug: community})
+         {:ok, inner_id} <- parse_comment_inner_id(inner_id) do
+      read_public(view, community, thread, article_inner_id, inner_id, actor, opts)
     end
   end
 
-  defp load_public_comment(query, view) when view in [:default, :with_author] do
-    case Repo.one(from(comment in query, preload: [:author, :body])) do
+  defp read_public(view, community, thread, article_inner_id, inner_id, actor, opts)
+       when view in [:default, :identity, :body] do
+    with {:ok, article} <-
+           CMS.FrontDesk.Article.comment_parent(
+             community,
+             thread,
+             article_inner_id,
+             actor,
+             Keyword.delete(opts, :view)
+           ),
+         %Ecto.Query{} = query <- stable_comment_query(article, thread, inner_id, actor) do
+      public_view(view, query, article, community)
+    end
+  end
+
+  defp read_public(_view, _community, _thread, _article_inner_id, _inner_id, _actor, _opts) do
+    {:error, CommentErrorCat.not_exist("unsupported Comment read view")}
+  end
+
+  defp public_view(:identity, query, article, _community_slug) do
+    case Repo.one(from(comment in query, select: comment.id)) do
+      nil ->
+        {:error, CommentErrorCat.not_exist("comment not found")}
+
+      id ->
+        {:ok,
+         %{
+           comment_id: id,
+           article_id: article.id,
+           thread: article.thread,
+           community: article.community
+         }}
+    end
+  end
+
+  defp public_view(:body, query, _article, community_slug) do
+    with {:ok, comment} <- load_body_comment(query, [:json, :version]) do
+      {:ok, %{comment | request_community_slug: community_slug}}
+    end
+  end
+
+  defp public_view(:default, query, _article, community_slug) do
+    with {:ok, comment} <- load_public_comment(query) do
+      ORM.fill_meta(%{comment | request_community_slug: community_slug})
+    end
+  end
+
+  defp load_body_comment(query, fields) do
+    query =
+      from(comment in query,
+        left_join: body in CommentBody,
+        on: body.comment_id == comment.id,
+        select: %{inner_id: comment.inner_id, body: struct(body, ^fields)}
+      )
+
+    case Repo.one(query) do
+      nil -> {:error, CommentErrorCat.not_exist("comment not found")}
+      content -> {:ok, Map.put(content, :request_community_slug, nil)}
+    end
+  end
+
+  defp load_public_comment(query) do
+    query =
+      from(comment in query,
+        left_join: author in assoc(comment, :author),
+        left_join: body in assoc(comment, :body),
+        preload: [author: author, body: body]
+      )
+
+    case Repo.one(query) do
       %Comment{} = comment -> {:ok, comment}
       nil -> {:error, CommentErrorCat.not_exist("comment not found")}
     end
-  end
-
-  defp load_public_comment(_query, _view) do
-    {:error, CommentErrorCat.not_exist("unsupported Comment read view")}
   end
 
   defp stable_comment_query(article, thread, inner_id, actor) do

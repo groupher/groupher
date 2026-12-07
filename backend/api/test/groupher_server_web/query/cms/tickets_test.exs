@@ -29,7 +29,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
         Ecto.UUID.generate()
       )
 
-    {:ok, draft} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.publish(
@@ -44,7 +44,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
                CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
              )
 
-    {:ok, published_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, published_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     assert is_integer(published_ticket.inner_id)
 
     guest_conn = simu_conn(:guest)

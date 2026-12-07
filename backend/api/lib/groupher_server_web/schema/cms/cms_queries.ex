@@ -759,8 +759,14 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Comments.one_comment/3)
     end
 
+    @desc "Reads only the Comment number, body and body revision for editing"
+    field :comment_body, :comment_editor_content do
+      arg(:comment, non_null(:comment_path_input))
+      resolve(&R.CMS.Comments.comment_body/3)
+    end
+
     @desc "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-    field :mentioned_comment, :comment do
+    field :mentioned_comment, :mentioned_comment_content do
       arg(:community, non_null(:string))
       arg(:locator, non_null(:mentions_graph_locator_input))
 

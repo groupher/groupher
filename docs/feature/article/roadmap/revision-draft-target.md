@@ -393,7 +393,7 @@ article-global 字段。普通 Article 暂不为它们新建总括表；字段�
 | `PinnedArticle`                                      | stable `article_id` 的 community relation                                                                | public list join/projection                                                 |
 | Community Articles                                   | stable `article_id` 的 `ArticleCommunity` relations                                                      | public list join/projection                                                 |
 | `PostSolution`                                       | stable Article ↔ Comment relation                                                                        | Post detail projection                                                      |
-| public `inner_id`                                    | ArticleCommunity/path 合同待决，见 [`article-community.md`](../article-community.md) §5                   | public route/list key                                                       |
+| public `inner_id`                                    | ArticleCommunity/path 合同待决，见 [`article-community.md`](../article-community.md) §5                  | public route/list key                                                       |
 
 `ArticlePublic` 因而包含两类列：
 
@@ -1504,7 +1504,7 @@ CMS.Articles.trash(article_id, actor, opts \\ [])
 CMS.Articles.restore_trashed(trash_item_id, actor, opts \\ [])
 CMS.Articles.permanently_delete(trash_item_id, actor, opts \\ [])
 CMS.Articles.list_trashed(community, filter \\ %{})
-CMS.Articles.get_trashed(trash_item_id)
+CMS.Articles.trashed_article(trash_item_id)
 
 # stable Post category; does not create Revision
 CMS.Articles.set_cat(article_id, cat, actor)

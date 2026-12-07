@@ -144,10 +144,11 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
                end
              end)
 
-    assert {:ok, public_parent} = CMS.Comments.one_comment(parent.id)
+    assert {:ok, parent} = CMS.front_desk_comment(parent.id, mode: :internal)
+    assert {:ok, public_parent} = CMS.comment_view(parent)
     assert public_parent.replies == []
 
-    assert {:ok, reply_author_parent} = CMS.Comments.one_comment(parent.id, reply_author)
+    assert {:ok, reply_author_parent} = CMS.comment_view(parent, reply_author)
     assert reply_author_parent.replies == []
     assert reply_author_parent.replies_count == 0
 
