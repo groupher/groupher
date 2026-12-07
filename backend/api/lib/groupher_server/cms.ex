@@ -293,10 +293,15 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
-  @doc "Batch-loads reaction metadata for one thread of Gate-scoped ArticleLite rows."
+  @doc "Batch-loads reaction metadata for one thread of Gate-scoped Article details."
   defdelegate list_article_preview_meta(thread, article_ids),
     to: GroupherServer.CMS.Articles.Response,
     as: :preview_meta
+
+  @doc "批量读取同一文章类型的列表点赞预览。"
+  defdelegate list_article_upvote_previews(thread, article_ids),
+    to: GroupherServer.CMS.Interactions.Projection.Query,
+    as: :article_upvote_previews
 
   @doc "Reads one Gate-scoped Article or Comment reaction preview from its projection owner."
   defdelegate reaction_member_preview(article_path, comment_inner_id, type, emotion, viewer),

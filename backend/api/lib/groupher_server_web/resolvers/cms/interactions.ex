@@ -53,6 +53,18 @@ defmodule GroupherServerWeb.Resolvers.CMS.Interactions do
 
   @article_preview_fields ~w(latest_upvoted_users latest_collected_users upvote_preview_revision upvote_preview_pending collect_preview_revision collect_preview_pending emotions)a
 
+  @doc "批量读取文章列表选中的点赞预览字段。"
+  def article_lite_preview_meta(%{id: id, thread: thread} = article, _args, info) do
+    if Absinthe.Resolution.project(info) == [] do
+      {:ok, Map.get(article, :meta) || %{}}
+    else
+      Absinthe.Resolution.Helpers.batch({CMS, :list_article_upvote_previews, thread}, id, fn
+        {:ok, rows} -> {:ok, Map.fetch!(rows, id)}
+        {:error, _reason} = error -> error
+      end)
+    end
+  end
+
   @doc "Batch-loads selected member previews on ordinary detail and list reads."
   def article_preview_meta(%{id: id, thread: thread} = article, _args, info) do
     base =

@@ -161,6 +161,31 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
   @spec public_states([struct()], keyword()) :: map() | {:error, term()}
   def public_states(artiments, opts \\ []), do: viewer_states(artiments, nil, opts)
 
+  @doc "批量读取文章列表的点赞头像、版本和待刷新状态。"
+  def article_upvote_previews(thread, ids) when thread in @article_threads and is_list(ids) do
+    with {:ok, info} <- Matcher.match_interaction(thread) do
+      rows =
+        info
+        |> fixed_preview_query(ids)
+        |> include_post_upvote_intent(info)
+        |> Repo.all()
+        |> Map.new(&{&1.target_id, &1})
+
+      {:ok,
+       Map.new(ids, fn id ->
+         row = Map.get(rows, id, %{})
+
+         {id,
+          %{
+            latest_upvoted_users:
+              Enum.map(value(row, :latest_upvoted_users, []), &Embeds.User.normalize/1),
+            upvote_preview_revision: value(row, :upvote_preview_revision, 0),
+            upvote_preview_pending: value(row, :upvote_preview_pending, false)
+          }}
+       end)}
+    end
+  end
+
   @doc """
   Returns fixed reaction counts keyed by Artiment identity.
 
@@ -329,33 +354,38 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
   end
 
   defp fixed_stats_by_target(info, target_ids, user) do
-    target_id_field = info.foreign_key
     user_id = if match?(%User{}, user), do: user.id
 
-    query =
-      from(info_row in info.reaction_info_model,
-        as: :fixed_info,
-        left_join: batch in MemberPreviewBatch,
-        on:
-          field(batch, ^target_id_field) == field(info_row, ^target_id_field) and
-            batch.type == :upvote and is_nil(batch.emotion),
-        where: field(info_row, ^target_id_field) in ^target_ids,
-        select: %{
-          target_id: field(info_row, ^target_id_field),
-          latest_upvoted_users: info_row.latest_upvoted_users,
-          upvote_preview_revision: info_row.upvote_preview_revision,
-          upvote_preview_pending: not is_nil(batch.batch_id),
-          upvotes_count: info_row.upvotes_count,
-          interaction_revision: info_row.interaction_revision
-        }
-      )
-
-    query
+    info
+    |> fixed_preview_query(target_ids)
+    |> select_merge([fixed_info: row], %{
+      upvotes_count: row.upvotes_count,
+      interaction_revision: row.interaction_revision
+    })
     |> include_post_upvote_intent(info)
     |> select_fixed_viewer_state(user_id)
     |> maybe_select_collection_stats(info, user_id)
     |> Repo.all()
     |> Map.new(fn fixed -> {fixed.target_id, Map.merge(empty_state(info), fixed)} end)
+  end
+
+  defp fixed_preview_query(info, target_ids) do
+    target_id_field = info.foreign_key
+
+    from(info_row in info.reaction_info_model,
+      as: :fixed_info,
+      left_join: batch in MemberPreviewBatch,
+      on:
+        field(batch, ^target_id_field) == field(info_row, ^target_id_field) and
+          batch.type == :upvote and is_nil(batch.emotion),
+      where: field(info_row, ^target_id_field) in ^target_ids,
+      select: %{
+        target_id: field(info_row, ^target_id_field),
+        latest_upvoted_users: info_row.latest_upvoted_users,
+        upvote_preview_revision: info_row.upvote_preview_revision,
+        upvote_preview_pending: not is_nil(batch.batch_id)
+      }
+    )
   end
 
   defp include_post_upvote_intent(query, %{artiment: :post}) do

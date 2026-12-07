@@ -41,7 +41,7 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
           field(:digest, :string)
           @desc "Bounded upvote member preview for this list entry."
           field(:meta, non_null(:article_lite_meta),
-            resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_preview_meta/3
+            resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_lite_preview_meta/3
           )
 
           @desc "User who authored the article."
