@@ -68,6 +68,22 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     assert credits(owner) == before_count + 1
   end
 
+  test "disabling the Post thread after a vote skips the notice and completes delivery" do
+    {community, post, _, owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    event = vote(post, actor)
+    dashboard = Repo.get_by!(CMS.Model.CommunityDashboard, community_id: community.id)
+
+    dashboard
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.put_embed(:enable, Ecto.Changeset.change(dashboard.enable, post: false))
+    |> Repo.update!()
+
+    assert {:ok, :pass} = Interaction.perform(job(event))
+    assert Repo.get!(Event, event.id).status == :done
+    refute Repo.get_by(Messaging.Model.Notice, article_id: post.id, user_id: owner.id)
+  end
+
   test "undo preserves the Post history and out-of-order delivery reads the final vote set" do
     {community, post, _, author} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
@@ -127,6 +143,7 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     assert {:ok, :pass} = Interaction.perform(job(removed))
     assert {:ok, :pass} = Interaction.perform(job(removed))
     assert credits(author) == before_count
+    refute Repo.get_by(Messaging.Model.Notice, article_id: post.id, user_id: author.id)
     assert {:ok, :pass} = Interaction.perform(job(added))
     assert {:ok, :pass} = Interaction.perform(job(added))
     assert credits(author) == before_count + 1

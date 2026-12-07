@@ -54,8 +54,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
 
     with {:ok, :pass} <- Effects.validate_post_upvote(event),
          {:ok, _} <- PostUpvoteDelivery.project(event),
-         {:ok, context} <- PostUpvoteDelivery.notification_context(event),
-         {:ok, _} <- notify_post_upvote(context, event),
+         {:ok, _} <- deliver_post_upvote_notice(event),
          {:ok, _} <- maybe_sync_search(post),
          {:ok, _} <- purge_ticket_cache(post) do
       {:ok, :delivered}
@@ -73,6 +72,15 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
     end
   end
 
+  defp deliver_post_upvote_notice(%{event: "interaction.post_upvote_removed"}) do
+    {:ok, :vote_removed}
+  end
+
+  defp deliver_post_upvote_notice(event) do
+    {:ok, context} = PostUpvoteDelivery.notification_context(event)
+    notify_post_upvote(context, event)
+  end
+
   defp notify_post_upvote(:unavailable, _event), do: {:ok, :no_public_target}
 
   defp notify_post_upvote({%Article{author: %{user_id: id}} = post, %{id: id} = actor}, event) do
@@ -83,6 +91,9 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
     with {:ok, _} <- Events.Notify.post_upvote(post, actor, "outbox:#{event.id}:notification"),
          {:ok, _} <- subscribe_community(post, actor, event.data) do
       {:ok, :pass}
+    else
+      {:error, %ErrorCat.Error{reason: :thread_not_visible}} -> {:ok, :thread_disabled}
+      {:error, _} = error -> error
     end
   end
 
