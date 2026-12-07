@@ -1,4 +1,14 @@
 export default {
+  'logger.jobId': '任务 ID',
+  'logger.httpId': 'HTTP 请求 ID',
+  'logger.operation': '操作身份',
+  'logger.command': '命令',
+  'logger.attempt': '执行次数',
+  'logger.intent': '待处理意图',
+  'logger.clearUser': '清除用户筛选',
+  'logger.invalidFilter': '日志筛选无效，请清除后重试。',
+  'logger.custom': '自定义',
+
   'logger.invalidId': '请输入完整的 UUID 后再应用筛选。',
   'logger.retention': '可查窗口起点（采集缺口及采样可能影响条数）',
   'logger.overview': '概览范围',

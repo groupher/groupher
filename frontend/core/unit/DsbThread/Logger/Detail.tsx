@@ -14,8 +14,11 @@ export default function Detail({ title, ...variables }: TProps) {
   const [open, setOpen] = useState(false)
   const query = useQuery({
     queryKey: ['community-logger', accountScope, 'detail', variables],
-    queryFn: () => browserGraphQLRequest(communityLog, variables),
-    enabled: open,
+    queryFn: () => {
+      if (!accountScope) throw new Error('Account context required for log reads')
+      return browserGraphQLRequest(communityLog, variables, { accountScope })
+    },
+    enabled: open && !!accountScope,
   })
   const event = query.data?.communityLog
   return (
@@ -34,10 +37,11 @@ export default function Detail({ title, ...variables }: TProps) {
       ) : (
         <div>
           <p>
-            {event.outcome} · HTTP {event.httpRequestId}
+            {event.outcome} · {t('logger.httpId')} {event.httpRequestId}
           </p>
           <p>
-            Operation {event.operationRef} · Job {event.jobId} · attempt {event.attempt}
+            {t('logger.operation')} {event.operationRef} · {t('logger.jobId')} {event.jobId} ·{' '}
+            {t('logger.attempt')} {event.attempt}
           </p>
           {event.relatedEvents?.map(
             (item) =>
@@ -52,7 +56,7 @@ export default function Detail({ title, ...variables }: TProps) {
             (item) =>
               item && (
                 <p key={`${item.changeId}-${item.ticketId}`}>
-                  change {item.changeId} · Ticket {item.ticketId}
+                  {t('logger.intent')} {item.changeId} · {t('logger.ticket')} {item.ticketId}
                 </p>
               ),
           )}

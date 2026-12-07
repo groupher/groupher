@@ -36,7 +36,7 @@ const localeAliases: Record<TLocale, keyof typeof localeLoaders> = {
 export const getI18nNamespacesByMetric = (metric?: TMetric): TI18nNamespace[] => {
   switch (metric) {
     case METRIC.DASHBOARD:
-      return ['base', 'dashboard']
+      return ['base', 'dashboard', 'passport']
     case METRIC.LANDING:
       return ['base', 'landing']
     default:

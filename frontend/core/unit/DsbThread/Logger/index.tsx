@@ -15,7 +15,39 @@ export default function Logger(props: TLogProps) {
   if (state.gate.loading) return <p className='p-6'>{t('logger.loadingPermissions')}</p>
   if (state.gate.error) return <p className='p-6'>{t('logger.permissionError')}</p>
   if (!state.allowed) return <p className='p-6'>{t('logger.denied')}</p>
-  if (state.login && !state.userAllowed) return <p className='p-6'>{t('logger.userDenied')}</p>
+  if (state.login && !state.userAllowed)
+    return (
+      <div className='p-6'>
+        <p>{t('logger.userDenied')}</p>
+        <button type='button' onClick={() => state.setLogin('')}>
+          {t('logger.clearUser')}
+        </button>
+      </div>
+    )
+  if (state.invalidFilter)
+    return (
+      <div className='p-6'>
+        <p>{t('logger.invalidFilter')}</p>
+        <button
+          type='button'
+          onClick={() =>
+            props.onSearch({
+              login: undefined,
+              ticketId: undefined,
+              operationRef: undefined,
+              jobId: undefined,
+              after: undefined,
+              before: undefined,
+              selectedAfter: undefined,
+              selectedBefore: undefined,
+              cursor: undefined,
+            })
+          }
+        >
+          {t('logger.clear')}
+        </button>
+      </div>
+    )
   const entries = state.list.data?.pagedCommunityLogs?.entries ?? []
   const buckets =
     state.stats.data?.communityLogStats?.buckets
@@ -38,7 +70,7 @@ export default function Logger(props: TLogProps) {
       )}
       <div className={s.filters}>
         <label>
-          Job ID
+          {t('logger.jobId')}
           <input
             type='number'
             min='1'
@@ -52,7 +84,9 @@ export default function Logger(props: TLogProps) {
           {t('logger.overview')}
           <select
             className={s.input}
-            defaultValue='30'
+            value={String(
+              (Date.parse(state.window.before) - Date.parse(state.window.after)) / 86_400_000,
+            )}
             onChange={(e) => {
               const before = new Date().toISOString()
               const after = new Date(
@@ -61,6 +95,17 @@ export default function Logger(props: TLogProps) {
               state.setWindow({ after, before })
             }}
           >
+            {![7, 30].includes(
+              (Date.parse(state.window.before) - Date.parse(state.window.after)) / 86_400_000,
+            ) && (
+              <option
+                value={String(
+                  (Date.parse(state.window.before) - Date.parse(state.window.after)) / 86_400_000,
+                )}
+              >
+                {t('logger.custom')}
+              </option>
+            )}
             <option value='7'>7 {t('logger.days')}</option>
             <option value='30'>30 {t('logger.days')}</option>
           </select>
@@ -83,12 +128,12 @@ export default function Logger(props: TLogProps) {
             onChange={(e) => state.update({ component: e.target.value })}
           >
             <option value=''>{t('logger.all')}</option>
-            <option value='command'>Command</option>
+            <option value='command'>{t('logger.command')}</option>
             <option value='ticket_projection'>{t('logger.ticketProjection')}</option>
           </select>
         </label>
         <label htmlFor='logger-http-request-id'>
-          HTTP ID
+          {t('logger.httpId')}
           <FilterInput
             id='logger-http-request-id'
             value={props.search.httpRequestId ?? ''}
@@ -96,7 +141,7 @@ export default function Logger(props: TLogProps) {
           />
         </label>
         <label htmlFor='logger-operation-ref'>
-          Operation
+          {t('logger.operation')}
           <FilterInput
             id='logger-operation-ref'
             uuid

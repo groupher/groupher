@@ -8,7 +8,7 @@ import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
-import { isCompleteLogId } from './filters'
+import { isCompleteLogId, isValidLogJobId, isValidLogTime } from './filters'
 import type { TLogProps, TLogSearch } from './spec'
 
 /** Shares authorized URL filters between daily counts and paged community logs. */
@@ -23,15 +23,21 @@ export default function useLogic({ search, onSearch }: TLogProps) {
   })
   const { login = '', level = '', ticketId = '', cursor } = search
   const [initialTime] = useState(() => new Date().toISOString())
-  const before = search.before ?? initialTime
-  const after = search.after ?? new Date(new Date(before).getTime() - 30 * 86_400_000).toISOString()
+  const before = search.before && isValidLogTime(search.before) ? search.before : initialTime
+  const after =
+    search.after && isValidLogTime(search.after)
+      ? search.after
+      : new Date(new Date(before).getTime() - 30 * 86_400_000).toISOString()
   const window = { after, before }
   const selection =
-    search.selectedAfter && search.selectedBefore
+    search.selectedAfter &&
+    search.selectedBefore &&
+    isValidLogTime(search.selectedAfter) &&
+    isValidLogTime(search.selectedBefore)
       ? { after: search.selectedAfter, before: search.selectedBefore }
       : undefined
   const dimensions = {
-    ...(search.jobId ? { jobId: Number(search.jobId) } : {}),
+    ...(search.jobId && isValidLogJobId(search.jobId) ? { jobId: Number(search.jobId) } : {}),
     ...(userAllowed && login ? { login } : {}),
     ...(search.component ? { component: search.component } : {}),
     ...(search.httpRequestId ? { httpRequestId: search.httpRequestId } : {}),
@@ -52,17 +58,37 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     : window
   const filter = { ...dimensions, ...listWindow }
   const validIds = isCompleteLogId(ticketId) && isCompleteLogId(search.operationRef ?? '')
-  const canRead = allowed && (!login || userAllowed) && validIds
+  const invalidFilter =
+    !validIds ||
+    !isValidLogJobId(search.jobId ?? '') ||
+    [search.after, search.before, search.selectedAfter, search.selectedBefore].some(
+      (value) => value != null && !isValidLogTime(value),
+    ) ||
+    Date.parse(after) >= Date.parse(before)
+  const canRead = !!accountScope && allowed && (!login || userAllowed) && !invalidFilter
   const listEnabled = canRead && Date.parse(filter.after) < Date.parse(filter.before)
   const stats = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'stats', statsFilter],
-    queryFn: () =>
-      browserGraphQLRequest(communityLogStats, { community: slug, filter: statsFilter }),
+    queryFn: () => {
+      if (!accountScope) throw new Error('Account context required for log reads')
+      return browserGraphQLRequest(
+        communityLogStats,
+        { community: slug, filter: statsFilter },
+        { accountScope },
+      )
+    },
     enabled: canRead,
   })
   const list = useQuery({
     queryKey: ['community-logger', accountScope, slug, 'list', filter, cursor],
-    queryFn: () => browserGraphQLRequest(pagedCommunityLogs, { community: slug, filter, cursor }),
+    queryFn: () => {
+      if (!accountScope) throw new Error('Account context required for log reads')
+      return browserGraphQLRequest(
+        pagedCommunityLogs,
+        { community: slug, filter, cursor },
+        { accountScope },
+      )
+    },
     enabled: listEnabled,
   })
   const update = (patch: Partial<TLogSearch>) =>
@@ -73,6 +99,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     gate,
     allowed,
     userAllowed,
+    invalidFilter,
     login,
     level,
     ticketId,

@@ -114,4 +114,32 @@ describe('日志选区与刷新', () => {
     act(() => result.current.refresh())
     expect(request).not.toHaveBeenCalled()
   })
+  it.each(['abc', '0', '-1', '1.5', '2147483648'])('非法 Job ID %s 不会变成空过滤条件', (jobId) => {
+    const { result } = renderHook(
+      () => useLogic({ search: { ...overview, jobId }, onSearch: vi.fn(), onCommunity: vi.fn() }),
+      { wrapper: wrapper() },
+    )
+    expect(result.current.invalidFilter).toBe(true)
+    act(() => result.current.refresh())
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('无效 before 不会在推导 after 时崩溃或发起查询', () => {
+    const { result } = renderHook(
+      () => useLogic({ search: { before: 'invalid' }, onSearch: vi.fn(), onCommunity: vi.fn() }),
+      { wrapper: wrapper() },
+    )
+    expect(result.current.invalidFilter).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('统计和列表的请求身份与缓存账号一致', async () => {
+    renderHook(() => useLogic({ search: overview, onSearch: vi.fn(), onCommunity: vi.fn() }), {
+      wrapper: wrapper(),
+    })
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+    expect(request.mock.calls.every(([, , options]) => options?.accountScope === 'actor-1')).toBe(
+      true,
+    )
+  })
 })

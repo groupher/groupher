@@ -1,28 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import Logger from '~/unit/DsbThread/Logger'
-import type { TLogSearch } from '~/unit/DsbThread/Logger/spec'
-
-const keys: (keyof TLogSearch)[] = [
-  'login',
-  'level',
-  'ticketId',
-  'component',
-  'httpRequestId',
-  'operationRef',
-  'jobId',
-  'after',
-  'before',
-  'selectedAfter',
-  'selectedBefore',
-  'cursor',
-]
+import { validateLogSearch } from '~/unit/DsbThread/Logger/filters'
 
 export const Route = createFileRoute('/$community/logs')({
-  validateSearch: (input: Record<string, unknown>): TLogSearch =>
-    Object.fromEntries(
-      keys.filter((key) => typeof input[key] === 'string').map((key) => [key, input[key]]),
-    ),
+  validateSearch: validateLogSearch,
   component: LogsPage,
 })
 
@@ -35,7 +17,7 @@ function LogsPage() {
       key={community}
       search={search}
       onSearch={(patch) => {
-        void navigate({ search: (prev) => ({ ...prev, ...patch }) })
+        void navigate({ replace: true, search: (prev) => ({ ...prev, ...patch }) })
       }}
       onCommunity={(slug) => {
         if (slug) void navigate({ params: { community: slug }, search: {} })

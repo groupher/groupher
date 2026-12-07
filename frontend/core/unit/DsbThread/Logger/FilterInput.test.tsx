@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import FilterInput from './FilterInput'
-import { exclusiveEndDate, inclusiveEndDate } from './filters'
+import { exclusiveEndDate, inclusiveEndDate, validateLogSearch } from './filters'
 
 vi.mock('./salon', () => ({ default: () => ({ input: '' }) }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
@@ -44,5 +44,19 @@ describe('日志筛选提交与 UTC 结束日期', () => {
     expect(exclusiveEndDate('2026-12-03')).toBe('2026-12-04T00:00:00.000Z')
     expect(inclusiveEndDate('2026-12-04T00:00:00.000Z')).toBe('2026-12-03')
     expect(inclusiveEndDate('2026-12-04T12:00:00.000Z')).toBe('2026-12-04')
+  })
+  it('路由规范化数字 Job ID，拒绝非法维度并移除无效时间', () => {
+    expect(validateLogSearch({ jobId: 12, before: 'invalid', level: 'info' })).toEqual({
+      jobId: '12',
+      level: 'info',
+    })
+    expect(validateLogSearch({ before: '2026-02-30T00:00:00Z' })).toEqual({})
+    expect(validateLogSearch({ before: '2026-12-03T12:00:00.000Z' }).before).toBe(
+      '2026-12-03T12:00:00.000Z',
+    )
+    for (const jobId of ['abc', '-1', '0', '1.5', '2147483648'])
+      expect(() => validateLogSearch({ jobId })).toThrow()
+    expect(() => validateLogSearch({ level: 'debug' })).toThrow()
+    expect(() => validateLogSearch({ component: 'http' })).toThrow()
   })
 })

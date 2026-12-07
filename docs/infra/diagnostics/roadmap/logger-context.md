@@ -2,6 +2,8 @@
 
 > 状态：首版已实施。当前合同与验收见 [Diagnostics README](../README.md)。本文保留设计记录。首版选用 PostgreSQL 作为 Dash 社区日志的查询源，先覆盖点赞请求到 Ticket 汇总完成的排障链路。
 
+本文保留首版实施时的设计与验收目标，不是已交付能力清单。运行时接口和支持范围以 [Diagnostics README](../README.md) 为准；首次本地验证见[验收记录](logger-acceptance-20261208.md)。
+
 用户反馈「点赞成功，Ticket 的人数过了一会儿才变」。值班人员应能从请求 ID 找到这次写入，再找到处理它的后台任务，看清时间花在排队、等锁、更新来源、更新 Ticket 还是更新看板。反过来，只知道社区、Ticket 和大概时间，也应能找到负责这次更新的任务。
 
 ## 职责与现有接口
@@ -33,7 +35,7 @@ request R3 -----> operation B --> change 302 --+              |
 - **HTTP 入口。** 本工作树的 Endpoint 原先在 `Plug.Logger` 前后各执行一次 `Plug.RequestId`，请求缺少有效入站 ID 时，访问日志的请求行和完成行可能带不同的 ID。首版改为在 Endpoint 的第一个请求 ID 处理步骤用 `Plug.Conn.delete_req_header(conn, "x-request-id")` 清除入站值，紧接着执行唯一的 `Plug.RequestId`，设置 `assign_as: :http_request_id` 和 `logger_metadata_key: :http_request_id`，再执行 `Plug.Logger`。该 Plug 生成的同一值写入 conn assigns、Logger metadata 和响应头 `x-request-id`；GraphQL 请求上下文从 assigns 取得它，再传到命令边界。[Endpoint](../../../../backend/api/lib/groupher_server_web/endpoint.ex)
 - **命令首次执行与回放。** 在 Receipt 确认本次调用属于首次执行或回放时，将当前 HTTP 请求、发起人作用域内的 `command_id`、Receipt 的 `operation_ref`、目标社区和执行结果关联到一条请求事件。R1 和 R2 有各自的请求事件，均能查到 A，只有 R1 产生 change 301。首次执行回滚时，新建的 Receipt 和事务内的请求事件一起撤销。事务结束后另记失败事件，保留 HTTP 请求 ID 和错误码，`operation_ref` 留空。[Receipt 执行与回放](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [操作身份合同](../../../architecture/command-operation-identity.md)
 - **Ticket 意图。** 当前意图已有社区、Post 和受影响的 Ticket。同一来源的多个意图可共用一次唤醒。首版把写入口已有的 `operation_ref` 随意图持久化；定时对账等独立工作记录实际来源。[变更写入](../../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [变更模型](../../../../backend/api/lib/groupher_server/cms/tickets/model/interaction_intent.ex)
-- **尝试与完成。** 一次常规 worker 尝试用 `job_id + attempt` 标识。worker 在社区锁内读取同一社区、同一 Post 的至多 128 条 change，确认后为余项重新唤醒。Job 参数中的 change ID 只标识唤醒来源。确认事务在删除 change 前，按每条已领取 change 自己的 `ticket_ids` 保存操作身份和输入目标。若 301 登记 T7、302 登记 T8，即使同批执行，按 T7 反查输入也只能命中 301。当前 rebuild 的确认路径只取 change ID；接入时须在删除前一并读取操作身份与各自的 Ticket 集合，并标明 rebuild 来源。[Ticket worker](../../../../backend/api/lib/groupher_server/jobs/ticket_feedback.ex) · [rebuild 确认](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_rebuild.ex)
+- **尝试与完成。** 一次常规 worker 尝试用 `job_id + attempt` 标识。worker 在社区锁内读取同一社区、同一 Post 的至多 128 条 change，确认后为余项重新唤醒。Job 参数中的 change ID 只标识唤醒来源。确认事务在删除 change 前，按每条已领取 change 自己的 `ticket_ids` 保存操作身份和输入目标。若 301 登记 T7、302 登记 T8，即使同批执行，按 T7 反查输入也只能命中 301。实施前 rebuild 的确认路径只取 change ID；首版接入后，在删除前读取操作身份与各自的 Ticket 集合，并记录 `rebuilt` 来源。[Ticket worker](../../../../backend/api/lib/groupher_server/jobs/ticket_feedback.ex) · [rebuild 确认](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_rebuild.ex)
 
 详情分别标注「已处理的输入」和「批次投影结果」。前者取自产生意图时保存的 Ticket 集合；后者反映该批对当前事实的汇总。比如同一用户先点赞再取消，两条输入都可能完成，而人数净变化为 0。当前 `refresh/3` 在内部累计各 scope 的变化，调用 `publish/2` 后返回 `{:ok, :pass}`。如需显示某个 Ticket 在该批的实际人数变化，须在发布边界保存对应的批次结果。首版只将操作关联到其输入和处理尝试，不据批次净变化推断某个用户或某条 change 的贡献。[投影汇总与发布](../../../../backend/api/lib/groupher_server/cms/tickets/feedback_projection.ex)
 
@@ -77,7 +79,7 @@ request R3 -----> operation B --> change 302 --+              |
 
 ## 管理员从 Dash 查日志
 
-Dash 在当前社区的管理导航提供「日志」入口。管理员可以从 Ticket 和大致日期开始，找到一次延迟，再沿记录查看请求、操作和后台任务。以下页面、查询和 `logger.read` 均为待实施设计。[Dash 宿主](../../../../frontend/dash/README.md)
+Dash 在当前社区的管理导航提供「日志」入口。管理员可以从 Ticket 和大致日期开始，找到一次延迟，再沿记录查看请求、操作和后台任务。首版页面、查询和 `logger.read` 已实施；以下保留页面合同的设计依据，当前支持范围见模块 README。[Dash 宿主](../../../../frontend/dash/README.md)
 
 ### 图表、筛选与明细
 
@@ -112,11 +114,11 @@ Dash 在当前社区的管理导航提供「日志」入口。管理员可以从
 
 ### 社区授权与 CMS 全局作用域
 
-拟在共享权限合同中增加可授予的 Community action `logger.read`。`PermissionChecklist` 当前直接渲染 action 字符串，需为该项接入本地化标签「查看社区日志」。有权管理权限的操作者可将它授予指定社区的管理员。Dash 客户端从 AccountStore 取得登录身份，通过 `useGate` 判断当前社区的有效权限，控制导航入口和直接访问路由。切换社区时按目标社区重新判断。直接打开日志路由时，由该路由的页面组件显示等待、获准或「无权查看此社区日志」。现有 `useGate` 只返回 `can` 与 `isLogin`，实施时须区分权限事实仍在加载和已经拒绝，查询失败显示可重试状态。服务端取数若返回 Passport 拒绝码 4353，页面同样显示无权状态。loader 负责带凭证取数，React hook 只在组件内使用。沿用现有 Community action 规则，平台 root 和本社区 lord 自动通过，其他管理员需要该社区的显式 grant。[权限合同](../../../../packages/contracts/gate.contract.json) · [PassportEditor](../../../../frontend/core/unit/PassportEditor/useLogic.ts) · [前端 useGate](../../../../frontend/core/hooks/useGate/index.ts) · [权限清单](../../../../frontend/core/unit/DsbThread/Admin/PermissionChecklist.tsx)
+共享权限合同已增加可授予的 Community action `logger.read`。`PermissionChecklist` 为日志权限提供本地化标签「查看社区日志」。有权管理权限的操作者可将它授予指定社区的管理员。Dash 客户端从 AccountStore 取得登录身份，通过 `useGate` 判断当前社区的有效权限，控制导航入口和直接访问路由。切换社区时按目标社区重新判断。直接打开日志路由时，由该路由的页面组件显示等待、获准或「无权查看此社区日志」。首版 `useGate` 返回 `can`、`isLogin`、`loading` 与 `error`，区分权限事实仍在加载、查询失败和已经拒绝。服务端取数若返回 Passport 拒绝码 4353，页面同样显示无权状态。loader 负责带凭证取数，React hook 只在组件内使用。沿用现有 Community action 规则，平台 root 和本社区 lord 自动通过，其他管理员需要该社区的显式 grant。[权限合同](../../../../packages/contracts/gate.contract.json) · [PassportEditor](../../../../frontend/core/unit/PassportEditor/useLogic.ts) · [前端 useGate](../../../../frontend/core/hooks/useGate/index.ts) · [权限清单](../../../../frontend/core/unit/DsbThread/Admin/PermissionChecklist.tsx)
 
 Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发给 Phoenix。统计、列表和详情三个字段均按顺序执行 `M.Authorize, :login`、`M.Passport`（`logger.read`，`pass_scope: true`）、`M.FrontDesk, :community`，然后进入 resolver。resolver 转交已加载的 scope，领域读取层核对 actor、已解析的 `community_id` 和 action。聚合、列表和详情的关联展开均限定在该社区，并按社区级字段允许列表输出。现有 Activity 列表与统计可参考其 scope 传递、筛选规范化和 UTC 日桶实现。[Dash 服务端 GraphQL](../../../../frontend/dash/src/server/graphql.ts) · [Activity 字段声明](../../../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [Activity 读取层](../../../../backend/api/lib/groupher_server/activity/community_log.ex)
 
-日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。拟新增依赖 `logger.read` 的社区级授权 `logger.user.read`，同时控制 login 输入、按账号检索及身份字段展示。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志，返回结果裁剪身份字段。
+日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。首版新增依赖 `logger.read` 的社区级授权 `logger.user.read`，同时控制 login 输入、按账号检索及身份字段展示。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志，返回结果裁剪身份字段。
 
 权限合同中的 `scope: "global"` 指 **CMS 全局作用域**。这类授权按用户存于 `cms.global_passports`，由 `CMS.Passport.Store` 管理，适用于不绑定单个社区的 CMS 动作，例如社区申请审核。AccountStore 在前端统一登录身份；CMS 全局权限的效力限于 CMS 授权合同。社区日志始终按目标社区查询。跨社区运维检索留待独立字段和 CMS 全局授权设计，`platform.logger.read` 为候选名称。[GlobalPassport 模型](../../../../backend/api/lib/groupher_server/cms/model/global_passport.ex) · [Passport Store](../../../../backend/api/lib/groupher_server/cms/passport/store.ex)
 
@@ -139,7 +141,7 @@ Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发�
 
 “意图写入到被读出”包含意图事务提交前的时间，也可能覆盖 worker 等锁的时间，因为 worker 先取锁再读 change。“worker 启动到取得锁”按本次尝试单独展示。两个区间可以重叠，直接相加会重复计时。跨进程使用 UTC 时间标记边界，进程内阶段使用单调时钟计时。重试保留首次入队时间并记录本次启动时间，退避单列。用控制 worker 启动验证排队，用持有社区锁验证等锁。
 
-## 实施顺序与验收
+## 首版实施顺序与验收目标（设计记录）
 
 1. **独立 PR：HTTP 入口与 Logger。** 在 Endpoint 只执行一次 `Plug.RequestId`，统一 formatter 并在请求入口与社区解析处绑定字段。用最终生产格式分别捕获无入站 ID 和携带合法长度入站 ID 的请求，核对起始行、完成行、assigns、响应头使用同一服务端 ID；携带入站 ID 时，两者应不同。核对已解析社区的应用日志含正确的社区 ID。
 2. **事件存储。** 建立 PostgreSQL 诊断事件表及清理任务，验证重复投递沿用事件 ID，清理只处理超出窗口的记录。

@@ -37,7 +37,7 @@ export default function Histogram({ buckets, onSelect, selection }: TProps) {
       <p className='mb-3 text-sm'>
         UTC · {t('logger.info')} / {t('logger.warning')} / {t('logger.error')}
       </p>
-      <div className='flex h-40 items-end gap-1' aria-label={t('logger.histogram')}>
+      <div className='flex h-40 items-end gap-1' role='group' aria-label={t('logger.histogram')}>
         {buckets.map((b) => (
           <button
             type='button'
@@ -58,10 +58,18 @@ export default function Histogram({ buckets, onSelect, selection }: TProps) {
             }}
             title={`${b.day} UTC · ${t('logger.info')} ${b.info} · ${t('logger.warning')} ${b.warning} · ${t('logger.error')} ${b.error}`}
             aria-label={`${t('logger.select')} ${b.day} UTC`}
-            onPointerDown={() => {
-              start.current = b.day
+            onPointerDown={(event) => {
+              if (event.button === 0) start.current = b.day
             }}
-            onPointerUp={() => select(b.day)}
+            onPointerUp={(event) => {
+              if (event.button === 0) select(b.day)
+            }}
+            onClick={(event) => {
+              if (event.detail === 0) {
+                start.current = null
+                select(b.day)
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()

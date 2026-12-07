@@ -1,4 +1,14 @@
 export default {
+  'logger.jobId': 'Job ID',
+  'logger.httpId': 'HTTP ID',
+  'logger.operation': 'Operation',
+  'logger.command': 'Command',
+  'logger.attempt': 'Attempt',
+  'logger.intent': 'Intent',
+  'logger.clearUser': 'Clear user filter',
+  'logger.invalidFilter': 'Invalid log filters. Clear them to continue.',
+  'logger.custom': 'Custom',
+
   'logger.invalidId': 'Enter a complete UUID before applying this filter.',
   'logger.retention': 'Retention starts at (collection gaps and sampling may affect counts)',
   'logger.overview': 'Overview',

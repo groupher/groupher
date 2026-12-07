@@ -1,17 +1,20 @@
-export type TLogSearch = {
-  login?: string
-  level?: string
-  ticketId?: string
-  component?: string
-  httpRequestId?: string
-  operationRef?: string
-  jobId?: string
-  after?: string
-  before?: string
-  selectedAfter?: string
-  selectedBefore?: string
-  cursor?: string
-}
+export const LOG_SEARCH_KEYS = [
+  'login',
+  'level',
+  'ticketId',
+  'component',
+  'httpRequestId',
+  'operationRef',
+  'jobId',
+  'after',
+  'before',
+  'selectedAfter',
+  'selectedBefore',
+  'cursor',
+] as const
+
+export type TLogSearch = Partial<Record<(typeof LOG_SEARCH_KEYS)[number], string>>
+
 export type TLogProps = {
   search: TLogSearch
   onSearch: (patch: Partial<TLogSearch>) => void
