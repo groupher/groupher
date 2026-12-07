@@ -171,13 +171,12 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
     comment = actual_comment(f)
 
-    event =
-      Repo.get_by!(Event,
-        resource_type: "comment",
-        resource_id: to_string(comment.id),
-        event: "comment.created"
-      )
-      |> fail()
+    assert {:ok, event} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Effects.created(comment, f.actor, f.community, Ecto.UUID.generate())
+             end)
+
+    event = fail(event)
 
     missing_id = Repo.aggregate(User, :max, :id) + 100_000
 
