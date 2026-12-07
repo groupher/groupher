@@ -5,7 +5,8 @@ defmodule GroupherServer.CMS.Gate.Context.Access.PostComment do
       Gate -> comment persistence, numbering and metric attribution
   """
 
-  alias GroupherServer.CMS.Model.{Article, ArticleBinding, Community}
+  alias GroupherServer.CMS
+  alias CMS.Model.{Article, ArticleBinding, Community}
 
   @type t :: %__MODULE__{
           article: Article.t(),
