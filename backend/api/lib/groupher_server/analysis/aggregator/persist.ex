@@ -43,7 +43,14 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
   """
   def run_post_comment_batch(limit) do
     lock_aggregation!()
-    aggregate_events([], CommentEvents.lock_pending(limit))
+    intents = CommentEvents.lock_pending(limit)
+
+    try do
+      aggregate_events([], intents)
+    rescue
+      exception ->
+        Repo.rollback({:comment_aggregation_failed, Enum.map(intents, & &1.id), exception})
+    end
   end
 
   # Shared batches may run concurrently; metric scope moves take the exclusive form.

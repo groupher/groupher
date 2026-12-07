@@ -149,7 +149,7 @@ SELECT ... FOR UPDATE SKIP LOCKED
 ```
 
 因此并发 worker 可以横向扩展；事务回滚不会留下“聚合已加、事件未完成”的半状态。每批大小使用
-`aggregation_batch_size` 配置；一次 Job 最多执行 `aggregation_max_batches`。最后一批仍满载时
+`aggregation_batch_size` 配置；每次 Job 对指标事件和评论投影队列分别执行最多 `aggregation_max_batches_per_queue` 批。任一队列的最后一批仍满载时
 worker 返回 `{:snooze, aggregation_snooze_seconds}` 复用当前 Job，而不是从 executing Job 自我 enqueue。
 如果一批聚合抛错，事务会同时回滚小时聚合和 `aggregated_at`，并在事务外为本批 pending event 增加
 `attempts`、记录 `last_error`；Job 返回错误交给 Oban 的 retry 策略处理。每次 drain 后发出
@@ -159,6 +159,7 @@ worker 返回 `{:snooze, aggregation_snooze_seconds}` 复用当前 Job，而不�
 新 Job 继续 drain。若未来改为自我 enqueue，必须同步调整 unique states/period 并用集成测试证明后继 Job
 不会被 executing Job 阻挡。首版只有一个消费者，
 不需要额外 receipt 表；出现多个独立 consumer 时再引入 consumer receipt/outbox offset。
+评论聚合批次失败时，事务回滚，Oban 记录该批次的 intent ID 和异常并重试。CMS 投递状态独立。持续失败的 intent 会留在聚合队列中，需要根据错误记录排查。
 
 迟到事件按其 `occurred_at` 回写原小时桶。所有时间均为 UTC；GraphQL 可按 viewer timezone 仅做展示转换。
 
@@ -171,7 +172,7 @@ Analysis 使用以下明确配置名，不保留 Maintenance 内的散落硬编�
 metric_event_retention_days: 90
 hourly_metric_retention_months: 13
 aggregation_batch_size: 100
-aggregation_max_batches: 10
+aggregation_max_batches_per_queue: 10
 aggregation_snooze_seconds: 5
 ```
 
@@ -351,7 +352,7 @@ Gate 实施范围必须包括：
 5. 实现最近 48 小时图表与 actor/auth filter；
 6. 增加 backlog、消费延迟、失败次数和最老 pending event 指标；retention 与 aggregation budget 使用
    `metric_event_retention_days`、`hourly_metric_retention_months`、`aggregation_batch_size`、
-   `aggregation_max_batches` 和 `aggregation_snooze_seconds`，不保留散落硬编码。
+   `aggregation_max_batches_per_queue` 和 `aggregation_snooze_seconds`，不保留散落硬编码。
 
 必须测试 producer 幂等、MetricEvent 失败导致业务回滚、并发聚合、added/removed/net、迟到事件、
 负 net、不可空唯一维度、策略版本合并、权限隔离、补零、UTC 小时边界、最大查询窗口和 actor/auth

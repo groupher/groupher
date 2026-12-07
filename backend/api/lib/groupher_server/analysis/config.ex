@@ -10,7 +10,7 @@ defmodule GroupherServer.Analysis.Config do
     metric_event_retention_days: 90,
     hourly_metric_retention_months: 13,
     aggregation_batch_size: 100,
-    aggregation_max_batches: 10,
+    aggregation_max_batches_per_queue: 10,
     aggregation_snooze_seconds: 5,
     retention_batch_size: 500,
     retention_max_batches: 100,
@@ -45,13 +45,13 @@ defmodule GroupherServer.Analysis.Config do
   def aggregation_batch_size, do: positive!(:aggregation_batch_size)
 
   @doc """
-  Returns the maximum number of batches drained by one aggregation Job.
+  Returns the maximum number of batches an aggregation job drains from each queue.
 
   ## Examples
 
-      Analysis.Config.aggregation_max_batches()
+      Analysis.Config.aggregation_max_batches_per_queue()
   """
-  def aggregation_max_batches, do: positive!(:aggregation_max_batches)
+  def aggregation_max_batches_per_queue, do: positive!(:aggregation_max_batches_per_queue)
 
   @doc """
   Returns how many seconds a saturated aggregation Job snoozes before continuing.
