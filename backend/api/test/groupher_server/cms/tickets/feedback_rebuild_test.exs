@@ -121,7 +121,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, %{ticket_differences: 0}} = run.(dry_run: true)
   end
 
-  test "profile writes update the stored preview and retain the scoped membership version", ctx do
+  test "profile projection job updates the stored preview without changing membership", ctx do
     assert {:ok, _} = FeedbackRebuild.run(ctx.community, [], fn _ -> :ok end)
     scope = FeedbackProjection.ticket(ctx.ticket)
     read = fn -> Repo.get_by!(FeedbackSummary, community_id: ctx.community.id, scope: scope) end
@@ -132,6 +132,21 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
                nickname: "Updated participant",
                avatar: "/updated.png"
              })
+
+    assert read.().preview_users == before.preview_users
+
+    actor_id = ctx.actor.id
+
+    job =
+      Repo.one!(
+        from(job in Oban.Job,
+          where: job.worker == "GroupherServer.Jobs.ProfileProjection",
+          where: job.args["user_id"] == ^actor_id,
+          where: job.args["projection"] == "ticket_feedback"
+        )
+      )
+
+    assert {:ok, _} = GroupherServer.Jobs.ProfileProjection.perform(job)
 
     after_profile = read.()
     assert after_profile.membership_revision == before.membership_revision
