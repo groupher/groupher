@@ -126,17 +126,22 @@ defmodule GroupherServer.CMS.Tickets.FeedbackRebuild do
         FeedbackProjection.repair_scope(community.id, FeedbackProjection.post(post_id), [])
       end
 
-      with {:ok, _} <-
-             CMS.Logs.record_batch(
-               community.id,
-               inputs,
-               %{},
-               "rebuilt",
-               System.monotonic_time(:millisecond) - started
-             ) do
+      with {:ok, _} <- record_rebuild(community.id, inputs, different, started) do
         InteractionIntents.acknowledge(community.id, post_id, ids)
       end
     end
+  end
+
+  defp record_rebuild(_community_id, [], 0, _started), do: {:ok, :pass}
+
+  defp record_rebuild(community_id, inputs, _different, started) do
+    CMS.Logs.record_batch(
+      community_id,
+      inputs,
+      %{},
+      "rebuilt",
+      System.monotonic_time(:millisecond) - started
+    )
   end
 
   defp source_difference(community, post_id) do

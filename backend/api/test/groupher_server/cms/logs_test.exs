@@ -4,6 +4,46 @@ defmodule GroupherServer.Test.CMS.LogsTest do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Logs.Model.Event
 
+  test "新事件在命令事务内插入后不重复查询" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    handler = {__MODULE__, make_ref()}
+    caller = self()
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        event,
+        fn _, _, metadata, _ ->
+          if self() == caller and String.starts_with?(metadata.query, "SELECT") and
+               String.contains?(metadata.query, "logger_events") do
+            send(caller, {ref, :event_read})
+          end
+        end,
+        nil
+      )
+
+    try do
+      assert {:ok, %{event_id: id}} =
+               Repo.transact(fn ->
+                 CMS.logs_record(%{
+                   community_id: community.id,
+                   component: "command",
+                   event: "command.completed",
+                   level: "info",
+                   outcome: "completed"
+                 })
+               end)
+
+      assert is_binary(id)
+      refute_received {^ref, :event_read}
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
   test "首版不接受没有采集源的 HTTP component，HTTP ID 筛选仍可用" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
@@ -346,7 +386,15 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     }
 
     assert {:ok, first} = CMS.logs_record(attrs)
-    assert {:ok, duplicate} = CMS.logs_record(attrs)
+
+    assert {:ok, duplicate} =
+             Repo.transact(fn ->
+               with {:ok, event} <- CMS.logs_record(Map.put(attrs, :outcome, "recovered")) do
+                 assert Repo.get(Event, event.event_id) == first
+                 {:ok, event}
+               end
+             end)
+
     assert first == duplicate
     assert is_nil(first.operation_ref)
 

@@ -45,6 +45,21 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     %{community: community, post: post, actor: actor, ticket: internal.id}
   end
 
+  test "重复扫描已一致且没有待办的来源不新增 rebuild 事件", ctx do
+    run = fn -> FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end) end
+    assert {:ok, _} = run.()
+
+    events =
+      from(e in CMS.Logs.Model.Event,
+        where: e.community_id == ^ctx.community.id and e.phase == "rebuilt"
+      )
+
+    before = Repo.aggregate(events, :count, :event_id)
+    assert before > 0
+    assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} = run.()
+    assert Repo.aggregate(events, :count, :event_id) == before
+  end
+
   test "dry run preserves queued evidence; apply repairs counts, clears only covered intents and resumes",
        ctx do
     c = ctx.community
@@ -74,6 +89,13 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, %{sources: 0, ticket_differences: 0, board_differences: 0}} =
              FeedbackRebuild.run(c, [dry_run: true, after: last], checkpoint)
 
+    rebuilt_events =
+      from(e in CMS.Logs.Model.Event,
+        where: e.community_id == ^c.id and e.phase == "rebuilt"
+      )
+
+    before_repair = Repo.aggregate(rebuilt_events, :count, :event_id)
+
     Repo.update_all(
       from(s in FeedbackSummary, where: s.community_id == ^c.id and s.scope == ^scope),
       set: [participants_count: 17]
@@ -81,6 +103,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
     assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [dry_run: true], checkpoint)
     assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [], checkpoint)
+    assert Repo.aggregate(rebuilt_events, :count, :event_id) > before_repair
 
     assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} =
              FeedbackRebuild.run(c, [dry_run: true], checkpoint)

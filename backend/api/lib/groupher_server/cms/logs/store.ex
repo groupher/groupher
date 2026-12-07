@@ -21,14 +21,28 @@ defmodule GroupherServer.CMS.Logs.Store do
     attrs = Map.put_new(attrs, :occurred_at, DateTime.utc_now() |> DateTime.truncate(:second))
     changeset = Event.changeset(%Event{}, attrs)
 
-    options = [on_conflict: :nothing, conflict_target: [:event_id]]
-
-    options =
-      if Repo.in_transaction?(), do: Keyword.put(options, :mode, :savepoint), else: options
+    options = if Repo.in_transaction?(), do: [mode: :savepoint], else: []
 
     case Repo.insert(changeset, options) do
-      {:ok, event} -> {:ok, Repo.get!(Event, event.event_id)}
-      {:error, reason} -> {:error, reason}
+      {:ok, event} -> {:ok, event}
+      {:error, changeset} -> existing_event_or_error(changeset)
+    end
+  end
+
+  defp existing_event_or_error(changeset) do
+    duplicate? =
+      Enum.any?(changeset.errors, fn
+        {:event_id, {_message, metadata}} -> metadata[:constraint] == :unique
+        _ -> false
+      end)
+
+    if duplicate? do
+      case Repo.get(Event, Ecto.Changeset.get_field(changeset, :event_id)) do
+        nil -> {:error, changeset}
+        event -> {:ok, event}
+      end
+    else
+      {:error, changeset}
     end
   end
 
