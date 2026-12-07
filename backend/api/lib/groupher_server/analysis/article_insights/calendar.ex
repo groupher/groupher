@@ -59,7 +59,10 @@ defmodule GroupherServer.Analysis.ArticleInsights.Calendar do
   end
 
   @doc "取指标归属的自然周期起点。"
-  def floor(time, :hour), do: DateTime.from_unix!(div(DateTime.to_unix(time), 3600) * 3600)
+  def floor(time, :hour) do
+    DateTime.from_unix!(Integer.floor_div(DateTime.to_unix(time), 3600) * 3600)
+  end
+
   def floor(time, :day), do: Datetime.beginning_of_day(time)
 
   def floor(time, :week) do

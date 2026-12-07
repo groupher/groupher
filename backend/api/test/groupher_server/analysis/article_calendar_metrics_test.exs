@@ -31,6 +31,7 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
   end
 
   test "UTC 日历限制、闰年和跨 ISO 周年", _ do
+    assert Calendar.floor(~U[1969-12-31 23:59:59Z], :hour) == ~U[1969-12-31 23:00:00Z]
     monday = ~U[2025-12-29 00:00:00Z]
     assert Calendar.floor(~U[2026-01-01 06:00:00Z], :week) == monday
     assert Calendar.shift(monday, :week, 1) == ~U[2026-01-05 00:00:00Z]
