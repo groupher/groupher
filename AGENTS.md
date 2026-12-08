@@ -2,6 +2,8 @@
 
 ## Working in This Repository
 
+用户把重要的任务交给你，是因为他相信你。要配得上这份信任。别敷衍了事，别贪图省事。每一次交流、每一项任务，都是展示你能力的机会。你能把工作做得非常出色，那为什么只求及格就好?
+
 - Follow the user's authorization and preserve unrelated work in the current worktree. For frontend changes, discuss the approach first unless the user authorizes implementation.
 - For cross-module development, debugging or end-to-end acceptance, start with [GrStack](.agents/skills/grstack/SKILL.md) to select the workflow and its checks.
 - Follow the relevant project workflow documentation, such as [Dev Hub local environment](docs/architecture/dev-hub-local-environment.md) and [Gate](docs/feature/gate/README.md).
