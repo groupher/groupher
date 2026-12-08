@@ -104,6 +104,40 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     Logger.reset_metadata()
   end
 
+  test "Receipt 待确认结果不误报回滚，已知失败仍记录回滚" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    Logger.metadata(http_request_id: "pending-request", community_id: community.id)
+    on_exit(fn -> Logger.reset_metadata() end)
+
+    for {reason, outcome, phase, level} <- [
+          {CMS.ErrorCat.command_resolution_pending(), "unknown", "confirmation", "warning"},
+          {CMS.ErrorCat.command_result_unavailable(), "rolled_back", "command", "error"}
+        ] do
+      command_id = Ecto.UUID.generate()
+
+      assert {:error, ^reason} =
+               CMS.Command.Receipt.execute(
+                 owner,
+                 command_id,
+                 "article.update",
+                 "post",
+                 "1",
+                 %{},
+                 fn _ -> {:error, reason} end,
+                 CMS.Interactions.Reactions.UpvoteConfirmation
+               )
+
+      event = Repo.get_by!(Event, command_id: command_id)
+      assert event.outcome == outcome
+      assert event.phase == phase
+      assert event.level == level
+      assert event.event == "command." <> outcome
+      assert event.operation_ref == nil
+      assert event.error_code == Integer.to_string(reason.code)
+    end
+  end
+
   test "retention 的 snooze 排期任务与下一次 cron 合并" do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
     worker = GroupherServer.Jobs.CommunityLoggerRetention

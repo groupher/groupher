@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.Logs.CommandEvents do
   @moduledoc """
-  把 Receipt 的提交、回放与回滚关联到当前 HTTP 请求。
+  把 Receipt 的提交、回放、回滚或待确认结果关联到当前 HTTP 请求。
 
-      Receipt Runner -> CommandEvents -> Logger
+      Receipt Runner -> CommandEvents -> CMS.Logs
   """
 
   require Logger
@@ -28,9 +28,9 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
           operation_ref: operation_ref,
           component: "command",
           event: "command." <> outcome,
-          level: if(outcome == "rolled_back", do: "error", else: "info"),
+          level: level(outcome),
           error_code: error_code(reason),
-          phase: "command",
+          phase: if(outcome == "unknown", do: "confirmation", else: "command"),
           duration_ms: duration_ms,
           outcome: outcome
         }
@@ -46,6 +46,10 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
   rescue
     _error in [DBConnection.ConnectionError, Postgrex.Error, Ecto.NoResultsError] -> dropped()
   end
+
+  defp level("rolled_back"), do: "error"
+  defp level("unknown"), do: "warning"
+  defp level(_outcome), do: "info"
 
   defp error_code(%{code: code}) when is_integer(code), do: Integer.to_string(code)
   defp error_code(_), do: nil

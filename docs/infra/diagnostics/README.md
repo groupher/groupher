@@ -36,4 +36,6 @@ Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确
 
 文本筛选在失焦或 Enter 后提交；Ticket ID 和 Operation 必须是完整 UUID，未完成输入和 URL 中的无效 UUID 不发起查询。结束日期按包含当天展示，转换为次日 UTC 零点的排他上界；刷新同时移动概览起止点并保持最长 31 天，列表仍取选区与概览的交集。
 
+Receipt 返回 `command_resolution_pending` 时，提交结果尚未确定，日志记录 `outcome=unknown`、`phase=confirmation` 和 warning 级别，不能据此判断操作已回滚；明确失败才记录 `rolled_back`。
+
 锁等待与发布阶段仅随成功确认事务提交。失败事务会撤销这些成功阶段记录；失败路径尽力独立保存失败事件与输入快照；诊断持久化失败时可能丢失，不承诺保留已回滚阶段的耗时。

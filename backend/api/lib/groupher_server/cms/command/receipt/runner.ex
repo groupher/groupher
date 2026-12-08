@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   """
 
   require Logger
+  require GroupherServer.CMS.ErrorCat
 
   alias GroupherServer.CMS
   alias GroupherServer.{Accounts, CMS, Repo}
@@ -175,7 +176,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
             initiator_key,
             command_id,
             nil,
-            "rolled_back",
+            failure_outcome(reason),
             reason,
             System.monotonic_time(:millisecond) - started
           )
@@ -196,6 +197,13 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
         reraise exception, __STACKTRACE__
     end
   end
+
+  # A retryable receipt-resolution error does not establish whether commit happened.
+  defp failure_outcome(ErrorCat.error_pattern(reason: :command_resolution_pending)) do
+    "unknown"
+  end
+
+  defp failure_outcome(_reason), do: "rolled_back"
 
   defp validate_callbacks!(execute, confirmation) do
     unless is_function(execute, 1) and is_atom(confirmation) do
