@@ -9,6 +9,7 @@ import {
   buildPortlessAliases,
   PortlessManager,
   reclaimPortlessLock,
+  linuxProcessIdentity,
   withPortlessLock,
 } from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
@@ -276,24 +277,55 @@ test('unknown or truncated owner metadata is diagnosed without taking the lock',
   }
 })
 
-test('a reused PID with a different process start does not retain an abandoned lock', async () => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-reused-'))
+test('wall-clock start labels never authorize reclaiming a live owner', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-wall-clock-'))
   try {
     const lock = path.join(directory, 'portless.lock')
     mkdirSync(lock)
-    writeFileSync(
-      path.join(lock, 'owner.json'),
-      JSON.stringify({
+    for (const recordedStart of ['Mon Jan  1 00:00:00 1900', 'linux:invalid']) {
+      const owner = JSON.stringify({
         pid: process.pid,
-        token: 'old-owner',
-        processStart: 'Mon Jan  1 00:00:00 1900',
-      }),
-    )
-    await reclaimPortlessLock(lock)
-    assert.equal(existsSync(lock), false)
+        token: 'live-owner',
+        processStart: recordedStart,
+      })
+      writeFileSync(path.join(lock, 'owner.json'), owner)
+      assert.equal(await reclaimPortlessLock(lock), undefined)
+      assert.equal(readFileSync(path.join(lock, 'owner.json'), 'utf8'), owner)
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test(
+  'Linux PID reuse is detected using boot identity and startup ticks',
+  { skip: process.platform !== 'linux' },
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-reused-'))
+    try {
+      const lock = path.join(directory, 'portless.lock')
+      mkdirSync(lock)
+      const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+      writeFileSync(
+        path.join(lock, 'owner.json'),
+        JSON.stringify({ pid: process.pid, token: 'old-owner', processStart: `linux:${boot}:0` }),
+      )
+      await reclaimPortlessLock(lock)
+      assert.equal(existsSync(lock), false)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  },
+)
+
+test('Linux process identity uses startup ticks even when comm includes spaces and parentheses', () => {
+  const boot = '12345678-1234-1234-1234-123456789abc'
+  const fields = ['S', ...Array.from({ length: 18 }, () => '0'), '123456', '0']
+  const stat = '42 (process (with spaces)) ' + fields.join(' ')
+  assert.equal(linuxProcessIdentity(stat, boot), `linux:${boot}:123456`)
+  assert.equal(linuxProcessIdentity(stat, boot + '\n'), `linux:${boot}:123456`)
+  assert.equal(linuxProcessIdentity(stat, 'invalid'), undefined)
+  assert.equal(linuxProcessIdentity('42 (short) S 0', boot), undefined)
 })
 
 test('an abandoned recovery claim is diagnosed rather than racing a replacement claim', async () => {

@@ -1,11 +1,10 @@
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 
 import { REPO_ROOT, SERVICE_DEFINITIONS, type TServiceDefinition } from './services.ts'
 import { registryRoot } from './storage-paths.ts'
@@ -24,14 +23,31 @@ export class PortlessError extends Error {
 }
 
 type TLockOwner = { pid: number; token: string; processStart?: string }
-const execFileAsync = promisify(execFile)
+/** 从 Linux 启动标识和进程启动 tick 构造不受校时影响的身份。 */
+export function linuxProcessIdentity(stat: string, bootId: string): string | undefined {
+  const boot = bootId.trim()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boot))
+    return undefined
+  const commEnd = stat.lastIndexOf(')')
+  if (commEnd < 0) return undefined
+  const fields = stat
+    .slice(commEnd + 1)
+    .trim()
+    .split(/\s+/)
+  // /proc/PID/stat field 3 is the first item after comm; field 22 is starttime.
+  const ticks = fields[19]
+  if (!ticks || !/^\d+$/.test(ticks)) return undefined
+  return `linux:${boot}:${ticks}`
+}
 
 async function processStart(pid: number): Promise<string | undefined> {
+  if (process.platform !== 'linux') return undefined
   try {
-    const { stdout } = await execFileAsync('ps', ['-p', String(pid), '-o', 'lstart='], {
-      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-    })
-    return stdout.trim() || undefined
+    const [stat, bootId] = await Promise.all([
+      readFile(`/proc/${pid}/stat`, 'utf8'),
+      readFile('/proc/sys/kernel/random/boot_id', 'utf8'),
+    ])
+    return linuxProcessIdentity(stat, bootId)
   } catch {
     return undefined
   }
@@ -46,10 +62,7 @@ function parseOwner(raw: string): TLockOwner | undefined {
       typeof owner.token !== 'string' ||
       !/^[a-zA-Z0-9_-]{1,128}$/.test(owner.token) ||
       (owner.processStart !== undefined &&
-        (typeof owner.processStart !== 'string' ||
-          !/^[A-Z][a-z]{2} [A-Z][a-z]{2}\s+\d{1,2} \d{2}:\d{2}:\d{2} \d{4}$/.test(
-            owner.processStart,
-          )))
+        (typeof owner.processStart !== 'string' || owner.processStart.length > 512))
     )
       return undefined
     return owner
@@ -64,7 +77,16 @@ async function ownerGone(owner: TLockOwner): Promise<boolean> {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ESRCH'
   }
-  if (!owner.processStart) return false
+  // Wall-clock labels (including old ps lstart values) are not ownership proof.
+  // Other platforms, unreadable /proc and unknown formats all remain fail-closed.
+  if (
+    process.platform !== 'linux' ||
+    !owner.processStart ||
+    !/^linux:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(?:0|[1-9]\d*)$/i.test(
+      owner.processStart,
+    )
+  )
+    return false
   const current = await processStart(owner.pid)
   return current !== undefined && current !== owner.processStart
 }
@@ -129,7 +151,7 @@ export async function withPortlessLock<T>(directory: string, action: () => Promi
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const lock = path.join(directory, 'portless.lock')
   const token = randomUUID()
-  const deadline = Date.now() + 10_000
+  const deadline = performance.now() + 10_000
   const owner = JSON.stringify({
     pid: process.pid,
     token,
@@ -143,7 +165,7 @@ export async function withPortlessLock<T>(directory: string, action: () => Promi
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       recoveryDiagnostic = await reclaimPortlessLock(lock)
-      if (Date.now() >= deadline)
+      if (performance.now() >= deadline)
         throw new Error(
           recoveryDiagnostic ?? 'Portless route lock is held; inspect its owner before recovery.',
         )
