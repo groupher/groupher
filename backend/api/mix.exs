@@ -75,8 +75,6 @@ defmodule GroupherServer.Mixfile do
       {:absinthe, "~> 1.11"},
       # Plug support for Absinthe
       {:absinthe_plug, "~> 1.6.1"},
-      # Password hashing lib
-      {:comeonin, "~> 5.5"},
       # CORS
       {:corsica, "~> 2.1.3"},
       {:tesla, "~> 1.23"},
@@ -109,8 +107,6 @@ defmodule GroupherServer.Mixfile do
       {:accessible, "~> 0.3.0"},
       {:floki, "~> 0.38.5"},
       {:req, "~> 0.7.5"},
-      # rss feed parser
-      {:fiet, "~> 0.3"},
       {:ogp, "~> 1.1.2"},
       {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.15"},
@@ -144,7 +140,11 @@ defmodule GroupherServer.Mixfile do
       "doc.report": ["inch.report"],
       "lint.context": [
         "cmd node --test ../../scripts/check-backend-context-v2.test.mjs",
-        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict"
+        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict",
+        "cmd node --test ../../scripts/check-cms-query-boundary.test.mjs",
+        "cmd node ../../scripts/check-cms-query-boundary.mjs",
+        "cmd node --test ../../scripts/check-cms-facade-boundary.test.mjs",
+        "cmd node ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
         "cmd node ../../scripts/check-elixir-module-style.mjs",

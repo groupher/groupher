@@ -29,6 +29,15 @@ defmodule GroupherServerWeb.Middleware.Analysis.MakeContribution do
 
   def call(%{value: nil, errors: _} = resolution, _), do: resolution
 
+  def call(%{arguments: %{article_path: %{thread: thread}}} = resolution,
+        for: :user,
+        except_thread: thread
+      ) do
+    resolution
+  end
+
+  def call(resolution, for: :user, except_thread: _thread), do: call(resolution, for: :user)
+
   def call(
         %{arguments: arguments, context: %{cur_user: cur_user}} = resolution,
         for: threads

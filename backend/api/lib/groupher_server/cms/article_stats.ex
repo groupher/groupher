@@ -1,19 +1,10 @@
 defmodule GroupherServer.CMS.ArticleStats do
   @moduledoc """
-  Owns field-scoped writes and consistent public reads for ArticleStats.
+  Combines comment and view statistics with the persisted interaction owners.
+  Public snapshots read ArticleStats, ReactionInfo and EmotionInfo in one query.
+  Each writer advances its own revision and snapshot time.
 
-      Publish       -> initialize
-      ViewTracker   -> increment_views
-      Comments      -> Comments.Summary atomic delta
-      Interactions  -> apply_interaction_counts
-                         + apply_emotion_count
-                              |
-                              v
-                  cms.article_stats
-                  cms.article_emotion_counts
-
-  Both projections use the stable Article identity `{thread, article_id}`.
-  Public reads aggregate them in one PostgreSQL query.
+      ArticleStats + ReactionInfo + EmotionInfo -> public ArticleStats snapshot
   """
 
   import Ecto.Query
@@ -27,9 +18,9 @@ defmodule GroupherServer.CMS.ArticleStats do
   alias CMS.Model.{
     Article,
     ArticleBinding,
-    ArticleEmotionCount,
     ArticleStats,
-    Community
+    Community,
+    Embeds
   }
 
   @article_threads Threads.article_enums()
@@ -63,6 +54,34 @@ defmodule GroupherServer.CMS.ArticleStats do
   end
 
   def for_article(_article, _community), do: {:error, ArticleErrorCat.binding_context_required()}
+
+  @doc "Reads stats for a confirmed Post comment using its already scoped path and stored member previews."
+  @spec for_post_comment_result(Article.t()) :: {:ok, map()} | {:error, term()}
+  def for_post_comment_result(%Article{
+        id: id,
+        thread: :post,
+        inner_id: inner_id,
+        community: %Community{slug: slug}
+      })
+      when is_integer(inner_id) and is_binary(slug) do
+    case Repo.one(snapshot_query(:post, [id])) do
+      nil ->
+        {:error, CMS.ErrorCat.command_result_unavailable()}
+
+      row ->
+        stats = normalize(row)
+
+        {:ok,
+         %{
+           stats
+           | comments_participants:
+               Enum.map(stats.comments_participants || [], &Embeds.User.normalize/1)
+         }
+         |> Map.merge(%{community: slug, inner_id: inner_id})}
+    end
+  end
+
+  def for_post_comment_result(_article), do: {:error, ArticleErrorCat.binding_context_required()}
 
   @doc "Creates the zero-valued public row on first publish without overwriting an existing row."
   @spec initialize(struct()) :: {:ok, :pass} | {:error, term()}
@@ -113,119 +132,15 @@ defmodule GroupherServer.CMS.ArticleStats do
     end
   end
 
-  @doc "UPSERTs the fixed Interactions-owned fields from their owner projection."
-  @spec apply_interaction_counts(struct()) :: {:ok, :pass} | {:error, term()}
-  def apply_interaction_counts(article) when is_struct(article) do
-    with {:ok, thread} <- article_thread(article),
-         counts when is_map(counts) <- CMS.Interactions.counts([article]),
-         {:ok, interaction} <- owner_facts(counts, {thread, article.id}),
-         {:ok, upvotes_count} <- owner_count(interaction, :upvotes_count),
-         {:ok, collects_count} <- owner_count(interaction, :collects_count),
-         {:ok, interaction_revision} <- owner_count(interaction, :interaction_revision) do
-      conflict_query =
-        from(stats in ArticleStats,
-          update: [
-            set: [
-              upvotes_count: ^upvotes_count,
-              collects_count: ^collects_count,
-              interaction_revision: ^interaction_revision,
-              snapshot_at: fragment("date_trunc('second', clock_timestamp())"),
-              updated_at: fragment("date_trunc('second', clock_timestamp())")
-            ]
-          ]
-        )
+  @doc "Recomputes counts in the interaction owner rows and advances the interaction revision."
+  defdelegate rebuild_interaction_fields(article),
+    to: CMS.Interactions.Projection,
+    as: :rebuild_counts
 
-      Repo.insert_all(
-        ArticleStats,
-        [
-          %{
-            thread: thread,
-            article_id: article.id,
-            upvotes_count: upvotes_count,
-            collects_count: collects_count,
-            interaction_revision: interaction_revision
-          }
-        ],
-        on_conflict: conflict_query,
-        conflict_target: @conflict_target
-      )
-
-      {:ok, :pass}
-    end
-  end
-
-  @doc "UPSERTs only the affected Interactions-owned emotion type."
-  @spec apply_emotion_count(struct(), atom()) :: {:ok, :pass} | {:error, term()}
-  def apply_emotion_count(article, emotion)
-      when is_struct(article) and emotion in @article_emotions do
-    with {:ok, thread} <- article_thread(article),
-         {:ok, owner} <- emotion_owner_facts(article, emotion) do
-      now = DateTime.utc_now(:second)
-
-      attrs = %{
-        thread: thread,
-        article_id: article.id,
-        type: emotion,
-        count: owner.count
-      }
-
-      %ArticleEmotionCount{}
-      |> ArticleEmotionCount.changeset(attrs)
-      |> Repo.insert(
-        on_conflict: [
-          set: [
-            count: owner.count,
-            updated_at: now
-          ]
-        ],
-        conflict_target: [:thread, :article_id, :type]
-      )
-      |> case do
-        {:ok, _row} -> {:ok, :pass}
-        {:error, _reason} = error -> error
-      end
-    end
-  end
-
-  def apply_emotion_count(_article, emotion), do: {:error, {:unsupported_emotion, emotion}}
-
-  @doc "Repairs fixed and typed Interactions-owned fields from current owner facts."
-  @spec rebuild_interaction_fields(struct()) :: {:ok, :pass} | {:error, term()}
-  def rebuild_interaction_fields(article) when is_struct(article) do
-    schema = article.__struct__
-
-    Repo.transaction(fn ->
-      current =
-        from(item in schema, where: item.id == ^article.id, lock: "FOR UPDATE")
-        |> Repo.one()
-
-      with %{} = current <- current,
-           {:ok, _} <- bump_interaction_owner_revision(current),
-           {:ok, _} <- apply_interaction_counts(current),
-           counts when is_map(counts) <- CMS.Interactions.counts([current]),
-           {:ok, thread} <- article_thread(current),
-           {:ok, facts} <- owner_facts(counts, {thread, current.id}),
-           {:ok, _} <- rebuild_emotion_rows(current, thread, Map.get(facts, :emotion_counts, [])) do
-        {:ok, :pass}
-      else
-        nil -> Repo.rollback(:article_not_found)
-        {:error, reason} -> Repo.rollback(reason)
-        reason -> Repo.rollback(reason)
-      end
-    end)
-    |> transaction_result()
-  end
-
-  @doc "Removes both public projections during permanent Article deletion."
+  @doc "Removes public comment and view statistics during permanent Article deletion."
   @spec delete(atom(), Ecto.UUID.t()) :: {:ok, :pass}
   def delete(thread, article_id)
       when thread in @article_threads and is_binary(article_id) do
-    Repo.delete_all(
-      from(emotion in ArticleEmotionCount,
-        where: emotion.thread == ^thread and emotion.article_id == ^article_id
-      )
-    )
-
     Repo.delete_all(
       from(stats in ArticleStats,
         where: stats.thread == ^thread and stats.article_id == ^article_id
@@ -237,10 +152,17 @@ defmodule GroupherServer.CMS.ArticleStats do
 
   @doc "Reads the persisted count fields needed by search, without profile refresh."
   def search_counts(thread, article_id) when thread in @article_threads do
+    {:ok, owner} = Matcher.match_interaction(thread)
+
     case Repo.one(
            from(stats in ArticleStats,
+             left_join: reaction in ^owner.reaction_info_model,
+             on: reaction.article_id == stats.article_id,
              where: stats.thread == ^thread and stats.article_id == ^article_id,
-             select: %{upvotes_count: stats.upvotes_count, comments_count: stats.comments_count}
+             select: %{
+               upvotes_count: coalesce(reaction.upvotes_count, 0),
+               comments_count: stats.comments_count
+             }
            )
          ) do
       nil -> {:error, ArticleErrorCat.projection_not_updated()}
@@ -413,39 +335,53 @@ defmodule GroupherServer.CMS.ArticleStats do
   defp load_snapshots(_thread, []), do: %{}
 
   defp load_snapshots(thread, article_ids) do
+    thread
+    |> snapshot_query(article_ids)
+    |> Repo.all()
+    |> Enum.map(&normalize/1)
+    |> CMS.ShadowSync.refresh_articles()
+    |> Map.new(&{&1.article_id, &1})
+  end
+
+  defp snapshot_query(thread, article_ids) do
+    {:ok, owner} = Matcher.match_interaction(thread)
+
     emotion_rows =
-      from(emotion in ArticleEmotionCount,
-        where:
-          emotion.thread == ^thread and emotion.article_id in ^article_ids and emotion.count > 0,
+      from(emotion in owner.emotion_info_model,
+        where: emotion.article_id in ^article_ids and emotion.users_count > 0,
         group_by: emotion.article_id,
         select: %{
           article_id: emotion.article_id,
           emotion_counts:
             fragment(
               "jsonb_agg(jsonb_build_object('type', ?, 'count', ?) ORDER BY ? DESC, ? ASC)",
-              emotion.type,
-              emotion.count,
-              emotion.count,
-              emotion.type
+              emotion.emotion,
+              emotion.users_count,
+              emotion.users_count,
+              emotion.emotion
             )
         }
       )
 
     from(stats in ArticleStats,
       where: stats.thread == ^thread and stats.article_id in ^article_ids,
+      left_join: reaction in ^owner.reaction_info_model,
+      on: reaction.article_id == stats.article_id,
       left_join: emotions in subquery(emotion_rows),
       on: emotions.article_id == stats.article_id,
       select: %{
         stats: stats,
+        upvotes_count: coalesce(reaction.upvotes_count, 0),
+        collects_count: coalesce(reaction.collects_count, 0),
+        interaction_revision: coalesce(reaction.interaction_revision, 0),
+        snapshot_at:
+          type(
+            fragment("greatest(?, ?)", stats.snapshot_at, reaction.interaction_snapshot_at),
+            :utc_datetime
+          ),
         emotion_counts: fragment("COALESCE(?, '[]'::jsonb)", emotions.emotion_counts)
       }
     )
-    |> Repo.all()
-    |> Enum.map(fn %{stats: stats, emotion_counts: emotion_counts} ->
-      normalize(stats, emotion_counts)
-    end)
-    |> CMS.ShadowSync.refresh_articles()
-    |> Map.new(&{&1.article_id, &1})
   end
 
   defp article_thread(article) do
@@ -458,125 +394,22 @@ defmodule GroupherServer.CMS.ArticleStats do
     end
   end
 
-  defp normalize(%ArticleStats{} = stats, emotion_counts) do
+  defp normalize(%{stats: stats} = snapshot) do
     %{
       thread: stats.thread,
       article_id: stats.article_id,
       views: stats.views,
       views_revision: stats.views_revision,
-      upvotes_count: stats.upvotes_count,
+      upvotes_count: snapshot.upvotes_count,
       comments_count: stats.comments_count,
-      collects_count: stats.collects_count,
+      collects_count: snapshot.collects_count,
       comments_participants_count: stats.comments_participants_count,
       comments_participants: stats.comments_participants,
-      interaction_revision: stats.interaction_revision,
+      interaction_revision: snapshot.interaction_revision,
       comments_revision: stats.comments_revision,
-      emotion_counts: normalize_emotion_counts(emotion_counts),
-      snapshot_at: stats.snapshot_at
+      emotion_counts: normalize_emotion_counts(snapshot.emotion_counts),
+      snapshot_at: snapshot.snapshot_at
     }
-  end
-
-  defp owner_facts(counts, identity) do
-    case Map.fetch(counts, identity) do
-      {:ok, facts} when is_map(facts) ->
-        {:ok, facts}
-
-      :error ->
-        {:ok,
-         %{
-           upvotes_count: 0,
-           collects_count: 0,
-           interaction_revision: 0,
-           emotion_counts: []
-         }}
-
-      _ ->
-        {:error, {:invalid_owner_facts, identity}}
-    end
-  end
-
-  defp owner_count(owner, field) do
-    case Map.fetch(owner, field) do
-      {:ok, value} when is_integer(value) and value >= 0 -> {:ok, value}
-      _ -> {:error, {:invalid_owner_count, field}}
-    end
-  end
-
-  defp bump_interaction_owner_revision(article) do
-    with {:ok, info} <- Matcher.match_interaction(article) do
-      now = DateTime.utc_now(:second)
-      foreign_key = info.foreign_key
-
-      Repo.insert_all(
-        info.reaction_info_model,
-        [%{foreign_key => article.id, inserted_at: now, updated_at: now}],
-        on_conflict: :nothing,
-        conflict_target: interaction_projection_conflict_target(foreign_key)
-      )
-
-      from(owner in info.reaction_info_model,
-        where: field(owner, ^foreign_key) == ^article.id
-      )
-      |> Repo.update_all(inc: [interaction_revision: 1], set: [updated_at: now])
-      |> case do
-        {1, _} -> {:ok, :pass}
-        _ -> {:error, :interaction_projection_not_updated}
-      end
-    end
-  end
-
-  defp interaction_projection_conflict_target(:article_id) do
-    {:unsafe_fragment, "(article_id) WHERE article_id IS NOT NULL"}
-  end
-
-  defp interaction_projection_conflict_target(foreign_key), do: [foreign_key]
-
-  defp transaction_result({:ok, {:ok, _value}}), do: {:ok, :pass}
-  defp transaction_result({:error, reason}), do: {:error, reason}
-
-  defp emotion_owner_facts(article, emotion) do
-    with {:ok, info} <- Matcher.match_interaction(article) do
-      emotion_name = Atom.to_string(emotion)
-      foreign_key = info.foreign_key
-
-      from(reaction in info.reaction_info_model,
-        left_join: emotion_row in ^info.emotion_info_model,
-        on:
-          field(emotion_row, ^foreign_key) == field(reaction, ^foreign_key) and
-            emotion_row.emotion == ^emotion_name,
-        where: field(reaction, ^foreign_key) == ^article.id,
-        select: %{count: coalesce(emotion_row.users_count, 0)}
-      )
-      |> Repo.one()
-      |> case do
-        %{count: count} when is_integer(count) and count >= 0 ->
-          {:ok, %{count: count}}
-
-        nil ->
-          {:error, :interaction_projection_not_found}
-
-        _ ->
-          {:error, :invalid_interaction_projection}
-      end
-    end
-  end
-
-  defp rebuild_emotion_rows(article, thread, emotion_counts) when is_list(emotion_counts) do
-    Repo.delete_all(
-      from(emotion in ArticleEmotionCount,
-        where: emotion.thread == ^thread and emotion.article_id == ^article.id
-      )
-    )
-
-    emotion_counts
-    |> Enum.map(&(Map.get(&1, :type) || Map.get(&1, "type")))
-    |> Enum.filter(&(&1 in @article_emotions))
-    |> Enum.reduce_while({:ok, :pass}, fn emotion, {:ok, _} ->
-      case apply_emotion_count(article, emotion) do
-        {:ok, _} -> {:cont, {:ok, :pass}}
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
   end
 
   defp normalize_emotion_counts(counts) when is_list(counts) do

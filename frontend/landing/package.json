@@ -26,8 +26,7 @@
     "ramda": "^0.32.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-trend": "^1.2.5",
-    "typewriter-effect": "^3.3.0"
+    "react-trend": "^1.2.5"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.4",

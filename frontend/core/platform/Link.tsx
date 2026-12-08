@@ -37,13 +37,13 @@ export default function Link({
 
   if (!finalHref) throw new Error('Link requires either href or route')
 
+  const destination = {
+    to: (mask?.to ?? finalHref) as never,
+    mask: mask ? { to: mask.visibleHref as never } : undefined,
+  }
+
   const handleRouterNavigation = () => {
-    void navigate({
-      to: (mask?.to ?? finalHref) as never,
-      mask: mask ? { to: mask.visibleHref as never } : undefined,
-      replace,
-      resetScroll: scroll !== false,
-    } as never)
+    void navigate({ ...destination, replace, resetScroll: scroll !== false } as never)
   }
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -58,7 +58,7 @@ export default function Link({
 
   const handlePrefetch = () => {
     if (navigation === 'router' && prefetch) {
-      void router.preloadRoute({ to: (mask?.to ?? finalHref) as never } as never)
+      void router.preloadRoute(destination as never)
     }
   }
 

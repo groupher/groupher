@@ -61,6 +61,7 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         when kind in [
                "comment.changed",
                "comment.created",
+               "comment.post_created",
                "comment.replied",
                "comment.updated",
                "comment.deleted"
@@ -105,6 +106,8 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {kind, "GroupherServer.Jobs.CMSOutboxInteraction"}
         when kind in [
                "interaction.upvote_changed",
+               "interaction.post_upvote_added",
+               "interaction.post_upvote_removed",
                "interaction.collect_changed",
                "interaction.emotion_changed"
              ] ->

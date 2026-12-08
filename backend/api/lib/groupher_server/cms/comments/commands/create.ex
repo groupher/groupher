@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   require GroupherServer.CMS.Comments.ErrorCat
 
-  alias GroupherServer.{Accounts, CMS, ReviewBot}
+  alias GroupherServer.{Accounts, Analysis, CMS, ReviewBot}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias Accounts.Model.User
   alias CMS.{Comments.ErrorCat, FrontDesk}
@@ -28,6 +28,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   alias CMS.Comments.{Effects, Mentions, Persist, Query, Summary}
   alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Gate.ErrorCat, as: GateErrorCat
+  alias CMS.Gate.Context.Access.PostComment
   alias CMS.ErrorCat, as: CmsErrorCat
 
   alias CMS.Comments.{
@@ -55,25 +56,17 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
                      command_id,
                      community,
                      info,
-                     command_target
+                     command_target,
+                     record_contribution?
                    ) do
     gate(fn _target -> authorize_create(thread, article, user, community, info) end)
 
     change(fn context, operation_ref ->
-      create_new(
-        thread,
-        context.article,
-        body,
-        user,
-        context.info,
-        command_id,
-        context.community,
-        operation_ref
-      )
+      create_new(thread, context, body, user, command_id, operation_ref, record_contribution?)
     end)
 
     confirm(fn result -> created_confirmation(result, article) end)
-    present(fn confirmation -> replay_created(confirmation, article, command_id, community) end)
+    present(fn confirmation -> created_result(confirmation, article, command_id, community) end)
   end
 
   @pipeline operation: :comment_reply,
@@ -149,6 +142,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
+  def create(:post, projection, body, %User{} = user, command_id) when is_map(projection) do
+    with {:ok, article_id} <- projection_article_id(projection) do
+      article = %Article{id: article_id, thread: :post}
+
+      with {:ok, info} <- CMS.Artiment.Matcher.match_interaction(article) do
+        do_create(:post, article, body, user, info, command_id, Map.get(projection, :community))
+      end
+    end
+  end
+
   def create(thread, projection, body, %User{} = user, command_id) when is_map(projection) do
     with {:ok, article_id} <- projection_article_id(projection),
          {:ok, %Article{thread: ^thread} = article} <-
@@ -168,6 +171,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
+  @doc "Creates a Post comment from the authenticated publishing entry point."
+  def published_post(
+        %Article{thread: :post, community: %Community{} = community} = post,
+        body,
+        %User{} = user,
+        command_id
+      ) do
+    do_create(:post, post, body, user, nil, command_id, community, true)
+  end
+
   defp projection_article_id(%{id: article_id}) when is_binary(article_id) do
     {:ok, article_id}
   end
@@ -185,10 +198,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %User{} = user,
          info,
          command_id,
-         community
+         community,
+         record_contribution? \\ false
        ) do
-    article = ArticleQuery.article_with_author(article)
-
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
     else
@@ -200,7 +212,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         command_id,
         community,
         info,
-        {:comment, article.id}
+        {:comment, article.id},
+        record_contribution?
       )
       |> normalize_comments_locked()
     end
@@ -224,6 +237,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     {:error, CmsErrorCat.command_result_unavailable()}
   end
 
+  defp authorize_create(
+         :post,
+         %Article{id: id, thread: :post},
+         user,
+         %Community{} = community,
+         _info
+       ) do
+    CMS.Gate.post_comment(user, id, community)
+  end
+
   defp authorize_create(_thread, article, user, community, info) do
     case community do
       %Community{} = community ->
@@ -239,86 +262,153 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   defp create_new(
          thread,
-         article,
+         %{article: article, community: community} = context,
          body,
-         %User{} = user,
-         info,
+         user,
          command_id,
-         community,
-         operation_ref
+         operation_ref,
+         record_contribution?
        ) do
-    with {:ok, comment} <-
-           create_comment_record(body, thread, info.foreign_key, article, community, user) do
-      Summary.with_change(comment, operation_ref, fn ->
-        finish_create_new(thread, article, comment, user, command_id, community, operation_ref)
-      end)
+    with {:ok, policy} <- ReviewBot.get_configs_for_target(community.id, :comment),
+         {:ok, comment} <- insert_head_record(context, thread, body, user) do
+      finish_creation(thread, article, comment, user, community, %{
+        command_id: command_id,
+        operation_ref: operation_ref,
+        policy: policy,
+        record_contribution?: record_contribution?,
+        binding: Map.get(context, :binding)
+      })
     end
   end
 
-  defp finish_create_new(thread, article, comment, user, command_id, community, operation_ref) do
+  defp finish_creation(:post, article, comment, user, community, context) do
+    op = context.operation_ref
+
     with {:ok, lifecycle} <- Lifecycle.ensure_created(comment.id),
-         {:ok, _review} <-
-           register_comment_review(comment, lifecycle, community, operation_ref, :submit),
-         {:ok, counted_article} <- keep_article(article),
-         {:ok, projected_comment} <- Persist.update_question_flag(article, comment),
-         {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
-         {:ok, _} <-
-           record_article_metric(counted_article, community, command_id, :comment_created),
-         {:ok, _} <- Mentions.update(projected_comment, operation_ref, community.id),
-         {:ok, :pass} <- Revision.bump(),
-         {:ok, _} <-
-           enqueue_comment_effects(
-             projected_comment,
-             article,
-             community,
-             user,
-             :created,
-             command_id,
-             operation_ref
+         {:ok, review} <-
+           CMS.Review.RequestSubmission.freeze_post_comment(comment, community.id, context.policy),
+         {:ok, {result, summary}} <-
+           Summary.with_post_creation(article, comment, user, op, fn ->
+             complete_create_new(:post, article, comment, community, context, lifecycle)
+           end),
+         {:ok, _event} <-
+           Effects.post_created(
+             result.comment,
+             context.binding,
+             op,
+             review,
+             summary,
+             result.mention_notification,
+             context.record_contribution?
            ) do
+      {:ok, result}
+    end
+  end
+
+  defp finish_creation(thread, article, comment, user, community, context) do
+    with {:ok, result} <-
+           Summary.with_creation(article, comment, context.operation_ref, fn ->
+             finish_create_new(thread, article, comment, community, context)
+           end),
+         {:ok, _event} <- Effects.created(comment, user, community, context.operation_ref) do
+      {:ok, result}
+    end
+  end
+
+  defp finish_create_new(thread, article, comment, community, context) do
+    with {:ok, lifecycle} <- Lifecycle.ensure_created(comment.id),
+         {:ok, _} <-
+           register_comment_review(
+             comment,
+             lifecycle,
+             community,
+             context.operation_ref,
+             context.policy
+           ) do
+      complete_create_new(thread, article, comment, community, context, lifecycle)
+    end
+  end
+
+  defp complete_create_new(thread, article, comment, community, context, lifecycle) do
+    %{command_id: command_id, operation_ref: operation_ref} = context
+
+    with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
+         {:ok, _} <-
+           record_created_metric(thread, article, community, comment, operation_ref),
+         {:ok, mentions} <- Mentions.created(comment, article, operation_ref, community.id),
+         {:ok, :pass} <- new_comment_graph_revision(thread) do
       {:ok,
        %{
-         comment: projected_comment,
-         article: counted_article,
+         comment: comment,
+         comment_lifecycle: lifecycle,
+         article: article,
          community: community,
-         command_id: command_id
+         command_id: command_id,
+         mention_notification: mention_notification(mentions)
        }}
     end
   end
 
-  defp keep_article(%Article{} = article), do: {:ok, article}
+  defp new_comment_graph_revision(:post), do: {:ok, :pass}
+  defp new_comment_graph_revision(_thread), do: Revision.bump()
 
-  defp replay_created(
+  defp mention_notification(%{dispatch_result: %{notify_user_ids: _} = notification}) do
+    notification
+  end
+
+  defp mention_notification(_mentions), do: nil
+
+  defp created_result(
          %Confirmation{data: %{"comment_id" => result_key}},
-         article,
+         %Article{id: article_id, thread: :post},
          command_id,
-         request_community
-       )
-       when is_binary(result_key) do
-    with {result_id, ""} <- Integer.parse(result_key),
-         {:ok, %Comment{} = comment} <-
-           FrontDesk.comment(result_id, mode: :internal, view: :with_author),
-         {:ok, %Community{} = community} <-
-           replay_community(comment, request_community),
-         {:ok, canonical_article} <- replay_article(article, community) do
-      {:ok,
-       %{
-         comment:
-           comment
-           |> Query.comment_with_reply_author()
-           |> Map.put(:request_community_slug, community.slug),
-         article: canonical_article,
-         community: community,
-         command_id: command_id
-       }}
+         %Community{} = community
+       ) do
+    with {comment_id, ""} when comment_id > 0 <- Integer.parse(result_key),
+         {:ok, {comment, canonical_article}} <-
+           FrontDesk.post_comment_result(article_id, community, comment_id) do
+      {:ok, comment_result(comment, canonical_article, command_id, canonical_article.community)}
     else
-      _ ->
-        {:error, CmsErrorCat.command_result_unavailable()}
+      _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
 
-  defp replay_created(_receipt, _article, _command_id, _community) do
+  defp created_result(receipt, article, command_id, community) do
+    replay_created(receipt, article, command_id, community)
+  end
+
+  defp replay_created(receipt, article, command_id, request_community) do
+    with {:ok, comment} <- confirmed_comment(receipt),
+         {:ok, %Community{} = community} <- replay_community(comment, request_community),
+         {:ok, canonical_article} <- replay_article(article, community) do
+      {:ok, comment_result(comment, canonical_article, command_id, community)}
+    else
+      _ -> {:error, CmsErrorCat.command_result_unavailable()}
+    end
+  end
+
+  defp confirmed_comment(%Confirmation{data: %{"comment_id" => result_key}})
+       when is_binary(result_key) do
+    case Integer.parse(result_key) do
+      {result_id, ""} -> FrontDesk.comment(result_id, mode: :internal)
+      _ -> {:error, CmsErrorCat.command_result_unavailable()}
+    end
+  end
+
+  defp confirmed_comment(_receipt) do
     {:error, CmsErrorCat.command_result_unavailable()}
+  end
+
+  defp comment_result(comment, article, command_id, community) do
+    %{
+      comment:
+        comment
+        |> Query.comment_with_reply_author()
+        |> Map.put(:request_community_slug, community.slug),
+      article: article,
+      community: community,
+      command_id: command_id
+    }
   end
 
   defp replay_community(_comment, %Community{} = community), do: {:ok, community}
@@ -454,7 +544,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              user,
              replying_comment
            ) do
-      Summary.with_change(replied_comment, operation_ref, fn ->
+      Summary.with_creation(article, replied_comment, operation_ref, fn ->
         finish_reply_new(
           replying_comment,
           replied_comment,
@@ -482,9 +572,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     parent_comment = Replies.root_comment(replying_comment)
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(replied_comment.id),
+         {:ok, policy} <- ReviewBot.get_configs_for_target(community.id, :comment),
          {:ok, _review} <-
-           register_comment_review(replied_comment, lifecycle, community, operation_ref, :submit),
-         {:ok, counted_article} <- keep_article(article),
+           register_comment_review(replied_comment, lifecycle, community, operation_ref, policy),
          {:ok, _reply_binding} <- Persist.insert_reply_binding(replied_comment, replying_comment),
          {:ok, reply_with_meta} <-
            Persist.update_reply_to_others_state(parent_comment, replying_comment, replied_comment),
@@ -492,27 +582,40 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
            Persist.associate_reply(reply_with_meta, replying_comment),
          {:ok, _activity_time} <- update_active_timestamp(thread, article, associated_reply),
          {:ok, _} <-
-           record_article_metric(counted_article, community, command_id, :comment_created),
-         {:ok, _} <- Mentions.update(associated_reply, operation_ref, community.id),
+           record_comment_metric(article, community, replied_comment, operation_ref),
+         {:ok, _} <- Mentions.created(replied_comment, article, operation_ref, community.id),
          {:ok, :pass} <- Revision.bump(),
-         {:ok, _} <-
-           enqueue_comment_effects(
-             associated_reply,
-             article,
-             community,
-             user,
-             :replied,
-             command_id,
-             operation_ref
-           ) do
+         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
       {:ok,
        %{
          comment: associated_reply,
-         article: counted_article,
+         article: article,
          community: community,
          command_id: command_id
        }}
     end
+  end
+
+  defp insert_head_record(%PostComment{} = admitted, :post, body, user) do
+    case Persist.insert_post_comment(
+           body,
+           admitted.article,
+           admitted.binding,
+           admitted.question?,
+           user
+         ) do
+      {:ok, comment} -> {:ok, comment}
+      {:error, details} -> create_comment(details)
+    end
+  end
+
+  defp insert_head_record(
+         %{article: article, info: info, community: community},
+         thread,
+         body,
+         user
+       ) do
+    create_comment_record(body, thread, info.foreign_key, article, community, user)
   end
 
   defp create_comment_record(body, thread, foreign_key, article, community, user) do
@@ -527,29 +630,23 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          lifecycle,
          %Community{id: community_id},
          operation_ref,
-         trigger
+         configs
        ) do
-    with {:ok, configs} <- ReviewBot.get_configs_for_target(community_id, :comment) do
-      content = %{
-        title: "",
-        body: comment.body.plain_text,
-        images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-      }
+    content = %{
+      title: "",
+      body: comment.body.plain_text,
+      images: CMS.Review.Media.comment_images(comment.body.json, community_id)
+    }
 
-      target = %{
-        type: :comment,
-        comment_id: comment.id,
-        lifecycle: lifecycle,
-        operation_ref: operation_ref
-      }
+    target = %{
+      type: :comment,
+      new_comment: true,
+      comment_id: comment.id,
+      lifecycle: lifecycle,
+      operation_ref: operation_ref
+    }
 
-      CMS.Review.RequestSubmission.register_in_transaction(
-        target,
-        content,
-        configs,
-        if(trigger == :submit, do: :publish, else: :edit)
-      )
-    end
+    CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
   end
 
   defp update_active_timestamp(_thread, _article, %Comment{is_article_author: true}) do
@@ -560,50 +657,22 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     CMS.Articles.update_active_timestamp(thread, article)
   end
 
-  defp record_article_metric(article, community, operation_id, metric) do
-    case GroupherServer.Analysis.metric_event_append_article_action(article, operation_id, metric,
-           community_id: community.id
-         ) do
-      {:ok, _} -> {:ok, :pass}
-      {:error, _reason} = error -> error
-    end
+  defp record_created_metric(:post, _article, _community, _comment, _ref), do: {:ok, :pass}
+
+  defp record_created_metric(_thread, article, community, comment, ref) do
+    record_comment_metric(article, community, comment, ref)
   end
 
-  defp enqueue_comment_effects(
-         comment,
-         article,
-         community,
-         %User{} = actor,
-         action,
-         _command_id,
-         operation_ref
-       ) do
-    with {:ok, _inner_id} <- article_inner_id(article, community),
-         {:ok, _event} <- comment_effect(action, comment, actor, community, operation_ref) do
-      {:ok, :pass}
-    end
-  end
-
-  defp comment_effect(:created, comment, actor, community, operation_ref) do
-    Effects.created(comment, actor, community, operation_ref)
-  end
-
-  defp comment_effect(:replied, comment, actor, community, operation_ref) do
-    Effects.replied(comment, actor, community, operation_ref)
-  end
-
-  defp article_inner_id(%Article{} = article, %Community{} = community) do
-    with {:ok, %{inner_id: inner_id}} <-
-           CMS.Articles.Bindings.get(article, community),
-         true <- is_integer(inner_id) do
-      {:ok, inner_id}
-    else
-      _ -> {:error, CmsErrorCat.custom("article binding context required")}
-    end
-  end
-
-  defp article_inner_id(_article, _community) do
-    {:error, CmsErrorCat.custom("article binding context required")}
+  defp record_comment_metric(article, community, comment, operation_ref) do
+    Analysis.metric_event_append_article_action(
+      article,
+      operation_ref,
+      :comment_created,
+      community_id: community.id,
+      user_id: comment.author_id,
+      fact_id: comment.id,
+      occurred_at: comment.inserted_at
+    )
   end
 
   defp article_comments_locked(details) do

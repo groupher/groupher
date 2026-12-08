@@ -30,6 +30,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
       when is_integer(revision) and revision >= 0 and is_list(entries) do
     with {:ok, ids} <- ids(entries),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit(ids, [community.id], :shared),
          {:ok, :pass} <- authorize(community, ids, actor),
          public <- nodes(community, :public),
          draft <- nodes(community, :draft),
@@ -77,7 +78,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
 
   defp authorize(community, ids, actor) do
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
 
     if length(articles) != length(ids) do
       {:error, :invalid_doc_identity}
@@ -87,7 +88,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
                actor,
                :edit,
                {community, article},
-               fn _ -> {:ok, :pass} end
+               fn _ -> {:ok, :pass} end,
+               :snapshot
              ) do
           {:ok, :pass} -> {:cont, {:ok, :pass}}
           {:error, _reason} = error -> {:halt, error}

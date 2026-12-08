@@ -78,6 +78,49 @@ defmodule GroupherServer.Test.CMS.Gate.DocPassportScope do
     assert {:ok, :pass} = ArticlePolicy.check_access(owner, :edit, owner_article_context)
   end
 
+  for thread <- [:post, :doc] do
+    test "#{thread} Insights access distinguishes binding statistics from article history" do
+      thread = unquote(thread)
+      {community, public, _, owner} = mock_article(thread)
+      article = Repo.get!(Article, public.id)
+      {:ok, admin} = db_insert(:user)
+
+      {:ok, _grant} =
+        GroupherServer.Test.PassportFixture.grant_community(admin, community.slug, %{
+          "article.insights.read" => true
+        })
+
+      for actor <- [owner, admin] do
+        {:ok, context} = insight_context(actor, community, article)
+
+        assert {:ok, :pass} = ArticlePolicy.check_access(actor, :read_insights, context)
+
+        result =
+          ArticlePolicy.check_access(actor, :read_insights, %{context | insights_range: :article})
+
+        if actor.id == owner.id do
+          assert result == {:ok, :pass}
+        else
+          assert {:error, %ErrorCat.Error{reason: :permission_denied}} = result
+        end
+      end
+    end
+  end
+
+  defp insight_context(actor, community, %{thread: :doc} = doc) do
+    CMS.Gate.Access.Load.doc_site_snapshot(actor, community, doc)
+  end
+
+  defp insight_context(actor, community, article) do
+    CMS.Gate.Access.Load.article_in_community(
+      actor,
+      community,
+      article.thread,
+      article,
+      :snapshot
+    )
+  end
+
   defp community_passport_scope(actor, community, permissions) do
     %GroupherServer.CMS.Passport.Scope.Community{
       actor_id: actor.id,

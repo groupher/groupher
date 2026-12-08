@@ -144,7 +144,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
     snapshot_ids = Enum.map(entries, & &1.source_snapshot_id)
 
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR KEY SHARE"))
 
     bindings =
       Repo.all(

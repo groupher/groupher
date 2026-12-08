@@ -18,7 +18,7 @@ export default function useCommentEmotion(comment: TComment) {
   const account = useAccount()
   const accountScope = account.accountScope || ''
   const target = useCommentTarget(comment)
-  const visibleComment = useCommentProjection(comment, target.scope)
+  const visibleComment = useCommentProjection(target, accountScope, 'EMOTION')
   const scopeKey = `${accountScope}:${target.articleKey}:${target.commentInnerId}`
   const { clear: clearError, error, reportFailure, track } = useOptimisticToggleFeedback(scopeKey)
 

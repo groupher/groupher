@@ -50,6 +50,9 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Comment do
 
   defp cleanup(event) do
     case event.event do
+      "comment.post_created" ->
+        CMS.Comments.PostCreated.deliver(event)
+
       "comment.changed" ->
         with {:ok, _} <- purge_comment_cache(event),
              {:ok, _} <- purge_ticket_cache(event.data),

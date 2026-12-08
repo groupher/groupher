@@ -27,7 +27,6 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
     ArticlePublic,
     ArticleWorkingCopy,
     ArticleStats,
-    ArticleEmotionCount,
     CommunityLifecycle,
     CoverEditWorkingCopy,
     TrashedArticle
@@ -49,7 +48,6 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
       Repo.delete_all(from(b in ArticleBinding, where: b.article_id == ^article.id))
       Repo.delete_all(from(t in TrashedArticle, where: t.article_id == ^article.id))
       Repo.delete_all(from(s in ArticleStats, where: s.article_id == ^article.id))
-      Repo.delete_all(from(s in ArticleEmotionCount, where: s.article_id == ^article.id))
       {:ok, :retained}
     else
       {:error, _} = error -> error

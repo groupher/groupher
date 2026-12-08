@@ -1,3 +1,5 @@
+import useTrans from '~/hooks/useTrans'
+
 type TProps = {
   permissions: string[]
   grantablePermissions: string[]
@@ -9,6 +11,7 @@ export default function PermissionChecklist({
   grantablePermissions,
   onChange,
 }: TProps) {
+  const { t } = useTrans()
   return (
     <div
       className='grid max-h-96 grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2'
@@ -22,7 +25,11 @@ export default function PermissionChecklist({
             checked={permissions.includes(permission)}
             onChange={(event) => onChange(permission, event.target.checked)}
           />
-          {permission}
+          {permission === 'logger.read'
+            ? t('passport.logger.read')
+            : permission === 'logger.user.read'
+              ? t('passport.logger.user.read')
+              : permission}
         </label>
       ))}
     </div>

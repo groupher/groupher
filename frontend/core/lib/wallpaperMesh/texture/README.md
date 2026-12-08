@@ -30,6 +30,10 @@ type TWallpaperTexture = {
 Global texture constants and UI options live one level up in `../constant.ts`.
 Types in `../spec.d.ts` are derived from those constants.
 
+Canvas 路径共用 `../helper.ts` 的 `easeTextureIntensity` 和 `sampleTextureRgb`。
+前者将强度限制在 0–100 后应用 smoothstep；后者先限制像素坐标，再向下取整采样 RGB。
+ASCII、Dots、Oil 复用相同采样，Tile 复用相同强度曲线；各效果的尺寸、颜色和绘制逻辑仍由自身负责。
+
 ## How It Works
 
 Canvas previews call `renderTexture(ctx, source, width, height, texture, surface)`.

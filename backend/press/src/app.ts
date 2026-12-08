@@ -33,7 +33,7 @@ import {
 } from './metrics'
 import { createPhoenixOrigin, OriginError, type Origin } from './origin'
 import { renderAtom, renderJSONFeed, renderLlms, renderRSS, renderSitemap } from './render'
-import type { OutputKind, Thread } from './types'
+import type { OutputType, Thread } from './types'
 
 const RENDERER_VERSION = 'press-v1'
 const POINTER_TTL_MS = 60_000
@@ -157,7 +157,7 @@ export const createApp = (dependencies: Dependencies = {}) => {
   const serve = async <T>(
     request: Request,
     community: string,
-    kind: OutputKind,
+    outputType: OutputType,
     routeKey: string,
     load: () => Promise<T>,
     render: (data: T) => Rendered,
@@ -170,7 +170,7 @@ export const createApp = (dependencies: Dependencies = {}) => {
     let response: Response
 
     try {
-      const pointerKey = `pointer:${community}:${kind}:${routeKey}:${RENDERER_VERSION}`
+      const pointerKey = `pointer:${community}:${outputType}:${routeKey}:${RENDERER_VERSION}`
       const pointer = await cache.get(pointerKey)
       if (pointer) {
         const output = await cache.get(pointer.body)
@@ -193,7 +193,7 @@ export const createApp = (dependencies: Dependencies = {}) => {
       if (responseBytes > MAX_OUTPUT_BYTES) throw new Error('Press output exceeds size limit')
       renderDurationMs = Math.round(performance.now() - renderStarted)
       renderedMeta = rendered
-      const immutableKey = `output:${community}:${kind}:${rendered.thread || ''}:${rendered.contentRef || ''}:${rendered.revision}:${RENDERER_VERSION}`
+      const immutableKey = `output:${community}:${outputType}:${rendered.thread || ''}:${rendered.contentRef || ''}:${rendered.revision}:${RENDERER_VERSION}`
       const output: CachedOutput = {
         status: 200,
         body: rendered.body,
@@ -233,8 +233,8 @@ export const createApp = (dependencies: Dependencies = {}) => {
         expiresAt: new Date(Date.now() + NEGATIVE_TTL_MS),
       }
       if (status === 404) {
-        const pointerKey = `pointer:${community}:${kind}:${routeKey}:${RENDERER_VERSION}`
-        const negativeKey = `negative:${community}:${kind}:${routeKey}:${RENDERER_VERSION}`
+        const pointerKey = `pointer:${community}:${outputType}:${routeKey}:${RENDERER_VERSION}`
+        const negativeKey = `negative:${community}:${outputType}:${routeKey}:${RENDERER_VERSION}`
         await cache.set(negativeKey, output)
         await cache.set(pointerKey, {
           status: 404,
@@ -263,7 +263,7 @@ export const createApp = (dependencies: Dependencies = {}) => {
           communityRef: community,
           thread: renderedMeta.thread,
           contentRef: renderedMeta.contentRef,
-          outputKind: kind,
+          outputType,
           statusCode: result.status,
           cacheStatus,
           durationMs: Math.round(performance.now() - started),
@@ -361,22 +361,22 @@ export const createApp = (dependencies: Dependencies = {}) => {
       : c.notFound(),
   )
 
-  const site = (request: Request, community: string, kind: 'llms' | 'sitemap') =>
+  const site = (request: Request, community: string, outputType: 'llms' | 'sitemap') =>
     serve(
       request,
       community,
-      kind,
-      kind,
+      outputType,
+      outputType,
       () => origin.siteManifest(community),
       (manifest) => {
-        if (kind === 'llms' && !manifest.config.llmsEnabled)
+        if (outputType === 'llms' && !manifest.config.llmsEnabled)
           throw new OriginError('llms disabled', 404)
-        if (kind === 'sitemap' && !manifest.config.sitemapEnabled)
+        if (outputType === 'sitemap' && !manifest.config.sitemapEnabled)
           throw new OriginError('sitemap disabled', 404)
         return {
-          body: kind === 'llms' ? renderLlms(manifest) : renderSitemap(manifest),
+          body: outputType === 'llms' ? renderLlms(manifest) : renderSitemap(manifest),
           contentType:
-            kind === 'llms' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8',
+            outputType === 'llms' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8',
           revision: manifest.siteRevision,
           updatedAt: manifest.items.reduce<string | undefined>(
             (latest, item) => (!latest || item.updatedAt > latest ? item.updatedAt : latest),

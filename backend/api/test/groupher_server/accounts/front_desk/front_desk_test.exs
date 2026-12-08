@@ -105,7 +105,7 @@ defmodule GroupherServer.Test.Accounts.FrontDesk do
   end
 
   test "comment lookup fails closed for a non-path reference" do
-    assert {:error, _reason} = FrontDesk.resolve_comment(123)
+    assert {:error, _reason} = FrontDesk.comment(123)
   end
 
   defp user_scope(login), do: "user:#{login}"

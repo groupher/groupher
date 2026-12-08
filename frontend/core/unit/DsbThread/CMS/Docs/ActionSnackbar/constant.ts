@@ -84,39 +84,3 @@ export const DOC_INFO_LABEL_KEY = {
 } as const satisfies Record<string, TTransKey>
 
 export const DOC_INFO_EMPTY = '-'
-
-export const DIFF_STATUS = {
-  ADD: '+12',
-  REMOVE: '-3',
-} as const
-
-export const REVISION_LABEL_KEY = {
-  TITLE: 'dsb.doc.revision.title',
-  CLOSE: 'dsb.doc.revision.close',
-  EMPTY: 'dsb.doc.revision.empty',
-  LOADING: 'dsb.doc.revision.loading',
-  LOAD_FAILED: 'dsb.doc.revision.load_failed',
-  RESTORE: 'dsb.doc.revision.restore',
-  CONFIRM_RESTORE: 'dsb.doc.revision.confirm_restore',
-  RESTORE_FAILED: 'dsb.doc.revision.restore_failed',
-  RESTORED: 'dsb.doc.revision.restored',
-  SAVE_BEFORE_RESTORE: 'dsb.doc.revision.save_before_restore',
-  UNKNOWN_AUTHOR: 'dsb.doc.revision.unknown_author',
-  UNKNOWN_TIME: 'dsb.doc.revision.unknown_time',
-  JUST_NOW: 'dsb.doc.revision.just_now',
-  MIN_AGO: 'dsb.doc.revision.min_ago',
-  HR_AGO: 'dsb.doc.revision.hr_ago',
-  DAY_AGO: 'dsb.doc.revision.day_ago',
-  BY: 'dsb.doc.revision.by',
-  EMPTY_EXCERPT: 'dsb.doc.revision.empty_excerpt',
-  CURRENT_CHANGES: 'dsb.doc.revision.current_changes',
-  STAGED_TAB: 'dsb.doc.revision.staged_tab',
-  PUBLISHED_TAB: 'dsb.doc.revision.published_tab',
-  COMPARE_WITH_CURRENT: 'dsb.doc.revision.compare_with_current',
-  COMPARE_WITH_BASELINE: 'dsb.doc.revision.compare_with_baseline',
-  COMPARE_WITH_LATEST_SAVED: 'dsb.doc.revision.compare_with_latest_saved',
-  NO_CURRENT_CHANGES: 'dsb.doc.revision.no_current_changes',
-  SELECT_REVISION: 'dsb.doc.revision.select_revision',
-  CHECKPOINT_FAILED: 'dsb.doc.revision.checkpoint_failed',
-  HIDDEN_DUPLICATES: 'dsb.doc.revision.hidden_duplicates',
-} as const satisfies Record<string, TTransKey>

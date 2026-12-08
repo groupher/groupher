@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.Interactions.Scope do
   alias CMS.Artiment.Matcher
   alias CMS.Articles.Const, as: ArticlesConst
   alias CMS.Interactions.{Config, ErrorCat}
-  alias CMS.Model.{Article, ArticleStats}
+  alias CMS.Model.Article
 
   @article_types Config.article_threads()
   @passthrough_orders [nil | ArticlesConst.native_order_values()]
@@ -95,16 +95,14 @@ defmodule GroupherServer.CMS.Interactions.Scope do
   end
 
   defp order_by_count(query, info, count_field) do
-    thread = info.artiment
-
     query
     |> exclude(:order_by)
     |> then(fn query ->
       from(article in query,
-        left_join: stats in ArticleStats,
-        on: stats.thread == ^Atom.to_string(thread) and stats.article_id == article.id,
+        left_join: stats in ^info.reaction_info_model,
+        on: stats.article_id == article.id,
         order_by: [
-          desc_nulls_last: field(stats, ^count_field),
+          desc: coalesce(field(stats, ^count_field), 0),
           asc: article.id
         ]
       )

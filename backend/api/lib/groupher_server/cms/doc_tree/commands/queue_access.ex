@@ -13,29 +13,12 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
 
   @doc "Checks edit access to the Doc in the specified community."
   def authorize(community, article_id, actor) do
-    with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         %Article{thread: :doc} = article <- Repo.get(Article, article_id) do
-      CMS.Gate.Access.Check.with_authorized_article_binding(
-        actor,
-        :edit,
-        {community, article},
-        fn _ -> {:ok, :pass} end
-      )
-    else
-      _ -> {:error, :invalid_doc_identity}
-    end
+    authorize_edit(community, article_id, actor, :edit)
   end
 
   @doc "Rechecks current Doc edit access through Gate after a Receipt commits."
   def authorize_after_commit(community, article_id, actor) do
-    with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         %Article{thread: :doc} = article <- Repo.get(Article, article_id) do
-      CMS.Gate.with_community_check(actor, :edit, community, article, fn _ -> {:ok, :pass} end)
-    else
-      nil -> {:error, :invalid_doc_identity}
-      :error -> {:error, :invalid_doc_identity}
-      {:error, _} = error -> error
-    end
+    recheck_edit(community, article_id, actor, :edit)
   end
 
   @doc "Allows existing Queue-body writes through site Queue access or this Doc's Article update grant."
@@ -167,29 +150,34 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
   end
 
   defp authorize_member_edit(community, article_id, actor) do
-    with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         %Article{thread: :doc} = article <- Repo.get(Article, article_id) do
+    authorize_edit(community, article_id, actor, :edit_article)
+  end
+
+  defp authorize_member_edit_after_commit(community, article_id, actor) do
+    recheck_edit(community, article_id, actor, :edit_article)
+  end
+
+  defp authorize_edit(community, article_id, actor, action) do
+    with {:ok, id} <- Ecto.UUID.cast(article_id),
+         %Article{thread: :doc} = article <- Repo.get(Article, id),
+         {:ok, :pass} <- CMS.Articles.MutationLock.admit([id], [community.id], :shared) do
       CMS.Gate.Access.Check.with_authorized_article_binding(
         actor,
-        :edit_article,
+        action,
         {community, article},
-        fn _ -> {:ok, :pass} end
+        fn _ -> {:ok, :pass} end,
+        :snapshot
       )
     else
+      {:error, _reason} = error -> error
       _ -> {:error, :invalid_doc_identity}
     end
   end
 
-  defp authorize_member_edit_after_commit(community, article_id, actor) do
-    with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         %Article{thread: :doc} = article <- Repo.get(Article, article_id) do
-      CMS.Gate.with_community_check(actor, :edit_article, community, article, fn _ ->
-        {:ok, :pass}
-      end)
-    else
-      nil -> {:error, :invalid_doc_identity}
-      :error -> {:error, :invalid_doc_identity}
-      {:error, _} = error -> error
+  defp recheck_edit(community, article_id, actor, action) do
+    case Repo.transact(fn -> authorize_edit(community, article_id, actor, action) end) do
+      {:error, %Decision{} = decision} -> {:error, Decision.primary_error(decision)}
+      result -> result
     end
   end
 

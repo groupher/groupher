@@ -103,6 +103,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          {:ok, :pass} <-
            remove_publications(community, deleted, lifecycles, now, operation_ref, actor),
          {:ok, _} <- PublicTree.apply(community, queue, revision, plan),
+         {:ok, :pass} <-
+           CMS.Tickets.SourceVisibility.update_docs_in_transaction(
+             community,
+             affected.article_ids,
+             actor,
+             operation_ref
+           ),
          {:ok, :pass} <- update_publication_counts(community, affected.article_ids),
          {:ok, recorded} <-
            Release.record(

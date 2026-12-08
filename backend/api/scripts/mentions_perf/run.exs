@@ -145,7 +145,7 @@ cases = [
   {"doc_comment_seeds",
    fn -> CMS.page_mention_graph_article_comments(community, dataset.doc, nil, 20) end,
    p95["comment_seeds"]},
-  {"revision", fn -> CMS.get_mention_graph_revision(community, focus) end, p95["revision"]}
+  {"revision", fn -> CMS.mention_graph_revision(community, focus) end, p95["revision"]}
 ]
 
 load_only = System.get_env("CMS_MENTIONS_PERF_LOAD_ONLY") == "1"

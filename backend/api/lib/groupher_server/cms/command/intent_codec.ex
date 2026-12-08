@@ -140,6 +140,7 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     ticket_remove_case_member: :digest_each,
     ticket_save_draft: :digest_each,
     ticket_set_assignees: :digest_each,
+    ticket_set_dependency: :digest_each,
     ticket_set_facets: :digest_each,
     ticket_set_tags: :digest_each,
     ticket_transition: :digest_each,

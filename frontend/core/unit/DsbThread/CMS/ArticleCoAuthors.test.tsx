@@ -106,7 +106,7 @@ beforeEach(() => {
                 memberId: 'member-1',
                 articleId: 'article-1',
                 revision: 2,
-                permissions: ['ARTICLE_UPDATE'],
+                permissions: ['ARTICLE_READ_DRAFT', 'ARTICLE_UPDATE'],
                 user: { login: 'member', nickname: 'Current Member', avatar: null },
               },
             ],
@@ -175,6 +175,30 @@ describe('ArticleCoAuthors', () => {
     expect(operationName(mocks.browserGraphQLRequest.mock.calls.at(-1)?.[0])).toBe(
       'DashboardCreateArticleCoAuthorRequest',
     )
+  })
+
+  it('grants article statistics while preserving the existing member permissions', async () => {
+    const { dialog } = await renderManager()
+    const controls = within(dialog)
+    await controls.findByText(/@member/)
+    const grants = controls.getAllByRole('checkbox', {
+      name: 'dsb.cms.coauthors.permission.insights_read',
+    })
+    expect(
+      controls.getAllByRole('checkbox', {
+        name: 'dsb.cms.coauthors.permission.participants_read',
+      }),
+    ).toHaveLength(2)
+    expect(controls.queryByRole('checkbox', { name: 'article.insights.read' })).toBeNull()
+    fireEvent.click(grants[1])
+    await waitFor(() => expect(mocks.executeCommand).toHaveBeenCalledTimes(1))
+    const { variables } = mocks.executeCommand.mock.calls[0][0]
+    expect(variables.memberId).toBe('member-1')
+    expect(JSON.parse(variables.permissions)).toEqual({
+      'article.read_draft': true,
+      'article.update': true,
+      'article.insights.delegated_read': true,
+    })
   })
 
   it('keeps the candidate search when an invitation fails so the owner can retry', async () => {

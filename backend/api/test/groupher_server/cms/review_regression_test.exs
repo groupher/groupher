@@ -16,14 +16,35 @@ defmodule GroupherServer.Test.CMS.ReviewRegressionTest do
   test "report threshold rejects incomplete versioned facts" do
     assert {:error, %{reason: :invalid_review_block}} =
              Repo.transact_result(fn ->
-               CMS.apply_report_threshold_in_transaction(%{
+               target_id = Ecto.UUID.generate()
+
+               CMS.apply_report_threshold_in_transaction(
+                 %{
+                   owner: :cms,
+                   item_id: 1,
+                   target_type: :article,
+                   target_id: target_id,
+                   community_id: 1,
+                   observed_version: 1,
+                   operation_ref: Ecto.UUID.generate()
+                 },
+                 %{type: :article, reported_target_id: target_id}
+               )
+             end)
+  end
+
+  test "a restriction action rejects a mismatched comment parent" do
+    {community, _article, _author, comment} = doc_comment()
+
+    assert {:error, _} =
+             Repo.transact_result(fn ->
+               CMS.validate_report_target_in_transaction(%{
                  owner: :cms,
-                 item_id: 1,
-                 target_type: :article,
-                 target_id: Ecto.UUID.generate(),
-                 community_id: 1,
-                 observed_version: 1,
-                 operation_ref: Ecto.UUID.generate()
+                 target_type: :comment,
+                 target_id: to_string(comment.id),
+                 parent_article_id: Ecto.UUID.generate(),
+                 community_id: community.id,
+                 observed_version: 1
                })
              end)
   end
@@ -134,6 +155,7 @@ defmodule GroupherServer.Test.CMS.ReviewRegressionTest do
         report
       end)
 
+    assert {:ok, :pass} = AlertWall.evaluate_report_threshold(List.last(reports).id)
     item_id = List.last(reports).item_id
     assert Enum.all?(reports, &(&1.item_id == item_id))
     assert Repo.get!(AlertWall.Model.Item, item_id).community_id == community.id

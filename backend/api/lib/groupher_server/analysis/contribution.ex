@@ -24,6 +24,27 @@ defmodule GroupherServer.Analysis.Contribution do
   defdelegate make_contribution(subject), to: Workflow
 
   @doc """
+  Records a comment contribution using the caller's event checkpoint and transaction.
+
+  The example runs after the consumer claims the event checkpoint, inside the
+  same transaction. Use the event's occurrence time in UTC.
+
+  ## Examples
+
+      Analysis.Contribution.record_comment_in_transaction(actor_id, DateTime.to_date(occurred_at))
+  """
+  defdelegate record_comment_in_transaction(user_id, date), to: Workflow
+
+  @doc """
+  Refreshes the affected user's profile cache after event commit.
+
+  ## Examples
+
+      Analysis.Contribution.revalidate_comment_user(actor_id)
+  """
+  defdelegate revalidate_comment_user(user_id), to: Workflow
+
+  @doc """
   Returns the recent contribution digest for a user or community.
 
   ## Examples

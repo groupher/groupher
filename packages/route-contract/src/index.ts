@@ -41,10 +41,10 @@ export const PLATFORM_HOSTS = [...PLATFORM_ROOT_HOSTS, 'community.groupher.local
 
 /** Identifies a Groupher-owned host rather than a custom community domain. */
 export const isPlatformHost = (hostname: string): boolean => {
-  const host = hostname.split(':')[0].toLowerCase()
+  const host = hostname.split(':')[0].toLowerCase().replace(/\.$/, '')
   return (
     (PLATFORM_HOSTS as readonly string[]).includes(host) ||
-    /^(?:community\.)?groupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost$/.test(host)
+    /^(?:(?:community|www)\.)?groupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost$/.test(host)
   )
 }
 

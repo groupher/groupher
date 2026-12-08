@@ -152,12 +152,13 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
         participant_ids: Enum.map(state.participants, & &1.id)
       },
       search: search,
-      facts:
-        Repo.aggregate(from(c in Comment, where: c.article_id == ^article.id), :count),
+      facts: Repo.aggregate(from(c in Comment, where: c.article_id == ^article.id), :count),
       events:
         Repo.aggregate(
           from(e in Event,
-            where: e.event == "comment.changed" and e.resource_id == ^article.id
+            where:
+              e.event in ["comment.changed", "comment.post_created"] and
+                e.resource_id == ^article.id
           ),
           :count
         )

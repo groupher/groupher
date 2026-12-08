@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.Accounts.Oauth do
 
   use GroupherServer.TestMate
   import Helper.Utils
+  import Ecto.Query, only: [from: 2]
 
   alias GroupherServer.Accounts
   alias Accounts.Model.{BrowserSession, OauthProvider}
@@ -273,8 +274,25 @@ defmodule GroupherServer.Test.Accounts.Oauth do
 
       linuxdo_binding = Enum.find(entries, &(&1.provider == "linuxdo"))
 
+      user = Repo.get_by!(User, login: user_login)
+
+      pending =
+        Oban.Job.query(
+          worker: GroupherServer.Jobs.ProfileProjection,
+          args: %{user_id: user.id},
+          state: :available
+        )
+
+      Repo.update_all(pending, set: [state: "completed"])
+
+      assert {:ok, _} = Accounts.Profiles.link_oauth(user_login, @valid_linuxdo_profile)
+      refute Repo.exists?(pending)
+
       assert {:ok, %{entries: remaining}} =
                Accounts.Profiles.unlink_oauth_identity(user_login, linuxdo_binding.public_ref)
+
+      assert Repo.all(from(job in pending, select: job.args["projection"], order_by: job.id)) ==
+               ["ticket_feedback", "member_preview"]
 
       assert length(remaining) == 1
       assert hd(remaining).can_unlink == false

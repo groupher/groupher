@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.Mutation.Analysis.Contribution do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.Analysis
+  alias GroupherServer.{Analysis, CMS}
   alias Analysis.Contribution.Model.UserContribute
 
   setup do
@@ -60,7 +60,7 @@ defmodule GroupherServer.Test.Mutation.Analysis.Contribution do
     end
 
     @write_comment_query S.Comment.m(:create_comment_2)
-    test "user should have contribute list after create a comment",
+    test "the Post comment projection records the contribution once",
          ~m(user_conn community post user2)a do
       variables = %{
         article: article_path(community, post, :post),
@@ -68,6 +68,11 @@ defmodule GroupherServer.Test.Mutation.Analysis.Contribution do
       }
 
       user_conn |> gq_mutation(@write_comment_query, variables)
+
+      event = Repo.get_by!(CMS.Outbox.Event, resource_id: post.id, event: "comment.post_created")
+      refute Repo.get_by(UserContribute, user_id: user2.id)
+      assert {:ok, :applied} = CMS.Comments.PostCreated.project(event)
+      assert {:ok, :already_applied} = CMS.Comments.PostCreated.project(event)
 
       {:ok, contributes} = ORM.find_by(UserContribute, user_id: user2.id)
       assert contributes.count == 1

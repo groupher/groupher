@@ -7,10 +7,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
 
   import ShortMaps
 
-  alias GroupherServer.Accounts
-
-  alias GroupherServer.Pagi
-  alias GroupherServer.CMS
+  alias GroupherServer.{Accounts, CMS, FrontDesk, Pagi}
   alias Accounts.Model.User
   alias CMS.Model.Community
 
@@ -34,7 +31,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
           context: %{cur_user: user}
         }
       ) do
-    CMS.get_article_comments_state(thread, article.id, user, community)
+    CMS.article_comments_state(thread, article.id, user, community)
   end
 
   def comments_state(
@@ -42,7 +39,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
         %{article: article, article_path: %{thread: thread, community: community}},
         _
       ) do
-    CMS.get_article_comments_state(thread, article.id, nil, community)
+    CMS.article_comments_state(thread, article.id, nil, community)
   end
 
   @doc "Reads private viewer state for up to 100 comment inner IDs; anonymous viewers get an empty list."
@@ -53,7 +50,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       ) do
     with {:ok, :pass} <- validate_viewer_batch(comment_inner_ids) do
       case Map.get(info.context, :cur_user) do
-        %User{} = user -> CMS.get_comment_viewer_states(article_path, comment_inner_ids, user)
+        %User{} = user -> CMS.comment_viewer_states(article_path, comment_inner_ids, user)
         _ -> {:ok, []}
       end
     end
@@ -73,17 +70,22 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
 
   @doc "Loads the resolved comment with viewer-specific state when a viewer is present."
   def one_comment(_root, %{comment: comment}, %{context: %{cur_user: user}}) do
-    CMS.get_comment(comment, user)
+    CMS.comment_view(comment, user)
   end
 
   def one_comment(_root, %{comment: comment}, _) do
-    CMS.get_comment(comment)
+    CMS.comment_view(comment)
+  end
+
+  @doc "读取评论编辑框所需的编号、正文和版本，不组装互动状态。"
+  def comment_body(_root, %{comment: path}, resolution) do
+    FrontDesk.comment(path, Map.get(resolution.context, :cur_user), view: :body)
   end
 
   @doc "Resolves the one Comment selected through a stored graph relation."
   def mentioned_comment(_root, %{community: community, locator: locator}, resolution) do
     viewer = Map.get(resolution.context, :cur_user)
-    CMS.get_mentioned_comment(community, locator, viewer)
+    CMS.mentioned_comment(community, locator, viewer)
   end
 
   @doc "Resolves the canonical CommentPage with an independent PagiInput."
@@ -121,7 +123,21 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
     end
   end
 
-  @doc "Creates a comment from the body bag after resolving the article's community."
+  @doc "Creates a comment from the trusted body and its resolved article path."
+  def create_comment(
+        _root,
+        %{
+          article: %CMS.Model.Article{} = post,
+          article_path: %{thread: :post},
+          body_bag: body_bag,
+          command_id: command_id
+        },
+        %{context: %{cur_user: user}}
+      )
+      when is_struct(post.community, Community) do
+    CMS.create_published_post_comment(post, body_bag, user, command_id)
+  end
+
   def create_comment(
         _root,
         %{

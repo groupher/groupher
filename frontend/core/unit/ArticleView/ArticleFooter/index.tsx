@@ -4,6 +4,7 @@
  *
  */
 
+import useTrans from '~/hooks/useTrans'
 import { useArticleQueryContext } from '~/query/ArticleQueryProvider'
 import Tabs from '~/ui/Switcher/Tabs'
 import MentionsGraph from '~/unit/MentionsGraph'
@@ -17,6 +18,7 @@ import useSalon from './salon'
 
 export default function ArticleFooter() {
   const s = useSalon()
+  const { t } = useTrans()
   const context = useArticleQueryContext()
   if (!context) return null
   const { community, thread, innerId, mentionsFocus, footerTab: tab, setFooterTab } = context
@@ -33,6 +35,14 @@ export default function ArticleFooter() {
           onChange={(tab) => setFooterTab(tab as typeof context.footerTab)}
         />
       </div>
+      {context.stats?.participation?.count != null && context.stats.participation.coverageFrom && (
+        <p className={s.participation}>
+          {t('article.footer.participation', {
+            count: context.stats.participation.count,
+            date: context.stats.participation.coverageFrom.slice(0, 19).replace('T', ' '),
+          })}
+        </p>
+      )}
       <div className={s.content}>
         {tab === TAB_ACTIVITIES && <Activities />}
         {tab === TAB_MEMBERS && <Members />}

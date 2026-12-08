@@ -36,26 +36,7 @@ defmodule GroupherServer.CMS.Tickets.Effects.Cache do
         [PublicCache.ticket_list_tag(slug), PublicCache.ticket_detail_tag(slug, inner_id)] ++
           post_tags(slug, post_inner_ids)
 
-      tags
-      |> Enum.uniq()
-      |> Enum.sort()
-      |> Enum.chunk_every(PublicCache.max_tags_per_request())
-      |> Enum.with_index()
-      |> Enum.reduce_while({:ok, []}, fn {batch, index}, {:ok, events} ->
-        case CMS.Outbox.send(%{
-               event: "ticket.cache_invalidation",
-               worker: GroupherServer.Jobs.CMSOutboxTicket,
-               resource_type: "ticket",
-               resource_id: ticket_id,
-               operation_ref: operation_ref,
-               dedupe_key:
-                 DedupeKey.encode([community_id, ticket_id, operation_ref, index | batch]),
-               data: %{"cache_tags" => batch}
-             }) do
-          {:ok, event} -> {:cont, {:ok, [event | events]}}
-          {:error, reason} -> {:halt, {:error, reason}}
-        end
-      end)
+      record_tags(tags, community_id, ticket_id, operation_ref)
     else
       {:error, CMS.Tickets.ErrorCat.invalid_ticket_content()}
     end
@@ -63,6 +44,57 @@ defmodule GroupherServer.CMS.Tickets.Effects.Cache do
 
   def projection_changed(_community, _state, _binding, _post_inner_ids, _operation_ref) do
     {:error, CMS.Tickets.ErrorCat.invalid_ticket_content()}
+  end
+
+  @doc "Queues the second cache invalidation after publishing committed feedback membership."
+  def feedback_published(community, changes) do
+    ids = changes |> Enum.flat_map(& &1.ticket_ids) |> Enum.uniq()
+
+    case ids do
+      [] ->
+        {:ok, :pass}
+
+      [resource | _] ->
+        numbers =
+          Repo.all(
+            from(b in ArticleBinding,
+              where:
+                b.community_id == ^community.id and b.article_id in ^ids and
+                  not is_nil(b.inner_id),
+              select: b.inner_id
+            )
+          )
+
+        tags = [
+          PublicCache.ticket_list_tag(community.slug)
+          | Enum.map(numbers, &PublicCache.ticket_detail_tag(community.slug, &1))
+        ]
+
+        record_tags(tags, community.id, resource, Ecto.UUID.generate())
+    end
+  end
+
+  defp record_tags(tags, community_id, ticket_id, operation_ref) do
+    tags
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.chunk_every(PublicCache.max_tags_per_request())
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, []}, fn {batch, index}, {:ok, events} ->
+      case CMS.Outbox.send(%{
+             event: "ticket.cache_invalidation",
+             worker: GroupherServer.Jobs.CMSOutboxTicket,
+             resource_type: "ticket",
+             resource_id: ticket_id,
+             operation_ref: operation_ref,
+             dedupe_key:
+               DedupeKey.encode([community_id, ticket_id, operation_ref, index | batch]),
+             data: %{"cache_tags" => batch}
+           }) do
+        {:ok, event} -> {:cont, {:ok, [event | events]}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
   end
 
   @doc "Purges public Ticket pages affected by a committed Post stats change."

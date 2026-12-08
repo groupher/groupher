@@ -11,4 +11,4 @@ config :groupher_server, GroupherServer.Repo,
   queue_target: String.to_integer(System.get_env("DB_QUEUE_TARGET") || "5000"),
   queue_interval: String.to_integer(System.get_env("DB_QUEUE_INTERVAL") || "2000")
 
-config :logger, :console, format: "[$level] $message\n"
+config :logger, :default_formatter, format: "[$level] $metadata$message\n"

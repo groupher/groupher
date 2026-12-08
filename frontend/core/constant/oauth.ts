@@ -1,4 +1,4 @@
-import { API_ROUTE, AUTH_ROUTE } from '@groupher/route-contract'
+import { API_ROUTE } from '@groupher/route-contract'
 
 export const SOCIAL = {
   GITHUB: 'github',
@@ -22,5 +22,3 @@ export const AUTH_ENDPOINT = (process.env.NEXT_PUBLIC_AUTH_ENDPOINT || defaultAu
   /\/$/,
   '',
 )
-
-export const LOGOUT_ENDPOINT = `${AUTH_ENDPOINT}${AUTH_ROUTE.LOGOUT.replace(API_ROUTE.AUTH, '')}`

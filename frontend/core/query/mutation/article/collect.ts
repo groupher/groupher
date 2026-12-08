@@ -16,6 +16,7 @@ import type { TArticle } from '~/spec'
 
 import { articlePathKey, articlePathOf } from '../../articlePath'
 import { articleStatsCache } from '../../articleStats'
+import { requestMemberPreview } from '../../memberPreview'
 import { executeOptimisticOperation } from '../optimistic/execute'
 import type { TOptimisticOperation, TOperationContext } from '../optimistic/types'
 import { applyArticleInteractionResult, type TArticleInteractionResult } from './result'
@@ -37,8 +38,16 @@ const requestArticleCollect = async (
     commandId: context.commandId,
   }
   const result = next
-    ? (await browserGraphQLRequest(addToCollect, variables)).addToCollect
-    : (await browserGraphQLRequest(removeFromCollect, variables)).removeFromCollect
+    ? (
+        await browserGraphQLRequest(addToCollect, variables, {
+          accountScope: context.accountScope || undefined,
+        })
+      ).addToCollect
+    : (
+        await browserGraphQLRequest(removeFromCollect, variables, {
+          accountScope: context.accountScope || undefined,
+        })
+      ).removeFromCollect
   if (!result) throw new Error('Article collect response is empty')
   return result as unknown as TArticleCollectResult
 }
@@ -46,6 +55,7 @@ const requestArticleCollect = async (
 /** Command-backed collect operation used by the generic optimistic executor. */
 export const articleCollectOperation = {
   name: 'article.collect',
+  recoverReaction: true,
   entityKey: (target: TArticleCollectTarget) => articlePathKey(articlePathOf(target.article)),
   queueKey: (target: TArticleCollectTarget) =>
     `article:${articlePathKey(articlePathOf(target.article))}:collect:${target.folderId}`,
@@ -57,6 +67,13 @@ export const articleCollectOperation = {
     articleInteractionAuthorityTargets(context, target.article),
   execute: requestArticleCollect,
   reconcile: (context, target, _next, result) => {
+    if (result.previewRequested)
+      requestMemberPreview(
+        context.queryClient,
+        context.accountScope,
+        articlePathOf(target.article),
+        { type: 'COLLECT', commandId: result.commandId },
+      )
     applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,

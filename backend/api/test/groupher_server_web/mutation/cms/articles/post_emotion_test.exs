@@ -5,10 +5,19 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
 
   alias GroupherServer.CMS
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.Model.{ArticleEmotionCount, ArticleUserEmotion}
+  alias CMS.Model.{PostEmotionInfo, ArticleUserEmotion}
 
   defp emotion_entry(emotions, type) do
     Enum.find(emotions || [], &(&1["type"] == String.upcase(to_string(type))))
+  end
+
+  defp emotion_count(post, emotion) do
+    Repo.one!(
+      from(e in PostEmotionInfo,
+        where: e.article_id == ^post.id and e.emotion == ^emotion,
+        select: e.users_count
+      )
+    )
   end
 
   setup do
@@ -38,16 +47,7 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       assert emotion_entry(article["articleStats"]["emotionCounts"], :beer)["count"] == 1
       assert get_in(article, ["interactionState", "viewerEmotion"]) == "BEER"
 
-      assert %ArticleEmotionCount{
-               count: 1,
-               thread: :post,
-               type: :beer
-             } =
-               Repo.get_by!(ArticleEmotionCount,
-                 thread: :post,
-                 article_id: post.id,
-                 type: :beer
-               )
+      assert emotion_count(post, "beer") == 1
     end
 
     test "login user can undo emotion to a post", ~m(community post user owner_conn)a do
@@ -66,11 +66,7 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
 
       assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
 
-      assert Repo.get_by!(ArticleEmotionCount,
-               thread: :post,
-               article_id: post.id,
-               type: :beer
-             ).count == 0
+      assert emotion_count(post, "beer") == 0
     end
 
     test "duplicate same emotion counts as 1", ~m(community post user_conn)a do
@@ -118,10 +114,8 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       article2 = user2_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables_heart)
       assert emotion_entry(article2["articleStats"]["emotionCounts"], :beer)["count"] == 1
 
-      beer = Repo.get_by!(ArticleEmotionCount, thread: :post, article_id: post.id, type: :beer)
-      heart = Repo.get_by!(ArticleEmotionCount, thread: :post, article_id: post.id, type: :heart)
-      assert beer.count == 1
-      assert heart.count == 1
+      assert emotion_count(post, "beer") == 1
+      assert emotion_count(post, "heart") == 1
 
       {:ok, current_post} = read_article(community, :post, article_inner_id(post, community))
       counts = CMS.Interactions.counts([current_post])
@@ -134,14 +128,15 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       {:ok, _} = CMS.Interactions.emotion(post, :beer, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(post, :heart, user, Ecto.UUID.generate())
 
-      {:ok, records} = ORM.find_all(ArticleUserEmotion, %{})
-      assert length(records) == 2
+      records =
+        Repo.all(
+          from(f in ArticleUserEmotion,
+            where: f.article_id == ^post.id and f.user_id == ^user.id,
+            select: f.emotion
+          )
+        )
 
-      {:ok, _beer_record} =
-        ORM.find_by(ArticleUserEmotion, %{article_id: post.id, user_id: user.id, emotion: "beer"})
-
-      {:ok, _heart_record} =
-        ORM.find_by(ArticleUserEmotion, %{article_id: post.id, user_id: user.id, emotion: "heart"})
+      assert Enum.sort(records) == ["beer", "heart"]
     end
 
     test "generic Article emotion rejects the dedicated UPVOTE reaction", ~m(post user)a do

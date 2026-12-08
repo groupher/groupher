@@ -4,6 +4,7 @@
 
 当前用法见[模块入口](../README.md)。
 
+- [Article、Comment 与 Reaction 的并发写入和头像预览](../../../migrations/reaction-locks-and-member-previews.md) — 待实施的跨模块设计与并发验收。
 - [Artiment Interaction V3：mutation admission 与可扩展性收口](mutation-admission.md)：早期 bitmap、ShadowSync、Gate context 与 correctness 演进记录。
 - [Artiment Interaction V2：projection count 与 list 路径](projection-counts.md)
 - [Artiment Interaction V4：统一 facade、reaction 事务与 Projection](reaction-facade.md)：统一 Facade、reaction 事务与 Projection 的已实施历史记录。

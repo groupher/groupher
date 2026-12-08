@@ -12,6 +12,7 @@ export default function useSalon() {
       fg('digest'),
     ),
     tabs: 'absolute left-0 top-0 -translate-y-full',
+    participation: cn('mb-3 text-sm', fg('digest')),
     content: 'row justify-between',
   }
 }

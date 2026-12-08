@@ -1,14 +1,9 @@
 import { WALLPAPER_TEXTURE_SURFACE } from '../constant'
-import { clamp, seededRandom } from '../helper'
+import { easeTextureIntensity, sampleTextureRgb } from '../helper'
+import { seededRandom } from '../helper'
 import type { TTextureSurface } from '../spec'
 
 export const OIL_WEBGL_ID = 9
-
-const easeOilIntensity = (intensity: number): number => {
-  const amount = clamp(intensity / 100, 0, 1)
-
-  return amount * amount * (3 - 2 * amount)
-}
 
 export const OIL_SHADER_BRANCH = `
   if (uTextureType == ${OIL_WEBGL_ID}) {
@@ -55,22 +50,8 @@ export const OIL_SHADER_BRANCH = `
   }
 `
 
-const sampleRgb = (
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-): [number, number, number] => {
-  const sampleX = Math.floor(clamp(x, 0, width - 1))
-  const sampleY = Math.floor(clamp(y, 0, height - 1))
-  const index = (sampleY * width + sampleX) * 4
-
-  return [data[index], data[index + 1], data[index + 2]]
-}
-
 const getStrokeSpacing = (intensity: number, surface: TTextureSurface): number => {
-  const amount = easeOilIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const min =
     surface === WALLPAPER_TEXTURE_SURFACE.WALLPAPER
       ? 24
@@ -128,7 +109,7 @@ export const renderOilTexture = (
   intensity: number,
   surface: TTextureSurface,
 ): void => {
-  const amount = easeOilIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const spacing = getStrokeSpacing(intensity, surface)
   const random = seededRandom(69733)
   const sourceCtx = source.getContext('2d')
@@ -165,7 +146,7 @@ export const renderOilTexture = (
       const directionY = Math.sin(angle)
       const sampleX = centerX - directionX * sampleOffset
       const sampleY = centerY - directionY * sampleOffset
-      const [red, green, blue] = sampleRgb(imageData.data, width, height, sampleX, sampleY)
+      const [red, green, blue] = sampleTextureRgb(imageData.data, width, height, sampleX, sampleY)
       const length = spacing * (1.6 + random() * 1.45) * (0.92 + amount * 0.34)
       const strokeWidth = spacing * (0.34 + random() * 0.34)
 

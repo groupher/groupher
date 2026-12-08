@@ -19,6 +19,8 @@ export const infrastructureTimeoutOwners = new Map([
   ['groupher_server/public_cache/cloudflare.ex', 'Cloudflare HTTP client'],
   ['groupher_server/cms/command/receipt/runner.ex', 'receipt transaction owner'],
   ['groupher_server/cms/wallpaper/workflow.ex', 'publish lease and transaction owner'],
+  ['groupher_server/cms/tickets/interaction_intents.ex', 'background feedback source projection transaction'],
+  ['groupher_server/cms/tickets/feedback_rebuild.ex', 'operator feedback rebuild transaction'],
   ['groupher_server/cms/production_seed/content.ex', 'one-time production seed'],
   ['groupher_server/cms/production_seed/references.ex', 'one-time production seed'],
   ['groupher_server/cms/production_seed/cleanup.ex', 'one-time production seed'],

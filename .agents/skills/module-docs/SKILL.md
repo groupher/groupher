@@ -1,16 +1,16 @@
 ---
 name: module-docs
-description: Maintain Groupher module documentation when ownership, public usage or behavior changes, when consolidating versioned designs, or when connecting an issue or idea to implementation decisions.
+description: 在 Groupher 模块的职责、公开用法或行为变更时维护文档，也用于整合多个版本的设计，或将问题、想法与相应的实现决策关联起来。
 ---
 
-# Module documentation
+# 模块文档
 
-Start with the [repository documentation convention](../../../docs/README.md#模块文档). Find the module's current README and the closest working caller. Use CodeGraph for the entry point and consumers, then check the relevant tests. If implementation and guidance disagree, distinguish observed behavior from the intended contract before updating either claim.
+先查阅[仓库文档约定](../../../docs/README.md#模块文档)，找到模块的现行 README 和与任务最接近的真实调用方。用 CodeGraph 定位入口和消费方，再核对相关测试。若实现与指南存在分歧，先说明实际观察到的行为和预期契约，再决定如何更新表述。
 
-Write for someone making the next change. Explain the owner, a real read or write path, what existing capability to reuse and how to verify the result. Link examples to their source. Put independently useful detail behind a semantic link. Check local implementation, deployment and outstanding acceptance separately when they affect usage. [Gate example](../../../docs/feature/gate/README.md)
+为下一位修改模块的人写说明。交代职责归属、一条实际的读或写路径、可复用的能力，以及如何验证结果。示例链接到源码，可以独立查阅的细节使用能说明用途的链接。若本地实现、部署情况和尚待完成的验收会影响使用，应分别核实。[Gate 示例](../../../docs/feature/gate/README.md)
 
-When consolidating versions, extract still-valid decisions into the current guide before moving the records. Rebase relative links inside moved documents and check inbound links, skill instructions and path-based checks. Current guidance should reach the current contract directly.
+整合多个版本时，先把仍然有效的决策提取到现行指南，再移动历史记录。按文件的新位置调整其内部相对链接，并检查指向旧位置的链接、skill 指令和依赖文件路径的检查。读者应能从现行指南直接找到现行契约。
 
-Keep the original issue or idea reachable. Link it to its decision, implementation or fix and add a return link explaining the relationship. Shared decisions may serve several modules. Update the relevant README when behavior lands, then record the outcome at the originating entry. Tests and a PR can fully document a routine fix.
+保留原始问题或想法的入口。从该入口链接到相关决策、实现或修复，再加上回链说明两者的关系。同一决策可以关联多个模块。行为落地后，先更新相关 README，再回到最初记录问题或想法的地方补记结果。常规修复可直接用测试和 PR 完整记录。
 
-To accept a guide, start at its README with one concrete change. Follow current links to the caller, the owning API, the affected readers or writers, and a test whose assertion would catch the change. A health check covers health only. If reaching the contract requires opening a roadmap, bring the missing usage back into the current guide. For a planned module, identify its open decisions and existing integration points. Check moved filenames, section anchors and path-based CI rules, then run the applicable [documentation checks](../../../docs/infra/tooling/validation.md).
+验收指南时，拿一个具体改动，从 README 出发，沿现有链接找到调用方、负责该能力的 API、受影响的读取方或写入方，以及断言能检出这次行为变化的测试。健康检查只能证明健康状态。如果必须翻阅路线图才能找到契约，就把缺少的用法补回现行指南。对于规划中的模块，写明待定事项和已有集成点。核对移动过的文件名、章节锚点和依赖路径的 CI 规则，再运行适用的[文档检查](../../../docs/infra/tooling/validation.md)。

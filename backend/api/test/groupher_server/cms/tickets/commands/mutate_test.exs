@@ -34,6 +34,393 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     {:ok, %{community: community, post: post, actor: actor, ticket: ticket}}
   end
 
+  test "a Ticket can publish with a single independently linked Doc comment; hiding it withdraws the card",
+       ctx do
+    reset_publish_throttle(ctx.actor)
+    {_, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
+
+    {:ok, comment} =
+      CMS.Comments.create_comment(
+        :doc,
+        doc,
+        mock_comment("Doc reply"),
+        ctx.actor,
+        Ecto.UUID.generate()
+      )
+
+    id = ctx.ticket.id
+    cmd = Ecto.UUID.generate()
+
+    assert {:ok, linked} =
+             CMS.Tickets.link_source(
+               ctx.community,
+               id,
+               :comment,
+               to_string(comment.id),
+               ctx.ticket.workflow_version,
+               ctx.actor,
+               cmd
+             )
+
+    assert {:ok, _} =
+             CMS.Tickets.link_source(
+               ctx.community,
+               id,
+               :comment,
+               to_string(comment.id),
+               ctx.ticket.workflow_version,
+               ctx.actor,
+               cmd
+             )
+
+    [origin] = Enum.filter(linked.sources, &(&1.type == :post))
+    [row] = Enum.filter(linked.sources, &(&1.type == :comment))
+    assert row.is_public and row.parent_thread == :doc
+    assert row.parent_number == doc.inner_id and row.comment_number == comment.inner_id
+
+    assert {:ok, only} =
+             CMS.Tickets.unlink_source(
+               ctx.community,
+               id,
+               origin.id,
+               linked.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert [%{type: :comment}] = only.sources
+    assert {:ok, public} = CMS.Tickets.public_ticket(ctx.community, only.inner_id)
+    assert [%{id: source_id, type: :comment}] = public.sources
+    assert source_id == row.id
+
+    assert {:ok, draft} =
+             CMS.Tickets.move_to_draft(
+               ctx.community,
+               id,
+               "Review doc comment",
+               only.lifecycle_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Tickets.publish(
+               ctx.community,
+               id,
+               "Doc comment approved",
+               draft.working_copy_revision,
+               draft.lifecycle_version,
+               draft.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               draft.publication_preview
+             )
+
+    {:ok, _} =
+      Repo.transact_result(fn ->
+        CMS.Comments.Lifecycle.apply_review_block(
+          Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: comment.id),
+          %{
+            operation_ref: Ecto.UUID.generate(),
+            scope_key: "platform",
+            type: :manual_hold,
+            source_ref: "typed-comment-#{comment.id}",
+            source: :human,
+            applied_at: DateTime.utc_now(:second)
+          }
+        )
+      end)
+
+    assert {:error, _} = CMS.Tickets.public_ticket(ctx.community, only.inner_id)
+    assert {:ok, hidden} = CMS.Tickets.internal_ticket(ctx.community, id, ctx.actor)
+    assert hidden.publication_state == :draft
+    assert [%{is_public: false}] = hidden.sources
+  end
+
+  test "purging a Doc removes direct and comment links before deleting its binding", ctx do
+    reset_publish_throttle(ctx.actor)
+    {_, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               :doc,
+               doc,
+               mock_comment(),
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    card =
+      Enum.reduce([{:doc, doc.id}, {:comment, comment.id}], ctx.ticket, fn {type, target},
+                                                                           ticket ->
+        assert {:ok, linked} =
+                 CMS.Tickets.link_source(
+                   ctx.community,
+                   ticket.id,
+                   type,
+                   target,
+                   ticket.workflow_version,
+                   ctx.actor,
+                   Ecto.UUID.generate()
+                 )
+
+        linked
+      end)
+
+    assert length(card.sources) == 3
+    assert {:ok, _} = CMS.Seeds.Docs.delete(ctx.community, doc.id, ctx.actor)
+    assert {:ok, refreshed} = CMS.Tickets.internal_ticket(ctx.community, card.id, ctx.actor)
+    assert [%{type: :post, is_public: true}] = refreshed.sources
+    assert refreshed.publication_state == :published
+  end
+
+  test "blog, changelog, doc and public Ticket are typed sources and self links are rejected",
+       ctx do
+    sources =
+      for type <- [:blog, :changelog, :doc] do
+        reset_publish_throttle(ctx.actor)
+        {_, article, _, _} = mock_article(type, ctx.community, ctx.actor)
+        {type, article.id}
+      end
+
+    other = create_and_publish_ticket(ctx.community, ctx.post, ctx.actor)
+
+    linked =
+      Enum.reduce([{:ticket, other.id} | sources], ctx.ticket, fn {type, target}, ticket ->
+        assert {:ok, result} =
+                 CMS.Tickets.link_source(
+                   ctx.community,
+                   ticket.id,
+                   type,
+                   target,
+                   ticket.workflow_version,
+                   ctx.actor,
+                   Ecto.UUID.generate()
+                 )
+
+        result
+      end)
+
+    assert Enum.sort(Enum.map(linked.sources, & &1.type)) == [
+             :blog,
+             :changelog,
+             :doc,
+             :post,
+             :ticket
+           ]
+
+    assert {:error, _} =
+             CMS.Tickets.link_source(
+               ctx.community,
+               linked.id,
+               :ticket,
+               linked.id,
+               linked.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+  end
+
+  test "endpoint dependencies allow nested work, reject cycles and replay edits", ctx do
+    a = ctx.ticket
+    b = create_and_publish_ticket(ctx.community, ctx.post, ctx.actor)
+    id = Ecto.UUID.generate()
+
+    attrs = %{
+      predecessor_id: a.id,
+      predecessor_endpoint: :start,
+      successor_endpoint: :start,
+      present: true
+    }
+
+    edit = fn target, version, attrs, cmd ->
+      CMS.set_ticket_dependency(ctx.community, target.id, attrs, version, ctx.actor, cmd)
+    end
+
+    assert {:error, reason} = edit.(a, a.workflow_version, attrs, Ecto.UUID.generate())
+    assert reason == CMS.Tickets.ErrorCat.dependency_cycle()
+
+    assert {:ok, _} =
+             edit.(a, a.workflow_version, %{attrs | present: false}, Ecto.UUID.generate())
+
+    assert {:ok, _} = edit.(b, b.workflow_version, attrs, id)
+    assert {:ok, _} = edit.(b, b.workflow_version, attrs, id)
+
+    assert {:ok, [%{waiting: true}]} =
+             CMS.list_ticket_dependencies(ctx.community, a.id, ctx.actor)
+
+    nested = %{
+      attrs
+      | predecessor_id: b.id,
+        predecessor_endpoint: :finish,
+        successor_endpoint: :finish
+    }
+
+    assert {:ok, _} = edit.(a, a.workflow_version, nested, Ecto.UUID.generate())
+    cycle = %{nested | successor_endpoint: :start}
+    assert {:error, reason} = edit.(a, a.workflow_version + 1, cycle, Ecto.UUID.generate())
+    assert reason == CMS.Tickets.ErrorCat.dependency_cycle()
+
+    assert {:ok, _} =
+             edit.(b, b.workflow_version + 1, %{attrs | present: false}, Ecto.UUID.generate())
+
+    assert {:ok, [remaining]} = CMS.list_ticket_dependencies(ctx.community, b.id, ctx.actor)
+    assert remaining.predecessor_id == b.id
+  end
+
+  test "multiple incoming edges resolve separately at each successor endpoint", ctx do
+    a = ctx.ticket
+    b = create_and_publish_ticket(ctx.community, ctx.post, ctx.actor)
+    c = create_and_publish_ticket(ctx.community, ctx.post, ctx.actor)
+
+    constraints = [
+      {a, :finish, :start},
+      {c, :start, :start},
+      {a, :start, :finish},
+      {c, :finish, :finish}
+    ]
+
+    for {{pred, p, s}, version} <- Enum.with_index(constraints, b.workflow_version) do
+      attrs = %{
+        predecessor_id: pred.id,
+        predecessor_endpoint: p,
+        successor_endpoint: s,
+        present: true
+      }
+
+      assert {:ok, _} =
+               CMS.set_ticket_dependency(
+                 ctx.community,
+                 b.id,
+                 attrs,
+                 version,
+                 ctx.actor,
+                 Ecto.UUID.generate()
+               )
+    end
+
+    window = %{
+      window_start: ~U[2026-12-01 00:00:00Z],
+      window_end: ~U[2027-01-01 00:00:00Z],
+      unscheduled: true
+    }
+
+    pending = fn ->
+      {:ok, page} = CMS.page_ticket_timeline(ctx.community, window)
+
+      page.dependencies
+      |> Enum.filter(& &1.waiting)
+      |> Enum.frequencies_by(& &1.successor_endpoint)
+    end
+
+    assert pending.() == %{start: 2, finish: 2}
+    Repo.update_all(from(t in TicketState, where: t.article_id == ^a.id), set: [status: :done])
+    assert pending.() == %{start: 1, finish: 1}
+    Repo.update_all(from(t in TicketState, where: t.article_id == ^c.id), set: [status: :wip])
+    assert pending.() == %{finish: 1}
+    Repo.update_all(from(t in TicketState, where: t.article_id == ^c.id), set: [status: :done])
+    assert pending.() == %{}
+
+    for {page, more} <- [{1, true}, {2, true}, {3, false}] do
+      args = Map.put(window, :pagi, %{offset: %{page: page, size: 1}})
+
+      assert {:ok, %{entries: [_], has_next_page: ^more}} =
+               CMS.page_ticket_timeline(ctx.community, args)
+    end
+  end
+
+  test "timeline selects overlapping windows, partial schedules and only public endpoint facts",
+       ctx do
+    a = ctx.ticket
+    b = create_and_publish_ticket(ctx.community, ctx.post, ctx.actor)
+    hidden = create_ticket(ctx.community, ctx.post, ctx.actor)
+
+    assert {:ok, _} =
+             CMS.update_ticket(
+               ctx.community,
+               b.id,
+               %{
+                 planned_start_at: ~U[2026-11-01 00:00:00Z],
+                 planned_end_at: ~U[2027-01-01 00:00:00Z]
+               },
+               b.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.update_ticket(
+               ctx.community,
+               a.id,
+               %{planned_start_at: ~U[2026-12-01 00:00:00Z]},
+               a.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    Enum.with_index([a, hidden], b.workflow_version + 1)
+    |> Enum.each(fn {pred, version} ->
+      attrs = %{
+        predecessor_id: pred.id,
+        predecessor_endpoint: :finish,
+        successor_endpoint: :start,
+        present: true
+      }
+
+      assert {:ok, _} =
+               CMS.set_ticket_dependency(
+                 ctx.community,
+                 b.id,
+                 attrs,
+                 version,
+                 ctx.actor,
+                 Ecto.UUID.generate()
+               )
+    end)
+
+    window = %{window_start: ~U[2026-12-01 00:00:00Z], window_end: ~U[2026-12-15 00:00:00Z]}
+
+    assert {:ok, %{entries: [row], dependencies: [edge]}} =
+             CMS.page_ticket_timeline(ctx.community, window)
+
+    assert row.id == b.inner_id
+
+    assert {edge.predecessor_id, edge.successor_id, edge.waiting} ==
+             {a.inner_id, b.inner_id, true}
+
+    assert {:ok, %{entries: [unscheduled]}} =
+             CMS.page_ticket_timeline(ctx.community, Map.put(window, :unscheduled, true))
+
+    assert unscheduled.id == a.inner_id
+    # Normal lifecycle checks remain active; the dependency itself is advisory.
+    {:ok, ready} = CMS.internal_ticket(ctx.community, b.id, ctx.actor)
+
+    assert {:ok, _worker} =
+             CMS.create_ticket_worker(
+               ctx.community,
+               b.id,
+               %{title: "Implement", digest: "Execution"},
+               ready.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    {:ok, ready} = CMS.internal_ticket(ctx.community, b.id, ctx.actor)
+
+    assert {:ok, _} =
+             CMS.transition_ticket(
+               ctx.community,
+               b.id,
+               :wip,
+               ready.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{dependencies: [%{waiting: false}]}} =
+             CMS.page_ticket_timeline(ctx.community, window)
+  end
+
   test "internal Ticket page applies integer tag IDs and creation dates", ctx do
     {:ok, tag} = db_insert(:community_tag, %{community: ctx.community})
 
@@ -318,6 +705,23 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                command_id
              )
 
+    assert {:ok, dev_intent} =
+             CMS.Command.IntentCodec.encode(:ticket_link_source, %{
+               command_params: %{
+                 "type" => "link_source",
+                 "ticket_id" => ticket.id,
+                 "source_type" => "post",
+                 "post_id" => linked_post.id,
+                 "expected_version" => state.workflow_version
+               }
+             })
+
+    assert Repo.get_by!(CommandReceipt,
+             initiator_key: to_string(actor.id),
+             command_id: command_id
+           ).intent_params ==
+             dev_intent
+
     assert Repo.aggregate(
              from(log in PostLog,
                where:
@@ -439,7 +843,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert is_nil(draft.inner_id)
     refute Repo.get(ArticlePublic, draft.id)
 
-    {:ok, internal} = CMS.Tickets.get_internal(community, draft.id, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, draft.id, actor)
     publish_command_id = Ecto.UUID.generate()
 
     assert {:ok, _ticket_id} =
@@ -452,10 +856,10 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                publish_command_id,
-               CMS.Tickets.Publication.preview_anchor(community.id, draft.id)
+               CMS.Tickets.Publication.preview_anchor(community, draft.id)
              )
 
-    {:ok, published} = CMS.Tickets.get_internal(community, draft.id, actor)
+    {:ok, published} = CMS.Tickets.internal_ticket(community, draft.id, actor)
     assert published.publication_state == :published
     assert is_integer(published.inner_id)
     assert published.published_content.title == "Drafted ticket"
@@ -534,9 +938,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert Map.get(visibility_activity.metadata, "source_type") == "post"
     assert Map.get(visibility_activity.metadata, "visibility_cause") == "post_review_block"
     assert Repo.get(ArticlePublic, ticket.id)
-    assert {:error, _reason} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:error, _reason} = CMS.Tickets.public_ticket(community, ticket.inner_id)
 
-    assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     assert hd(internal.sources).is_public == false
     assert hd(internal.sources).review_block_types == ["manual_hold"]
 
@@ -554,7 +958,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              end)
 
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state == :draft
-    assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     assert hd(internal.sources).is_public
 
     assert {:ok, _ticket_id} =
@@ -567,10 +971,10 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
 
-    assert {:ok, _published} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:ok, _published} = CMS.Tickets.public_ticket(community, ticket.inner_id)
   end
 
   test "Ticket ai_review_hold hides public reads, purges cache and suppresses queued notifications",
@@ -589,7 +993,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
         Ecto.UUID.generate()
       )
 
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.add_update(
@@ -637,9 +1041,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state ==
              :published
 
-    assert {:ok, review_blocked_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    assert {:ok, review_blocked_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     refute review_blocked_ticket.can_publish_public_updates
-    assert {:error, _reason} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:error, _reason} = CMS.Tickets.public_ticket(community, ticket.inner_id)
 
     assert Enum.any?(Repo.all(Event), fn event ->
              event.event == "ticket.cache_invalidation" and event.resource_id == ticket.id and
@@ -697,7 +1101,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state ==
              :published
 
-    assert {:ok, unblocked_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    assert {:ok, unblocked_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     assert unblocked_ticket.can_publish_public_updates
 
     assert Enum.count(Repo.all(Event), fn event ->
@@ -731,7 +1135,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              end)
 
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state == :draft
-    assert {:error, _reason} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:error, _reason} = CMS.Tickets.public_ticket(community, ticket.inner_id)
 
     assert {:ok, {:ok, :pass}} =
              Repo.transaction(fn ->
@@ -747,7 +1151,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              end)
 
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state == :draft
-    assert {:error, _reason} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:error, _reason} = CMS.Tickets.public_ticket(community, ticket.inner_id)
   end
 
   test "Community becoming non public downgrades a single source and recovery requires explicit Publish",
@@ -790,7 +1194,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                ]
            end)
 
-    assert {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.publish(
@@ -802,7 +1206,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
              )
   end
 
@@ -848,7 +1252,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id, thread: :ticket).state ==
              :published
 
-    assert {:ok, public_ticket} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:ok, public_ticket} = CMS.Tickets.public_ticket(community, ticket.inner_id)
     assert public_ticket.sources == []
   end
 
@@ -859,7 +1263,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     for _ <- 1..3 do
       {:ok, reporter} = db_insert(:user)
 
-      assert {:ok, _report} =
+      assert {:ok, report} =
                GroupherServer.AlertWall.Commands.SubmitReport.execute(
                  %{
                    owner: :cms,
@@ -876,6 +1280,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                  reporter,
                  Ecto.UUID.generate()
                )
+
+      assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
     end
 
     lifecycle = Repo.get_by!(ArticleLifecycle, article_id: ticket.id)
@@ -1010,7 +1416,10 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   test "publishing a new Post revision invalidates its linked Ticket cache", context do
     %{community: community, post: post, actor: actor, ticket: ticket} = context
     before_version = Repo.get!(TicketState, ticket.id).workflow_version
-    before_preview = CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+    before_lifecycle = Repo.get_by!(ArticleLifecycle, article_id: ticket.id)
+    log_query = from(log in TicketLog, where: log.article_id == ^ticket.id)
+    before_logs = Repo.aggregate(log_query, :count)
+    before_preview = CMS.Tickets.Publication.preview_anchor(community, ticket.id)
     article = Repo.get!(Article, post.id)
 
     work =
@@ -1044,7 +1453,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              )
 
     assert Repo.get!(TicketState, ticket.id).workflow_version > before_version
-    refute CMS.Tickets.Publication.preview_anchor(community.id, ticket.id) == before_preview
+    assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id) == before_lifecycle
+    assert Repo.aggregate(log_query, :count) == before_logs
+    refute CMS.Tickets.Publication.preview_anchor(community, ticket.id) == before_preview
 
     assert Enum.any?(Repo.all(Event), fn event ->
              event.event == "ticket.cache_invalidation" and event.resource_id == ticket.id and
@@ -1058,7 +1469,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   test "published updates can be corrected only once and public projection shows the replacement",
        context do
     %{community: community, actor: actor, ticket: ticket} = context
-    {:ok, initial} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, initial} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:error, _reason} =
              CMS.Tickets.add_update(
@@ -1085,7 +1496,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              )
 
     original = Repo.get_by!(TicketUpdate, ticket_id: ticket.id)
-    {:ok, updated_ticket} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, updated_ticket} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.add_update(
@@ -1102,10 +1513,10 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     correction = Repo.get_by!(TicketUpdate, body: "Corrected public update")
     assert correction.supersedes_id == original.id
-    assert {:ok, public_ticket} = CMS.Tickets.get_public(community, ticket.inner_id)
+    assert {:ok, public_ticket} = CMS.Tickets.public_ticket(community, ticket.inner_id)
     assert Enum.map(public_ticket.updates, & &1.body) == ["Corrected public update"]
 
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:error, _reason} =
              CMS.Tickets.add_update(
@@ -1137,7 +1548,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert page.page_info.total_count == 1
     assert Enum.map(page.entries, & &1.id) == [to_string(ticket.inner_id)]
 
-    {:ok, internal} = CMS.Tickets.get_internal(community, second_ticket.id, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, second_ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.publish(
@@ -1149,7 +1560,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(community.id, second_ticket.id)
+               CMS.Tickets.Publication.preview_anchor(community, second_ticket.id)
              )
 
     assert {:ok, search_page} =
@@ -1165,7 +1576,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     {:ok, unauthorized_actor} = db_insert(:user)
 
-    assert {:error, _reason} = CMS.Tickets.get_internal(community, ticket.id, unauthorized_actor)
+    assert {:error, _reason} =
+             CMS.Tickets.internal_ticket(community, ticket.id, unauthorized_actor)
   end
 
   test "completed Ticket reordering preserves completed_at", context do
@@ -1227,7 +1639,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     {:ok, _subscription} =
       CMS.Communities.Subscriptions.Setup.subscribe(community, unrelated_subscriber)
 
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:ok, _ticket_id} =
              CMS.Tickets.add_update(
@@ -1293,7 +1705,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     {^community, other, _, ^actor} = mock_article(:post, community, actor)
 
     for entry <- [ticket, second] do
-      {:ok, current} = CMS.Tickets.get_internal(community, entry.id, actor)
+      {:ok, current} = CMS.Tickets.internal_ticket(community, entry.id, actor)
 
       assert {:ok, _} =
                CMS.Tickets.link_source(
@@ -1387,7 +1799,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                Ecto.UUID.generate()
              )
 
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     assert {:error, _} =
              CMS.Tickets.publish(
@@ -1463,7 +1875,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
   test "public Update Activity records publication and supersede once per command", context do
     %{community: community, actor: actor, ticket: ticket} = context
-    {:ok, initial} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, initial} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     published_command = Ecto.UUID.generate()
 
     for _attempt <- 1..2 do
@@ -1494,7 +1906,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert published.community_id == community.id
     assert published.source == :api
 
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     corrected_command = Ecto.UUID.generate()
 
     for _attempt <- 1..2 do
@@ -1660,7 +2072,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              )
 
     original = Repo.get_by!(TicketUpdate, ticket_id: ticket.id)
-    {:ok, current} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     before_state = Repo.get!(TicketState, ticket.id)
     before_logs = Repo.aggregate(TicketLog, :count)
     before_events = Repo.aggregate(Event, :count)
@@ -1784,7 +2196,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
   defp create_and_publish_ticket(community, post, actor) do
     ticket = create_ticket(community, post, actor)
-    {:ok, internal} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
 
     {:ok, _ticket_id} =
       CMS.Tickets.publish(
@@ -1796,10 +2208,10 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
         internal.workflow_version,
         actor,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(community, ticket.id)
       )
 
-    {:ok, published} = CMS.Tickets.get_internal(community, ticket.id, actor)
+    {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
     published
   end
 

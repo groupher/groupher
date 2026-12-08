@@ -11,17 +11,6 @@ export const articleState = (accountScope: string): TQueryInvalidationTarget => 
   accountScope,
 })
 
-/** Invalidates viewer-specific comment state for an account and article. */
-export const commentState = (
-  accountScope: string,
-  articleKey: string,
-): TQueryInvalidationTarget => ({
-  domain: 'viewer',
-  target: 'comment-state',
-  accountScope,
-  articleKey,
-})
-
 /** Resolves a viewer invalidation target into query-key matchers. */
 export const resolve = (target: TQueryInvalidationTarget): TQueryInvalidationPlan => {
   if (target.domain !== 'viewer') return { matches: [], refetch: 'active' }

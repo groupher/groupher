@@ -104,6 +104,19 @@ const commentsState = graphql(`
   }
 `)
 
+const commentBody = graphql(`
+  "Reads the body and revision used by the comment editor"
+  query CommentBody($comment: CommentPathInput!) {
+    commentBody(comment: $comment) {
+      innerId
+      body {
+        json
+      }
+      bodyVersion
+    }
+  }
+`)
+
 const oneComment = graphql(`
   "Got spec comment by ref"
   query OneComment($comment: CommentPathInput!) {
@@ -160,11 +173,12 @@ const upvoteComment = graphql(`
     upvoteComment(comment: $comment, commandId: $commandId) {
       innerId
       meta {
-        isArticleAuthorUpvoted
+        ...CommentMetaFields
       }
       upvotesCount
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       emotions {
         ...CommentEmotionFields
       }
@@ -182,11 +196,12 @@ const undoUpvoteComment = graphql(`
     undoUpvoteComment(comment: $comment, commandId: $commandId) {
       innerId
       meta {
-        isArticleAuthorUpvoted
+        ...CommentMetaFields
       }
       upvotesCount
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       emotions {
         ...CommentEmotionFields
       }
@@ -211,6 +226,7 @@ const emotionToComment = graphql(`
       viewerHasUpvoted
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       replyToComment {
         innerId
       }
@@ -234,6 +250,7 @@ const undoEmotionToComment = graphql(`
       viewerHasUpvoted
       commentInteractionRevision
       reactionOutcome
+      previewRequested
       replyToComment {
         innerId
       }
@@ -289,6 +306,7 @@ export default {
   commentReplyPage,
   createComment,
   oneComment,
+  commentBody,
   reconcileComments,
   commentsState,
   updateComment,

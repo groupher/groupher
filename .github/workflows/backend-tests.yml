@@ -5,6 +5,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'backend/press/drizzle/**'
+      - 'ops/status/migrations/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
@@ -23,6 +25,8 @@ on:
     paths:
       - 'backend/api/**'
       - 'backend/auth/**'
+      - 'backend/press/drizzle/**'
+      - 'ops/status/migrations/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'

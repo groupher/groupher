@@ -239,7 +239,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Content do
 
     internal =
       command!(
-        CMS.Tickets.get_internal(communities["dev"], ticket.id, admin),
+        CMS.Tickets.internal_ticket(communities["dev"], ticket.id, admin),
         "ticket-get-internal"
       )
 
@@ -253,7 +253,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Content do
         internal.workflow_version,
         admin,
         commands["ticket-publish"],
-        CMS.Tickets.Publication.preview_anchor(communities["dev"].id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(communities["dev"], ticket.id)
       ),
       "ticket-publish"
     )

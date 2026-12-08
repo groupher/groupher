@@ -18,6 +18,7 @@ defmodule GroupherServer.Accounts.Profiles.Commands.UnlinkOauthIdentity do
   direct_pipeline execute_pipeline(login, public_ref) do
     change(fn _login, _operation_ref ->
       Oauth.unlink_identity_in_transaction(login, public_ref)
+      |> Effects.enqueue_projection_refresh()
     end)
 
     present(fn user ->

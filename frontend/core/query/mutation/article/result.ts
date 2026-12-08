@@ -19,6 +19,7 @@ import type { TArticleStatsResponse } from '../../articleStatsNormalize'
 import { cacheArticleInteractionState, type TArticleInteractionState } from '../../viewer'
 
 export type TArticleInteractionResult = {
+  previewRequested: boolean
   commandId: string
   articleStats: TArticleStatsResponse
   interactionState: Omit<TArticleInteractionState, 'articleKey'>

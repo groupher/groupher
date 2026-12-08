@@ -157,6 +157,7 @@ defmodule GroupherServer.PublicCache.Const do
     :article_visibility_changed,
     :comments_content_changed,
     :community_presentation_changed,
+    :pagination_config_changed,
     :taxonomy_changed,
     :doc_tree_changed
   ]
@@ -168,6 +169,7 @@ defmodule GroupherServer.PublicCache.Const do
   def article_visibility_changed, do: :article_visibility_changed
   def comments_content_changed, do: :comments_content_changed
   def community_presentation_changed, do: :community_presentation_changed
+  def pagination_config_changed, do: :pagination_config_changed
   def taxonomy_changed, do: :taxonomy_changed
   def doc_tree_changed, do: :doc_tree_changed
 end
@@ -186,15 +188,16 @@ cache scope。
 
 ## 6. Invalidation 到 cache scope
 
-| Invalidation type                | Semantic cache scopes                             | Canonical tags                      |
-| -------------------------------- | ------------------------------------------------- | ----------------------------------- |
-| `article_published`              | article list；Doc 可附加 doc tree                 | `articleList`；可选 `docTree`       |
-| `article_content_changed`        | article detail + article list                     | `articleDetail` + `articleList`     |
-| `article_visibility_changed`     | article detail + article list                     | `articleDetail` + `articleList`     |
-| `comments_content_changed`       | comments；只有 HTML 内嵌 comments 时才附加 detail | `comments`；可选 `articleDetail`    |
-| `community_presentation_changed` | community public shell                            | `community`                         |
-| `taxonomy_changed`               | tags + article list                               | `tags` + `articleList`              |
-| `doc_tree_changed`               | doc tree；必要时 docs list                        | `docTree` + 可选 `articleList(DOC)` |
+| Invalidation type                | Semantic cache scopes                             | Canonical tags                                  |
+| -------------------------------- | ------------------------------------------------- | ----------------------------------------------- |
+| `article_published`              | article list；Doc 可附加 doc tree                 | `articleList`；可选 `docTree`                   |
+| `article_content_changed`        | article detail + article list                     | `articleDetail` + `articleList`                 |
+| `article_visibility_changed`     | article detail + article list + comments          | `articleDetail` + `articleList` + `comments`    |
+| `comments_content_changed`       | comments；只有 HTML 内嵌 comments 时才附加 detail | `comments`；可选 `articleDetail`                |
+| `community_presentation_changed` | community public shell                            | `community`                                     |
+| `pagination_config_changed`      | 指定分页入口的列表                                | `articleList(POST/CHANGELOG)` 或 `commentsList` |
+| `taxonomy_changed`               | tags + article list                               | `tags` + `articleList`                          |
+| `doc_tree_changed`               | doc tree；必要时 docs list                        | `docTree` + 可选 `articleList(DOC)`             |
 
 以下高频变化不创建 HTML invalidation：
 

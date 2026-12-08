@@ -27,7 +27,8 @@ defmodule GroupherServerWeb.ApiTokenContext do
       context = %{
         cur_user: token.user,
         api_token: token,
-        api_request: true
+        api_request: true,
+        http_request_id: conn.assigns[:http_request_id]
       }
 
       Absinthe.Plug.put_options(conn, context: context)

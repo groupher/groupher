@@ -15,4 +15,6 @@ defmodule GroupherServer.CMS.Passport.ErrorCat do
   error(:invalid_passport_shape, code: 4356)
   error(:community_required, code: 4357)
   error(:unknown_role, code: 4358)
+  error(:permission_dependency_missing, code: 4359)
+  error(:permission_revision_conflict, code: 4360)
 end

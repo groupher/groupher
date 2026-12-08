@@ -19,6 +19,8 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
 
   alias GroupherServer.{CMS}
 
+  alias CMS.Artiment.Matcher
+
   alias CMS.Model.{
     ArticleBindingTag,
     ArticleStats,
@@ -64,9 +66,9 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
           bindings: [:article_stats]
         ],
         upvotes_count: [
-          field_dynamic: {__MODULE__, :stats_field, [field: :upvotes_count]},
+          field_dynamic: {__MODULE__, :upvotes_field, []},
           ecto_type: :integer,
-          bindings: [:article_stats]
+          bindings: [:article_reaction]
         ],
         comments_count: [
           field_dynamic: {__MODULE__, :stats_field, [field: :comments_count]},
@@ -89,6 +91,7 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
     |> join_author()
     |> join_tags()
     |> maybe_join_stats(order)
+    |> maybe_join_reaction(order, thread)
     |> select_content(thread)
     |> select_post_category(thread)
     |> select_sort_projection(order)
@@ -105,6 +108,9 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
     field_name = Keyword.fetch!(opts, :field)
     dynamic([article_stats: stats], fragment("COALESCE(?, 0)", field(stats, ^field_name)))
   end
+
+  @doc false
+  def upvotes_field(_opts), do: dynamic([article_reaction: r], coalesce(r.upvotes_count, 0))
 
   @doc "Converts the JSON tag aggregate into loaded CommunityTag schemas."
   @spec community_tags([map()] | nil, struct()) :: [CommunityTag.t()]
@@ -205,6 +211,19 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
     end
   end
 
+  defp maybe_join_reaction(query, %Order{bindings: bindings}, thread) do
+    if :article_reaction in bindings do
+      {:ok, info} = Matcher.match_interaction(thread)
+
+      join(query, :left, [article: article], r in ^info.reaction_info_model,
+        as: :article_reaction,
+        on: r.article_id == article.id
+      )
+    else
+      query
+    end
+  end
+
   defp select_content(query, :doc) do
     Ecto.Query.select(
       query,
@@ -271,8 +290,8 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
         select_merge(query, [article_stats: stats], %{views: coalesce(stats.views, 0)})
 
       :upvotes_count, query ->
-        select_merge(query, [article_stats: stats], %{
-          upvotes_count: coalesce(stats.upvotes_count, 0)
+        select_merge(query, [article_reaction: r], %{
+          upvotes_count: coalesce(r.upvotes_count, 0)
         })
 
       :comments_count, query ->

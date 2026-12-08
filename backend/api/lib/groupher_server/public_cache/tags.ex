@@ -124,12 +124,22 @@ defmodule GroupherServer.PublicCache.Tags do
          {:ok, community} <- required_text(payload, :community) do
       case type do
         type
-        when type in [:article_published, :article_content_changed, :article_visibility_changed] ->
+        when type in [:article_published, :article_content_changed] ->
           with {:ok, thread} <- required_value(payload, :thread),
                {:ok, inner_id} <- required_value(payload, :inner_id) do
             validate([
               article_detail(community, thread, inner_id),
               article_list(community, thread)
+            ])
+          end
+
+        :article_visibility_changed ->
+          with {:ok, thread} <- required_value(payload, :thread),
+               {:ok, inner_id} <- required_value(payload, :inner_id) do
+            validate([
+              article_detail(community, thread, inner_id),
+              article_list(community, thread),
+              comments(community, thread, inner_id)
             ])
           end
 
@@ -217,6 +227,5 @@ defmodule GroupherServer.PublicCache.Tags do
 
   defp pagination_tags(_community, _surface), do: {:error, :invalid_cache_scope}
 
-  defp thread_name(thread) when is_atom(thread), do: thread |> Atom.to_string() |> String.upcase()
-  defp thread_name(thread), do: to_string(thread)
+  defp thread_name(thread), do: thread |> to_string() |> String.upcase()
 end

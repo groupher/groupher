@@ -71,18 +71,18 @@ defmodule GroupherServer.Messaging do
 
   ## Examples
 
-      Messaging.paged_mentions(user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
+      Messaging.page_mentions(user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
   """
-  def paged_mentions(user, filter, pagi), do: Mentions.Query.paged(user, filter, pagi)
+  def page_mentions(user, filter, pagi), do: Mentions.Query.paged(user, filter, pagi)
 
   @doc """
   Returns the current user's paged activity-notification inbox.
 
   ## Examples
 
-      Messaging.paged_notifications(user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
+      Messaging.page_notifications(user, %{}, %GroupherServer.Pagi.Params.Offset{page: 1, size: 20})
   """
-  def paged_notifications(user, filter, pagi), do: Notifications.Query.paged(user, filter, pagi)
+  def page_notifications(user, filter, pagi), do: Notifications.Query.paged(user, filter, pagi)
 
   @doc """
   Returns the unread count for one inbox message type and user.

@@ -65,11 +65,22 @@ defmodule GroupherServerWeb.PagiContractTest do
   end
 
   test "Article list types are Lite projections" do
+    meta = Absinthe.Schema.lookup_type(Schema, :article_lite_meta)
+    fields = Map.keys(meta.fields) -- [:__typename]
+
+    assert Enum.sort(fields) == [
+             :latest_upvoted_users,
+             :upvote_preview_pending,
+             :upvote_preview_revision
+           ]
+
     for name <- ~w(post_lite blog_lite changelog_lite doc_lite)a do
       type = Absinthe.Schema.lookup_type(Schema, name)
 
-      for field <- [:body, :meta, :article_stats, :assets, :viewer_has_upvoted] do
-        refute Map.has_key?(type.fields, field)
+      assert %Absinthe.Type.NonNull{of_type: :article_lite_meta} = type.fields.meta.type
+
+      for field <- [:body, :article_stats, :assets, :viewer_has_upvoted, :viewer_has_collected] do
+        refute Map.has_key?(type.fields, field), "#{name} exposes #{field}"
       end
     end
   end

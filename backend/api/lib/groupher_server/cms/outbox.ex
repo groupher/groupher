@@ -3,7 +3,8 @@ defmodule GroupherServer.CMS.Outbox do
   Transactional CMS effect outbox.
 
   `send/1` is called while the domain transaction is open and inserts both the
-  event and its Oban wakeup into that transaction. `execute/3` owns the shared
+  event and either an Oban wakeup or a durable request for batch dispatch.
+  `execute/3` owns the shared
   claim, lease, retry and completion protocol; each Worker still owns the
   meaning of its event.
 
@@ -22,6 +23,9 @@ defmodule GroupherServer.CMS.Outbox do
   alias CMS.Outbox.{Event, WorkerRegistry}
 
   @lease_seconds 120
+  @post_upvote_added "interaction.post_upvote_added"
+  @post_upvote_removed "interaction.post_upvote_removed"
+  @post_upvote_events [@post_upvote_added, @post_upvote_removed]
 
   @doc "Checks a persisted intent against its current owner's payload contract before recovery."
   def validate_event_contract(%Event{contract_version: 1} = event) do
@@ -51,18 +55,20 @@ defmodule GroupherServer.CMS.Outbox do
           required(:dedupe_key) => String.t(),
           optional(:contract_version) => pos_integer(),
           optional(:data) => map(),
+          optional(:defer_wakeup) => boolean(),
           required(:worker) => module()
         }
 
-  @doc "Inserts an event and its Oban wakeup in the caller's transaction."
+  @doc "Persists an event and its scheduling intent in the caller's transaction."
   @spec send(event_attrs()) :: {:ok, Event.t()} | {:error, term()}
   def send(attrs) when is_map(attrs) do
-    data = normalize_data(Map.get(attrs, :data, %{}))
     contract_version = Map.get(attrs, :contract_version, 1)
 
     with true <- Repo.in_transaction?(),
          {:ok, event} <- Map.fetch(attrs, :event),
+         data = normalize_event_data(event, Map.get(attrs, :data, %{})),
          {:ok, {worker, worker_name}} <- required_worker(attrs),
+         {:ok, deferred?} <- deferred_wakeup(attrs, event, worker_name),
          {:ok, operation_ref} <- required_operation_ref(attrs),
          {:ok, dedupe_key} <- required_dedupe_key(attrs),
          {:ok, resource_type} <- Map.fetch(attrs, :resource_type),
@@ -77,7 +83,6 @@ defmodule GroupherServer.CMS.Outbox do
            ),
          {:ok, payload_projection} <- payload_projection(event, data) do
       id = Ecto.UUID.generate()
-      data = normalize_data(Map.get(attrs, :data, %{}))
 
       event_attrs = %{
         id: id,
@@ -92,6 +97,7 @@ defmodule GroupherServer.CMS.Outbox do
         data: data,
         status: :waiting,
         attempts: 0,
+        wakeup_pending: deferred?,
         inserted_at: DateTime.utc_now(:second),
         updated_at: DateTime.utc_now(:second),
         available_at: DateTime.utc_now(:second)
@@ -105,6 +111,9 @@ defmodule GroupherServer.CMS.Outbox do
                conflict_target: [:event, :resource_type, :resource_id, :dedupe_key],
                returning: true
              ) do
+          {1, [%Event{wakeup_pending: true} = event_record]} ->
+            {:ok, event_record}
+
           {1, [event_record]} ->
             with {:ok, _job} <- enqueue(worker, event_record.id), do: {:ok, event_record}
 
@@ -373,6 +382,7 @@ defmodule GroupherServer.CMS.Outbox do
       locked_by: lock_ref,
       updated_at: now
     })
+    |> Ecto.Changeset.put_change(:wakeup_pending, false)
     |> Repo.update!()
   end
 
@@ -397,6 +407,23 @@ defmodule GroupherServer.CMS.Outbox do
 
       _ ->
         {:error, :outbox_worker_invalid}
+    end
+  end
+
+  defp deferred_wakeup(attrs, event, worker) do
+    deferred? = event in @post_upvote_events or Map.get(attrs, :defer_wakeup, false)
+
+    case deferred? do
+      false ->
+        {:ok, false}
+
+      true ->
+        with {:ok, :pass} <- WorkerRegistry.validate_route(%{event: event, worker: worker}) do
+          {:ok, true}
+        end
+
+      _ ->
+        {:error, :outbox_wakeup_invalid}
     end
   end
 
@@ -495,6 +522,7 @@ defmodule GroupherServer.CMS.Outbox do
               "comment.changed",
               "comment.created",
               "comment.deleted",
+              "comment.post_created",
               "comment.replied",
               "comment.updated"
             ] do
@@ -530,6 +558,8 @@ defmodule GroupherServer.CMS.Outbox do
        when event in [
               "interaction.collect_changed",
               "interaction.emotion_changed",
+              @post_upvote_added,
+              @post_upvote_removed,
               "interaction.upvote_changed"
             ] do
     GroupherServer.CMS.Interactions.Effects.payload_projection(event, data)
@@ -565,6 +595,15 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp payload_projection(event, _data), do: {:error, {:outbox_event_owner_missing, event}}
+
+  defp normalize_event_data("comment.post_created", data) when is_map(data) do
+    Map.new(data, fn
+      {key, value} when is_boolean(value) -> {to_string(key), value}
+      {key, value} -> {to_string(key), normalize_data(value)}
+    end)
+  end
+
+  defp normalize_event_data(_event, data), do: normalize_data(data)
 
   defp normalize_data(%DateTime{} = value), do: DateTime.to_iso8601(value)
 

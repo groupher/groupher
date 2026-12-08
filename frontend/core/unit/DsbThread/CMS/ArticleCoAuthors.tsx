@@ -22,7 +22,7 @@ type TProps = {
 type TPermission = keyof typeof GATE_PERMISSION & string
 
 const grantablePermissions = Object.entries(GATE_PERMISSION)
-  .filter(([action, value]) => action.startsWith('article.') && value.grantable)
+  .filter(([, value]) => value.scope === 'article' && value.grantable)
   .map(([action]) => action as TPermission)
 
 const canonicalPermissionNames = new Map(
@@ -189,6 +189,10 @@ export default function ArticleCoAuthors({ article }: TProps) {
 
   const permissionLabel = (action: string): string => {
     switch (action) {
+      case 'article.insights.delegated_read':
+        return t('dsb.cms.coauthors.permission.insights_read')
+      case 'article.insights.participants.read':
+        return t('dsb.cms.coauthors.permission.participants_read')
       case 'article.history.read':
         return t('dsb.cms.coauthors.permission.history_read')
       case 'article.history.restore':

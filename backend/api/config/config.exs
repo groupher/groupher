@@ -51,7 +51,7 @@ config :groupher_server, GroupherServer.Analysis.Config,
   metric_event_retention_days: 90,
   hourly_metric_retention_months: 13,
   aggregation_batch_size: 100,
-  aggregation_max_batches: 10,
+  aggregation_max_batches_per_queue: 10,
   aggregation_snooze_seconds: 5,
   retention_batch_size: 500,
   retention_max_batches: 100,
@@ -81,10 +81,14 @@ config :groupher_server, GroupherServerWeb.Endpoint,
   pubsub_server: GroupherServer.PubSub
 
 # Configures Elixir's Logger
-config :logger, :console,
+config :groupher_server, :logger_retention_days, 30
+
+config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
-    :request_id,
+    :http_request_id,
+    :job_id,
+    :attempt,
     :platform,
     :index,
     :task_id,
@@ -291,6 +295,8 @@ config :groupher_server, Oban,
        {"@daily", GroupherServer.Jobs.ArticleInsightsRetention},
        {"@daily", GroupherServer.Jobs.CMSArtimentReviewRetention},
        {"@daily", GroupherServer.Jobs.CommandReceiptRetention},
+       {"* * * * *", GroupherServer.Jobs.MemberPreviewRecovery},
+       {"@daily", GroupherServer.Jobs.CommunityLoggerRetention},
        {"* * * * *", GroupherServer.Jobs.CMSOutboxScheduleCheck}
      ]}
   ],
@@ -298,6 +304,8 @@ config :groupher_server, Oban,
     default: 10,
     search: 5,
     snapshot: 5,
+    ticket_feedback: 3,
+    member_preview: 3,
     cms_outbox: 5,
     cloudflare_purge: 2,
     public_cache: 1,

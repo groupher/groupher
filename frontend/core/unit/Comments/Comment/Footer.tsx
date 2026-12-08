@@ -26,7 +26,13 @@ const Footer: FC<TProps> = ({ data, apiMode }) => {
   const s = useSalon()
 
   const { isLogin } = useAccount()
-  const { count, isUpvoted, error: upvoteError, toggle: toggleUpvote } = useCommentUpvote(data)
+  const {
+    count,
+    isUpvoted,
+    latestUsers,
+    error: upvoteError,
+    toggle: toggleUpvote,
+  } = useCommentUpvote(data)
   const { emotions, error: emotionError, toggle: toggleEmotion } = useCommentEmotion(data)
   const { t } = useTrans()
 
@@ -62,6 +68,7 @@ const Footer: FC<TProps> = ({ data, apiMode }) => {
           left={1.5}
           type={UPVOTE_LAYOUT.COMMENT}
           count={count}
+          avatarList={latestUsers}
           viewerHasUpvoted={isUpvoted}
           error={upvoteError}
           onAction={toggleUpvote}

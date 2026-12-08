@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises'
 import path from 'node:path'
 
 import { readRegisteredState } from './environment-registry.ts'
+import { HubUnavailableError, inspectHubRun } from './hub-health.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
 export type THubRoute = {
@@ -59,9 +60,10 @@ export async function resolveHubRoute(
   const state = await checkoutState(repoRoot, directory)
   if (!state?.run) throw new Error('No Hub is running for this checkout; use pnpm devhub up.')
   const { environment, run } = state
-  if (run.phase !== 'running') throw new Error('The Hub for this checkout is still starting.')
   const origin = `http://127.0.0.1:${run.port}`
   if (override && override !== origin)
     throw new Error('DEV_HUB_URL conflicts with the registered instance.')
+  const health = await inspectHubRun(await resolveCheckout(repoRoot), environment, run)
+  if (health.status !== 'running') throw new HubUnavailableError(health)
   return { origin, instanceId: run.instanceId, mode: run.mode, role: environment.role }
 }

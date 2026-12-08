@@ -59,9 +59,11 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Setup do
   end
 
   defp lock_community(community_id) do
+    # Subscriber projections change no key fields. Metric events can still
+    # reference the Community while subscription counters are being updated.
     Community
     |> where([community], community.id == ^community_id)
-    |> lock("FOR UPDATE")
+    |> lock("FOR NO KEY UPDATE")
     |> Repo.one()
   end
 

@@ -47,6 +47,75 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     assert 0 == upvotes_count(post.id)
   end
 
+  test "Post 首赞建行，撤赞后再点赞只执行一次计数写入，并返回配对的小时事件" do
+    {_community, post, _, actor} = mock_article(:post)
+    refute Repo.exists?(from(r in PostReactionInfo, where: r.article_id == ^post.id))
+
+    for {action, revision, total, member?} <- [
+          {:add, 1, 1, true},
+          {:remove, 2, 0, false},
+          {:add, 3, 1, true}
+        ] do
+      {result, statements} =
+        capture_queries(fn ->
+          case action do
+            :add -> CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+            :remove -> CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
+          end
+        end)
+
+      assert {:ok, _} = result
+
+      info =
+        Repo.one!(
+          from(r in PostReactionInfo,
+            where: r.article_id == ^post.id,
+            select: map(r, [:upvotes_count, :interaction_revision, :interaction_snapshot_at])
+          )
+        )
+
+      assert info.upvotes_count == total
+      assert info.interaction_revision == revision
+      assert CMS.Interactions.viewer_state(post, actor).viewer_has_upvoted == member?
+      assert %DateTime{} = info.interaction_snapshot_at
+
+      event =
+        Repo.get_by!(GroupherServer.Analysis.Model.MetricEvent,
+          article_id: post.id,
+          interaction_revision: revision
+        )
+
+      assert {event.total_after, event.occurred_at} == {total, info.interaction_snapshot_at}
+
+      writes =
+        Enum.filter(statements, fn sql ->
+          String.contains?(sql, ~s("post_reaction_infos")) and
+            String.starts_with?(sql, ["INSERT", "UPDATE"])
+        end)
+
+      assert length(writes) == if(revision == 1, do: 2, else: 1)
+
+      if action == :add do
+        assert hd(writes) =~ "ON CONFLICT"
+      end
+
+      after_count =
+        statements
+        |> Enum.drop_while(&(&1 != List.last(writes)))
+        |> tl()
+        |> Enum.filter(&String.starts_with?(&1, ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH"]))
+
+      assert [metric, intent, receipt] = after_count
+      assert String.starts_with?(metric, ~s(INSERT INTO "cms"."analysis_metric_events"))
+      assert String.starts_with?(intent, ~s(INSERT INTO "cms"."outbox_events"))
+      assert String.starts_with?(receipt, ~s(UPDATE "cms"."command_receipts"))
+
+      refute Enum.any?(statements, fn sql ->
+               String.contains?(sql, ~s("post_reaction_infos")) and sql =~ "FOR UPDATE"
+             end)
+    end
+  end
+
   test "collect command replay recovers the first reaction result" do
     {_community, post, _attrs, user} = mock_article(:post, preload: [author: :user])
     command_id = Ecto.UUID.generate()
@@ -264,15 +333,10 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     refute other_view.viewer_has_upvoted
   end
 
-  test "interaction ordering puts null projection rows after zero and positive counts" do
+  test "interaction ordering gives missing and zero projections the same count" do
     {_community, positive, _attrs, user} = mock_article(:post)
     {_community, zero, _attrs, _other_user} = mock_article(:post)
     {_community, absent, _attrs, _third_user} = mock_article(:post)
-
-    zero_article = Repo.get!(Article, zero.id)
-
-    assert {:ok, :pass} = CMS.ArticleStats.apply_interaction_counts(zero_article)
-    Repo.delete_all(from(stats in CMS.Model.ArticleStats, where: stats.article_id == ^absent.id))
 
     assert {:ok, _} = CMS.Interactions.upvote(positive, user, Ecto.UUID.generate())
     assert {:ok, _} = Repo.insert(%PostReactionInfo{article_id: zero.id})
@@ -285,7 +349,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
 
     ids = ordered_query |> select([post], post.id) |> Repo.all()
 
-    assert ids == [positive.id, zero.id, absent.id]
+    assert ids == [positive.id | Enum.sort([zero.id, absent.id])]
   end
 
   test "synchronous view state affects only the counted viewer" do
@@ -335,7 +399,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
         handler_id,
         event,
         fn _event, _measurements, metadata, {pid, query_ref} ->
-          send(pid, {query_ref, metadata.query})
+          if self() == pid, do: send(pid, {query_ref, metadata.query})
         end,
         {self(), ref}
       )

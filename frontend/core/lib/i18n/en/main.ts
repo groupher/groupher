@@ -108,6 +108,7 @@ export default {
   'article.footer.activity.action.solution_revoked': 'revoked the accepted solution',
   'article.footer.activity.published_at': 'published',
   'article.footer.time.days_ago': 'days ago',
+  'article.footer.participation': '{count} interacted since {date} (UTC)',
   'article.footer.members.upvotes': 'Upvotes',
   'article.footer.members.comments': 'Comment participants',
   'article.history': 'Article history',

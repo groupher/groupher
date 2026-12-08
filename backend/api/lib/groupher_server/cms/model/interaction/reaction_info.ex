@@ -49,6 +49,8 @@ defmodule GroupherServer.CMS.Model.Interaction.ReactionInfo do
         quote do
           field(:collected_user_ids, GroupherServer.CMS.Model.Interaction.RoaringBitmap)
           field(:collects_count, :integer, default: 0)
+          field(:interaction_snapshot_at, :utc_datetime)
+          field(:collect_preview_revision, :integer, default: 0)
           field(:latest_collected_users, {:array, :map}, default: [])
         end
       end
@@ -71,6 +73,7 @@ defmodule GroupherServer.CMS.Model.Interaction.ReactionInfo do
         field(:upvotes_count, :integer, default: 0)
         field(:reports_count, :integer, default: 0)
         field(:interaction_revision, :integer, default: 0)
+        field(:upvote_preview_revision, :integer, default: 0)
         field(:latest_upvoted_users, {:array, :map}, default: [])
         unquote(collection_fields)
 

@@ -23,6 +23,7 @@ import { clearArticleUpvoteReceipts } from '~/query/mutation/articleReceipt'
 import { clearPendingCommentRows } from '~/query/mutation/comment/cache'
 import { clearCommentReactionReceipts } from '~/query/mutation/commentReactionReceipt'
 import { clearCommentFeedReceipts } from '~/query/mutation/commentReceipt'
+import { resetTicketSession } from '~/query/ticketSession'
 import { clearArticleViewAcks } from '~/query/viewAck'
 import { clearViewerSessionCache } from '~/query/viewer'
 import { sessionState } from '~/schemas/pages/user'
@@ -124,6 +125,7 @@ export default function Provider({ children, initData }: TProps) {
     if (previous !== accountScope) {
       clearPendingCommentRows(queryClient)
       if (previous) {
+        void resetTicketSession(queryClient)
         clearArticleUpvoteReceipts(previous)
         clearCommentFeedReceipts(previous)
         clearCommentReactionReceipts(previous)

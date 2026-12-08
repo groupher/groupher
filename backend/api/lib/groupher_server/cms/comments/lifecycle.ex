@@ -15,7 +15,8 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
 
   alias CMS.Comments.ErrorCat
   alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
-  alias CMS.Model.CommentLifecycle
+  alias CMS.Articles.MutationLock
+  alias CMS.Model.{Comment, CommentLifecycle}
   alias CMS.ReviewBlocks
 
   @states [:visible, :deleted, :destroy]
@@ -63,6 +64,20 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
     |> Repo.insert()
   end
 
+  @doc "Protects the parent and Comment before a visibility or moderation change."
+  @spec admit_change(integer(), [integer()]) :: {:ok, :pass} | {:error, term()}
+  def admit_change(comment_id, entry_ids \\ []) do
+    parent = Repo.one(from(c in Comment, where: c.id == ^comment_id, select: c.article_id))
+
+    with article_id when is_binary(article_id) <- parent,
+         {:ok, :pass} <- MutationLock.admit([article_id], entry_ids, :shared) do
+      MutationLock.lock_comment(comment_id, :exclusive)
+    else
+      nil -> {:error, ErrorCat.lifecycle_not_found()}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc """
   Locks the Lifecycle row for one canonical Comment in the caller transaction.
 
@@ -92,7 +107,7 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
 
   @doc """
   Locks and transitions an existing Comment Lifecycle row. When passed an
-  already locked `CommentLifecycle` struct, it performs only the transition.
+  already admitted and locked `CommentLifecycle` struct, it performs only the transition.
 
   This is a command-internal primitive, not a standalone delete or destroy
   business operation. Callers that change Comment visibility must reconcile
@@ -108,43 +123,26 @@ defmodule GroupherServer.CMS.Comments.Lifecycle do
           | {:error, ErrorCat.error() | Ecto.Changeset.t()}
   def transition(comment_id, state, operation_ref)
       when is_integer(comment_id) and state in @states and is_binary(operation_ref) do
-    Repo.transaction(fn ->
-      case CMS.Comments.Summary.for_lifecycle(
-             %CommentLifecycle{comment_id: comment_id},
-             operation_ref,
-             fn ->
-               lifecycle =
-                 CommentLifecycle
-                 |> where([lifecycle], lifecycle.comment_id == ^comment_id)
-                 |> lock("FOR UPDATE")
-                 |> Repo.one()
-
-               case lifecycle do
-                 nil ->
-                   Repo.rollback(ErrorCat.lifecycle_not_found())
-
-                 %CommentLifecycle{} = lifecycle ->
-                   case transition_fact(lifecycle, state) do
-                     {:ok, updated} -> {:ok, updated}
-                     {:error, reason} -> Repo.rollback(reason)
-                   end
-               end
-             end
-           ) do
-        {:ok, updated} -> updated
-        {:error, reason} -> Repo.rollback(reason)
+    Repo.transact(fn ->
+      with {:ok, :pass} <- admit_change(comment_id),
+           {:ok, lifecycle} <- lock(comment_id) do
+        transition_with_summary(lifecycle, state, operation_ref)
       end
     end)
-    |> case do
-      {:ok, updated} -> {:ok, updated}
-      {:error, reason} -> {:error, reason}
-    end
   end
 
   @spec transition(CommentLifecycle.t(), CommentLifecycle.state(), Ecto.UUID.t()) ::
-          {:ok, CommentLifecycle.t()} | {:error, Ecto.Changeset.t() | :lifecycle_state_conflict}
+          {:ok, CommentLifecycle.t()} | {:error, term()}
   def transition(%CommentLifecycle{} = lifecycle, state, operation_ref)
       when state in @states and is_binary(operation_ref) do
+    if Repo.in_transaction?() do
+      transition_with_summary(lifecycle, state, operation_ref)
+    else
+      {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+    end
+  end
+
+  defp transition_with_summary(lifecycle, state, operation_ref) do
     CMS.Comments.Summary.for_lifecycle(lifecycle, operation_ref, fn ->
       transition_fact(lifecycle, state)
     end)

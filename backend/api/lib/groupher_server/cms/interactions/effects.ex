@@ -12,16 +12,65 @@ defmodule GroupherServer.CMS.Interactions.Effects do
         -> Interaction cleanup worker
   """
 
+  import Ecto.Query
+
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Interactions.{Config, ErrorCat}
   alias CMS.Model.{Article, Comment, Community}
   alias CMS.Outbox.DedupeKey
 
+  @post_upvote_events ["interaction.post_upvote_added", "interaction.post_upvote_removed"]
+
+  @doc "Lists accepted Post votes whose preview and Ticket intents are still pending."
+  def pending_post_upvotes do
+    from(e in CMS.Outbox.Event,
+      where: e.event in @post_upvote_events and is_nil(e.projections_applied_at)
+    )
+  end
+
   @doc "Records one Article or Comment upvote change in the caller transaction."
   def upvote_changed(resource, actor, operation, operation_ref) do
     record("interaction.upvote_changed", resource, actor, operation, nil, operation_ref)
   end
+
+  @doc "Appends a committed Post vote with its recipient at the instant of the vote."
+  def post_upvote_changed(
+        %Article{thread: :post, id: id, community: %Community{id: community_id}},
+        %User{id: actor_id},
+        author_user_id,
+        operation,
+        operation_ref
+      )
+      when is_binary(id) and is_integer(community_id) and is_integer(actor_id) and
+             is_integer(author_user_id) and is_binary(operation_ref) and
+             operation in [:add, :remove] do
+    event =
+      if operation == :add,
+        do: "interaction.post_upvote_added",
+        else: "interaction.post_upvote_removed"
+
+    case CMS.Outbox.send(%{
+           event: event,
+           worker: GroupherServer.Jobs.CMSOutboxInteraction,
+           resource_type: "article",
+           resource_id: id,
+           operation_ref: operation_ref,
+           dedupe_key: DedupeKey.encode([operation_ref, event]),
+           data: %{
+             actor_id: actor_id,
+             community_id: community_id,
+             author_user_id: author_user_id,
+             origin_key: DedupeKey.encode([actor_id, community_id, author_user_id]),
+             operation: operation
+           }
+         }) do
+      {:ok, _event} -> {:ok, :pass}
+      {:error, _} = error -> error
+    end
+  end
+
+  def post_upvote_changed(_, _, _, _, _), do: {:error, :interaction_effect_identity_required}
 
   @doc "Records one Article or Comment emotion change in the caller transaction."
   def emotion_changed(resource, actor, operation, emotion, operation_ref) do
@@ -50,7 +99,8 @@ defmodule GroupherServer.CMS.Interactions.Effects do
 
   defp record(event, resource, %User{id: actor_id}, operation, emotion, operation_ref)
        when is_integer(actor_id) and operation in [:add, :remove] and is_binary(operation_ref) do
-    with {:ok, resource_type, resource_id, community_id} <- target(resource) do
+    with {:ok, resource_type, resource_id, community_id} <- target(resource),
+         {:ok, :pass} <- feedback_change(event, resource, actor_id, operation_ref) do
       data = %{actor_id: actor_id, operation: operation, community_id: community_id}
       data = if is_nil(emotion), do: data, else: Map.put(data, :emotion, emotion)
 
@@ -82,6 +132,14 @@ defmodule GroupherServer.CMS.Interactions.Effects do
 
   defp record(_event, _resource, _actor, _operation, _emotion, _operation_ref) do
     {:error, :interaction_effect_identity_required}
+  end
+
+  defp feedback_change("interaction.collect_changed", _resource, _actor, _operation_ref) do
+    {:ok, :pass}
+  end
+
+  defp feedback_change(_event, resource, actor, operation_ref) do
+    CMS.Tickets.InteractionIntents.source_changed(resource, actor, operation_ref)
   end
 
   defp target(%{__struct__: Article, id: id, community: %Community{id: community_id}})
@@ -146,6 +204,56 @@ defmodule GroupherServer.CMS.Interactions.Effects do
 
   defp load_actor(_), do: {:error, ErrorCat.interaction_actor_invalid()}
 
+  @doc "Validates the frozen Post vote independently of later binding and user visibility changes."
+  def validate_post_upvote(%CMS.Outbox.Event{
+        event: kind,
+        resource_type: "article",
+        resource_id: id,
+        data: data,
+        operation_ref: operation_ref,
+        dedupe_key: key
+      })
+      when kind in @post_upvote_events do
+    with {:ok, _} <- Ecto.UUID.cast(id),
+         true <- key == DedupeKey.encode([operation_ref, kind]),
+         {:ok, _} <- post_upvote_payload(kind, data) do
+      {:ok, :pass}
+    else
+      _ -> {:error, ErrorCat.interaction_target_invalid()}
+    end
+  end
+
+  def validate_post_upvote(_event), do: {:error, ErrorCat.interaction_target_invalid()}
+
+  defp post_upvote_payload(
+         kind,
+         %{
+           "actor_id" => actor,
+           "operation" => operation,
+           "community_id" => community,
+           "author_user_id" => author,
+           "origin_key" => key
+         } = data
+       )
+       when is_integer(actor) and actor > 0 and is_integer(community) and community > 0 and
+              is_integer(author) and author > 0 do
+    expected = if kind == "interaction.post_upvote_added", do: "add", else: "remove"
+
+    if operation == expected and key == DedupeKey.encode([actor, community, author]) do
+      CMS.Outbox.Event.project_fields(data, [
+        "actor_id",
+        "operation",
+        "community_id",
+        "author_user_id",
+        "origin_key"
+      ])
+    else
+      {:error, ErrorCat.interaction_target_invalid()}
+    end
+  end
+
+  defp post_upvote_payload(_kind, _data), do: {:error, ErrorCat.interaction_target_invalid()}
+
   @doc "Projects immutable business fields for duplicate Outbox comparison."
   def payload_projection(event, data) do
     case event do
@@ -154,6 +262,9 @@ defmodule GroupherServer.CMS.Interactions.Effects do
 
       "interaction.emotion_changed" ->
         CMS.Outbox.Event.project_fields(data, ["actor_id", "operation", "emotion", "community_id"])
+
+      kind when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] ->
+        post_upvote_payload(kind, data)
 
       "interaction.upvote_changed" ->
         CMS.Outbox.Event.project_fields(data, ["actor_id", "operation", "community_id"])

@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.CMS.Gate do
   @moduledoc false
-  use GroupherServer.TestMate, async: false
-  alias GroupherServer.CMS
+  use ExUnit.Case, async: true
+
+  alias GroupherServer.{CMS, ErrorCat}
   alias CMS.Gate.Context.Scope.Article
 
   test "root facade exposes only scope and access_check" do

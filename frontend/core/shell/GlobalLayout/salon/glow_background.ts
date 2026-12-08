@@ -1,15 +1,8 @@
 import useTheme from '~/hooks/useTheme'
 import useTopGlow from '~/hooks/useTopGlow'
 import useTwBelt from '~/hooks/useTwBelt'
+import { toCssOpacity } from '~/lib/opacity'
 import { buildTopGlowBackground, resolveTopGlow } from '~/lib/topGlow'
-
-const toCssOpacity = (opacity = 100): number => {
-  const percent = Number(opacity)
-
-  if (Number.isNaN(percent)) return 1
-
-  return Math.min(Math.max(percent, 0), 100) / 100
-}
 
 export default function useSalon() {
   const { cn } = useTwBelt()

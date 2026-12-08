@@ -49,6 +49,7 @@ defmodule GroupherServerWeb.Context do
     context =
       conn
       |> build_context()
+      |> Map.put(:http_request_id, conn.assigns[:http_request_id])
       |> Map.put(:anonymous_session, anonymous_session)
       |> put_request_actor(conn)
 

@@ -1,34 +1,34 @@
 ---
 name: db-migration-rehearsal
-description: Rehearse Groupher database migrations on an explicitly selected isolated clone, verify data and schema invariants, and exercise the planned recovery path. Use for migration acceptance and cutover preparation, including Neon branches or disposable local PostgreSQL databases.
+description: 在明确选定的隔离副本上演练 Groupher 数据库迁移，验证数据和 schema 约束，并实测计划中的恢复步骤。适用于迁移验收和切换准备，包括 Neon 分支或可丢弃的本地 PostgreSQL 数据库。
 ---
 
-# Database Migration Rehearsal
+# 数据库迁移演练
 
-Rehearse the existing migration contract on a clone and keep enough evidence to resume without repeating discovery. This skill does not authorize production changes, expand a deletion manifest, or replace the domain's migration design.
+按既定迁移契约在副本上演练，留下足够证据供后续直接续跑。演练不授权修改生产环境、扩大删除清单，也不能代替领域迁移设计。
 
-## Identify the target once
+## 确认并记录目标
 
-- Record repository HEAD and dirty migration files, source provider/project/branch/database, clone identity, and the exact migration range. A branch can contain multiple databases. Confirm the database from current runtime evidence or the user's selection; never choose it because its name contains `prod`, `seed` or `main`.
-- Use the installed `neon-postgres:neon-postgres` skill and Neon connector/CLI for Neon branch operations. Read its current branch/connection guidance rather than copying provider commands here. For local PostgreSQL, use an explicitly named disposable database and the project's existing scripts. Neither path should modify the source database.
-- Keep connection credentials in private temporary files or supported secret inputs, outside the evidence record. Use a direct connection for migrations and backup/restore; a `-pooler` endpoint is unsuitable for session-dependent migration work.
+- 记录仓库 HEAD、工作区中有改动的迁移文件、源端的服务商、项目、分支、数据库、副本标识，以及确切的迁移范围。一个分支可以包含多个数据库，须根据当前运行环境的证据或用户的选择确认目标；不能因为库名含有 `prod`、`seed` 或 `main` 就选用它。
+- 操作 Neon 分支时，使用已安装的 `neon-postgres:neon-postgres` skill 和 Neon 连接器或 CLI，查阅该 skill 当前的分支与连接说明，无需在此复制服务商命令。使用本地 PostgreSQL 时，选定明确命名、可丢弃的数据库，并沿用项目脚本。这两种演练都不能修改源库。
+- 将连接凭据保存在私有临时文件中或通过受支持的密钥输入方式提供，不写入验收记录。迁移、备份和恢复都使用直连；依赖会话状态的迁移不能使用 `-pooler` 端点。
 
-## Preflight before mutation
+## 写入前检查
 
-1. Read the domain migration plan and its existing inventory/migration entrypoints. For Docs, start with [Docs Queue contract](../../../docs/migrations/docs-publish-queue-refactor.md) and the relevant batch's current runbook. Preserve Queue ownership of body editing, Save/Merge, Approval and Release. Historical acceptance scripts are examples, not approval for their hardcoded targets or cleanup scope.
-2. Create or reuse the recorded clone only after verifying its source identity, creation time and baseline. Record `current_database()`, `current_user`, PostgreSQL version, applied migration versions and counts; compare exact versions with local migration files. Do not infer pending count from only the highest version.
-3. Run the domain's read-only inventory. Return counts, reference classifications and fingerprints rather than body content. Compare the deletion manifest to actual tables and inbound FKs before applying it. Missing tables and newly discovered references require review; do not add populated tables, use `CASCADE`, or clear ordinary Articles to get past a Docs migration guard without authorization for that exact scope.
-4. Establish the recovery baseline before writes. On Neon, use a provider-supported snapshot or an independent pre-change branch; snapshot eligibility depends on the branch type. On local PostgreSQL, use a backup that can be restored into another disposable database. Record provider IDs/LSN or backup identity and the data/schema checks that will prove recovery. Preserve this baseline through acceptance.
+1. 阅读领域迁移计划，找到现有的盘点和迁移入口。Docs 从 [Docs Queue 契约](../../../docs/migrations/docs-publish-queue-refactor.md)和对应批次的现行操作手册开始。正文编辑、Save/Merge、Approval 和 Release 仍由 Queue 负责。历史验收脚本仅作示例，其中写死的目标和清理范围须另行确认授权。
+2. 先核对副本的来源标识、创建时间和基线，再创建或复用记录中的副本。记录 `current_database()`、`current_user`、PostgreSQL 版本、已应用迁移的版本号及数量，与本地迁移文件逐一比对。仅凭最高版本号无法确定待执行的迁移数。
+3. 运行领域的只读盘点，返回数量、引用分类和指纹，避免输出正文。执行删除清单前，对照实际数据表和指向这些表的外键。缺表或出现新引用时须复核。未经针对具体范围的授权，不能将已有数据的表加入清单、使用 `CASCADE`，也不能清空普通 Article 来绕过 Docs 迁移保护。
+4. 写入前建立恢复基线。Neon 使用服务商支持的快照，或在变更前建立独立分支；能否使用快照取决于分支类型。本地 PostgreSQL 使用可以恢复到另一可丢弃数据库的备份。记录服务商提供的标识和 LSN 或备份标识，以及用于验证恢复的数据和 schema 检查。基线应保留到验收结束。
 
-## Run and resume
+## 执行和续跑
 
-- Execute the reviewed manifest and existing migration entrypoint only against the explicit clone host/database. Preserve domain guards, migration ordering and transactional protection. Verify protected data fingerprints and intended counts after cleanup, then run the migrations. No new migration runner is needed when one already exists.
-- Keep the execution session handle and save redacted output. A live process with no new output is not a failure. After a terminal connection failure, inspect `schema_migrations` and current schema before resuming; previous migration transactions may already be committed. Resume unapplied versions through the normal migrator instead of resetting the clone or rerunning destructive cleanup.
-- Verify all expected versions, schema constraints, domain invariants and the requested business smoke checks. An empty-database migration proves DDL ordering, not conversion of populated data or real service delivery. Keep those results distinct.
-- Exercise recovery in a separate isolated target from the recorded baseline. Compare baseline migration versions, row counts and protected fingerprints and run the required pre-change smoke check. Creating a backup alone does not prove recovery. Do not swap or restore over the source branch; provider destructive-tool requirements still apply.
+- 仅在明确选定的副本主机和数据库上运行已审核的清单及现有迁移入口。保留领域保护、迁移顺序和事务保护。清理后先核对受保护数据的指纹和预期数量，再执行迁移。已有执行器时直接复用。
+- 保留执行会话句柄，保存脱敏输出。进程仍在运行但暂时没有新输出，不代表失败。若连接中断且无法继续，通过 `schema_migrations` 和当前 schema 确认进度；此前的迁移事务可能已提交。使用正常迁移入口续跑未应用的版本，不重置副本，也不重复破坏性清理。
+- 验证所有预期版本、schema 约束、领域不变量和用户要求的业务冒烟检查。空库迁移只能验证 DDL 顺序，含数据的转换和实际服务交付需要各自的验收证据。
+- 从记录的基线恢复到另一个隔离目标。对比基线迁移版本、行数和受保护数据的指纹，运行所需的变更前冒烟检查。仅创建备份不能证明恢复成功。不得切换或覆盖恢复源分支；仍须遵守服务商对破坏性工具的要求。
 
-## Evidence and cleanup
+## 证据与清理
 
-Record source/clone/recovery identities, HEAD and migration-file changes, baseline and final versions, inventory/manifest, counts and fingerprints, elapsed time, failures/resume points, smoke results and recovery comparison. Use the batch's evidence directory under `docs/migrations/evidence/` for durable acceptance records; temporary logs belong under `.playwright/`. Exclude passwords, connection URLs, tokens and content dumps.
+记录源库、副本和恢复目标的标识、HEAD、迁移文件改动、基线和最终版本、盘点结果与清单、数量和指纹、耗时、失败与续跑位置、冒烟结果及恢复前后对比。长期验收记录放在 `docs/migrations/evidence/` 下对应的批次目录，临时日志放在 `.playwright/`。排除密码、连接 URL、令牌和内容转储。
 
-Use [test-cleanup](../grstack/references/test-cleanup.md) to account for disposable databases/branches, private connection files and retained evidence. Keep a clone or baseline explicitly retained if follow-up work needs it. Report rehearsal completion separately from production cutover; production execution needs its own authorization.
+按[测试清理说明](../grstack/references/test-cleanup.md)逐项核对可丢弃的数据库或分支、私有连接文件和留存证据。后续工作仍需副本或基线时，明确记录留存对象。演练结果与生产切换分别报告，生产执行须单独授权。

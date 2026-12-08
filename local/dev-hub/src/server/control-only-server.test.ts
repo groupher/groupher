@@ -7,7 +7,13 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { initializePrimary, markRunReady, releaseRun, reserveRun } from './environment-registry.ts'
+import {
+  initializePrimary,
+  markRunReady,
+  readRegisteredRun,
+  reserveRun,
+} from './environment-registry.ts'
+import { processStartTime } from './hub-process.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
 test('a reserved control-only child serves its identity and shuts down without touching product services', async () => {
@@ -55,7 +61,13 @@ test('a reserved control-only child serves its identity and shuts down without t
     assert.ok(response, `control-only child did not start: ${stderr}`)
     assert.equal(((await response.json()) as { instanceId: string }).instanceId, run.instanceId)
     assert.ok(child.pid)
-    await markRunReady(registry, identity, run.instanceId, child.pid, new Date().toISOString())
+    await markRunReady(
+      registry,
+      identity,
+      run.instanceId,
+      child.pid,
+      await processStartTime(child.pid),
+    )
     assert.equal((await fetch(`${origin}/api/services/dash/start`, { method: 'POST' })).status, 403)
     assert.equal(
       (
@@ -77,7 +89,7 @@ test('a reserved control-only child serves its identity and shuts down without t
       200,
     )
     await exited
-    await releaseRun(registry, identity, run.instanceId)
+    assert.equal(await readRegisteredRun(registry, identity), null)
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit')

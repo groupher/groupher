@@ -186,6 +186,11 @@ export const MENU: TDsbMenu = {
         slug: DSB_ROUTE.ASSETS,
       },
       {
+        icon: 'content',
+        title: 'dsb.menu.logs',
+        slug: DSB_ROUTE.LOGS,
+      },
+      {
         icon: 'communities',
         title: 'dsb.menu.communities',
         slug: DSB_ROUTE.COMMUNITIES,
@@ -374,13 +379,3 @@ export const BASEINFO_KEYS: (keyof TDsbFieldMap)[] = [
   ...BASEINFO_LOGOS_KEYS,
   ...BASEINFO_OTHER_KEYS,
 ]
-
-// export const BROADCAST_KEYS = [
-//   'broadcastTab',
-//   'broadcastLayout',
-//   'broadcastBg',
-//   'broadcastEnable',
-//   'broadcastArticleLayout',
-//   'broadcastArticleBg',
-//   'broadcastArticleEnable',
-// ]

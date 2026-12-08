@@ -14,6 +14,8 @@
 
 该规则覆盖变量、函数参数、结构字段、数据库列、GraphQL 字段/enum、TypeScript 类型和文档术语。存量字段若违反此规则也必须迁移，不能以“已经存在”为由豁免；可按明确批次完成，但不得在新设计、新协议或触及该字段的改动中继续使用旧名。重命名直接切换，不保留 alias、双写或兼容读取。仅修改无关代码时不要求顺带扩大迁移范围。
 
+数据库 lint 检查实际列名（含 ORM 映射后的列名）。API 在迁移后的目标库执行 `mix lint.db_columns`；fresh DB CI 同时重放 Press 迁移，Status D1 使用 `python3 scripts/check-d1-column-naming.py` 检查迁移后的列。
+
 `type` 及领域限定的 `<domain>_type` 表示分类，boolean 表示相互独立的二元事实。不要为了把多个维度塞进一个 enum 而制造组合类型。
 例如访问者协议使用：
 
@@ -27,6 +29,20 @@ is_authenticated
 
 来源或验证方式使用独立字段表达，例如 `classified_by = account_session | signed_anonymous_id |
 agent_credential | delegation_credential | verified_crawler | self_reported | fallback`。
+
+## CMS 门面命名
+
+CMS 根门面和产品门面的公开函数、委托和宏禁止使用 `get_` 前缀。直接读取资源用资源名，
+例如 `doc_cover`、`doc_import_job` 和 `press_config`。如果名字需要表达不同职责，
+用能说明该职责的词，例如 `comment` 读取评论、`comment_view` 组装已定位评论的展示状态。
+
+`pnpm check:cms-facade-boundary` 检查此规则，`pnpm docs:check` 和 API 的 `mix lint.context` 均会执行。
+
+## 后端分页门面命名
+
+Elixir Context 根门面的单一资源分页入口统一使用 `page_<资源>` 或 `page_<限定词>_<资源>`，
+例如 `page_article_co_authors`、`page_published_articles` 和 `page_items`。分组查询和搜索按业务动作命名，
+例如按列返回多个独立分页结果的 `list_grouped_internal_tickets`。
 
 ## GraphQL operation 与前端 Query 命名
 

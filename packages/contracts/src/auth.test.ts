@@ -9,9 +9,23 @@ import {
   PHOENIX_BROWSER_TOKEN_CLAIMS,
   getAuthCookieNames,
   getAuthSessionCookieName,
+  hasSignedInHintCookie,
 } from './auth'
 
 describe('Auth cookie contract', () => {
+  it.each([
+    [undefined, false],
+    [null, false],
+    ['', false],
+    ['groupher-auth.signed-in=1', true],
+    ['other=1; groupher-auth.signed-in=1; last=2', true],
+    ['groupher-auth.signed-in=0', false],
+    ['groupher-auth.signed-in=10', false],
+    ['prefix-groupher-auth.signed-in=1', false],
+    ['groupher-auth.signed-in=1suffix', false],
+  ])('reads the signed-in hint exactly from %s', (header, expected) => {
+    expect(hasSignedInHintCookie(header)).toBe(expected)
+  })
   it('uses host-only Cookie names for secure Auth Session and OAuth state', () => {
     expect(getAuthCookieNames(true)).toEqual({
       callbackUrl: '__Host-groupher-auth.callback-url',

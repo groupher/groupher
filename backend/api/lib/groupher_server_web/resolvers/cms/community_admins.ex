@@ -105,7 +105,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityAdmins do
 
   @doc "Reads the signed-in actor's current admin status in the identified community."
   def current(_root, %{community_ref: ref}, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.get_current_community_admin_membership(ref, actor)
+    CMS.current_community_admin_membership(ref, actor)
   end
 
   @doc "Checks whether the actor may manage admins in the identified community."

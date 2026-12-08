@@ -11,12 +11,9 @@ export default function PageControls({ page }: { page: TKanbanPage }) {
     return <p role='alert'>{t('ticket.internal.denied')}</p>
   if (page.error)
     return (
-      <div role='alert'>
-        {t('ticket.management.failed')}
-        <button type='button' onClick={page.retry}>
-          重试
-        </button>
-      </div>
+      <button type='button' onClick={page.retry}>
+        {t('operation.failed_retry')}
+      </button>
     )
   if (page.pageInfo?.__typename === 'OffsetPageInfo' && page.mode === 'PAGE')
     return <Pagi pageInfo={page.pageInfo} onChange={page.setPage} />

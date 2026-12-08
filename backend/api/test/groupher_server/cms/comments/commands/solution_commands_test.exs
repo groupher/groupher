@@ -214,7 +214,8 @@ defmodule GroupherServer.Test.CMS.Comments.Commands.SolutionCommands do
     ~m(post actor first)a = context
     {:ok, _} = CMS.Comments.accept_solution(first, actor, Ecto.UUID.generate())
 
-    assert {:ok, %{is_solution: true}} = CMS.Comments.one_comment(first.id)
+    assert {:ok, comment} = CMS.front_desk_comment(first.id, mode: :internal)
+    assert {:ok, %{is_solution: true}} = CMS.comment_view(comment)
 
     {:ok, post} = CMS.Articles.Response.one(Repo.get!(Article, post.id), nil)
     assert post.is_solved

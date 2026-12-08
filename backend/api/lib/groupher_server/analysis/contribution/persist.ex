@@ -26,8 +26,17 @@ defmodule GroupherServer.Analysis.Contribution.Persist do
       Analysis.Contribution.Persist.record_user(user)
   """
   @spec record_user(User.t()) :: {:ok, UserContribute.t()} | {:error, term()}
-  def record_user(%User{id: id}) do
-    upsert_daily(UserContribute, %{user_id: id, date: Datetime.today(), count: 1}, [
+  def record_user(%User{} = user), do: record_user(user, Datetime.today())
+
+  @doc """
+  Increments the daily fact for the UTC date of the original action.
+
+  ## Examples
+
+      Analysis.Contribution.Persist.record_user(user, event_date)
+  """
+  def record_user(%User{id: id}, %Date{} = date) do
+    upsert_daily(UserContribute, %{user_id: id, date: date, count: 1}, [
       :user_id,
       :date
     ])

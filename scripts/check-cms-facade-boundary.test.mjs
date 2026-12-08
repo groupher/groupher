@@ -4,7 +4,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { commandFiles, commandManifestFindings, facadeBoundaryFindings } from './check-cms-facade-boundary.mjs'
+import {
+  commandFiles,
+  commandManifestFindings,
+  facadeBoundaryFindings,
+  facadeNamingFindings,
+} from './check-cms-facade-boundary.mjs'
 
 test('rejects persistence, effects, and shared command construction in facades', () => {
   const source = `
@@ -28,6 +33,33 @@ test('ignores historical boundary wording in moduledoc comments', () => {
 
 test('requires the current Docs, Review and Ticket concrete command manifest', () => {
   assert.deepEqual(commandManifestFindings(), [])
+})
+
+test('rejects get_ on public CMS facade functions, delegates and macros', () => {
+  const source = [
+    '  def get_doc_cover, do: nil',
+    '  defdelegate get_doc_import_job(ref), to: Import',
+    '  defmacro get_press_config(), do: nil',
+  ].join('\n')
+
+  assert.deepEqual(
+    facadeNamingFindings(source).map(({ line, source }) => [line, source]),
+    [[1, 'get_doc_cover'], [2, 'get_doc_import_job'], [3, 'get_press_config']],
+  )
+})
+
+test('allows role-specific names, underlying targets and documentation examples', () => {
+  const source = `
+    @doc """
+      def get_doc_cover(community), do: ...
+    """
+    # def get_press_config(), do: nil
+    defdelegate press_config(), to: Press, as: :get_config
+    def front_desk_comment(path), do: FrontDesk.comment(path)
+    defp get_cached_entry(key), do: Cache.read(key)
+  `
+
+  assert.deepEqual(facadeNamingFindings(source), [])
 })
 
 test('rejects a Ticket command replaced by a pipeline import without execute', () => {

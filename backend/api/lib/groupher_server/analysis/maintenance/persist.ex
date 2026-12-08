@@ -44,7 +44,7 @@ defmodule GroupherServer.Analysis.Maintenance.Persist do
   end
 
   @doc """
-  Deletes one bounded batch of expired hourly metric projections.
+  将一批过期小时指标归档到 ArticleDailyMetric，再删除该批小时记录。
 
   ## Examples
 
@@ -52,14 +52,16 @@ defmodule GroupherServer.Analysis.Maintenance.Persist do
   """
   @spec delete_hourly_metric_batch(DateTime.t(), pos_integer()) :: non_neg_integer()
   def delete_hourly_metric_batch(cutoff, limit) do
-    ids =
+    rows =
       ArticleHourlyMetric
       |> where([metric], metric.bucket_started_at < ^cutoff)
       |> order_by([metric], asc: metric.bucket_started_at, asc: metric.id)
       |> limit(^limit)
-      |> select([metric], metric.id)
       |> lock("FOR UPDATE SKIP LOCKED")
       |> Repo.all()
+
+    Analysis.MetricArchive.archive!(rows, DateTime.utc_now(:second))
+    ids = Enum.map(rows, & &1.id)
 
     {deleted, _} =
       Repo.delete_all(

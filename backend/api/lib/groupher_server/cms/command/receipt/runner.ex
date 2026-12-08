@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   """
 
   require Logger
+  require GroupherServer.CMS.ErrorCat
 
   alias GroupherServer.CMS
   alias GroupherServer.{Accounts, CMS, Repo}
@@ -112,44 +113,97 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
        )
        when is_binary(initiator_key) and is_binary(command_id) and
               is_function(execute, 1) and is_atom(confirmation) do
-    case execute_receipt_transaction(fn ->
-           configure_claim_timeout!()
+    started = System.monotonic_time(:millisecond)
 
-           case Store.claim(
-                  initiator_key,
-                  command_id,
-                  command,
-                  resource_type,
-                  resource_id,
-                  data
-                ) do
-             {:ok, :recovery, receipt} ->
-               configure_transaction_timeouts!()
+    try do
+      case execute_receipt_transaction(fn ->
+             TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
 
-               resolve_confirmation(receipt, confirmation)
+             case Store.claim(
+                    initiator_key,
+                    command_id,
+                    command,
+                    resource_type,
+                    resource_id,
+                    data
+                  ) do
+               {:ok, :recovery, receipt} ->
+                 {state, result} = resolve_confirmation(receipt, confirmation)
 
-             {:ok, :new, receipt} ->
-               configure_transaction_timeouts!()
+                 CMS.Logs.CommandEvents.record(
+                   initiator_key,
+                   command_id,
+                   receipt.operation_ref,
+                   "recovered",
+                   nil,
+                   System.monotonic_time(:millisecond) - started
+                 )
 
-               case Ecto.UUID.cast(receipt.operation_ref) do
-                 {:ok, operation_ref} ->
-                   execute_and_finalize(receipt, execute, confirmation, operation_ref)
+                 {state, result}
 
-                 :error ->
-                   Repo.rollback(ErrorCat.command_result_unavailable())
-               end
+               {:ok, :new, receipt} ->
+                 TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
-             {:error, reason} ->
-               Repo.rollback(reason)
-           end
-         end) do
-      {:ok, {_state, result}} ->
-        {:ok, result}
+                 case Ecto.UUID.cast(receipt.operation_ref) do
+                   {:ok, operation_ref} ->
+                     {state, result} =
+                       execute_and_finalize(receipt, execute, confirmation, operation_ref)
 
-      {:error, reason} ->
-        {:error, reason}
+                     CMS.Logs.CommandEvents.record(
+                       initiator_key,
+                       command_id,
+                       operation_ref,
+                       "committed",
+                       nil,
+                       System.monotonic_time(:millisecond) - started
+                     )
+
+                     {state, result}
+
+                   :error ->
+                     Repo.rollback(ErrorCat.command_result_unavailable())
+                 end
+
+               {:error, reason} ->
+                 Repo.rollback(reason)
+             end
+           end) do
+        {:ok, {_state, result}} ->
+          {:ok, result}
+
+        {:error, reason} ->
+          CMS.Logs.CommandEvents.record(
+            initiator_key,
+            command_id,
+            nil,
+            failure_outcome(reason),
+            reason,
+            System.monotonic_time(:millisecond) - started
+          )
+
+          {:error, reason}
+      end
+    rescue
+      exception ->
+        CMS.Logs.CommandEvents.record(
+          initiator_key,
+          command_id,
+          nil,
+          "rolled_back",
+          nil,
+          System.monotonic_time(:millisecond) - started
+        )
+
+        reraise exception, __STACKTRACE__
     end
   end
+
+  # A retryable receipt-resolution error does not establish whether commit happened.
+  defp failure_outcome(ErrorCat.error_pattern(reason: :command_resolution_pending)) do
+    "unknown"
+  end
+
+  defp failure_outcome(_reason), do: "rolled_back"
 
   defp validate_callbacks!(execute, confirmation) do
     unless is_function(execute, 1) and is_atom(confirmation) do
@@ -178,12 +232,21 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
     with {:ok, payload} <- encode_confirmation(confirmation, value, receipt.command),
          {:ok, :pass} <- validate_confirmation_tag(payload, receipt.command),
          {:ok, _finalized_receipt} <- Store.finalize(receipt, %{confirmation: payload}),
-         {:ok, decoded} <- decode_confirmation(confirmation, payload, receipt.command) do
-      {:executed, decoded}
+         {:ok, decoded} <- decode_confirmation(confirmation, payload, receipt.command),
+         {:ok, result} <- execution_result(confirmation, decoded, value) do
+      {:executed, result}
     else
       {:error, %Ecto.Changeset{} = changeset} -> Repo.rollback(changeset)
       {:error, reason} -> Repo.rollback({:invalid_command_result, reason})
       other -> Repo.rollback({:invalid_command_result, other})
+    end
+  end
+
+  defp execution_result(module, decoded, executed) do
+    if function_exported?(module, :execution_result, 2) do
+      module.execution_result(decoded, executed)
+    else
+      {:ok, decoded}
     end
   end
 
@@ -301,13 +364,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   end
 
   defp execute_receipt_transaction(fun) when is_function(fun, 0) do
-    case Repo.transaction(
-           fn ->
-             configure_transaction_timeouts!()
-             fun.()
-           end,
-           timeout: @database_transaction_timeout_ms
-         ) do
+    case Repo.transaction(fun, timeout: @database_transaction_timeout_ms) do
       {:ok, result} -> {:ok, result}
       {:error, reason} -> {:error, normalize_transaction_error(reason)}
     end
@@ -321,18 +378,6 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
       )
 
       {:error, normalize_transaction_error(reason)}
-  end
-
-  defp configure_transaction_timeouts! do
-    configure_timeouts!(@database_transaction_timeout_ms, @database_lock_timeout_ms)
-  end
-
-  defp configure_claim_timeout! do
-    configure_timeouts!(@database_lock_timeout_ms, @database_lock_timeout_ms)
-  end
-
-  defp configure_timeouts!(statement_timeout_ms, lock_timeout_ms) do
-    TransactionSettings.configure!(statement_timeout_ms, lock_timeout_ms)
   end
 
   defp normalize_transaction_error(%Postgrex.Error{postgres: %{code: code}})

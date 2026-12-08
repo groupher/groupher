@@ -33,7 +33,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     CMS.Model.ArticleBody,
     CMS.Model.ArticlePublicBody,
     CMS.Model.ArticleStats,
-    CMS.Model.ArticleEmotionCount,
+    CMS.Model.DocEmotionInfo,
     CMS.Model.ArtimentReview,
     CMS.Model.Mentions.Endpoint,
     CMS.Model.Mentions.Edge,
@@ -481,7 +481,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   end
 
   @tag timeout: 60_000
-  test "independent report transactions crossing the threshold create one hold" do
+  test "independent reports queue review and competing evaluations create one hold" do
     Sandbox.unboxed_run(Repo, fn ->
       initial_jobs = Repo.all(from(row in Oban.Job, select: row.id))
       initial_events = Repo.all(from(row in Event, select: row.id))
@@ -538,20 +538,29 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
                  )
                )
 
+        reports =
+          competing
+          |> Enum.map(fn reporter ->
+            Task.async(fn -> Sandbox.unboxed_run(Repo, fn -> submit.(reporter) end) end)
+          end)
+          |> Task.await_many(10_000)
+          |> Enum.map(fn {:ok, report} -> report end)
+
+        blocks =
+          from(block in CMS.Model.ArticleReviewBlock,
+            where:
+              block.article_id == ^f.article.id and block.type == :report_threshold_hold and
+                is_nil(block.resolved_at)
+          )
+
+        refute Repo.exists?(blocks)
+
         assert Enum.all?(
                  run_contended(
-                   Enum.map(competing, fn reporter -> fn -> submit.(reporter) end end),
-                   "articles",
-                   fn ->
-                     refute Repo.exists?(
-                              from(block in CMS.Model.ArticleReviewBlock,
-                                where:
-                                  block.article_id == ^f.article.id and
-                                    block.type == :report_threshold_hold and
-                                    is_nil(block.resolved_at)
-                              )
-                            )
-                   end
+                   Enum.map(reports, fn report ->
+                     fn -> GroupherServer.AlertWall.evaluate_report_threshold(report.id) end
+                   end),
+                   "article_lifecycles"
                  ),
                  &match?({:ok, _}, &1)
                )
@@ -1047,12 +1056,21 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   end
 
   defp persistent_facts do
-    Map.new(@rollback_schemas, fn schema -> {schema, Repo.all(schema) |> Enum.sort()} end)
+    Map.new(@rollback_schemas, fn schema -> {schema, snapshot_rows(schema)} end)
   end
+
+  # Postgrex does not decode a raw roaringbitmap64. Keep the complete database
+  # representation in the rollback snapshot, including every bitmap member.
+  defp snapshot_rows(CMS.Model.DocEmotionInfo) do
+    Repo.all(from(row in CMS.Model.DocEmotionInfo, select: fragment("to_jsonb(?)", row)))
+    |> Enum.sort()
+  end
+
+  defp snapshot_rows(schema), do: Repo.all(schema) |> Enum.sort()
 
   defp assert_unchanged(before) do
     for {schema, rows} <- before do
-      assert Repo.all(schema) |> Enum.sort() == rows,
+      assert snapshot_rows(schema) == rows,
              "persistent facts changed: #{inspect(schema)}"
     end
   end

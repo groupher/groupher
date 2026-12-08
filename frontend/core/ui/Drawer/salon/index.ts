@@ -46,8 +46,8 @@ export default function useSalon({
         : 'transform 280ms cubic-bezier(0.23, 1, 0.32, 1), width 280ms cubic-bezier(0.23, 1, 0.32, 1), min-width 280ms cubic-bezier(0.23, 1, 0.32, 1), right 280ms cubic-bezier(0.23, 1, 0.32, 1)',
 
       right: wideMode ? rightOffset : pixelAdd(rightOffset, 30),
-      width: getDrawerWidth(type, wideMode),
-      minWidth: getDrawerMinWidth(type, wideMode),
+      width: `min(${getDrawerWidth(type, wideMode)}, ${wideMode ? '100vw' : 'calc(100vw - 60px)'})`,
+      minWidth: `min(${getDrawerMinWidth(type, wideMode)}, ${wideMode ? '100vw' : 'calc(100vw - 60px)'})`,
       maxWidth: '985px',
     }
   }, [visible, closing, fromContentEdge, type, rightOffset, wideMode])

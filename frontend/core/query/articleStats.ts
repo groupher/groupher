@@ -13,14 +13,16 @@ import type { ResultOf } from '@graphql-typed-document-node/core'
 import { ARTICLE_STATS_CACHE_POLICY } from '@groupher/contracts/article-stats'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
+import { THREAD } from '~/const/thread'
 import { browserGraphQLRequest } from '~/graphql/client'
 import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
 import type { TArticleStats, TArticleThread, TThread } from '~/spec'
 
 import { articlePathKey } from './articlePath'
 import { normalizeArticleStats } from './articleStatsNormalize'
-import { markStale } from './invalidation/executor'
+import { invalidateMatching, markStale } from './invalidation/executor'
 import { articleQueryKeys } from './key'
+import { isTicketFeedbackQuery } from './ticketFeedbackRefresh'
 
 export { normalizeArticleStats } from './articleStatsNormalize'
 
@@ -130,7 +132,7 @@ export const mergeArticleStats = (
       current.commentsParticipants.map((user) => user.ref),
       incoming.commentsParticipants.map((user) => user.ref),
     )
-  const commentsValue =
+  let commentsValue =
     incoming.commentsRevision >= current.commentsRevision && !memberConflict
       ? { ...comments.value, commentsParticipants: incoming.commentsParticipants }
       : comments.value
@@ -139,6 +141,18 @@ export const mergeArticleStats = (
       article: articlePathKey(current),
       revision: 'commentsRevision',
     })
+  // The public count spans all interaction owners and only grows within one coverage period.
+  const observed = incoming.participation
+  if (observed?.count != null && observed.coverageFrom != null) {
+    const previous = current.participation
+    if (
+      previous?.coverageFrom == null ||
+      observed.coverageFrom > previous.coverageFrom ||
+      (observed.coverageFrom === previous.coverageFrom && observed.count >= (previous.count ?? 0))
+    ) {
+      commentsValue = { ...commentsValue, participation: observed }
+    }
+  }
   const advanced = views.advanced || interaction.advanced || comments.advanced
   const invalidSnapshot = advanced && !Number.isFinite(Date.parse(incoming.snapshotAt))
 
@@ -226,6 +240,11 @@ const queries = (queryClient: QueryClient, path: TArticleStatsPath) =>
   queryClient.getQueryCache().findAll({ predicate: ({ queryKey }) => contains(queryKey, path) })
 
 const apply = (queryClient: QueryClient, incoming: TArticleStats): void => {
+  if (incoming.thread === THREAD.POST) {
+    void invalidateMatching(queryClient, ({ queryKey }) =>
+      isTicketFeedbackQuery(queryKey, incoming.community),
+    )
+  }
   const matchingQueries = queries(queryClient, incoming)
 
   for (const query of matchingQueries) {

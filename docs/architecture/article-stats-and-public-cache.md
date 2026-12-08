@@ -6,9 +6,9 @@
 > 本文定义 Article 公共统计、SSR hydration、HTML/CDN 缓存和阅读判断边界。
 > 当前数据模型、排序投影和重建协议以本文为准；
 > [`roadmap/article-stats-target.md`](roadmap/article-stats-target.md) 只保留早期目标设计和决策背景。
-> emotion direct cutover 已改用 `cms.article_emotion_counts` typed 行、GraphQL `ArticleEmotionCount` 和
+> 互动计数和 revision 来自各 thread 的 ReactionInfo 和 EmotionInfo。公共 DTO 保留 GraphQL `ArticleEmotionCount` 和
 > `emotionCounts`；旧 `reaction_counts`/`reactionCounts` 只作为历史名称保留在迁移说明中，runtime 不保留 alias、双读
-> 或 JSONB fallback。迁移协议见 [`article-emotion-counts.md`](./article-emotion-counts.md)。
+> 或 JSONB fallback。当前写入与并发协议见[互动锁与头像预览](../migrations/reaction-locks-and-member-previews.md)。
 > 可靠 CDN 失效协议见 [`public-cache-invalidation.md`](./public-cache-invalidation.md)。
 > [ViewTracker V2](../feature/view-tracker/roadmap/view-summary.md) 只描述已经删除的历史异步实现；当前 canonical views 写协议以
 > [`article-view-counting.md`](../feature/view-tracker/article-view-counting.md) 为准。本文的 ArticleStats 公共读取、
@@ -33,7 +33,7 @@ ArticleStats（公开 headline stats）
   ├─ emotionCounts      <- CMS.Interactions typed emotion 读取投影
   ├─ commentsCount      <- Article/Comment 现有同步读取投影
   ├─ commentsParticipantsCount <- Comments 现有同步读取投影
-  └─ snapshotAt         <- ArticleStats owner transaction 写入的持久化快照时间
+  └─ snapshotAt         <- 评论/浏览 snapshot_at 与 ReactionInfo.interaction_snapshot_at 中较晚的时间
 
 ViewerState
   └─ viewerHasViewed / viewerHasUpvoted / viewerEmotion ...
@@ -78,7 +78,7 @@ type TArticleViewModel = {
 | ---------------------------------- | -------------------------------------------------------------------- | ----------------------- | ----------------- |
 | `ArticleStats`                     | Article 的公开可变聚合计数组合快照                                   | 公共读取合同 / Query 层 | 是                |
 | `ViewerState`                      | 当前用户的 `viewerHas*` / emotion 等私有状态；不包含公开 views count | Viewer Query            | 否                |
-| `snapshotAt`                       | ArticleStats 投影行最近一次 owner 同步的持久化快照时间               | ArticleStats projection | 是                |
+| `snapshotAt`                       | 评论、浏览或互动计数写者最近一次提交的快照时间                       | ArticleStats projection | 是                |
 | `viewsRevision`                    | ViewTracker 同步增加 views 后推进的版本                              | `CMS.ViewTracker`       | 是                |
 | `interactionRevision`              | Interactions 公共计数的确认版本                                      | `CMS.Interactions`      | 是                |
 | `commentsRevision`                 | Comments 公共计数的确认版本                                          | Article / Comments      | 是                |
@@ -137,6 +137,8 @@ ViewTracker 只在 `CMS.ViewTracker.track/4` 内承担 tracking admission；普�
 
 字段和分类遵循统一术语：使用 `actor_type`、`type`、`is_authenticated`、
 `viewer_tracking_key`、`read_purpose`；不新增 `_kind`、`target_type/target_id` 或 `count_intent`。
+
+互动事实发生变化时，同一事务更新目标的 ReactionInfo 或 EmotionInfo、互动 revision 与预览待办。公开统计在一个数据库快照下 LEFT JOIN 相应 thread 的互动投影，缺行按零计。搜索重建和增量更新复用 `ArticleStats.search_counts/2`，分页按同一 owner 排序；Ticket 来源明细与汇总也按 Post ID 连接该行。[统计读取](../../backend/api/lib/groupher_server/cms/article_stats.ex) · [互动写入与重建](../../backend/api/lib/groupher_server/cms/interactions/projection/sync.ex)
 
 ### 2.2 缓存策略的唯一所有者
 
@@ -674,7 +676,7 @@ SSR 普通 content reader 隐式 tracking
 
 - [ViewTracker V2](../feature/view-tracker/roadmap/view-summary.md)：事件、去重、Summary 投影、dead-letter 和删除协议；
 - [Article View 同步计数](../feature/view-tracker/article-view-counting.md)：已替换 V2 views 写协议的当前合同；
-- [Article emotion counts](./article-emotion-counts.md)：沿用 `(thread, article_id)` 的 typed-row 与 GraphQL direct cutover；
+- [Article emotion counts](./article-emotion-counts.md) 记录早期 typed-row 迁移。当前 GraphQL DTO 从每个 thread 的 EmotionInfo 读取计数。
 - [Article Insights V1](../feature/analysis/article-insights.md)：MetricEvent 与小时趋势；
 - [Query/Store 边界](./query-store-boundary.md)：公共 Query、Viewer Query 和 hydration 的通用边界；
 - [TanStack Query 通用失效](./query-invalidation.md)：typed target、ArticleStats batch matcher 与通用 executor；

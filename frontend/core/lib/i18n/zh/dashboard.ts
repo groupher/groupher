@@ -1,4 +1,7 @@
+import logger from './logger'
+
 export default {
+  ...logger,
   'dsb.doc.publication.body_changes': '正文变化',
   'dsb.doc.publication.added': '新增',
   'dsb.doc.publication.removed': '删除',
@@ -1133,6 +1136,8 @@ export default {
   'dsb.cms.coauthors.status.decided': '已处理',
   'dsb.cms.coauthors.status.cancelled': '已取消',
   'dsb.cms.coauthors.status.expired': '已过期',
+  'dsb.cms.coauthors.permission.insights_read': '查看本篇文章统计',
+  'dsb.cms.coauthors.permission.participants_read': '查看本篇互动名单（需文章统计权）',
   'dsb.cms.coauthors.permission.history_read': '查看历史',
   'dsb.cms.coauthors.permission.history_restore': '恢复历史版本',
   'dsb.cms.coauthors.permission.publish': '发布',
@@ -1458,6 +1463,7 @@ export default {
   'dsb.menu.header': '页头',
   'dsb.menu.footer': '页脚',
   'dsb.menu.cms': '内容管理',
+  'dsb.menu.logs': '日志',
   'dsb.menu.assets': '素材库',
   'dsb.menu.communities': '社区',
   'dsb.menu.tags': '标签',

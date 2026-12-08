@@ -72,40 +72,45 @@ defmodule GroupherServer.FrontDesk do
   defdelegate revalidate_users(refs), to: Accounts, as: :front_desk_revalidate_users
 
   @doc "Loads a comment from its public comment path."
-  def resolve_comment(comment_path) when is_map(comment_path) do
+  def comment(comment_path) when is_map(comment_path) do
     GroupherServer.CMS.front_desk_comment(comment_path)
   end
 
-  def resolve_comment(comment_ref), do: GroupherServer.CMS.front_desk_comment(comment_ref)
+  def comment(comment_ref), do: GroupherServer.CMS.front_desk_comment(comment_ref)
 
   @doc "Loads a comment with an explicit mode/view or Article path and inner id."
-  def resolve_comment(comment_ref, opts) when is_list(opts) do
+  def comment(comment_ref, opts) when is_list(opts) do
     GroupherServer.CMS.front_desk_comment(comment_ref, opts)
   end
 
-  def resolve_comment(comment_path, actor) when is_map(comment_path) and is_map(actor) do
+  def comment(comment_path, actor)
+      when is_map(comment_path) and (is_map(actor) or is_nil(actor)) do
     GroupherServer.CMS.front_desk_comment(comment_path, actor)
   end
 
   @doc """
   Reads a Comment beneath its Article path with an explicit actor and read options.
 
+  Use `view: :identity` when a command only needs the authorized Comment identity,
+  thread, and request Community.
+
   ## Examples
 
-      FrontDesk.resolve_comment(comment_path, actor, mode: :public, view: :default)
+      FrontDesk.comment(comment_path, actor, mode: :public, view: :default)
   """
-  @spec resolve_comment(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def resolve_comment(comment_path, actor, opts) when is_map(comment_path) and is_map(actor) do
+  @spec comment(map(), term(), keyword()) :: {:ok, map()} | {:error, term()}
+  def comment(comment_path, actor, opts)
+      when is_map(comment_path) and (is_map(actor) or is_nil(actor)) do
     GroupherServer.CMS.front_desk_comment(comment_path, actor, opts)
   end
 
-  @doc "Loads an Article from a public ArticlePath or internal id."
-  def resolve_article(article_path) when is_map(article_path) do
-    GroupherServer.CMS.resolve_article_ref(article_path)
+  @doc "读取发布详情（含正文）；view: :identity 只取身份，mode 独立决定权限。"
+  def article(article_path) when is_map(article_path) do
+    GroupherServer.CMS.front_desk_article(article_path)
   end
 
-  def resolve_article(article_id) when is_binary(article_id) do
-    GroupherServer.CMS.resolve_article_ref(article_id)
+  def article(article_id) when is_binary(article_id) do
+    GroupherServer.CMS.front_desk_article(article_id)
   end
 
   @doc """
@@ -116,15 +121,15 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.resolve_article(article_id, actor, community: community)
+      FrontDesk.article(article_id, actor, community: community)
   """
-  @spec resolve_article(term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def resolve_article(article_ref, opts) when is_list(opts) do
-    GroupherServer.CMS.resolve_article_ref(article_ref, opts)
+  @spec article(term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def article(article_ref, opts) when is_list(opts) do
+    GroupherServer.CMS.front_desk_article(article_ref, opts)
   end
 
-  def resolve_article(article_path, actor) when is_map(article_path) do
-    GroupherServer.CMS.resolve_article_ref(article_path, actor)
+  def article(article_path, actor) do
+    GroupherServer.CMS.front_desk_article(article_path, actor)
   end
 
   @doc """
@@ -132,11 +137,26 @@ defmodule GroupherServer.FrontDesk do
 
   ## Examples
 
-      FrontDesk.resolve_article(article_path, actor, mode: :admin)
+      FrontDesk.article(article_path, actor, mode: :admin)
   """
-  @spec resolve_article(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
-  def resolve_article(article_path, actor, opts) do
-    GroupherServer.CMS.resolve_article_ref(article_path, actor, opts)
+  @spec article(map(), term(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def article(article_path, actor, opts) do
+    GroupherServer.CMS.front_desk_article(article_path, actor, opts)
+  end
+
+  @doc "读取与 ArticleLite 列表一致的发布摘要，不读取正文。"
+  def article_lite(ref), do: GroupherServer.CMS.front_desk_article_lite(ref)
+
+  @doc "按读取选项或 actor 读取发布摘要。"
+  def article_lite(ref, opts) when is_list(opts) do
+    GroupherServer.CMS.front_desk_article_lite(ref, opts)
+  end
+
+  def article_lite(ref, actor), do: GroupherServer.CMS.front_desk_article_lite(ref, actor)
+
+  @doc "按 actor 和读取模式读取发布摘要。"
+  def article_lite(ref, actor, opts) do
+    GroupherServer.CMS.front_desk_article_lite(ref, actor, opts)
   end
 
   @doc "Reads an explicitly selected Article Snapshot through the CMS FrontDesk."
@@ -165,7 +185,7 @@ defmodule GroupherServer.FrontDesk do
   def article_author(resource), do: GroupherServer.CMS.front_desk_article_author(resource)
 
   @doc "Returns the parent Article through the Comment's explicit request Community context."
-  def article_of(comment), do: GroupherServer.CMS.front_desk_article_of(comment)
+  def article_of(comment), do: GroupherServer.CMS.article_of(comment)
 
   @doc "Returns the canonical thread of an Article or Comment."
   def thread_of(resource), do: GroupherServer.CMS.front_desk_thread_of(resource)

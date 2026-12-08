@@ -7,10 +7,11 @@ import useDsb from '~/stores/dsb/hooks'
 import useStaticWallpaper from '~/stores/staticWallpaper/hooks'
 
 type TProps = {
+  isKanbanBoard: boolean
   containerMetric: TContainerMetric | null
 }
 
-export default function useSalon({ containerMetric }: TProps) {
+export default function useSalon({ containerMetric, isKanbanBoard }: TProps) {
   const { cn, rainbow, container, containerWrapper, vividDark, page } = useTwBelt()
 
   const { topbarBg } = useTopbar()
@@ -24,7 +25,8 @@ export default function useSalon({ containerMetric }: TProps) {
   return {
     wrapper: cn(
       containerWrapper(),
-      'column relative isolate s-full min-h-fit',
+      'column relative isolate w-full',
+      isKanbanBoard ? 'min-h-dvh' : 'h-full min-h-fit',
       'transition-transform transition-shadow',
       hasWallpaper && contentShadowEnabled && 'shadow-lg',
       page(),
@@ -36,7 +38,7 @@ export default function useSalon({ containerMetric }: TProps) {
     background: 'pointer-events-none abs-full z-0',
     hasWallpaper,
     scrollWrapper: 'absolute w-full',
-    body: 'relative z-10 w-full',
+    body: cn('relative z-10 w-full', isKanbanBoard && 'grow'),
     inner: cn(
       'column-align-both w-full',
       container(),

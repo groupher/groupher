@@ -158,10 +158,10 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
     assert hidden_id == first.id
 
     assert {:ok, %{id: ^hidden_id}} =
-             CMS.get_community_trash(site_a.slug, actor, :post, first.id)
+             CMS.community_trash(site_a.slug, actor, :post, first.id)
 
     assert {:error, %{reason: :binding_not_found}} =
-             CMS.get_community_trash(site_a.slug, owner, :post, first.id)
+             CMS.community_trash(site_a.slug, owner, :post, first.id)
 
     assert {:ok, %{entries: [], total_count: 0}} =
              CMS.page_community_trash(site_a.slug, actor, :doc, pagi)

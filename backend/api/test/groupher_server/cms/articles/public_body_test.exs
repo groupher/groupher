@@ -232,7 +232,7 @@ defmodule GroupherServer.Test.CMS.Articles.PublicBodyTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, internal} = CMS.Tickets.get_internal(ctx.community, ticket.id, actor)
+    assert {:ok, internal} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, actor)
     assert is_binary(internal.body.json)
 
     assert {:ok, _} =
@@ -245,11 +245,11 @@ defmodule GroupherServer.Test.CMS.Articles.PublicBodyTest do
                internal.workflow_version,
                actor,
                Ecto.UUID.generate(),
-               CMS.Tickets.Publication.preview_anchor(ctx.community.id, ticket.id)
+               CMS.Tickets.Publication.preview_anchor(ctx.community, ticket.id)
              )
 
-    assert {:ok, published} = CMS.Tickets.get_internal(ctx.community, ticket.id, actor)
-    assert {:ok, view} = CMS.Tickets.get_public(ctx.community, published.inner_id)
+    assert {:ok, published} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, actor)
+    assert {:ok, view} = CMS.Tickets.public_ticket(ctx.community, published.inner_id)
     assert view.body == current_document(%Article{id: ticket.id})
     assert view.published_content.body == view.body
   end

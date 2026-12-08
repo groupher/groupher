@@ -16,7 +16,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
 
   @doc "Reads one local trash record by ID, community, and thread for the actor."
   def get(_root, %{community_ref: ref, thread: thread, id: id}, %{context: %{cur_user: actor}}) do
-    CMS.get_community_trash(ref, actor, thread, id)
+    CMS.community_trash(ref, actor, thread, id)
   end
 
   def doc_members(

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import type { THubSnapshot } from '../shared/contracts.ts'
+import { HubUnavailableError } from './hub-health.ts'
 import type { THubRoute } from './hub-route.ts'
 import { LocalFixtureError } from './local-test-error.ts'
 import { PortlessManager } from './portless.ts'
@@ -118,7 +119,7 @@ export async function runHubCommand(
     const { resolveCheckout } = await import('./worktree-identity.ts')
     const { registryRoot, userDataRoot } = await import('./storage-paths.ts')
     const { registerCheckout, readRegisteredRun } = await import('./environment-registry.ts')
-    const { upControlOnly, downControlOnly, verifyRunningHub } =
+    const { upControlOnly, downControlOnly, verifyRunningHub, recoverStoppedHub } =
       await import('./control-lifecycle.ts')
     const identity = await resolveCheckout(REPO_ROOT)
     const directory = registryRoot()
@@ -127,6 +128,8 @@ export async function runHubCommand(
       return { stopped: true, repoRoot: identity.root }
     }
     const environment = await registerCheckout(directory, identity)
+    const registeredRun = await readRegisteredRun(directory, identity)
+    await recoverStoppedHub(identity, directory)
     const previousRun = await readRegisteredRun(directory, identity)
     let secondaryReady = false
     if (environment.role === 'secondary' && !previousRun && args[1] !== '--full') {
@@ -145,7 +148,7 @@ export async function runHubCommand(
     const mode =
       environment.role === 'primary' || args[1] === '--full' || secondaryReady
         ? 'full'
-        : previousRun?.mode || 'control-only'
+        : previousRun?.mode || registeredRun?.mode || 'control-only'
     let serviceIds: string[] | undefined
     if (environment.role === 'secondary' && mode === 'full') {
       if (await legacyPortOccupied())
@@ -265,7 +268,13 @@ export async function runHubCommand(
     }
     return seedArgs.includes('--json') ? formatSeedResult(seedArgs, REPO_ROOT, result) : result
   }
-  const route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
+  let route: THubRoute
+  try {
+    route = await (routeResolver || resolveHubRoute)(REPO_ROOT, registryRoot(), requestedOrigin)
+  } catch (error) {
+    if (args[0] === 'status' && error instanceof HubUnavailableError) return { hub: error.health }
+    throw error
+  }
   const origin = route.origin
   if (['user', 'cleanup', 'communities', 'articles', 'comment', 'case', 'home'].includes(args[0])) {
     const { runLocalTestCommand } = await import('./local-test-command.ts')

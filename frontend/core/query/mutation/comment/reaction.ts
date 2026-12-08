@@ -4,6 +4,7 @@ import type { TEmotionRawType, TEmotionType } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
 
 import { viewerQueryKeys } from '../../key'
+import { requestMemberPreview } from '../../memberPreview'
 import { writeCommentReactionReceipt } from '../commentReactionReceipt'
 import type { TOperationContext, TReadOperationContext } from '../optimistic/types'
 import {
@@ -22,6 +23,7 @@ import {
 
 export const commentUpvoteOperation = {
   name: 'comment.upvote',
+  recoverReaction: true,
   entityKey: (target: TCommentTarget) => `${target.articleKey}:${target.commentInnerId}`,
   queueKey: (target: TCommentTarget) => commentOperationQueueKey(target),
   read: (context: TReadOperationContext, target: TCommentTarget): boolean => {
@@ -60,16 +62,24 @@ export const commentUpvoteOperation = {
   ): Promise<TCommentMutationResult> => {
     const result = next
       ? (
-          await browserGraphQLRequest(commentsSchema.upvoteComment, {
-            comment: target.commentPath,
-            commandId: _context.commandId,
-          })
+          await browserGraphQLRequest(
+            commentsSchema.upvoteComment,
+            {
+              comment: target.commentPath,
+              commandId: _context.commandId,
+            },
+            { accountScope: _context.accountScope || undefined },
+          )
         ).upvoteComment
       : (
-          await browserGraphQLRequest(commentsSchema.undoUpvoteComment, {
-            comment: target.commentPath,
-            commandId: _context.commandId,
-          })
+          await browserGraphQLRequest(
+            commentsSchema.undoUpvoteComment,
+            {
+              comment: target.commentPath,
+              commandId: _context.commandId,
+            },
+            { accountScope: _context.accountScope || undefined },
+          )
         ).undoUpvoteComment
     if (!result) throw new Error('Comment upvote response is empty')
     return result as unknown as TCommentMutationResult
@@ -80,6 +90,12 @@ export const commentUpvoteOperation = {
     nextViewerState: boolean,
     result: TCommentMutationResult,
   ): void => {
+    if (result.previewRequested)
+      requestMemberPreview(context.queryClient, context.accountScope, target.articlePath, {
+        type: 'UPVOTE',
+        commandId: context.commandId,
+        commentInnerId: target.commentInnerId,
+      })
     patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
       ...comment,
       meta: result.meta,
@@ -127,6 +143,7 @@ export type TCommentEmotionTarget = TCommentTarget & { emotionName: TEmotionType
 
 export const commentEmotionOperation = {
   name: 'comment.emotion',
+  recoverReaction: true,
   entityKey: (target: TCommentEmotionTarget) =>
     `${target.articleKey}:${target.commentInnerId}:${target.emotionName}`,
   queueKey: (target: TCommentEmotionTarget) => commentOperationQueueKey(target),
@@ -165,18 +182,26 @@ export const commentEmotionOperation = {
     const emotion = target.emotionName as Exclude<TEmotionRawType, 'UPVOTE'>
     const result = next
       ? (
-          await browserGraphQLRequest(commentsSchema.emotionToComment, {
-            comment: target.commentPath,
-            emotion,
-            commandId: _context.commandId,
-          })
+          await browserGraphQLRequest(
+            commentsSchema.emotionToComment,
+            {
+              comment: target.commentPath,
+              emotion,
+              commandId: _context.commandId,
+            },
+            { accountScope: _context.accountScope || undefined },
+          )
         ).emotionToComment
       : (
-          await browserGraphQLRequest(commentsSchema.undoEmotionToComment, {
-            comment: target.commentPath,
-            emotion,
-            commandId: _context.commandId,
-          })
+          await browserGraphQLRequest(
+            commentsSchema.undoEmotionToComment,
+            {
+              comment: target.commentPath,
+              emotion,
+              commandId: _context.commandId,
+            },
+            { accountScope: _context.accountScope || undefined },
+          )
         ).undoEmotionToComment
     if (!result) throw new Error('Comment emotion response is empty')
     return result as unknown as TCommentMutationResult
@@ -187,6 +212,13 @@ export const commentEmotionOperation = {
     nextViewerState: boolean,
     result: TCommentMutationResult,
   ): void => {
+    if (result.previewRequested)
+      requestMemberPreview(context.queryClient, context.accountScope, target.articlePath, {
+        type: 'EMOTION',
+        emotion: target.emotionName,
+        commandId: context.commandId,
+        commentInnerId: target.commentInnerId,
+      })
     patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
       ...comment,
       emotions: publicEmotions(result),

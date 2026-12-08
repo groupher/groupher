@@ -346,5 +346,3 @@ export const isActiveCommunityRoute = (
   const expected = trimPath(`${target.community}/${target.path}`)
   return expected === current || (expected.length > 0 && current.startsWith(`${expected}/`))
 }
-
-export const DSB_ALLOWED_SEARCH_KEYS: readonly string[] = DSB_SEARCH_KEYS

@@ -7,7 +7,6 @@ import {
   type WidgetContentView,
   type WidgetContentState,
   type WidgetContentItem,
-  type WidgetFeedbackState,
   type WidgetPageContext,
   type WidgetState,
   type WidgetView,

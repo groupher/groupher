@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { THREAD } from '~/const/thread'
+import { getOverRect } from '~/lib/dnd'
 import type { TTag } from '~/spec'
 import LavaLampLoading from '~/ui/Loading/LavaLampLoading'
 
@@ -62,13 +63,6 @@ type TProps = {
   onRenameDraft: (draftId: string, toGroup: string) => void
   onCompleteDraft: (draftId?: string) => void
   onSettingTag: (tag: TTag) => void
-}
-
-const getOverRect = (over: Over): DOMRect | typeof over.rect => {
-  const getRect = over.data.current?.getRect
-  const rect = typeof getRect === 'function' ? getRect() : null
-
-  return rect || over.rect
 }
 
 const getOverListRect = (over: Over): DOMRect | null => {

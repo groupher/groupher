@@ -77,7 +77,3 @@ export const isValidDashboardLink = (item: TLinkItem): boolean => {
 
   return false
 }
-
-/** Reports whether valid dashboard links at the frontend shared boundary. */
-export const isValidDashboardLinks = (links: readonly TLinkItem[]): boolean =>
-  links.every(isValidDashboardLink)

@@ -1,24 +1,24 @@
-# Verify Community
+# Community 验收
 
-Use the [feature map](../../../../docs/infra/tooling/acceptance/README.md) to select the behavior to verify. The map records concrete user journeys and their verification status, not a claim that every Community feature is covered.
+从[功能验收清单](../../../../docs/infra/tooling/acceptance/README.md)选择要验证的行为。清单记录具体用户流程及其验证状态，覆盖范围以已列出的流程为准。
 
-## Prepare and check
+## 准备与检查
 
-- Follow [dev-hub](../../dev-hub/SKILL.md) for status, doctor, canonical URLs and any required service operation. Preserve the existing service set. A running process or healthy proxy alone does not prove the app is usable.
-- Follow [seed](../../seed/SKILL.md) for synthetic users, owner-bound Articles and separate browser profiles. Data-dependent Community journeys use `/home/xx`. Do not edit existing users' content.
-- Use the [acceptance record template](../../../../docs/infra/tooling/acceptance/README.md#reusable-acceptance-record) for browser and cross-worktree acceptance. Record the branch, commit, initial services and owned resources in `.playwright/<run>/cleanup.md` before creating fixtures. Use a fresh run name for each completed acceptance; retries of the same unfinished setup retain the same run and inputs.
-- Check the selected actor and Community through the fixture tool before driving the page. If setup returns HTML, inspect the owning service logs; do not treat it as an auth failure or bypass the managed runtime.
+- 按 [Dev Hub](../../dev-hub/SKILL.md) 的流程查看状态、运行 doctor、确认规范 URL，并执行所需的服务操作。保留原有服务集合。仅凭进程在运行或代理健康不能判断应用可用。
+- 按[测试数据准备](../../seed/SKILL.md)创建模拟用户、归属于相应用户的 Article 和独立浏览器配置。Community 中依赖数据的流程使用 `/home/xx`。不要编辑已有用户的内容。
+- 浏览器验收和跨 worktree 验收使用[验收记录模板](../../../../docs/infra/tooling/acceptance/README.md#reusable-acceptance-record)。创建 fixture 前，在 `.playwright/<run>/cleanup.md` 记下分支、提交、初始服务和本轮持有的资源。上一轮验收已结束时，为新一轮取新运行名；同一次未完成的准备过程需要重试时，沿用运行名和输入。
+- 操作页面前，通过 fixture 工具核实选定的用户身份和 Community。如果准备过程中返回 HTML，查看负责该请求的服务日志，不要直接判定认证失败或绕开受管运行时。
 
-## Drive and prove
+## 操作与取证
 
-Read only the selected journey. Use `user open` and `user ui` with accessible roles/names observed in its snapshot. Keep fixture setup separate from proof: fixture creation is not evidence that the product's create/publish UI works.
+只阅读本次所选用户流程的说明。从页面快照确认无障碍角色和名称，再通过 `user open` 和 `user ui` 操作。区分 fixture 准备和产品验证：成功创建 fixture 无法证明产品 UI 能创建或发布内容。
 
-For each step, record the action, resulting URL and expected visible state. Save bounded snapshots and screenshots under `.playwright/<run>/`. Never include cookies, private state or credentials. A screenshot alone does not prove persistence, identity, or a business write. If a required control cannot be driven through the current harness, report the missing coverage rather than substitute an internal setter.
+每一步记录操作、最终 URL 和预期可见状态，在 `.playwright/<run>/` 下保存与该步骤相关的快照和截图。不得包含 cookie、私有状态或凭据。单张截图不足以证明数据已持久化、用户身份正确或业务写入成功。当前测试工具无法操作所需控件时，报告缺失的覆盖，不要用内部 setter 代替。
 
-Report each journey as passed, failed or blocked. Include the actual evidence path and uncovered behavior. A failed or blocked journey stays that way until rerun; do not weaken its assertions to get a pass.
+按流程分别报告通过、失败或受阻，附实际证据路径和未覆盖的行为。失败或受阻的流程在重跑前保留原状态，不要为了通过而放宽断言。
 
-## Cleanup and maintenance
+## 清理与维护
 
-Follow [test-cleanup](test-cleanup.md): preview and apply cleanup for this run, revoke/close owned sessions, record retained content and verify evidence survives. Keep shared communities and unrelated processes intact.
+按[测试资源清理](test-cleanup.md)预览并执行本轮清理，撤销并关闭本轮持有的会话，记录保留的内容，确认验收证据仍可访问。保留共享社区和无关进程。
 
-When a route, control or behavior changes, update its journey from the real app and rerun it. Record the tested commit and result in the run evidence; a source-only edit to this map is not a successful acceptance run.
+路由、控件或行为改变时，在真实应用中核实并更新相应流程，随后重跑。将测试的提交和结果记入本轮证据。仅修改清单文件不能算作一次成功的验收。

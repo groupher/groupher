@@ -9,6 +9,8 @@ defmodule GroupherServer.CMS.Interactions.Persist do
         -> Effects intent
   """
 
+  import Ecto.Query, only: [select: 3]
+
   alias GroupherServer.{Accounts, CMS, Repo}
 
   alias CMS.Interactions.ErrorCat
@@ -92,15 +94,36 @@ defmodule GroupherServer.CMS.Interactions.Persist do
   @spec insert_fact(module(), map(), term(), String.t()) ::
           {:ok, :changed | :unchanged} | {:error, term()}
   def insert_fact(schema, attrs, conflict_target, fact_name) do
+    with {:ok, id} <- insert_fact_id(schema, attrs, conflict_target, fact_name) do
+      {:ok, if(is_nil(id), do: :unchanged, else: :changed)}
+    end
+  end
+
+  @doc """
+  返回本次实际创建的互动记录 ID；重复提交返回 nil。
+
+  ## Examples
+
+      Persist.insert_fact_id(ArticleUpvote, attrs, [:article_id, :user_id], "upvote")
+  """
+  def insert_fact_id(schema, %Ecto.Query{} = source, conflict_target, fact_name) do
+    insert_fact_rows(schema, source, conflict_target, fact_name)
+  end
+
+  def insert_fact_id(schema, attrs, conflict_target, fact_name) do
     now = DateTime.utc_now(:second)
     attrs = Map.merge(attrs, %{inserted_at: now, updated_at: now})
+    insert_fact_rows(schema, [attrs], conflict_target, fact_name)
+  end
 
-    case Repo.insert_all(schema, [attrs],
+  defp insert_fact_rows(schema, rows, conflict_target, fact_name) do
+    case Repo.insert_all(schema, rows,
            on_conflict: :nothing,
-           conflict_target: conflict_target
+           conflict_target: conflict_target,
+           returning: [:id]
          ) do
-      {1, _rows} -> {:ok, :changed}
-      {0, _rows} -> {:ok, :unchanged}
+      {1, [%{id: id}]} -> {:ok, id}
+      {0, _rows} -> {:ok, nil}
       _ -> {:error, ErrorCat.interaction_state_conflict("unexpected #{fact_name} insert result")}
     end
   end
@@ -115,9 +138,22 @@ defmodule GroupherServer.CMS.Interactions.Persist do
   @spec delete_fact(Ecto.Queryable.t(), String.t()) ::
           {:ok, :changed | :unchanged} | {:error, term()}
   def delete_fact(query, fact_name) do
-    case Repo.delete_all(query) do
-      {1, _rows} -> {:ok, :changed}
-      {0, _rows} -> {:ok, :unchanged}
+    with {:ok, id} <- delete_fact_id(query, fact_name) do
+      {:ok, if(is_nil(id), do: :unchanged, else: :changed)}
+    end
+  end
+
+  @doc """
+  返回本次实际删除的互动记录 ID；已撤回的记录返回 nil。
+
+  ## Examples
+
+      Persist.delete_fact_id(query, "upvote")
+  """
+  def delete_fact_id(query, fact_name) do
+    case Repo.delete_all(select(query, [fact], fact.id)) do
+      {1, [id]} -> {:ok, id}
+      {0, _rows} -> {:ok, nil}
       _ -> {:error, ErrorCat.interaction_state_conflict("multiple #{fact_name} facts deleted")}
     end
   end

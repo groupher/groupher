@@ -18,13 +18,13 @@ defmodule GroupherServer.CMS.Comments.Effects do
 
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, Comment, CommentBody, Community}
+  alias CMS.Model.{Article, ArticleBinding, Comment, CommentBody, Community}
   alias CMS.Outbox.DedupeKey
 
   @doc "Persists summary invalidation for every public binding in the owner transaction."
-  @spec summary_changed(Article.t(), pos_integer(), boolean(), Ecto.UUID.t()) ::
+  @spec summary_changed(Article.t(), pos_integer(), boolean(), Ecto.UUID.t(), boolean()) ::
           {:ok, :pass} | {:error, term()}
-  def summary_changed(article, revision, count_changed?, operation_ref) do
+  def summary_changed(article, revision, count_changed?, operation_ref, defer_wakeup) do
     bindings =
       from(binding in CMS.Model.ArticleBinding,
         join: community in CMS.Model.Community,
@@ -37,6 +37,7 @@ defmodule GroupherServer.CMS.Comments.Effects do
     Enum.reduce_while(bindings, {:ok, :pass}, fn {binding, community}, _ ->
       case CMS.Outbox.send(%{
              event: "comment.changed",
+             defer_wakeup: defer_wakeup,
              worker: GroupherServer.Jobs.CMSOutboxComment,
              resource_type: "article",
              resource_id: article.id,
@@ -58,13 +59,60 @@ defmodule GroupherServer.CMS.Comments.Effects do
     end)
   end
 
+  @doc "Appends the command's single post-commit intent."
+  def post_created(
+        %Comment{
+          id: comment_id,
+          article_id: post_id,
+          author_id: actor_id,
+          inserted_at: occurred_at,
+          thread: :post,
+          root_comment_id: nil
+        },
+        %ArticleBinding{article_id: post_id, id: binding_id, community_id: community_id},
+        operation_ref,
+        review,
+        summary,
+        notice,
+        record_contribution?
+      ) do
+    CMS.Outbox.send(%{
+      event: "comment.post_created",
+      resource_type: "article",
+      resource_id: post_id,
+      operation_ref: operation_ref,
+      dedupe_key: DedupeKey.encode([operation_ref]),
+      worker: GroupherServer.Jobs.CMSOutboxComment,
+      defer_wakeup: true,
+      data: %{
+        comment_id: comment_id,
+        actor_id: actor_id,
+        community_id: community_id,
+        binding_id: binding_id,
+        occurred_at: occurred_at,
+        review: review,
+        record_contribution: record_contribution?,
+        comments_revision: summary.revision,
+        count_changed: summary.count_changed?,
+        ticket_changed: summary.ticket_changed?,
+        mention_notification: notice
+      }
+    })
+  end
+
   @doc "Records the creation's frozen subscription Community."
   def created(%Comment{} = comment, %User{} = actor, %Community{} = community, operation_ref) do
-    enqueue("comment.created", "comment", comment.id, [community.id], operation_ref, %{
-      article_id: comment.article_id,
-      actor_id: actor.id,
-      community_id: community.id
-    })
+    data = %{article_id: comment.article_id, actor_id: actor.id, community_id: community.id}
+
+    enqueue(
+      "comment.created",
+      "comment",
+      comment.id,
+      [community.id],
+      operation_ref,
+      data,
+      comment.thread == :post
+    )
   end
 
   @doc "Records a reply once for its creation Community."
@@ -99,9 +147,18 @@ defmodule GroupherServer.CMS.Comments.Effects do
     })
   end
 
-  defp enqueue(event, resource_type, resource_id, dimensions, operation_ref, data) do
+  defp enqueue(
+         event,
+         resource_type,
+         resource_id,
+         dimensions,
+         operation_ref,
+         data,
+         defer_wakeup \\ false
+       ) do
     CMS.Outbox.send(%{
       event: event,
+      defer_wakeup: defer_wakeup,
       worker: GroupherServer.Jobs.CMSOutboxComment,
       resource_type: resource_type,
       resource_id: resource_id,
@@ -183,6 +240,9 @@ defmodule GroupherServer.CMS.Comments.Effects do
           "comments_revision",
           "count_changed"
         ])
+
+      "comment.post_created" ->
+        CMS.Comments.PostCreated.payload_projection(data)
 
       "comment.created" ->
         CMS.Outbox.Event.project_fields(data, ["article_id", "actor_id", "community_id"])

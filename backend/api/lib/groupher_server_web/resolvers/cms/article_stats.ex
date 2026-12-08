@@ -13,6 +13,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.ArticleStats do
         %{community: community, thread: thread, inner_ids: inner_ids},
         _info
       ) do
-    CMS.get_public_article_stats(community, thread, inner_ids)
+    CMS.public_article_stats(community, thread, inner_ids)
   end
 end

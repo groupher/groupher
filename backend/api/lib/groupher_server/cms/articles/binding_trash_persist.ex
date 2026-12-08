@@ -85,7 +85,8 @@ defmodule GroupherServer.CMS.Articles.BindingTrashPersist do
   def restore(_, _, _, _), do: {:error, :invalid_article_binding}
 
   defp lock_binding(%Article{} = article, %Community{} = community) do
-    if Repo.in_transaction?() do
+    with {:ok, :pass} <-
+           CMS.Articles.MutationLock.admit([article.id], [community.id], :binding_write) do
       case Repo.one(
              from(b in ArticleBinding,
                where:
@@ -97,8 +98,6 @@ defmodule GroupherServer.CMS.Articles.BindingTrashPersist do
         %ArticleBinding{} = binding -> {:ok, binding}
         nil -> {:error, ErrorCat.binding_not_found()}
       end
-    else
-      {:error, :transaction_required}
     end
   end
 end

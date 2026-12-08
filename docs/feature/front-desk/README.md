@@ -36,6 +36,37 @@ GraphQL / application / cross-domain caller
   projection 可以由资源自己的 FrontDesk 实现拥有。
 - `CMS.FrontDesk.article(ref)`／`comment(ref)` 读取单项，传入列表时批量读取。Article 普通读取返回 `%Article{}`，公开路径按所选公开版本填充内容并带当前 Community；`article_snapshot`、`article_working_copy` 独立读取指定版本。Article 列表和分页中的条目也使用 Article。批量输入上限、顺序和错误见下表和 [CMS.FrontDesk 列表分发](../../../backend/api/lib/groupher_server/cms/front_desk.ex)。SQL/Gate 实现在 Articles/Comments 所属 Query，FrontDesk 转发。`:internal` 结果不表示对匿名读者公开，不得直接展示给 GraphQL。
 
+### 单篇文章与评论正文
+
+根入口统一为 `FrontDesk.article`、`FrontDesk.comment`，跨 Context 委托使用
+`CMS.front_desk_article`、`CMS.front_desk_comment`；CMS 内部继续使用 `CMS.FrontDesk`。
+
+| 入口                                   | 返回合同                                                                      | 适用场景         |
+| -------------------------------------- | ----------------------------------------------------------------------------- | ---------------- |
+| `article(ref, actor, opts)`            | 默认返回当前发布详情，包含正文、作者、标签和请求社区                          | 发布详情         |
+| `article(ref, actor, view: :identity)` | 只选择文章 ID、thread、请求绑定的 inner_id 和请求社区，不加载正文、作者或标签 | 只消费身份的读取 |
+| `article_lite(ref, actor, opts)`       | 复用 `Articles.Pagination` 的 `ArticleLite` 选择器与列表投影，不含正文        | 单项列表摘要     |
+| `comment(path, actor, view: :body)`    | 只选择评论编号及正文文档；文档携带正文版本                                    | 编辑框正文       |
+
+`mode` 决定准入，`view` 决定返回字段。公开和管理模式下，文章 UUID 读取必须提供
+`community: community`，与公开路径使用相同 Gate Scope。查询直接按 UUID 和请求社区定位，
+同时取得绑定编号，不先查编号再按公开路径重读。没有请求社区的可信 `:internal`
+读取仍返回内部 Article 身份；指定 `view: :identity` 时忽略关联预加载。
+`article_lite` 仅接受 `:public`、`:admin`，字段与对应列表条目一致。
+有界批量读取保持下表合同，本轮单项 `view` 不扩展到批量输入。
+
+GraphQL 编辑框使用 `commentBody`，提及正文使用 `mentionedComment`；二者返回
+`CommentEditorContent`、`MentionedCommentContent`，分别只暴露编号、JSON 与版本，或编号与 HTML。提及读取保留 Mention 关系、请求社区和
+Comment Gate 校验；两者均不进入 `Comments.InteractionResponse`。
+评论深链接继续使用完整 `oneComment` 和 `CMS.comment_view`，保留互动组装。
+草稿和历史版本仍分别使用 `article_working_copy`、`article_snapshot`。
+
+SQL 回归在 `cms/front_desk_test.exs`、`comments/comment_body_sql_test.exs` 和
+`cms/artiment_mentions_test.exs` 中采集请求及其关联任务的 Repo Telemetry，检查实际 SQL
+来源和字段。SQL 次数减少不表示端到端 p95 已改善。Article 发布提及直接消费所选快照；
+浏览统计使用身份读取并保留锁内重新确认。举报定位使用组合的评论身份读取，
+保留父文章和评论各自的 Gate 与错误合同。发评论入口未在这次读取收口中迁移。
+
 `CMS.FrontDesk.artiment_status(community, locator)` 读取单项标题、URL 和正文状态；传入已解析资源身份列表时，批量返回按输入 `key` 索引的状态供图节点组装。业务调用不传数据库超时；单项与批量都不要求存在 Mention 边。
 
 Doc 的公开路径按请求社区与绑定解析，再读取已选的公开内容。目录发布、历史版本和回滚由 [Docs 发布入口](../docs/README.md)说明。
@@ -61,3 +92,5 @@ Doc 的公开路径按请求社区与绑定解析，再读取已选的公开内�
 ## 历史记录
 
 [演进记录索引](roadmap/README.md)
+
+提及评论读取允许两种请求社区关系：父文章绑定在该社区，或者有 endpoint 可通过该社区的提及边到达。社区归属检查允许已绑定父文章通过，最终读取仍需通过 Comment Gate。公开路径可解析但没有已存图 endpoint 的普通评论，实测正文入口仍返回评论未找到。编辑框与提及正文专用入口还要求评论存在正文记录，缺失时返回查找错误。

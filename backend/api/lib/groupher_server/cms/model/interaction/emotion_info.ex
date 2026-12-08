@@ -60,6 +60,7 @@ defmodule GroupherServer.CMS.Model.Interaction.EmotionInfo do
         field(:emotion, :string)
         field(:user_ids, Model.Interaction.RoaringBitmap)
         field(:users_count, :integer, default: 0)
+        field(:preview_revision, :integer, default: 0)
         field(:latest_users, {:array, :map}, default: [])
 
         timestamps(type: :utc_datetime)

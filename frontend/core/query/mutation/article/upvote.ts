@@ -19,6 +19,7 @@ import type { TArticle, TArticleStats } from '~/spec'
 import { articlePathKey, articlePathOf, type TArticlePath } from '../../articlePath'
 import { articleStatsCache, sameArticle } from '../../articleStats'
 import { viewerQueryKeys } from '../../key'
+import { requestMemberPreview } from '../../memberPreview'
 import { articleInteractionStateQueries, type TArticleInteractionState } from '../../viewer'
 import {
   isArticleUpvoteReceiptNewer,
@@ -185,12 +186,14 @@ const requestArticleReaction = async (
   path: TArticlePath,
   nextViewerState: boolean,
   commandId: string,
+  accountScope: string | null,
 ): Promise<TArticleReactionResult> => {
   const variables = { article: path, commandId }
   const request = (document: unknown) =>
     browserGraphQLRequest<Record<string, TArticleReactionResult | null>, typeof variables>(
       document as never,
       variables,
+      { accountScope: accountScope || undefined },
     )
   const result =
     path.thread === THREAD.BLOG
@@ -215,6 +218,7 @@ const requestArticleReaction = async (
 /** Serialized optimistic upvote operation with private rollback and committed reconciliation. */
 export const articleUpvoteOperation = {
   name: 'article.upvote',
+  recoverReaction: true,
   entityKey: (article: TArticle) => articlePathKey(articlePathOf(article)),
   queueKey: (article: TArticle) => `article:${articlePathKey(articlePathOf(article))}:reaction`,
   read: (context: TReadOperationContext, article: TArticle): boolean => {
@@ -272,7 +276,12 @@ export const articleUpvoteOperation = {
     return { changes }
   },
   execute: (context: TOperationContext, article: TArticle, nextViewerState: boolean) =>
-    requestArticleReaction(articlePathOf(article), nextViewerState, context.commandId),
+    requestArticleReaction(
+      articlePathOf(article),
+      nextViewerState,
+      context.commandId,
+      context.accountScope,
+    ),
   reconcile: (
     context: TOperationContext,
     article: TArticle,
@@ -287,6 +296,11 @@ export const articleUpvoteOperation = {
       path,
       result,
     )
+    if (result.previewRequested)
+      requestMemberPreview(context.queryClient, context.accountScope, path, {
+        type: 'UPVOTE',
+        commandId: result.commandId,
+      })
     const viewerHasUpvoted = interactionState.viewerHasUpvoted
     if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
       writeArticleUpvoteReceipt({

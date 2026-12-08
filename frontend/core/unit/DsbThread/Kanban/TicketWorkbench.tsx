@@ -11,6 +11,7 @@ import { Link as PlatformLink } from '~/platform'
 import { ticketQueries } from '~/query'
 import { invalidate, invalidatePrefix, QueryInvalidation } from '~/query/invalidation'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
+import { ticketSourcePath } from '~/query/ticketSourcePath'
 import {
   addTicketCaseMember,
   addTicketCaseWorker,
@@ -26,6 +27,7 @@ import {
   setTicketFacets,
   setTicketTags,
   transitionTicket,
+  linkTicketSource,
   unlinkTicketSource,
   updateTicket,
 } from '~/schemas/pages/ticket'
@@ -35,7 +37,9 @@ import Button from '~/ui/Buttons/Button'
 import Input from '~/ui/Input'
 import { toast } from '~/ui/Toaster'
 import TicketTimeline from '~/unit/DsbThread/Kanban/TicketTimeline'
+import Summary from '~/unit/KanbanThread/Feedback/Summary'
 
+import TicketDependencies from './TicketDependencies'
 import TicketPublicationReview from './TicketPublicationReview'
 
 const NEXT_STATUS: Record<TTicket['type'], Partial<Record<TTicketStatus, TTicketStatus>>> = {
@@ -58,6 +62,7 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
   const [plannedStartAt, setPlannedStartAt] = useState(toDateInput(ticket.plannedStartAt))
   const [plannedEndAt, setPlannedEndAt] = useState(toDateInput(ticket.plannedEndAt))
   const [workerTitle, setWorkerTitle] = useState('')
+  const [sourceUrl, setSourceUrl] = useState('')
   const [caseTitle, setCaseTitle] = useState('')
   const [selectedCaseId, setSelectedCaseId] = useState(ticket.cases[0]?.id || '')
   const [visibilityReason, setVisibilityReason] = useState('')
@@ -152,13 +157,13 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
     await invalidate(queryClient, [
       QueryInvalidation.article.lists({ community: slug, thread: THREAD.POST }),
       ...ticket.sources.flatMap((source) =>
-        source.innerId === null
+        !source.parentNumber || !source.parentThread || source.parentThread === 'TICKET'
           ? []
           : [
               QueryInvalidation.article.content({
                 community: slug,
-                thread: THREAD.POST,
-                innerId: String(source.innerId),
+                thread: source.parentThread,
+                innerId: String(source.parentNumber),
               }),
             ],
       ),
@@ -492,7 +497,42 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
     )
   }
 
-  const unlinkPost = (sourceId: string) =>
+  const linkSource = async () => {
+    const path = ticketSourcePath(sourceUrl.trim(), slug, window.location.origin)
+    if (!path) {
+      toast(t('ticket.workbench.invalid_source_url'), 'error')
+      return
+    }
+    const linked = await run(
+      () =>
+        executeCommand({
+          request: (variables) => browserGraphQLRequest(linkTicketSource, variables),
+          variables: {
+            community: slug,
+            ticketId: ticket.id,
+            expectedWorkflowVersion: workflowVersion,
+            type: path.commentNumber ? 'COMMENT' : path.parentThread,
+            sourcePath: path,
+          },
+        }),
+      t('ticket.management.linked'),
+    )
+    if (linked) {
+      setSourceUrl('')
+      if (path.parentThread !== 'TICKET') {
+        await invalidate(queryClient, [
+          QueryInvalidation.article.lists({ community: slug, thread: path.parentThread }),
+          QueryInvalidation.article.content({
+            community: slug,
+            thread: path.parentThread,
+            innerId: String(path.parentNumber),
+          }),
+        ])
+      }
+    }
+  }
+
+  const unlinkSource = (sourceId: string) =>
     run(
       () =>
         executeCommand({
@@ -504,7 +544,7 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
             expectedWorkflowVersion: workflowVersion,
           },
         }),
-      t('ticket.workbench.post_unlinked'),
+      t('ticket.workbench.source_unlinked'),
     )
 
   const submitPublish = async () => {
@@ -807,7 +847,17 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
 
           {ticket.type === 'USER' && (
             <div className='border-divider space-y-2 border-t pt-3'>
-              <p className='text-digest text-sm'>{t('ticket.workbench.posts')}</p>
+              <h3 className='text-sm font-medium'>{t('ticket.feedback.public')}</h3>
+              <Summary
+                summary={ticket.feedbackSummary}
+                retry={() =>
+                  void invalidatePrefix(
+                    queryClient,
+                    ticketQueries.internalDetail(slug, ticket.id).queryKey,
+                  )
+                }
+              />
+              <p className='text-digest text-sm'>{t('ticket.workbench.sources')}</p>
               {ticket.sources.map((source) => (
                 <div key={source.id} className='flex items-center justify-between gap-3'>
                   <div className='min-w-0'>
@@ -817,10 +867,10 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
                     {source.isPublic === false && (
                       <p className='text-digest mt-1 text-xs' role='status'>
                         {source.reviewBlockTypes?.length
-                          ? t('ticket.workbench.review_blocked_post', {
+                          ? t('ticket.workbench.review_blocked_source', {
                               reasons: source.reviewBlockTypes.join(', '),
                             })
-                          : t('ticket.workbench.post_not_public')}
+                          : t('ticket.workbench.source_not_public')}
                       </p>
                     )}
                   </div>
@@ -828,15 +878,21 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
                     size='small'
                     ghost
                     disabled={pending}
-                    onClick={() => unlinkPost(source.id)}
+                    onClick={() => unlinkSource(source.id)}
                   >
                     {t('ticket.workbench.unlink')}
                   </Button>
                 </div>
               ))}
-              <p className='text-digest text-xs'>
-                {t('ticket.workbench.link_posts_from_dashboard')}
-              </p>
+              <Input
+                aria-label={t('ticket.workbench.source_url')}
+                placeholder={t('ticket.workbench.source_url')}
+                value={sourceUrl}
+                onChange={(event) => setSourceUrl(event.target.value)}
+              />
+              <Button size='small' disabled={pending || !sourceUrl.trim()} onClick={linkSource}>
+                {t('ticket.workbench.link_source')}
+              </Button>
             </div>
           )}
 
@@ -930,6 +986,8 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
           </div>
         </div>
       </section>
+
+      <TicketDependencies ticket={ticket} pending={pending} run={run} />
 
       <TicketTimeline
         startDate={plannedStartAt}

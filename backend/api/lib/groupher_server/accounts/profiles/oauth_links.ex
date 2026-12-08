@@ -144,7 +144,7 @@ defmodule GroupherServer.Accounts.Profiles.OauthLinks do
       end
 
       case Oauth.link_in_transaction(user.login, identity) do
-        {:ok, _user} ->
+        {:ok, {_user, _outcome}} ->
           flow
           |> Ecto.Changeset.change(status: "consumed", identity: nil)
           |> Repo.update!(log: false)

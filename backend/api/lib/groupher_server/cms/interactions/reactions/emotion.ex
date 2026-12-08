@@ -105,9 +105,15 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
 
   defp change_emotion(canonical, info, emotion, actor, operation, operation_ref) do
     with {:ok, _thread_key} <- allow_emotion(canonical, info, emotion),
-         {:ok, change} <- change_fact(canonical, info, emotion, actor, operation),
-         {:ok, _} <- sync_state(canonical, emotion, actor, operation, change),
-         {:ok, _} <- record_metric(canonical, operation, change, operation_ref),
+         {:ok, fact_id} <- change_fact(canonical, info, emotion, actor, operation),
+         change = if(is_nil(fact_id), do: :unchanged, else: :changed),
+         {:ok, projection} <- sync_state(canonical, emotion, actor, operation, change),
+         {:ok, _} <-
+           record_metric(canonical, operation, projection, operation_ref,
+             user_id: actor.id,
+             fact_id: fact_id,
+             emotion: Atom.to_string(emotion)
+           ),
          {:ok, _} <- enqueue_effect(canonical, actor, operation, emotion, operation_ref, change) do
       {:ok, {canonical, change}}
     end
@@ -160,28 +166,32 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
 
   defp sync_state(_canonical, _emotion, _actor, _operation, :unchanged), do: {:ok, :pass}
 
-  defp sync_state(canonical, emotion, actor, operation, :changed) do
-    result =
-      if operation == :add,
-        do: Projection.add_emotion(canonical, emotion, actor),
-        else: Projection.remove_emotion(canonical, emotion, actor)
-
-    case result do
-      {:ok, _projection} -> {:ok, :pass}
-      {:error, _reason} = error -> error
-    end
+  defp sync_state(canonical, emotion, actor, :add, :changed) do
+    Projection.add_emotion(canonical, emotion, actor)
   end
 
-  defp record_metric(%Comment{}, _operation, _change, _operation_id), do: {:ok, :pass}
-  defp record_metric(_article, _operation, :unchanged, _operation_id), do: {:ok, :pass}
+  defp sync_state(canonical, emotion, actor, :remove, :changed) do
+    Projection.remove_emotion(canonical, emotion, actor)
+  end
 
-  defp record_metric(article, operation, :changed, operation_id) do
+  defp record_metric(%Comment{}, _, _, _, _), do: {:ok, :pass}
+  defp record_metric(_, _, :pass, _, _), do: {:ok, :pass}
+
+  defp record_metric(article, operation, projection, operation_ref, fact) do
     metric = if operation == :add, do: :emotion_added, else: :emotion_removed
 
-    case GroupherServer.Analysis.metric_event_append_article_action(article, operation_id, metric) do
-      {:ok, _} -> {:ok, :pass}
-      {:error, _reason} = error -> error
-    end
+    snapshot = [
+      total_after: projection.users_count,
+      interaction_revision: projection.interaction_revision,
+      occurred_at: projection.interaction_snapshot_at
+    ]
+
+    GroupherServer.Analysis.metric_event_append_article_action(
+      article,
+      operation_ref,
+      metric,
+      fact ++ snapshot
+    )
   end
 
   defp present_reaction(%Confirmation{data: data}, input, command_id) do
@@ -222,7 +232,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
   def decode(_value, _type), do: {:error, ErrorCat.unknown_emotion()}
 
   defp change_fact(%Comment{} = comment, _info, emotion, actor, :add) do
-    Persist.insert_fact(
+    Persist.insert_fact_id(
       CommentUserEmotion,
       %{
         comment_id: comment.id,
@@ -236,7 +246,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
   end
 
   defp change_fact(%Comment{} = comment, _info, emotion, actor, :remove) do
-    Persist.delete_fact(
+    Persist.delete_fact_id(
       from(row in CommentUserEmotion,
         where:
           row.comment_id == ^comment.id and row.user_id == ^actor.id and
@@ -257,13 +267,13 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
 
     conflict_target = emotion_conflict_target(info.foreign_key)
 
-    Persist.insert_fact(ArticleUserEmotion, attrs, conflict_target, "emotion")
+    Persist.insert_fact_id(ArticleUserEmotion, attrs, conflict_target, "emotion")
   end
 
   defp change_fact(article, info, emotion, actor, :remove) do
     foreign_key = info.foreign_key
 
-    Persist.delete_fact(
+    Persist.delete_fact_id(
       from(row in ArticleUserEmotion,
         where:
           field(row, ^foreign_key) == ^article.id and row.user_id == ^actor.id and

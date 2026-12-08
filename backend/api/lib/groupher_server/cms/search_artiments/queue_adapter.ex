@@ -13,5 +13,5 @@ defmodule GroupherServer.CMS.SearchArtiments.QueueAdapter do
   @type action :: :upsert_article | :sync_article_metrics | :delete_article
   @type job :: {action(), atom(), term()}
 
-  @callback enqueue(job()) :: {:ok, :pass}
+  @callback enqueue(job()) :: {:ok, :pass} | {:error, :search_metrics_enqueue_in_progress}
 end

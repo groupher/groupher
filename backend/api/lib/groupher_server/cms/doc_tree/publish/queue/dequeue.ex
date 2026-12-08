@@ -84,7 +84,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
   @doc "Locks the requested Articles, bindings, Queue members, copies, and source Snapshots for removal."
   def load_locked(community, queue, ids) do
     articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR UPDATE"))
+      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR KEY SHARE"))
 
     bindings =
       Repo.all(

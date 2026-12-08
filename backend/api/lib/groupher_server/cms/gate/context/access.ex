@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Gate.Context.Access do
 
   alias GroupherServer.CMS
 
-  alias CMS.Gate.Context.Access.{Article, Comment, Community, Doc}
+  alias CMS.Gate.Context.Access.{Article, Comment, Community, Doc, PostComment}
 
-  @type t :: Community.t() | Article.t() | Doc.t() | Comment.t()
+  @type t :: Community.t() | Article.t() | Doc.t() | Comment.t() | PostComment.t()
 end

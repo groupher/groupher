@@ -17,9 +17,19 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
   alias Helper.T
   alias CMS.{ErrorCat, SearchArtiments}
   alias CMS.Articles.Pagination
+  alias CMS.Communities.Enable
+  alias CMS.Gate.Context.Scope.Article, as: ArticleScopeContext
   alias CMS.FrontDesk
   alias CMS.SearchArtiments.{Artiment, Config, Projection}
-  alias CMS.Model.{Article, ArticleBinding, Community}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticlePublicBody,
+    ArticleSnapshot,
+    ArticleSnapshotPost,
+    Community
+  }
 
   @article_threads Config.article_threads()
 
@@ -162,17 +172,13 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
   @doc "Reloads and partially updates the mutable ranking metrics of one public Article."
   @spec sync_article_metrics(Artiment.thread(), Ecto.UUID.t()) :: T.done()
   def sync_article_metrics(thread, article_id) do
-    case public_article(thread, article_id) do
-      {:ok, articles} ->
+    case metrics_targets(thread, article_id) do
+      {:ok, targets} ->
         with {:ok, counts} <- CMS.ArticleStats.search_counts(thread, article_id) do
           metrics =
-            Enum.map(articles, fn article ->
-              {Artiment.article_key(thread, article.id, article.community.slug),
-               %{
-                 upvotes_count: counts.upvotes_count,
-                 comments_count: counts.comments_count,
-                 updated_at: article.updated_at
-               }}
+            Enum.map(targets, fn {community_slug, published_at} ->
+              {Artiment.article_key(thread, article_id, community_slug),
+               Map.put(counts, :updated_at, published_at)}
             end)
 
           SearchArtiments.update_metrics(metrics)
@@ -263,6 +269,58 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
     |> case do
       {:ok, batches} -> {:ok, batches |> Enum.reverse() |> List.flatten()}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp metrics_targets(:post, article_id) do
+    scope = CMS.Gate.scope(Article, nil, :read, ArticleScopeContext.public(:post))
+
+    targets =
+      Repo.all(
+        from([post, gate_community: community, gate_article_public: public] in scope,
+          left_join: dashboard in assoc(community, :dashboard),
+          left_join: body in ArticlePublicBody,
+          on: body.article_id == public.article_id and body.snapshot_id == public.snapshot_id,
+          left_join: snapshot in ArticleSnapshot,
+          on: snapshot.id == public.snapshot_id and snapshot.article_id == post.id,
+          left_join: extension in ArticleSnapshotPost,
+          on: extension.snapshot_id == snapshot.id,
+          where: post.id == ^article_id,
+          select:
+            {community.slug, public.published_at, dashboard.enable,
+             not is_nil(body.snapshot_id) and not is_nil(snapshot.id),
+             not is_nil(extension.snapshot_id)}
+        )
+      )
+
+    # The full public view uses published_at as updated_at. Keep that timestamp
+    # and check projection presence without loading the stored content.
+    Enum.reduce_while(targets, {:ok, []}, fn
+      {slug, published_at, enable, public_ready?, post_ready?}, {:ok, acc} ->
+        case Enable.thread?(%{dashboard: %{enable: enable}}, :post) do
+          {:ok, :post} when not public_ready? ->
+            {:cont, {:ok, acc}}
+
+          {:ok, :post} when not post_ready? ->
+            {:halt, {:error, :article_snapshot_projection_missing}}
+
+          {:ok, :post} ->
+            {:cont, {:ok, [{slug, published_at} | acc]}}
+
+          {:error, _reason} = error ->
+            {:halt, error}
+        end
+    end)
+    |> case do
+      {:ok, []} -> {:error, :not_found}
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp metrics_targets(thread, article_id) do
+    with {:ok, articles} <- public_article(thread, article_id) do
+      {:ok, Enum.map(articles, &{&1.community.slug, &1.updated_at})}
     end
   end
 

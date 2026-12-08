@@ -130,7 +130,7 @@ test('reports helper reads in later collection calls on the same line', () => {
         '  end',
         '',
         '  defp load_public(row) do',
-        '    FrontDesk.resolve_article(row.path)',
+        '    FrontDesk.article(row.path)',
         '  end',
         'end',
         '',
@@ -149,7 +149,7 @@ test('reports helper reads in later collection calls on the same line', () => {
     assert.equal(repoFinding?.symbol, 'Repo.get_by')
     assert.equal(repoFinding?.via_function, 'build_items')
     assert.equal(frontDeskFinding?.kind, 'collection_helper_read')
-    assert.equal(frontDeskFinding?.symbol, 'FrontDesk.resolve_article')
+    assert.equal(frontDeskFinding?.symbol, 'FrontDesk.article')
     assert.equal(frontDeskFinding?.via_function, 'build_items')
   } finally {
     rmSync(root, { recursive: true, force: true })

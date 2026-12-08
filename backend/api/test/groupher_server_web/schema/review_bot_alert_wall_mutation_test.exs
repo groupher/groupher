@@ -269,7 +269,7 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
     Enum.each(1..3, fn _ ->
       {:ok, reporter} = db_insert(:user)
 
-      assert {:ok, _report} =
+      assert {:ok, report} =
                GroupherServer.AlertWall.Commands.SubmitReport.execute(
                  %{
                    owner: :cms,
@@ -283,6 +283,8 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
                  reporter,
                  Ecto.UUID.generate()
                )
+
+      assert {:ok, _} = AlertWall.evaluate_report_threshold(report.id)
     end)
 
     query = """
@@ -367,6 +369,18 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
         Ecto.UUID.generate()
       )
 
+    event =
+      Repo.one!(
+        from(event in CMS.Outbox.Event,
+          where:
+            event.event == "comment.post_created" and event.resource_id == ^post.id and
+              event.data["comment_id"] == ^comment.id
+        )
+      )
+
+    assert {:ok, :applied} = CMS.Comments.PostCreated.project(event)
+    assert {:ok, :already_applied} = CMS.Comments.PostCreated.project(event)
+
     {:ok, reviewer} = db_insert(:user)
     reviewer = grant_global_permissions(reviewer, %{"review.platform.read" => true})
 
@@ -389,6 +403,8 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
              )
 
     assert is_nil(entry["communityId"])
+    request = Repo.get!(CMS.Model.ArtimentReview, entry["artimentReviewId"])
+    assert request.comment_id == comment.id
   end
 
   test "submitReport resolves a user by public login" do
@@ -590,7 +606,7 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
              end)
 
     scope = %{type: :community, community: community}
-    assert {:error, %{code: 4353}} = AlertWall.list_items(scope, nil, nil)
+    assert {:error, %{code: 4353}} = AlertWall.page_items(scope, nil, nil)
     assert {:error, %{code: 4353}} = AlertWall.get_item(item.id, nil)
     assert {:error, %{code: 4353}} = AlertWall.page_item_reports(item.id, nil)
 

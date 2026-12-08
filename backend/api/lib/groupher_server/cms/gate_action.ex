@@ -19,6 +19,8 @@ defmodule GroupherServer.CMS.GateAction do
     "article.author.manage",
     "article.history.read",
     "article.history.restore",
+    "article.insights.delegated_read",
+    "article.insights.participants.read",
     "article.insights.read",
     "article.mirror",
     "article.move",
@@ -87,6 +89,8 @@ defmodule GroupherServer.CMS.GateAction do
     "doc.undo_lock_comment",
     "doc.undo_pin",
     "doc.undo_sink",
+    "logger.read",
+    "logger.user.read",
     "post.lock_comment",
     "post.pin",
     "post.set_category",
@@ -182,6 +186,20 @@ defmodule GroupherServer.CMS.GateAction do
       grantable: true,
       owner_only: true,
       requires: ["article.history.read", "article.update", "article.read_draft"],
+      requires_thread: %{}
+    },
+    "article.insights.delegated_read" => %{
+      scope: :article,
+      grantable: true,
+      owner_only: true,
+      requires: [],
+      requires_thread: %{}
+    },
+    "article.insights.participants.read" => %{
+      scope: :article,
+      grantable: true,
+      owner_only: true,
+      requires: ["article.insights.delegated_read"],
       requires_thread: %{}
     },
     "article.insights.read" => %{
@@ -660,6 +678,20 @@ defmodule GroupherServer.CMS.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "logger.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "logger.user.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: ["logger.read"],
+      requires_thread: %{}
+    },
     "post.lock_comment" => %{
       scope: :community,
       grantable: true,
@@ -882,6 +914,14 @@ defmodule GroupherServer.CMS.GateAction do
   @doc "Returns the stable `article.history.restore` Gate action name."
   @spec article_history_restore() :: String.t()
   def article_history_restore, do: "article.history.restore"
+
+  @doc "Returns the stable `article.insights.delegated_read` Gate action name."
+  @spec article_insights_delegated_read() :: String.t()
+  def article_insights_delegated_read, do: "article.insights.delegated_read"
+
+  @doc "Returns the stable `article.insights.participants.read` Gate action name."
+  @spec article_insights_participants_read() :: String.t()
+  def article_insights_participants_read, do: "article.insights.participants.read"
 
   @doc "Returns the stable `article.insights.read` Gate action name."
   @spec article_insights_read() :: String.t()
@@ -1154,6 +1194,14 @@ defmodule GroupherServer.CMS.GateAction do
   @doc "Returns the stable `doc.undo_sink` Gate action name."
   @spec doc_undo_sink() :: String.t()
   def doc_undo_sink, do: "doc.undo_sink"
+
+  @doc "Returns the stable `logger.read` Gate action name."
+  @spec logger_read() :: String.t()
+  def logger_read, do: "logger.read"
+
+  @doc "Returns the stable `logger.user.read` Gate action name."
+  @spec logger_user_read() :: String.t()
+  def logger_user_read, do: "logger.user.read"
 
   @doc "Returns the stable `post.lock_comment` Gate action name."
   @spec post_lock_comment() :: String.t()

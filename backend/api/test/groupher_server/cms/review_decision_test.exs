@@ -304,7 +304,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
     assert Repo.get!(UserReport, report.id).resolved_at
   end
 
-  test "the report threshold atomically hides the Article and reuses one hold" do
+  test "the review job hides the Article and reuses one hold" do
     {community, article, _attrs, _author} = mock_article(:post)
 
     reporters =
@@ -331,6 +331,8 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    reporter,
                    Ecto.UUID.generate()
                  )
+
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
 
         if count < CMS.Review.Config.report_threshold() do
           refute Repo.exists?(
@@ -436,6 +438,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    Ecto.UUID.generate()
                  )
 
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
         report
       end)
 
@@ -479,7 +482,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
     assert Repo.get!(Item, item_id).status == :resolved
   end
 
-  test "concurrent reports crossing the threshold create one active hold" do
+  test "concurrent submissions followed by sequential evaluations create one active hold" do
     {community, article, _attrs, _author} = mock_article(:post)
 
     reporters =
@@ -515,6 +518,10 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
     results = Enum.map(tasks, &Task.await(&1, 15_000))
     assert Enum.all?(results, &match?({:ok, _}, &1))
 
+    Enum.each(results, fn {:ok, report} ->
+      assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
+    end)
+
     assert Repo.aggregate(
              from(block in ArticleReviewBlock,
                where:
@@ -534,7 +541,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
            ) == 4
   end
 
-  test "threshold block write failure rolls back the crossing report" do
+  test "threshold block write failure leaves the committed crossing report" do
     {community, article, _attrs, _author} = mock_article(:post)
 
     prior_report_count = CMS.Review.Config.report_threshold() - 1
@@ -577,7 +584,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
 
     {:ok, reporter} = db_insert(:user)
 
-    assert {:error, _} =
+    assert {:ok, report} =
              GroupherServer.AlertWall.Commands.SubmitReport.execute(
                %{
                  owner: :cms,
@@ -592,6 +599,10 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                Ecto.UUID.generate()
              )
 
+    assert_raise Postgrex.Error, ~r/injected threshold block failure/, fn ->
+      GroupherServer.AlertWall.evaluate_report_threshold(report.id)
+    end
+
     assert Repo.aggregate(
              from(report in UserReport,
                where:
@@ -599,7 +610,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    report.community_id == ^community.id
              ),
              :count
-           ) == prior_report_count
+           ) == prior_report_count + 1
 
     refute Repo.exists?(
              from(block in ArticleReviewBlock,
@@ -630,6 +641,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    Ecto.UUID.generate()
                  )
 
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
         report
       end)
 
@@ -709,6 +721,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    Ecto.UUID.generate()
                  )
 
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
         report
       end)
 
@@ -757,6 +770,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    Ecto.UUID.generate()
                  )
 
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
         report
       end)
 
@@ -798,6 +812,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                    Ecto.UUID.generate()
                  )
 
+        assert {:ok, _} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
         report
       end)
 
@@ -815,7 +830,7 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
     {:ok, reporter} = db_insert(:user)
     {:ok, reported_user} = db_insert(:user)
 
-    assert {:ok, _report} =
+    assert {:ok, report} =
              GroupherServer.AlertWall.Commands.SubmitReport.execute(
                %{owner: :accounts, target_type: :user, target_id: to_string(reported_user.id)},
                :spam,
@@ -824,7 +839,18 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                Ecto.UUID.generate()
              )
 
-    assert Repo.aggregate(ArticleReviewBlock, :count, :id) == 0
+    assert {:ok, :skipped} = GroupherServer.AlertWall.evaluate_report_threshold(report.id)
+
+    source_ref = "report_threshold:item:#{report.item_id}"
+    refute Repo.exists?(from(block in ArticleReviewBlock, where: block.source_ref == ^source_ref))
+    refute Repo.exists?(from(block in CommentReviewBlock, where: block.source_ref == ^source_ref))
+
+    refute Repo.exists?(
+             from(job in Oban.Job,
+               where: job.worker == "GroupherServer.Jobs.ReportThreshold",
+               where: fragment("?->>'report_id' = ?", job.args, ^to_string(report.id))
+             )
+           )
   end
 
   test "review block SQL vocabularies match the canonical enum values" do

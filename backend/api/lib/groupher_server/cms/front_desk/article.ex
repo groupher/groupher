@@ -1,6 +1,9 @@
 defmodule GroupherServer.CMS.FrontDesk.Article do
   @moduledoc """
-  Resolves public/admin Article paths and trusted internal Article identities.
+  读取公开或管理模式的 Article 发布详情、列表摘要及可信内部身份。
+
+  默认详情包含正文；`:identity` 只选择 ID、thread、绑定编号和请求社区。
+  UUID 与公开路径共享 Gate Scope；UUID 直接按请求社区定位，不中转公开编号。
 
   Public reads accept a structured Article path and run the canonical Article
   Gate scope before returning the canonical Article with selected public fields.
@@ -54,7 +57,10 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
 
   alias CMS.Model.{
     Article,
+    ArticlePublicBody,
+    Comment,
     Community,
+    CommunityDashboard,
     ArticleSnapshot,
     ArticleSnapshotTag,
     ArticleWorkingCopy,
@@ -90,7 +96,7 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
         read_by_id(article_id, actor, community, opts)
 
       {:internal, nil} when is_nil(actor) ->
-        read_internal(article_id, internal_preload(opts))
+        read_internal(article_id, opts)
 
       _ ->
         {:error, ArticleErrorCat.article_not_found("Article community context required")}
@@ -102,10 +108,13 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
       mode when mode in [:public, :admin] ->
         with {:ok, %{community: community, thread: thread, inner_id: inner_id}} <-
                ArticlePath.parse(article_path),
-             {:ok, community} <- CommunityFrontDesk.read(community, actor, opts) do
-          with {:ok, _thread} <- Enable.thread?(community.slug, thread) do
-            read_stable(community, thread, inner_id, actor, opts)
-          end
+             {:ok, community} <-
+               CommunityFrontDesk.read(
+                 community,
+                 actor,
+                 Keyword.put(opts, :view, community_view(opts))
+               ) do
+          read_published(community, thread, inner_id, actor, opts)
         end
 
       _mode ->
@@ -113,25 +122,134 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
     end
   end
 
-  defp read_internal(article_id, preload) when is_list(preload) do
-    ORM.find(Article, article_id, preload: preload)
+  defp community_view(opts) do
+    case Keyword.get(opts, :view, :default) do
+      :identity -> :dashboard
+      _ -> :default
+    end
+  end
+
+  @doc "读取发布列表摘要；mode 决定权限，返回字段与 ArticleLite 列表一致。"
+  def read_lite(ref, actor, opts) do
+    mode = Keyword.get(opts, :mode, :public)
+
+    if mode in [:public, :admin] do
+      with {:ok, article} <- read(ref, actor, Keyword.put(opts, :view, :identity)) do
+        CMS.Articles.Pagination.lite_article(article, actor, mode)
+      end
+    else
+      {:error, ArticleErrorCat.article_not_found("unsupported ArticleLite read mode")}
+    end
+  end
+
+  @doc "Resolves the requested public Post and its Community for comment creation."
+  def locate_post_for_comment(path, actor) do
+    with {:ok, %{community: slug, thread: :post, inner_id: inner_id}} <- ArticlePath.parse(path),
+         {:ok, community} <- CommunityFrontDesk.read(slug, actor, view: :dashboard),
+         {:ok, :post} <- Enable.thread?(community, :post),
+         {inner_id, ""} <- Integer.parse(to_string(inner_id)) do
+      scope = CMS.Gate.scope(Article, actor, :read, ArticleScopeContext.public(:post))
+
+      query =
+        from([post, gate_article_binding: binding, gate_community: scoped] in scope,
+          where: scoped.id == ^community.id and binding.inner_id == ^inner_id,
+          select: post.id
+        )
+
+      case Repo.one(query) do
+        nil -> {:error, ArticleErrorCat.article_not_found("article not found")}
+        id -> {:ok, %Article{id: id, thread: :post, community: community, inner_id: inner_id}}
+      end
+    end
+  end
+
+  @doc """
+  Loads a confirmed top-level Post Comment, its author and its current public parent.
+
+  The result uses the request Community and its current binding. The caller
+  reads article statistics separately. This path needs no article body or tags.
+
+  ## Examples
+
+      FrontDesk.Article.post_comment_result(post.id, community, comment.id)
+  """
+  @spec post_comment_result(Ecto.UUID.t(), Community.t(), pos_integer()) ::
+          {:ok, {Comment.t(), Article.t()}} | {:error, term()}
+  def post_comment_result(article_id, %Community{} = community, comment_id) do
+    scope = CMS.Gate.scope(Article, nil, :read, ArticleScopeContext.public(:post))
+
+    query =
+      from(
+        [post, gate_article_binding: binding, gate_community: scoped, gate_article_public: head] in scope,
+        left_join: dashboard in assoc(scoped, :dashboard),
+        join: comment in Comment,
+        on: comment.id == ^comment_id and comment.article_id == post.id,
+        left_join: author in assoc(comment, :author),
+        where: post.id == ^article_id and scoped.id == ^community.id,
+        where: is_nil(comment.reply_to_comment_id),
+        select:
+          {post, binding.inner_id, scoped.slug, dashboard, head.title, head.digest, head.slug,
+           comment, author}
+      )
+
+    case Repo.one(query) do
+      {%Article{} = post, inner_id, community_slug, dashboard, title, digest, slug, comment,
+       author} ->
+        community = %{community | slug: community_slug, dashboard: dashboard}
+
+        with {:ok, :post} <- Enable.thread?(community, :post),
+             {:ok, comment} <- ORM.fill_meta(%{comment | author: author, reply_to_comment: nil}) do
+          parent =
+            %{
+              post
+              | community: community,
+                inner_id: inner_id,
+                title: title,
+                digest: digest,
+                slug: slug
+            }
+
+          {:ok, {comment, parent}}
+        end
+
+      nil ->
+        {:error, ArticleErrorCat.article_not_found("article not found")}
+    end
+  end
+
+  defp read_internal(article_id, opts) do
+    case Keyword.get(opts, :view, :default) do
+      :default ->
+        ORM.find(Article, article_id, preload: internal_preload(opts))
+
+      :identity ->
+        case Repo.one(
+               from(article in Article,
+                 where: article.id == ^article_id,
+                 select: struct(article, [:id, :thread])
+               )
+             ) do
+          nil -> {:error, ArticleErrorCat.article_not_found("article not found")}
+          article -> {:ok, article}
+        end
+
+      _ ->
+        {:error, ArticleErrorCat.article_not_found("unsupported Article read view")}
+    end
   end
 
   defp read_by_id(article_id, actor, community, opts) do
     with {:ok, _article_id} <- Ecto.UUID.cast(article_id) do
       case Keyword.get(opts, :mode, :public) do
         :internal when is_nil(actor) ->
-          with {:ok, article} <- read_internal(article_id, internal_preload(opts)),
+          with {:ok, article} <- read_internal(article_id, opts),
                {:ok, binding} <- CMS.Articles.Bindings.get(article, community) do
             {:ok,
              article |> Map.put(:community, community) |> Map.put(:inner_id, binding.inner_id)}
           end
 
         mode when mode in [:public, :admin] ->
-          with {:ok, article} <- ORM.find(Article, article_id),
-               {:ok, binding} <- CMS.Articles.Bindings.get(article, community) do
-            read_stable(community, article.thread, binding.inner_id, actor, opts)
-          end
+          read_published_id(article_id, actor, community, opts)
 
         _ ->
           {:error, ArticleErrorCat.article_not_found("unsupported Article read mode")}
@@ -157,15 +275,22 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
 
   ## Examples
 
-      FrontDesk.Article.read_stable(community, :post, inner_id, actor, [])
+      FrontDesk.Article.read_published(community, :post, inner_id, actor, [])
   """
-  @spec read_stable(Community.t(), atom(), integer() | String.t(), term(), keyword()) ::
+  @spec read_published(
+          Community.t(),
+          atom(),
+          integer() | String.t(),
+          term(),
+          keyword()
+        ) ::
           {:ok, Article.t()} | {:error, term()}
-  def read_stable(%Community{} = community, thread, inner_id, actor, opts) do
+  def read_published(%Community{} = community, thread, inner_id, actor, opts) do
+    community = Repo.preload(community, :dashboard)
+
     with {inner_id, ""} <- Integer.parse(to_string(inner_id)),
-         {:ok, _thread} <- Enable.thread?(community.slug, thread),
-         %Article{} = article <- stable_article(community, thread, inner_id, actor, opts),
-         {:ok, article} <- public_article(article, community) do
+         {:ok, _thread} <- Enable.thread?(community, thread),
+         {:ok, article} <- published_view(community, thread, inner_id, actor, opts) do
       {:ok, article}
     else
       nil -> {:error, ArticleErrorCat.article_not_found("article not found")}
@@ -174,7 +299,211 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
     end
   end
 
-  defp stable_article(%Community{} = community, thread, inner_id, actor, opts) do
+  @doc "Reads the visible parent Article identity used to resolve a Comment."
+  def comment_parent(community_ref, thread, article_ref, actor, opts) do
+    with {:ok, community} <-
+           CommunityFrontDesk.read(community_ref, actor, Keyword.put(opts, :view, :dashboard)),
+         {:ok, query} <- comment_parent_scope(community, thread, article_ref, actor, opts) do
+      case Repo.one(query) do
+        %{id: id, inner_id: inner_id, projection_complete: true} ->
+          {:ok, %Article{id: id, thread: thread, inner_id: inner_id, community: community}}
+
+        %{projection_complete: false} ->
+          {:error, :article_snapshot_projection_missing}
+
+        nil ->
+          {:error, ArticleErrorCat.article_not_found("article not found")}
+      end
+    else
+      {:error, _reason} = error ->
+        error
+
+      _ ->
+        {:error, ArticleErrorCat.article_not_found("article not found")}
+    end
+  end
+
+  @doc "构造父文章身份查询，供同一 CMS FrontDesk 内组合评论身份读取；不执行 SQL。"
+  def comment_parent_scope(%Community{} = community, thread, article_ref, actor, opts) do
+    with {:ok, _thread} <- Enable.thread?(community, thread),
+         {:ok, article_ref} <- comment_parent_ref(article_ref),
+         %Ecto.Query{} = query <-
+           stable_article_query(community, thread, article_ref, actor, opts) do
+      {:ok, comment_parent_query(query, thread)}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, ArticleErrorCat.article_not_found("article not found")}
+    end
+  end
+
+  defp comment_parent_ref({:id, id}) when is_binary(id), do: Ecto.UUID.cast(id)
+
+  defp comment_parent_ref(inner_id) do
+    case Integer.parse(to_string(inner_id)) do
+      {number, ""} -> {:ok, number}
+      _ -> :error
+    end
+  end
+
+  defp comment_parent_query(query, thread) do
+    query =
+      from([article, gate_article_public: public] in query,
+        join: snapshot in ArticleSnapshot,
+        on: snapshot.article_id == article.id and snapshot.id == public.snapshot_id,
+        join: body in ArticlePublicBody,
+        on: body.article_id == article.id and body.snapshot_id == public.snapshot_id
+      )
+
+    case snapshot_extension_schema(thread) do
+      schema when not is_nil(schema) ->
+        from([article, gate_article_binding: binding] in query,
+          select: %{
+            id: article.id,
+            thread: article.thread,
+            inner_id: binding.inner_id,
+            projection_complete:
+              exists(
+                from(extension in schema,
+                  where: extension.snapshot_id == parent_as(:gate_article_public).snapshot_id,
+                  select: 1
+                )
+              )
+          }
+        )
+
+      nil ->
+        from([article, gate_article_binding: binding] in query,
+          select: %{
+            id: article.id,
+            thread: article.thread,
+            inner_id: binding.inner_id,
+            projection_complete: ^(thread == :ticket)
+          }
+        )
+    end
+  end
+
+  defp published_view(community, thread, ref, actor, opts) do
+    with %Ecto.Query{} = query <- stable_article_query(community, thread, ref, actor, opts) do
+      case Keyword.get(opts, :view, :default) do
+        :identity -> read_identity(comment_parent_query(query, thread), community)
+        :default -> read_detail(query, community)
+        _ -> {:error, ArticleErrorCat.article_not_found("unsupported Article read view")}
+      end
+    end
+  end
+
+  defp read_published_id(article_id, actor, community, opts) do
+    view = Keyword.get(opts, :view, :default)
+
+    if view in [:default, :identity] do
+      queries =
+        [:doc | CMS.Gate.Config.ordinary_article_threads()]
+        |> Enum.map(fn thread ->
+          case stable_article_query(community, thread, article_id, actor, opts) do
+            %Ecto.Query{} = query ->
+              if view == :identity do
+                comment_parent_query(query, thread)
+              else
+                select(query, [article, gate_article_binding: binding], %{
+                  id: article.id,
+                  thread: article.thread,
+                  inner_id: binding.inner_id,
+                  projection_complete: true
+                })
+              end
+
+            {:error, _} = error ->
+              error
+          end
+        end)
+
+      case Enum.find(queries, &match?({:error, _}, &1)) do
+        nil ->
+          [first | rest] = queries
+          query = Enum.reduce(rest, first, fn next, acc -> union_all(acc, ^next) end)
+
+          if view == :identity do
+            query =
+              from(identity in subquery(query),
+                left_join: dashboard in CommunityDashboard,
+                on: dashboard.community_id == ^community.id,
+                select: {identity, dashboard}
+              )
+
+            case Repo.one(query) do
+              {identity, dashboard} ->
+                finish_identity(identity, %{community | dashboard: dashboard})
+
+              nil ->
+                finish_identity(nil, community)
+            end
+          else
+            query =
+              from(article in Article,
+                join: visible in subquery(query),
+                on: visible.id == article.id,
+                join: binding in ArticleBinding,
+                on: binding.article_id == article.id and binding.community_id == ^community.id,
+                left_join: dashboard in CommunityDashboard,
+                on: dashboard.community_id == binding.community_id,
+                select: {article, binding, dashboard}
+              )
+
+            case Repo.one(query) do
+              {article, binding, dashboard} ->
+                finish_detail({article, binding}, %{community | dashboard: dashboard})
+
+              nil ->
+                finish_detail(nil, community)
+            end
+          end
+
+        error ->
+          error
+      end
+    else
+      {:error, ArticleErrorCat.article_not_found("unsupported Article read view")}
+    end
+  end
+
+  defp read_identity(query, community), do: finish_identity(Repo.one(query), community)
+
+  defp finish_identity(
+         %{id: id, thread: thread, inner_id: inner_id, projection_complete: true},
+         community
+       ) do
+    with {:ok, _thread} <- Enable.thread?(community, thread) do
+      {:ok, %Article{id: id, thread: thread, inner_id: inner_id, community: community}}
+    end
+  end
+
+  defp finish_identity(%{projection_complete: false}, _community) do
+    {:error, :article_snapshot_projection_missing}
+  end
+
+  defp finish_identity(nil, _community) do
+    {:error, ArticleErrorCat.article_not_found("article not found")}
+  end
+
+  defp read_detail(query, community) do
+    query
+    |> select([article, gate_article_binding: binding], {article, binding})
+    |> Repo.one()
+    |> finish_detail(community)
+  end
+
+  defp finish_detail({article, binding}, community) do
+    with {:ok, _thread} <- Enable.thread?(community, article.thread) do
+      public_article(article, community, binding)
+    end
+  end
+
+  defp finish_detail(nil, _community) do
+    {:error, ArticleErrorCat.article_not_found("article not found")}
+  end
+
+  defp stable_article_query(community, thread, article_ref, actor, opts) do
     policy_mode =
       if Keyword.get(opts, :mode, :public) == :admin, do: :owner, else: :public
 
@@ -186,21 +515,22 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
       end
 
     with %Ecto.Query{} = query <- CMS.Gate.scope(Article, actor, :read, context) do
-      query
-      |> where(
-        [gate_article_binding: binding, gate_community: scoped_community],
-        scoped_community.id == ^community.id and binding.inner_id == ^inner_id
-      )
-      |> preload([article, ...], author: :user)
-      |> select([article, ...], article)
-      |> Repo.one()
+      query =
+        where(query, [gate_community: scoped_community], scoped_community.id == ^community.id)
+
+      case article_ref do
+        inner_id when is_integer(inner_id) ->
+          where(query, [gate_article_binding: binding], binding.inner_id == ^inner_id)
+
+        article_id when is_binary(article_id) ->
+          where(query, [article, ...], article.id == ^article_id)
+      end
     end
   end
 
-  defp public_article(%Article{} = article, %Community{} = community) do
+  defp public_article(%Article{} = article, %Community{} = community, binding) do
     with {:ok, {public, snapshot}} <- CMS.Articles.Public.current(article.id) do
       article = Repo.preload(article, author: :user)
-      binding = Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id)
 
       with true <- not is_nil(binding),
            {:ok, asset_refs} <- CMS.Assets.content_refs(:snapshot, snapshot.id),
@@ -260,15 +590,18 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
   end
 
   defp snapshot_extension(thread, id) do
-    case thread do
-      :post -> extension(ArticleSnapshotPost, id)
-      :blog -> extension(ArticleSnapshotBlog, id)
-      :changelog -> extension(ArticleSnapshotChangelog, id)
-      :doc -> extension(ArticleSnapshotDoc, id)
-      :ticket -> %{}
-      _ -> nil
+    case snapshot_extension_schema(thread) do
+      nil when thread == :ticket -> %{}
+      nil -> nil
+      schema -> extension(schema, id)
     end
   end
+
+  defp snapshot_extension_schema(:post), do: ArticleSnapshotPost
+  defp snapshot_extension_schema(:blog), do: ArticleSnapshotBlog
+  defp snapshot_extension_schema(:changelog), do: ArticleSnapshotChangelog
+  defp snapshot_extension_schema(:doc), do: ArticleSnapshotDoc
+  defp snapshot_extension_schema(_thread), do: nil
 
   defp extension(model, id) do
     case Repo.get_by(model, snapshot_id: id) do

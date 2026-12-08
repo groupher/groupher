@@ -103,13 +103,15 @@ defmodule GroupherServer.CMS.FrontDesk do
     CommentFrontDesk.read(comment_path_or_id, opts)
   end
 
-  def comment(comment_path, actor) when is_map(comment_path) and is_map(actor) do
+  def comment(comment_path, actor)
+      when is_map(comment_path) and (is_map(actor) or is_nil(actor)) do
     CommentFrontDesk.read(comment_path, actor, [])
   end
 
   @doc "Reads one Comment path with an actor and explicit public/management options."
-  @spec comment(map(), term(), keyword()) :: T.domain_res(CMS.Model.Comment.t())
-  def comment(comment_path, actor, opts) when is_map(comment_path) and is_map(actor) do
+  @spec comment(map(), term(), keyword()) :: T.domain_res(map())
+  def comment(comment_path, actor, opts)
+      when is_map(comment_path) and (is_map(actor) or is_nil(actor)) do
     CommentFrontDesk.read(comment_path, actor, opts)
   end
 
@@ -177,6 +179,17 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @spec article(ArticlePath.t(), term(), keyword()) :: {:ok, struct()} | {:error, map()}
   def article(article_path, actor, opts), do: Article.read(article_path, actor, opts)
+
+  @doc "读取与 ArticleLite 列表一致的发布摘要，不读取正文。"
+  def article_lite(ref), do: Article.read_lite(ref, nil, [])
+  @doc "按读取选项或 actor 读取发布摘要。"
+  def article_lite(ref, opts) when is_list(opts), do: Article.read_lite(ref, nil, opts)
+  def article_lite(ref, actor), do: Article.read_lite(ref, actor, [])
+  @doc "按 actor 和读取模式读取发布摘要。"
+  def article_lite(ref, actor, opts), do: Article.read_lite(ref, actor, opts)
+
+  @doc "Reads a confirmed top-level Comment with its author and current public Post parent."
+  defdelegate post_comment_result(article_id, community, comment_id), to: Article
 
   @doc "Reads an explicitly selected Article Snapshot after edit admission."
   def article_snapshot(article_id, snapshot_id, community, actor, opts \\ []) do

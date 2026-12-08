@@ -1,4 +1,5 @@
 import { THEME_PRESET } from '~/const/theme_preset'
+import { toCssOpacity } from '~/lib/opacity'
 
 import { resolveRawBg } from '../DetailsPanel/CustomPageBg/hooks'
 import {
@@ -6,7 +7,6 @@ import {
   composeCustomPresetResetFields,
   composePresetSelectionFields,
   mergeThemePresetOverwritePatch,
-  toCssOpacity,
 } from '../helper'
 import type { TThemePresetTokens } from '../spec'
 

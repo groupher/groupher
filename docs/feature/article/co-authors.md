@@ -90,15 +90,17 @@ INDEX(expires_at, id) WHERE status = 'pending'
 
 ## 3. 权限与读取
 
-所有 thread 共用 Article 目录，每篇独立授权；Action 与 Permission 字符串一致。
+所有 thread 共用 Article 目录，每篇独立授权。下表各项的 scope 均为 `article`，`grantable` 和 `owner_only` 均为 `true`。owner 凭文章所有权取得动作，成员凭本篇的授权取得动作。下表七项均已登记。本篇统计权控制 Insights 数字，名单权及其依赖控制具体账号的查询与翻页。[Gate 合同](../../../packages/contracts/gate.contract.json) · [文章互动的小时统计](../analysis/roadmap/article-interaction-hourly-metrics.md)
 
-| Permission              | 操作                                                                                                     | 授予依赖                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| article.read_draft      | 读取 WorkingCopy / 编辑区                                                                                | 无                                                              |
-| article.update          | 保存正文、标题、typed 字段、标签、封面、附件引用；创建编辑副本、fork、丢弃未公开工作副本（按其生命周期） | article.read_draft                                              |
-| article.publish         | 发布 WorkingCopy 或选择 Snapshot                                                                         | article.read_draft；选择历史 Snapshot 另需 article.history.read |
-| article.history.read    | 历史列表、Snapshot 与 Diff                                                                               | 无                                                              |
-| article.history.restore | 历史恢复为新修改                                                                                         | article.history.read + article.update + article.read_draft      |
+| Permission                           | 操作                                                                                                     | 授予依赖                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| article.read_draft                   | 读取 WorkingCopy / 编辑区                                                                                | 无                                                              |
+| article.update                       | 保存正文、标题、typed 字段、标签、封面、附件引用；创建编辑副本、fork、丢弃未公开工作副本（按其生命周期） | article.read_draft                                              |
+| article.publish                      | 发布 WorkingCopy 或选择 Snapshot                                                                         | article.read_draft；选择历史 Snapshot 另需 article.history.read |
+| article.history.read                 | 历史列表、Snapshot 与 Diff                                                                               | 无                                                              |
+| article.history.restore              | 历史恢复为新修改                                                                                         | article.history.read + article.update + article.read_draft      |
+| `article.insights.delegated_read`    | 查看本篇整篇历史及各绑定的统计数字                                                                       | 无                                                              |
+| `article.insights.participants.read` | 查看本篇统计名单中当前可展示的身份关联                                                                   | `article.insights.delegated_read`                               |
 
 `article.publish` 的权限依赖不是完整发布前置：普通 Article 既有发布入口仍须加载实际 Community / Binding、校验资源可写、预期 Public head、内容完整性及 Review 等对应规则。Docs D1 保留 Queue 正文副本与 Queue Approval / Release；共同作者只通过 Article `read_draft` + `update` 读取和保存当前 Community 该 Doc 已有的 Queue member，不走通用 default WorkingCopy / fork / restore 或 Article publish 路径，也不因此获得 Queue 编排或发布权限。
 
@@ -106,11 +108,11 @@ INDEX(expires_at, id) WHERE status = 'pending'
 
 缺依赖报 permission_dependency_missing，界面展示缺少项，不隐式加权。revoke 必须一并撤销依赖它的权限，确认页展示完整集合。首版不拆 asset / cover / tag 权限，上传仍执行资产域准入。
 
-owner 首版默认集合明确为：article.read_draft、article.update、article.publish、article.history.read、article.history.restore、article.author.manage、article.trash.read、article.trash、article.restore、article.permanent_delete，共十项；仅对已注册且支持的 Article Action 生效，未知 Action 仍拒绝，不把未来所有权转移动作算入默认集合。
+owner 默认持有的十二项动作为 article.read_draft、article.update、article.publish、article.history.read、article.history.restore、article.author.manage、article.trash.read、article.trash、article.restore、article.permanent_delete、article.insights.delegated_read、article.insights.participants.read。普通成员可获授上表七项动作。仅已注册且支持的动作生效。
 
 owner 权限在一个地方统一推导。article.author.manage 为共同作者管理动作，article.trash.read 为 owner 全局 Trash 读取，article.trash / article.restore / article.permanent_delete 为全局 Article 删除 / 恢复动作，均不进入普通 co-author 可授予集合。删除语义以 Diff 基座 §6.1 为准，本站页面移除不使用这些 Article 全局动作。不再新增 article.delete / article.destroy 这类同义键，article.owner.transfer 也不列入首版目录；所有权转移及 owner 不可用处置后续单独设计。系统 root 特权不绕过资源状态或版本。
 
-完整十四项基线及社区拆分动作的 scope / grantable / requires / 消费者统一见 [Passport §4.3–§4.5](../../migrations/passport-permissions-refactor.md#43-article-与社区展示操作的完整-action-清单)。社区 Admin 使用 community.article.hide / restore / trash.read 管本站展示，不能从 co-author 身份推导；owner 也不自动获得社区权限。
+Passport 迁移的十四项基线按 `article.*` 前缀计数，其中四项属于社区作用域。现行合同的同前缀动作共 16 项。原基线及另行拆分的社区动作见 [Passport §4.3–§4.5](../../migrations/passport-permissions-refactor.md#43-article-与社区展示操作的完整-action-清单)。社区 Admin 使用 community.article.hide / restore / trash.read 管本站展示，不能从 co-author 身份推导；owner 也不自动获得社区权限。
 
 ```text
 FrontDesk 加载 canonical Article
@@ -126,15 +128,18 @@ FrontDesk 加载 canonical Article
 
 ## 4. 请求、移除与事务
 
-| 场景                           | 处理                                                      |
-| ------------------------------ | --------------------------------------------------------- |
-| owner 邀请                     | subject accept / reject；接受原提议全部权限               |
-| 用户申请加入或增权             | owner accept / reject；批准可缩减但不超出提议，且依赖完整 |
-| apply 未处理时 owner 再 invite | 返回已有请求，不创建第二条，不自动同意                    |
-| 已有编辑权限再申请发布         | 接受仅增补 approved_permissions，保留已有权限             |
-| owner 移除成员                 | DELETE 当前关系；取消该 subject 的 pending 请求；记录事件 |
-| 成员主动退出                   | 同样删除自己的关系；owner 不可用退出放弃归属              |
-| 再次加入                       | 新请求、新成员行，只持有本次批准权限                      |
+| 场景                           | 处理                                                                                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner 邀请                     | subject accept / reject；接受原提议全部权限                                                                                                                                  |
+| 用户申请加入或增权             | owner accept / reject；批准可缩减但不超出提议，且依赖完整                                                                                                                    |
+| apply 未处理时 owner 再 invite | 返回已有请求，不创建第二条，不自动同意                                                                                                                                       |
+| 已有编辑权限再申请发布         | 接受仅增补 approved_permissions，保留已有权限                                                                                                                                |
+| 申请本篇统计或名单权限         | 可单独申请统计权。申请名单须在提议中同时列出统计键和名单键，即使成员已有统计权。owner 可只批准统计权，或同时批准两键。只批准名单键会因缺少依赖被拒绝。成功审批只增补获批项。 |
+| owner 移除成员                 | DELETE 当前关系；取消该 subject 的 pending 请求；记录事件                                                                                                                    |
+| 成员主动退出                   | 同样删除自己的关系；owner 不可用退出放弃归属                                                                                                                                 |
+| 再次加入                       | 新请求、新成员行，只持有本次批准权限                                                                                                                                         |
+
+申请与批准分别校验各自提交的权限集合。作者直接通过 `updateArticleCoAuthorPermissions` 编辑成员权限时，提交当前 revision 和完整目标集合，须保留希望继续生效的正文权限。[申请与审批规则](../../../backend/api/lib/groupher_server/cms/articles/co_authors/requests/rules.ex#L12)
 
 invite 发起 owner / subject、apply 发起人 / 当前 owner 可取消 pending 请求；reject 仅由本次决定人执行。每次以当前资源归属重新校验。
 

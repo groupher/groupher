@@ -108,6 +108,7 @@ export default {
   'article.footer.activity.action.solution_revoked': '撤销了已采纳的解决方案',
   'article.footer.activity.published_at': '发布于',
   'article.footer.time.days_ago': '天前',
+  'article.footer.participation': '自 {date}（UTC）起，累计 {count} 人参与互动',
   'article.footer.members.upvotes': '赞同',
   'article.footer.members.comments': '参与评论',
   'article.history': '文章历史',

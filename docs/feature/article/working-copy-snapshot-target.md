@@ -72,6 +72,8 @@ CoverEdit **独立采用** WorkingCopy / Snapshot 模式，不是 Article 基座
 
 `ArticleWorkingCopy.revision` 是防止两个窗口互相覆盖的并发序号：客户端提交当前值，每次校验通过并成功保存后服务端推进它。它不是旧 `ArticleRevision` 实体或其 ID，也不代表保存了多少份历史。`saveWorkingCopy` 必须校验客户端提交的 `revision`；正文变化时，由可信 Content Publisher 从同一份 Plate JSON 生成完整 Body Document，并在同一事务保存正文全部格式、元数据、tag ID、CoverEdit、资产引用和新 revision。生成失败则整次保存失败，不留下新 JSON 配旧 HTML / 缩略图。没有实际内容变化的有效保存也推进 revision，但不创建 Snapshot。客户端只有收到服务端确认，才能显示“已保存”；本地逐次编辑历史可供单设备恢复，但服务端不会因每次自动保存创建 Snapshot。
 
+保存时，Gate 在 `article_lifecycle:<article_id>` 共享锁内复核当前社区、绑定、文章和编辑资格。Store 锁定目标 WorkingCopy 后核对预期 revision，再修改正文、标签、资产和其他字段。编辑快照与同事务追加的历史使用该工作副本锁，历史序号另由 `article_history:<article_id>` 排他锁串行分配。已确认结果在短事务内重新校验读取资格、所属文章和准确 revision。
+
 编辑中的 WorkingCopy 可以保存空标题或空正文；保存成功不代表内容已经可以公开。`publishArticle` 在选择 Public 前，按文章 thread 校验待发布的完整内容。来源是 WorkingCopy 时先校验已保存内容，再固定 Snapshot；来源是已有 Snapshot 时直接校验该 Snapshot。两条路径使用同一套可发布条件，校验失败不留下新 Snapshot、Public 或首次发布的运行时数据。B0 必须逐 thread 写明标题、正文及专属字段的可发布条件；`FreezeWork` 本身不承担发布校验。
 
 创建另一份 WorkingCopy 时，从一份已固定的 ArticleSnapshot 复制完整内容，包括一份新的可变 CoverEditWorkingCopy；新 WorkingCopy 与 Snapshot 属于同一个 `article_id`，不能和其他 WorkingCopy 共用可变正文、画布或标签集合。已固定的 Snapshot 可被多处引用，不因任何 WorkingCopy 的后续保存改变。Article 基座不定义两份正在编辑的 WorkingCopy 直接合并；Docs 如何把已保存内容固定为 Snapshot、再合入另一份 WorkingCopy，属于 Docs 工作流。
@@ -128,7 +130,7 @@ Article 基座只维护内容 owner 到既有 Asset ID 的引用关系：保存�
 
 参数使用具体对象名称：`revision`、`queue_revision`、`public_snapshot_id`；GraphQL 对应 `revision`、`queueRevision`、`publicSnapshotId`。参数不增加表示预期值的前缀；客户端传入已读取版本，服务端与当前版本比较。版本号、公开 Snapshot ID、Release ID 分别表述，不引入泛化的进度术语。本轮只修订合同，运行时字段改名及生成客户端仍待统一实施。
 
-所有对外写命令使用现有 Command Receipt 幂等边界；重复 `command_id` 先返回已确认结果，再校验新请求的 WorkingCopy `revision`。通用 Article 基座的命令不认识 Docs 队列 ID、队列成员或 `queue_revision`。Article → 涉及的 WorkingCopy（按 ID 排序）→ Public → Snapshot（按 ID 排序）→ tag、CoverEdit、资产等从属行，是**取得 Gate / Lifecycle 等准入所需锁之后的内容锁局部顺序**；每条命令只取得自己实际需要的锁，但不得倒序。仅持有 WorkingCopy 或 Snapshot ID 时，可先无锁查出 `article_id`，锁住 Article 后复核归属，再锁目标行。社区聚合删除也先锁 Article，再锁归属明确的 Snapshot 并检查其他正式引用。B0 必须为每条对外命令（包括新建并立即发布）列出含 advisory lock、Community、Binding、ArticleLifecycle、Gate 准入及内容行的完整加锁顺序，不能把这里的局部顺序当成全事务锁序。
+所有对外写命令使用现有 Command Receipt 幂等边界；重复 `command_id` 先返回已确认结果，再校验新请求的 WorkingCopy `revision`。通用 Article 基座的命令不认识 Docs 队列 ID、队列成员或 `queue_revision`。Article → 涉及的 WorkingCopy（按 ID 排序）→ Public → Snapshot（按 ID 排序）→ tag、CoverEdit、资产等从属行，是**取得 Gate / Lifecycle 等准入所需锁之后的内容锁局部顺序**；每条命令只取得自己实际需要的锁，但不得倒序。保存／固定副本时，锁定 WorkingCopy 后复核所属 Article 与预期 revision；需要变更生命周期或清理父资源的操作仍按 Article → owner 行顺序加锁。社区聚合删除也先锁 Article，再锁归属明确的 Snapshot 并检查其他正式引用。B0 必须为每条对外命令（包括新建并立即发布）列出含 advisory lock、Community、Binding、ArticleLifecycle、Gate 准入及内容行的完整加锁顺序，不能把这里的局部顺序当成全事务锁序。
 
 `saveWorkingCopy` 的 Receipt 重放不重新执行保存，也不以旧 revision 覆盖后续内容；返回 WorkingCopy 前仍须按当前 `:edit` 权限授权读取，并核验原 Article 归属和确认的 revision。若权限已撤销，不返回草稿；该读取检查不撤销已确认的写入。
 
@@ -253,7 +255,7 @@ ArticlePublic 增加 `UNIQUE(article_id,snapshot_id)` 作为 PublicBody 的复�
 
 #### 首次发布完整事务与锁顺序
 
-发布事务统一由 `createAndPublishArticle` 或 `publishArticle` 的单一外层 Receipt 持有；以下是新基座的目标顺序。创建命令在 Article 尚不存在时不取得 Article advisory lock；对既有 Article 的 Publish 使用 `MutationLock` 的相同 `{community,thread,article_id}` advisory key。所有适用的 Community Lifecycle 行按 `community_id` 升序 `FOR SHARE`，然后 Gate admission；之后才取得 Article 内容行锁。任何失败都让 Repo transaction rollback，命令结果只在 Receipt 确认完整提交后可见。
+发布事务统一由 `createAndPublishArticle` 或 `publishArticle` 的单一外层 Receipt 持有；以下是新基座的目标顺序。创建命令在 Article 尚不存在时不取得 Article advisory lock；对既有 Article 的 Publish 使用 `MutationLock` 的 `article_lifecycle:<article_id>` 排他 advisory lock，所有访问社区共享该键。所有适用的 Community Lifecycle 行按 `community_id` 升序 `FOR SHARE`，然后 Gate admission；之后才取得 Article 内容行锁。任何失败都让 Repo transaction rollback，命令结果只在 Receipt 确认完整提交后可见。
 
 1. Receipt 用 `command_id` 判重；已完成重试直接返回原确认结果。
 2. 对创建：锁目标 Community 行并经 Gate 执行 `:create_article`；对既有文章：先锁 Article 全部 Binding 对应的 CommunityLifecycle 行（ID 升序），再进入 Article Gate。Article Gate 在检查 `:publish` 时取得 Article advisory transaction lock，随后加载并校验 canonical Article、Community Binding、ArticleLifecycle 和 Review facts。锁顺序不得先持 Article/Binding 再倒锁 CommunityLifecycle。

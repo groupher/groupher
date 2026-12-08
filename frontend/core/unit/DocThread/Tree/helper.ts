@@ -6,6 +6,8 @@ import type {
   TMarkerValue,
 } from '~/spec'
 
+import { normalizePath } from '../helper'
+
 /** Normalizes node type into the canonical frontend shared shape. */
 export const normalizeNodeType = (type?: string | null): string => (type || '').toLowerCase()
 
@@ -38,13 +40,6 @@ export const isExternalHref = (href?: string | null): boolean => {
   if (!href) return false
 
   return /^(https?:)?\/\//.test(href) || href.startsWith('mailto:')
-}
-
-const normalizePath = (path?: string | null): string => {
-  if (!path) return ''
-  if (path === '/') return path
-
-  return path.endsWith('/') ? path.slice(0, -1) : path
 }
 
 /** Reports whether active href at the frontend shared boundary. */

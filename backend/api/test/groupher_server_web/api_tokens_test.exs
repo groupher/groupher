@@ -326,7 +326,10 @@ defmodule GroupherServerWeb.ApiTokensTest do
     Logger.configure(level: :info)
     on_exit(fn -> Logger.configure(level: previous_level) end)
 
-    logger_options = Config.Reader.read!("config/prod.exs", env: :prod)[:logger][:console]
+    logger_options =
+      Config.Reader.read!("config/config.exs", env: :prod, target: :host)[:logger][
+        :default_formatter
+      ]
 
     for {document, outcome} <- [{@analytics, "ok"}, {@page, "error"}],
         incoming <- [nil, Ecto.UUID.generate()] do
@@ -342,18 +345,18 @@ defmodule GroupherServerWeb.ApiTokensTest do
         end)
 
       assert [id] = get_resp_header(conn, "x-request-id")
-      if incoming, do: assert(id == incoming)
+      if incoming, do: refute(id == incoming)
       lines = String.split(log, "\n")
 
       assert Enum.any?(
                lines,
-               &(String.contains?(&1, "request_id=#{id}") and
+               &(String.contains?(&1, "http_request_id=#{id}") and
                    String.contains?(&1, "POST /api/graphql"))
              )
 
       assert Enum.any?(
                lines,
-               &(String.contains?(&1, "request_id=#{id}") and
+               &(String.contains?(&1, "http_request_id=#{id}") and
                    String.contains?(&1, "community_api_field") and
                    String.contains?(&1, "result=#{outcome}"))
              )

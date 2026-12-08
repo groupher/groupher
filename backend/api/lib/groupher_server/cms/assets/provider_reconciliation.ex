@@ -237,7 +237,7 @@ defmodule GroupherServer.CMS.Assets.ProviderReconciliation do
   defp recover_claimed_step(claimed, asset, event, workflow_ref, owner, result) do
     if recoverable_provider_event?(event, asset) do
       initiator = %{
-        initiator_kind: "owner",
+        initiator_type: "owner",
         owner_ref: "provider-reconciliation:#{workflow_ref}",
         reason_code: "provider_delete_retry",
         lease_owner: owner

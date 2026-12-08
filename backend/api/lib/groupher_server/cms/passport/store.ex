@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Passport.Store do
   import Ecto.Query
 
   alias GroupherServer.{Accounts, CMS, Repo}
-  alias CMS.Model.{Community, CommunityAdmin, GlobalPassport}
+  alias CMS.Model.{Article, ArticleCoAuthor, Author, Community, CommunityAdmin, GlobalPassport}
   alias CMS.Passport.Scope.Article, as: ArticleScope
   alias CMS.Passport.Scope.Community, as: CommunityScope
   alias CMS.Passport.Scope.Global, as: GlobalScope
@@ -37,60 +37,98 @@ defmodule GroupherServer.CMS.Passport.Store do
       when is_integer(user_id) and is_binary(id) and is_integer(owner_id) do
     with {:ok, global} <- global_facts(user_id),
          {:ok, membership} <- article_facts(user_id, id) do
-      {:ok,
-       %CMS.Passport.Scope.Article{
-         actor_id: user_id,
-         article_id: id,
-         owner_user_id: owner_id,
-         global: global,
-         membership: membership
-       }}
+      {:ok, article_scope(user_id, id, owner_id, global, membership)}
     end
   end
 
   def load_article_scope(_, _), do: {:error, :invalid_scope}
 
+  @doc "一次读取当前账号的全局权限、指定社区管理身份与单篇共同编辑身份。"
+  def load_access_scopes(
+        %User{id: user_id},
+        %Community{id: community_id},
+        %Article{id: article_id, author: %Author{user_id: owner_id}}
+      )
+      when is_integer(user_id) and is_integer(community_id) and is_binary(article_id) and
+             is_integer(owner_id) do
+    query =
+      from(u in User,
+        where: u.id == ^user_id,
+        left_join: g in GlobalPassport,
+        on: g.user_id == u.id,
+        left_join: c in CommunityAdmin,
+        on: c.user_id == u.id and c.community_id == ^community_id,
+        left_join: a in Author,
+        on: a.user_id == u.id,
+        left_join: m in ArticleCoAuthor,
+        on: m.author_id == a.id and m.article_id == ^article_id,
+        select: {g, c, m}
+      )
+
+    # 外键确保无账号就没有授权行，沿用三个独立查询对缺失身份的结果。
+    {global_row, community_row, article_row} = Repo.one(query) || {nil, nil, nil}
+
+    with {:global, {:ok, global}} <- {:global, normalize_global(global_row)},
+         {:community, {:ok, community}} <- {:community, normalize_community(community_row)},
+         {:article, {:ok, membership}} <- {:article, normalize_membership(article_row)} do
+      {:ok,
+       %{
+         global: %GlobalScope{actor_id: user_id, global: global},
+         community: community_scope(user_id, community_id, global, community),
+         article: article_scope(user_id, article_id, owner_id, global, membership)
+       }}
+    else
+      {scope, {:error, reason}} -> {:error, {scope, reason}}
+    end
+  end
+
+  def load_access_scopes(_, _, _), do: {:error, :invalid_scope}
+
+  defp article_scope(actor_id, article_id, owner_id, global, membership) do
+    %ArticleScope{
+      actor_id: actor_id,
+      article_id: article_id,
+      owner_user_id: owner_id,
+      global: global,
+      membership: membership
+    }
+  end
+
   @doc "Reads only the current user's membership for one canonical Article."
   def article_facts(user_id, article_id) when is_integer(user_id) and is_binary(article_id) do
-    case Repo.one(
-           from(member in CMS.Model.ArticleCoAuthor,
-             join: author in CMS.Model.Author,
-             on: author.id == member.author_id,
-             where: member.article_id == ^article_id and author.user_id == ^user_id,
-             select: member
-           )
-         ) do
-      nil ->
-        {:ok, nil}
-
-      member ->
-        case Catalog.validate_permissions(:article, member.permissions) do
-          {:ok, permissions} ->
-            {:ok, %{member_id: member.id, revision: member.revision, permissions: permissions}}
-
-          {:error, _reason} = error ->
-            error
-        end
-    end
+    from(member in ArticleCoAuthor,
+      join: author in Author,
+      on: author.id == member.author_id,
+      where: member.article_id == ^article_id and author.user_id == ^user_id
+    )
+    |> Repo.one()
+    |> normalize_membership()
   end
 
   def article_facts(_, _), do: {:error, :invalid_scope}
 
-  @doc "Reads the current Global Passport facts for a stable user identity."
-  def global_facts(user_id) when is_integer(user_id) do
-    case Repo.get_by(GlobalPassport, user_id: user_id) do
-      nil ->
-        {:ok, %{is_root: false, permissions: %{}}}
+  defp normalize_membership(nil), do: {:ok, nil}
 
-      %GlobalPassport{is_root: is_root, permissions: permissions} ->
-        case Catalog.validate_permissions(:global, permissions) do
-          {:ok, normalized} -> {:ok, %{is_root: is_root, permissions: normalized}}
-          {:error, _reason} = error -> error
-        end
+  defp normalize_membership(%ArticleCoAuthor{} = member) do
+    with {:ok, permissions} <- Catalog.validate_permissions(:article, member.permissions) do
+      {:ok, %{member_id: member.id, revision: member.revision, permissions: permissions}}
     end
   end
 
+  @doc "Reads the current Global Passport facts for a stable user identity."
+  def global_facts(user_id) when is_integer(user_id) do
+    GlobalPassport |> Repo.get_by(user_id: user_id) |> normalize_global()
+  end
+
   def global_facts(_), do: {:error, :invalid_user}
+
+  defp normalize_global(nil), do: {:ok, %{is_root: false, permissions: %{}}}
+
+  defp normalize_global(%GlobalPassport{} = row) do
+    with {:ok, permissions} <- Catalog.validate_permissions(:global, row.permissions) do
+      {:ok, %{is_root: row.is_root, permissions: permissions}}
+    end
+  end
 
   @doc "Reads the current system-root fact for a stable user identity."
   def system_root?(user_id) do
@@ -130,45 +168,48 @@ defmodule GroupherServer.CMS.Passport.Store do
   @doc "Reads Community Passport facts scoped to one user and one Community."
   def community_facts(user_id, community_id)
       when is_integer(user_id) and is_integer(community_id) do
-    case Repo.get_by(CommunityAdmin, user_id: user_id, community_id: community_id) do
-      nil ->
-        {:ok, %{member_id: nil, revision: nil, is_lord: false, permissions: %{}}}
-
-      %CommunityAdmin{} = member ->
-        case Catalog.validate_permissions(:community, member.permissions) do
-          {:ok, normalized} ->
-            {:ok,
-             %{
-               member_id: member.id,
-               revision: member.revision,
-               is_lord: member.is_lord,
-               permissions: normalized
-             }}
-
-          {:error, _reason} = error ->
-            error
-        end
-    end
+    CommunityAdmin
+    |> Repo.get_by(user_id: user_id, community_id: community_id)
+    |> normalize_community()
   end
 
   def community_facts(_, _), do: {:error, :invalid_scope}
+
+  defp normalize_community(nil) do
+    {:ok, %{member_id: nil, revision: nil, is_lord: false, permissions: %{}}}
+  end
+
+  defp normalize_community(%CommunityAdmin{} = member) do
+    with {:ok, permissions} <- Catalog.validate_permissions(:community, member.permissions) do
+      {:ok,
+       %{
+         member_id: member.id,
+         revision: member.revision,
+         is_lord: member.is_lord,
+         permissions: permissions
+       }}
+    end
+  end
 
   @doc "Loads Passport facts for the already located Community and current actor."
   def load_community_scope(%User{id: user_id}, %Community{id: community_id})
       when is_integer(user_id) and is_integer(community_id) do
     with {:ok, global} <- global_facts(user_id),
          {:ok, community} <- community_facts(user_id, community_id) do
-      {:ok,
-       %CommunityScope{
-         actor_id: user_id,
-         community_id: community_id,
-         global: global,
-         community: community
-       }}
+      {:ok, community_scope(user_id, community_id, global, community)}
     end
   end
 
   def load_community_scope(_, _), do: {:error, :invalid_scope}
+
+  defp community_scope(actor_id, community_id, global, community) do
+    %CommunityScope{
+      actor_id: actor_id,
+      community_id: community_id,
+      global: global,
+      community: community
+    }
+  end
 
   @doc "Returns current review-read grants from canonical Global and Community Passport rows."
   def review_scope_grants(%User{id: user_id} = actor) when is_integer(user_id) do

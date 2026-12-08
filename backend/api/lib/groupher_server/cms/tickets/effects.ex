@@ -18,8 +18,18 @@ defmodule GroupherServer.CMS.Tickets.Effects do
 
       Effects.projection_changed(community, ticket_state, binding, [17], operation_ref)
   """
-  defdelegate projection_changed(community, state, binding, post_inner_ids, operation_ref),
-    to: Cache
+  def projection_changed(community, state, binding, post_inner_ids, operation_ref) do
+    with {:ok, cache_intents} <-
+           Cache.projection_changed(community, state, binding, post_inner_ids, operation_ref),
+         {:ok, _} <-
+           CMS.Tickets.InteractionIntents.ticket_changed(
+             community,
+             state.article_id,
+             operation_ref
+           ) do
+      {:ok, cache_intents}
+    end
+  end
 
   @doc """
   Purges cache tags for Ticket projections affected by a Post stats change.

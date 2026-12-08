@@ -6,6 +6,7 @@ import {
   GROUPHER_VIEWER_COOKIE,
 } from '@groupher/contracts/auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
+import { requestBody } from '@groupher/service/http'
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -36,11 +37,6 @@ const configuredGraphQLEndpoint = (): URL | Response => {
       { status: 500 },
     )
   }
-}
-
-const requestBody = async (request: Request): Promise<ArrayBuffer | undefined> => {
-  if (request.method === 'GET' || request.method === 'HEAD') return undefined
-  return request.arrayBuffer()
 }
 
 const readCookie = (headers: Headers, name: string): string | null => {

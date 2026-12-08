@@ -45,7 +45,16 @@ defmodule GroupherServer.CMS.Articles.Commands.Mirror do
                      actor,
                      command_id
                    ) do
-    gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :mirror, candidate, source) end)
+    gate(fn candidate ->
+      with {:ok, :pass} <-
+             CMS.Articles.MutationLock.admit(
+               [candidate.id],
+               [source.id, destination.id],
+               :binding_write
+             ) do
+        CMS.Gate.check_in_transaction(actor, :mirror, candidate, source)
+      end
+    end)
 
     change(fn canonical, operation_ref ->
       with {:ok, binding} <- BindingPersist.mirror(canonical, destination),

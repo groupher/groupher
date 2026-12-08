@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.Endpoint do
 
   # socket("/socket", GroupherServerWeb.UserSocket)
 
-  plug(Plug.RequestId)
+  plug(GroupherServerWeb.RequestLogger)
   plug(Plug.Logger)
 
   # Serve at "/" the static files from "priv/static" directory.

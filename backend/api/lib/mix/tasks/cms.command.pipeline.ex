@@ -588,7 +588,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
       |> MapSet.intersection(reachable)
       |> Enum.reject(fn {_module, function, _arity} ->
         stage == :gate or
-          (stage == :present and function == :access_check and
+          (stage == :present and
+             function in [:access_check, :check_working_copy_read_in_transaction] and
              MapSet.member?(receipt_pipelines, pipeline))
       end)
       |> Enum.map(fn target ->

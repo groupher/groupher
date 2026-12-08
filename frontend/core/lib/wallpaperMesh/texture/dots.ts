@@ -1,14 +1,9 @@
 import { WALLPAPER_TEXTURE_SURFACE } from '../constant'
+import { easeTextureIntensity, sampleTextureRgb } from '../helper'
 import { clamp, getLuminance } from '../helper'
 import type { TTextureSurface } from '../spec'
 
 export const DOTS_WEBGL_ID = 7
-
-const easeDotsIntensity = (intensity: number): number => {
-  const amount = clamp(intensity / 100, 0, 1)
-
-  return amount * amount * (3 - 2 * amount)
-}
 
 const getCellSize = (surface: TTextureSurface): number => {
   if (surface === WALLPAPER_TEXTURE_SURFACE.WALLPAPER) return 14
@@ -57,20 +52,6 @@ export const DOTS_SHADER_BRANCH = `
   }
 `
 
-const sampleRgb = (
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-): [number, number, number] => {
-  const sampleX = Math.floor(clamp(x, 0, width - 1))
-  const sampleY = Math.floor(clamp(y, 0, height - 1))
-  const index = (sampleY * width + sampleX) * 4
-
-  return [data[index], data[index + 1], data[index + 2]]
-}
-
 const deriveDotColor = (
   [red, green, blue]: [number, number, number],
   amount: number,
@@ -102,7 +83,7 @@ export const renderDotsTexture = (
   intensity: number,
   surface: TTextureSurface,
 ): void => {
-  const amount = easeDotsIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const cell = getCellSize(surface)
   const radius = getDotRadius(surface)
   const density = 0.08 + amount * 0.84
@@ -132,7 +113,7 @@ export const renderDotsTexture = (
       const localRadius = radius * (0.88 + hash(column, row, 61) * 0.22)
       const localAlpha = alpha * (0.78 + hash(column, row, 97) * 0.22)
       ctx.fillStyle = deriveDotColor(
-        sampleRgb(imageData.data, width, height, x, y),
+        sampleTextureRgb(imageData.data, width, height, x, y),
         amount,
         localAlpha,
       )

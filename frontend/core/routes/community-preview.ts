@@ -32,8 +32,8 @@ export const resolveCommunityPreviewMask = ({
   const [community, currentThread] = current
   const [, targetThread] = target
   const privatePath =
-    currentThread === 'kanban' && targetThread === 'post'
-      ? `/${community}/kanban/previewer/post/${normalizedPreviewId}`
+    currentThread === 'kanban' && (targetThread === 'post' || targetThread === 'ticket')
+      ? `/${community}/kanban/previewer/${targetThread}/${normalizedPreviewId}`
       : currentThread === targetThread &&
           (currentThread === 'post' || currentThread === 'changelog')
         ? `/${community}/${currentThread}/previewer/${normalizedPreviewId}`

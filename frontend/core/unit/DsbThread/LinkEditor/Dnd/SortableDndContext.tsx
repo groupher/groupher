@@ -15,7 +15,8 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
 
-import { getOverRect } from './helper'
+import { getOverRect } from '~/lib/dnd'
+
 import type { TLinkDndColumnBase, TLinkDndTarget, TSortableDndContextProps } from './spec'
 
 const sameDragTarget = (left: TLinkDndTarget | null, right: TLinkDndTarget | null): boolean =>

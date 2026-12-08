@@ -30,6 +30,13 @@ CMS.Command.execute(command,
 
 Action、Confirmation encode 和 Receipt finalize 处于同一事务。任一步失败都回滚 claim 与领域写入。
 
+首次执行完成 encode、持久化和 decode 验证后，Runner 仍以 decoded Confirmation 为返回基础。
+`ConfirmationDefinition` 可通过 `transient_fields` 声明本次执行的临时结果，例如刚插入的举报。
+codec 可选的 `execution_result/2` 在严格 decode 后仅补回声明的临时字段，不改变规范化的持久 data。
+这些字段不进入 Receipt JSON；恢复只 decode 已保存的 JSON，临时字段为 nil。
+领域 present 可以复用本次结果，并在恢复时沿用当前结果读取合同，不向产品暴露重放状态。
+该能力不改变持久字段、JSON 大小和严格编解码校验，也不在 Runner 中检查领域对象形状。
+
 ## 2. Confirmation 所有权
 
 每个 payload 合同由领域 owner 定义。字段合同相同的 operations 可以共用一个 codec，不要求为了目录
@@ -142,6 +149,10 @@ builder 不伪装 Ecto schema，不实现 `__schema__/1,2` compatibility delegat
 首次执行与恢复都只返回 Confirmation；领域 result builder 在 Receipt transaction 提交后按 immutable
 anchor 重建 canonical result。`CommandOutcome` struct 留待后续；当前只接受
 `{:ok, confirmation}` 这一种成功形状。
+
+过期结果压缩只选择仍有 `confirmation` 的回执，UPDATE 时再次检查，避免重复处理已清空的行。
+结果压缩与身份墓碑删除共用每批预算；已压缩但身份未过期的墓碑保留，不再占用压缩额度。
+重复运行在没有待处理行时返回 0。结果与身份保留期限、过期重放判断不变。
 
 ## 8. 外部副作用
 

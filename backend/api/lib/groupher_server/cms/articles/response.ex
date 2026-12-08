@@ -157,12 +157,39 @@ defmodule GroupherServer.CMS.Articles.Response do
     |> Map.put(:meta, article_meta(article, state))
   end
 
-  defp article_meta(article, state) do
-    meta =
-      (Map.get(article, :meta) || %{})
-      |> Map.put(:latest_upvoted_users, state.latest_upvoted_users)
-      |> Map.put(:latest_collected_users, state.latest_collected_users)
+  @doc "Batches public reaction preview metadata for selected Lite rows."
+  def preview_meta(thread, ids) do
+    articles = Enum.map(ids, &%CMS.Model.Article{id: &1, thread: thread})
 
-    meta
+    with states when is_map(states) <- CMS.Interactions.public_states(articles) do
+      {:ok,
+       Map.new(articles, fn article ->
+         {article.id, article_meta(article, Map.fetch!(states, {thread, article.id}))}
+       end)}
+    end
+  end
+
+  defp article_meta(article, state) do
+    emotions =
+      for %{emotion: type} = entry <- state.emotions,
+          entry.count > 0 or entry.preview_pending or entry.preview_revision > 0 do
+        entry
+        |> Map.take([:count, :latest_users, :preview_revision, :preview_pending])
+        |> Map.put(:type, type)
+      end
+
+    (Map.get(article, :meta) || %{})
+    |> Map.merge(
+      Map.take(state, [
+        :latest_upvoted_users,
+        :latest_collected_users,
+        :upvote_preview_revision,
+        :upvote_preview_pending,
+        :collect_preview_revision,
+        :collect_preview_pending
+      ])
+    )
+    |> Map.put(:emotions, emotions)
+    |> Map.put(:thread, article.thread)
   end
 end

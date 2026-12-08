@@ -29,6 +29,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
     ArticleBodyDocument,
     ArticleSnapshot,
     ArticleReviewBlock,
+    Community,
     CommunityTag,
     TicketCaseMember,
     TicketCaseWorker,
@@ -131,6 +132,121 @@ defmodule GroupherServer.CMS.Tickets.Query do
       _ -> {:error, ErrorCat.not_found()}
     end
   end
+
+  @doc "Pages visible scheduled or unscheduled rows and their incident public dependency edges."
+  def timeline(community, args) do
+    with {:ok, page, size} <- offset_position(args[:pagi]),
+         true <- DateTime.compare(args.window_start, args.window_end) == :lt,
+         {:ok, scope} <- CMS.Gate.scope(TicketState, nil, :list, TicketContext.public(community)) do
+      rows = scope |> apply_public_filter(args[:filter] || %{}) |> timeline_window(args)
+
+      entries =
+        rows
+        |> order_by([ticket_state: t], asc: t.planned_start_at, asc: t.article_id)
+        |> offset(^((page - 1) * size))
+        |> limit(^(size + 1))
+        |> select(
+          [ticket_state: t, ticket_public: p, ticket_binding: b],
+          %{
+            key: t.article_id,
+            id: b.inner_id,
+            title: p.title,
+            status: t.status,
+            planned_start_at: t.planned_start_at,
+            planned_end_at: t.planned_end_at
+          }
+        )
+        |> Repo.all()
+
+      visible = Enum.take(entries, size)
+
+      nodes =
+        select(scope, [ticket_state: t, ticket_public: p, ticket_binding: b], %{
+          key: t.article_id,
+          id: b.inner_id,
+          status: t.status,
+          title: p.title
+        })
+
+      {:ok,
+       %{
+         entries: visible,
+         has_next_page: length(entries) > size,
+         dependencies: dependency_edges(nodes, Enum.map(visible, & &1.key))
+       }}
+    else
+      false -> {:error, ErrorCat.invalid_ticket_content()}
+      error -> error
+    end
+  end
+
+  defp timeline_window(query, %{unscheduled: true}) do
+    where(query, [ticket_state: t], is_nil(t.planned_start_at) or is_nil(t.planned_end_at))
+  end
+
+  defp timeline_window(query, %{window_start: first, window_end: last}) do
+    where(query, [ticket_state: t], t.planned_end_at >= ^first and t.planned_start_at < ^last)
+  end
+
+  @doc "Reads incoming and outgoing edges after applying the internal Ticket scope to both ends."
+  def dependencies(community, id, actor) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         {:ok, scope} <-
+           CMS.Gate.scope(TicketState, actor, :list, TicketContext.internal(community)) do
+      nodes =
+        scope
+        |> join_internal_content()
+        |> select(
+          [ticket_state: t, ticket_draft: d, ticket_snapshot: s],
+          %{
+            key: t.article_id,
+            id: t.article_id,
+            status: t.status,
+            title: coalesce(d.title, s.title)
+          }
+        )
+
+      {:ok, dependency_edges(nodes, [uuid])}
+    else
+      :error -> {:error, ErrorCat.not_found()}
+      error -> error
+    end
+  end
+
+  defp dependency_edges(_nodes, []), do: []
+
+  defp dependency_edges(nodes, ids) do
+    from(edge in CMS.Tickets.Model.Dependency,
+      join: p in subquery(nodes),
+      on: p.key == edge.predecessor_id,
+      join: s in subquery(nodes),
+      on: s.key == edge.successor_id,
+      where: edge.predecessor_id in ^ids or edge.successor_id in ^ids,
+      order_by: edge.id,
+      select: %{
+        predecessor_id: p.id,
+        predecessor_title: p.title,
+        predecessor_endpoint: edge.predecessor_endpoint,
+        successor_id: s.id,
+        successor_title: s.title,
+        successor_endpoint: edge.successor_endpoint,
+        predecessor_status: p.status,
+        successor_status: s.status
+      }
+    )
+    |> Repo.all()
+    |> Enum.map(fn edge ->
+      Map.put(
+        edge,
+        :waiting,
+        not reached?(edge.predecessor_status, edge.predecessor_endpoint) and
+          not reached?(edge.successor_status, edge.successor_endpoint)
+      )
+    end)
+  end
+
+  defp reached?(status, :start), do: status in [:wip, :done, :open, :resolved]
+  defp reached?(status, :finish), do: status in [:done, :resolved]
 
   @doc "Pages public User Tickets in a stable state/rank/identity order."
   def page_public(community, filter \\ %{}, pagi \\ nil) do
@@ -376,6 +492,36 @@ defmodule GroupherServer.CMS.Tickets.Query do
     {:error, ErrorCat.invalid_ticket_content()}
   end
 
+  @doc "Returns public User Tickets linked to one Post in the supplied Community."
+  def linked_to_post_public(%Community{} = community, post_id) when is_binary(post_id) do
+    with {:ok, true} <- CMS.Tickets.PublicPosts.public?(community.id, post_id),
+         {:ok, %Ecto.Query{} = query} <-
+           CMS.Gate.scope(TicketState, nil, :list, TicketContext.public(community)) do
+      {:ok,
+       query
+       |> join(:inner, [ticket_state: state], link in Source,
+         on: link.ticket_id == state.article_id,
+         as: :ticket_post_link
+       )
+       |> where(
+         [ticket_state: state, ticket_post_link: link],
+         state.type == :user and link.type == :post and link.post_id == ^post_id
+       )
+       |> order_by([ticket_state: state], asc: state.article_id)
+       |> select(
+         [ticket_state: state, ticket_public: public, ticket_binding: binding],
+         %{ticket_id: state.article_id, inner_id: binding.inner_id, title: public.title}
+       )
+       |> Repo.all()}
+    else
+      {:ok, false} -> {:ok, []}
+      {:error, _reason} = error -> error
+      _ -> {:error, ErrorCat.not_found()}
+    end
+  end
+
+  def linked_to_post_public(_community, _post_id), do: {:error, ErrorCat.invalid_ticket_content()}
+
   @doc "Returns internal User Tickets linked to one Post after Ticket Gate admission."
   def linked_to_post_internal(community, post_id, actor) when is_binary(post_id) do
     with {:ok, %Ecto.Query{} = query} <-
@@ -465,12 +611,12 @@ defmodule GroupherServer.CMS.Tickets.Query do
       Repo.all(from(snapshot in ArticleSnapshot, where: snapshot.id in ^snapshot_ids))
       |> Map.new(&{&1.id, &1})
 
-    post_refs = post_refs_by_ticket(ids, community.id, public?)
+    post_refs = source_refs_by_ticket(ids, community, public?)
 
     relations = related_records(ids, public?)
 
     previews =
-      if public?, do: %{}, else: CMS.Tickets.Publication.preview_anchors(community.id, ids)
+      if public?, do: %{}, else: CMS.Tickets.Publication.preview_anchors(community, ids)
 
     Enum.map(states, fn state ->
       article = Map.fetch!(articles, state.article_id)
@@ -851,76 +997,96 @@ defmodule GroupherServer.CMS.Tickets.Query do
       )
   end
 
-  defp post_refs_by_ticket(ticket_ids, community_id, public?) do
-    public_mode? = public? == true
+  defp source_refs_by_ticket(ticket_ids, community, true) do
+    from(s in subquery(CMS.Tickets.VisibleSources.links(community)),
+      where: s.ticket_id in ^ticket_ids,
+      order_by: s.source_id,
+      select: %{
+        ticket_id: s.ticket_id,
+        id: s.source_id,
+        type: s.source_type,
+        inner_id: coalesce(s.comment_number, s.parent_number),
+        title: s.title,
+        parent_slug: s.parent_slug,
+        parent_thread: s.thread,
+        parent_number: s.parent_number,
+        comment_number: s.comment_number,
+        is_public: true
+      }
+    )
+    |> Repo.all()
+    |> Enum.group_by(& &1.ticket_id, &Map.put(&1, :review_block_types, []))
+  end
 
-    public_post_ids =
-      case CMS.Tickets.PublicPosts.ids_query(community_id) do
-        {:ok, query} ->
-          linked_ids =
-            from(link in Source, where: link.ticket_id in ^ticket_ids, select: link.post_id)
-
-          query |> where([post], post.id in subquery(linked_ids)) |> Repo.all() |> MapSet.new()
-
-        {:error, _reason} ->
-          MapSet.new()
-      end
-
-    review_block_types =
-      if public_mode? do
-        %{}
-      else
-        from(link in Source,
-          join: restriction in ArticleReviewBlock,
-          on: restriction.article_id == link.post_id,
-          where:
-            link.ticket_id in ^ticket_ids and is_nil(restriction.resolved_at) and
-              (is_nil(restriction.community_id) or restriction.community_id == ^community_id),
-          select: {link.ticket_id, link.post_id, restriction.type}
-        )
-        |> Repo.all()
-        |> Enum.group_by(fn {ticket_id, post_id, _type} -> {ticket_id, post_id} end)
-        |> Map.new(fn {key, rows} ->
-          {key,
-           rows
-           |> Enum.map(fn {_ticket_id, _post_id, type} -> Atom.to_string(type) end)
-           |> Enum.uniq()}
-        end)
-      end
-
-    refs =
-      from(link in Source,
-        join: post in Article,
-        on: post.id == link.post_id,
-        left_join: public in ArticlePublic,
-        on: public.article_id == post.id,
-        join: binding in ArticleBinding,
-        on: binding.article_id == post.id and binding.community_id == ^community_id,
-        where: link.ticket_id in ^ticket_ids and post.thread == :post,
-        select: {link.ticket_id, link.id, link.type, post.id, binding.inner_id, public.title}
+  defp source_refs_by_ticket(ticket_ids, community, false) do
+    visible =
+      from(s in subquery(CMS.Tickets.VisibleSources.links(community)),
+        where: s.ticket_id in ^ticket_ids,
+        select: s.source_id
       )
-      |> Repo.all()
 
-    refs
-    |> Enum.reject(fn {_ticket_id, _source_id, _type, post_id, inner_id, title} ->
-      if public_mode? do
-        not MapSet.member?(public_post_ids, post_id) or is_nil(inner_id) or is_nil(title)
-      else
-        false
-      end
+    restrictions = source_restrictions(ticket_ids, community.id)
+
+    links =
+      from(s in Source,
+        left_join: c in CMS.Model.Comment,
+        on: c.id == s.comment_id,
+        join: a in Article,
+        on: a.id == coalesce(s.post_id, c.article_id),
+        join: b in ArticleBinding,
+        on: b.article_id == a.id and b.community_id == ^community.id,
+        left_join: p in ArticlePublic,
+        on: p.article_id == a.id,
+        where: s.ticket_id in ^ticket_ids,
+        order_by: s.id,
+        select: %{
+          ticket_id: s.ticket_id,
+          id: s.id,
+          type: s.type,
+          inner_id: coalesce(c.inner_id, b.inner_id),
+          title: p.title,
+          parent_slug: p.slug,
+          parent_thread: a.thread,
+          parent_number: b.inner_id,
+          comment_number: c.inner_id,
+          is_public: s.id in subquery(visible)
+        }
+      )
+
+    links
+    |> Repo.all()
+    |> Enum.group_by(& &1.ticket_id, fn row ->
+      Map.put(row, :review_block_types, Map.get(restrictions, row.id, []))
     end)
-    |> Enum.map(fn {ticket_id, source_id, type, post_id, inner_id, title} ->
-      {ticket_id,
-       %{
-         id: source_id,
-         type: type,
-         inner_id: inner_id,
-         title: title,
-         is_public: MapSet.member?(public_post_ids, post_id),
-         review_block_types: Map.get(review_block_types, {ticket_id, post_id}, [])
-       }}
-    end)
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp source_restrictions(ids, community_id) do
+    articles =
+      from(s in Source,
+        left_join: c in CMS.Model.Comment,
+        on: c.id == s.comment_id,
+        join: r in ArticleReviewBlock,
+        on: r.article_id == coalesce(s.post_id, c.article_id),
+        where:
+          s.ticket_id in ^ids and is_nil(r.resolved_at) and
+            (is_nil(r.community_id) or r.community_id == ^community_id),
+        select: {s.id, r.type}
+      )
+
+    comments =
+      from(s in Source,
+        join: r in CMS.Model.CommentReviewBlock,
+        on: r.comment_id == s.comment_id,
+        where:
+          s.ticket_id in ^ids and is_nil(r.resolved_at) and
+            (is_nil(r.community_id) or r.community_id == ^community_id),
+        select: {s.id, r.type}
+      )
+
+    (Repo.all(articles) ++ Repo.all(comments))
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.group_by(&elem(&1, 0), fn {_, type} -> Atom.to_string(type) end)
   end
 
   defp post_exists_in_community?(post_id, community_id) do

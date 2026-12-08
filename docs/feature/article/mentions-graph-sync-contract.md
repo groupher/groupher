@@ -6,6 +6,17 @@
 
 > 图节点 ID、资源 URL 入口及 Effects 文件收口已在工作区实现；发布验收仍按简化清单执行。FrontDesk 在本轮提供资源 URL 与 Artiment 状态读取，并继续承担原有的资源读取边界；普通外链规范化留在 Mentions 的关系键处理流程。
 
+## 发布时的来源读取
+
+普通 Article 发布由 `Articles.Publication.capture_mentions` 将选定 Snapshot 的正文直接交给
+`ArtimentMentions.update`，沿用发布命令的事务和 `operation_ref`。捕获不通过 UUID 查 Binding、
+拼公开路径后再加载来源文章详情。无调用方的 `Articles.Store.load_article_for_mentions/2`
+已删除；通知所需的独立 Store 入口保持原有职责。
+
+[发布链路 SQL 回归](../../../backend/api/test/groupher_server/cms/read_path_sql_test.exs) 从真实
+`Articles.publish_article` 入口核对已保存的边，并检查没有新增来源正文、置顶或评论参与者详情读取。
+目标解析和来源端点的锁与版本确认保持不变；不能把删除闲置入口计作真实发布路径的 SQL 降幅。
+
 ## 写入
 
 > **历史实现说明：**下方 `Doc main / preview branch`、Doc branch token 与单一 owner 的运行态描述保留作代码证据；新 Docs 目标按共享 Article 身份和 ArticlePublic 选版，并按请求社区校验 Binding。当前切换与验收以 [Docs 发布队列合同](../../migrations/docs-publish-queue-refactor.md) 为准。
@@ -22,6 +33,10 @@ Article / Doc main / Comment（含回复）/ Ticket 所属 Command 事务
 ```
 
 普通草稿编辑和 Doc 非 main branch 发布不替换关系。Doc 的 main 和 preview 共用稳定 Doc ID；只有公开 main 的正文产生 Doc 出边。Comment 软删写入 tombstone，但保留删除前的关系；永久删除清理该 endpoint 的入边、出边和从属 Comment 关系。其他状态变化保留边并推进全局图 revision。
+
+正文没有关系的顶层 Post 评论可立即通过父文章绑定读取，也可以在图里作为无边节点打开。
+首次建立入边时创建稳定 endpoint，已有关系的评论沿用当前关系写入事务。
+[首次引用用例](../../../backend/api/test/groupher_server/cms/mentions_current_contract_test.exs)
 
 关系键区分目标身份、mention case 和规范化 URL。两个独立 Plate 节点指向同一关系时只存一条边，`occurrences_count` 为 2。编辑后仍在的边沿用 `mentioned_at`；移除后重新加入使用新发布时间。正文和关系提交在同一所属事务，失败回滚。结构化 `@ Article` 以稳定 ID 和类型确认，目标即使处于 draft 也保存关系；普通链接按当前 URL 确认规则处理，不沿用旧版本事实。Ticket 不产生 User 提及通知。
 

@@ -26,7 +26,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
     end)
 
     change(fn prepared, _operation_ref -> apply_remove(prepared, article, user) end)
-    confirm(fn folder -> confirmation(folder, article, folder_id, :remove) end)
+    confirm(fn result -> confirmation(result, article, folder_id, :remove) end)
     present(fn confirmation -> present_confirmation(confirmation, command_id) end)
   end
 
@@ -38,7 +38,10 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
   direct_pipeline execute_direct(article, folder_id, user) do
     gate(fn _article -> prepare_gated_remove(article, folder_id, user, Ecto.UUID.generate()) end)
     change(fn prepared, _operation_ref -> apply_remove(prepared, article, user) end)
-    present(fn folder -> {:ok, %{folder: folder, command_id: nil}} end)
+
+    present(fn {folder, requested} ->
+      {:ok, %{folder: folder, command_id: nil, preview_requested: requested}}
+    end)
   end
 
   @doc """
@@ -82,23 +85,25 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
              prepared.binding,
              prepared.user_id
            ),
-         {:ok, _canonical} <- maybe_undo_collect(prepared, user, removal),
+         {:ok, requested} <- maybe_undo_collect(prepared, user, removal),
          {:ok, _detached} <- maybe_detach_collect(article_collect, removal) do
-      folder = removal.folder
-      {:ok, folder}
+      {:ok, {removal.folder, requested}}
     end
   end
 
   defp maybe_undo_collect(prepared, user, removal) do
     if not removal.remaining_in_account? do
-      CMS.apply_collect_change_in_transaction(
-        prepared.canonical,
-        user,
-        :remove,
-        prepared.command_id
-      )
+      with {:ok, {_canonical, change}} <-
+             CMS.apply_collect_change_in_transaction(
+               prepared.canonical,
+               user,
+               :remove,
+               prepared.command_id
+             ) do
+        {:ok, change == :changed}
+      end
     else
-      {:ok, :pass}
+      {:ok, false}
     end
   end
 
@@ -110,9 +115,10 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
     end
   end
 
-  defp confirmation(folder, article, folder_id, operation) do
+  defp confirmation({folder, requested}, article, folder_id, operation) do
     {:ok,
      %MembershipConfirmation{
+       preview_requested: requested,
        data: %{
          "folder_id" => to_string(folder_id),
          "article_id" => to_string(article.id),
@@ -122,9 +128,14 @@ defmodule GroupherServer.Accounts.CollectFolders.Commands.Remove do
      }}
   end
 
-  defp present_confirmation(%MembershipConfirmation{data: data}, command_id) do
+  defp present_confirmation(%MembershipConfirmation{data: data} = confirmation, command_id) do
     with {:ok, folder} <- ORM.find(Accounts.Model.CollectFolder, data["folder_id"]) do
-      {:ok, %{folder: folder, command_id: command_id}}
+      {:ok,
+       %{
+         folder: folder,
+         command_id: command_id,
+         preview_requested: confirmation.preview_requested != false
+       }}
     end
   end
 end

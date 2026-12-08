@@ -7,6 +7,7 @@
 
 ## In progress
 
+- [文章互动的小时统计](feature/analysis/roadmap/article-interaction-hourly-metrics.md) 两批已在本地接入 GraphQL，覆盖小时末赞数、表情末值、长期趋势、去重人数和授权名单。
 - [Assets Hub V3](assets-hub/roadmap/management.md)：资源管理、stats/quota 与删除链路继续实施；后续目标见 V4/V5。
 - [Import](./import/README.md)：Cloudflare 生产迁移与 `home` 小样本 Preview/Apply 已验收；生产规模容量验证另行安排。
 - [Web Analysis V2](umami/roadmap/dashboard-trends.md)：本地能力已实现，等待部署与后续阶段。

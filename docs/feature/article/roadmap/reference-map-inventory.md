@@ -40,12 +40,12 @@
 
 ### 旧调用合同与 `article_of/1` 调用清单
 
-| 调用方                                                                                           | 保留/迁移结果                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FrontDesk.article_of/1` → `CMS.front_desk_article_of/1` → `CMS.FrontDesk.Relation.article_of/1` | 保留原签名；普通 Comment 只使用显式请求 Community，缺失时 fail closed；Doc Comment 使用所属 branch/binding。                                             |
-| `CMS.Gate.Access.{Check,Query}.parent_article/1`                                                 | Comment 带 `article_id` 时直接载入稳定父 Article，并使用请求 Community 的 Gate context；无有效稳定身份时返回 resource_not_found，不回退 `article_of/1`。 |
-| `CMS.ArtimentMentions.Store`                                                                     | Comment 事实同步不调用 `article_of/1`；按稳定 Comment ID 读取当前正文，公开路径在读取时使用请求 binding。                                                |
-| `CMS.Events.SyncMentions` 与 `CMS.DocTree.Persist`                                               | 保留已加载对象调用 `sync/1`；适配器只提取稳定身份，重读当前公开选版。未发布 Doc 草稿返回 `{:ok, :pass}`，不写公开事实。                                  |
+| 调用方                                                                                | 保留/迁移结果                                                                                                                                            |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FrontDesk.article_of/1` → `CMS.article_of/1` → `CMS.FrontDesk.Relation.article_of/1` | 保留原签名；普通 Comment 只使用显式请求 Community，缺失时 fail closed；Doc Comment 使用所属 branch/binding。                                             |
+| `CMS.Gate.Access.{Check,Query}.parent_article/1`                                      | Comment 带 `article_id` 时直接载入稳定父 Article，并使用请求 Community 的 Gate context；无有效稳定身份时返回 resource_not_found，不回退 `article_of/1`。 |
+| `CMS.ArtimentMentions.Store`                                                          | Comment 事实同步不调用 `article_of/1`；按稳定 Comment ID 读取当前正文，公开路径在读取时使用请求 binding。                                                |
+| `CMS.Events.SyncMentions` 与 `CMS.DocTree.Persist`                                    | 保留已加载对象调用 `sync/1`；适配器只提取稳定身份，重读当前公开选版。未发布 Doc 草稿返回 `{:ok, :pass}`，不写公开事实。                                  |
 
 ## DDL、GraphQL 与路由
 

@@ -122,6 +122,37 @@ describe('article query mutation helpers', () => {
     clearArticleUpvoteReceipts('bob')
   })
 
+  it('recovers a lost upvote confirmation with the same identity and registers its preview once', async () => {
+    const client = setupClient()
+    browserGraphQLRequest
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce({ upvotePost: { ...reactionResult(true), previewRequested: true } })
+
+    await executeArticleUpvote(client, article, true)
+    const [lost, recovered] = browserGraphQLRequest.mock.calls
+    expect(recovered[1]).toEqual(lost[1])
+    expect(recovered[2]).toEqual({ accountScope: 'alice' })
+    expect(
+      client.getQueryData(['reaction-member-preview-requests', 'alice', 'home:POST:42']),
+    ).toHaveLength(1)
+  })
+
+  it('retains an unresolved ID across attempts and discards a definitively rejected ID', async () => {
+    const client = setupClient()
+    browserGraphQLRequest
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockRejectedValueOnce(new TypeError('still offline'))
+    await expect(executeArticleUpvote(client, article, true)).rejects.toThrow('still offline')
+    const original = browserGraphQLRequest.mock.calls[0][1].commandId
+    const denied = { errors: [{ extensions: { code: 4301 } }] }
+    browserGraphQLRequest.mockRejectedValueOnce(denied)
+    await expect(executeArticleUpvote(setupClient(), article, true)).rejects.toBe(denied)
+    expect(browserGraphQLRequest.mock.calls[2][1].commandId).toBe(original)
+    browserGraphQLRequest.mockResolvedValueOnce({ upvotePost: reactionResult(true) })
+    await executeArticleUpvote(client, article, true)
+    expect(browserGraphQLRequest.mock.calls[3][1].commandId).not.toBe(original)
+  })
+
   it('applies committed ArticleStats and interaction state from the mutation payload', async () => {
     const queryClient = setupClient()
     browserGraphQLRequest.mockResolvedValue({

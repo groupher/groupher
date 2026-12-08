@@ -166,11 +166,11 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
 
   @doc "Reads tag statistics from the parent tag or by community, thread, and slug."
   def community_tag_stats(_root, ~m(community thread slug)a, _info) do
-    CMS.get_community_tag_stats(community, thread, slug)
+    CMS.community_tag_stats(community, thread, slug)
   end
 
   def community_tag_stats(root, _args, _info) do
-    CMS.get_community_tag_stats(root)
+    CMS.community_tag_stats(root)
   end
 
   @doc "Returns the supplied group title or name, batching lookups when only a group ID is available."
@@ -254,6 +254,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
 
   @doc "Returns the number of tags associated with the parent community."
   def community_tags_count(root, _, _) do
-    CMS.get_community_count_by_type(root, :community_tags)
+    CMS.community_count_by_type(root, :community_tags)
   end
 end

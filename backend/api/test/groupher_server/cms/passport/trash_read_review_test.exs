@@ -25,7 +25,7 @@ defmodule GroupherServer.Test.CMS.Passport.TrashReadReviewTest do
     assert {:ok, %{entries: []}} =
              CMS.Articles.list_trashed(community, %{thread: :post}, nil, outsider)
 
-    assert {:error, _} = CMS.Articles.get_trashed(item.hash_id, community, :post, outsider)
+    assert {:error, _} = CMS.Articles.trashed_article(item.hash_id, community, :post, outsider)
 
     Repo.insert!(
       CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{

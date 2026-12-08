@@ -8,16 +8,17 @@ import type { TDsb } from '~/spec'
 import Kanban from '~/unit/KanbanThread'
 
 export const Route = createFileRoute('/$community/kanban/content')({
-  staleTime: 60_000,
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(
+  staleTime: 0,
+  loader: async ({ context, params }) => {
+    await context.queryClient.fetchQuery(
       dashQueries.kanban(
         params.community,
         toEffectivePagiConfig(
           context.queryClient.getQueryData<TDsb>(dsbKeys.slug(params.community)),
         ),
       ),
-    ),
+    )
+  },
   component: KanbanContentPage,
 })
 

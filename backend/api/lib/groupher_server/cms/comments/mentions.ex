@@ -15,7 +15,10 @@ defmodule GroupherServer.CMS.Comments.Mentions do
       when is_binary(operation_ref) and (is_nil(community_id) or is_integer(community_id)) do
     with %Comment{} = comment <- Repo.get(Comment, id),
          %CommentBody{} = body <- Repo.get_by(CommentBody, comment_id: id) do
-      capture_comment_body(comment, body, operation_ref, community_id)
+      case Repo.get(Article, comment.article_id) do
+        %Article{} -> capture_comment_body(comment, body, operation_ref, community_id)
+        nil -> {:error, :comment_parent_article_missing}
+      end
     else
       nil -> {:error, :comment_mention_source_missing}
     end
@@ -23,20 +26,46 @@ defmodule GroupherServer.CMS.Comments.Mentions do
 
   def update(_, _, _), do: {:error, :comment_mention_source_missing}
 
+  @doc "Captures the body inserted by the current Comment command before commit."
+  def created(
+        %Comment{id: id, article_id: article_id, body: %CommentBody{comment_id: id} = body} =
+          comment,
+        %Article{id: article_id},
+        operation_ref,
+        community_id
+      ) do
+    capture =
+      if comment.thread == :post and is_nil(comment.root_comment_id) do
+        &ArtimentMentions.capture_created_post_comment/3
+      else
+        &ArtimentMentions.update/3
+      end
+
+    capture_comment_body(comment, body, operation_ref, community_id, capture)
+  end
+
+  defp capture_comment_body(
+         comment,
+         body,
+         operation_ref,
+         community_id,
+         capture \\ &ArtimentMentions.update/3
+       )
+
   defp capture_comment_body(
          %Comment{id: id, article_id: article_id, thread: thread},
          %CommentBody{version: version, body_hash: hash, json: json, updated_at: updated_at},
          operation_ref,
-         requested_community_id
+         requested_community_id,
+         capture
        )
        when is_integer(id) and is_binary(article_id) and is_integer(version) and is_binary(hash) and
               is_binary(json) do
-    with %Article{} <- Repo.get(Article, article_id),
-         {:ok, ast} <- PlateJSON.decode(json),
+    with {:ok, ast} <- PlateJSON.decode(json),
          {:ok, community_id} <- comment_community_id(thread, article_id, requested_community_id),
          true <- match?(%DateTime{}, updated_at),
          {:ok, captured} <-
-           ArtimentMentions.update(
+           capture.(
              %{
                type: :comment,
                comment_id: id,
@@ -52,14 +81,13 @@ defmodule GroupherServer.CMS.Comments.Mentions do
            ) do
       {:ok, captured}
     else
-      nil -> {:error, :comment_parent_article_missing}
       false -> {:error, :comment_mention_time_missing}
       {:error, _reason} = error -> error
       _ -> {:error, :comment_mention_source_missing}
     end
   end
 
-  defp capture_comment_body(_, _, _, _), do: {:error, :comment_mention_source_missing}
+  defp capture_comment_body(_, _, _, _, _), do: {:error, :comment_mention_source_missing}
 
   defp comment_community_id(:doc, _article_id, community_id) when is_integer(community_id) do
     {:ok, community_id}

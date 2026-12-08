@@ -35,11 +35,6 @@ defmodule GroupherServer.CMS.Articles.Store do
     load_public_article(article_id, community)
   end
 
-  @doc "Loads the public Article data required to rebuild Article mentions."
-  def load_article_for_mentions(article_id, %Community{} = community) do
-    load_public_article(article_id, community)
-  end
-
   @doc "Loads one ArticleBinding binding for a Community."
   def binding(article_id, community_id) do
     ORM.find_by(ArticleBinding, article_id: article_id, community_id: community_id)

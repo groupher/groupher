@@ -9,11 +9,13 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
           -> Effects cache and revalidation
   """
 
+  import Ecto.Query
+  import Helper.Utils, only: [done: 3]
+
   alias GroupherServer.{Accounts, Analysis, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Model.Community
   alias Analysis.Contribution.{Effects, Persist, Query}
-  alias Helper.ORM
 
   @doc """
   Records today's user contribution and refreshes the embedded digest.
@@ -24,8 +26,7 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
   """
   @spec make_contribution(User.t()) :: {:ok, struct()} | {:error, term()}
   def make_contribution(%User{id: id}) do
-    with {:ok, user} <- ORM.find(User, id),
-         {:ok, %{contribute: contribute, user: user}} <- transact_user(user) do
+    with {:ok, %{contribute: contribute, user: user}} <- transact_user(id) do
       Effects.revalidate_user(user)
       {:ok, contribute}
     end
@@ -56,22 +57,57 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
     end
   end
 
-  defp transact_user(user) do
-    case Repo.transaction(fn ->
-           with {:ok, contribute} <- Persist.record_user(user),
-                digest <- Query.list_contributions_digest(user),
-                {:ok, user} <-
-                  Accounts.profiles_refresh_contributions(user.id, unwrap(digest)) do
-             %{contribute: contribute, user: user}
-           else
-             {:error, reason} -> Repo.rollback(reason)
-           end
-         end) do
-      {:ok, result} -> {:ok, result}
-      {:error, reason} -> {:error, reason}
+  @doc """
+  Records a dated contribution within the caller's durable event transaction.
+
+  The consumer claims the event checkpoint before calling this function.
+
+  ## Examples
+
+      Analysis.Contribution.Workflow.record_comment_in_transaction(actor_id, event_date)
+  """
+  def record_comment_in_transaction(user_id, %Date{} = date) do
+    if Repo.in_transaction?() do
+      case Repo.get(contribution_owner(), user_id) do
+        nil -> {:ok, :user_removed}
+        %User{} = user -> persist_user(user, date)
+      end
+    else
+      {:error, :transaction_required}
     end
   end
 
-  defp unwrap({:ok, value}), do: value
-  defp unwrap({:error, reason}), do: Repo.rollback(reason)
+  @doc """
+  Refreshes the user cache after the event transaction commits.
+
+  ## Examples
+
+      Analysis.Contribution.Workflow.revalidate_comment_user(actor_id)
+  """
+  def revalidate_comment_user(user_id) do
+    case Repo.one(from(u in User, where: u.id == ^user_id, select: u.login)) do
+      nil -> {:ok, :user_removed}
+      login -> Effects.revalidate_user(%User{login: login})
+    end
+  end
+
+  defp persist_user(user, date) do
+    with {:ok, contribute} <- Persist.record_user(user, date),
+         {:ok, digest} <- Query.list_contributions_digest(user),
+         {:ok, user} <- Accounts.profiles_refresh_contributions(user.id, digest) do
+      {:ok, %{contribute: contribute, user: user}}
+    end
+  end
+
+  defp contribution_owner do
+    from(user in User, lock: "FOR NO KEY UPDATE")
+  end
+
+  defp transact_user(user_id) do
+    Repo.transact(fn ->
+      with {:ok, user} <- done(Repo.get(contribution_owner(), user_id), User, user_id) do
+        persist_user(user, Helper.Datetime.today())
+      end
+    end)
+  end
 end

@@ -127,6 +127,15 @@ defmodule GroupherServer.CMS.Articles.CoAuthors do
          {:ok, member} <-
            UpdatePermissions.execute(article, member_id, revision, permissions, actor, command_id) do
       Query.present_member(member)
+    else
+      {:error, :permission_dependency_missing} ->
+        {:error, CMS.Passport.ErrorCat.permission_dependency_missing()}
+
+      {:error, :permission_revision_conflict} ->
+        {:error, CMS.Passport.ErrorCat.permission_revision_conflict()}
+
+      {:error, _} = error ->
+        error
     end
   end
 

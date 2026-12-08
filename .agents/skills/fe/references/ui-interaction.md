@@ -1,19 +1,19 @@
-# UI interaction checks
+# UI 交互检查
 
-## Choosing motion
+## 选择动效
 
-Start with what the user needs to notice and how often they repeat the action. In Dash, switching tabs repeatedly should reveal the selected panel immediately. A brief confirmation after publishing can help distinguish a successful save from a pending one. Drive that feedback from the confirmed result.
+先看用户需要注意什么，以及同一动作会重复多少次。在 Dash 中反复切换标签时，应立即显示选中的面板。发布后可以短暂提示用户保存成功，以区别于仍在处理中的状态；收到确认结果后再显示成功提示。
 
-Reuse the timing and styles of a comparable control in the same host. CSS transitions suit a hover, press or toggle that users can reverse mid-flight. Reach for the host's existing Motion implementation when a gesture or coordinated exit needs it. Try reversing the action before it finishes. The last input should win, focus should stay predictable, and the state change should still be clear with reduced motion enabled.
+沿用同一宿主内相似控件的时长和样式。悬停、按压或开关切换过程中，用户可以随时撤回动作，这类效果适合 CSS 过渡。手势或多个元素需要协调退出时，使用宿主已有的 Motion 实现。在动效结束前反向操作一次，确认最后一次输入生效，焦点位置符合预期。开启减少动态效果选项后，状态变化也应清晰可见。
 
-## Mobile interaction
+## 移动端交互
 
-When a control relies on hover, try completing its action by touch and keyboard. Keep the action discoverable on touch and limit hover-only decoration to devices that support it. For sheets and forms, open the on-screen keyboard, focus the last input and check that the primary action remains reachable by scrolling. Preserve pinch zoom. Record which device or emulator you used when reporting a mobile finding.
+如果控件依赖悬停，分别尝试用触摸和键盘完成操作。触屏用户也要能发现操作入口，仅在支持悬停的设备上展示悬停装饰。检查面板和表单时，调出屏幕键盘，将焦点移至最后一个输入框，再确认滚动后仍能使用主要操作。保留双指缩放。报告移动端问题时，写明使用的真机或模拟器。
 
-## Content that stresses the layout
+## 用实际内容检查布局
 
-Choose examples the component actually accepts. For a community member row, pair a long display name with a translated role label, then try a missing avatar. Render it at its real container width and check that the identifying text stays useful and the action menu remains reachable. For a list or counter, zero and one often reveal different defects from a large count.
+从组件真实接受的输入中选例。检查社区成员列表行时，可用较长的显示名搭配翻译后的角色名，再试一次头像缺失的情况。按实际容器宽度渲染，检查读者是否仍能辨认成员，操作菜单是否仍可用。对于列表或计数器，分别试试 0、1 和较大的值，它们常暴露不同问题。
 
-Use the existing fixture, component props or approved local seed path that fits the test. A visual review can exercise these cases without adding a data switch to the product. Report the input, viewport and observed failure so another person can reproduce it.
+选择适合该场景的现有测试数据、组件 props 或已获授权的本地 seed 流程，即可做视觉检查，无需为产品增加测试数据开关。报告具体输入、视口大小和实际观察到的问题，方便他人复现。
 
-Further reading from Emil Kowalski’s skills collection: [animate](https://github.com/emilkowalski/skills/tree/main/skills/animate), [mobile-native](https://github.com/emilkowalski/skills/tree/main/skills/mobile-native), [break-ui](https://github.com/emilkowalski/skills/tree/main/skills/break-ui).
+延伸阅读见 Emil Kowalski 的 skill 集合：[animate](https://github.com/emilkowalski/skills/tree/main/skills/animate)、[mobile-native](https://github.com/emilkowalski/skills/tree/main/skills/mobile-native)、[break-ui](https://github.com/emilkowalski/skills/tree/main/skills/break-ui)。

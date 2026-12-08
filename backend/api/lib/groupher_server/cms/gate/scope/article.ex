@@ -347,9 +347,10 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
   defp apply_actor_policy(query, _actor, :public, _context), do: {:ok, query}
 
   defp apply_actor_policy(query, actor, :insights_management, %{
-         passport_granted_community_slugs: slugs
+         passport_granted_community_slugs: slugs,
+         insights_range: range
        }) do
-    case CommunityChain.insights_actor(query, actor, slugs) do
+    case CommunityChain.insights_actor(query, actor, slugs, range) do
       %Ecto.Query{} = scoped -> {:ok, scoped}
       {:error, reason} -> {:error, reason}
     end

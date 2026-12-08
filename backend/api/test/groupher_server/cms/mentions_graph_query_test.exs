@@ -207,7 +207,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                )
              end)
 
-    assert {:ok, _selected} =
+    assert {:ok, selected} =
              CMS.FrontDesk.Comment.read_mentioned(
                target_community.slug,
                %{
@@ -217,6 +217,8 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                },
                nil
              )
+
+    refute Map.has_key?(selected, :request_community_id)
 
     ref = %{key: comment.id, type: :comment, comment_id: comment.id}
 
@@ -254,7 +256,17 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                Ecto.UUID.generate()
              )
 
-    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: parent.id)
+
+    comment_endpoint =
+      %Endpoint{}
+      |> Endpoint.changeset(%{
+        type: :comment,
+        comment_id: comment.id,
+        parent_endpoint_id: parent_endpoint.id
+      })
+      |> Repo.insert!()
+
     target_endpoint = Repo.get_by!(Endpoint, type: :blog, article_id: target.id)
 
     %Edge{}
@@ -280,7 +292,8 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                nil
              )
 
-    assert selected.id == comment.id
+    assert selected.inner_id == comment.inner_id
+    assert selected.body.html =~ "outgoing only"
   end
 
   test "the Article Comment seed page excludes Comments without current edges" do

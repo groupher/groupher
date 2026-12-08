@@ -1,17 +1,12 @@
 import { WALLPAPER_TEXTURE_SURFACE } from '../constant'
+import { easeTextureIntensity } from '../helper'
 import { clamp } from '../helper'
 import type { TTextureSurface } from '../spec'
 
 export const TILE_WEBGL_ID = 8
 
-const easeTileIntensity = (intensity: number): number => {
-  const amount = clamp(intensity / 100, 0, 1)
-
-  return amount * amount * (3 - 2 * amount)
-}
-
 const getTileSize = (intensity: number, surface: TTextureSurface): number => {
-  const amount = easeTileIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const min =
     surface === WALLPAPER_TEXTURE_SURFACE.WALLPAPER
       ? 8
@@ -90,7 +85,7 @@ export const renderTileTexture = (
   intensity: number,
   surface: TTextureSurface,
 ): void => {
-  const amount = easeTileIntensity(intensity)
+  const amount = easeTextureIntensity(intensity)
   const tileHeight = getTileSize(intensity, surface)
   const tileWidth = Math.round(tileHeight * 0.72)
   const gap = clamp(

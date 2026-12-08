@@ -47,9 +47,19 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
     fetch_community(resolution, slug, :target_community)
   end
 
-  def call(%{arguments: %{article: %{__struct__: _}}} = resolution, {:article, _}), do: resolution
+  def call(%{arguments: %{article: %{__struct__: _} = article}} = resolution, {:article, _}) do
+    bind_log_community(article)
+    resolution
+  end
 
-  def call(%{arguments: %{article: %{__struct__: _}}} = resolution, :article), do: resolution
+  def call(%{arguments: %{article: %{__struct__: _} = article}} = resolution, :article) do
+    bind_log_community(article)
+    resolution
+  end
+
+  def call(resolution, :comment_create_article) do
+    fetch_article(resolution, comment_create: true)
+  end
 
   def call(resolution, {:article, opts}), do: fetch_article(resolution, List.wrap(opts))
 
@@ -72,6 +82,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   defp fetch_community(%{arguments: arguments} = resolution, slug, community_key \\ :community) do
     case FrontDesk.resolve_community(slug) do
       {:ok, community} ->
+        Logger.metadata(community_id: community.id)
         %{resolution | arguments: Map.put(arguments, community_key, community)}
 
       {:error, err_msg} ->
@@ -101,8 +112,10 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
        ) do
     actor = Map.get(resolution.context, :cur_user)
 
-    case FrontDesk.resolve_article(article_path, actor, opts) do
+    case resolve_article(article_path, actor, opts) do
       {:ok, article} ->
+        bind_log_community(article)
+
         updated_arguments =
           arguments
           |> Map.put(:article, article)
@@ -114,6 +127,16 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
         put_lookup_error(resolution, err_msg, &CMS.articles_error_cat_not_exist/1)
     end
   end
+
+  defp resolve_article(%{thread: :post} = path, actor, comment_create: true) do
+    CMS.locate_post_for_comment(path, actor)
+  end
+
+  defp resolve_article(path, actor, comment_create: true) do
+    FrontDesk.article(path, actor, preload: [[author: :user], :community])
+  end
+
+  defp resolve_article(path, actor, opts), do: FrontDesk.article(path, actor, opts)
 
   defp fetch_article_editor(
          %{
@@ -142,7 +165,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   end
 
   defp fetch_editor_article(%Community{} = community, thread, article_id) do
-    case FrontDesk.resolve_article(article_id,
+    case FrontDesk.article(article_id,
            mode: :internal,
            community: community,
            preload: [author: :user]
@@ -164,6 +187,8 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   defp fetch_comment(%{arguments: %{comment: comment_path} = arguments} = resolution) do
     case fetch_comment_by_path(comment_path) do
       {:ok, comment} ->
+        bind_log_community(comment)
+
         updated_arguments =
           arguments
           |> Map.put(:comment, comment)
@@ -177,8 +202,20 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
     end
   end
 
+  defp bind_log_community(%{community: %{id: id}}) when is_integer(id) do
+    Logger.metadata(community_id: id)
+    {:ok, :pass}
+  end
+
+  defp bind_log_community(%Comment{request_community_id: id}) when is_integer(id) do
+    Logger.metadata(community_id: id)
+    {:ok, :pass}
+  end
+
+  defp bind_log_community(_), do: {:ok, :pass}
+
   defp fetch_comment_by_path(%{article: _article_path} = comment_path) do
-    FrontDesk.resolve_comment(comment_path)
+    FrontDesk.comment(comment_path)
   end
 
   defp maybe_put_article_passport_is_owner(arguments, article, %{

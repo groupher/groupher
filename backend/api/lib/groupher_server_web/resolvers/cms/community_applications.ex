@@ -11,17 +11,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityApplications do
 
   @doc "Reads the signed-in user's community application state."
   def community_application_state(_root, _args, %{context: %{cur_user: user}}) do
-    CMS.get_community_application_state(user)
+    CMS.community_application_state(user)
   end
 
   @doc "Gets the applicant's own submission by public reference and maps domain errors to GraphQL."
   def community_application(_root, %{ref: public_ref}, %{context: %{cur_user: user}}) do
-    CMS.get_own_community_application(public_ref, user) |> application_result()
+    CMS.own_community_application(public_ref, user) |> application_result()
   end
 
   @doc "Gets application details by public reference for the reviewer."
   def review_community_application(_root, %{ref: public_ref}, %{context: %{cur_user: reviewer}}) do
-    CMS.get_community_application_review_detail(public_ref, reviewer) |> application_result()
+    CMS.community_application_review_detail(public_ref, reviewer) |> application_result()
   end
 
   @doc "Pages the reviewer's application queue using the requested filter and pagination."
@@ -128,22 +128,22 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityApplications do
 
   @doc "Resolves the logo associated with the parent application."
   def community_application_logo(application, _args, _info) do
-    CMS.get_community_application_logo(application) |> application_result()
+    CMS.community_application_logo(application) |> application_result()
   end
 
   @doc "Resolves the applicant associated with the parent application."
   def application_applicant(application, _args, _info) do
-    CMS.get_community_application_applicant(application) |> application_result()
+    CMS.community_application_applicant(application) |> application_result()
   end
 
   @doc "Resolves the reviewer associated with the parent application."
   def application_reviewer(application, _args, _info) do
-    CMS.get_community_application_reviewer(application) |> application_result()
+    CMS.community_application_reviewer(application) |> application_result()
   end
 
   @doc "Resolves the community associated with the parent application."
   def application_community(application, _args, _info) do
-    CMS.get_application_community(application) |> application_result()
+    CMS.application_community(application) |> application_result()
   end
 
   @doc "Pages the events recorded for the parent application."
@@ -179,12 +179,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityApplications do
 
   @doc "Resolves the actor associated with the parent application event."
   def application_event_actor(event, _args, _info) do
-    CMS.get_community_application_event_actor(event) |> application_result()
+    CMS.community_application_event_actor(event) |> application_result()
   end
 
   @doc "Looks up the application logo's origin by public reference."
   def community_application_logo_origin_info(_root, %{public_ref: public_ref}, _info) do
-    CMS.get_community_application_logo_origin(public_ref) |> application_result()
+    CMS.community_application_logo_origin(public_ref) |> application_result()
   end
 
   defp application_result({:ok, value}) do

@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 
+import { releaseExitingHub } from './control-lifecycle.ts'
 import { createControlOnlyApp } from './control-only.ts'
 import { verifyStartingRun } from './environment-registry.ts'
 import { resolveCheckout } from './worktree-identity.ts'
@@ -45,5 +46,10 @@ export async function startControlOnly(
     server.close()
     throw error
   }
+  server.once('close', () => {
+    void releaseExitingHub(identity, directory, instanceId).catch((error) => {
+      console.error('Hub 已关闭，但运行登记清理失败；保留登记供下一次恢复。', error)
+    })
+  })
   return server
 }

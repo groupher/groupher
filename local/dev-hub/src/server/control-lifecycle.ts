@@ -1,8 +1,7 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, open } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 
 import { databaseTargetForEnvironment } from './database-ownership.ts'
 import {
@@ -15,6 +14,8 @@ import {
   type TEnvironment,
   type TRun,
 } from './environment-registry.ts'
+import { HubUnavailableError, hubServicePorts, inspectHubRun } from './hub-health.ts'
+import { processStartTime } from './hub-process.ts'
 import {
   ISOLATED_CORE_SERVICE_IDS,
   isolatedServiceDefinitions,
@@ -23,7 +24,6 @@ import { PortlessManager } from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
 import type { TCheckoutIdentity } from './worktree-identity.ts'
 
-const execFileAsync = promisify(execFile)
 type TRemoteIdentity = {
   repoRoot: string
   apiOrigin: string
@@ -31,13 +31,6 @@ type TRemoteIdentity = {
   role: string
   mode: string
   apiVersion: number
-}
-
-async function processStartTime(pid: number): Promise<string> {
-  const { stdout } = await execFileAsync('ps', ['-o', 'lstart=', '-p', String(pid)])
-  const time = Date.parse(stdout.trim())
-  if (!Number.isFinite(time)) throw new Error('Cannot verify the Hub process start time.')
-  return new Date(time).toISOString()
 }
 
 async function remoteIdentity(
@@ -94,7 +87,8 @@ async function finishStoppedRun(
   const deadline = Date.now() + 10_000
   while (true) {
     try {
-      await verifyStoppedRun(directory, identity, run.instanceId)
+      if (!(await readRegisteredRun(directory, identity))) return
+      await verifyStoppedRun(directory, identity, run.instanceId, hubServicePorts(environment, run))
       break
     } catch (error) {
       if (Date.now() >= deadline)
@@ -102,8 +96,40 @@ async function finishStoppedRun(
       await delay(50)
     }
   }
-  await cleanup(environment, run, directory)
-  await releaseRun(directory, identity, run.instanceId)
+  await releaseRun(directory, identity, run.instanceId, {
+    servicePorts: hubServicePorts(environment, run),
+    beforeRelease: () => cleanup(environment, run, directory),
+  })
+}
+
+/** 仅回收确认退出且所有相关端口已释放的登记；残留服务保持原状。 */
+export async function recoverStoppedHub(
+  identity: TCheckoutIdentity,
+  directory: string,
+  cleanup: TAliasCleanup = cleanupAliases,
+): Promise<void> {
+  const { environment, run } = await readRegisteredState(directory, identity)
+  if (!run) return
+  const health = await inspectHubRun(identity, environment, run)
+  if (health.status === 'running' || health.status === 'starting') return
+  if (health.status !== 'stopped') throw new HubUnavailableError(health)
+  await finishStoppedRun(directory, identity, environment, run, cleanup)
+}
+
+/** HTTP 与受管服务关闭后，当前实例在退出前释放自己的登记。 */
+export async function releaseExitingHub(
+  identity: TCheckoutIdentity,
+  directory: string,
+  instanceId: string,
+): Promise<void> {
+  const { environment, run } = await readRegisteredState(directory, identity)
+  if (!run || run.instanceId !== instanceId) throw new Error('Exiting Hub no longer owns its run.')
+  if (run.phase === 'starting') return
+  await releaseRun(directory, identity, instanceId, {
+    exiting: true,
+    servicePorts: hubServicePorts(environment, run),
+    beforeRelease: () => cleanupAliases(environment, run, directory),
+  })
 }
 
 /** Verify the registered running process and the identity served at its recorded port. */
@@ -135,6 +161,7 @@ export async function upControlOnly(
     cleanupAliases?: TAliasCleanup
   },
 ): Promise<TRemoteIdentity> {
+  await recoverStoppedHub(identity, directory, options.cleanupAliases || cleanupAliases)
   const existing = await readRegisteredRun(directory, identity)
   if (existing && options.reuseExisting === false)
     throw new Error('A Hub instance is already registered; stop it before foreground startup.')
@@ -255,17 +282,12 @@ export async function downControlOnly(
   const { environment, run } = await readRegisteredState(directory, identity)
   if (!run || run.phase !== 'running' || !run.pid || !run.processStartedAt)
     throw new Error('No running Hub with verified process identity is registered.')
-  let alive = true
-  try {
-    process.kill(run.pid, 0)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
-    alive = false
-  }
-  if (!alive) {
+  const health = await inspectHubRun(identity, environment, run)
+  if (health.status === 'stopped') {
     await finishStoppedRun(directory, identity, environment, run, cleanup)
     return
   }
+  if (health.status !== 'running') throw new HubUnavailableError(health)
   if ((await processStartTime(run.pid)) !== run.processStartedAt)
     throw new Error('Registered Hub process identity no longer matches.')
   const remote = await remoteIdentity(
