@@ -119,8 +119,8 @@ export default {
   'dsb.widget.install.enabled': 'Enable Widget',
   'dsb.widget.install.save': 'Save installation',
   'dsb.widget.install.code': 'Installation code',
-  'dsb.widget.install.code_hint': 'Add the trigger to a button and load the script once per page.',
-  'dsb.widget.install.trigger': 'Community updates',
+  'dsb.widget.install.code_hint':
+    'Paste this script once per page to display the floating Widget button.',
   'dsb.widget.install.copy': 'Copy code',
   'dsb.widget.install.copied': 'Copied',
   'dsb.widget.install.rotate': 'Rotate ID',

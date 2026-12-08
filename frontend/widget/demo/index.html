@@ -14,7 +14,6 @@
       <button>Install</button>
     </form>
     <p role="status"></p>
-    <button type="button" data-groupher-trigger hidden>Community updates</button>
   </main>
   <script>
     const params = new URLSearchParams(location.search)
@@ -32,8 +31,6 @@
         const script = document.createElement('script')
         script.src = url.href
         script.dataset.widgetId = widgetId
-        script.dataset.trigger = 'custom'
-        script.onload = () => document.querySelector('[data-groupher-trigger]').hidden = false
         script.onerror = () => document.querySelector('[role=status]').textContent = 'Unable to load script.'
         document.head.append(script)
       } else {

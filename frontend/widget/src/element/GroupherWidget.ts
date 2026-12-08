@@ -6,7 +6,7 @@ import { publicLink, renderContent } from '../components/ContentList'
 import { widgetCopy } from '../components/copy'
 import { icon } from '../components/icons'
 
-import widgetStyles from '../styles.css?inline'
+import widgetStyles from '../salon/panel.css?inline'
 
 export const GROUPHER_WIDGET_TAG = 'groupher-widget'
 
@@ -24,6 +24,7 @@ export class GroupherWidgetElement extends LitElement {
   private failedLogo?: string
   private expanded = false
   private opened = false
+  private panelAnimation?: Animation
   private trigger?: HTMLElement
   private viewport = window.matchMedia('(max-width: 520px)')
   private overflow?: string
@@ -43,7 +44,8 @@ export class GroupherWidgetElement extends LitElement {
   disconnectedCallback() {
     this.viewport.removeEventListener('change', this.resize)
     this.requests.abort()
-    this.closePanel()
+    this.panelAnimation?.cancel()
+    this.finishClose()
     super.disconnectedCallback()
   }
 
@@ -83,12 +85,44 @@ export class GroupherWidgetElement extends LitElement {
     this.requestUpdate()
     await this.updateComplete
     if (!this.isConnected || !this.opened) return
-    this.present()
+    if (!this.dialog.open) this.present()
+    this.animatePanel(true)
     if (!this.installation) void this.load()
   }
 
   private closePanel = () => {
     if (!this.opened) return
+    this.opened = false
+    const animation = this.animatePanel(false)
+    if (animation) {
+      void animation.finished.then(
+        () => this.finishClose(),
+        () => {},
+      )
+    } else {
+      this.finishClose()
+    }
+  }
+
+  private animatePanel(open: boolean) {
+    this.panelAnimation?.cancel()
+    if (
+      !this.dialog.open ||
+      !this.dialog.animate ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    const rest = { opacity: 1, transform: 'none' }
+    const off = { opacity: 0, transform: 'translateY(10px) scale(.98)' }
+    this.panelAnimation = this.dialog.animate(open ? [off, rest] : [rest, off], {
+      duration: open ? 200 : 140,
+      easing: open ? 'cubic-bezier(.2,.75,.25,1)' : 'ease-in',
+      fill: open ? 'none' : 'forwards',
+    })
+    return this.panelAnimation
+  }
+
+  private finishClose() {
     this.opened = false
     this.renderRoot.querySelector('dialog')?.close()
     this.unlockScroll()
@@ -180,6 +214,7 @@ export class GroupherWidgetElement extends LitElement {
     return html`
       <dialog
         class=${this.expanded ? 'wide' : ''}
+        style=${`--widget-wallpaper: url("${new URL('/landing/wallpaper/amber-mauve-phone.webp', this.endpoint)}")`}
         aria-labelledby="community-name"
         aria-modal=${String(this.viewport.matches)}
         @cancel=${(event: Event) => {
@@ -195,36 +230,43 @@ export class GroupherWidgetElement extends LitElement {
         }}
       >
         <header>
-          <span class="brand" aria-hidden="true">
-            ${
-              logo && logo !== this.failedLogo
-                ? html`<img
-                    src=${logo}
-                    referrerpolicy="no-referrer"
-                    alt=""
-                    @error=${() => {
-                      this.failedLogo = logo
-                      this.requestUpdate()
-                    }}
-                  />`
-                : title.slice(0, 1)
-            }
-          </span>
+          <div class="header-tools">
+            <span class="brand" aria-hidden="true">
+              ${
+                logo && logo !== this.failedLogo
+                  ? html`<img
+                      src=${logo}
+                      referrerpolicy="no-referrer"
+                      alt=""
+                      @error=${() => {
+                        this.failedLogo = logo
+                        this.requestUpdate()
+                      }}
+                    />`
+                  : title.slice(0, 1)
+              }
+            </span>
+            <span class="header-spacer"></span>
+            <button
+              class="tool resize"
+              aria-label=${this.expanded ? copy.reduce : copy.expand}
+              aria-pressed=${String(this.expanded)}
+              @click=${() => {
+                const scrollTop = this.scroller?.scrollTop
+                this.expanded = !this.expanded
+                this.requestUpdate()
+                void this.updateComplete.then(() => {
+                  if (this.scroller && scrollTop !== undefined) this.scroller.scrollTop = scrollTop
+                })
+              }}
+            >
+              ${icon(this.expanded ? 'reduce' : 'expand')}
+            </button>
+            <button class="tool" data-close aria-label=${copy.close} @click=${this.closePanel}>
+              ${icon('close')}
+            </button>
+          </div>
           <h2 id="community-name" dir="auto">${title}</h2>
-          <button
-            class="tool resize"
-            aria-label=${this.expanded ? copy.reduce : copy.expand}
-            aria-pressed=${String(this.expanded)}
-            @click=${() => {
-              this.expanded = !this.expanded
-              this.requestUpdate()
-            }}
-          >
-            ${icon(this.expanded ? 'reduce' : 'expand')}
-          </button>
-          <button class="tool" data-close aria-label=${copy.close} @click=${this.closePanel}>
-            ${icon('close')}
-          </button>
         </header>
         <section
           id="content"

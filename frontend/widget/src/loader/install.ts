@@ -1,5 +1,7 @@
 import { WIDGET_EVENT } from '@groupher/contracts/widget'
 
+import { createLauncher } from './launcher'
+
 export interface WidgetRuntime {
   toggle(trigger: HTMLElement): void
   dispose(): void
@@ -34,15 +36,10 @@ function loadModule(url: URL, nonce: string): Promise<void> {
   })
 }
 
-/** Install one delegated host listener. Visiting the host never loads Lit or fetches content. */
+/** Install the launcher. Its first click loads Lit and requests content. */
 export function installWidget(script: HTMLScriptElement, asset: string): void {
-  const { widgetId, trigger } = script.dataset
-  if (
-    !widgetId ||
-    widgetId.length !== 24 ||
-    !/^w_[A-Za-z0-9_-]{22}$/.test(widgetId) ||
-    trigger !== 'custom'
-  ) {
+  const { widgetId } = script.dataset
+  if (!widgetId || widgetId.length !== 24 || !/^w_[A-Za-z0-9_-]{22}$/.test(widgetId)) {
     report('Invalid Widget installation. Copy the current snippet from Dash.')
     return
   }
@@ -55,19 +52,13 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   const moduleUrl = new URL(asset, script.src)
   const endpoint = new URL('/api/graphql', script.src)
   endpoint.searchParams.set('widgetId', widgetId)
+  const { host, root, button } = createLauncher(script.nonce)
   let loading = false
   let disposed = false
   let runtime: WidgetRuntime | undefined
 
-  async function click(event: MouseEvent): Promise<void> {
-    const button = event
-      .composedPath()
-      .find(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.hasAttribute('data-groupher-trigger'),
-      )
-    if (!button || event.defaultPrevented || loading) return
-    event.preventDefault()
+  async function click(): Promise<void> {
+    if (loading) return
     if (runtime) {
       runtime.toggle(button)
       return
@@ -78,7 +69,7 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
       await loadModule(moduleUrl, script.nonce)
       if (disposed) return
       if (!window.__groupherWidgetCreateRuntime) throw new Error('Widget runtime unavailable.')
-      runtime = window.__groupherWidgetCreateRuntime(endpoint)
+      runtime = window.__groupherWidgetCreateRuntime(endpoint, root)
       runtime.toggle(button)
     } catch (cause) {
       report('Unable to open Widget. Click to retry.', cause)
@@ -87,13 +78,14 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     }
   }
 
-  document.addEventListener('click', click)
+  button.addEventListener('click', click)
   window.__groupherWidgetLoaderState = {
     widgetId,
     dispose() {
       disposed = true
-      document.removeEventListener('click', click)
+      button.removeEventListener('click', click)
       runtime?.dispose()
+      host.remove()
       delete window.__groupherWidgetLoaderState
     },
   }

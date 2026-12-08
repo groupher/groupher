@@ -2,13 +2,17 @@
 
 > 状态：current
 
-Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。访客点击宿主按钮时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。
+Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。访客点击 Widget 自带的悬浮球时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。头部使用 Groupher 的静态壁纸。面板开合与放大使用浏览器原生动画，并响应减少动态效果偏好。
 
 ## 从 Dash 接入
 
-社区 Lord 打开 Dash 的 `/$community/widgets/`，保存允许嵌入的精确 HTTPS origin，启用安装并复制代码。把 `data-groupher-trigger` 放在一个或多个宿主按钮上，每页只安装一个 loader。重新打开 Dash 仍能复制相同公开安装 ID。轮换后更新网站上的代码。[安装管理](../../frontend/core/unit/DsbThread/Widgets/index.tsx) · [Loader](../../frontend/widget/src/loader/install.ts)
+社区 Lord 打开 Dash 的 `/$community/widgets/`，保存允许嵌入的精确 HTTPS origin，启用安装并复制代码。每页粘贴一次脚本即可显示悬浮球。重新打开 Dash 仍能复制相同公开安装 ID。轮换后更新网站上的代码。[安装管理](../../frontend/core/unit/DsbThread/Widgets/index.tsx) · [Loader](../../frontend/widget/src/loader/install.ts)
 
-Landing 使用相同协议。将 Dash 签发的公开 ID 填入构建环境变量 `VITE_GROUPHER_WIDGET_ID`（本地 Dev Hub 对应 landing 服务配置），发布时重新构建并部署 Landing。本地开发更新服务配置后通过 Dev Hub 重启 Landing。轮换会立即使旧 ID 失效，使用该安装的 Landing 必须同步更新构建环境变量。配置后页脚出现「社区动态」，页面未配置 ID 时省略入口和脚本。Landing 的开发启动和生产构建会先准备 Widget 静态资源。[Landing 页脚](../../frontend/landing/src/widgets/Landing/Footer/index.tsx) · [静态构建](../../frontend/landing/scripts/sync-widget-assets.mjs)
+Landing 使用相同协议。将 Dash 签发的公开 ID 填入构建环境变量 `VITE_GROUPHER_WIDGET_ID`（本地 Dev Hub 对应 landing 服务配置），发布时重新构建并部署 Landing。本地开发更新服务配置后通过 Dev Hub 重启 Landing。轮换会立即使旧 ID 失效，使用该安装的 Landing 必须同步更新构建环境变量。配置后右下角出现「社区动态」悬浮按钮，页面未配置 ID 时省略入口和脚本。Landing 的开发启动和生产构建会先准备 Widget 静态资源。[Landing 安装代码](../../frontend/landing/src/routes/__root.tsx) · [静态构建](../../frontend/landing/scripts/sync-widget-assets.mjs)
+
+## 外观扩展
+
+Loader 和 Lit 面板分别携带自己的 Shadow DOM 样式。后续 Dash 外观可将经过校验的设置映射到 `groupher-widget-host` 上的 `--groupher-widget-*` 变量。当前预留强调色 `accent`、球图标色 `launcher-ink`、位置 `offset-inline` / `offset-block`、面板颜色 `surface` / `ink` / `muted` / `line` / `hover` 及静态壁纸 `wallpaper`。当前构建使用 Widget 自带的默认值。[悬浮球样式](../../frontend/widget/src/salon/launcher.css) · [面板样式](../../frontend/widget/src/salon/panel.css)
 
 ## 数据与路由
 

@@ -1,12 +1,14 @@
+@import '../../../core/tailwind/tokens/shadow.css';
+
 :host {
   all: initial;
   color-scheme: light dark;
-  --surface: #fff;
-  --ink: #1e2533;
-  --muted: #606b7b;
-  --line: #e5e9ee;
-  --soft: #f1f4f7;
-  --accent: #425b9d;
+  --surface: var(--groupher-widget-surface, #fff);
+  --ink: var(--groupher-widget-ink, #1e2533);
+  --muted: var(--groupher-widget-muted, #606b7b);
+  --line: var(--groupher-widget-line, #e5e9ee);
+  --soft: var(--groupher-widget-hover, #f1f4f7);
+  --accent: var(--groupher-widget-accent, #5073c6);
   font:
     15px/1.45 system-ui,
     -apple-system,
@@ -16,12 +18,12 @@
 
 @media (prefers-color-scheme: dark) {
   :host {
-    --surface: #191c22;
-    --ink: #eeeeef;
-    --muted: #afb6c2;
-    --line: #343942;
-    --soft: #252a32;
-    --accent: #a4b9f4;
+    --surface: var(--groupher-widget-surface, #191c22);
+    --ink: var(--groupher-widget-ink, #eeeeef);
+    --muted: var(--groupher-widget-muted, #afb6c2);
+    --line: var(--groupher-widget-line, #343942);
+    --soft: var(--groupher-widget-hover, #252a32);
+    --accent: var(--groupher-widget-accent, #a4b9f4);
   }
 }
 
@@ -60,10 +62,11 @@ svg {
 
 dialog {
   position: fixed;
-  inset: auto 20px 20px auto;
+  inset: auto max(var(--groupher-widget-offset-inline, 20px), env(safe-area-inset-right))
+    calc(max(var(--groupher-widget-offset-block, 20px), env(safe-area-inset-bottom)) + 68px) auto;
   z-index: 2147483000;
   width: min(384px, calc(100vw - 40px));
-  height: min(600px, calc(100dvh - 40px));
+  height: min(600px, calc(100dvh - 108px));
   max-width: none;
   max-height: none;
   margin: 0;
@@ -74,9 +77,8 @@ dialog {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  box-shadow:
-    0 20px 64px #111c332e,
-    0 3px 12px #111c3314;
+  box-shadow: var(--shadow-modal);
+  transform-origin: bottom right;
 }
 dialog[open] {
   display: flex;
@@ -84,19 +86,24 @@ dialog[open] {
 }
 dialog.wide {
   width: 475px;
-  height: calc(100dvh - 50px);
-  bottom: 25px;
+  height: calc(100dvh - 108px);
 }
 dialog::backdrop {
   background: #10151d45;
 }
 
 header {
+  background:
+    linear-gradient(0deg, #18203b 0%, #18203b38 100%),
+    var(--groupher-widget-wallpaper, var(--widget-wallpaper)) center / cover;
+  background-color: #18203b;
+  color: white;
+  padding: 14px 16px 20px;
+}
+.header-tools {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 18px 16px;
-  border-bottom: 1px solid var(--line);
 }
 .brand {
   display: grid;
@@ -115,11 +122,13 @@ header {
   height: 100%;
   object-fit: cover;
 }
-h2 {
+.header-spacer {
   flex: 1;
-  margin: 0 4px;
+}
+h2 {
+  margin: 32px 4px 0;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 27px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -129,9 +138,12 @@ h2 {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  color: var(--muted);
+  color: inherit;
 }
-.tool:hover,
+.tool:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
 .entry:is(a):hover {
   background: var(--soft);
 }
@@ -244,5 +256,13 @@ nav button[aria-selected='true'] {
   }
   .resize {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 521px) {
+  dialog[open] {
+    transition:
+      width 220ms ease,
+      height 220ms ease;
   }
 }

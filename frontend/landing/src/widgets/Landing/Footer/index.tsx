@@ -25,11 +25,6 @@ export default function Footer() {
         <a href={ROUTE.APPLY} className={s.linkable}>
           <Button space={8}>{t('landing.footer.cta')}</Button>
         </a>
-        {import.meta.env.VITE_GROUPHER_WIDGET_ID && (
-          <button type='button' data-groupher-trigger='' className={s.linkable}>
-            {t('landing.footer.community_updates')}
-          </button>
-        )}
       </div>
     </div>
   )

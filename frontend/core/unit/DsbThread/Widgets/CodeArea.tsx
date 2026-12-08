@@ -8,8 +8,7 @@ export default function CodeArea({ publicId, loaderUrl }: { publicId: string; lo
   const s = useSalon()
   const { t } = useTrans()
   const [clipboard, copy] = useClipboard()
-  const snippet = `<button type="button" data-groupher-trigger>${t('dsb.widget.install.trigger')}</button>
-<script defer src="${loaderUrl}" data-widget-id="${publicId}" data-trigger="custom"></script>`
+  const snippet = `<script defer src="${loaderUrl}" data-widget-id="${publicId}"></script>`
 
   return (
     <section className={s.form}>

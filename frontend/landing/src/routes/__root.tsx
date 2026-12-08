@@ -95,7 +95,6 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           <script
             defer
             src={import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT}
-            data-trigger='custom'
             data-widget-id={import.meta.env.VITE_GROUPHER_WIDGET_ID}
           />
         )}

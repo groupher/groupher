@@ -7,7 +7,6 @@ const install = (widgetId = id) => {
   const script = document.createElement('script')
   script.src = 'https://widget.example/widget/v1.js'
   script.dataset.widgetId = widgetId
-  script.dataset.trigger = 'custom'
   installWidget(script, 'assets/runtime.js')
 }
 
@@ -19,17 +18,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('custom-trigger installation', () => {
-  it('loads one cross-origin module on first click, including buttons inserted after install', async () => {
+describe('script-only installation', () => {
+  it('mounts one isolated launcher and loads one cross-origin module on first click', async () => {
     install()
     install()
     expect(document.head.querySelector('script')).toBeNull()
-    document.body.innerHTML = '<button data-groupher-trigger><span>Open</span></button>'
-    const button = document.querySelector('button')!
+    expect(document.querySelectorAll('groupher-widget-host')).toHaveLength(1)
+    const root = document.querySelector('groupher-widget-host')!.shadowRoot!
+    const button = root.querySelector('button')!
     const toggle = vi.fn()
     const dispose = vi.fn()
     window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle, dispose }))
-    button.querySelector('span')!.click()
+    button.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     button.click()
     const modules = document.head.querySelectorAll('script')
     expect(modules).toHaveLength(1)
@@ -39,10 +39,12 @@ describe('custom-trigger installation', () => {
     await vi.waitFor(() => expect(toggle).toHaveBeenCalledWith(button))
     expect(window.__groupherWidgetCreateRuntime).toHaveBeenCalledWith(
       new URL('https://widget.example/api/graphql?widgetId=' + id),
+      root,
     )
     button.click()
     expect(toggle).toHaveBeenCalledTimes(2)
     window.__groupherWidgetLoaderState!.dispose()
+    expect(document.querySelector('groupher-widget-host')).toBeNull()
     button.click()
     expect(dispose).toHaveBeenCalledOnce()
     expect(toggle).toHaveBeenCalledTimes(2)
@@ -54,11 +56,13 @@ describe('custom-trigger installation', () => {
     install('w_BAECAwQFBgcICQoLDA0ODw')
     expect(error).toHaveBeenCalledOnce()
     expect(window.__groupherWidgetLoaderState?.widgetId).toBe(id)
-    document.body.innerHTML = '<button data-groupher-trigger>Open</button>'
-    document.querySelector('button')!.click()
+    const button = document
+      .querySelector('groupher-widget-host')!
+      .shadowRoot!.querySelector('button')!
+    button.click()
     document.querySelector('script')!.dispatchEvent(new Event('error'))
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2))
-    document.querySelector('button')!.click()
+    button.click()
     expect(document.head.querySelector('script')).not.toBeNull()
   })
 })

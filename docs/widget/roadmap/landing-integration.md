@@ -31,18 +31,16 @@ Edge 与本地网关共用 route-contract。在重写 header 前按精确路径�
 ## 2 · 宿主接入
 
 ```html
-<button type="button" data-groupher-trigger>社区动态</button>
 <script
   defer
   src="https://groupher.com/widget/v1.js"
   data-widget-id="w_AAECAwQFBgcICQoLDA0ODw"
-  data-trigger="custom"
 ></script>
 ```
 
-ID 为格式示例，实际使用 Dash 复制的值。单页一套安装，委托点击监听支持多个宿主按钮及 SPA 后插入的按钮。相同安装重复注入保持幂等；不同安装产生配置错误。首次点击下载 hash runtime 并将 Lit 元素挂载到 body。加载失败可重新点击，关闭归还焦点。首次网络查询返回社区标识、可用视图和第一个可见视图的内容。[生产与开发 loader](../../../frontend/widget/src/loader/install.ts) · [构建入口](../../../frontend/widget/vite.config.ts)
+ID 为格式示例，实际使用 Dash 复制的值。单页一套安装。Loader 在自己的 Shadow DOM 中显示悬浮球。相同安装重复注入保持幂等；不同安装产生配置错误。首次点击下载 hash runtime 并将 Lit 元素挂载到 Widget 的 Shadow DOM。加载失败可重新点击，关闭归还焦点。首次网络查询返回社区标识、可用视图和第一个可见视图的内容。[生产与开发 loader](../../../frontend/widget/src/loader/install.ts) · [构建入口](../../../frontend/widget/vite.config.ts)
 
-Landing 从构建环境读取 VITE_GROUPHER_WIDGET_ID，输出相同的安装属性并在页脚申请 CTA 旁显示次级按钮。宿主页面的自家业务走 /graphql；Widget 从安装脚本的 origin 解析 /api/graphql，并添加 widgetId。[Landing 根页面](../../../frontend/landing/src/routes/__root.tsx) · [页脚](../../../frontend/landing/src/widgets/Landing/Footer/index.tsx)
+Landing 从构建环境读取 VITE_GROUPHER_WIDGET_ID，输出相同的安装属性并在右下角显示悬浮按钮。宿主页面的自家业务走 /graphql；Widget 从安装脚本的 origin 解析 /api/graphql，并添加 widgetId。[Landing 根页面](../../../frontend/landing/src/routes/__root.tsx)
 
 ## 3 · 浏览体验
 
@@ -56,17 +54,17 @@ Landing 从构建环境读取 VITE_GROUPHER_WIDGET_ID，输出相同的安装属
 | WidgetChangelog | 公开更新的标题、摘要、发布时间及详情链接，最多 5 个。                                                                                                            |
 | WidgetDocTree   | 已发布的分组、文档和链接节点，保留层级与排序；输出最多 30 个节点，深度上限 4。                                                                                   |
 
-桌面紧凑面板上限为 384 × 600 CSS px。放大后使用 475px 宽的窄 Drawer，上下各留 25px。桌面 dialog 允许继续操作宿主页面；手机使用原生模态 dialog，限制背景滚动。面板支持键盘切 tab、Esc 关闭、加载和错误重试。[运行时](../../../frontend/widget/src/element/GroupherWidget.ts) · [面板样式](../../../frontend/widget/src/styles.css)
+桌面紧凑面板上限为 384 × 600 CSS px。放大后使用 475px 宽的窄 Drawer，上下各留 25px。桌面 dialog 允许继续操作宿主页面；手机使用原生模态 dialog，限制背景滚动。面板支持键盘切 tab、Esc 关闭、加载和错误重试。[运行时](../../../frontend/widget/src/element/GroupherWidget.ts) · [面板样式](../../../frontend/widget/src/salon/panel.css)
 
 ## 4 · 验收记录
 
-| 范围           | 当前证据                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 公开入口       | 隔离测试数据库的 Phoenix 聚焦测试通过。包括真实公开 Post、Changelog、Ticket、Doc，停用、跨域预检、混合身份、禁用 tab、非法文档、限流到期恢复及 operation 摘要。[公开入口测试](../../../backend/api/test/groupher_server_web/widget_public_test.exs)                                                                                                                                                                        |
-| 共享配额       | 双 BEAM 专项实测（临时脚本）：两个独立进程连接同一隔离 PostgreSQL，在同一分钟内对同一安装各发起 12 次请求。每安装限额为 10 次，24 次请求中放行 10 次、限流 14 次，数据库最终计数为 10。                                                                                                                                                                                                                                    |
-| 管理           | 已验证 Lord 管理、重开复制、轮换、停用与启用审计、非法来源、跨社区及已归档社区的公开访问限制。[管理测试](../../../backend/api/test/groupher_server_web/widget_installations_test.exs)                                                                                                                                                                                                                                      |
-| 前端与体积     | 构建按 gzip -9 对点击前与首次点击新增资源分别去重计数。原型基线为 1,312 B / 15,123 B，本次 Widget 构建测得 917 B / 10,359 B，预算为 2 KiB / 22 KiB。CSS 内联在 runtime；当前四个 tab 共用该 runtime，内容 JSON 和图片独立列账。[构建检查](../../../frontend/widget/scripts/verify-build.mjs) · [loader 测试](../../../frontend/widget/test/loader.test.ts) · [runtime 测试](../../../frontend/widget/test/runtime.test.ts) |
-| Dash 浏览器    | 在 Dev Hub 隔离环境使用临时 Playwright 配置运行仓库的 Dash 场景，验证真实的来源保存、复制、刷新、轮换、停用和重新启用。该次运行复用了已准备的服务与账号。[Dash 浏览器用例](../../../frontend/e2e/scenarios/dash/widget-installation.live.spec.ts)                                                                                                                                                                          |
-| Landing 浏览器 | 此次使用临时 Chrome 验收脚本检查本地 Landing 根域页面。点击前仅下载 loader，点击后读取 home 的《如何优化接口响应时间》，四个 tab 从同一安装取数。此行记录本次实测；下行的仓库脚本覆盖独立客户网站。                                                                                                                                                                                                                        |
-| 独立客户网站   | Chrome 从 `https://customer.localhost:44483` 加载实际 loader 和跨域 module。OPTIONS 204，首次仅一次 WidgetBootstrap，HTTP 200，样例首屏 JSON 为 585 B gzip。其余三个 tab 各按需查询一次。已登记 origin 可读混合凭据 400，未登记 origin 无法读取。实测 384px 面板、475px 放大、390px 手机模态和 Esc 焦点归还。[可重跑的外站验收](../../../frontend/widget/scripts/accept-external.mjs)                                      |
-| 发布物         | 使用真实安装 ID 运行 `pnpm build:prod:landing`，检查四个预渲染页面、首页安装标签、生产脚本地址、hash 模块以及 CORS 静态资源配置。线上发布另行执行。                                                                                                                                                                                                                                                                        |
+| 范围           | 当前证据                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 公开入口       | 隔离测试数据库的 Phoenix 聚焦测试通过。包括真实公开 Post、Changelog、Ticket、Doc，停用、跨域预检、混合身份、禁用 tab、非法文档、限流到期恢复及 operation 摘要。[公开入口测试](../../../backend/api/test/groupher_server_web/widget_public_test.exs)                                                                                                                                                                          |
+| 共享配额       | 双 BEAM 专项实测（临时脚本）：两个独立进程连接同一隔离 PostgreSQL，在同一分钟内对同一安装各发起 12 次请求。每安装限额为 10 次，24 次请求中放行 10 次、限流 14 次，数据库最终计数为 10。                                                                                                                                                                                                                                      |
+| 管理           | 已验证 Lord 管理、重开复制、轮换、停用与启用审计、非法来源、跨社区及已归档社区的公开访问限制。[管理测试](../../../backend/api/test/groupher_server_web/widget_installations_test.exs)                                                                                                                                                                                                                                        |
+| 前端与体积     | 构建按 gzip -9 对点击前与首次点击新增资源分别去重计数。原型基线为 1,312 B / 15,123 B，本次 Widget 构建测得 1,652 B / 11,107 B，预算为 2 KiB / 22 KiB。CSS 内联在 runtime；当前四个 tab 共用该 runtime，内容 JSON 和图片独立列账。[构建检查](../../../frontend/widget/scripts/verify-build.mjs) · [loader 测试](../../../frontend/widget/test/loader.test.ts) · [runtime 测试](../../../frontend/widget/test/runtime.test.ts) |
+| Dash 浏览器    | 在 Dev Hub 隔离环境使用临时 Playwright 配置运行仓库的 Dash 场景，验证真实的来源保存、复制、刷新、轮换、停用和重新启用。该次运行复用了已准备的服务与账号。[Dash 浏览器用例](../../../frontend/e2e/scenarios/dash/widget-installation.live.spec.ts)                                                                                                                                                                            |
+| Landing 浏览器 | 此次使用临时 Chrome 验收脚本检查本地 Landing 根域页面。点击前仅下载 loader，点击后读取 home 的《如何优化接口响应时间》，四个 tab 从同一安装取数。此行记录本次实测；下行的仓库脚本覆盖独立客户网站。                                                                                                                                                                                                                          |
+| 独立客户网站   | Chrome 从 `https://customer.localhost:44483` 加载实际 loader 和跨域 module。OPTIONS 204，首次仅一次 WidgetBootstrap，HTTP 200，样例首屏 JSON 为 585 B gzip。其余三个 tab 各按需查询一次。已登记 origin 可读混合凭据 400，未登记 origin 无法读取。实测 384px 面板、475px 放大、390px 手机模态和 Esc 焦点归还。[可重跑的外站验收](../../../frontend/widget/scripts/accept-external.mjs)                                        |
+| 发布物         | 使用真实安装 ID 运行 `pnpm build:prod:landing`，检查四个预渲染页面、首页安装标签、生产脚本地址、hash 模块以及 CORS 静态资源配置。线上发布另行执行。                                                                                                                                                                                                                                                                          |

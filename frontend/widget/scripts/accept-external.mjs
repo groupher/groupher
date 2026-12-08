@@ -40,8 +40,8 @@ const endpoint = new URL('/api/graphql', platform)
 endpoint.searchParams.set('widgetId', widgetId)
 const loaderUrl = new URL('/widget/v1.js', platform).href
 const pageHtml = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Widget customer acceptance</title>
-<button data-groupher-trigger>Community updates</button>
-<script defer src="${loaderUrl}" data-widget-id="${widgetId}" data-trigger="custom"></script></html>`
+<style>button { display: none !important; } :root { --color-card: magenta; }</style>
+<script defer src="${loaderUrl}" data-widget-id="${widgetId}"></script></html>`
 
 const certDir = await mkdtemp(join(tmpdir(), 'groupher-widget-customer-'))
 let browser, server
@@ -133,11 +133,24 @@ try {
   )
   assert.equal(byPlatform()[0].status, 200)
   const trigger = page.getByRole('button', { name: 'Community updates' })
+  await trigger.waitFor()
+  assert.equal(await trigger.evaluate((el) => getComputedStyle(el).position), 'fixed')
+  await page.locator('groupher-widget-host').evaluate((host) => {
+    host.style.setProperty('--groupher-widget-accent', '#346789')
+  })
+  assert.equal(
+    await trigger.evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgb(52, 103, 137)',
+  )
   await trigger.click()
   const dialog = page.getByRole('dialog')
   await dialog.waitFor()
   await dialog.getByRole('tab', { name: 'Post', exact: true }).waitFor()
-  assert.equal((await dialog.boundingBox()).width, 384)
+  assert.equal(await dialog.evaluate((el) => el.offsetWidth), 384)
+  assert.equal(
+    await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue('--accent').trim()),
+    '#346789',
+  )
   assert.deepEqual(
     await dialog
       .getByRole('tab')
@@ -173,6 +186,10 @@ try {
     'Hashed runtime and imported modules must be served with CORS',
   )
   await dialog.getByRole('button', { name: 'Expand' }).click()
+  await dialog.evaluate(async (el) => {
+    void el.offsetWidth
+    await Promise.all(el.getAnimations().map((animation) => animation.finished))
+  })
   assert.equal((await dialog.boundingBox()).width, 475)
   const operations = [
     ['Kanban', 'WidgetKanban', 'widgetKanban'],
@@ -194,14 +211,15 @@ try {
   }
   assert.equal(contents.length, 4)
   await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
   assert(
-    await trigger.evaluate((el) => document.activeElement === el),
+    await trigger.evaluate((el) => el.getRootNode().activeElement === el),
     'Focus should return to the trigger',
   )
   await page.setViewportSize({ width: 390, height: 844 })
   await trigger.click()
   assert(await dialog.evaluate((el) => el.matches(':modal')))
-  assert.equal((await dialog.boundingBox()).width, 390)
+  assert.equal(await dialog.evaluate((el) => el.offsetWidth), 390)
   assert.equal(contents.length, 4, 'Reopening reuses loaded views')
   await page.keyboard.press('Escape')
 

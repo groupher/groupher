@@ -20,7 +20,9 @@ test('the community Lord installs, copies, rotates and re-enables the Widget', a
   await expect(code).toContainText('data-widget-id="w_')
   const initial = await code.innerText()
   expect(initial).toMatch(/data-widget-id="w_[A-Za-z0-9_-]{22}"/)
-  expect(initial).toContain('/widget/v1.js')
+  expect(initial).toMatch(
+    /^<script defer src="[^"]+\/widget\/v1\.js" data-widget-id="[^"]+"><\/script>$/,
+  )
   await page.getByRole('button', { name: 'Copy code' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(initial)
   await page.reload()
