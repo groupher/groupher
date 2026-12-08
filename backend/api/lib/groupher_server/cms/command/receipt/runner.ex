@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   """
 
   require Logger
+  require GroupherServer.CMS.ErrorCat
 
   alias GroupherServer.CMS
   alias GroupherServer.{Accounts, CMS, Repo}
@@ -112,35 +113,97 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
        )
        when is_binary(initiator_key) and is_binary(command_id) and
               is_function(execute, 1) and is_atom(confirmation) do
-    case execute_receipt_transaction(fn ->
-           TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
+    started = System.monotonic_time(:millisecond)
 
-           case Store.claim(initiator_key, command_id, command, resource_type, resource_id, data) do
-             {:ok, :recovery, receipt} ->
-               resolve_confirmation(receipt, confirmation)
+    try do
+      case execute_receipt_transaction(fn ->
+             TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
 
-             {:ok, :new, receipt} ->
-               TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
+             case Store.claim(
+                    initiator_key,
+                    command_id,
+                    command,
+                    resource_type,
+                    resource_id,
+                    data
+                  ) do
+               {:ok, :recovery, receipt} ->
+                 {state, result} = resolve_confirmation(receipt, confirmation)
 
-               case Ecto.UUID.cast(receipt.operation_ref) do
-                 {:ok, operation_ref} ->
-                   execute_and_finalize(receipt, execute, confirmation, operation_ref)
+                 CMS.Logs.CommandEvents.record(
+                   initiator_key,
+                   command_id,
+                   receipt.operation_ref,
+                   "recovered",
+                   nil,
+                   System.monotonic_time(:millisecond) - started
+                 )
 
-                 :error ->
-                   Repo.rollback(ErrorCat.command_result_unavailable())
-               end
+                 {state, result}
 
-             {:error, reason} ->
-               Repo.rollback(reason)
-           end
-         end) do
-      {:ok, {_state, result}} ->
-        {:ok, result}
+               {:ok, :new, receipt} ->
+                 TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
-      {:error, reason} ->
-        {:error, reason}
+                 case Ecto.UUID.cast(receipt.operation_ref) do
+                   {:ok, operation_ref} ->
+                     {state, result} =
+                       execute_and_finalize(receipt, execute, confirmation, operation_ref)
+
+                     CMS.Logs.CommandEvents.record(
+                       initiator_key,
+                       command_id,
+                       operation_ref,
+                       "committed",
+                       nil,
+                       System.monotonic_time(:millisecond) - started
+                     )
+
+                     {state, result}
+
+                   :error ->
+                     Repo.rollback(ErrorCat.command_result_unavailable())
+                 end
+
+               {:error, reason} ->
+                 Repo.rollback(reason)
+             end
+           end) do
+        {:ok, {_state, result}} ->
+          {:ok, result}
+
+        {:error, reason} ->
+          CMS.Logs.CommandEvents.record(
+            initiator_key,
+            command_id,
+            nil,
+            failure_outcome(reason),
+            reason,
+            System.monotonic_time(:millisecond) - started
+          )
+
+          {:error, reason}
+      end
+    rescue
+      exception ->
+        CMS.Logs.CommandEvents.record(
+          initiator_key,
+          command_id,
+          nil,
+          "rolled_back",
+          nil,
+          System.monotonic_time(:millisecond) - started
+        )
+
+        reraise exception, __STACKTRACE__
     end
   end
+
+  # A retryable receipt-resolution error does not establish whether commit happened.
+  defp failure_outcome(ErrorCat.error_pattern(reason: :command_resolution_pending)) do
+    "unknown"
+  end
+
+  defp failure_outcome(_reason), do: "rolled_back"
 
   defp validate_callbacks!(execute, confirmation) do
     unless is_function(execute, 1) and is_atom(confirmation) do

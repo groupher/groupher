@@ -1,7 +1,9 @@
+import { GATE_ACTION } from '@groupher/contracts/gate'
 import { useLocation } from '@tanstack/react-router'
 import { type FC, useState } from 'react'
 
 import { DSB_ROUTE } from '~/const/route'
+import useGate from '~/hooks/useGate'
 import useTrans from '~/hooks/useTrans'
 import ArrowSVG from '~/icons/ArrowSimple'
 import BindSVG from '~/icons/Bind'
@@ -25,7 +27,8 @@ type TProps = {
 }
 
 const Group: FC<TProps> = ({ activeMainTab, group }) => {
-  const { slug: community } = useCommunity()
+  const { slug: community, ref } = useCommunity()
+  const gate = useGate({ community: { slug: community, ref: ref ?? '' } })
   const { pathname, searchStr } = useLocation()
   const routeMeta = parseDsbPathname(pathname)
   const currentCommunity = routeMeta?.community ?? community
@@ -70,53 +73,62 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
 
       {!fold && (
         <div className={s.menu}>
-          {group.children.map((item) => {
-            const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
-            const submenuView =
-              THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
-            const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
-            const itemPath = submenuConfig?.entryPath ?? subPath
-            const isActive = item.slug === activeMainTab
-            const itemRoute = dsbRoutes.section({
-              community: currentCommunity,
-              section: itemPath,
-            })
-
-            return (
-              <Link
-                key={item.slug}
-                route={itemRoute}
-                navigation='router'
-                className={cn(s.item, isActive && s.itemActive)}
-                aria-current={isActive ? 'page' : undefined}
-                preserveSearch
-                onClick={() => {
-                  if (submenuConfig) {
-                    dispatchMenuView({
-                      subTab: submenuConfig.entrySlug,
-                      returnTo: `${pathname}${searchStr}`,
-                      view: submenuView as TMenuView,
-                    })
-                  } else {
-                    dispatchMenuView({
-                      mainTab: item.slug,
-                      view: MENU_VIEW.MAIN,
-                    })
-                  }
-                }}
-              >
-                {isActive && (
-                  <ActiveMark
-                    scope='main'
-                    bgClassName={s.itemActiveBg}
-                    barClassName={s.itemActiveBar}
-                  />
-                )}
-
-                <span className={s.itemLabel}>{t(item.title)}</span>
-              </Link>
+          {group.children
+            .filter(
+              (item) =>
+                item.slug !== DSB_ROUTE.LOGS ||
+                gate.can(GATE_ACTION.LOGGER_READ, {
+                  scope: 'community',
+                  community: currentCommunity,
+                }),
             )
-          })}
+            .map((item) => {
+              const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
+              const submenuView =
+                THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
+              const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
+              const itemPath = submenuConfig?.entryPath ?? subPath
+              const isActive = item.slug === activeMainTab
+              const itemRoute = dsbRoutes.section({
+                community: currentCommunity,
+                section: itemPath,
+              })
+
+              return (
+                <Link
+                  key={item.slug}
+                  route={itemRoute}
+                  navigation='router'
+                  className={cn(s.item, isActive && s.itemActive)}
+                  aria-current={isActive ? 'page' : undefined}
+                  preserveSearch
+                  onClick={() => {
+                    if (submenuConfig) {
+                      dispatchMenuView({
+                        subTab: submenuConfig.entrySlug,
+                        returnTo: `${pathname}${searchStr}`,
+                        view: submenuView as TMenuView,
+                      })
+                    } else {
+                      dispatchMenuView({
+                        mainTab: item.slug,
+                        view: MENU_VIEW.MAIN,
+                      })
+                    }
+                  }}
+                >
+                  {isActive && (
+                    <ActiveMark
+                      scope='main'
+                      bgClassName={s.itemActiveBg}
+                      barClassName={s.itemActiveBar}
+                    />
+                  )}
+
+                  <span className={s.itemLabel}>{t(item.title)}</span>
+                </Link>
+              )
+            })}
         </div>
       )}
     </div>

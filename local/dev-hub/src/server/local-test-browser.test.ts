@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -217,4 +218,124 @@ test('an interrupted ephemeral owner is reaped only after it exits', async (t) =
   await exited
   await cleanAbandonedBrowserRuns(root)
   await assert.rejects(access(run), { code: 'ENOENT' })
+})
+
+test('log filter query keys stay within the selected community route', () => {
+  assert.doesNotThrow(() =>
+    assertUserUIPageLocation(
+      'https://dash.groupher.localhost/demo-one/logs?login=alice&after=2026-12-01T00%3A00%3A00Z',
+      'demo-one',
+      'dash',
+    ),
+  )
+  for (const url of [
+    'https://dash.groupher.localhost/demo-one/logs?redirect=https://example.com',
+    'https://dash.groupher.localhost/other/logs?login=alice',
+    'https://dash.groupher.localhost/demo-one/docs?login=alice',
+  ])
+    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
+})
+
+test('log query guard rejects wrong apps, oversized values, duplicates and typed invalid values', () => {
+  assert.throws(() =>
+    assertUserUIPageLocation(
+      'https://community.groupher.localhost/demo-one/logs?login=alice',
+      'demo-one',
+      'community',
+    ),
+  )
+  for (const query of [
+    'login=' + 'a'.repeat(513),
+    'login=alice&login=bob',
+    'before=not-a-date',
+    'before=2026-02-30T00%3A00%3A00Z',
+    'before=2026-12-01',
+    'jobId=01',
+    'ticketId=unfinished',
+    'operationRef=bad',
+    'jobId=abc',
+    'jobId=0',
+    'jobId=2147483648',
+    'jobId=1.5',
+    'component=http',
+    'level=debug',
+  ])
+    assert.throws(
+      () =>
+        assertUserUIPageLocation(
+          'https://dash.groupher.localhost/demo-one/logs?' + query,
+          'demo-one',
+          'dash',
+        ),
+      query,
+    )
+  assert.doesNotThrow(() =>
+    assertUserUIPageLocation(
+      'https://dash.groupher.localhost/demo-one/logs?jobId=42&level=warning&component=command',
+      'demo-one',
+      'dash',
+    ),
+  )
+})
+
+test('managed browser log key allowlist matches the frontend search contract', () => {
+  const contract = readFileSync(
+    new URL('../../../../frontend/core/unit/DsbThread/Logger/spec.ts', import.meta.url),
+    'utf8',
+  )
+  const guard = readFileSync(new URL('./local-test-browser.ts', import.meta.url), 'utf8')
+  const keys = (source: string) =>
+    [...source.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort()
+  const expected = contract.match(/LOG_SEARCH_KEYS = \[([\s\S]*?)\]/)?.[1]
+  const actual = guard.match(/const logKeys = new Set\(\[([\s\S]*?)\]\)/)?.[1]
+  assert.ok(expected)
+  assert.ok(actual)
+  assert.deepEqual(keys(actual), keys(expected))
+})
+
+test('managed browser log values match frontend dimension validators', async () => {
+  const { isValidLogTime, validateLogSearch } = await import(
+    new URL('../../../../frontend/core/unit/DsbThread/Logger/filters.ts', import.meta.url).href
+  )
+  const cases: Record<string, string[]> = {
+    after: [
+      '2026-12-01T00:00:00Z',
+      '2026-12-01T00:00:00.123456Z',
+      '2026-02-30T00:00:00Z',
+      'invalid',
+      '2026-12-01T00:00:00+08:00',
+    ],
+    jobId: ['1', '2147483647', '0', '-1', '1.5', '2147483648', 'abc'],
+    ticketId: ['12345678-1234-1234-1234-123456789abc', 'incomplete'],
+    operationRef: ['12345678-1234-1234-1234-123456789ABC', 'incomplete'],
+    component: ['command', 'ticket_projection', 'http'],
+    level: ['info', 'warning', 'error', 'debug'],
+    login: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
+    httpRequestId: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
+  }
+  for (const key of ['before', 'selectedAfter', 'selectedBefore']) cases[key] = cases.after
+  for (const [key, values] of Object.entries(cases)) {
+    for (const value of ['', ...values]) {
+      let accepted = true
+      try {
+        // 路由会丢弃无效时间；浏览器守卫应与时间校验器的拒绝语义一致。
+        accepted = ['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)
+          ? !value || isValidLogTime(value)
+          : (validateLogSearch({ [key]: value }), true)
+      } catch {
+        accepted = false
+      }
+      const location = `https://dash.groupher.localhost/demo-one/logs?${new URLSearchParams({ [key]: value })}`
+      if (accepted)
+        assert.doesNotThrow(
+          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+          `${key}=${value}`,
+        )
+      else
+        assert.throws(
+          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+          `${key}=${value}`,
+        )
+    }
+  }
 })

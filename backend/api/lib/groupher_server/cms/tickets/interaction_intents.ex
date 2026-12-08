@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
+defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   @moduledoc """
   Records affected public feedback scopes in the fact transaction. Only workers
   serialize by community. Writers append intent without acquiring a board lock.
@@ -9,48 +9,45 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
   alias GroupherServer.{CMS, Jobs, Repo}
   alias CMS.Model.{Article, Comment, CommentReply, Community}
   alias CMS.Tickets.Model.InteractionSource
-  alias CMS.Tickets.{FeedbackProjection, Model.FeedbackChange, Model.FeedbackPath}
+  alias CMS.Tickets.{FeedbackProjection, Model.InteractionIntent, Model.FeedbackPath}
 
   @doc "将文章或评论的直接互动投递给引用该来源的 Ticket。"
-  def source_changed(%Article{id: id}, user_id), do: enqueue_source(id, user_id)
+  def source_changed(resource, user_id, operation_ref \\ nil, initiator \\ nil)
 
-  def source_changed(%Comment{id: id}, user_id) do
+  def source_changed(%Article{id: id}, user_id, operation_ref, initiator) do
+    enqueue_source(id, user_id, operation_ref, initiator)
+  end
+
+  def source_changed(%Comment{id: id}, user_id, operation_ref, initiator) do
     case Repo.one(from(s in InteractionSource, where: s.comment_id == ^id, select: s.id)) do
       nil -> {:ok, :pass}
-      key -> enqueue_source(key, user_id)
+      key -> enqueue_source(key, user_id, operation_ref, initiator)
     end
   end
 
-  defp enqueue_source(id, user_id) do
-    # A new public link is discoverable as soon as its intent commits, including
-    # the interval before the first page of its projection is published.
-    # The false UPDATE predicate still locks an existing wakeup until commit,
-    # so acknowledgement cannot miss this intent. Only a new wakeup is written.
-    result =
-      Repo.query!(
-        """
-        WITH paths AS (
-          SELECT community_id, ticket_id FROM cms.ticket_feedback_paths WHERE post_id=$1
-          UNION
-          SELECT community_id, unnest(ticket_ids) FROM cms.ticket_feedback_changes
-          WHERE post_id=$1 AND user_id IS NULL
-        ), changes AS (
-        INSERT INTO cms.ticket_feedback_changes (community_id,post_id,user_id,ticket_ids,failed,inserted_at)
-        SELECT community_id,$1,$2,array_agg(ticket_id ORDER BY ticket_id),false,clock_timestamp()
-        FROM paths GROUP BY community_id ORDER BY community_id RETURNING community_id,id
-        ), wakeups AS (
-          INSERT INTO cms.ticket_feedback_wakeups AS w(community_id,post_id,change_id)
-          SELECT community_id,$1,id FROM changes ORDER BY community_id
-          ON CONFLICT (community_id,post_id) DO UPDATE SET change_id=w.change_id WHERE false
-          RETURNING community_id,change_id
-        )
-        SELECT c.community_id,c.id FROM changes c JOIN wakeups w ON c.id=w.change_id
-        """,
-        [Ecto.UUID.dump!(id), user_id]
+  defp enqueue_source(id, user_id, operation_ref, initiator \\ nil) do
+    published =
+      from(p in FeedbackPath,
+        where: p.post_id == ^id,
+        select: %{community_id: p.community_id, ticket_id: p.ticket_id}
       )
 
-    Enum.reduce_while(result.rows, {:ok, :pass}, fn [community, change], _ ->
-      case Jobs.ticket_feedback(community, change) do
+    pending =
+      Repo.all(
+        from(c in InteractionIntent,
+          where: c.post_id == ^id and is_nil(c.user_id),
+          select: {c.community_id, c.ticket_ids}
+        )
+      )
+      |> Enum.flat_map(fn {community_id, tickets} ->
+        Enum.map(tickets, &%{community_id: community_id, ticket_id: &1})
+      end)
+
+    (Repo.all(published) ++ pending)
+    |> Enum.group_by(& &1.community_id, & &1.ticket_id)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.reduce_while({:ok, :pass}, fn {community, tickets}, _ ->
+      case enqueue(community, id, user_id, tickets, operation_ref, initiator) do
         {:ok, _} -> {:cont, {:ok, :pass}}
         error -> {:halt, error}
       end
@@ -61,13 +58,13 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
   def comment_visibility_changed(comment, previous_state, operation_ref) do
     # 先处理可能需要锁 Ticket 的发布变更，再与普通互动一样追加待办。
     with {:ok, :pass} <- refresh_comment_source(comment, previous_state, operation_ref) do
-      reply_changed(comment)
+      reply_changed(comment, operation_ref)
     end
   end
 
-  defp reply_changed(%Comment{root_comment_id: nil}), do: {:ok, :pass}
+  defp reply_changed(%Comment{root_comment_id: nil}, _operation_ref), do: {:ok, :pass}
 
-  defp reply_changed(%Comment{id: id, author_id: author_id}) do
+  defp reply_changed(%Comment{id: id, author_id: author_id}, operation_ref) do
     parent_source =
       from(r in CommentReply,
         join: s in InteractionSource,
@@ -78,7 +75,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
 
     case Repo.one(parent_source) do
       nil -> {:ok, :pass}
-      key -> enqueue_source(key, author_id)
+      key -> enqueue_source(key, author_id, operation_ref)
     end
   end
 
@@ -93,7 +90,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
       key ->
         with {:ok, :pass} <-
                CMS.Tickets.SourceVisibility.update_comment_in_transaction(comment, operation_ref) do
-          enqueue_source(key, nil)
+          enqueue_source(key, nil, operation_ref)
         end
     end
   end
@@ -189,7 +186,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
     ).num_rows
   end
 
-  def ticket_changed(%Community{id: community_id} = community, ticket_id) do
+  def ticket_changed(%Community{id: community_id} = community, ticket_id, operation_ref \\ nil) do
     with {:ok, paths} <- CMS.Tickets.FeedbackReads.paths(community) do
       current =
         from(p in subquery(paths),
@@ -204,7 +201,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
         )
 
       pending =
-        from(c in FeedbackChange,
+        from(c in InteractionIntent,
           where:
             c.community_id == ^community_id and is_nil(c.user_id) and ^ticket_id in c.ticket_ids,
           select: %{post_id: c.post_id}
@@ -214,7 +211,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
 
       Repo.all(from(p in subquery(candidates), order_by: p.post_id, select: p.post_id))
       |> Enum.reduce_while({:ok, :pass}, fn post_id, _ ->
-        case enqueue(community_id, post_id, nil, [ticket_id]) do
+        case enqueue(community_id, post_id, nil, [ticket_id], operation_ref) do
           {:ok, _} -> {:cont, {:ok, :pass}}
           error -> {:halt, error}
         end
@@ -222,12 +219,14 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
     end
   end
 
-  def enqueue(community_id, post_id, user_id, ticket_ids) do
-    change = %FeedbackChange{
+  def enqueue(community_id, post_id, user_id, ticket_ids, operation_ref \\ nil, initiator \\ nil) do
+    change = %InteractionIntent{
       community_id: community_id,
       post_id: post_id,
       user_id: user_id,
       ticket_ids: Enum.uniq(ticket_ids),
+      operation_ref: operation_ref,
+      initiator_key: initiator || initiator_key(operation_ref),
       failed: false
     }
 
@@ -235,6 +234,17 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
          {:ok, _job} <- wake(community_id, post_id, saved.id) do
       {:ok, :pass}
     end
+  end
+
+  defp initiator_key(nil), do: nil
+
+  defp initiator_key(operation_ref) do
+    Repo.one(
+      from(r in CMS.Model.CommandReceipt,
+        where: r.operation_ref == ^operation_ref,
+        select: r.initiator_key
+      )
+    )
   end
 
   defp wake(community, post, change) do
@@ -251,18 +261,50 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
   end
 
   @doc "Consumes committed changes for one source and re-arms concurrent writes."
-  def consume(community_id, change_id) do
-    case Repo.get_by(FeedbackChange, community_id: community_id, id: change_id) do
-      nil -> {:ok, :pass}
-      change -> Repo.transact(fn -> consume_source(change) end, timeout: 120_000)
+  def consume(community_id, change_id, context \\ %{}) do
+    case Repo.get_by(InteractionIntent, community_id: community_id, id: change_id) do
+      nil ->
+        {:ok, :pass}
+
+      change ->
+        case Repo.transact(fn -> consume_source(change, context) end, timeout: 120_000) do
+          {:error, {:batch_failed, reason, inputs}} ->
+            record_failure(community_id, inputs, context)
+
+            {:error, reason}
+
+          result ->
+            result
+        end
     end
   end
 
-  defp consume_source(%{community_id: community_id, post_id: post_id}) do
+  defp record_failure(community_id, inputs, context) do
+    Repo.transact(fn ->
+      CMS.Logs.record_batch(
+        community_id,
+        inputs,
+        Map.put(context, :outcome, "failed"),
+        "failed",
+        nil
+      )
+    end)
+  rescue
+    _exception ->
+      require Logger
+      Logger.warning("Ticket feedback diagnostic event could not be persisted")
+      {:ok, :dropped}
+  end
+
+  defp consume_source(%{community_id: community_id, post_id: post_id}, context) do
+    started = System.monotonic_time(:millisecond)
     lock(community_id)
+    locked = System.monotonic_time(:millisecond)
 
     queue =
-      from(c in FeedbackChange, where: c.community_id == ^community_id and c.post_id == ^post_id)
+      from(c in InteractionIntent,
+        where: c.community_id == ^community_id and c.post_id == ^post_id
+      )
 
     changes = Repo.all(from(c in queue, order_by: c.id, limit: 128))
 
@@ -271,20 +313,40 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
         {:ok, :pass}
 
       changes ->
-        community = Repo.get!(Community, community_id)
-        actors = Enum.uniq(Enum.map(changes, & &1.user_id))
-
-        with {:ok, _} <-
-               FeedbackProjection.refresh(
-                 community,
-                 post_id,
-                 if(nil in actors, do: :all, else: actors)
-               ),
-             {:ok, _} <- CMS.Tickets.Effects.Cache.feedback_published(community, changes) do
-          ids = Enum.map(changes, & &1.id)
-          acknowledge(community_id, post_id, ids)
-        end
+        process_batch(community_id, post_id, changes, context, started, locked)
     end
+  end
+
+  defp process_batch(community_id, post_id, changes, context, started, locked) do
+    community = Repo.get!(Community, community_id)
+    actors = Enum.uniq(Enum.map(changes, & &1.user_id))
+    ids = Enum.map(changes, & &1.id)
+
+    with {:ok, _} <-
+           CMS.Logs.record_batch(community_id, changes, context, "lock_wait", locked - started),
+         projection_started = System.monotonic_time(:millisecond),
+         {:ok, _} <-
+           FeedbackProjection.refresh(
+             community,
+             post_id,
+             if(nil in actors, do: :all, else: actors)
+           ),
+         {:ok, _} <- CMS.Tickets.Effects.Cache.feedback_published(community, changes),
+         {:ok, _} <-
+           CMS.Logs.record_batch(
+             community_id,
+             changes,
+             context,
+             "published",
+             System.monotonic_time(:millisecond) - projection_started
+           ),
+         {:ok, _} <- acknowledge(community_id, post_id, ids) do
+      {:ok, :pass}
+    else
+      {:error, reason} -> {:error, {:batch_failed, reason, changes}}
+    end
+  rescue
+    exception -> {:error, {:batch_failed, Exception.message(exception), changes}}
   end
 
   @doc "Withdraws a completed wakeup just before commit and schedules any remaining events."
@@ -298,7 +360,9 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
     ])
 
     queue =
-      from(c in FeedbackChange, where: c.community_id == ^community_id and c.post_id == ^post_id)
+      from(c in InteractionIntent,
+        where: c.community_id == ^community_id and c.post_id == ^post_id
+      )
 
     Repo.delete_all(where(queue, [c], c.id in ^ids))
 
@@ -320,7 +384,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
 
   def failed(change_id) do
     Repo.transact(fn ->
-      case Repo.get(FeedbackChange, change_id) do
+      case Repo.get(InteractionIntent, change_id) do
         nil ->
           {:ok, 0}
 
@@ -336,7 +400,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackChanges do
           # The queue owner represents the source. Every committed request
           # behind a discarded owner must become retryable or terminal together.
           queue =
-            from(c in FeedbackChange,
+            from(c in InteractionIntent,
               where: c.community_id == ^change.community_id and c.post_id == ^change.post_id
             )
 

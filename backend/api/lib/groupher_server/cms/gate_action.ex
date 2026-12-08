@@ -89,6 +89,8 @@ defmodule GroupherServer.CMS.GateAction do
     "doc.undo_lock_comment",
     "doc.undo_pin",
     "doc.undo_sink",
+    "logger.read",
+    "logger.user.read",
     "post.lock_comment",
     "post.pin",
     "post.set_category",
@@ -676,6 +678,20 @@ defmodule GroupherServer.CMS.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "logger.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "logger.user.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: ["logger.read"],
+      requires_thread: %{}
+    },
     "post.lock_comment" => %{
       scope: :community,
       grantable: true,
@@ -1178,6 +1194,14 @@ defmodule GroupherServer.CMS.GateAction do
   @doc "Returns the stable `doc.undo_sink` Gate action name."
   @spec doc_undo_sink() :: String.t()
   def doc_undo_sink, do: "doc.undo_sink"
+
+  @doc "Returns the stable `logger.read` Gate action name."
+  @spec logger_read() :: String.t()
+  def logger_read, do: "logger.read"
+
+  @doc "Returns the stable `logger.user.read` Gate action name."
+  @spec logger_user_read() :: String.t()
+  def logger_user_read, do: "logger.user.read"
 
   @doc "Returns the stable `post.lock_comment` Gate action name."
   @spec post_lock_comment() :: String.t()

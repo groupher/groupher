@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,33 +22,165 @@ export class PortlessError extends Error {
   readonly statusCode = 409
 }
 
+type TLockOwner = { pid: number; token: string; processStart?: string }
+/** 从 Linux 启动标识和进程启动 tick 构造不受校时影响的身份。 */
+export function linuxProcessIdentity(stat: string, bootId: string): string | undefined {
+  const boot = bootId.trim()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boot))
+    return undefined
+  const commEnd = stat.lastIndexOf(')')
+  if (commEnd < 0) return undefined
+  const fields = stat
+    .slice(commEnd + 1)
+    .trim()
+    .split(/\s+/)
+  // /proc/PID/stat field 3 is the first item after comm; field 22 is starttime.
+  const ticks = fields[19]
+  if (!ticks || !/^\d+$/.test(ticks)) return undefined
+  return `linux:${boot}:${ticks}`
+}
+
+async function processStart(pid: number): Promise<string | undefined> {
+  if (process.platform !== 'linux') return undefined
+  try {
+    const [stat, bootId] = await Promise.all([
+      readFile(`/proc/${pid}/stat`, 'utf8'),
+      readFile('/proc/sys/kernel/random/boot_id', 'utf8'),
+    ])
+    return linuxProcessIdentity(stat, bootId)
+  } catch {
+    return undefined
+  }
+}
+
+function parseOwner(raw: string): TLockOwner | undefined {
+  try {
+    const owner = JSON.parse(raw)
+    if (
+      !Number.isSafeInteger(owner.pid) ||
+      owner.pid <= 0 ||
+      typeof owner.token !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(owner.token) ||
+      (owner.processStart !== undefined &&
+        (typeof owner.processStart !== 'string' || owner.processStart.length > 512))
+    )
+      return undefined
+    return owner
+  } catch {
+    return undefined
+  }
+}
+
+async function ownerGone(owner: TLockOwner): Promise<boolean> {
+  try {
+    process.kill(owner.pid, 0)
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH'
+  }
+  // Wall-clock labels (including old ps lstart values) are not ownership proof.
+  // Other platforms, unreadable /proc and unknown formats all remain fail-closed.
+  if (
+    process.platform !== 'linux' ||
+    !owner.processStart ||
+    !/^linux:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(?:0|[1-9]\d*)$/i.test(
+      owner.processStart,
+    )
+  )
+    return false
+  const current = await processStart(owner.pid)
+  return current !== undefined && current !== owner.processStart
+}
+
+/** 仅回收能证明原进程已退出的锁；未知 owner 或 recovery claim 保持拒绝接管。 */
+export async function reclaimPortlessLock(lock: string): Promise<string | undefined> {
+  const original = await readFile(path.join(lock, 'owner.json'), 'utf8').catch(() => '')
+  const owner = parseOwner(original)
+  if (!owner)
+    return 'Portless lock owner metadata is missing or invalid; inspect it before manual recovery.'
+  if (!(await ownerGone(owner))) return undefined
+  // An old-format recovery directory has no verifiable owner identity.
+  if (
+    await readFile(path.join(lock, 'recovering'), 'utf8').then(
+      () => true,
+      (error) => (error as NodeJS.ErrnoException).code !== 'ENOENT',
+    )
+  )
+    return 'Portless recovery ownership is unknown; inspect the recovery marker before manual recovery.'
+
+  const recovery = path.join(lock, 'recovering-' + owner.token)
+  const candidate = recovery + '.candidate-' + randomUUID()
+  const claim = JSON.stringify({
+    pid: process.pid,
+    token: randomUUID(),
+    processStart: await processStart(process.pid),
+  })
+  try {
+    await writeFile(candidate, claim, { flag: 'wx', mode: 0o600 })
+    await link(candidate, recovery)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT') return undefined
+    if (code !== 'EEXIST') throw error
+    const existing = parseOwner(await readFile(recovery, 'utf8').catch(() => ''))
+    if (!existing || (await ownerGone(existing)))
+      return 'Portless recovery claim is abandoned or invalid; inspect it before manual recovery.'
+    return undefined
+  } finally {
+    await rm(candidate, { force: true })
+  }
+
+  const retired = lock + '.retired-' + randomUUID()
+  try {
+    if ((await readFile(path.join(lock, 'owner.json'), 'utf8')) !== original) return undefined
+    if (!(await ownerGone(owner))) return undefined
+    await rename(lock, retired)
+    await rm(retired, { recursive: true, force: true })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  } finally {
+    // The claim name belongs to this target's unique token, not a replacement owner.
+    // Do not gate cleanup on the old owner.json, which may legitimately have changed.
+    if ((await readFile(recovery, 'utf8').catch(() => '')) === claim)
+      await rm(recovery, { force: true })
+  }
+  return undefined
+}
+
 /** Serialize shared Portless route changes across independently running Hubs. */
 export async function withPortlessLock<T>(directory: string, action: () => Promise<T>): Promise<T> {
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const lock = path.join(directory, 'portless.lock')
   const token = randomUUID()
-  const deadline = Date.now() + 10_000
+  const deadline = performance.now() + 10_000
+  const owner = JSON.stringify({
+    pid: process.pid,
+    token,
+    processStart: await processStart(process.pid),
+  })
+  let recoveryDiagnostic: string | undefined
   while (true) {
     try {
       await mkdir(lock, { mode: 0o700 })
       break
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      if (Date.now() >= deadline)
-        throw new Error('Portless route lock is held; inspect its owner before recovery.')
+      recoveryDiagnostic = await reclaimPortlessLock(lock)
+      if (performance.now() >= deadline)
+        throw new Error(
+          recoveryDiagnostic ?? 'Portless route lock is held; inspect its owner before recovery.',
+        )
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
   }
   try {
-    await writeFile(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, token }), {
+    await writeFile(path.join(lock, 'owner.json'), owner, {
       flag: 'wx',
       mode: 0o600,
     })
     return await action()
   } finally {
-    const owner = await readFile(path.join(lock, 'owner.json'), 'utf8').catch(() => '')
-    if (owner === JSON.stringify({ pid: process.pid, token }))
-      await rm(lock, { recursive: true, force: true })
+    const current = await readFile(path.join(lock, 'owner.json'), 'utf8').catch(() => '')
+    if (current === owner) await rm(lock, { recursive: true, force: true })
   }
 }
 

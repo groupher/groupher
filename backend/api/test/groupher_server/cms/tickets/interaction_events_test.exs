@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Tickets.InteractionEventsTest do
 
   alias CMS.Model.CommentLifecycle
   alias CMS.Tickets.InteractionSources
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackPath}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackPath}
 
   setup do
     {community, article, _, owner} = mock_article(:blog)
@@ -52,6 +52,11 @@ defmodule GroupherServer.Test.CMS.Tickets.InteractionEventsTest do
     key = ctx.keys[{:comment, ctx.branch.id}]
     change = uuid()
     assert {:ok, _} = CMS.Interactions.upvote(ctx.branch, ctx.owner, change)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: change)
+
+    assert Repo.get_by!(InteractionIntent, post_id: key, user_id: ctx.owner.id).operation_ref ==
+             receipt.operation_ref
+
     assert {:ok, _} = CMS.Interactions.upvote(ctx.branch, ctx.owner, change)
     assert {:ok, _} = CMS.Interactions.undo_upvote(ctx.branch, ctx.owner, uuid())
     assert {:ok, _} = CMS.Interactions.emotion(ctx.branch, :beer, ctx.guest, uuid())
@@ -115,7 +120,7 @@ defmodule GroupherServer.Test.CMS.Tickets.InteractionEventsTest do
 
   defp events(%{community: c}) do
     Repo.all(
-      from(ch in FeedbackChange,
+      from(ch in InteractionIntent,
         where: ch.community_id == ^c.id,
         order_by: ch.id,
         select: {ch.post_id, ch.user_id}

@@ -47,6 +47,35 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Interactions.MemberPreviews,
     as: :profile_changed
 
+  @doc """
+  按社区授权读取日志列表、统计或详情。
+
+  ## Examples
+
+      logs_read(community, actor, :list, filter, scope)
+  """
+  defdelegate logs_read(community, actor, action, filter, scope),
+    to: GroupherServer.CMS.Logs.Workflow,
+    as: :read
+
+  @doc """
+  保存一条社区诊断事件。
+
+  ## Examples
+
+      logs_record(event)
+  """
+  defdelegate logs_record(attrs), to: __MODULE__.Logs, as: :record
+
+  @doc """
+  清理一批过期社区日志。
+
+  ## Examples
+
+      logs_prune(cutoff, 1000)
+  """
+  defdelegate logs_prune(cutoff, limit), to: __MODULE__.Logs, as: :prune
+
   @doc "Api token grant options for the community API."
   defdelegate api_token_grant_options(community, user, options),
     to: __MODULE__.Passport.Workflows.ApiTokens,
@@ -914,17 +943,17 @@ defmodule GroupherServer.CMS do
 
   @doc "Refreshes the published feedback previews containing an updated public account."
   defdelegate refresh_ticket_feedback_profile(user),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :profile_changed
 
   @doc "Reconciles a committed batch of public Ticket feedback changes."
-  defdelegate consume_ticket_feedback(community_id, change_id),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+  defdelegate consume_ticket_feedback(community_id, change_id, context),
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
 
   @doc "Marks a feedback projection unavailable after the last job attempt."
   defdelegate mark_ticket_feedback_failed(change_id),
-    to: GroupherServer.CMS.Tickets.FeedbackChanges,
+    to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :failed
 
   @doc "Returns the public Ticket board counts and unique participants."

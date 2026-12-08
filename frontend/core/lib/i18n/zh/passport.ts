@@ -1,4 +1,6 @@
 export default {
+  'passport.logger.read': '查看社区日志',
+  'passport.logger.user.read': '按用户查询社区日志',
   'passport.scope.global': '全局权限',
   'passport.scope.global.desc': '适用于跨社区与系统级操作的权限。',
   'passport.scope.cms': '社区权限',

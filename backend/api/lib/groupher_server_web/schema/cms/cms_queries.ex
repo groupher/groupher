@@ -21,6 +21,38 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   alias CMS.GateAction, as: Action
 
   object :cms_queries do
+    @desc "社区诊断日志"
+    field :paged_community_logs, :community_logs do
+      arg(:community, non_null(:string))
+      arg(:filter, :community_log_filter)
+      arg(:cursor, :string)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.list/3)
+    end
+
+    @desc "社区诊断日志"
+    field :community_log_stats, :community_log_stats do
+      arg(:community, non_null(:string))
+      arg(:filter, :community_log_filter)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.stats/3)
+    end
+
+    @desc "社区诊断日志"
+    field :community_log, :community_log do
+      arg(:community, non_null(:string))
+      arg(:filter, :community_log_filter)
+      arg(:event_id, non_null(:id))
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.detail/3)
+    end
+
     @desc "Admin candidates excluding current members and pending requests"
     field :admin_candidates, non_null(list_of(non_null(:common_user))) do
       arg(:community_ref, non_null(:string))

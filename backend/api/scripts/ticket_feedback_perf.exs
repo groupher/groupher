@@ -2,7 +2,7 @@
 # The caller explicitly selects the local test DB and output directory. An
 # interrupted run can reuse its own fixture.json on the same database.
 alias GroupherServer.{CMS, Repo}
-alias CMS.Tickets.{FeedbackChanges, Model.FeedbackChange}
+alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
 import Ecto.Query
 
 Code.require_file("ticket_feedback_perf/outbox.exs", __DIR__)
@@ -237,7 +237,7 @@ defmodule TicketFeedbackCapacity do
 
   defp drain(c) do
     case Repo.one(
-           from(ch in CMS.Tickets.Model.FeedbackChange,
+           from(ch in CMS.Tickets.Model.InteractionIntent,
              where: ch.community_id == ^c.id,
              order_by: ch.id,
              limit: 1,
@@ -248,7 +248,7 @@ defmodule TicketFeedbackCapacity do
         :ok
 
       id ->
-        {:ok, _} = CMS.Tickets.FeedbackChanges.consume(c.id, id)
+        {:ok, _} = CMS.Tickets.InteractionIntents.consume(c.id, id)
         drain(c)
     end
   end
@@ -317,7 +317,7 @@ defmodule TicketFeedbackCapacity do
 
     pending =
       Repo.aggregate(
-        from(ch in CMS.Tickets.Model.FeedbackChange, where: ch.community_id == ^c.id),
+        from(ch in CMS.Tickets.Model.InteractionIntent, where: ch.community_id == ^c.id),
         :count
       )
 
@@ -880,7 +880,7 @@ defmodule TicketFeedbackCapacity do
   defp consume(c, deadline, peak) do
     row =
       Repo.one(
-        from(ch in CMS.Tickets.Model.FeedbackChange,
+        from(ch in CMS.Tickets.Model.InteractionIntent,
           where: ch.community_id == ^c.id,
           order_by: ch.id,
           limit: 1,
@@ -942,11 +942,17 @@ OutboxAcceptance.start_worker()
 {community, post, tickets, prefix} = TicketFeedbackCapacity.fixture(output, name)
 
 queue =
-  from(c in FeedbackChange, where: c.community_id == ^community.id, order_by: c.id, select: c.id)
+  from(c in InteractionIntent,
+    where: c.community_id == ^community.id,
+    order_by: c.id,
+    select: c.id
+  )
 
 {init_us, _} =
   :timer.tc(fn ->
-    Enum.each(Repo.all(queue), fn id -> {:ok, _} = FeedbackChanges.consume(community.id, id) end)
+    Enum.each(Repo.all(queue), fn id ->
+      {:ok, _} = InteractionIntents.consume(community.id, id)
+    end)
   end)
 
 IO.puts("Initialization ms #{init_us / 1000}")
@@ -1050,7 +1056,7 @@ if System.get_env("TICKET_FEEDBACK_VERIFY_ONLY") != "1" do
     Enum.map(modules, fn {mod, file} ->
       {source, 0} = System.cmd("git", ["show", "#{baseline_sha}:#{file}"])
 
-      if String.contains?(source, "FeedbackChanges") do
+      if String.contains?(source, ["FeedbackChanges", "InteractionIntents"]) do
         raise("Baseline already captures feedback")
       end
 

@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo, Test}
   alias Test.PostUpvoteFixture
-  alias CMS.Tickets.{FeedbackChanges, FeedbackProjection, FeedbackRebuild}
-  alias CMS.Tickets.Model.{FeedbackChange, FeedbackSummary}
+  alias CMS.Tickets.{InteractionIntents, FeedbackProjection, FeedbackRebuild}
+  alias CMS.Tickets.Model.{InteractionIntent, FeedbackSummary}
 
   setup do
     {community, post, _, actor} = mock_article(:post)
@@ -45,11 +45,90 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     %{community: community, post: post, actor: actor, ticket: internal.id}
   end
 
+  test "诊断返回 changeset 错误时记录安全 warning 并继续原失败", ctx do
+    import ExUnit.CaptureLog
+
+    output =
+      capture_log(fn ->
+        assert {:error, reason} =
+                 GroupherServer.Jobs.TicketFeedback.perform(%Oban.Job{
+                   id: 42,
+                   args: %{"community_id" => ctx.community.id, "change_id" => "private-value"},
+                   attempt: 0,
+                   max_attempts: 8
+                 })
+
+        assert is_binary(reason)
+      end)
+
+    assert output =~ "diagnostic event could not be persisted reason_type=Ecto.Changeset"
+    refute output =~ "private-value"
+  end
+
+  test "数据库异常且诊断写入也失败时仍进入终态 marker 的 snooze", ctx do
+    caller = self()
+    ref = make_ref()
+    :ok = Ecto.Adapters.SQL.Sandbox.mode(Repo, :manual)
+
+    try do
+      {pid, monitor} =
+        spawn_monitor(fn ->
+          result =
+            GroupherServer.Jobs.TicketFeedback.perform(%Oban.Job{
+              id: 42,
+              args: %{"community_id" => ctx.community.id, "change_id" => -1},
+              attempt: 8,
+              max_attempts: 8
+            })
+
+          send(caller, {ref, result})
+        end)
+
+      assert_receive {^ref, {:snooze, 30}}, 5000
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}
+    after
+      Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
+    end
+  end
+
+  test "Receipt 已清理的延迟点赞仍保存 outbox 发起人", ctx do
+    {:ok, actor} = db_insert(:user)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.post, actor, command)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+    Repo.delete_all(from(r in CMS.Model.CommandReceipt, where: r.id == ^receipt.id))
+    PostUpvoteFixture.project!(ctx.post)
+
+    input =
+      Repo.one!(
+        from(i in InteractionIntent,
+          where: i.operation_ref == ^receipt.operation_ref and i.user_id == ^actor.id
+        )
+      )
+
+    assert input.initiator_key == Integer.to_string(actor.id)
+  end
+
+  test "重复扫描已一致且没有待办的来源不新增 rebuild 事件", ctx do
+    run = fn -> FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end) end
+    assert {:ok, _} = run.()
+
+    events =
+      from(e in CMS.Logs.Model.Event,
+        where: e.community_id == ^ctx.community.id and e.phase == "rebuilt"
+      )
+
+    before = Repo.aggregate(events, :count, :event_id)
+    assert before > 0
+    assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} = run.()
+    assert Repo.aggregate(events, :count, :event_id) == before
+  end
+
   test "dry run preserves queued evidence; apply repairs counts, clears only covered intents and resumes",
        ctx do
     c = ctx.community
     scope = FeedbackProjection.post(ctx.post.id)
-    queue = from(ch in FeedbackChange, where: ch.community_id == ^c.id)
+    queue = from(ch in InteractionIntent, where: ch.community_id == ^c.id)
     assert Repo.exists?(queue)
     checkpoint = fn data -> send(self(), {:checkpoint, data.after}) end
 
@@ -59,10 +138,27 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert Repo.exists?(queue)
     assert {:ok, _} = FeedbackRebuild.run(c, [batch_size: 1], checkpoint)
     refute Repo.exists?(queue)
+
+    assert Repo.exists?(
+             from(e in CMS.Logs.Model.Event,
+               join: i in CMS.Logs.Model.Input,
+               on: i.event_id == e.event_id,
+               where:
+                 e.community_id == ^c.id and e.phase == "rebuilt" and i.ticket_id == ^ctx.ticket
+             )
+           )
+
     assert_received {:checkpoint, last}
 
     assert {:ok, %{sources: 0, ticket_differences: 0, board_differences: 0}} =
              FeedbackRebuild.run(c, [dry_run: true, after: last], checkpoint)
+
+    rebuilt_events =
+      from(e in CMS.Logs.Model.Event,
+        where: e.community_id == ^c.id and e.phase == "rebuilt"
+      )
+
+    before_repair = Repo.aggregate(rebuilt_events, :count, :event_id)
 
     Repo.update_all(
       from(s in FeedbackSummary, where: s.community_id == ^c.id and s.scope == ^scope),
@@ -71,6 +167,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
     assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [dry_run: true], checkpoint)
     assert {:ok, %{source_differences: 1}} = FeedbackRebuild.run(c, [], checkpoint)
+    assert Repo.aggregate(rebuilt_events, :count, :event_id) > before_repair
 
     assert {:ok, %{source_differences: 0, ticket_differences: 0, board_differences: 0}} =
              FeedbackRebuild.run(c, [dry_run: true], checkpoint)
@@ -161,21 +258,26 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     c = ctx.community
     assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :pass end)
     other = Ecto.UUID.generate()
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [ctx.ticket])
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, nil, [other])
+    assert {:ok, :pass} = InteractionIntents.enqueue(c.id, ctx.post.id, nil, [ctx.ticket])
+    assert {:ok, :pass} = InteractionIntents.enqueue(c.id, ctx.post.id, nil, [other])
 
     query =
-      from(ch in FeedbackChange, where: ch.community_id == ^c.id and ch.post_id == ^ctx.post.id)
+      from(ch in InteractionIntent,
+        where: ch.community_id == ^c.id and ch.post_id == ^ctx.post.id
+      )
 
     id = Repo.one!(select(query, [ch], min(ch.id)))
     non_owner = Repo.one!(select(query, [ch], max(ch.id)))
     assert non_owner > id
-    assert {:ok, 0} = FeedbackChanges.failed(non_owner)
+    assert {:ok, 0} = InteractionIntents.failed(non_owner)
     refute Repo.exists?(where(query, [ch], ch.failed))
-    assert {:ok, 2} = FeedbackChanges.failed(id)
-    assert {:ok, 0} = FeedbackChanges.failed(id)
+    assert {:ok, 2} = InteractionIntents.failed(id)
+    assert {:ok, 0} = InteractionIntents.failed(id)
     refute Repo.exists?(where(query, [ch], not ch.failed))
-    assert {:ok, :pass} = FeedbackChanges.enqueue(c.id, ctx.post.id, ctx.actor.id, [ctx.ticket])
+    assert {:ok, %{participation: %{state: :unavailable}}} = CMS.Tickets.board_feedback(c)
+
+    assert {:ok, :pass} =
+             InteractionIntents.enqueue(c.id, ctx.post.id, ctx.actor.id, [ctx.ticket])
 
     [[new]] =
       Repo.query!(
@@ -184,14 +286,14 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
       ).rows
 
     assert new > id
-    assert {:ok, :pass} = FeedbackChanges.consume(c.id, new)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, new)
     refute Repo.exists?(query)
     assert {:ok, %{participation: %{state: :ready}}} = CMS.Tickets.board_feedback(c)
   end
 
   test "the final attempt keeps its wakeup when persisting failure also fails", ctx do
     community_id = ctx.community.id
-    assert {:ok, :pass} = FeedbackChanges.enqueue(community_id, ctx.post.id, nil, [ctx.ticket])
+    assert {:ok, :pass} = InteractionIntents.enqueue(community_id, ctx.post.id, nil, [ctx.ticket])
 
     [[id]] =
       Repo.query!(
@@ -218,11 +320,25 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     }
 
     assert {:snooze, 30} = GroupherServer.Jobs.TicketFeedback.perform(job)
-    refute Repo.get!(FeedbackChange, id).failed
+    refute Repo.get!(InteractionIntent, id).failed
+
+    failure =
+      Repo.one!(
+        from(e in CMS.Logs.Model.Event,
+          join: i in CMS.Logs.Model.Input,
+          on: i.event_id == e.event_id,
+          where: i.change_id == ^id and e.phase == "failed",
+          distinct: true,
+          select: e
+        )
+      )
+
+    assert failure.level == "error"
+    assert failure.attempt == 8
 
     Repo.query!("DROP TRIGGER reject_feedback_wakeup_delete ON cms.ticket_feedback_wakeups")
     assert {:ok, :pass} = GroupherServer.Jobs.TicketFeedback.perform(job)
-    refute Repo.get(FeedbackChange, id)
+    refute Repo.get(InteractionIntent, id)
   end
 
   test "a discarded intent hides old participation until successful recovery", ctx do
@@ -230,19 +346,19 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, _} = FeedbackRebuild.run(c, [], fn _ -> :ok end)
 
     assert {:ok, :pass} =
-             FeedbackChanges.source_changed(
+             InteractionIntents.source_changed(
                Repo.get!(CMS.Model.Article, ctx.post.id),
                ctx.actor.id
              )
 
-    id = Repo.one!(from(ch in FeedbackChange, where: ch.community_id == ^c.id, select: ch.id))
-    assert {:ok, 1} = FeedbackChanges.failed(id)
+    id = Repo.one!(from(ch in InteractionIntent, where: ch.community_id == ^c.id, select: ch.id))
+    assert {:ok, 1} = InteractionIntents.failed(id)
 
     assert {:ok,
             %{participation: %{state: :unavailable, participants_count: nil, preview_users: nil}}} =
              CMS.Tickets.board_feedback(c)
 
-    assert {:ok, :pass} = FeedbackChanges.consume(c.id, id)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
 
     assert {:ok, %{participation: %{state: :ready, participants_count: 1}}} =
              CMS.Tickets.board_feedback(c)

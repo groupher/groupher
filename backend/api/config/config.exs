@@ -81,10 +81,14 @@ config :groupher_server, GroupherServerWeb.Endpoint,
   pubsub_server: GroupherServer.PubSub
 
 # Configures Elixir's Logger
-config :logger, :console,
+config :groupher_server, :logger_retention_days, 30
+
+config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
-    :request_id,
+    :http_request_id,
+    :job_id,
+    :attempt,
     :platform,
     :index,
     :task_id,
@@ -292,6 +296,7 @@ config :groupher_server, Oban,
        {"@daily", GroupherServer.Jobs.CMSArtimentReviewRetention},
        {"@daily", GroupherServer.Jobs.CommandReceiptRetention},
        {"* * * * *", GroupherServer.Jobs.MemberPreviewRecovery},
+       {"@daily", GroupherServer.Jobs.CommunityLoggerRetention},
        {"* * * * *", GroupherServer.Jobs.CMSOutboxScheduleCheck}
      ]}
   ],

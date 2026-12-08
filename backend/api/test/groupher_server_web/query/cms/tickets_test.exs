@@ -74,7 +74,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
   end
 
   test "anonymous cards distinguish pending, unavailable and ready feedback", ctx do
-    alias CMS.Tickets.{FeedbackChanges, Model.FeedbackChange}
+    alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
     import Ecto.Query
     c = ctx.community
     variables = %{community: c.slug}
@@ -107,12 +107,12 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     GroupherServer.Test.PostUpvoteFixture.project!(ctx.post)
 
     job_id =
-      Repo.one!(from(q in FeedbackChange, where: q.community_id == ^c.id, select: min(q.id)))
+      Repo.one!(from(q in InteractionIntent, where: q.community_id == ^c.id, select: min(q.id)))
 
-    assert {:ok, failed} = FeedbackChanges.failed(job_id)
+    assert {:ok, failed} = InteractionIntents.failed(job_id)
     assert failed > 0
     assert %{"state" => "UNAVAILABLE", "participantsCount" => nil} = card.()
-    assert {:ok, :pass} = FeedbackChanges.consume(c.id, job_id)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, job_id)
 
     assert %{
              "state" => "READY",

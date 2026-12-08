@@ -42,8 +42,8 @@ config :groupher_server, GroupherServerWeb.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Do not include metadata nor timestamps in development logs
-config :logger, :console, format: "[$level] $message\n"
+# 开发日志保留请求与社区等 metadata，省略时间戳。
+config :logger, :default_formatter, format: "[$level] $metadata$message\n"
 
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.

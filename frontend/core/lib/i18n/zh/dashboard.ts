@@ -1,4 +1,7 @@
+import logger from './logger'
+
 export default {
+  ...logger,
   'dsb.doc.publication.body_changes': '正文变化',
   'dsb.doc.publication.added': '新增',
   'dsb.doc.publication.removed': '删除',
@@ -1460,6 +1463,7 @@ export default {
   'dsb.menu.header': '页头',
   'dsb.menu.footer': '页脚',
   'dsb.menu.cms': '内容管理',
+  'dsb.menu.logs': '日志',
   'dsb.menu.assets': '素材库',
   'dsb.menu.communities': '社区',
   'dsb.menu.tags': '标签',

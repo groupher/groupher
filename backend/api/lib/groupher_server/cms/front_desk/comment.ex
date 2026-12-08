@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
          %Ecto.Query{} = query <- CMS.Gate.scope(Comment, actor, :read, scope),
          {:ok, comment} <-
            load_body_comment(where(query, [comment], comment.id == ^comment_id), [:html]) do
-      {:ok, %{comment | request_community_slug: community_slug}}
+      {:ok, Map.put(comment, :request_community_slug, community_slug)}
     else
       _ -> {:error, CommentErrorCat.not_exist("comment not found")}
     end
@@ -271,13 +271,17 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
 
   defp public_view(:body, query, _article, community_slug) do
     with {:ok, comment} <- load_body_comment(query, [:json, :version]) do
-      {:ok, %{comment | request_community_slug: community_slug}}
+      {:ok, Map.put(comment, :request_community_slug, community_slug)}
     end
   end
 
-  defp public_view(:default, query, _article, community_slug) do
+  defp public_view(:default, query, article, community_slug) do
     with {:ok, comment} <- load_public_comment(query) do
-      ORM.fill_meta(%{comment | request_community_slug: community_slug})
+      ORM.fill_meta(%{
+        comment
+        | request_community_slug: community_slug,
+          request_community_id: article.community.id
+      })
     end
   end
 

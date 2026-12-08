@@ -100,7 +100,7 @@ defmodule GroupherServer.CMS.Interactions.Effects do
   defp record(event, resource, %User{id: actor_id}, operation, emotion, operation_ref)
        when is_integer(actor_id) and operation in [:add, :remove] and is_binary(operation_ref) do
     with {:ok, resource_type, resource_id, community_id} <- target(resource),
-         {:ok, :pass} <- feedback_change(event, resource, actor_id) do
+         {:ok, :pass} <- feedback_change(event, resource, actor_id, operation_ref) do
       data = %{actor_id: actor_id, operation: operation, community_id: community_id}
       data = if is_nil(emotion), do: data, else: Map.put(data, :emotion, emotion)
 
@@ -134,10 +134,12 @@ defmodule GroupherServer.CMS.Interactions.Effects do
     {:error, :interaction_effect_identity_required}
   end
 
-  defp feedback_change("interaction.collect_changed", _resource, _actor), do: {:ok, :pass}
+  defp feedback_change("interaction.collect_changed", _resource, _actor, _operation_ref) do
+    {:ok, :pass}
+  end
 
-  defp feedback_change(_event, resource, actor) do
-    CMS.Tickets.FeedbackChanges.source_changed(resource, actor)
+  defp feedback_change(_event, resource, actor, operation_ref) do
+    CMS.Tickets.InteractionIntents.source_changed(resource, actor, operation_ref)
   end
 
   defp target(%{__struct__: Article, id: id, community: %Community{id: community_id}})

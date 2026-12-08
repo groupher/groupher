@@ -597,7 +597,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
 
   test "replayed interaction and reversed worker delivery converge on the current source facts",
        ctx do
-    alias CMS.Tickets.{FeedbackChanges, Model.FeedbackChange}
+    alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
     c = ctx.community
     drain(c)
     vote = uuid()
@@ -610,7 +610,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
 
     jobs =
       Repo.all(
-        from(e in FeedbackChange,
+        from(e in InteractionIntent,
           where: e.community_id == ^c.id and e.user_id == ^ctx.zhao.id,
           order_by: [desc: e.id],
           select: e.id
@@ -620,7 +620,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     assert [newest, earliest] = jobs
 
     for id <- [newest, earliest, newest] do
-      assert {:ok, :pass} = FeedbackChanges.consume(c.id, id)
+      assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
     end
 
     assert_metrics(c, ctx.ticket_b, {2, 3, 90, 3})
@@ -724,7 +724,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
   end
 
   test "one anonymous Kanban response isolates pending, failed and ready cards", ctx do
-    alias CMS.Tickets.{FeedbackChanges, Model.FeedbackChange}
+    alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
     c = ctx.community
     {_, third_post, _, _} = mock_article(:post, c, ctx.lin)
     independent = create_and_publish_ticket(c, third_post, ctx.admin)
@@ -737,13 +737,13 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
 
     failed =
       Repo.one!(
-        from(e in FeedbackChange,
+        from(e in InteractionIntent,
           where: e.community_id == ^c.id and e.post_id == ^third_post.id,
           select: min(e.id)
         )
       )
 
-    assert {:ok, _} = FeedbackChanges.failed(failed)
+    assert {:ok, _} = InteractionIntents.failed(failed)
 
     query = """
     query TicketKanban($community: String!) {
@@ -779,18 +779,20 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     |> Repo.all()
     |> Enum.each(fn event -> assert {:ok, _} = CMS.Comments.PostCreated.project(event) end)
 
-    alias CMS.Tickets.{FeedbackChanges, Model.FeedbackChange}
+    alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
 
     ids =
       Repo.all(
-        from(c in FeedbackChange,
+        from(c in InteractionIntent,
           where: c.community_id == ^community.id,
           order_by: c.id,
           select: c.id
         )
       )
 
-    Enum.each(ids, fn id -> assert {:ok, :pass} = FeedbackChanges.consume(community.id, id) end)
+    Enum.each(ids, fn id ->
+      assert {:ok, :pass} = InteractionIntents.consume(community.id, id)
+    end)
   end
 
   defp assert_board(c, tickets, people) do

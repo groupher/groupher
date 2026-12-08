@@ -17,19 +17,29 @@ const mockedUseGate = vi.mocked(useGate)
 
 describe('ReviewerShell', () => {
   it('requires login before rendering review tools', () => {
-    mockedUseGate.mockReturnValue({ can: vi.fn(), isLogin: false })
+    mockedUseGate.mockReturnValue({ can: vi.fn(), isLogin: false, loading: false, error: null })
     render(<ReviewerShell />)
     expect(screen.getByText('login required')).toBeTruthy()
   })
 
   it('denies a signed-in account without the review Passport', () => {
-    mockedUseGate.mockReturnValue({ can: vi.fn(() => false), isLogin: true })
+    mockedUseGate.mockReturnValue({
+      can: vi.fn(() => false),
+      isLogin: true,
+      loading: false,
+      error: null,
+    })
     render(<ReviewerShell />)
     expect(screen.getByText('Review access required')).toBeTruthy()
   })
 
   it('renders the review workspace for an admitted account', () => {
-    mockedUseGate.mockReturnValue({ can: vi.fn(() => true), isLogin: true })
+    mockedUseGate.mockReturnValue({
+      can: vi.fn(() => true),
+      isLogin: true,
+      loading: false,
+      error: null,
+    })
     render(<ReviewerShell />)
     expect(screen.getByText('review queue')).toBeTruthy()
   })

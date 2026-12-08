@@ -45,8 +45,8 @@ defmodule TicketCommentPerf do
   alias CMS.Model.{CommentUpvote, CommentReactionInfo}
   alias CMS.Model.Interaction.RoaringBitmap
   alias CMS.Tickets
-  alias Tickets.{FeedbackChanges, FeedbackProjection}
-  alias Tickets.Model.{FeedbackChange, FeedbackSummary, Source}
+  alias Tickets.{InteractionIntents, FeedbackProjection}
+  alias Tickets.Model.{InteractionIntent, FeedbackSummary, Source}
   require RoaringBitmap
 
   def run(label, stride, cfg, previous) do
@@ -116,7 +116,7 @@ defmodule TicketCommentPerf do
 
   def probe!(label, stride, cfg, prior) when is_map(prior) do
     {c, comment, _owner, tickets, ids, nil} = fixture(label, stride, cfg, prior)
-    pending = from(ch in FeedbackChange, where: ch.community_id == ^c.id)
+    pending = from(ch in InteractionIntent, where: ch.community_id == ^c.id)
     false = Repo.exists?(pending)
     actor = Repo.get!(User, hd(ids))
     Application.put_env(:groupher_server, :env, :dev)
@@ -279,7 +279,7 @@ defmodule TicketCommentPerf do
       String.contains?(sql, "rb64_build(") -> "bitmap"
       String.contains?(sql, "ticket_feedback_members") -> "users"
       String.contains?(sql, "ticket_feedback_summaries") -> "summaries"
-      String.contains?(sql, "ticket_feedback_changes") -> "changes"
+      String.contains?(sql, "ticket_interaction_intents") -> "changes"
       true -> "other"
     end
   end
@@ -537,7 +537,7 @@ defmodule TicketCommentPerf do
   defp monitor(id, parent, peak) do
     age =
       Repo.one(
-        from(ch in FeedbackChange,
+        from(ch in InteractionIntent,
           where: ch.community_id == ^id,
           select:
             fragment(
@@ -557,7 +557,7 @@ defmodule TicketCommentPerf do
   end
 
   defp wait_empty!(id, deadline) do
-    if Repo.exists?(from(ch in FeedbackChange, where: ch.community_id == ^id)) do
+    if Repo.exists?(from(ch in InteractionIntent, where: ch.community_id == ^id)) do
       if System.monotonic_time(:millisecond) > deadline, do: raise("等待互动队列排空超时")
       Process.sleep(50)
       wait_empty!(id, deadline)
@@ -566,7 +566,7 @@ defmodule TicketCommentPerf do
 
   defp drain(id) do
     case Repo.one(
-           from(ch in FeedbackChange,
+           from(ch in InteractionIntent,
              where: ch.community_id == ^id,
              order_by: ch.id,
              limit: 1,
@@ -577,7 +577,7 @@ defmodule TicketCommentPerf do
         :ok
 
       next ->
-        ok!(FeedbackChanges.consume(id, next))
+        ok!(InteractionIntents.consume(id, next))
         drain(id)
     end
   end

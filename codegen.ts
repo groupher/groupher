@@ -6,6 +6,7 @@ const config: CodegenConfig = {
     'backend/api/sdk/gql/{admin,article,comment,community,user}/*.gql',
     'frontend/core/schemas/pages/user.ts',
     'frontend/core/schemas/pages/passport.ts',
+    'frontend/core/schemas/pages/logger.ts',
     'frontend/core/schemas/pages/user.fragments.ts',
     'frontend/core/schemas/pages/article.fragments.ts',
     'frontend/core/schemas/pages/articleStats.ts',
