@@ -906,9 +906,13 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       )
     }
 
-    const input = await context.req.json().catch(() => null)
-    const key = typeof input?.key === 'string' ? input.key.trim() : ''
-    const contentType = typeof input?.contentType === 'string' ? input.contentType.trim() : ''
+    const body = await context.req.json().catch(() => null)
+    const input = body && typeof body === 'object' ? body : {}
+    const key = 'key' in input && typeof input.key === 'string' ? input.key.trim() : ''
+    const contentType =
+      'contentType' in input && typeof input.contentType === 'string'
+        ? input.contentType.trim()
+        : ''
 
     if (!key || !contentType) {
       return json(
@@ -951,8 +955,9 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       )
     }
 
-    const input = await context.req.json().catch(() => null)
-    const key = typeof input?.key === 'string' ? input.key.trim() : ''
+    const body = await context.req.json().catch(() => null)
+    const input = body && typeof body === 'object' ? body : {}
+    const key = 'key' in input && typeof input.key === 'string' ? input.key.trim() : ''
 
     if (!key) {
       return json(
