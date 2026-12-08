@@ -135,9 +135,12 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         handler,
         event,
         fn _, _, metadata, _ ->
-          if self() == caller and String.starts_with?(metadata.query, "SELECT") and
-               String.contains?(metadata.query, "logger_events") do
-            send(caller, {ref, :event_read})
+          if self() == caller and String.contains?(metadata.query, "logger_events") do
+            cond do
+              String.starts_with?(metadata.query, "INSERT") -> send(caller, {ref, :event_write})
+              String.starts_with?(metadata.query, "SELECT") -> send(caller, {ref, :event_read})
+              true -> :ok
+            end
           end
         end,
         nil
@@ -156,6 +159,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                end)
 
       assert is_binary(id)
+      assert_received {^ref, :event_write}
       refute_received {^ref, :event_read}
     after
       :telemetry.detach(handler)

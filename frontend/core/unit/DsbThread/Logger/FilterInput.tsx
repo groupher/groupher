@@ -35,7 +35,7 @@ export default function FilterInput({ id, value, onCommit, uuid = false, disable
         if (!invalid && next !== value) onCommit(next)
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
           event.preventDefault()
           event.currentTarget.blur()
         }

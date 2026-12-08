@@ -4,18 +4,23 @@ import { useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import { pagedCommunityLogs } from '~/schemas/pages/logger'
+import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 
 import type { TLogSearch } from './spec'
 import useLogic from './useLogic'
 
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: vi.fn(async () => ({})) }))
 vi.mock('~/hooks/useGate', () => ({
-  default: () => ({ can: () => true, loading: false, error: null }),
+  default: () => ({
+    can: (action: string) => action !== 'logger.user.read' || permissions.user,
+    loading: false,
+    error: null,
+  }),
 }))
 vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'actor-1' }) }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home', ref: 'cm_home' }) }))
 
+const permissions = vi.hoisted(() => ({ user: true }))
 const request = vi.mocked(browserGraphQLRequest)
 const wrapper = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -27,6 +32,7 @@ const overview = { after: '2026-12-01T12:00:00.000Z', before: '2026-12-08T12:00:
 
 beforeEach(() => {
   request.mockClear()
+  permissions.user = true
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-08T13:00:00.000Z'))
 })
@@ -140,6 +146,50 @@ describe('日志选区与刷新', () => {
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
     expect(request.mock.calls.every(([, , options]) => options?.accountScope === 'actor-1')).toBe(
       true,
+    )
+  })
+  it('缺少 logger.user.read 时不发送用户筛选查询，清除后可读取', async () => {
+    permissions.user = false
+    const onSearch = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ login }) =>
+        useLogic({
+          search: { ...overview, login, cursor: undefined },
+          onSearch,
+          onCommunity: vi.fn(),
+        }),
+      { initialProps: { login: 'alice' }, wrapper: wrapper() },
+    )
+    expect(result.current.userAllowed).toBe(false)
+    expect(result.current.filter).not.toHaveProperty('login')
+    act(() => result.current.refresh())
+    expect(request).not.toHaveBeenCalled()
+    act(() => result.current.setLogin(''))
+    expect(onSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ login: '', cursor: undefined }),
+    )
+    rerender({ login: '' })
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+  })
+
+  it('完整 UUID 筛选可以发起统计与列表查询', async () => {
+    const ticketId = '12345678-1234-1234-1234-123456789abc'
+    renderHook(
+      () =>
+        useLogic({ search: { ...overview, ticketId }, onSearch: vi.fn(), onCommunity: vi.fn() }),
+      { wrapper: wrapper() },
+    )
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        communityLogStats,
+        expect.objectContaining({ filter: expect.objectContaining({ ticketId }) }),
+        { accountScope: 'actor-1' },
+      ),
+    )
+    expect(request).toHaveBeenCalledWith(
+      pagedCommunityLogs,
+      expect.objectContaining({ filter: expect.objectContaining({ ticketId }) }),
+      { accountScope: 'actor-1' },
     )
   })
 })
