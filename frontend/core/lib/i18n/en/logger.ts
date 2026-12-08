@@ -5,6 +5,7 @@ export default {
   'logger.command': 'Command',
   'logger.attempt': 'Attempt',
   'logger.intent': 'Intent',
+  'logger.clearFilters': 'Clear filters',
   'logger.clearUser': 'Clear user filter',
   'logger.invalidFilter': 'Invalid log filters. Clear them to continue.',
   'logger.custom': 'Custom',

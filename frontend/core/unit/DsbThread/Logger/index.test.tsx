@@ -67,7 +67,7 @@ describe('日志筛选页面恢复', () => {
     state.invalidFilter = true
     const input = props()
     render(<Logger {...input} />)
-    fireEvent.click(screen.getByRole('button', { name: 'logger.clear' }))
+    fireEvent.click(screen.getByRole('button', { name: 'logger.clearFilters' }))
     expect(input.onSearch).toHaveBeenCalledWith(
       expect.objectContaining({ jobId: undefined, cursor: undefined, before: undefined }),
     )

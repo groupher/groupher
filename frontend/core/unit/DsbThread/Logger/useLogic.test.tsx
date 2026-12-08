@@ -192,4 +192,17 @@ describe('日志选区与刷新', () => {
       { accountScope: 'actor-1' },
     )
   })
+  it('超过 31 天的 URL 窗口显示无效筛选，不发起请求', () => {
+    const { result } = renderHook(
+      () =>
+        useLogic({
+          search: { after: '2026-10-01T00:00:00Z', before: '2026-12-01T00:00:00Z' },
+          onSearch: vi.fn(),
+          onCommunity: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    )
+    expect(result.current.invalidFilter).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+  })
 })

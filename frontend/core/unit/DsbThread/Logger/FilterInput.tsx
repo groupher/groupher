@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 
-import { isCompleteLogId } from './filters'
+import { isCompleteLogId, isValidLogJobId } from './filters'
 import useSalon from './salon'
 
 type TProps = {
@@ -10,17 +10,26 @@ type TProps = {
   value: string
   onCommit: (value: string) => void
   uuid?: boolean
+  jobId?: boolean
   disabled?: boolean
 }
 
 /** 未提交文本留在输入框，完整筛选在失焦或 Enter 后提交。 */
-export default function FilterInput({ id, value, onCommit, uuid = false, disabled }: TProps) {
+export default function FilterInput({
+  id,
+  value,
+  onCommit,
+  uuid = false,
+  jobId = false,
+  disabled,
+}: TProps) {
   const s = useSalon()
   const { t } = useTrans()
   const [state, setState] = useState({ value, draft: value })
   if (state.value !== value) setState({ value, draft: value })
   const draft = state.value === value ? state.draft : value
-  const invalid = uuid && !isCompleteLogId(draft.trim())
+  const invalid =
+    (uuid && !isCompleteLogId(draft.trim())) || (jobId && !isValidLogJobId(draft.trim()))
   return (
     <input
       id={id}
@@ -28,7 +37,7 @@ export default function FilterInput({ id, value, onCommit, uuid = false, disable
       disabled={disabled}
       value={draft}
       aria-invalid={invalid}
-      title={invalid ? t('logger.invalidId') : undefined}
+      title={invalid ? t(jobId ? 'logger.invalidFilter' : 'logger.invalidId') : undefined}
       onChange={(event) => setState({ value, draft: event.target.value })}
       onBlur={() => {
         const next = draft.trim()

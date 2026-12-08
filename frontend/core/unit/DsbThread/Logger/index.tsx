@@ -44,7 +44,7 @@ export default function Logger(props: TLogProps) {
             })
           }
         >
-          {t('logger.clear')}
+          {t('logger.clearFilters')}
         </button>
       </div>
     )
@@ -71,13 +71,10 @@ export default function Logger(props: TLogProps) {
       <div className={s.filters}>
         <label>
           {t('logger.jobId')}
-          <input
-            type='number'
-            min='1'
-            step='1'
-            className={s.input}
+          <FilterInput
+            jobId
             value={props.search.jobId ?? ''}
-            onChange={(e) => state.update({ jobId: e.target.value })}
+            onCommit={(jobId) => state.update({ jobId })}
           />
         </label>
         <label>

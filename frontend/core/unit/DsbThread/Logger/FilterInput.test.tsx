@@ -40,6 +40,20 @@ describe('日志筛选提交与 UTC 结束日期', () => {
     expect(onCommit).toHaveBeenLastCalledWith('')
   })
 
+  it('非法 Job ID 保留草稿，不提交到路由；完整正整数才提交', () => {
+    const onCommit = vi.fn()
+    render(<FilterInput jobId value='' onCommit={onCommit} />)
+    const input = screen.getByRole('textbox')
+    for (const value of ['0', '2147483648', '-1', '1.5']) {
+      fireEvent.change(input, { target: { value } })
+      fireEvent.blur(input)
+      expect(onCommit).not.toHaveBeenCalled()
+    }
+    fireEvent.change(input, { target: { value: '123' } })
+    fireEvent.blur(input)
+    expect(onCommit).toHaveBeenCalledWith('123')
+  })
+
   it('结束日期包含选中整日，与柱状图的半开区间可往返', () => {
     expect(exclusiveEndDate('2026-12-03')).toBe('2026-12-04T00:00:00.000Z')
     expect(inclusiveEndDate('2026-12-04T00:00:00.000Z')).toBe('2026-12-03')

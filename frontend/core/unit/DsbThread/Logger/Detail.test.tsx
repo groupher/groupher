@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { browserGraphQLRequest } from '~/graphql/client'
@@ -38,8 +38,13 @@ describe('日志详情账号绑定', () => {
         accountScope: 'actor-2',
       }),
     )
+    const callsBeforeLogout = vi.mocked(browserGraphQLRequest).mock.calls.length
     account.scope = null
     view.rerender(element())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(browserGraphQLRequest).toHaveBeenCalledTimes(callsBeforeLogout)
     expect(
       vi.mocked(browserGraphQLRequest).mock.calls.every(([, , options]) => options?.accountScope),
     ).toBe(true)

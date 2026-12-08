@@ -5,6 +5,7 @@ export default {
   'logger.command': '命令',
   'logger.attempt': '执行次数',
   'logger.intent': '待处理意图',
+  'logger.clearFilters': '清除筛选条件',
   'logger.clearUser': '清除用户筛选',
   'logger.invalidFilter': '日志筛选无效，请清除后重试。',
   'logger.custom': '自定义',

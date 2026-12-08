@@ -64,7 +64,8 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     [search.after, search.before, search.selectedAfter, search.selectedBefore].some(
       (value) => value != null && !isValidLogTime(value),
     ) ||
-    Date.parse(after) >= Date.parse(before)
+    Date.parse(after) >= Date.parse(before) ||
+    Date.parse(before) - Date.parse(after) > 31 * 86_400_000
   const canRead = !!accountScope && allowed && (!login || userAllowed) && !invalidFilter
   const listEnabled = canRead && Date.parse(filter.after) < Date.parse(filter.before)
   const stats = useQuery({
