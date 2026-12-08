@@ -95,9 +95,9 @@ export default function Landing() {
           <div className={cn(s.desc, 'mt-2')}>{t('landing.hero.subline')}</div>
 
           <div className={s.buttonGroup}>
-            <a href={ROUTE.APPLY} className={s.startButton}>
+            <Button space={8} onClick={() => window.location.assign(ROUTE.APPLY)}>
               {t('landing.hero.cta.start')}
-            </a>
+            </Button>
 
             <Tooltip
               content={

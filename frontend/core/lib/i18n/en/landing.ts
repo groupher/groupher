@@ -6,7 +6,7 @@ export default {
   'landing.hero.desc.prefix': 'Bring forum, roadmap, changelog, docs, and blog together to collect',
   'landing.hero.desc.feedback': 'feedback',
   'landing.hero.subline': 'Keep every conversation, plan, and update on the same page',
-  'landing.hero.cta.start': 'Get Started',
+  'landing.hero.cta.start': 'Create a Community',
   'landing.hero.cta.demo': 'Live Demo',
   'landing.hero.demo.official': 'Official Community',
   'landing.hero.demo.dashboard': 'Dashboard',
