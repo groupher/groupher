@@ -20,14 +20,14 @@ function row(item: WidgetItem, view: WidgetContent['view']) {
   const depth = view === 'doc' ? Math.max(0, Math.min(3, item.depth ?? 0)) : 0
   const details = html`
     ${
-      view === 'changelog' && published && Number.isFinite(published.getTime())
+      (view === 'changelog' || view === 'post') && published && Number.isFinite(published.getTime())
         ? html`<time datetime=${item.publishedAt!}
             >${published.toLocaleDateString(document.documentElement.lang || undefined, { dateStyle: 'medium' })}</time
           >`
         : nothing
     }
     <span class="item-title" dir="auto">${item.title}</span>
-    ${item.summary && view !== 'doc' ? html`<span class="summary" dir="auto">${item.summary}</span>` : nothing}
+    ${item.summary && view !== 'doc' && view !== 'post' ? html`<span class="summary" dir="auto">${item.summary}</span>` : nothing}
   `
   return html`<li style=${`--depth:${depth}`}>
     ${
@@ -56,11 +56,11 @@ export function renderContent(content: WidgetContent) {
       groups,
       ([group, items]) => html`
         ${group ? html`<h3 class="group">${group === 'todo' || group === 'wip' || group === 'done' ? copy[group] : group}</h3>` : nothing}
-        <ul class="entries">
+        <ul class=${content.view === 'post' ? 'entries letters' : 'entries'}>
           ${items.map((item) => row(item, content.view))}
         </ul>
       `,
     )}
-    ${more ? html`<a class="more" href=${more} target="_blank" rel="noopener noreferrer">${copy.more} ↗</a>` : nothing}
+    ${more && content.view !== 'post' ? html`<a class="more" href=${more} target="_blank" rel="noopener noreferrer">${copy.more} ↗</a>` : nothing}
   `
 }

@@ -207,6 +207,24 @@ export class GroupherWidgetElement extends LitElement {
     return content ? renderContent(content) : html`<p class="notice">${copy.noViews}</p>`
   }
 
+  private renderComposer() {
+    return html`<div class="composer">
+      <textarea aria-label="反馈内容" placeholder="你希望这里增加什么功能？"></textarea>
+      <div class="composer-toolbar">
+        <button disabled title="附件上传尚未接入" aria-label="添加附件">${icon('attach')}</button>
+        <button disabled title="页面标注尚未接入" aria-label="标注页面">${icon('annotate')}</button>
+        <select aria-label="反馈类型">
+          <option value="feature">功能建议</option>
+          <option value="bug">报告 Bug</option>
+          <option value="discussion">一般讨论</option>
+        </select>
+        <button class="send" disabled title="反馈提交尚未接入" aria-label="发送反馈">
+          ${icon('send')}
+        </button>
+      </div>
+    </div>`
+  }
+
   protected render() {
     const copy = widgetCopy()
     const title = this.installation?.community.title || copy.open
@@ -281,7 +299,8 @@ export class GroupherWidgetElement extends LitElement {
           tabindex="0"
           aria-labelledby=${this.current ? `tab-${this.current}` : 'community-name'}
         >
-          ${this.current ? html`<h3 class="section-title">${copy[this.current]}</h3>` : nothing}
+          ${this.current === 'post' ? this.renderComposer() : nothing}
+          ${this.current && this.current !== 'post' ? html`<h3 class="section-title">${copy[this.current]}</h3>` : nothing}
           ${this.renderContent()}
         </section>
         ${

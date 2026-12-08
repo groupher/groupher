@@ -78,7 +78,10 @@ describe('mounted Widget', () => {
       expect([...root.querySelectorAll('[role=tab]')].map((tab) => tab.textContent.trim())).toEqual(
         ['讨论', '看板', '更新日志', '文档'],
       )
-      expect(root.querySelector('.section-title')?.textContent).toBe('讨论')
+      expect(root.querySelector('.section-title')).toBeNull()
+      expect(root.querySelector('textarea')?.getAttribute('placeholder')).toBe(
+        '你希望这里增加什么功能？',
+      )
     } finally {
       document.documentElement.lang = previousLang
     }

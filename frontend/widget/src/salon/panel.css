@@ -221,15 +221,15 @@ nav button {
   justify-items: center;
   gap: 3px;
   min-width: 0;
-  min-height: 48px;
+  min-height: 64px;
   border-radius: 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 nav button[aria-selected='true'] {
-  background: var(--soft);
+  background: transparent;
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 @media (max-width: 520px) {
@@ -253,5 +253,155 @@ nav button[aria-selected='true'] {
     transition:
       width 220ms ease,
       height 220ms ease;
+  }
+}
+
+/* 浅色反馈首屏：壁纸限制在顶部，来信区使用整组渐隐。 */
+:host {
+  color-scheme: light;
+  --surface: #f8f7f5;
+  --ink: #303033;
+  --muted: #85858b;
+  --line: #e7e5e2;
+  --soft: #efeeec;
+  --accent: #7a80ed;
+}
+header {
+  background:
+    linear-gradient(0deg, #f8f7f5 0%, transparent 65%),
+    var(--groupher-widget-wallpaper, var(--widget-wallpaper)) center / cover;
+  color: #fff;
+  min-height: 185px;
+  padding-bottom: 48px;
+}
+section:has(.composer) {
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 20px;
+  min-height: 0;
+}
+.composer {
+  flex: none;
+  padding: 16px;
+  margin-top: 8px;
+  border: 1px solid #deddd9;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 4px #24242405;
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  height: 86px;
+  resize: vertical;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  padding: 0;
+}
+.composer textarea::placeholder {
+  color: #99999e;
+}
+.composer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.composer-toolbar button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #85858b;
+}
+.composer-toolbar select {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #64646b;
+  font: inherit;
+  font-size: 13px;
+}
+.composer-toolbar .send {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+}
+.composer-toolbar button:disabled {
+  cursor: not-allowed;
+}
+.letters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: auto -28px 0;
+  padding: 32px 0 4px;
+  mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent);
+}
+.letters li,
+.letters li + li {
+  flex: none;
+  width: 46%;
+  margin: -8px -5px 0;
+  border: 1px solid #ecebea;
+  border-radius: 9px;
+  background: white;
+  transform: rotate(-3deg);
+}
+.letters li:nth-child(2n) {
+  transform: rotate(3deg) translateY(7px);
+}
+.letters li:nth-child(3n) {
+  transform: rotate(-1deg) translateY(-3px);
+}
+.letters .entry {
+  min-height: 64px;
+  padding: 10px 12px;
+  gap: 3px;
+}
+.letters .item-title {
+  font-size: 12px;
+  font-weight: 450;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.letters time {
+  font-size: 10px;
+}
+
+nav {
+  flex: none;
+  background: #fff;
+  padding: 6px 10px;
+}
+nav button {
+  gap: 7px;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+nav button svg {
+  width: 23px;
+  height: 23px;
+}
+nav button:hover {
+  background: #f7f7fa;
+}
+nav button:active {
+  background: #efeff5;
+}
+nav button[aria-selected='true'] svg {
+  stroke-width: 2.2;
+}
+@media (prefers-reduced-motion: reduce) {
+  nav button {
+    transition: none;
   }
 }
