@@ -205,4 +205,29 @@ describe('日志选区与刷新', () => {
     expect(result.current.invalidFilter).toBe(true)
     expect(request).not.toHaveBeenCalled()
   })
+  it('刷新改变列表窗口时仅读取新窗口，不重取旧窗口', async () => {
+    const { result } = renderHook(
+      () => {
+        const [search, setSearch] = useState<TLogSearch>(overview)
+        return useLogic({
+          search,
+          onSearch: (patch) => setSearch((old) => ({ ...old, ...patch })),
+          onCommunity: vi.fn(),
+        })
+      },
+      { wrapper: wrapper() },
+    )
+    const listCalls = () =>
+      request.mock.calls.filter(([document]) => document === pagedCommunityLogs)
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+    expect(listCalls()).toHaveLength(1)
+    act(() => result.current.refresh())
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+    expect(listCalls()).toHaveLength(2)
+    expect(listCalls()[1][1]).toEqual(
+      expect.objectContaining({
+        filter: expect.objectContaining({ before: '2026-12-08T13:00:00.000Z' }),
+      }),
+    )
+  })
 })

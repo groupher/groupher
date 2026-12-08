@@ -124,11 +124,20 @@ export default function useLogic({ search, onSearch }: TLogProps) {
         Number.isFinite(duration) && duration > 0
           ? Math.min(duration, 31 * 86_400_000)
           : 30 * 86_400_000
-      update({
+      const nextWindow = {
         before: now.toISOString(),
         after: new Date(now.getTime() - boundedDuration).toISOString(),
-      })
-      if (!cursor && listEnabled) void list.refetch()
+      }
+      const nextAfter = selection
+        ? Math.max(Date.parse(nextWindow.after), Date.parse(selection.after))
+        : Date.parse(nextWindow.after)
+      const nextBefore = selection
+        ? Math.min(Date.parse(nextWindow.before), Date.parse(selection.before))
+        : Date.parse(nextWindow.before)
+      const sameListWindow =
+        nextAfter === Date.parse(filter.after) && nextBefore === Date.parse(filter.before)
+      update(nextWindow)
+      if (!cursor && listEnabled && sameListWindow) void list.refetch()
     },
     setCursor: (value: string | undefined) => onSearch({ after, before, cursor: value }),
   }
