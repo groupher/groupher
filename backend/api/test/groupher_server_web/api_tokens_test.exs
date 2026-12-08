@@ -327,7 +327,9 @@ defmodule GroupherServerWeb.ApiTokensTest do
     on_exit(fn -> Logger.configure(level: previous_level) end)
 
     logger_options =
-      Config.Reader.read!("config/prod.exs", env: :prod)[:logger][:default_formatter]
+      Config.Reader.read!("config/config.exs", env: :prod, target: :host)[:logger][
+        :default_formatter
+      ]
 
     for {document, outcome} <- [{@analytics, "ok"}, {@page, "error"}],
         incoming <- [nil, Ecto.UUID.generate()] do

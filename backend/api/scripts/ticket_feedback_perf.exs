@@ -942,11 +942,17 @@ OutboxAcceptance.start_worker()
 {community, post, tickets, prefix} = TicketFeedbackCapacity.fixture(output, name)
 
 queue =
-  from(c in InteractionIntent, where: c.community_id == ^community.id, order_by: c.id, select: c.id)
+  from(c in InteractionIntent,
+    where: c.community_id == ^community.id,
+    order_by: c.id,
+    select: c.id
+  )
 
 {init_us, _} =
   :timer.tc(fn ->
-    Enum.each(Repo.all(queue), fn id -> {:ok, _} = InteractionIntents.consume(community.id, id) end)
+    Enum.each(Repo.all(queue), fn id ->
+      {:ok, _} = InteractionIntents.consume(community.id, id)
+    end)
   end)
 
 IO.puts("Initialization ms #{init_us / 1000}")
@@ -1050,7 +1056,7 @@ if System.get_env("TICKET_FEEDBACK_VERIFY_ONLY") != "1" do
     Enum.map(modules, fn {mod, file} ->
       {source, 0} = System.cmd("git", ["show", "#{baseline_sha}:#{file}"])
 
-      if String.contains?(source, "InteractionIntents") do
+      if String.contains?(source, ["FeedbackChanges", "InteractionIntents"]) do
         raise("Baseline already captures feedback")
       end
 

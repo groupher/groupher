@@ -207,7 +207,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                )
              end)
 
-    assert {:ok, _selected} =
+    assert {:ok, selected} =
              CMS.FrontDesk.Comment.read_mentioned(
                target_community.slug,
                %{
@@ -217,6 +217,8 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
                },
                nil
              )
+
+    refute Map.has_key?(selected, :request_community_id)
 
     ref = %{key: comment.id, type: :comment, comment_id: comment.id}
 

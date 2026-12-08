@@ -45,6 +45,26 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     %{community: community, post: post, actor: actor, ticket: internal.id}
   end
 
+  test "诊断返回 changeset 错误时记录安全 warning 并继续原失败", ctx do
+    import ExUnit.CaptureLog
+
+    output =
+      capture_log(fn ->
+        assert {:error, reason} =
+                 GroupherServer.Jobs.TicketFeedback.perform(%Oban.Job{
+                   id: 42,
+                   args: %{"community_id" => ctx.community.id, "change_id" => "private-value"},
+                   attempt: 0,
+                   max_attempts: 8
+                 })
+
+        assert is_binary(reason)
+      end)
+
+    assert output =~ "diagnostic event could not be persisted reason_type=Ecto.Changeset"
+    refute output =~ "private-value"
+  end
+
   test "数据库异常且诊断写入也失败时仍进入终态 marker 的 snooze", ctx do
     caller = self()
     ref = make_ref()

@@ -40,22 +40,37 @@ defmodule GroupherServer.Jobs.TicketFeedback do
   end
 
   defp record_failure(job) do
-    CMS.logs_record(%{
-      event_id: Ecto.UUID.generate(),
-      community_id: job.args["community_id"],
-      component: "ticket_projection",
-      event: "ticket_projection.failed",
-      level: "error",
-      outcome: "failed",
-      phase: "failed",
-      job_id: job.id,
-      attempt: job.attempt,
-      error_code: "projection_failed"
-    })
+    result =
+      CMS.logs_record(%{
+        event_id: Ecto.UUID.generate(),
+        community_id: job.args["community_id"],
+        component: "ticket_projection",
+        event: "ticket_projection.failed",
+        level: "error",
+        outcome: "failed",
+        phase: "failed",
+        job_id: job.id,
+        attempt: job.attempt,
+        error_code: "projection_failed"
+      })
+
+    case result do
+      {:ok, event} -> {:ok, event}
+      {:error, reason} -> dropped_diagnostic(reason_type(reason))
+    end
   rescue
-    _exception ->
-      Logger.warning("Ticket feedback diagnostic event could not be persisted")
-      {:ok, :dropped}
+    exception -> dropped_diagnostic(exception.__struct__)
+  end
+
+  defp reason_type(%{__struct__: module}), do: module
+  defp reason_type(_reason), do: :write_rejected
+
+  defp dropped_diagnostic(reason_type) do
+    Logger.warning(
+      "Ticket feedback diagnostic event could not be persisted reason_type=#{inspect(reason_type)}"
+    )
+
+    {:ok, :dropped}
   end
 
   defp fail(%Oban.Job{attempt: attempt, max_attempts: max}, _id, reason) when attempt < max do

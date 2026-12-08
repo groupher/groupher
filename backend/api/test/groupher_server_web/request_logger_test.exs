@@ -19,6 +19,18 @@ defmodule GroupherServerWeb.RequestLoggerTest do
       |> Keyword.fetch!(:logger)
       |> Keyword.fetch!(:default_formatter)
 
+    for key <- [
+          :http_request_id,
+          :community_id,
+          :job_id,
+          :attempt,
+          :command,
+          :confirmation_bytes,
+          :public_cache
+        ] do
+      assert key in Keyword.fetch!(formatter, :metadata)
+    end
+
     for incoming <- [nil, "client-controlled-request-0001"] do
       conn = Plug.Test.conn(:get, "/request-logger-test")
       conn = if incoming, do: put_req_header(conn, "x-request-id", incoming), else: conn

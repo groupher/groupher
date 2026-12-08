@@ -136,8 +136,13 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
             %{
               id: id,
               author: %GroupherServer.Accounts.Model.User{},
-              body: %CMS.Model.CommentBody{}
+              body: %CMS.Model.CommentBody{},
+              request_community_id: request_community_id
             }} = full
+
+    assert request_community_id == community.id
+    assert {:ok, body} = CMS.FrontDesk.comment(path, viewer, view: :body)
+    refute Map.has_key?(body, :request_community_id)
 
     {identity, identity_queries} =
       capture_queries(fn -> CMS.FrontDesk.comment(path, viewer, view: :identity) end)

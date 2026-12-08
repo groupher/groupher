@@ -37,6 +37,8 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
                context: %{cur_user: owner}
              )
 
+    assert [%{"eventId" => id}] = data["pagedCommunityLogs"]["entries"]
+    assert id == event.event_id
     assert data["communityLog"]["eventId"] == event.event_id
     assert is_binary(data["communityLogStats"]["retainedAfter"])
   end

@@ -67,10 +67,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
          %Ecto.Query{} = query <- CMS.Gate.scope(Comment, actor, :read, scope),
          {:ok, comment} <-
            load_body_comment(where(query, [comment], comment.id == ^comment_id), [:html]) do
-      {:ok,
-       comment
-       |> Map.put(:request_community_slug, community_slug)
-       |> Map.put(:request_community_id, community.id)}
+      {:ok, Map.put(comment, :request_community_slug, community_slug)}
     else
       _ -> {:error, CommentErrorCat.not_exist("comment not found")}
     end
@@ -272,12 +269,9 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
     {:error, CommentErrorCat.not_exist("unsupported Comment read view")}
   end
 
-  defp public_view(:body, query, article, community_slug) do
+  defp public_view(:body, query, _article, community_slug) do
     with {:ok, comment} <- load_body_comment(query, [:json, :version]) do
-      {:ok,
-       comment
-       |> Map.put(:request_community_slug, community_slug)
-       |> Map.put(:request_community_id, article.community.id)}
+      {:ok, Map.put(comment, :request_community_slug, community_slug)}
     end
   end
 
