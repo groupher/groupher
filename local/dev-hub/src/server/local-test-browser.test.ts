@@ -292,3 +292,48 @@ test('managed browser log key allowlist matches the frontend search contract', (
   assert.ok(actual)
   assert.deepEqual(keys(actual), keys(expected))
 })
+
+test('managed browser log values match frontend dimension validators', async () => {
+  const { isValidLogTime, validateLogSearch } = await import(
+    new URL('../../../../frontend/core/unit/DsbThread/Logger/filters.ts', import.meta.url).href
+  )
+  const cases: Record<string, string[]> = {
+    after: [
+      '2026-12-01T00:00:00Z',
+      '2026-12-01T00:00:00.123456Z',
+      '2026-02-30T00:00:00Z',
+      'invalid',
+      '2026-12-01T00:00:00+08:00',
+    ],
+    jobId: ['1', '2147483647', '0', '-1', '1.5', '2147483648', 'abc'],
+    ticketId: ['12345678-1234-1234-1234-123456789abc', 'incomplete'],
+    operationRef: ['12345678-1234-1234-1234-123456789ABC', 'incomplete'],
+    component: ['command', 'ticket_projection', 'http'],
+    level: ['info', 'warning', 'error', 'debug'],
+  }
+  for (const key of ['before', 'selectedAfter', 'selectedBefore']) cases[key] = cases.after
+  for (const [key, values] of Object.entries(cases)) {
+    for (const value of ['', ...values]) {
+      let accepted = true
+      try {
+        // 路由会丢弃无效时间；浏览器守卫应与时间校验器的拒绝语义一致。
+        accepted = ['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)
+          ? !value || isValidLogTime(value)
+          : (validateLogSearch({ [key]: value }), true)
+      } catch {
+        accepted = false
+      }
+      const location = `https://dash.groupher.localhost/demo-one/logs?${new URLSearchParams({ [key]: value })}`
+      if (accepted)
+        assert.doesNotThrow(
+          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+          `${key}=${value}`,
+        )
+      else
+        assert.throws(
+          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+          `${key}=${value}`,
+        )
+    }
+  }
+})
