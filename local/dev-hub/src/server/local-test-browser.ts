@@ -330,7 +330,7 @@ export const assertUserUIPageLocation = (
   ])
   const seen = new Set<string>()
   const validLogValue = (key: string, value: string): boolean => {
-    if (!logKeys.has(key) || value.length > 512 || seen.has(key)) return false
+    if (!logKeys.has(key) || Buffer.byteLength(value, 'utf8') > 512 || seen.has(key)) return false
     seen.add(key)
     if (!value) return true
     if (['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)) {

@@ -310,6 +310,8 @@ test('managed browser log values match frontend dimension validators', async () 
     operationRef: ['12345678-1234-1234-1234-123456789ABC', 'incomplete'],
     component: ['command', 'ticket_projection', 'http'],
     level: ['info', 'warning', 'error', 'debug'],
+    login: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
+    httpRequestId: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
   }
   for (const key of ['before', 'selectedAfter', 'selectedBefore']) cases[key] = cases.after
   for (const [key, values] of Object.entries(cases)) {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 
-import { isCompleteLogId, isValidLogJobId } from './filters'
+import { isCompleteLogId, isValidLogJobId, isValidLogText } from './filters'
 import useSalon from './salon'
 
 type TProps = {
@@ -28,7 +28,7 @@ export default function FilterInput({
   const [state, setState] = useState({ value, draft: value })
   if (state.value !== value) setState({ value, draft: value })
   const draft = state.value === value ? state.draft : value
-  const overlong = draft.trim().length > 512
+  const overlong = !isValidLogText(draft.trim())
   const invalid =
     overlong ||
     (uuid && !isCompleteLogId(draft.trim())) ||

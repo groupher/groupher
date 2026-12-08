@@ -1,5 +1,5 @@
 export default {
-  'logger.invalidText': 'Keep this filter within 512 characters.',
+  'logger.invalidText': 'Keep this filter within 512 UTF-8 bytes.',
   'logger.invalidJobId': 'Enter a positive integer Job ID (at most 2147483647).',
   'logger.jobId': 'Job ID',
   'logger.httpId': 'HTTP ID',

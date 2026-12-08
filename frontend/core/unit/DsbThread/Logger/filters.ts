@@ -1,5 +1,8 @@
 import { LOG_SEARCH_KEYS, type TLogSearch } from './spec'
 
+/** 与服务端 byte_size 合同一致，文本最多 512 个 UTF-8 字节。 */
+export const isValidLogText = (value: string) => new TextEncoder().encode(value).byteLength <= 512
+
 /** 校验已提交的日志 UUID；空值表示不按此字段筛选。 */
 export const isCompleteLogId = (value: string) =>
   !value || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -33,7 +36,7 @@ export const validateLogSearch = (input: Record<string, unknown>): TLogSearch =>
     const raw = input[key]
     if (raw == null || raw === '') continue
     const value = key === 'jobId' && typeof raw === 'number' ? String(raw) : raw
-    if (typeof value !== 'string' || value.length > 512)
+    if (typeof value !== 'string' || !isValidLogText(value))
       throw new Error(`Invalid log filter: ${key}`)
     if (['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)) {
       if (isValidLogTime(value)) result[key] = value

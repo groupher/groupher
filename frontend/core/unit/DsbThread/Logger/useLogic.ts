@@ -8,7 +8,7 @@ import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
-import { isCompleteLogId, isValidLogJobId, isValidLogTime } from './filters'
+import { isCompleteLogId, isValidLogJobId, isValidLogTime, isValidLogText } from './filters'
 import type { TLogProps, TLogSearch } from './spec'
 
 /** Shares authorized URL filters between daily counts and paged community logs. */
@@ -61,6 +61,8 @@ export default function useLogic({ search, onSearch }: TLogProps) {
   const validIds = isCompleteLogId(ticketId) && isCompleteLogId(search.operationRef ?? '')
   const invalidFilter =
     !validIds ||
+    !isValidLogText(login) ||
+    !isValidLogText(search.httpRequestId ?? '') ||
     !isValidLogJobId(search.jobId ?? '') ||
     [search.after, search.before, search.selectedAfter, search.selectedBefore].some(
       (value) => value != null && !isValidLogTime(value),
