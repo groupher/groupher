@@ -23,7 +23,8 @@ export function serviceEnvironmentRoutes(store: ServiceEnvironmentStore) {
   )
   app.patch('/:id/environment', bodyLimit({ maxSize: 64 * 1024 }), async (context) => {
     const body = await context.req.json()
-    return context.json(await store.update(context.req.param('id'), body?.changes))
+    const changes = body && typeof body === 'object' && 'changes' in body ? body.changes : undefined
+    return context.json(await store.update(context.req.param('id'), changes))
   })
   return app
 }

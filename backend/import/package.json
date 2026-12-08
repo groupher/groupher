@@ -25,7 +25,7 @@
     "@groupher/route-contract": "workspace:*",
     "@groupher/service": "workspace:*",
     "files-sdk": "3.2.1",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-mdx": "3.0.0",
     "mdast-util-to-string": "4.0.0",

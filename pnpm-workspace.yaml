@@ -119,7 +119,7 @@ minimumReleaseAgeExclude:
   - '@tanstack/react-query@5.108.4'
   - '@xyflow/react@13.0.3'
   - '@xyflow/system@1.0.1'
-  - hono@4.13.23
+  - hono@4.13.23 || 5.0.0
   - lucide-react@1.85.0
   - lucide-static@1.85.0
   - markdown-to-jsx@9.11.0
