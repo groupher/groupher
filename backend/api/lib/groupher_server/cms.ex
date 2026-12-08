@@ -76,7 +76,6 @@ defmodule GroupherServer.CMS do
   """
   defdelegate logs_prune(cutoff, limit), to: __MODULE__.Logs, as: :prune
 
-
   @doc "Consumes one Widget read from a shared request quota."
   defdelegate consume_widget_quota(type, key), to: __MODULE__.Widgets.Quota, as: :consume
 
@@ -91,6 +90,11 @@ defmodule GroupherServer.CMS do
 
   @doc "Resolves an enabled installation for a registered origin."
   defdelegate resolve_widget_installation(id, origin), to: __MODULE__.Widgets, as: :resolve
+
+  @doc "Projects the saved Widget appearance and the community theme colors."
+  defdelegate widget_appearance(installation, community),
+    to: __MODULE__.Widgets.Appearance,
+    as: :project
 
   @doc "Checks the Widget public identifier wire format."
   defdelegate valid_widget_public_id?(id), to: __MODULE__.Widgets, as: :valid_public_id?

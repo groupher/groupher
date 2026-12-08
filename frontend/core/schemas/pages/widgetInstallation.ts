@@ -6,6 +6,14 @@ export const widgetInstallation = graphql(`
       publicId
       enabled
       allowedOrigins
+      appearance {
+        theme
+        wallpaper
+        accentLight
+        accentDark
+        inkLight
+        inkDark
+      }
     }
   }
 `)
@@ -15,15 +23,27 @@ export const saveWidgetInstallation = graphql(`
     $community: String!
     $enabled: Boolean!
     $allowedOrigins: [String!]!
+    $theme: String!
+    $wallpaper: String!
   ) {
     saveWidgetInstallation(
       community: $community
       enabled: $enabled
       allowedOrigins: $allowedOrigins
+      theme: $theme
+      wallpaper: $wallpaper
     ) {
       publicId
       enabled
       allowedOrigins
+      appearance {
+        theme
+        wallpaper
+        accentLight
+        accentDark
+        inkLight
+        inkDark
+      }
     }
   }
 `)
@@ -34,6 +54,14 @@ export const rotateWidgetInstallation = graphql(`
       publicId
       enabled
       allowedOrigins
+      appearance {
+        theme
+        wallpaper
+        accentLight
+        accentDark
+        inkLight
+        inkDark
+      }
     }
   }
 `)

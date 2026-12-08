@@ -22,6 +22,52 @@ defmodule GroupherServerWeb.WidgetPublicTest do
     %{community: community, post: post, lord: lord, id: installation.public_id}
   end
 
+  test "appearance is read before content and revalidated after saving without changing the public ID",
+       ctx do
+    dashboard = Repo.preload(ctx.community, :dashboard).dashboard
+
+    dashboard
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.put_embed(
+      :layout,
+      Ecto.Changeset.change(dashboard.layout, theme_preset: :claude)
+    )
+    |> Repo.update!()
+
+    endpoint = path(ctx.id)
+    initial = request_headers() |> get(endpoint)
+
+    assert %{"theme" => "system", "wallpaper" => "amber-mauve", "accentLight" => "#c96442"} =
+             json_response(initial, 200)
+
+    assert get_resp_header(initial, "access-control-allow-origin") == [@origin]
+    [etag] = get_resp_header(initial, "etag")
+
+    assert (request_headers() |> put_req_header("if-none-match", etag) |> get(endpoint)).status ==
+             304
+
+    assert (request_headers("https://unlisted.example") |> get(endpoint)).status == 403
+
+    assert {:error, _} =
+             CMS.save_widget_installation(
+               ctx.community,
+               ctx.lord,
+               Map.put(@options, :wallpaper, "other")
+             )
+
+    assert {:ok, %{public_id: id}} =
+             CMS.save_widget_installation(
+               ctx.community,
+               ctx.lord,
+               Map.merge(@options, %{theme: "dark", wallpaper: "none"})
+             )
+
+    assert id == ctx.id
+    changed = request_headers() |> put_req_header("if-none-match", etag) |> get(endpoint)
+    assert %{"theme" => "dark", "wallpaper" => "none"} = json_response(changed, 200)
+    refute get_resp_header(changed, "etag") == [etag]
+  end
+
   test "preflight and fixed document read a real public Post through the shared schema", ctx do
     endpoint = path(ctx.id)
 
@@ -98,7 +144,7 @@ defmodule GroupherServerWeb.WidgetPublicTest do
              "items"
            ]) == []
 
-    {:ok, draft} = CMS.Tickets.get_internal(ctx.community, ticket.id, ctx.lord)
+    {:ok, draft} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, ctx.lord)
 
     {:ok, _} =
       CMS.Tickets.publish(
@@ -110,7 +156,7 @@ defmodule GroupherServerWeb.WidgetPublicTest do
         draft.workflow_version,
         ctx.lord,
         Ecto.UUID.generate(),
-        CMS.Tickets.Publication.preview_anchor(ctx.community.id, ticket.id)
+        CMS.Tickets.Publication.preview_anchor(ctx.community, ticket.id)
       )
 
     response = json_response(query(endpoint, "WidgetKanban"), 200)

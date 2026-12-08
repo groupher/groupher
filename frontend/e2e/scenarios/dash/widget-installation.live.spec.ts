@@ -28,6 +28,22 @@ test('the community Lord installs, copies, rotates and re-enables the Widget', a
   await page.reload()
   await expect(code).toHaveText(initial)
   await expect(origins).toHaveValue('https://customer.example')
+  const theme = page.getByRole('combobox', { name: 'Theme', exact: true })
+  const wallpaper = page.getByRole('combobox', { name: 'Wallpaper', exact: true })
+  const preview = page.getByRole('figure', { name: 'Widget preview' })
+  await theme.selectOption('dark')
+  await wallpaper.selectOption('stone-green')
+  await expect(preview).toHaveCSS('color-scheme', 'dark')
+  await expect(preview.getByText('Widget preview')).toHaveCSS(
+    'background-image',
+    /stone-green\.svg/,
+  )
+  await save.click()
+  await expect(page.getByRole('status')).toContainText('Installation saved')
+  await page.reload()
+  await expect(theme).toHaveValue('dark')
+  await expect(wallpaper).toHaveValue('stone-green')
+  await expect(code).toHaveText(initial)
 
   await page.getByRole('button', { name: 'Rotate ID' }).click()
   await expect(

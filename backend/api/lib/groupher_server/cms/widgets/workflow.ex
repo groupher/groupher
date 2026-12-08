@@ -8,17 +8,21 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{CommunityAdmin, CommunityWidget, CommunityWidgetEvent}
   alias CMS.Passport.ErrorCat
-  alias CMS.Widgets.Policy
+  alias CMS.Widgets.{Appearance, Policy}
 
   def settings(community, user), do: manage(community, user, & &1)
 
   def save(community, user, args) do
     manage(community, user, fn existing ->
-      case Policy.origins(args.allowed_origins) do
-        {:ok, origins} ->
-          changes = %{enabled: args.enabled, allowed_origins: origins}
-          persist(existing, changes, community.id, user.id)
-
+      with {:ok, origins} <- Policy.origins(args.allowed_origins),
+           {:ok, appearance} <-
+             Appearance.validate(
+               args[:theme] || (existing && existing.theme) || "system",
+               args[:wallpaper] || (existing && existing.wallpaper) || "amber-mauve"
+             ) do
+        changes = Map.merge(appearance, %{enabled: args.enabled, allowed_origins: origins})
+        persist(existing, changes, community.id, user.id)
+      else
         {:error, reason} ->
           Repo.rollback(CMS.ErrorCat.invalid_requirement(reason))
       end

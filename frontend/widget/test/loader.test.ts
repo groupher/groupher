@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installWidget } from '../src/loader/install'
 
@@ -10,11 +10,28 @@ const install = (widgetId = id) => {
   installWidget(script, 'assets/runtime.js')
 }
 
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        theme: 'dark',
+        wallpaper: 'none',
+        accentLight: '#112233',
+        accentDark: '#445566',
+        inkLight: '#ffffff',
+        inkDark: '#ffffff',
+      }),
+    ),
+  )
+})
+
 afterEach(() => {
   window.__groupherWidgetLoaderState?.dispose()
   delete window.__groupherWidgetCreateRuntime
   document.head.replaceChildren()
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -23,7 +40,14 @@ describe('script-only installation', () => {
     install()
     install()
     expect(document.head.querySelector('script')).toBeNull()
-    expect(document.querySelectorAll('groupher-widget-host')).toHaveLength(1)
+    expect(document.querySelector('groupher-widget-host')).toBeNull()
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('groupher-widget-host')).toHaveLength(1),
+    )
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(document.querySelector<HTMLElement>('groupher-widget-host')?.style.colorScheme).toBe(
+      'dark',
+    )
     const root = document.querySelector('groupher-widget-host')!.shadowRoot!
     const button = root.querySelector('button')!
     const toggle = vi.fn()
@@ -40,6 +64,7 @@ describe('script-only installation', () => {
     expect(window.__groupherWidgetCreateRuntime).toHaveBeenCalledWith(
       new URL('https://widget.example/api/graphql?widgetId=' + id),
       root,
+      'none',
     )
     button.click()
     expect(toggle).toHaveBeenCalledTimes(2)
@@ -56,6 +81,7 @@ describe('script-only installation', () => {
     install('w_BAECAwQFBgcICQoLDA0ODw')
     expect(error).toHaveBeenCalledOnce()
     expect(window.__groupherWidgetLoaderState?.widgetId).toBe(id)
+    await vi.waitFor(() => expect(document.querySelector('groupher-widget-host')).not.toBeNull())
     const button = document
       .querySelector('groupher-widget-host')!
       .shadowRoot!.querySelector('button')!

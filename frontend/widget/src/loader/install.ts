@@ -1,5 +1,6 @@
 import { WIDGET_EVENT } from '@groupher/contracts/widget'
 
+import type { Appearance } from './appearance'
 import { createLauncher } from './launcher'
 
 export interface WidgetRuntime {
@@ -52,41 +53,54 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   const moduleUrl = new URL(asset, script.src)
   const endpoint = new URL('/api/graphql', script.src)
   endpoint.searchParams.set('widgetId', widgetId)
-  const { host, root, button } = createLauncher(script.nonce)
   let loading = false
   let disposed = false
   let runtime: WidgetRuntime | undefined
 
-  async function click(): Promise<void> {
-    if (loading) return
-    if (runtime) {
-      runtime.toggle(button)
-      return
+  async function mount() {
+    const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'origin' })
+    if (!response.ok) throw new Error('Widget appearance unavailable')
+    const appearance = (await response.json()) as Appearance
+    if (disposed) return
+    const { host, root, button } = createLauncher(script.nonce, appearance)
+    cleanup = () => host.remove()
+    document.body.append(host)
+
+    async function click(): Promise<void> {
+      if (loading) return
+      if (runtime) {
+        runtime.toggle(button)
+        return
+      }
+
+      loading = true
+      try {
+        await loadModule(moduleUrl, script.nonce)
+        if (disposed) return
+        if (!window.__groupherWidgetCreateRuntime) throw new Error('Widget runtime unavailable.')
+        runtime = window.__groupherWidgetCreateRuntime(endpoint, root, appearance.wallpaper)
+        runtime.toggle(button)
+      } catch (cause) {
+        report('Unable to open Widget. Click to retry.', cause)
+      } finally {
+        loading = false
+      }
     }
 
-    loading = true
-    try {
-      await loadModule(moduleUrl, script.nonce)
-      if (disposed) return
-      if (!window.__groupherWidgetCreateRuntime) throw new Error('Widget runtime unavailable.')
-      runtime = window.__groupherWidgetCreateRuntime(endpoint, root)
-      runtime.toggle(button)
-    } catch (cause) {
-      report('Unable to open Widget. Click to retry.', cause)
-    } finally {
-      loading = false
-    }
+    button.addEventListener('click', click)
   }
 
-  button.addEventListener('click', click)
+  let cleanup: (() => void) | undefined
   window.__groupherWidgetLoaderState = {
     widgetId,
     dispose() {
       disposed = true
-      button.removeEventListener('click', click)
       runtime?.dispose()
-      host.remove()
+      cleanup?.()
       delete window.__groupherWidgetLoaderState
     },
   }
+  void mount().catch((error) => {
+    if (!disposed) report('Unable to load Widget appearance.', error)
+  })
 }

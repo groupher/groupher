@@ -18,6 +18,8 @@ defmodule GroupherServer.CMS.Model.CommunityWidget do
     field(:public_id, :string)
     field(:enabled, :boolean, default: true)
     field(:allowed_origins, {:array, :string}, default: [])
+    field(:theme, :string, default: "system")
+    field(:wallpaper, :string, default: "amber-mauve")
     timestamps(type: :utc_datetime)
   end
 end

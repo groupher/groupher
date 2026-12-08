@@ -14,6 +14,7 @@ export class GroupherWidgetElement extends LitElement {
   static styles = unsafeCSS(widgetStyles)
 
   endpoint!: URL
+  wallpaper = 'amber-mauve'
   private current?: WidgetView
   private installation?: WidgetBootstrap
   private cache = new Map<WidgetView, WidgetContent>()
@@ -210,11 +211,17 @@ export class GroupherWidgetElement extends LitElement {
     const copy = widgetCopy()
     const title = this.installation?.community.title || copy.open
     const logo = publicLink(this.installation?.community.logo ?? null)
+    const asset =
+      this.wallpaper === 'amber-mauve' ? 'amber-mauve-phone.webp' : `${this.wallpaper}.svg`
+    const wallpaper =
+      this.wallpaper === 'none'
+        ? 'none'
+        : `url("${new URL('/landing/wallpaper/' + asset, this.endpoint)}")`
     const views = VIEWS.filter((view) => this.installation?.views.includes(view))
     return html`
       <dialog
         class=${this.expanded ? 'wide' : ''}
-        style=${`--widget-wallpaper: url("${new URL('/landing/wallpaper/amber-mauve-phone.webp', this.endpoint)}")`}
+        style=${`--widget-wallpaper: ${wallpaper}`}
         aria-labelledby="community-name"
         aria-modal=${String(this.viewport.matches)}
         @cancel=${(event: Event) => {

@@ -125,22 +125,30 @@ try {
       ([name]) => name.toLowerCase() === 'access-control-allow-origin',
     )?.[1]
   const operation = (response) => response.request().postDataJSON().operation
-  await page.goto(allowed)
-  assert.deepEqual(
-    byPlatform().map((r) => r.url),
-    [loaderUrl],
-    'Before click only loader should be fetched',
+  const appearanceResponse = page.waitForResponse(
+    (response) => response.url() === endpoint.href && response.request().method() === 'GET',
   )
-  assert.equal(byPlatform()[0].status, 200)
+  await page.goto(allowed)
+  const config = await appearanceResponse
+  assert.equal(config.status(), 200)
+  const appearance = await config.json()
   const trigger = page.getByRole('button', { name: 'Community updates' })
   await trigger.waitFor()
+  assert.deepEqual(
+    byPlatform().map((r) => r.url),
+    [loaderUrl, endpoint.href],
+    'Before click only loader and appearance should be fetched',
+  )
   assert.equal(await trigger.evaluate((el) => getComputedStyle(el).position), 'fixed')
-  await page.locator('groupher-widget-host').evaluate((host) => {
-    host.style.setProperty('--groupher-widget-accent', '#346789')
-  })
+  const theme = appearance.theme === 'dark' ? 'Dark' : 'Light'
+  const expectedColor = appearance[`accent${theme}`]
   assert.equal(
-    await trigger.evaluate((el) => getComputedStyle(el).backgroundColor),
-    'rgb(52, 103, 137)',
+    await trigger.evaluate((el, color) => {
+      const canvas = document.createElement('canvas').getContext('2d')
+      canvas.fillStyle = getComputedStyle(el).backgroundColor
+      return canvas.fillStyle === color.toLowerCase()
+    }, expectedColor),
+    true,
   )
   await trigger.click()
   const dialog = page.getByRole('dialog')
@@ -149,7 +157,7 @@ try {
   assert.equal(await dialog.evaluate((el) => el.offsetWidth), 384)
   assert.equal(
     await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue('--accent').trim()),
-    '#346789',
+    `light-dark(${appearance.accentLight}, ${appearance.accentDark})`,
   )
   assert.deepEqual(
     await dialog

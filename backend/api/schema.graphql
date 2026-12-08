@@ -611,7 +611,9 @@ type RootQueryType {
 }
 
 type RootMutationType {
-  saveWidgetInstallation(community: String!, allowedOrigins: [String!]!, enabled: Boolean!): WidgetInstallation!
+  saveWidgetInstallation(
+    community: String!, allowedOrigins: [String!]!, enabled: Boolean!, theme: String, wallpaper: String
+  ): WidgetInstallation!
 
   rotateWidgetInstallation(community: String!, publicId: String!): WidgetInstallation!
 
@@ -11081,7 +11083,17 @@ type WidgetPublicBootstrap {
   content: WidgetPublicContent
 }
 
+type WidgetAppearance {
+  theme: String!
+  wallpaper: String!
+  accentLight: String!
+  accentDark: String!
+  inkLight: String!
+  inkDark: String!
+}
+
 type WidgetInstallation {
+  appearance: WidgetAppearance!
   publicId: String!
   allowedOrigins: [String!]!
   enabled: Boolean!

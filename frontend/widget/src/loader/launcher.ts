@@ -1,8 +1,11 @@
+import { applyAppearance, type Appearance } from './appearance'
+
 import launcherStyles from '../salon/launcher.css?inline'
 
 /** Mounts the standalone trigger before the panel runtime is downloaded. */
-export function createLauncher(nonce: string) {
+export function createLauncher(nonce: string, appearance: Appearance) {
   const host = document.createElement('groupher-widget-host')
+  applyAppearance(host, appearance)
   const root = host.attachShadow({ mode: 'open' })
   const style = document.createElement('style')
   if (nonce) style.nonce = nonce
@@ -20,6 +23,5 @@ export function createLauncher(nonce: string) {
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
   `
   root.append(style, button)
-  document.body.append(host)
   return { host, root, button }
 }

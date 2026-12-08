@@ -2,29 +2,18 @@
 
 :host {
   all: initial;
-  color-scheme: light dark;
-  --surface: var(--groupher-widget-surface, #fff);
-  --ink: var(--groupher-widget-ink, #1e2533);
-  --muted: var(--groupher-widget-muted, #606b7b);
-  --line: var(--groupher-widget-line, #e5e9ee);
-  --soft: var(--groupher-widget-hover, #f1f4f7);
+  color-scheme: inherit;
+  --surface: var(--groupher-widget-surface, light-dark(#fff, #191c22));
+  --ink: var(--groupher-widget-ink, light-dark(#1e2533, #eeeeef));
+  --muted: var(--groupher-widget-muted, light-dark(#606b7b, #afb6c2));
+  --line: var(--groupher-widget-line, light-dark(#e5e9ee, #343942));
+  --soft: var(--groupher-widget-hover, light-dark(#f1f4f7, #252a32));
   --accent: var(--groupher-widget-accent, #5073c6);
   font:
     15px/1.45 system-ui,
     -apple-system,
     sans-serif;
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :host {
-    --surface: var(--groupher-widget-surface, #191c22);
-    --ink: var(--groupher-widget-ink, #eeeeef);
-    --muted: var(--groupher-widget-muted, #afb6c2);
-    --line: var(--groupher-widget-line, #343942);
-    --soft: var(--groupher-widget-hover, #252a32);
-    --accent: var(--groupher-widget-accent, #a4b9f4);
-  }
 }
 
 *,
@@ -239,7 +228,7 @@ nav button {
 }
 nav button[aria-selected='true'] {
   background: var(--soft);
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 650;
 }
 

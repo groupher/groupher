@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
   defp authorize(conn, id) do
     with {:ok, :pass} <- CMS.consume_widget_quota(:ip, client_ip(conn)),
          true <- CMS.valid_widget_public_id?(id),
-         [origin] <- get_req_header(conn, "origin"),
+         {:ok, origin} <- request_origin(conn),
          {:ok, installation} <- CMS.resolve_widget_installation(id, origin) do
       conn = put_resp_header(conn, "access-control-allow-origin", origin)
 
@@ -45,6 +45,9 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
 
         conn.method == "OPTIONS" ->
           preflight(conn)
+
+        conn.method == "GET" ->
+          appearance(conn, installation)
 
         conn.method == "POST" ->
           execute(conn, installation)
@@ -57,6 +60,41 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
       {:error, :rate_limited} -> limited(conn)
       {:error, :quota_unavailable} -> reject(conn, 503, "WIDGET_UNAVAILABLE")
       _ -> reject(conn, 403, "WIDGET_UNAVAILABLE")
+    end
+  end
+
+  defp appearance(conn, installation) do
+    body = installation |> CMS.widget_appearance(installation.community) |> Jason.encode!()
+    etag = ~s("#{Base.url_encode64(:crypto.hash(:sha256, body), padding: false)}")
+
+    conn =
+      conn
+      |> put_resp_header("cache-control", "private, no-cache")
+      |> put_resp_header("etag", etag)
+
+    if get_req_header(conn, "if-none-match") == [etag] do
+      conn |> send_resp(304, "") |> halt()
+    else
+      conn |> put_resp_content_type("application/json") |> send_resp(200, body) |> halt()
+    end
+  end
+
+  defp request_origin(conn) do
+    case get_req_header(conn, "origin") do
+      [origin] ->
+        {:ok, origin}
+
+      [] when conn.method == "GET" ->
+        with ["same-origin"] <- get_req_header(conn, "sec-fetch-site"),
+             [referer] <- get_req_header(conn, "referer"),
+             %URI{scheme: "https", host: host} = uri when is_binary(host) <- URI.parse(referer) do
+          {:ok, URI.to_string(%{uri | path: nil, query: nil, fragment: nil, userinfo: nil})}
+        else
+          _ -> {:error, :missing_origin}
+        end
+
+      _ ->
+        {:error, :missing_origin}
     end
   end
 

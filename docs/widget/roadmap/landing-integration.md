@@ -38,9 +38,15 @@ Edge 与本地网关共用 route-contract。在重写 header 前按精确路径�
 ></script>
 ```
 
-ID 为格式示例，实际使用 Dash 复制的值。单页一套安装。Loader 在自己的 Shadow DOM 中显示悬浮球。相同安装重复注入保持幂等；不同安装产生配置错误。首次点击下载 hash runtime 并将 Lit 元素挂载到 Widget 的 Shadow DOM。加载失败可重新点击，关闭归还焦点。首次网络查询返回社区标识、可用视图和第一个可见视图的内容。[生产与开发 loader](../../../frontend/widget/src/loader/install.ts) · [构建入口](../../../frontend/widget/vite.config.ts)
+ID 为格式示例，实际使用 Dash 复制的值。单页一套安装。Loader 以无凭据的 Widget GET 请求读取当前外观，再在自己的 Shadow DOM 中显示悬浮球。ETag 重新验证前仍检查安装和来源。相同安装重复注入保持幂等；不同安装产生配置错误。首次点击下载 hash runtime 并将 Lit 元素挂载到 Widget 的 Shadow DOM。加载失败可重新点击，关闭归还焦点。首次网络查询返回社区标识、可用视图和第一个可见视图的内容。[生产与开发 loader](../../../frontend/widget/src/loader/install.ts) · [构建入口](../../../frontend/widget/vite.config.ts)
 
 Landing 从构建环境读取 VITE_GROUPHER_WIDGET_ID，输出相同的安装属性并在右下角显示悬浮按钮。宿主页面的自家业务走 /graphql；Widget 从安装脚本的 origin 解析 /api/graphql，并添加 widgetId。[Landing 根页面](../../../frontend/landing/src/routes/__root.tsx)
+
+## 外观保存与配置读取
+
+Dash 在安装保存后显示外观表单。选择系统、浅色或深色，以及静态壁纸时，示例面板即时预览；保存与域名和启用状态一起进入安装事务并记录审计。社区主题 preset（含自定义覆盖）提供明暗两套强调色，Widget 配置不另存颜色。
+
+本地实测一次允许来源的配置 GET 返回 200。按该请求 ID 观察到 3 条数据库语句，分别为 IP 配额更新（1.1 ms）、安装及社区准入（2.4 ms）、社区主题读取（0.4 ms）。Phoenix 耗时 144 ms，经本地网关合计约 219 ms。这是单次样本。
 
 ## 3 · 浏览体验
 
@@ -63,8 +69,8 @@ Landing 从构建环境读取 VITE_GROUPHER_WIDGET_ID，输出相同的安装属
 | 公开入口       | 隔离测试数据库的 Phoenix 聚焦测试通过。包括真实公开 Post、Changelog、Ticket、Doc，停用、跨域预检、混合身份、禁用 tab、非法文档、限流到期恢复及 operation 摘要。[公开入口测试](../../../backend/api/test/groupher_server_web/widget_public_test.exs)                                                                                                                                                                          |
 | 共享配额       | 双 BEAM 专项实测（临时脚本）：两个独立进程连接同一隔离 PostgreSQL，在同一分钟内对同一安装各发起 12 次请求。每安装限额为 10 次，24 次请求中放行 10 次、限流 14 次，数据库最终计数为 10。                                                                                                                                                                                                                                      |
 | 管理           | 已验证 Lord 管理、重开复制、轮换、停用与启用审计、非法来源、跨社区及已归档社区的公开访问限制。[管理测试](../../../backend/api/test/groupher_server_web/widget_installations_test.exs)                                                                                                                                                                                                                                        |
-| 前端与体积     | 构建按 gzip -9 对点击前与首次点击新增资源分别去重计数。原型基线为 1,312 B / 15,123 B，本次 Widget 构建测得 1,652 B / 11,107 B，预算为 2 KiB / 22 KiB。CSS 内联在 runtime；当前四个 tab 共用该 runtime，内容 JSON 和图片独立列账。[构建检查](../../../frontend/widget/scripts/verify-build.mjs) · [loader 测试](../../../frontend/widget/test/loader.test.ts) · [runtime 测试](../../../frontend/widget/test/runtime.test.ts) |
+| 前端与体积     | 构建按 gzip -9 对点击前与首次点击新增资源分别去重计数。原型基线为 1,312 B / 15,123 B，本次 Widget 构建测得 1,865 B / 11,119 B，预算为 2 KiB / 22 KiB。CSS 内联在 runtime；当前四个 tab 共用该 runtime，内容 JSON 和图片独立列账。[构建检查](../../../frontend/widget/scripts/verify-build.mjs) · [loader 测试](../../../frontend/widget/test/loader.test.ts) · [runtime 测试](../../../frontend/widget/test/runtime.test.ts) |
 | Dash 浏览器    | 在 Dev Hub 隔离环境使用临时 Playwright 配置运行仓库的 Dash 场景，验证真实的来源保存、复制、刷新、轮换、停用和重新启用。该次运行复用了已准备的服务与账号。[Dash 浏览器用例](../../../frontend/e2e/scenarios/dash/widget-installation.live.spec.ts)                                                                                                                                                                            |
-| Landing 浏览器 | 此次使用临时 Chrome 验收脚本检查本地 Landing 根域页面。点击前仅下载 loader，点击后读取 home 的《如何优化接口响应时间》，四个 tab 从同一安装取数。此行记录本次实测；下行的仓库脚本覆盖独立客户网站。                                                                                                                                                                                                                          |
-| 独立客户网站   | Chrome 从 `https://customer.localhost:44483` 加载实际 loader 和跨域 module。OPTIONS 204，首次仅一次 WidgetBootstrap，HTTP 200，样例首屏 JSON 为 585 B gzip。其余三个 tab 各按需查询一次。已登记 origin 可读混合凭据 400，未登记 origin 无法读取。实测 384px 面板、475px 放大、390px 手机模态和 Esc 焦点归还。[可重跑的外站验收](../../../frontend/widget/scripts/accept-external.mjs)                                        |
+| Landing 浏览器 | 此次使用临时 Chrome 验收脚本检查本地 Landing 根域页面。当时点击前仅下载 loader，点击后读取 home 的《如何优化接口响应时间》，四个 tab 从同一安装取数。此行记录本次实测；下行的仓库脚本覆盖独立客户网站。                                                                                                                                                                                                                      |
+| 独立客户网站   | Chrome 从 `https://customer.localhost:44483` 加载实际 loader 与外观 GET，首次点击才加载跨域 module 和壁纸。OPTIONS 204，首次仅一次 WidgetBootstrap，HTTP 200，样例首屏 JSON 为 585 B gzip。其余三个 tab 各按需查询一次。已登记 origin 可读混合凭据 400，未登记 origin 无法读取。实测 384px 面板、475px 放大、390px 手机模态和 Esc 焦点归还。[可重跑的外站验收](../../../frontend/widget/scripts/accept-external.mjs)         |
 | 发布物         | 使用真实安装 ID 运行 `pnpm build:prod:landing`，检查四个预渲染页面、首页安装标签、生产脚本地址、hash 模块以及 CORS 静态资源配置。线上发布另行执行。                                                                                                                                                                                                                                                                          |

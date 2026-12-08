@@ -10,6 +10,7 @@ import {
 } from '~/schemas/pages/widgetInstallation'
 import Button from '~/ui/Buttons/Button'
 
+import AppearanceFields from './AppearanceFields'
 import CodeArea from './CodeArea'
 import RotateButton from './RotateButton'
 import useSalon from './salon'
@@ -37,6 +38,8 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
           {
             community,
             enabled: form.has('enabled'),
+            theme: String(form.get('theme') ?? 'system'),
+            wallpaper: String(form.get('wallpaper') ?? 'amber-mauve'),
             allowedOrigins: String(form.get('origins'))
               .split('\n')
               .map((line) => line.trim())
@@ -76,7 +79,11 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
       {settings.isSuccess && (
         <form
           className={s.form}
-          key={JSON.stringify([installation?.enabled, installation?.allowedOrigins])}
+          key={JSON.stringify([
+            installation?.enabled,
+            installation?.allowedOrigins,
+            installation?.appearance,
+          ])}
           onSubmit={(event) => {
             event.preventDefault()
             rotate.reset()
@@ -106,6 +113,9 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
             />
             {t('dsb.widget.install.enabled')}
           </label>
+          {installation && (
+            <AppearanceFields appearance={installation.appearance} loaderUrl={loaderUrl} />
+          )}
           <div className={s.actions}>
             <Button type='submit' size='small' disabled={busy}>
               {t('dsb.widget.install.save')}

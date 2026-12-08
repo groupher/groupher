@@ -2,7 +2,7 @@
 
 > 状态：current
 
-Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。访客点击 Widget 自带的悬浮球时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。头部使用 Groupher 的静态壁纸。面板开合与放大使用浏览器原生动画，并响应减少动态效果偏好。
+Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。Loader 先读取公开外观配置再显示悬浮球。访客点击悬浮球时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。头部使用 Groupher 的静态壁纸。面板开合与放大使用浏览器原生动画，并响应减少动态效果偏好。
 
 ## 从 Dash 接入
 
@@ -12,11 +12,11 @@ Landing 使用相同协议。将 Dash 签发的公开 ID 填入构建环境变�
 
 ## 外观扩展
 
-Loader 和 Lit 面板分别携带自己的 Shadow DOM 样式。后续 Dash 外观可将经过校验的设置映射到 `groupher-widget-host` 上的 `--groupher-widget-*` 变量。当前预留强调色 `accent`、球图标色 `launcher-ink`、位置 `offset-inline` / `offset-block`、面板颜色 `surface` / `ink` / `muted` / `line` / `hover` 及静态壁纸 `wallpaper`。当前构建使用 Widget 自带的默认值。[悬浮球样式](../../frontend/widget/src/salon/launcher.css) · [面板样式](../../frontend/widget/src/salon/panel.css)
+Loader 和 Lit 面板分别携带自己的 Shadow DOM 样式。后续 Dash 外观可将经过校验的设置映射到 `groupher-widget-host` 上的 `--groupher-widget-*` 变量。当前预留强调色 `accent`、球图标色 `launcher-ink`、位置 `offset-inline` / `offset-block`、面板颜色 `surface` / `ink` / `muted` / `line` / `hover` 及静态壁纸 `wallpaper`。Dash 保存主题模式与静态壁纸，强调色自动跟随社区主题。预览随表单选择即时更新，保存后页面重新加载即可生效。外观保存不会轮换安装 ID。[悬浮球样式](../../frontend/widget/src/salon/launcher.css) · [面板样式](../../frontend/widget/src/salon/panel.css)
 
 ## 数据与路由
 
-自家页面和 Dash 管理安装使用浏览器 `/graphql`。Widget 发送 `POST /api/graphql?widgetId=<public_id>`，省略凭据。Phoenix 校验安装、Origin 和公开读取范围；持久化操作 ID 映射到固定文档。有效 origin 可读取标准 GraphQL 响应及混合凭据错误。客户服务端的社区 API token 使用无 widgetId 的 `/api/graphql`。[公开入口](../../backend/api/lib/groupher_server_web/widget/public_endpoint.ex) · [操作合同](../../backend/api/lib/groupher_server_web/widget/operations.ex) · [回归测试](../../backend/api/test/groupher_server_web/widget_public_test.exs)
+自家页面和 Dash 管理安装使用浏览器 `/graphql`。Widget 首屏以无凭据的 `GET /api/graphql?widgetId=<public_id>` 读取外观，响应支持 ETag 重新验证。安装停用、轮换或来源不匹配时不显示入口。首次点击才下载 Lit、加载壁纸图片并通过同一路径的 POST 读取内容。Phoenix 校验安装、Origin 和公开读取范围；持久化操作 ID 映射到固定文档。有效 origin 可读取标准 GraphQL 响应及混合凭据错误。客户服务端的社区 API token 使用无 widgetId 的 `/api/graphql`。[公开入口](../../backend/api/lib/groupher_server_web/widget/public_endpoint.ex) · [操作合同](../../backend/api/lib/groupher_server_web/widget/operations.ex) · [回归测试](../../backend/api/test/groupher_server_web/widget_public_test.exs)
 
 ## 验证
 
