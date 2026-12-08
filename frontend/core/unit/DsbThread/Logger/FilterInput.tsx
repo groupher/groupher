@@ -28,8 +28,11 @@ export default function FilterInput({
   const [state, setState] = useState({ value, draft: value })
   if (state.value !== value) setState({ value, draft: value })
   const draft = state.value === value ? state.draft : value
+  const overlong = draft.trim().length > 512
   const invalid =
-    (uuid && !isCompleteLogId(draft.trim())) || (jobId && !isValidLogJobId(draft.trim()))
+    overlong ||
+    (uuid && !isCompleteLogId(draft.trim())) ||
+    (jobId && !isValidLogJobId(draft.trim()))
   return (
     <input
       id={id}
@@ -37,7 +40,11 @@ export default function FilterInput({
       disabled={disabled}
       value={draft}
       aria-invalid={invalid}
-      title={invalid ? t(jobId ? 'logger.invalidFilter' : 'logger.invalidId') : undefined}
+      title={
+        invalid
+          ? t(overlong ? 'logger.invalidText' : jobId ? 'logger.invalidJobId' : 'logger.invalidId')
+          : undefined
+      }
       onChange={(event) => setState({ value, draft: event.target.value })}
       onBlur={() => {
         const next = draft.trim()

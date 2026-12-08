@@ -22,8 +22,10 @@ vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home', ref
 
 const permissions = vi.hoisted(() => ({ user: true }))
 const request = vi.mocked(browserGraphQLRequest)
-const wrapper = () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+const wrapper = (staleTime = 0) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0, staleTime } },
+  })
   return function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>
   }
@@ -228,6 +230,58 @@ describe('日志选区与刷新', () => {
       expect.objectContaining({
         filter: expect.objectContaining({ before: '2026-12-08T13:00:00.000Z' }),
       }),
+    )
+  })
+  it('分页后刷新未变的历史选区会重取缓存第一页，不重取第二页', async () => {
+    const { result } = renderHook(
+      () => {
+        const [search, setSearch] = useState<TLogSearch>({
+          ...overview,
+          selectedAfter: '2026-12-02T00:00:00.000Z',
+          selectedBefore: '2026-12-03T00:00:00.000Z',
+        })
+        return useLogic({
+          search,
+          onSearch: (patch) => setSearch((old) => ({ ...old, ...patch })),
+          onCommunity: vi.fn(),
+        })
+      },
+      { wrapper: wrapper(60_000) },
+    )
+    const listCalls = () =>
+      request.mock.calls.filter(([document]) => document === pagedCommunityLogs)
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+    act(() => result.current.setCursor('page-two'))
+    await waitFor(() => expect(listCalls()).toHaveLength(2))
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+    act(() => result.current.refresh())
+    await waitFor(() => expect(listCalls()).toHaveLength(3))
+    expect(
+      listCalls().filter(
+        ([, variables]) => variables && 'cursor' in variables && variables.cursor === 'page-two',
+      ),
+    ).toHaveLength(1)
+    expect(listCalls()[2][1]).toEqual(expect.objectContaining({ cursor: undefined }))
+  })
+
+  it('选区与概览没有交集时显示空选区状态，只查询概览', async () => {
+    const { result } = renderHook(
+      () =>
+        useLogic({
+          search: {
+            ...overview,
+            selectedAfter: '2026-10-01T00:00:00Z',
+            selectedBefore: '2026-10-02T00:00:00Z',
+          },
+          onSearch: vi.fn(),
+          onCommunity: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    )
+    expect(result.current.emptySelection).toBe(true)
+    await waitFor(() => expect(result.current.stats.isSuccess).toBe(true))
+    expect(request.mock.calls.filter(([document]) => document === pagedCommunityLogs)).toHaveLength(
+      0,
     )
   })
 })

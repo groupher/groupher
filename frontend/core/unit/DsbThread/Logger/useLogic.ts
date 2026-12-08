@@ -1,5 +1,5 @@
 import { GATE_ACTION } from '@groupher/contracts/gate'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
@@ -13,6 +13,7 @@ import type { TLogProps, TLogSearch } from './spec'
 
 /** Shares authorized URL filters between daily counts and paged community logs. */
 export default function useLogic({ search, onSearch }: TLogProps) {
+  const queryClient = useQueryClient()
   const { slug, ref } = useCommunity()
   const { accountScope } = useAccount()
   const gate = useGate({ community: { slug, ref: ref ?? '' } })
@@ -101,6 +102,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     allowed,
     userAllowed,
     invalidFilter,
+    emptySelection: canRead && !listEnabled,
     login,
     level,
     ticketId,
@@ -136,6 +138,24 @@ export default function useLogic({ search, onSearch }: TLogProps) {
         : Date.parse(nextWindow.before)
       const sameListWindow =
         nextAfter === Date.parse(filter.after) && nextBefore === Date.parse(filter.before)
+      if (cursor && listEnabled && sameListWindow) {
+        void queryClient
+          .fetchQuery({
+            queryKey: ['community-logger', accountScope, slug, 'list', filter, undefined],
+            queryFn: () => {
+              if (!accountScope) throw new Error('Account context required for log reads')
+              return browserGraphQLRequest(
+                pagedCommunityLogs,
+                { community: slug, filter, cursor: undefined },
+                { accountScope },
+              )
+            },
+            staleTime: 0,
+          })
+          .catch(() => {
+            // 目标查询保存错误状态，由列表的重试入口处理。
+          })
+      }
       update(nextWindow)
       if (!cursor && listEnabled && sameListWindow) void list.refetch()
     },

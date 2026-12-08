@@ -224,7 +224,9 @@ export default function Logger(props: TLogProps) {
           {state.selection.after} — {state.selection.before} UTC
         </p>
       )}
-      {state.list.isError ? (
+      {state.emptySelection ? (
+        <p>{t('logger.empty')}</p>
+      ) : state.list.isError ? (
         <button type='button' onClick={() => state.list.refetch()}>
           {t('logger.queryError')}
         </button>

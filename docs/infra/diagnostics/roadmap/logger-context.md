@@ -73,7 +73,7 @@ request R3 -----> operation B --> change 302 --+              |
 | 诊断事件。主键 `event_id`，必填目标社区、UTC 事件时间、逻辑组件、事件名、级别和结果，按事件类型补请求、命令、操作、Job、阶段、耗时和错误码。 | 社区时间窗、稳定翻页和日桶共用 `(community_id, occurred_at, event_id)`。按请求、操作、Job 查时间线时，分别考虑 `(community_id, http_request_id, occurred_at, event_id)`、`(community_id, operation_ref, occurred_at, event_id)` 和 `(community_id, job_id, attempt)`，仅索引对应标识非空的记录。 |
 | 完成明细。保存 `community_id`、`completion_event_id`、`change_id`、`ticket_id` 以及可用的 `operation_ref`。完成事件与明细须属于同一社区。    | 唯一约束 `(completion_event_id, change_id, ticket_id)`。按 Ticket 反查使用 `(community_id, ticket_id, completion_event_id)`，经事件取得时间与阶段；按操作正查使用 `(community_id, operation_ref, completion_event_id)`。同一事件命中多条明细只计一次。                                           |
 
-首次执行已取得有效命令身份但事务回滚时，失败事件保存 `initiator_key` 和 `command_id`，`operation_ref` 为空。服务端先按目标社区和 `http_request_id` 定位本次失败，再按同一社区内的 `(initiator_key, command_id)` 查找该命令的其他尝试，逐次展示各自结果。发起人标识沿用 Receipt 的作用域，按社区字段允许列表裁剪后返回。
+首次执行已取得有效命令身份但事务回滚时，失败事件保存 `initiator_key` 和 `command_id`，`operation_ref` 为空。服务端先按目标社区和 `http_request_id` 定位本次失败，再按同一社区内的 `(initiator_key, command_id)` 查找该命令的其他尝试，逐次展示各自结果。发起人标识沿用 Receipt 的作用域，仅在服务端用于关联；首版 GraphQL 日志类型不返回该标识。
 
 诊断事件和完成关联分别声明保留窗口。按窗口分批清理，详情逐段报告可用性。例如 Oban 当前清理超过七天的终态 Job；只要诊断事件和完成关联仍在，就继续显示它们。确知某个来源超出保留窗口时标明原因，仅凭一次 ID 未命中只能报告未找到。[Oban 配置](../../../../backend/api/config/config.exs)
 
@@ -118,7 +118,7 @@ Dash 在当前社区的管理导航提供「日志」入口。管理员可以从
 
 Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发给 Phoenix。统计、列表和详情三个字段均按顺序执行 `M.Authorize, :login`、`M.Passport`（`logger.read`，`pass_scope: true`）、`M.FrontDesk, :community`，然后进入 resolver。resolver 转交已加载的 scope，领域读取层核对 actor、已解析的 `community_id` 和 action。聚合、列表和详情的关联展开均限定在该社区，并按社区级字段允许列表输出。现有 Activity 列表与统计可参考其 scope 传递、筛选规范化和 UTC 日桶实现。[Dash 服务端 GraphQL](../../../../frontend/dash/src/server/graphql.ts) · [Activity 字段声明](../../../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [Activity 读取层](../../../../backend/api/lib/groupher_server/activity/community_log.ex)
 
-日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。首版新增依赖 `logger.read` 的社区级授权 `logger.user.read`，同时控制 login 输入、按账号检索及身份字段展示。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志，返回结果裁剪身份字段。
+日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。首版新增依赖 `logger.read` 的社区级授权 `logger.user.read`，控制 login 输入和按账号检索。该 grant 不代表已经提供身份字段展示；当前 GraphQL 日志类型不返回 actor、`initiator_key` 或账号身份字段。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志；无论是否持有 `logger.user.read`，首版均使用不含账号身份字段的返回形状。身份字段展示属于尚未实现的后续计划，实施前须另行定义输出字段与授权规则。
 
 权限合同中的 `scope: "global"` 指 **CMS 全局作用域**。这类授权按用户存于 `cms.global_passports`，由 `CMS.Passport.Store` 管理，适用于不绑定单个社区的 CMS 动作，例如社区申请审核。AccountStore 在前端统一登录身份；CMS 全局权限的效力限于 CMS 授权合同。社区日志始终按目标社区查询。跨社区运维检索留待独立字段和 CMS 全局授权设计，`platform.logger.read` 为候选名称。[GlobalPassport 模型](../../../../backend/api/lib/groupher_server/cms/model/global_passport.ex) · [Passport Store](../../../../backend/api/lib/groupher_server/cms/passport/store.ex)
 

@@ -1,4 +1,6 @@
 export default {
+  'logger.invalidText': '筛选条件不能超过 512 个字符。',
+  'logger.invalidJobId': '请输入不超过 2147483647 的正整数 Job ID。',
   'logger.jobId': '任务 ID',
   'logger.httpId': 'HTTP 请求 ID',
   'logger.operation': '操作身份',

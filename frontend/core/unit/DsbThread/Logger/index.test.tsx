@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   userAllowed: true,
   login: '',
   invalidFilter: false,
+  emptySelection: false,
   slug: 'home',
   level: '',
   ticketId: '',
@@ -49,6 +50,8 @@ beforeEach(() => {
   state.userAllowed = true
   state.login = ''
   state.invalidFilter = false
+  state.emptySelection = false
+  state.selection = undefined
   vi.clearAllMocks()
 })
 
@@ -79,5 +82,15 @@ describe('日志筛选页面恢复', () => {
       (screen.getByRole('combobox', { name: 'logger.overview' }) as HTMLSelectElement).value,
     ).toBe('7')
     expect((screen.getByLabelText('logger.end') as HTMLInputElement).value).toBe('2026-12-07')
+  })
+  it('无交集选区显示空状态，仍可清除选区', () => {
+    Object.assign(state, {
+      emptySelection: true,
+      selection: { after: '2026-10-01T00:00:00Z', before: '2026-10-02T00:00:00Z' },
+    })
+    render(<Logger {...props()} />)
+    expect(screen.getByText('logger.empty')).toBeTruthy()
+    expect(screen.queryByText('logger.loading')).toBeNull()
+    expect(screen.getByRole('button', { name: 'logger.clear' })).toBeTruthy()
   })
 })
