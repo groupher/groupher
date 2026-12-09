@@ -9,8 +9,8 @@ export default function useSalon() {
     slogan: 'text-center px-6 mb-12',
     title: landingTitle(),
     desc: cn('text-lg mt-3 text-balance', fg('digest'), isDarkTheme && 'opacity-65'),
-    body: 'relative isolate',
-    columns: 'dashboard-intro-columns mx-auto max-w-5xl',
+    body: 'relative isolate dashboard-gallery',
+    columns: 'dashboard-intro-columns mx-auto',
     chapters: 'min-w-0',
   }
 }

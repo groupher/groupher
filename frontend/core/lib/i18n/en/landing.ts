@@ -2,6 +2,122 @@ import landingMeta from './landing-meta'
 
 export default {
   ...landingMeta,
+  'landing.gallery.more': 'Learn more',
+  'landing.gallery.cms': 'CMS',
+  'landing.gallery.appearance': 'Appearance',
+  'landing.gallery.appearance.0.detail':
+    'Start with the channel people visit most, then tailor the others to their content.',
+  'landing.gallery.appearance.0.desc': 'Choose a layout for each forum, board and changelog.',
+  'landing.gallery.appearance.0': 'Page layouts',
+  'landing.gallery.appearance.1.detail':
+    'Try a wallpaper alongside the accent color to see how they read together.',
+  'landing.gallery.appearance.1.desc': 'Carry your colors and wallpaper across community pages.',
+  'landing.gallery.appearance.1': 'Theme palette',
+  'landing.gallery.brand.detail': 'Readers see these details when they arrive at your community.',
+  'landing.gallery.brand.desc': 'Introduce your community with its name, logo and description.',
+  'landing.gallery.brand': 'Brand',
+  'landing.gallery.navigation.detail':
+    'Group related links and arrange them in the order readers need them.',
+  'landing.gallery.navigation.desc': 'Put channels in the header and resources in the footer.',
+  'landing.gallery.navigation': 'Navigation',
+  'landing.gallery.domain.detail':
+    'Use the same address when linking from your product or help center.',
+  'landing.gallery.domain.desc': 'Give your community an address on your own domain.',
+  'landing.gallery.domain': 'Domain',
+  'landing.gallery.cms.library.detail':
+    'Use tags to connect related material across your editorial workflow.',
+  'landing.gallery.cms.library.desc':
+    'Manage posts, releases and docs together. Organize them with tags.',
+  'landing.gallery.cms.library': 'Content library',
+  'landing.gallery.cms.sync.detail':
+    'Keep working on the next revision while the current one stays online.',
+  'landing.gallery.cms.sync.desc':
+    'Sync edits to the draft while readers see the published version.',
+  'landing.gallery.cms.sync': 'Draft sync',
+  'landing.gallery.board.detail': 'Open a ticket to follow the discussion behind its status.',
+  'landing.gallery.board.desc': 'Follow tickets and their progress on the board.',
+  'landing.gallery.board': 'Board',
+  'landing.gallery.cms.publish.detail':
+    'Check the wording and layout together before making a revision public.',
+  'landing.gallery.cms.publish.desc': 'Preview a draft and publish it when the changes are ready.',
+  'landing.gallery.cms.publish': 'Publishing',
+  'landing.gallery.assets.detail':
+    'Check references before replacing an image used in published content.',
+  'landing.gallery.assets.desc': 'Manage uploads and see where they are used.',
+  'landing.gallery.assets': 'Assets',
+  'landing.gallery.cms.discussion.detail':
+    'Keep feedback beside the article so readers can follow the conversation.',
+  'landing.gallery.cms.discussion.desc':
+    'Open comments for feedback, then close the discussion when it wraps up.',
+  'landing.gallery.cms.discussion': 'Discussion',
+  'landing.gallery.admins': 'Access',
+  'landing.gallery.admins.0.detail': 'Give each teammate the access their work calls for.',
+  'landing.gallery.admins.0.desc': 'Invite admins to help maintain the community.',
+  'landing.gallery.admins.0': 'Admins',
+  'landing.gallery.admins.2.detail':
+    'Start with a permission preset and adjust individual actions.',
+  'landing.gallery.admins.2.desc': 'Choose which settings each admin can manage.',
+  'landing.gallery.admins.2': 'Permissions',
+  'landing.gallery.review.detail':
+    'Read the report alongside the content before deciding how to respond.',
+  'landing.gallery.review.desc': 'Review reported content and decide what happens next.',
+  'landing.gallery.review': 'Review',
+  'landing.gallery.review.2.detail':
+    'Review flagged items alongside reports from community members.',
+  'landing.gallery.review.2.desc': 'Inspect content flagged for review.',
+  'landing.gallery.review.2': 'Review Bot',
+  'landing.gallery.imports': 'Imports',
+  'landing.gallery.imports.0.detail':
+    'Review the proposed document structure before adding it to the library.',
+  'landing.gallery.imports.0.desc': 'Bring existing documentation into your community.',
+  'landing.gallery.imports.0': 'Documents',
+  'landing.gallery.imports.1.detail':
+    'Headings and lists give imported pages a familiar reading order.',
+  'landing.gallery.imports.1.desc': 'Bring headings and lists across from Markdown.',
+  'landing.gallery.imports.1': 'Markdown',
+  'landing.gallery.imports.3.detail': 'Check individual pages as well as their place in the tree.',
+  'landing.gallery.imports.3.desc': 'Review the document tree and text before importing.',
+  'landing.gallery.imports.3': 'Preview',
+  'landing.gallery.imports.4.detail':
+    'The reviewed batch becomes part of the community’s documentation.',
+  'landing.gallery.imports.4.desc': 'Apply the reviewed batch to the document tree.',
+  'landing.gallery.imports.4': 'Apply import',
+  'landing.gallery.alerts.detail':
+    'Pick the channel your readers already use to follow announcements.',
+  'landing.gallery.alerts.desc': 'Deliver community updates through email or messaging channels.',
+  'landing.gallery.alerts': 'Alerts',
+  'landing.gallery.seo': 'SEO / RSS',
+  'landing.gallery.seo.0.detail': 'Use a title that makes sense even outside the community.',
+  'landing.gallery.seo.0.desc': 'Choose the title readers see in search results.',
+  'landing.gallery.seo.0': 'Page title',
+  'landing.gallery.seo.1.detail': 'Describe what someone will find after opening the result.',
+  'landing.gallery.seo.1.desc': 'Summarize the page for readers finding it in search.',
+  'landing.gallery.seo.1': 'Description',
+  'landing.gallery.seo.2.detail':
+    'Review the title and description together before sharing a link.',
+  'landing.gallery.seo.2.desc': 'Choose how shared links appear on social platforms.',
+  'landing.gallery.seo.2': 'Social previews',
+  'landing.gallery.seo.4.detail': 'New entries reach readers through the feed they subscribe to.',
+  'landing.gallery.seo.4.desc': 'Let readers follow updates in their feed reader.',
+  'landing.gallery.seo.4': 'RSS feeds',
+  'landing.gallery.widgets.detail': 'Choose the embed style that fits the space on your page.',
+  'landing.gallery.widgets.desc': 'Show the community on your site in a popup or embedded frame.',
+  'landing.gallery.widgets': 'Widgets',
+  'landing.gallery.integrations': 'Integrations',
+  'landing.gallery.integrations.0.detail':
+    'Use the event as a trigger for work outside the community.',
+  'landing.gallery.integrations.0.desc': 'Send community events to your team’s services.',
+  'landing.gallery.integrations.0': 'Webhooks',
+  'landing.gallery.integrations.1.detail':
+    'Manage credentials separately from the accounts people use to sign in.',
+  'landing.gallery.integrations.1.desc': 'Give external tools credentials for API access.',
+  'landing.gallery.integrations.1': 'API tokens',
+  'landing.gallery.insights.detail':
+    'Compare readership across content to decide what deserves an update.',
+  'landing.gallery.insights.desc': 'See readership trends and which content draws attention.',
+  'landing.gallery.insights': 'Insights',
+  'landing.gallery.workspace': 'Workspace',
+  'landing.gallery.classic': 'Classic',
   'landing.hero.title': 'Keep your team and users aligned',
   'landing.hero.desc.prefix': 'Bring forum, roadmap, changelog, docs, and blog together to collect',
   'landing.hero.desc.feedback': 'feedback',
