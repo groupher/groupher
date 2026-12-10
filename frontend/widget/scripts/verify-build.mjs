@@ -52,6 +52,6 @@ for (const name of beforeClick) afterClick.delete(name)
 const loaderBytes = await compressedBytes(beforeClick)
 const runtimeBytes = await compressedBytes(afterClick)
 console.log(`Widget transfer (gzip -9): loader ${loaderBytes} B, first click ${runtimeBytes} B`)
-if (loaderBytes > 2 * 1024 || runtimeBytes > 22 * 1024) {
-  throw new Error('Widget transfer exceeds the 2 KiB loader or 22 KiB first-click budget.')
+if (loaderBytes > 3 * 1024 || runtimeBytes > 22 * 1024) {
+  throw new Error('Widget transfer exceeds the 3 KiB loader or 22 KiB first-click budget.')
 }

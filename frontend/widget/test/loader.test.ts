@@ -37,6 +37,7 @@ afterEach(() => {
 
 describe('script-only installation', () => {
   it('mounts one isolated launcher and loads one cross-origin module on first click', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     install()
     install()
     expect(document.head.querySelector('script')).toBeNull()
@@ -52,7 +53,9 @@ describe('script-only installation', () => {
     const button = root.querySelector('button')!
     const toggle = vi.fn()
     const dispose = vi.fn()
-    window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle, dispose }))
+    const updateContext = vi.fn()
+    window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle, dispose, updateContext }))
+    window.GroupherWidget?.('update', { pageKey: 'cart', title: '购物车' })
     button.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     button.click()
     const modules = document.head.querySelectorAll('script')
@@ -65,7 +68,37 @@ describe('script-only installation', () => {
       new URL('https://widget.example/api/graphql?widgetId=' + id),
       root,
       'none',
+      { pageKey: 'cart', title: '购物车' },
     )
+    window.GroupherWidget?.('update', {
+      pageKey: 'orders',
+      businessObjectKey: 'order:1001',
+      stateKey: 'modal:1001',
+    })
+    expect(updateContext).toHaveBeenCalledTimes(1)
+    expect(updateContext).toHaveBeenLastCalledWith({
+      pageKey: 'orders',
+      businessObjectKey: 'order:1001',
+      stateKey: 'modal:1001',
+    })
+
+    for (const payload of [
+      { pageKey: 'orders', businessObjectKey: 42 },
+      { pageKey: 'orders', stateKey: '   ' },
+      { businessObjectKey: 'order:1001' },
+    ]) {
+      window.GroupherWidget?.('update', payload)
+    }
+    expect(updateContext).toHaveBeenCalledTimes(1)
+    expect(updateContext).toHaveBeenLastCalledWith({
+      pageKey: 'orders',
+      businessObjectKey: 'order:1001',
+      stateKey: 'modal:1001',
+    })
+    expect(error).toHaveBeenCalledTimes(3)
+
+    window.GroupherWidget?.('update', { pageKey: 'checkout' })
+    expect(updateContext).toHaveBeenLastCalledWith({ pageKey: 'checkout' })
     button.click()
     expect(toggle).toHaveBeenCalledTimes(2)
     window.__groupherWidgetLoaderState!.dispose()

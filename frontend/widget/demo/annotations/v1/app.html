@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Acme Shop · Widget annotation fixture</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/host.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <strong class="brand">Acme Shop</strong>
+      <nav aria-label="站点导航">
+        <button type="button" data-nav="/strict/cart">购物车</button>
+        <button type="button" data-nav="/strict/checkout">结算</button>
+        <a data-testid="full-nav" href="/strict/checkout">整页去结算</a>
+      </nav>
+      <button type="button" data-testid="open-menu" aria-expanded="false">更多</button>
+      <div class="menu" data-testid="menu" hidden>
+        <button type="button">账户</button>
+        <button type="button">帮助</button>
+      </div>
+    </header>
+
+    <main>
+      <section data-route-view="cart">
+        <p class="eyebrow">购物车 / 第一阶段 fixture</p>
+        <h1 data-testid="cart-title">购物车</h1>
+        <p class="lead" data-testid="lead">
+          这里是一段用于文字标注的说明。它同时出现在两个订单里，用来制造重复文案。
+        </p>
+
+        <div class="orders" data-testid="orders">
+          <article class="order" data-groupher-object-key="order:1001" data-testid="order-1001">
+            <div class="order-head">
+              <h2>订单 1001</h2>
+              <button type="button" data-select-order="order:1001" data-testid="select-1001">
+                选择此订单
+              </button>
+            </div>
+            <div class="order-row">
+              <span class="price" data-testid="price-1001">¥ 299.00</span>
+              <span class="gap" data-testid="gap-1001" aria-hidden="true"></span>
+              <button
+                type="button"
+                class="primary"
+                data-action="view"
+                data-order="order:1001"
+                data-testid="view-1001"
+              >
+                查看详情
+              </button>
+            </div>
+            <p class="note" data-testid="note-1001">预计明天送达，支持七天无理由退货。</p>
+          </article>
+
+          <article class="order" data-groupher-object-key="order:1002" data-testid="order-1002">
+            <div class="order-head">
+              <h2>订单 1002</h2>
+              <button type="button" data-select-order="order:1002" data-testid="select-1002">
+                选择此订单
+              </button>
+            </div>
+            <div class="order-row">
+              <span class="price" data-testid="price-1002">¥ 168.00</span>
+              <span class="gap" data-testid="gap-1002" aria-hidden="true"></span>
+              <button
+                type="button"
+                class="primary"
+                data-action="view"
+                data-order="order:1002"
+                data-testid="view-1002"
+              >
+                查看详情
+              </button>
+            </div>
+            <p class="lead order-lead" data-testid="lead-copy">
+              这里是一段用于文字标注的说明。它同时出现在两个订单里，用来制造重复文案。
+            </p>
+            <p class="note" data-testid="note-1002">预计后天送达。</p>
+          </article>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="buy" data-action="buy" data-testid="buy">加入购物车</button>
+          <button type="button" data-testid="reorder">交换订单顺序</button>
+          <button type="button" data-testid="gap-48">间距 48</button>
+          <button type="button" data-testid="gap-49">间距 49</button>
+          <button type="button" data-testid="widen">加宽按钮</button>
+          <button type="button" data-testid="open-modal">打开订单弹窗</button>
+        </div>
+
+        <div class="media">
+          <figure>
+            <img
+              data-testid="cors-image"
+              src="http://127.0.0.1:43172/image/cors.svg"
+              crossorigin="anonymous"
+              alt="允许跨域读取的图片"
+              width="180"
+              height="80"
+            />
+            <figcaption>同源读取（CORS 允许）</figcaption>
+          </figure>
+          <figure>
+            <img
+              data-testid="no-cors-image"
+              src="http://127.0.0.1:43172/image/no-cors.svg"
+              alt="不允许跨域读取的图片"
+              width="180"
+              height="80"
+            />
+            <figcaption>读取受限（CORS 拒绝）</figcaption>
+          </figure>
+          <figure>
+            <canvas data-testid="canvas" width="180" height="80"></canvas>
+            <figcaption>Canvas 绘制</figcaption>
+          </figure>
+          <figure>
+            <iframe
+              data-testid="frame"
+              src="http://127.0.0.1:43172/frame.html"
+              title="嵌入内容"
+              width="180"
+              height="80"
+            ></iframe>
+            <figcaption>跨源 iframe</figcaption>
+          </figure>
+        </div>
+
+        <div class="spacer" data-testid="spacer"></div>
+        <p class="tail" data-testid="tail">长页尾部，用于验证滚动后的工具栏与截图裁剪。</p>
+      </section>
+
+      <section data-route-view="checkout" hidden>
+        <p class="eyebrow">结算 / 第一阶段 fixture</p>
+        <h1 data-testid="checkout-title">结算</h1>
+        <p class="lead" data-testid="checkout-lead">确认收货信息后提交订单。</p>
+        <p class="total" data-testid="total">合计 ¥ 467.00</p>
+      </section>
+    </main>
+
+    <div
+      class="modal"
+      data-testid="order-modal"
+      data-groupher-state-key="modal:order:1001"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      hidden
+    >
+      <div class="modal-card">
+        <h2 id="modal-title">订单详情</h2>
+        <p data-testid="modal-copy">订单 1001 的配送与售后信息。</p>
+        <button type="button" data-testid="modal-close">关闭</button>
+      </div>
+    </div>
+
+    <script src="/v1.js" data-widget-id="w_abcdefghijklmnopqrstuv"></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

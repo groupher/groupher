@@ -1,5 +1,9 @@
 @import '../../../core/tailwind/tokens/shadow.css';
 
+@import 'tailwindcss/theme.css' theme(inline);
+@import 'tailwindcss/utilities.css' source(none);
+@source "../element/GroupherWidget.ts";
+
 :host {
   all: initial;
   color-scheme: inherit;
@@ -282,18 +286,36 @@ section:has(.composer) {
 }
 .composer {
   flex: none;
-  padding: 16px;
+  overflow: hidden;
+  min-width: 0;
   margin-top: 8px;
   border: 1px solid #deddd9;
   border-radius: 13px;
   background: #fff;
   box-shadow: 0 2px 4px #24242405;
 }
+.composer:has(> .draft-items) {
+  background: #f5f5f4;
+}
+.composer:has(> .draft-items) > .composer-input {
+  @apply rounded-b-2xl;
+  box-shadow: 0 1px 2px #0000000d;
+}
+.composer-input {
+  padding: 16px 16px 8px;
+  background: #fff;
+}
+.composer > .draft-items {
+  padding: 8px;
+}
+.composer > .draft-items .draft-item {
+  background: white;
+}
 .composer textarea {
   display: block;
   width: 100%;
-  height: 86px;
-  resize: vertical;
+  height: 58px;
+  resize: none;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -304,7 +326,15 @@ section:has(.composer) {
 .composer textarea::placeholder {
   color: #99999e;
 }
+.storage-note {
+  margin: 8px 0 0;
+  color: #b45309;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .composer-toolbar {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -326,11 +356,13 @@ section:has(.composer) {
 }
 .composer-toolbar .send {
   margin-left: auto;
-  width: 30px;
-  height: 30px;
+  @apply grid size-6 place-items-center p-0;
   border-radius: 50%;
   background: var(--accent);
   color: white;
+}
+.composer-toolbar .send svg {
+  @apply size-3.5;
 }
 .composer-toolbar button:disabled {
   cursor: not-allowed;
@@ -339,7 +371,7 @@ section:has(.composer) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  margin: auto -28px 0;
+  margin: auto 0 0;
   padding: 32px 0 4px;
   mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent);
 }
@@ -382,7 +414,7 @@ nav {
   padding: 6px 10px;
 }
 nav button {
-  gap: 7px;
+  gap: 3px;
   transition:
     color 150ms ease,
     background-color 150ms ease;
@@ -404,4 +436,190 @@ nav button[aria-selected='true'] svg {
   nav button {
     transition: none;
   }
+}
+
+.draft-items {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: 8px 1px;
+  scrollbar-width: thin;
+}
+.draft-item {
+  min-width: 0;
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  --attachment-border: #e8e8e7;
+  border: 1px solid var(--attachment-border);
+  background: #fafaf9;
+  color: #363639;
+}
+.draft-thumb {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: #eeedeb;
+  overflow: hidden;
+}
+.draft-thumb img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.draft-caption {
+  margin-top: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.draft-muted,
+.draft-item small {
+  font-size: 10px;
+  color: #69696e;
+}
+.file-name {
+  font-size: 12px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-height: 3em;
+}
+.draft-open {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.draft-remove {
+  position: absolute;
+  background: var(--attachment-border);
+  color: #444;
+  border-radius: 50%;
+  opacity: 0;
+  padding: 0;
+  line-height: 1;
+}
+.draft-remove > svg {
+  @apply block size-3;
+}
+.draft-item:hover .draft-remove,
+.draft-item:focus-within .draft-remove {
+  opacity: 1;
+}
+.composer-error {
+  margin: 7px 0 0;
+  color: #bd3a30;
+  font-size: 12px;
+}
+.composer-toolbar {
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.preview-card {
+  padding: 14px 16px 12px;
+  border: 1px solid #deddd9;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 4px #24242405;
+}
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #64646b;
+  font-size: 12px;
+}
+.preview-title {
+  margin: 12px 0 4px;
+  font-size: 16px;
+  font-weight: 550;
+}
+.preview-body {
+  margin: 0;
+  color: #34343a;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.preview-back {
+  padding: 6px 11px;
+  border: 1px solid #deddd9;
+  border-radius: 8px;
+  color: #64646b;
+  font-size: 12px;
+}
+.preview-note {
+  margin: 10px 0 0;
+  color: #99999e;
+  font-size: 11px;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(1px, 1px, 1px, 1px) !important;
+  white-space: nowrap !important;
+}
+
+.draft-shot {
+  position: relative;
+  width: 100%;
+}
+.draft-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shot-point,
+.shot-region {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.shot-point {
+  min-width: 12px;
+  min-height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #2563eb;
+  color: white;
+  font: 9px/12px system-ui;
+  text-align: center;
+}
+.shot-region {
+  border: 1px solid #2563eb;
+}
+
+.shot-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+.shot-close svg {
+  width: 16px;
+  height: 16px;
+}
+.shot-close:hover {
+  background: #f4f4f4;
 }

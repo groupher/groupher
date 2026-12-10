@@ -3,9 +3,18 @@ import { WIDGET_EVENT } from '@groupher/contracts/widget'
 import type { Appearance } from './appearance'
 import { createLauncher } from './launcher'
 
+export interface WidgetPageContext {
+  title?: string
+  url?: string
+  pageKey?: string
+  businessObjectKey?: string
+  stateKey?: string
+}
+
 export interface WidgetRuntime {
   toggle(trigger: HTMLElement): void
   dispose(): void
+  updateContext?(context: WidgetPageContext | null): void
 }
 
 export interface WidgetInstallation {
@@ -15,7 +24,7 @@ export interface WidgetInstallation {
 
 const report = (message: string, cause?: unknown): void => {
   window.dispatchEvent(new CustomEvent(WIDGET_EVENT.ERROR, { detail: { message, cause } }))
-  console.error('[Groupher Widget]', message, cause ?? '')
+  console.error('[Groupher Widget]', message)
 }
 
 function loadModule(url: URL, nonce: string): Promise<void> {
@@ -31,7 +40,7 @@ function loadModule(url: URL, nonce: string): Promise<void> {
     }
     script.onerror = () => {
       script.remove()
-      reject(new Error('Could not load Widget. Click to try again.'))
+      reject(new Error('Could not load Widget. Click to retry.'))
     }
     document.head.append(script)
   })
@@ -40,7 +49,7 @@ function loadModule(url: URL, nonce: string): Promise<void> {
 /** Install the launcher. Its first click loads Lit and requests content. */
 export function installWidget(script: HTMLScriptElement, asset: string): void {
   const { widgetId } = script.dataset
-  if (!widgetId || widgetId.length !== 24 || !/^w_[A-Za-z0-9_-]{22}$/.test(widgetId)) {
+  if (!widgetId || !/^w_[A-Za-z0-9_-]{22}$/.test(widgetId)) {
     report('Invalid Widget installation. Copy the current snippet from Dash.')
     return
   }
@@ -56,6 +65,38 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   let loading = false
   let disposed = false
   let runtime: WidgetRuntime | undefined
+  const initialPageKey = script.dataset.pageKey?.trim()
+  let latestContext: WidgetPageContext | null | undefined = initialPageKey
+    ? { pageKey: initialPageKey }
+    : undefined
+
+  const validContext = (payload: unknown): payload is WidgetPageContext | null => {
+    if (payload === null) return true
+    if (typeof payload !== 'object' || Array.isArray(payload)) return false
+    const context = payload as WidgetPageContext
+    const hasIdentity =
+      context.pageKey !== undefined ||
+      context.businessObjectKey !== undefined ||
+      context.stateKey !== undefined
+    if (!hasIdentity) return true
+    if (typeof context.pageKey !== 'string' || !context.pageKey.trim()) return false
+    return [context.businessObjectKey, context.stateKey].every(
+      (value) => value === undefined || (typeof value === 'string' && !!value.trim()),
+    )
+  }
+
+  const updateContext = (payload: unknown): void => {
+    if (!validContext(payload)) {
+      report('Invalid page context')
+      return
+    }
+    latestContext = payload
+    runtime?.updateContext?.(latestContext)
+  }
+
+  window.GroupherWidget = (name, payload) => {
+    if (name === 'update') updateContext(payload)
+  }
 
   async function mount() {
     const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'origin' })
@@ -67,7 +108,7 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     document.body.append(host)
 
     async function click(): Promise<void> {
-      if (loading) return
+      if (disposed || loading) return
       if (runtime) {
         runtime.toggle(button)
         return
@@ -78,7 +119,12 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
         await loadModule(moduleUrl, script.nonce)
         if (disposed) return
         if (!window.__groupherWidgetCreateRuntime) throw new Error('Widget runtime unavailable.')
-        runtime = window.__groupherWidgetCreateRuntime(endpoint, root, appearance.wallpaper)
+        runtime = window.__groupherWidgetCreateRuntime(
+          endpoint,
+          root,
+          appearance.wallpaper,
+          latestContext,
+        )
         runtime.toggle(button)
       } catch (cause) {
         report('Unable to open Widget. Click to retry.', cause)
@@ -96,6 +142,7 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     dispose() {
       disposed = true
       runtime?.dispose()
+      runtime = undefined
       cleanup?.()
       delete window.__groupherWidgetLoaderState
     },

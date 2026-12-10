@@ -3,7 +3,7 @@ import { svg } from 'lit'
 const paths = {
   attach: 'M9 3h7l4 4v14H4V10 M15 3v5h5 M4 3v6 M1 6h6',
   annotate: 'M4 8V4h4 M12 4h4 M20 4v4 M4 12v4 M4 20h4 M12 20h2 M16 12l6 5-4 1-1 4z',
-  send: 'M3 11l18-8-7 18-3-8-8-2z M11 13L21 3',
+  send: 'M21 3 14 21l-4-8-8-4 19-6z M10 13 21 3',
   post: 'M4 4h16v12H9l-5 4z M8 8h8 M8 12h5',
   kanban: 'M4 4h6v16H4z M14 4h6v10h-6z',
   changelog: 'M4 10v5h4l11 4V5L8 10z M7 15l2 5h3l-2-5',

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import tailwindcss from '@tailwindcss/vite'
 import { type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
@@ -49,7 +50,7 @@ export default defineConfig(({ command }) => ({
       command === 'serve' ? '/src/main.ts' : 'assets/widget-runtime.00000000.js',
     ),
   },
-  plugins: [publicLoaderDuringDevelopment(), wireRuntimeAssetIntoLoader()],
+  plugins: [tailwindcss(), publicLoaderDuringDevelopment(), wireRuntimeAssetIntoLoader()],
   build: {
     emptyOutDir: true,
     manifest: true,

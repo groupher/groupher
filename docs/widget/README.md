@@ -21,3 +21,5 @@ Loader 和 Lit 面板分别携带自己的 Shadow DOM 样式。后续 Dash 外�
 ## 验证
 
 `pnpm --filter @groupher/widget test` 验证触发器与面板；`pnpm build:prod:widget` 检查 classic loader、runtime 和两阶段 gzip 预算；`pnpm build:prod:landing` 将可达资源纳入 Landing 发布物。外站浏览器验收需要登记的客户 origin、真实安装和可读 Post，执行方式见 [Widget workspace](../../frontend/widget/README.md)。[分批实施与验收范围](roadmap/landing-integration.md) · [原型历史](roadmap/embedded-runtime.md)
+
+[页面标注的交互、定位和截图](roadmap/page-annotations.md)

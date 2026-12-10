@@ -1,6 +1,12 @@
 import { DevHubReporter } from '@groupher/frontend-core/dev-hub-reporter/react'
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+  useRouterState,
+} from '@tanstack/react-router'
+import { type ReactNode, useEffect } from 'react'
 
 import { LOCALE } from '~/const/i18n'
 import { loadLocaleFile } from '~/i18n'
@@ -54,6 +60,20 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   const { localeData, theme } = Route.useLoaderData()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+
+  useEffect(() => {
+    const script = document.querySelector<HTMLScriptElement>('script[data-widget-id]')
+    if (!script) return
+
+    const host = window as Window & {
+      GroupherWidget?: (command: 'update', context: { pageKey: string }) => void
+    }
+    const update = () => host.GroupherWidget?.('update', { pageKey: pathname })
+    script.addEventListener('load', update)
+    update()
+    return () => script.removeEventListener('load', update)
+  }, [pathname])
 
   return (
     <>
@@ -71,6 +91,7 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const { renderedAt, theme } = Route.useLoaderData()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   return (
     <html
@@ -95,6 +116,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           <script
             defer
             src={import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT}
+            data-page-key={pathname}
             data-widget-id={import.meta.env.VITE_GROUPHER_WIDGET_ID}
           />
         )}
