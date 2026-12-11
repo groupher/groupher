@@ -213,7 +213,7 @@ defmodule GroupherServer.CMS.FrontDesk do
       end
 
     with {:ok, article} <- article(stable_ref, mode: :internal) do
-      CMS.Articles.Bindings.get_by_id(article, binding_id, community_id)
+      CMS.Articles.Bindings.by_id(article, binding_id, community_id)
     end
   end
 

@@ -126,7 +126,7 @@ defmodule GroupherServer.Test.CMS.Articles.FanoutRegistrationTest do
       assert {:ok, parent} =
                Repo.transact_result(fn -> enqueue.(binding, community, Ecto.UUID.generate()) end)
 
-      kind = parent.event
+      type = parent.event
 
       assert {:ok, %{registered: children}} = Outbox.execute(parent.id, &Effects.dispatch/1)
       search = Repo.get!(Event, children.search)
@@ -134,7 +134,7 @@ defmodule GroupherServer.Test.CMS.Articles.FanoutRegistrationTest do
       assert Map.has_key?(search.data, "snapshot_id")
       assert search.data["snapshot_id"] == nil
       assert cdn.data["snapshot_id"] == nil
-      assert cdn.data["source_event"] == kind
+      assert cdn.data["source_event"] == type
 
       assert {:ok, tags} =
                GroupherServer.PublicCache.scope_tags(:article_visibility_changed, cdn.data)

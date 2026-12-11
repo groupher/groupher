@@ -25,7 +25,7 @@ defmodule GroupherServer.Test.CMS.Interactions.EffectEntryTest do
     first = Ecto.UUID.generate()
     second = Ecto.UUID.generate()
 
-    for {kind, action, extra} <- [
+    for {type, action, extra} <- [
           {"interaction.upvote_changed", &Effects.upvote_changed(f.article, f.actor, :add, &1),
            %{}},
           {"interaction.emotion_changed",
@@ -37,7 +37,7 @@ defmodule GroupherServer.Test.CMS.Interactions.EffectEntryTest do
       jobs = Repo.aggregate(Oban.Job, :count)
       events = Repo.aggregate(Event, :count)
       assert {:ok, :pass} = Repo.transact_result(fn -> action.(first) end)
-      event = Repo.get_by!(Event, event: kind, operation_ref: first)
+      event = Repo.get_by!(Event, event: type, operation_ref: first)
       assert event.worker == "GroupherServer.Jobs.CMSOutboxInteraction"
       assert event.resource_type == "article"
       assert event.resource_id == f.article.id
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.CMS.Interactions.EffectEntryTest do
       assert Repo.aggregate(Event, :count) == events + 1
       assert Repo.aggregate(Oban.Job, :count) == jobs + 1
       assert {:ok, :pass} = Repo.transact_result(fn -> action.(second) end)
-      another = Repo.get_by!(Event, event: kind, operation_ref: second)
+      another = Repo.get_by!(Event, event: type, operation_ref: second)
       refute another.dedupe_key == event.dedupe_key
       assert Repo.aggregate(Event, :count) == events + 2
       assert Repo.aggregate(Oban.Job, :count) == jobs + 2

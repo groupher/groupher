@@ -48,6 +48,6 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotContractTest do
              Authorization.authorize(%{type: :platform}, :read, %{})
 
     assert {:error, %{reason: :permission_denied}} =
-             ReviewBot.get_community_config(%{type: :platform}, %{}, :article)
+             ReviewBot.community_config(%{type: :platform}, %{}, :article)
   end
 end

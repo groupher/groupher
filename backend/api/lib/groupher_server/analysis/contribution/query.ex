@@ -42,11 +42,11 @@ defmodule GroupherServer.Analysis.Contribution.Query do
 
   @spec list_contributions_digest(Community.t()) :: {:ok, list()} | {:error, term()}
   def list_contributions_digest(%Community{id: id}) do
-    scope = Cache.get_scope(:community_contributes, id)
+    scope = Cache.scope(:community_contributes, id)
 
     case Cache.get(:common, scope) do
       {:ok, result} -> {:ok, result}
-      {:error, _} -> get_contributes_then_cache(%Community{id: id})
+      {:error, _} -> contributes_then_cache(%Community{id: id})
     end
   end
 
@@ -55,11 +55,11 @@ defmodule GroupherServer.Analysis.Contribution.Query do
 
   ## Examples
 
-      Analysis.Contribution.Query.get_contributes_then_cache(community)
+      Analysis.Contribution.Query.contributes_then_cache(community)
   """
-  @spec get_contributes_then_cache(Community.t()) :: {:ok, list()} | {:error, term()}
-  def get_contributes_then_cache(%Community{id: id}) do
-    scope = Cache.get_scope(:community_contributes, id)
+  @spec contributes_then_cache(Community.t()) :: {:ok, list()} | {:error, term()}
+  def contributes_then_cache(%Community{id: id}) do
+    scope = Cache.scope(:community_contributes, id)
 
     %Community{id: id}
     |> community_records()

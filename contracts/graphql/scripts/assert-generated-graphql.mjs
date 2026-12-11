@@ -41,10 +41,10 @@ for (const relativePath of documentPaths) {
       )
 
   for (const graphqlDocument of graphqlDocuments) {
-    for (const [, kind, name] of graphqlDocument.matchAll(
+    for (const [, operation_type, name] of graphqlDocument.matchAll(
       /\b(query|mutation|subscription)\s+([A-Za-z_][A-Za-z0-9_]*)/g,
     )) {
-      const suffix = kind[0].toUpperCase() + kind.slice(1)
+      const suffix = operation_type[0].toUpperCase() + operation_type.slice(1)
       operationMarkers.push(`export type ${capitalize(name)}${suffix}`)
       operationMarkers.push(`export type ${capitalize(name)}${suffix}Variables`)
       operationMarkers.push(`export const ${capitalize(name)}Document`)

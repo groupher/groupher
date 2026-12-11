@@ -88,7 +88,7 @@ defmodule GroupherServer.Test.CMS.Communities.Enable do
   describe "[thread visibility policy]" do
     test "enable patches use the locked current embed instead of a stale dashboard",
          ~m(community)a do
-      {:ok, stale} = CMS.Dashboard.Persist.get_dashboard(community)
+      {:ok, stale} = CMS.Dashboard.Persist.dashboard(community)
 
       assert {:ok, _} =
                CMS.Dashboard.update_for_operations(

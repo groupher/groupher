@@ -62,7 +62,7 @@ defmodule GroupherServerWeb.Schema.AlertWall.Spec do
   end
 
   input_object :alert_item_filter do
-    @desc "Limits items to the specified kind of target."
+    @desc "Limits items to the specified type of target."
     field(:target_type, :alert_target_type)
     @desc "Limits items to the specified moderation owner."
     field(:owner, :alert_item_owner)
@@ -73,14 +73,14 @@ defmodule GroupherServerWeb.Schema.AlertWall.Spec do
   end
 
   input_object :alert_report_filter do
-    @desc "Limits reports to the specified kind of target."
+    @desc "Limits reports to the specified type of target."
     field(:target_type, :alert_target_type)
     @desc "Limits reports to the selected state."
     field(:status, :alert_report_status)
   end
 
   input_object :alert_report_target_input do
-    @desc "Selects the kind of target being reported."
+    @desc "Selects the type of target being reported."
     field(:type, non_null(:alert_target_type))
     @desc "Identifies the content revision seen by the reporter."
     field(:observed_version, :integer)
@@ -115,7 +115,7 @@ defmodule GroupherServerWeb.Schema.AlertWall.Spec do
     field(:id, non_null(:id))
     @desc "Identifies the domain responsible for the item."
     field(:owner, non_null(:alert_item_owner))
-    @desc "Identifies the kind of subject under review."
+    @desc "Identifies the type of subject under review."
     field(:target_type, non_null(:alert_target_type))
     @desc "Identifies the subject, using its login for user accounts."
     field(:target_id, :string, resolve: &R.AlertWall.public_target_id/3)
@@ -148,7 +148,7 @@ defmodule GroupherServerWeb.Schema.AlertWall.Spec do
     field(:id, non_null(:id))
     @desc "Identifies the reporter by login when available."
     field(:reporter_login, :string, resolve: &R.AlertWall.reporter_login/3)
-    @desc "Identifies the kind of subject reported."
+    @desc "Identifies the type of subject reported."
     field(:target_type, non_null(:alert_target_type))
     @desc "Identifies the reported subject, using its login for user accounts."
     field(:target_id, :string, resolve: &R.AlertWall.public_target_id/3)

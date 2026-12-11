@@ -305,7 +305,7 @@ rg -l "VISITOR_LOCATION_DATA_VERSION" frontend/main/.next/server
 
 ## 缓存与公开查询防护
 
-- Phoenix 按社区和固定 30 天窗口缓存成功结果 15 分钟，并使用 `Helper.Cache.get_or_fetch` 的 singleflight。
+- Phoenix 按社区和固定 30 天窗口缓存成功结果 15 分钟，并使用 `Helper.Cache.fetch_or_store` 的 singleflight。
 - Phoenix 对 provider 失败使用约 30 秒的 negative cache，避免故障期间持续击穿 Umami。
 - Next Route Handler 的完整成功响应增加 `Cache-Control: public, s-maxage=300, must-revalidate`，减少每次浏览器
   请求穿透到 GraphQL，并保证旧响应在 5 分钟 freshness 到期后不能继续通过 stale-while-revalidate 返回。

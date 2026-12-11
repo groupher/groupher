@@ -213,7 +213,7 @@ query OneComment($comment: CommentPathInput!) {
 
 ### ReviewBot：社区配置读取与写入口冻结
 
-当前 `configs_for_target/2` 先读平台配置，再读社区配置；即使社区配置存在，缺平台配置也会报错。社区配置读取入口 `ReviewBot.get_community_config/3` 授权后只读取社区配置，返回 `{:ok, config}` 或相应错误。`configs_for_target/2` 保留两层读取，继续服务 CMS 的评论、文章审核和重审流程。[配置读取](../../../backend/api/lib/groupher_server/review_bot/config.ex)
+当前 `configs_for_target/2` 先读平台配置，再读社区配置；即使社区配置存在，缺平台配置也会报错。社区配置读取入口 `ReviewBot.community_config/3` 授权后只读取社区配置，返回 `{:ok, config}` 或相应错误。`configs_for_target/2` 保留两层读取，继续服务 CMS 的评论、文章审核和重审流程。[配置读取](../../../backend/api/lib/groupher_server/review_bot/config.ex)
 
 resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，再将 typed scope、显式 actor 和 subject_type 传给 ReviewBot。业务用例先授权，再按 community ID 和 subject_type 读取社区配置。[resolver](../../../backend/api/lib/groupher_server_web/resolvers/review_bot.ex) · [typed scope 授权](../../../backend/api/lib/groupher_server/review_bot/authorization.ex)
 
@@ -231,7 +231,7 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 | 评论       | 单条加载预加载 `[:author, :body]`；已加载正文直接读取，nil 返回既有缺正文错误；未加载时两个字段通过共享批量加载读取同一结果。                                                                                                                                        | CMS 读路径；`cms/front_desk/comment.ex` 保持 preload，`schema/helper/fields.ex` 不成为第二查询点。                                                                       | `comment_body_sql_test.exs`：单条请求选 html/json/version 且 1 条 SQL；reconcile N≥2 逐条核对 innerId 与 html/json/version 且 1 条 SQL；缺正文分 body、bodyVersion 两次请求断言 message 与各自 path；分页同一 fixture 两次请求先核对结果，再比较 SQL 次数与固定基线。                                                                                             |
 | 回收站     | 已有 `CMS.Articles.CommunityTrash` 用例；根入口统一为 `page_community_trash`、`get_community_trash`、`page_community_trash_doc_members`、`hide_community_trash`、`restore_community_trash`。只有 doc_members 接收已解析的 `%Community{}`，其余接收 `community_ref`。 | 用例承担 public→admin、authorize、match_thread、命令与 receipt；resolver 只做参数适配并调 CMS 根；改动 `resolvers/cms/community_trash.ex`、`cms.ex`。                    | 扩 `community_trash_command_test.exs` 和 `community_doc_trash_query_test.exs` 直调新根入口；按行为矩阵冻结 get/page/doc get/doc members 的错误；补 A 社区 + B 记录的 doc_members 直接调用、跨社区 hide/restore 的 binding_not_found、同 command 重放只写一次；新建 GraphQL `community_trash_test.exs` 覆盖错误与显式 revision。                                   |
 | Import     | 根上 `build_import_service_principal/1` 接收 claims map；`start_doc_import/3`、`get_doc_import_job/3` 接收用户；`stage_doc_import_bodies/4`、`apply_doc_import/3`、`fail_doc_import/5`、`cancel_doc_import/3` 只接收 `%ServicePrincipal{}` 并校验 audience/scope。   | 构造器只做 claims→struct 转换；服务入口只接受 struct；ServiceScope/DelegatedScope 在 middleware 验证凭据。改动 `cms.ex`、`cms/import/service_principal.ex`、`resolver`。 | 扩 `import_entry_test.exs`：构造器接受合法 claims map、拒绝形状错误；服务入口拒绝 `%User{}`、claims map、错误 audience/scope；有效 principal 走 stage、apply、fail、cancel 四条成功路径。新建 GraphQL `import_test.exs`：`import` profile 跑 stage 并断言状态与持久化；无服务身份、`import-no-scope`、根入口拒绝分层断言。`import_flow_test.exs` 保持内部工作流。 |
-| ReviewBot  | `ReviewBot.get_community_config/3` 先授权再读社区行；`configs_for_target/2` 不动。写入口本批只冻结现状。                                                                                                                                                             | 授权处只转换加载 scope 的 `:invalid_scope`；resolver 传 typed scope、actor、subject_type。改动 `review_bot/authorization.ex`、`review_bot.ex`。                          | 读：空 actor、无 `review.read`、platform 直调均 `permission_denied`；GraphQL platform 锁定 `invalid_config`；社区-only 成功、平台-only `config_not_found`，两者都 1 条社区查询、0 条平台查询。写：空 actor/platform 各返回 `invalid_config`，测试名标冻结。落点：`community_config_test.exs`、`review_bot_config_test.exs` 与 `review_bot_contract_test.exs`。    |
+| ReviewBot  | `ReviewBot.community_config/3` 先授权再读社区行；`configs_for_target/2` 不动。写入口本批只冻结现状。                                                                                                                                                                 | 授权处只转换加载 scope 的 `:invalid_scope`；resolver 传 typed scope、actor、subject_type。改动 `review_bot/authorization.ex`、`review_bot.ex`。                          | 读：空 actor、无 `review.read`、platform 直调均 `permission_denied`；GraphQL platform 锁定 `invalid_config`；社区-only 成功、平台-only `config_not_found`，两者都 1 条社区查询、0 条平台查询。写：空 actor/platform 各返回 `invalid_config`，测试名标冻结。落点：`community_config_test.exs`、`review_bot_config_test.exs` 与 `review_bot_contract_test.exs`。    |
 | 夹具与断言 | —                                                                                                                                                                                                                                                                    | —                                                                                                                                                                        | 缺正文用 `Repo.delete` 删 `CommentBody`；`import`/`import-no-scope` profile 不带 `*`；构造器与服务操作分开断言 claims map 与 struct；写次数用 telemetry 或表行数；跨社区写用例使用 published B 文章、revision `"1"`、无本地 binding。                                                                                                                             |
 
 本批交付 ReviewBot 读入口窄修复与三读两写测试、Import 两个 profile 与根入口矩阵、回收站五入口改名与行为矩阵、评论精确断言、审计文档同步。全局授权错误统一、Import 根入口输入合同、零调用委托清理、检查器扩围继续单列。
@@ -261,7 +261,7 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 
 ### [accounts/profiles.ex](../../../backend/api/lib/groupher_server_web/resolvers/accounts/profiles.ex)
 
-- `Accounts`　`account_login_error/1`、`get_user/1`、`get_user/2`、`list_default_community_suggestions/0`、`page_administered_communities/2`、`page_published_articles/5`、`page_published_comments/5`、`page_subscribed_communities/3`、`page_users/3`、`search_users/1`、`update_profile/2`
+- `Accounts`　`account_login_error/1`、`user/1`、`user/2`、`list_default_community_suggestions/0`、`page_administered_communities/2`、`page_published_articles/5`、`page_published_comments/5`、`page_subscribed_communities/3`、`page_users/3`、`search_users/1`、`update_profile/2`
 - `Pagi`　`from_input/1`
 
 ### [accounts/relationships.ex](../../../backend/api/lib/groupher_server_web/resolvers/accounts/relationships.ex)
@@ -279,7 +279,7 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 
 ### [alert_wall.ex](../../../backend/api/lib/groupher_server_web/resolvers/alert_wall.ex)
 
-- `AlertWall`　`count_active_item_reports/1`、`count_active_reports_by_user/1`、`count_item_reports/1`、`get_item/2`、`invalid_report_error/0`、`item_not_found_error/0`、`list_items/4`、`page_item_reports/3`、`page_own_reports/3`、`resolve_item/5`、`submit_report/5`、`withdraw_report/3`
+- `AlertWall`　`count_active_item_reports/1`、`count_active_reports_by_user/1`、`count_item_reports/1`、`item/2`、`invalid_report_error/0`、`item_not_found_error/0`、`list_items/4`、`page_item_reports/3`、`page_own_reports/3`、`resolve_item/5`、`submit_report/5`、`withdraw_report/3`
 - `CMS`　`permission_denied_error/0`
 - `FrontDesk`　`resolve_article/2`、`resolve_comment/2`、`resolve_community/2`、`resolve_community/3`、`resolve_user/2`
 
@@ -413,7 +413,7 @@ resolver 校验 GraphQL scope，通过 FrontDesk 把 slug 解析为 Community，
 
 - `CMS`　`permission_denied_error/0`
 - `FrontDesk`　`resolve_community/2`
-- `ReviewBot`　`get_community_config/3`、`invalid_config_error/0`、`update_config/6`
+- `ReviewBot`　`community_config/3`、`invalid_config_error/0`、`update_config/6`
 
 ## Schema 补充
 

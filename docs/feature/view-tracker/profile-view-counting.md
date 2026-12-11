@@ -14,7 +14,7 @@ Profile 查询保持纯读，不能隐式计数。只有客户端确认 Profile 
 
 ```text
 Profile query
-  -> Accounts.get_user
+  -> Accounts.user
   -> pure Profile response
 
 Profile visible in client

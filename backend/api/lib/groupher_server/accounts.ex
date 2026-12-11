@@ -177,7 +177,7 @@ defmodule GroupherServer.Accounts do
     as: :invalidate_users
 
   @doc "Delegates GroupherServer.Accounts.Mailbox.status/1 through the Accounts Context boundary."
-  defdelegate get_mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
+  defdelegate mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
 
   @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
   defdelegate mailbox_update_status_many_in_transaction(arg1),
@@ -215,7 +215,7 @@ defmodule GroupherServer.Accounts do
     as: :paged_users
 
   @doc "Delegates GroupherServer.Accounts.Profiles.user/1 through the Accounts Context boundary."
-  defdelegate get_user(arg1), to: GroupherServer.Accounts.Profiles, as: :user
+  defdelegate user(arg1), to: GroupherServer.Accounts.Profiles, as: :user
 
   @doc """
   Validates a user report target within the caller's transaction.
@@ -229,7 +229,7 @@ defmodule GroupherServer.Accounts do
     as: :validate_in_transaction
 
   @doc "Delegates GroupherServer.Accounts.Profiles.user/2 through the Accounts Context boundary."
-  defdelegate get_user(arg1, arg2), to: GroupherServer.Accounts.Profiles, as: :user
+  defdelegate user(arg1, arg2), to: GroupherServer.Accounts.Profiles, as: :user
 
   @doc "Delegates contribution projection refresh through the Accounts Context boundary."
   defdelegate profiles_refresh_contributions(user_id, digest),
@@ -272,7 +272,7 @@ defmodule GroupherServer.Accounts do
     as: :revoke_other_browser_sessions_for_ref
 
   @doc "Delegates GroupherServer.Accounts.Profiles.session_state/1 through the Accounts Context boundary."
-  defdelegate get_session_state(arg1),
+  defdelegate session_state(arg1),
     to: GroupherServer.Accounts.Profiles,
     as: :session_state
 
@@ -288,7 +288,7 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Profiles.OauthFlows,
     as: :cleanup_expired
 
-  defdelegate get_oauth_registration_summary(ref),
+  defdelegate oauth_registration_summary(ref),
     to: GroupherServer.Accounts.Profiles.OauthFlows,
     as: :registration_summary
 
@@ -304,7 +304,7 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Profiles.OauthLinks,
     as: :verified
 
-  defdelegate get_oauth_link_summary(user, ref, session),
+  defdelegate oauth_link_summary(user, ref, session),
     to: GroupherServer.Accounts.Profiles.OauthLinks,
     as: :summary
 

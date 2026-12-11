@@ -20,7 +20,7 @@ defmodule GroupherServer.CMS.Interactions.PostUpvoteDelivery do
 
   @doc "Requests current projections and applies the historical achievement exactly once."
   def project(%Event{
-        event: kind,
+        event: type,
         id: event_id,
         operation_ref: operation_ref,
         resource_type: "article",
@@ -28,7 +28,7 @@ defmodule GroupherServer.CMS.Interactions.PostUpvoteDelivery do
         data: %{"author_user_id" => author, "actor_id" => actor, "operation" => op}
       })
       when is_integer(author) and is_integer(actor) and
-             {kind, op} in [
+             {type, op} in [
                {"interaction.post_upvote_added", "add"},
                {"interaction.post_upvote_removed", "remove"}
              ] do

@@ -57,9 +57,9 @@ describe('dev-gateway/routing', () => {
     vi.stubEnv('DEV_HUB_MANAGED_ENVIRONMENT', 'true')
     vi.stubEnv('DEV_HUB_PUBLIC_ROOT', 'groupher-feature.localhost')
     expect(isPlatformRootHost('groupher-feature.localhost')).toBe(true)
-    expect(resolve('/home', 'groupher-feature.localhost').targetKind).toBe('community')
+    expect(resolve('/home', 'groupher-feature.localhost').targetType).toBe('community')
     expect(
-      resolve('/graphql', 'groupher-feature.localhost', '', undefined, 'POST').targetKind,
+      resolve('/graphql', 'groupher-feature.localhost', '', undefined, 'POST').targetType,
     ).toBe('phoenix')
     expect(isPlatformRootHost('groupher-other.localhost')).toBe(false)
     expect(isPlatformRootHost('groupher.localhost')).toBe(false)
@@ -84,27 +84,27 @@ describe('dev-gateway/routing', () => {
   })
 
   it('routes public Landing, Community, Auth and GraphQL requests through the shared contract', () => {
-    expect(resolve('/', 'groupher.localhost').targetKind).toBe('landing')
-    expect(resolve('/pricing', 'groupher.localhost').targetKind).toBe('landing')
-    expect(resolve('/home', 'groupher.localhost').targetKind).toBe('community')
-    expect(resolve('/api/auth/providers', 'groupher.localhost').targetKind).toBe('auth')
+    expect(resolve('/', 'groupher.localhost').targetType).toBe('landing')
+    expect(resolve('/pricing', 'groupher.localhost').targetType).toBe('landing')
+    expect(resolve('/home', 'groupher.localhost').targetType).toBe('community')
+    expect(resolve('/api/auth/providers', 'groupher.localhost').targetType).toBe('auth')
 
     const graphql = resolve('/graphql', 'groupher.localhost', '', undefined, 'POST')
-    expect(graphql.targetKind).toBe('phoenix')
+    expect(graphql.targetType).toBe('phoenix')
     expect(graphql.targetUrl.pathname).toBe('/graphql')
     expect(graphql.requestHeaderPolicy).toBe('graphql-browser-clean')
 
     const api = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
-    expect(api.targetKind).toBe('phoenix')
+    expect(api.targetType).toBe('phoenix')
     expect(api.targetUrl.pathname).toBe('/api/graphql')
     expect(api.requestHeaderPolicy).toBe('graphql-token')
   })
 
   it('routes surviving dedicated product hosts directly', () => {
-    expect(resolve('/home/overview', 'dash.groupher.localhost').targetKind).toBe('dash')
-    expect(resolve('/review', 'apply.groupher.localhost').targetKind).toBe('apply')
-    expect(resolve('/pricing', 'landing.groupher.localhost').targetKind).toBe('landing')
-    expect(resolve('/home', 'community.groupher.localhost').targetKind).toBe('community')
+    expect(resolve('/home/overview', 'dash.groupher.localhost').targetType).toBe('dash')
+    expect(resolve('/review', 'apply.groupher.localhost').targetType).toBe('apply')
+    expect(resolve('/pricing', 'landing.groupher.localhost').targetType).toBe('landing')
+    expect(resolve('/home', 'community.groupher.localhost').targetType).toBe('community')
   })
 
   it('routes TanStack development assets and server functions using the originating host', () => {
@@ -116,7 +116,7 @@ describe('dev-gateway/routing', () => {
         undefined,
         'GET',
         'https://dash.groupher.localhost/home/overview',
-      ).targetKind,
+      ).targetType,
     ).toBe('dash')
 
     expect(
@@ -127,7 +127,7 @@ describe('dev-gateway/routing', () => {
         undefined,
         'GET',
         'https://apply.groupher.localhost/review',
-      ).targetKind,
+      ).targetType,
     ).toBe('apply')
 
     expect(
@@ -138,7 +138,7 @@ describe('dev-gateway/routing', () => {
         undefined,
         'GET',
         'https://landing.groupher.localhost/pricing',
-      ).targetKind,
+      ).targetType,
     ).toBe('landing')
   })
 })

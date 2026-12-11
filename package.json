@@ -28,6 +28,7 @@
     "check:backend-timeout-boundary": "node --test scripts/check-backend-timeout-boundary.test.mjs && node scripts/check-backend-timeout-boundary.mjs",
     "report:backend-context-v2": "node --test scripts/check-backend-context-v2.test.mjs && node scripts/check-backend-context-v2.mjs",
     "check:cms-facade-boundary": "node --test scripts/check-cms-facade-boundary.test.mjs && node scripts/check-cms-facade-boundary.mjs",
+    "check:lint-naming": "node --test scripts/oxlint-plugin-naming.test.mjs",
     "check:dev-fixture": "node --test scripts/check-dev-fixture-boundary.test.mjs && node scripts/check-dev-fixture-boundary.mjs",
     "check:article-binding-naming": "node --test scripts/check-article-binding-naming.test.mjs && node scripts/check-article-binding-naming.mjs",
     "report:business-return-shape": "node --test scripts/check-business-return-shape.test.mjs && node scripts/check-business-return-shape.mjs --report",

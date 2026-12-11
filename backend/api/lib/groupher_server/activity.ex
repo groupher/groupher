@@ -38,40 +38,40 @@ defmodule GroupherServer.Activity do
   defdelegate export_community_logs(arg1, arg2, arg3, arg4), to: GroupherServer.Activity.Workflow
 
   @doc """
-  Delegates get_community_log_config/2 to the Context workflow owner.
+  Delegates community_log_config/2 to the Context workflow owner.
 
   ## Examples
 
-      iex> GroupherServer.Activity.get_community_log_config(...)
+      iex> GroupherServer.Activity.community_log_config(...)
   """
-  defdelegate get_community_log_config(arg1, arg2), to: GroupherServer.Activity.Workflow
+  defdelegate community_log_config(arg1, arg2), to: GroupherServer.Activity.Workflow
 
   @doc """
-  Delegates get_community_log_event/3 to the Context workflow owner.
+  Delegates community_log_event/3 to the Context workflow owner.
 
   ## Examples
 
-      iex> GroupherServer.Activity.get_community_log_event(...)
+      iex> GroupherServer.Activity.community_log_event(...)
   """
-  defdelegate get_community_log_event(arg1, arg2, arg3), to: GroupherServer.Activity.Workflow
+  defdelegate community_log_event(arg1, arg2, arg3), to: GroupherServer.Activity.Workflow
 
   @doc """
-  Delegates get_community_log_stats/3 to the Context workflow owner.
+  Delegates community_log_stats/3 to the Context workflow owner.
 
   ## Examples
 
-      iex> GroupherServer.Activity.get_community_log_stats(...)
+      iex> GroupherServer.Activity.community_log_stats(...)
   """
-  defdelegate get_community_log_stats(arg1, arg2, arg3), to: GroupherServer.Activity.Workflow
+  defdelegate community_log_stats(arg1, arg2, arg3), to: GroupherServer.Activity.Workflow
 
   @doc """
   Returns counts using the supplied Community Passport scope.
 
   ## Examples
 
-      Activity.get_community_log_stats(community, actor, selection, passport_scope: scope)
+      Activity.community_log_stats(community, actor, selection, passport_scope: scope)
   """
-  defdelegate get_community_log_stats(community, actor, selection, opts),
+  defdelegate community_log_stats(community, actor, selection, opts),
     to: GroupherServer.Activity.Workflow
 
   @doc """

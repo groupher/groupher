@@ -86,8 +86,8 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     CMS.Comments.PostCreated.validate_event(event)
   end
 
-  defp validate_current_target(%Event{event: kind} = event)
-       when kind in ["comment.created", "comment.deleted"] do
+  defp validate_current_target(%Event{event: type} = event)
+       when type in ["comment.created", "comment.deleted"] do
     with {:ok, _} <- CMS.Comments.Effects.delivery_context(event), do: {:ok, :pass}
   end
 
@@ -120,8 +120,8 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     end
   end
 
-  defp validate_effect(%Event{event: kind} = event, operation_ref, initiator)
-       when kind in ["asset.provider_delete", "asset.application_upload_provider_delete"] do
+  defp validate_effect(%Event{event: type} = event, operation_ref, initiator)
+       when type in ["asset.provider_delete", "asset.application_upload_provider_delete"] do
     case CMS.Assets.Deletion.provider_delete_target(event) do
       {:ok, target} -> validate_recovery_owner(target, event, operation_ref, initiator)
       {:error, _reason} = error -> error
@@ -133,16 +133,16 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
   end
 
   defp validate_effect(
-         %Event{event: kind} = event,
+         %Event{event: type} = event,
          _operation_ref,
          _initiator
        )
-       when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
+       when type in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
     CMS.Interactions.Effects.validate_post_upvote(event)
   end
 
-  defp validate_effect(%Event{event: kind} = event, _operation_ref, _initiator)
-       when kind in [
+  defp validate_effect(%Event{event: type} = event, _operation_ref, _initiator)
+       when type in [
               "interaction.upvote_changed",
               "interaction.collect_changed",
               "interaction.emotion_changed"
@@ -176,10 +176,10 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
 
   # A competing recovery may already have cleared last_error_code. Only a new
   # reset needs failure classification; the one-per-generation fact proves a replay.
-  defp validate_reset_eligibility(%Event{event: kind, last_error_code: code}, %{
+  defp validate_reset_eligibility(%Event{event: type, last_error_code: code}, %{
          initiator_type: "owner"
        })
-       when kind in ["asset.provider_delete", "asset.application_upload_provider_delete"] and
+       when type in ["asset.provider_delete", "asset.application_upload_provider_delete"] and
               code != "5603" do
     {:error, :provider_delete_event_not_recoverable}
   end

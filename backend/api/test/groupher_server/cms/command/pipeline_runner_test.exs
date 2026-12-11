@@ -216,7 +216,7 @@ defmodule GroupherServer.CommandPipelineRunnerTest do
     on_exit(fn -> :telemetry.detach(handler_id) end)
 
     assert {:error, :callback_raise} = Fixture.execute(resource, nil, [])
-    assert_receive {:pipeline_rejection_telemetry, %{kind: :rejection_builder_exception}}
+    assert_receive {:pipeline_rejection_telemetry, %{type: :rejection_builder_exception}}
   end
 
   test "direct rejection operation refs are unique per attempt and actor" do
@@ -228,9 +228,7 @@ defmodule GroupherServer.CommandPipelineRunnerTest do
     assert {:error, :write_rejected} = Fixture.execute_audit(post, stranger, [])
 
     events =
-      Repo.all(
-        from(log in PostLog, where: log.article_id == ^post.id and log.action == :trashed)
-      )
+      Repo.all(from(log in PostLog, where: log.article_id == ^post.id and log.action == :trashed))
 
     assert length(events) == 3
     assert events |> Enum.map(& &1.operation_ref) |> Enum.uniq() |> length() == 3
@@ -271,6 +269,6 @@ defmodule GroupherServer.CommandPipelineRunnerTest do
     on_exit(fn -> :telemetry.detach(handler_id) end)
 
     assert {:error, :invalid_payload} = Fixture.execute_invalid_rejection(%{id: "bad"}, nil, [])
-    assert_receive {:invalid_rejection, %{kind: :rejection_write_error}}
+    assert_receive {:invalid_rejection, %{type: :rejection_write_error}}
   end
 end

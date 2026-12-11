@@ -1,5 +1,7 @@
 import { parse, type DocumentNode } from 'graphql'
 
+import { isField, isOperationDefinition } from './ast'
+
 const normalizeGQLQuery = (query: string): string => {
   let normalized = query.replace(/#.*?(\n|$)/g, '')
   normalized = normalized.replace(/"""[\s\S]*?"""/g, '')
@@ -28,15 +30,13 @@ const normalizeGQLQuery = (query: string): string => {
  */
 export const extractQueryName = (schema: string | DocumentNode): string | null => {
   if (typeof schema !== 'string') {
-    const operation = schema.definitions.find(
-      (definition) => definition.kind === 'OperationDefinition',
-    )
-    if (!operation || operation.kind !== 'OperationDefinition') return null
+    const operation = schema.definitions.find(isOperationDefinition)
+    if (!operation) return null
 
     if (operation.name?.value) return operation.name.value
 
-    const field = operation.selectionSet.selections.find((selection) => selection.kind === 'Field')
-    return field && field.kind === 'Field' ? (field.alias?.value ?? field.name.value) : null
+    const field = operation.selectionSet.selections.find(isField)
+    return field ? (field.alias?.value ?? field.name.value) : null
   }
 
   const normalized = normalizeGQLQuery(schema)
@@ -58,13 +58,11 @@ export const extractQueryName = (schema: string | DocumentNode): string | null =
  */
 export const extractRootResponseKey = (schema: string | DocumentNode): string | null => {
   const document = typeof schema === 'string' ? parse(schema) : schema
-  const operation = document.definitions.find(
-    (definition) => definition.kind === 'OperationDefinition',
-  )
-  if (!operation || operation.kind !== 'OperationDefinition') return null
+  const operation = document.definitions.find(isOperationDefinition)
+  if (!operation) return null
 
-  const field = operation.selectionSet.selections.find((selection) => selection.kind === 'Field')
-  if (!field || field.kind !== 'Field') return null
+  const field = operation.selectionSet.selections.find(isField)
+  if (!field) return null
 
   return field.alias?.value ?? field.name.value
 }

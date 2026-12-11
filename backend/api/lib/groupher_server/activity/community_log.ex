@@ -297,9 +297,9 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   ## Examples
 
-      Activity.CommunityLog.get_event(community, actor, event_ref)
+      Activity.CommunityLog.event(community, actor, event_ref)
   """
-  def get_event(%Community{} = community, actor, event_ref) do
+  def event(%Community{} = community, actor, event_ref) do
     with {:ok, visibility} <- authorize_audit_read(actor, community) do
       get_event_with_visibility(community, event_ref, visibility)
     end
@@ -310,9 +310,9 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   ## Examples
 
-      Activity.CommunityLog.get_event_detail(community, actor, event_ref)
+      Activity.CommunityLog.event_detail(community, actor, event_ref)
   """
-  def get_event_detail(%Community{} = community, actor, event_ref) do
+  def event_detail(%Community{} = community, actor, event_ref) do
     with {:ok, visibility} <- authorize_audit_read(actor, community),
          {:ok, event} <- get_event_with_visibility(community, event_ref, visibility),
          {:ok, parent_event} <-

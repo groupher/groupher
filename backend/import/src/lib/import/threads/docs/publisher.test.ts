@@ -169,8 +169,8 @@ describe('selected Docs staging', () => {
     ])
   })
 
-  it.each(['input', 'body'])('skips an oversized %s with the fixed size code', async (kind) => {
-    if (kind === 'input') {
+  it.each(['input', 'body'])('skips an oversized %s with the fixed size code', async (type) => {
+    if (type === 'input') {
       mocks.deserializeMarkdown.mockImplementationOnce(() => {
         throw new DocumentImporterError('payload_too_large', 'too large')
       })

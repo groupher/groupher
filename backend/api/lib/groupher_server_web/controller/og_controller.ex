@@ -18,7 +18,7 @@ defmodule GroupherServerWeb.Controller.OG do
   alias GroupherServer.LinkMetadata
 
   def index(conn, params) do
-    {result, meta} = LinkMetadata.get_editor_link_preview(params["url"])
+    {result, meta} = LinkMetadata.editor_link_preview(params["url"])
 
     json(conn, %{
       success: if(result == :ok, do: 1, else: 0),

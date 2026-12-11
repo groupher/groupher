@@ -147,7 +147,7 @@ defmodule GroupherServer.Support.Factory do
     }
   end
 
-  @doc "Builds default attributes for a supported fixture kind and merges caller overrides."
+  @doc "Builds default attributes for a supported fixture type and merges caller overrides."
   def mock_attrs(_, attrs \\ %{})
   def mock_attrs(:user, attrs), do: mock_meta(:user) |> Map.merge(attrs)
   def mock_attrs(:author, attrs), do: mock_meta(:author) |> Map.merge(attrs)

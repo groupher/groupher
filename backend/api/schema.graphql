@@ -2383,7 +2383,7 @@ type ReviewBotConfig {
   "Identifies the community that owns this policy, or is null for platform policy."
   communityId: ID
 
-  "Identifies the kind of content governed by this policy."
+  "Identifies the type of content governed by this policy."
   subjectType: ReviewBotSubjectType!
 
   "Determines when reviewed content becomes visible."
@@ -2492,7 +2492,7 @@ enum AlertReportStatus {
 }
 
 input AlertItemFilter {
-  "Limits items to the specified kind of target."
+  "Limits items to the specified type of target."
   targetType: AlertTargetType
 
   "Limits items to the specified moderation owner."
@@ -2506,7 +2506,7 @@ input AlertItemFilter {
 }
 
 input AlertReportFilter {
-  "Limits reports to the specified kind of target."
+  "Limits reports to the specified type of target."
   targetType: AlertTargetType
 
   "Limits reports to the selected state."
@@ -2514,7 +2514,7 @@ input AlertReportFilter {
 }
 
 input AlertReportTargetInput {
-  "Selects the kind of target being reported."
+  "Selects the type of target being reported."
   type: AlertTargetType!
 
   "Identifies the content revision seen by the reporter."
@@ -2559,7 +2559,7 @@ type AlertItem {
   "Identifies the domain responsible for the item."
   owner: AlertItemOwner!
 
-  "Identifies the kind of subject under review."
+  "Identifies the type of subject under review."
   targetType: AlertTargetType!
 
   "Identifies the subject, using its login for user accounts."
@@ -2606,7 +2606,7 @@ type AlertReport {
   "Identifies the reporter by login when available."
   reporterLogin: String
 
-  "Identifies the kind of subject reported."
+  "Identifies the type of subject reported."
   targetType: AlertTargetType!
 
   "Identifies the reported subject, using its login for user accounts."
@@ -4299,7 +4299,7 @@ enum ArticleVersionType {
 }
 
 input ArticleVersionRefInput {
-  "Which kind of saved version to select."
+  "Which type of saved version to select."
   type: ArticleVersionType!
 
   "ID when selecting an immutable snapshot."
@@ -4887,7 +4887,7 @@ type TicketTimelinePage {
 }
 
 input TicketFilter {
-  "Match tickets of this kind."
+  "Match tickets of this type."
   type: TicketTypeEnum
 
   "Match this workflow state."
@@ -6263,7 +6263,7 @@ type DocPublicTreeNode {
   "ID of the associated Doc, when present."
   docId: ID
 
-  "Navigation node kind."
+  "Navigation node type."
   type: DocTreeNodeType
 
   "Published navigation label."
@@ -8064,7 +8064,7 @@ type CustomWallpaper {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 
@@ -10564,7 +10564,7 @@ input CustomWallpaperInput {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 

@@ -59,9 +59,9 @@ defmodule Helper.Utils do
   defdelegate str_occurrence(string, substr), to: Utils.String
 
   @doc "Reads one application configuration key, or an entire section with `:all`."
-  def get_config(section, key, app \\ :groupher_server)
+  def config(section, key, app \\ :groupher_server)
 
-  def get_config(section, :all, app) do
+  def config(section, :all, app) do
     app
     |> Application.get_env(section)
     |> case do
@@ -70,7 +70,7 @@ defmodule Helper.Utils do
     end
   end
 
-  def get_config(section, key, app) do
+  def config(section, key, app) do
     app
     |> Application.get_env(section)
     |> case do
@@ -302,7 +302,7 @@ defmodule Helper.Utils do
   @doc """
   Returns the full host from `URI.parse/1`, or nil if the URL has no host.
   """
-  def get_host_from_url(url) do
+  def host_from_url(url) do
     URI.parse(url).host
   end
 

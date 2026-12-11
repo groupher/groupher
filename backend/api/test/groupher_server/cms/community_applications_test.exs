@@ -496,12 +496,12 @@ defmodule GroupherServer.Test.CMS.CommunityApplicationsTest do
     assert created.completed_at
 
     assert {:ok, %{community: article_config}} =
-             ReviewBot.get_configs_for_target(created.community_id, :article)
+             ReviewBot.configs_for_target(created.community_id, :article)
 
     assert article_config.community_id == created.community_id
 
     assert {:ok, %{community: comment_config}} =
-             ReviewBot.get_configs_for_target(created.community_id, :comment)
+             ReviewBot.configs_for_target(created.community_id, :comment)
 
     assert comment_config.community_id == created.community_id
 

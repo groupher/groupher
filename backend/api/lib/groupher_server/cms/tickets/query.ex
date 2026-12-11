@@ -72,7 +72,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
   end
 
   @doc "Returns one internal Ticket after Community Gate admission."
-  def get_internal(community, ticket_id, actor) do
+  def internal(community, ticket_id, actor) do
     with {:ok, %Ecto.Query{} = query} <-
            CMS.Gate.scope(TicketState, actor, :read, TicketContext.internal(community)),
          %TicketState{} = state <-
@@ -86,7 +86,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
   end
 
   @doc "Returns a public User Ticket by its Community-shared Article number."
-  def get_public(community, inner_id) when is_integer(inner_id) do
+  def public(community, inner_id) when is_integer(inner_id) do
     with {:ok, %Ecto.Query{} = query} <-
            CMS.Gate.scope(TicketState, nil, :read, TicketContext.public(community)),
          %TicketState{} = state <-

@@ -676,11 +676,11 @@ defmodule GroupherServer.CMS do
 
   @doc "Formats internal emotion state for the public API."
   @spec format_emotions(map() | nil, :article | :comment | nil) :: [map()]
-  defdelegate format_emotions(emotions, kind), to: EmotionFormatter, as: :format
+  defdelegate format_emotions(emotions, type), to: EmotionFormatter, as: :format
 
   @doc "Returns public reaction totals without viewer-specific fields."
   @spec emotion_counts(map() | nil, :article | :comment | nil) :: [map()]
-  defdelegate emotion_counts(emotions, kind), to: EmotionFormatter, as: :counts
+  defdelegate emotion_counts(emotions, type), to: EmotionFormatter, as: :counts
 
   @doc "Returns the CMS Article type used by the Analysis projection."
   @spec article_insights_type(map()) :: {:ok, atom()} | {:error, term()}
@@ -708,7 +708,7 @@ defmodule GroupherServer.CMS do
 
   @doc "Delivers one committed CMS outbox event through its owning workflow."
   @spec deliver_outbox(atom(), Oban.Job.t()) :: Oban.Worker.result()
-  def deliver_outbox(kind, job), do: GroupherServer.CMS.Outbox.Workflow.perform(kind, job)
+  def deliver_outbox(type, job), do: GroupherServer.CMS.Outbox.Workflow.perform(type, job)
 
   @doc """
   Diagnoses failed effects from immutable publication facts without resetting them.
@@ -967,7 +967,7 @@ defmodule GroupherServer.CMS do
     as: :feedback_summaries
 
   @doc "Pages visible feedback sources, participants and their scoped relations."
-  defdelegate page_ticket_feedback(kind, community, args, actor \\ nil),
+  defdelegate page_ticket_feedback(type, community, args, actor \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :feedback_page
 
@@ -1899,10 +1899,10 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.CommunityApplications,
     as: :expire_logo_uploads
 
-  @doc "Delegates GroupherServer.CMS.CommunityApplications.get_owned/2 through the CMS Context boundary."
+  @doc "Delegates GroupherServer.CMS.CommunityApplications.owned/2 through the CMS Context boundary."
   defdelegate own_community_application(arg1, arg2),
     to: GroupherServer.CMS.CommunityApplications,
-    as: :get_owned
+    as: :owned
 
   @doc "Delegates GroupherServer.CMS.CommunityApplications.logo_origin/1 through the CMS Context boundary."
   defdelegate community_application_logo_origin(arg1),
@@ -2658,10 +2658,10 @@ defmodule GroupherServer.CMS do
   @doc "Delegates CMS.ErrorCat.not_configured/1 through the CMS Context boundary."
   defdelegate error_cat_not_configured(arg1), to: ErrorCat, as: :not_configured
 
-  @doc "Delegates CMS.Dashboard.Persist.get_or_insert_dashboard/1 through the CMS Context boundary."
-  defdelegate dashboard_persist_get_or_insert_dashboard(arg1),
+  @doc "Delegates CMS.Dashboard.Persist.ensure_dashboard/1 through the CMS Context boundary."
+  defdelegate dashboard_persist_ensure_dashboard(arg1),
     to: GroupherServer.CMS.Dashboard.Persist,
-    as: :get_or_insert_dashboard
+    as: :ensure_dashboard
 
   @doc "Delegates CMS.ErrorCat.community_not_persisted/0 through the CMS Context boundary."
   defdelegate error_cat_community_not_persisted(),
@@ -2673,10 +2673,10 @@ defmodule GroupherServer.CMS do
     to: ErrorCat,
     as: :community_not_persisted
 
-  @doc "Delegates CMS.Dashboard.Persist.get_dashboard/1 through the CMS Context boundary."
-  defdelegate dashboard_persist_get_dashboard(arg1),
+  @doc "Delegates CMS.Dashboard.Persist.dashboard/1 through the CMS Context boundary."
+  defdelegate dashboard_persist_dashboard(arg1),
     to: GroupherServer.CMS.Dashboard.Persist,
-    as: :get_dashboard
+    as: :dashboard
 
   @doc "Delegates CMS.Dashboard.Persist.update_website_id/2 through the CMS Context boundary."
   defdelegate dashboard_persist_update_website_id(arg1, arg2),

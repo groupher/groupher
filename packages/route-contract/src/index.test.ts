@@ -19,7 +19,7 @@ describe('community slug contract', () => {
 
 describe('platform root routes', () => {
   it.each(['/', '/pricing', '/pricing/', '/book-demo'])('routes Landing page %s', (pathname) => {
-    expect(resolveRoot(pathname).targetKind).toBe('landing')
+    expect(resolveRoot(pathname).targetType).toBe('landing')
   })
 
   it.each([
@@ -31,46 +31,46 @@ describe('platform root routes', () => {
     '/landing/wallpaper/amber-mauve-wide.webp',
     '/icons/logo.svg',
   ])('routes Landing asset %s', (pathname) => {
-    expect(resolveRoot(pathname).targetKind).toBe('landing')
+    expect(resolveRoot(pathname).targetType).toBe('landing')
   })
 
   it('maps the public Landing asset namespace to the static bundle path', () => {
     expect(resolveRoot('/landing/assets/app.js')).toMatchObject({
-      targetKind: 'landing',
+      targetType: 'landing',
       pathname: '/assets/app.js',
     })
   })
 
   it('keeps health isolated to the router', () => {
-    expect(resolveRoot('/health').targetKind).toBe('health')
-    expect(resolveRoot('/health/dash').targetKind).toBe('not-found')
+    expect(resolveRoot('/health').targetType).toBe('health')
+    expect(resolveRoot('/health/dash').targetType).toBe('not-found')
     expect(
       resolvePublicRoute({ hostname: 'groupher.com', pathname: '/health', method: 'POST' })
-        .targetKind,
+        .targetType,
     ).toBe('not-found')
   })
 
   it.each(['/api/auth', '/api/auth/session'])('routes Auth %s', (pathname) => {
-    expect(resolveRoot(pathname).targetKind).toBe('auth')
+    expect(resolveRoot(pathname).targetType).toBe('auth')
   })
 
   it('routes browser and token requests to their respective Phoenix pipelines', () => {
     expect(resolveRoot('/api/graphql')).toEqual({
       routeClass: 'phoenix',
-      targetKind: 'phoenix',
+      targetType: 'phoenix',
       pathname: '/api/graphql',
       requestHeaderPolicy: 'graphql-token',
     })
     expect(resolveRoot('/graphql')).toEqual({
       routeClass: 'phoenix',
-      targetKind: 'phoenix',
+      targetType: 'phoenix',
       pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',
     })
   })
 
   it('keeps slugify in Community', () => {
-    expect(resolveRoot('/api/utils/slugify').targetKind).toBe('community')
+    expect(resolveRoot('/api/utils/slugify').targetType).toBe('community')
   })
 
   it.each([
@@ -81,7 +81,7 @@ describe('platform root routes', () => {
     '/home/llms.txt',
   ])('routes Press output %s', (pathname) => {
     expect(resolveRoot(pathname)).toMatchObject({
-      targetKind: 'press',
+      targetType: 'press',
       requestHeaderPolicy: 'public-output',
     })
   })
@@ -90,7 +90,7 @@ describe('platform root routes', () => {
     'keeps Press output for the landing community at %s',
     (pathname) => {
       expect(resolveRoot(pathname)).toMatchObject({
-        targetKind: 'press',
+        targetType: 'press',
         requestHeaderPolicy: 'public-output',
       })
     },
@@ -109,16 +109,16 @@ describe('platform root routes', () => {
     '/api/revalidate/community',
     '/api/unknown',
   ])('keeps removed or unknown route %s at 404', (pathname) => {
-    expect(resolveRoot(pathname).targetKind).toBe('not-found')
+    expect(resolveRoot(pathname).targetType).toBe('not-found')
   })
 
   it('routes the exact same-origin publisher to Community', () => {
     expect(resolveRoot('/api/content/publish')).toMatchObject({
-      targetKind: 'community',
+      targetType: 'community',
       pathname: '/api/content/publish',
       requestHeaderPolicy: 'pass-through',
     })
-    expect(resolveRoot('/api/content/publish/unknown').targetKind).toBe('not-found')
+    expect(resolveRoot('/api/content/publish/unknown').targetType).toBe('not-found')
     expect(
       resolvePublicRoute({
         hostname: 'talk.example.com',
@@ -126,7 +126,7 @@ describe('platform root routes', () => {
         customDomainCommunities: { 'talk.example.com': 'dev' },
       }),
     ).toMatchObject({
-      targetKind: 'community',
+      targetType: 'community',
       pathname: '/api/content/publish',
       communitySlug: 'dev',
     })
@@ -135,7 +135,7 @@ describe('platform root routes', () => {
   it('routes a valid first segment to Community', () => {
     expect(resolveRoot('/home/post/123')).toEqual({
       routeClass: 'community',
-      targetKind: 'community',
+      targetType: 'community',
       pathname: '/home/post/123',
       requestHeaderPolicy: 'pass-through',
       communitySlug: 'home',
@@ -143,7 +143,7 @@ describe('platform root routes', () => {
   })
 
   it.each(['/Home', '/1home', '/_vite/app.js'])('rejects invalid first segment %s', (pathname) => {
-    expect(resolveRoot(pathname).targetKind).toBe('not-found')
+    expect(resolveRoot(pathname).targetType).toBe('not-found')
   })
 })
 
@@ -159,7 +159,7 @@ describe('custom community domains', () => {
     expect(resolveCustom('/graphql')).toEqual({
       routeClass: 'phoenix',
       communitySlug: 'home',
-      targetKind: 'phoenix',
+      targetType: 'phoenix',
       pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',
     })
@@ -171,7 +171,7 @@ describe('custom community domains', () => {
   ])('routes %s to Community as %s', (pathname, internalPath) => {
     expect(resolveCustom(pathname)).toEqual({
       routeClass: 'community',
-      targetKind: 'community',
+      targetType: 'community',
       pathname: internalPath,
       requestHeaderPolicy: 'pass-through',
       communitySlug: 'home',
@@ -181,7 +181,7 @@ describe('custom community domains', () => {
   it('keeps the Community-owned slugify API at its root route', () => {
     expect(resolveCustom('/api/utils/slugify')).toEqual({
       routeClass: 'custom-community-tool',
-      targetKind: 'community',
+      targetType: 'community',
       pathname: '/api/utils/slugify',
       requestHeaderPolicy: 'pass-through',
       communitySlug: 'home',
@@ -195,7 +195,7 @@ describe('custom community domains', () => {
   ])('routes %s to Press as %s', (pathname, internalPath) => {
     expect(resolveCustom(pathname)).toEqual({
       routeClass: 'press',
-      targetKind: 'press',
+      targetType: 'press',
       pathname: internalPath,
       requestHeaderPolicy: 'public-output',
       communitySlug: 'home',
@@ -203,7 +203,7 @@ describe('custom community domains', () => {
   })
 
   it('rejects unknown hosts and invalid mapped slugs', () => {
-    expect(resolvePublicRoute({ hostname: 'unknown.example.com', pathname: '/' }).targetKind).toBe(
+    expect(resolvePublicRoute({ hostname: 'unknown.example.com', pathname: '/' }).targetType).toBe(
       'not-found',
     )
     expect(
@@ -211,7 +211,7 @@ describe('custom community domains', () => {
         hostname: 'talk.example.com',
         pathname: '/',
         customDomainCommunities: { 'talk.example.com': 'Invalid' },
-      }).targetKind,
+      }).targetType,
     ).toBe('not-found')
   })
 })

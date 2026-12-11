@@ -39,7 +39,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.DiscardTest do
   test "only edits exclusive to Q require confirmation" do
     base = content()
     id = Ecto.UUID.generate()
-    operation = %{"kind" => "dequeue", "article_ids" => [id]}
+    operation = %{"type" => "dequeue", "article_ids" => [id]}
     same = document(id, base, %{base | title: "same"}, %{base | title: "same"})
 
     assert {:ok, %{documents: [%{"exclusive_fields" => []}]}} =
@@ -64,7 +64,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.DiscardTest do
     base = content()
     first_id = Ecto.UUID.generate()
     second_id = Ecto.UUID.generate()
-    operation = %{"kind" => "delete_node", "node_id" => "parent"}
+    operation = %{"type" => "delete_node", "node_id" => "parent"}
     first = document(first_id, base, %{base | title: "Q"}, base)
     second = document(second_id, base, base, base, 4)
 
@@ -100,10 +100,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.DiscardTest do
     item = document(id, base, base, base)
 
     assert {:error, :invalid_discard_request} =
-             Queue.check_discard(%{"kind" => "dequeue"}, 0, [item, item])
+             Queue.check_discard(%{"type" => "dequeue"}, 0, [item, item])
 
     assert {:error, :invalid_discard_request} =
-             Queue.check_discard(%{"kind" => "dequeue"}, 0, [%{item | default_revision: 0}])
+             Queue.check_discard(%{"type" => "dequeue"}, 0, [%{item | default_revision: 0}])
 
     assert {:error, :invalid_discard_request} = Queue.check_discard(%{}, 0, [item])
   end

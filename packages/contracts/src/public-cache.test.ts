@@ -4,28 +4,28 @@ import vectors from '../fixtures/public-cache-tags-v1.json'
 import { isPublicCacheTag, publicCacheTags } from './public-cache'
 
 describe('public cache tag contract', () => {
-  it.each(vectors.vectors)('matches the golden vector for $kind', (vector) => {
+  it.each(vectors.vectors)('matches the golden vector for $type', (vector) => {
     const input = vector.input as {
       community: string
       thread?: string
       innerId?: string
     }
     const tag =
-      vector.kind === 'community'
+      vector.type === 'community'
         ? publicCacheTags.community(input.community)
-        : vector.kind === 'commentsList'
+        : vector.type === 'commentsList'
           ? publicCacheTags.commentsList(input.community)
-          : vector.kind === 'docTree'
+          : vector.type === 'docTree'
             ? publicCacheTags.docTree(input.community)
-            : vector.kind === 'ticketList'
+            : vector.type === 'ticketList'
               ? publicCacheTags.ticketList(input.community)
-              : vector.kind === 'ticketDetail'
+              : vector.type === 'ticketDetail'
                 ? publicCacheTags.ticketDetail(input.community, input.innerId!)
-                : vector.kind === 'articleList'
+                : vector.type === 'articleList'
                   ? publicCacheTags.articleList(input.community, input.thread!)
-                  : vector.kind === 'tags'
+                  : vector.type === 'tags'
                     ? publicCacheTags.tags(input.community, input.thread!)
-                    : vector.kind === 'comments'
+                    : vector.type === 'comments'
                       ? publicCacheTags.comments(input.community, input.thread!, input.innerId!)
                       : publicCacheTags.articleDetail(
                           input.community,

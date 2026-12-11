@@ -161,7 +161,7 @@ defmodule MentionsPerf.Measure do
             Enum.map(scans, fn node ->
               %{
                 relation: node["Relation Name"],
-                kind: node["Node Type"],
+                type: node["Node Type"],
                 index: node["Index Name"],
                 work: scan_work(node)
               }

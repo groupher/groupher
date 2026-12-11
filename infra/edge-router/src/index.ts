@@ -113,14 +113,14 @@ const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Pr
   }
 
   if (
-    target.targetKind === 'landing' ||
-    target.targetKind === 'community' ||
-    target.targetKind === 'auth'
+    target.targetType === 'landing' ||
+    target.targetType === 'community' ||
+    target.targetType === 'auth'
   ) {
     const binding =
-      target.targetKind === 'landing'
+      target.targetType === 'landing'
         ? env.LANDING
-        : target.targetKind === 'community'
+        : target.targetType === 'community'
           ? env.COMMUNITY
           : env.AUTH
     if (!binding) return notFound()
@@ -128,7 +128,7 @@ const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Pr
     return binding.fetch(new Request(incomingUrl, init))
   }
 
-  if (target.targetKind === 'press') {
+  if (target.targetType === 'press') {
     incomingUrl.pathname = target.pathname
     return env.PRESS.fetch(new Request(incomingUrl, init))
   }
@@ -166,11 +166,11 @@ export default {
 
     try {
       const response =
-        target.targetKind === 'health'
+        target.targetType === 'health'
           ? healthResponse(env)
-          : target.targetKind === 'not-found'
+          : target.targetType === 'not-found'
             ? notFound()
-            : target.targetKind === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
+            : target.targetType === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
               ? pressDisabled()
               : validateGraphQLRequest(request, target) ||
                 (await proxyRequest(request, target, env))
@@ -181,7 +181,7 @@ export default {
           hostname: url.hostname,
           method: request.method,
           routeClass: target.routeClass,
-          target: target.targetKind,
+          target: target.targetType,
           status: response.status,
           durationMs: Date.now() - requestStartedAt,
         }),
@@ -194,12 +194,12 @@ export default {
           hostname: url.hostname,
           method: request.method,
           routeClass: target.routeClass,
-          target: target.targetKind,
+          target: target.targetType,
           durationMs: Date.now() - requestStartedAt,
           error: error instanceof Error ? error.message : 'Unknown error',
         }),
       )
-      if (target.targetKind === 'press') return pressDisabled()
+      if (target.targetType === 'press') return pressDisabled()
       throw error
     }
   },

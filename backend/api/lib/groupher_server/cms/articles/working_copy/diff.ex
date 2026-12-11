@@ -50,7 +50,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
       %ArticleWorkingCopy{} = work ->
         {:ok,
          %{
-           kind: :working_copy,
+           type: :working_copy,
            value: work,
            article_id: work.article_id,
            thread: thread(work.article_id)
@@ -61,7 +61,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
           %ArticleSnapshot{} = snapshot ->
             {:ok,
              %{
-               kind: :snapshot,
+               type: :snapshot,
                value: snapshot,
                article_id: snapshot.article_id,
                thread: thread(snapshot.article_id)
@@ -87,8 +87,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
       cover: %{before: cover_edit_content(l), after: cover_edit_content(r)},
       asset_refs: asset_refs_changed?(l, r),
       assetRefs: asset_ref_diff(owner_refs(l), owner_refs(r)),
-      left_kind: l.kind,
-      right_kind: r.kind
+      left_type: l.type,
+      right_type: r.type
     }
   end
 
@@ -106,7 +106,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
   defp load_snapshot(%ArticleSnapshot{} = snapshot) do
     {:ok,
      %{
-       kind: :snapshot,
+       type: :snapshot,
        value: snapshot,
        article_id: snapshot.article_id,
        thread: thread(snapshot.article_id)
@@ -118,7 +118,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
   defp load_version_record(%ArticleWorkingCopy{} = work) do
     {:ok,
      %{
-       kind: :working_copy,
+       type: :working_copy,
        value: work,
        article_id: work.article_id,
        thread: thread(work.article_id)
@@ -297,7 +297,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     |> Map.new()
   end
 
-  defp tag_ids(%{kind: :working_copy, value: work}) do
+  defp tag_ids(%{type: :working_copy, value: work}) do
     ArticleWorkingCopyTag
     |> where([tag], tag.working_copy_id == ^work.id)
     |> select([tag], tag.tag_id)
@@ -305,7 +305,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     |> Enum.sort()
   end
 
-  defp tag_ids(%{kind: :snapshot, value: snapshot}) do
+  defp tag_ids(%{type: :snapshot, value: snapshot}) do
     ArticleSnapshotTag
     |> where([tag], tag.snapshot_id == ^snapshot.id)
     |> select([tag], tag.tag_id)
@@ -313,11 +313,11 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     |> Enum.sort()
   end
 
-  defp cover_edit_content(%{kind: :working_copy, value: work}) do
+  defp cover_edit_content(%{type: :working_copy, value: work}) do
     cover_values(GroupherServer.CMS.Model.CoverEditWorkingCopy, work.cover_edit_working_copy_id)
   end
 
-  defp cover_edit_content(%{kind: :snapshot, value: snapshot}) do
+  defp cover_edit_content(%{type: :snapshot, value: snapshot}) do
     cover_values(GroupherServer.CMS.Model.CoverEditSnapshot, snapshot.cover_edit_snapshot_id)
   end
 
@@ -334,7 +334,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     owner_refs(left) != owner_refs(right)
   end
 
-  defp owner_refs(%{kind: :working_copy, value: work}) do
+  defp owner_refs(%{type: :working_copy, value: work}) do
     ArticleAssetRef
     |> where([ref], ref.working_copy_id == ^work.id)
     |> select([ref], {ref.asset_id, ref.usage, ref.position, ref.block_id, ref.alt, ref.title})
@@ -342,7 +342,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     |> Enum.sort()
   end
 
-  defp owner_refs(%{kind: :snapshot, value: snapshot}) do
+  defp owner_refs(%{type: :snapshot, value: snapshot}) do
     ArticleAssetRef
     |> where([ref], ref.snapshot_id == ^snapshot.id)
     |> select([ref], {ref.asset_id, ref.usage, ref.position, ref.block_id, ref.alt, ref.title})
@@ -410,15 +410,15 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     }
   end
 
-  defp validate_typed_owner(%{kind: kind, value: owner, thread: thread}) do
+  defp validate_typed_owner(%{type: type, value: owner, thread: thread}) do
     {working_copy_model, snapshot_model, _fields} = typed_models(thread)
 
-    case typed_model(kind, working_copy_model, snapshot_model) do
+    case typed_model(type, working_copy_model, snapshot_model) do
       nil ->
         {:ok, :pass}
 
       model ->
-        if Repo.exists?(from(row in model, where: field(row, ^owner_field(kind)) == ^owner.id)) do
+        if Repo.exists?(from(row in model, where: field(row, ^owner_field(type)) == ^owner.id)) do
           {:ok, :pass}
         else
           {:error, :missing_typed_content}
@@ -426,20 +426,20 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Diff do
     end
   end
 
-  defp typed_diff(%{kind: left_kind, value: left, thread: thread}, %{
-         kind: right_kind,
+  defp typed_diff(%{type: left_type, value: left, thread: thread}, %{
+         type: right_type,
          value: right
        }) do
     {working_copy_model, snapshot_model, fields} = typed_models(thread)
-    left_model = typed_model(left_kind, working_copy_model, snapshot_model)
-    right_model = typed_model(right_kind, working_copy_model, snapshot_model)
+    left_model = typed_model(left_type, working_copy_model, snapshot_model)
+    right_model = typed_model(right_type, working_copy_model, snapshot_model)
 
     with model when not is_nil(model) <- left_model,
          model when not is_nil(model) <- right_model,
          left_row when not is_nil(left_row) <-
-           Repo.get_by(left_model, [{owner_field(left_kind), left.id}]),
+           Repo.get_by(left_model, [{owner_field(left_type), left.id}]),
          right_row when not is_nil(right_row) <-
-           Repo.get_by(right_model, [{owner_field(right_kind), right.id}]) do
+           Repo.get_by(right_model, [{owner_field(right_type), right.id}]) do
       changed_fields(left_row, right_row, fields)
     else
       _ -> %{}

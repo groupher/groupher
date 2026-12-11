@@ -6,8 +6,8 @@ defmodule GroupherServer.LinkMetadata do
   """
 
   @doc "Reads Open Graph fields and favicon."
-  defdelegate get_open_graph_info(url), to: __MODULE__.Query
+  defdelegate open_graph_info(url), to: __MODULE__.Query
 
   @doc "Reads an editor preview, including metadata for failed fetches."
-  defdelegate get_editor_link_preview(url), to: __MODULE__.Query
+  defdelegate editor_link_preview(url), to: __MODULE__.Query
 end

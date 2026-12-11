@@ -48,8 +48,8 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Interaction do
     end
   end
 
-  defp cleanup(%{event: kind} = event)
-       when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
+  defp cleanup(%{event: type} = event)
+       when type in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
     post = %Article{id: event.resource_id, thread: :post}
 
     with {:ok, :pass} <- Effects.validate_post_upvote(event),

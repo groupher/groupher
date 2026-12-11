@@ -138,12 +138,12 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestActivityTest do
     assert hidden.page_info.total_count == 1
 
     assert {:ok, %{total_count: 1}} =
-             Activity.get_community_log_stats(community, outsider, selection)
+             Activity.community_log_stats(community, outsider, selection)
 
-    assert {:ok, nil} = Activity.CommunityLog.get_event(community, outsider, private.event_ref)
+    assert {:ok, nil} = Activity.CommunityLog.event(community, outsider, private.event_ref)
 
     assert {:ok, %{child_events: []}} =
-             Activity.get_community_log_event(community, outsider, public.event_ref)
+             Activity.community_log_event(community, outsider, public.event_ref)
 
     assert {:ok, exported} = Activity.export_community_logs(community, outsider, selection, :json)
     refute exported.content =~ private.event_ref
@@ -153,13 +153,13 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestActivityTest do
     assert visible.page_info.total_count == 2
 
     assert {:ok, %{total_count: 2}} =
-             Activity.get_community_log_stats(community, owner, selection)
+             Activity.community_log_stats(community, owner, selection)
 
     assert {:ok, %{event_ref: _}} =
-             Activity.CommunityLog.get_event(community, owner, private.event_ref)
+             Activity.CommunityLog.event(community, owner, private.event_ref)
 
     assert {:ok, %{child_events: [child]}} =
-             Activity.get_community_log_event(community, owner, public.event_ref)
+             Activity.community_log_event(community, owner, public.event_ref)
 
     assert child.event_ref == private.event_ref
 

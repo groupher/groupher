@@ -35,7 +35,7 @@ Owner 命名迁移已经把 Profile 查询和访问统计拆开：`Accounts.Prof
 
 ```text
 Profile query
-  -> Accounts.get_user/1,2
+  -> Accounts.user/1,2
   -> pure Profile response
 
 Profile visible in client

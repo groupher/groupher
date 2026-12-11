@@ -105,8 +105,8 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
           {value,
            if(Regex.match?(~r/^[a-z_]+(?:\.[a-z_]+)+$/, value), do: [value | acc], else: acc)}
 
-        {kind, _, [{:passport_action, _, _}, [do: body]]} = node, acc
-        when gate? and kind in [:def, :defp] ->
+        {type, _, [{:passport_action, _, _}, [do: body]]} = node, acc
+        when gate? and type in [:def, :defp] ->
           {_, assembled?} =
             Macro.prewalk(body, false, fn
               {op, _, _} = expr, _ when op in [:<>, :<<>>] -> {expr, true}

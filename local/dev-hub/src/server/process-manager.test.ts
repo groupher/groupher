@@ -54,7 +54,7 @@ const EXTERNAL_FIXTURE_SERVICE: TServiceDefinition = {
   id: 'external-restart-fixture',
   name: 'External Restart Fixture',
   config: {
-    kind: 'env-files',
+    type: 'env-files',
     root: process.cwd(),
     environment: 'development',
   },

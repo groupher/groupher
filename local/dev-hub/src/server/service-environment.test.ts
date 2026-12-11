@@ -143,7 +143,7 @@ test('managed identity, cross-service settings and malformed values fail without
 
 test('external credentials come only from central files and are always redacted', async (t) => {
   const { root, assets, store } = await fixture(t)
-  assets.config = { kind: 'env-files', root, environment: 'development' }
+  assets.config = { type: 'env-files', root, environment: 'development' }
   await writeFile(path.join(root, '.env'), 'ASSETS_R2_SECRET_ACCESS_KEY=legacy-secret\n')
   assert.deepEqual(await readServiceLocalEnvironment(assets, root), {})
   const result = await store.update('assets-hub', {

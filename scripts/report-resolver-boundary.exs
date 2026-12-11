@@ -34,8 +34,8 @@ defmodule ResolverBoundaryReport do
     record(acc, contexts, meta, module(mod, env), nil, nil, "import")
   end
 
-  defp walk({kind, _, [_head | body]}, env, contexts, acc)
-       when kind in [:def, :defp, :defmacro, :defmacrop, :->] do
+  defp walk({type, _, [_head | body]}, env, contexts, acc)
+       when type in [:def, :defp, :defmacro, :defmacrop, :->] do
     walk(body, env, contexts, acc)
   end
 

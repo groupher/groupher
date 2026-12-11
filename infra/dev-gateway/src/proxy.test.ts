@@ -5,7 +5,7 @@ import { buildProxyHeaders, buildProxyResponse, proxyRequest } from './proxy'
 import type { TGatewayTarget } from './routing'
 
 const makeTarget = (overrides: Partial<TGatewayTarget> = {}): TGatewayTarget => ({
-  targetKind: 'community',
+  targetType: 'community',
   targetUrl: new URL('https://community.groupher.com/home'),
   requestHeaderPolicy: 'pass-through',
   responsePolicy: 'pass-through',
@@ -56,7 +56,7 @@ describe('gateway/proxy', () => {
     const headers = buildProxyHeaders(
       request,
       makeTarget({
-        targetKind: 'phoenix',
+        targetType: 'phoenix',
         requestHeaderPolicy: 'graphql-browser-clean',
       }),
     )
@@ -86,7 +86,7 @@ describe('gateway/proxy', () => {
     const headers = buildProxyHeaders(
       request,
       makeTarget({
-        targetKind: 'phoenix',
+        targetType: 'phoenix',
         requestHeaderPolicy: 'graphql-browser-clean',
       }),
     )
@@ -101,7 +101,7 @@ describe('gateway/proxy', () => {
     })
     const headers = buildProxyHeaders(
       request,
-      makeTarget({ targetKind: 'press', requestHeaderPolicy: 'public-output' }),
+      makeTarget({ targetType: 'press', requestHeaderPolicy: 'public-output' }),
     )
 
     expect(headers.has('authorization')).toBe(false)
@@ -120,7 +120,7 @@ describe('gateway/proxy', () => {
     const proxiedResponse = await proxyRequest(
       request,
       makeTarget({
-        targetKind: 'phoenix',
+        targetType: 'phoenix',
         targetUrl: new URL('https://api.groupher.com/graphql'),
         requiresBodyProxy: true,
       }),

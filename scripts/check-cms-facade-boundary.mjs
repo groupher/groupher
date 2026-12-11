@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -81,6 +81,30 @@ export const facadeNamingFindings = (source) => {
   }))
 }
 
+/** Lists every Elixir source under the CMS tree, including nested owner modules. */
+export const cmsSourceFiles = (root = cmsRoot) => {
+  const files = []
+  const walk = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const absolute = path.join(directory, entry.name)
+      if (entry.isDirectory()) walk(absolute)
+      else if (entry.name.endsWith('.ex')) files.push(absolute)
+    }
+  }
+  walk(root)
+  return files.sort()
+}
+
+/** Reports forbidden public get_ names in nested CMS modules, relative to the CMS root. */
+export const cmsNamingViolations = (root = cmsRoot) =>
+  cmsSourceFiles(root).flatMap((absolute) => {
+    const file = path.relative(root, absolute).split(path.sep).join('/')
+    return facadeNamingFindings(readFileSync(absolute, 'utf8')).map((finding) => ({
+      ...finding,
+      file,
+    }))
+  })
+
 /** Verifies the command directory manifest and each command's public execute entrypoint. */
 export const commandManifestFindings = (root = cmsRoot) => {
   const findings = []
@@ -107,16 +131,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       file: path.join('backend/api/lib/groupher_server/cms', relative),
     }))
   })
-  const namingFiles = [
-    rootFacadeFile,
-    ...facadeFiles.map((file) => path.posix.join('backend/api/lib/groupher_server/cms', file)),
-  ]
-  const namingViolations = namingFiles.flatMap((file) =>
-    facadeNamingFindings(readFileSync(path.join(repoRoot, file), 'utf8')).map((finding) => ({
+  const namingViolations = [
+    ...facadeNamingFindings(readFileSync(path.join(repoRoot, rootFacadeFile), 'utf8')).map(
+      (finding) => ({ ...finding, file: rootFacadeFile }),
+    ),
+    ...cmsNamingViolations().map(({ file, ...finding }) => ({
       ...finding,
-      file,
+      file: path.posix.join('backend/api/lib/groupher_server/cms', file),
     })),
-  )
+  ]
   const manifestViolations = commandManifestFindings()
 
   if (violations.length > 0 || namingViolations.length > 0 || manifestViolations.length > 0) {
