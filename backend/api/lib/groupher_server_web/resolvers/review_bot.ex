@@ -22,7 +22,7 @@ defmodule GroupherServerWeb.Resolvers.ReviewBot do
   def review_bot_config(_parent, %{scope: scope, subject_type: subject_type}, %{context: context}) do
     with {:ok, resolved_scope, _community_id} <- resolve_scope(scope),
          actor when not is_nil(actor) <- Map.get(context, :cur_user),
-         {:ok, config} <- ReviewBot.get_community_config(resolved_scope, actor, subject_type) do
+         {:ok, config} <- ReviewBot.community_config(resolved_scope, actor, subject_type) do
       {:ok, config}
     else
       nil -> {:error, GroupherServer.CMS.permission_denied_error()}

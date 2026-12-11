@@ -9,7 +9,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Mailbox do
 
   @doc "Returns unread totals for the signed-in user's mailbox, not the parent profile."
   def mailbox_status(_root, _args, %{context: %{cur_user: cur_user}}) do
-    Accounts.get_mailbox_status(cur_user)
+    Accounts.mailbox_status(cur_user)
   end
 
   @doc "Marks the selected message IDs as read in the viewer's mailbox of the given type."

@@ -114,13 +114,13 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
   defp command_params(key, args), do: %{section: key, value: args}
 
   defp dashboard_for_update(community, :enable) do
-    case Persist.get_dashboard(community) do
+    case Persist.dashboard(community) do
       {:ok, dashboard} -> {:ok, dashboard}
       {:error, _reason} -> {:error, CMS.ErrorCat.dashboard_not_found()}
     end
   end
 
-  defp dashboard_for_update(community, _key), do: Persist.get_or_insert_dashboard(community)
+  defp dashboard_for_update(community, _key), do: Persist.ensure_dashboard(community)
 
   defp maybe_update_identity(community, :base_info, value) do
     CMS.Communities.Persist.update_identity_fields(community, value)

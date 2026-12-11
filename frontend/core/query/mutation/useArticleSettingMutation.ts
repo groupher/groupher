@@ -2,8 +2,8 @@
 
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { OperationDefinitionNode } from 'graphql'
 
+import { isOperationDefinition } from '~/graphql/ast'
 import { browserGraphQLRequest } from '~/graphql/client'
 import { invalidate, QueryInvalidation } from '~/query/invalidation'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
@@ -37,13 +37,10 @@ export default function useArticleSettingMutation<
   type TInput = Omit<TVariables, 'commandId'> & { _articlePath?: TArticlePath }
 
   const queryClient = useQueryClient()
-  const operationDefinition = document.definitions.find(
-    (definition): definition is OperationDefinitionNode =>
-      definition.kind === 'OperationDefinition',
-  )?.name?.value
+  const operationDefinition = document.definitions.find(isOperationDefinition)?.name?.value
   const requiresCommandId = document.definitions.some(
     (definition) =>
-      definition.kind === 'OperationDefinition' &&
+      isOperationDefinition(definition) &&
       definition.variableDefinitions?.some(
         (variable) => variable.variable.name.value === 'commandId',
       ),

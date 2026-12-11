@@ -600,12 +600,12 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
   end
 
   defp dashboard_value(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.content_shadow
   end
 
   defp dashboard_layout(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.layout
   end
 
@@ -618,7 +618,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
   end
 
   defp dashboard_revision(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.pagi_revision
   end
 

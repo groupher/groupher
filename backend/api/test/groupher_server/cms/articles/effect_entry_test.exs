@@ -71,9 +71,9 @@ defmodule GroupherServer.Test.CMS.Articles.EffectEntryTest do
     before_jobs = Repo.aggregate(Oban.Job, :count)
 
     inserted =
-      for {kind, enqueue} <- constructors do
+      for {type, enqueue} <- constructors do
         assert {:ok, first} = Repo.transact_result(enqueue)
-        assert first.event == kind
+        assert first.event == type
         assert first.worker == "GroupherServer.Jobs.CMSOutboxArticle"
         assert first.resource_type == "article"
         assert first.resource_id == f.binding.article_id

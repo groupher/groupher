@@ -26,9 +26,9 @@ type DirectoryPage = (
 }
 
 export type FeedbackScreen =
-  | { kind: 'sources' }
-  | { kind: 'participants'; source: FeedbackSourceInput; reason?: FeedbackReason }
-  | { kind: 'tickets'; source: FeedbackSourceInput }
+  | { type: 'sources' }
+  | { type: 'participants'; source: FeedbackSourceInput; reason?: FeedbackReason }
+  | { type: 'tickets'; source: FeedbackSourceInput }
 
 /** Reads the current public board, including participants outside the visible Cards page. */
 export const feedbackBoardOptions = (community: string) =>
@@ -64,7 +64,7 @@ export const feedbackDirectoryOptions = (
     ],
     queryFn: async ({ signal }): Promise<DirectoryPage> => {
       const args = { community, ticketNumber, pagi: { cursor: { first: 20, after } } }
-      switch (screen.kind) {
+      switch (screen.type) {
         case 'sources':
           return (await browserGraphQLRequest(pagedTicketFeedbackSources, args, { signal }))
             .ticketFeedbackSources

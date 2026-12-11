@@ -108,7 +108,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
     all_pipeline_keys =
       functions
-      |> Enum.filter(&(&1.kind in [:receipt_pipeline, :direct_pipeline]))
+      |> Enum.filter(&(&1.type in [:receipt_pipeline, :direct_pipeline]))
       |> MapSet.new(&function_key/1)
 
     cms_pipeline_keys = MapSet.new(Map.keys(pipeline_contracts))
@@ -174,9 +174,9 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
     pipeline_function_kinds =
       functions
-      |> Enum.filter(&(&1.kind in [:receipt_pipeline, :direct_pipeline]))
+      |> Enum.filter(&(&1.type in [:receipt_pipeline, :direct_pipeline]))
       |> Enum.filter(&Map.has_key?(pipeline_contracts, function_key(&1)))
-      |> Map.new(&{function_key(&1), &1.kind})
+      |> Map.new(&{function_key(&1), &1.type})
 
     top_level_pipeline_calls =
       transitive_top_level_pipeline_calls(
@@ -462,21 +462,21 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     end
   end
 
-  defp function_definition({kind, meta, [head, opts]}, module, file, aliases)
-       when kind in [:def, :defp, :defmacro, :defmacrop, :defdelegate] and is_list(opts) do
+  defp function_definition({type, meta, [head, opts]}, module, file, aliases)
+       when type in [:def, :defp, :defmacro, :defmacrop, :defdelegate] and is_list(opts) do
     case function_head(head) do
       {name, args} ->
         [
           %{
             arity: length(args),
             calls: [],
-            delegate: delegate_target(kind, opts, name, length(args), aliases),
+            delegate: delegate_target(type, opts, name, length(args), aliases),
             file: file,
-            kind: kind,
+            type: type,
             line: Keyword.get(meta, :line, 1),
             module: module,
             name: name,
-            visibility: if(kind in [:def, :defmacro, :defdelegate], do: :public, else: :private),
+            visibility: if(type in [:def, :defmacro, :defdelegate], do: :public, else: :private),
             body: Keyword.get(opts, :do)
           }
         ]
@@ -486,8 +486,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     end
   end
 
-  defp function_definition({kind, meta, [head, opts]}, module, file, aliases)
-       when kind in [:receipt_pipeline, :direct_pipeline] and is_list(opts) do
+  defp function_definition({type, meta, [head, opts]}, module, file, aliases)
+       when type in [:receipt_pipeline, :direct_pipeline] and is_list(opts) do
     case function_head(head) do
       {name, args} ->
         [
@@ -496,7 +496,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
             calls: [],
             delegate: nil,
             file: file,
-            kind: kind,
+            type: type,
             line: Keyword.get(meta, :line, 1),
             module: module,
             name: name,
@@ -571,7 +571,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
     receipt_pipelines =
       graph.functions
-      |> Enum.filter(&(&1.kind == :receipt_pipeline))
+      |> Enum.filter(&(&1.type == :receipt_pipeline))
       |> MapSet.new(&function_key/1)
 
     stage_scopes
@@ -655,7 +655,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     functions
     |> Enum.filter(fn function ->
       :command in function.roles and
-        function.kind not in [:receipt_pipeline, :direct_pipeline]
+        function.type not in [:receipt_pipeline, :direct_pipeline]
     end)
     |> Enum.uniq_by(&function_key/1)
     |> Enum.flat_map(fn function ->
@@ -744,7 +744,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
        ) do
     top_level_keys =
       pipeline_function_kinds
-      |> Enum.filter(fn {_key, kind} -> kind in [:receipt_pipeline, :direct_pipeline] end)
+      |> Enum.filter(fn {_key, type} -> type in [:receipt_pipeline, :direct_pipeline] end)
       |> Map.new()
       |> Map.keys()
       |> MapSet.new()
@@ -759,7 +759,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     |> Enum.flat_map(fn source ->
       source
       |> reachable_pipeline_targets(adjacency, function_keys, top_level_keys)
-      |> Enum.map(fn target -> %{from: source, to: target, kind: :transitive_call, line: nil} end)
+      |> Enum.map(fn target -> %{from: source, to: target, type: :transitive_call, line: nil} end)
     end)
     |> Enum.uniq_by(&{&1.from, &1.to})
     |> Enum.sort_by(&{inspect(&1.from), inspect(&1.to)})
@@ -774,7 +774,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
        ) do
     top_level_keys =
       pipeline_function_kinds
-      |> Enum.filter(fn {_key, kind} -> kind in [:receipt_pipeline, :direct_pipeline] end)
+      |> Enum.filter(fn {_key, type} -> type in [:receipt_pipeline, :direct_pipeline] end)
       |> Map.new()
       |> Map.keys()
       |> MapSet.new()
@@ -790,7 +790,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     functions
     |> Enum.filter(fn function ->
       :command in function.roles and
-        function.kind not in [:receipt_pipeline, :direct_pipeline] and
+        function.type not in [:receipt_pipeline, :direct_pipeline] and
         MapSet.member?(pre_pipeline_keys, function_key(function))
     end)
     |> Enum.flat_map(fn function ->
@@ -910,7 +910,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
             write_boundary?(edge.to) ->
               {next,
-               [%{from: source, to: edge.to, kind: :unpipelined_write, line: edge.line} | writes]}
+               [%{from: source, to: edge.to, type: :unpipelined_write, line: edge.line} | writes]}
 
             MapSet.member?(function_keys, edge.to) and elem(edge.to, 0) == elem(source, 0) ->
               {[edge.to | next], writes}
@@ -1123,8 +1123,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     }
   end
 
-  defp edge_manifest(%{kind: kind, to: _to} = edge)
-       when kind in [
+  defp edge_manifest(%{type: type, to: _to} = edge)
+       when type in [
               :local_call,
               :remote_call,
               :function_capture,
@@ -1134,7 +1134,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
             ] do
     %{
       "from" => function_manifest_by_key(edge.from),
-      "kind" => Atom.to_string(kind),
+      "type" => Atom.to_string(type),
       "line" => edge.line,
       "to" => function_manifest_by_key(edge.to)
     }
@@ -1146,7 +1146,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     %{
       "file" => relative_source(function_file(edge.from)),
       "from" => function_manifest_by_key(edge.from),
-      "kind" => Atom.to_string(edge.kind),
+      "type" => Atom.to_string(edge.type),
       "line" => edge.line,
       "reason" => edge.reason
     }

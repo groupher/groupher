@@ -607,7 +607,7 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
 
     scope = %{type: :community, community: community}
     assert {:error, %{code: 4353}} = AlertWall.page_items(scope, nil, nil)
-    assert {:error, %{code: 4353}} = AlertWall.get_item(item.id, nil)
+    assert {:error, %{code: 4353}} = AlertWall.item(item.id, nil)
     assert {:error, %{code: 4353}} = AlertWall.page_item_reports(item.id, nil)
 
     command_id = Ecto.UUID.generate()

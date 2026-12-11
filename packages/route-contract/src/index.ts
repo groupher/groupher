@@ -1,4 +1,4 @@
-export type RouteTargetKind =
+export type RouteTargetType =
   | 'health'
   | 'landing'
   | 'community'
@@ -15,7 +15,7 @@ export type RequestHeaderPolicy =
 
 export type PublicRoute = {
   routeClass: string
-  targetKind: RouteTargetKind
+  targetType: RouteTargetType
   pathname: string
   requestHeaderPolicy: RequestHeaderPolicy
   communitySlug?: string
@@ -168,14 +168,14 @@ const landingTargetPath = (pathname: string): string =>
   pathname.startsWith('/landing/assets/') ? pathname.slice('/landing'.length) : pathname
 
 const route = (
-  targetKind: RouteTargetKind,
+  targetType: RouteTargetType,
   pathname: string,
   requestHeaderPolicy: RequestHeaderPolicy = 'pass-through',
   communitySlug?: string,
-  routeClass: string = targetKind,
+  routeClass: string = targetType,
 ): PublicRoute => ({
   routeClass,
-  targetKind,
+  targetType,
   pathname,
   requestHeaderPolicy,
   ...(communitySlug ? { communitySlug } : {}),

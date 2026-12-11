@@ -368,7 +368,7 @@ defmodule GroupherServer.CMS.Assets.Deletion do
   @doc "Classifies transport failures without guessing from arbitrary error strings."
   def transport_failure(reason) do
     if temporary_transport?(reason) do
-      {:error, ErrorCat.delete_enqueue_failed(%{kind: :transport})}
+      {:error, ErrorCat.delete_enqueue_failed(%{type: :transport})}
     else
       {:error, ErrorCat.provider_delete_failure_unclassified()}
     end

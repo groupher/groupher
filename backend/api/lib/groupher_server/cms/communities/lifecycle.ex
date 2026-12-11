@@ -944,7 +944,7 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
   defp activity_metadata(action, _lifecycle, metadata)
        when action in [:blocker_created, :blocker_released, :blocker_terminated] do
     %{
-      kind: Map.get(metadata, :blocker_type),
+      type: Map.get(metadata, :blocker_type),
       ref: Map.get(metadata, :cause_ref),
       reason: Map.get(metadata, :reason)
     }

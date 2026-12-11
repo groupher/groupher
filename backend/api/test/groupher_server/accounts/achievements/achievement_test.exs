@@ -9,7 +9,7 @@ defmodule GroupherServer.Test.Accounts.Achievement do
   @follow_weight GroupherServer.Accounts.Config.achieve_follow_weight()
   @collect_weight GroupherServer.Accounts.Config.achieve_collect_weight()
   @upvote_weight GroupherServer.Accounts.Config.achieve_upvote_weight()
-  # @watch_weight get_config(:general, :user_achieve_watch_weight)
+  # @watch_weight config(:general, :user_achieve_watch_weight)
 
   setup do
     {:ok, user} = db_insert(:user)

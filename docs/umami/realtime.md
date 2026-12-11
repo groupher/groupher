@@ -85,8 +85,8 @@ TrendPage / WebOverview
 - 查询必须绑定当前 `community`，不能由浏览器提交任意 Umami website ID。
 - `analysisActiveVisitors` 是独立的轻量查询，不塞进 `analysisTrendsOverview`，避免每次 SSR 都强制等待在线人数。
 - Provider boundary 新增 `active(Community.t())` callback；provider 只负责调用 Umami 和归一化 `{visitors}`，缓存和产品 DTO 由 `Analysis.Web` 负责。
-- `Analysis.Web.active/1` 使用 `website_id` 作为 key，通过 `Helper.Cache.get_or_fetch/4` 做短 TTL 缓存，TTL 暂定 30 秒。它覆盖多个管理员页面错开的 60 秒轮询，避免每个 Dashboard 直接打 Umami。当前 `Helper.Cache` 是进程内 Cachex；多 Phoenix 节点要复用同一份结果，需要共享缓存，使节点 B 在锁释放后能直接读到节点 A 写入的缓存值。
-- 同一个 website 的并发请求应尽量合并为一次上游请求；`get_or_fetch/4` 使用按 `pool + key` 划分的 single-flight 锁保证这一点。
+- `Analysis.Web.active/1` 使用 `website_id` 作为 key，通过 `Helper.Cache.fetch_or_store/4` 做短 TTL 缓存，TTL 暂定 30 秒。它覆盖多个管理员页面错开的 60 秒轮询，避免每个 Dashboard 直接打 Umami。当前 `Helper.Cache` 是进程内 Cachex；多 Phoenix 节点要复用同一份结果，需要共享缓存，使节点 B 在锁释放后能直接读到节点 A 写入的缓存值。
+- 同一个 website 的并发请求应尽量合并为一次上游请求；`fetch_or_store/4` 使用按 `pool + key` 划分的 single-flight 锁保证这一点。
 - 在线查询失败不应阻塞 Trends 摘要、图表和下方分区；不要把 provider 错误转换成真实的 `0`。
 - 页面不可见、路由离开或组件卸载后应停止轮询；恢复可见时再刷新。
 - 返回值为非负整数；`0` 表示可用且无人活跃，空值或错误表示不可用。
@@ -146,7 +146,7 @@ TrendPage / WebOverview
 
 ```tsx
 <span className='relative flex size-3'>
-  <span className='absolute inline-flex size-full motion-safe:animate-ping rounded-full bg-green-500 opacity-75' />
+  <span className='absolute inline-flex size-full rounded-full bg-green-500 opacity-75 motion-safe:animate-ping' />
   <span className='relative inline-flex size-3 rounded-full bg-green-500' />
 </span>
 ```
@@ -181,7 +181,7 @@ TrendPage / WebOverview
 实时人数使用通用的：
 
 ```elixir
-Helper.Cache.get_or_fetch(
+Helper.Cache.fetch_or_store(
   :common,
   "analysis.active.#{website_id}",
   [expire_sec: 30],
@@ -189,7 +189,7 @@ Helper.Cache.get_or_fetch(
 )
 ```
 
-`get_or_fetch/4` 是已经新增的通用 CacheX helper。它的语义是：先读取 CacheX；命中则直接返回；未命中时，在同一个 key 的并发请求之间只执行一次 loader；实现必须在锁内再次检查缓存，否则排队请求仍可能重复访问 Umami。
+`fetch_or_store/4` 是已经新增的通用 CacheX helper。它的语义是：先读取 CacheX；命中则直接返回；未命中时，在同一个 key 的并发请求之间只执行一次 loader；实现必须在锁内再次检查缓存，否则排队请求仍可能重复访问 Umami。
 
 loader 返回 `{:ok, value}` 时才写入缓存；返回 `{:error, reason}`、抛出异常、退出或 throw 时均转换成错误并且不写入缓存。
 

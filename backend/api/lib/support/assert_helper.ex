@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.AssertHelper do
   defp ensure_command_id(_query, variables), do: variables
 
   @doc "Extracts the first selected field name from a GraphQL query for response assertions."
-  def get_operation_name(query) when is_binary(query) do
+  def operation_name(query) when is_binary(query) do
     # 移除注释和换行，简化处理
     normalized =
       query
@@ -197,11 +197,9 @@ defmodule GroupherServer.Test.AssertHelper do
   end
 
   defp successful_operation!(%{"errors" => errors, "data" => data}, query) when is_map(data) do
-    case Map.get(data, get_operation_name(query)) do
+    case Map.get(data, operation_name(query)) do
       nil ->
-        flunk(
-          "GraphQL operation #{get_operation_name(query)} returned errors: #{inspect(errors)}"
-        )
+        flunk("GraphQL operation #{operation_name(query)} returned errors: #{inspect(errors)}")
 
       value ->
         value
@@ -209,16 +207,16 @@ defmodule GroupherServer.Test.AssertHelper do
   end
 
   defp successful_operation!(%{"errors" => errors}, query) do
-    flunk("GraphQL operation #{get_operation_name(query)} returned errors: #{inspect(errors)}")
+    flunk("GraphQL operation #{operation_name(query)} returned errors: #{inspect(errors)}")
   end
 
   defp successful_operation!(%{"data" => data}, query) when is_map(data) do
-    Map.get(data, get_operation_name(query))
+    Map.get(data, operation_name(query))
   end
 
   defp successful_operation!(response, query) do
     flunk(
-      "GraphQL operation #{get_operation_name(query)} returned invalid response: #{inspect(response)}"
+      "GraphQL operation #{operation_name(query)} returned invalid response: #{inspect(response)}"
     )
   end
 

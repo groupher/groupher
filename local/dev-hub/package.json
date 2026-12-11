@@ -17,6 +17,7 @@
     "test:local-environment": "tsx test/local-environment.smoke.ts",
     "test:local-users": "tsx test/local-test-users.smoke.ts",
     "test:local-articles": "tsx test/local-test-articles.smoke.ts",
+    "lint": "oxlint src --threads=1",
     "type-check": "tsc --noEmit --project ./tsconfig.json",
     "format": "oxfmt -c ./oxfmt.json ./src ./*.json ./*.ts",
     "format:check": "oxfmt -c ./oxfmt.json --check ./src ./*.json ./*.ts"

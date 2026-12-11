@@ -88,9 +88,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_article_insights_trend_by_public_filter(...)
+      iex> GroupherServer.Analysis.article_insights_trend_by_public_filter(...)
   """
-  defdelegate get_article_insights_trend_by_public_filter(arg1, arg2, arg3),
+  defdelegate article_insights_trend_by_public_filter(arg1, arg2, arg3),
     to: GroupherServer.Analysis.ArticleInsights,
     as: :trend_by_public_filter
 
@@ -271,27 +271,27 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_summary(...)
+      iex> GroupherServer.Analysis.web_summary(...)
   """
-  defdelegate get_web_summary(arg1), to: GroupherServer.Analysis.Web, as: :summary
+  defdelegate web_summary(arg1), to: GroupherServer.Analysis.Web, as: :summary
 
   @doc """
   Delegates Analysis.Web.summary/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_summary(...)
+      iex> GroupherServer.Analysis.web_summary(...)
   """
-  defdelegate get_web_summary(arg1, arg2), to: GroupherServer.Analysis.Web, as: :summary
+  defdelegate web_summary(arg1, arg2), to: GroupherServer.Analysis.Web, as: :summary
 
   @doc """
   Delegates Analysis.Web.tracking_website_id/1 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_tracking_website_id(...)
+      iex> GroupherServer.Analysis.web_tracking_website_id(...)
   """
-  defdelegate get_web_tracking_website_id(arg1),
+  defdelegate web_tracking_website_id(arg1),
     to: GroupherServer.Analysis.Web,
     as: :tracking_website_id
 
@@ -300,9 +300,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_visitor_location_map(...)
+      iex> GroupherServer.Analysis.web_visitor_location_map(...)
   """
-  defdelegate get_web_visitor_location_map(arg1),
+  defdelegate web_visitor_location_map(arg1),
     to: GroupherServer.Analysis.Web,
     as: :visitor_location_map
 
@@ -311,18 +311,18 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_trends_overview(...)
+      iex> GroupherServer.Analysis.web_trends_overview(...)
   """
-  defdelegate get_web_trends_overview(arg1), to: GroupherServer.Analysis.Web, as: :trends_overview
+  defdelegate web_trends_overview(arg1), to: GroupherServer.Analysis.Web, as: :trends_overview
 
   @doc """
   Delegates Analysis.Web.trends_overview/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_trends_overview(...)
+      iex> GroupherServer.Analysis.web_trends_overview(...)
   """
-  defdelegate get_web_trends_overview(arg1, arg2),
+  defdelegate web_trends_overview(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trends_overview
 
@@ -331,9 +331,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_active_web_visitors_for_dashboard(...)
+      iex> GroupherServer.Analysis.active_web_visitors_for_dashboard(...)
   """
-  defdelegate get_active_web_visitors_for_dashboard(arg1),
+  defdelegate active_web_visitors_for_dashboard(arg1),
     to: GroupherServer.Analysis.Web,
     as: :active_for_dashboard
 
@@ -342,9 +342,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_page_trends(...)
+      iex> GroupherServer.Analysis.web_page_trends(...)
   """
-  defdelegate get_web_page_trends(arg1, arg2, arg3),
+  defdelegate web_page_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_pages
 
@@ -353,9 +353,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_source_trends(...)
+      iex> GroupherServer.Analysis.web_source_trends(...)
   """
-  defdelegate get_web_source_trends(arg1, arg2, arg3),
+  defdelegate web_source_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_sources
 
@@ -364,9 +364,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_environment_trends(...)
+      iex> GroupherServer.Analysis.web_environment_trends(...)
   """
-  defdelegate get_web_environment_trends(arg1, arg2, arg3),
+  defdelegate web_environment_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_environment
 
@@ -375,9 +375,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_location_trends(...)
+      iex> GroupherServer.Analysis.web_location_trends(...)
   """
-  defdelegate get_web_location_trends(arg1, arg2, arg3),
+  defdelegate web_location_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_location
 
@@ -386,18 +386,18 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_traffic_trends(...)
+      iex> GroupherServer.Analysis.web_traffic_trends(...)
   """
-  defdelegate get_web_traffic_trends(arg1), to: GroupherServer.Analysis.Web, as: :trend_traffic
+  defdelegate web_traffic_trends(arg1), to: GroupherServer.Analysis.Web, as: :trend_traffic
 
   @doc """
   Delegates Analysis.Web.trend_traffic/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_traffic_trends(...)
+      iex> GroupherServer.Analysis.web_traffic_trends(...)
   """
-  defdelegate get_web_traffic_trends(arg1, arg2),
+  defdelegate web_traffic_trends(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trend_traffic
 

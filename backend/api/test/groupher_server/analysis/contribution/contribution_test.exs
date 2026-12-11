@@ -274,7 +274,7 @@ defmodule GroupherServer.Test.Analysis.Contribution do
     end
 
     test "the contributes data should be cached after first query", ~m(community)a do
-      scope = Cache.get_scope(:community_contributes, community.id)
+      scope = Cache.scope(:community_contributes, community.id)
       assert {:error, nil} = Cache.get(:common, scope)
 
       {:ok, contributes} = Analysis.list_contributions_digest(%Community{id: community.id})
@@ -288,7 +288,7 @@ defmodule GroupherServer.Test.Analysis.Contribution do
     end
 
     test "cache should be update after make contributes", ~m(community)a do
-      scope = Cache.get_scope(:community_contributes, community.id)
+      scope = Cache.scope(:community_contributes, community.id)
       assert {:error, nil} = Cache.get(:common, scope)
 
       Analysis.make_contribution(%Community{id: community.id})

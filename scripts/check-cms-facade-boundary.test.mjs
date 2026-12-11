@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
+  cmsNamingViolations,
   commandFiles,
   commandManifestFindings,
   facadeBoundaryFindings,
@@ -75,6 +76,22 @@ test('rejects a Ticket command replaced by a pipeline import without execute', (
     assert.deepEqual(commandManifestFindings(root), [
       { file, message: 'concrete command must expose execute/...' },
     ])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('scans nested CMS modules for public get_ definitions', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'cms-nested-naming-'))
+  try {
+    const target = path.join(root, 'tickets', 'content.ex')
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, 'defmodule Nested do\n  def get_workspace(article), do: article\nend\n')
+
+    assert.deepEqual(
+      cmsNamingViolations(root).map(({ file, line, source }) => [file, line, source]),
+      [['tickets/content.ex', 2, 'get_workspace']],
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

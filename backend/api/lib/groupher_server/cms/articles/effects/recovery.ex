@@ -75,15 +75,15 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
   defp enabled_search_context(%{resource_type: "article", resource_id: id, data: data}) do
     with {:ok, id} <- Ecto.UUID.cast(id),
          %Article{} = article <- Repo.get(Article, id),
-         kind
-         when kind in [
+         type
+         when type in [
                 "article.published",
                 "article.updated",
                 "article.visibility_changed",
                 "article.review_changed"
               ] <- data["source_event"],
-         {:ok, :pass} <- search_binding_scope(kind, data["community_id"]) do
-      {:ok, %{article: article, source_event: kind, community_id: data["community_id"]}}
+         {:ok, :pass} <- search_binding_scope(type, data["community_id"]) do
+      {:ok, %{article: article, source_event: type, community_id: data["community_id"]}}
     else
       _ -> {:error, CMS.Articles.ErrorCat.projection_not_found()}
     end
@@ -91,8 +91,8 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
 
   defp enabled_search_context(_event), do: {:error, CMS.Articles.ErrorCat.projection_not_found()}
 
-  defp search_binding_scope(kind, _community_id)
-       when kind in ["article.published", "article.updated"] do
+  defp search_binding_scope(type, _community_id)
+       when type in ["article.published", "article.updated"] do
     {:ok, :pass}
   end
 
@@ -156,8 +156,8 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
 
   defp pending(event), do: {:ok, %{outcome: :pending, event_id: event.id}}
 
-  defp replacement_kinds(%{event: kind, worker: "GroupherServer.Jobs.CMSOutboxArticle"})
-       when kind in ["article.published", "article.updated"] do
+  defp replacement_kinds(%{event: type, worker: "GroupherServer.Jobs.CMSOutboxArticle"})
+       when type in ["article.published", "article.updated"] do
     {:ok, ["article.published", "article.updated"]}
   end
 
@@ -168,11 +168,11 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
     {:ok, ["article.projections"]}
   end
 
-  defp replacement_kinds(%{event: kind, worker: worker, data: %{"source_event" => source}})
+  defp replacement_kinds(%{event: type, worker: worker, data: %{"source_event" => source}})
        when source in ["article.published", "article.updated"] and
-              ((kind == "article.search_sync" and worker == "GroupherServer.Jobs.CMSOutboxSearch") or
-                 (kind == "article.cdn_purge" and worker == "GroupherServer.Jobs.CMSOutboxCDN")) do
-    {:ok, [kind]}
+              ((type == "article.search_sync" and worker == "GroupherServer.Jobs.CMSOutboxSearch") or
+                 (type == "article.cdn_purge" and worker == "GroupherServer.Jobs.CMSOutboxCDN")) do
+    {:ok, [type]}
   end
 
   defp replacement_kinds(_event), do: :unproven

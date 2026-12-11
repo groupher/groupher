@@ -84,10 +84,10 @@ defmodule GroupherServer.CMS.Snapshot do
 
   @doc "Enqueues a best-effort batch refresh for later snapshot reads."
   @spec refresh_async(snapshot_kind(), term(), keyword()) :: {:ok, :pass}
-  defdelegate refresh_async(kind, refs, opts \\ []), to: Refresh
+  defdelegate refresh_async(type, refs, opts \\ []), to: Refresh
 
   @doc "Performs the immediate refresh used by the background snapshot job."
   @spec perform_refresh(snapshot_kind(), term(), keyword()) ::
           {:ok, :pass} | {:error, term()}
-  defdelegate perform_refresh(kind, refs, opts), to: Refresh
+  defdelegate perform_refresh(type, refs, opts), to: Refresh
 end

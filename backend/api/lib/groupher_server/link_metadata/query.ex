@@ -8,10 +8,10 @@ defmodule GroupherServer.LinkMetadata.Query do
   alias Helper.{OgInfo, SiteFavicon}
 
   @doc "Reads Open Graph fields and favicon."
-  def get_open_graph_info(url), do: OgInfo.get(url)
+  def open_graph_info(url), do: OgInfo.get(url)
 
   @doc "Reads metadata for the editor link preview."
-  def get_editor_link_preview(url) when is_binary(url) do
+  def editor_link_preview(url) when is_binary(url) do
     case SiteFavicon.find_page(url) do
       {:ok, location, %{status: status, body: html}}
       when status in 200..299 and is_binary(html) ->
@@ -22,7 +22,7 @@ defmodule GroupherServer.LinkMetadata.Query do
     end
   end
 
-  def get_editor_link_preview(_) do
+  def editor_link_preview(_) do
     unknown_error_response("https://example.com/fallback")
   end
 

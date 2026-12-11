@@ -18,9 +18,9 @@ defmodule GroupherServer.CMS.Snapshot.Cache do
   @doc "Returns cached summaries and the identifiers that still need loading."
   @spec summaries(:user | :article | :comment, atom() | nil, [term()]) ::
           {map(), [term()]}
-  def summaries(kind, thread, ids) do
+  def summaries(type, thread, ids) do
     Enum.reduce(ids, {%{}, []}, fn id, {hits, misses} ->
-      case CacheStore.get(@pool, cache_key(kind, thread, id)) do
+      case CacheStore.get(@pool, cache_key(type, thread, id)) do
         {:ok, summary} -> {Map.put(hits, id, summary), misses}
         _ -> {hits, [id | misses]}
       end
@@ -30,11 +30,11 @@ defmodule GroupherServer.CMS.Snapshot.Cache do
   @doc "Stores summary maps using the configured or default snapshot TTL."
   @spec put_summaries(map(), :user | :article | :comment, atom() | nil, keyword()) ::
           {:ok, :pass}
-  def put_summaries(summary_by_id, kind, thread, opts) when is_map(summary_by_id) do
+  def put_summaries(summary_by_id, type, thread, opts) when is_map(summary_by_id) do
     ttl_seconds = Keyword.get(opts, :ttl, @default_ttl_seconds)
 
     Enum.each(summary_by_id, fn {id, summary} ->
-      CacheStore.put(@pool, cache_key(kind, thread, id), summary, expire_sec: ttl_seconds)
+      CacheStore.put(@pool, cache_key(type, thread, id), summary, expire_sec: ttl_seconds)
     end)
 
     {:ok, :pass}

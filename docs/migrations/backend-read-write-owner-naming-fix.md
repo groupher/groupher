@@ -145,7 +145,7 @@ Accounts ProfileViewTracker Facade
 ```text
 请求 Profile
   -> Accounts 根 Facade
-  -> Accounts.get_user/1,2
+  -> Accounts.user/1,2
   -> Profiles.user/1,2
   -> Profiles.Query.profile
   -> 返回 Profile
@@ -181,10 +181,10 @@ Profile 在客户端可见后的显式行为
 
 ```text
 Accounts.Profiles.read_user/1,2 -> Accounts.Profiles.user/1,2
-Accounts.profiles_read_user/1,2 -> Accounts.get_user/1,2
+Accounts.profiles_read_user/1,2 -> Accounts.user/1,2
 
 Accounts.Profiles.user/1,2
-Accounts.get_user/1,2
+Accounts.user/1,2
 ```
 
 所有调用方必须在同一批次迁移到新名称。迁移完成后，新 API 只委托 `Profiles.Query.profile`，不得调用

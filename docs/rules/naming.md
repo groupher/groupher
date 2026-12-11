@@ -16,6 +16,18 @@
 
 数据库 lint 检查实际列名（含 ORM 映射后的列名）。API 在迁移后的目标库执行 `mix lint.db_columns`；fresh DB CI 同时重放 Press 迁移，Status D1 使用 `python3 scripts/check-d1-column-naming.py` 检查迁移后的列。
 
+## 命名 lint 检查
+
+`type`/`kind` 与 `get_` 命名由根 `.oxlintrc.json` 的自定义规则检查；core 通过 `config/oxlint.json`、community/route-contract/edge-router 通过各自配置 `extends` 根规则，landing 和 dev-gateway 经 core 配置间接继承，dev-hub 由根配置自动发现。
+
+- `groupher-naming/no-kind-field`：在定义处按 camelCase / snake_case 拆词，只要出现单词 `kind`（包括 `targetKind`、`TArticleKind`、`target_kind`）就报告。变量、函数参数、对象键、类型/接口/枚举成员、class 字段和 `declare` 字段都在检查范围内；`.d.ts` 是声明产物，被 `**/*.d.ts` 忽略，不参与定义检查。规则只检查定义，不检查 `payload.kind` 这类读取，因此外部协议（GitHub webhook、GraphQL AST）的 `kind` 读取不需要逐处 disable。
+- `groupher-naming/no-get-prefix`：定义处的函数或方法名以 `get_` 开头即报告。Elixir 的 CMS 公开函数和委托由 `pnpm check:cms-facade-boundary` 做同类检查，并覆盖嵌套模块；调用 `getX()` 不报告。
+- 两条规则在仓库配置中为 `error`，命名违规会让 lint 以非零状态失败。规则自身的测试用 `pnpm check:lint-naming`；仓库级 lint 用 `pnpm lint`。
+- `jsPlugins` 在 oxlint 1.96 仍标记为 alpha；升级 oxlint 后先运行 `pnpm check:lint-naming` 验证规则仍能加载。
+- 有意保留的边界：`import { kind }`、`obj.kind` 读取和 JSX prop `kind=` 不在定义检查范围内；对象字面量里带引号的 `"kind"`/`"targetKind"` 键仍按对象键检查。`**/generated/**`、`backend/api/priv/static/**` 和 `scripts/fixtures/**` 被忽略；`.mjs` 工具脚本通过 override 关闭两条规则，规则测试使用 fixture 目录下的独立配置。
+
+`kind` 只在读取外部协议字段时保留；内部类型、参数、对象键和新增协议字段都必须使用 `type` 或 `<domain>_type`。
+
 `type` 及领域限定的 `<domain>_type` 表示分类，boolean 表示相互独立的二元事实。不要为了把多个维度塞进一个 enum 而制造组合类型。
 例如访问者协议使用：
 

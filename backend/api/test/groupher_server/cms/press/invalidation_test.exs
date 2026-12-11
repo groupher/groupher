@@ -255,7 +255,7 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     {community, article, _attrs, _user} = mock_article(:post)
     snapshot_id = Repo.get_by!(ArticlePublic, article_id: article.id).snapshot_id
 
-    for kind <- [
+    for type <- [
           "article.published",
           "article.updated",
           "article.visibility_changed",
@@ -263,12 +263,12 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
         ] do
       {:ok, event} =
         enqueue_outbox(%{
-          event: kind,
+          event: type,
           worker: GroupherServer.Jobs.CMSOutboxArticle,
           resource_type: "article",
           resource_id: article.id,
           operation_ref: Ecto.UUID.generate(),
-          dedupe_key: CMS.Outbox.DedupeKey.encode([article.id, kind]),
+          dedupe_key: CMS.Outbox.DedupeKey.encode([article.id, type]),
           data: %{
             article_id: article.id,
             community: community.slug,
@@ -280,7 +280,7 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
         })
 
       assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxArticle, event)
-      assert child(event, "article.cdn_purge").data["source_event"] == kind
+      assert child(event, "article.cdn_purge").data["source_event"] == type
       assert child(event, "article.search_sync").resource_id == to_string(article.id)
       assert child(event, "press.cache_invalidation").resource_id == to_string(community.id)
     end
@@ -327,8 +327,8 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     end
   end
 
-  defp child(parent, kind) do
-    Repo.get_by!(Event, operation_ref: parent.operation_ref, event: kind)
+  defp child(parent, type) do
+    Repo.get_by!(Event, operation_ref: parent.operation_ref, event: type)
   end
 
   defp deliver(worker, event) do

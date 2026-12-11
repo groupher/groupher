@@ -1045,7 +1045,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:inner_id, non_null(:integer))
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Tickets.get_public/3)
+      resolve(&R.CMS.Tickets.public_ticket/3)
     end
 
     @desc "One internal User, Worker or Case Ticket"
@@ -1054,7 +1054,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Tickets.get_internal/3)
+      resolve(&R.CMS.Tickets.internal_ticket/3)
     end
 
     @desc "Internally visible User Tickets linked to one Post"

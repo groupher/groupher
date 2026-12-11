@@ -51,7 +51,7 @@ defmodule GroupherServer.Analysis.Contribution.Effects do
   """
   def refresh_community(community_id) when is_integer(community_id) do
     with {:ok, community} <- CMS.resolve_community_ref(community_id, mode: :internal) do
-      Analysis.Contribution.get_contributes_then_cache(community)
+      Analysis.Contribution.contributes_then_cache(community)
     end
   end
 end

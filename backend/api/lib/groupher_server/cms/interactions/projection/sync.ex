@@ -41,7 +41,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Sync do
     @moduledoc """
     Describes the storage fields updated for one interaction projection.
 
-        interaction kind
+        interaction type
           -> ProjectionSpec
           -> projection row update
     """

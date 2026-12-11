@@ -180,7 +180,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
   test "a held-review community keeps a new shared Post Comment visible and freezes both checks" do
     {community, article, _attrs, author} = mock_article(:post)
-    {:ok, %{community: policy}} = ReviewBot.get_configs_for_target(community.id, :comment)
+    {:ok, %{community: policy}} = ReviewBot.configs_for_target(community.id, :comment)
 
     frozen =
       policy

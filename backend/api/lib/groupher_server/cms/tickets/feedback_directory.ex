@@ -14,21 +14,21 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
   alias Helper.ORM.Pagi
   alias Helper.ORM.Pagi.{Order, Page}
 
-  def page(kind, community, args, actor) do
+  def page(type, community, args, actor) do
     with {:ok, paths} <- FeedbackReads.paths(community),
          {:ok, scope, paths} <- ticket_scope(community, args[:ticket_number], paths),
          {:ok, scope, paths} <- source_scope(args[:source], scope, paths),
-         {:ok, _} <- authorize_directory(kind, community, scope, paths, actor) do
-      lookup(kind, community, scope, paths, Map.put(args, :viewer, actor))
+         {:ok, _} <- authorize_directory(type, community, scope, paths, actor) do
+      lookup(type, community, scope, paths, Map.put(args, :viewer, actor))
     end
   end
 
-  defp authorize_directory(kind, _, _, _, _) when kind in [:sources, :source_tickets] do
+  defp authorize_directory(type, _, _, _, _) when type in [:sources, :source_tickets] do
     {:ok, :pass}
   end
 
-  defp authorize_directory(kind, community, "post:" <> _, paths, %Accounts.Model.User{} = actor)
-       when kind in [:participants, :participant_sources] do
+  defp authorize_directory(type, community, "post:" <> _, paths, %Accounts.Model.User{} = actor)
+       when type in [:participants, :participant_sources] do
     with {id, thread} when thread in [:post, :blog, :changelog, :doc] <-
            Repo.one(from(p in subquery(paths), select: {p.parent_id, p.parent_thread}, limit: 1)) do
       CMS.Insights.authorize(%{id: id, thread: thread}, actor, thread,
@@ -58,8 +58,8 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
   defp source_scope(nil, scope, paths), do: {:ok, scope, paths}
 
-  defp source_scope(%{source_type: kind, source_ref: ref}, _, paths) when is_binary(ref) do
-    with {:ok, filtered} <- matching_source(kind, ref, paths),
+  defp source_scope(%{source_type: type, source_ref: ref}, _, paths) when is_binary(ref) do
+    with {:ok, filtered} <- matching_source(type, ref, paths),
          id when is_binary(id) <-
            Repo.one(from(p in subquery(filtered), select: p.post_id, limit: 1)) do
       {:ok, FeedbackProjection.post(id), filtered}
@@ -90,10 +90,10 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
     end
   end
 
-  defp matching_source(kind, ref, paths) when kind in [:post, :blog, :doc, :changelog, :ticket] do
+  defp matching_source(type, ref, paths) when type in [:post, :blog, :doc, :changelog, :ticket] do
     case Integer.parse(ref) do
       {n, ""} when n > 0 and n <= 2_147_483_647 ->
-        {:ok, from(p in subquery(paths), where: p.source_type == ^kind and p.inner_id == ^n)}
+        {:ok, from(p in subquery(paths), where: p.source_type == ^type and p.inner_id == ^n)}
 
       _ ->
         {:error, ErrorCat.not_found()}
@@ -102,8 +102,8 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
   defp matching_source(_, _, _), do: {:error, ErrorCat.not_found()}
 
-  defp lookup(kind, community, scope, paths, args)
-       when kind in [:participants, :participant_sources] do
+  defp lookup(type, community, scope, paths, args)
+       when type in [:participants, :participant_sources] do
     available = Repo.exists?(paths)
 
     summary =
@@ -118,15 +118,15 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
       not available ->
         paginate(
-          kind,
+          type,
           community,
           args,
           summary.membership_revision,
-          empty_rows(kind),
-          order_key(kind)
+          empty_rows(type),
+          order_key(type)
         )
 
-      kind == :participants ->
+      type == :participants ->
         "post:" <> key = scope
         {:ok, target} = CMS.Tickets.InteractionSources.target(key)
         users = Analysis.current_interaction_users(community.id, target)
@@ -170,7 +170,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
             members
           end
 
-        paginate(kind, community, args, summary.membership_revision, members, :user_ref)
+        paginate(type, community, args, summary.membership_revision, members, :user_ref)
 
       true ->
         "post:" <> key = scope
@@ -191,13 +191,13 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
             select_merge: %{reasons: f.reasons}
           )
 
-        paginate(kind, community, args, summary.membership_revision, sources, :inner_id)
+        paginate(type, community, args, summary.membership_revision, sources, :inner_id)
     end
   end
 
-  defp lookup(kind, community, scope, paths, args) do
+  defp lookup(type, community, scope, paths, args) do
     case continuation_state(args[:pagi], community.id, scope) do
-      :ready -> directory_page(kind, community, scope, paths, args)
+      :ready -> directory_page(type, community, scope, paths, args)
       state -> {:ok, %{state: state, entries: nil, page_info: nil, total_count: nil}}
     end
   end
@@ -228,7 +228,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
   defp continuation_state(_position, _community_id, _scope), do: :ready
 
-  defp directory_page(kind, community, scope, paths, args) do
+  defp directory_page(type, community, scope, paths, args) do
     version =
       Repo.one(
         from(s in FeedbackSummary,
@@ -238,7 +238,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
       ) || 0
 
     query =
-      case kind do
+      case type do
         :sources ->
           source_rows(paths)
 
@@ -249,8 +249,8 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
           )
       end
 
-    with {:ok, page} <- paginate(kind, community, args, version, query, :inner_id) do
-      if kind == :sources do
+    with {:ok, page} <- paginate(type, community, args, version, query, :inner_id) do
+      if type == :sources do
         participation = FeedbackReads.participation(community, %{scope => page.total_count})
         {:ok, Map.put(page, :scope_participation, Map.fetch!(participation, scope))}
       else
@@ -293,7 +293,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
     )
   end
 
-  defp paginate(kind, community, args, revision, rows, key) do
+  defp paginate(type, community, args, revision, rows, key) do
     query = from(r in subquery(rows))
 
     identity =
@@ -302,7 +302,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
     fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary(identity)) |> Base.url_encode64()
 
-    keys = if kind in [:sources, :participant_sources], do: [:inner_id, :post_id], else: [key]
+    keys = if type in [:sources, :participant_sources], do: [:inner_id, :post_id], else: [key]
 
     with {:ok, order} <-
            Order.new(%{
@@ -314,7 +314,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
            Pagi.run(query, args[:pagi],
              for: FeedbackRow,
              order: order,
-             surface: "ticket_feedback_" <> Atom.to_string(kind),
+             surface: "ticket_feedback_" <> Atom.to_string(type),
              query_fingerprint: fingerprint
            ) do
       total =
@@ -328,7 +328,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
          state: :ready,
          revision: revision,
          total_count: total,
-         entries: decorate(kind, community, page.entries, args.viewer),
+         entries: decorate(type, community, page.entries, args.viewer),
          page_info: Page.info(page)
        }}
     end
@@ -353,7 +353,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
 
   defp roster_articles(_, _), do: MapSet.new()
 
-  defp decorate(kind, community, rows, actor) when kind in [:sources, :participant_sources] do
+  defp decorate(type, community, rows, actor) when type in [:sources, :participant_sources] do
     keys = Map.new(rows, &{FeedbackProjection.post(&1.post_id), 1})
     summaries = FeedbackReads.participation(community, keys)
 

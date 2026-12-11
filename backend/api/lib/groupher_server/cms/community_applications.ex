@@ -41,8 +41,8 @@ defmodule GroupherServer.CMS.CommunityApplications do
   def history(%User{} = user, pagi), do: Query.history(user, pagi)
 
   @doc "Returns owned through the `CommunityApplications` boundary."
-  @spec get_owned(String.t(), User.t()) :: T.domain_res(term())
-  def get_owned(public_ref, %User{} = user), do: Query.owned(public_ref, user)
+  @spec owned(String.t(), User.t()) :: T.domain_res(term())
+  def owned(public_ref, %User{} = user), do: Query.owned(public_ref, user)
 
   @doc "Runs `review_queue` through the public `CommunityApplications` boundary."
   @spec review_queue(map(), term(), User.t()) :: T.domain_res(term())

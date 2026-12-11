@@ -48,7 +48,7 @@ defmodule GroupherServer.Analysis.Web.Provision do
   @spec dashboard_for(Community.t()) :: {:ok, CommunityDashboard.t()} | {:error, term()}
   def dashboard_for(%Community{} = community) do
     Transaction.lock_global("community_dashboard:ensure:#{community.id}", fn ->
-      GroupherServer.CMS.dashboard_persist_get_or_insert_dashboard(community)
+      GroupherServer.CMS.dashboard_persist_ensure_dashboard(community)
     end)
   end
 
@@ -107,7 +107,7 @@ defmodule GroupherServer.Analysis.Web.Provision do
 
   defp persist_website_id(%Community{} = community, website_id) do
     Transaction.lock_global("community_dashboard:umami_website:#{community.id}", fn ->
-      case GroupherServer.CMS.dashboard_persist_get_dashboard(community) do
+      case GroupherServer.CMS.dashboard_persist_dashboard(community) do
         {:ok, dashboard} ->
           persist_dashboard_website_id(dashboard, website_id)
 

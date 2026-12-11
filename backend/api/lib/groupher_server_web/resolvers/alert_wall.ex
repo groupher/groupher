@@ -49,7 +49,7 @@ defmodule GroupherServerWeb.Resolvers.AlertWall do
   """
   def alert_item(_parent, %{id: id}, %{context: %{cur_user: actor}}) do
     with {:ok, item_id} <- parse_id(id) do
-      AlertWall.get_item(item_id, actor)
+      AlertWall.item(item_id, actor)
     end
   end
 

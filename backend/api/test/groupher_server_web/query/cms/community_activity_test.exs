@@ -70,11 +70,11 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
     selection = %{filter: %{occurred_after: DateTime.add(now, -1, :day), occurred_before: now}}
 
     {loaded, loaded_queries} =
-      capture_queries(fn -> Activity.get_community_log_stats(community, owner, selection) end)
+      capture_queries(fn -> Activity.community_log_stats(community, owner, selection) end)
 
     {reused, reused_queries} =
       capture_queries(fn ->
-        Activity.get_community_log_stats(community, owner, selection, passport_scope: scope)
+        Activity.community_log_stats(community, owner, selection, passport_scope: scope)
       end)
 
     assert {:ok, loaded_result} = loaded

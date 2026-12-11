@@ -19,11 +19,11 @@ defmodule GroupherServer.CMS.Snapshot.Refresh do
 
   @doc "Enqueues a best-effort batch refresh outside test and seed environments."
   @spec refresh_async(snapshot_kind(), term(), keyword()) :: {:ok, :pass}
-  def refresh_async(kind, refs, opts \\ []) when kind in [:user, :article, :comment] do
+  def refresh_async(type, refs, opts \\ []) when type in [:user, :article, :comment] do
     if Application.get_env(:groupher_server, :env) in [:test, :seed_prod] do
       {:ok, :pass}
     else
-      enqueue(kind, refs, opts)
+      enqueue(type, refs, opts)
     end
   end
 
@@ -61,12 +61,12 @@ defmodule GroupherServer.CMS.Snapshot.Refresh do
     refresh_async(:user, Enum.reverse(ids), opts)
   end
 
-  def enqueue_missing(kind, thread, ids, opts) when kind in [:article, :comment] do
-    refresh_async(kind, %{thread: thread, ids: Enum.reverse(ids)}, opts)
+  def enqueue_missing(type, thread, ids, opts) when type in [:article, :comment] do
+    refresh_async(type, %{thread: thread, ids: Enum.reverse(ids)}, opts)
   end
 
-  defp enqueue(kind, refs, opts) do
-    case GroupherServer.Jobs.snapshot_refresh(kind, refs, opts) do
+  defp enqueue(type, refs, opts) do
+    case GroupherServer.Jobs.snapshot_refresh(type, refs, opts) do
       {:ok, _job} -> {:ok, :pass}
       {:error, _reason} -> {:ok, :pass}
     end

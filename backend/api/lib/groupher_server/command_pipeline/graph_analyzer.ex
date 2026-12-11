@@ -169,15 +169,15 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
     {
       inspect(edge.from),
       inspect(Map.get(edge, :to)),
-      Atom.to_string(edge.kind),
+      Atom.to_string(edge.type),
       edge.line
     }
   end
 
   @doc false
-  def edge_type(%{kind: kind, to: _to})
-      when kind in [:remote_call, :local_call, :defdelegate, :function_capture] do
-    {:static, kind}
+  def edge_type(%{type: type, to: _to})
+      when type in [:remote_call, :local_call, :defdelegate, :function_capture] do
+    {:static, type}
   end
 
   def edge_type(_edge), do: :unresolved
@@ -225,7 +225,7 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
   defp macro_registry(modules) do
     modules
     |> Enum.flat_map(fn module ->
-      Enum.filter(module.functions, &(&1.kind in [:defmacro, :defmacrop]))
+      Enum.filter(module.functions, &(&1.type in [:defmacro, :defmacrop]))
       |> Enum.map(&function_key/1)
     end)
     |> MapSet.new()
@@ -287,8 +287,8 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
     end
   end
 
-  defp compiled_function({{name, arity}, kind, meta, clauses}, module, pipeline_kinds)
-       when kind in [:def, :defp] do
+  defp compiled_function({{name, arity}, type, meta, clauses}, module, pipeline_kinds)
+       when type in [:def, :defp] do
     bodies = Enum.map(clauses, &elem(&1, 3))
 
     [
@@ -299,12 +299,12 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
         calls: [],
         delegate: nil,
         file: module.file,
-        kind: Map.get(pipeline_kinds, {name, arity}, kind),
+        type: Map.get(pipeline_kinds, {name, arity}, type),
         line: Keyword.get(meta, :line, module.line),
         module: module.module,
         name: name,
         roles: module.roles,
-        visibility: if(kind == :def, do: :public, else: :private)
+        visibility: if(type == :def, do: :public, else: :private)
       }
     ]
   end
@@ -446,7 +446,7 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
 
   defp call_edge({:super, meta, args}, function, _macro_registry) when is_list(args) do
     case Keyword.get(meta, :super) do
-      {kind, name} when kind in [:def, :defp] and is_atom(name) ->
+      {type, name} when type in [:def, :defp] and is_atom(name) ->
         static_edge(function, {function.module, name, length(args)}, :local_call, meta)
 
       _ ->
@@ -535,19 +535,19 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
     found?
   end
 
-  defp static_edge(function, {module, name, arity}, kind, meta \\ []) do
+  defp static_edge(function, {module, name, arity}, type, meta \\ []) do
     %{
       from: function_key(function),
-      kind: kind,
+      type: type,
       line: Keyword.get(meta, :line, function.line),
       to: {module, name, arity}
     }
   end
 
-  defp unresolved_edge(function, meta, reason, kind) do
+  defp unresolved_edge(function, meta, reason, type) do
     %{
       from: function_key(function),
-      kind: kind,
+      type: type,
       line: Keyword.get(meta, :line, function.line),
       reason: reason
     }
@@ -555,7 +555,7 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
 
   defp resolve_local_calls(edges, function_keys) do
     Enum.flat_map(edges, fn edge ->
-      if edge.kind == :local_call and not MapSet.member?(function_keys, edge.to) do
+      if edge.type == :local_call and not MapSet.member?(function_keys, edge.to) do
         {_module, name, arity} = edge.to
 
         if function_exported?(Kernel, name, arity) or macro_exported?(Kernel, name, arity) do
@@ -564,7 +564,7 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
           [
             %{
               from: edge.from,
-              kind: :unresolved_local_call,
+              type: :unresolved_local_call,
               line: edge.line,
               reason: "local target #{name}/#{arity} is not defined"
             }

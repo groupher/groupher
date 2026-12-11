@@ -365,9 +365,9 @@ defmodule GroupherServer.CMS.Articles.Trash do
   end
 
   @doc "Gets one Trash membership and verifies its public Community/thread scope."
-  @spec get_in_scope(Ecto.UUID.t(), pos_integer(), atom(), term()) ::
+  @spec in_scope(Ecto.UUID.t(), pos_integer(), atom(), term()) ::
           {:ok, TrashedArticle.t()} | {:error, term()}
-  def get_in_scope(hash_id, community_id, thread, actor)
+  def in_scope(hash_id, community_id, thread, actor)
       when is_integer(community_id) and is_atom(thread) do
     with {:ok, hash_id} <- Ecto.UUID.cast(hash_id),
          {:ok, scope} <- CMS.Passport.load_global_scope(actor),

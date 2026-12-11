@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
-import { getOperationAST, Kind } from 'graphql'
+import { getOperationAST } from 'graphql'
 
+import { isField } from '~/graphql/ast'
 import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import {
@@ -24,7 +25,7 @@ import { feedbackRefreshMs } from './ticketFeedbackRefresh'
 // GraphQL error paths use response names, including aliases in the authored query.
 const internalPageRoots = getOperationAST(ticketPageInternal)?.selectionSet.selections.flatMap(
   (field) =>
-    field.kind === Kind.FIELD && field.name.value === 'ticketPageInternal'
+    isField(field) && field.name.value === 'ticketPageInternal'
       ? [field.alias?.value ?? field.name.value]
       : [],
 )

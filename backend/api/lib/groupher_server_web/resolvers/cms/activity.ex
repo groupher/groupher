@@ -41,12 +41,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Activity do
       ) do
     actor = Map.get(info.context, :cur_user)
     scope = get_in(args, [:passport_scopes, :community])
-    Activity.get_community_log_stats(community, actor, selection, passport_scope: scope)
+    Activity.community_log_stats(community, actor, selection, passport_scope: scope)
   end
 
   @doc "Loads the community activity log configuration for the requesting viewer."
   def community_activity_config(_root, %{community: %Community{} = community}, info) do
-    Activity.get_community_log_config(community, Map.get(info.context, :cur_user))
+    Activity.community_log_config(community, Map.get(info.context, :cur_user))
   end
 
   @doc "Exports the selected community events in the requested format for the viewer."
@@ -69,6 +69,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Activity do
         %{community: %Community{} = community, event_ref: event_ref},
         info
       ) do
-    Activity.get_community_log_event(community, Map.get(info.context, :cur_user), event_ref)
+    Activity.community_log_event(community, Map.get(info.context, :cur_user), event_ref)
   end
 end

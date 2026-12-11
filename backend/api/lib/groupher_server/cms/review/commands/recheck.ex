@@ -227,7 +227,7 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
 
   defp current_configs(%{type: :comment}, scope_key) do
     with {:ok, community_id} <- parse_scope(scope_key) do
-      ReviewBot.get_configs_for_target(community_id, :comment)
+      ReviewBot.configs_for_target(community_id, :comment)
     end
   end
 

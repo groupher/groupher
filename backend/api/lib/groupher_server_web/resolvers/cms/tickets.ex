@@ -100,12 +100,12 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   end
 
   @doc "Resolves a public User Ticket by Community number."
-  def get_public(_root, %{community: %Community{} = community, inner_id: inner_id}, _info) do
+  def public_ticket(_root, %{community: %Community{} = community, inner_id: inner_id}, _info) do
     CMS.public_ticket(community, inner_id)
   end
 
   @doc "Resolves an internal Ticket by stable Article id."
-  def get_internal(_root, %{community: %Community{} = community, id: id}, %{
+  def internal_ticket(_root, %{community: %Community{} = community, id: id}, %{
         context: %{cur_user: %User{} = actor}
       }) do
     CMS.internal_ticket(community, to_string(id), actor)

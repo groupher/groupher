@@ -612,7 +612,7 @@ defmodule TicketFeedbackCapacity do
       preview_changes_per_batch: OutboxAcceptance.preview_counts(),
       late_dispatches: Enum.count(data, &(&1.dispatch_delay_ms >= 10)),
       lock_sample_counts:
-        Enum.frequencies_by(Enum.filter(good, &Map.has_key?(&1, :lock_to_commit_ms)), & &1.kind),
+        Enum.frequencies_by(Enum.filter(good, &Map.has_key?(&1, :lock_to_commit_ms)), & &1.type),
       errors: Enum.reject(data, &(&1.status == :ok)) |> Enum.frequencies_by(&inspect(&1.status)),
       p50_ms: median_latency(good),
       p95_ms: aggregate.latency_ms,
@@ -620,10 +620,10 @@ defmodule TicketFeedbackCapacity do
       dispatch_delay_p95_ms: aggregate.dispatch_delay_ms,
       lock_to_commit_p95_ms: aggregate.lock_to_commit_ms,
       by_command_p95:
-        good |> Enum.group_by(& &1.kind) |> Map.new(fn {k, v} -> {k, timings.(v)} end),
+        good |> Enum.group_by(& &1.type) |> Map.new(fn {k, v} -> {k, timings.(v)} end),
       first_comments: good |> Enum.filter(& &1.first_comment) |> timings.(),
       repeat_comments:
-        good |> Enum.filter(&(&1.kind == :comment and not &1.first_comment)) |> timings.(),
+        good |> Enum.filter(&(&1.type == :comment and not &1.first_comment)) |> timings.(),
       oldest_ms:
         phases |> Enum.map(& &1.oldest_ms) |> Enum.reject(&is_nil/1) |> Enum.max(fn -> nil end)
     }
@@ -802,7 +802,7 @@ defmodule TicketFeedbackCapacity do
         2 -> [:comment, :undo, :upvote]
       end
 
-    kind = Enum.at(cycle, rem(seq, 3))
+    type = Enum.at(cycle, rem(seq, 3))
 
     if System.get_env("TICKET_FEEDBACK_TRACE") == "1", do: Process.put(:feedback_perf_trace, [])
 
@@ -822,7 +822,7 @@ defmodule TicketFeedbackCapacity do
     {us, result} =
       :timer.tc(fn ->
         CMS.Articles.MutationLock.observe_transaction(fn ->
-          case kind do
+          case type do
             :undo ->
               CMS.Interactions.undo_upvote(post, actor, command_id)
 
@@ -859,7 +859,7 @@ defmodule TicketFeedbackCapacity do
       end
 
     Map.merge(stats, %{
-      kind: kind,
+      type: type,
       command_id: command_id,
       reaction_changed: match?({:ok, %{reaction_outcome: :changed}}, result),
       actor_slot: index,
@@ -868,7 +868,7 @@ defmodule TicketFeedbackCapacity do
       started_at: started,
       started_us: started_us,
       finished_us: finished_us,
-      first_comment: kind == :comment and seq < 3,
+      first_comment: type == :comment and seq < 3,
       latency_ms: us / 1000,
       arrival_latency_ms: finished - scheduled,
       dispatch_delay_ms: max(0, started - scheduled),

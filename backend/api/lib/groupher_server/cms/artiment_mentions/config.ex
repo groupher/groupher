@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.Config do
         -> Repo / external boundary
   """
 
-  import Helper.Utils, only: [get_config: 2]
+  import Helper.Utils, only: [config: 2]
 
   alias GroupherServer.CMS
 
@@ -23,7 +23,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.Config do
           valid_article_prefixes: [String.t()]
         }
 
-  @site_host get_config(:general, :site_host)
+  @site_host config(:general, :site_host)
   @threads (ArtimentConfig.threads() ++ [:ticket]) |> Enum.uniq()
 
   defstruct site_host: @site_host,

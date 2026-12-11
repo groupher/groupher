@@ -22,7 +22,7 @@ test('frontend and Phoenix stacks match their runtime boundaries', () => {
 
   const landing = SERVICE_DEFINITIONS.find((definition) => definition.id === 'landing')
   assert.deepEqual(landing?.technologies, ['tanstack-start', 'react', 'typescript', 'tailwindcss'])
-  assert.equal(landing?.config?.kind, 'env-files')
+  assert.equal(landing?.config?.type, 'env-files')
 
   const community = SERVICE_DEFINITIONS.find((definition) => definition.id === 'community')
   assert.equal(community?.appUrl, 'http://127.0.0.1:3007/home/post')
@@ -30,11 +30,11 @@ test('frontend and Phoenix stacks match their runtime boundaries', () => {
 
   const gateway = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dev-gateway')
   assert.deepEqual(gateway?.technologies, ['hono', 'nodejs', 'typescript', 'routing'])
-  assert.equal(gateway?.config?.kind, 'env-files')
+  assert.equal(gateway?.config?.type, 'env-files')
 
   const auth = SERVICE_DEFINITIONS.find((definition) => definition.id === 'auth')
   assert.deepEqual(auth?.technologies, ['hono', 'authjs', 'typescript', 'oauth'])
-  assert.equal(auth?.config?.kind, 'env-files')
+  assert.equal(auth?.config?.type, 'env-files')
 
   const phoenix = SERVICE_DEFINITIONS.find((definition) => definition.id === 'phoenix')
   assert.deepEqual(phoenix?.technologies, ['phoenix', 'elixir', 'absinthe', 'postgresql'])
@@ -187,7 +187,7 @@ test('service configuration roots stay scoped to each runtime', () => {
       definition.id,
       definition.config
         ? {
-            kind: definition.config.kind,
+            type: definition.config.type,
             root: definition.config.root.replaceAll('\\', '/'),
           }
         : null,
@@ -200,7 +200,7 @@ test('service configuration roots stay scoped to each runtime', () => {
   assert.match(configByService.auth?.root || '', /backend\/auth$/)
   assert.match(configByService['inspire-me']?.root || '', /frontend\/inspire-me$/)
   assert.match(configByService['import']?.root || '', /backend\/import$/)
-  assert.equal(configByService.phoenix?.kind, 'elixir-config')
+  assert.equal(configByService.phoenix?.type, 'elixir-config')
   assert.match(configByService.phoenix?.root || '', /backend\/api\/config$/)
   assert.equal(configByService.converter, null)
 })
