@@ -2,11 +2,8 @@ import { inView } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import useTwBelt from '~/hooks/useTwBelt'
 
 import type { ChapterSpec } from './catalog'
-import { SECTIONS } from './constant'
-import IntroSection from './IntroSection'
 
 type Props = {
   chapter: ChapterSpec
@@ -17,8 +14,7 @@ type Props = {
 export default function Chapter({ chapter, inset, onVisibilityChange }: Props) {
   const ref = useRef<HTMLElement>(null)
   const { t } = useTrans()
-  const { rainbow } = useTwBelt()
-  const { id, title, cards, color, accent } = chapter
+  const { id, title, cards } = chapter
   useEffect(() => {
     if (!ref.current) return
     const leave = () => onVisibilityChange(id, false)
@@ -47,16 +43,26 @@ export default function Chapter({ chapter, inset, onVisibilityChange }: Props) {
       <h3 id={`gallery-${id}`} className='mb-5 text-xl font-semibold'>
         {t(title)}
       </h3>
-      {id === 'classic' ? (
-        SECTIONS.map((demo) => <IntroSection key={demo} id={demo} />)
-      ) : (
-        <div className='dashboard-masonry'>
-          {cards.map((key: ChapterSpec['cards'][number], index) => (
-            <figure
-              key={key}
-              className={`dashboard-tile ${index === accent ? rainbow(color, 'fg') : ''}`}
-            >
-              <div aria-hidden='true' className='dashboard-tile-preview' />
+      <div className='dashboard-masonry'>
+        {cards.map((card: ChapterSpec['cards'][number]) => {
+          const { key } = card
+          if ('widget' in card) {
+            const Widget = card.widget
+            return (
+              <figure key={key} className='dashboard-widget' aria-label={t(key)}>
+                <Widget />
+              </figure>
+            )
+          }
+
+          const Preview = 'preview' in card ? card.preview : undefined
+          return (
+            <figure key={key} className='dashboard-tile'>
+              {Preview ? (
+                <Preview />
+              ) : (
+                <div aria-hidden='true' className='dashboard-tile-preview' />
+              )}
               <figcaption>
                 <strong>{t(key)}</strong>
                 <p>{t(`${key}.desc` as const)}</p>
@@ -64,9 +70,9 @@ export default function Chapter({ chapter, inset, onVisibilityChange }: Props) {
                 <span className='dashboard-tile-more'>{t('landing.gallery.more')} →</span>
               </figcaption>
             </figure>
-          ))}
-        </div>
-      )}
+          )
+        })}
+      </div>
     </section>
   )
 }

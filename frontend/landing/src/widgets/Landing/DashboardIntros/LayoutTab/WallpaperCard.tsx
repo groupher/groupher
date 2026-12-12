@@ -8,19 +8,17 @@ export default function WallpaperCard() {
   const { scene } = useCoverScene()
 
   return (
-    <div className={s.wrapper}>
-      <div
-        aria-hidden='true'
-        className={`${s.background} cover-scene-wallpaper-bg`}
-        style={
-          {
-            '--cover-image-light': `url("${scene.wallpaper.light.cover}")`,
-            '--cover-image-dark': `url("${scene.wallpaper.dark.cover}")`,
-            backgroundPosition: 'center',
-            backgroundSize: 'cover',
-          } as CSSProperties
-        }
-      />
-    </div>
+    <div
+      aria-hidden='true'
+      className={`${s.background} cover-scene-wallpaper-bg`}
+      style={
+        {
+          '--cover-image-light': `url("${scene.wallpaper.light.cover}")`,
+          '--cover-image-dark': `url("${scene.wallpaper.dark.cover}")`,
+          backgroundPosition: 'center',
+          backgroundSize: 'cover',
+        } as CSSProperties
+      }
+    />
   )
 }

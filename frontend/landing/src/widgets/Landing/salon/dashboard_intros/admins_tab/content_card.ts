@@ -8,7 +8,7 @@ export default function useSalon() {
 
   return {
     wrapper: cn(
-      'column p-1.5 rounded-2xl w-[440px] h-[360px] absolute top-40 left-5',
+      'column p-1.5 rounded-2xl w-[440px] h-[360px] absolute top-24 left-5',
       isLightTheme ? 'p-1.5' : 'p-2',
       isLightTheme ? bg('card') : bg('hoverBg'),
       isLightTheme ? shadow('sm') : shadow('md'),

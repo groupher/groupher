@@ -24,23 +24,21 @@ export default {
     'Use the same address when linking from your product or help center.',
   'landing.gallery.domain.desc': 'Give your community an address on your own domain.',
   'landing.gallery.domain': 'Domain',
-  'landing.gallery.cms.library.detail':
-    'Use tags to connect related material across your editorial workflow.',
-  'landing.gallery.cms.library.desc':
-    'Manage posts, releases and docs together. Organize them with tags.',
+  'landing.gallery.cms.library.detail': 'Pin an important post or archive one that’s out of date.',
+  'landing.gallery.cms.library.desc': 'Manage posts, releases and docs in one place.',
   'landing.gallery.cms.library': 'Content library',
+  'landing.gallery.cms.tags': 'Tags',
+  'landing.gallery.cms.tags.desc': 'Group related posts under a shared tag.',
+  'landing.gallery.cms.tags.detail':
+    'Readers can select a tag to find other posts on the same topic.',
   'landing.gallery.cms.sync.detail':
-    'Keep working on the next revision while the current one stays online.',
+    'Preview the draft, then publish it when you’re ready to replace the live version.',
   'landing.gallery.cms.sync.desc':
     'Sync edits to the draft while readers see the published version.',
   'landing.gallery.cms.sync': 'Draft sync',
   'landing.gallery.board.detail': 'Open a ticket to follow the discussion behind its status.',
   'landing.gallery.board.desc': 'Follow tickets and their progress on the board.',
   'landing.gallery.board': 'Board',
-  'landing.gallery.cms.publish.detail':
-    'Check the wording and layout together before making a revision public.',
-  'landing.gallery.cms.publish.desc': 'Preview a draft and publish it when the changes are ready.',
-  'landing.gallery.cms.publish': 'Publishing',
   'landing.gallery.assets.detail':
     'Check references before replacing an image used in published content.',
   'landing.gallery.assets.desc': 'Manage uploads and see where they are used.',
@@ -117,7 +115,6 @@ export default {
   'landing.gallery.insights.desc': 'See readership trends and which content draws attention.',
   'landing.gallery.insights': 'Insights',
   'landing.gallery.workspace': 'Workspace',
-  'landing.gallery.classic': 'Classic',
   'landing.hero.title': 'Keep your team and users aligned',
   'landing.hero.desc.prefix': 'Bring forum, roadmap, changelog, docs, and blog together to collect',
   'landing.hero.desc.feedback': 'feedback',
