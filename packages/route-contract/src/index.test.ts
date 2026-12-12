@@ -18,7 +18,7 @@ describe('community slug contract', () => {
 })
 
 describe('platform root routes', () => {
-  it.each(['/', '/pricing', '/pricing/', '/book-demo'])('routes Landing page %s', (pathname) => {
+  it.each(['/', '/pricing', '/pricing/', '/oss', '/oss/', '/book-demo'])('routes Landing page %s', (pathname) => {
     expect(resolveRoot(pathname).targetKind).toBe('landing')
   })
 

@@ -869,7 +869,7 @@ export const SERVICE_RELATIONS: TServiceRelation[] = [
     source: 'dev-gateway',
     target: 'landing',
     kind: 'route',
-    label: '/, /pricing, /book-demo',
+    label: '/, /pricing, /oss, /book-demo',
   },
   {
     id: 'gateway-dash',

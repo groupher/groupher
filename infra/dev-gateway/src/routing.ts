@@ -60,7 +60,7 @@ const APP = {
   COMMUNITY: 'community',
 } as const
 
-export const STATIC_PATHS = ['/', '/pricing', '/book-demo']
+export const STATIC_PATHS = ['/', '/pricing', '/oss', '/book-demo']
 
 export const SITE = {
   LANDING: process.env.LANDING_SITE || `https://${APP.LANDING}.groupher.com`,

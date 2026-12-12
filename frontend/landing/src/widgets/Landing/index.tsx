@@ -26,8 +26,8 @@ import ArticlesIntroTabs from './ArticlesIntroTabs'
 import CoversPreview from './CoversPreview'
 import Footer from './Footer'
 import JoinOurCommunity from './JoinOurCommunity'
+import McpDemo from './McpDemo'
 import useSalon, { cn } from './salon'
-import TechStacks from './TechStacks'
 
 const BatteryBento = lazy(() => import('./BatteryBento'))
 const DashboardIntros = lazy(() => import('./DashboardIntros'))
@@ -145,7 +145,7 @@ export default function Landing() {
           <DashboardIntros />
         </Suspense>
 
-        <TechStacks />
+        <McpDemo />
 
         <Suspense fallback={null}>
           <CompareDev />

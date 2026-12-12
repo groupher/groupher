@@ -9,6 +9,7 @@ const GROUPS = [
   {
     title: 'landing.static_footer.product',
     links: [
+      { title: 'landing.oss.link', href: `/${ROUTE.OSS}` },
       { title: 'landing.static_footer.pricing', href: `/${ROUTE.PRICE}` },
       { title: 'landing.static_footer.book_demo', href: `/${ROUTE.BOOK_DEMO}` },
       { title: 'landing.static_footer.create', href: ROUTE.APPLY },

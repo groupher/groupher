@@ -95,6 +95,7 @@ for (const cssFile of cssFiles) {
 const expectedPages = new Map([
   ['index.html', 'data-testid="landing-page"'],
   ['pricing/index.html', 'data-testid="pricing-page"'],
+  ['oss/index.html', 'data-testid="oss-page"'],
   ['book-demo/index.html', '<title>Groupher | Keep your team and users aligned</title>'],
   ['404/index.html', 'data-testid="not-found-page"'],
 ])

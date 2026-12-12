@@ -86,6 +86,7 @@ describe('dev-gateway/routing', () => {
   it('routes public Landing, Community, Auth and GraphQL requests through the shared contract', () => {
     expect(resolve('/', 'groupher.localhost').targetKind).toBe('landing')
     expect(resolve('/pricing', 'groupher.localhost').targetKind).toBe('landing')
+    expect(resolve('/oss', 'groupher.localhost').targetKind).toBe('landing')
     expect(resolve('/home', 'groupher.localhost').targetKind).toBe('community')
     expect(resolve('/api/auth/providers', 'groupher.localhost').targetKind).toBe('auth')
 
@@ -104,6 +105,7 @@ describe('dev-gateway/routing', () => {
     expect(resolve('/home/overview', 'dash.groupher.localhost').targetKind).toBe('dash')
     expect(resolve('/review', 'apply.groupher.localhost').targetKind).toBe('apply')
     expect(resolve('/pricing', 'landing.groupher.localhost').targetKind).toBe('landing')
+    expect(resolve('/oss', 'landing.groupher.localhost').targetKind).toBe('landing')
     expect(resolve('/home', 'community.groupher.localhost').targetKind).toBe('community')
   })
 

@@ -12,7 +12,7 @@ export default function useSalon() {
 
   return {
     wrapper: cn(
-      'column w-2/5 shrink-0 h-full pl-16 pr-16 z-20 border-l py-16 rounded-xl',
+      'oss-github column w-2/5 shrink-0 h-full pl-16 pr-16 z-20 border-l py-16 rounded-xl',
       br('divider'),
       isDarkTheme ? bg('pageBg') : bg('card'),
     ),

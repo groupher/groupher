@@ -27,7 +27,7 @@ pnpm --filter @groupher/frontend-landing run build
 pnpm --filter @groupher/frontend-landing run deploy:worker:dry-run
 ```
 
-TanStack Start prerenders `/`, `/pricing`, and `/book-demo` at build time. The
+TanStack Start prerenders `/`, `/pricing`, `/oss`, and `/book-demo` at build time. The
 deployable boundary is the default Worker's assets directory under
 `.cloudflare/output`; the generated prerender Worker exists only for the build
 and is not deployed. Public Vite assets use `/landing/assets/*`, which the Edge

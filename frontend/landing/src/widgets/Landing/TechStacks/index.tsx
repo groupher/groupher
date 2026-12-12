@@ -12,7 +12,7 @@ export default function TechStacks() {
   return (
     <section className={s.wrapper}>
       <div className={s.slogan}>
-        <h3 className={s.title}>{t('landing.tech.title')}</h3>
+        <h1 className={s.title}>{t('landing.tech.title')}</h1>
         <div className={s.desc}>{t('landing.tech.desc')}</div>
       </div>
       <div className={s.wall} data-theme={THEME.DARK}>

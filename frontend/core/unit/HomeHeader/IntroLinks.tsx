@@ -62,6 +62,15 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
           价格
         </Link>
 
+        <Link
+          className={s.linkItem}
+          href={`/${ROUTE.OSS}`}
+          navigation='router'
+          onMouseEnter={() => handleHover('')}
+        >
+          开源
+        </Link>
+
         <button
           type='button'
           className={cn(s.stackLink, activeMenu === HEAD_MENU.ABOUT && s.linkActive)}

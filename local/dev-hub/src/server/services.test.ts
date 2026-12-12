@@ -119,7 +119,7 @@ test('the request flow documents gateway routing and GraphQL dependencies', () =
     SERVICE_RELATIONS.map(({ source, target, label }) => ({ source, target, label })),
     [
       { source: 'dev-gateway', target: 'auth', label: '/api/auth/*' },
-      { source: 'dev-gateway', target: 'landing', label: '/, /pricing, /book-demo' },
+      { source: 'dev-gateway', target: 'landing', label: '/, /pricing, /oss, /book-demo' },
       { source: 'dev-gateway', target: 'dash', label: '/:community/dash/*' },
       { source: 'dev-gateway', target: 'apply', label: '/apply/*' },
       { source: 'dev-gateway', target: 'press', label: '*.md, feed.*, llms.txt, sitemap.xml' },

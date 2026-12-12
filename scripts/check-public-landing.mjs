@@ -9,6 +9,7 @@ const checkPublicLanding = async () => {
   const pages = [
     { pathname: '/', marker: 'landing-page' },
     { pathname: '/pricing/', marker: 'pricing-page' },
+    { pathname: '/oss/', marker: 'oss-page' },
     { pathname: '/book-demo/', marker: 'book-demo-page' },
   ]
   const pageHtml = await Promise.all(

@@ -145,6 +145,7 @@ export const ROUTE = {
   ABOUT: 'about',
   USER: 'user',
   PRICE: 'pricing',
+  OSS: 'oss',
 
   OOPS: 'oops',
 
