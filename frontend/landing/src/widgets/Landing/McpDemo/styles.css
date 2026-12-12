@@ -1,120 +1,214 @@
 .mcp-demo {
   width: 100%;
   margin: 8rem auto 0;
-  container-type: inline-size;
+  container: mcp-demo / inline-size;
 }
+/* 对话树和预览分别对齐 Dashboard 的左右边界。 */
 .mcp-stage {
-  --line: #ffffff12;
+  --line: #ffffff13;
   --muted: #96999f;
+  --showcase-panel: #1b1b1d;
+  --gutter: max(0px, 1rem + 50% - 50cqw, (100% - 65.5rem) / 2);
+  --tree-width: 164px;
+  --folder-size: 16px;
+  --bar: 46px;
+  --panel-spacing: 44px 0 32px;
   display: grid;
-  grid-template-columns: 38% 15% 41%;
-  justify-content: center;
+  grid-template-columns: calc(var(--gutter) + var(--tree-width)) minmax(0, 56fr) minmax(
+      0,
+      44fr
+    ) var(--gutter);
+  grid-template-rows: var(--bar) auto;
   align-items: center;
-  padding: clamp(76px, 7cqw, 118px) 6% clamp(48px, 5cqw, 84px);
   isolation: isolate;
+  background: radial-gradient(ellipse at 36% 0%, #17181a, #0e0f10 75%);
+  box-shadow: inset 0 1px #ffffff14;
   color: #e6e7ea;
   font-size: 14px;
   line-height: 1.5;
 }
-.mcp-chat {
-  min-width: 0;
-  position: relative;
-  container-type: inline-size;
+.mcp-tree {
+  grid-row: 1 / 3;
+  align-self: stretch;
+  padding: 0 12px 0 calc(100% - var(--tree-width));
+  font-size: 13px;
+  background: var(--showcase-panel);
+  mask-image: linear-gradient(to right, transparent, black calc(100% - var(--tree-width)));
+  border-right: 1px solid var(--line);
 }
-.mcp-agents {
-  position: absolute;
-  bottom: calc(100% + 16px);
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 1.6%;
-  padding: 0 1%;
-}
+.mcp-tree-label,
+.mcp-folder,
+.mcp-threads button,
 .mcp-agents button {
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mcp-tree-label {
+  height: var(--bar);
+  font-size: 12px;
+  color: var(--muted);
+}
+.mcp-folder {
+  padding: 10px 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.mcp-folder svg {
+  width: var(--folder-size);
+  fill: none;
+  stroke: #d6b478;
+  stroke-width: 1.5;
+}
+.mcp-threads {
   position: relative;
-  background: transparent;
-  border: none;
-  transform: rotate(-5deg);
-  transition: transform 0.22s;
-  cursor: pointer;
+  margin-left: calc(var(--folder-size) / 2);
+  padding-left: 11px;
 }
-.mcp-agents button:nth-child(even) {
-  transform: rotate(5deg);
-}
-.mcp-agents button:nth-child(3n) {
-  transform: rotate(-2deg);
-}
-.mcp-agents button:is(:hover, :focus-visible, [aria-pressed='true']) {
-  transform: translateY(-9%) rotate(0);
-}
-.mcp-agents button[aria-pressed='true']::after {
+.mcp-threads::before {
   content: '';
   position: absolute;
-  bottom: 2%;
-  width: 4px;
-  height: 4px;
+  inset: 0 auto 0 0;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #ffffff1c;
+}
+.mcp-threads button {
+  padding: 8px 9px;
+  width: 100%;
+  border-radius: 7px;
+  color: #a8aaae;
+  cursor: pointer;
+}
+.mcp-threads button::before,
+.mcp-call i {
+  content: '';
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: #b88ae6;
 }
-.mcp-agents img {
-  width: clamp(16px, 46%, 24px);
+.mcp-threads button:nth-child(2)::before {
+  background: #699fde;
 }
-.mcp-agents :is([aria-label='ChatGPT'], [aria-label='Cursor']) img,
-.mcp-stage:is([data-agent='ChatGPT'], [data-agent='Cursor'])
-  :is(.mcp-reply, .mcp-composer header)
-  img,
-.mcp-call img,
-.mcp-connection img {
+.mcp-threads button:nth-child(3)::before {
+  background: #86b59f;
+}
+.mcp-threads button:nth-child(4)::before {
+  background: #dfad73;
+}
+.mcp-threads button:nth-child(5)::before {
+  background: #cc82a4;
+}
+.mcp-threads button:hover,
+.mcp-agents button:hover {
+  color: white;
+  background: #ffffff06;
+}
+.mcp-threads button[aria-pressed='true'] {
+  color: #eee;
+  background: #ffffff0e;
+  box-shadow: inset 0 0 0 1px #ffffff0e;
+}
+.mcp-ghost {
+  display: grid;
+  gap: 20px;
+  padding: 26px 0;
+  mask-image: linear-gradient(transparent, black 40%, #0008);
+}
+.mcp-ghost:last-child {
+  mask-image: linear-gradient(#0008, transparent);
+}
+.mcp-ghost i {
+  height: 6px;
+  width: 55%;
+  margin-left: 24px;
+  background: #ffffff12;
+  border-radius: 3px;
+}
+.mcp-ghost i:first-child {
+  margin: 0;
+  width: 66%;
+  background: #ffffff1c;
+}
+.mcp-ghost i:nth-child(3) {
+  width: 37%;
+}
+.mcp-agents {
+  grid-column: 2 / -1;
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: #0003;
+  box-shadow: inset 0 -1px var(--line);
+}
+.mcp-agents button {
+  padding: 0 clamp(14px, 1.35cqw, 24px);
+  font-size: 13px;
+  color: #999b9f;
+  border-right: 1px solid var(--line);
+  cursor: pointer;
+}
+.mcp-agents button[aria-pressed='true'] {
+  color: white;
+  background: #17181a;
+  box-shadow: inset 0 -1px var(--accent);
+}
+.mcp-agents img,
+.mcp-reply img {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.mcp-agents [aria-label='ChatGPT'] img,
+.mcp-stage[data-agent='ChatGPT'] .mcp-reply img {
   filter: invert(1);
 }
-.mcp-composer,
-.mcp-window {
-  position: relative;
-  background: var(--showcase-panel);
-  border: 1px solid #ffffff17;
-  box-shadow:
-    0 0 0 1px #0008,
-    inset 0 1px #ffffff04,
-    0 16px 36px #0004;
-  border-radius: 15px;
+.mcp-chat {
+  container-type: inline-size;
+  align-self: stretch;
+  margin-inline: 24px 40px;
 }
 .mcp-composer {
   display: flex;
   flex-direction: column;
-  background: #161617;
-  min-height: 365px;
-  font-size: 14px;
-  line-height: 1.5;
+  height: 100%;
+  padding: var(--panel-spacing);
 }
-.mcp-composer header {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.mcp-composer header img,
-.mcp-reply img {
-  width: 17px;
-  height: 17px;
-  flex: none;
-}
-.mcp-composer strong,
 .mcp-window b {
   font-weight: 500;
 }
-.mcp-composer small {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 12px;
-}
 .mcp-conversation {
-  padding: 18px;
+  position: relative;
   flex: 1;
+  padding-bottom: 24px;
+}
+.mcp-outline {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.mcp-outline i {
+  width: 7px;
+  height: 2px;
+  background: #ffffff38;
+  transition:
+    width 0.2s,
+    background 0.2s;
+}
+.mcp-outline i[data-active='true'] {
+  width: 13px;
+  background: #ffffffa6;
+}
+.mcp-call,
+.mcp-trace,
+.mcp-reply {
+  padding-right: 28px;
 }
 .mcp-message {
   margin-left: auto;
@@ -128,7 +222,6 @@
 }
 .mcp-call,
 .mcp-reply,
-.mcp-connection,
 .mcp-examples,
 .mcp-composer footer {
   display: flex;
@@ -136,23 +229,35 @@
   gap: 8px;
 }
 .mcp-call {
-  margin: 18px 0 14px;
-  color: #a1a1a6;
-  font-size: 12px;
-}
-.mcp-call img,
-.mcp-connection img {
-  width: 15px;
-  opacity: 0.68;
-}
-.mcp-call span {
-  opacity: 0.45;
-}
-.mcp-call code {
+  margin: 24px 0 8px;
+  color: #97999c;
   font:
     12px ui-monospace,
     monospace;
-  color: #cacacf;
+}
+.mcp-trace {
+  font:
+    12px/1.7 ui-monospace,
+    monospace;
+  color: var(--muted);
+  margin: 0 0 20px 14px;
+  overflow-wrap: anywhere;
+}
+.mcp-trace dl {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  animation: mcp-arrive 0.25s ease-out;
+}
+.mcp-trace dd {
+  color: #ced0d4;
+}
+.mcp-call i {
+  background: #58be71;
+}
+[data-phase='send'] .mcp-call i {
+  background: var(--accent);
 }
 .mcp-composer svg {
   width: 16px;
@@ -162,22 +267,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
-}
-.mcp-call svg {
-  color: #8ccba0;
-}
-.mcp-call i {
-  border: 1px solid #555;
-  border-top-color: #eee;
-  border-radius: 50%;
-  width: 12px;
-  height: 12px;
-  animation: mcp-spin 0.8s linear infinite;
-}
-@keyframes mcp-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .mcp-reply {
   align-items: baseline;
@@ -189,9 +278,8 @@
 }
 .mcp-input {
   border-radius: 13px;
-  margin: 0 12px 12px;
   padding: 12px 12px 9px;
-  background: #202021;
+  background: var(--showcase-panel);
   border: 1px solid #ffffff17;
 }
 .mcp-entry {
@@ -228,11 +316,8 @@
 .mcp-examples:hover {
   color: #fff;
 }
-.mcp-connection {
-  margin-left: auto;
-  gap: 4px;
-}
 .mcp-composer button {
+  margin-left: auto;
   cursor: pointer;
   border-radius: 50%;
   display: grid;
@@ -247,19 +332,10 @@
   color: #131314;
   background: var(--accent);
 }
-[data-agent='Claude'] .mcp-input {
-  background: #262523;
-}
-[data-agent='Claude'] .mcp-reply {
-  font:
-    17px/1.4 Georgia,
-    serif;
-}
 [data-agent='Codex'] .mcp-composer {
   font:
     13px/1.55 ui-monospace,
     monospace;
-  background: #20242b;
 }
 [data-agent='Codex'] .mcp-message {
   background: none;
@@ -274,7 +350,6 @@
   color: var(--accent);
 }
 [data-agent='Codex'] .mcp-input {
-  background: none;
   border-width: 1px 0 0;
   border-radius: 0;
 }
@@ -286,9 +361,6 @@
   border-radius: 24px;
   padding-inline: 16px;
 }
-[data-agent='Gemini'] .mcp-input {
-  background: #24262c;
-}
 [data-agent='DeepSeek'] .mcp-message,
 [data-agent='Kimi'] .mcp-message,
 [data-agent='MiniMax'] .mcp-message {
@@ -298,101 +370,49 @@
   .mcp-composer {
     font-size: 13px;
   }
-  .mcp-conversation {
-    padding: 14px;
-  }
+
   .mcp-composer footer {
     gap: 6px;
-  }
-  .mcp-connection img {
-    display: none;
   }
   .mcp-call {
     gap: 5px;
   }
   .mcp-input {
-    margin: 0 8px 8px;
-  }
-}
-.mcp-wire {
-  height: 1px;
-  background: #ffffff36;
-  position: relative;
-}
-.mcp-wire span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  color: #bbb;
-  font: 11px monospace;
-  letter-spacing: 1px;
-  padding: 10px;
-  background: var(--showcase-panel);
-  border: 1px solid #ffffff24;
-  border-radius: 14px;
-}
-.mcp-wire img {
-  filter: invert(1);
-  width: 21px;
-}
-.mcp-wire i {
-  position: absolute;
-  border-radius: 100%;
-  height: 7px;
-  width: 7px;
-  top: -3px;
-  background: var(--accent);
-  box-shadow: 0 0 14px 3px var(--accent);
-  display: none;
-}
-[data-phase='send'] .mcp-wire i,
-[data-phase='return'] .mcp-wire i {
-  display: block;
-  animation: mcp-flow 0.8s linear both;
-}
-[data-phase='return'] .mcp-wire i {
-  animation-name: mcp-back;
-}
-[data-visible='false'] .mcp-wire i {
-  animation-play-state: paused;
-}
-@keyframes mcp-flow {
-  from {
-    left: 0;
-  }
-  to {
-    left: 100%;
-  }
-}
-@keyframes mcp-back {
-  from {
-    left: 100%;
-  }
-  to {
-    left: 0;
+    margin: 0;
   }
 }
 .mcp-preview {
   container-type: inline-size;
-  mask-image: linear-gradient(black 86%, transparent 100%);
   min-width: 0;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--panel-spacing);
 }
 .mcp-window {
-  min-height: 475px;
-  padding-bottom: 24px;
+  min-height: 495px;
   overflow: hidden;
+  background: var(--showcase-panel);
+  border: 1px solid #ffffff1c;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px #0009,
+    inset 0 1px #ffffff1a,
+    0 6px 14px #0003,
+    0 26px 56px #0008;
+}
+.mcp-window article:last-child {
+  border-bottom: 0;
+}
+.mcp-browser,
+.mcp-tabs {
+  border-bottom: 1px solid var(--line);
 }
 .mcp-browser {
   display: grid;
   grid-template-columns: 1fr minmax(0, 56%) 1fr;
   align-items: center;
   padding: 9px 16px;
-  background: #1b1b1d;
-  border-bottom: 1px solid var(--line);
   color: #a5a5ac;
 }
 .mcp-lights {
@@ -429,63 +449,33 @@
 
 .mcp-tabs {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
+  gap: 2px;
   overflow-x: auto;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--line);
-  background: #1f1f21;
+  padding: 10px 12px;
 }
 .mcp-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 10px;
+  padding: 4px 12px;
   font-size: 13px;
-  color: #aaaab0;
+  color: #939596;
   cursor: pointer;
-  border-radius: 8px;
-}
-.mcp-tabs button[aria-selected='false']:not(:hover, :focus-visible) {
-  opacity: 0.8;
+  border: 1px solid transparent;
+  border-radius: 999px;
 }
 .mcp-tabs button:is(:hover, :focus-visible) {
   color: white;
-  background: #ffffff08;
 }
 .mcp-tabs button[aria-selected='true'] {
-  background: #ffffff13;
+  background: #ffffff0c;
+  border-color: #ffffff1c;
   color: #f3f3f4;
-  box-shadow: inset 0 1px #ffffff08;
 }
-.mcp-tabs svg {
-  width: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.55;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-@container (max-width:420px) {
+@container (max-width:360px) {
   .mcp-tabs {
     padding: 8px 5px;
   }
   .mcp-tabs button {
     font-size: 12px;
-    padding: 7px 5px;
-    gap: 4px;
-  }
-  .mcp-tabs svg {
-    width: 14px;
-  }
-}
-@container (max-width:350px) {
-  .mcp-tabs button {
-    flex-direction: column;
-    padding: 5px 7px;
-    font-size: 11px;
+    padding: 5px 6px;
   }
 }
 .mcp-releases {
@@ -674,25 +664,41 @@
   border: 1px solid var(--line);
   border-radius: 9px;
 }
-@container (max-width:900px) {
+@container mcp-demo (max-width: 1020px) {
+  .mcp-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 28px;
+    padding: 0 18px;
+  }
+  .mcp-agents {
+    grid-column: 1 / -1;
+    margin-inline: -18px;
+  }
+  .mcp-tree {
+    display: none;
+  }
+  .mcp-chat {
+    margin: 0;
+  }
+}
+@container mcp-demo (max-width: 760px) {
   .mcp-stage {
     grid-template-columns: 100%;
     justify-items: center;
-    padding: 98px 5% 24px;
+  }
+  .mcp-agents {
+    justify-self: stretch;
   }
   .mcp-chat,
   .mcp-preview {
     width: min(100%, 480px);
   }
-  .mcp-wire {
-    width: 104px;
-    margin: 52px 0;
-    transform: rotate(90deg);
+  .mcp-composer {
+    min-height: 340px;
+    padding: 28px 0 0;
   }
-  .mcp-wire span {
-    transform: translate(-50%, -50%) rotate(-90deg);
-    width: max-content;
-    display: flex;
+  .mcp-preview {
+    margin: 24px 0;
   }
   .mcp-window article {
     padding: 16px 12px;

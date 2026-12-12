@@ -62,6 +62,7 @@
 }
 
 .dashboard-gallery {
+  --gallery-start: 3rem;
   background: linear-gradient(to bottom, #f4f4f5, white 90vh);
   color: #343439;
   --gallery-shell: #f2f2f4;
@@ -84,6 +85,9 @@
   padding-block: 2rem;
   border-bottom: 1px solid var(--gallery-divider);
   scroll-margin-top: 4rem;
+}
+.dashboard-chapter:first-child {
+  padding-top: var(--gallery-start);
 }
 .dashboard-masonry {
   columns: 2;
@@ -124,7 +128,7 @@
   }
   .dashboard-intro-nav {
     --tree-offset: 5rem;
-    margin-top: var(--tree-offset);
+    margin-top: var(--gallery-start);
     padding-top: 0;
     top: var(--tree-offset);
     max-height: calc(100svh - var(--tree-offset) - 2rem);

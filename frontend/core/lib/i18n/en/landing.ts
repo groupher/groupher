@@ -425,7 +425,10 @@ export default {
     'Ecto stores the working copy and published content in PostgreSQL. Readers see the published version while edits continue.',
   'landing.mcp.title': 'Your community, one prompt away',
   'landing.mcp.desc': 'See how an AI assistant could work with Groupher through MCP.',
-  'landing.mcp.demo': 'Interactive demo',
+  'landing.mcp.community': 'Product community',
+  'landing.mcp.latest': 'Latest posts',
+  'landing.mcp.tickets': 'Kanban tickets',
+  'landing.mcp.demo': 'Conversations',
   'landing.mcp.examples': 'Choose an example',
   'landing.mcp.placeholder': 'Ask about your community…',
   'landing.mcp.working': 'Working…',
@@ -437,15 +440,20 @@ export default {
   'landing.mcp.send': 'Send example',
   'landing.mcp.replay': 'Replay example',
   'landing.mcp.read.prompt': 'Find the most discussed request about offline work.',
-  'landing.mcp.read.reply': 'Found a thread with 38 replies.',
+  'landing.mcp.read.reply':
+    '“Can I keep writing offline?” leads with 38 replies and 124 upvotes. The author wants to finish a draft on the train without losing work when the connection drops.',
   'landing.mcp.write.prompt': 'Ask the community who wants to test offline drafts.',
-  'landing.mcp.write.reply': 'Posted in the forum.',
+  'landing.mcp.write.reply':
+    'I published “Help test offline drafts” under Beta. People can join by leaving a comment on the post, so you can follow up with testers in one place.',
   'landing.mcp.log.prompt': 'Write a changelog entry for offline drafts in v2.4.',
-  'landing.mcp.log.reply': 'Added the v2.4 release notes.',
+  'landing.mcp.log.reply':
+    'Published the v2.4 release notes. The entry explains how to keep writing offline and when drafts sync after the connection returns.',
   'landing.mcp.docs.prompt': 'Add a section on reconnecting to the draft guide.',
-  'landing.mcp.docs.reply': 'Updated the draft guide.',
+  'landing.mcp.docs.reply':
+    'I added “When you reconnect” between the saving and search instructions. It tells readers to wait for “Synced” before switching devices.',
   'landing.mcp.board.prompt': 'Move offline drafts from Planned to In progress.',
-  'landing.mcp.board.reply': 'Moved the task to In progress.',
+  'landing.mcp.board.reply':
+    'I moved #42 to In progress. Offline drafts now appears alongside “Show sync status”. The draft sharing ticket is still in Planned.',
   'landing.mcp.posts': 'Posts',
   'landing.mcp.log': 'Changelog',
   'landing.mcp.docs': 'Docs',

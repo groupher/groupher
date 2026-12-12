@@ -388,7 +388,10 @@ export default {
     'Ecto 将草稿和已发布内容写入 PostgreSQL。继续编辑时，读者仍能看到已发布的版本。',
   'landing.mcp.title': '用一句话管理社区',
   'landing.mcp.desc': '看看 AI 助手如何通过 MCP 读取社区反馈、撰写帖子和更新文档。',
-  'landing.mcp.demo': '交互演示',
+  'landing.mcp.community': '产品社区',
+  'landing.mcp.latest': '最新帖子',
+  'landing.mcp.tickets': '看板工单',
+  'landing.mcp.demo': '对话',
   'landing.mcp.examples': '选择示例',
   'landing.mcp.placeholder': '询问社区相关问题…',
   'landing.mcp.working': '正在处理…',
@@ -400,15 +403,20 @@ export default {
   'landing.mcp.send': '发送示例',
   'landing.mcp.replay': '重播示例',
   'landing.mcp.read.prompt': '找出离线使用相关的讨论中回复最多的帖子。',
-  'landing.mcp.read.reply': '找到了一个有 38 条回复的讨论。',
+  'landing.mcp.read.reply':
+    '「离线时还能继续写吗？」讨论最热，有 38 条回复和 124 个赞。发帖人希望在火车上断网时也能继续编辑，不丢失草稿。',
   'landing.mcp.write.prompt': '发帖问问大家，谁想试用离线草稿？',
-  'landing.mcp.write.reply': '已发布到论坛。',
+  'landing.mcp.write.reply':
+    '已在论坛发布离线草稿测试邀请，并加上内测标签。感兴趣的用户可以在帖子下留言，方便你集中联系测试者。',
   'landing.mcp.log.prompt': '为 v2.4 的离线草稿功能写一条更新日志。',
-  'landing.mcp.log.reply': '已添加 v2.4 更新日志。',
+  'landing.mcp.log.reply':
+    '已发布 v2.4 更新日志，说明断网时如何继续写作，以及恢复联网后草稿会在何时同步。',
   'landing.mcp.docs.prompt': '在草稿指南中补充恢复联网后的同步方法。',
-  'landing.mcp.docs.reply': '已更新草稿指南。',
+  'landing.mcp.docs.reply':
+    '已在保存和查找草稿的说明之间补充了恢复联网的步骤，提醒读者等到页面显示「已同步」后再切换设备。',
   'landing.mcp.board.prompt': '把离线草稿从计划中移到进行中。',
-  'landing.mcp.board.reply': '已移到进行中。',
+  'landing.mcp.board.reply':
+    '已将 #42 离线草稿移到「进行中」，与显示同步状态的任务放在一起。分享草稿链接的任务仍在计划中。',
   'landing.mcp.posts': '帖子',
   'landing.mcp.log': '更新日志',
   'landing.mcp.docs': '文档',

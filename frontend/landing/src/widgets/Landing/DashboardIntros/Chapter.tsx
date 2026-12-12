@@ -40,7 +40,10 @@ export default function Chapter({ chapter, inset, onVisibilityChange }: Props) {
       aria-labelledby={`gallery-${id}`}
       className='dashboard-chapter'
     >
-      <h3 id={`gallery-${id}`} className='mb-5 text-xl font-semibold'>
+      <h3
+        id={`gallery-${id}`}
+        className={id === 'appearance' ? 'sr-only' : 'mb-5 text-xl font-semibold'}
+      >
         {t(title)}
       </h3>
       <div className='dashboard-masonry'>

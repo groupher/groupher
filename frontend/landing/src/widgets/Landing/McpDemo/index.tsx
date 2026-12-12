@@ -8,7 +8,7 @@ import useSectionHeading from '../salon/section_heading'
 import useShowcaseFrame from '../salon/showcase_frame'
 import { agents, examples, type Agent, type Channel, type Example } from './agents'
 import Composer from './Composer'
-import mcp from './icons/mcp.svg?url'
+import ConversationTree from './ConversationTree'
 import Preview from './Preview'
 
 const TYPE_END = 1600
@@ -23,8 +23,8 @@ export default function McpDemo() {
   const visible = useInView(stage, { amount: 0.25 })
   const reduced = useReducedMotion()
   const [agent, select] = useState<Agent>(agents[0])
-  const [example, setExample] = useState<Example>(agents[0].example)
-  const [channel, setChannel] = useState<Channel>(examples[agents[0].example].channel)
+  const [example, setExample] = useState<Example>('read')
+  const [channel, setChannel] = useState<Channel>(examples.read.channel)
   const [time, setTime] = useState(0)
   const finished = time >= DONE
   useEffect(() => {
@@ -60,27 +60,28 @@ export default function McpDemo() {
         data-agent={agent.name}
         data-example={example}
         data-phase={phase}
-        data-visible={visible}
         style={{ '--accent': agent.color } as CSSProperties}
       >
+        <ConversationTree example={example} onSelect={play} />
+        <div className='mcp-agents'>
+          {agents.map((item) => (
+            <button
+              type='button'
+              key={item.name}
+              aria-label={item.name}
+              title={item.name}
+              aria-pressed={item === agent}
+              onClick={() => {
+                select(item)
+                play(example)
+              }}
+            >
+              <img alt='' src={item.icon} />
+              {item.name}
+            </button>
+          ))}
+        </div>
         <div className='mcp-chat'>
-          <div className='mcp-agents'>
-            {agents.map((item) => (
-              <button
-                type='button'
-                key={item.name}
-                aria-label={item.name}
-                title={item.name}
-                aria-pressed={item === agent}
-                onClick={() => {
-                  select(item)
-                  play(item.example)
-                }}
-              >
-                <img alt='' src={item.icon} />
-              </button>
-            ))}
-          </div>
           <Composer
             agent={agent}
             example={example}
@@ -89,13 +90,6 @@ export default function McpDemo() {
             onExample={play}
             onSend={() => play(example, phase === 'typing' ? TYPE_END : 0)}
           />
-        </div>
-        <div className='mcp-wire' aria-hidden='true'>
-          <i />
-          <span>
-            <img src={mcp} alt='' />
-            MCP
-          </span>
         </div>
         <Preview
           id={example}
