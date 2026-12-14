@@ -22,7 +22,7 @@ defmodule GroupherServer.Accounts.Model.Achievement do
   alias Accounts.Model.{SourceContribute, User}
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
 
   @required_fields ~w(user_id)a
   @optional_fields ~w(articles_upvotes_count articles_collects_count contents_watched_count followers_count reputation)a

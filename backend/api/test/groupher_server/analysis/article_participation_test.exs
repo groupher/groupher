@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
 
   setup do
     {community, article, _, owner} = mock_article(:post)
-    Repo.get_by!(CMS.Model.GlobalPassport, user_id: owner.id) |> Repo.delete!()
+    Repo.get_by!(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) |> Repo.delete!()
     {:ok, actor} = db_insert(:user)
     {:ok, another} = db_insert(:user)
     binding = Repo.get_by!(ArticleBinding, article_id: article.id)

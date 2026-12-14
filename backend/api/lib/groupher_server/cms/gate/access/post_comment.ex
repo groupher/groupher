@@ -128,7 +128,7 @@ defmodule GroupherServer.CMS.Gate.Access.PostComment do
   defp review_passport(_actor, _owner, %{review_restricted?: false} = policy), do: {:ok, policy}
 
   defp review_passport(actor, _owner, policy) do
-    case CMS.Passport.load_access_scopes(actor, policy.community, policy.article) do
+    case CMS.Gate.PassportAccess.access_scopes(actor, policy.community, policy.article) do
       {:ok, scopes} ->
         {:ok,
          %{

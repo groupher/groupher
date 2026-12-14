@@ -659,6 +659,22 @@
       "requires_thread": {}
     },
     {
+      "action": "mcp.insights.manage",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["mcp.insights.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "mcp.insights.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "post.lock_comment",
       "scope": "community",
       "grantable": true,

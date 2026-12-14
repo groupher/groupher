@@ -7,14 +7,8 @@ defmodule GroupherServer.Test.CMS.Gate.G1SurfaceConsistencyTest do
   alias GroupherServer.CMS
   alias CMS.Comments.Lifecycle
 
-  alias CMS.Model.{
-    ArticleBinding,
-    ArticlePublic,
-    ArticleReviewBlock,
-    CommunityAdmin,
-    CommunityLifecycle,
-    GlobalPassport
-  }
+  alias CMS.Model.{ArticleBinding, ArticlePublic, ArticleReviewBlock, CommunityAdmin, CommunityLifecycle}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   test "public Article detail, list, and count consume the same Gate visibility" do
     {community, article, _attrs, author} = mock_article(:post)

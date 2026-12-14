@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
   import GroupherServer.Support.Factory
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias CMS.ProductionSeed.Privileges
 
   test "temporary root stays invisible and a concurrent grant is not lost" do
@@ -35,7 +35,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
           end)
 
         assert_receive {:elevated, pid}, 10_000
-        assert {:ok, %{is_root: false}} = CMS.Passport.global_facts(user.id)
+        assert {:ok, %{is_root: false}} = GroupherServer.Passport.global_facts(user.id)
 
         second =
           Task.async(fn ->
@@ -43,7 +43,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
               send(parent, :writer_started)
 
               Repo.transaction(fn ->
-                CMS.Passport.Store.grant_global_in_transaction(user.id, original, %{
+                GroupherServer.Passport.grant_global_in_transaction(user.id, original, %{
                   "community.create" => true
                 })
               end)

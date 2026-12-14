@@ -7,6 +7,8 @@ description: 审计、设计、实现或修复 Groupher CMS Gate 准入与资源
 
 准入取决于执行者（actor），资源自身的状态独立于执行者。分别处理这两类判断。
 
+CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)。公开门面及 Passport 全模块（含私有函数、宏、委托）禁用 `get_` 和 `load_` 前缀。直接写 `Passport.global_scope/1` 和 `CMS.community_passport_scope/2` 等资源名，按条件查询用 `community_by_slug/1`。改名同步调用方、seed 和测试，运行 `pnpm check:cms-facade-boundary`。
+
 ## 按故障现象排查
 
 - 用户意外地看到了某项资源，或可以修改它。用相同的执行者、动作、资源和社区复现。核对该范围内的 Passport 事实、成员关系和资源状态，再各验证一个允许和拒绝的案例。[Passport 作用域](../../../docs/architecture/passport-request-scope.md) · [Gate](../../../docs/feature/gate/README.md)
@@ -16,7 +18,7 @@ description: 审计、设计、实现或修复 Groupher CMS Gate 准入与资源
 ## 当前契约
 
 - 先查阅[现行 Gate 指南](../../../docs/feature/gate/README.md)和[类型化 Context 契约](../../../docs/feature/gate/context.md)。
-- 涉及 GraphQL 准入时，先检查相邻字段和所属领域的 Gate，再考虑增加元数据、中间件选项或封装。复用现有 `M.Passport` 中间件。对于固定授权项，在 Schema 和 Gate 中使用 `alias GroupherServer.CMS` 和 `alias CMS.GateAction, as: Action` 引用生成的授权项，例如 `Action.ticket_read_internal()`。使用 thread 宏时，将每种支持的 thread 绑定到生成的 Action 函数，检查宏展开后的字段清单。分别考虑字段级拒绝与按作用域过滤后返回空结果，说明本次改动影响哪一种行为。[字段声明与授权键](../../../docs/architecture/passport-request-scope.md#graphql-字段如何声明-action)
+- 涉及 GraphQL 准入时，先检查相邻字段和所属领域的 Gate，再考虑增加元数据、中间件选项或封装。复用现有 `M.Passport` 中间件。对于固定授权项，在 Schema 和 Gate 中使用 `alias GroupherServer.Passport.GateAction, as: Action` 引用生成的授权项，例如 `Action.ticket_read_internal()`。使用 thread 宏时，将每种支持的 thread 绑定到生成的 Action 函数，检查宏展开后的字段清单。分别考虑字段级拒绝与按作用域过滤后返回空结果，说明本次改动影响哪一种行为。[字段声明与授权键](../../../docs/architecture/passport-request-scope.md#graphql-字段如何声明-action)
 - Lifecycle 工作从 `docs/feature/lifecycle/README.md` 开始。Community Lifecycle 参考 `contract.md`；Article 或 Doc 状态以对应资源的现行文档为准，例如 `docs/feature/article/working-copy-snapshot-target.md`。
 - 当写入路径的职责横跨 Command、Gate、Lifecycle 和持久化时，同时阅读 `docs/migrations/cms-command-gate-lifecycle-persist-boundary.md`。
 - 将设计文档中的契约与当前代码逐项核对。各阶段是否已实现，要以实际代码为依据。
@@ -41,6 +43,7 @@ Command 管道的 gate 阶段
 - Lifecycle 负责资源状态、允许的转换、阻断条件、能力判断、锁和版本或并发保护。它不判断执行者的角色或权限。
 - Scope 构造一条可组合的查询，不执行 Repo 操作。列表和搜索的读取方不得逐行检查 Gate，也不能重复底层对公开读取的过滤。
 - 根据事务归属选择 Gate 入口。管道的 gate 阶段在现有事务内检查，将权威结果传给 change 阶段。
+- Credential 和 Grant 写入由 Accounts 保持事务，社区 Lord 事实和成员锁通过 `CMS.lock_community_lord_memberships/2` 获取。调整多社区凭据写入时，核对社区 ID 排序、Lord 交接与失败回滚。 [凭据与授权模型](../../../docs/auth/credential-grant-model.md)
 - CMS Gate 归 CMS 所有。不得引入全局 Gate，或绕过现有 CMS Reader 和管理操作的授权边界。
 
 ## 类型与默认拒绝规则

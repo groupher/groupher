@@ -166,7 +166,7 @@ defmodule GroupherServer.Test.Accounts.ProfileViewTrackerTest do
 
   test "a missing Profile returns target not found without creating state" do
     [[missing_id]] =
-      Repo.query!("SELECT nextval(pg_get_serial_sequence('account.users','id'))", []).rows
+      Repo.query!("SELECT nextval(pg_get_serial_sequence('accounts.users','id'))", []).rows
 
     profile = %User{id: missing_id}
     {:ok, viewer} = db_insert(:user)

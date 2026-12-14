@@ -1,11 +1,11 @@
-defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
-  alias CMS.Passport
+  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
 
   test "member facts and SQL scope share actor identity, dependencies and owner boundary" do
     {_community, public, _, owner} = mock_article(:post)
@@ -23,20 +23,20 @@ defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
 
     member = Repo.insert!(ArticleCoAuthor.changeset(%ArticleCoAuthor{}, attrs))
 
-    assert {:ok, scope} = Passport.load_article_scope(member_user, article)
+    assert {:ok, scope} = Passport.article_scope(member_user, article)
     assert scope.membership.member_id == member.id
     assert scope.membership.revision == 1
-    assert {:ok, true} = Passport.allowed?(member_user, scope, "article.update")
-    assert {:ok, false} = Passport.allowed?(member_user, scope, "article.publish")
-    assert {:ok, false} = Passport.allowed?(member_user, scope, "article.author.manage")
-    assert {:ok, owner_global} = Passport.load_global_scope(owner)
+    assert {:ok, true} = GroupherServer.Passport.allowed?(member_user, scope, "article.update")
+    assert {:ok, false} = GroupherServer.Passport.allowed?(member_user, scope, "article.publish")
+    assert {:ok, false} = GroupherServer.Passport.allowed?(member_user, scope, "article.author.manage")
+    assert {:ok, owner_global} = GroupherServer.Passport.global_scope(owner)
 
     assert {:ok, owner_query} =
              Passport.scope_articles(Article, owner, owner_global, "article.author.manage")
 
     assert article.id in Enum.map(Repo.all(owner_query), & &1.id)
 
-    assert {:ok, global} = Passport.load_global_scope(member_user)
+    assert {:ok, global} = GroupherServer.Passport.global_scope(member_user)
 
     assert {:error, :invalid_scope} =
              Passport.scope_articles(Author, member_user, global, "article.update")
@@ -48,7 +48,7 @@ defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
              Passport.scope_articles(Article, member_user, global, "article.author.manage")
 
     refute article.id in Enum.map(Repo.all(query), & &1.id)
-    assert {:ok, other_global} = Passport.load_global_scope(stranger)
+    assert {:ok, other_global} = GroupherServer.Passport.global_scope(stranger)
 
     assert {:ok, query} =
              Passport.scope_articles(Article, stranger, other_global, "article.update")
@@ -68,7 +68,7 @@ defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
       ]
     )
 
-    assert {:error, :unknown_action} = Passport.load_article_scope(member_user, article)
+    assert {:error, :unknown_action} = Passport.article_scope(member_user, article)
     assert {:ok, query} = Passport.scope_articles(Article, member_user, global, "article.update")
     refute article.id in Enum.map(Repo.all(query), & &1.id)
 
@@ -80,7 +80,7 @@ defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
         set: [permissions: invalid_permissions]
       )
 
-      assert {:error, _} = Passport.load_article_scope(member_user, article)
+      assert {:error, _} = Passport.article_scope(member_user, article)
 
       assert {:ok, query} =
                Passport.scope_articles(Article, member_user, global, "article.update")
@@ -98,9 +98,9 @@ defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorTest do
       ]
     )
 
-    root_row = Repo.insert!(%CMS.Model.GlobalPassport{user_id: member_user.id, is_root: true})
-    assert {:ok, root_scope} = Passport.load_global_scope(member_user)
-    assert {:error, :unknown_action} = Passport.load_article_scope(member_user, article)
+    root_row = Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{user_id: member_user.id, is_root: true})
+    assert {:ok, root_scope} = GroupherServer.Passport.global_scope(member_user)
+    assert {:error, :unknown_action} = Passport.article_scope(member_user, article)
 
     assert {:ok, query} =
              Passport.scope_articles(Article, member_user, root_scope, "article.update")

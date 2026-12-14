@@ -2,7 +2,8 @@ defmodule GroupherServerWeb.Middleware.PassportTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{CMS, ErrorCat, Repo}
-  alias CMS.Model.{CommunityAdmin, GlobalPassport}
+  alias CMS.Model.{CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias GroupherServerWeb.Middleware.{FrontDesk, Passport}
 
   test "registered Global actions use stored grants and ignore stale god passport data" do
@@ -80,7 +81,7 @@ defmodule GroupherServerWeb.Middleware.PassportTest do
 
     assert resolution.errors == []
 
-    assert %CMS.Passport.Scope.Community{
+    assert %GroupherServer.Passport.Scope.Community{
              actor_id: actor_id,
              community_id: community_id
            } = get_in(resolution.arguments, [:passport_scopes, :community])

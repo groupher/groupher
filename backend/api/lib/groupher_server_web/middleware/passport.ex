@@ -10,7 +10,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
       GraphQL field
           -> middleware(M.Passport, action: "...")
-          -> CMS.Passport.Catalog scope dispatch
+          -> CMS.Gate.PassportAccess.Catalog scope dispatch
           -> Global / Community Passport Store or fail closed
 
   Registered Global action example (`community.create`):
@@ -43,6 +43,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   alias GroupherServer.{CMS, FrontDesk}
   alias GroupherServerWeb.ErrorResponse
+  alias GroupherServerWeb.Middleware.CredentialFieldAudit
 
   alias GroupherServer.Auth
   alias Auth.Actor
@@ -65,7 +66,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp authorize_action(resolution, action, opts) do
-    case CMS.passport_catalog_action(action) do
+    case GroupherServer.Passport.action(action) do
       {:ok, %{scope: scope, grantable: true}} when scope in [:global, :community] ->
         case maybe_put_article_path(resolution, opts) do
           {:ok, resolution} ->
@@ -82,8 +83,8 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   defp check_catalog_requirement(resolution, action, :global, _opts) do
     with %Actor{} = actor <- resolution.context[:actor],
-         {:ok, scope} <- CMS.build_global_passport_scope(actor.user),
-         {:ok, true} <- CMS.passport_allowed?(actor, scope, action) do
+         {:ok, scope} <- GroupherServer.Passport.global_scope(actor.user),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, action) do
       resolution
     else
       _ -> passport_denied(resolution)
@@ -94,9 +95,9 @@ defmodule GroupherServerWeb.Middleware.Passport do
     with %Actor{} = actor <- resolution.context[:actor],
          {:ok, slug} <- fetch_community_slug(resolution),
          {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
-         {:ok, scope} <- CMS.build_community_passport_scope(actor.user, community),
+         {:ok, scope} <- CMS.community_passport_scope(actor.user, community),
          {:ok, true} <-
-           CMS.passport_allowed?(actor, scope, action, passport_thread(resolution, opts)) do
+           GroupherServer.Passport.allowed?(actor, scope, action, passport_thread(resolution, opts)) do
       maybe_put_passport_scope(resolution, opts, :community, scope)
     else
       _ -> passport_denied(resolution)
@@ -158,8 +159,9 @@ defmodule GroupherServerWeb.Middleware.Passport do
   end
 
   defp passport_denied(resolution) do
-    ErrorResponse.put_error(
-      resolution,
+    resolution
+    |> CredentialFieldAudit.deny("passport_denied")
+    |> ErrorResponse.put_error(
       CMS.permission_denied_error("PassportError: your passport not qualified.")
     )
   end

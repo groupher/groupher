@@ -44,7 +44,7 @@ defmodule GroupherServer.Accounts.Model.User do
 
   # import GroupherServerWeb.Schema.Helper.Fields
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
 
   @required_fields ~w(login avatar)a
   @optional_fields ~w(nickname bio shortbio sex location email subscribed_communities_count followers_count followings_count)a

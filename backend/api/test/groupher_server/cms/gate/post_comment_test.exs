@@ -99,8 +99,8 @@ defmodule GroupherServer.Test.CMS.Gate.PostCommentTest do
 
     assert {:ok, _} =
              Repo.transact(fn ->
-               CMS.Passport.Store.grant_global_in_transaction(reviewer.id, nil, %{
-                 CMS.GateAction.review_platform_read() => true
+               GroupherServer.Passport.grant_global_in_transaction(reviewer.id, nil, %{
+                 GroupherServer.Passport.GateAction.review_platform_read() => true
                })
              end)
 

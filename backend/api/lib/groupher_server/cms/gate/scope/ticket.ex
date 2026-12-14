@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
   import Ecto.Query
 
   alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
   alias CMS.Gate.Context.Scope.Ticket, as: TicketContext
   alias CMS.Gate.ErrorCat
 
@@ -71,7 +71,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
 
   defp internal_scope(query, actor, %TicketContext{} = context) do
     with {:ok, passport_predicate} <-
-           CMS.Passport.action_predicate(
+           CMS.Gate.PassportAccess.action_predicate(
              actor,
              {:community, context.community_id},
              Action.ticket_read_internal()

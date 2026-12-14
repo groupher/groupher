@@ -1,4 +1,4 @@
-defmodule GroupherServer.Test.CMS.Passport.ArticleCoAuthorConcurrencyTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorConcurrencyTest do
   @moduledoc false
   use ExUnit.Case, async: false
   import Ecto.Query

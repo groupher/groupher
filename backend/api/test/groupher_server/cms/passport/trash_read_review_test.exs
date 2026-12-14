@@ -1,4 +1,4 @@
-defmodule GroupherServer.Test.CMS.Passport.TrashReadReviewTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.TrashReadReviewTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
   alias GroupherServer.CMS
@@ -28,7 +28,7 @@ defmodule GroupherServer.Test.CMS.Passport.TrashReadReviewTest do
     assert {:error, _} = CMS.Articles.trashed_article(item.hash_id, community, :post, outsider)
 
     Repo.insert!(
-      CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{
+      GroupherServer.Passport.Model.GlobalPassport.changeset(%GroupherServer.Passport.Model.GlobalPassport{}, %{
         user_id: outsider.id,
         is_root: true
       })

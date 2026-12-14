@@ -23,7 +23,7 @@ defmodule GroupherServer.Accounts.Model.CollectFolderEntry do
   alias CMS.Model.{Article, ArticleBinding}
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
   @required_fields ~w(folder_id article_id article_binding_id)a
 
   @type t :: %__MODULE__{}

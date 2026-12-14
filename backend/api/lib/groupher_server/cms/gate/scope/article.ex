@@ -20,7 +20,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
   import Ecto.Query, warn: false
 
   alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext
@@ -322,13 +322,13 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
 
   defp review_access_predicates(user_id) do
     with {:ok, platform_read?} <-
-           CMS.Passport.Store.action_predicate(
+           CMS.Gate.PassportAccess.Store.action_predicate(
              user_id,
              :global,
              Action.review_platform_read()
            ),
          {:ok, community_read?} <-
-           CMS.Passport.Store.action_predicate(
+           CMS.Gate.PassportAccess.Store.action_predicate(
              user_id,
              {:community_binding, :gate_community},
              Action.review_read()
@@ -340,7 +340,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
   end
 
   defp denied_action_query do
-    from(passport in CMS.Model.GlobalPassport, where: false, select: 1)
+    from(passport in GroupherServer.Passport.Model.GlobalPassport, where: false, select: 1)
   end
 
   defp apply_actor_policy(query, :public, :public, _context), do: {:ok, query}

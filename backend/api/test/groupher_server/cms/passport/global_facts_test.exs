@@ -1,13 +1,14 @@
-defmodule GroupherServer.Test.CMS.Passport.GlobalFactsTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
-  alias CMS.Passport
-  alias CMS.Model.{CommunityAdmin, GlobalPassport}
+  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Model.{CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   test "returns normalized facts and fails closed for invalid stored grants" do
     {:ok, user} = db_insert(:user)
-    assert {:ok, %{is_root: false, permissions: %{}}} = Passport.global_facts(user.id)
+    assert {:ok, %{is_root: false, permissions: %{}}} = GroupherServer.Passport.global_facts(user.id)
 
     row =
       Repo.insert!(
@@ -19,23 +20,23 @@ defmodule GroupherServer.Test.CMS.Passport.GlobalFactsTest do
       )
 
     assert {:ok, %{is_root: true, permissions: %{"community.create" => true}}} =
-             Passport.global_facts(user.id)
+             GroupherServer.Passport.global_facts(user.id)
 
     row |> GlobalPassport.changeset(%{permissions: %{"article.update" => true}}) |> Repo.update!()
-    assert {:error, :permission_scope_mismatch} = Passport.global_facts(user.id)
-    assert {:error, :permission_scope_mismatch} = Passport.system_root?(user.id)
+    assert {:error, :permission_scope_mismatch} = GroupherServer.Passport.global_facts(user.id)
+    assert {:error, :permission_scope_mismatch} = GroupherServer.Passport.system_root?(user.id)
 
     row
     |> GlobalPassport.changeset(%{permissions: %{"unregistered.action" => true}})
     |> Repo.update!()
 
-    assert {:error, :unknown_action} = Passport.global_facts(user.id)
+    assert {:error, :unknown_action} = GroupherServer.Passport.global_facts(user.id)
 
     row
     |> GlobalPassport.changeset(%{permissions: %{"community.create" => "yes"}})
     |> Repo.update!()
 
-    assert {:error, :invalid_permission_value} = Passport.global_facts(user.id)
+    assert {:error, :invalid_permission_value} = GroupherServer.Passport.global_facts(user.id)
   end
 
   test "registered Global authorization uses stored grants and ignores stale cur_passport" do

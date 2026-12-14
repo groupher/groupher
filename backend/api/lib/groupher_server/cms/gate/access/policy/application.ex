@@ -6,11 +6,11 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Application do
   """
 
   alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
   alias Accounts.Model.User
   alias CMS.Communities.ErrorCat
   alias CMS.Model.CommunityApplication
-  alias CMS.Passport
+  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
 
   @doc "Checks a user or reviewer action against a canonical application."
   def check_access(%User{id: user_id}, :application_cancel, %CommunityApplication{

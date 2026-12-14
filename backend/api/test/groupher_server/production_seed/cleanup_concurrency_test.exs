@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.ProductionSeed.CleanupConcurrencyTest do
   use ExUnit.Case, async: false
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias CMS.ProductionSeed
 
   @tag skip: System.get_env("TEST_SEED_ISOLATED") != "1"
@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.ProductionSeed.CleanupConcurrencyTest do
             Sandbox.unboxed_run(Repo, fn ->
               Repo.transaction(fn ->
                 {:ok, updated} =
-                  CMS.Passport.Store.grant_global_in_transaction(user_id, original, %{
+                  GroupherServer.Passport.grant_global_in_transaction(user_id, original, %{
                     "community.create" => true
                   })
 

@@ -5,7 +5,8 @@ defmodule GroupherServer.Test.CMS.Gate.Scope.ReviewReadPassportTest do
 
   alias GroupherServer.{CMS, Repo}
   alias CMS.Gate.Context.Scope.{Comment, Doc}
-  alias CMS.Model.{ArticleReviewBlock, CommentReviewBlock, CommunityAdmin, GlobalPassport}
+  alias CMS.Model.{ArticleReviewBlock, CommentReviewBlock, CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   test "public Article and Comment scopes use current Community Passport grants" do
     {community_a, article_a, _, author_a} = mock_article(:doc)

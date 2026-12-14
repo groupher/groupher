@@ -15,7 +15,7 @@ defmodule GroupherServer.Test.PassportFixture do
            Repo.get_by(CommunityAdmin, community_id: community.id, user_id: user_id) ||
              %CommunityAdmin{community_id: community.id, user_id: user_id},
          {:ok, normalized} <-
-           CMS.Passport.Catalog.validate_permissions(
+           GroupherServer.Passport.validate_permissions(
              :community,
              Map.merge(member.permissions || %{}, permissions)
            ) do

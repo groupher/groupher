@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
 
   alias GroupherServer.Analysis
   alias GroupherServer.CMS
-  alias CMS.Model.{CommunityAdmin, GlobalPassport}
+  alias CMS.Model.{CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias Analysis.{Aggregator, ArticleInsights, MetricEvent, Model}
   alias MetricEvent, as: MetricEventAPI
   alias Model.{ArticleHourlyMetric, MetricEvent}

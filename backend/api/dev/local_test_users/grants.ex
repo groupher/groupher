@@ -39,7 +39,7 @@ defmodule GroupherServer.LocalTestUsers.Grants do
          {:ok, manager, _} <- GroupherServer.Seed.Run.user(run, by),
          {:ok, community} <-
            CMS.fetch_community(slug, manager, inc_views: false, policy_mode: :admin),
-         {:ok, normalized} <- CMS.passport_validate_permissions(:community, permissions),
+         {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:community, permissions),
          {:ok, current_memberships} <- CMS.list_own_community_admin_memberships(subject) do
       case Enum.find(current_memberships, &(&1.community_ref == community.ref)) do
         nil ->
@@ -101,7 +101,7 @@ defmodule GroupherServer.LocalTestUsers.Grants do
     with {:ok, subject, _} <- GroupherServer.Seed.Run.user(run, name),
          {:ok, manager, _} <- GroupherServer.Seed.Run.user(run, by),
          {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         {:ok, normalized} <- CMS.passport_validate_permissions(:article, permissions),
+         {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:article, permissions),
          {:ok, memberships} <- CMS.list_own_article_co_author_memberships(subject) do
       member = Enum.find(memberships, &(&1.article_id == article_id))
 
@@ -158,7 +158,7 @@ defmodule GroupherServer.LocalTestUsers.Grants do
 
   def configure(run, %{"alias" => name, "scope" => "global", "permissions" => permissions}) do
     with {:ok, user, binding} <- GroupherServer.Seed.Run.user(run, name),
-         {:ok, normalized} <- CMS.passport_validate_permissions(:global, permissions),
+         {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:global, permissions),
          _ <-
            Repo.one!(
              from(u in GroupherServer.Accounts.Model.User,
@@ -166,17 +166,17 @@ defmodule GroupherServer.LocalTestUsers.Grants do
                lock: "FOR UPDATE"
              )
            ),
-         current <- Repo.get_by(CMS.Model.GlobalPassport, user_id: user.id),
-         false <- match?(%CMS.Model.GlobalPassport{is_root: true}, current),
+         current <- Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: user.id),
+         false <- match?(%GroupherServer.Passport.Model.GlobalPassport{is_root: true}, current),
          {:ok, updated} <-
-           CMS.Passport.grant_in_transaction(
+           CMS.Gate.PassportAccess.grant_in_transaction(
              user,
-             %CMS.Passport.Scope.GlobalGrant{subject_id: user.id, current: current},
+             %GroupherServer.Passport.Scope.GlobalGrant{subject_id: user.id, current: current},
              normalized,
              nil
            ),
          {:ok, _} <- record_global(binding, current, updated) do
-      CMS.Passport.global_facts(user.id)
+      GroupherServer.Passport.global_facts(user.id)
     else
       true -> {:error, :local_test_refuses_root_grant}
       {:error, _} = error -> error

@@ -1,10 +1,10 @@
-defmodule GroupherServer.Test.CMS.Passport.CommunityAdminTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityAdminTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
   alias CMS.Model.CommunityAdmin
-  alias CMS.Passport
-  alias CMS.Passport.Store
+  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess.Store
 
   test "Community destroy removes current admin membership atomically" do
     {:ok, user} = db_insert(:user)
@@ -33,41 +33,6 @@ defmodule GroupherServer.Test.CMS.Passport.CommunityAdminTest do
     assert Repo.get(CommunityAdmin, member.id)
     assert {:ok, _} = lifecycle.destroy(community.id, operation_ref: Ecto.UUID.generate())
     assert is_nil(Repo.get(CommunityAdmin, member.id))
-  end
-
-  test "legacy report loads only real membership and does not widen unknown grants" do
-    {:ok, user} = db_insert(:user)
-    {:ok, owner} = db_insert(:user)
-    {:ok, community} = mock_community(owner)
-
-    member =
-      Repo.insert!(
-        CommunityAdmin.changeset(%CommunityAdmin{}, %{
-          user_id: user.id,
-          community_id: community.id
-        })
-      )
-
-    legacy = GroupherServer.CMS.Model.Passport
-
-    Repo.insert!(
-      legacy.changeset(struct(legacy), %{
-        user_id: user.id,
-        rules: %{
-          "global" => %{"god" => true},
-          community.slug => %{"root" => true, "cms" => %{"post.community_tag.set" => true}},
-          "no-membership" => %{"root" => true}
-        }
-      })
-    )
-
-    assert {:ok, plan} = GroupherServer.CMS.Passport.LegacyPlan.report(user.id)
-    assert plan.is_root
-    assert plan.communities[community.slug].member_id == member.id
-    assert plan.communities[community.slug].is_lord
-    assert Enum.any?(plan.exceptions, &(&1.reason == :requires_manual_mapping))
-    assert Enum.any?(plan.exceptions, &(&1.reason == :missing_or_ambiguous_membership))
-    assert Repo.get!(CommunityAdmin, member.id).is_lord == false
   end
 
   test "Community lord and Global root respect scope and thread dependencies" do
@@ -113,18 +78,18 @@ defmodule GroupherServer.Test.CMS.Passport.CommunityAdminTest do
     assert {:error, :thread_required} = check(user, x, "community.article.hide")
 
     Repo.insert!(
-      GroupherServer.CMS.Model.GlobalPassport.changeset(
-        %GroupherServer.CMS.Model.GlobalPassport{},
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
         %{user_id: user.id, is_root: true}
       )
     )
 
     assert {:ok, true} = check(user, y, "doc.queue.write", :doc)
     assert {:error, :thread_required} = check(user, x, "community.article.hide")
-    {:ok, scope} = Passport.load_community_scope(user, x)
+    {:ok, scope} = Passport.community_scope(user, x)
 
     assert {:error, :invalid_scope} =
-             Passport.allowed_community?(owner, scope, "doc.queue.write", :doc)
+             GroupherServer.Passport.allowed?(owner, scope, "doc.queue.write", :doc)
 
     assert {:error, :permission_scope_mismatch} =
              check(user, x, "article.update", :doc)
@@ -178,7 +143,7 @@ defmodule GroupherServer.Test.CMS.Passport.CommunityAdminTest do
   end
 
   defp check(user, community, action, thread \\ nil) do
-    {:ok, scope} = Passport.load_community_scope(user, community)
-    Passport.allowed_community?(user, scope, action, thread)
+    {:ok, scope} = Passport.community_scope(user, community)
+    GroupherServer.Passport.allowed?(user, scope, action, thread)
   end
 end

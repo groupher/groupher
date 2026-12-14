@@ -1,9 +1,7 @@
-defmodule GroupherServer.Test.CMS.Passport.CatalogTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CatalogTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.CMS
-  alias CMS.Passport.Catalog
-
+  alias GroupherServer.Passport, as: Catalog
   test "validates grant scope, values, grantability and dependencies" do
     assert {:ok, %{"article.read_draft" => true, "article.update" => true}} =
              Catalog.validate_permissions(:article, %{
@@ -44,14 +42,14 @@ defmodule GroupherServer.Test.CMS.Passport.CatalogTest do
 
   test "admin operation Gate actions are registered but never grants" do
     actions = [
-      {GroupherServer.CMS.GateAction.admin_request_decide(), "admin.request.decide"},
-      {GroupherServer.CMS.GateAction.admin_permissions_update(), "admin.permissions.update"},
-      {GroupherServer.CMS.GateAction.admin_remove(), "admin.remove"}
+      {GroupherServer.Passport.GateAction.admin_request_decide(), "admin.request.decide"},
+      {GroupherServer.Passport.GateAction.admin_permissions_update(), "admin.permissions.update"},
+      {GroupherServer.Passport.GateAction.admin_remove(), "admin.remove"}
     ]
 
     for {action, expected} <- actions do
       assert action == expected
-      assert {:ok, %{scope: :community, grantable: false}} = Catalog.get(action)
+      assert {:ok, %{scope: :community, grantable: false}} = Catalog.action(action)
 
       assert {:error, :permission_not_grantable} =
                Catalog.validate_permissions(:community, %{action => true})

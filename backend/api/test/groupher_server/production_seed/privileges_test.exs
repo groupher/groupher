@@ -1,7 +1,7 @@
 defmodule GroupherServer.CMS.ProductionSeed.PrivilegesTest do
   use GroupherServer.TestMate, async: false
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias CMS.ProductionSeed.Privileges
 
   test "temporary root is visible only inside the transaction and restores the original row" do
@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesTest do
     assert {:ok, :done} =
              Repo.transaction(fn ->
                Privileges.with_temporary_root!(user.id, fn ->
-                 assert {:ok, %{is_root: true}} = CMS.Passport.global_facts(user.id)
+                 assert {:ok, %{is_root: true}} = GroupherServer.Passport.global_facts(user.id)
                  :done
                end)
              end)
@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesTest do
     assert {:ok, :done} =
              Repo.transaction(fn ->
                Privileges.with_temporary_root!(user.id, fn ->
-                 assert {:ok, %{is_root: true}} = CMS.Passport.global_facts(user.id)
+                 assert {:ok, %{is_root: true}} = GroupherServer.Passport.global_facts(user.id)
                  :done
                end)
              end)
