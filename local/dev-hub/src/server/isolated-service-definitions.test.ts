@@ -29,6 +29,7 @@ test('derives a sibling domain, independent service ports and the owned database
   const press = result.find((service) => service.id === 'press')!
   const assets = result.find((service) => service.id === 'assets-hub')!
   const status = result.find((service) => service.id === 'status')!
+  const mcp = result.find((service) => service.id === 'mcp')!
   assert.equal(auth.localEnvironment?.env?.AUTH_COOKIE_DOMAIN, '.groupher-feature-login.localhost')
   assert.equal(
     auth.localEnvironment?.env?.AUTH_URL,
@@ -88,6 +89,23 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(status.localEnvironment?.env?.PORT, String(ports.status))
   assert.equal(status.workerEnvFile, true)
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('status'))
+  assert.ok(ISOLATED_CORE_SERVICE_IDS.has('mcp'))
+  assert.equal(mcp.localEnvironment?.env?.PORT, String(ports.mcp))
+  assert.equal(mcp.portlessAppUrl, 'https://mcp.groupher-feature-login.localhost/mcp')
+  assert.equal(mcp.localEnvironment?.env?.MCP_RESOURCE, mcp.portlessAppUrl)
+  assert.equal(
+    mcp.localEnvironment?.env?.MCP_AUTH_SIGN_IN_URL,
+    'https://auth.groupher-feature-login.localhost/api/auth/signin',
+  )
+  const target = `http://127.0.0.1:${ports.phoenix}/mcp/graphql`
+  assert.equal(mcp.localEnvironment?.env?.PHOENIX_MCP_GRAPHQL, target)
+  assert.equal(auth.localEnvironment?.authResources?.[target], 'phoenix:mcp-graphql')
+  assert.equal(
+    auth.localEnvironment?.authResources?.[
+      `http://127.0.0.1:${ports.phoenix}/internal/observer/mcp-calls`
+    ],
+    'phoenix:mcp-observer',
+  )
   assert.equal(dash.portlessAppUrl, 'https://dash.groupher-feature-login.localhost/home/overview')
   assert.equal(
     SERVICE_DEFINITIONS.find((service) => service.id === 'auth')?.localEnvironment?.env

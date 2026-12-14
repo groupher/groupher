@@ -314,17 +314,29 @@ export class PortlessManager {
 
   ensure(initialize = false): Promise<void> {
     if (this.pending) return this.pending
-    this.pending = withPortlessLock(this.lockDirectory, () => this.prepare(initialize))
-      .catch((error: unknown) => {
+    this.pending = this.ensureAliases(initialize).finally(() => {
+      this.pending = null
+    })
+    return this.pending
+  }
+
+  ensureService(serviceId: string): Promise<void> {
+    return this.definitions.some(
+      (definition) => definition.id === serviceId && definition.verifyPortlessOnDemand,
+    )
+      ? this.ensureAliases(false, serviceId)
+      : Promise.resolve()
+  }
+
+  private ensureAliases(initialize: boolean, serviceId?: string): Promise<void> {
+    return withPortlessLock(this.lockDirectory, () => this.prepare(initialize, serviceId)).catch(
+      (error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error)
         throw new PortlessError(
           `Portless is not ready: ${reason}\nRun pnpm portless:setup in a terminal if certificate trust or sudo is required. Do not change ports or disable HTTPS.`,
         )
-      })
-      .finally(() => {
-        this.pending = null
-      })
-    return this.pending
+      },
+    )
   }
 
   /** Remove only static aliases that still point to this instance's reserved ports. */
@@ -353,7 +365,7 @@ export class PortlessManager {
     })
   }
 
-  private async prepare(initialize: boolean): Promise<void> {
+  private async prepare(initialize: boolean, serviceId?: string): Promise<void> {
     const aliases = buildPortlessAliases(this.definitions)
     if (!(await this.controls.probe())) {
       await this.controls.run([
@@ -415,10 +427,15 @@ export class PortlessManager {
     }
     if (this.verifyAliasHosts) {
       const probe = this.controls.probeAlias || probePortlessAlias
-      const results = await Promise.all(aliases.map((alias) => probe(alias.hostname, ca)))
+      const required = buildPortlessAliases(
+        this.definitions.filter(
+          (definition) => !definition.verifyPortlessOnDemand || definition.id === serviceId,
+        ),
+      )
+      const results = await Promise.all(required.map((alias) => probe(alias.hostname, ca)))
       const badIndex = results.findIndex((valid) => !valid)
       if (badIndex >= 0)
-        throw new Error(`Local DNS or TLS verification failed for ${aliases[badIndex].hostname}.`)
+        throw new Error(`Local DNS or TLS verification failed for ${required[badIndex].hostname}.`)
     }
     if (initialize) await this.controls.run(['hosts', 'sync'])
   }

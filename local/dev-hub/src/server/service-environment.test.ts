@@ -69,6 +69,19 @@ test('save writes private Hub configuration, scoped by service, and does not ini
   )
 })
 
+test('MCP provisioning token and Worker signing key are hidden in configuration', async (t) => {
+  const { root } = await fixture(t)
+  const mcp = SERVICE_DEFINITIONS.find((item) => item.id === 'mcp')!
+  await prepareLocalEnvironment(root, {})
+  const { entries } = await new ServiceEnvironmentStore([mcp], root).get('mcp')
+  for (const key of ['MCP_PROOF_PRIVATE_JWK_B64', 'MCP_LOCAL_PROVISION_TOKEN']) {
+    const entry = entries.find((item) => item.key === key)
+    assert.equal(entry?.configured, true)
+    assert.equal(entry.secret, true)
+    assert.equal(entry.value, null)
+  }
+})
+
 test('saved changes feed the real spawn resolver; shell values and application dotenv cannot override them', async (t) => {
   const { root, phoenix, store } = await fixture(t)
   await mkdir(path.join(root, 'backend/api'), { recursive: true })
@@ -143,7 +156,7 @@ test('managed identity, cross-service settings and malformed values fail without
 
 test('external credentials come only from central files and are always redacted', async (t) => {
   const { root, assets, store } = await fixture(t)
-  assets.config = { kind: 'env-files', root, environment: 'development' }
+  assets.config = { type: 'env-files', root, environment: 'development' }
   await writeFile(path.join(root, '.env'), 'ASSETS_R2_SECRET_ACCESS_KEY=legacy-secret\n')
   assert.deepEqual(await readServiceLocalEnvironment(assets, root), {})
   const result = await store.update('assets-hub', {

@@ -68,10 +68,11 @@ type TAliasCleanup = (environment: TEnvironment, run: TRun, directory: string) =
 const cleanupAliases: TAliasCleanup = async (environment, run, directory) => {
   if (environment.role !== 'secondary' || run.mode !== 'full') return
   if (!run.servicePorts) throw new Error('Cannot verify ownership of the missing service ports.')
+  const assigned = run.servicePorts
   const definitions = isolatedServiceDefinitions(
-    SERVICE_DEFINITIONS,
+    SERVICE_DEFINITIONS.filter((service) => !service.port || Object.hasOwn(assigned, service.id)),
     environment.slug,
-    run.servicePorts,
+    assigned,
     databaseTargetForEnvironment(environment, 'dev'),
   ).filter((service) => ISOLATED_CORE_SERVICE_IDS.has(service.id) && service.command)
   await new PortlessManager(definitions, undefined, directory).removeOwnedAliases()

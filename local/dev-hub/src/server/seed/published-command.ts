@@ -1,4 +1,6 @@
-import { verifySeedUser } from './graphql.ts'
+import type { ApiSdk } from '@groupher/api-sdk'
+
+import { createSeedBusinessSdk } from './business.ts'
 import { publish } from './publisher.ts'
 
 type TExecuteOptions<
@@ -18,6 +20,19 @@ type TExecuteOptions<
   publishCommand?: typeof publish
 }
 
+async function sendPublisherCommand(sdk: ApiSdk, command: any, token: string): Promise<Response> {
+  switch (command?.action) {
+    case 'article.create':
+      return sdk.createArticleDraft(command, { token })
+    case 'article.create_and_publish':
+      return sdk.createAndPublishArticle(command, { token })
+    case 'comment.create':
+      return sdk.createComment(command, { token })
+    default:
+      throw new Error(`Unsupported Publisher action: ${String(command?.action)}.`)
+  }
+}
+
 /** Run the shared Bearer → Publisher → confirmed references → fixture record flow. */
 export async function executePublishedSeedCommand<
   TPrepared extends { ownerLogin: string; command: object },
@@ -33,10 +48,18 @@ export async function executePublishedSeedCommand<
   )
     throw new Error(`Invalid local ${resource.toLowerCase()} environment.`)
 
-  await verifySeedUser(phoenix, token, prepared.ownerLogin, options.viewerFetch)
+  const sdk = createSeedBusinessSdk({
+    phoenix,
+    publicRoot,
+    viewerFetch: options.viewerFetch,
+    publishCommand: options.publishCommand,
+  })
+  const viewer = await sdk.viewer({ token })
+  if (viewer?.isValid !== true || viewer.user?.login !== prepared.ownerLogin)
+    throw new Error('The Bearer token does not identify the selected test user.')
   await options.beforePublish?.()
 
-  const response = await (options.publishCommand ?? publish)(publicRoot, token, prepared.command)
+  const response = await sendPublisherCommand(sdk, prepared.command, token)
   let payload: any
   try {
     payload = await response.json()

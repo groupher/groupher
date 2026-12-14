@@ -17,17 +17,17 @@ import {
 
 export type TServiceConfigDefinition =
   | {
-      kind: 'env-files'
+      type: 'env-files'
       root: string
       environment: 'development'
     }
   | {
-      kind: 'elixir-config'
+      type: 'elixir-config'
       root: string
       environment: string
     }
   | {
-      kind: 'python-settings'
+      type: 'python-settings'
       root: string
       files: readonly string[]
       environmentKeys: readonly string[]
@@ -75,6 +75,7 @@ export type TServiceDefinition = {
   portlessName?: string
   portlessUrl?: string
   portlessAppUrl?: string
+  verifyPortlessOnDemand?: boolean
   endpoints?: Array<{
     id: string
     label: string
@@ -152,7 +153,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['hono', 'nodejs', 'typescript', 'routing'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('infra/dev-gateway'),
       environment: 'development',
     },
@@ -189,7 +190,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['hono', 'authjs', 'typescript', 'oauth'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('backend/auth'),
       environment: 'development',
     },
@@ -213,6 +214,8 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         SERVICE_AUTH_TOKEN_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.auth}/oauth2/token`,
       },
       authResources: {
+        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`]: 'phoenix:mcp-graphql',
+        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/observer/mcp-calls`]: 'phoenix:mcp-observer',
         'https://api.groupher.com/auth': 'phoenix:auth-api',
         'https://api.groupher.com/assets': 'phoenix:assets-api',
         'https://api.groupher.com/import': 'phoenix:import-api',
@@ -254,7 +257,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['tanstack-start', 'react', 'typescript', 'tailwindcss'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/landing'),
       environment: 'development',
     },
@@ -284,7 +287,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['tanstack-start', 'react', 'typescript', 'tailwindcss'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/community'),
       environment: 'development',
     },
@@ -327,7 +330,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['tanstack-start', 'react', 'typescript', 'tailwindcss'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/dash'),
       environment: 'development',
     },
@@ -379,7 +382,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['tanstack-start', 'react', 'typescript', 'tailwindcss'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/apply'),
       environment: 'development',
     },
@@ -413,7 +416,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['tanstack-start', 'react', 'typescript', 'tailwindcss'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/inspire-me'),
       environment: 'development',
     },
@@ -437,7 +440,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['lit', 'typescript', 'routing', 'nodejs'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('frontend/widget'),
       environment: 'development',
     },
@@ -461,7 +464,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['phoenix', 'elixir', 'absinthe', 'postgresql'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'elixir-config',
+      type: 'elixir-config',
       root: fromRoot('backend/api/config'),
       environment: 'dev',
     },
@@ -475,6 +478,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         'DB_USERNAME',
         'DB_PASSWORD',
         'DB_POOL_SIZE',
+        'MCP_GRAPHQL_ENABLED',
         'OAUTH_GITHUB_STATE',
         'OAUTH_LINUXDO_STATE',
         'MIX_DEPS_PATH',
@@ -533,7 +537,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['hono', 'cloudflare', 'typescript', 'graphql'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('backend/import'),
       environment: 'development',
     },
@@ -575,7 +579,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['hono', 'nodejs', 'typescript', 'postgresql'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('backend/press'),
       environment: 'development',
     },
@@ -625,7 +629,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     technologies: ['hono', 'nodejs', 'typescript', 'graphql'],
     cwd: REPO_ROOT,
     config: {
-      kind: 'env-files',
+      type: 'env-files',
       root: fromRoot('backend/assets-hub'),
       environment: 'development',
     },
@@ -682,6 +686,48 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         portlessAppUrl: 'https://assets.groupher.localhost/',
       },
     ],
+    metrics: BACKEND_METRICS,
+    startPolicy: {
+      defaultMode: 'chain',
+      requiredDependencies: ['auth', 'phoenix'],
+      optionalDependencies: [],
+    },
+  },
+  {
+    id: 'mcp',
+    name: 'MCP Worker',
+    description: 'Local MCP OAuth and Streamable HTTP endpoint',
+    group: 'backend',
+    monogram: 'MC',
+    technologies: ['cloudflare', 'typescript', 'oauth', 'routing'],
+    cwd: REPO_ROOT,
+    command: 'make',
+    args: ['be.mcp.start.managed'],
+    workerEnvFile: true,
+    localEnvironment: {
+      env: {
+        MCP_RESOURCE: 'https://mcp.groupher.localhost/mcp',
+        MCP_AUTH_SIGN_IN_URL: `${LOCAL_SERVICE_AUTH_ISSUER}/api/auth/signin`,
+        PHOENIX_BROWSER_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphql`,
+        PHOENIX_MCP_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`,
+        SERVICE_AUTH_TOKEN_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.auth}/oauth2/token`,
+        PORT: '8795',
+      },
+      serviceAuth: {
+        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-observer'],
+        allowedScopes: ['mcp:query', 'mcp:lifecycle', 'mcp:issue', 'mcp:observe'],
+        clientId: 'mcp-development',
+        clientRef: 'client_local_mcp',
+        serviceName: 'mcp',
+      },
+    },
+    port: 8795,
+    url: 'http://127.0.0.1:8795/health',
+    portlessName: 'mcp',
+    portlessUrl: 'https://mcp.groupher.localhost/health',
+    portlessAppUrl: 'https://mcp.groupher.localhost/mcp',
+    verifyPortlessOnDemand: true,
+    readiness: 'http-status',
     metrics: BACKEND_METRICS,
     startPolicy: {
       defaultMode: 'chain',
@@ -860,112 +906,112 @@ export const SERVICE_RELATIONS: TServiceRelation[] = [
     id: 'gateway-auth',
     source: 'dev-gateway',
     target: 'auth',
-    kind: 'route',
+    type: 'route',
     label: '/api/auth/*',
   },
   {
     id: 'gateway-landing',
     source: 'dev-gateway',
     target: 'landing',
-    kind: 'route',
+    type: 'route',
     label: '/, /pricing, /book-demo',
   },
   {
     id: 'gateway-dash',
     source: 'dev-gateway',
     target: 'dash',
-    kind: 'route',
+    type: 'route',
     label: '/:community/dash/*',
   },
   {
     id: 'gateway-apply',
     source: 'dev-gateway',
     target: 'apply',
-    kind: 'route',
+    type: 'route',
     label: '/apply/*',
   },
   {
     id: 'gateway-press',
     source: 'dev-gateway',
     target: 'press',
-    kind: 'route',
+    type: 'route',
     label: '*.md, feed.*, llms.txt, sitemap.xml',
   },
   {
     id: 'press-phoenix',
     source: 'press',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'CMS.Press GraphQL projection',
   },
   {
     id: 'community-phoenix',
     source: 'community',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'GraphQL',
   },
   {
     id: 'dash-phoenix',
     source: 'dash',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'GraphQL',
   },
   {
     id: 'apply-phoenix',
     source: 'apply',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'CommunityApplications GraphQL',
   },
   {
     id: 'apply-assets-hub',
     source: 'apply',
     target: 'assets-hub',
-    kind: 'api',
+    type: 'api',
     label: 'Application Logo upload',
   },
   {
     id: 'dash-import',
     source: 'dash',
     target: 'import',
-    kind: 'api',
+    type: 'api',
     label: '/api/docs/import/*, /api/artiment/import',
   },
   {
     id: 'dash-assets-hub',
     source: 'dash',
     target: 'assets-hub',
-    kind: 'api',
+    type: 'api',
     label: 'asset upload flow',
   },
   {
     id: 'assets-hub-phoenix',
     source: 'assets-hub',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'trusted GraphQL',
   },
   {
     id: 'phoenix-assets-hub',
     source: 'phoenix',
     target: 'assets-hub',
-    kind: 'api',
+    type: 'api',
     label: 'asset callbacks',
   },
   {
     id: 'import-phoenix',
     source: 'import',
     target: 'phoenix',
-    kind: 'api',
+    type: 'api',
     label: 'trusted GraphQL',
   },
   {
     id: 'import-converter',
     source: 'import',
     target: 'converter',
-    kind: 'api',
+    type: 'api',
     label: 'file conversion',
   },
 ]

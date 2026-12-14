@@ -189,6 +189,12 @@ be.assets-read-worker.start:
 be.assets-read-worker.start.managed:
 	pnpm --filter @groupher/assets-hub run dev:read-worker:managed
 
+be.mcp.start:
+	pnpm devhub start mcp
+
+be.mcp.start.managed:
+	pnpm --filter @groupher/mcp-server run dev:managed
+
 be.edge-router.start:
 	pnpm devhub start edge-router
 

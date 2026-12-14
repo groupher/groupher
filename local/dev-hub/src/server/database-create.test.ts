@@ -341,7 +341,10 @@ test('provisioning records only databases with matching ownership', async () => 
       if (database === 'admin' && sql.startsWith('SELECT')) {
         return present ? JSON.stringify({ database: target.database, comment }) : ''
       }
-      if (database === 'target' && sql.includes('to_regclass')) return 't'
+      if (database === 'target' && sql.includes("to_regclass('account.oauth_providers')"))
+        return 'f'
+      if (database === 'target' && sql.includes("to_regclass('accounts.oauth_providers')"))
+        return 't'
       if (database === 'target')
         return JSON.stringify([
           {

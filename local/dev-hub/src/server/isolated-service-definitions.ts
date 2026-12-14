@@ -14,6 +14,7 @@ export const ISOLATED_CORE_SERVICE_IDS = new Set([
   'community',
   'dash',
   'assets-hub',
+  'mcp',
   'status',
 ])
 
@@ -106,6 +107,12 @@ export function isolatedServiceDefinitions(
       )
     }
     if (service.id === 'auth') {
+      service.localEnvironment.authResources = Object.fromEntries(
+        Object.entries(service.localEnvironment.authResources || {}).map(([url, audience]) => [
+          rewrite(url),
+          audience,
+        ]),
+      )
       service.localEnvironment.env.AUTH_TEST_ALLOWED_ORIGINS = [
         `https://groupher-${slug}.localhost`,
         `https://community.groupher-${slug}.localhost`,

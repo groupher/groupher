@@ -1,17 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import type { BusinessOperation, BusinessOperationVariables } from '@groupher/api-sdk'
+
 import { LocalFixtureError } from '../local-test-error.ts'
 import { REPO_ROOT } from '../services.ts'
-
-export const businessDocuments: Record<string, string> = {
-  'community.create': 'community/create_community',
-  'community.request-destroy': 'community/request_destroy_community',
-  'admin.invite': 'admin/create_community_admin_request',
-  'admin.accept': 'admin/decide_community_admin_request',
-  'admin.set-permissions': 'admin/update_community_admin_permissions',
-  'admin.remove': 'admin/remove_community_admin',
-}
+import { createSeedGraphqlSdk } from './business.ts'
 
 const bookkeeping: Record<string, string> = {
   'sdk.prepare': 'prepare_seed_operation',
@@ -75,7 +69,7 @@ export async function sdkRequest(
 }
 
 export async function verifySeedUser(phoenix: URL, token: string, login: string, fetcher = fetch) {
-  const viewer = await sdkRequest(phoenix, 'user/current_user', {}, { token }, fetcher)
+  const viewer = await createSeedGraphqlSdk(phoenix, fetcher).viewer({ token })
   if (viewer?.isValid !== true || viewer.user?.login !== login)
     throw new Error('The Bearer token does not identify the selected test user.')
 }
@@ -123,14 +117,16 @@ export function localSeedRequest(phoenix: URL, secret: string, run: string, body
 }
 
 export async function runBusinessOperation(
-  command: string,
+  command: BusinessOperation,
   input: Input,
   token: string,
   phoenix: URL,
   local: (input: Input) => Promise<any>,
+  fetcher = fetch,
 ) {
   const alias = input.owner ?? input.by ?? input.as
-  const session = await sdkRequest(phoenix, 'user/current_user', {}, { token })
+  const sdk = createSeedGraphqlSdk(phoenix, fetcher)
+  const session = await sdk.viewer({ token })
   if (session?.isValid !== true || !session.user?.login)
     throw new Error('A valid user Bearer is required.')
   const { variables, existing } = await local({
@@ -141,6 +137,10 @@ export async function runBusinessOperation(
     login: session.user.login,
   })
   if (existing) return existing
-  await sdkRequest(phoenix, businessDocuments[command], variables, { token })
+  await sdk.executeBusinessOperation(
+    command,
+    variables as BusinessOperationVariables[BusinessOperation],
+    { token },
+  )
   return local({ command: 'sdk.result', alias, commandId: variables.commandId })
 }
