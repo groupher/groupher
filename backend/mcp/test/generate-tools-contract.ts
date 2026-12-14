@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
@@ -59,14 +60,13 @@ const contracts = [
 ] as const
 
 for (const [path, data] of contracts) {
-  const content = JSON.stringify(data, null, 2) + '\n'
   if (process.argv.includes('--check')) {
-    if (readFileSync(path, 'utf8') !== content) {
+    if (!isDeepStrictEqual(JSON.parse(readFileSync(path, 'utf8')), data)) {
       throw new Error(
         `${path.pathname} changed. Run pnpm --filter @groupher/mcp-server generate:tools.`,
       )
     }
   } else {
-    writeFileSync(path, content)
+    writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
   }
 }
