@@ -21,6 +21,23 @@ const isDomainOrSubdomain = (hostname: string, domain: string): boolean => {
   return hostname === domain || hostname.endsWith(`.${domain}`)
 }
 
+/** Validates the single browser return URL accepted by the MCP login flow. */
+export const isMcpLoginResume = (url: URL, sharedDomain: string | undefined): boolean => {
+  const domain = normalizeDomain(sharedDomain || '')
+  const states = url.searchParams.getAll('state')
+  return Boolean(
+    domain &&
+    url.origin === `https://mcp.${domain}` &&
+    url.pathname === '/authorize/resume' &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    [...url.searchParams.keys()].length === 1 &&
+    states.length === 1 &&
+    /^[A-Za-z0-9_-]{43}$/.test(states[0]),
+  )
+}
+
 /** Resolves auth redirect without leaking auth routing details to callers. */
 export const resolveAuthRedirect = ({
   baseUrl,

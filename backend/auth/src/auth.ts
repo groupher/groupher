@@ -25,7 +25,7 @@ import { createServiceAuthClientFromEnv, type TServiceAuthClient } from '@grouph
 import { serialize } from 'hono/utils/cookie'
 
 import { buildHostOnlyAuthCookies } from '../cookie-config'
-import { resolveAuthRedirect } from '../redirect-url'
+import { isMcpLoginResume, resolveAuthRedirect } from '../redirect-url'
 import { resolvePhoenixGraphqlEndpoint } from './env'
 import { OAUTH_PROVIDERS, oauthProvider } from './oauth-providers'
 import { issueServiceToken } from './service-auth'
@@ -1003,7 +1003,15 @@ export const createAuthRequestHandler = ({
     }
 
     if (registration) {
-      const registrationReturn = new URL(returnTo)
+      let registrationReturn = new URL(returnTo)
+      const sharedDomain = process.env.AUTH_COOKIE_DOMAIN
+      if (sharedDomain && isMcpLoginResume(registrationReturn, sharedDomain)) {
+        const domain = sharedDomain.trim().replace(/^\./, '')
+        const communityOrigin = domain.endsWith('.localhost')
+          ? `https://community.${domain}`
+          : `https://${domain}`
+        registrationReturn = new URL('/home/post', communityOrigin)
+      }
       registrationReturn.searchParams.set('oauthRegistration', 'required')
       const headers = new Headers({
         location: registrationReturn.toString(),

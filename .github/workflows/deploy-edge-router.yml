@@ -75,6 +75,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: press-production
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true
+    env:
+      MCP_RESOURCE: ${{ vars.MCP_RESOURCE }}
+      MCP_ACCESS: ${{ vars.MCP_ACCESS }}
+      MCP_ALLOWED_IPS: ${{ vars.MCP_ALLOWED_IPS }}
 
     steps:
       - uses: actions/checkout@v7
@@ -90,6 +94,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify Auth limits before enabling MCP
+        if: env.MCP_ACCESS == 'restricted' || env.MCP_ACCESS == 'public'
+        run: |
+          pnpm --filter @groupher/backend-auth test -t 'production MCP routes|rate limits service-token issuance'
+
+      - name: Validate configured Worker deploy
+        run: pnpm --filter @groupher/edge-router run deploy:dry-run
 
       - name: Deploy Worker
         run: pnpm --filter @groupher/edge-router run deploy

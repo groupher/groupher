@@ -53,3 +53,11 @@ Community 页面和 Auth provider 入口。
 - [`docs/deploy/README.md`](../../docs/deploy/README.md)
 - [`docs/gateway/README.md`](../../docs/gateway/README.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)
+
+## MCP 专用入口
+
+构建 Edge Router 时通过部署环境注入与 MCP Worker 相同的 `MCP_RESOURCE`。用 `MCP_ACCESS=restricted` 和 `MCP_ALLOWED_IPS` 限定浏览器及客户端的验收出口，验收通过后切换为 `public`。其 HTTPS 主机上的 discovery、同意、回跳、`POST /oauth/token` 和 `/mcp` 转发至 `MCP` Service Binding。Provider 将换码与撤销公布在同一个 `/oauth/token` 端点。MCP 主机拒绝其它路径，Phoenix 控制入口、本地预注册及测试 fixture 都留在各自宿主。
+
+Edge 保持请求方法、请求体、协议头和手动重定向，只在同意及回跳路径转发 Cookie。响应保留认证挑战、重试时间及多条 Set-Cookie，并设置 `Cache-Control: no-store`。Edge 生成请求 ID，MCP Worker 将它传到 Auth 和 Phoenix 供日志关联。API token 限流和源站证明继续只用于 `/api/graphql`。
+
+配置细节和发布顺序见 [MCP Worker](../../backend/mcp/README.md#生产配置准备)。在本地运行 `pnpm --filter @groupher/edge-router test` 验证路由、头部、请求体和失败行为。

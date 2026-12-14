@@ -4,6 +4,7 @@ on:
     branches: [dev, main]
     paths:
       - 'backend/api/**'
+      - 'backend/mcp/**'
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
@@ -24,6 +25,7 @@ on:
   pull_request:
     paths:
       - 'backend/api/**'
+      - 'backend/mcp/**'
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
@@ -255,9 +257,13 @@ jobs:
           node-version: '26'
           cache: pnpm
 
-      - name: Install JavaScript dependencies for Production Seed tests
+      - name: Install JavaScript dependencies for Production Seed and MCP contract tests
         working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/content-publisher...
+        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server...
+
+      - name: Verify MCP tools contracts and Worker behavior
+        working-directory: ${{ github.workspace }}
+        run: pnpm --filter @groupher/mcp-server test
 
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1
