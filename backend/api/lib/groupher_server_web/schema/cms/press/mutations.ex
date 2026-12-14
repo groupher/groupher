@@ -11,8 +11,7 @@ defmodule GroupherServerWeb.Schema.CMS.Press.Mutations do
   """
 
   use Helper.GqlSchemaSuite
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
 
   object :cms_press_mutations do
     @desc "Updates a community's Press configuration."

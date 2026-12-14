@@ -31,10 +31,10 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Expiration do
              locked.admins,
              &match?(
                {:ok, _},
-               CMS.Passport.Catalog.validate_permissions(:community, &1.permissions)
+               GroupherServer.Passport.validate_permissions(:community, &1.permissions)
              )
            ),
-         {:ok, creator_is_root} <- CMS.Passport.system_root?(request.created_by_id),
+         {:ok, creator_is_root} <- GroupherServer.Passport.system_root?(request.created_by_id),
          recipients =
            Enum.uniq(
              [request.subject_user_id | lords] ++

@@ -1,12 +1,11 @@
-defmodule GroupherServer.CMS.Logs.Query do
+defmodule GroupherServer.Observer.Diagnostics.Query do
   @moduledoc """
   统计与列表共用的诊断事件筛选。调用方先完成社区和用户准入。
 
       授权读取 -> Query -> PostgreSQL
   """
   import Ecto.Query
-  alias GroupherServer.CMS
-  alias CMS.Logs.Model.{Event, Input}
+  alias GroupherServer.Observer.Diagnostics.Model.{Event, Input}
 
   @doc """
   构造单社区查询，用户和 Ticket 在同一输入上联合匹配。

@@ -9,7 +9,10 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
   Communities' content are not deleted. Queue members are removed before their
   Queue-owned WorkingCopies and Article history are purged.
   """
+  import Ecto.Query
+
   alias GroupherServer.{CMS, Repo, AlertWall}
+  alias GroupherServer.Accounts.Model.CollectFolderEntry
   alias CMS.Model.{Community, CommunityLifecycle}
   alias CMS.DocTree.Publish.SiteLock
 
@@ -59,11 +62,9 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
       |> MapSet.new()
 
     deletable_ids = Enum.reject(ids, &MapSet.member?(retained_ids, &1))
+    article_ids = Enum.map(deletable_ids, &Ecto.UUID.load!/1)
 
-    case AlertWall.mark_articles_deleted_in_transaction(
-           Enum.map(deletable_ids, &Ecto.UUID.load!/1),
-           operation_ref
-         ) do
+    case AlertWall.mark_articles_deleted_in_transaction(article_ids, operation_ref) do
       {:ok, :pass} -> {:ok, :pass}
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -145,9 +146,7 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
       [cover_snapshot]
     )
 
-    Repo.query!("DELETE FROM account.collect_folder_entries WHERE article_id=ANY($1::uuid[])", [
-      deletable_ids
-    ])
+    Repo.delete_all(from(e in CollectFolderEntry, where: e.article_id in ^article_ids))
 
     Repo.query!("DELETE FROM cms.articles WHERE id=ANY($1::uuid[])", [deletable_ids])
 

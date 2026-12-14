@@ -13,6 +13,12 @@ defmodule GroupherServerWeb.RequestLogger do
   def call(conn, _opts) do
     Logger.reset_metadata()
 
+    with [id] <- Plug.Conn.get_req_header(conn, "x-groupher-mcp-request-id"),
+         {:ok, ^id} <- Ecto.UUID.cast(id),
+         true <- byte_size(id) == 36 do
+      Logger.metadata(mcp_request_id: id)
+    end
+
     conn
     |> Plug.Conn.delete_req_header("x-request-id")
     |> Plug.RequestId.call(

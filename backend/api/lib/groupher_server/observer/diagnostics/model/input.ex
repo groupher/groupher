@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logs.Model.Input do
+defmodule GroupherServer.Observer.Diagnostics.Model.Input do
   @moduledoc """
   保存尝试实际领取的输入及其登记的 Ticket，供用户和资源联合筛选。
 
@@ -6,8 +6,8 @@ defmodule GroupherServer.CMS.Logs.Model.Input do
   """
   use Ecto.Schema
 
-  @schema_prefix "cms"
-  schema "logger_inputs" do
+  @schema_prefix Helper.Constant.DBPrefix.observer()
+  schema "ticket_projection_inputs" do
     field(:event_id, Ecto.UUID)
     field(:community_id, :integer)
     field(:change_id, :integer)

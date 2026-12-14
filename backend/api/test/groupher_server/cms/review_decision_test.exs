@@ -5,17 +5,8 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
 
   alias GroupherServer.{AlertWall, CMS, Repo, ReviewBot}
 
-  alias CMS.Model.{
-    ArticleCoAuthor,
-    ArticlePublic,
-    ArticleWorkingCopy,
-    Author,
-    ArticleReviewBlock,
-    ArtimentReview,
-    CommentReviewBlock,
-    CommunityAdmin,
-    GlobalPassport
-  }
+  alias CMS.Model.{ArticleCoAuthor, ArticlePublic, ArticleWorkingCopy, Author, ArticleReviewBlock, ArtimentReview, CommentReviewBlock, CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   alias AlertWall.Model.{Item, UserReport}
   alias ReviewBot.Model.ReviewBotConfig

@@ -16,8 +16,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Dashboard do
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Fields, only: [dsb_args: 1, dsb_args: 2]
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
 
   object :cms_dsb_mutations do
     @desc "Exports Activity evidence and records the export before returning the artifact"

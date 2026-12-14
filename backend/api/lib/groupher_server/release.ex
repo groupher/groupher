@@ -69,10 +69,10 @@ defmodule GroupherServer.Release do
     if Application.get_env(@app, :env) == :prod do
       GroupherServer.CMS.comments_schema_generation_verify_before_migration!(
         repo,
-        Keyword.put(
-          GroupherServer.CMS.comments_schema_generation_environment(),
-          :doc_lifecycle_source_sha256,
-          System.get_env("SHARED_COMMENTS_DOC_LIFECYCLE_SOURCE_SHA256")
+        Keyword.merge(GroupherServer.CMS.comments_schema_generation_environment(),
+          doc_lifecycle_source_sha256:
+            System.get_env("SHARED_COMMENTS_DOC_LIFECYCLE_SOURCE_SHA256"),
+          accounts_source_sha256: System.get_env("SHARED_COMMENTS_ACCOUNTS_SOURCE_SHA256")
         )
       )
     end

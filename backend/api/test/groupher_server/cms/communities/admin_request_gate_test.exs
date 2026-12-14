@@ -2,7 +2,8 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestGateTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
-  alias CMS.Model.{CommunityAdmin, CommunityLifecycle, GlobalPassport}
+  alias CMS.Model.{CommunityAdmin, CommunityLifecycle}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   test "only the site's current lord or Global root can invite" do
     {:ok, owner} = db_insert(:user)

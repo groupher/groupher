@@ -25,7 +25,8 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
   @development_hosts MapSet.new([
                        "groupher.localhost",
                        "community.groupher.localhost",
-                       "dash.groupher.localhost"
+                       "dash.groupher.localhost",
+                       "mcp.groupher.localhost"
                      ])
   @development_http_ports %{
     "groupher.localhost" => MapSet.new([nil, 80]),
@@ -161,7 +162,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
     System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" and
       Regex.match?(~r/\Agroupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost\z/, root) and
-      host in [root, "community.#{root}", "dash.#{root}"]
+      host in [root, "community.#{root}", "dash.#{root}", "mcp.#{root}"]
   end
 
   defp reject(conn, status, message, code) do

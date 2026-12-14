@@ -30,13 +30,13 @@ defmodule GroupherServer.CMS.Review.Target do
 
   ## Examples
 
-      CMS.Review.load_for_update("comment:42", "community:7")
+      CMS.Review.target_for_update("comment:42", "community:7")
       #=> {:ok, %{type: :comment, target: comment, lifecycle: lifecycle}} | {:error, reason}
   """
-  @spec load_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  def load_for_update(target_key, scope_key), do: load_for_update(target_key, scope_key, nil)
+  @spec target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def target_for_update(target_key, scope_key), do: target_for_update(target_key, scope_key, nil)
 
-  defp load_for_update(target_key, scope_key, report)
+  defp target_for_update(target_key, scope_key, report)
        when is_binary(target_key) and is_binary(scope_key) do
     with true <- Repo.in_transaction?(),
          {:ok, target} <- parse_target(target_key),
@@ -49,7 +49,7 @@ defmodule GroupherServer.CMS.Review.Target do
     end
   end
 
-  defp load_for_update(_target_key, _scope_key, _report) do
+  defp target_for_update(_target_key, _scope_key, _report) do
     {:error, CMS.ErrorCat.invalid_review_block()}
   end
 
@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.Review.Target do
              version > 0 do
     scope_key = if is_nil(community_id), do: "platform", else: "community:#{community_id}"
 
-    with {:ok, context} <- load_for_update("#{type}:#{id}", scope_key, report),
+    with {:ok, context} <- target_for_update("#{type}:#{id}", scope_key, report),
          true <- current_public_version(context) == version do
       {:ok, Map.put(context, :reported_target_id, id)}
     else

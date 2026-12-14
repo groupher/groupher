@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.CommunityApplications.ReviewAuth do
   alias GroupherServer.CMS
 
   alias CMS.Communities.ErrorCat
-  alias CMS.Passport
+  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
 
   @doc """
   Authorizes a reviewer map against a passport grant.

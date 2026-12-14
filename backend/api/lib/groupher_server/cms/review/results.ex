@@ -52,7 +52,7 @@ defmodule GroupherServer.CMS.Review.Results do
   end
 
   defp lock_target(%ArtimentReview{target_type: :article} = request) do
-    CMS.Review.load_for_update("article:#{request.article_id}", scope_key(request))
+    CMS.Review.target_for_update("article:#{request.article_id}", scope_key(request))
   end
 
   defp lock_target(%ArtimentReview{target_type: :comment} = request) do
@@ -65,7 +65,7 @@ defmodule GroupherServer.CMS.Review.Results do
           scope_key(request)
       end
 
-    CMS.Review.load_for_update("comment:#{request.comment_id}", scope)
+    CMS.Review.target_for_update("comment:#{request.comment_id}", scope)
   end
 
   defp lock_target(_request), do: {:error, CMS.ErrorCat.invalid_review_block()}

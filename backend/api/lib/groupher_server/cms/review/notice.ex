@@ -42,7 +42,7 @@ defmodule GroupherServer.CMS.Review.Notice do
     end
   end
 
-  def for_author(_target, _actor), do: {:error, CMS.Passport.ErrorCat.permission_denied()}
+  def for_author(_target, _actor), do: {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
 
   defp target_query(%{type: :article, article_id: id, community_id: community_id})
        when is_binary(id) do
@@ -76,7 +76,7 @@ defmodule GroupherServer.CMS.Review.Notice do
   defp authorize_author(:comment, %{comment_id: id}, user_id) do
     case Repo.get(Comment, id) do
       %Comment{author_id: ^user_id} -> {:ok, :pass}
-      _ -> {:error, CMS.Passport.ErrorCat.permission_denied()}
+      _ -> {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
     end
   end
 
@@ -90,7 +90,7 @@ defmodule GroupherServer.CMS.Review.Notice do
            )
          ) do
       ^id -> {:ok, :pass}
-      _ -> {:error, CMS.Passport.ErrorCat.permission_denied()}
+      _ -> {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
     end
   end
 

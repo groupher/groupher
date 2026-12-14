@@ -34,8 +34,8 @@ defmodule ResolverBoundaryReport do
     record(acc, contexts, meta, module(mod, env), nil, nil, "import")
   end
 
-  defp walk({kind, _, [_head | body]}, env, contexts, acc)
-       when kind in [:def, :defp, :defmacro, :defmacrop, :->] do
+  defp walk({type, _, [_head | body]}, env, contexts, acc)
+       when type in [:def, :defp, :defmacro, :defmacrop, :->] do
     walk(body, env, contexts, acc)
   end
 
@@ -192,7 +192,7 @@ defmodule ResolverBoundaryReport do
   defp record(acc, _, meta, "Helper.OgInfo", :get, arity, form),
     do: manual(acc, meta, "link_metadata_owner", "Helper.OgInfo", :get, arity, form)
 
-  defp record(acc, _, _, "GroupherServer.CMS.GateAction", name, 0, "call")
+  defp record(acc, _, _, "GroupherServer.Passport.GateAction", name, 0, "call")
        when name in @grant_constants, do: acc
 
   defp record(acc, contexts, meta, target, name, arity, form) do

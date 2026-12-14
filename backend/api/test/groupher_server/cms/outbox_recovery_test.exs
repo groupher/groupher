@@ -6,7 +6,7 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
   alias GroupherServer.CMS
   alias CMS.Outbox
   alias Outbox.{Event, Recovery, Retry}
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})

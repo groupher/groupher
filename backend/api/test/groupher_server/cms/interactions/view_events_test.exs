@@ -367,7 +367,7 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
              queries,
              &String.contains?(&1, [
                ~s[FROM "cms"."authors"],
-               ~s[FROM "account"."users"],
+               ~s[FROM "accounts"."users"],
                ~s[FROM "cms"."community_tags"],
                ~s[FROM "cms"."article_asset_refs"]
              ])

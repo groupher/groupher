@@ -6,14 +6,8 @@ defmodule GroupherServer.Test.Seeds.LiteHomeTest do
   alias GroupherServer.CMS
   alias CMS.Seeds.LiteHome
 
-  alias CMS.Model.{
-    Article,
-    ArticleBinding,
-    ArticleBindingTag,
-    ArticleLifecycle,
-    GlobalPassport,
-    TicketState
-  }
+  alias CMS.Model.{Article, ArticleBinding, ArticleBindingTag, ArticleLifecycle, TicketState}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   defmodule TransactionProbe do
     def create_batch(_capability) do

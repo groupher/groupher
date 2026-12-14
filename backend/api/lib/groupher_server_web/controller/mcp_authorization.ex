@@ -1,0 +1,53 @@
+defmodule GroupherServerWeb.Controller.McpAuthorization do
+  @moduledoc """
+  Handles the MCP Worker's bound authorization issuance and status.
+
+      MCP Worker -> Auth lifecycle token -> Phoenix credential
+  """
+  use GroupherServerWeb, :controller
+
+  alias GroupherServer.{Accounts, CMS}
+  alias GroupherServerWeb.Context
+  alias GroupherServerWeb.ServiceAuth.Verifier
+
+  @doc "Confirms that the credential is still eligible for OAuth issuance."
+  def check(conn, _params) do
+    with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
+         ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, binding} <- Verifier.verify_mcp_lifecycle(token) do
+      case Accounts.check_mcp_authorization(binding) do
+        {:ok, _} ->
+          send_resp(conn, 204, "")
+
+        {:error, :invalid_token} ->
+          conn |> put_status(410) |> json(%{error: "credential_inactive"})
+
+        {:error, _} ->
+          send_resp(conn, 503, "")
+      end
+    else
+      false -> send_resp(conn, 503, "")
+      _ -> send_resp(conn, 401, "")
+    end
+  end
+
+  @doc "Requires independent browser and signed Worker identities for consent."
+  def issue(conn, _params) do
+    with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
+         ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, binding} <- Verifier.verify_mcp_issue(token),
+         %{browser_session_user: user} <- conn |> fetch_cookies() |> Context.build_context() do
+      case CMS.issue_mcp_credential(
+             user,
+             binding,
+             conn.assigns[:http_request_id] || Ecto.UUID.generate()
+           ) do
+        {:ok, credential} -> json(conn, %{id: to_string(credential.id)})
+        {:error, _} -> send_resp(conn, 403, "")
+      end
+    else
+      false -> send_resp(conn, 503, "")
+      _ -> send_resp(conn, 401, "")
+    end
+  end
+end

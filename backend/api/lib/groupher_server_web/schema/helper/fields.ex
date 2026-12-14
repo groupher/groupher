@@ -1037,7 +1037,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
   @doc "Generates the GraphQL PassportAction values from the canonical Gate contract."
   defmacro passport_action_values do
-    CMS.list_passport_actions()
+    GroupherServer.Passport.actions()
     |> Enum.map(fn action ->
       enum_name = action |> String.replace(".", "_") |> String.to_existing_atom()
 

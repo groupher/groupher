@@ -2,7 +2,8 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryContractTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
-  alias CMS.Model.{CommunityAsset, GlobalPassport}
+  alias CMS.Model.{CommunityAsset}
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Recovery, Retry}
 
   setup do

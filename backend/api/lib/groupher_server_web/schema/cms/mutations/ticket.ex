@@ -8,8 +8,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
   """
 
   use Helper.GqlSchemaSuite
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
 
   object :cms_ticket_mutations do
     @desc "Create a User Ticket Draft from a public Post"

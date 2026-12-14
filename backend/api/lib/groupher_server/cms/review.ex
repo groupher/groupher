@@ -15,8 +15,8 @@ defmodule GroupherServer.CMS.Review do
     as: :execute
 
   @doc "Loads and locks one canonical review target inside the caller transaction."
-  @spec load_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate load_for_update(target_key, scope_key), to: Target
+  @spec target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defdelegate target_for_update(target_key, scope_key), to: Target
 
   @doc "Returns the current review notice for the target's author."
   defdelegate notice_for_author(target, actor), to: Notice, as: :for_author

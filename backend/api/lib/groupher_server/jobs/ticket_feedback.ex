@@ -8,7 +8,7 @@ defmodule GroupherServer.Jobs.TicketFeedback do
 
   require Logger
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Observer}
 
   @doc """
   Processes an intent committed in the same transaction as its source change.
@@ -41,7 +41,7 @@ defmodule GroupherServer.Jobs.TicketFeedback do
 
   defp record_failure(job) do
     result =
-      CMS.logs_record(%{
+      Observer.diagnostic_record(%{
         event_id: Ecto.UUID.generate(),
         community_id: job.args["community_id"],
         component: "ticket_projection",

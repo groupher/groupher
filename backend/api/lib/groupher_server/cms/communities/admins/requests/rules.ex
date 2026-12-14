@@ -10,8 +10,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Rules do
 
   alias GroupherServer.CMS
   alias CMS.Model.CommunityAdminRequest
-  alias CMS.Passport.Catalog
-
+  alias GroupherServer.Passport, as: Catalog
   @doc """
   Returns a normalized grantable Community permission map.
 

@@ -4,9 +4,11 @@ schema {
 }
 
 type RootQueryType {
-  apiTokenGrantOptions(community: String!): [String!]!
+  credentialCommunities: [Community!]!
 
-  pagedApiTokens(community: String!, pagi: OffsetPagiInput): ApiTokenPage!
+  credentialGrantOptions(mode: CredentialMode!, community: String!): [CredentialActionOption!]!
+
+  pagedCredentials(mode: CredentialMode, community: String, status: CredentialStatus, pagi: OffsetPagiInput): CredentialPage!
 
   oauthLinkSummary(ref: String!, browserSessionRef: String!): OauthLinkSummary
 
@@ -141,6 +143,17 @@ type RootQueryType {
 
   "社区诊断日志"
   communityLog(community: String!, filter: CommunityLogFilter, eventId: ID!): CommunityLog
+
+  "当前社区的诊断发现"
+  pagedCommunityFindings(community: String!, filter: CommunityFindingFilter, cursor: String, first: Int): CommunityFindings
+
+  "当前社区的诊断发现详情"
+  communityFinding(community: String!, findingId: ID!): CommunityFinding
+
+  "当前社区发现的诊断证据"
+  communityFindingEvidence(
+    community: String!, findingId: ID!, filter: CommunityFindingEvidenceFilter, cursor: String, first: Int
+  ): CommunityFindingEvidence
 
   "Admin candidates excluding current members and pending requests"
   adminCandidates(communityRef: String!, name: String!): [CommonUser!]!
@@ -596,12 +609,63 @@ type RootQueryType {
 
   "Loads ReviewBot policy for a scope and subject type."
   reviewBotConfig(scope: ReviewBotScopeInput!, subjectType: ReviewBotSubjectType!): ReviewBotConfig!
+
+  "读取固定窗口内的 MCP 工具调用统计。"
+  mcpInsightsOverview(filter: McpCallFilter): McpInsightsOverview!
+
+  "按平台权限读取可追到原调用的 Agent 反馈。"
+  pagedMcpFeedback(filter: McpCallFilter, category: String, first: Int, after: String): McpFeedbackPage!
+
+  "列出持有平台 MCP Insights 读取权限的管理员可见的调用摘要。"
+  pagedMcpCalls(filter: McpCallFilter, first: Int, after: String): McpCalls!
+
+  "在相同筛选和平台权限下读取指定调用。"
+  mcpCall(callId: ID!, filter: McpCallFilter): McpCall
+
+  "分页列出合法平台读取者可查看的 MCP 发现。"
+  pagedMcpFindings(
+    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, first: Int, after: String
+  ): McpFindings!
+
+  "获取平台 MCP 发现及其用于下钻的固定窗口。"
+  mcpFinding(findingId: ID!): McpFinding
+
+  "沿用发现窗口分页读取脱敏 MCP 调用证据。"
+  mcpFindingEvidence(
+    findingId: ID!, filter: McpFindingEvidenceFilter, snapshotToken: String!, review: Boolean, history: Boolean, first: Int, after: String
+  ): McpFindingEvidence!
+
+  "用相同的窗口和规则对照两个 Worker 发版样本。"
+  mcpFindingVersionComparison(
+    findingId: ID!, baselineRelease: String!, currentRelease: String!, windowStart: DateTime, windowEnd: DateTime
+  ): McpFindingVersionComparison
+
+  "预览 MCP 发现的脱敏反馈稿或已有产品项关联。"
+  previewMcpFindingProductLink(
+    findingId: ID!, community: String!, productType: McpFindingProductType!, targetRef: String
+  ): McpFindingProductPreview
 }
 
 type RootMutationType {
-  createApiToken(community: String!, name: String!, expiresAt: DateTime!, permissions: Json!): CreateApiTokenPayload!
+  createCredential(mode: CredentialMode!, name: String!, expiresAt: DateTime!, grants: [CredentialGrantInput!]!): CreateCredentialPayload!
 
-  revokeApiToken(community: String!, id: ID!): ApiToken!
+  addCredentialGrant(id: ID!, community: String!, permissions: Json!): Credential!
+
+  updateCredentialGrant(id: ID!, community: String!, permissions: Json!): Credential!
+
+  rotateCredential(id: ID!): CreateCredentialPayload!
+
+  revokeCredentialGrant(id: ID!, community: String!): Credential!
+
+  revokeCredential(id: ID!): Credential!
+
+  "使用当前管理权限和处置版本更新 MCP Finding。"
+  updateMcpFindingStatus(findingId: ID!, status: McpFindingStatus!, expectedVersion: Int!, release: String): McpFinding
+
+  "经目标社区写权限复核后提交有签名的产品预览。"
+  commitMcpFindingProductLink(
+    findingId: ID!, community: String!, productType: McpFindingProductType!, targetRef: String, previewToken: String!, commandId: ID!
+  ): McpFindingProductLink
 
   "Exchange an acceptance credential for a browser session through the Auth service."
   redeemProductionSeedLogin(credential: String!, browserSession: BrowserSessionMetadataInput): BrowserSigninResult
@@ -2383,7 +2447,7 @@ type ReviewBotConfig {
   "Identifies the community that owns this policy, or is null for platform policy."
   communityId: ID
 
-  "Identifies the kind of content governed by this policy."
+  "Identifies the type of content governed by this policy."
   subjectType: ReviewBotSubjectType!
 
   "Determines when reviewed content becomes visible."
@@ -2492,7 +2556,7 @@ enum AlertReportStatus {
 }
 
 input AlertItemFilter {
-  "Limits items to the specified kind of target."
+  "Limits items to the specified type of target."
   targetType: AlertTargetType
 
   "Limits items to the specified moderation owner."
@@ -2506,7 +2570,7 @@ input AlertItemFilter {
 }
 
 input AlertReportFilter {
-  "Limits reports to the specified kind of target."
+  "Limits reports to the specified type of target."
   targetType: AlertTargetType
 
   "Limits reports to the selected state."
@@ -2514,7 +2578,7 @@ input AlertReportFilter {
 }
 
 input AlertReportTargetInput {
-  "Selects the kind of target being reported."
+  "Selects the type of target being reported."
   type: AlertTargetType!
 
   "Identifies the content revision seen by the reporter."
@@ -2559,7 +2623,7 @@ type AlertItem {
   "Identifies the domain responsible for the item."
   owner: AlertItemOwner!
 
-  "Identifies the kind of subject under review."
+  "Identifies the type of subject under review."
   targetType: AlertTargetType!
 
   "Identifies the subject, using its login for user accounts."
@@ -2606,7 +2670,7 @@ type AlertReport {
   "Identifies the reporter by login when available."
   reporterLogin: String
 
-  "Identifies the kind of subject reported."
+  "Identifies the type of subject reported."
   targetType: AlertTargetType!
 
   "Identifies the reported subject, using its login for user accounts."
@@ -3861,6 +3925,219 @@ type CommunityAdminRequestPage {
   pageInfo: PageInfo!
 }
 
+input McpCallFilter {
+  tool: String
+  result: String
+  failureStage: String
+  failureField: String
+  missingFailureField: Boolean
+  errorCode: String
+  requestId: String
+  login: String
+  communitySlug: String
+  client: String
+  transport: String
+  mcpRelease: String
+  apiRelease: String
+  intent: String
+  windowStart: DateTime
+  windowEnd: DateTime
+  visibleUntil: DateTime
+}
+
+type McpCallSummary {
+  days: Int
+  dimension: String
+  received: String
+  allowed: [String!]
+}
+
+type McpCall {
+  callId: ID!
+  requestId: String
+  tool: String!
+  occurredAt: DateTime!
+  insertedAt: DateTime!
+  durationMs: Int!
+  result: String!
+  failureStage: String
+  failureField: String
+  errorCode: String
+  upstreamResult: String
+  login: String
+  communitySlug: String
+  client: String
+  clientVersion: String
+  transport: String!
+  summary: McpCallSummary
+  mcpRelease: String
+  apiRelease: String
+  intent: String
+}
+
+type McpCalls {
+  entries: [McpCall!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  retainedAfter: DateTime!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  latestReceivedAt: DateTime
+}
+
+enum McpFindingSort {
+  RECENT
+  OCCURRENCES
+  RATIO
+}
+
+enum McpFindingStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+input McpFindingEvidenceFilter {
+  login: String
+  communitySlug: String
+  requestId: String
+}
+
+type McpFinding {
+  snapshotToken: String!
+  findingId: ID!
+  source: String!
+  component: String!
+  detector: String!
+  detectorVersion: Int!
+  reason: String!
+  title: String!
+  active: Boolean!
+  status: McpFindingStatus!
+  statusVersion: Int!
+  dispositionAt: DateTime
+  dispositionRelease: String
+  recurrenceAt: DateTime
+  recurrenceRelease: String
+  recurrenceFrom: DateTime
+  recurrenceUntil: DateTime
+  recurrenceIngestedBefore: DateTime
+  productLinks: [McpFindingProductLink!]!
+  occurrences: Int!
+  ratioPpm: Int!
+  metrics: Json!
+  firstSeenAt: DateTime!
+  lastSeenAt: DateTime!
+  computedAt: DateTime!
+  windowFrom: DateTime!
+  windowUntil: DateTime!
+  ingestedBefore: DateTime!
+}
+
+type McpFindings {
+  entries: [McpFinding!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  latestAnalyzedAt: DateTime
+}
+
+type McpFindingEvidence {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  mcpRelease: String
+  entries: [McpCall!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+}
+
+type McpFeedbackEntry {
+  callId: ID!
+  category: String!
+  tool: String!
+  occurredAt: DateTime!
+}
+
+type McpFeedbackPage {
+  eligibleCalls: Int!
+  feedbackCalls: Int!
+  entries: [McpFeedbackEntry!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+}
+
+type McpInsightsToolMetrics {
+  tool: String!
+  total: Int!
+  succeeded: Int!
+  rejected: Int!
+  failed: Int!
+  unavailable: Int!
+  unknown: Int!
+  p95DurationMs: Float
+}
+
+type McpInsightsOverview {
+  total: Int!
+  succeeded: Int!
+  rejected: Int!
+  failed: Int!
+  unavailable: Int!
+  unknown: Int!
+  p95DurationMs: Float
+  distinctUsers: Int!
+  distinctCommunities: Int!
+  tools: [McpInsightsToolMetrics!]!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  latestReceivedAt: DateTime
+  latestAnalyzedAt: DateTime
+}
+
+type McpFindingReleaseSample {
+  release: String!
+  samples: Int!
+  occurrences: Int!
+  ratioPpm: Int
+  thresholdMet: Boolean
+  evidenceStatus: String!
+}
+
+type McpFindingVersionComparison {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  baseline: McpFindingReleaseSample!
+  current: McpFindingReleaseSample!
+}
+
+enum McpFindingProductType {
+  FEEDBACK_POST
+  ROADMAP
+  CHANGELOG
+}
+
+type McpFindingProductPreview {
+  title: String!
+  body: String!
+  previewToken: String!
+}
+
+type McpFindingProductLink {
+  productType: McpFindingProductType!
+  communitySlug: String!
+  targetRef: String!
+  href: String!
+  insertedAt: DateTime!
+}
+
 input CommunityLogFilter {
   login: String
 
@@ -3887,6 +4164,7 @@ type CommunityLogInput {
   changeId: Int
   ticketId: ID
   operationRef: ID
+  currentStatus: String
 }
 
 type CommunityLog {
@@ -3905,6 +4183,9 @@ type CommunityLog {
   phase: String
   durationMs: Int
   errorCode: String
+  detectedStatus: String
+  currentStatus: String
+  recheckedAt: DateTime
 }
 
 type CommunityLogs {
@@ -3924,6 +4205,54 @@ type CommunityLogBucket {
   info: Int!
   warning: Int!
   error: Int!
+}
+
+enum CommunityFindingSort {
+  RECENT
+  OCCURRENCES
+  RATIO
+}
+
+input CommunityFindingFilter {
+  component: String
+  includeInactive: Boolean
+  sort: CommunityFindingSort
+}
+
+input CommunityFindingEvidenceFilter {
+  login: String
+  ticketId: ID
+}
+
+type CommunityFinding {
+  findingId: ID!
+  component: String!
+  detector: String!
+  reason: String!
+  title: String!
+  active: Boolean!
+  occurrences: Int!
+  ratioPpm: Int!
+  metrics: Json!
+  firstSeenAt: DateTime!
+  lastSeenAt: DateTime!
+  windowFrom: DateTime!
+  windowUntil: DateTime!
+  ingestedBefore: DateTime!
+}
+
+type CommunityFindings {
+  entries: [CommunityFinding!]!
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type CommunityFindingEvidence {
+  entries: [CommunityLog!]!
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+  hasNextPage: Boolean!
+  endCursor: String
 }
 
 enum PassportAction {
@@ -4170,6 +4499,12 @@ enum PassportAction {
   "Identifies the Gate action `logger.user.read`."
   LOGGER_USER_READ
 
+  "Identifies the Gate action `mcp.insights.manage`."
+  MCP_INSIGHTS_MANAGE
+
+  "Identifies the Gate action `mcp.insights.read`."
+  MCP_INSIGHTS_READ
+
   "Identifies the Gate action `post.lock_comment`."
   POST_LOCK_COMMENT
 
@@ -4299,7 +4634,7 @@ enum ArticleVersionType {
 }
 
 input ArticleVersionRefInput {
-  "Which kind of saved version to select."
+  "Which type of saved version to select."
   type: ArticleVersionType!
 
   "ID when selecting an immutable snapshot."
@@ -4887,7 +5222,7 @@ type TicketTimelinePage {
 }
 
 input TicketFilter {
-  "Match tickets of this kind."
+  "Match tickets of this type."
   type: TicketTypeEnum
 
   "Match this workflow state."
@@ -6263,7 +6598,7 @@ type DocPublicTreeNode {
   "ID of the associated Doc, when present."
   docId: ID
 
-  "Navigation node kind."
+  "Navigation node type."
   type: DocTreeNodeType
 
   "Published navigation label."
@@ -8064,7 +8399,7 @@ type CustomWallpaper {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 
@@ -10564,7 +10899,7 @@ input CustomWallpaperInput {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 
@@ -11016,24 +11351,69 @@ enum WallpaperProfile {
   PHONE
 }
 
-type ApiToken {
+enum CredentialType {
+  MANUAL
+  OAUTH
+}
+
+enum CredentialMode {
+  API
+  MCP
+}
+
+enum CredentialStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+input CredentialGrantInput {
+  community: String!
+  permissions: Json!
+}
+
+type CredentialActionOption {
+  action: String!
+  requires: [String!]!
+}
+
+type CredentialGrant {
+  id: ID!
+  community: Community!
+  permissions: Json!
+  canUpdate: Boolean!
+  canRevoke: Boolean!
+}
+
+type Credential {
   id: ID!
   userId: ID!
+  isOwner: Boolean!
+  issuer: User!
+  mode: CredentialMode!
   name: String!
-  prefix: String!
-  permissions: Json!
+  type: CredentialType!
+  prefix: String
+  issuedAt: DateTime!
   expiresAt: DateTime!
   revokedAt: DateTime
+  status: CredentialStatus!
+  lastUsedAt: DateTime
+  grants: [CredentialGrant!]!
+  canRevokeCredential: Boolean!
+  canRotate: Boolean!
+  canUpdate: Boolean!
+  unmanagedGrantCount: Int!
 }
 
-type CreateApiTokenPayload {
-  apiToken: ApiToken!
-  token: String!
-}
-
-type ApiTokenPage {
-  entries: [ApiToken!]!
+type CredentialPage {
+  entries: [Credential!]!
   totalCount: Int!
+}
+
+type CreateCredentialPayload {
+  credential: Credential!
+  token: String!
 }
 
 type SessionState {

@@ -32,13 +32,9 @@ defmodule GroupherServerWeb.ServiceAuth.Verifier do
 
   @spec verify(String.t()) :: {:ok, map()} | {:error, atom()}
   def verify(token) when is_binary(token) do
-    with {:ok, header} <- protected_header(token),
-         "service_access+jwt" <- header["typ"],
-         "RS256" <- header["alg"],
-         kid when is_binary(kid) <- header["kid"],
-         {:ok, jwk} <- signing_key(kid),
-         {true, %JOSE.JWT{fields: claims}, _jws} <- JOSE.JWT.verify_strict(jwk, ["RS256"], token),
-         {:ok, :pass} <- validate_claims(claims) do
+    audiences = Keyword.get(Application.get_env(:groupher_server, __MODULE__, []), :audiences, [])
+
+    with {:ok, claims} <- verified_claims(token, audiences) do
       {:ok,
        %{
          audience: claims["aud"],
@@ -46,6 +42,84 @@ defmodule GroupherServerWeb.ServiceAuth.Verifier do
          subject: claims["sub"],
          token_id: claims["jti"]
        }}
+    end
+  end
+
+  @doc "Verifies an Auth-issued, short-lived service token bound to a single MCP credential."
+  def verify_mcp_delegation(token) when is_binary(token) do
+    verify_bound_mcp_token(token, "mcp:query")
+  end
+
+  @doc "Verifies a bound MCP token issued for authorization checks."
+  def verify_mcp_lifecycle(token) when is_binary(token) do
+    verify_bound_mcp_token(token, "mcp:lifecycle")
+  end
+
+  @doc "Verifies consent before the credential exists."
+  def verify_mcp_issue(token), do: verify_bound_mcp_token(token, "mcp:issue")
+
+  @doc "Verifies the separate MCP Worker service identity for diagnostic ingestion."
+  def verify_mcp_observer(token) when is_binary(token) do
+    with {:ok, claims} <- verified_claims(token, ["phoenix:mcp-observer"]),
+         %{"sub" => "service:mcp", "scope" => "mcp:observe"} <- claims,
+         false <- Map.has_key?(claims, "mcp_delegation") do
+      {:ok, :mcp_observer}
+    else
+      _ -> {:error, ErrorCat.invalid_service_token()}
+    end
+  end
+
+  defp verify_bound_mcp_token(token, scope) do
+    with {:ok, claims} <- verified_claims(token, ["phoenix:mcp-graphql"]),
+         %{
+           "aud" => "phoenix:mcp-graphql",
+           "sub" => "service:mcp",
+           "scope" => ^scope,
+           "exp" => expiry,
+           "iat" => issued_at,
+           "mcp_delegation" =>
+             %{
+               "user_subject" => user_subject,
+               "authorization_id" => authorization_id,
+               "client_id" => client_id
+             } = delegation
+         } <- claims,
+         true <- is_integer(expiry) and is_integer(issued_at),
+         true <- expiry > DateTime.to_unix(DateTime.utc_now()) and (expiry - issued_at) in 1..20,
+         true <- is_binary(user_subject) and Regex.match?(~r/\A[A-Za-z0-9_-]{43}\z/, user_subject),
+         {:ok, uuid} <- Ecto.UUID.cast(authorization_id),
+         true <- is_binary(client_id) and client_id != "" do
+      binding = %{user_subject: user_subject, authorization_id: uuid, client_id: client_id}
+
+      case {scope, delegation} do
+        {"mcp:issue", %{"client_name" => name, "communities" => []}} when is_binary(name) ->
+          {:ok, Map.merge(binding, %{client_name: name, community: nil})}
+
+        {"mcp:issue", %{"client_name" => name, "communities" => [slug]}}
+        when is_binary(name) and is_binary(slug) and slug != "" ->
+          {:ok, Map.merge(binding, %{client_name: name, community: slug})}
+
+        {purpose, %{"credential_id" => id}}
+        when purpose in ["mcp:query", "mcp:lifecycle"] and is_integer(id) and id > 0 ->
+          {:ok, Map.put(binding, :credential_id, id)}
+
+        _ ->
+          {:error, ErrorCat.invalid_service_token()}
+      end
+    else
+      _ -> {:error, ErrorCat.invalid_service_token()}
+    end
+  end
+
+  defp verified_claims(token, audiences) do
+    with {:ok, header} <- protected_header(token),
+         "service_access+jwt" <- header["typ"],
+         "RS256" <- header["alg"],
+         kid when is_binary(kid) <- header["kid"],
+         {:ok, jwk} <- signing_key(kid),
+         {true, %JOSE.JWT{fields: claims}, _jws} <- JOSE.JWT.verify_strict(jwk, ["RS256"], token),
+         {:ok, :pass} <- validate_claims(claims, audiences) do
+      {:ok, claims}
     else
       {:error, ErrorCat.error_pattern() = error} -> {:error, error}
       _ -> {:error, ErrorCat.invalid_service_token()}
@@ -111,11 +185,10 @@ defmodule GroupherServerWeb.ServiceAuth.Verifier do
     end
   end
 
-  defp validate_claims(claims) do
+  defp validate_claims(claims, audiences) do
     config = Application.get_env(:groupher_server, __MODULE__, [])
     now = DateTime.utc_now() |> DateTime.to_unix()
     issuer = Keyword.get(config, :issuer)
-    audiences = Keyword.get(config, :audiences, [])
 
     valid =
       Enum.all?([

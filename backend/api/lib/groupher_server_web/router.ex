@@ -70,15 +70,45 @@ defmodule GroupherServerWeb.Router do
     plug(GroupherServerWeb.ApiTokenContext)
   end
 
-  scope "/api/graphql" do
+  pipeline :mcp_graphql do
+    plug(:accepts, ["json"])
+    plug(GroupherServerWeb.McpGraphqlContext)
+  end
+
+  scope "/api/graphql", log: false do
     pipe_through([:graph_no_store, :api_graphql])
 
-    forward("/", Absinthe.Plug,
+    forward("/", GroupherServerWeb.CredentialGraphQL,
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
       max_complexity: 3000
     )
+  end
+
+  scope "/mcp/graphql", log: false do
+    pipe_through([:graph_no_store, :mcp_graphql])
+
+    forward("/", GroupherServerWeb.CredentialGraphQL,
+      schema: GroupherServerWeb.Schema,
+      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
+      analyze_complexity: true,
+      max_complexity: 3000
+    )
+  end
+
+  scope "/mcp/authorization", log: false do
+    pipe_through(:graph_no_store)
+
+    post("/", GroupherServerWeb.Controller.McpAuthorization, :check)
+    post("/issue", GroupherServerWeb.Controller.McpAuthorization, :issue)
+  end
+
+  scope "/internal/observer", log: false do
+    pipe_through(:graph_no_store)
+
+    post("/mcp-calls", GroupherServerWeb.Controller.McpObserver, :record)
+    post("/mcp-feedbacks", GroupherServerWeb.Controller.McpObserver, :feedback)
   end
 
   scope "/graphql" do

@@ -21,7 +21,8 @@ defmodule GroupherServer.Test.ConnSimulator do
   alias GroupherServer.{Accounts, CMS, Repo}
 
   alias Accounts.Model.User
-  alias CMS.Model.{Community, CommunityAdmin, GlobalPassport}
+  alias CMS.Model.{Community, CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias Helper.{Guardian, ORM}
 
   @spec simu_conn(:guest | :invalid_token | :user) :: Plug.Conn.t()
@@ -93,12 +94,12 @@ defmodule GroupherServer.Test.ConnSimulator do
          community_permissions: default_permissions
        })
        when is_boolean(is_root) and is_map(communities) do
-    {:ok, global} = CMS.Passport.Catalog.validate_permissions(:global, global)
-    {:ok, defaults} = CMS.Passport.Catalog.validate_permissions(:community, default_permissions)
+    {:ok, global} = GroupherServer.Passport.validate_permissions(:global, global)
+    {:ok, defaults} = GroupherServer.Passport.validate_permissions(:community, default_permissions)
     current = Repo.get_by(GlobalPassport, user_id: user_id) || %GlobalPassport{}
 
     current
-    |> GlobalPassport.changeset(%{user_id: user_id, is_root: is_root, permissions: global})
+    |> GroupherServer.Passport.global_changeset(%{user_id: user_id, is_root: is_root, permissions: global})
     |> Repo.insert_or_update!()
 
     scoped =
@@ -121,7 +122,7 @@ defmodule GroupherServer.Test.ConnSimulator do
           %CommunityAdmin{user_id: user_id, community_id: community_id}
 
       permissions = current.permissions |> Map.merge(defaults) |> Map.merge(facts.permissions)
-      {:ok, permissions} = CMS.Passport.Catalog.validate_permissions(:community, permissions)
+      {:ok, permissions} = GroupherServer.Passport.validate_permissions(:community, permissions)
 
       current
       |> CommunityAdmin.changeset(%{

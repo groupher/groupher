@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
+  cmsNamingViolations,
   commandFiles,
   commandManifestFindings,
   facadeBoundaryFindings,
@@ -78,4 +79,35 @@ test('rejects a Ticket command replaced by a pipeline import without execute', (
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('scans nested CMS modules for public get_ definitions', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'cms-nested-naming-'))
+  try {
+    const target = path.join(root, 'tickets', 'content.ex')
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, 'defmodule Nested do\n  def get_workspace(article), do: article\nend\n')
+
+    assert.deepEqual(
+      cmsNamingViolations(root).map(({ file, line, source }) => [file, line, source]),
+      [['tickets/content.ex', 2, 'get_workspace']],
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('rejects load_ on facades and both generic prefixes inside Passport', () => {
+  const source = [
+    'defdelegate load_scope(actor), to: Store',
+    'defp load_member(actor), do: actor',
+    'defmacrop get_action(), do: nil',
+    'def community_scope(actor), do: Repo.get_by(User, id: actor.id)',
+    '# def load_example(), do: nil',
+  ].join('\n')
+  assert.deepEqual(facadeNamingFindings(source).map(item => item.source), ['load_scope'])
+  assert.deepEqual(
+    facadeNamingFindings(source, { passport: true }).map(item => item.source),
+    ['load_scope', 'load_member', 'get_action'],
+  )
 })

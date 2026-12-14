@@ -19,8 +19,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
 
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport.GateAction, as: Action
 
   @doc "Expands the selected mutation pairs for one article thread."
   defmacro article_react_mutations(thread, reactions) do

@@ -50,13 +50,13 @@ defmodule GroupherServer.Test.CMS.Comments.SchemaGenerationTest do
     for trigger <- ["block_users_physical_delete", "block_users_truncate"],
         mode <- ["DISABLE", "ENABLE"] do
       try do
-        Repo.query!("ALTER TABLE account.users #{mode} TRIGGER #{trigger}", [])
+        Repo.query!("ALTER TABLE accounts.users #{mode} TRIGGER #{trigger}", [])
 
         assert_raise RuntimeError, ~r/physical account deletion guards/, fn ->
           SchemaGeneration.schema_fingerprint!(Repo)
         end
       after
-        Repo.query!("ALTER TABLE account.users ENABLE ALWAYS TRIGGER #{trigger}", [])
+        Repo.query!("ALTER TABLE accounts.users ENABLE ALWAYS TRIGGER #{trigger}", [])
       end
     end
   end
@@ -66,7 +66,7 @@ defmodule GroupherServer.Test.CMS.Comments.SchemaGenerationTest do
 
     Repo.query!(
       """
-      CREATE OR REPLACE FUNCTION account.guard_users_physical_deletion() RETURNS trigger
+      CREATE OR REPLACE FUNCTION accounts.guard_users_physical_deletion() RETURNS trigger
       LANGUAGE plpgsql AS $$ BEGIN RETURN OLD; END; $$;
       """,
       []

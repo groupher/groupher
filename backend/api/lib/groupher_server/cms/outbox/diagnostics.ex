@@ -79,7 +79,7 @@ defmodule GroupherServer.CMS.Outbox.Diagnostics do
   def diagnose_failures(_actor, _limit), do: {:error, :invalid_outbox_diagnostics_request}
 
   defp authorize_root(actor) do
-    case CMS.Passport.system_root?(actor.id) do
+    case GroupherServer.Passport.system_root?(actor.id) do
       {:ok, true} -> {:ok, :authorized}
       _ -> {:error, :permission_denied}
     end

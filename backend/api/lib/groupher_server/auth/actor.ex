@@ -6,13 +6,35 @@ defmodule GroupherServer.Auth.Actor do
   """
 
   alias GroupherServer.Accounts
-  alias Accounts.Model.{ApiToken, User}
+  alias Accounts.Model.{Credential, User}
 
   @enforce_keys [:user]
-  defstruct [:user, :api_token]
+  defstruct [:user, :credential, :grants]
 
-  def from_context(%{api_request: true, api_token: %ApiToken{user: %User{} = user} = token}) do
-    %__MODULE__{user: user, api_token: token}
+  @doc "Finds the verified credential's preloaded grant for a community slug."
+  def grant_for_community(%__MODULE__{credential: %{id: _}, grants: grants}, slug)
+      when is_binary(slug) and is_list(grants) do
+    Enum.find(grants, &(&1.community && &1.community.slug == slug))
+  end
+
+  def grant_for_community(_, _), do: nil
+
+  def from_context(%{mcp_request: true, api_request: true}), do: nil
+
+  def from_context(%{
+        mcp_request: true,
+        credential: %Credential{mode: :mcp, user: %User{} = user} = credential
+      }) do
+    %__MODULE__{user: user, credential: credential, grants: credential.grants}
+  end
+
+  def from_context(%{mcp_request: true}), do: nil
+
+  def from_context(%{
+        api_request: true,
+        credential: %Credential{mode: :api, user: %User{} = user} = credential
+      }) do
+    %__MODULE__{user: user, credential: credential, grants: credential.grants}
   end
 
   def from_context(%{api_request: true}), do: nil

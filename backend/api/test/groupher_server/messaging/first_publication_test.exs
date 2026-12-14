@@ -104,7 +104,7 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     constraint = "test_first_publication_mailbox_#{System.unique_integer([:positive])}"
 
     Repo.query!("""
-    ALTER TABLE account.users ADD CONSTRAINT #{constraint}
+    ALTER TABLE accounts.users ADD CONSTRAINT #{constraint}
     CHECK (id <> #{f.author.id}
       OR COALESCE((mailbox->>'unread_notifications_count')::integer, 0) = 0) NOT VALID
     """)

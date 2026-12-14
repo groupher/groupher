@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logs.Model.ReadAudit do
+defmodule GroupherServer.Observer.Diagnostics.Model.ReadAudit do
   @moduledoc """
   保存社区日志读取的操作者、动作和经过裁剪的条件。
 
@@ -7,8 +7,8 @@ defmodule GroupherServer.CMS.Logs.Model.ReadAudit do
   use Ecto.Schema
 
   @primary_key {:event_id, Ecto.UUID, autogenerate: true}
-  @schema_prefix "cms"
-  schema "logger_read_audits" do
+  @schema_prefix Helper.Constant.DBPrefix.observer()
+  schema "diagnostic_read_audits" do
     field(:community_id, :integer)
     field(:actor_id, :integer)
     field(:action, :string)

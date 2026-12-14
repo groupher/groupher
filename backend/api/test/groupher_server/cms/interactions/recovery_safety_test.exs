@@ -4,7 +4,8 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
   alias GroupherServer.{Accounts, CMS, Jobs}
   alias Accounts.Model.{Achievement, User}
   alias CMS.Interactions.Effects
-  alias CMS.Model.{Article, GlobalPassport}
+  alias CMS.Model.{Article}
+  alias GroupherServer.Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
 
   setup do

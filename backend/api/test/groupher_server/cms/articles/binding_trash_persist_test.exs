@@ -61,10 +61,10 @@ defmodule GroupherServer.Test.CMS.Articles.BindingTrashPersistTest do
     {:ok, other} = mock_community(owner)
 
     passport =
-      Repo.get_by(CMS.Model.GlobalPassport, user_id: owner.id) || %CMS.Model.GlobalPassport{}
+      Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) || %GroupherServer.Passport.Model.GlobalPassport{}
 
     passport
-    |> CMS.Model.GlobalPassport.changeset(%{
+    |> GroupherServer.Passport.Model.GlobalPassport.changeset(%{
       user_id: owner.id,
       is_root: false
     })

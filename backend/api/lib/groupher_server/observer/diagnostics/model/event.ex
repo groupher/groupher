@@ -1,4 +1,4 @@
-defmodule GroupherServer.CMS.Logs.Model.Event do
+defmodule GroupherServer.Observer.Diagnostics.Model.Event do
   @moduledoc """
   社区诊断事件。稳定 event_id 用于投递去重，用户与异步处理分别保留可查询的身份。
 
@@ -8,8 +8,8 @@ defmodule GroupherServer.CMS.Logs.Model.Event do
   import Ecto.Changeset
 
   @primary_key {:event_id, Ecto.UUID, autogenerate: true}
-  @schema_prefix "cms"
-  schema "logger_events" do
+  @schema_prefix Helper.Constant.DBPrefix.observer()
+  schema "diagnostic_events" do
     field(:community_id, :integer)
     field(:occurred_at, :utc_datetime)
     field(:component, :string)
@@ -17,6 +17,7 @@ defmodule GroupherServer.CMS.Logs.Model.Event do
     field(:level, :string)
     field(:outcome, :string)
     field(:http_request_id, :string)
+    field(:initiator_type, :string)
     field(:initiator_key, :string)
     field(:command_id, Ecto.UUID)
     field(:operation_ref, Ecto.UUID)
@@ -37,7 +38,7 @@ defmodule GroupherServer.CMS.Logs.Model.Event do
     |> validate_inclusion(:level, ["info", "warning", "error"])
     |> validate_number(:duration_ms, greater_than_or_equal_to: 0)
     |> validate_number(:attempt, greater_than: 0)
-    |> foreign_key_constraint(:community_id)
+    |> foreign_key_constraint(:community_id, name: :logger_events_community_id_fkey)
     |> unique_constraint(:event_id, name: :logger_events_pkey)
   end
 end
