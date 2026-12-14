@@ -1,7 +1,7 @@
 /** Builds canonical reference bodies from the seed manifest's public URLs. */
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { publishArtiment } from '../packages/content-publisher/index'
+import { publishArtiment } from '../packages/publisher/index'
 import { seedCommandId } from './production-seed-identity.mts'
 const [manifestFile, output] = process.argv.slice(2)
 if (!manifestFile || !output)

@@ -1,4 +1,3 @@
-import { ArtimentPublisherError, publishContent } from '@groupher/content-publisher'
 import { AUTH_ERROR } from '@groupher/contracts/auth'
 import {
   CONTENT_PUBLISH_ERROR_CODE,
@@ -19,6 +18,7 @@ import {
   CONTENT_PUBLISH_OPERATIONS,
   type TContentPublishOperation,
 } from '@groupher/frontend-core/graphql/server-operations'
+import { ArtimentPublisherError, publishContent } from '@groupher/publisher'
 import { createServiceAuthClientFromEnv, type TServiceAuthClient } from '@groupher/service/auth'
 import { print } from 'graphql'
 

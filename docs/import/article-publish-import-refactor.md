@@ -254,7 +254,7 @@ Converter 验证 multipart 文件、大小、文件名、MIME 和支持格式，
 当前物理位置：独立共享 package。
 
 ```text
-packages/content-publisher/
+packages/publisher/
 ├── index.ts
 ├── serialize.ts
 ├── sanitize.ts

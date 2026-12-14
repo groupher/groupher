@@ -1,4 +1,4 @@
-# @groupher/content-publisher
+# @groupher/publisher
 
 Private workspace package for the canonical Plate value to BodyBag pipeline.
 
