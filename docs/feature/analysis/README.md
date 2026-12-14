@@ -6,6 +6,8 @@ Article Insights 从业务指标事件聚合文章趋势，Dashboard 的 Web Tre
 
 Article Insights 已实现；Umami Web Analysis 仍有部署与后续阶段未完成。
 
+每日贡献由 `Analysis.make_contribution/1` 写入 `analysis.user_contributes` 或 `analysis.community_contributes`，查询通过 `Analysis.list_contributions_digest/1` 返回 UTC 日期和计数。发布限流由 CMS Gate 在 `cms.publish_throttles` 维护。 [贡献测试](../../../backend/api/test/groupher_server/analysis/contribution/contribution_test.exs) · [发布限流测试](../../../backend/api/test/groupher_server/cms/gate/rate_limit/publish_test.exs)
+
 - [`article-insights.md`](article-insights.md)：Groupher 自有 Article 业务指标趋势；V1 已落地，生产调度、权限和边界仍需部署验收。
 - **统计归属原则**：CMS 维护互动事实、可见性和基础计数。Analysis 负责组合统计，包括按账号去重、跨互动方式或时间范围汇总。比如一人对同一篇文章点 ❤️ 和 🍺，CMS 给两个按钮各计 1，Analysis 在该小时的「任意表情」中计 1 人。文章的当前评论人数拟与全部互动人数共用 Analysis 的成员数据，现有评论读取仍来自 CMS。见 [Analysis 重构建议](roadmap/analysis-context-refactor.md#统计归属原则)。
 - [文章互动的小时统计](roadmap/article-interaction-hourly-metrics.md)包含已接入 GraphQL 的小时至年报表、公开累计人数、时段去重人数和按单篇授权的互动名单。点赞、撤赞与表情在 CMS 事务内记录操作后总量，Analysis 在后台保存每个有变化小时的最终值。

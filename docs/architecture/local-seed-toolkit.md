@@ -10,7 +10,7 @@
 
 普通产品操作的客户端契约是 GraphQL。Phoenix 在请求入口验证用户凭据，resolver 把认证后的用户传给 Context。开发环境可以为受管测试账号签发用户 token，普通 CLI 或 API 客户端通过 OAuth 等正式授权流程取得 token。未来若在 Dash 提供 token 签发，业务请求仍使用同一身份契约。现有本地 fixture 的管理请求及其 run 绑定见下表。
 
-对评论或回复提交 Markdown 时，seed 和未来 API 应复用同一个可信 Content Publisher。Publisher 把 Markdown 转成 BodyBag，再以服务身份和委托用户身份调用固定的 GraphQL mutation。业务权限、版本与命令结果由 Phoenix 校验。Community 的 `/api/content/publish` 接受用户 Bearer。seed 通过受管开发环境签发会话 token 后调用此入口。社区、管理员、文章和评论的业务请求都在 [SDK 操作目录](../../backend/api/sdk/gql/README.md)。组合 case 以各自用户的 token 执行相同操作。测试身份、run 账本、home 和清理使用 [Dev Hub 本地操作](../../backend/api/sdk/dev/gql/README.md)。[Content Publisher](content-publisher.md) · [多入口架构](cms-multi-entry-boundary.md)
+对评论或回复提交 Markdown 时，seed 和未来 API 应复用同一个可信 Content Publisher。Publisher 把 Markdown 转成 BodyBag，再以服务身份和委托用户身份调用固定的 GraphQL mutation。业务权限、版本与命令结果由 Phoenix 校验。Community 的 `/api/content/publish` 接受用户 Bearer。seed 通过受管开发环境签发会话 token 后调用此入口。社区、管理员、文章和评论的业务请求由 [`@groupher/api-sdk`](../../backend/api/sdk/README.md) 执行，操作目录见 [SDK GraphQL 操作](../../backend/api/sdk/gql/README.md)。组合 case 以各自用户的 token 执行相同操作。测试身份、run 账本、home 和清理使用 [Dev Hub 本地操作](../../backend/api/sdk/dev/gql/README.md)。[Content Publisher](content-publisher.md) · [多入口架构](cms-multi-entry-boundary.md)
 
 社区 slug 冲突分类以及开发专用 lord/global grant 兼容操作仍直接读取业务表，按下文限定为本地例外。账号绑定、run 锁和清理报告属于本地工具自身状态；不应把这些工具记录变成产品 API。清理社区归属和生命周期使用 owner 的 Context 读取，不为开发工具增加绕过 Gate 的公开入口。
 

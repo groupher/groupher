@@ -2,7 +2,9 @@
 
 状态：初版五批及后续三批重构已实现，本地验收覆盖范围见下表。实施前基线为 `5eee1b0bc`。社区 Lord 将能在 Dash 为自己的社区集成签发多枚可独立撤销的 token，选择 Passport 能力，供脚本通过现有 GraphQL 字段读取数据。[Passport grant item ↔ GraphQL 字段清单](community-api-tokens-inventory.md)
 
-当前分支只对外开放 `analysisTrendsOverview`，凭据存放在 `account.api_tokens`，请求使用 `Auth.Actor`。前五批记录初版实现及其验收口径。以 PR #627 的初版实现为重构基线，改动与验证记录见文末的[三批重构计划](#后续三批重构)。内部工单字段准入和对外范围见第三批权限行为表。
+本文记录统一凭据之前的历史迁移。Credential/Grant 切换时旧凭据全部重签，带数据切换与备份恢复待验收。[现行迁移与验收](../auth/credential-grant-model.md#迁移)
+
+当时的版本只对外开放 `analysisTrendsOverview`，凭据存放在 `account.api_tokens`，请求使用 `Auth.Actor`。前五批记录初版实现及其验收口径。以 PR #627 的初版实现为重构基线，改动与验证记录见文末的[三批重构计划](#后续三批重构)。内部工单字段准入和对外范围见第三批权限行为表。
 
 ## 初版合同与首批范围
 
@@ -60,16 +62,11 @@
   -> Passport.action_predicate(actor, {:community, community_id}, "ticket.read_internal")
 ```
 
-## 未来接入 MCP 的边界
+## MCP 入口的现行边界
 
-当前五批只交付 GraphQL API token。实施时将凭据验证留在入口，将凭据对用户权限的限制留在 Passport。resolver 与 CMS facade 传递完整 actor，Gate 根据实际资源确定 action 和社区范围。领域查询和 Command 无需读取 `actor.api_token` 来选择执行路径。这样将来增加一种用户授权凭据时，改动可以集中在入口与 Passport 内。
+当前开放 API 通过 `/api/graphql` 验证手动 API Credential。MCP 本地 stdio 使用手动 MCP Credential，远程 Worker 使用 OAuth 绑定的短时委托，两者通过固定查询调用 `/mcp/graphql`。各入口验证各自的凭据或委托，共用目标社区 Grant 和用户当前 Passport 权限。
 
-| 后续接入方式      | 届时增加                                                                                                | 可直接复用的能力                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 本地 MCP（stdio） | 本地程序把用户选择的工具及参数转换为 GraphQL 请求，从本地配置取得 Dash 签发的 `ApiToken`。              | 已开放的 `/api/graphql` 字段、社区限制和 Passport grants。后端按普通 API 客户端处理。                                                                                                                 |
-| 托管 MCP（HTTP）  | MCP 入口、OAuth 授权和工具声明。入口验证面向该服务签发的凭据，将用户、授权社区与获授能力交给 Passport。 | 工具显式关联现有 action，并调用已有授权的领域用例。例如内部工单沿用 `CMS.page_internal_tickets/4` 和 Ticket Gate；若检查目前只在 GraphQL middleware，MCP 入口也须调用同一 Passport 判定后再执行业务。 |
-
-字段的 `api` 元数据声明 GraphQL 对外开放范围及所需 action。未来 MCP 发布哪些工具由工具声明决定；两种入口共用 Passport action key。OAuth、MCP 路由、本地程序包及工具协议留到对应产品批次实施。[仓库的 MCP 与 OAuth 设计](../auth/oauth.md)
+专项第二批使用 `analysisTrendsOverview` 验证两条渠道的授权独立。见 [MCP 授权合同](../mcp/authorization.md)和[统一凭据模型](../auth/credential-grant-model.md)。
 
 ## 第一批 · Passport 授权上下文与字段契约
 
@@ -87,7 +84,7 @@
 | 匿名                             | `nil`                                                               | 保留匿名读取和访客分类行为；cur_user 键维持缺失                     |
 
 - Passport 同时支持直接布尔判定和 SQL 权限条件。对 API actor 先检查 token 的社区、action 和依赖，再按该用户的当前权限判定，包括 Root/Lord 路径。复用现有 Catalog、Store 和 typed scope。使用已加载的 Community scope 时核对用户和社区，仍执行 token 上限。Gate 继续使用现有资源 context。
-- 在共享 Schema 确立 `meta(:api, action: "...")` 合同。统计字段元数据和 M.Passport 使用同一 Catalog action；工单字段元数据与 Ticket Gate 的 action 一致。Schema 读取编译后字段的 `api.action` 供入口和 Dash 使用；实际授权继续在 Passport/Gate 检查真实资源。Dash 可选 grants 由已开放字段归集、按 action 去重。首批只接 Community 且可授予的 action。[Catalog](../../backend/api/lib/groupher_server/cms/passport/catalog.ex) · [SQL 条件](../../backend/api/lib/groupher_server/cms/passport/store.ex#L278) · [已有 scope 的传递方式](../architecture/passport-request-scope.md)
+- 在共享 Schema 确立 `meta(:api, action: "...")` 合同。统计字段元数据和 M.Passport 使用同一 Catalog action；工单字段元数据与 Ticket Gate 的 action 一致。Schema 读取编译后字段的 `api.action` 供入口和 Dash 使用；实际授权继续在 Passport/Gate 检查真实资源。Dash 可选 grants 由已开放字段归集、按 action 去重。首批只接 Community 且可授予的 action。[Catalog](../../backend/api/lib/groupher_server/passport/catalog.ex) · [SQL 条件](../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex) · [已有 scope 的传递方式](../architecture/passport-request-scope.md)
 
 **验收条件**
 
@@ -230,7 +227,7 @@ pnpm devhub db migrate --target test
 
 1. 核对目标库的 Ecto migration 版本、`cms.api_tokens` 与目标 schema、行数、外键、摘要唯一索引、社区分页索引、ID 序列所有权及目标对象重名。保留初版建表迁移，新增可逆迁移；空库也依次执行两版迁移。发现与预期不符的状态先查清，避免覆盖已有表。
 2. 在隔离库演练 `ALTER TABLE cms.api_tokens SET SCHEMA account`。该操作原地移动同一张表，关联索引、约束和列拥有的序列随表迁移，凭据行、ID 和摘要一并保留。核对迁移后旧表名已不存在，外键仍指向原社区和用户；记录原表的 ID 最大值和序列归属。升级后通过 `account.api_tokens` 插入一条省略 ID 的记录并保留返回的 ID；回退后在 `cms.api_tokens` 查回这条记录，再省略 ID 插入一条。两次都须由列默认值分配新的唯一 ID，并核对序列归属、外键及索引。把两个 ID 和各阶段表名记入演练结果。[初版表结构](../../backend/api/priv/repo/migrations/20261202000000_create_community_api_tokens.exs)
-3. 切换 Ecto prefix 和分页标识 `account.api_tokens`，验证签发、验证、分页及撤销。[凭据存储](../../backend/api/lib/groupher_server/accounts/api_tokens.ex) · [删除历史计数列](../../backend/api/priv/repo/migrations/20261202020000_remove_api_token_quota.exs)
+3. 切换 Ecto prefix 和分页标识 `account.api_tokens`，验证签发、验证、分页及撤销。[凭据存储](../../backend/api/lib/groupher_server/accounts/credentials.ex) · [删除历史计数列](../../backend/api/priv/repo/migrations/20261202020000_remove_api_token_quota.exs)
 4. 发布时先排空访问旧表的 API 流量及 Dash 管理操作，确认旧进程不再访问旧表后执行迁移，再切换新版实例、验证并恢复流量。回退按相反方向排空新版、将同一张表移回 `cms`、启动旧版。仅关闭第三方入口仍会留下 Dash 的表访问，发布与回退均须覆盖两种入口。
 
 **验收条件**
@@ -246,7 +243,7 @@ pnpm devhub db migrate --target test
 **字段声明与接入顺序**
 
 1. 在 Schema 侧用 `Schema.ApiFields.action!/3` 统一解析，输入根字段的 API 标记及已展开的 middleware 链。未标记的字段返回内部字段；对 `meta(:api, true)`，从 `M.Passport` 的参数取唯一 action，并用 Catalog 验证它是可授予的 Community grant。初版统计字段编译后的项形如 `{{M.Passport, :call}, [action: "analysis.web.read"]}`。Schema 装配时使用回调传入的已展开链；从编译后类型读取时区分内联链和 Absinthe shim，先展开再调用同一解析逻辑。缺项、重复或不支持的 action 报出根类型和字段名，合同检查失败；运行时遇到无效声明拒绝执行。
-2. 把解析结果用于三个位置：`Schema.middleware/3` 将结果传给运行时根字段守卫；`Schema.ApiFields.grant_options/1` 复用该解析函数汇总已开放字段、按 action 去重供 Dash 展示；创建 mutation 用同一集合重新验证客户端提交。与标记切换同批交付。统计字段只在 `M.Passport` 写 `Action.analysis_web_read()`，`meta(:api, true)` 只表示开放。测试既有运行时守卫和收尾审计的顺序。[Schema 回调](../../backend/api/lib/groupher_server_web/schema.ex) · [运行时守卫](../../backend/api/lib/groupher_server_web/middleware/authorize_api_field.ex) · [共享解析函数](../../backend/api/lib/groupher_server_web/schema/api_fields.ex) · [签发校验入口](../../backend/api/lib/groupher_server_web/resolvers/api_tokens.ex)
+2. 把解析结果用于三个位置：`Schema.middleware/3` 将结果传给运行时根字段守卫；`Schema.ApiFields.grant_options/1` 复用该解析函数汇总已开放字段、按 action 去重供 Dash 展示；创建 mutation 用同一集合重新验证客户端提交。与标记切换同批交付。统计字段只在 `M.Passport` 写 `Action.analysis_web_read()`，`meta(:api, true)` 只表示开放。测试既有运行时守卫和收尾审计的顺序。[Schema 回调](../../backend/api/lib/groupher_server_web/schema.ex) · [运行时守卫](../../backend/api/lib/groupher_server_web/middleware/authorize_api_field.ex) · [共享解析函数](../../backend/api/lib/groupher_server_web/schema/api_fields.ex) · [签发校验入口](../../backend/api/lib/groupher_server_web/resolvers/credentials.ex)
 3. `ticketPageInternal` 保留根字段类型 `non_null(:ticket_page)`，在普通产品入口通过 `M.Passport` 显式要求 `Action.ticket_read_internal()`，移除该字段的 API 标记。保留领域 Gate、嵌套活动和总数的受限查询。同批更新 [Auth 接入说明](../auth/README.md#社区集成凭据)、[对外字段清单](community-api-tokens-inventory.md)和 Dash 签发选项。实现切换后，将接入说明中的当前开放字段更新为 `analysisTrendsOverview`，示例改为 `meta(:api, true)`；清单保留初版快照，并更新生效状态及源码定位。运行时守卫为 `M.AuthorizeApiField`。[字段定义](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [Ticket Gate](../../backend/api/lib/groupher_server/cms/gate/scope/ticket.ex)
 
 **权限行为变化与产品验收**
@@ -275,3 +272,5 @@ pnpm devhub db migrate --target test
 - 用实际编译后的 Schema 测有标记、有 action、未标记及无效声明。统计 grant 只开放显式标记的字段；用两个社区、两种 grant 组合验证入口、Dash 候选项和签发校验一致。
 - 将凭据撤销测试迁到仍可签发的统计 grant，用当前可签发的 token 验证工单字段拒绝访问。复杂度测试用允许执行的字段或明确开放的测试 fixture，断言拒绝原因确实是超出预算；保留预算内成功对照。
 - Edge 边界测试向 Worker dispatch 同时传 Bearer 和 cookie，断言发往 Phoenix 的路径、保留的 Authorization 及已删除的 cookie。独立的 Dash/Chromium/Phoenix/PostgreSQL 用例验证签发、调用和撤销，其脚本直连 Phoenix。这两组分别提供代理策略和应用生命周期证据；部署后的完整代理链路可另做 smoke。[Edge 转发测试](../../infra/edge-router/src/index.test.ts) · [Dash 生命周期用例](../../frontend/e2e/tests/dash-api-tokens/lifecycle.spec.ts)
+
+本地演练证据见 [MCP 凭据迁移与恢复](evidence/mcp-credentials/2026-12-12.md)。

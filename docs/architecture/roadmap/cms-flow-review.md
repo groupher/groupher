@@ -86,7 +86,7 @@ B1 验收分别构造审批前队列变化、审批后来源变化和仅预览�
 | CMS.Snapshot 刷新展示用投影，ArticleSnapshot 记录不可变内容。                                                          | 用户头像更新可能需要刷新评论中的展示数据；同一动作不应触碰历史正文。优先在文档和目录入口区分 DisplaySnapshot 与文章版本，再评估重命名 facade 的收益。 | 盘点 resolver、job、缓存键和历史消费者。仅改命名时验证刷新策略与内容历史均保持原语义。                                                  |
 | 普通文章的旧 Draft/Revision 合同仍被 skills 引作现行说明。                                                             | 例如为工作副本正文补资产引用时，先定位实际 owner、删除保护与 GC，再按现行模型更新指引。保留 Ticket、浏览器本地 draft 等业务中仍成立的术语。           | 逐条标注现行、迁移中、历史；历史材料保留日期和后继合同，避免全仓替换 draft 字样。                                                       |
 
-依据见 [DeleteWorkingCopy](../../../backend/api/lib/groupher_server/cms/articles/commands/delete_working_copy.ex)、[迁移报告入口](../../../backend/api/lib/mix/tasks/passport.legacy_report.ex)、[指定克隆的演练结果](../../migrations/evidence/passport-p4c-legacy-inventory-2026-11-24.md)、[Confirmation 声明](../../../backend/api/lib/groupher_server/cms/articles/commands/save_working_copy_confirmation.ex)、[展示快照 facade](../../../backend/api/lib/groupher_server/cms/snapshot.ex)。当前证据支持优先核查旧动作，尚不足以宣布某个部署配置可删。job、maintenance、导入和脚本写入口需独立盘点；命令目录内的覆盖率不能代表这些入口。
+依据见 [DeleteWorkingCopy](../../../backend/api/lib/groupher_server/cms/articles/commands/delete_working_copy.ex)、[指定克隆的演练结果](../../migrations/evidence/passport-p4c-legacy-inventory-2026-11-24.md)、[Confirmation 声明](../../../backend/api/lib/groupher_server/cms/articles/commands/save_working_copy_confirmation.ex)、[展示快照 facade](../../../backend/api/lib/groupher_server/cms/snapshot.ex)。当前证据支持优先核查旧动作，尚不足以宣布某个部署配置可删。job、maintenance、导入和脚本写入口需独立盘点；命令目录内的覆盖率不能代表这些入口。
 
 ## 后端 Context 的划分与扩展成本
 
@@ -208,12 +208,12 @@ B0 消费者核查补充（当前工作区）
 
 - 后台种子也是写入方：`CMS.ProductionSeed.Content` 和 `CMS.Seeds.Articles` / `LiteHome` 调用首次发布；`CMS.ProductionSeed.References` 调用工作副本保存和发布；`CMS.Seeds.Docs` 直接调用工作副本命令与队列发布命令。测试工厂也调用首次发布。调整这些命令签名或 Receipt 合同时须连同这些入口验证；字面检索不覆盖运行时反射或外部调用。
 - 对 `backend/api/lib`、pipeline manifest、`contracts` 与前端的字面检索中，`discard_draft` 和 `restore_revision_to_draft` 的运行时命中均位于 Article Gate policy。动态调用、测试与历史输入仍需逐项核实，不能仅据此删除。
-- Passport 报告 Mix task 调用 LegacyPlan；LegacyConversion 调用 LegacyPlan，且转换测试覆盖应用与关闭窗口。目标环境的数据与恢复工具需要单独验收。
+- 本次历史审查发现 Passport 旧报告及转换路径。Observer 与 Passport 重构移除了这两个入口，原迁移仍可重放。
 - `4530`、`4534`、`4536` 定义于 CMS ErrorCat，GraphQL client 有 4530 的显示映射，Docs resolver 有 4534 兜底。数值字面搜索不能覆盖使用 atom 或生成代码的消费者。Article recovery 测试覆盖一次权限变化后的 4534 与首次发布重放，B1 仍须补工作副本过期与客户端恢复场景。
 - 首次发布通知解码显式要求 outbox contract version 1；Mentions 查询读取事件中的 `consumed_user_ids`。删除旧 payload 解码或调整消费标记前需检查持久化任务与恢复窗口。
 - 工作区的 `report:backend-context-v2` 当前报告 0 项，`docs:check` 中的现有 strict Context、policy、resolver 和 command identity 检查通过。这些规则不证明动态调用和持久化 payload 已清空，也不放行对应兼容代码删除；新增规则仍须先用存量报告和正反样例校准。
 
-[Article policy](../../../backend/api/lib/groupher_server/cms/gate/access/policy/article.ex) · [Passport 报告](../../../backend/api/lib/mix/tasks/passport.legacy_report.ex) · [Article 恢复测试](../../../backend/api/test/groupher_server/cms/articles/commands/recovery_test.exs) · [Mentions 查询](../../../backend/api/lib/groupher_server/cms/artiment_mentions/query.ex)
+[Article policy](../../../backend/api/lib/groupher_server/cms/gate/access/policy/article.ex) · [Article 恢复测试](../../../backend/api/test/groupher_server/cms/articles/commands/recovery_test.exs) · [Mentions 查询](../../../backend/api/lib/groupher_server/cms/artiment_mentions/query.ex)
 
 ### 第一阶段：建立基线，修正用户可观察的契约
 

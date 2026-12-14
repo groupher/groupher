@@ -2,6 +2,8 @@
 
 > 状态：`communityActivity` 和 `communityActivityStats` 字段内的 Community scope 传递已实施；Article Action 接入仍按本文逐项设计和验收。
 
+独立的 `GroupherServer.Passport` 持有生成的 action、Scope 合同和 `passport.global_passports`。CMS 持有社区与文章成员事实，Gate 通过联合查询装配 Scope，Passport 校验操作者、action 依赖和凭据上限。迁移与逐批验收见 [Observer 与 Passport 重构计划](../migrations/observer-passport.md)。
+
 Passport 持久化与 Action 合同见
 
 > [Passport Permission 与 Community Admin](../migrations/passport-permissions-refactor.md)。
@@ -16,7 +18,7 @@ Passport 持久化与 Action 合同见
 
 ## GraphQL 字段如何声明 action
 
-在 `gate.contract.json` 定义 grant。Schema 与 Gate 用 `alias GroupherServer.CMS` + `alias CMS.GateAction, as: Action` 引入生成的函数。字段写作 `middleware(M.Passport, action: Action.ticket_read_internal())`；thread 宏为每种支持的 thread 显式选择生成的 grant。CI 校验生成产物、源代码声明和宏展开后的根字段清单。[权限合同](../../packages/contracts/gate.contract.json) · [声明与清单测试](../../backend/api/test/groupher_server_web/schema/passport_action_contract_test.exs)
+在 `gate.contract.json` 定义 grant。Schema 与 Gate 用 `alias GroupherServer.Passport.GateAction, as: Action` 引入生成的函数。字段写作 `middleware(M.Passport, action: Action.ticket_read_internal())`；thread 宏为每种支持的 thread 显式选择生成的 grant。CI 校验生成产物、源代码声明和宏展开后的根字段清单。[权限合同](../../packages/contracts/gate.contract.json) · [声明与清单测试](../../backend/api/test/groupher_server_web/schema/passport_action_contract_test.exs)
 
 `meta(:api, true)` 表示允许 token 调用。API 字段守卫和 Dash 签发读取同一条 Passport 声明。Passport 检查 token 绑定的社区、action 和签发用户的当前权限。Gate 继续限制资源行范围。工单分页在产品入口显式声明读取权限，仅开放给产品调用方。[工单与统计的入口合同](../auth/README.md#社区集成凭据)
 
@@ -41,7 +43,7 @@ flowchart LR
 
 首批保持 middleware 顺序，仅在 `communityActivity` 的 `M.Passport` 声明中设置
 `pass_scope: true`。判权成功后，middleware 由服务端填入
-`arguments.passport_scopes = %{community: %CMS.Passport.Scope.Community{...}}`。
+`arguments.passport_scopes = %{community: %GroupherServer.Passport.Scope.Community{...}}`。
 共享通道使用按范围命名的 map，值为现有 typed scope；后续 Article 字段可以加入
 `global` 和 `article`，按需提供键。这个参数属于当前字段的内部 arguments，
 GraphQL schema 和共享 `context.cur_user` 保持原样。同一 operation 的兄弟字段各自加载。
@@ -114,16 +116,16 @@ Article 普通读取已在工作区切换为 `%CMS.Model.Article{}`，作者关�
 这只满足逐 Action 接入的资源输入条件，不表示 Article scope 已接入 `M.Passport`，也不改变
 `article.trash` 等字段当前的 middleware 行为。
 [Article FrontDesk](../../backend/api/lib/groupher_server/cms/front_desk/article.ex) ·
-[Passport Store](../../backend/api/lib/groupher_server/cms/passport/store.ex)
+[Passport Store](../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex)
 
 A2 提供资源返回结构。新增 `M.Passport` 的 `:article` typed 分支、选择各 Action 的
 读取路径和 middleware 顺序、明确错误语义，都属于后续 scope 接入工作。FrontDesk
 解析目标后，`M.Passport` 在 `passport_scopes` 中组装 Action 所需的 scope。
 
-多 scope 字段通过 `CMS.Passport` facade 调用 Store。先用 `load_global_scope/1` 读取一次 Global facts，
+多 scope 字段由 CMS 准备领域事实，再交给 `GroupherServer.Passport` 构造和检查 Scope。单独读取 Global facts 使用 `Passport.global_scope/1`，
 再把同一份 `%Scope.Global{}` 传给新增的
-`load_community_scope(actor, community, global_scope)` 和
-`load_article_scope(actor, article, global_scope)`。三参 loader 校验 Global scope
+`community_scope(actor, community, global_scope)` 和
+`article_scope(actor, article, global_scope)`。三参 loader 校验 Global scope
 属于当前 actor，再分别读取 Community 或 Article facts，组装各自的 typed scope。
 既有二参 loader 先加载 Global scope 再委托三参 loader，保留单独调用的行为。
 多 scope 路径验收时确认 Global facts 只读取一次。

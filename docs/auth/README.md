@@ -1,5 +1,7 @@
 # Auth
 
+MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Dash 业务撤销的生效范围见[授权合同](../mcp/authorization.md#远程-oauth-撤销)。
+
 前端当前用户、Passport、Gate 以及 Dash、Community、Apply 的不同首屏认证策略见
 [`前端 Account、Passport 与 Gate`](../architecture/frontend-account-passport-gate.md)。
 
@@ -18,7 +20,9 @@
 
 社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST /api/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
 
-当前分支的第三方入口只开放 `analysisTrendsOverview`，需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
+API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-model.md) 模型。每枚凭据按类型隔离，可通过多条 grant 绑定多个社区。MCP 还允许仅身份摘要的零 grant 凭据。
+
+当前分支的 `/api/graphql` 入口只开放 `analysisTrendsOverview`，需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
 
 集成请求使用 `https://groupher.com/api/graphql`。生产环境有两层限流，各 Cloudflare 节点独立计数。WAF 按来源 IP 计数，同一出口 IP 每 10 秒超过 120 次会被拦截 10 秒。Worker 按 Bearer token 摘要近似限流，每枚 token 在单个节点的阈值为 60 次 / 60 秒。来自不同节点的请求没有共享的全球配额。
 
@@ -26,7 +30,7 @@ SDK 应先检查 HTTP 状态，再解析 GraphQL 响应。Worker 限流返回 HT
 
 通过两层限流后，Phoenix 检查凭据，token 过期或已撤销时返回 401。生产源站会拒绝绕过 Edge 的直连请求。[入口与发布验收](../../infra/edge-router/README.md#第三方-graphql-限流)
 
-浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。第三方通过 `/api/graphql` 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/api_tokens_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
+浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。第三方通过 `/api/graphql` 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
 
 ## 定位
 

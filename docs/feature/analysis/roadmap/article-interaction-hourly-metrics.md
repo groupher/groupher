@@ -80,7 +80,7 @@
 
 ## 单篇统计与名单授权合同
 
-同一篇 P 挂在 A、B 时，社区权限以绑定为界，作者对共同编辑者的授权以 P 为界。后者复用 `cms.article_co_authors.permissions`。Gate 合同源文件登记下表的权限键，生成 Elixir GateAction 和 TypeScript 元数据；Passport Catalog 从生成结果校验 scope 和依赖。[权限合同源文件](../../../../packages/contracts/gate.contract.json) · [生成脚本](../../../../packages/contracts/scripts/generate-gate-contract.mjs) · [Catalog 校验](../../../../backend/api/lib/groupher_server/cms/passport/catalog.ex#L60)
+同一篇 P 挂在 A、B 时，社区权限以绑定为界，作者对共同编辑者的授权以 P 为界。后者复用 `cms.article_co_authors.permissions`。Gate 合同源文件登记下表的权限键，生成 Elixir GateAction 和 TypeScript 元数据；Passport Catalog 从生成结果校验 scope 和依赖。[权限合同源文件](../../../../packages/contracts/gate.contract.json) · [生成脚本](../../../../packages/contracts/scripts/generate-gate-contract.mjs) · [Catalog 校验](../../../../backend/api/lib/groupher_server/passport/catalog.ex)
 
 | 动作及用途                                                     | scope     | grantable | owner_only | requires                          |
 | -------------------------------------------------------------- | --------- | --------- | ---------- | --------------------------------- |
@@ -88,7 +88,7 @@
 | `article.insights.delegated_read`：读本篇及其绑定的统计        | article   | true      | true       | 空                                |
 | `article.insights.participants.read`：读本篇获准展示的互动名单 | article   | true      | true       | `article.insights.delegated_read` |
 
-两个新键的 `requires_thread` 均为空。按现有 Passport 语义，`owner_only: true` 让作者凭所有权取得动作，`grantable: true` 使该动作也能授予本篇成员。成员持有统计权或名单权都不能转授。现有社区键传给 Article Catalog 会被拒绝。[作者权限推导](../../../../backend/api/lib/groupher_server/cms/passport.ex#L328) · [成员权限执行](../../../../backend/api/lib/groupher_server/cms/passport/store.ex#L504)
+两个新键的 `requires_thread` 均为空。按现有 Passport 语义，`owner_only: true` 让作者凭所有权取得动作，`grantable: true` 使该动作也能授予本篇成员。成员持有统计权或名单权都不能转授。现有社区键传给 Article Catalog 会被拒绝。[作者权限推导](../../../../backend/api/lib/groupher_server/passport.ex) · [成员权限执行](../../../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex)
 
 **写入。** 文章 owner 通过已有的 `article.author.manage` 调用 `updateArticleCoAuthorPermissions`，提交成员当前 revision 和完整目标权限 map。给已有正文编辑权的成员加统计权时保留 `article.read_draft` 和 `article.update`；加名单权时同时保留统计权。单独撤名单权只移除名单键；撤统计权须同时移除依赖它的名单键。只留下名单键应报依赖错误，过期 revision 应报冲突，原授权不变。成功变更沿用共同作者事件的 before/after 权限记录。退出或移除文章共同编辑成员后，下次请求依据当前成员关系判定。[授权命令](../../../../backend/api/lib/groupher_server/cms/articles/co_authors/commands/update_permissions.ex#L31) · [共同作者管理](../../article/co-authors.md)
 
@@ -98,7 +98,7 @@
 
 `CommunityChain.insights_actor` 复用 Article Passport 的作者与本篇成员谓词。持有 `article.insights.delegated_read` 的共同编辑者可查 P 的整篇或绑定统计。只请求绑定分项时，还允许该社区 owner、lord 或持社区统计权的 admin 读取。Article 与 Doc 的 Insights Scope 和对应 Access 按同一范围执行指标授权，沿用各自的绑定、生命周期和既有 operations 规则。
 
-`trend_by_path` 在解析路径时把指标范围交给 Gate。私有读取函数只接收已获准的文章；直接按文章查询的入口也会检查 Gate。只管 A 的管理员通过 A 路径查到 P，仍须拒绝从该路径请求整篇曲线或任何统计名单。[Insights 准入](../../../../backend/api/lib/groupher_server/cms/gate/scope/community_chain.ex#L152) · [Article Scope 谓词](../../../../backend/api/lib/groupher_server/cms/passport/scope/query.ex#L17) · [Access 分支](../../../../backend/api/lib/groupher_server/cms/gate/access/policy/article.ex#L233) · [路径查询](../../../../backend/api/lib/groupher_server/analysis/article_insights/query.ex#L69)
+`trend_by_path` 在解析路径时把指标范围交给 Gate。私有读取函数只接收已获准的文章；直接按文章查询的入口也会检查 Gate。只管 A 的管理员通过 A 路径查到 P，仍须拒绝从该路径请求整篇曲线或任何统计名单。[Insights 准入](../../../../backend/api/lib/groupher_server/cms/gate/scope/community_chain.ex#L152) · [Article Scope 谓词](../../../../backend/api/lib/groupher_server/cms/gate/passport_access/scope/query.ex) · [Access 分支](../../../../backend/api/lib/groupher_server/cms/gate/access/policy/article.ex#L233) · [路径查询](../../../../backend/api/lib/groupher_server/analysis/article_insights/query.ex#L69)
 
 ## 批次一权限（已确认）
 
