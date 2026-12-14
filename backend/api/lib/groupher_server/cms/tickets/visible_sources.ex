@@ -43,8 +43,8 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
           where(direct_links(:post, community), false)
 
         [first | rest] ->
-          Enum.reduce(rest, for_kind(first, community), fn kind, rows ->
-            union_all(rows, ^for_kind(kind, community))
+          Enum.reduce(rest, for_kind(first, community), fn type, rows ->
+            union_all(rows, ^for_kind(type, community))
           end)
       end
 

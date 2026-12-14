@@ -47,7 +47,7 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
   @spec apply(Community.t(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
   def apply(%Community{} = community, job_ref) do
     Transaction.run(fn ->
-      case Jobs.get_record(community.id, job_ref) do
+      case Jobs.record(community.id, job_ref) do
         {:ok, %Job{status: :completed} = job} -> Jobs.project(job)
         {:ok, job} -> admit_and_lock(community, job)
         {:error, reason} -> Repo.rollback(reason)

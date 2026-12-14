@@ -103,7 +103,7 @@ Context 根 API 用清晰的动作和资源名称避免冲突。业务动作优�
 
 ```elixir
 CMS.page_articles(:post, filter, pagi)
-Accounts.get_user(user)
+Accounts.user(user)
 PublicCache.cloudflare_purge(tags)
 CMS.create_community(attrs, user, command_id)
 CMS.remove_community_admin(community_ref, member_id, revision, actor, command_id)

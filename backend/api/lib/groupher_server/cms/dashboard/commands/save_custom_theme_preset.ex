@@ -43,7 +43,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.SaveCustomThemePreset do
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, dashboard} <- Persist.get_or_insert_dashboard(canonical),
+      with {:ok, dashboard} <- Persist.ensure_dashboard(canonical),
            {:ok, updated} <- ThemePresets.save_custom(dashboard, theme_args(params)),
            {:ok, _event} <- Effects.enqueue_presentation_changed(canonical, operation_ref) do
         {:ok, updated}

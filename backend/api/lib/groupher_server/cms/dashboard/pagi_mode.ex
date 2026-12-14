@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.Dashboard.PagiMode do
   def invalidate(slug), do: Cache.delete(@cache_pool, cache_key(slug))
 
   defp cached(slug) do
-    Cache.get_or_fetch(@cache_pool, cache_key(slug), [expire_sec: 60], fn ->
+    Cache.fetch_or_store(@cache_pool, cache_key(slug), [expire_sec: 60], fn ->
       stored =
         from(community in Community,
           left_join: dashboard in CommunityDashboard,

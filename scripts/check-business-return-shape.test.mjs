@@ -17,7 +17,7 @@ test('reports business bare success and with matches', () => {
   `, 'backend/api/lib/example.ex')
 
   assert.deepEqual(
-    findings.map(({ kind }) => kind),
+    findings.map(({ type }) => type),
     ['with_match', 'bare_return'],
   )
 })
@@ -37,7 +37,7 @@ test('reports callback branches and keyword branches that return bare success', 
   `, 'backend/api/lib/example.ex')
 
   assert.deepEqual(
-    findings.map(({ kind }) => kind),
+    findings.map(({ type }) => type),
     ['branch_bare_return', 'branch_bare_return', 'else_bare_return', 'then_bare_return'],
   )
 })
@@ -89,7 +89,7 @@ test('matches only the registered occurrence count', () => {
   const result = unmatchedBusinessReturnShapeFindings(findings, [{
     path: 'backend/api/lib/example.ex',
     function: 'update/1',
-    kind: 'bare_return',
+    type: 'bare_return',
     occurrences: 1,
     protocol: 'Oban.Worker',
     owner: 'Example',
@@ -112,7 +112,7 @@ test('allows a registered callback branch while keeping business branches unmatc
   const result = unmatchedBusinessReturnShapeFindings(findings, [{
     path: 'backend/api/lib/example.ex',
     function: 'callback/1',
-    kind: 'branch_bare_return',
+    type: 'branch_bare_return',
     occurrences: 1,
     protocol: 'Example.Callback',
     owner: 'Example.Callback',
@@ -120,8 +120,8 @@ test('allows a registered callback branch while keeping business branches unmatc
   }])
 
   assert.deepEqual(
-    result.unmatched.map(({ kind, function: functionName }) => ({ kind, functionName })),
-    [{ kind: 'else_bare_return', functionName: 'update/1' }],
+    result.unmatched.map(({ type, function: functionName }) => ({ type, functionName })),
+    [{ type: 'else_bare_return', functionName: 'update/1' }],
   )
 })
 
@@ -129,7 +129,7 @@ test('validates exception metadata and detects stale registrations', () => {
   const valid = {
     path: 'backend/api/lib/example.ex',
     function: 'perform/1',
-    kind: 'bare_return',
+    type: 'bare_return',
     occurrences: 1,
     protocol: 'Oban.Worker',
     owner: 'Example',
@@ -155,10 +155,10 @@ const findingsForTestSource = (source) => {
   return lines.flatMap((line, index) => {
     const result = []
     if (/:ok\s*<-/.test(line) && !line.trim().startsWith('#')) {
-      result.push({ path: 'backend/api/lib/example.ex', line: index + 1, function: functionName, kind: 'with_match', source: line.trim() })
+      result.push({ path: 'backend/api/lib/example.ex', line: index + 1, function: functionName, type: 'with_match', source: line.trim() })
     }
     if (/^\s*:ok\s*$/.test(line)) {
-      result.push({ path: 'backend/api/lib/example.ex', line: index + 1, function: functionName, kind: 'bare_return', source: line.trim() })
+      result.push({ path: 'backend/api/lib/example.ex', line: index + 1, function: functionName, type: 'bare_return', source: line.trim() })
     }
     return result
   })

@@ -63,8 +63,8 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Article do
       "article.cdn_purge" ->
         purge_cache(event)
 
-      kind
-      when kind in [
+      type
+      when type in [
              "article.published",
              "article.updated",
              "article.visibility_changed",
@@ -85,7 +85,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Article do
       {:ok,
        %{article: %Article{thread: thread}, source_event: source, community_id: community_id}} ->
         case source do
-          kind when kind in ["article.published", "article.updated"] ->
+          type when type in ["article.published", "article.updated"] ->
             CMS.SearchArtiments.Indexer.upsert_article(thread, event.resource_id)
 
           _ ->

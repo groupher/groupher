@@ -365,7 +365,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
 
   test "registration pins independent system and community policies" do
     {community, article, _attrs, _user} = mock_article(:post)
-    assert {:ok, configs} = ReviewBot.get_configs_for_target(community.id, :article)
+    assert {:ok, configs} = ReviewBot.configs_for_target(community.id, :article)
 
     target = %{
       type: :article,
@@ -412,7 +412,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
 
   test "a new community binding does not replace the system request" do
     {community, article, _attrs, _user} = mock_article(:post)
-    assert {:ok, configs} = ReviewBot.get_configs_for_target(community.id, :article)
+    assert {:ok, configs} = ReviewBot.configs_for_target(community.id, :article)
     target = %{type: :article, article_id: article.id}
     content = %{title: "Title", body: "Body", images: []}
 
@@ -471,7 +471,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
   test "rechecking unchanged content preserves reports; editing marks the old records outdated" do
     {community, article, _attrs, _user} = mock_article(:post)
     lifecycle = Repo.get_by!(ArticleLifecycle, article_id: article.id)
-    assert {:ok, configs} = ReviewBot.get_configs_for_target(community.id, :article)
+    assert {:ok, configs} = ReviewBot.configs_for_target(community.id, :article)
     {:ok, reporter} = db_insert(:user)
 
     assert {:ok, {:ok, report}} =
@@ -585,7 +585,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
     lifecycle = Repo.get_by!(ArticleLifecycle, article_id: article.id)
 
     {:ok, %{community: community_config}} =
-      ReviewBot.get_configs_for_target(community.id, :article)
+      ReviewBot.configs_for_target(community.id, :article)
 
     community_config
     |> ReviewBotConfig.changeset(%{
@@ -594,7 +594,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
     })
     |> Repo.update!()
 
-    assert {:ok, configs} = ReviewBot.get_configs_for_target(community.id, :article)
+    assert {:ok, configs} = ReviewBot.configs_for_target(community.id, :article)
 
     assert {:ok, {:ok, [_system_request, community_request]}} =
              Repo.transaction(fn ->
@@ -638,13 +638,13 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
         Ecto.UUID.generate()
       )
 
-    {:ok, %{community: config}} = ReviewBot.get_configs_for_target(community.id, :comment)
+    {:ok, %{community: config}} = ReviewBot.configs_for_target(community.id, :comment)
 
     config
     |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
     |> Repo.update!()
 
-    assert {:ok, configs} = ReviewBot.get_configs_for_target(community.id, :comment)
+    assert {:ok, configs} = ReviewBot.configs_for_target(community.id, :comment)
     lifecycle = Repo.get_by!(CommentLifecycle, comment_id: comment.id)
 
     assert {:ok, {:ok, [_system_request, request]}} =
@@ -698,7 +698,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
     end
 
     {:ok, %{community: destination_config}} =
-      ReviewBot.get_configs_for_target(destination.id, :comment)
+      ReviewBot.configs_for_target(destination.id, :comment)
 
     destination_config
     |> ReviewBotConfig.changeset(%{
@@ -707,7 +707,7 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
     })
     |> Repo.update!()
 
-    assert {:ok, destination_configs} = ReviewBot.get_configs_for_target(destination.id, :comment)
+    assert {:ok, destination_configs} = ReviewBot.configs_for_target(destination.id, :comment)
 
     assert {:ok, {:ok, [destination_request]}} =
              Repo.transaction(fn ->

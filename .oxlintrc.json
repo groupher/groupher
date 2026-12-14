@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": [
+    {
+      "name": "groupher-naming",
+      "specifier": "./scripts/oxlint-plugin-naming.mjs"
+    }
+  ],
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/generated/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/out/**",
+    "**/coverage/**",
+    "**/.turbo/**",
+    "**/.cache/**",
+    "**/storybook-static/**",
+    "**/*.d.ts",
+    "backend/api/priv/static/**",
+    "scripts/fixtures/**"
+  ],
+  "rules": {
+    "groupher-naming/no-kind-field": "error",
+    "groupher-naming/no-get-prefix": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.mjs"],
+      "rules": {
+        "groupher-naming/no-kind-field": "off",
+        "groupher-naming/no-get-prefix": "off"
+      }
+    }
+  ]
+}

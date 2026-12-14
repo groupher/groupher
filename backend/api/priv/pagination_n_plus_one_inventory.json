@@ -13,49 +13,70 @@
   "allowlist": [
     {
       "function": "public_article_for",
-      "line": 292,
-      "path_kind": "background",
+      "line": 350,
+      "path_type": "background",
       "reason": "background reindex binding fan-out; max 500 roots per batch",
       "source": "backend/api/lib/groupher_server/cms/search_artiments/indexer.ex",
       "symbol": "FrontDesk.article"
     }
   ],
   "summary": {
-    "findings": 3,
-    "files": 3
+    "findings": 5,
+    "files": 4
   },
   "findings": [
     {
       "function": "write_item",
-      "kind": "collection_helper_read",
-      "line": 238,
+      "type": "collection_helper_read",
+      "line": 236,
       "source": "backend/api/lib/groupher_server/cms/doc_tree/workflows/import.ex",
       "symbol": "Repo.get",
       "via_function": "write_items",
       "disposition": "requires_migration",
-      "path_kind": "request",
+      "path_type": "request",
       "reason": null
     },
     {
       "function": "parent_article_for_notification",
-      "kind": "collection_read",
-      "line": 301,
+      "type": "collection_read",
+      "line": 326,
       "source": "backend/api/lib/groupher_server/cms/events/notify.ex",
       "symbol": "FrontDesk.article",
       "disposition": "requires_migration",
-      "path_kind": "request",
+      "path_type": "request",
       "reason": null
     },
     {
       "function": "public_article_for",
-      "kind": "collection_helper_read",
-      "line": 292,
+      "type": "collection_helper_read",
+      "line": 350,
       "source": "backend/api/lib/groupher_server/cms/search_artiments/indexer.ex",
       "symbol": "FrontDesk.article",
       "via_function": "load_public_articles",
       "disposition": "background_exception",
-      "path_kind": "background",
+      "path_type": "background",
       "reason": "background reindex binding fan-out; max 500 roots per batch"
+    },
+    {
+      "function": "unlink_article_sources",
+      "type": "collection_read",
+      "line": 117,
+      "source": "backend/api/lib/groupher_server/cms/tickets/persist.ex",
+      "symbol": "Repo.get_by!",
+      "disposition": "requires_migration",
+      "path_type": "request",
+      "reason": null
+    },
+    {
+      "function": "lock_state",
+      "type": "collection_helper_read",
+      "line": 1262,
+      "source": "backend/api/lib/groupher_server/cms/tickets/persist.ex",
+      "symbol": "Repo.one",
+      "via_function": "unlink_article_sources",
+      "disposition": "requires_migration",
+      "path_type": "request",
+      "reason": null
     }
   ]
 }

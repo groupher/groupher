@@ -81,9 +81,9 @@ defmodule GroupherServer.CMS.Articles.Bindings.Persist do
   def fetch_pin(_article_id, _community_id), do: {:error, ErrorCat.pin_not_found()}
 
   @doc "Resolves a Binding by id and verifies both Article and optional Community ownership."
-  @spec get_by_id(map(), pos_integer(), integer() | nil) ::
+  @spec by_id(map(), pos_integer(), integer() | nil) ::
           {:ok, ArticleBinding.t()} | {:error, term()}
-  def get_by_id(article, binding_id, community_id)
+  def by_id(article, binding_id, community_id)
       when is_map(article) and is_integer(binding_id) do
     article_id = Map.get(article, :article_id) || Map.get(article, :id)
 
@@ -100,7 +100,7 @@ defmodule GroupherServer.CMS.Articles.Bindings.Persist do
     end
   end
 
-  def get_by_id(_article, _binding_id, _community_id) do
+  def by_id(_article, _binding_id, _community_id) do
     {:error, :invalid_article_binding}
   end
 

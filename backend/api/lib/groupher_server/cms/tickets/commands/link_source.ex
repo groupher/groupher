@@ -117,7 +117,7 @@ defmodule GroupherServer.CMS.Tickets.Commands.LinkSource do
     end)
 
     present(fn %Confirmation{data: %{"ticket_id" => ticket_id}} ->
-      CMS.Tickets.Query.get_internal(community, ticket_id, actor)
+      CMS.Tickets.Query.internal(community, ticket_id, actor)
     end)
   end
 end

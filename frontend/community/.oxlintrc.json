@@ -1,5 +1,6 @@
 {
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
   "overrides": [
     {
       "files": ["src/server.tsx", "src/server/**/*", "src/query/**/*", "src/routes/**/*"],

@@ -55,7 +55,7 @@ groupher_server/
 合法调用：
 
 ```elixir
-GroupherServer.Accounts.get_user(user)
+GroupherServer.Accounts.user(user)
 GroupherServer.Accounts.Profiles.user(user)
 GroupherServer.CMS.articles_count_published(:post, user)
 ```

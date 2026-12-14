@@ -18,11 +18,11 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Profiles do
 
   @doc "Loads the resolved profile with viewer-specific state when signed in; requires a resolved user."
   def user(_root, %{user: user}, %{context: %{cur_user: cur_user}}) do
-    Accounts.get_user(user, cur_user)
+    Accounts.user(user, cur_user)
   end
 
   def user(_root, %{user: user}, _info) do
-    Accounts.get_user(user)
+    Accounts.user(user)
   end
 
   def user(_root, _args, _info) do

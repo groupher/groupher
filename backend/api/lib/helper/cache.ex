@@ -89,13 +89,13 @@ defmodule Helper.Cache do
   callers from loading the same missing key concurrently on connected BEAM
   nodes.
   """
-  @spec get_or_fetch(
+  @spec fetch_or_store(
           atom(),
           atom() | String.t(),
           keyword(),
           (-> {:ok, any()} | {:error, any()})
         ) :: {:ok, any()} | {:error, any()}
-  def get_or_fetch(pool, key, options, loader) when is_function(loader, 0) do
+  def fetch_or_store(pool, key, options, loader) when is_function(loader, 0) do
     case get(pool, key) do
       {:ok, value} ->
         {:ok, value}
@@ -143,7 +143,7 @@ defmodule Helper.Cache do
     error -> {:error, ErrorCat.custom(%{reason: :exception, message: Exception.message(error)})}
   catch
     :exit, reason -> {:error, ErrorCat.custom(%{reason: :exit, details: reason})}
-    kind, reason -> {:error, ErrorCat.custom(%{reason: kind, details: reason})}
+    error_type, reason -> {:error, ErrorCat.custom(%{reason: error_type, details: reason})}
   end
 
   @doc """
@@ -180,5 +180,5 @@ defmodule Helper.Cache do
   @doc """
   cache scope of community contributes digest
   """
-  def get_scope(:community_contributes, id), do: "community.contributes.#{id}"
+  def scope(:community_contributes, id), do: "community.contributes.#{id}"
 end

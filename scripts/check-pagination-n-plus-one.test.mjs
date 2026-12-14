@@ -10,16 +10,16 @@ test('classifies the bounded search indexing exception and keeps known batched r
   const manifest = paginationNPlusOneInventory()
 
   assert.equal(manifest.scope.mode, 'report_only')
-  assert.equal(manifest.summary.findings, 3)
+  assert.equal(manifest.summary.findings, 5)
   const [searchFinding, ...otherExceptions] = manifest.findings.filter(
     (finding) => finding.disposition === 'background_exception',
   )
   assert.deepEqual(otherExceptions, [])
   assert.equal(searchFinding.source, 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex')
   assert.equal(searchFinding.function, 'public_article_for')
-  assert.equal(searchFinding.line, 292)
+  assert.equal(searchFinding.line, 350)
   assert.equal(searchFinding.symbol, 'FrontDesk.article')
-  assert.equal(searchFinding.path_kind, 'background')
+  assert.equal(searchFinding.path_type, 'background')
   assert.equal(
     manifest.findings.some((finding) => finding.source.endsWith('/communities/admins/query.ex')),
     false,
@@ -59,10 +59,10 @@ test('reports inline helper captures with question-mark function names', () => {
       (item) => item.source.endsWith('/fixture.ex') && item.function === 'usage_visible?',
     )
 
-    assert.equal(finding?.kind, 'collection_helper_read')
+    assert.equal(finding?.type, 'collection_helper_read')
     assert.equal(finding?.symbol, 'Gate.with_community_check')
     assert.equal(finding?.disposition, 'requires_migration')
-    assert.equal(finding?.path_kind, 'request')
+    assert.equal(finding?.path_type, 'request')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -103,7 +103,7 @@ test('reports direct helper calls from collection builders', () => {
       (item) => item.source.endsWith('/fixture.ex') && item.function === 'decision',
     )
 
-    assert.equal(finding?.kind, 'collection_helper_read')
+    assert.equal(finding?.type, 'collection_helper_read')
     assert.equal(finding?.via_function, 'build_items')
     assert.equal(manifest.findings.some((item) => item.function === 'lookup_once'), false)
     assert.equal(finding?.symbol, 'Gate.with_community_check')
@@ -145,10 +145,10 @@ test('reports helper reads in later collection calls on the same line', () => {
       (item) => item.source.endsWith('/fixture.ex') && item.function === 'load_public',
     )
 
-    assert.equal(repoFinding?.kind, 'collection_helper_read')
+    assert.equal(repoFinding?.type, 'collection_helper_read')
     assert.equal(repoFinding?.symbol, 'Repo.get_by')
     assert.equal(repoFinding?.via_function, 'build_items')
-    assert.equal(frontDeskFinding?.kind, 'collection_helper_read')
+    assert.equal(frontDeskFinding?.type, 'collection_helper_read')
     assert.equal(frontDeskFinding?.symbol, 'FrontDesk.article')
     assert.equal(frontDeskFinding?.via_function, 'build_items')
   } finally {

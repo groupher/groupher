@@ -43,7 +43,7 @@ test('legacy env files remain redacted references, not active managed configurat
   const reader = new ServiceConfigReader(
     [
       createDefinition(root, {
-        kind: 'env-files',
+        type: 'env-files',
         root,
         environment: 'development',
       }),
@@ -98,7 +98,7 @@ test('Elixir manifests identify the active environment and omit symbolic links',
   const reader = new ServiceConfigReader(
     [
       createDefinition(root, {
-        kind: 'elixir-config',
+        type: 'elixir-config',
         root,
         environment: 'dev',
       }),

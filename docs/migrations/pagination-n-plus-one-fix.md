@@ -23,13 +23,17 @@ SearchArtiments 问题，以及本批修复后的验收合同。scanner-clean �
 
 ### 2.1 Scanner 结果
 
-当前 strict gate 预期只保留一条：
+当前 strict gate 预期保留五条：四条 `requires_migration`，一条 `background_exception`：
 
 ```text
 SearchArtiments.Indexer.public_article_for/2
   -> FrontDesk.article/1
-  -> background_exception / path_kind=background
+  -> background_exception / path_type=background
 ```
+
+其余四条为 `requires_migration / path_type=request`：
+`import.ex` 的 `write_item`、`notify.ex` 的 `parent_article_for_notification`、
+`persist.ex` 的 `unlink_article_sources` 和 `lock_state`。
 
 SearchArtiments 是后台 reindex 路径，但“最多 500 roots”只约束 root 数量，
 不约束每个 root 的 visible binding fan-out。因此它是 background exception，
@@ -146,9 +150,9 @@ scanner 仍是 report-only，不宣称替代运行时 query-count 测试。它�
   `MutationLock.transact_*` capture，包括 `&helper/arity` 和
   `&helper?(&1, ...)` 形式；跨模块 helper 仍不由此静态规则证明；
 - allowlist 同时要求 `source + function + line + symbol`；
-- allowlist 记录 `path_kind=background`，不以“bounded”字样自动放行 request path；
+- allowlist 记录 `path_type=background`，不以“bounded”字样自动放行 request path；
 - `CMS.Articles.locators/1` 批量解析 locator，不作为 per-item read；
-- Press 不在 allowlist，SearchArtiments 是唯一登记项。
+- Press 不在 allowlist，SearchArtiments 是唯一 background exception 登记项。
 
 ## 7. 验收矩阵
 
@@ -171,7 +175,7 @@ scanner 仍是 report-only，不宣称替代运行时 query-count 测试。它�
 | Assets，DocDraft ref                              | branch 匹配时返回 draft；缺 branch state 时 fail closed；不丢失合法 DocDraft                                            |
 | AbuseReports                                      | 合并结果正确，lookup 为 map，不再出现 `Enum.find(targets, ...)`                                                         |
 | AbuseReports 顺序                                 | 明确采用稳定 newest-first 的 `id desc`，并有顺序回归断言                                                                |
-| N+1 strict gate                                   | findings 数为 1；Press 不存在；SearchArtiments 为 `background_exception` 且 `path_kind=background`                      |
+| N+1 strict gate                                   | findings 数为 5；Press 不存在；SearchArtiments 为唯一 `background_exception` 且 `path_type=background`                  |
 
 当前 Press 自动化 fixture 覆盖了 101 条 Article 的跨页路径；500 条 manifest 上限由
 固定 `@manifest_limit`、每页 100 和最多 5 页的实现合同保持。由于现有文章工厂每次

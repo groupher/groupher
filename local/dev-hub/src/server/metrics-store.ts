@@ -115,7 +115,7 @@ export class MetricsStore {
     const at = this.now()
     const sample: TServerMetricSample = {
       v: 1,
-      kind: 'sample',
+      type: 'sample',
       source: 'server',
       at,
       serviceId,
@@ -144,7 +144,7 @@ export class MetricsStore {
     const definition = this.requireDefinition(report.serviceId)
     const sample: TBrowserMetricSample = {
       v: 1,
-      kind: 'sample',
+      type: 'sample',
       source: 'browser',
       at: this.now(),
       serviceId: report.serviceId,
@@ -511,16 +511,20 @@ async function fileSize(filePath: string): Promise<number> {
 function parseMetricSample(line: string): TMetricSample | null {
   try {
     const sample = JSON.parse(line) as Partial<TMetricSample>
+    const legacyType = (sample as Record<string, unknown>).kind
     if (
       sample.v !== 1 ||
-      sample.kind !== 'sample' ||
+      (sample.type !== 'sample' && legacyType !== 'sample') ||
       typeof sample.at !== 'number' ||
       typeof sample.serviceId !== 'string' ||
       (sample.source !== 'server' && sample.source !== 'browser')
     ) {
       return null
     }
-    return sample as TMetricSample
+    // Older JSONL rows used `kind` as the sample discriminator.
+    const rest: Record<string, unknown> = { ...sample }
+    delete rest.kind
+    return { ...rest, type: 'sample' } as TMetricSample
   } catch {
     return null
   }

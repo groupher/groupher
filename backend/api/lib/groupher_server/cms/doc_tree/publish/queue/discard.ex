@@ -15,8 +15,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Discard do
   @doc "Checks whether the exact operation has confirmation for all Q-only changes."
   def check(operation, revision, documents, confirmation \\ nil)
 
-  def check(%{"kind" => kind} = operation, revision, documents, confirmation)
-      when is_binary(kind) and kind != "" and is_integer(revision) and revision >= 0 and
+  def check(%{"type" => type} = operation, revision, documents, confirmation)
+      when is_binary(type) and type != "" and is_integer(revision) and revision >= 0 and
              is_list(documents) and documents != [] do
     with {:ok, docs} <- normalize_documents(documents),
          {:ok, affected} <- inspect_documents(docs),

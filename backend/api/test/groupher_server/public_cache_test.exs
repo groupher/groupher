@@ -17,9 +17,9 @@ defmodule GroupherServer.PublicCacheTest do
   test "matches the shared cross-language tag vectors" do
     %{"vectors" => vectors} = @tag_fixture_path |> File.read!() |> Jason.decode!()
 
-    Enum.each(vectors, fn %{"kind" => kind, "input" => input, "expected" => expected} ->
+    Enum.each(vectors, fn %{"type" => type, "input" => input, "expected" => expected} ->
       actual =
-        case kind do
+        case type do
           "community" ->
             Tags.community(input["community"])
 

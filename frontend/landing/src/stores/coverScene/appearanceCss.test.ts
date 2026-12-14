@@ -8,7 +8,7 @@ describe('Landing Scene appearance', () => {
     'keeps the %s opening opaque with the page background',
     (mode) => {
       const scene = structuredClone(center)
-      scene.appearance[mode].opening = { background: { kind: 'inherit' } }
+      scene.appearance[mode].opening = { background: { type: 'inherit' } }
 
       const selector = mode === 'light' ? ':root' : ":root[data-theme='dark']"
       expect(serializeLandingAppearanceCss(scene)).toContain(
@@ -20,7 +20,7 @@ describe('Landing Scene appearance', () => {
   it('preserves an explicit opening background', () => {
     const scene = structuredClone(center)
     scene.appearance.light.opening = {
-      background: { kind: 'solid', color: { kind: 'hex', value: '#f5f5f5' } },
+      background: { type: 'solid', color: { type: 'hex', value: '#f5f5f5' } },
     }
 
     expect(serializeLandingAppearanceCss(scene)).toContain(
@@ -31,7 +31,7 @@ describe('Landing Scene appearance', () => {
   it('uses a section default when tab and card overrides are absent', () => {
     const scene = structuredClone(center)
     const plain = {
-      background: { kind: 'solid' as const, color: { kind: 'hex' as const, value: '#f5f5f5' } },
+      background: { type: 'solid' as const, color: { type: 'hex' as const, value: '#f5f5f5' } },
     }
     scene.appearance.light.sections.articles = { default: plain, byTab: {} }
     scene.appearance.light.sections.dashboard = { default: plain, byTab: {} }

@@ -1,6 +1,7 @@
 export type TVisitorLocationMarker = {
   location: [number, number]
   size: number
+  // oxlint-disable-next-line groupher-naming/no-kind-field -- External visitor-location API payload.
   kind: 'country' | 'region'
   opacity: number
 }

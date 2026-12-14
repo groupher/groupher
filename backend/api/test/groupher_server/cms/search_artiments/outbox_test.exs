@@ -64,9 +64,9 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
     assert MapSet.new(Enum.map(entries, & &1.community_ref)) ==
              MapSet.new([source.slug, mirror.slug])
 
-    for kind <- ["article.published", "article.updated"] do
+    for type <- ["article.published", "article.updated"] do
       SearchPlatform.upsert(Enum.map(entries, &%{&1 | title: "stale", plain_text: "stale"}))
-      event = enqueue(kind, source, article)
+      event = enqueue(type, source, article)
       assert {:ok, :pass} = deliver(event)
       assert Enum.sort_by(entries(article), & &1.ref) == Enum.sort_by(entries, & &1.ref)
       assert Repo.get!(Event, event.id).status == :done
@@ -218,7 +218,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
     assert [^indexed] = entries(article)
   end
 
-  defp enqueue(kind, community, article) do
+  defp enqueue(type, community, article) do
     snapshot_id = GroupherServer.Repo.get_by!(ArticlePublic, article_id: article.id).snapshot_id
 
     {:ok, event} =
@@ -228,8 +228,8 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
         resource_type: "article",
         resource_id: article.id,
         operation_ref: Ecto.UUID.generate(),
-        dedupe_key: CMS.Outbox.DedupeKey.encode([article.id, kind]),
-        data: %{source_event: kind, community_id: community.id, snapshot_id: snapshot_id}
+        dedupe_key: CMS.Outbox.DedupeKey.encode([article.id, type]),
+        data: %{source_event: type, community_id: community.id, snapshot_id: snapshot_id}
       })
 
     event

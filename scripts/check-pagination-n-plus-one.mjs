@@ -87,10 +87,10 @@ const nonPaginationWorkflowSources = new Set([
 
 // These exact reads iterate over bounded batches or fixed configuration dimensions.
 const nonRowReadSites = new Set([
-  'cms/artiment_mentions/capture.ex:load_selected_articles:236:FrontDesk.article',
+  'cms/artiment_mentions/capture.ex:load_selected_articles:280:FrontDesk.article',
   'cms/press/query.ex:hydrate_articles:243:FrontDesk.article',
   'cms/search_artiments/capacity.ex:article_documents:78:Repo.one',
-  'review_bot/config.ex:get_config:123:Repo.one',
+  'review_bot/config.ex:config:138:Repo.one',
 ])
 
 const isNonRowRead = ({ source, function: name, line, symbol }) =>
@@ -99,8 +99,8 @@ const isNonRowRead = ({ source, function: name, line, symbol }) =>
 const allowlistedFindings = [
   {
     function: 'public_article_for',
-    line: 292,
-    path_kind: 'background',
+    line: 350,
+    path_type: 'background',
     reason: 'background reindex binding fan-out; max 500 roots per batch',
     source: 'backend/api/lib/groupher_server/cms/search_artiments/indexer.ex',
     symbol: 'FrontDesk.article',
@@ -113,7 +113,7 @@ const allowlistEntry = (finding) =>
       entry.source === finding.source &&
       entry.function === finding.function &&
       entry.line === finding.line &&
-      entry.path_kind === 'background' &&
+      entry.path_type === 'background' &&
       entry.symbol === finding.symbol,
   )
 
@@ -152,7 +152,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
       ) {
         const finding = {
           function: currentFunction,
-          kind: 'collection_read',
+          type: 'collection_read',
           line: index + 1,
           source: relativePath(file),
           symbol: match[0].replace(/\s*\($/, ''),
@@ -162,7 +162,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
         findings.push({
           ...finding,
           disposition: allowlist ? 'background_exception' : 'requires_migration',
-          path_kind: allowlist?.path_kind ?? 'request',
+          path_type: allowlist?.path_type ?? 'request',
           reason: allowlist?.reason ?? null,
         })
       }
@@ -185,7 +185,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
       const match = wrapper.line.match(collectionHelperRead)
       const finding = {
         function: body.function,
-        kind: 'collection_helper_read',
+        type: 'collection_helper_read',
         line: wrapper.index + 1,
         source: relativePath(file),
         symbol: match[0].replace(/\s*\($/, ''),
@@ -196,7 +196,7 @@ export const paginationNPlusOneInventory = (root = backendRoot) => {
       findings.push({
         ...finding,
         disposition: allowlist ? 'background_exception' : 'requires_migration',
-        path_kind: allowlist?.path_kind ?? 'request',
+        path_type: allowlist?.path_type ?? 'request',
         reason: allowlist?.reason ?? null,
       })
     })

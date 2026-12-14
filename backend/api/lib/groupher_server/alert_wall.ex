@@ -18,7 +18,7 @@ defmodule GroupherServer.AlertWall do
   defdelegate page_items(scope, filter, actor, pagi \\ nil), to: Query, as: :list_items
 
   @doc "Loads one reviewer-visible item."
-  defdelegate get_item(item_id, actor), to: Query, as: :item
+  defdelegate item(item_id, actor), to: Query, as: :item
 
   @doc "Lists reports for a reviewer-visible Wall item."
   defdelegate page_item_reports(item_id, actor, pagi \\ nil), to: Query, as: :item_reports

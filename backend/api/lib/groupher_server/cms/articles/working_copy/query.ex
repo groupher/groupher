@@ -177,8 +177,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Query do
     end
   end
 
-  defp typed_fields(kind, thread, owner_id) do
-    {model, owner_key, fields} = typed_extension(kind, thread)
+  defp typed_fields(type, thread, owner_id) do
+    {model, owner_key, fields} = typed_extension(type, thread)
 
     case Repo.get_by(model, [{owner_key, owner_id}]) do
       nil -> {:error, :thread_fields_not_found}
@@ -187,23 +187,21 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Query do
   end
 
   defp typed_extension(:working_copy, :post) do
-      {ArticleWorkingCopyPost, :working_copy_id,
-       ~w(copy_right link_addr cover_url cover_url_dark)a}
+    {ArticleWorkingCopyPost, :working_copy_id, ~w(copy_right link_addr cover_url cover_url_dark)a}
   end
 
   defp typed_extension(:working_copy, :blog) do
-      {ArticleWorkingCopyBlog, :working_copy_id,
-       ~w(copy_right link_addr cover_url cover_url_dark)a}
+    {ArticleWorkingCopyBlog, :working_copy_id, ~w(copy_right link_addr cover_url cover_url_dark)a}
   end
 
   defp typed_extension(:working_copy, :changelog) do
-      {ArticleWorkingCopyChangelog, :working_copy_id,
-       ~w(copy_right link_addr cover_url cover_url_dark)a}
+    {ArticleWorkingCopyChangelog, :working_copy_id,
+     ~w(copy_right link_addr cover_url cover_url_dark)a}
   end
 
   defp typed_extension(:working_copy, :doc) do
-      {ArticleWorkingCopyDoc, :working_copy_id,
-       ~w(subtitle link_addr template_key cover_url cover_url_dark)a}
+    {ArticleWorkingCopyDoc, :working_copy_id,
+     ~w(subtitle link_addr template_key cover_url cover_url_dark)a}
   end
 
   defp typed_extension(:snapshot, :post) do
@@ -215,11 +213,11 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Query do
   end
 
   defp typed_extension(:snapshot, :changelog) do
-      {ArticleSnapshotChangelog, :snapshot_id, ~w(copy_right link_addr cover_url cover_url_dark)a}
+    {ArticleSnapshotChangelog, :snapshot_id, ~w(copy_right link_addr cover_url cover_url_dark)a}
   end
 
   defp typed_extension(:snapshot, :doc) do
-      {ArticleSnapshotDoc, :snapshot_id,
-       ~w(subtitle link_addr template_key cover_url cover_url_dark)a}
+    {ArticleSnapshotDoc, :snapshot_id,
+     ~w(subtitle link_addr template_key cover_url cover_url_dark)a}
   end
 end

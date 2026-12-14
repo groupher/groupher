@@ -48,7 +48,7 @@ defmodule GroupherServer.CMS.Wallpaper.Persist do
   end
 
   @doc "Returns one publish recovery row for a Community and command identity."
-  def get_publish_receipt(community_id, command_id) do
+  def publish_receipt(community_id, command_id) do
     Repo.get_by(WallpaperPublishReceipt, community_id: community_id, command_id: command_id)
   end
 

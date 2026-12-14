@@ -55,13 +55,13 @@ export type TServiceEndpoint = {
   portlessAppUrl: string | null
 }
 
-export type TServiceRelationKind = 'route' | 'api' | 'auth'
+export type TServiceRelationType = 'route' | 'api' | 'auth'
 
 export type TServiceRelation = {
   id: string
   source: string
   target: string
-  kind: TServiceRelationKind
+  type: TServiceRelationType
   label: string
 }
 
@@ -143,7 +143,7 @@ export type TGitDiffPayload = {
   revision: number
 }
 
-export type TServiceConfigKind = 'env-files' | 'elixir-config' | 'python-settings' | 'none'
+export type TServiceConfigType = 'env-files' | 'elixir-config' | 'python-settings' | 'none'
 
 export type TServiceConfigFileGroup = 'active' | 'other' | 'template'
 
@@ -161,7 +161,7 @@ export type TServiceConfigFile = {
 export type TServiceConfigManifest = {
   serviceId: string
   serviceName: string
-  kind: TServiceConfigKind
+  type: TServiceConfigType
   environment: string | null
   environmentKeys: string[]
   files: TServiceConfigFile[]
@@ -212,7 +212,7 @@ export type TMetricStorageNotice = {
 
 type TMetricSampleBase = {
   v: 1
-  kind: 'sample'
+  type: 'sample'
   at: number
   serviceId: string
 }

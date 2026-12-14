@@ -9,9 +9,9 @@ defmodule GroupherServer.CMS.Press.Projection do
         -> markdown / feed / manifest response
   """
 
-  import Helper.Utils, only: [get_config: 2]
+  import Helper.Utils, only: [config: 2]
 
-  @site_host get_config(:general, :site_host)
+  @site_host config(:general, :site_host)
 
   @doc "Projects one public Article for Press."
   def article(community, thread, article) do

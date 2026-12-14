@@ -166,8 +166,8 @@ defmodule GroupherServer.CMS.Interactions.Effects do
     end
   end
 
-  defp request_context(%Article{} = article, %{event: kind, data: data})
-       when kind in ["interaction.upvote_changed", "interaction.collect_changed"] do
+  defp request_context(%Article{} = article, %{event: type, data: data})
+       when type in ["interaction.upvote_changed", "interaction.collect_changed"] do
     with id when is_integer(id) <- data["community_id"],
          %Community{} = community <- Repo.get(Community, id),
          {:ok, _view} <- CMS.Articles.Store.load_article_for_notification(article.id, community) do
@@ -206,17 +206,17 @@ defmodule GroupherServer.CMS.Interactions.Effects do
 
   @doc "Validates the frozen Post vote independently of later binding and user visibility changes."
   def validate_post_upvote(%CMS.Outbox.Event{
-        event: kind,
+        event: type,
         resource_type: "article",
         resource_id: id,
         data: data,
         operation_ref: operation_ref,
         dedupe_key: key
       })
-      when kind in @post_upvote_events do
+      when type in @post_upvote_events do
     with {:ok, _} <- Ecto.UUID.cast(id),
-         true <- key == DedupeKey.encode([operation_ref, kind]),
-         {:ok, _} <- post_upvote_payload(kind, data) do
+         true <- key == DedupeKey.encode([operation_ref, type]),
+         {:ok, _} <- post_upvote_payload(type, data) do
       {:ok, :pass}
     else
       _ -> {:error, ErrorCat.interaction_target_invalid()}
@@ -226,7 +226,7 @@ defmodule GroupherServer.CMS.Interactions.Effects do
   def validate_post_upvote(_event), do: {:error, ErrorCat.interaction_target_invalid()}
 
   defp post_upvote_payload(
-         kind,
+         type,
          %{
            "actor_id" => actor,
            "operation" => operation,
@@ -237,7 +237,7 @@ defmodule GroupherServer.CMS.Interactions.Effects do
        )
        when is_integer(actor) and actor > 0 and is_integer(community) and community > 0 and
               is_integer(author) and author > 0 do
-    expected = if kind == "interaction.post_upvote_added", do: "add", else: "remove"
+    expected = if type == "interaction.post_upvote_added", do: "add", else: "remove"
 
     if operation == expected and key == DedupeKey.encode([actor, community, author]) do
       CMS.Outbox.Event.project_fields(data, [
@@ -263,8 +263,8 @@ defmodule GroupherServer.CMS.Interactions.Effects do
       "interaction.emotion_changed" ->
         CMS.Outbox.Event.project_fields(data, ["actor_id", "operation", "emotion", "community_id"])
 
-      kind when kind in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] ->
-        post_upvote_payload(kind, data)
+      type when type in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] ->
+        post_upvote_payload(type, data)
 
       "interaction.upvote_changed" ->
         CMS.Outbox.Event.project_fields(data, ["actor_id", "operation", "community_id"])

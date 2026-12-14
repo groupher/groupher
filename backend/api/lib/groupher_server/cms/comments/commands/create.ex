@@ -269,7 +269,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          operation_ref,
          record_contribution?
        ) do
-    with {:ok, policy} <- ReviewBot.get_configs_for_target(community.id, :comment),
+    with {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
          {:ok, comment} <- insert_head_record(context, thread, body, user) do
       finish_creation(thread, article, comment, user, community, %{
         command_id: command_id,
@@ -572,7 +572,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     parent_comment = Replies.root_comment(replying_comment)
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(replied_comment.id),
-         {:ok, policy} <- ReviewBot.get_configs_for_target(community.id, :comment),
+         {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
          {:ok, _review} <-
            register_comment_review(replied_comment, lifecycle, community, operation_ref, policy),
          {:ok, _reply_binding} <- Persist.insert_reply_binding(replied_comment, replying_comment),

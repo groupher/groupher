@@ -44,7 +44,7 @@ defmodule GroupherServer.CMS.Dashboard.ThemePresets do
   """
   @spec save_custom(Community.t(), map()) :: T.domain_res(CommunityDashboard.t())
   def save_custom(%Community{} = community, args) do
-    with {:ok, dashboard} <- Persist.get_or_insert_dashboard(community) do
+    with {:ok, dashboard} <- Persist.ensure_dashboard(community) do
       save_custom(dashboard, args)
     end
   end
@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.Dashboard.ThemePresets do
   @doc "Selects an existing custom theme for a community or dashboard row."
   @spec select(Community.t(), map()) :: T.domain_res(CommunityDashboard.t())
   def select(%Community{} = community, %{theme_preset: :custom} = args) do
-    with {:ok, dashboard} <- Persist.get_or_insert_dashboard(community) do
+    with {:ok, dashboard} <- Persist.ensure_dashboard(community) do
       select(dashboard, args)
     end
   end
@@ -85,7 +85,7 @@ defmodule GroupherServer.CMS.Dashboard.ThemePresets do
   end
 
   def select(%Community{} = community, args) do
-    with {:ok, dashboard} <- Persist.get_or_insert_dashboard(community) do
+    with {:ok, dashboard} <- Persist.ensure_dashboard(community) do
       select(dashboard, args)
     end
   end

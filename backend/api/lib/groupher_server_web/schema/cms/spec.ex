@@ -77,7 +77,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   input_object :article_version_ref_input do
-    @desc "Which kind of saved version to select."
+    @desc "Which type of saved version to select."
     field(:type, non_null(:article_version_type))
     @desc "ID when selecting an immutable snapshot."
     field(:snapshot_id, :id)
@@ -543,7 +543,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   input_object :ticket_filter do
-    @desc "Match tickets of this kind."
+    @desc "Match tickets of this type."
     field(:type, :ticket_type_enum)
     @desc "Match this workflow state."
     field(:status, :ticket_status_enum)
@@ -1740,7 +1740,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:parent_node_id, :id)
     @desc "ID of the associated Doc, when present."
     field(:doc_id, :id)
-    @desc "Navigation node kind."
+    @desc "Navigation node type."
     field(:type, :doc_tree_node_type)
     @desc "Published navigation label."
     field(:title, :string)
@@ -2973,7 +2973,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:type, non_null(:custom_wallpaper_type))
     @desc "Public reference of the source image asset."
     field(:asset_public_ref, :string)
-    @desc "Custom settings for the selected wallpaper kind."
+    @desc "Custom settings for the selected wallpaper type."
     field(:config, non_null(:json))
   end
 

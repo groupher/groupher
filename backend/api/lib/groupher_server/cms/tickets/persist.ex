@@ -710,7 +710,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     with {:ok, _state, article, _binding} <- lock_state(community, ticket_id),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
-         {:ok, draft} <- CMS.Tickets.Content.get_workspace(article),
+         {:ok, draft} <- CMS.Tickets.Content.workspace(article),
          true <- draft.revision == expected_revision,
          {:ok, author} <- Persist.ensure_author_exists(context.actor),
          {:ok, changed_attrs} <- changed_content_attrs(article, draft, attrs),
@@ -740,7 +740,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_workflow_version),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
-         {:ok, draft} <- CMS.Tickets.Content.get_workspace(article),
+         {:ok, draft} <- CMS.Tickets.Content.workspace(article),
          true <- draft.revision == expected_revision,
          true <- public_ticket_publish_allowed?(community, ticket_id),
          true <-
@@ -1043,7 +1043,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          actor,
          command_id
        ) do
-    with {:ok, working_copy} <- CMS.Tickets.Content.get_workspace(article),
+    with {:ok, working_copy} <- CMS.Tickets.Content.workspace(article),
          {:ok, snapshot} <-
            CMS.Tickets.Content.freeze_working_copy(
              article,
@@ -1062,7 +1062,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          actor,
          command_id
        ) do
-    with {:ok, working_copy} <- CMS.Tickets.Content.get_workspace(article),
+    with {:ok, working_copy} <- CMS.Tickets.Content.workspace(article),
          {:ok, snapshot} <-
            CMS.Tickets.Content.freeze_working_copy(
              article,
@@ -1298,7 +1298,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   defp ticket_content_for_clone(%Article{} = article) do
-    case CMS.Tickets.Content.get_workspace(article) do
+    case CMS.Tickets.Content.workspace(article) do
       {:ok, working_copy} ->
         with {:ok, body_bag} <- working_copy_body_bag(working_copy) do
           {:ok,
@@ -1311,7 +1311,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
         end
 
       {:error, :not_found} ->
-        with {:ok, snapshot} <- CMS.Tickets.Content.get_public_snapshot(article),
+        with {:ok, snapshot} <- CMS.Tickets.Content.public_snapshot(article),
              {:ok, body_bag} <- snapshot_body_bag(snapshot) do
           {:ok,
            %{
