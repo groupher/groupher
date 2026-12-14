@@ -20,9 +20,9 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "3.2.0",
-    "@groupher/content-publisher": "workspace:*",
     "@groupher/contracts": "workspace:*",
     "@groupher/frontend-core": "workspace:*",
+    "@groupher/publisher": "workspace:*",
     "@groupher/service": "workspace:*",
     "@tanstack/query-core": "5.108.4",
     "@tanstack/react-query": "^5.108.4",

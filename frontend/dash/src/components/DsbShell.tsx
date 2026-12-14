@@ -12,6 +12,7 @@ import PendingSaveNotice from '~/unit/DsbThread/PendingSaveNotice'
 
 import { clearAuthRouteRecoveryAttempt } from '../utils/auth-route-recovery'
 import DsbProjectionProvider from './DsbProjectionProvider'
+import PlatformInsightsLink from './PlatformInsightsLink'
 import WallpaperEditorBoundary from './WallpaperEditorBoundary'
 
 type TProps = {
@@ -47,6 +48,7 @@ export default function DsbShell({ children, data }: TProps) {
             <div className='row mt-7 min-h-screen w-full'>
               <div className='shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out'>
                 <SideMenu />
+                <PlatformInsightsLink />
               </div>
               <div className='column min-w-0 grow items-center bg-transparent'>
                 {/* Global: a blocked theme or pagination save must stay recoverable on its own page. */}
