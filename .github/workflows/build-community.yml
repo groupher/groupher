@@ -11,6 +11,8 @@ on:
       - 'backend/api/sdk/gql/**'
       - 'frontend/community/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -25,6 +27,8 @@ on:
       - 'backend/api/sdk/gql/**'
       - 'frontend/community/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
 

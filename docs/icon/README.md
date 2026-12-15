@@ -59,6 +59,21 @@ SVG 的尺寸、class 和颜色属性。
   Canonical Phosphor file-text 可以复用相同的行内图形；其他 Provider 的 file-text 继续
   走 IconHub。dev 品牌保持其原有保存值和渲染入口。
 
+## 分发与发布
+
+| 图标或宿主                                 | 分发方式                                                                                 |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Apply、Community、Dash、Landing 的系统图标 | 随各宿主构建，组件在页面内渲染 SVG。                                                     |
+| 固定 Logo                                  | OAuth 和开发平台标识由组件内联，其他固定 Logo 使用当前宿主的 `/icons/logos.sprite.svg`。 |
+| IconHub 自选图标                           | Community、Dash、Landing 构建时同步同源 SVG、雪碧图和许可。                              |
+| IconHub 的 Devicon 自选图标                | 沿用 jsDelivr 的 Devicon 资源地址。                                                      |
+| Widget、Inspire Me                         | 保留各自的图标入口和构建流程。                                                           |
+
+图标包的产品文件变动会触发四个业务宿主的构建和 Worker 验证。合入 `dev` 后由各自的
+Worker 工作流发布。**[Icons Gallery](https://icons.groupher.com/) 独立发布**，用于浏览、
+比对和复制。只改 Gallery 应用目录时，按 Gallery 流程单独发布。业务页面从各自宿主取用图标。
+参见 [Gallery 发布流程](../../frontend/icons/app/README.md)。
+
 ## 维护与 Gallery
 
 ```sh

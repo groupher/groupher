@@ -6,6 +6,7 @@ on:
       - 'frontend/apply/**'
       - 'frontend/core/**'
       - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -15,6 +16,7 @@ on:
       - 'frontend/apply/**'
       - 'frontend/core/**'
       - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
 
