@@ -25,7 +25,7 @@ import {
   checkBuildSnapshots,
   checkBundleUpstream,
 } from './bundle-provenance.mjs'
-import { captureSnapshot, reportMetadata, stableHash } from './snapshot.mjs'
+import { captureSnapshot, isSnapshotSource, reportMetadata, stableHash } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const options = parseArgs({
