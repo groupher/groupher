@@ -118,17 +118,17 @@ jobs:
         run: |
           node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
           node frontend/icons/distribution/publish-r2.mjs "$RUNNER_TEMP/icons-resources"
-      - name: Publish and verify Gallery Worker
+      - name: Publish Gallery Worker
         if: steps.desired.outputs.gallery == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+      - name: Verify production readiness
+        env:
           GALLERY_INPUT_HASH: ${{ steps.desired.outputs.gallery_hash }}
         run: |
-          pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
           curl --fail --silent --show-error --output /dev/null https://icons.groupher.com/
           test "$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash)" = "$GALLERY_INPUT_HASH"
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://icons.groupher.com/gallery-audit)" = 404
-      - name: Verify production readiness
-        if: steps.desired.outputs.resources == 'true' || steps.desired.outputs.gallery == 'true'
-        run: node frontend/icons/distribution/verify-host-release.mjs
+          node frontend/icons/distribution/verify-host-release.mjs
