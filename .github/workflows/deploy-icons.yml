@@ -23,10 +23,14 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+      resource_hash: ${{ steps.candidate.outputs.resource_hash }}
+      gallery_hash: ${{ steps.candidate.outputs.gallery_hash }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || 'dev' }}
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -35,6 +39,12 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Record validated source and release inputs
+        id: candidate
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "resource_hash=$(node frontend/icons/distribution/release-input.mjs resources)" >> "$GITHUB_OUTPUT"
+          echo "gallery_hash=$(node frontend/icons/distribution/release-input.mjs gallery)" >> "$GITHUB_OUTPUT"
       - run: node --test frontend/icons/distribution/*.test.mjs
       - run: node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
       - run: pnpm --filter @groupher/icons-gallery run build
@@ -48,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: dev
+          ref: ${{ needs.validate.outputs.sha }}
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -59,9 +69,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check latest resource and Gallery inputs
         id: desired
+        env:
+          VALIDATED_SHA: ${{ needs.validate.outputs.sha }}
+          resources: ${{ needs.validate.outputs.resource_hash }}
+          gallery: ${{ needs.validate.outputs.gallery_hash }}
         run: |
-          resources=$(node frontend/icons/distribution/release-input.mjs resources)
-          gallery=$(node frontend/icons/distribution/release-input.mjs gallery)
+          test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
+          test "$(node frontend/icons/distribution/release-input.mjs resources)" = "$resources"
+          test "$(node frontend/icons/distribution/release-input.mjs gallery)" = "$gallery"
           released_resources=$(curl -fsS https://icons.groupher.com/release-ready.json | jq -r .inputHash || true)
           released_gallery=$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash || true)
           if [ "$resources" != "$released_resources" ]; then

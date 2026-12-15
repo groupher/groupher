@@ -1,9 +1,31 @@
 import { iconResourcePath } from './paths.ts'
 
-type StoredObject = { body: ReadableStream; json(): Promise<unknown> }
-type AssetStore = { get(key: string): Promise<StoredObject | null> }
+type ObjectMetadata = { etag: string }
+type StoredObject = ObjectMetadata & { body: ReadableStream; json(): Promise<unknown> }
+type AssetStore = {
+  get(key: string): Promise<StoredObject | null>
+  get(
+    key: string,
+    options: { onlyIf: { etagDoesNotMatch: string } },
+  ): Promise<ObjectMetadata | StoredObject | null>
+}
 type Asset = { hash: string; mediaType: string }
 type Release = { inputHash?: string; verified?: boolean; assets: Record<string, Asset> }
+
+const releaseCache = new WeakMap<AssetStore, { etag: string; release: Release }>()
+
+async function readRelease(store: AssetStore): Promise<Release | undefined> {
+  const cached = releaseCache.get(store)
+  const object = cached
+    ? await store.get('current.json', { onlyIf: { etagDoesNotMatch: cached.etag } })
+    : await store.get('current.json')
+  if (!object) return undefined
+  if (!('body' in object)) return cached?.etag === object.etag ? cached.release : undefined
+
+  const release = (await (object as StoredObject).json()) as Release
+  releaseCache.set(store, { etag: object.etag, release })
+  return release
+}
 
 const hashPattern = /^[a-f0-9]{64}$/
 const immutableSprite = /\.sprite\.([a-f0-9]{64})\.svg$/
@@ -30,9 +52,8 @@ export async function serveIconResource(request: Request, store: AssetStore): Pr
     if (immutable) {
       entry = { hash: immutable, mediaType: 'image/svg+xml' }
     } else {
-      const current = await store.get('current.json')
-      if (!current) return unavailable()
-      const release = (await current.json()) as Release
+      const release = await readRelease(store)
+      if (!release) return unavailable()
       if (resource === '/release-ready.json') {
         if (!release.verified || !release.inputHash || !hashPattern.test(release.inputHash)) {
           return unavailable()

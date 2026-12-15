@@ -215,6 +215,8 @@ export default {
   about: '关于',
   icon: '图标',
   all_icons: '全部图标',
+  loading_icons: '正在加载图标…',
+  retry_loading_icons: '重新加载图标',
   no_icon_found: '未找到图标',
   clear_search: '清除搜索',
   'common.previous_page': '上一页',

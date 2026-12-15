@@ -11,6 +11,7 @@ import {
 import { type FC, useEffect, useState } from 'react'
 
 import { MARKER } from '~/const/marker'
+import useTrans from '~/hooks/useTrans'
 
 import DevTab from '../DevTab'
 import type { TIconSelect, TIconTabProps, TPickerTabProvider } from '../spec'
@@ -27,6 +28,7 @@ const IconTab: FC<TIconTabProps> = ({
   onChange,
 }) => {
   const s = useSalon()
+  const { t } = useTrans()
   const [providerTab, setProviderTab] = useState<TPickerTabProvider>('all')
   const [query, setQuery] = useState('')
   const [manifest, setManifest] = useState<IconHubManifest>()
@@ -81,9 +83,14 @@ const IconTab: FC<TIconTabProps> = ({
     <div className={s.wrapper}>
       <SearchBar value={query} onChange={setQuery} />
       <div className={s.listWrapper}>
+        {panelOpen && !manifest && !loadFailed && (
+          <div className={s.emptyState} role='status'>
+            {t('loading_icons')}
+          </div>
+        )}
         {panelOpen && loadFailed && (
           <button type='button' onClick={() => setAttempt((previous) => previous + 1)}>
-            Retry loading icons
+            {t('retry_loading_icons')}
           </button>
         )}
         {panelOpen && manifest && providerTab === 'dev' && (

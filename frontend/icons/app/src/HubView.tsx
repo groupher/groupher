@@ -1,10 +1,4 @@
-import {
-  DEV_LOGOS,
-  getDevLogoFilePath,
-  getDevLogoSrc,
-  getIconFilePath,
-  PROVIDERS,
-} from '@groupher/icons/iconhub'
+import { DEV_LOGOS, getDevLogoFilePath, getIconFilePath, PROVIDERS } from '@groupher/icons/iconhub'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import hub from 'virtual:gallery-sources/hub'
 import hubSources from 'virtual:gallery-sources/hubSources'
@@ -19,7 +13,7 @@ type HubProvider = (typeof PROVIDERS)[number] | 'dev'
 const devEntries = DEV_LOGOS.map((name) => ({
   name,
   provider: 'dev',
-  url: getDevLogoSrc(getDevLogoFilePath(name)),
+  url: hubPreviewUrl('devicon', name + '-original'),
 }))
 const pageSize = 108
 

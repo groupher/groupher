@@ -49,6 +49,7 @@ test('opens a Logo, compares paired states and looks up a persisted Hub icon', a
   await page.getByLabel('分类').selectOption('dev')
   await page.getByRole('button', { name: iconCard('GitHub', 'dev'), exact: true }).click()
   const detail = page.getByRole('complementary', { name: 'GitHub 详情' })
+  await expect(detail.getByRole('button', { name: '复制 CDN 地址' })).toHaveCount(0)
   await detail.getByRole('button', { name: '复制 JSX' }).click()
   await expect(detail.getByRole('status').filter({ hasText: '已复制' })).toHaveCount(1)
   await expect
@@ -77,6 +78,17 @@ test('opens a Logo, compares paired states and looks up a persisted Hub icon', a
   await expect(
     page.getByRole('complementary').getByText(/<IconHub provider="phosphor" icon="file-text"/),
   ).toBeVisible()
+})
+
+test('loads Devicon previews from the Gallery artifact', async ({ page }) => {
+  await page.goto('/#hub')
+  await page.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('dev')
+  await page.getByRole('searchbox', { name: '搜索自选图标' }).fill('github')
+  const icon = page.getByRole('button', { name: 'github', exact: true }).locator('img')
+  await expect(icon).toHaveAttribute('src', '/gallery-assets/hub/devicon/github-original.svg')
+  await expect
+    .poll(() => icon.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
 })
 
 test('keeps audit out of the public Gallery', async ({ page }) => {

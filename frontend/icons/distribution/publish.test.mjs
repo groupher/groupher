@@ -117,3 +117,52 @@ test('a successful release drops retired external brands and retains saved Marke
   assert.equal(assets['/lucide/bookmark.svg'].mediaType, 'image/svg+xml')
   assert.equal(assets['/licenses/Lucide.txt'].mediaType, 'text/plain')
 })
+
+test('a failed takeover restores the last verified release instead of an abandoned candidate', async () => {
+  const store = storeWithPrevious()
+  const verified = await publishRelease({
+    store,
+    resources: new Map([['/manifest.json', '{"release":"verified"}']]),
+    expected: 'seed',
+    inputHash: 'a'.repeat(64),
+    verify: async () => {},
+  })
+
+  let unblock
+  let provisional
+  const paused = new Promise((resolve) => { unblock = resolve })
+  const started = new Promise((resolve) => { provisional = resolve })
+  const inFlight = publishRelease({
+    store,
+    resources: new Map([['/lucide/bookmark.svg', '<svg id="a"/>']]),
+    expected: verified,
+    inputHash: 'b'.repeat(64),
+    verify: async () => {
+      provisional()
+      await paused
+    },
+  })
+  const abandoned = assert.rejects(inFlight, /changed while verifying/)
+  await started
+
+  const etag = (await store.readCurrent()).etag
+  await assert.rejects(
+    publishRelease({
+      store,
+      resources: new Map([['/lucide/star.svg', '<svg id="b"/>']]),
+      expected: etag,
+      inputHash: 'c'.repeat(64),
+      verify: async () => { throw new Error('takeover probe failed') },
+    }),
+    /takeover probe failed/,
+  )
+  unblock()
+  await abandoned
+
+  const release = JSON.parse((await store.readCurrent()).body)
+  assert.equal(release.inputHash, 'a'.repeat(64))
+  assert.equal(release.verified, true)
+  assert.ok(release.assets['/manifest.json'])
+  assert.ok(release.assets['/lucide/bookmark.svg'])
+  assert.ok(release.assets['/lucide/star.svg'])
+})

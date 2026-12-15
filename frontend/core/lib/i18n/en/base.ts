@@ -214,6 +214,8 @@ export default {
   about: 'about',
   icon: 'Icons',
   all_icons: 'All icons',
+  loading_icons: 'Loading icons…',
+  retry_loading_icons: 'Retry loading icons',
   no_icon_found: 'No icon found',
   clear_search: 'Clear search',
   'common.previous_page': 'Previous page',

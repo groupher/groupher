@@ -14,6 +14,7 @@ const toolInputs = [
   'bundle-browser.mjs',
   'bundle-compare.mjs',
   'bundle-evidence.mjs',
+  'bundle-distribution.mjs',
   'bundle-provenance.mjs',
   'bundle-routes.json',
   'bundle-ssr.mjs',

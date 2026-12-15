@@ -50,17 +50,34 @@ export async function publishRelease({ store, resources, expected, verify, input
   const previous = await store.readCurrent()
   if (previous?.etag !== expected) throw new Error('Icon release changed during publication')
   const prior = previous ? JSON.parse(previous.body) : { assets: {} }
-  const candidate = { inputHash, verified: false, assets: { ...keep(prior.assets), ...release } }
+  let lastVerified = prior.lastVerified
+  let baseline = { assets: {} }
+  if (prior.verified) {
+    baseline = prior
+    lastVerified = sha256(previous.body)
+    await store.putImmutable(`releases/${lastVerified}`, previous.body)
+  } else if (lastVerified) {
+    const body = await store.read(`releases/${lastVerified}`)
+    if (!body || sha256(body) !== lastVerified) throw new Error('Verified rollback release is unavailable')
+    baseline = JSON.parse(Buffer.from(body).toString('utf8'))
+  }
+  const candidate = {
+    inputHash,
+    verified: false,
+    lastVerified,
+    assets: { ...keep(prior.assets), ...release },
+  }
   const etag = await store.compareAndSwap(expected, JSON.stringify(candidate) + '\n')
   if (!etag) throw new Error('Icon release changed during publication')
 
   try {
     await verify(release)
   } catch (error) {
+    const newPaths = { ...prior.assets, ...release }
     const carried = keep(
-      Object.fromEntries(Object.entries(release).filter(([path]) => !Object.hasOwn(prior.assets, path))),
+      Object.fromEntries(Object.entries(newPaths).filter(([path]) => !Object.hasOwn(baseline.assets, path))),
     )
-    const rollback = { ...prior, assets: { ...carried, ...prior.assets } }
+    const rollback = { ...baseline, assets: { ...carried, ...baseline.assets } }
     const restored = await store.compareAndSwap(etag, JSON.stringify(rollback) + '\n')
     if (!restored) {
       throw new Error('Icon release verification failed and another release owns the pointer', {
