@@ -17,10 +17,15 @@ import {
   sha256,
   sumSizes,
 } from './bundle-evidence.mjs'
+import {
+  bundleReportInputHash,
+  bundleRouteInputHash,
+  bundleToolVersion as toolVersion,
+  captureToolFingerprint,
+} from './bundle-provenance.mjs'
 import { captureSnapshot, isSnapshotSource, reportMetadata, stableHash } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
-const toolVersion = 'icons-bundle/1'
 const options = parseArgs({
   options: {
     capture: { type: 'string' },
@@ -40,24 +45,13 @@ const options = parseArgs({
   },
 }).values
 
-const toolInputs = [
-  'bundle-build-plugin.ts',
-  'bundle-browser.mjs',
-  'bundle-compare.mjs',
-  'bundle-evidence.mjs',
-  'bundle-routes.json',
-  'bundle-ssr.mjs',
-  'bundle-zero-reference.ts',
-  'measure-bundle.mjs',
-  'snapshot.mjs',
-]
-const toolFingerprint = stableHash(
-  await Promise.all(
-    toolInputs.map(async (file) => [
-      file,
-      sha256(await readFile(path.join(import.meta.dirname, file))),
-    ]),
-  ),
+const toolFingerprint = await captureToolFingerprint()
+const scenarios = await readJson(path.join(import.meta.dirname, 'bundle-routes.json'))
+for (const host of options.host ?? []) {
+  if (!Object.hasOwn(scenarios, host)) throw new Error(`Unknown host ${host}`)
+}
+const selectedScenarios = Object.entries(scenarios).filter(
+  ([host]) => !options.host || options.host.includes(host),
 )
 
 function requireOptions(...keys) {
@@ -77,14 +71,10 @@ if (options.baseline || options.candidate) {
   requireOptions('baseline', 'candidate', 'out')
   const before = await readJson(options.baseline)
   const after = await readJson(options.candidate)
-  if (
-    [before, after].some(
-      (report) => report.schemaVersion !== 1 || report.toolVersion !== toolVersion,
-    )
-  ) {
-    throw new Error('Bundle measurement schema or tool version differs')
-  }
-  const routes = compareRoutes(before, after)
+  const routes = compareRoutes(before, after, {
+    toolFingerprint,
+    requiredRoutes: selectedScenarios.flatMap(([, routes]) => routes),
+  })
   await writeReport({ baseline: before.snapshotId, candidate: after.snapshotId, routes })
   if (options.strict && routes.some((route) => route.status !== 'passed')) process.exitCode = 1
 } else {
@@ -93,10 +83,6 @@ if (options.baseline || options.candidate) {
 }
 
 async function capture() {
-  const scenarios = await readJson(path.join(import.meta.dirname, 'bundle-routes.json'))
-  for (const host of options.host ?? []) {
-    if (!Object.hasOwn(scenarios, host)) throw new Error(`Unknown host ${host}`)
-  }
   const configured = options.capture ? await readJson(options.capture) : {}
   const usage = options.usage ? await readJson(options.usage) : null
   const coverage = options.coverage ? await readJson(options.coverage) : null
@@ -104,6 +90,10 @@ async function capture() {
   const snapshot = options.snapshot
     ? { ...source, files: new Map(Object.entries(source.files)), deleted: new Set(source.deleted) }
     : source
+  const snapshotEntries = [...snapshot.files].filter(([file]) => isSnapshotSource(file))
+  if (source.snapshotId !== stableHash(snapshotEntries)) {
+    throw new Error('Source snapshot manifest does not match the recorded snapshot ID')
+  }
   const zeroSource = options.zero
     ? await readJson(path.join(options.zero, 'source-snapshot.json'))
     : null
@@ -133,8 +123,7 @@ async function capture() {
   const channel = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1' ? 'chrome' : 'chromium'
   const browser = await chromium.launch({ channel })
   try {
-    for (const [host, matrix] of Object.entries(scenarios)) {
-      if (options.host && !options.host.includes(host)) continue
+    for (const [host, matrix] of selectedScenarios) {
       const roots = await findHostArtifacts(path.resolve(options.artifacts), host)
       const platformAssets =
         host === 'community'
@@ -248,20 +237,12 @@ async function capture() {
             role: profile?.role,
             ready: route.ready,
             interactions: route.interactions ?? [],
+            requiredInteractions: route.requiredInteractions ?? [],
             browser: { ...browserOptions, channel, version: browser.version() },
           }
           const metadata = reportMetadata(snapshot, {
             toolVersion,
             inputPaths: isSnapshotSource,
-            extraInputs: {
-              hashes,
-              comparison,
-              toolFingerprint,
-              upstream,
-              zero: zeroGraph ? stableHash(zeroGraph) : null,
-              expectedGlyphs: expectedShapes ?? profile?.expectedGlyphs,
-              resourceRoles: profile?.resourceRoles,
-            },
             conditions: comparison,
             experiment: options.experiment,
             upstream,
@@ -273,7 +254,16 @@ async function capture() {
             purpose: route.purpose,
             ...metadata,
             staticGraph,
+            inputs: {
+              zero: zeroGraph ? stableHash(zeroGraph) : null,
+              expectedGlyphs: expectedShapes ?? profile?.expectedGlyphs ?? null,
+              resourceRoles: profile?.resourceRoles ?? {},
+            },
           }
+          result.inputHash = bundleRouteInputHash(
+            { snapshotId: snapshot.snapshotId, toolFingerprint, upstream, builds },
+            result,
+          )
           if (profile) {
             const screenshot = path.join(screenshotRoot, `${id}.png`)
             result.browser = await measureBrowserRoute({
@@ -315,16 +305,12 @@ async function capture() {
 
   const metadata = reportMetadata(snapshot, {
     toolVersion,
-    extraInputs: {
-      conditions,
-      builds,
-      toolFingerprint,
-      routes: routes.map((route) => route.inputHash),
-    },
     experiment: options.experiment,
     upstream,
   })
-  await writeReport({ ...metadata, toolFingerprint, builds, routes })
+  const report = { ...metadata, toolFingerprint, builds, routes }
+  report.inputHash = bundleReportInputHash(report)
+  await writeReport(report)
 }
 
 function verifyAssetProvenance(browserResult, index, host) {

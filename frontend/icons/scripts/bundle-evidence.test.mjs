@@ -3,6 +3,12 @@ import test from 'node:test'
 
 import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
 import { bytesByEncoding, getAssetFile, getStaticRouteFiles, sumSizes } from './bundle-evidence.mjs'
+import {
+  bundleReportInputHash,
+  bundleRouteInputHash,
+  bundleToolVersion,
+  validateBundleReport,
+} from './bundle-provenance.mjs'
 import { stableHash } from './snapshot.mjs'
 
 test('root preloads survive omitted intermediate routes; sibling chunks stay out', () => {
@@ -113,9 +119,9 @@ function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
   return {
     id,
     host: 'dash',
-    inputHash: 'recorded',
-    comparisonHash: stableHash(conditions),
-    conditions,
+    path: '/' + id,
+    inputs: { zero: stableHash('zero-build'), expectedGlyphs: [] },
+    conditions: { ...conditions, host: 'dash', route: '/' + id },
     browser: {
       status: 'measured',
       first: {
@@ -132,10 +138,45 @@ function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
   }
 }
 
+const toolFingerprint = stableHash('measurement tool')
+const report = (routes, revision) => {
+  const snapshotId = stableHash(revision)
+  const upstream = ['usage', 'coverage'].map((kind) => ({
+    kind,
+    snapshotId,
+    inputHash: stableHash([kind, revision]),
+  }))
+  const result = {
+    schemaVersion: 1,
+    toolVersion: bundleToolVersion,
+    toolFingerprint,
+    commit: revision,
+    snapshotId,
+    upstream,
+    builds: { dash: { hashes: { clientGraph: stableHash(revision + '-build') } } },
+    routes: routes.map((row) => ({
+      ...row,
+      commit: revision,
+      snapshotId,
+      toolVersion: bundleToolVersion,
+      upstream,
+      comparisonHash: stableHash(row.conditions),
+    })),
+  }
+  for (const row of result.routes) row.inputHash = bundleRouteInputHash(result, row)
+  result.inputHash = bundleReportInputHash(result)
+  return result
+}
+const compare = (before, after, requiredRoutes = []) =>
+  compareRoutes(report(before, 'before'), report(after, 'after'), {
+    toolFingerprint,
+    requiredRoutes,
+  })
+
 test('gzip and Brotli are enforced independently on each route', () => {
   const before = [route('a', 300, 200), route('b', 300, 200)]
   const after = [route('a', 100, 201), route('b', 100, 100)]
-  const result = compareRoutes({ routes: before }, { routes: after })
+  const result = compare(before, after)
   assert.deepEqual(
     result.map(({ status }) => status),
     ['failed', 'passed'],
@@ -146,16 +187,63 @@ test('gzip and Brotli are enforced independently on each route', () => {
 test('incompatible conditions, absent measurements and absent zero graph cannot pass', () => {
   const first = route('a', 300, 200)
   const changed = route('a', 100, 100, { compression: 2 })
-  const [unknown] = compareRoutes({ routes: [first] }, { routes: [changed] })
+  const [unknown] = compare([first], [changed])
   assert.equal(unknown.status, 'unmeasured')
   assert.equal(unknown.delta, null)
-  const [unattributed] = compareRoutes(
-    { routes: [first] },
-    {
-      routes: [{ ...first, attribution: { zeroBuild: false, status: 'unresolved' } }],
-    },
+  const [unattributed] = compare(
+    [first],
+    [{ ...first, attribution: { zeroBuild: false, status: 'unresolved' } }],
   )
   assert.equal(unattributed.status, 'unmeasured')
+})
+
+test('missing required routes and interactions keep otherwise identical report rows unmeasured', () => {
+  const same = route('a', 300, 200)
+  const [first, missing] = compare(
+    [same],
+    [same],
+    [{ id: 'a', path: '/a', requiredInteractions: ['save-and-reload'] }, { id: 'missing' }],
+  )
+  assert.equal(first.status, 'unmeasured')
+  assert.match(first.reasons.join(), /required browser interactions/)
+  assert.equal(missing.status, 'unmeasured')
+  const exercised = {
+    ...same,
+    browser: {
+      ...same.browser,
+      interactionEvidence: 'measured',
+      interactions: [{ id: 'save-and-reload', status: 'passed' }],
+    },
+  }
+  assert.equal(
+    compare(
+      [exercised],
+      [exercised],
+      [{ id: 'a', path: '/a', requiredInteractions: ['save-and-reload'] }],
+    )[0].status,
+    'passed',
+  )
+})
+
+test('changed tool, malformed route digest or edited browser bytes invalidate report provenance', () => {
+  const valid = report([route('a', 300, 200)], 'valid')
+  assert.equal(validateBundleReport(valid, toolFingerprint), true)
+  const cases = [
+    { ...valid, toolFingerprint: stableHash('another tool') },
+    { ...valid, routes: [{ ...valid.routes[0], inputHash: 'invalid' }] },
+    { ...valid, upstream: [{ ...valid.upstream[0], snapshotId: stableHash('other revision') }] },
+    { ...valid, routes: [valid.routes[0], valid.routes[0]] },
+  ]
+  const edited = structuredClone(valid)
+  edited.routes[0].browser.first.resources.js.bytes.gzipBytes = 1
+  cases.push(edited)
+  for (const candidate of cases) {
+    assert.equal(validateBundleReport(candidate, toolFingerprint), false)
+    assert.equal(
+      compareRoutes(valid, candidate, { toolFingerprint, requiredRoutes: [] })[0].status,
+      'unmeasured',
+    )
+  }
 })
 
 test('only unchanged, Rich Editor-owned Lucide modules are excluded from the system provider gate', () => {

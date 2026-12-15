@@ -1,3 +1,4 @@
+import { validateBundleReport } from './bundle-provenance.mjs'
 import { stableHash } from './snapshot.mjs'
 
 const systemModule = /^frontend\/icons\/site\//
@@ -149,34 +150,68 @@ export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles
   }
 }
 
-export function compareRoutes(baseline, candidate) {
-  const before = new Map(baseline.routes.map((route) => [route.id, route]))
-  const after = new Map(candidate.routes.map((route) => [route.id, route]))
-  return [...new Set([...before.keys(), ...after.keys()])].sort().map((id) => {
+function measuredInteractions(route, required) {
+  if (!required.length) return true
+  return (
+    route?.browser?.interactionEvidence === 'measured' &&
+    required.every((id) =>
+      route.browser.interactions?.some((step) => step.id === id && step.status === 'passed'),
+    )
+  )
+}
+
+export function compareRoutes(baseline, candidate, { toolFingerprint, requiredRoutes }) {
+  const before = new Map((baseline.routes ?? []).map((route) => [route.id, route]))
+  const after = new Map((candidate.routes ?? []).map((route) => [route.id, route]))
+  const required = new Map(requiredRoutes.map((route) => [route.id, route]))
+  const trustedBaseline = validateBundleReport(baseline, toolFingerprint)
+  const trustedCandidate = validateBundleReport(candidate, toolFingerprint)
+  const ids = new Set([...required.keys(), ...before.keys(), ...after.keys()])
+  return [...ids].sort().map((id) => {
     const initial = before.get(id)
     const final = after.get(id)
     const reasons = []
-    const initialBytes = initial?.browser?.first.resources.js.bytes ?? null
-    const finalBytes = final?.browser?.first.resources.js.bytes ?? null
+    if (!trustedBaseline)
+      reasons.push('baseline evidence does not match current measurement inputs')
+    if (!trustedCandidate)
+      reasons.push('candidate evidence does not match current measurement inputs')
+    const initialBytes = initial?.browser?.first?.resources?.js?.bytes ?? null
+    const finalBytes = final?.browser?.first?.resources?.js?.bytes ?? null
+    const expected = required.get(id)
+    const steps = expected?.requiredInteractions ?? final?.conditions?.requiredInteractions ?? []
+    if (expected && (initial?.path !== expected.path || final?.path !== expected.path))
+      reasons.push('route absent from the declared path')
+    if (!measuredInteractions(initial, steps) || !measuredInteractions(final, steps))
+      reasons.push('required browser interactions unmeasured')
     const matchingConditions =
-      initial &&
-      final &&
+      initial?.conditions &&
+      final?.conditions &&
       initial.comparisonHash === stableHash(initial.conditions) &&
       initial.comparisonHash === final.comparisonHash &&
       final.comparisonHash === stableHash(final.conditions)
     if (!matchingConditions) reasons.push('route missing or comparison conditions differ')
-    if (!initial?.inputHash || !final?.inputHash) reasons.push('route input fingerprint missing')
 
     const measured =
-      initial?.browser?.status === 'measured' && final?.browser?.status === 'measured'
+      ['measured', 'unmeasured'].includes(initial?.browser?.status) &&
+      ['measured', 'unmeasured'].includes(final?.browser?.status)
     if (!measured || !initialBytes || !finalBytes)
       reasons.push('complete cold browser JS measurement missing')
     if (!initial?.buildVerified || !final?.buildVerified)
       reasons.push('production response provenance unverified')
-    if (!final?.attribution?.zeroBuild || final.attribution.status !== 'measured') {
+    if (
+      !final?.attribution?.zeroBuild ||
+      !final?.inputs?.zero ||
+      final.attribution.status !== 'measured'
+    ) {
       reasons.push('system request attribution unresolved')
     }
-    if (!final?.moduleAudit?.coverageVerified) {
+    if (
+      !final?.moduleAudit?.coverageVerified ||
+      !Array.isArray(final?.inputs?.expectedGlyphs) ||
+      !['usage', 'coverage'].every((kind) =>
+        candidate.upstream?.some((input) => input.kind === kind),
+      )
+    ) {
       reasons.push('unused system geometry audit missing')
     }
 
@@ -200,7 +235,12 @@ export function compareRoutes(baseline, candidate) {
     return {
       id,
       host: final?.host ?? initial?.host,
-      status: regressions.length ? 'failed' : reasons.length ? 'unmeasured' : 'passed',
+      status:
+        trustedBaseline && trustedCandidate && regressions.length
+          ? 'failed'
+          : reasons.length
+            ? 'unmeasured'
+            : 'passed',
       before: initialBytes,
       after: finalBytes,
       delta,

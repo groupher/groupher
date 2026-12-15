@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 
+import { expect } from '@playwright/test'
+
 import { resolvePublicRoute } from '../../../packages/route-contract/src/index.ts'
 import { bytesByEncoding, getAssetFile, sha256, sumSizes } from './bundle-evidence.mjs'
 import { createSsrReplay, replayPlatformGraphql } from './bundle-ssr.mjs'
@@ -174,6 +176,7 @@ function createNetworkLog(session) {
   const active = new Map()
   const bodyReads = []
   let phase = 'first'
+  let interactionId = null
   let capture = true
 
   session.on('Network.requestWillBeSent', (event) => {
@@ -187,6 +190,7 @@ function createNetworkLog(session) {
     }
     const current = {
       phase,
+      ...(interactionId && { interactionId }),
       url: publicUrl(event.request.url),
       method: event.request.method,
       type: event.type,
@@ -236,8 +240,12 @@ function createNetworkLog(session) {
 
   return {
     requests,
-    beginInteractions() {
+    beginInteraction(id) {
       phase = 'interaction'
+      interactionId = id
+    },
+    endInteraction() {
+      interactionId = null
     },
     async finish() {
       capture = false
@@ -266,13 +274,126 @@ function summarizePhase(items) {
   }
 }
 
-async function performInteraction(page, step) {
+async function performInteraction(page, step, timeout) {
   const item = page.locator(step.selector).first()
+  if (step.scrollTo) {
+    const frame = page.locator(step.scrollTo).first()
+    await expect
+      .poll(
+        async () => {
+          await frame.scrollIntoViewIfNeeded({ timeout })
+          return item.isVisible()
+        },
+        { timeout },
+      )
+      .toBe(true)
+  }
+  const assertion = step.assertion
+  if (!assertion?.type) throw new Error('Missing required assertion')
+  const target = assertion.selector ? page.locator(assertion.selector).first() : null
+  let verify
+  switch (assertion.type) {
+    case 'visible':
+    case 'hidden':
+    case 'detached': {
+      if (!target) throw new Error('Missing assertion selector')
+      const visible = await target.isVisible()
+      if (assertion.type === 'visible' ? visible : !visible) {
+        throw new Error('Interaction assertion was already satisfied before the action')
+      }
+      verify = () => target.waitFor({ state: assertion.type, timeout })
+      break
+    }
+    case 'attribute-changed': {
+      if (!target || !assertion.attribute)
+        throw new Error('Missing assertion selector or attribute')
+      const previous = await target.getAttribute(assertion.attribute, { timeout })
+      if (previous === null) throw new Error('Original attribute was absent')
+      verify = async () => {
+        await expect
+          .poll(() => target.getAttribute(assertion.attribute, { timeout }), { timeout })
+          .not.toBe(previous)
+        if ((await target.getAttribute(assertion.attribute, { timeout })) === null) {
+          throw new Error('Attribute was removed instead of changed')
+        }
+      }
+      break
+    }
+    case 'path-changed': {
+      if (!assertion.prefix?.startsWith('/')) throw new Error('Missing absolute path prefix')
+      const previous = new URL(page.url())
+      const pathname = (value) => value.replace(/\/$/, '')
+      verify = () =>
+        page.waitForURL(
+          (url) =>
+            url.origin === previous.origin &&
+            pathname(url.pathname) !== pathname(previous.pathname) &&
+            url.pathname.startsWith(assertion.prefix),
+          { timeout, waitUntil: 'domcontentloaded' },
+        )
+      break
+    }
+    default:
+      throw new Error(`Unknown measurement assertion: ${assertion.type}`)
+  }
   if (step.action === 'click') await item.click()
   else if (step.action === 'hover') await item.hover()
   else if (step.action === 'press') await item.press(step.key)
   else throw new Error(`Unknown measurement interaction: ${step.action}`)
-  if (step.result) await page.locator(step.result).first().waitFor()
+  await verify()
+}
+
+export async function measureInteractions(page, route, options, network) {
+  const requiredInteractions = route.requiredInteractions ?? []
+  const steps = route.interactions ?? []
+  const interactions = []
+  const known = new Set()
+  for (const step of steps) {
+    if (!step.id || known.has(step.id)) {
+      interactions.push({
+        id: step.id ?? null,
+        status: 'unmeasured',
+        reason: 'Missing or duplicate interaction ID',
+      })
+      continue
+    }
+    known.add(step.id)
+    const info = { id: step.id, action: step.action, assertion: step.assertion }
+    const started = performance.now()
+    network.beginInteraction(step.id)
+    try {
+      await performInteraction(page, step, options.activityTimeoutMs)
+      interactions.push({
+        ...info,
+        status: 'passed',
+        durationMs: Math.round(performance.now() - started),
+      })
+    } catch (error) {
+      interactions.push({
+        ...info,
+        status: 'failed',
+        durationMs: Math.round(performance.now() - started),
+        reason: error.message.slice(0, 500),
+      })
+    } finally {
+      await setTimeout(options.readyWaitMs)
+      network.endInteraction()
+    }
+  }
+  for (const id of requiredInteractions) {
+    if (!known.has(id))
+      interactions.push({
+        id,
+        status: 'unmeasured',
+        reason: 'Required interaction has no executed step',
+      })
+  }
+  const interactionEvidence = interactions.some(({ status }) => status !== 'passed')
+    ? 'unmeasured'
+    : requiredInteractions.length
+      ? 'measured'
+      : 'not-required'
+  return { requiredInteractions, interactions, interactionEvidence }
 }
 
 export async function measureBrowserRoute({
@@ -369,6 +490,16 @@ export async function measureBrowserRoute({
     let readyMs = null
     let screenshotTaken = false
     const validation = []
+    const requiredInteractions = route.requiredInteractions ?? []
+    let evidence = {
+      requiredInteractions,
+      interactions: requiredInteractions.map((id) => ({
+        id,
+        status: 'unmeasured',
+        reason: 'Route did not reach the interaction phase',
+      })),
+      interactionEvidence: requiredInteractions.length ? 'unmeasured' : 'not-required',
+    }
     const started = performance.now()
     try {
       const response = await page.goto(browserUrl.href, { waitUntil: 'load' })
@@ -388,9 +519,7 @@ export async function measureBrowserRoute({
         await page.screenshot({ path: screenshot, animations: 'disabled', timeout: 5_000 })
         screenshotTaken = true
       }
-      network.beginInteractions()
-      for (const step of route.interactions ?? []) await performInteraction(page, step)
-      if (route.interactions?.length) await setTimeout(options.readyWaitMs)
+      evidence = await measureInteractions(page, route, options, network)
     } catch (error) {
       validation.push(error.message.slice(0, 500))
     }
@@ -407,7 +536,20 @@ export async function measureBrowserRoute({
       .map((request) => `${request.status ?? request.networkError} ${request.url}`)
     validation.push(...fail, ...pageErrors)
     return {
-      status: validation.length ? 'invalid' : 'measured',
+      status: validation.length
+        ? 'invalid'
+        : evidence.interactionEvidence === 'unmeasured'
+          ? 'unmeasured'
+          : 'measured',
+      ...evidence,
+      interactions: evidence.interactions.map((item) => ({
+        ...item,
+        ...(item.status !== 'unmeasured' && {
+          network: summarizePhase(
+            network.requests.filter((request) => request.interactionId === item.id),
+          ),
+        }),
+      })),
       readyMs,
       finalUrl: publicUrl(page.url()),
       trace: network.requests,

@@ -36,7 +36,7 @@ export function withoutSystemIcons(input: string, filename: string): string | nu
       'decorators-legacy',
     ],
   })
-  const edits = []
+  const edits: { start: number; end: number; replacement: string }[] = []
   let hasComponent = false
 
   for (const item of file.program.body) {
@@ -48,7 +48,7 @@ export function withoutSystemIcons(input: string, filename: string): string | nu
       continue
     }
 
-    const variables = []
+    const variables: string[] = []
     for (const binding of item.specifiers) {
       if (binding.type === 'ImportNamespaceSpecifier') {
         const names = [...staticMembers(file.program, binding.local.name)].sort()

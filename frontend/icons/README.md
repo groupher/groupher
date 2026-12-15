@@ -30,18 +30,31 @@ pnpm test:icons
 
 ## 生成报告
 
+先通过宿主的正常生产构建生成路由树等构建输入。若采集时发现生成文件有变化，
+检查采集前后的源码快照，再用已稳定的输入重新构建。每次构建使用新的目标目录。
+
 ```sh
-mkdir -p .playwright/icons-refactor/current
-node frontend/icons/scripts/generate-site.mjs --check --report=.playwright/icons-refactor/current/coverage-report.json
-node frontend/icons/scripts/scan-usage.mjs --out .playwright/icons-refactor/current/usage-report.json
 node frontend/icons/scripts/bundle-build.mjs --out .playwright/icons-refactor/current
+node frontend/icons/scripts/bundle-build.mjs --zero --out .playwright/icons-refactor/current-zero
+node frontend/icons/scripts/generate-site.mjs --check --report=.playwright/icons-refactor/current/coverage-report.json
+node frontend/icons/scripts/scan-usage.mjs --strict --out .playwright/icons-refactor/current/usage-report.json
 node frontend/icons/scripts/measure-bundle.mjs \
+  --capture .playwright/icons-refactor/browser-profiles.json \
   --artifacts .playwright/icons-refactor/current/artifacts \
   --graphs .playwright/icons-refactor/current/build \
   --snapshot .playwright/icons-refactor/current/source-snapshot.json \
+  --coverage .playwright/icons-refactor/current/coverage-report.json \
+  --usage .playwright/icons-refactor/current/usage-report.json \
+  --zero .playwright/icons-refactor/current-zero \
   --out .playwright/icons-refactor/current/bundle-report.json
 ```
 
-比较两个已采集的快照时传入 `--baseline`、`--candidate` 和 `--strict`。各路由应有
-一致比较条件的浏览器记录，并有模块和零引用对照用于独立图标请求归因。静态预加载、未捕获
-浏览器响应或未归因请求按待测处理。完整口径见[实施计划](../../docs/icon/roadmap/implementation.md)。
+`--capture` 接收按[路由 ID](scripts/bundle-routes.json)组织的浏览器采集配置。SSR 路由需要
+可访问的隔离生产环境，或指向受控本地测试数据的归档 Worker 回放。Landing 和 Widget
+可以直接用归档产物采集。配置中的登录凭据由环境变量传入。
+
+用同版本测量工具采集基线与候选后，传入 `--baseline`、`--candidate`、`--out` 和
+`--strict` 比较。校验包括各自的源码和工具指纹、构建输入、上游报告、
+同条件的浏览器记录及路由交互断言。缺少路由、未完成的交互和无法归因的请求会阻止通过。
+CI 在 PR 中用真实生产产物比较 Landing 和 Widget，完整的 SSR 路由验收需要提供隔离数据与环境。
+完整口径见[实施计划](../../docs/icon/roadmap/implementation.md)。

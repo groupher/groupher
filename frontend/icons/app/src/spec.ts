@@ -89,7 +89,7 @@ export type RouteUsage = {
   path: string
   staticGraph?: { js: EncodedBytes } | null
   browser?: {
-    status: 'measured' | 'invalid'
+    status: 'measured' | 'unmeasured' | 'invalid'
     first?: { resources: { js?: { bytes: EncodedBytes | null } }; browserTransferBytes?: number }
   }
   buildVerified?: boolean

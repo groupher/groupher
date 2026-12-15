@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
+import { captureToolFingerprint, validateBundleReport } from '../../scripts/bundle-provenance.mjs'
 import { coverageMetadata } from '../../scripts/generate-site.mjs'
 import { captureSnapshot } from '../../scripts/snapshot.mjs'
 import type { AuditData, Report } from '../src/spec'
@@ -44,7 +45,9 @@ export async function readReports(
     ),
     bundle: await checked(
       'bundle-report.json',
-      (value) => value.snapshotId === captureSnapshot(root).snapshotId,
+      async (value) =>
+        value.snapshotId === captureSnapshot(root).snapshotId &&
+        validateBundleReport(value, await captureToolFingerprint()),
     ),
   }
 }
