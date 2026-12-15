@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{CMS, Passport}
-  alias CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess
   alias CMS.Model.{CommunityAdmin}
   alias Passport.Model.GlobalPassport
 
@@ -53,7 +53,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
       })
 
     assert {:error, _reason} =
-             Passport.Authorization.check(legacy_user, "review.platform.read")
+             PassportAccess.Authorization.check(legacy_user, "review.platform.read")
 
     row =
       Repo.insert!(
@@ -66,16 +66,16 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
         })
       )
 
-    assert {:ok, true} = Passport.Authorization.check(legacy_user, "review.platform.read")
-    assert {:ok, true} = Passport.Authorization.check(legacy_user, "review.platform.decide")
+    assert {:ok, true} = PassportAccess.Authorization.check(legacy_user, "review.platform.read")
+    assert {:ok, true} = PassportAccess.Authorization.check(legacy_user, "review.platform.decide")
 
     Repo.update!(GlobalPassport.changeset(row, %{permissions: %{}}))
 
     assert {:error, _reason} =
-             Passport.Authorization.check(legacy_user, "review.platform.read")
+             PassportAccess.Authorization.check(legacy_user, "review.platform.read")
 
     assert {:error, _reason} =
-             Passport.Authorization.check(legacy_user, "review.platform.decide")
+             PassportAccess.Authorization.check(legacy_user, "review.platform.decide")
   end
 
   test "registered Community authorization uses stored grants and ignores stale cur_passport" do
@@ -86,7 +86,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
       Map.put(user, :cur_passport, %{community.slug => %{"cms" => %{"review.read" => true}}})
 
     assert {:error, _reason} =
-             Passport.Authorization.check(
+             PassportAccess.Authorization.check(
                legacy_user,
                "review.read",
                %{community: community.slug}
@@ -102,7 +102,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
       )
 
     assert {:ok, true} =
-             Passport.Authorization.check(
+             PassportAccess.Authorization.check(
                legacy_user,
                "review.read",
                %{community: community.slug}
@@ -111,7 +111,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
     Repo.update!(CommunityAdmin.changeset(member, %{permissions: %{}}))
 
     assert {:error, _reason} =
-             Passport.Authorization.check(
+             PassportAccess.Authorization.check(
                legacy_user,
                "review.read",
                %{community: community}
