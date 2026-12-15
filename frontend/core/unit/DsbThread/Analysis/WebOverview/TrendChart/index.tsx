@@ -1,3 +1,5 @@
+import { useId } from 'react'
+
 import { CHART_GRID_RATIOS, CHART_SIZE } from '../constant'
 import {
   formatTimestamp,
@@ -17,6 +19,7 @@ type TProps = {
 }
 
 export default function TrendChart({ points, title, viewsLabel, visitsLabel }: TProps) {
+  const uid = useId()
   const s = useSalon()
   const hasPoints = points.length > 0
   const chartPoints = points
@@ -35,11 +38,11 @@ export default function TrendChart({ points, title, viewsLabel, visitsLabel }: T
       >
         <title>{title}</title>
         <defs>
-          <linearGradient id='trendViewsFill' x1='0' x2='0' y1='0' y2='1'>
+          <linearGradient id={`${uid}-trendViewsFill`} x1='0' x2='0' y1='0' y2='1'>
             <stop offset='5%' stopColor='var(--color-primary-custom)' stopOpacity='0.34' />
             <stop offset='95%' stopColor='var(--color-primary-custom)' stopOpacity='0.03' />
           </linearGradient>
-          <linearGradient id='trendVisitsFill' x1='0' x2='0' y1='0' y2='1'>
+          <linearGradient id={`${uid}-trendVisitsFill`} x1='0' x2='0' y1='0' y2='1'>
             <stop offset='5%' stopColor='var(--color-primary-custom)' stopOpacity='0.16' />
             <stop offset='95%' stopColor='var(--color-primary-custom)' stopOpacity='0.01' />
           </linearGradient>
@@ -65,8 +68,8 @@ export default function TrendChart({ points, title, viewsLabel, visitsLabel }: T
 
         {hasPoints && (
           <>
-            <path d={pointsToAreaPath(views, max)} fill='url(#trendViewsFill)' />
-            <path d={pointsToAreaPath(visits, max)} fill='url(#trendVisitsFill)' />
+            <path d={pointsToAreaPath(views, max)} fill={`url(#${uid}-trendViewsFill)`} />
+            <path d={pointsToAreaPath(visits, max)} fill={`url(#${uid}-trendVisitsFill)`} />
             <path
               d={pointsToPath(views, max)}
               fill='none'
