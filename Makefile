@@ -4,6 +4,12 @@ fe.install:
 	pnpm install --frozen-lockfile
 
 # landing
+fe.dev.icons:
+	pnpm devhub start icons-gallery
+
+fe.dev.icons.managed:
+	pnpm --filter @groupher/icons-gallery run dev:managed
+
 fe.dev.landing:
 	pnpm devhub start landing
 
