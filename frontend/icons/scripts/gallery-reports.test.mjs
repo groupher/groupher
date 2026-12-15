@@ -16,12 +16,12 @@ import { coverageMetadata } from './generate-site.mjs'
 import { usageReportMetadata } from './scan-usage.mjs'
 import { captureSnapshot, stableHash } from './snapshot.mjs'
 
-async function bundleFixture(snapshot) {
+async function bundleFixture(snapshot, upstream) {
   const header = {
     toolVersion: bundleToolVersion,
     snapshotId: snapshot.snapshotId,
     commit: snapshot.commit,
-    upstream: [],
+    upstream,
   }
   const conditions = { host: 'landing', route: '/' }
   const route = {
@@ -91,11 +91,33 @@ test('gallery verifies three independent reports against one checkout snapshot',
 
   await assertStatuses(['missing', 'missing', 'missing'], 0)
   const snapshot = captureSnapshot(root)
-  const bundle = await bundleFixture(snapshot)
-  storeReport('usage', usageReportMetadata(snapshot))
-  storeReport('coverage', await coverageMetadata(sources.selected, sources.coverage, snapshot))
+  const usage = usageReportMetadata(snapshot)
+  const coverage = await coverageMetadata(sources.selected, sources.coverage, snapshot)
+  const upstream = Object.entries({ usage, coverage }).map(([reportType, report]) => ({
+    reportType,
+    snapshotId: report.snapshotId,
+    inputHash: report.inputHash,
+  }))
+  const bundle = await bundleFixture(snapshot, upstream)
+  storeReport('usage', usage)
+  storeReport('coverage', coverage)
   storeReport('bundle', bundle)
   await assertStatuses(['current', 'current', 'current'], 1)
+
+  // Recompute the Bundle's own hashes so the dependency mismatch is the only failure.
+  const wrongUsage = { ...upstream[0], inputHash: stableHash('another usage report') }
+  storeReport('bundle', await bundleFixture(snapshot, [wrongUsage, upstream[1]]))
+  await assertStatuses(['current', 'current', 'stale'], 1)
+  storeReport('bundle', await bundleFixture(snapshot, [upstream[0]]))
+  await assertStatuses(['current', 'current', 'stale'], 1)
+  storeReport('bundle', await bundleFixture(snapshot, []))
+  await assertStatuses(['current', 'current', 'stale'], 1)
+  storeReport('bundle', bundle)
+  rmSync(path.join(root, reports, 'coverage-report.json'))
+  await assertStatuses(['current', 'missing', 'stale'], 1)
+  storeReport('coverage', { ...coverage, snapshotId: stableHash('another coverage snapshot') })
+  await assertStatuses(['current', 'current', 'stale'], 1)
+  storeReport('coverage', coverage)
 
   storeReport('bundle', { ...bundle, toolFingerprint: stableHash('other tool') })
   await assertStatuses(['current', 'current', 'stale'], 1)

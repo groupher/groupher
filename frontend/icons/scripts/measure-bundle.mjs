@@ -22,8 +22,10 @@ import {
   bundleRouteInputHash,
   bundleToolVersion as toolVersion,
   captureToolFingerprint,
+  checkBuildSnapshots,
+  checkBundleUpstream,
 } from './bundle-provenance.mjs'
-import { captureSnapshot, isSnapshotSource, reportMetadata, stableHash } from './snapshot.mjs'
+import { captureSnapshot, reportMetadata, stableHash } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const options = parseArgs({
@@ -90,22 +92,11 @@ async function capture() {
   const snapshot = options.snapshot
     ? { ...source, files: new Map(Object.entries(source.files)), deleted: new Set(source.deleted) }
     : source
-  const snapshotEntries = [...snapshot.files].filter(([file]) => isSnapshotSource(file))
-  if (source.snapshotId !== stableHash(snapshotEntries)) {
-    throw new Error('Source snapshot manifest does not match the recorded snapshot ID')
-  }
   const zeroSource = options.zero
     ? await readJson(path.join(options.zero, 'source-snapshot.json'))
     : null
-  if (zeroSource && zeroSource.snapshotId !== snapshot.snapshotId) {
-    throw new Error('Zero-reference graph inputs differ from the measured build snapshot')
-  }
-  const upstream = []
-  for (const [kind, report] of Object.entries({ usage, coverage })) {
-    if (!report) continue
-    if (report.snapshotId !== snapshot.snapshotId) throw new Error(`The ${kind} report is stale`)
-    upstream.push({ kind, snapshotId: report.snapshotId, inputHash: report.inputHash })
-  }
+  checkBuildSnapshots(snapshot, zeroSource)
+  const upstream = await checkBundleUpstream(snapshot, { usage, coverage })
   const conditions = {
     node: process.version,
     platform: `${os.platform()}-${os.arch()}`,

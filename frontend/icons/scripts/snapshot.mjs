@@ -25,7 +25,7 @@ const excludedOutput =
 export function isSnapshotSource(file) {
   const reportTool =
     /^frontend\/icons\/scripts\//.test(file) &&
-    !/^frontend\/icons\/scripts\/(?:generate-iconhub|sync-iconhub|generate-site|transaction)\.mjs$/.test(
+    !/^frontend\/icons\/scripts\/(?:(?:generate-iconhub|sync-iconhub|generate-site|transaction)\.mjs|site-build\.ts)$/.test(
       file,
     )
   return (
@@ -62,7 +62,13 @@ export function captureSnapshot(root) {
   const snapshot = { commit: git('rev-parse', 'HEAD').trim(), files, deleted }
   // A snapshot describes current contents. Deletions are tracked in input records
   // without changing the identity when the same staged worktree is committed.
-  return { ...snapshot, snapshotId: stableHash(entriesFor(snapshot, isSnapshotSource)) }
+  return { ...snapshot, snapshotId: sourceSnapshotId(files) }
+}
+
+export function sourceSnapshotId(files) {
+  return stableHash(
+    entriesFor({ files }, isSnapshotSource).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  )
 }
 
 function entriesFor(snapshot, include) {

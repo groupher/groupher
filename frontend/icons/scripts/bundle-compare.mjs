@@ -208,8 +208,8 @@ export function compareRoutes(baseline, candidate, { toolFingerprint, requiredRo
     if (
       !final?.moduleAudit?.coverageVerified ||
       !Array.isArray(final?.inputs?.expectedGlyphs) ||
-      !['usage', 'coverage'].every((kind) =>
-        candidate.upstream?.some((input) => input.kind === kind),
+      !['usage', 'coverage'].every((reportType) =>
+        candidate.upstream?.some((input) => input.reportType === reportType),
       )
     ) {
       reasons.push('unused system geometry audit missing')

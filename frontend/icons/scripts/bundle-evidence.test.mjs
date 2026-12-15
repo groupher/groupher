@@ -7,9 +7,13 @@ import {
   bundleReportInputHash,
   bundleRouteInputHash,
   bundleToolVersion,
+  checkBuildSnapshots,
+  checkBundleUpstream,
   validateBundleReport,
 } from './bundle-provenance.mjs'
-import { stableHash } from './snapshot.mjs'
+import { coverageMetadata } from './generate-site.mjs'
+import { usageReportMetadata } from './scan-usage.mjs'
+import { sourceSnapshotId, stableHash } from './snapshot.mjs'
 
 test('root preloads survive omitted intermediate routes; sibling chunks stay out', () => {
   const manifest = {
@@ -141,10 +145,10 @@ function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
 const toolFingerprint = stableHash('measurement tool')
 const report = (routes, revision) => {
   const snapshotId = stableHash(revision)
-  const upstream = ['usage', 'coverage'].map((kind) => ({
-    kind,
+  const upstream = ['usage', 'coverage'].map((reportType) => ({
+    reportType,
     snapshotId,
-    inputHash: stableHash([kind, revision]),
+    inputHash: stableHash([reportType, revision]),
   }))
   const result = {
     schemaVersion: 1,
@@ -244,6 +248,64 @@ test('changed tool, malformed route digest or edited browser bytes invalidate re
       'unmeasured',
     )
   }
+})
+
+test('site build plugin changes belong to the product snapshot and reject older zero builds', () => {
+  const plugin = 'frontend/icons/scripts/site-build.ts'
+  const oldFiles = new Map([[plugin, stableHash('previous chunk policy')]])
+  const files = new Map([[plugin, stableHash('changed chunk policy')]])
+  const snapshotId = sourceSnapshotId(files)
+  const previousSnapshotId = sourceSnapshotId(oldFiles)
+  assert.notEqual(snapshotId, previousSnapshotId)
+
+  const snapshot = { files, snapshotId }
+  assert.doesNotThrow(() =>
+    checkBuildSnapshots(snapshot, { files: Object.fromEntries(files), snapshotId }),
+  )
+  for (const id of [snapshotId, previousSnapshotId]) {
+    assert.throws(
+      () => checkBuildSnapshots(snapshot, { files: Object.fromEntries(oldFiles), snapshotId: id }),
+      /Zero-reference graph inputs differ/,
+    )
+  }
+  assert.throws(
+    () => checkBuildSnapshots({ files, snapshotId: previousSnapshotId }, null),
+    /Source snapshot manifest does not match/,
+  )
+})
+
+test('usage and coverage inputs must be reproducible for the frozen source and active scan rules', async () => {
+  const files = new Map([['frontend/core/ui/Example.tsx', stableHash('consumer')]])
+  const snapshot = {
+    files,
+    deleted: new Set(),
+    snapshotId: sourceSnapshotId(files),
+    commit: 'test',
+  }
+  const selected = 'phosphor'
+  const providers = { phosphor: { total: 1, covered: 1, entries: [] } }
+  const coverage = {
+    ...(await coverageMetadata(selected, providers, snapshot)),
+    selected,
+    providers,
+  }
+  const usage = usageReportMetadata(snapshot)
+  const valid = await checkBundleUpstream(snapshot, { usage, coverage })
+  assert.deepEqual(
+    valid.map(({ reportType }) => reportType),
+    ['usage', 'coverage'],
+  )
+
+  await assert.rejects(
+    checkBundleUpstream(snapshot, { usage: { ...usage, inputHash: stableHash('old scan rules') } }),
+    /usage report does not match/,
+  )
+  await assert.rejects(
+    checkBundleUpstream(snapshot, {
+      coverage: { ...coverage, providers: { phosphor: { ...providers.phosphor, covered: 0 } } },
+    }),
+    /coverage report does not match/,
+  )
 })
 
 test('only unchanged, Rich Editor-owned Lucide modules are excluded from the system provider gate', () => {
