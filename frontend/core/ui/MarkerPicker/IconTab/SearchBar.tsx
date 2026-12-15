@@ -1,11 +1,11 @@
 'use client'
 
+import CloseLightSVG from '@groupher/icons/site/Close'
+import SearchSVG from '@groupher/icons/site/MagnifyingGlass'
 import type { ChangeEvent, FC } from 'react'
 import { useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CloseLightSVG from '~/icons/CloseLight'
-import SearchSVG from '~/icons/HeaderSearch'
 
 import useSalon from './salon'
 

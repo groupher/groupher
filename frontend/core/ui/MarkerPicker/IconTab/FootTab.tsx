@@ -1,33 +1,38 @@
 'use client'
 
+import {
+  getDevLogoFilePath,
+  getDevLogoSrc,
+  getIconProviderLogoPath,
+  PROVIDERS,
+} from '@groupher/icons/iconhub'
+import BlocksSVG from '@groupher/icons/site/SquaresFour'
 import { type FC, useMemo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import BlocksSVG from '~/icons/Blocks'
 import { PillTabs } from '~/ui/Switcher'
 import type { TPillTabItem } from '~/ui/Switcher'
-import { getDevLogoFilePath, getDevLogoSrc } from '~/utils/icons'
 
 import type { TPickerTabProvider, TProviderTabsProps } from '../spec'
 import useSalon from './salon/footer_tab'
 
-const PROVIDER_KEYS = ['all', 'fa', 'lucide', 'heroicons', 'phosphor', 'dev'] as const
+const PROVIDER_KEYS = ['all', ...PROVIDERS, 'dev'] as const
 
 const PROVIDER_ICON_MAP = {
   all: {
     iconComp: <BlocksSVG />,
   },
   fa: {
-    icon: '/icons/providers/fa.png',
+    icon: getIconProviderLogoPath('fa'),
   },
   lucide: {
-    icon: '/icons/providers/lucide.png',
+    icon: getIconProviderLogoPath('lucide'),
   },
   heroicons: {
-    icon: '/icons/providers/heroicons.png',
+    icon: getIconProviderLogoPath('heroicons'),
   },
   phosphor: {
-    icon: '/icons/providers/phosphor.png',
+    icon: getIconProviderLogoPath('phosphor'),
   },
   dev: {
     icon: getDevLogoSrc(getDevLogoFilePath('devicon')),

@@ -1,9 +1,9 @@
+import SidebarIcon from '@groupher/icons/site/SidebarSimple'
 import { useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import useDsbTab from '~/hooks/useDsbTab'
 import useTrans from '~/hooks/useTrans'
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import { dsbRoutes, Link, parseDsbPathname, resolveDsbRoute } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 

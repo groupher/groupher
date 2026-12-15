@@ -1,10 +1,10 @@
+import { getIconFilePath, getIconSpriteHref } from '@groupher/icons/iconhub'
 import type { CSSProperties, FC } from 'react'
 
 import type { TColorName, TSpace } from '~/spec'
 
 import useSalon from './salon'
 import type { TIcon, TProvider } from './spec'
-import { getIconFilePath, getIconSpriteHref } from './sprite'
 
 type TMode = 'sprite' | 'mask'
 

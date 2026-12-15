@@ -1,9 +1,9 @@
+import DeleteSVG from '@groupher/icons/site/Delete'
+import MoreSVG from '@groupher/icons/site/More'
+import EditSVG from '@groupher/icons/site/PencilSimple'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import MoreSVG from '~/icons/menu/MoreL'
-import EditSVG from '~/icons/PencilSimple'
-import DeleteSVG from '~/icons/Trash'
 import OverflowMarqueeText from '~/ui/OverflowMarqueeText'
 import Tooltip from '~/ui/Tooltip'
 

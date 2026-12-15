@@ -1,11 +1,11 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react'
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import PlusSVG from '@groupher/icons/site/Create'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import SignpostSVG from '@groupher/icons/site/Signpost'
 import { type FC, useEffect, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Add'
-import ArrowSVG from '~/icons/ArrowSimple'
-import GrabDotsSVG from '~/icons/GrabDots'
-import SignpostSVG from '~/icons/Signpost'
 
 import { SIDE_TREE_GROUP_MENU_ACTION, SIDE_TREE_NODE_TYPE } from '../constant'
 import { SIDE_TREE_DND_LANE, SIDE_TREE_DND_TIMING } from '../Dnd/constant'

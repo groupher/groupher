@@ -1,6 +1,5 @@
+import CopySVG from '@groupher/icons/site/Copy'
 import { type FC } from 'react'
-
-import CopySVG from '~/icons/Copy'
 
 import useSalon from '../salon/copy_button'
 

@@ -1,6 +1,6 @@
+import CheckedSVG from '@groupher/icons/site/CheckCircle'
 import { type FC, memo } from 'react'
 
-import CheckedSVG from '~/icons/Checked'
 import type { TSubmitState } from '~/spec'
 
 import Button from './Button'

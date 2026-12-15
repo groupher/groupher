@@ -1,7 +1,7 @@
+import HookSVG from '@groupher/icons/site/Webhook'
 import { AnimatePresence, m, MotionConfig } from 'motion/react'
 import type { FC } from 'react'
 
-import HookSVG from '~/icons/Hook'
 import type { TThemeName } from '~/spec'
 import CustomColor from '~/ui/ColorSelector/CustomColor'
 import CustomColorPicker from '~/ui/ColorSelector/CustomColorPicker'

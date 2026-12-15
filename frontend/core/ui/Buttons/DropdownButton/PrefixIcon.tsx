@@ -1,7 +1,8 @@
+import SortSVG from '@groupher/icons/site/ArrowsDownUp'
+import CategorySVG from '@groupher/icons/site/SquaresFour'
+import WipSVG from '@groupher/icons/site/TaskInProgress'
+
 import BUTTON_PREFIX from '~/const/button_prefix'
-import CategorySVG from '~/icons/Category'
-import WipSVG from '~/icons/GtdWip'
-import SortSVG from '~/icons/Sort'
 import type { TButtonPrefix } from '~/spec'
 
 import useSalon from '../salon/dropdown_button/prefix_icon'

@@ -1,12 +1,12 @@
 'use client'
 
-import type { CSSProperties, FC } from 'react'
+import { getDevLogoSrc, getIconFilePath, type TIconName } from '@groupher/icons/iconhub'
+import { activeProvider } from '@groupher/icons/site-provider'
+import FileText from '@groupher/icons/site/FileText'
+import type { FC } from 'react'
 
-import FileTextSVG from '~/icons/FileText'
 import type { TMarkerIconValue } from '~/spec'
 import IconHub from '~/ui/IconHub'
-import type { TIconName } from '~/ui/IconHub/icons'
-import { getDevLogoSrc } from '~/utils/icons'
 
 type TProps = {
   value: TMarkerIconValue
@@ -18,7 +18,6 @@ type TProps = {
 
 const IconNode: FC<TProps> = ({ value, size, iconColorClass, strokeIconClass, color }) => {
   const pixelSize = size * 4
-  const colorStyle: CSSProperties | undefined = color ? { color } : undefined
 
   if (value.provider === 'dev') {
     return (
@@ -33,13 +32,16 @@ const IconNode: FC<TProps> = ({ value, size, iconColorClass, strokeIconClass, co
     )
   }
 
-  if (value.name === 'file-text') {
+  if (
+    activeProvider === 'phosphor' &&
+    value.provider === 'phosphor' &&
+    value.name === 'file-text' &&
+    value.src === getIconFilePath('phosphor', 'file-text')
+  ) {
     return (
-      <FileTextSVG
-        width={pixelSize}
-        height={pixelSize}
+      <FileText
         className={strokeIconClass}
-        style={colorStyle}
+        style={{ color, width: pixelSize, height: pixelSize }}
       />
     )
   }

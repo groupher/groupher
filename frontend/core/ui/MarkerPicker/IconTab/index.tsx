@@ -1,13 +1,15 @@
 'use client'
 
+import {
+  getIconFilePath,
+  getDevLogoFilePath,
+  type TIconName,
+  type TDevLogo,
+} from '@groupher/icons/iconhub'
 import { type FC, useState } from 'react'
 
 import { MARKER } from '~/const/marker'
-import type { TIconName } from '~/ui/IconHub/icons'
-import { getIconFilePath } from '~/ui/IconHub/sprite'
-import { getDevLogoFilePath } from '~/utils/icons'
 
-import type { TDevLogo } from '../constant/dev_logo'
 import DevTab from '../DevTab'
 import type { TIconSelect, TIconTabProps, TPickerTabProvider } from '../spec'
 import FootTab from './FootTab'

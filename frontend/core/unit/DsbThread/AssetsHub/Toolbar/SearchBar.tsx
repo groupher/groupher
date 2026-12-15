@@ -1,9 +1,9 @@
 'use client'
 
+import MagnifyingGlassIcon from '@groupher/icons/site/MagnifyingGlass'
 import type { ChangeEvent } from 'react'
 import { useState } from 'react'
 
-import MagnifyingGlassIcon from '~/icons/MagnifyingGlass'
 import Input from '~/ui/Input'
 import Tooltip from '~/ui/Tooltip'
 

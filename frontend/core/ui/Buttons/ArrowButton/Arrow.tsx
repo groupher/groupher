@@ -1,6 +1,6 @@
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/Arrow'
 import type { TColorName } from '~/spec'
 
 import useSalon from '../salon/arrow_button/arrow'

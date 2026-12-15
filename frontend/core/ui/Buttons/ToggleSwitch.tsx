@@ -1,7 +1,7 @@
+import HookSVG from '@groupher/icons/site/Check'
 import type { FC } from 'react'
 
 import SIZE from '~/const/size'
-import HookSVG from '~/icons/CheckBold'
 import type { TSizeTSM } from '~/spec'
 
 import useSalon from './salon/toggle_switch'

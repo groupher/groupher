@@ -1,8 +1,8 @@
+import UpvoteIcon from '@groupher/icons/site/ArrowFatUp'
 import type { FC } from 'react'
 
 import { ICON } from '~/config'
 import { cutRest } from '~/fmt'
-import UpvoteIcon from '~/icons/Upvote'
 import Img from '~/Img'
 import type { TMenuOption } from '~/spec'
 
