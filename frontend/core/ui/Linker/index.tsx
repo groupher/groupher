@@ -4,7 +4,7 @@
  *
  */
 
-import LinkSVG from '@groupher/icons/site/Link'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { prettyURL } from '~/fmt'
@@ -38,7 +38,7 @@ const Linker: FC<TProps> = ({
 
   return (
     <div className={cn(s.wrapper, inline ? 'inline-flex' : 'flex')}>
-      <LinkSVG className={s.linkIcon} />
+      <Icon.Link className={s.linkIcon} />
       <Tooltip
         content={<div className={s.popHint}>{src}</div>}
         placement='bottom'

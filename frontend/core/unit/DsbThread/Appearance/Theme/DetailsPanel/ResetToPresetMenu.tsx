@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo, useCallback, useMemo } from 'react'
 
 import { THEME_PRESET } from '~/const/theme_preset'
@@ -78,7 +78,7 @@ const ResetToPresetMenu: FC<TProps> = ({ activePresetBase, presetOptions, onRese
     >
       <button type='button' className={s.trigger}>
         <span className={s.triggerText}>{t('dsb.appearance.theme.reset_to')}</span>
-        <ArrowSVG className={s.triggerIcon} />
+        <Icon.CaretLeft className={s.triggerIcon} />
       </button>
     </Tooltip>
   )

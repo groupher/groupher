@@ -1,10 +1,8 @@
 'use client'
 
 import ChangelogSVG from '@groupher/icons/artwork/TadaRaw'
-import GithubSVG from '@groupher/icons/logos/GitHub'
-import WeChatSVG from '@groupher/icons/logos/WeChat'
-import KanbanSVG from '@groupher/icons/site/Kanban'
-import PeopleSVG from '@groupher/icons/site/Users'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useSalon, { cn } from './salon/community_intro'
@@ -16,7 +14,7 @@ const CommunityIntros: FC = () => {
     <div className={s.wrapper}>
       <div className={s.block}>
         <div className={s.head}>
-          <PeopleSVG className={s.menuIcon} />
+          <Icon.Users className={s.menuIcon} />
           <div className={s.title}>官方论坛</div>
         </div>
         <div className={s.desc}>完整论坛功能，方便用户的功能需求，问题上报，常规讨论等</div>
@@ -24,7 +22,7 @@ const CommunityIntros: FC = () => {
 
       <div className={s.block}>
         <div className={s.head}>
-          <KanbanSVG className={cn(s.menuIcon, 'rotate-180')} />
+          <Icon.Kanban className={cn(s.menuIcon, 'rotate-180')} />
           <div className={s.title}>开发进度</div>
         </div>
         <div className={s.desc}>开发计划，产品路线图，反馈进度等。</div>
@@ -40,7 +38,7 @@ const CommunityIntros: FC = () => {
 
       <div className={s.block}>
         <div className={s.head}>
-          <GithubSVG className={s.menuIcon} />
+          <Logo.GitHub className={s.menuIcon} />
           <div className={s.title}>Github</div>
         </div>
         <div className={s.desc}>常见问题，使用引导，开发指南等</div>
@@ -48,7 +46,7 @@ const CommunityIntros: FC = () => {
 
       <div className={s.block}>
         <div className={s.head}>
-          <WeChatSVG className={s.menuIcon} />
+          <Logo.WeChat className={s.menuIcon} />
           <div className={s.title}>微信群</div>
         </div>
         <div className={s.desc}>常见问题，使用引导，开发指南等</div>

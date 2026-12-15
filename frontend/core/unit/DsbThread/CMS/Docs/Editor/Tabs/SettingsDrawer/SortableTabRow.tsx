@@ -1,8 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import Delete from '@groupher/icons/site/Delete'
-import DragHandle from '@groupher/icons/site/DragHandle'
-import Edit from '@groupher/icons/site/Edit'
+import * as Icon from '@groupher/icons/site'
 import { type FC, type KeyboardEvent, useEffect, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -100,7 +98,7 @@ const SortableTabRow: FC<TProps> = ({
           {...attributes}
           {...listeners}
         >
-          <DragHandle />
+          <Icon.DragHandle />
         </button>
       )}
 
@@ -139,7 +137,7 @@ const SortableTabRow: FC<TProps> = ({
               disabled={interactionLocked}
               onClick={startEditing}
             >
-              <Edit className={s.editIcon} />
+              <Icon.Edit className={s.editIcon} />
             </button>
             <button
               type='button'
@@ -148,7 +146,7 @@ const SortableTabRow: FC<TProps> = ({
               disabled={!canDelete || interactionLocked}
               onClick={() => onDelete(tab)}
             >
-              <Delete className={s.deleteIcon} />
+              <Icon.Delete className={s.deleteIcon} />
             </button>
           </div>
         )}

@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import type { TSpace } from '~/spec'
@@ -25,7 +25,7 @@ const Footer: FC<TProps> = ({
   return (
     <div className={s.wrapper}>
       <button type='button' className={s.arrowBox} onClick={() => onBack()}>
-        <ArrowSVG className={s.arrowIocn} />
+        <Icon.ArrowLeft className={s.arrowIocn} />
       </button>
       <Button
         size='small'

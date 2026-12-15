@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import Img from '~/Img'
@@ -25,7 +25,7 @@ const MediaPreview: FC<TProps> = ({ item }) => {
         {title}
       </a>
       <div className={s.arrowBox}>
-        <ArrowSVG className={s.arrow} />
+        <Icon.ArrowUpRight className={s.arrow} />
       </div>
     </div>
   )

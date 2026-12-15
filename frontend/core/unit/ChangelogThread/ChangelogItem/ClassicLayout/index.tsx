@@ -4,7 +4,7 @@
  *
  */
 
-import ShareSVG from '@groupher/icons/site/Share'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import { THREAD_PATH } from '~/const/thread'
@@ -61,7 +61,7 @@ const ClassicLayout: FC<TProps> = ({ viewModel }) => {
           <EmotionSelector emotions={demoEmotion} />
           <div className='grow' />
           <CommentsCount count={stats?.commentsCount ?? 0} size='medium' right={15} />
-          <ShareSVG className={s.shareIcon} />
+          <Icon.Share className={s.shareIcon} />
         </div>
       </div>
     </div>

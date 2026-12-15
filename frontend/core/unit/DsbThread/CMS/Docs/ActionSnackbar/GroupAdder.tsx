@@ -1,4 +1,4 @@
-import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -15,7 +15,7 @@ const GroupAdder: FC = () => {
 
   return (
     <button type='button' className={s.button} aria-label={label} title={label} onClick={addGroup}>
-      <FolderPlusSVG className={s.icon} />
+      <Icon.FolderPlus className={s.icon} />
       <span className={s.text}>{label}</span>
     </button>
   )

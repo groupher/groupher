@@ -6,6 +6,7 @@ import { expect } from '@playwright/test'
 import { getOperationAST, parse } from 'graphql'
 
 import { resolvePublicRoute } from '../../../packages/route-contract/src/index.ts'
+import { replayIconDistribution } from './bundle-distribution.mjs'
 import { bytesByEncoding, getAssetFile, sha256, sumSizes } from './bundle-evidence.mjs'
 import { createSsrReplay, replayPlatformGraphql } from './bundle-ssr.mjs'
 
@@ -72,13 +73,23 @@ function classifyResource(type, url, mimeType) {
   return 'other'
 }
 
-async function servePrerender(context, browserUrl, host, artifactRoot) {
+async function servePrerender(context, browserUrl, host, artifacts) {
+  const artifactRoot = artifacts.client
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin !== browserUrl.origin) {
       await route.abort('blockedbyclient')
       return
+    }
+
+    if (url.pathname.startsWith('/icons/')) {
+      const response = await replayIconDistribution(
+        artifacts.iconDirectory,
+        artifacts.iconInventory,
+        url.pathname.slice('/icons'.length),
+      )
+      if (response) return fulfillReplay(route, response)
     }
 
     const relative = getAssetFile(url.href, host)
@@ -110,6 +121,15 @@ async function serveSsrReplay(context, browserUrl, host, artifacts, worker, prof
     const isLocal = url.origin === browserUrl.origin
     const isBuildAsset = url.origin === publicAssets && url.pathname.startsWith('/assets/')
     if (!isLocal && !isBuildAsset) return route.abort('blockedbyclient')
+
+    if (isLocal && url.pathname.startsWith('/icons/')) {
+      const response = await replayIconDistribution(
+        artifacts.iconDirectory,
+        artifacts.iconInventory,
+        url.pathname.slice('/icons'.length),
+      )
+      if (response) return fulfillReplay(route, response)
+    }
 
     const platform =
       host === 'community' && isLocal
@@ -553,7 +573,7 @@ export async function measureBrowserRoute({
       await serveSsrReplay(context, browserUrl, host, artifacts, worker, profile)
     }
     if (profile.mode === 'artifact')
-      await servePrerender(context, browserUrl, host, artifacts.client)
+      await servePrerender(context, browserUrl, host, artifacts)
     const page = await context.newPage()
     page.setDefaultTimeout(options.activityTimeoutMs)
     const session = await context.newCDPSession(page)

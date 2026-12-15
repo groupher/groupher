@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
 import type { TBgConfig } from '~/lib/bg'
@@ -40,7 +40,7 @@ export default function Pictures({ background }: TProps) {
               >
                 {selected && (
                   <span className={s.activeSign}>
-                    <CheckedSVG className={s.checkIcon} />
+                    <Icon.Check className={s.checkIcon} />
                   </span>
                 )}
                 <span className={s.pictureContent}>

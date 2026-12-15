@@ -45,16 +45,22 @@ export function inventoryAssets(root, files, references) {
   const assets = []
   const exact = new Map()
   const normalizedSvg = new Map()
-  const manifestPath = path.join(root, 'frontend/icons/raw/providers.json')
+  const manifestPath = path.join(root, 'frontend/icons/providers/catalog.json')
   const provenanceManifest = existsSync(manifestPath)
     ? JSON.parse(readFileSync(manifestPath, 'utf8'))
     : {}
-  const providerSources = new Map([
-    ['phosphor', ['@phosphor-icons/core', 'MIT']],
-    ['lucide', ['lucide-static', 'ISC']],
-    ['heroicons', ['@heroicons/react', 'MIT']],
-    ['fa', ['@fortawesome/free-regular-svg-icons', 'CC-BY-4.0']],
-  ])
+  const authored = new Map()
+  for (const category of ['logos', 'artwork']) {
+    const directory = `frontend/icons/${category}`
+    const file = path.join(root, directory, 'catalog.json')
+    if (!existsSync(file)) continue
+    for (const entry of JSON.parse(readFileSync(file, 'utf8')).entries) {
+      authored.set(`${directory}/${entry.path}`, { ...entry, directory })
+    }
+  }
+  const usedAssets = new Set(
+    references.map(({ classification, name }) => `${classification}/${name}`),
+  )
   function addDuplicate(index, key, file) {
     if (!index.has(key)) index.set(key, [])
     index.get(key).push(file)
@@ -62,9 +68,9 @@ export function inventoryAssets(root, files, references) {
 
   for (const [file, hash] of files) {
     const source = iconTarget(file, file)
-    const logoFile = /^frontend\/icons\/logos\/.+\.[jt]sx$/.test(file)
-    const rawFile = source?.provider && file.includes('/raw/')
-    const generatedSite = /^frontend\/icons\/site\/generated\/.+\.[jt]sx?$/.test(file)
+    const logoFile = /^frontend\/icons\/logos\/.+\.(?:svg|[jt]sx)$/.test(file)
+    const rawFile = source?.provider && file.includes('/providers/')
+    const generatedSite = /^frontend\/icons\/generated\/react\/site\/.+\.[jt]sx?$/.test(file)
     const asset =
       source?.legacy || source?.classification === 'artwork' || logoFile || rawFile || generatedSite
     if (
@@ -76,28 +82,31 @@ export function inventoryAssets(root, files, references) {
     const text = readFileSync(path.join(root, file), 'utf8')
     if (!/<svg\b/.test(text)) continue
     const metadata = graphicalMetadata(text)
-    const license = providerSources.get(source?.provider)
-    const lobe = /\/logos\/ai\//.test(file)
+    const author = authored.get(file)
     const record = provenanceManifest[source?.provider]
     const provenance = record
       ? {
           source: record.package,
           version: record.version,
           license: record.license,
-          notice: `frontend/icons/raw/${record.notice}`,
+          notice: `frontend/icons/providers/${record.notice}`,
         }
-      : license
-        ? { source: license[0], license: license[1] }
-        : lobe
-          ? { source: 'Lobe Icons', license: 'MIT', record: 'LobeIcons.LICENSE.txt' }
-          : { source: 'repository', license: null, needsReview: true }
+      : {
+          source: author?.source ?? 'repository',
+          license: author?.license ?? null,
+          ...(author?.version ? { version: author.version } : {}),
+          ...(author?.licenseFile ? { notice: `${author.directory}/${author.licenseFile}` } : {}),
+          ...(!author?.license ? { needsReview: true } : {}),
+        }
     const artwork = [
       ...text.matchAll(/<(?:path|circle|rect|polyline|polygon|line|ellipse)\b([^>]*?)(?:\/>|>)/g),
     ].map((match) => match[0].replace(/\s+/g, ' '))
     if (artwork.length) addDuplicate(normalizedSvg, stableHash([metadata.viewBox, artwork]), file)
     addDuplicate(exact, hash ?? contentHash(text), file)
     const staticallyReferenced =
-      used.has(file) || (rawFile && usedResources.has(`${source.provider}/${source.name}`))
+      used.has(file) ||
+      (author && usedAssets.has(`${source.classification}/${source.name}`)) ||
+      (rawFile && usedResources.has(`${source.provider}/${source.name}`))
     assets.push({
       file,
       name: source?.name ?? path.basename(file).split('.')[0],

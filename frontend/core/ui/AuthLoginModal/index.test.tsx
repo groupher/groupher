@@ -25,19 +25,20 @@ import AuthLoginModal from '.'
 describe('AuthLoginModal', () => {
   afterEach(() => dismissLoginRequest())
 
-  it('opens for imperative login requests and preserves returnTo', () => {
+  it('opens for imperative login requests and preserves returnTo', async () => {
     render(<AuthLoginModal />)
 
+    expect(screen.queryByRole('button')).toBeNull()
     act(() => requestLogin({ returnTo: '/home/doc/editor' }))
 
-    expect(screen.getByRole('button', { name: '/home/doc/editor' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: '/home/doc/editor' })).toBeVisible()
   })
 
-  it('closes through the shared request store', () => {
+  it('closes through the shared request store', async () => {
     render(<AuthLoginModal />)
     act(() => requestLogin())
 
-    fireEvent.click(screen.getByRole('button', { name: 'login' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'login' }))
 
     expect(screen.queryByRole('button')).toBeNull()
   })

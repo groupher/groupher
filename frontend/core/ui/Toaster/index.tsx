@@ -1,6 +1,6 @@
 'use client'
 
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from 'motion/react'
 import { memo, useEffect, useState } from 'react'
 
@@ -32,7 +32,7 @@ const Toaster = () => {
             >
               <div className={s.iconBox(item.type)}>
                 {item.type === 'success' ? (
-                  <CheckSVG className={s.icon} />
+                  <Icon.Check className={s.icon} />
                 ) : item.type === 'error' ? (
                   '!'
                 ) : (

@@ -1,5 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
+import * as Icon from '@groupher/icons/site'
 
 import { cn } from '~/css'
 
@@ -28,7 +27,7 @@ export default function FullCardPreview({ isActive }: TProps) {
 
         <div className={s.footer}>
           <div className={s.footerLeft}>
-            <UpvoteSVG className={s.icon} />
+            <Icon.ArrowFatUp className={s.icon} />
             <div className={s.avatarList}>
               <div className={s.userAvatar} />
               <div className={cn(s.userAvatar, 'opacity-30')} />
@@ -37,7 +36,7 @@ export default function FullCardPreview({ isActive }: TProps) {
           </div>
 
           <div className={s.footerRight}>
-            <CommentSVG className={s.commentIcon} />
+            <Icon.ChatCircle className={s.commentIcon} />
             <div className={cn(s.barBase, s.tinyMetric)} />
           </div>
         </div>

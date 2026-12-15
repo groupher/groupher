@@ -6,7 +6,7 @@ import {
   getIconProviderLogoPath,
   PROVIDERS,
 } from '@groupher/icons/iconhub'
-import BlocksSVG from '@groupher/icons/site/SquaresFour'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useMemo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -20,7 +20,7 @@ const PROVIDER_KEYS = ['all', ...PROVIDERS, 'dev'] as const
 
 const PROVIDER_ICON_MAP = {
   all: {
-    iconComp: <BlocksSVG />,
+    iconComp: <Icon.SquaresFour />,
   },
   fa: {
     icon: getIconProviderLogoPath('fa'),

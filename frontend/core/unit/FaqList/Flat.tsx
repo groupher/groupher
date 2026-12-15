@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import Markdown from '~/render/Markdown'
@@ -21,7 +21,7 @@ const Flat: FC<TProps> = ({ sections, large }) => {
           <div className={s.section} key={item.title}>
             <div className='row-center'>
               <div className={s.checkBox}>
-                <CheckSVG className={s.checkIcon} />
+                <Icon.Check className={s.checkIcon} />
               </div>
               <div className={s.title}>{item.title}</div>
             </div>

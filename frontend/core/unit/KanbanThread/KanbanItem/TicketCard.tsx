@@ -1,6 +1,4 @@
-import UpvoteIcon from '@groupher/icons/site/ArrowFatUp'
-import CommentIcon from '@groupher/icons/site/ChatCircle'
-import ViewedIcon from '@groupher/icons/site/Eye'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { DSB_ROUTE } from '~/constant/route'
@@ -26,9 +24,9 @@ const STATUS_LABEL = {
 } as const
 
 const CARD_STATS = [
-  { key: 'upvotesCount', label: 'ticket.stats.upvotes', Icon: UpvoteIcon },
-  { key: 'commentsCount', label: 'ticket.stats.comments', Icon: CommentIcon },
-  { key: 'views', label: 'ticket.stats.views', Icon: ViewedIcon },
+  { key: 'upvotesCount', label: 'ticket.stats.upvotes', Icon: Icon.ArrowFatUp },
+  { key: 'commentsCount', label: 'ticket.stats.comments', Icon: Icon.ChatCircle },
+  { key: 'views', label: 'ticket.stats.views', Icon: Icon.Eye },
 ] as const
 
 const TicketCard: FC<TProps> = ({ viewModel, internal = false }) => {

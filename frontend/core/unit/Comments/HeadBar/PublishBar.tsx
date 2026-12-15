@@ -1,4 +1,4 @@
-import EditPublishSVG from '@groupher/icons/site/NotePencil'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -27,7 +27,7 @@ const PublishBar: FC<TProps> = ({ closeEditor }) => {
           {t('comment.publish.cancel')}
         </Button>
         <Button size='small' space={3}>
-          <EditPublishSVG className={s.pubIcon} />
+          <Icon.NotePencil className={s.pubIcon} />
           {t('comment.publish.publish')}
         </Button>
       </div>

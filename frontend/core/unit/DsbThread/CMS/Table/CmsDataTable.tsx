@@ -1,7 +1,6 @@
 'use client'
 
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
-import FilterSVG from '@groupher/icons/site/Funnel'
+import * as Icon from '@groupher/icons/site'
 import { flexRender } from '@tanstack/react-table'
 import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy'
 import type { RowData } from '@tanstack/table-core'
@@ -106,9 +105,9 @@ export default function CmsDataTable<TData extends RowData>({
 
                   {!isSelectCol && canSort && (
                     <>
-                      {sortDir === 'asc' && <ArrowSVG className={s.icon.arrowUp} />}
-                      {sortDir === 'desc' && <ArrowSVG className={s.icon.arrowDown} />}
-                      {!sortDir && <FilterSVG className={s.icon.filter} />}
+                      {sortDir === 'asc' && <Icon.ArrowLeft className={s.icon.arrowUp} />}
+                      {sortDir === 'desc' && <Icon.ArrowLeft className={s.icon.arrowDown} />}
+                      {!sortDir && <Icon.Funnel className={s.icon.filter} />}
                     </>
                   )}
                 </button>

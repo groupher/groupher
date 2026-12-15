@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto'
-import { readFile, realpath, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 
 import { JSDOM } from 'jsdom'
 import { format } from 'oxfmt'
 
+import { buildNativeAssets } from './generate-native.mjs'
+
 export const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 const root = resolve(packageRoot, '../..')
-const require = createRequire(import.meta.url)
 const svgNamespace = 'http://www.w3.org/2000/svg'
 const parser = new new JSDOM().window.DOMParser()
 const tags = new Set(['circle', 'ellipse', 'g', 'line', 'path', 'polygon', 'polyline', 'rect'])
@@ -47,10 +47,7 @@ const appearance = new Set([
   'stroke-dashoffset',
   'transform',
 ])
-const providers = {
-  phosphor: { packageName: '@phosphor-icons/core', license: 'MIT', directory: 'assets' },
-  lucide: { packageName: 'lucide-static', license: 'ISC', directory: 'icons' },
-}
+const providers = ['phosphor', 'lucide']
 
 export function digest(value) {
   return createHash('sha256').update(value).digest('hex')
@@ -120,19 +117,23 @@ export function compileSvg(xml, label) {
     attributes.fill === 'currentColor' &&
     Object.keys(attributes).length === 1
   const source = usePathGlyph
-    ? `import { createPathGlyph } from '../../glyph'
+    ? `import { createPathGlyph } from '../../../../site/glyph'
 
 export default /* @__PURE__ */ createPathGlyph(${path[1]})
 `
-    : `import { createGlyph } from '../../glyph'
+    : `import { createGlyph } from '../../../../site/glyph'
 
 export default /* @__PURE__ */ createGlyph(${JSON.stringify(viewBox)}, ${JSON.stringify(attributes)}, <>${children}</>)
 `
-  return { key, source }
+  const clean = node.cloneNode(true)
+  for (const name of ['width', 'height', 'class']) clean.removeAttribute(name)
+  if (!clean.hasAttribute('fill')) clean.setAttribute('fill', 'currentColor')
+  clean.setAttribute('aria-hidden', 'true')
+  return { key, source, svg: clean.outerHTML + '\n' }
 }
 
 function validateCatalog(catalog, selected) {
-  if (!Object.hasOwn(providers, selected)) throw new Error(`Unknown site provider: ${selected}`)
+  if (!providers.includes(selected)) throw new Error(`Unknown site provider: ${selected}`)
   const entries = new Map()
   for (const entry of catalog.entries) {
     if (!/^[A-Z][A-Za-z0-9]*$/.test(entry.name) || entries.has(entry.name)) {
@@ -158,8 +159,7 @@ function validateCatalog(catalog, selected) {
     }
   }
   for (const [provider, mappings] of Object.entries(catalog.providers)) {
-    if (!Object.hasOwn(providers, provider))
-      throw new Error(`Unknown mapping provider: ${provider}`)
+    if (!providers.includes(provider)) throw new Error(`Unknown mapping provider: ${provider}`)
     for (const [name, source] of Object.entries(mappings)) {
       if (!entries.has(name) || !/^[a-z0-9]+(?:-[a-z0-9]+)*(?::fill)?$/.test(source)) {
         throw new Error(`Invalid provider mapping: ${provider}/${name}`)
@@ -172,37 +172,20 @@ function validateCatalog(catalog, selected) {
   return [...entries.values()].sort((left, right) => left.name.localeCompare(right.name, 'en'))
 }
 
-async function providerSource(name, lockfile) {
-  const provider = providers[name]
-  const dependencyRoot = await realpath(join(root, 'node_modules', provider.packageName))
-  const metadata = JSON.parse(await readFile(join(dependencyRoot, 'package.json'), 'utf8'))
-  const lockLine = `  '${provider.packageName}@${metadata.version}':`
-  const unquotedLockLine = `  ${provider.packageName}@${metadata.version}:`
-  if (
-    metadata.name !== provider.packageName ||
-    metadata.license !== provider.license ||
-    !lockfile.split('\n').some((line) => line === lockLine || line === unquotedLockLine)
-  ) {
-    throw new Error(`Installed source does not match lockfile and license: ${provider.packageName}`)
-  }
-  const license = await readFile(join(dependencyRoot, 'LICENSE'), 'utf8')
-  return {
-    ...provider,
-    dependencyRoot,
-    version: metadata.version,
-    licenseText: license,
-    licenseHash: digest(license),
-  }
+async function providerSource(name, catalog) {
+  const metadata = catalog[name]
+  const licenseText = await readFile(join(packageRoot, 'providers', metadata.notice), 'utf8')
+  return { ...metadata, licenseText, licenseHash: digest(licenseText) }
 }
 
-async function readGlyph(source, name, mapping) {
+async function readGlyph(name, mapping) {
   const [asset, weight] = mapping.split(':')
   const path =
     name === 'phosphor'
-      ? join(source.directory, weight ?? 'regular', `${asset}${weight ? '-fill' : ''}.svg`)
-      : join(source.directory, `${asset}.svg`)
+      ? join(name, weight ?? 'regular', `${asset}${weight ? '-fill' : ''}.svg`)
+      : join(name, `${asset}.svg`)
   try {
-    const xml = await readFile(join(source.dependencyRoot, path), 'utf8')
+    const xml = await readFile(join(packageRoot, 'providers', path), 'utf8')
     return { ...compileSvg(xml, path), path, hash: digest(xml), bytes: Buffer.byteLength(xml) }
   } catch (error) {
     if (error.code === 'ENOENT') return { path, missing: true }
@@ -211,9 +194,10 @@ async function readGlyph(source, name, mapping) {
 }
 
 async function formatGenerated(generated) {
-  const options = JSON.parse(await readFile(join(root, 'frontend/core/config/oxfmt.json'), 'utf8'))
+  const options = JSON.parse(await readFile(join(packageRoot, 'oxfmt.json'), 'utf8'))
   const result = await Promise.all(
     [...generated].map(async ([path, code]) => {
+      if (path.endsWith('.svg')) return [path, code]
       const output = await format(path, code, options)
       if (output.errors.length)
         throw new Error(`Failed to format generated icon ${path}: ${JSON.stringify(output.errors)}`)
@@ -225,13 +209,15 @@ async function formatGenerated(generated) {
 
 export async function buildSite(catalog, selected) {
   const entries = validateCatalog(catalog, selected)
-  const lockfile = await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')
+  const providerCatalog = JSON.parse(
+    await readFile(join(packageRoot, 'providers/catalog.json'), 'utf8'),
+  )
   const generated = new Map()
   const coverage = {}
   let selectedLicense
 
-  for (const provider of Object.keys(providers)) {
-    const source = await providerSource(provider, lockfile)
+  for (const provider of providers) {
+    const source = await providerSource(provider, providerCatalog)
     if (provider === selected) selectedLicense = source.licenseText
     const cache = new Map()
     const shapes = new Map()
@@ -239,7 +225,7 @@ export async function buildSite(catalog, selected) {
     for (const { name } of entries) {
       const mapping = catalog.providers[provider]?.[name]
       if (mapping && !cache.has(mapping)) {
-        cache.set(mapping, await readGlyph(source, provider, mapping))
+        cache.set(mapping, await readGlyph(provider, mapping))
       }
       const glyph = cache.get(mapping)
       if (!glyph || glyph.missing) {
@@ -248,11 +234,15 @@ export async function buildSite(catalog, selected) {
       }
 
       const shape = shapes.get(glyph.key) ?? `glyph-${digest(glyph.key).slice(0, 16)}`
-      const geometryFile = `geometry/${shape}.tsx`
+      const geometryFile = `react/site/geometry/${shape}.tsx`
       shapes.set(glyph.key, shape)
       if (provider === selected) {
         generated.set(geometryFile, glyph.source)
-        generated.set(`semantics/${name}.ts`, `export { default } from '../geometry/${shape}'\n`)
+        generated.set(
+          `react/site/semantics/${name}.ts`,
+          `export { default } from '../geometry/${shape}'\n`,
+        )
+        generated.set(`svg/site/${name}.svg`, glyph.svg)
       }
       rows.push({
         name,
@@ -268,7 +258,7 @@ export async function buildSite(catalog, selected) {
       })
     }
     coverage[provider] = {
-      package: source.packageName,
+      package: source.package,
       version: source.version,
       license: source.license,
       licenseHash: source.licenseHash,
@@ -282,25 +272,30 @@ export async function buildSite(catalog, selected) {
   const missing = coverage[selected].entries.filter(({ status }) => status === 'missing')
   if (missing.length === 0) {
     generated.set(
-      'provider.ts',
-      `export const activeProvider: ${Object.keys(providers).map(JSON.stringify).join(' | ')} = ${JSON.stringify(selected)}\n`,
+      'react/site/provider.ts',
+      `export const activeProvider: ${providers.map(JSON.stringify).join(' | ')} = ${JSON.stringify(selected)}\n`,
     )
     generated.set(
-      'index.ts',
+      'react/site/index.ts',
       entries
         .map(({ name }) => `export { default as ${name} } from './semantics/${name}'\n`)
         .join(''),
     )
     generated.set(
-      'types.ts',
-      `export type { TIconProps, TIconSize } from '../glyph'
-export type { TLogoName } from '../../logos/types'
+      'types/index.ts',
+      `export type { TIconProps, TIconSize } from '../../site/glyph'
+export type { TLogoName } from './logos'
 export type TIconName = ${entries.map(({ name }) => JSON.stringify(name)).join(' | ') || 'never'}
 `,
     )
   }
+  if (!missing.length) {
+    for (const [path, content] of await buildNativeAssets(catalog.logoCategories)) {
+      generated.set(path, content)
+    }
+  }
   const formatted = await formatGenerated(generated)
-  if (!missing.length) formatted.set('LICENSE.txt', selectedLicense)
+  if (!missing.length) formatted.set('react/site/LICENSE.txt', selectedLicense)
   return { generated: formatted, coverage, missing }
 }
 
@@ -318,8 +313,8 @@ export async function coverageMetadata(selected, coverage, snapshot) {
   const { captureSnapshot, reportMetadata } = await import('./snapshot.mjs')
   const inputPaths = (path) =>
     path === 'pnpm-lock.yaml' ||
-    path === 'frontend/core/config/oxfmt.json' ||
-    /^frontend\/icons\/(?:site\/(?!generated\/)|scripts\/(?:generate-site|snapshot))/.test(path)
+    path === 'frontend/icons/oxfmt.json' ||
+    /^frontend\/icons\/(?:site\/|providers\/|scripts\/(?:generate-site|snapshot))/.test(path)
   return reportMetadata(snapshot ?? captureSnapshot(root), {
     toolVersion: '1.0.0',
     inputPaths,

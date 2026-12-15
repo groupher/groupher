@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/deploy-edge-router.yml'
       - 'infra/edge-router/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'packages/route-contract/**'
       - 'packages/contracts/**'
       - 'package.json'
@@ -15,6 +17,8 @@ on:
     paths:
       - '.github/workflows/deploy-edge-router.yml'
       - 'infra/edge-router/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'packages/route-contract/**'
       - 'packages/contracts/**'
       - 'package.json'

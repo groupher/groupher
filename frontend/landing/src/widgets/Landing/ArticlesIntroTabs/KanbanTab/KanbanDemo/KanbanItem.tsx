@@ -1,4 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { ARTICLE_CAT } from '~/const/gtd'
@@ -42,7 +42,7 @@ const KanbanItem: FC<TProps> = ({
       <div className={s.title}>{title || t('landing.articles.kanban.item.default_title')}</div>
 
       <div className={s.footer}>
-        <UpvoteSVG className={s.upvoteIcon} />
+        <Icon.ArrowFatUp className={s.upvoteIcon} />
         <div className={s.count}>{count}</div>
         <ArticleCatStatus cat={cat} noBorder />
       </div>

@@ -1,6 +1,4 @@
-import TrashSVG from '@groupher/icons/site/Delete'
-import PlusSVG from '@groupher/icons/site/Plus'
-import UploadSVG from '@groupher/icons/site/Upload'
+import * as Icon from '@groupher/icons/site'
 
 import { COVER_IMAGE_WHICH } from '../../../constant'
 import type { TCoverImageConfig, TCoverImageWhich } from '../../../spec'
@@ -27,11 +25,11 @@ export default function ImageSection({ image, which, onAddImage, onDelete, onRep
           image && (
             <div className={s.uploadActions}>
               <button type='button' className={s.actionButton} onClick={() => onReplace(which)}>
-                <UploadSVG className={s.actionIcon} />
+                <Icon.Upload className={s.actionIcon} />
                 replace
               </button>
               <button type='button' className={s.deleteButton} onClick={() => onDelete(which)}>
-                <TrashSVG className={s.deleteIcon} />
+                <Icon.Delete className={s.deleteIcon} />
                 delete
               </button>
             </div>
@@ -49,7 +47,7 @@ export default function ImageSection({ image, which, onAddImage, onDelete, onRep
             aria-label={`Add ${which} image`}
             onClick={() => onAddImage(which)}
           >
-            <PlusSVG className={s.addImageIcon} />
+            <Icon.Plus className={s.addImageIcon} />
             Add {which === COVER_IMAGE_WHICH.PRIMARY ? 'Primary' : 'secondary'} image
           </button>
         </div>

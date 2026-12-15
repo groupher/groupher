@@ -1,5 +1,5 @@
 import PointSVG from '@groupher/icons/artwork/PointDuo'
-import PlugSVG from '@groupher/icons/site/PlugCharging'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -12,7 +12,7 @@ export default function Slogan() {
   return (
     <>
       <div className={s.topping}>
-        <PlugSVG className={s.plugIcon} />
+        <Icon.PlugCharging className={s.plugIcon} />
         {t('landing.battery.details.label')}
       </div>
       <div className={s.main}>

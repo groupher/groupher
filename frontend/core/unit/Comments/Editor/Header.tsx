@@ -1,5 +1,4 @@
-import CommentSVG from '@groupher/icons/site/ChatCircle'
-import UserSVG from '@groupher/icons/site/User'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -41,11 +40,11 @@ const EditorHeader: FC<TProps> = ({ accountInfo, showEditor }) => {
       {accountInfo.avatar ? (
         <Img src={accountInfo.avatar} className={s.avatar} />
       ) : (
-        <UserSVG className={s.unLogUserIcon} />
+        <Icon.User className={s.unLogUserIcon} />
       )}
       <div className={s.leaveRes}>{t('comment.editor.invite')}</div>
       <div className='grow' />
-      <CommentSVG className={s.commentIcon} />
+      <Icon.ChatCircle className={s.commentIcon} />
     </div>
   )
 }

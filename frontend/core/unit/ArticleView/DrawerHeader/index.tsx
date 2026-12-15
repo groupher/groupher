@@ -1,5 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
-import WarningSVG from '@groupher/icons/site/Warning'
+import * as Icon from '@groupher/icons/site'
 import { lazy, Suspense } from 'react'
 
 import ArticleSettingMenu from '~/unit/ArticleSettingMenu'
@@ -15,7 +14,7 @@ export default function DrawerHeader() {
   return (
     <div className={s.wrapper}>
       <button type='button' className={s.backBtn} onClick={() => window.history.back()}>
-        <ArrowSVG className={s.icon} />
+        <Icon.ArrowLeft className={s.icon} />
       </button>
       <div className='ml-1' />
       <ArticleNavi />
@@ -25,7 +24,7 @@ export default function DrawerHeader() {
       </Suspense>
       <div className={s.divider} />
       <div className={s.iconBoxRed}>
-        <WarningSVG className={cn(s.iconRed, 'size-4')} />
+        <Icon.Warning className={cn(s.iconRed, 'size-4')} />
       </div>
       <ArticleSettingMenu left={1} />
     </div>

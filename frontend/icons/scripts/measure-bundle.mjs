@@ -106,6 +106,14 @@ async function capture() {
     toolVersion,
   }
 
+  const artifactDirectory = path.resolve(options.artifacts)
+  const iconInventory = await readJson(path.join(artifactDirectory, 'icons-distribution.json')).catch(
+    (error) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    },
+  )
+  const iconDirectory = iconInventory ? path.join(artifactDirectory, 'icons-distribution') : undefined
   const routes = []
   const builds = {}
   const screenshotRoot = path.dirname(path.resolve(options.out))
@@ -247,6 +255,7 @@ async function capture() {
             ...metadata,
             staticGraph,
             inputs: {
+              iconDistribution: iconInventory ? stableHash(iconInventory) : null,
               zero: zeroGraph ? stableHash(zeroGraph) : null,
               expectedGlyphs: expectedShapes ?? profile?.expectedGlyphs ?? null,
               resourceRoles: profile?.resourceRoles ?? {},
@@ -264,7 +273,7 @@ async function capture() {
               route,
               profile,
               host,
-              artifacts: { ...roots, platformAssets },
+              artifacts: { ...roots, platformAssets, iconDirectory, iconInventory },
               screenshot,
               options: browserOptions,
             })
@@ -276,6 +285,7 @@ async function capture() {
               files: clientGraph.files,
               zeroFiles: zeroGraph?.files,
               resourceRoles: profile.resourceRoles,
+              iconInventory,
             })
           }
           const expected = expectedShapes ?? profile?.expectedGlyphs
@@ -326,7 +336,10 @@ function referencedShapes(host, usage, coverage) {
       .filter((row) => row.classification === 'system' && row.consumers?.includes(host))
       .map((row) => row.name),
   )
+  if (host === 'widget') {
+    return [...used].map((name) => `frontend/icons/generated/svg/site/${name}.svg?raw`)
+  }
   return provider.entries
     .filter((icon) => used.has(icon.name) && icon.shape)
-    .map((icon) => `frontend/icons/site/generated/geometry/${icon.shape}.tsx`)
+    .map((icon) => `frontend/icons/generated/react/site/geometry/${icon.shape}.tsx`)
 }

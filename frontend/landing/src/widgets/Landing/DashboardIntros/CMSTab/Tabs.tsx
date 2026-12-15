@@ -1,6 +1,4 @@
-import TimeSVG from '@groupher/icons/site/ListBullets'
-import CategorySVG from '@groupher/icons/site/SquaresFour'
-import WipSVG from '@groupher/icons/site/TaskInProgress'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -28,13 +26,13 @@ export default function Tabs() {
 
       <div className={s.bottomItem}>
         <div className={s.bottomGradient} />
-        <TimeSVG className={s.icon} />
+        <Icon.ListBullets className={s.icon} />
         <div className={s.title}>{t('landing.dashboard.post.demo.week')}</div>
         <div className='mr-2.5' />
-        <CategorySVG className={s.icon} />
+        <Icon.SquaresFour className={s.icon} />
         <div className={s.title}>{t('landing.dashboard.post.demo.request')}</div>
         <div className='mr-2.5' />
-        <WipSVG className={s.icon} />
+        <Icon.TaskInProgress className={s.icon} />
         <div className={s.title}>{t('article.status.wip')}</div>
         <div className='grow' />
         <div className={s.title}>1 / 9</div>

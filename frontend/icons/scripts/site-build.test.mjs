@@ -8,7 +8,7 @@ import { build } from 'vite'
 
 import { inlineSiteGlyphs } from './site-build.ts'
 
-const semantics = path.resolve(import.meta.dirname, '../site/generated/semantics')
+const semantics = path.resolve(import.meta.dirname, '../generated/react/site/semantics')
 const sourceGeometry = path.resolve(semantics, '../geometry')
 
 test('client builds reuse the same glyph within a chunk and keep dynamic chunks self-contained', async (t) => {
@@ -66,7 +66,7 @@ host.onclick = () => import('./other-route').then(route => route.default())
         assert.equal(license?.type, 'asset')
         assert.deepEqual(
           Buffer.from(license.source),
-          await readFile(new URL('../site/generated/LICENSE.txt', import.meta.url)),
+          await readFile(new URL('../generated/react/site/LICENSE.txt', import.meta.url)),
         )
       } else {
         assert.equal(license, undefined)

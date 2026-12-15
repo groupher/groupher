@@ -14,6 +14,7 @@ type TProps = {
   icon?: TIcon
   provider?: TProvider
   mode?: TMode
+  spriteHref?: string
   color?: TColorName
   opacity?: number
   className?: string
@@ -26,6 +27,7 @@ const IconHub: FC<TProps> = ({
   icon = 'user',
   provider = 'fa',
   mode = 'mask',
+  spriteHref,
   color,
   opacity,
   className,
@@ -48,7 +50,7 @@ const IconHub: FC<TProps> = ({
     <div className={s.wrapper} data-testid={_testid}>
       {mode === 'sprite' ? (
         <svg aria-hidden='true' focusable='false' className={s.icon} style={style}>
-          <use href={getIconSpriteHref(provider, icon)} />
+          <use href={spriteHref ?? getIconSpriteHref(provider, icon)} />
         </svg>
       ) : (
         <span aria-hidden='true' className={s.icon} style={style} />

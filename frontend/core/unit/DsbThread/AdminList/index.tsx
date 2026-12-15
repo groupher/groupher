@@ -1,4 +1,4 @@
-import SettingSVG from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -32,7 +32,7 @@ const AdminList: FC<TProps> = ({ title = null, userList, ...spacing }) => {
       <div className={s.header}>
         <div className={s.title}>{resolvedTitle}</div>
         <button type='button' className={s.iconBox} onClick={() => setShowDrawer(true)}>
-          <SettingSVG
+          <Icon.Settings
             className={s.icon}
             onClick={() => {
               console.log('## call the drawer')

@@ -1,10 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
-import EditSVG from '@groupher/icons/site/Edit'
-import MoreSVG from '@groupher/icons/site/More'
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 import { memo, type FC, useCallback, useMemo, useRef, useState } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -228,7 +224,7 @@ const GroupBlock: FC<TProps> = ({
                 {...attributes}
                 {...listeners}
               >
-                <GrabDotsSVG className='size-4' />
+                <Icon.DragHandle className='size-4' />
               </button>
             )}
             <div className={s.title}>{title}</div>
@@ -239,7 +235,7 @@ const GroupBlock: FC<TProps> = ({
               aria-label={folded ? t('dsb.aria.expand_group') : t('dsb.aria.collapse_group')}
               onClick={() => setFolded(!folded)}
             >
-              <ArrowSVG className={cn(s.foldIcon, folded ? 'rotate-180' : '-rotate-90')} />
+              <Icon.CaretLeft className={cn(s.foldIcon, folded ? 'rotate-180' : '-rotate-90')} />
             </button>
             <div className='grow' />
 
@@ -253,7 +249,7 @@ const GroupBlock: FC<TProps> = ({
                     setRenaming(true)
                   }}
                 >
-                  <EditSVG className={s.icon} />
+                  <Icon.Edit className={s.icon} />
                 </button>
               )}
 
@@ -265,7 +261,7 @@ const GroupBlock: FC<TProps> = ({
                   setCreatingFirstTag(true)
                 }}
               >
-                <PlusSVG className={s.icon} />
+                <Icon.Plus className={s.icon} />
               </button>
 
               <Tooltip
@@ -282,7 +278,7 @@ const GroupBlock: FC<TProps> = ({
                   className={s.iconButton}
                   aria-label={t('dsb.aria.group_actions')}
                 >
-                  <MoreSVG className={s.icon} />
+                  <Icon.More className={s.icon} />
                 </button>
               </Tooltip>
             </div>

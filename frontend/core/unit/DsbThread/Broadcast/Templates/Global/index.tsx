@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { BROADCAST_LAYOUT } from '~/const/layout'
@@ -32,7 +32,7 @@ export default function Global() {
       )}
       <Button size='small' ghost noBorder onClick={() => setShowAll(!showAll)}>
         {showAll ? '收起' : '更换模板'}
-        <ArrowSVG className={cn(s.arrow, showAll ? 'rotate-90' : 'rotate-180')} />
+        <Icon.CaretLeft className={cn(s.arrow, showAll ? 'rotate-90' : 'rotate-180')} />
       </Button>
 
       <div className={cn(s.divider, 'mt-8')} />

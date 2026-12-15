@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 
 import { getImageShadow, normalizeCoverShadow } from '../../../../helper'
 import type { TCoverImageWhich, TCoverShadow } from '../../../../spec'
@@ -41,7 +41,7 @@ export default function PresetGrid({ shadow, which }: TProps) {
               <span className={s.presetBlock} style={toPreviewStyle(optionShadow)} />
             </span>
             <span className={s.presetLabel(active)}>
-              <CheckSVG className={s.presetCheck(active)} />
+              <Icon.Check className={s.presetCheck(active)} />
               <span className={s.presetLabelText}>{option.label}</span>
             </span>
           </button>

@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       name: 'community',
       compatibilityDate: '2026-08-06',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: '@tanstack/react-start/server-entry',
+      entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
       domains: ['community.groupher.com'],

@@ -1,5 +1,5 @@
 import { useSortable } from '@dnd-kit/sortable'
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import * as Icon from '@groupher/icons/site'
 import { memo, type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { cn } from '~/css'
@@ -107,7 +107,7 @@ const SortableSideTreeChild = memo(function SortableSideTreeChild({
           {...attributes}
           {...listeners}
         >
-          <GrabDotsSVG className='size-3.5' />
+          <Icon.DragHandle className='size-3.5' />
         </button>
       )}
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 import Button from '~/ui/Buttons/Button'
@@ -92,7 +92,7 @@ export default function FaqEditor() {
           space={1.5}
           right={-1}
         >
-          <PlusSVG className={s.addIcon} />
+          <Icon.Plus className={s.addIcon} />
           <span>{addButtonText}</span>
         </Button>
       </div>

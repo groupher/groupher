@@ -1,5 +1,4 @@
-import EditPenSVG from '@groupher/icons/site/Edit'
-import MoreSVG from '@groupher/icons/site/More'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { CHANGE_MODE } from '~/const/mode'
@@ -53,7 +52,7 @@ const LinkEditor: FC<TLinkEditorProps> = ({
           <div className='grow' />
           <div className={cn(s.actions, editing && '!hidden')}>
             {!disableEdit && (
-              <EditPenSVG className={s.icon} onClick={() => updateInGroup(linkItem)} />
+              <Icon.Edit className={s.icon} onClick={() => updateInGroup(linkItem)} />
             )}
             {!disableSetting && (
               <Tooltip
@@ -64,7 +63,7 @@ const LinkEditor: FC<TLinkEditorProps> = ({
                 hideOnClick
                 noPadding
               >
-                <MoreSVG className={s.icon} />
+                <Icon.More className={s.icon} />
               </Tooltip>
             )}
           </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import ViewSVG from '@groupher/icons/site/Eye'
+import * as Icon from '@groupher/icons/site'
 
 import { WIDGET_TABS } from '~/const/route'
 import useDsbTabs from '~/hooks/useDsbTabs'
@@ -25,7 +25,7 @@ export default function Layout({ children }) {
           <Tabs items={items} activeKey={activeTab} />
         </div>
         <Button size='small' space={8} ghost className='w-20'>
-          <ViewSVG className={s.viewIcon} />
+          <Icon.Eye className={s.viewIcon} />
           {t('dsb.portal.widgets.preview')}
         </Button>
       </div>

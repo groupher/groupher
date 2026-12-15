@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 
 import { cn } from '~/css'
 import useTrans from '~/hooks/useTrans'
@@ -43,7 +43,7 @@ const UserItem = ({ item, active = false, readonly = false, onOpen }: TProps) =>
           ) : (
             <Button top={1} onClick={onOpen} ghost noBorder size='small'>
               {permissionsLabel}
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretLeft className={s.arrowIcon} />
             </Button>
           )}
         </div>

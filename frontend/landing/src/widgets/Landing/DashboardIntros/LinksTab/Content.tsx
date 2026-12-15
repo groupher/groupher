@@ -1,6 +1,5 @@
-import WechatSVG from '@groupher/icons/logos/WeChat'
-import TwitterSVG from '@groupher/icons/logos/X'
-import EditSVG from '@groupher/icons/site/Edit'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -22,18 +21,18 @@ export default function Content() {
         <div className={s.title}>{t('landing.dashboard.header.demo.social')}</div>
 
         <div className={cn(s.iconBox, 'top-52')}>
-          <WechatSVG className={s.icon} />
+          <Logo.WeChat className={s.icon} />
         </div>
         <div className={cn(s.bar, 'top-52 left-8 mt-1')} />
 
         <div className={cn(s.iconBox, 'top-56 mt-2')}>
-          <TwitterSVG className={s.icon} />
+          <Logo.X className={s.icon} />
         </div>
 
         <div className={cn(s.bar, 'top-56 left-8 mt-3')} />
       </div>
       <div className={s.editBox}>
-        <EditSVG className={s.editIcon} />
+        <Icon.Edit className={s.editIcon} />
       </div>
       <div className={s.twPanel}>
         <div className={cn(s.title, 'mb-2')}>{t('landing.dashboard.header.demo.headerLinks')}</div>

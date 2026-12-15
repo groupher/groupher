@@ -2,8 +2,9 @@ import { LOGO_SPRITE_PATH } from '../logos/sprite-path.ts'
 import { validateBundleReport } from './bundle-provenance.mjs'
 import { stableHash } from './snapshot.mjs'
 
-const systemModule = /^frontend\/icons\/site\//
-const geometryModule = /^frontend\/icons\/site\/generated\/geometry\//
+const systemModule = /^frontend\/icons\/(?:site\/|generated\/(?:react\/site|svg\/site)\/)/
+const geometryModule =
+  /^frontend\/icons\/(?:site\/generated\/geometry\/|generated\/(?:react\/site\/geometry|svg\/site)\/)/
 const geometryConsumer = /\?groupher-icon-consumer=[a-f0-9]{12}$/
 const bundledProvider =
   /(?:^|\/)node_modules\/(?:@phosphor-icons|@fortawesome|@heroicons|lucide-react)(?:\/|$)/
@@ -96,7 +97,7 @@ function relevantRequests(route) {
  * Classifies chunks by production module composition and a zero-system-reference build.
  * Independent resources require reviewed provenance when initiator/module data cannot resolve their use.
  */
-export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles = {} }) {
+export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles = {}, iconInventory }) {
   const byHash = new Map(
     files.filter((file) => file.type === 'chunk').map((file) => [file.sha256, file]),
   )
@@ -110,10 +111,25 @@ export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles
   const results = []
   for (const request of relevantRequests(route)) {
     const chunk = byHash.get(request.sha256)
+    const pathname = new URL(request.url).pathname
+    const resource = pathname.startsWith('/icons/') ? pathname.slice('/icons'.length) : undefined
+    const frozen = iconInventory?.[resource]
     const reviewed = resourceRoles[request.url]
     let role = reviewed?.role ?? 'unresolved'
     let evidence = reviewed?.evidence ?? 'no reviewed resource reference'
-    if (chunk) {
+    if (frozen && request.sha256 !== frozen) {
+      role = 'unresolved'
+      evidence = 'response does not match the frozen Icons asset'
+    } else if (frozen && resource === '/logos.sprite.svg') {
+      role = 'brand'
+      evidence = 'fixed brand sprite matches the frozen Icons asset'
+    } else if (frozen && resource.startsWith('/site/')) {
+      role = 'system'
+      evidence = 'separate system icon request matches the frozen Icons asset'
+    } else if (frozen && /^\/(?:phosphor|lucide|fa|heroicons|devicon)[/.]/.test(resource)) {
+      role = 'user-selected'
+      evidence = 'user-selectable icon matches the frozen Icons asset'
+    } else if (chunk) {
       const modules = activeModules(chunk)
       const iconModules = modules.filter((module) => systemModule.test(module.id))
       if (iconModules.length === 0) {

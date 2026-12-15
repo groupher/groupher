@@ -1,4 +1,4 @@
-import ImgUploadSVG from '@groupher/icons/site/ImageSquare'
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 import type { DragEvent } from 'react'
 
@@ -54,7 +54,7 @@ export default function Placeholder({ onDropFile, onUpload }: TProps) {
     >
       <span className={s.dashedFrame} />
       <div className={s.inner}>
-        <ImgUploadSVG className={s.uploadIcon} />
+        <Icon.ImageSquare className={s.uploadIcon} />
         <div className={s.title}>{t('cover_editor.placeholder.action')}</div>
         <div className={s.desc}>
           <span>{t('cover_editor.placeholder.theme_desc')}</span>

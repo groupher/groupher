@@ -1,4 +1,4 @@
-import PinIcon from '@groupher/icons/site/PushPin'
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 
 import { cn } from '~/css'
@@ -27,7 +27,7 @@ export default function HeaderList({ items, activeId, pinned, onSelect, onToggle
         aria-label={pinned ? ARTICLE_TOC_LABEL.unpin : ARTICLE_TOC_LABEL.pin}
         onClick={onTogglePin}
       >
-        <PinIcon className={s.pinIcon} />
+        <Icon.PushPin className={s.pinIcon} />
       </button>
 
       <div className={s.inner}>

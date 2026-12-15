@@ -1,5 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
+import * as Icon from '@groupher/icons/site'
 
 import { cn } from '~/css'
 
@@ -22,8 +21,8 @@ export default function SimpleCardPreview({ isActive }: TProps) {
 
         <div className={s.footer}>
           <div className={s.footerLeft}>
-            <UpvoteSVG className={s.icon} />
-            <CommentSVG className={s.commentIcon} />
+            <Icon.ArrowFatUp className={s.icon} />
+            <Icon.ChatCircle className={s.commentIcon} />
           </div>
           <div className={cn(s.barBase, s.simpleMetric)} />
         </div>

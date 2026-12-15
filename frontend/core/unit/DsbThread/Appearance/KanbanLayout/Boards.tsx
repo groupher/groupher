@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 
 import { INIT_KANBAN_BOARDS } from '~/const/dashboard'
 import { KANBAN_BOARD } from '~/const/thread'
@@ -62,7 +62,7 @@ export default function Boards() {
                 rainbow(primaryColor, 'border'),
               )}
             >
-              <CheckedSVG
+              <Icon.Check
                 className={cn('size-3.5', activeBoardSet.has(value) ? fill('button.fg') : 'hidden')}
               />
             </div>

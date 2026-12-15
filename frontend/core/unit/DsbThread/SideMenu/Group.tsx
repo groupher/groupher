@@ -1,9 +1,5 @@
 import { GATE_ACTION } from '@groupher/contracts/gate'
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import ManagementSVG from '@groupher/icons/site/GearFine'
-import InfoSVG from '@groupher/icons/site/Info'
-import BindSVG from '@groupher/icons/site/Link'
-import PulseSVG from '@groupher/icons/site/Pulse'
+import * as Icon from '@groupher/icons/site'
 import { useLocation } from '@tanstack/react-router'
 import { type FC, useState } from 'react'
 
@@ -51,12 +47,12 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
           preserveSearch
         >
           <div className={s.iconBox}>
-            {group.icon === DSB_MENU_ICON.BASIC && <InfoSVG className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.BASIC && <Icon.Info className={s.menuIcon} />}
             {group.icon === DSB_MENU_ICON.CMS && (
-              <ManagementSVG className={cn(s.menuIcon, 'size-4 -mt-px')} />
+              <Icon.GearFine className={cn(s.menuIcon, 'size-4 -mt-px')} />
             )}
-            {group.icon === DSB_MENU_ICON.ANALYSIS && <PulseSVG className={s.menuIcon} />}
-            {group.icon === DSB_MENU_ICON.BIND && <BindSVG className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.ANALYSIS && <Icon.Pulse className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.BIND && <Icon.Link className={s.menuIcon} />}
           </div>
           <h3 className={s.title}>{t(group.title)}</h3>
         </Link>
@@ -67,7 +63,7 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
           aria-expanded={!fold}
           onClick={() => setFoldState(!fold)}
         >
-          <ArrowSVG className={s.arrowIcon} />
+          <Icon.CaretLeft className={s.arrowIcon} />
         </button>
       </div>
 

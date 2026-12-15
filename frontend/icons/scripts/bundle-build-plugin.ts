@@ -25,17 +25,6 @@ export function observeIconBundle(host: string): Plugin | undefined {
     name: 'groupher-icon-bundle-observer',
     apply: 'build',
     enforce: 'pre',
-    async transform(code, id) {
-      if (
-        !zeroReference ||
-        !/\.[cm]?[jt]sx?(?:[?].*)?$/.test(id) ||
-        !code.includes('@groupher/icons/site')
-      )
-        return
-      const { withoutSystemIcons } = await import('./bundle-zero-reference.ts')
-      const transformed = withoutSystemIcons(code, id)
-      if (transformed !== null) return { code: transformed, map: null }
-    },
     writeBundle(options, bundle) {
       const environment = this.environment.name
       const providerProvenance: Record<string, string[]> = {}

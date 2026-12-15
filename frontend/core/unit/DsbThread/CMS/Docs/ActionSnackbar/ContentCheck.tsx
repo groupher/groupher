@@ -1,4 +1,4 @@
-import ShieldCheckSVG from '@groupher/icons/site/ShieldCheck'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -13,7 +13,7 @@ const ContentCheck: FC = () => {
 
   return (
     <button type='button' className={s.button} aria-label={label} title={label}>
-      <ShieldCheckSVG className={s.icon} />
+      <Icon.ShieldCheck className={s.icon} />
     </button>
   )
 }

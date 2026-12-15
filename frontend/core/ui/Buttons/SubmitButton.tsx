@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/CheckCircle'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import type { TSubmitState } from '~/spec'
@@ -96,7 +96,7 @@ const SubmitButton: FC<TProps> = ({
     <div>
       {publishDone ? (
         <div className={s.donwWrapper}>
-          <CheckedSVG className={s.doneIcon} />
+          <Icon.CheckCircle className={s.doneIcon} />
           <div className={s.downHint}>已提交</div>
         </div>
       ) : (

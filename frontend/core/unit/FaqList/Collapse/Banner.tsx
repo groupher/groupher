@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretRight'
+import * as Icon from '@groupher/icons/site'
 import { pluck } from 'ramda'
 import { type FC, memo, useCallback } from 'react'
 
@@ -42,7 +42,7 @@ const Banner: FC<TProps> = ({ menuOptions, setOpenedIds, sections }) => {
       <div className={s.title}>常见问题</div>
       <div className={s.menu}>
         <MenuButton placement='bottom-end' options={menuOptions} onClick={(key) => handleMenu(key)}>
-          <ArrowSVG className={s.arrowIcon} />
+          <Icon.CaretRight className={s.arrowIcon} />
         </MenuButton>
       </div>
     </div>

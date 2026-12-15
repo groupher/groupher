@@ -1,4 +1,4 @@
-import GithubSVG from '@groupher/icons/logos/GitHub'
+import * as Logo from '@groupher/icons/logos'
 import { lazy, Suspense } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -18,7 +18,7 @@ export default function GithubCard() {
 
   return (
     <div className={s.wrapper}>
-      <GithubSVG className={s.githubIcon} />
+      <Logo.GitHub className={s.githubIcon} />
 
       <div className={s.topping}>
         <div className={s.githubTitle} style={s.gradientTextStyle}>

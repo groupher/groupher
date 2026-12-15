@@ -1,10 +1,4 @@
-import {
-  DEV_LOGOS,
-  getDevLogoFilePath,
-  getDevLogoSrc,
-  getIconFilePath,
-  PROVIDERS,
-} from '@groupher/icons/iconhub'
+import { DEV_LOGOS, getDevLogoFilePath, getIconFilePath, PROVIDERS } from '@groupher/icons/iconhub'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import hub from 'virtual:gallery-sources/hub'
 import hubSources from 'virtual:gallery-sources/hubSources'
@@ -19,7 +13,7 @@ type HubProvider = (typeof PROVIDERS)[number] | 'dev'
 const devEntries = DEV_LOGOS.map((name) => ({
   name,
   provider: 'dev',
-  url: getDevLogoSrc(getDevLogoFilePath(name)),
+  url: hubPreviewUrl('devicon', name + '-original'),
 }))
 const pageSize = 108
 
@@ -155,6 +149,14 @@ export default function HubView({ size }: { size: IconSize }) {
               <dd>{'bytes' in selected ? `${selected.bytes} B` : '未测'}</dd>
             </div>
           </dl>
+          <CopyCode
+            label='CDN 地址'
+            value={
+              selected.provider === 'dev'
+                ? `https://icons.groupher.com${getDevLogoFilePath(selected.name as (typeof DEV_LOGOS)[number]).replace(/^\/icons\//, '/')}`
+                : `https://icons.groupher.com/${selected.provider}/${selected.name}.svg`
+            }
+          />
           <CopyCode key={`${selected.provider}/${selected.name}`} value={snippet} />
         </aside>
       )}

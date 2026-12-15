@@ -10,5 +10,5 @@
     "strict": true,
     "noEmit": true
   },
-  "include": ["site", "logos", "iconhub"]
+  "include": ["site", "logos", "iconhub", "generated"]
 }

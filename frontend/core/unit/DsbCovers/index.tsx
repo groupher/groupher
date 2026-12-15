@@ -1,6 +1,6 @@
 'use client'
 
-import PinSVG from '@groupher/icons/site/PushPin'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 import { Link } from '~/platform'
@@ -57,7 +57,7 @@ export default function DsbCovers({ config }: Props) {
                         config.onTogglePin?.(it.seg, !pinned)
                       }}
                     >
-                      <PinSVG className={cn(s.pinIcon, pinned && s.pinIconActive)} />
+                      <Icon.PushPin className={cn(s.pinIcon, pinned && s.pinIconActive)} />
                     </button>
 
                     {it.Icon ? <it.Icon className={s.icon} /> : null}

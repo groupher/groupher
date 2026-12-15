@@ -1,6 +1,4 @@
-import RotateSVG from '@groupher/icons/site/ArrowClockwise'
-import CloseLightSVG from '@groupher/icons/site/Close'
-import FileTextSVG from '@groupher/icons/site/FileText'
+import * as Icon from '@groupher/icons/site'
 import { useQuery } from '@tanstack/react-query'
 import { type FC, useEffect, useState } from 'react'
 
@@ -303,7 +301,7 @@ const TrashDrawer: FC<TProps> = ({
       <div className={s.drawer}>
         <div className={s.header}>
           <div className={s.titleGroup}>
-            <FileTextSVG className={s.titleIcon} />
+            <Icon.FileText className={s.titleIcon} />
             <div className={s.title}>Trash</div>
           </div>
           <button
@@ -312,7 +310,7 @@ const TrashDrawer: FC<TProps> = ({
             aria-label='Close trash'
             onClick={onClose}
           >
-            <CloseLightSVG className={s.closeIcon} />
+            <Icon.Close className={s.closeIcon} />
           </button>
         </div>
 
@@ -344,7 +342,7 @@ const TrashDrawer: FC<TProps> = ({
                   <div key={item.id} className={s.item}>
                     <div className={s.itemRow}>
                       <div className={s.itemIconWrap}>
-                        <FileTextSVG className={s.itemIcon} />
+                        <Icon.FileText className={s.itemIcon} />
                       </div>
                       <div className={s.itemMain}>
                         <div className={s.itemTitle}>{item.title || item.nodeId}</div>
@@ -374,7 +372,7 @@ const TrashDrawer: FC<TProps> = ({
                         aria-busy={restoringId === item.id}
                         onClick={() => restoreItem(item)}
                       >
-                        <RotateSVG className={s.restoreIcon} />
+                        <Icon.ArrowClockwise className={s.restoreIcon} />
                         <span>{restoringId === item.id ? 'Restoring' : 'Restore'}</span>
                       </button>
                       <button

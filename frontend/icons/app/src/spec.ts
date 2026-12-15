@@ -13,6 +13,7 @@ export type GlyphEntry = {
   source?: string
   license?: string | null
   noticeUrl?: string
+  resourcePath?: string
 }
 export type HubEntry = { provider: string; name: string; url: string; bytes: number }
 export type HubProviderSource = {

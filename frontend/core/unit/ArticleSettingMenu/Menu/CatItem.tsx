@@ -1,5 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import CategorySVG from '@groupher/icons/site/SquaresFour'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { toGTDLabelKey } from '~/fmt'
@@ -29,17 +28,17 @@ const CatItem: FC<TProps> = ({ onClick }) => {
         <TheIcon />
         {t(toGTDLabelKey(article.cat))}
         <div className='grow' />
-        <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+        <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
       </button>
     )
   }
 
   return (
     <button type='button' className={s.menuItem} onClick={onClick}>
-      <CategorySVG className={cn(s.icon, 'ml-px ')} />
+      <Icon.SquaresFour className={cn(s.icon, 'ml-px ')} />
       {t('article.cat')}
       <div className='grow' />
-      <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+      <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
     </button>
   )
 }

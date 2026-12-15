@@ -30,6 +30,32 @@ describe('Widget runtime', () => {
     expect(widgets[0].dataset.view).toBe('changelog')
   })
 
+  it('switches the inline launcher glyph inside the ShadowRoot', async () => {
+    const runtime = createWidgetRuntime()
+    runtime.dispatch({ config: { widgetKey: 'widget_public_home', mock: true }, name: 'boot' })
+    const widget = document.querySelector<GroupherWidgetElement>(GROUPHER_WIDGET_TAG)!
+    await widget.updateComplete
+
+    const launcher = widget.shadowRoot!.querySelector<HTMLButtonElement>('.widget-launcher')!
+    const [close, chat] = launcher.querySelectorAll('.widget-launcher__icon svg')
+    const visibleGlyph = () => (launcher.getAttribute('aria-expanded') === 'true' ? close : chat)
+    expect(visibleGlyph()).toBeInstanceOf(SVGElement)
+    expect(visibleGlyph()?.getAttribute('aria-hidden')).toBe('true')
+    const initialPath = visibleGlyph()?.querySelector('path')?.getAttribute('d')
+    expect(initialPath).toBeTruthy()
+
+    launcher.click()
+    await widget.updateComplete
+    expect(launcher.getAttribute('aria-expanded')).toBe('true')
+    expect(visibleGlyph()?.querySelector('path')?.getAttribute('d')).not.toBe(initialPath)
+
+    launcher.click()
+    await widget.updateComplete
+    expect(launcher.getAttribute('aria-expanded')).toBe('false')
+    expect(launcher.querySelectorAll('.widget-launcher__icon svg')[0]).toBe(close)
+    expect(visibleGlyph()?.querySelector('path')?.getAttribute('d')).toBe(initialPath)
+  })
+
   it('shuts down and boots cleanly again', () => {
     const runtime = createWidgetRuntime()
 

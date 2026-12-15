@@ -5,9 +5,8 @@
  */
 
 // import useTheme from '~/hooks/useTheme'
-import HashSVG from '@groupher/icons/site/Hash'
+import * as Icon from '@groupher/icons/site'
 // import THEME from '~/const/theme'
-import HashSVGBold from '@groupher/icons/site/Hash'
 import type { FC } from 'react'
 
 import { TAG_LAYOUT } from '~/const/layout'
@@ -42,7 +41,7 @@ const TagNode: FC<TProps> = ({ boldHash = false, ...restProps }) => {
   // const { theme } = useTheme()
   // const darkTheme = theme === THEME.DARK
 
-  const HashIcon = boldHash ? HashSVGBold : HashSVG
+  const HashIcon = boldHash ? Icon.Hash : Icon.Hash
 
   if (tagLayout === TAG_LAYOUT.ICON) {
     return (

@@ -1,4 +1,4 @@
-import LinkSVG from '@groupher/icons/site/Link'
+import * as Icon from '@groupher/icons/site'
 
 import { COMMUNITY_LAYOUT, BRAND_LAYOUT } from '~/const/layout'
 import { THREAD } from '~/const/thread'
@@ -51,7 +51,7 @@ export default function CommunityBrief() {
       {homepage && (
         <div className={s.homeLink}>
           <div className={s.linkIconBox}>
-            <LinkSVG className={s.linkIcon} />
+            <Icon.Link className={s.linkIcon} />
           </div>
           <Link href={homepage} navigation='document' className={s.link}>
             {prettyURL(homepage)}

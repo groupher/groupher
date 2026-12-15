@@ -1,4 +1,4 @@
-import MoreSVG from '@groupher/icons/site/More'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useSalon, { cn } from '../../salon/battery_bento/security/header'
@@ -27,7 +27,7 @@ const Header: FC<TProps> = ({ hovering }) => {
         <div className={s.domainText}>自定义域名</div>
       </div>
 
-      <MoreSVG className={s.moreIcon} />
+      <Icon.More className={s.moreIcon} />
     </div>
   )
 }

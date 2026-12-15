@@ -1,4 +1,4 @@
-import DownloadSimpleSVG from '@groupher/icons/site/DownloadSimple'
+import * as Icon from '@groupher/icons/site'
 import { useRef, useState, type ChangeEvent, type DragEvent, type FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -59,7 +59,7 @@ const LocalFilePicker: FC<TProps> = ({ pending, onSelect }) => {
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}
       >
-        <DownloadSimpleSVG className={cn(s.filePickerIcon, pending && 'animate-pulse')} />
+        <Icon.DownloadSimple className={cn(s.filePickerIcon, pending && 'animate-pulse')} />
         <span className={s.filePickerAction}>
           {pending ? t('dsb.doc.import.converting') : t('dsb.doc.import.upload')}
         </span>

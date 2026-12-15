@@ -1,5 +1,4 @@
-import CrossSVG from '@groupher/icons/site/Close'
-import NotifySVG from '@groupher/icons/site/MegaphoneSimple'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { BROADCAST_LAYOUT } from '~/const/layout'
@@ -28,11 +27,11 @@ const Center: FC<TProps> = ({ onSelect = null }) => {
     >
       <div className={s.notifyBar}>
         <div className='grow' />
-        <NotifySVG className={s.icon} />
+        <Icon.MegaphoneSimple className={s.icon} />
         <div className={cn(s.bar, 'w-32 ml-2')} />
         <div className={cn(s.bar, 'w-10 ml-3')} />
         <div className='grow' />
-        <CrossSVG className={s.icon} />
+        <Icon.Close className={s.icon} />
       </div>
     </button>
   )

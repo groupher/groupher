@@ -1,13 +1,14 @@
 'use client'
 
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react'
-import type { FC } from 'react'
+import { type FC, lazy, Suspense } from 'react'
 
-import CommunityIntros from './CommunityIntros'
 import { HEAD_MENU } from './constant'
-import DocsIntros from './DocsIntros'
-import FeatureIntros from './FeatureIntros'
 import useSalon from './salon/panel'
+
+const CommunityIntros = lazy(() => import('./CommunityIntros'))
+const DocsIntros = lazy(() => import('./DocsIntros'))
+const FeatureIntros = lazy(() => import('./FeatureIntros'))
 
 type TProps = {
   active: string | null
@@ -47,9 +48,11 @@ const Panel: FC<TProps> = ({ active, onMouseEnter, onMouseLeave }) => {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
             >
-              {active === HEAD_MENU.PRODUCT && <FeatureIntros />}
-              {active === HEAD_MENU.COMMUNITY && <CommunityIntros />}
-              {active === HEAD_MENU.DOCS && <DocsIntros />}
+              <Suspense fallback={null}>
+                {active === HEAD_MENU.PRODUCT && <FeatureIntros />}
+                {active === HEAD_MENU.COMMUNITY && <CommunityIntros />}
+                {active === HEAD_MENU.DOCS && <DocsIntros />}
+              </Suspense>
             </m.div>
           )}
         </AnimatePresence>

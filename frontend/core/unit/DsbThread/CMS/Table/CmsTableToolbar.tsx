@@ -1,10 +1,6 @@
 'use client'
 
-import ResetSVG from '@groupher/icons/site/ArrowCounterClockwise'
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
-import CalendarSVG from '@groupher/icons/site/Calendar'
-import DabbleCheckSVG from '@groupher/icons/site/Check'
-import SearchSVG from '@groupher/icons/site/MagnifyingGlass'
+import * as Icon from '@groupher/icons/site'
 import { getLocalTimeZone, today } from '@internationalized/date'
 import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from 'motion/react'
 import {
@@ -75,12 +71,12 @@ export default function CmsTableToolbar({
               iconOnly
               ghost={!multiSelectEnabled}
             >
-              <DabbleCheckSVG className={cn(s.icon, multiSelectEnabled && s.checkActive)} />
+              <Icon.Check className={cn(s.icon, multiSelectEnabled && s.checkActive)} />
             </Button>
 
             {search && (
               <div className={s.inputWrapper}>
-                <SearchSVG className={cn(s.icon, 'absolute left-2 top-2')} />
+                <Icon.MagnifyingGlass className={cn(s.icon, 'absolute left-2 top-2')} />
                 <Input
                   value={search.value}
                   placeholder={search.placeholder ?? t('dsb.cms.filter.search_placeholder')}
@@ -100,7 +96,7 @@ export default function CmsTableToolbar({
 
             {withReset && (
               <Button size='small' ghost noBorder onClick={onResetAction ?? undefined}>
-                <ResetSVG className={cn(s.icon, 'mr-1')} />
+                <Icon.ArrowCounterClockwise className={cn(s.icon, 'mr-1')} />
                 {t('dsb.cms.filter.reset')}
               </Button>
             )}
@@ -208,7 +204,7 @@ function CmsDateRangePicker({ label }: { label: string }) {
         </DateInput>
 
         <AriaButton aria-label={label} className={s.dateRangeTrigger}>
-          <CalendarSVG className={s.dateRangeTriggerIcon} />
+          <Icon.Calendar className={s.dateRangeTriggerIcon} />
         </AriaButton>
       </Group>
 
@@ -217,13 +213,17 @@ function CmsDateRangePicker({ label }: { label: string }) {
           <RangeCalendar visibleDuration={{ months: 1 }} className={s.dateRangeCalendar}>
             <header className={s.dateRangeCalendarHeader}>
               <AriaButton slot='previous' className={s.dateRangeCalendarNav}>
-                <ArrowSVG className={cn(s.dateRangeCalendarNavIcon, s.dateRangeCalendarNavPrev)} />
+                <Icon.ArrowLeft
+                  className={cn(s.dateRangeCalendarNavIcon, s.dateRangeCalendarNavPrev)}
+                />
               </AriaButton>
 
               <Heading className={s.dateRangeCalendarTitle} />
 
               <AriaButton slot='next' className={s.dateRangeCalendarNav}>
-                <ArrowSVG className={cn(s.dateRangeCalendarNavIcon, s.dateRangeCalendarNavNext)} />
+                <Icon.ArrowLeft
+                  className={cn(s.dateRangeCalendarNavIcon, s.dateRangeCalendarNavNext)}
+                />
               </AriaButton>
             </header>
 

@@ -4,7 +4,7 @@
  *
  */
 
-import InfoSVG from '@groupher/icons/site/Info'
+import * as Icon from '@groupher/icons/site'
 import type { FC, ReactNode } from 'react'
 
 import { cn } from '~/css'
@@ -37,7 +37,7 @@ const NoteTip: FC<TProps> = ({
         offset={offset}
         noPadding
       >
-        <InfoSVG className={s.infoIcon} />
+        <Icon.Info className={s.infoIcon} />
       </Tooltip>
     </div>
   )

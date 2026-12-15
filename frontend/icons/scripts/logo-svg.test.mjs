@@ -39,7 +39,10 @@ test('the published logo sprite carries each referenced license notice once', as
   const notices = await Promise.all(
     licenses.sort().map((file) => readFile(new URL(file, root), 'utf8')),
   )
-  const sprite = await readFile(new URL('logos.sprite.svg', root), 'utf8')
+  const sprite = await readFile(
+    new URL('../generated/svg/logos.sprite.svg', import.meta.url),
+    'utf8',
+  )
   const { window } = new JSDOM(sprite, { contentType: 'image/svg+xml' })
   try {
     const root = window.document.documentElement

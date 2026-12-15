@@ -1,16 +1,7 @@
 import BugSVG from '@groupher/icons/artwork/ColorBug'
 import LightSVG from '@groupher/icons/artwork/ColorLight'
 // sort
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
-import GtdDoneSVG from '@groupher/icons/site/Check'
-import ViewSVG from '@groupher/icons/site/Eye'
-import OtherSVG from '@groupher/icons/site/More'
-import PublishSVG from '@groupher/icons/site/PaperPlaneTilt'
-import RejectSVG from '@groupher/icons/site/Prohibit'
-import QuestionSVG from '@groupher/icons/site/Question'
-import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
-import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
+import * as Icon from '@groupher/icons/site'
 
 import MENU from '~/const/menu'
 import useTwBelt from '~/hooks/useTwBelt'
@@ -25,17 +16,17 @@ export default function useSalon() {
 }
 
 export const ICONS = {
-  [MENU.TODO]: GtdTodoSVG,
-  [MENU.WIP]: GtdWipSVG,
-  [MENU.DONE]: GtdDoneSVG,
+  [MENU.TODO]: Icon.TaskTodo,
+  [MENU.WIP]: Icon.TaskInProgress,
+  [MENU.DONE]: Icon.Check,
 
-  [MENU.PUBLISH]: PublishSVG,
-  [MENU.UPVOTE]: UpvoteSVG,
-  [MENU.VIEWS]: ViewSVG,
-  [MENU.COMMENT]: CommentSVG,
+  [MENU.PUBLISH]: Icon.PaperPlaneTilt,
+  [MENU.UPVOTE]: Icon.ArrowFatUp,
+  [MENU.VIEWS]: Icon.Eye,
+  [MENU.COMMENT]: Icon.ChatCircle,
   [MENU.IDEA]: LightSVG,
   [MENU.BUG]: BugSVG,
-  [MENU.CLOSE]: RejectSVG,
-  [MENU.HELP]: QuestionSVG,
-  [MENU.DISCUSSION]: OtherSVG,
+  [MENU.CLOSE]: Icon.Prohibit,
+  [MENU.HELP]: Icon.Question,
+  [MENU.DISCUSSION]: Icon.More,
 }

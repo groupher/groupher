@@ -1,9 +1,21 @@
+import chatSvg from '@groupher/icons/svg/site/ChatCircle.svg?raw'
+import closeSvg from '@groupher/icons/svg/site/Close.svg?raw'
 import { html, type TemplateResult } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 
 type LauncherProps = {
   open: boolean
   onToggle: () => void
 }
+
+// Only the validated SVG modules above are passed to this HTML parser.
+const launcherIcons = (close: string, chat: string) => {
+  const template = document.createElement('template')
+  template.innerHTML = `<span class="widget-launcher__icon">${close}</span><span class="widget-launcher__icon">${chat}</span>`
+  return template.content
+}
+
+const icons = launcherIcons(closeSvg, chatSvg)
 
 /**
  * Render the persistent launcher that toggles the Widget panel.
@@ -16,15 +28,6 @@ export const renderLauncher = ({ open, onToggle }: LauncherProps): TemplateResul
     aria-label=${open ? 'Close Groupher Widget' : 'Open Groupher Widget'}
     @click=${onToggle}
   >
-    <span class="widget-launcher__icon ${open ? 'widget-launcher__icon--visible' : ''}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m7 7 10 10M17 7 7 17" />
-      </svg>
-    </span>
-    <span class="widget-launcher__icon ${open ? '' : 'widget-launcher__icon--visible'}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 7.5h12v8H9l-3 2.5V7.5Z" />
-      </svg>
-    </span>
+    ${guard([], () => icons.cloneNode(true))}
   </button>
 `

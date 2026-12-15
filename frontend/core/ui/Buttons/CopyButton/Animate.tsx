@@ -1,4 +1,4 @@
-import CopySVG from '@groupher/icons/site/Copy'
+import * as Icon from '@groupher/icons/site'
 import { type FC } from 'react'
 
 import useSalon from '../salon/copy_button'
@@ -12,7 +12,7 @@ const CopyButton: FC<TProps> = ({ done }) => {
 
   return (
     <div>
-      {!done && <CopySVG className={s.copyIcon} />}
+      {!done && <Icon.Copy className={s.copyIcon} />}
       {done && (
         <div className={s.copyedHint}>
           <div className={s.copyedText}>已复制</div>

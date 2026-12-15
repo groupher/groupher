@@ -1,4 +1,4 @@
-import BackSVG from '@groupher/icons/site/Back'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import type { TSpace } from '~/spec'
@@ -15,7 +15,7 @@ const CancelButton: FC<TProps> = ({ text = '取消', onClick = console.log, ...s
 
   return (
     <button type='button' className={s.wrapper} onClick={onClick}>
-      <BackSVG className={s.backIcon} />
+      <Icon.Back className={s.backIcon} />
       <span className={s.text}>{text}</span>
     </button>
   )

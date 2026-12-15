@@ -7,6 +7,13 @@ on:
       - 'frontend/core/**'
       - 'frontend/icons/**'
       - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -17,6 +24,13 @@ on:
       - 'frontend/core/**'
       - 'frontend/icons/**'
       - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
 
@@ -47,4 +61,4 @@ jobs:
         run: pnpm run build:prod:apply
 
       - name: Verify Site icon license
-        run: cmp frontend/icons/site/generated/LICENSE.txt frontend/apply/.cloudflare/output/v1/workers/default/assets/icons/licenses/Site.txt
+        run: cmp frontend/icons/generated/react/site/LICENSE.txt frontend/apply/.cloudflare/output/v1/workers/default/assets/icons/licenses/Site.txt

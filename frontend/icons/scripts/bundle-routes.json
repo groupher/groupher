@@ -265,5 +265,27 @@
       ],
       "requiredInteractions": ["open-widget-posts", "close-widget-posts"]
     }
+  ],
+  "inspire-me": [
+    {
+      "id": "inspire-me-feedback",
+      "path": "/",
+      "purpose": "反馈列表的外链、评论和投票图标",
+      "routeId": "/",
+      "ready": "article a[aria-label=\"Open source post\"]",
+      "interactions": [
+        {
+          "id": "browse-canny-feedback",
+          "action": "click",
+          "selector": "nav[aria-label=\"Feedback platforms\"] a[href=\"/canny\"]",
+          "assertion": {
+            "type": "path-changed",
+            "prefix": "/canny",
+            "ready": "article a[aria-label=\"Open source post\"]"
+          }
+        }
+      ],
+      "requiredInteractions": ["browse-canny-feedback"]
+    }
   ]
 }

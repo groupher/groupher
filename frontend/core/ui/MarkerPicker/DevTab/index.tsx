@@ -1,6 +1,6 @@
 'use client'
 
-import { DEV_LOGOS, type TDevLogo } from '@groupher/icons/iconhub'
+import { type TDevLogo } from '@groupher/icons/iconhub'
 import { type FC, useMemo } from 'react'
 
 import { MARKER } from '~/const/marker'
@@ -11,6 +11,7 @@ import VirtualList from '../VirtualList'
 import LogoContent from './LogoContent'
 
 type TProps = {
+  names: TDevLogo[]
   query: string
   selectedValue: TMarkerValue
   activeBg?: string
@@ -24,15 +25,15 @@ const isSelectedDevLogo = (selectedValue: TMarkerValue, name: TDevLogo): boolean
   selectedValue.provider === 'dev' &&
   selectedValue.name === name
 
-const DevTab: FC<TProps> = ({ query, selectedValue, activeBg, onSelect }) => {
+const DevTab: FC<TProps> = ({ names, query, selectedValue, activeBg, onSelect }) => {
   const s = useSalon()
 
   const logos = useMemo<TDevLogo[]>(() => {
     const normalizedQuery = normalizeQuery(query)
-    if (!normalizedQuery) return [...DEV_LOGOS]
+    if (!normalizedQuery) return names
 
-    return DEV_LOGOS.filter((name) => name.includes(normalizedQuery))
-  }, [query])
+    return names.filter((name) => name.includes(normalizedQuery))
+  }, [names, query])
 
   return logos.length === 0 ? (
     <div className={s.emptyState}>no logo found</div>

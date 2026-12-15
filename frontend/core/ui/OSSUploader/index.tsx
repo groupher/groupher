@@ -3,8 +3,7 @@
  */
 
 import TurboSVG from '@groupher/icons/artwork/Turbo'
-import CrossSVG from '@groupher/icons/site/Close'
-import UploadSVG from '@groupher/icons/site/Upload'
+import * as Icon from '@groupher/icons/site'
 import { type FC, type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { assetPath } from '~/helper'
@@ -72,7 +71,7 @@ const OSSUploader: FC<TProps> = ({
 
       {showPreview && (
         <button type='button' className={s.crossIcon} onClick={onDelete}>
-          <CrossSVG className={s.crossIcon} />
+          <Icon.Close className={s.crossIcon} />
         </button>
       )}
 
@@ -94,7 +93,7 @@ const OSSUploader: FC<TProps> = ({
         </label>
 
         {!loading && (
-          <UploadSVG onClick={() => labelRef.current?.click()} className={s.uploadIcon} />
+          <Icon.Upload onClick={() => labelRef.current?.click()} className={s.uploadIcon} />
         )}
         {loading && <TurboSVG className={s.turboIcon} />}
       </div>

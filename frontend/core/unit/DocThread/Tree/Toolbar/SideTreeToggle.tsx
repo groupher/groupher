@@ -1,4 +1,4 @@
-import SidebarIcon from '@groupher/icons/site/SidebarSimple'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { DOC_PUBLIC_TREE_LABEL } from '../constant'
@@ -19,7 +19,7 @@ const SideTreeToggle: FC<TProps> = ({ onToggle }) => {
       title={DOC_PUBLIC_TREE_LABEL.hideTree}
       onClick={onToggle}
     >
-      <SidebarIcon className={s.icon} />
+      <Icon.SidebarSimple className={s.icon} />
     </button>
   )
 }

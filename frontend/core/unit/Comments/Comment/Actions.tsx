@@ -1,4 +1,4 @@
-import MoreSVG from '@groupher/icons/site/More'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo, useCallback } from 'react'
 
 import { ICON } from '~/config'
@@ -111,7 +111,7 @@ const Actions: FC<TProps> = ({ data }) => {
 
       <div className='grow' />
       <MenuButton options={menuOptions} extraOptions={extraOptions} onClick={handleAction}>
-        <MoreSVG className={s.moreIcon} />
+        <Icon.More className={s.moreIcon} />
       </MenuButton>
     </div>
   )

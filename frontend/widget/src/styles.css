@@ -1,5 +1,62 @@
-@import 'tailwindcss';
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source './**/*.ts';
+
+/* The ShadowRoot only needs baseline styles for its own markup. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  :host {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h2,
+  h3 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  svg {
+    display: block;
+    vertical-align: middle;
+  }
+
+  button,
+  input,
+  textarea {
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+    letter-spacing: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  ::placeholder {
+    opacity: 1;
+    color: color-mix(in oklab, currentColor 50%, transparent);
+  }
+}
 
 :host {
   --widget-primary: #4f46e5;
@@ -72,19 +129,15 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-:host .widget-launcher__icon--visible {
+:host .widget-launcher[aria-expanded='true'] .widget-launcher__icon:first-child,
+:host .widget-launcher[aria-expanded='false'] .widget-launcher__icon:last-child {
   filter: blur(0);
   opacity: 1;
   scale: 1;
 }
 
 :host .widget-launcher__icon svg {
-  fill: none;
   height: 22px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
   width: 22px;
 }
 

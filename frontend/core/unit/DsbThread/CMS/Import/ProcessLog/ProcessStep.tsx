@@ -1,6 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
-import LoadingGapSVG from '@groupher/icons/site/SpinnerGap'
-import WarningSVG from '@groupher/icons/site/Warning'
+import * as Icon from '@groupher/icons/site'
 
 import useSalon from './salon/process_step'
 
@@ -28,9 +26,9 @@ export default function ProcessStep({ details, label, status }: TProps) {
         }
         aria-hidden
       >
-        {status === 'active' ? <LoadingGapSVG className={s.loadingIcon} /> : null}
-        {status === 'completed' ? <CheckSVG className={s.checkIcon} /> : null}
-        {status === 'failed' ? <WarningSVG className={s.failedIcon} /> : null}
+        {status === 'active' ? <Icon.SpinnerGap className={s.loadingIcon} /> : null}
+        {status === 'completed' ? <Icon.Check className={s.checkIcon} /> : null}
+        {status === 'failed' ? <Icon.Warning className={s.failedIcon} /> : null}
         {status === 'pending' ? <span className={s.pendingDot} /> : null}
       </span>
       <div className={s.content}>

@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretRight'
+import * as Icon from '@groupher/icons/site'
 /*
  * PublishButton
  */
@@ -63,7 +63,7 @@ const PublishButton: FC<TProps> = ({
             popWidth={48}
           >
             <Button width='w-full' space={0} className={s.arrowBtn} noLeftRound noBorder>
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretRight className={s.arrowIcon} />
             </Button>
           </Menu>
         </div>

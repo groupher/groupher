@@ -1,6 +1,4 @@
-import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
-import InfoSVG from '@groupher/icons/site/Info'
-import DatabaseArrowUpSVG from '@groupher/icons/site/Upload'
+import * as Icon from '@groupher/icons/site'
 import type { FC, SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -24,17 +22,17 @@ const ACTIONS: TAction[] = [
   {
     key: 'addGroup',
     labelKey: 'dsb.doc.empty_action.add_group',
-    Icon: FolderPlusSVG,
+    Icon: Icon.FolderPlus,
   },
   {
     key: 'importContent',
     labelKey: 'dsb.doc.empty_action.import_content',
-    Icon: DatabaseArrowUpSVG,
+    Icon: Icon.Upload,
   },
   {
     key: 'status',
     labelKey: 'dsb.doc.empty_action.status',
-    Icon: InfoSVG,
+    Icon: Icon.Info,
   },
 ]
 

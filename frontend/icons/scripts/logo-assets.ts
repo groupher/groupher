@@ -4,9 +4,9 @@ import type { Plugin } from 'vite'
 
 import { LOGO_SPRITE_PATH } from '../logos/sprite-path.ts'
 
-const sprite = new URL('../logos/logos.sprite.svg', import.meta.url)
+const sprite = new URL('../generated/svg/logos.sprite.svg', import.meta.url)
 
-export function logoAssets(): Plugin {
+export function logoAssets({ publishSprite = true } = {}): Plugin {
   return {
     name: 'groupher-logo-assets',
     configureServer(server) {
@@ -28,7 +28,7 @@ export function logoAssets(): Plugin {
       })
     },
     async generateBundle() {
-      if (this.environment.name !== 'client') return
+      if (this.environment.name !== 'client' || !publishSprite) return
       this.emitFile({
         type: 'asset',
         fileName: LOGO_SPRITE_PATH.slice(1),

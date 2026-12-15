@@ -1,6 +1,6 @@
 'use client'
 
-import Upload from '@groupher/icons/site/Upload'
+import * as Icon from '@groupher/icons/site'
 import { useRef } from 'react'
 
 import Button from '~/ui/Buttons/Button'
@@ -21,7 +21,7 @@ export default function UploadButton({ busy, onUpload }: TProps) {
     <>
       <Button loading={busy} disabled={busy} size='small' onClick={() => inputRef.current?.click()}>
         <span className={s.buttonContent}>
-          <Upload className='size-3.25 shrink-0' />
+          <Icon.Upload className='size-3.25 shrink-0' />
           {ASSETS_HUB_LABEL.UPLOAD}
         </span>
       </Button>

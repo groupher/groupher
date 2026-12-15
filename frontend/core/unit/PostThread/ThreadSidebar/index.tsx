@@ -8,7 +8,7 @@
  *
  */
 
-import LinkSVG from '@groupher/icons/site/Link'
+import * as Icon from '@groupher/icons/site'
 import { lazy, Suspense } from 'react'
 
 import useActiveTag from '~/hooks/useActiveTag'
@@ -50,7 +50,7 @@ export default function ThreadSidebar() {
             <div className={s.homeLinks}>
               {homepageUrl && (
                 <>
-                  <LinkSVG className={s.linkIcon} />
+                  <Icon.Link className={s.linkIcon} />
                   <Link
                     data-testid='community-homepage'
                     href={homepageUrl}

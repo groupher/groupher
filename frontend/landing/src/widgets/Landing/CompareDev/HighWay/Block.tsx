@@ -1,5 +1,4 @@
-import GraveSVG from '@groupher/icons/site/Archive'
-import PlaneSVG from '@groupher/icons/site/PaperPlaneTilt'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useSalon, { cn } from '../../salon/compare_dev/high_way/block'
@@ -15,8 +14,8 @@ const Block: FC<TProps> = ({ text, noDot = false, type = '' }) => {
 
   return (
     <div className={s.wrapper}>
-      {type === 'online' && <PlaneSVG className={s.launchIcon} />}
-      {type === 'giveup' && <GraveSVG className={s.graveIcon} />}
+      {type === 'online' && <Icon.PaperPlaneTilt className={s.launchIcon} />}
+      {type === 'giveup' && <Icon.Archive className={s.graveIcon} />}
       {type === '' && (
         <div className={s.buildIcon} role='img' aria-label='wip'>
           🚧

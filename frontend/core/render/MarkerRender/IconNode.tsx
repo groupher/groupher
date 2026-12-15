@@ -1,8 +1,8 @@
 'use client'
 
 import { getDevLogoSrc, getIconFilePath, type TIconName } from '@groupher/icons/iconhub'
+import * as Icon from '@groupher/icons/site'
 import { activeProvider } from '@groupher/icons/site-provider'
-import FileText from '@groupher/icons/site/FileText'
 import type { FC } from 'react'
 
 import type { TMarkerIconValue } from '~/spec'
@@ -39,7 +39,7 @@ const IconNode: FC<TProps> = ({ value, size, iconColorClass, strokeIconClass, co
     value.src === getIconFilePath('phosphor', 'file-text')
   ) {
     return (
-      <FileText
+      <Icon.FileText
         className={strokeIconClass}
         style={{ color, width: pixelSize, height: pixelSize }}
       />

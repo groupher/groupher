@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import type { ReactNode } from 'react'
 
 import { cn } from '~/css'
@@ -19,7 +19,7 @@ export default function BorderButton({ children, space = 2, className }: TProps)
 
   return (
     <div className={s.wrapper}>
-      <ArrowSVG className={s.arrow} />
+      <Icon.CaretLeft className={s.arrow} />
       <div className={s.background} style={{ background }}>
         <Button space={space} className={cn(s.button, className)} noBorder>
           {children}

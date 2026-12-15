@@ -1,4 +1,4 @@
-import ChevronDownSVG from '@groupher/icons/site/CaretDown'
+import * as Icon from '@groupher/icons/site'
 import { AnimatePresence, m, MotionConfig } from 'motion/react'
 import type { FC, ReactNode } from 'react'
 
@@ -58,7 +58,7 @@ const SourceCard: FC<TProps> = ({
               transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
               aria-hidden='true'
             >
-              <ChevronDownSVG className={s.sourceArrowIcon} />
+              <Icon.CaretDown className={s.sourceArrowIcon} />
             </m.span>
           ) : null}
         </button>

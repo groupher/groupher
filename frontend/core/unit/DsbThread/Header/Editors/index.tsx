@@ -1,5 +1,5 @@
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 import type { Dispatch, FC, SetStateAction } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -59,12 +59,12 @@ const Editor: FC<TProps> = ({ links, makeId, onChange }) => {
 
       <div className={s.adder}>
         <Button size='small' onClick={editor.triggerLinkAdd} space={0.5} ghost noBorder>
-          <PlusSVG className={s.plusIcon} />
+          <Icon.Plus className={s.plusIcon} />
           {t('dsb.header.editors.link')}
         </Button>
         <div className={s.slash}>/</div>
         <Button size='small' onClick={editor.triggerGroupAdd} space={0.5} ghost noBorder>
-          <PlusSVG className={s.plusIcon} />
+          <Icon.Plus className={s.plusIcon} />
           {t('dsb.header.editors.group')}
         </Button>
       </div>

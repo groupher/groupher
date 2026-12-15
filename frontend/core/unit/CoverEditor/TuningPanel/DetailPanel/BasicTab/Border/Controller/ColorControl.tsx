@@ -1,4 +1,4 @@
-import SettingSVG from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 import {
   ColorSlider,
   ColorThumb,
@@ -254,7 +254,7 @@ export default function ColorControl({ borderHighlight, variant = 'swatch', whic
     >
       {variant === 'setting' ? (
         <button type='button' className={s.settingButton} aria-label='Edit border color'>
-          <SettingSVG className={s.settingIcon} />
+          <Icon.Settings className={s.settingIcon} />
         </button>
       ) : (
         <button

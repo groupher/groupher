@@ -1,4 +1,4 @@
-import SprintSVG from '@groupher/icons/site/Timer'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -15,7 +15,7 @@ const SprintCounter: FC<TProps> = ({ num = 13 }) => {
 
   return (
     <div className={s.wrapper}>
-      <SprintSVG className={s.icon} />
+      <Icon.Timer className={s.icon} />
       <div className={s.text}>{t('landing.compare.sprint.prefix')}</div>
       <div className={s.count}>{num}</div>
       <div className={s.text}>{t('landing.compare.sprint.suffix')}</div>

@@ -27,26 +27,32 @@ test('paired states read the designated weight and distinct semantics share geom
   const { catalog } = await readInputs()
   const result = await buildSite(catalog, 'phosphor')
   assert.equal(result.missing.length, 0)
+  assert.match(result.generated.get('svg/site/Close.svg'), /<svg[^>]+fill="currentColor"[^>]*>/)
+  assert.match(result.generated.get('svg/site/Close.svg'), /aria-hidden="true"/)
   assert.equal(
-    result.generated.get('semantics/AddMember.ts'),
-    result.generated.get('semantics/InviteMember.ts'),
+    result.generated.get('svg/site/Create.svg'),
+    result.generated.get('svg/site/Plus.svg'),
   )
   assert.equal(
-    result.generated.get('semantics/Create.ts'),
-    result.generated.get('semantics/Plus.ts'),
+    result.generated.get('react/site/semantics/AddMember.ts'),
+    result.generated.get('react/site/semantics/InviteMember.ts'),
+  )
+  assert.equal(
+    result.generated.get('react/site/semantics/Create.ts'),
+    result.generated.get('react/site/semantics/Plus.ts'),
   )
   assert.match(
     result.coverage.phosphor.entries.find(({ name }) => name === 'Bookmarked').path,
-    /assets\/fill\/bookmark-simple-fill\.svg$/,
+    /phosphor\/fill\/bookmark-simple-fill\.svg$/,
   )
   assert.notEqual(
-    result.generated.get('semantics/Bookmark.ts'),
-    result.generated.get('semantics/Bookmarked.ts'),
+    result.generated.get('react/site/semantics/Bookmark.ts'),
+    result.generated.get('react/site/semantics/Bookmarked.ts'),
   )
   const alternate = await buildSite(catalog, 'lucide')
   assert.notEqual(
-    alternate.generated.get('semantics/Close.ts'),
-    result.generated.get('semantics/Close.ts'),
+    alternate.generated.get('react/site/semantics/Close.ts'),
+    result.generated.get('react/site/semantics/Close.ts'),
   )
 
   delete catalog.providers.phosphor.Bookmarked
@@ -55,7 +61,7 @@ test('paired states read the designated weight and distinct semantics share geom
     incomplete.missing.map(({ name }) => name),
     ['Bookmarked'],
   )
-  assert.equal(incomplete.generated.has('index.ts'), false)
+  assert.equal(incomplete.generated.has('react/site/index.ts'), false)
 })
 
 test('Fill is limited to explicitly paired states and pairs are mutually declared', async () => {

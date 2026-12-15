@@ -12,5 +12,19 @@
         }
       }
     }
+  ],
+  "inspire-me-feedback": [
+    {
+      "mode": "ssr-replay",
+      "environment": "archived production Worker",
+      "fixture": "generated feedback assets from the same output",
+      "role": "anonymous",
+      "resourceRoles": {
+        "https://icon-bundle-artifact.invalid/favicon.svg": {
+          "role": "brand",
+          "evidence": "Inspire Me declares this favicon in the document head."
+        }
+      }
+    }
   ]
 }

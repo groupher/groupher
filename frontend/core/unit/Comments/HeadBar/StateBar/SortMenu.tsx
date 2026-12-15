@@ -1,8 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretRight'
-import FoldSVG from '@groupher/icons/site/CaretUp'
-import ReplyModeSVG from '@groupher/icons/site/ChatsCircle'
-import ExpandSVG from '@groupher/icons/site/Expand'
-import TimelineModeSVG from '@groupher/icons/site/ListBullets'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -36,7 +32,7 @@ const Actions: FC<TProps> = ({ mode, isAllFolded, apiMode: _apiMode }) => {
                 className={s.menuItem}
                 onClick={() => onModeChange(MODE.REPLIES)}
               >
-                <ReplyModeSVG className={s.menuIcon} />
+                <Icon.ChatsCircle className={s.menuIcon} />
                 <div className={s.menuTitle}>{t('comment.sort.default')}</div>
               </button>
               <button
@@ -44,15 +40,15 @@ const Actions: FC<TProps> = ({ mode, isAllFolded, apiMode: _apiMode }) => {
                 className={s.menuItem}
                 onClick={() => onModeChange(MODE.TIMELINE)}
               >
-                <TimelineModeSVG className={s.menuIcon} />
+                <Icon.ListBullets className={s.menuIcon} />
                 <div className={s.menuTitle}>{t('comment.sort.timeline')}</div>
               </button>
               <button type='button' className={s.menuItem} onClick={() => expandAllComments()}>
-                <ExpandSVG className={s.menuIcon} />
+                <Icon.Expand className={s.menuIcon} />
                 <div className={s.menuTitle}>{t('comment.sort.expand_all')}</div>
               </button>
               <button type='button' className={s.menuItem} onClick={() => foldAllComments()}>
-                <FoldSVG className={s.menuIcon} />
+                <Icon.CaretUp className={s.menuIcon} />
                 <div className={s.menuTitle}>{t('comment.sort.fold_all')}</div>
               </button>
             </div>
@@ -64,7 +60,7 @@ const Actions: FC<TProps> = ({ mode, isAllFolded, apiMode: _apiMode }) => {
         >
           <div className={cn(s.title, 'mr-3')}>
             {mode === MODE.REPLIES ? t('comment.sort.default') : t('comment.sort.timeline')}
-            <ArrowSVG className={s.arrowIcon} />
+            <Icon.CaretRight className={s.arrowIcon} />
           </div>
         </Tooltip>
       )}

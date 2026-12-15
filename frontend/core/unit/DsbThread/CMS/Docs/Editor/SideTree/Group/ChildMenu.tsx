@@ -1,8 +1,4 @@
-import CopySVG from '@groupher/icons/site/Copy'
-import DeleteSVG from '@groupher/icons/site/Delete'
-import MoreSVG from '@groupher/icons/site/More'
-import EditSVG from '@groupher/icons/site/PencilSimple'
-import PinSVG from '@groupher/icons/site/PushPin'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -41,7 +37,7 @@ const ChildMenu: FC<TProps> = ({ pinAction, onSelect, onOpenChange }) => {
             onClick={() => onSelect(SIDE_TREE_NODE_MENU_ACTION.RENAME)}
           >
             <div className={s.iconBox}>
-              <EditSVG className={s.itemIcon} />
+              <Icon.PencilSimple className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.rename')}
@@ -54,7 +50,7 @@ const ChildMenu: FC<TProps> = ({ pinAction, onSelect, onOpenChange }) => {
             onClick={() => onSelect(SIDE_TREE_NODE_MENU_ACTION.DUPLICATE)}
           >
             <div className={s.iconBox}>
-              <CopySVG className={s.itemIcon} />
+              <Icon.Copy className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.duplicate')}
@@ -74,7 +70,7 @@ const ChildMenu: FC<TProps> = ({ pinAction, onSelect, onOpenChange }) => {
               }
             >
               <div className={s.iconBox}>
-                <PinSVG className={s.itemIcon} />
+                <Icon.PushPin className={s.itemIcon} />
               </div>
               <OverflowMarqueeText
                 text={t(
@@ -92,7 +88,7 @@ const ChildMenu: FC<TProps> = ({ pinAction, onSelect, onOpenChange }) => {
             onClick={() => onSelect(SIDE_TREE_NODE_MENU_ACTION.DELETE)}
           >
             <div className={s.iconBox}>
-              <DeleteSVG className={s.itemIcon} />
+              <Icon.Delete className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.delete')}
@@ -107,7 +103,7 @@ const ChildMenu: FC<TProps> = ({ pinAction, onSelect, onOpenChange }) => {
         className={s.trigger}
         aria-label={t('dsb.cms.docs.side_tree.more_actions')}
       >
-        <MoreSVG className={s.moreIcon} />
+        <Icon.More className={s.moreIcon} />
       </button>
     </Tooltip>
   )

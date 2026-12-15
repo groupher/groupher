@@ -1,5 +1,4 @@
-import HashTagSVG from '@groupher/icons/site/Hash'
-import TagSVG from '@groupher/icons/site/Tag'
+import * as Icon from '@groupher/icons/site'
 
 import { TAG_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
@@ -57,9 +56,9 @@ export default function TagLayout() {
                 <div className={s.previewList}>
                   {PREVIEW_ITEMS.map((item) => (
                     <div key={`${value}-${item}`} className={s.previewItem}>
-                      {value === TAG_LAYOUT.HASH && <HashTagSVG className={s.hashIcon} />}
+                      {value === TAG_LAYOUT.HASH && <Icon.Hash className={s.hashIcon} />}
                       {value === TAG_LAYOUT.DOT && <div className={s.circle} />}
-                      {value === TAG_LAYOUT.ICON && <TagSVG className={s.hashIcon} />}
+                      {value === TAG_LAYOUT.ICON && <Icon.Tag className={s.hashIcon} />}
                       <div className={s.bar} />
                     </div>
                   ))}

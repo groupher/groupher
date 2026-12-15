@@ -1,4 +1,4 @@
-import CloseSVG from '@groupher/icons/site/Close'
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { TOP_GLOW_KEYS } from '~/const/top_glow'
@@ -69,7 +69,7 @@ export default function TextureBalls({
                 <div className={s.glowLayer} style={{ background: `${s.glowStyle(effect)}` }} />
               </div>
             ) : (
-              <CloseSVG className={cn(s.icon, 'opacity-60')} />
+              <Icon.Close className={cn(s.icon, 'opacity-60')} />
             )}
           </button>
         ))}

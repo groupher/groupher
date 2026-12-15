@@ -1,7 +1,6 @@
 'use client'
 
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
-import FilterSVG from '@groupher/icons/site/Funnel'
+import * as Icon from '@groupher/icons/site'
 import { useQuery } from '@tanstack/react-query'
 import { flexRender, type SortingState } from '@tanstack/react-table'
 import {
@@ -213,9 +212,9 @@ export default function Communities() {
 
                     {!isSelectCol && showSortIcon && (
                       <>
-                        {sortDir === 'asc' && <ArrowSVG className={s.icon.arrowUp} />}
-                        {sortDir === 'desc' && <ArrowSVG className={s.icon.arrowDown} />}
-                        {!sortDir && <FilterSVG className={s.icon.filter} />}
+                        {sortDir === 'asc' && <Icon.ArrowLeft className={s.icon.arrowUp} />}
+                        {sortDir === 'desc' && <Icon.ArrowLeft className={s.icon.arrowDown} />}
+                        {!sortDir && <Icon.Funnel className={s.icon.filter} />}
                       </>
                     )}
                   </button>

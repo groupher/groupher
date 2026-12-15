@@ -1,5 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import CheckerSVG from '@groupher/icons/site/CheckSquare'
+import * as Icon from '@groupher/icons/site'
 
 import SIZE from '~/const/size'
 import useTrans from '~/hooks/useTrans'
@@ -41,7 +40,7 @@ export default function HudPanel({
           <div className={s.hudItem}>
             <span className={s.hudLabel}>{t('dsb.appearance.wallpaper.hud.pattern')}</span>
             <span className={s.hudSwatchWrap}>
-              <CheckerSVG className={s.hudPatternIcon} />
+              <Icon.CheckSquare className={s.hudPatternIcon} />
             </span>
           </div>
         )}
@@ -106,7 +105,7 @@ export default function HudPanel({
         aria-label={t('dsb.appearance.wallpaper.hud.expand')}
         onClick={onExpand}
       >
-        <ArrowSVG className={s.expandIcon} />
+        <Icon.CaretLeft className={s.expandIcon} />
       </button>
     </div>
   )

@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { AnimatePresence, m, MotionConfig } from 'motion/react'
 import type { FC } from 'react'
 
@@ -71,7 +71,7 @@ const ColorRow: FC<TProps> = ({
                   style={{ backgroundColor: presetHex }}
                 >
                   {selected && (
-                    <CheckSVG
+                    <Icon.Check
                       className={s.checkIcon}
                       style={{ fill: getReadableCheckColor(presetHex, surfaceColor) }}
                     />

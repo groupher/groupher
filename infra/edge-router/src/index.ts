@@ -10,6 +10,9 @@ import {
   type PublicRoute,
 } from '@groupher/route-contract'
 
+import { iconResourcePath } from '../../../frontend/icons/distribution/paths'
+import { proxyIconResource } from '../../../frontend/icons/distribution/proxy'
+
 import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
 
 let startedAt: number | undefined
@@ -120,6 +123,14 @@ const proxyRequest = async (
   requestId?: string,
 ): Promise<Response> => {
   const incomingUrl = new URL(request.url)
+  if (
+    env.NODE_ENV === 'production' &&
+    target.targetType === 'landing' &&
+    iconResourcePath(incomingUrl.pathname)
+  ) {
+    const iconResponse = await proxyIconResource(request)
+    if (iconResponse) return iconResponse
+  }
   const headers = buildProxyHeaders(request, target.requestHeaderPolicy, target.communitySlug)
   if (target.requestHeaderPolicy === 'graphql-token') {
     const rejection = await checkApiTokenLimit(headers, env)

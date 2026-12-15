@@ -1,6 +1,4 @@
-import ReplyCurveSVG from '@groupher/icons/site/ArrowBendUpLeft'
-import CheckBoldSVG from '@groupher/icons/site/Check'
-import ExpandSVG from '@groupher/icons/site/Expand'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -29,8 +27,8 @@ const FoldLayout: FC<TProps> = ({ data, isReply = false }) => {
 
   return (
     <button type='button' className={s.wrapper} onClick={() => expandComment(data.innerId)}>
-      {isReply && <ReplyCurveSVG className={s.replyCurve} />}
-      <ExpandSVG className={s.expandIcon} />
+      {isReply && <Icon.ArrowBendUpLeft className={s.replyCurve} />}
+      <Icon.Expand className={s.expandIcon} />
       <Img
         className={s.avatar}
         src={author.avatar ?? ''}
@@ -54,9 +52,7 @@ const FoldLayout: FC<TProps> = ({ data, isReply = false }) => {
       )}
 
       {isSolution && (
-        <CheckBoldSVG
-          className={cn(s.solutionIcon, data.meta?.isArticleAuthorUpvoted && 'mt-1.5')}
-        />
+        <Icon.Check className={cn(s.solutionIcon, data.meta?.isArticleAuthorUpvoted && 'mt-1.5')} />
       )}
       <div className={s.createDate}>
         {data.insertedAt && <TimeAgo datetime={data.insertedAt} />}
