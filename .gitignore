@@ -178,6 +178,7 @@ backend/api/priv/pipeline_graph.json
 !/.agents/skills/gate-lifecycle/
 !/.agents/skills/content-publisher/
 !/.agents/skills/import/
+!/.agents/skills/icons/
 /.agents/skills/*/*
 !/.agents/skills/*/SKILL.md
 !/.agents/skills/*/references/
