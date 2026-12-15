@@ -327,14 +327,18 @@ async function performInteraction(page, step, timeout) {
       if (!assertion.prefix?.startsWith('/')) throw new Error('Missing absolute path prefix')
       const previous = new URL(page.url())
       const pathname = (value) => value.replace(/\/$/, '')
-      verify = () =>
-        page.waitForURL(
+      verify = async () => {
+        await page.waitForURL(
           (url) =>
             url.origin === previous.origin &&
             pathname(url.pathname) !== pathname(previous.pathname) &&
             url.pathname.startsWith(assertion.prefix),
           { timeout, waitUntil: 'domcontentloaded' },
         )
+        if (assertion.ready) {
+          await page.locator(assertion.ready).first().waitFor({ state: 'visible', timeout })
+        }
+      }
       break
     }
     default:

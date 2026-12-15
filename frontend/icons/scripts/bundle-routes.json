@@ -60,13 +60,14 @@
           "selector": "a[href=\"/home/assets\"]",
           "assertion": {
             "type": "path-changed",
-            "prefix": "/home/assets"
+            "prefix": "/home/assets",
+            "ready": "button:has-text(\"Upload\")"
           }
         }
       ],
       "requiredInteractions": ["navigate-to-assets"],
       "graphql": {
-        "requiredOperations": ["CommunityAssetStats", "PagedCommunityAssets"]
+        "requiredOperations": ["DashboardCommunityOverview"]
       }
     },
     {
