@@ -1,4 +1,4 @@
-import Info from '@groupher/icons/site/Info'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 import CopyButton from '~/ui/Buttons/CopyButton'
@@ -40,7 +40,7 @@ export default function McpGuide() {
             }
           >
             <button type='button' className={s.info} aria-label={t('dsb.mcp.guide')}>
-              <Info aria-hidden className={s.infoIcon} />
+              <Icon.Info aria-hidden className={s.infoIcon} />
             </button>
           </Tooltip>
         </div>

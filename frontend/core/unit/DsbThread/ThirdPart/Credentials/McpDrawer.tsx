@@ -1,4 +1,4 @@
-import CloseLight from '@groupher/icons/site/Close'
+import * as Icon from '@groupher/icons/site'
 import { useEffect, useRef, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -94,7 +94,7 @@ export default function McpDrawer({
             aria-label={t('dsb.mcp.close')}
             onClick={onClose}
           >
-            <CloseLight className={s.closeIcon} />
+            <Icon.Close className={s.closeIcon} />
           </button>
         </header>
         <div className={s.group}>
