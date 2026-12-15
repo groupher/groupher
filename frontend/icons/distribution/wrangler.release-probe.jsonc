@@ -1,0 +1,9 @@
+{
+  "name": "icons-release-probe",
+  "main": "./release-probe-worker.ts",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [],
+  "r2_buckets": [{ "binding": "ICON_ASSETS", "bucket_name": "groupher-icons" }]
+}

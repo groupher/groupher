@@ -49,7 +49,7 @@ jobs:
       - run: node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
       - run: pnpm --filter @groupher/icons-gallery run build
       - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
-      - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --env release-probe --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+      - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --config "$GITHUB_WORKSPACE/frontend/icons/distribution/wrangler.release-probe.jsonc"
 
   deploy:
     needs: validate
@@ -106,7 +106,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @groupher/import exec wrangler deploy --env release-probe --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+        run: pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/distribution/wrangler.release-probe.jsonc"
       - name: Publish and verify resources
         if: steps.desired.outputs.resources == 'true'
         env:

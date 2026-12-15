@@ -12,18 +12,6 @@
   },
   "r2_buckets": [{ "binding": "ICON_ASSETS", "bucket_name": "groupher-icons" }],
   "env": {
-    "release-probe": {
-      "name": "icons-release-probe",
-      "workers_dev": true,
-      "preview_urls": false,
-      "routes": [],
-      "assets": {
-        "binding": "ASSETS",
-        "directory": "./dist",
-        "not_found_handling": "none"
-      },
-      "r2_buckets": [{ "binding": "ICON_ASSETS", "bucket_name": "groupher-icons" }]
-    },
     "preview": {
       "name": "icons-platform-preview",
       "workers_dev": true,
