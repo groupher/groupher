@@ -1,9 +1,9 @@
-defmodule GroupherServer.Test.CMS.Passport.GlobalPassportTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalPassportTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
-  alias CMS.Model.GlobalPassport
-  alias CMS.Passport.Store
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.Model.GlobalPassport
+  alias GroupherServer.Passport, as: Store
 
   test "global facts are unique per user and retain a positive revision" do
     {:ok, user} = db_insert(:user)
@@ -24,10 +24,13 @@ defmodule GroupherServer.Test.CMS.Passport.GlobalPassportTest do
 
     assert Keyword.has_key?(duplicate.errors, :user_id)
 
-    assert {:error, _} =
+    assert {:error,
+            %Postgrex.Error{
+              postgres: %{code: :check_violation, constraint: "global_passports_revision_check"}
+            }} =
              Ecto.Adapters.SQL.query(
                Repo,
-               "UPDATE cms.global_passports SET revision = 0 WHERE id = $1",
+               "UPDATE passport.global_passports SET revision = 0 WHERE id = $1",
                [Ecto.UUID.dump!(passport.id)],
                mode: :savepoint
              )

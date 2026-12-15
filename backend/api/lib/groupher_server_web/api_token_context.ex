@@ -7,6 +7,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
   import Plug.Conn
 
   alias GroupherServer.Auth
+  alias GroupherServerWeb.CredentialAccess
 
   def init(opts), do: opts
 
@@ -16,34 +17,40 @@ defmodule GroupherServerWeb.ApiTokenContext do
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          {:ok, :pass} <- verify_origin(conn),
          {:ok, raw_token} <- bearer_token(get_req_header(conn, "authorization")),
-         {:ok, token} <- Auth.verify_api_token(raw_token),
-         {:ok, :pass} <- single_operation(conn.params) do
-      Logger.metadata(
-        api_token_id: token.id,
-        user_id: token.user_id,
-        community_id: token.community_id
-      )
-
-      context = %{
-        cur_user: token.user,
-        api_token: token,
-        api_request: true,
-        http_request_id: conn.assigns[:http_request_id]
-      }
-
-      Absinthe.Plug.put_options(conn, context: context)
+         {:ok, credential} <- Auth.verify_api_credential(raw_token) do
+      admit_operation(conn, credential)
     else
       false ->
         reject(conn, 503, "API unavailable")
 
       {:error, :origin} ->
+        CredentialAccess.deny(conn, :api, :invalid_origin)
         reject(conn, 403, "Edge origin verification failed")
 
-      {:error, :batch} ->
-        reject(conn, 400, "Send a single GraphQL operation per API request")
-
       _ ->
+        CredentialAccess.deny(conn, :api, :invalid_secret)
         reject(conn, 401, "Invalid API token")
+    end
+  end
+
+  defp admit_operation(conn, credential) do
+    case single_operation(conn.params) do
+      {:ok, :pass} ->
+        Logger.metadata(credential_id: credential.id, user_id: credential.user_id)
+
+        Absinthe.Plug.put_options(conn,
+          context: %{
+            cur_user: credential.user,
+            credential: credential,
+            api_request: true,
+            credential_access: CredentialAccess.metadata(conn, :api, credential),
+            http_request_id: conn.assigns[:http_request_id]
+          }
+        )
+
+      {:error, :batch} ->
+        CredentialAccess.deny(conn, :api, :batch, credential)
+        reject(conn, 400, "Send a single GraphQL operation per API request")
     end
   end
 

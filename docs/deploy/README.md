@@ -130,6 +130,15 @@ Fly.io
     public origin: api.groupher.com
 ```
 
+2026-12-10 已将 API 切换到 Neon 直管免费组织的 `groupher-production`
+项目（`snowy-recipe-60306627`），使用空数据库 `neondb`。旧 Vercel 托管数据库
+保留作回退，不自动删除；其原生产计算实例已启用 5 分钟空闲休眠。Press 的生产
+Hyperdrive 同时切到新库，并使用仅访问 `analysis` schema 的独立角色。
+
+API Machine 配置自动停止和自动启动，最低运行数为 0。机器停止期间 Oban、Cron
+和 Outbox worker 不运行，直到请求唤醒机器；不应将其视为持续后台处理保障。
+Neon 新项目采用 Free 计划和 0.25 CU，达到免费额度可能暂停计算。
+
 Press 不再属于 Fly 部署目标。Node 入口只用于本地开发；生产 Worker 每次 invocation 创建
 `pg.Client`，Hyperdrive 管理连接，retention 由 Cron 执行。
 

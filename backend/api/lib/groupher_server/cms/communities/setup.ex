@@ -15,15 +15,15 @@ defmodule GroupherServer.CMS.Communities.Setup do
 
   import Ecto.Query, warn: false
 
-  alias GroupherServer.{Accounts, Analysis, CMS, Repo, ReviewBot}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, Analysis, CMS, Passport, Repo, ReviewBot}
+  alias Passport.GateAction, as: Action
   alias Ecto.Multi
   alias Accounts.Model.User
   alias CMS.Communities.{ErrorCat, Lifecycle}
   alias CMS.Communities.Admins.Setup, as: AdminSetup
 
   alias CMS.CommunityApplications.Lifecycle, as: ApplicationLifecycle
-  alias CMS.Passport
+  alias CMS.Gate.PassportAccess, as: Passport
 
   alias CMS.Model.{
     Community,

@@ -163,8 +163,9 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
 
   @doc "Returns only the viewer's effective Article permissions after visibility checks."
   def permissions(%Article{} = article, %User{} = actor) do
-    with {:ok, scope} <- CMS.Passport.load_article_scope(actor, article),
-         {:ok, manager?} <- CMS.Passport.allowed?(actor, scope, "article.author.manage") do
+    with {:ok, scope} <- CMS.Gate.PassportAccess.article_scope(actor, article),
+         {:ok, manager?} <-
+           GroupherServer.Passport.allowed?(actor, scope, "article.author.manage") do
       public? = public_article?(article, actor)
 
       member? = not is_nil(scope.membership)
@@ -262,10 +263,10 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
   defp maybe_preload_author(%Article{} = article), do: article
 
   defp effective_permissions(scope, actor) do
-    {:ok, entries} = CMS.Passport.Catalog.list(:article)
+    {:ok, entries} = GroupherServer.Passport.catalog(:article)
 
     Enum.flat_map(entries, fn entry ->
-      case CMS.Passport.allowed?(actor, scope, entry.action) do
+      case GroupherServer.Passport.allowed?(actor, scope, entry.action) do
         {:ok, true} -> [entry.action]
         _ -> []
       end

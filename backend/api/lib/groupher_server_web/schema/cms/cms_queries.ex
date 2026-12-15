@@ -17,8 +17,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   use Helper.GqlSchemaSuite
   import GroupherServerWeb.Schema.Helper.Queries
 
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   object :cms_queries do
     @desc "社区诊断日志"
@@ -51,6 +51,42 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.detail/3)
+    end
+
+    @desc "当前社区的诊断发现"
+    field :paged_community_findings, :community_findings do
+      arg(:community, non_null(:string))
+      arg(:filter, :community_finding_filter)
+      arg(:cursor, :string)
+      arg(:first, :integer)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.findings/3)
+    end
+
+    @desc "当前社区的诊断发现详情"
+    field :community_finding, :community_finding do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.finding/3)
+    end
+
+    @desc "当前社区发现的诊断证据"
+    field :community_finding_evidence, :community_finding_evidence do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      arg(:filter, :community_finding_evidence_filter)
+      arg(:snapshot_token, non_null(:string))
+      arg(:cursor, :string)
+      arg(:first, :integer)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.evidence/3)
     end
 
     @desc "Admin candidates excluding current members and pending requests"

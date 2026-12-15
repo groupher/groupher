@@ -215,3 +215,39 @@ describe('custom community domains', () => {
     ).toBe('not-found')
   })
 })
+
+describe('dedicated MCP host', () => {
+  const mcpHost = 'mcp.groupher.com'
+
+  it.each([
+    ['/.well-known/oauth-protected-resource/mcp', 'GET'],
+    ['/.well-known/oauth-authorization-server', 'GET'],
+    ['/authorize', 'GET'],
+    ['/authorize', 'POST'],
+    ['/authorize/resume', 'GET'],
+    ['/oauth/token', 'POST'],
+    ['/mcp', 'POST'],
+  ])('accepts %s %s only on the MCP host', (pathname, method) => {
+    expect(resolvePublicRoute({ hostname: mcpHost, pathname, method, mcpHost }).targetType).toBe(
+      'mcp',
+    )
+    expect(
+      resolvePublicRoute({ hostname: 'groupher.com', pathname, method, mcpHost }).targetType,
+    ).toBe('not-found')
+  })
+
+  it.each([
+    '/mcp/graphql',
+    '/mcp/authorization/issue',
+    '/_local/mcp/clients',
+    '/fixture/register',
+    '/api/graphql',
+    '/api/auth/session',
+    '/home',
+    '/mcp/',
+  ])('keeps %s away from the MCP binding', (pathname) => {
+    expect(resolvePublicRoute({ hostname: mcpHost, pathname, mcpHost }).targetType).toBe(
+      'not-found',
+    )
+  })
+})

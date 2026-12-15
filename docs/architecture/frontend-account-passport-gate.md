@@ -48,7 +48,7 @@ Header、AccountUnit、路由边界和业务组件只能订阅 AccountStore。�
 Passport 权限目录由 `packages/contracts/gate.contract.json` 唯一定义，生成前后端合同。
 `CMS.Passport.Catalog` 校验 scope、可授予集合与依赖，`Store` 读写 GlobalPassport、CommunityAdmin 和 ArticleCoAuthor 的当前权限事实；Gate 组合资源与 Lifecycle 后作最终准入。
 前端 `useGate` 通过 `currentGlobalPassport` / `currentCommunityAdmin` 查询当前事实，不读取 User 上的 Passport JSON。Article 的 owner/co-author 权限使用 Article 专用查询。
-旧 Registry、Assignment、JSON CRUD 和 User Passport 投影均已退役；迁移报告的旧词表只存在于离线 LegacyVocabulary。
+旧 Registry、Assignment、JSON CRUD、User Passport 投影和旧权限转换工具均已退役。当前授权读取 Passport 的全局权限记录以及 CMS 成员关系。
 
 Admin 中现有 PassportEditor 是 Passport 的管理入口，不是另一套权限系统：
 

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   stageDocImportRequestBytes: vi.fn(),
 }))
 
-vi.mock('@groupher/content-publisher', () => ({
+vi.mock('@groupher/publisher', () => ({
   ArtimentPublisherError: class ArtimentPublisherError extends Error {},
   publishArtiment: mocks.publishArtiment,
 }))

@@ -1,5 +1,6 @@
 packages:
   - 'backend/*'
+  - 'backend/api/sdk'
   - 'infra/*'
   - 'frontend/*'
   - 'local/*'

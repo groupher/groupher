@@ -24,15 +24,14 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
 
   require GroupherServer.CMS.Gate.ErrorCat
 
-  alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities.Lifecycle
   alias CMS.Gate.ErrorCat
   alias CMS.Gate.Context.Access.Community, as: CommunityContext
   alias CMS.Model.{Community, CommunityLifecycle}
-  alias CMS.Passport
 
   @read_actions [:read, :list]
   @docs_read_actions [
@@ -405,7 +404,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
          %User{id: user_id},
          %Community{id: community_id},
          %CommunityContext{
-           community_passport_scope: %Passport.Scope.Community{
+           community_passport_scope: %GroupherServer.Passport.Scope.Community{
              actor_id: user_id,
              community_id: community_id,
              community: %{member_id: member_id}
@@ -419,7 +418,9 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   defp admin?(_, _, _), do: false
 
   defp root?(_community, %CommunityContext{
-         community_passport_scope: %Passport.Scope.Community{community: %{is_lord: true}}
+         community_passport_scope: %GroupherServer.Passport.Scope.Community{
+           community: %{is_lord: true}
+         }
        }) do
     true
   end
@@ -427,7 +428,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   defp root?(_, _), do: false
 
   defp god?(%CommunityContext{
-         passport_global_scope: %Passport.Scope.Global{global: %{is_root: true}}
+         passport_global_scope: %GroupherServer.Passport.Scope.Global{global: %{is_root: true}}
        }) do
     true
   end
@@ -443,12 +444,12 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
          %CommunityContext{} = context,
          thread
        ) do
-    case CMS.Passport.Catalog.get(action) do
+    case GroupherServer.Passport.action(action) do
       {:ok, %{scope: :community}} ->
         case context.community_passport_scope do
-          %Passport.Scope.Community{community_id: community_id} = scope
+          %GroupherServer.Passport.Scope.Community{community_id: community_id} = scope
           when community_id == community.id ->
-            Passport.allowed?(actor, scope, action, thread) == {:ok, true}
+            GroupherServer.Passport.allowed?(actor, scope, action, thread) == {:ok, true}
 
           _ ->
             false
@@ -456,8 +457,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
 
       {:ok, %{scope: :global}} ->
         case context.passport_global_scope do
-          %Passport.Scope.Global{} = scope ->
-            Passport.allowed?(actor, scope, action, thread) == {:ok, true}
+          %GroupherServer.Passport.Scope.Global{} = scope ->
+            GroupherServer.Passport.allowed?(actor, scope, action, thread) == {:ok, true}
 
           _ ->
             false
@@ -469,7 +470,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   end
 
   defp admit_admin_operation(context, action) do
-    with {:ok, %{scope: :community, grantable: false}} <- Passport.Catalog.get(action),
+    with {:ok, %{scope: :community, grantable: false}} <- GroupherServer.Passport.action(action),
          {:ok, true} <- lifecycle_capability(context, :write) do
       {:ok, :pass}
     else

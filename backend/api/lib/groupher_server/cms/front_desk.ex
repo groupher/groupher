@@ -217,6 +217,10 @@ defmodule GroupherServer.CMS.FrontDesk do
     end
   end
 
+  def resolve_binding(%CMS.Model.Article{id: article_id}, %CMS.Model.Community{id: community_id}) do
+    CMS.Articles.Bindings.fetch_binding(article_id, community_id)
+  end
+
   def resolve_binding(article_ref, community_ref) do
     stable_ref =
       if is_map(article_ref) do

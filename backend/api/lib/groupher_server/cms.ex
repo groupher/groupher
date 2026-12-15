@@ -58,42 +58,68 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Logs.Workflow,
     as: :read
 
-  @doc """
-  保存一条社区诊断事件。
+  @doc "按当前社区以及日志权限读取发现或证据。"
+  defdelegate logs_findings(community, actor, action, options, scope),
+    to: GroupherServer.CMS.Logs.Workflow,
+    as: :findings
 
-  ## Examples
+  @doc "批量查询给定时点的命令回执确认与身份留存状态。"
+  defdelegate command_receipt_outcomes(keys, as_of),
+    to: __MODULE__.Command.Receipt.Outcomes,
+    as: :read
 
-      logs_record(event)
-  """
-  defdelegate logs_record(attrs), to: __MODULE__.Logs, as: :record
+  @doc "Communities where the browser user is Lord."
+  defdelegate credential_communities(user),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
+    as: :communities
 
-  @doc """
-  清理一批过期社区日志。
+  @doc "Passport actions currently open to MCP credentials."
+  defdelegate mcp_open_actions,
+    to: GroupherServer.CMS.Gate.PassportAccess.Mcp,
+    as: :open_actions
 
-  ## Examples
-
-      logs_prune(cutoff, 1000)
-  """
-  defdelegate logs_prune(cutoff, limit), to: __MODULE__.Logs, as: :prune
-
-  @doc "Api token grant options for the community API."
-  defdelegate api_token_grant_options(community, user, options),
-    to: __MODULE__.Passport.Workflows.ApiTokens,
+  @doc "Credential grant options for one community."
+  defdelegate credential_grant_options(community, user, open_actions),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
     as: :options
 
-  @doc "Page api tokens for the community API."
-  defdelegate page_api_tokens(community, user, args),
-    to: __MODULE__.Passport.Workflows.ApiTokens,
+  @doc "Pages credentials visible to the browser user."
+  defdelegate page_credentials(user, args),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
     as: :page
 
-  @doc "Create api token for the community API."
-  defdelegate create_api_token(community, user, args, options),
-    to: __MODULE__.Passport.Workflows.ApiTokens,
+  @doc "Creates a credential for the browser user."
+  defdelegate create_credential(user, args, open_actions),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
     as: :create
 
-  @doc "Revoke api token for the community API."
-  defdelegate revoke_api_token(community, user, id),
-    to: __MODULE__.Passport.Workflows.ApiTokens,
+  @doc "Issues the MCP credential approved by the signed-in browser user."
+  defdelegate issue_mcp_credential(user, binding, request_id),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials
+
+  @doc "Adds a grant to a credential."
+  defdelegate add_credential_grant(user, args, actions_by_type),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
+    as: :add_grant
+
+  @doc "Updates a grant on a credential."
+  defdelegate update_credential_grant(user, args, actions_by_type),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
+    as: :update_grant
+
+  @doc "Revokes a grant from a credential."
+  defdelegate revoke_credential_grant(user, args),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
+    as: :revoke_grant
+
+  @doc "Rotates a credential secret."
+  defdelegate rotate_credential(user, args),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
+    as: :rotate
+
+  @doc "Revokes a credential."
+  defdelegate revoke_credential(user, args),
+    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
     as: :revoke
 
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
@@ -101,13 +127,10 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.ProductionSeed.Logins,
     as: :redeem
 
-  @doc "Lists canonical Passport Actions for cross-context contract generation."
-  defdelegate list_passport_actions(), to: GroupherServer.CMS.GateAction, as: :actions
-
-  @doc "Returns the registered Article Insights read action."
-  defdelegate gate_action_article_insights_read(),
-    to: GroupherServer.CMS.GateAction,
-    as: :article_insights_read
+  @doc "Checks and holds current Lord authority in the caller's write transaction."
+  defdelegate lock_community_lord_memberships(user_id, community_ids),
+    to: GroupherServer.CMS.Communities.Admins.Lords,
+    as: :lock_memberships
 
   @doc "Returns candidate Users for a Community Admin invitation."
   defdelegate search_community_admin_candidates(community_ref, name, actor),
@@ -322,6 +345,21 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "检查由调用方事务持有的社区工作流准入。"
+  defdelegate authorize_community_workflow_in_transaction(actor, action, community),
+    to: GroupherServer.CMS.Gate,
+    as: :check_community_workflow_in_transaction
+
+  @doc "锁定指定社区的文章绑定并在通过当前写入准入后运行回调。"
+  defdelegate with_article_community_check(actor, action, community, article, callback),
+    to: GroupherServer.CMS.Gate,
+    as: :with_community_check
+
+  @doc "返回 CMS 文章正文包当前的 Schema 版本。"
+  defdelegate article_body_schema_version(),
+    to: GroupherServer.CMS.Artiment.BodyBag,
+    as: :schema_version
+
   @doc "Batch-loads reaction metadata for one thread of Gate-scoped Article details."
   defdelegate list_article_preview_meta(thread, article_ids),
     to: GroupherServer.CMS.Articles.Response,
@@ -395,13 +433,13 @@ defmodule GroupherServer.CMS do
 
   ## Examples
 
-      CMS.load_review_target_for_update(check.target_key, check.scope_key)
+      CMS.review_target_for_update(check.target_key, check.scope_key)
       #=> {:ok, target_context} | {:error, reason}
   """
-  @spec load_review_target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate load_review_target_for_update(target_key, scope_key),
+  @spec review_target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defdelegate review_target_for_update(target_key, scope_key),
     to: GroupherServer.CMS.Review,
-    as: :load_for_update
+    as: :target_for_update
 
   @doc "Checks the observed public content version and returns the locked target."
   defdelegate validate_report_target_in_transaction(target),
@@ -998,6 +1036,11 @@ defmodule GroupherServer.CMS do
   defdelegate internal_ticket(community, ticket_id, actor),
     to: GroupherServer.CMS.Tickets,
     as: :internal_ticket
+
+  @doc "Verifies an internal Ticket target through its current Community Gate without loading detail."
+  defdelegate internal_ticket_ref(community, ticket_id, actor),
+    to: GroupherServer.CMS.Tickets.Query,
+    as: :internal_ref
 
   @doc "Pages internal Ticket Activity through the Ticket Gate."
   defdelegate page_internal_ticket_activity(community, ticket_id, actor, pagi \\ nil),
@@ -2592,14 +2635,14 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Artiment.Matcher,
     as: :match
 
-  @doc "Delegates CMS.Passport.Authorization.check/2 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.Authorization.check/2 through the CMS Context boundary."
   defdelegate check_passport_authorization(arg1, arg2),
-    to: GroupherServer.CMS.Passport.Authorization,
+    to: GroupherServer.CMS.Gate.PassportAccess.Authorization,
     as: :check
 
-  @doc "Delegates CMS.Passport.Authorization.check/3 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.Authorization.check/3 through the CMS Context boundary."
   defdelegate check_passport_authorization(arg1, arg2, arg3),
-    to: GroupherServer.CMS.Passport.Authorization,
+    to: GroupherServer.CMS.Gate.PassportAccess.Authorization,
     as: :check
 
   @doc "Delegates CMS.Artiment.Matcher.match_interaction/1 through the CMS Context boundary."
@@ -2871,34 +2914,34 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Comments.ErrorCat,
     as: :not_exist
 
-  @doc "Delegates CMS.Passport.ErrorCat.passport/0 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.passport/0 through the CMS Context boundary."
   defdelegate passport_error_cat_passport(),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :passport
 
-  @doc "Delegates CMS.Passport.ErrorCat.passport/1 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.passport/1 through the CMS Context boundary."
   defdelegate passport_error_cat_passport(arg1),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :passport
 
-  @doc "Delegates CMS.Passport.ErrorCat.unknown_action/0 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.unknown_action/0 through the CMS Context boundary."
   defdelegate passport_error_cat_unknown_action(),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :unknown_action
 
-  @doc "Delegates CMS.Passport.ErrorCat.unknown_action/1 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.unknown_action/1 through the CMS Context boundary."
   defdelegate passport_error_cat_unknown_action(arg1),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :unknown_action
 
-  @doc "Delegates CMS.Passport.ErrorCat.permission_denied/0 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.permission_denied/0 through the CMS Context boundary."
   defdelegate permission_denied_error(),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :permission_denied
 
-  @doc "Delegates CMS.Passport.ErrorCat.permission_denied/1 through the CMS Context boundary."
+  @doc "Delegates CMS.Gate.PassportAccess.ErrorCat.permission_denied/1 through the CMS Context boundary."
   defdelegate permission_denied_error(arg1),
-    to: GroupherServer.CMS.Passport.ErrorCat,
+    to: GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     as: :permission_denied
 
   @doc "Delegates CMS.ErrorCat.missing_thread/0 through the CMS Context boundary."
@@ -3105,34 +3148,10 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.DocTree.Commands.RestoreSnapshot,
     as: :execute
 
-  @doc "Looks up one registered Passport action at the CMS boundary."
-  defdelegate passport_catalog_action(action), to: GroupherServer.CMS.Passport.Catalog, as: :get
-
-  @doc "Validates a permission map for one canonical Passport scope."
-  @spec passport_validate_permissions(atom(), map()) :: {:ok, map()} | {:error, term()}
-  defdelegate passport_validate_permissions(scope, permissions),
-    to: GroupherServer.CMS.Passport.Catalog,
-    as: :validate_permissions
-
-  @doc "Loads current Global Passport facts for an authenticated actor."
-  defdelegate build_global_passport_scope(actor),
-    to: GroupherServer.CMS.Passport,
-    as: :load_global_scope
-
-  @doc "Loads current Community Passport facts for an authenticated actor."
-  defdelegate build_community_passport_scope(actor, community),
-    to: GroupherServer.CMS.Passport,
-    as: :load_community_scope
-
-  @doc "Checks an actor-bound Passport scope against one registered action."
-  defdelegate passport_allowed?(actor, scope, action),
-    to: GroupherServer.CMS.Passport,
-    as: :allowed?
-
-  @doc "Checks an actor-bound Passport scope against an action and thread."
-  defdelegate passport_allowed?(actor, scope, action, thread),
-    to: GroupherServer.CMS.Passport,
-    as: :allowed?
+  @doc "读取当前用户的社区权限事实并绑定社区 Scope。"
+  defdelegate community_passport_scope(actor, community),
+    to: __MODULE__.Gate.PassportAccess,
+    as: :community_scope
 
   @doc "Pages Community Article Trash through the CMS Context boundary."
   defdelegate page_community_trash(community_ref, actor, thread, pagi),

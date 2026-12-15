@@ -85,7 +85,11 @@ export default function Registration({ onClose }: { onClose: () => void }) {
             setBusy(true)
             setError('')
             void completeOauthRegistration(login)
-              .then(() => {
+              .then((returnTo) => {
+                if (returnTo) {
+                  window.location.replace(returnTo)
+                  return
+                }
                 const url = new URL(window.location.href)
                 url.searchParams.delete('oauthRegistration')
                 window.location.replace(url.toString())

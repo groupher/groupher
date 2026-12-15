@@ -22,7 +22,7 @@ defmodule GroupherServer.Accounts.Model.UserFollowing do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
   @required_fields ~w(user_id following_id)a
 
   @type t :: %UserFollowing{}

@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
   use GroupherServer.TestMate, async: false
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias CMS.ProductionSeed
-  alias GroupherServer.{Accounts, CMS, Repo}
-  alias CMS.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias ProductionSeed.{Run, LoginGrant, Logins}
   alias Accounts.Model.{User, OauthProvider, BrowserSession}
 
@@ -376,8 +376,9 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
     run = Repo.get_by!(Run, run_id: run_id)
     user_id = get_in(run.manifest, ["users", alias_name])
 
-    (Repo.get_by(CMS.Model.GlobalPassport, user_id: user_id) || %CMS.Model.GlobalPassport{})
-    |> CMS.Model.GlobalPassport.changeset(%{user_id: user_id, is_root: true})
+    (Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: user_id) ||
+       %GroupherServer.Passport.Model.GlobalPassport{})
+    |> GroupherServer.Passport.Model.GlobalPassport.changeset(%{user_id: user_id, is_root: true})
     |> Repo.insert_or_update!()
   end
 

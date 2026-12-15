@@ -82,11 +82,13 @@ config :groupher_server, GroupherServerWeb.Endpoint,
 
 # Configures Elixir's Logger
 config :groupher_server, :logger_retention_days, 30
+config :groupher_server, :logger_read_audit_retention_days, 30
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
     :http_request_id,
+    :mcp_request_id,
     :job_id,
     :attempt,
     :platform,
@@ -291,12 +293,16 @@ config :groupher_server, Oban,
        {"*/15 * * * *", GroupherServer.Jobs.WallpaperLifecycle},
        {"0 * * * *", GroupherServer.Jobs.ViewDedupeCleanup},
        {"5 * * * *", GroupherServer.Jobs.ProfileViewDedupeCleanup},
+       {"10 * * * *", GroupherServer.Jobs.McpQuotaCleanup},
        {"* * * * *", GroupherServer.Jobs.ArticleInsightsAggregation},
        {"@daily", GroupherServer.Jobs.ArticleInsightsRetention},
        {"@daily", GroupherServer.Jobs.CMSArtimentReviewRetention},
        {"@daily", GroupherServer.Jobs.CommandReceiptRetention},
        {"* * * * *", GroupherServer.Jobs.MemberPreviewRecovery},
        {"@daily", GroupherServer.Jobs.CommunityLoggerRetention},
+       {"*/5 * * * *", GroupherServer.Jobs.CommunityFindings},
+       {"@daily", GroupherServer.Jobs.McpCallRetention},
+       {"*/15 * * * *", GroupherServer.Jobs.McpFindings},
        {"* * * * *", GroupherServer.Jobs.CMSOutboxScheduleCheck}
      ]}
   ],

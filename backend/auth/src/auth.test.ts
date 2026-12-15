@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import GitHub from '@auth/core/providers/github'
 import { AUTH_ERROR, getAuthCookieNames } from '@groupher/contracts/auth'
 import { exportJWK, generateKeyPair } from 'jose'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +32,22 @@ describe('Auth core integration', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
+  })
+
+  it('preserves the MCP resume URL in the existing Auth.js sign-in form', async () => {
+    const authOrigin = 'https://auth.groupher.localhost'
+    const callback = 'https://mcp.groupher.localhost/authorize/resume?state=bound-handle'
+    vi.stubEnv('AUTH_URL', authOrigin)
+    vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+    vi.stubEnv('NEXTAUTH_SECRET', 'local-auth-js-sign-in-test-secret')
+    const handler = createAuthRequestHandler({
+      providers: [GitHub({ clientId: 'local', clientSecret: 'local' })],
+    })
+    const signIn = new URL('/api/auth/signin', authOrigin)
+    signIn.searchParams.set('callbackUrl', callback)
+    const response = await handler(new Request(signIn))
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain(`name="callbackUrl" value="${callback}"`)
   })
 
   it('preserves Phoenix browser-session machine error codes', async () => {
@@ -272,43 +289,55 @@ describe('Auth core integration', () => {
     expect(cookie).toContain('groupher-auth.signed-in=1')
   })
 
-  it('redirects a verified identity needing a name without clearing the existing session', async () => {
-    const handler = createAuthRequestHandler({
-      authCore: async (_request, config) => {
-        try {
-          await config.callbacks!.jwt!({
-            token: {},
-            account: { provider: 'github', providerAccountId: '42', type: 'oauth' },
-            profile: { id: '42', login: 'alice' },
-            trigger: 'signIn',
-            user: { id: '42' },
-          })
-        } catch {
-          return new Response(null, {
-            status: 302,
-            headers: { 'set-cookie': '__Host-groupher-auth.session-token=; Max-Age=0' },
-          })
-        }
-        throw new Error('Expected registration to interrupt sign-in')
-      },
-      signinOauth: async () => {
-        throw new OauthRegistrationRequired('flow-ref', 'alice')
-      },
-    })
-    const response = await handler(
-      new Request('https://auth.groupher.localhost/api/auth/callback/github', {
-        headers: {
-          cookie: `${getAuthCookieNames(useSecureCookies).callbackUrl}=${encodeURIComponent('https://community.groupher.localhost/home/post?sort=latest#comments')}`,
-        },
-      }),
-    )
-    expect(response.status).toBe(303)
-    expect(response.headers.get('location')).toBe(
+  it.each([
+    [
+      'https://community.groupher.localhost/home/post?sort=latest#comments',
       'https://community.groupher.localhost/home/post?sort=latest&oauthRegistration=required#comments',
-    )
-    expect(response.headers.get('set-cookie')).toContain('groupher-auth.registration=flow-ref')
-    expect(response.headers.get('set-cookie')).not.toContain('session-token')
-  })
+    ],
+    [
+      `https://mcp.groupher.localhost/authorize/resume?state=${'a'.repeat(43)}`,
+      'https://community.groupher.localhost/home/post?oauthRegistration=required',
+    ],
+  ])(
+    'sends first-time login from %s to the registration page without clearing the session',
+    async (returnTo, expected) => {
+      vi.stubEnv('AUTH_URL', 'https://auth.groupher.localhost')
+      vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+      const handler = createAuthRequestHandler({
+        authCore: async (_request, config) => {
+          try {
+            await config.callbacks!.jwt!({
+              token: {},
+              account: { provider: 'github', providerAccountId: '42', type: 'oauth' },
+              profile: { id: '42', login: 'alice' },
+              trigger: 'signIn',
+              user: { id: '42' },
+            })
+          } catch {
+            return new Response(null, {
+              status: 302,
+              headers: { 'set-cookie': '__Host-groupher-auth.session-token=; Max-Age=0' },
+            })
+          }
+          throw new Error('Expected registration to interrupt sign-in')
+        },
+        signinOauth: async () => {
+          throw new OauthRegistrationRequired('flow-ref', 'alice')
+        },
+      })
+      const response = await handler(
+        new Request('https://auth.groupher.localhost/api/auth/callback/github', {
+          headers: {
+            cookie: `${getAuthCookieNames(useSecureCookies).callbackUrl}=${encodeURIComponent(returnTo)}`,
+          },
+        }),
+      )
+      expect(response.status).toBe(303)
+      expect(response.headers.get('location')).toBe(expected)
+      expect(response.headers.get('set-cookie')).toContain('groupher-auth.registration=flow-ref')
+      expect(response.headers.get('set-cookie')).not.toContain('session-token')
+    },
+  )
 
   it('does not create a half-login state when Auth.js fails to issue a Session', async () => {
     const revokeBrowserSession = vi.fn(async () => undefined)

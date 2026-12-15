@@ -166,7 +166,7 @@ defmodule GroupherServer.Seed.CleanupTest do
     {community, public, _, owner} = mock_article(:post)
     {:ok, subject} = db_insert(:user)
 
-    if root = Repo.get_by(CMS.Model.GlobalPassport, user_id: owner.id) do
+    if root = Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) do
       Repo.delete!(root)
     end
 
@@ -226,7 +226,7 @@ defmodule GroupherServer.Seed.CleanupTest do
     assert {:ok, %{isLord: true}} =
              Repo.transact_result(fn -> Grants.configure("fixture-test", input) end)
 
-    assert {:ok, facts} = CMS.Passport.community_facts(subject.id, community.id)
+    assert {:ok, facts} = CMS.Gate.PassportAccess.community_facts(subject.id, community.id)
     assert facts.is_lord
     assert facts.revision == 1
     assert {:ok, memberships} = LocalTestUsers.Communities.memberships(subject)
@@ -284,11 +284,14 @@ defmodule GroupherServer.Seed.CleanupTest do
 
     before =
       Repo.insert!(
-        CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{
-          user_id: subject.id,
-          permissions: %{},
-          revision: 1
-        })
+        GroupherServer.Passport.Model.GlobalPassport.changeset(
+          %GroupherServer.Passport.Model.GlobalPassport{},
+          %{
+            user_id: subject.id,
+            permissions: %{},
+            revision: 1
+          }
+        )
       )
 
     input = %{
@@ -298,10 +301,10 @@ defmodule GroupherServer.Seed.CleanupTest do
     }
 
     assert {:ok, _} = Repo.transact_result(fn -> Grants.configure("fixture-test", input) end)
-    updated = Repo.get!(CMS.Model.GlobalPassport, before.id)
+    updated = Repo.get!(GroupherServer.Passport.Model.GlobalPassport, before.id)
     assert updated.permissions["review.platform.read"]
     assert {:ok, %{status: "cleaned"}} = GroupherServer.Seed.Cleanup.Run.apply("fixture-test")
-    assert Repo.get!(CMS.Model.GlobalPassport, before.id).permissions == %{}
+    assert Repo.get!(GroupherServer.Passport.Model.GlobalPassport, before.id).permissions == %{}
     assert {:ok, %{status: "cleaned"}} = GroupherServer.Seed.Cleanup.Run.apply("fixture-test")
   end
 
@@ -317,9 +320,9 @@ defmodule GroupherServer.Seed.CleanupTest do
 
     assert {:ok, _} = Repo.transact_result(fn -> Grants.configure("fixture-test", input) end)
     assert {:ok, _} = Repo.transact_result(fn -> Grants.configure("fixture-test", input) end)
-    assert Repo.get_by(CMS.Model.GlobalPassport, user_id: subject.id)
+    assert Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: subject.id)
     assert {:ok, %{status: "cleaned"}} = GroupherServer.Seed.Cleanup.Run.apply("fixture-test")
-    refute Repo.get_by(CMS.Model.GlobalPassport, user_id: subject.id)
+    refute Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: subject.id)
     assert {:ok, %{status: "cleaned"}} = GroupherServer.Seed.Cleanup.Run.apply("fixture-test")
   end
 
@@ -334,7 +337,7 @@ defmodule GroupherServer.Seed.CleanupTest do
     }
 
     assert {:ok, _} = Repo.transact_result(fn -> Grants.configure("fixture-test", input) end)
-    grant = Repo.get_by!(CMS.Model.GlobalPassport, user_id: subject.id)
+    grant = Repo.get_by!(GroupherServer.Passport.Model.GlobalPassport, user_id: subject.id)
     grant |> Ecto.Changeset.change(revision: grant.revision + 1) |> Repo.update!()
 
     assert {:ok, %{status: "blocked", blockers: blockers}} =

@@ -65,13 +65,18 @@ export async function dropManagedDatabase(
     }
     const actual = JSON.parse(result) as { database: string; comment: string | null }
     verifyDatabaseOwnership(target, { ...actual, hostname: target.hostname, port: target.port })
-    const exists = await database("SELECT to_regclass('account.oauth_providers') IS NOT NULL")
+    const unrenamed = await database("SELECT to_regclass('account.oauth_providers') IS NOT NULL")
+    if (unrenamed !== 'f')
+      throw new Error(
+        'Migrate the Accounts schema before checking fixture cleanup for this database.',
+      )
+    const exists = await database("SELECT to_regclass('accounts.oauth_providers') IS NOT NULL")
     if (!['t', 'f'].includes(exists)) throw new Error('Cannot inspect fixture cleanup state.')
     const fixtureRows =
       exists === 't'
         ? JSON.parse(
             await database(
-              `SELECT coalesce(json_agg(json_build_object('run', raw->>'run', 'alias', raw->>'alias', 'status', raw->>'status', 'cleanupStatus', raw->>'cleanup_status', 'report', raw->'cleanup_report')), '[]'::json)::text FROM account.oauth_providers WHERE provider = 'local-test-user-v1'`,
+              `SELECT coalesce(json_agg(json_build_object('run', raw->>'run', 'alias', raw->>'alias', 'status', raw->>'status', 'cleanupStatus', raw->>'cleanup_status', 'report', raw->'cleanup_report')), '[]'::json)::text FROM accounts.oauth_providers WHERE provider = 'local-test-user-v1'`,
             ),
           )
         : []

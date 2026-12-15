@@ -10,11 +10,12 @@ defmodule GroupherServer.CMS.CommunityApplications do
         -> Repo / external boundary
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
-  alias CMS.{Communities.ErrorCat, FrontDesk, Passport}
+  alias CMS.{Communities.ErrorCat, FrontDesk}
+  alias CMS.Gate.PassportAccess, as: Passport
 
   alias CMS.CommunityApplications.{
     Admission,

@@ -96,3 +96,18 @@ test('scans nested CMS modules for public get_ definitions', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('rejects load_ on facades and both generic prefixes inside Passport', () => {
+  const source = [
+    'defdelegate load_scope(actor), to: Store',
+    'defp load_member(actor), do: actor',
+    'defmacrop get_action(), do: nil',
+    'def community_scope(actor), do: Repo.get_by(User, id: actor.id)',
+    '# def load_example(), do: nil',
+  ].join('\n')
+  assert.deepEqual(facadeNamingFindings(source).map(item => item.source), ['load_scope'])
+  assert.deepEqual(
+    facadeNamingFindings(source, { passport: true }).map(item => item.source),
+    ['load_scope', 'load_member', 'get_action'],
+  )
+})

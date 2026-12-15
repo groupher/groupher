@@ -11,19 +11,85 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
-  @doc "Checks the digest and validity of a community credential."
-  defdelegate verify_api_token(raw_token), to: __MODULE__.ApiTokens, as: :verify
+  @doc "Checks the digest and validity of an API credential."
+  defdelegate verify_api_credential(raw_token), to: __MODULE__.Credentials, as: :verify_api
 
-  @doc "Lists the credentials of an authorized community."
-  defdelegate page_api_tokens(community, args), to: __MODULE__.ApiTokens, as: :page
+  @doc "Checks the digest and validity of an MCP credential."
+  defdelegate verify_mcp_credential(raw_token), to: __MODULE__.Credentials, as: :verify_mcp
 
-  @doc "Persists an authorized grant set and returns the newly issued credential once."
-  defdelegate issue_api_token(community, user, name, permissions, expires_at),
-    to: __MODULE__.ApiTokens,
-    as: :issue
+  @doc "Loads current grants for an already verified MCP delegation."
+  defdelegate verify_mcp_delegation(binding), to: __MODULE__.Credentials
 
-  @doc "Revokes a credential in the specified community under the caller's transaction."
-  defdelegate revoke_api_token(community, id), to: __MODULE__.ApiTokens, as: :revoke
+  @doc "Checks that the credential bound to an MCP OAuth grant is active."
+  defdelegate check_mcp_authorization(binding), to: __MODULE__.Credentials
+
+  @doc "Revokes the OAuth credential linked to a failed consent."
+  defdelegate cancel_mcp_authorization(binding, request_id), to: __MODULE__.Credentials
+
+  @doc "Returns the opaque Auth subject for a browser user."
+  defdelegate delegation_subject(user), to: __MODULE__.Profiles
+
+  @doc "Issues a secretless credential for a verified MCP consent."
+  defdelegate issue_mcp_credential(user, binding, grants, request_id), to: __MODULE__.Credentials
+
+  @doc "Creates a credential and its grants."
+  defdelegate create_credential(mode, user, name, grants, expires_at, request_id),
+    to: __MODULE__.Credentials,
+    as: :create
+
+  @doc "Adds a community grant to a credential."
+  defdelegate add_credential_grant(
+                credential,
+                community,
+                prepare_permissions,
+                actor_id,
+                request_id
+              ),
+              to: __MODULE__.Credentials,
+              as: :add_grant
+
+  @doc "Updates a community grant on a credential."
+  defdelegate update_credential_grant(
+                credential,
+                community,
+                prepare_permissions,
+                actor_id,
+                request_id
+              ),
+              to: __MODULE__.Credentials,
+              as: :update_grant
+
+  @doc "Revokes a community grant from a credential."
+  defdelegate revoke_credential_grant(credential, community, actor_id, request_id),
+    to: __MODULE__.Credentials,
+    as: :revoke_grant
+
+  @doc "Rotates a credential secret."
+  defdelegate rotate_credential(credential, actor_id, request_id),
+    to: __MODULE__.Credentials,
+    as: :rotate
+
+  @doc "Revokes a credential."
+  defdelegate revoke_credential(credential, actor_id, request_id),
+    to: __MODULE__.Credentials,
+    as: :revoke
+
+  @doc "Loads a credential with grants."
+  defdelegate get_credential(id), to: __MODULE__.Credentials, as: :get
+
+  @doc "Pages credentials visible to a browser user."
+  defdelegate page_credentials(user_id, lord_ids, filters, pagi),
+    to: __MODULE__.Credentials,
+    as: :page
+
+  defdelegate record_credential_management_audit(attrs),
+    to: __MODULE__.Credentials,
+    as: :record_management_audit
+
+  @doc "Returns whether the credential has a grant for the community."
+  defdelegate credential_grant?(credential_id, community_id),
+    to: __MODULE__.Credentials,
+    as: :grant?
 
   @doc "Returns authoritative user summaries through the Accounts Context boundary."
   @spec front_desk_user_summaries([pos_integer()]) :: {:ok, map()} | {:error, atom()}

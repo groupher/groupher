@@ -1,0 +1,44 @@
+{
+  "name": "@groupher/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Groupher product MCP server over the dedicated MCP GraphQL endpoint.",
+  "bin": {
+    "groupher-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "dev:managed": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port \"$PORT\" --host \"mcp.${DEV_HUB_PUBLIC_ROOT:-groupher.localhost}\" --upstream-protocol https --env-file \"$DEV_HUB_WORKER_ENV_FILE\" --persist-to \"$DEV_HUB_WORKER_STATE_DIR\"",
+    "build": "tsc --project ./tsconfig.json",
+    "start": "tsx src/index.ts",
+    "type-check": "tsc --noEmit --project ./tsconfig.json",
+    "test:oauth": "node --import tsx test/oauth-local.cjs",
+    "test:codex": "node test/cli-local.mjs",
+    "generate:tools": "tsx test/generate-tools-contract.ts",
+    "test": "tsx test/generate-tools-contract.ts --check && vitest --config ./vitest.config.mts run",
+    "format": "oxfmt -c ../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
+    "format:check": "oxfmt -c ../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "jose": "6.2.19",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261129.0-beta",
+    "tsx": "^4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "4.170.0"
+  }
+}

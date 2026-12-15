@@ -19,8 +19,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   error. It does not write Lifecycle state.
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias GroupherServer.ErrorCat, as: DomainErrors
   alias DomainErrors.Error, as: DomainError
 
@@ -239,8 +239,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
        when range in [:article, :binding, :participants] do
     action =
       if range == :participants,
-        do: CMS.GateAction.article_insights_participants_read(),
-        else: CMS.GateAction.article_insights_delegated_read()
+        do: GroupherServer.Passport.GateAction.article_insights_participants_read(),
+        else: GroupherServer.Passport.GateAction.article_insights_delegated_read()
 
     allowed =
       passport_allowed?(
@@ -256,7 +256,13 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
         {:ok, :pass}
 
       range == :binding ->
-        authorize_passport(user, CMS.GateAction.article_insights_read(), community, nil, context)
+        authorize_passport(
+          user,
+          GroupherServer.Passport.GateAction.article_insights_read(),
+          community,
+          nil,
+          context
+        )
 
       true ->
         {:error, ErrorCat.permission_denied()}
@@ -302,7 +308,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   end
 
   defp authorize_passport(user, action, community, thread, context) do
-    case CMS.Passport.Catalog.get(action) do
+    case GroupherServer.Passport.action(action) do
       {:error, :unknown_action} ->
         {:error, ErrorCat.unknown_action()}
 
@@ -316,7 +322,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   end
 
   defp passport_allowed?(context, action, thread, actor, community) do
-    with {:ok, %{scope: scope_kind}} <- CMS.Passport.Catalog.get(action),
+    with {:ok, %{scope: scope_kind}} <- GroupherServer.Passport.action(action),
          {:ok, passport_scope} <- passport_scope(context, scope_kind),
          %User{} = actor <- actor || scope_actor(passport_scope),
          {:ok, :pass} <- matching_scope(context, passport_scope, scope_kind, community),
@@ -328,30 +334,30 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   end
 
   defp allowed_passport_scope(actor, passport_scope, action, :article, _thread) do
-    CMS.Passport.allowed?(actor, passport_scope, action)
+    GroupherServer.Passport.allowed?(actor, passport_scope, action)
   end
 
   defp allowed_passport_scope(actor, passport_scope, action, _scope, thread) do
-    CMS.Passport.allowed?(actor, passport_scope, action, thread)
+    GroupherServer.Passport.allowed?(actor, passport_scope, action, thread)
   end
 
   defp passport_scope(context, :global) do
     case Map.get(context, :passport_global_scope) do
-      %CMS.Passport.Scope.Global{} = scope -> {:ok, scope}
+      %GroupherServer.Passport.Scope.Global{} = scope -> {:ok, scope}
       _ -> {:error, :scope_not_loaded}
     end
   end
 
   defp passport_scope(context, :community) do
     case Map.get(context, :community_passport_scope) do
-      %CMS.Passport.Scope.Community{} = scope -> {:ok, scope}
+      %GroupherServer.Passport.Scope.Community{} = scope -> {:ok, scope}
       _ -> {:error, :scope_not_loaded}
     end
   end
 
   defp passport_scope(context, :article) do
     case Map.get(context, :article_passport_scope) do
-      %CMS.Passport.Scope.Article{} = scope -> {:ok, scope}
+      %GroupherServer.Passport.Scope.Article{} = scope -> {:ok, scope}
       _ -> {:error, :scope_not_loaded}
     end
   end
@@ -360,13 +366,13 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
 
   defp scope_actor(%{actor_id: actor_id}), do: %User{id: actor_id}
 
-  defp matching_scope(_context, %CMS.Passport.Scope.Global{}, :global, _community) do
+  defp matching_scope(_context, %GroupherServer.Passport.Scope.Global{}, :global, _community) do
     {:ok, :pass}
   end
 
   defp matching_scope(
          %{} = context,
-         %CMS.Passport.Scope.Community{community_id: id},
+         %GroupherServer.Passport.Scope.Community{community_id: id},
          :community,
          %Community{id: id}
        ) do
@@ -376,7 +382,12 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     end
   end
 
-  defp matching_scope(context, %CMS.Passport.Scope.Article{article_id: id}, :article, _community) do
+  defp matching_scope(
+         context,
+         %GroupherServer.Passport.Scope.Article{article_id: id},
+         :article,
+         _community
+       ) do
     article = Map.get(context, :article) || Map.get(context, :doc)
 
     if is_map(article) and Map.get(article, :id) == id do

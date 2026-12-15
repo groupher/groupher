@@ -72,3 +72,89 @@ export const communityLog = graphql(`
     }
   }
 `)
+
+export const pagedCommunityFindings = graphql(`
+  query PagedCommunityFindings(
+    $community: String!
+    $filter: CommunityFindingFilter
+    $cursor: String
+  ) {
+    pagedCommunityFindings(community: $community, filter: $filter, cursor: $cursor) {
+      entries {
+        findingId
+        component
+        reason
+        title
+        active
+        occurrences
+        ratioPpm
+        metrics
+        lastSeenAt
+      }
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const communityFinding = graphql(`
+  query CommunityFinding($community: String!, $findingId: ID!) {
+    communityFinding(community: $community, findingId: $findingId) {
+      findingId
+      snapshotToken
+      component
+      reason
+      title
+      occurrences
+      metrics
+      firstSeenAt
+      lastSeenAt
+      windowFrom
+      windowUntil
+    }
+  }
+`)
+
+export const communityFindingEvidence = graphql(`
+  query CommunityFindingEvidence(
+    $community: String!
+    $findingId: ID!
+    $snapshotToken: String!
+    $filter: CommunityFindingEvidenceFilter
+    $cursor: String
+  ) {
+    communityFindingEvidence(
+      community: $community
+      findingId: $findingId
+      snapshotToken: $snapshotToken
+      filter: $filter
+      cursor: $cursor
+    ) {
+      evidenceExpired
+      hasNextPage
+      endCursor
+      entries {
+        eventId
+        occurredAt
+        component
+        event
+        level
+        outcome
+        phase
+        errorCode
+        operationRef
+        httpRequestId
+        jobId
+        attempt
+        detectedStatus
+        currentStatus
+        recheckedAt
+        inputs {
+          ticketId
+          operationRef
+          currentStatus
+        }
+      }
+    }
+  }
+`)

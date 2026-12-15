@@ -35,7 +35,7 @@ import { prepareLocalEnvironment } from './local-environment.ts'
 import { cleanAbandonedBrowserRuns } from './local-test-browser.ts'
 import { MetricsStore } from './metrics-store.ts'
 import { embedPageIdentity } from './page-identity.ts'
-import { PortlessManager } from './portless.ts'
+import { PortlessError, PortlessManager } from './portless.ts'
 import { ServiceManager, ServiceManagerError } from './process-manager.ts'
 import { ProcessMetricsMonitor } from './process-metrics-monitor.ts'
 import {
@@ -308,6 +308,7 @@ app.get('/api/services/:id/metrics', async (context) => {
 app.post('/api/services/:id/start', async (context) => {
   try {
     const mode = await readStartMode(context)
+    await portless.ensureService(context.req.param('id'))
     const services = await manager.startWithMode(context.req.param('id'), mode)
     return context.json({ service: services[services.length - 1], services })
   } catch (error) {
@@ -325,6 +326,7 @@ app.post('/api/services/:id/stop', async (context) => {
 
 app.post('/api/services/:id/restart', async (context) => {
   try {
+    await portless.ensureService(context.req.param('id'))
     return context.json({ service: await manager.restart(context.req.param('id')) })
   } catch (error) {
     return respondWithError(context, error)
@@ -469,6 +471,7 @@ function respondWithError(context: Context, error: unknown) {
   if (
     error instanceof ServiceManagerError ||
     error instanceof ServiceConfigError ||
+    error instanceof PortlessError ||
     error instanceof GitMonitorError
   ) {
     return context.json({ error: error.message }, error.statusCode)

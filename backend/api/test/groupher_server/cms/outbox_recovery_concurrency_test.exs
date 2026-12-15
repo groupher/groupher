@@ -3,9 +3,10 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryConcurrencyTest do
 
   import Ecto.Query
 
+  alias GroupherServer.{CMS, Passport}
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.CMS
-  alias CMS.Model.{AssetWorkflowRun, AssetWorkflowStep, Community, CommunityAsset, GlobalPassport}
+  alias CMS.Model.{AssetWorkflowRun, AssetWorkflowStep, Community, CommunityAsset}
+  alias Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
 
   setup do

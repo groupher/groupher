@@ -4,7 +4,13 @@
  * Hub -> private local state -> per-service environment -> existing service manager
  */
 
-import { createHash, createHmac, generateKeyPairSync, randomBytes } from 'node:crypto'
+import {
+  createHash,
+  createHmac,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+} from 'node:crypto'
 import { chmod, mkdir, open, readFile, realpath, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -59,6 +65,13 @@ export const MANAGED_ENV_KEYS = new Set([
   'GROUPHER_MANAGED_MIGRATION_PORT',
   'LANDING_SITE',
   'METRIC_IP_SALT',
+  'MCP_AUTH_SIGN_IN_URL',
+  'MCP_LOCAL_PROVISION_TOKEN',
+  'MCP_OAUTH_PROOF_ISSUER',
+  'MCP_OAUTH_PROOF_JWK',
+  'MCP_PROOF_PRIVATE_JWK',
+  'MCP_PROOF_PRIVATE_JWK_B64',
+  'MCP_RESOURCE',
   'LOCAL_TEST_USERS_SECRET',
   'MOCK_GRAPHQL_PORT',
   'NEXT_PUBLIC_ASSETS_HUB_ENDPOINT',
@@ -66,6 +79,8 @@ export const MANAGED_ENV_KEYS = new Set([
   'NEXT_PUBLIC_AUTH_ENDPOINT',
   'NEXT_PUBLIC_SITE_URL',
   'PHOENIX_GRAPHQL_ENDPOINT',
+  'PHOENIX_BROWSER_GRAPHQL',
+  'PHOENIX_MCP_GRAPHQL',
   'PHOENIX_PRESS_RESOURCE',
   'PHX_JWT_SECRET',
   'PORT',
@@ -307,14 +322,25 @@ export const resolveLocalEnvironment = (
   }
 
   if (serviceId === 'auth') {
-    const authDefinition = SERVICE_DEFINITIONS.find((item) => item.id === 'auth')
-    const authResources = authDefinition?.localEnvironment?.authResources || {}
+    const authResources = definition.localEnvironment?.authResources || {}
+    const proofJwk = JSON.parse(state.secrets['mcp:proof-private-jwk'])
     env.SERVICE_AUTH_SIGNING_JWK = state.secrets['auth:service-signing-jwk']
+    env.MCP_OAUTH_PROOF_ISSUER = `https://mcp.${env.AUTH_COOKIE_DOMAIN.replace(/^\./, '')}`
+    env.MCP_OAUTH_PROOF_JWK = JSON.stringify(
+      createPublicKey({ key: proofJwk, format: 'jwk' }).export({ format: 'jwk' }),
+    )
     env.SERVICE_AUTH_CLIENTS_JSON = JSON.stringify(
       Object.values(state.serviceCredentials).map(clientToRegistration),
     )
     env.SERVICE_AUTH_RESOURCES_JSON = JSON.stringify(authResources)
     env.NEXTAUTH_SECRET = state.secrets['auth:session-secret']
+  }
+
+  if (serviceId === 'mcp') {
+    env.MCP_PROOF_PRIVATE_JWK_B64 = Buffer.from(state.secrets['mcp:proof-private-jwk']).toString(
+      'base64',
+    )
+    env.MCP_LOCAL_PROVISION_TOKEN = localMcpProvisionToken(state)
   }
 
   if (serviceId === 'auth' || serviceId === 'phoenix') {
@@ -323,6 +349,12 @@ export const resolveLocalEnvironment = (
 
   return { env }
 }
+
+/** Purpose-separated key for the checkout-local MCP client provisioning command. */
+export const localMcpProvisionToken = (state: TLocalEnvironmentState): string =>
+  createHmac('sha256', state.secrets['auth:session-secret'])
+    .update('dev-hub:mcp:client-provisioning')
+    .digest('base64url')
 
 /** Purpose-separated key, shared only by the local CLI, development Auth and Phoenix. */
 export const localTestUsersSecret = (state: TLocalEnvironmentState): string =>
@@ -545,12 +577,18 @@ const createInitialState = (repoRoot: string): TLocalEnvironmentState => {
     'auth:session-secret': randomBytes(32).toString('base64url'),
     'assets-hub:capability-secret': randomBytes(32).toString('base64url'),
     'import:preview-secret': randomBytes(32).toString('base64url'),
+    'mcp:proof-private-jwk': newMcpProofKey(),
     'phoenix:jwt-secret': randomBytes(32).toString('base64url'),
     'press:metric-ip-salt': randomBytes(32).toString('base64url'),
     'review-ai-worker:token': randomBytes(32).toString('base64url'),
   }
   return { formatVersion: STATE_FORMAT_VERSION, repoRoot, secrets, serviceCredentials }
 }
+
+const newMcpProofKey = (): string =>
+  JSON.stringify(
+    generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' }),
+  )
 
 const reconcileServiceCredentials = (state: TLocalEnvironmentState): TLocalEnvironmentState => {
   let changed = false
@@ -578,7 +616,10 @@ const reconcileServiceCredentials = (state: TLocalEnvironmentState): TLocalEnvir
       changed = true
     }
   }
-  return changed ? { ...state, serviceCredentials } : state
+  const secrets = state.secrets['mcp:proof-private-jwk']
+    ? state.secrets
+    : { ...state.secrets, 'mcp:proof-private-jwk': newMcpProofKey() }
+  return changed || secrets !== state.secrets ? { ...state, secrets, serviceCredentials } : state
 }
 
 const clientToRegistration = (client: TLocalServiceCredential) => {

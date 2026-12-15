@@ -1,10 +1,13 @@
-defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{Article, ArticleCoAuthor, Author, CommunityAdmin, GlobalPassport}
-  alias CMS.Passport
+  alias GroupherServer.{Accounts, Auth, CMS, Passport, Repo}
+  alias Accounts.Model.{Credential, CredentialGrant}
+  alias Auth.Actor
+  alias CMS.Model.{Article, ArticleCoAuthor, Author, CommunityAdmin}
+  alias Passport.Model.GlobalPassport
+  alias CMS.Gate.PassportAccess, as: Passport
 
   test "owner and root use actor bound Article facts without inventing membership" do
     {:ok, owner} = db_insert(:user)
@@ -19,8 +22,8 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
     author = Repo.insert!(%Author{user_id: owner.id})
     article = %Article{id: Ecto.UUID.generate(), author: author}
 
-    assert {:ok, owner_scope} = Passport.load_article_scope(owner, article)
-    assert {:ok, true} = Passport.allowed?(owner, owner_scope, "article.update")
+    assert {:ok, owner_scope} = Passport.article_scope(owner, article)
+    assert {:ok, true} = GroupherServer.Passport.allowed?(owner, owner_scope, "article.update")
 
     assert {:error, :article_membership_unavailable} =
              Passport.grant_in_transaction(owner, owner_scope, %{}, nil)
@@ -29,20 +32,23 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
              Passport.revoke_in_transaction(owner, owner_scope, [], nil)
 
     assert {:error, :permission_scope_mismatch} =
-             Passport.allowed?(owner, owner_scope, "doc.queue.write")
+             GroupherServer.Passport.allowed?(owner, owner_scope, "doc.queue.write")
 
-    assert {:error, :unknown_action} = Passport.allowed?(owner, owner_scope, "article.future")
-    assert {:error, :invalid_scope} = Passport.allowed?(other, owner_scope, "article.update")
-
-    assert {:ok, other_scope} = Passport.load_article_scope(other, article)
-
-    assert {:ok, false} = Passport.allowed?(other, other_scope, "article.update")
-
-    assert {:ok, root_scope} = Passport.load_article_scope(root, article)
-    assert {:ok, true} = Passport.allowed?(root, root_scope, "article.update")
+    assert {:error, :unknown_action} =
+             GroupherServer.Passport.allowed?(owner, owner_scope, "article.future")
 
     assert {:error, :invalid_scope} =
-             Passport.load_article_scope(owner, %{article | author: %Ecto.Association.NotLoaded{}})
+             GroupherServer.Passport.allowed?(other, owner_scope, "article.update")
+
+    assert {:ok, other_scope} = Passport.article_scope(other, article)
+
+    assert {:ok, false} = GroupherServer.Passport.allowed?(other, other_scope, "article.update")
+
+    assert {:ok, root_scope} = Passport.article_scope(root, article)
+    assert {:ok, true} = GroupherServer.Passport.allowed?(root, root_scope, "article.update")
+
+    assert {:error, :invalid_scope} =
+             Passport.article_scope(owner, %{article | author: %Ecto.Association.NotLoaded{}})
   end
 
   test "一次查询取得与各作用域相同的授权事实，缺席或被撤销的身份不会继承权限" do
@@ -66,9 +72,9 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
     refute Repo.get(GroupherServer.Accounts.Model.User, missing_actor.id)
 
     for user <- [actor, owner, stranger, missing_actor] do
-      assert {:ok, global_scope} = Passport.load_global_scope(user)
-      assert {:ok, community_scope} = Passport.load_community_scope(user, community)
-      assert {:ok, article_scope} = Passport.load_article_scope(user, article)
+      assert {:ok, global_scope} = GroupherServer.Passport.global_scope(user)
+      assert {:ok, community_scope} = Passport.community_scope(user, community)
+      assert {:ok, article_scope} = Passport.article_scope(user, article)
       handler = make_ref()
       event = Repo.config()[:telemetry_prefix] ++ [:query]
       :ok = :telemetry.attach(handler, event, &__MODULE__.count_query/4, {self(), handler})
@@ -76,7 +82,7 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
       try do
         assert {:ok,
                 %{global: ^global_scope, community: ^community_scope, article: ^article_scope}} =
-                 Passport.load_access_scopes(user, community, article)
+                 Passport.access_scopes(user, community, article)
 
         assert_received ^handler
         refute_received ^handler
@@ -89,12 +95,12 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
       row |> Ecto.Changeset.change(permissions: %{"invalid.action" => true}) |> Repo.update!()
 
       assert {:error, {^scope, :unknown_action}} =
-               Passport.load_access_scopes(actor, community, article)
+               Passport.access_scopes(actor, community, article)
 
       Repo.delete!(row)
     end
 
-    assert {:ok, scopes} = Passport.load_access_scopes(actor, community, article)
+    assert {:ok, scopes} = Passport.access_scopes(actor, community, article)
     refute scopes.global.global.is_root
     assert is_nil(scopes.community.community.member_id)
     assert is_nil(scopes.article.membership)
@@ -107,17 +113,51 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
 
   def count_query(_event, _measurements, _metadata, _config), do: :ok
 
+  test "a community grant only authorizes its own credential and user" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, outsider} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, scope} = Passport.community_scope(owner, community)
+    id = 31
+    credential = %Credential{id: id, user_id: owner.id, mode: :api}
+
+    grant = %CredentialGrant{
+      credential_id: id,
+      community_id: community.id,
+      permissions: %{"analysis.web.read" => true}
+    }
+
+    actor = %Actor{user: owner, credential: credential, grants: [grant]}
+    assert {:ok, true} = GroupherServer.Passport.allowed?(actor, scope, "analysis.web.read")
+
+    assert {:ok, false} =
+             GroupherServer.Passport.allowed?(
+               %{actor | credential: %{credential | user_id: outsider.id}},
+               scope,
+               "analysis.web.read"
+             )
+
+    assert {:ok, false} =
+             GroupherServer.Passport.allowed?(
+               %{actor | grants: [%{grant | credential_id: id + 1}]},
+               scope,
+               "analysis.web.read"
+             )
+  end
+
   test "global scope rejects actor and scope mismatches" do
     {:ok, actor} = db_insert(:user)
     {:ok, other} = db_insert(:user)
-    assert {:ok, scope} = Passport.load_global_scope(actor)
-    assert {:ok, false} = Passport.allowed?(actor, scope, "community.application.review")
+    assert {:ok, scope} = GroupherServer.Passport.global_scope(actor)
+
+    assert {:ok, false} =
+             GroupherServer.Passport.allowed?(actor, scope, "community.application.review")
 
     assert {:error, :invalid_scope} =
-             Passport.allowed?(other, scope, "community.application.review")
+             GroupherServer.Passport.allowed?(other, scope, "community.application.review")
 
     assert {:error, :permission_scope_mismatch} =
-             Passport.allowed?(actor, scope, "article.update")
+             GroupherServer.Passport.allowed?(actor, scope, "article.update")
   end
 
   test "authorization reads actual Global and Community rows with thread dependencies" do
@@ -144,43 +184,65 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
         })
       )
 
-    assert {:ok, global_scope} = Passport.load_global_scope(actor)
-    assert {:ok, community_scope} = Passport.load_community_scope(actor, community)
+    assert {:ok, global_scope} = GroupherServer.Passport.global_scope(actor)
+    assert {:ok, community_scope} = Passport.community_scope(actor, community)
     assert global_scope.global.permissions == global.permissions
     assert community_scope.community.member_id == admin.id
 
     assert {:ok, true} =
-             Passport.allowed?(actor, global_scope, "community.application.review")
+             GroupherServer.Passport.allowed?(actor, global_scope, "community.application.review")
 
     assert {:ok, true} =
-             Passport.allowed?(actor, community_scope, "community.article.hide", :post)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :post
+             )
 
     assert {:ok, false} =
-             Passport.allowed?(actor, community_scope, "community.article.hide", :doc)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :doc
+             )
 
     assert {:error, :thread_required} =
-             Passport.allowed?(actor, community_scope, "community.article.hide")
+             GroupherServer.Passport.allowed?(actor, community_scope, "community.article.hide")
 
     assert {:error, :unknown_thread} =
-             Passport.allowed?(actor, community_scope, "community.article.hide", :unknown)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :unknown
+             )
 
     assert {:error, :unknown_action} =
-             Passport.allowed?(actor, community_scope, "community.article.unknown")
+             GroupherServer.Passport.allowed?(actor, community_scope, "community.article.unknown")
 
     assert {:error, :invalid_scope} =
-             Passport.allowed?(other, community_scope, "community.article.hide", :post)
+             GroupherServer.Passport.allowed?(
+               other,
+               community_scope,
+               "community.article.hide",
+               :post
+             )
   end
 
   test "catalog is filtered by scope and unknown scopes fail closed" do
-    assert {:ok, entries} = Passport.catalog(:article)
+    assert {:ok, entries} = GroupherServer.Passport.catalog(:article)
     assert Enum.any?(entries, &(&1.action == "article.update"))
     assert Enum.all?(entries, &(&1.metadata.scope == :article))
-    assert {:error, :invalid_scope} = Passport.catalog(:unknown)
+    assert {:error, :invalid_scope} = GroupherServer.Passport.catalog(:unknown)
   end
 
   test "public authorization facade rejects unsupported scope values" do
-    assert {:error, :invalid_scope} = Passport.allowed?(nil, %{}, "article.update")
-    assert {:error, :invalid_scope} = Passport.allowed?(nil, %{}, "community.article.hide", :post)
+    assert {:error, :invalid_scope} = GroupherServer.Passport.allowed?(nil, %{}, "article.update")
+
+    assert {:error, :invalid_scope} =
+             GroupherServer.Passport.allowed?(nil, %{}, "community.article.hide", :post)
   end
 
   test "Gate refuses malformed loaded Global facts rather than dropping them" do
@@ -278,7 +340,7 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
 
     assert revoked.permissions == %{}
 
-    global = %Passport.Scope.GlobalGrant{subject_id: subject.id, current: nil}
+    global = %GroupherServer.Passport.Scope.GlobalGrant{subject_id: subject.id, current: nil}
 
     assert {:error, :transaction_required} =
              Passport.grant_in_transaction(
@@ -337,7 +399,9 @@ defmodule GroupherServer.Test.CMS.Passport.LoadedScopeTest do
     assert scope.community_id == community.id
     assert scope.community.member_id == member.id
     assert scope.community.revision == member.revision
-    assert {:ok, true} = Passport.allowed?(subject, scope, "doc.queue.write", :doc)
-    assert {:error, :invalid_scope} = Passport.allowed?(outsider, scope, "doc.queue.write", :doc)
+    assert {:ok, true} = GroupherServer.Passport.allowed?(subject, scope, "doc.queue.write", :doc)
+
+    assert {:error, :invalid_scope} =
+             GroupherServer.Passport.allowed?(outsider, scope, "doc.queue.write", :doc)
   end
 end

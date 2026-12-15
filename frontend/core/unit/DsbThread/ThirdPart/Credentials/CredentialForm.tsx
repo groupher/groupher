@@ -1,0 +1,114 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { browserGraphQLRequest } from '~/graphql/client'
+import useTrans from '~/hooks/useTrans'
+import { Q } from '~/query'
+import { credentialMutationKeys } from '~/query/credentials'
+import { createCredential } from '~/schemas/pages/credentials'
+import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
+
+export default function CredentialForm({
+  mode,
+  community,
+  tPrefix,
+  accountScope,
+  allowEmptyPermissions,
+  onCreated,
+}: {
+  mode: 'API' | 'MCP'
+  community: string
+  tPrefix: 'dsb.api_tokens' | 'dsb.mcp'
+  accountScope: string
+  allowEmptyPermissions: boolean
+  onCreated: (secret: string) => void
+}) {
+  const { t } = useTrans()
+  const [permissions, setPermissions] = useState<string[]>([])
+  const [bindCommunity, setBindCommunity] = useState(true)
+  const options = useQuery(Q.credential.grantOptions(mode, community, accountScope))
+  const requirements = Object.fromEntries(
+    (options.data || []).map((option) => [option.action, option.requires]),
+  )
+  const create = useMutation({
+    mutationKey: credentialMutationKeys.create(mode, community, accountScope),
+    mutationFn: async (form: FormData) => {
+      const { createCredential: result } = await browserGraphQLRequest(
+        createCredential,
+        {
+          mode,
+          name: String(form.get('name')),
+          expiresAt: new Date(String(form.get('expiry'))).toISOString(),
+          grants: bindCommunity
+            ? [
+                {
+                  community,
+                  permissions: JSON.stringify(
+                    Object.fromEntries(permissions.map((key) => [key, true])),
+                  ),
+                },
+              ]
+            : [],
+        },
+        { accountScope },
+      )
+      await onCreated(result.token)
+    },
+  })
+  const error = options.error || create.error
+  return (
+    <>
+      {error && <p role='alert'>{error.message}</p>}
+      {options.data && (
+        <form
+          className='flex flex-col gap-3'
+          onSubmit={(event) => {
+            event.preventDefault()
+            create.mutate(new FormData(event.currentTarget))
+          }}
+        >
+          <label>
+            {t(`${tPrefix}.name`)} <input required maxLength={80} name='name' />
+          </label>
+          <label>
+            {t(`${tPrefix}.expires`)} <input required name='expiry' type='datetime-local' />
+          </label>
+          {allowEmptyPermissions && mode === 'MCP' && (
+            <label>
+              <input
+                checked={!bindCommunity}
+                onChange={(event) => {
+                  setPermissions([])
+                  setBindCommunity(!event.target.checked)
+                }}
+                type='checkbox'
+              />
+              {t('dsb.mcp.no_community')}
+            </label>
+          )}
+          {bindCommunity && (
+            <PermissionChecklist
+              grantablePermissions={options.data.map((option) => option.action)}
+              permissions={permissions}
+              requirements={requirements}
+              onChange={(key, checked) =>
+                setPermissions((current) =>
+                  checked ? [...current, key] : current.filter((item) => item !== key),
+                )
+              }
+            />
+          )}
+          {mode === 'MCP' && (
+            <p className='text-muted-foreground text-sm'>{t('dsb.mcp.empty_capability')}</p>
+          )}
+          <button
+            type='submit'
+            disabled={create.isPending || (mode === 'API' && permissions.length === 0)}
+          >
+            {t(`${tPrefix}.create`)}
+          </button>
+        </form>
+      )}
+    </>
+  )
+}

@@ -1,5 +1,5 @@
 import { LocalFixtureError } from '../local-test-error.ts'
-import { sdkRequest } from './graphql.ts'
+import { createSeedGraphqlSdk } from './business.ts'
 import { executePublishedSeedCommand } from './published-command.ts'
 import { publish } from './publisher.ts'
 
@@ -79,15 +79,12 @@ export async function createLocalArticle(
 
       let workingCopyId = result.id
       if (prepared.publish) {
-        const copies = await sdkRequest(
-          phoenix,
-          'article/list_working_copies',
+        const copies = await createSeedGraphqlSdk(phoenix, viewerFetch).articleWorkingCopies(
           {
             articleId: result.articleId,
             community: prepared.command.target.community,
           },
           { token },
-          viewerFetch,
         )
         const defaults = copies.filter(
           (copy: { articleId: string; scopeType: string }) =>

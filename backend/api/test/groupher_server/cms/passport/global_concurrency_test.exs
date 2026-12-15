@@ -1,12 +1,12 @@
-defmodule GroupherServer.Test.CMS.Passport.GlobalConcurrencyTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalConcurrencyTest do
   use ExUnit.Case, async: false
   import Ecto.Query
   import GroupherServer.Support.Factory
 
+  alias GroupherServer.{CMS, Passport, Repo}
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.GlobalPassport
-  alias CMS.Passport.Store
+  alias Passport.Model.GlobalPassport
+  alias GroupherServer.Passport, as: Store
 
   @tag timeout: 60_000
   test "first grant and existing revision races are serialized per user" do

@@ -51,9 +51,9 @@ defmodule GroupherServer.Seed.CoAuthorTest do
              type: :join
            )
 
-    assert {:ok, scope} = CMS.Passport.load_article_scope(subject, article)
-    assert {:ok, true} = CMS.Passport.allowed?(subject, scope, "article.update")
-    assert {:ok, false} = CMS.Passport.allowed?(subject, scope, "article.publish")
+    assert {:ok, scope} = CMS.Gate.PassportAccess.article_scope(subject, article)
+    assert {:ok, true} = GroupherServer.Passport.allowed?(subject, scope, "article.update")
+    assert {:ok, false} = GroupherServer.Passport.allowed?(subject, scope, "article.publish")
 
     assert {:error, :permission_dependency_missing} =
              Repo.transact_result(fn ->

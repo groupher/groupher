@@ -42,7 +42,7 @@ Accounts 拥有 Profile policy、dedupe 表、计数事务和 cleanup；它不�
 
 ## 3. 原子性与幂等
 
-`account.profile_view_dedupe_states` 以 `(profile_id, viewer_tracking_key)` 唯一。conditional UPSERT、
+`accounts.profile_view_dedupe_states` 以 `(profile_id, viewer_tracking_key)` 唯一。conditional UPSERT、
 `User.views` 递增和结果读取位于同一个事务：
 
 ```text

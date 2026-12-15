@@ -17,7 +17,7 @@ import { REPO_ROOT, type TServiceDefinition } from './services.ts'
 
 const MAX_FILE_BYTES = 64 * 1024
 const sensitive = (key: string) =>
-  /SECRET|TOKEN|PASSWORD|API_KEY|ACCESS_KEY|SIGNING|DATABASE_URL/.test(key)
+  /SECRET|TOKEN|PASSWORD|API_KEY|ACCESS_KEY|SIGNING|PRIVATE_JWK|DATABASE_URL/.test(key)
 const editableKeys = (definition: TServiceDefinition) =>
   new Set([
     ...(definition.localEnvironment?.editableEnvKeys || []),

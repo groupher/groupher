@@ -44,9 +44,11 @@ agent_credential | delegation_credential | verified_crawler | self_reported | fa
 
 ## CMS 门面命名
 
-CMS 根门面和产品门面的公开函数、委托和宏禁止使用 `get_` 前缀。直接读取资源用资源名，
+CMS 根门面和产品门面的公开函数、委托和宏禁止使用 `get_`、`load_` 前缀。直接读取资源用资源名，
 例如 `doc_cover`、`doc_import_job` 和 `press_config`。如果名字需要表达不同职责，
 用能说明该职责的词，例如 `comment` 读取评论、`comment_view` 组装已定位评论的展示状态。
+
+Passport 全模块（含 Store、私有函数与宏）执行同一禁令。Scope 用 global_scope、community_scope、article_scope、access_scopes，查询条件用 community_by_id、community_by_slug。
 
 `pnpm check:cms-facade-boundary` 检查此规则，`pnpm docs:check` 和 API 的 `mix lint.context` 均会执行。
 

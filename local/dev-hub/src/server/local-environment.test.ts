@@ -71,8 +71,29 @@ test('prepare creates one private stable state and separate service identities',
   )
   const phoenix = SERVICE_DEFINITIONS.find((service) => service.id === 'phoenix')!
   const assets = SERVICE_DEFINITIONS.find((service) => service.id === 'assets-hub')!
+  const auth = SERVICE_DEFINITIONS.find((service) => service.id === 'auth')!
+  const mcp = SERVICE_DEFINITIONS.find((service) => service.id === 'mcp')!
   const phoenixEnvironment = resolveLocalEnvironment('phoenix', first, phoenix, {})
   const assetsEnvironment = resolveLocalEnvironment('assets-hub', first, assets, {})
+  const authEnv = resolveLocalEnvironment('auth', first, auth, {}).env
+  const mcpEnv = resolveLocalEnvironment('mcp', first, mcp, {}).env
+  const { d, ...publicKey } = JSON.parse(
+    Buffer.from(mcpEnv.MCP_PROOF_PRIVATE_JWK_B64, 'base64').toString(),
+  )
+  assert.ok(d)
+  assert.deepEqual(JSON.parse(authEnv.MCP_OAUTH_PROOF_JWK), publicKey)
+  assert.equal(authEnv.MCP_PROOF_PRIVATE_JWK_B64, undefined)
+  assert.equal(authEnv.MCP_OAUTH_PROOF_ISSUER, new URL(mcpEnv.MCP_RESOURCE).origin)
+  const mcpClient = JSON.parse(authEnv.SERVICE_AUTH_CLIENTS_JSON).find(
+    (client: { clientId: string }) => client.clientId === mcpEnv.SERVICE_AUTH_CLIENT_ID,
+  )
+  assert.deepEqual(mcpClient.allowedAudiences, ['phoenix:mcp-graphql', 'phoenix:mcp-observer'])
+  assert.deepEqual(mcpClient.allowedScopes, [
+    'mcp:query',
+    'mcp:lifecycle',
+    'mcp:issue',
+    'mcp:observe',
+  ])
   assert.ok(phoenixEnvironment.env.ASSETS_HUB_CAPABILITY_SECRET)
   assert.equal(
     phoenixEnvironment.env.ASSETS_HUB_CAPABILITY_SECRET,
@@ -146,17 +167,11 @@ test('one managed-key set covers every service resolved environment', () => {
   }
 })
 
-test('the removed local Admin opt-in cannot enable a fixed account; fixture keys stay managed', () => {
+test('the removed local Admin opt-in cannot enable a fixed account; fixture keys stay managed', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'local-environment-no-admin-'))
+  t.after(async () => rm(root, { recursive: true, force: true }))
   const auth = SERVICE_DEFINITIONS.find((service) => service.id === 'auth')!
-  const state = {
-    formatVersion: 1 as const,
-    repoRoot: tmpdir(),
-    secrets: {
-      'auth:service-signing-jwk': 'test-private-jwk',
-      'auth:session-secret': 'test-session-secret',
-    },
-    serviceCredentials: {},
-  }
+  const state = await prepareLocalEnvironment(root, {})
 
   const resolved = resolveLocalEnvironment(auth.id, state, auth, {
     DEV_HUB_LOCAL_ADMIN_LOGIN_ENABLED: 'true',

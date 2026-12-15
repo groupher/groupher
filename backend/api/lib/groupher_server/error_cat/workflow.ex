@@ -78,7 +78,7 @@ defmodule GroupherServer.ErrorCat.Workflow do
     GroupherServer.Accounts.Fans.ErrorCat,
     GroupherServer.CMS.ErrorCat,
     GroupherServer.CMS.Gate.ErrorCat,
-    GroupherServer.CMS.Passport.ErrorCat,
+    GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     GroupherServer.CMS.Comments.ErrorCat,
     GroupherServer.CMS.Interactions.ErrorCat,
     GroupherServer.CMS.Communities.ErrorCat,

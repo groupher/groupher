@@ -20,6 +20,14 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
   @type policy :: :digest | :digest_each | :empty | {:fields, %{String.t() => policy() | :raw}}
 
   @policies %{
+    mcp_product_link:
+      {:fields,
+       %{
+         "community_id" => :raw,
+         "product_type" => :raw,
+         "target_ref" => :raw,
+         "preview" => :digest
+       }},
     community_admin_remove: {:fields, %{"member_id" => :raw, "revision" => :raw}},
     community_admin_permissions_update:
       {:fields, %{"member_id" => :raw, "revision" => :raw, "permissions" => :digest_each}},

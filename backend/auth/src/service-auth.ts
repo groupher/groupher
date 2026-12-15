@@ -13,6 +13,8 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 
 import { importJWK, SignJWT, type JWK } from 'jose'
 
+import { MCP_DELEGATION_AUDIENCE, MCP_DELEGATION_GRANT, verifyMcpProof } from './mcp-delegation'
+
 export const SERVICE_TOKEN_TTL_SECONDS = 10 * 60
 export const SERVICE_TOKEN_MAX_TTL_SECONDS = 15 * 60
 
@@ -42,13 +44,20 @@ type TTokenFailure = {
 
 export type TServiceTokenResult =
   | TTokenFailure
-  | { access_token: string; expires_in: number; scope: string; token_type: 'Bearer' }
+  | {
+      access_token: string
+      expires_in: number
+      scope: string
+      token_type: 'Bearer'
+      issued_token_type?: string
+    }
 
 const signServiceToken = async (
   config: TServiceAuthConfig,
   client: TServiceClient,
   audience: string,
   requestedScopes: string[],
+  delegation?: NonNullable<Awaited<ReturnType<typeof verifyMcpProof>>>,
 ): Promise<TServiceTokenResult> => {
   const scopes = requestedScopes.filter((scope) => client.allowedScopes.includes(scope))
   if (requestedScopes.length === 0 || scopes.length === 0) {
@@ -61,14 +70,21 @@ const signServiceToken = async (
 
   const privateKey = await importJWK(config.signingJwk, 'RS256')
   const now = Math.floor(Date.now() / 1_000)
-  const token = await new SignJWT({ scope: scopes.join(' ') })
+  const ttl = delegation ? Math.min(20, delegation.expiresAt - now) : config.ttlSeconds
+  if (ttl <= 0) {
+    return { error: 'invalid_grant', error_description: 'Expired MCP proof.', status: 400 }
+  }
+  const token = await new SignJWT({
+    scope: scopes.join(' '),
+    ...(delegation && { mcp_delegation: delegation.binding }),
+  })
     .setProtectedHeader({ alg: 'RS256', kid: config.signingJwk.kid, typ: 'service_access+jwt' })
     .setIssuer(config.issuer)
     .setSubject(`service:${client.serviceName}`)
     .setAudience(audience)
     .setIssuedAt(now)
     .setNotBefore(now)
-    .setExpirationTime(now + config.ttlSeconds)
+    .setExpirationTime(now + ttl)
     .setJti(randomUUID())
     .sign(privateKey)
 
@@ -79,9 +95,10 @@ const signServiceToken = async (
   })
   return {
     access_token: token,
-    expires_in: config.ttlSeconds,
+    expires_in: ttl,
     scope: scopes.join(' '),
     token_type: 'Bearer',
+    ...(delegation && { issued_token_type: 'urn:ietf:params:oauth:token-type:access_token' }),
   }
 }
 
@@ -120,6 +137,9 @@ export const readServiceAuthConfig = (
         : []),
       ...(environment.SERVICE_AUTH_CLIENTS_JSON_EXTRA?.trim()
         ? (JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON_EXTRA) as TServiceClient[])
+        : []),
+      ...(environment.SERVICE_AUTH_CLIENTS_JSON_MCP?.trim()
+        ? (JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON_MCP) as TServiceClient[])
         : []),
     ],
     issuer: environment.SERVICE_AUTH_ISSUER?.trim() || environment.AUTH_URL?.trim() || '',
@@ -162,7 +182,8 @@ export const issueServiceToken = async (
   }
 
   const form = await request.formData().catch(() => null)
-  if (!form || form.get('grant_type') !== 'client_credentials') {
+  const grantType = form?.get('grant_type')
+  if (!form || (grantType !== 'client_credentials' && grantType !== MCP_DELEGATION_GRANT)) {
     return { error: 'invalid_grant', error_description: 'Unsupported grant type.', status: 400 }
   }
 
@@ -195,6 +216,31 @@ export const issueServiceToken = async (
       error_description: 'The requested resource is not allowed.',
       status: 400,
     }
+  }
+
+  if (grantType === MCP_DELEGATION_GRANT) {
+    if (
+      audience !== MCP_DELEGATION_AUDIENCE ||
+      client.serviceName !== 'mcp' ||
+      form.get('subject_token_type') !== 'urn:ietf:params:oauth:token-type:jwt'
+    ) {
+      return { error: 'invalid_grant', error_description: 'Invalid MCP delegation.', status: 400 }
+    }
+
+    const delegation = await verifyMcpProof(form.get('subject_token'), environment)
+    if (!delegation || !client.allowedScopes.includes(delegation.scope)) {
+      return { error: 'invalid_grant', error_description: 'Invalid MCP proof.', status: 400 }
+    }
+
+    const requestId = request.headers.get('x-groupher-mcp-request-id')
+    if (requestId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) {
+      console.info('[service-auth] mcp_delegation', { requestId, scope: delegation.scope })
+    }
+    return signServiceToken(config, client, audience, [delegation.scope], delegation)
+  }
+
+  if (audience === MCP_DELEGATION_AUDIENCE) {
+    return { error: 'invalid_grant', error_description: 'MCP requires a delegation.', status: 400 }
   }
 
   const requestedScopes =

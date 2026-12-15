@@ -67,7 +67,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "Return the signed-in user's global Passport permissions."
     field :current_global_passport, non_null(:global_passport) do
       middleware(M.Authorize, :login)
-      resolve(&R.CMS.Passport.current_global/3)
+      resolve(&R.CMS.Gate.PassportAccess.current_global/3)
     end
 
     @desc "Look up a user's profile by login."

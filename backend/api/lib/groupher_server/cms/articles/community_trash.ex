@@ -18,7 +18,8 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
   }
 
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.{FrontDesk, Gate, Passport}
+  alias CMS.{FrontDesk, Gate}
+  alias CMS.Gate.PassportAccess, as: Passport
   alias CMS.Model.Community
 
   @ordinary [:post, :blog, :changelog]
@@ -114,8 +115,8 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
   end
 
   defp authorize_mutation(community, actor, action, thread) do
-    with {:ok, scope} <- Passport.load_community_scope(actor, community),
-         {:ok, true} <- Passport.allowed?(actor, scope, action, thread) do
+    with {:ok, scope} <- Passport.community_scope(actor, community),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, action, thread) do
       {:ok, :pass}
     else
       _ -> {:error, Gate.ErrorCat.resource_not_found()}

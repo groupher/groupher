@@ -22,4 +22,13 @@ defmodule GroupherServerWeb.RequestLogger do
       )
     )
   end
+
+  @doc "Logs an MCP correlation ID after service authentication succeeds."
+  def bind_verified_mcp(conn) do
+    with [id] <- Plug.Conn.get_req_header(conn, "x-groupher-mcp-request-id"),
+         {:ok, ^id} <- Ecto.UUID.cast(id),
+         true <- byte_size(id) == 36 do
+      Logger.metadata(mcp_request_id: id)
+    end
+  end
 end

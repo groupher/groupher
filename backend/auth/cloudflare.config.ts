@@ -8,6 +8,34 @@ import { bindings, defineConfig, triggers } from 'cf/config'
 export default defineConfig(({ mode }) => {
   if (mode !== 'production') throw new Error(`Unsupported Auth Worker mode: ${mode}`)
 
+  const mcpResource = process.env.MCP_RESOURCE
+  const phoenixMcp = process.env.PHOENIX_MCP_GRAPHQL
+  if (
+    (mcpResource || phoenixMcp) &&
+    (mcpResource !== 'https://mcp.groupher.com/mcp' ||
+      phoenixMcp !== 'https://api.groupher.com/mcp/graphql')
+  ) {
+    throw new Error('Production MCP requires its registered Auth callback and Phoenix resource')
+  }
+
+  const serviceResources = {
+    'https://api.groupher.com/assets': 'phoenix:assets-api',
+    'https://api.groupher.com/auth': 'phoenix:auth-api',
+    'https://api.groupher.com/import': 'phoenix:import-api',
+    'https://api.groupher.com/content-publisher': 'phoenix:content-publisher-api',
+    'https://api.groupher.com/cms-maintenance': 'phoenix:cms-maintenance',
+    'https://api.groupher.com/press': 'phoenix:press-api',
+    'https://assets.groupher.com/internal': 'assets-hub:internal-api',
+    'https://import.groupher.com/internal': 'import:internal-api',
+    'https://press.groupher.com/internal': 'press:internal-api',
+    ...(phoenixMcp
+      ? {
+          [phoenixMcp]: 'phoenix:mcp-graphql',
+          [new URL('/internal/observer/mcp-calls', phoenixMcp).href]: 'phoenix:mcp-observer',
+        }
+      : {}),
+  }
+
   return {
     worker: {
       name: 'auth',
@@ -31,9 +59,14 @@ export default defineConfig(({ mode }) => {
         AUTH_URL: bindings.text('https://auth.groupher.com'),
         AUTH_COOKIE_DOMAIN: bindings.text('.groupher.com'),
         SERVICE_AUTH_ISSUER: bindings.text('https://auth.groupher.com'),
-        SERVICE_AUTH_RESOURCES_JSON: bindings.text(
-          '{"https://api.groupher.com/assets":"phoenix:assets-api","https://api.groupher.com/auth":"phoenix:auth-api","https://api.groupher.com/import":"phoenix:import-api","https://api.groupher.com/content-publisher":"phoenix:content-publisher-api","https://api.groupher.com/cms-maintenance":"phoenix:cms-maintenance","https://api.groupher.com/press":"phoenix:press-api","https://assets.groupher.com/internal":"assets-hub:internal-api","https://import.groupher.com/internal":"import:internal-api","https://press.groupher.com/internal":"press:internal-api"}',
-        ),
+        SERVICE_AUTH_RESOURCES_JSON: bindings.text(JSON.stringify(serviceResources)),
+        ...(mcpResource
+          ? {
+              MCP_OAUTH_PROOF_ISSUER: bindings.text(new URL(mcpResource).origin),
+              MCP_OAUTH_PROOF_JWK: bindings.secret(),
+              SERVICE_AUTH_CLIENTS_JSON_MCP: bindings.secret(),
+            }
+          : {}),
         SERVICE_AUTH_TOKEN_TTL_SECONDS: bindings.text('600'),
         SERVICE_AUTH_TOKEN_ENDPOINT: bindings.text('https://auth.groupher.com/oauth2/token'),
         PHOENIX_GRAPHQL_ENDPOINT: bindings.text('https://api.groupher.com/graphiql'),

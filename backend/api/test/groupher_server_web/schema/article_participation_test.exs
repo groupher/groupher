@@ -48,9 +48,9 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
     {a, post, _, owner} = mock_article(:post)
     {:ok, b} = mock_community(owner)
     # The publication fixture temporarily gives the publisher global moderation access.
-    root = Repo.get_by!(CMS.Model.GlobalPassport, user_id: owner.id)
+    root = Repo.get_by!(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id)
     root |> Ecto.Changeset.change(is_root: false) |> Repo.update!()
-    assert {:ok, false} = CMS.Passport.system_root?(owner.id)
+    assert {:ok, false} = GroupherServer.Passport.system_root?(owner.id)
     {:ok, lin} = db_insert(:user)
     {:ok, chen} = db_insert(:user)
     {:ok, zhou} = db_insert(:user)

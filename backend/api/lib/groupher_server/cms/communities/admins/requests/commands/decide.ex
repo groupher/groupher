@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
   alias CMS.Communities.{Admins.Effects, Count}
   alias CMS.Communities.Admins.Requests.{Expiration, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
-  alias CMS.Passport.Scope.CommunityGrant
+  alias CMS.Gate.PassportAccess.Scope.CommunityGrant
 
   defmodule Confirmation do
     @moduledoc """
@@ -123,8 +123,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
   end
 
   defp authorize_decision(community, %CommunityAdminRequest{type: :apply}, %User{} = actor) do
-    with {:ok, scope} <- CMS.Passport.load_community_scope(actor, community),
-         {:ok, true} <- CMS.Passport.allowed?(actor, scope, "admin.invite") do
+    with {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "admin.invite") do
       {:ok, :pass}
     else
       _ -> {:error, :permission_denied}
@@ -147,7 +147,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
     member = Enum.find(locked.admins, &(&1.user_id == request.subject_user_id))
     before = if member, do: member.permissions, else: %{}
 
-    with {:ok, before} <- CMS.Passport.Catalog.validate_permissions(:community, before),
+    with {:ok, before} <- GroupherServer.Passport.validate_permissions(:community, before),
          {:ok, granted} <- approval(request, decision, approved),
          {:ok, updated_member} <-
            apply_approval(locked, member, request.subject_user_id, decision, granted),
@@ -224,7 +224,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
            member: member
          },
          {:ok, updated} <-
-           CMS.Passport.grant_in_transaction(subject, scope, granted, member.revision) do
+           CMS.Gate.PassportAccess.grant_in_transaction(subject, scope, granted, member.revision) do
       {:ok, updated}
     else
       nil -> {:error, :invalid_request_subject}
@@ -286,7 +286,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
   defp result_recipients(locked, %CommunityAdminRequest{type: :invite} = request, actor) do
     lords = for admin <- locked.admins, admin.is_lord, do: admin.user_id
 
-    case CMS.Passport.system_root?(request.created_by_id) do
+    case GroupherServer.Passport.system_root?(request.created_by_id) do
       {:ok, root?} ->
         creator = if root?, do: [request.created_by_id], else: []
         {:ok, Enum.uniq(lords ++ creator) |> Enum.reject(&(&1 == actor.id))}

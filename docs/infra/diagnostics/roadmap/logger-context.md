@@ -120,7 +120,7 @@ Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发�
 
 日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。首版新增依赖 `logger.read` 的社区级授权 `logger.user.read`，控制 login 输入和按账号检索。该 grant 不代表已经提供身份字段展示；当前 GraphQL 日志类型不返回 actor、`initiator_key` 或账号身份字段。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志；无论是否持有 `logger.user.read`，首版均使用不含账号身份字段的返回形状。身份字段展示属于尚未实现的后续计划，实施前须另行定义输出字段与授权规则。
 
-权限合同中的 `scope: "global"` 指 **CMS 全局作用域**。这类授权按用户存于 `cms.global_passports`，由 `CMS.Passport.Store` 管理，适用于不绑定单个社区的 CMS 动作，例如社区申请审核。AccountStore 在前端统一登录身份；CMS 全局权限的效力限于 CMS 授权合同。社区日志始终按目标社区查询。跨社区运维检索留待独立字段和 CMS 全局授权设计，`platform.logger.read` 为候选名称。[GlobalPassport 模型](../../../../backend/api/lib/groupher_server/cms/model/global_passport.ex) · [Passport Store](../../../../backend/api/lib/groupher_server/cms/passport/store.ex)
+权限合同中的 `scope: "global"` 指 **CMS 全局作用域**。这类授权按用户存于 `cms.global_passports`，由 `CMS.Passport.Store` 管理，适用于不绑定单个社区的 CMS 动作，例如社区申请审核。AccountStore 在前端统一登录身份；CMS 全局权限的效力限于 CMS 授权合同。社区日志始终按目标社区查询。跨社区运维检索留待独立字段和 CMS 全局授权设计，`platform.logger.read` 为候选名称。[GlobalPassport 模型](../../../../backend/api/lib/groupher_server/passport/model/global_passport.ex) · [Passport Store](../../../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex)
 
 ### 页面验收
 

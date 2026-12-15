@@ -22,7 +22,11 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     Application.put_env(:groupher_server, Verifier,
       issuer: "https://auth.groupher.test",
-      audiences: ["phoenix:auth-api", "phoenix:view-api", "phoenix:content-publisher-api"],
+      audiences: [
+        "phoenix:auth-api",
+        "phoenix:view-api",
+        "phoenix:content-publisher-api"
+      ],
       jwks: %{"keys" => [public_jwk]}
     )
 
@@ -57,7 +61,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     assert context.service_actor.subject == "service:view"
     assert context.delegated_actor.user_actor.id == user.id
-    assert %GroupherServer.Auth.Actor{user: %{id: id}, api_token: nil} = context.actor
+    assert %GroupherServer.Auth.Actor{user: %{id: id}, credential: nil} = context.actor
     assert id == user.id
 
     assert %Classification{
@@ -318,6 +322,144 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     assert {:ok, %{views: 0, views_revision: 0}} = CMS.ArticleStats.fetch(:post, post.id)
     assert Repo.aggregate(ViewDedupeState, :count) == 0
     assert Repo.aggregate(Ecto.Query.where(MetricEvent, article_id: ^post.id), :count) == 0
+  end
+
+  test "MCP accepts only a short-lived service delegation bound to an active MCP grant", %{
+    key: key
+  } do
+    previous = Application.fetch_env!(:groupher_server, :mcp_graphql_enabled)
+    Application.put_env(:groupher_server, :mcp_graphql_enabled, true)
+    on_exit(fn -> Application.put_env(:groupher_server, :mcp_graphql_enabled, previous) end)
+
+    {:ok, owner} = db_insert(:user)
+    {:ok, _community} = mock_community(owner)
+    {:ok, outsider} = db_insert(:user)
+    expiry = DateTime.add(DateTime.utc_now(), 3600)
+
+    authorization_id = Ecto.UUID.generate()
+
+    consent = %{
+      authorization_id: authorization_id,
+      client_name: "delegated MCP",
+      client_id: "test-client"
+    }
+
+    {:ok, credential} = Accounts.issue_mcp_credential(owner, consent, [], "test-mcp-delegation")
+    assert is_nil(credential.secret_digest)
+    assert is_nil(credential.secret_prefix)
+
+    assert {:error, :permission_denied} =
+             Accounts.rotate_credential(credential, owner.id, "rotate")
+
+    {:ok, %{credential: manual, token: secret}} =
+      Accounts.create_credential(:mcp, owner, "manual", [], expiry, "manual")
+
+    assert {:ok, %{mode: :mcp, type: :manual}} = Accounts.verify_mcp_credential(secret)
+
+    binding = %{
+      "user_subject" =>
+        String.replace_prefix(Accounts.Profiles.delegation_subject(owner), "user:", ""),
+      "credential_id" => credential.id,
+      "authorization_id" => authorization_id,
+      "client_id" => "test-client"
+    }
+
+    claims = %{
+      "aud" => "phoenix:mcp-graphql",
+      "scope" => "mcp:query",
+      "sub" => "service:mcp",
+      "exp" => DateTime.to_unix(DateTime.utc_now()) + 20,
+      "mcp_delegation" => binding
+    }
+
+    run = fn token ->
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post("/mcp/graphql",
+        query: "query CurrentUser { sessionState { isValid user { login } } }"
+      )
+    end
+
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        ref,
+        event,
+        fn _, measurements, data, caller ->
+          if data.source == "credentials" and String.starts_with?(data.query, "SELECT") do
+            send(caller, {:mcp_credential_read, measurements.query_time})
+          end
+        end,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(ref) end)
+
+    valid = service_token(key, claims)
+
+    assert %{"data" => %{"sessionState" => %{"user" => %{"login" => login}}}} =
+             valid |> run.() |> json_response(200)
+
+    assert login == owner.login
+    assert_received {:mcp_credential_read, elapsed}
+    assert is_integer(elapsed) and elapsed >= 0
+    refute_received {:mcp_credential_read}
+
+    for invalid <- [
+          Map.put(claims, "mcp_delegation", %{binding | "credential_id" => manual.id}),
+          Map.put(claims, "mcp_delegation", %{binding | "client_id" => "other"}),
+          Map.put(claims, "mcp_delegation", %{
+            binding
+            | "authorization_id" => Ecto.UUID.generate()
+          }),
+          Map.delete(claims, "mcp_delegation"),
+          Map.put(claims, "aud", "phoenix:view-api"),
+          Map.put(claims, "sub", "service:view"),
+          Map.put(claims, "iat", claims["exp"] - 21),
+          Map.put(claims, "exp", DateTime.to_unix(expiry)),
+          Map.put(claims, "mcp_delegation", %{
+            binding
+            | "user_subject" =>
+                String.replace_prefix(Accounts.Profiles.delegation_subject(outsider), "user:", "")
+          })
+        ] do
+      assert invalid |> then(&service_token(key, &1)) |> run.() |> json_response(401)
+    end
+
+    expired_id = Ecto.UUID.generate()
+
+    {:ok, expired} =
+      Accounts.issue_mcp_credential(
+        owner,
+        %{consent | authorization_id: expired_id},
+        [],
+        "expiry"
+      )
+
+    expired_binding = %{binding | "credential_id" => expired.id, "authorization_id" => expired_id}
+
+    expired
+    |> Ecto.Changeset.change(
+      expires_at: DateTime.add(DateTime.utc_now(), -60) |> DateTime.truncate(:second)
+    )
+    |> Repo.update!()
+
+    assert {:error, :invalid_token} =
+             Accounts.check_mcp_authorization(%{
+               credential_id: expired.id,
+               authorization_id: expired_id,
+               client_id: consent.client_id,
+               user_subject: binding["user_subject"]
+             })
+
+    assert service_token(key, %{claims | "mcp_delegation" => expired_binding})
+           |> run.()
+           |> json_response(401)
+
+    assert {:ok, _} = Accounts.revoke_credential(credential, owner.id, "test-mcp-revocation")
+    assert valid |> run.() |> json_response(401)
   end
 
   defp request_conn(key, delegated_token) do

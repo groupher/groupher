@@ -200,6 +200,11 @@ schema 指纹。发布前在生产分支的隔离克隆上演练，核对迁移�
 使用 `SHARED_COMMENTS_DOC_LIFECYCLE_SOURCE_SHA256` 验证来源 catalog 和已登记指纹，
 使用 `SHARED_COMMENTS_SCHEMA_SHA256` 验证并登记目标指纹。服务启动仍只读目标指纹。
 
+已有 ready 记录且 Accounts 尚未执行 `20261214000100` 时，发布前核对
+`SHARED_COMMENTS_ACCOUNTS_SOURCE_SHA256` 与来源 catalog 及已登记指纹，使用
+`SHARED_COMMENTS_SCHEMA_SHA256` 批准迁移后的结构。两类来源的选择以当前迁移版本为准。
+[Accounts 结构切换与演练](../../migrations/evidence/observer-passport/accounts-prefix.md)
+
 原生产 Fly 配置 `auto_stop_machines = 'stop'`、`min_machines_running = 0` 不能保证 Oban Cron 执行。开跑前选择并落实一项：
 
 1. 让运行 Oban 的 API 至少一台常驻。登记自动停机策略、最低实例数及生效区域，验证目标 machine 不因无流量停止。
@@ -234,7 +239,7 @@ Seed 幂等键使用 runId + 场景别名。不同 runId 必须隔离；同 runI
 
 ### 5.1 固定测试账号与正式 session
 
-本轮测试内容、权限与后台链路，不要求真实 GitHub 账号。采用受控 bootstrap 创建 account.users 与正式权限，不建立 account.oauth_providers。Seed 用户存在不代表已具备登录能力，以下入口未交付前 P5 为 BLOCKED。
+本轮测试内容、权限与后台链路，不要求真实 GitHub 账号。采用受控 bootstrap 创建 accounts.users 与正式权限，不建立 accounts.oauth_providers。Seed 用户存在不代表已具备登录能力，以下入口未交付前 P5 为 BLOCKED。
 
 该方案明确引入**临时、受限的测试登录旁路**，仅用于 P0 评审登记的固定用户和开放窗口，不引入通用或长期登录旁路。必须在 P7 禁用并移除；账号保留供演示或未来验收也不延长本次入口生命周期。
 
@@ -251,7 +256,7 @@ Phoenix `BrowserSessions.create/2` 单独调用只产生持久 session 与 acces
 
 执行步骤：
 
-1. 使用已交付的 bootstrap 命令创建固定用户与角色；重复执行不新增同名用户，复用时核对归属，不修改其他 run 权限。不建立 account.oauth_providers；发现意外绑定时报告并停止自动删除。
+1. 使用已交付的 bootstrap 命令创建固定用户与角色；重复执行不新增同名用户，复用时核对归属，不修改其他 run 权限。不建立 accounts.oauth_providers；发现意外绑定时报告并停止自动删除。
 2. 受控运维命令仅为 manifest 登记的固定测试用户生成短期一次性凭据。P0 明确凭据/session 的准确有效期、runId、用途/接收站点、消费限制及吊销方法；禁止未登记用户或任意 user ID。凭据使用专用签名密钥或独立可撤销存储材料，与正式 Auth.js/业务认证密钥隔离。
 3. 浏览器经 **Auth 侧**兑换入口取得完整正式登录状态；不得由 Phoenix 运维命令直接设置 Cookie 来代替。沿用现有 Cookie 属性、刷新、登出、CSRF/origin 和 Gate；不伪造 Cookie/JWT，不放宽正式认证校验。凭据不能出现在 URL、Referer、公开日志；交付方式在 P0 确定，禁止现有 test-login。
 4. 验证两类 Cookie 和 Auth.js Session 均建立、Phoenix 持久 session 可关联；实际刷新、登出均通过。另验证重复兑换、过期/撤销/非登记凭据、Phoenix 创建失败和 Auth.js 签发失败，不留下可使用的单边会话。证据只留属性、非秘密引用和结果，不留 Cookie/token 值。
@@ -277,7 +282,7 @@ WITH token_windows AS (
     coalesce(b.last_refreshed_at, b.inserted_at) + interval '30 minutes',
     b.absolute_expires_at
   ) AS access_expiry
-  FROM account.browser_sessions b
+  FROM accounts.browser_sessions b
   WHERE b.ref IN (
     SELECT l.session_ref
     FROM public.production_seed_logins l

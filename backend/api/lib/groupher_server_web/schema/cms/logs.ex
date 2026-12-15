@@ -24,6 +24,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:change_id, :integer)
     field(:ticket_id, :id)
     field(:operation_ref, :id)
+    field(:current_status, :string)
   end
 
   object :community_log do
@@ -42,6 +43,9 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:phase, :string)
     field(:duration_ms, :integer)
     field(:error_code, :string)
+    field(:detected_status, :string)
+    field(:current_status, :string)
+    field(:rechecked_at, :datetime)
   end
 
   object :community_logs do
@@ -61,5 +65,54 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:info, non_null(:integer))
     field(:warning, non_null(:integer))
     field(:error, non_null(:integer))
+  end
+
+  enum :community_finding_sort do
+    value(:recent)
+    value(:occurrences)
+    value(:ratio)
+  end
+
+  input_object :community_finding_filter do
+    field(:component, :string)
+    field(:include_inactive, :boolean)
+    field(:sort, :community_finding_sort)
+  end
+
+  input_object :community_finding_evidence_filter do
+    field(:login, :string)
+    field(:ticket_id, :id)
+  end
+
+  object :community_finding do
+    field(:finding_id, non_null(:id))
+    field(:snapshot_token, non_null(:string))
+    field(:component, non_null(:string))
+    field(:detector, non_null(:string))
+    field(:reason, non_null(:string))
+    field(:title, non_null(:string))
+    field(:active, non_null(:boolean))
+    field(:occurrences, non_null(:integer))
+    field(:ratio_ppm, non_null(:integer))
+    field(:metrics, non_null(:json))
+    field(:first_seen_at, non_null(:datetime))
+    field(:last_seen_at, non_null(:datetime))
+    field(:window_from, non_null(:datetime))
+    field(:window_until, non_null(:datetime))
+    field(:ingested_before, non_null(:datetime))
+  end
+
+  object :community_findings do
+    field(:entries, non_null(list_of(non_null(:community_finding))))
+    field(:has_next_page, non_null(:boolean))
+    field(:end_cursor, :string)
+  end
+
+  object :community_finding_evidence do
+    field(:entries, non_null(list_of(non_null(:community_log))))
+    field(:evidence_expired, non_null(:boolean))
+    field(:retained_after, non_null(:datetime))
+    field(:has_next_page, non_null(:boolean))
+    field(:end_cursor, :string)
   end
 end

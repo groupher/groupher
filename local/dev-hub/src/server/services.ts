@@ -75,6 +75,7 @@ export type TServiceDefinition = {
   portlessName?: string
   portlessUrl?: string
   portlessAppUrl?: string
+  verifyPortlessOnDemand?: boolean
   endpoints?: Array<{
     id: string
     label: string
@@ -213,6 +214,8 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         SERVICE_AUTH_TOKEN_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.auth}/oauth2/token`,
       },
       authResources: {
+        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`]: 'phoenix:mcp-graphql',
+        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/observer/mcp-calls`]: 'phoenix:mcp-observer',
         'https://api.groupher.com/auth': 'phoenix:auth-api',
         'https://api.groupher.com/assets': 'phoenix:assets-api',
         'https://api.groupher.com/import': 'phoenix:import-api',
@@ -475,6 +478,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         'DB_USERNAME',
         'DB_PASSWORD',
         'DB_POOL_SIZE',
+        'MCP_GRAPHQL_ENABLED',
         'OAUTH_GITHUB_STATE',
         'OAUTH_LINUXDO_STATE',
         'MIX_DEPS_PATH',
@@ -682,6 +686,48 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         portlessAppUrl: 'https://assets.groupher.localhost/',
       },
     ],
+    metrics: BACKEND_METRICS,
+    startPolicy: {
+      defaultMode: 'chain',
+      requiredDependencies: ['auth', 'phoenix'],
+      optionalDependencies: [],
+    },
+  },
+  {
+    id: 'mcp',
+    name: 'MCP Worker',
+    description: 'Local MCP OAuth and Streamable HTTP endpoint',
+    group: 'backend',
+    monogram: 'MC',
+    technologies: ['cloudflare', 'typescript', 'oauth', 'routing'],
+    cwd: REPO_ROOT,
+    command: 'make',
+    args: ['be.mcp.start.managed'],
+    workerEnvFile: true,
+    localEnvironment: {
+      env: {
+        MCP_RESOURCE: 'https://mcp.groupher.localhost/mcp',
+        MCP_AUTH_SIGN_IN_URL: `${LOCAL_SERVICE_AUTH_ISSUER}/api/auth/signin`,
+        PHOENIX_BROWSER_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphql`,
+        PHOENIX_MCP_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`,
+        SERVICE_AUTH_TOKEN_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.auth}/oauth2/token`,
+        PORT: '8795',
+      },
+      serviceAuth: {
+        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-observer'],
+        allowedScopes: ['mcp:query', 'mcp:lifecycle', 'mcp:issue', 'mcp:observe'],
+        clientId: 'mcp-development',
+        clientRef: 'client_local_mcp',
+        serviceName: 'mcp',
+      },
+    },
+    port: 8795,
+    url: 'http://127.0.0.1:8795/health',
+    portlessName: 'mcp',
+    portlessUrl: 'https://mcp.groupher.localhost/health',
+    portlessAppUrl: 'https://mcp.groupher.localhost/mcp',
+    verifyPortlessOnDemand: true,
+    readiness: 'http-status',
     metrics: BACKEND_METRICS,
     startPolicy: {
       defaultMode: 'chain',

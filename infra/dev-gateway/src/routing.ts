@@ -235,7 +235,12 @@ const publicTarget = (
     platformHosts: managedLocalRoot() ? [managedLocalRoot()!] : PLATFORM_ROOT_HOSTS,
   })
 
-  if (resolved.targetType === 'not-found' || resolved.targetType === 'health') {
+  // Dev Hub serves MCP on its own host outside the site gateway.
+  if (
+    resolved.targetType === 'not-found' ||
+    resolved.targetType === 'health' ||
+    resolved.targetType === 'mcp'
+  ) {
     return notFoundTarget(pathname, search, method)
   }
 

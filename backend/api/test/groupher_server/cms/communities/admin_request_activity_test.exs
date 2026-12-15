@@ -176,7 +176,10 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestActivityTest do
     refute Enum.any?(cross_scope.entries, &(&1.event_ref == private.event_ref))
 
     root =
-      Repo.insert!(%GroupherServer.CMS.Model.GlobalPassport{user_id: outsider.id, is_root: true})
+      Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{
+        user_id: outsider.id,
+        is_root: true
+      })
 
     assert {:ok, root_view} = Activity.list_community_logs(community, outsider, selection)
     assert Enum.any?(root_view.entries, &(&1.event_ref == private.event_ref))

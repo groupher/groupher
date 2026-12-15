@@ -74,6 +74,7 @@ test('backend services keep the intended list order', () => {
       'import',
       'press',
       'assets-hub',
+      'mcp',
       'converter',
       'assets-read-worker',
       'status',

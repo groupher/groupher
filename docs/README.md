@@ -13,7 +13,7 @@
   [`converter/`](./converter)
 - [`gateway/`](./gateway)、[`press/`](./press)、[`umami/`](./umami)、[`widget/`](./widget)
 - [Landing 宿主](../frontend/landing/README.md)、[Inspire Me](../frontend/inspire-me/README.md)、[审核 AI Worker](../backend/review-ai-worker/README.md)
-- 规划中的 [`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
+- 规划中的 [产品 MCP](./mcp/README.md)、[`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
 
 应用划分原则及运行时边界见 [`architecture/apps.md`](./architecture/apps.md)。
 

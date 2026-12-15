@@ -4,7 +4,6 @@ defmodule GroupherServerWeb.Schema.ApiFields do
 
       Schema declaration -> runtime admission and credential issuance
   """
-  alias GroupherServer.CMS
   alias GroupherServerWeb.Middleware.Passport
 
   @doc "Returns the sole grant declared by the Passport middleware on an API root field."
@@ -20,7 +19,7 @@ defmodule GroupherServerWeb.Schema.ApiFields do
 
         with [action] <- actions,
              {:ok, %{scope: :community, grantable: true}} <-
-               CMS.passport_catalog_action(action) do
+               GroupherServer.Passport.action(action) do
           action
         else
           _ ->

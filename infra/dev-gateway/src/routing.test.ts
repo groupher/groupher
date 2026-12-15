@@ -35,6 +35,12 @@ describe('dev-gateway/routing', () => {
       referer,
     })
 
+  it('keeps MCP endpoints off the public site gateway', () => {
+    for (const path of ['/mcp', '/oauth/token', '/.well-known/oauth-authorization-server']) {
+      expect(resolve(path, 'groupher.localhost').targetType).toBe('not-found')
+    }
+  })
+
   it('recognizes only surviving product subdomains', () => {
     expect(isLandingHost('landing.groupher.localhost')).toBe(true)
     expect(isDashHost('dash.groupher.localhost')).toBe(true)

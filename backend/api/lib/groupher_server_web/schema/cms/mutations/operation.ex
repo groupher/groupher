@@ -16,8 +16,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Mutations
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
 
   object :cms_operation_mutations do
     @desc "Create a stable Article and its default mutable WorkingCopy"

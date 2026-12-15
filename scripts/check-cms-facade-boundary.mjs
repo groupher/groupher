@@ -70,15 +70,20 @@ export const facadeBoundaryFindings = (source) => {
   return findings
 }
 
-/** Reports forbidden public names while ignoring comments and examples in strings. */
-export const facadeNamingFindings = (source) => {
-  const declaration = /^[ \t]*(?:def|defdelegate|defmacro)\s+(get_[\w!?]*)/gm
-
-  return [...maskElixir(source).matchAll(declaration)].map((match) => ({
-    line: source.slice(0, match.index).split('\n').length,
-    message: 'CMS 门面函数名禁止 get_ 前缀，请使用资源名或表达职责的动词',
-    source: match[1],
-  }))
+/** Passport also checks private helpers, including after extraction from CMS. */
+export const facadeNamingFindings = (source, { passport = false, facade = true } = {}) => {
+  const declaration = /^[ \t]*(def|defp|defdelegate|defmacro|defmacrop)\s+((get_|load_)[\w!?]*)/gm
+  const findings = []
+  for (const match of maskElixir(source).matchAll(declaration)) {
+    if (!passport && ['defp', 'defmacrop'].includes(match[1])) continue
+    if (!passport && !facade && match[3] === 'load_') continue
+    findings.push({
+      line: source.slice(0, match.index).split('\n').length,
+      message: `函数名禁止 ${match[3]} 前缀，请使用资源名或表达职责的动词`,
+      source: match[2],
+    })
+  }
+  return findings
 }
 
 /** Lists every Elixir source under the CMS tree, including nested owner modules. */
@@ -99,11 +104,27 @@ export const cmsSourceFiles = (root = cmsRoot) => {
 export const cmsNamingViolations = (root = cmsRoot) =>
   cmsSourceFiles(root).flatMap((absolute) => {
     const file = path.relative(root, absolute).split(path.sep).join('/')
-    return facadeNamingFindings(readFileSync(absolute, 'utf8')).map((finding) => ({
+    return facadeNamingFindings(readFileSync(absolute, 'utf8'), {
+      passport: file === 'passport.ex' || file.startsWith('passport/'),
+      facade: facadeFiles.includes(file),
+    }).map((finding) => ({
       ...finding,
       file,
     }))
   })
+
+function standalonePassportNamingViolations() {
+  const root = path.join(path.dirname(cmsRoot), 'passport')
+  const files = existsSync(root) ? cmsSourceFiles(root) : []
+  if (existsSync(root + '.ex')) files.push(root + '.ex')
+
+  return files.flatMap((file) =>
+    facadeNamingFindings(readFileSync(file, 'utf8'), { passport: true }).map((finding) => ({
+      ...finding,
+      file: path.relative(repoRoot, file),
+    })),
+  )
+}
 
 /** Verifies the command directory manifest and each command's public execute entrypoint. */
 export const commandManifestFindings = (root = cmsRoot) => {
@@ -135,6 +156,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ...facadeNamingFindings(readFileSync(path.join(repoRoot, rootFacadeFile), 'utf8')).map(
       (finding) => ({ ...finding, file: rootFacadeFile }),
     ),
+    ...standalonePassportNamingViolations(),
     ...cmsNamingViolations().map(({ file, ...finding }) => ({
       ...finding,
       file: path.posix.join('backend/api/lib/groupher_server/cms', file),

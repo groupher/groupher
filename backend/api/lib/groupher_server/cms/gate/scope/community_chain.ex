@@ -159,11 +159,11 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
       when is_integer(actor_id) and range in [:article, :participants] do
     action =
       if range == :participants,
-        do: CMS.GateAction.article_insights_participants_read(),
-        else: CMS.GateAction.article_insights_delegated_read()
+        do: GroupherServer.Passport.GateAction.article_insights_participants_read(),
+        else: GroupherServer.Passport.GateAction.article_insights_delegated_read()
 
     {:ok, permitted} =
-      CMS.Passport.Scope.Query.local_articles(
+      CMS.Gate.PassportAccess.Scope.Query.local_articles(
         query,
         actor_id,
         action
@@ -175,10 +175,10 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
   def insights_actor(query, %{id: actor_id}, granted_community_slugs, :binding)
       when is_integer(actor_id) and is_list(granted_community_slugs) do
     {:ok, permitted} =
-      CMS.Passport.Scope.Query.local_articles(
+      CMS.Gate.PassportAccess.Scope.Query.local_articles(
         Article,
         actor_id,
-        CMS.GateAction.article_insights_delegated_read()
+        GroupherServer.Passport.GateAction.article_insights_delegated_read()
       )
 
     article_ids = select(permitted, [a], a.id)

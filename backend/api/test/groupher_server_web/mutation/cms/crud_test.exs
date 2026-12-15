@@ -4,13 +4,13 @@ defmodule GroupherServer.Test.Mutation.CMS.CRUD do
   use GroupherServer.TestMate
 
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
-  alias CMS.Passport.ErrorCat, as: PassportErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat, as: PassportErrorCat
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
   alias GroupherServerWeb.ErrorCat, as: WebErrorCat
 
   alias GroupherServer.CMS
   alias CMS.Communities.Categories.Persist, as: CategoriesPersist
-  alias CMS.Model.{Category, CommunityLifecycle, CommunityAdmin, Passport}
+  alias CMS.Model.{Category, CommunityLifecycle}
 
   setup do
     {:ok, category} = db_insert(:category)

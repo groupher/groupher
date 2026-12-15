@@ -8,7 +8,7 @@
  * @see docs/import/markdown-title-normalization.md
  * @see docs/import/import-error-handling.md
  */
-import { ArtimentPublisherError, publishArtiment } from '@groupher/content-publisher'
+import { ArtimentPublisherError, publishArtiment } from '@groupher/publisher'
 
 import { DocumentImporterError } from '../../../document-importer/error'
 import { deserializeMarkdown, type TMarkdownSource } from '../../../document-importer/markdown'

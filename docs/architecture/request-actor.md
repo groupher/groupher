@@ -6,6 +6,8 @@
 > 本文定义 `GroupherServer.RequestActor` 平台能力。它只判断“当前请求主体属于哪一类”，不包含 ViewTracker、
 > Analysis、权限、限流、内容选择或其他业务规则。
 
+目标分类名为 `anonymous_session`，当前代码名为 `signed_anonymous_session`。实施时统一切换封闭词表、消费方及测试。浏览与投稿共用分类名；投稿另须验证绑定作者及安装的凭据，cur_user 保持 nil。详见[匿名投稿契约](guest-identity.md)。
+
 ## 1. 结论
 
 请求主体分类必须是平台级公共能力，不能继续归 `CMS.ViewTracker.Classifier`：
@@ -32,6 +34,7 @@ GroupherServer.RequestActor.classify/1
 RequestActor.classify(
   account_session: account_session,
   anonymous_session: anonymous_session,
+  anonymous_submission: verified_submission, # 规划，由请求入口验证
   service_credential: service_credential,
   delegation: delegation,
   crawler: crawler
@@ -91,7 +94,7 @@ verifier 可以演进，但只能由统一 request entry 调用，不能成为 V
 `Evidence` 也不是公共 API。调用方使用上面的完整业务参数；RequestActor 内部才将已验证输入收敛为恰好一个：
 
 ```text
-AccountSession | AnonymousSession | ServiceCredential | Delegation | Crawler | Unknown
+AccountSession | AnonymousSession | AnonymousSubmission（规划） | ServiceCredential | Delegation | Crawler | Unknown
 ```
 
 因此“typed evidence”与“公共 API 不暴露 Evidence”并不冲突：前者约束 RequestActor 内部不能靠 optional 字段优先级猜测，后者
@@ -101,8 +104,8 @@ AccountSession | AnonymousSession | ServiceCredential | Delegation | Crawler | U
 
 - `human | agent | crawler | unknown` 的分类词表；
 - `verified | probable | unknown` 的 confidence 词表；
-- `account_session | signed_anonymous_session | agent_credential | delegation_credential | verified_crawler |
-self_reported | fallback` 的来源词表；
+- `account_session | anonymous_session | agent_credential | delegation_credential | verified_crawler |
+  self_reported | fallback` 的来源词表；
 - 已验证输入的互斥选择、分类优先级与 fallback；
 - request context 中唯一的 `RequestActor.Classification`；
 - 无可信信号时 fail-closed 为 `unknown`。
@@ -140,7 +143,7 @@ authenticated account session
 verified crawler
   -> crawler
 
-valid signed anonymous session
+verified submission evidence, then browsing anonymous_session
   -> human
 
 only User-Agent / unverified self report
@@ -153,24 +156,25 @@ no trustworthy input
 如果同一请求同时携带冲突的可信身份，例如 agent credential 与不匹配的 delegation，必须返回分类错误，不能静默选择
 对调用方更有利的类型。
 
-| 输入                            | type      | authenticated | confidence | classified_by            |
-| ------------------------------- | --------- | ------------- | ---------- | ------------------------ |
-| 有效账号 session                | `human`   | true          | verified   | account_session          |
-| 有效匿名签名 session            | `human`   | false         | probable   | signed_anonymous_session |
-| 有效 service credential，无用户 | `agent`   | false         | verified   | agent_credential         |
-| 有效 delegation，代表用户       | `agent`   | true          | verified   | delegation_credential    |
-| verified crawler                | `crawler` | false         | verified   | verified_crawler         |
-| 只有 User-Agent 自报            | `unknown` | false         | probable   | self_reported            |
-| 无可信信号                      | `unknown` | false         | unknown    | fallback                 |
+| 输入                               | type      | authenticated | confidence | classified_by         |
+| ---------------------------------- | --------- | ------------- | ---------- | --------------------- |
+| 有效账号 session                   | `human`   | true          | verified   | account_session       |
+| 有效匿名签名 session               | `human`   | false         | probable   | anonymous_session     |
+| 已验证且绑定作者的投稿凭据（规划） | `human`   | false         | verified   | anonymous_session     |
+| 有效 service credential，无用户    | `agent`   | false         | verified   | agent_credential      |
+| 有效 delegation，代表用户          | `agent`   | true          | verified   | delegation_credential |
+| verified crawler                   | `crawler` | false         | verified   | verified_crawler      |
+| 只有 User-Agent 自报               | `unknown` | false         | probable   | self_reported         |
+| 无可信信号                         | `unknown` | false         | unknown    | fallback              |
 
 ## 4. 可信输入边界
 
 ### 4.1 Human
 
 - authenticated human 只来自已经验证的 Groupher account session；
-- anonymous human 只来自 Phoenix 签发并验证的 first-party signed session；
+- 匿名浏览由 Phoenix 验证 first-party signed session；规划中的匿名投稿由 Context 验证绑定作者与安装的凭据后产生独立 AnonymousSubmission 证据。两者同属 anonymous_session，confidence 分别为 probable、verified；
 - 不能使用 IP、IP + User-Agent、canvas、字体或设备属性生成稳定身份；
-- Cookie 无效、缺失或验证失败时降级为 `unknown`，不能自动当成可信 human。
+- 仅有匿名浏览信号且 Cookie 无效或缺失时降级为 `unknown`，不能自动当成可信 human。
 
 ### 4.2 Agent
 
@@ -198,7 +202,8 @@ no trustworthy input
 
 ```text
 request
-  -> verify account/anonymous/service/delegation/crawler inputs
+  -> verify account/browsing/submission/service/delegation/crawler inputs
+  -> verified submission: set context.anonymous_submission (author, installation, session); keep cur_user nil
   -> RequestActor.classify/1（内部 Evidence.select + Classifier）
   -> put RequestActor.Classification into request context
   -> resolvers and domains consume the same immutable classification
@@ -278,7 +283,7 @@ Cookie、token、delegation id、IP 或 tracking key。高基数诊断信息只�
 本次改造不保留分类兼容层：
 
 1. [x] 建立 `GroupherServer.RequestActor`、`Classification`、内部 `Evidence` 与 `Classifier`；
-2. [x] 请求入口对 account、signed anonymous session、service 和 delegation 统一完成一次分类并写入 context；
+2. [x] 请求入口对 account、匿名浏览会话、service 和 delegation 统一完成一次分类并写入 context；
 3. [x] ViewTracker 改为接收 request-scoped `RequestActor.Classification`；
 4. [x] `viewer_tracking_key` 与 counted policy 留在 ViewTracker；
 5. [x] `trackArticleView` 保持对 browser/anonymous 开放，但 service/delegation 一旦出现就必须通过 conditional scope check；现有
@@ -290,8 +295,11 @@ Cookie、token、delegation id、IP 或 tracking key。高基数诊断信息只�
 8. [x] 不保留 delegate、alias、双分类或 fallback 到旧模块；
 9. [ ] 由独立 Cloudflare 待办接入 signed crawler evidence，并补生产分类 telemetry。
 
+- [ ] 投稿接线：Context 在冲突检查和凭据验证后设置 `context.anonymous_submission`；resolver、Gate 和写命令从该字段读取已验证作者、安装与会话。Classification 只保留分类字段。
+
 ## 10. 验收
 
+- 验证仅浏览和浏览伴随有效投稿分别为 probable、verified，均保持 cur_user 为 nil；仅投稿凭据也可成功。显式凭据无效、错误 aud、会话已撤销或同一写请求同时主张账号和匿名作者时拒绝，拒绝路径不得进入写命令。
 - account、anonymous session、agent credential、delegation 和 unknown 各有成功与失败测试；service/delegation 使用请求入口已验证
   的完整对象，crawler 仍只有内部类型测试，不代表生产 provider verifier 已接线；
 - public `classify/1` 不接受 caller 构造的 `Evidence`；内部 typed Evidence 只能由 RequestActor 创建；
@@ -309,3 +317,11 @@ Cookie、token、delegation id、IP 或 tracking key。高基数诊断信息只�
 - Gate 授权不依赖 RequestActor 类型；
 - public CDN body 不因 RequestActor 分类而变化；
 - repository 不再存在 `GroupherServer.Actor.Const` 或 `CMS.ViewTracker.Classifier` 生产调用。
+
+## 匿名投稿分类切换（planned）
+
+发送前，Widget 优先使用已验证且可用于本入口的 Groupher 账号会话，只提交一种身份。仅登录宿主网站不构成 Groupher 登录。没有可用账号会话时才复用或首次签发匿名凭据。身份切换后，已有命令仍归原作者，禁止换身份重放。
+
+Context 校验显式提交的凭据、作者关联、aud、安装和会话状态，再传入 anonymous_submission。Evidence 只接收入口已验证的结果。普通浏览信号和有效投稿凭据共存时使用投稿证据；显式凭据无效或同一写请求主张账号与匿名作者两种身份时直接拒绝。测试覆盖无投稿凭据的浏览、正常共存、错误受众、过期凭据及冲突。两种成功结果均保持 cur_user 为 nil，Classification 不携带作者或会话 ID。
+
+切换 Const、Evidence、Classifier、Schema、ViewTracker、Analysis、测试和看板。当前 [Record.emit_outcome](../../backend/api/lib/groupher_server/cms/view_tracker/record.ex) 将 classified_by 发往 telemetry。早期 cms.view_events 曾保存分类，但[直接计数迁移](../../backend/api/priv/repo/migrations/20260925100000_direct_article_view_counting.exs) 已删除该表；现行数据库无需为此次分类改名回填该表。上线前核对部署迁移版本、外部指标订阅和看板过滤条件。按切换时间将旧标签与新标签汇总为同一匿名分类，用固定样本验证浏览与投稿的 confidence 分布、阅读去重及已登录人数不因改名变化。

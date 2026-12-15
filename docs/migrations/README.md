@@ -5,6 +5,8 @@
 本目录保留跨应用或跨框架的阶段性迁移记录；稳定的当前合同应回到所属应用、Feature
 或 Architecture。
 
+- [Observer 与 Passport 重构计划](observer-passport.md)、[并行执行计划](observer-passport-execution.md)及[实施基线](observer-passport-baseline.md)覆盖权限边界、数据库归属、诊断事务、共享 Findings 与逐批验收。
+
 - [Article、Comment 与 Reaction 的并发写入和头像预览](reaction-locks-and-member-previews.md) — 热点锁诊断、互动准入和有界预览合并刷新的待实施方案。
 
 - [社区 API token 与 GraphQL 开放方案](community-api-tokens.md)及[权限与字段清单](community-api-tokens-inventory.md)。五批实现及验收说明，覆盖 Passport、Gate、入口切换和 Dash 签发。

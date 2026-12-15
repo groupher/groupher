@@ -19,7 +19,7 @@ description: 审计、设计、实现或排查 Groupher 的富文本发布流程
 ```text
 携带原始 Plate / Markdown 的命令
   -> 同源的可信 Node 路由
-  -> @groupher/content-publisher 生成规范化 BodyBag
+  -> @groupher/publisher 生成规范化 BodyBag
   -> 固定的 action 适配器 + 服务能力授权 + 用户委托凭据
   -> Phoenix mutation / CMS 命令
   -> 在同一事务内保存正文、元数据、版本、回执和资产引用

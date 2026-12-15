@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
   alias CMS.Articles.CoAuthors.{Effects, Locks}
   alias CMS.Articles.CoAuthors.Requests, as: Rules
   alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
-  alias CMS.Passport.Scope.ArticleGrant
+  alias CMS.Gate.PassportAccess.Scope.ArticleGrant
 
   defmodule Confirmation do
     @moduledoc """
@@ -268,7 +268,12 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
         scope = %ArticleGrant{subject_id: subject.id, article_id: article.id, member: member}
 
         with {:ok, updated} <-
-               CMS.Passport.grant_in_transaction(subject, scope, granted, member.revision) do
+               CMS.Gate.PassportAccess.grant_in_transaction(
+                 subject,
+                 scope,
+                 granted,
+                 member.revision
+               ) do
           {:ok, {updated, :grant, member.permissions}}
         end
 

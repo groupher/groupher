@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
 
   test "physical deletion is rejected even for an account without participation facts" do
     {:ok, user} = db_insert(:user)
-    rejected("DELETE FROM account.users WHERE id=$1", [user.id])
+    rejected("DELETE FROM accounts.users WHERE id=$1", [user.id])
     assert Repo.get!(User, user.id)
     assert_raise Ecto.ConstraintError, fn -> Repo.delete!(user, mode: :savepoint) end
     assert Repo.get!(User, user.id)
@@ -37,14 +37,14 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
       assert before.root.replies_count == 1
       assert before.state.total_count == 2
 
-      rejected("DELETE FROM account.users WHERE id=$1", [replier.id])
+      rejected("DELETE FROM accounts.users WHERE id=$1", [replier.id])
       assert snapshot(community, article, root) == before
-      rejected("DELETE FROM account.users WHERE id=ANY($1::bigint[])", [[author.id, replier.id]])
+      rejected("DELETE FROM accounts.users WHERE id=ANY($1::bigint[])", [[author.id, replier.id]])
       assert snapshot(community, article, root) == before
       # Flush the Sandbox's deferred owner checks so TRUNCATE reaches our guard
       # instead of PostgreSQL rejecting the fixture's pending trigger events first.
       Repo.query!("SET CONSTRAINTS ALL IMMEDIATE", [])
-      rejected("TRUNCATE TABLE account.users CASCADE", [])
+      rejected("TRUNCATE TABLE accounts.users CASCADE", [])
       assert snapshot(community, article, root) == before
       assert Repo.get!(Comment, reply.id)
       assert Repo.get!(User, replier.id)
@@ -58,8 +58,8 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
 
     try do
       Repo.query!("SET LOCAL session_replication_role=replica", [])
-      rejected("DELETE FROM account.users WHERE id=$1", [user.id])
-      rejected("TRUNCATE TABLE account.users CASCADE", [])
+      rejected("DELETE FROM accounts.users WHERE id=$1", [user.id])
+      rejected("TRUNCATE TABLE accounts.users CASCADE", [])
       assert Repo.get!(User, user.id)
     after
       Repo.query!("SELECT set_config('session_replication_role',$1,true)", [original])
@@ -71,12 +71,12 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
 
     assert {:error, %Postgrex.Error{postgres: %{constraint: @constraint}}} =
              Repo.transact_result(fn ->
-               Repo.query!("UPDATE account.users SET nickname=$1 WHERE id=$2", [
+               Repo.query!("UPDATE accounts.users SET nickname=$1 WHERE id=$2", [
                  "rolled back",
                  user.id
                ])
 
-               case Repo.query("DELETE FROM account.users WHERE id=$1", [user.id]) do
+               case Repo.query("DELETE FROM accounts.users WHERE id=$1", [user.id]) do
                  {:error, reason} -> {:error, reason}
                  {:ok, _} -> {:ok, :unexpected_delete}
                end
@@ -119,6 +119,8 @@ defmodule GroupherServer.Test.Accounts.PhysicalDeleteGuardTest do
     assert {:error, %Postgrex.Error{postgres: pg}} = Repo.query(sql, params, mode: :savepoint)
     assert pg.pg_code == "23514"
     assert pg.constraint == @constraint
+    assert pg.schema == "accounts"
+    assert pg.table == "users"
   end
 
   defp snapshot(community, article, root) do

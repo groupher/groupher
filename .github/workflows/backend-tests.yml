@@ -4,16 +4,18 @@ on:
     branches: [dev, main]
     paths:
       - 'backend/api/**'
+      - 'backend/mcp/**'
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
-      - 'frontend/core/schemas/pages/apiToken.ts'
-      - 'frontend/core/query/apiToken.ts'
+      - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
+      - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'
@@ -24,16 +26,18 @@ on:
   pull_request:
     paths:
       - 'backend/api/**'
+      - 'backend/mcp/**'
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
       - 'frontend/e2e/tests/dash-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
-      - 'frontend/core/schemas/pages/apiToken.ts'
-      - 'frontend/core/query/apiToken.ts'
+      - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
+      - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
       - 'packages/**'
       - 'scripts/**'
@@ -255,9 +259,13 @@ jobs:
           node-version: '26'
           cache: pnpm
 
-      - name: Install JavaScript dependencies for Production Seed tests
+      - name: Install JavaScript dependencies for Production Seed and MCP contract tests
         working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/content-publisher...
+        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
+
+      - name: Verify MCP tools contracts and Worker behavior
+        working-directory: ${{ github.workspace }}
+        run: pnpm --filter @groupher/mcp-server test
 
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1

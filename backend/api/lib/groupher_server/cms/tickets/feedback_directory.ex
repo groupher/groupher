@@ -337,14 +337,14 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDirectory do
   defp roster_articles(rows, %Accounts.Model.User{id: id}) do
     ids = for row <- rows, row.parent_thread != :ticket, do: row.parent_id
 
-    if CMS.Passport.system_root?(id) == {:ok, true} do
+    if GroupherServer.Passport.system_root?(id) == {:ok, true} do
       MapSet.new(ids)
     else
       {:ok, grants} =
-        CMS.Passport.Scope.Query.local_articles(
+        CMS.Gate.PassportAccess.Scope.Query.local_articles(
           CMS.Model.Article,
           id,
-          CMS.GateAction.article_insights_participants_read()
+          GroupherServer.Passport.GateAction.article_insights_participants_read()
         )
 
       from(a in grants, where: a.id in ^ids, select: a.id) |> Repo.all() |> MapSet.new()

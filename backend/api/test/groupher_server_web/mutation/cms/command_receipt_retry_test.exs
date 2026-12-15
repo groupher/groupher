@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Observer}
   alias CMS.Model.CommandReceipt
 
   @shadow_query S.Dsb.m(:update_dashboard_content_shadow)
@@ -45,7 +45,10 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
       assert receipt!(command_id).confirmation == receipt.confirmation
       assert dashboard_value(community) == true
-      events = Repo.all(from(e in CMS.Logs.Model.Event, where: e.command_id == ^command_id))
+
+      events =
+        Repo.all(from(e in Observer.Diagnostics.Model.Event, where: e.command_id == ^command_id))
+
       assert length(events) == 2
       assert Enum.sort(Enum.map(events, & &1.outcome)) == ["committed", "recovered"]
       assert Enum.uniq(Enum.map(events, & &1.operation_ref)) == [receipt.operation_ref]
