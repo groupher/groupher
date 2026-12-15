@@ -36,7 +36,7 @@ it('keeps production Auth Worker destinations when local values are inherited', 
 it('requires both production MCP routes before exposing Auth delegation bindings', async () => {
   const { default: config } = await import('../cloudflare.config')
   const options = { mode: 'production', isPreview: false } as const
-  vi.stubEnv('MCP_RESOURCE', 'https://mcp.groupher.com/mcp')
+  vi.stubEnv('MCP_RESOURCE', 'https://mcp.groupher.com')
   vi.stubEnv('PHOENIX_MCP_GRAPHQL', undefined)
   expect(() => config(options)).toThrow('Production MCP requires')
   vi.stubEnv('PHOENIX_MCP_GRAPHQL', 'http://127.0.0.1:4001/mcp/graphql')

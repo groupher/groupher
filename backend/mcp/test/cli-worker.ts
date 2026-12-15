@@ -45,7 +45,7 @@ function fixtureWorker(resource: URL) {
 }
 
 export const McpTokens = tokenCoordinator<TokenEnvironment>((request, env, state) =>
-  fixtureWorker(new URL('/mcp', request.url)).processToken(request, env, state),
+  fixtureWorker(new URL('/', request.url)).processToken(request, env, state),
 )
 
 export default {
@@ -55,7 +55,7 @@ export default {
     context: Parameters<ReturnType<typeof fixtureWorker>['fetch']>[2],
   ) {
     const url = new URL(request.url)
-    const worker = fixtureWorker(new URL('/mcp', url))
+    const worker = fixtureWorker(new URL('/', url))
     if (url.pathname === '/fixture/register' && request.method === 'POST') {
       const { redirectUri } = (await request.json()) as { redirectUri: string }
       const client = await worker.registerClient(env, 'Codex CLI fixture', redirectUri)

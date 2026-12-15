@@ -13,7 +13,7 @@ if (
   extra ||
   !resource ||
   resource.protocol !== 'https:' ||
-  resource.href !== resource.origin + '/mcp' ||
+  resource.href !== resource.origin + '/' ||
   !redirect ||
   redirect.username ||
   redirect.password ||

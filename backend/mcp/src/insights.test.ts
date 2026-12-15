@@ -26,7 +26,7 @@ function message(id: number, dimension: string, name = tool) {
 }
 
 function request(body: object | object[]) {
-  return new Request('https://worker.test/mcp', {
+  return new Request('https://worker.test/', {
     method: 'POST',
     headers: {
       accept: 'application/json, text/event-stream',

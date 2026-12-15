@@ -8,7 +8,7 @@
 
 ## 远程身份与请求路径
 
-远程客户端连接 TS 宿主的 `/mcp`。宿主验证客户端登录结果，复用 stdio 的工具定义和固定查询。Phoenix 的 `/mcp/graphql` 继续从可信凭据构造用户和受限 actor。远程请求必须同时能追溯到当前用户、MCP 授权及请求社区，授权变更在下一次调用生效。入口开放前明确客户端登录和 Phoenix 委托凭据的签发者、受众、有效期及撤销检查。MCP 专用委托绑定 Credential，Phoenix 每次按实际社区重新检查 grant 和用户权限。生产开关维持关闭，直至完成远程验收。
+远程客户端连接 MCP 专用主机的根路径 `/`。宿主验证客户端登录结果，复用 stdio 的工具定义和固定查询。Phoenix 的 `/mcp/graphql` 继续从可信凭据构造用户和受限 actor。远程请求必须同时能追溯到当前用户、MCP 授权及请求社区，授权变更在下一次调用生效。入口开放前明确客户端登录和 Phoenix 委托凭据的签发者、受众、有效期及撤销检查。MCP 专用委托绑定 Credential，Phoenix 每次按实际社区重新检查 grant 和用户权限。生产开关维持关闭，直至完成远程验收。
 
 ### 本地传输证据与接入条件
 
@@ -51,7 +51,7 @@ Codex CLI 通过受保护资源的 metadata 自动发送 `resource`。当前版�
 
 Codex 命令参考见[官方 MCP 使用说明](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)。
 
-Codex CLI `0.177.1` 配合当前 Provider 时会在 loopback 回调路径追加按完整 MCP URL 计算的 ID。使用固定端口验收时，将 Codex 的 `mcp_oauth_callback_port` 设为 `8610`，`mcp_oauth_callback_url` 设为 `http://127.0.0.1:8610/callback`，而 Provider 登记 `http://127.0.0.1:8610/callback/<callback-id>`。使用与 `--url` 一致的完整地址（包括 `/mcp`）计算 ID。更换端口、资源入口或客户端版本时重新确认实际回调。 [Codex 回调实现](https://github.com/openai/codex/blob/main/codex-rs/rmcp-client/src/oauth_callback.rs)
+Codex CLI `0.177.1` 配合当前 Provider 时会在 loopback 回调路径追加按完整 MCP URL 计算的 ID。使用固定端口验收时，将 Codex 的 `mcp_oauth_callback_port` 设为 `8610`，`mcp_oauth_callback_url` 设为 `http://127.0.0.1:8610/callback`，而 Provider 登记 `http://127.0.0.1:8610/callback/<callback-id>`。使用与 `--url` 一致的完整根地址（经 URL 解析后带 `/`）计算 ID。更换端口、资源入口或客户端版本时重新确认实际回调。 [Codex 回调实现](https://github.com/openai/codex/blob/main/codex-rs/rmcp-client/src/oauth_callback.rs)
 
 ```bash
 node -e 'const url = new URL(process.argv[1]); url.hash = ""; console.log(require("node:crypto").createHash("sha256").update(url.href).digest().subarray(0, 9).toString("base64url"))' '<mcp-url>'
@@ -59,7 +59,7 @@ node -e 'const url = new URL(process.argv[1]); url.hash = ""; console.log(requir
 
 ## 推荐部署边界
 
-- **Provider 与资源服务**。授权服务器放在独立的 MCP Worker 宿主，建议与 `backend/mcp` 的 HTTP 入口同源部署。Provider 管理 metadata、授权码、token、刷新和撤销，Worker 资源端处理 `/mcp`。早期选型已完成，专项实现与版本见下方本地验收记录。Edge 只转发请求。现有 `backend/auth` 继续负责浏览器登录及签发服务身份 JWT；Phoenix 保有用户、Credential/Grant 与 Passport 判定权。Provider 的协议状态使用其隔离存储，不增加线上 Neon 资源。
+- **Provider 与资源服务**。授权服务器放在独立的 MCP Worker 宿主，建议与 `backend/mcp` 的 HTTP 入口同源部署。Provider 管理 metadata、授权码、token、刷新和撤销，Worker 资源端处理根路径 `/`。早期选型已完成，专项实现与版本见下方本地验收记录。Edge 只转发请求。现有 `backend/auth` 继续负责浏览器登录及签发服务身份 JWT；Phoenix 保有用户、Credential/Grant 与 Passport 判定权。Provider 的协议状态使用其隔离存储，不增加线上 Neon 资源。
 - **首批客户端预注册**。环境配置列出已验证的客户端 ID 及精确回调地址。原生 CLI 的 HTTP loopback 允许端口变化，主机与路径须匹配登记值。公网回调使用精确登记的 HTTPS 地址。授权请求要求单个非空 `state` 和唯一的完整 `resource`，重复参数拒绝。公共客户端走 authorization code + PKCE S256。验证回调、`state`、PKCE、一次性授权码以及 OAuth `resource`，目标资源固定为部署配置里的完整 `/mcp` URL。通过现有网站登录后进入明确的同意步骤。先验收两个已知客户端；动态注册和客户端自托管 metadata 文档另排。
 - **同意与 grant**。同意记录绑定用户、预注册客户端、MCP 资源与 Phoenix 的 MCP credential ID。可选择的社区及能力由 Phoenix 按当前权限校验；可沿用仅身份摘要的空权限语义。OAuth scope 用于渠道能力上限，Phoenix 保持社区 grant 和当前用户权限的最终判定。外部 access token 的受众只包含 MCP 资源。每次调用分别核对连接和业务授权。
 

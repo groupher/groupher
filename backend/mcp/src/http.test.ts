@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { createGraphqlClient } from './client.ts'
 import { executeMcpRequest } from './http.ts'
 
-const url = new URL('http://localhost/mcp')
+const url = new URL('http://localhost/')
 it('discovers all tools and uses only the backend credential bound to each request', async () => {
   const backendCredentials: string[] = []
   const fetchBackend: typeof fetch = async (_input, init) => {

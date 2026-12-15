@@ -83,7 +83,7 @@ export function configuredWorker(env: Env, requestId?: string) {
   const resource = new URL(env.MCP_RESOURCE)
   if (
     resource.protocol !== 'https:' ||
-    resource.href !== resource.origin + '/mcp' ||
+    resource.href !== resource.origin + '/' ||
     !env.SERVICE_AUTH_CLIENT_ID ||
     !env.SERVICE_AUTH_CLIENT_SECRET ||
     !env.MCP_TOKENS ||

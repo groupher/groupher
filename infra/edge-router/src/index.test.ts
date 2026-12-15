@@ -15,7 +15,7 @@ const createEnv = () =>
     COMMUNITY: fetcher('community'),
     AUTH: fetcher('auth'),
     MCP: fetcher('mcp'),
-    MCP_RESOURCE: 'https://mcp.groupher.com/mcp',
+    MCP_RESOURCE: 'https://mcp.groupher.com',
     MCP_ACCESS: 'public',
     MCP_ALLOWED_IPS: '',
     PRESS: fetcher('press'),
@@ -37,13 +37,13 @@ describe('edge-router', () => {
     env.MCP_ACCESS = 'restricted'
     env.MCP_ALLOWED_IPS = '192.0.2.5,2001:db8::5'
     for (const [path, method] of [
-      ['/.well-known/oauth-protected-resource/mcp', 'GET'],
+      ['/.well-known/oauth-protected-resource', 'GET'],
       ['/.well-known/oauth-authorization-server', 'GET'],
       ['/authorize', 'GET'],
       ['/authorize', 'POST'],
       ['/authorize/resume', 'GET'],
       ['/oauth/token', 'POST'],
-      ['/mcp', 'POST'],
+      ['/', 'POST'],
     ]) {
       const url = 'https://mcp.groupher.com' + path
       const refused = await dispatch(
@@ -355,7 +355,7 @@ describe('MCP Worker binding', () => {
       new Response('fixture', { status, headers: { [key]: value } }),
     )
     const response = await dispatch(
-      new Request('https://mcp.groupher.com/mcp', {
+      new Request('https://mcp.groupher.com', {
         method: 'POST',
         headers: {
           authorization: 'Bearer fixture',

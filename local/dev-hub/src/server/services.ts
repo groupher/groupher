@@ -706,7 +706,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     workerEnvFile: true,
     localEnvironment: {
       env: {
-        MCP_RESOURCE: 'https://mcp.groupher.localhost/mcp',
+        MCP_RESOURCE: 'https://mcp.groupher.localhost',
         MCP_AUTH_SIGN_IN_URL: `${LOCAL_SERVICE_AUTH_ISSUER}/api/auth/signin`,
         PHOENIX_BROWSER_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphql`,
         PHOENIX_MCP_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`,
@@ -725,7 +725,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     url: 'http://127.0.0.1:8795/health',
     portlessName: 'mcp',
     portlessUrl: 'https://mcp.groupher.localhost/health',
-    portlessAppUrl: 'https://mcp.groupher.localhost/mcp',
+    portlessAppUrl: 'https://mcp.groupher.localhost',
     verifyPortlessOnDemand: true,
     readiness: 'http-status',
     metrics: BACKEND_METRICS,

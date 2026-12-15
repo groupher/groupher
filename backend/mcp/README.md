@@ -4,7 +4,7 @@ Groupher 产品 MCP 的本地 stdio 入口。宿主通过配置提供 API 地址
 
 ## 配置
 
-在指定本地或隔离环境的 Phoenix 服务设置 `MCP_GRAPHQL_ENABLED=true` 并重启 Phoenix。Dev Hub 可通过 Phoenix 的本地配置设置该值。关闭时源站返回 HTTP 503（`MCP unavailable`）；生产环境始终关闭。
+在指定本地或隔离环境的 Phoenix 服务设置 `MCP_GRAPHQL_ENABLED=true` 并重启 Phoenix。Dev Hub 可通过 Phoenix 的本地配置设置该值。关闭时源站返回 HTTP 503（`MCP unavailable`）；生产环境默认关闭，`seed_prod` 始终关闭。
 
 | 变量                 | 必填 | 说明                                                             |
 | -------------------- | ---- | ---------------------------------------------------------------- |
@@ -67,7 +67,7 @@ pnpm --filter @groupher/mcp-server start
 
 | 环境变量                                              | 值                                                                                                                                  |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `MCP_RESOURCE`                                        | MCP 专用 HTTPS 主机的完整 `/mcp` URL。Provider issuer 使用其 origin。                                                               |
+| `MCP_RESOURCE`                                        | MCP 专用 HTTPS 主机的根地址。OAuth issuer 使用 origin，资源 metadata 和令牌 audience 使用带根路径 `/` 的 URL。                      |
 | `MCP_AUTH_SIGN_IN_URL`                                | Auth 的 HTTPS `/api/auth/signin`。登录 Cookie 适用于产品共用域，精确回跳允许 `MCP_RESOURCE` 主机的 `/authorize/resume`。            |
 | `PHOENIX_BROWSER_GRAPHQL`、`PHOENIX_MCP_GRAPHQL`      | Phoenix 的 `/graphql` 与 `/mcp/graphql`。委托资源表登记后者的完整 URL 与 `phoenix:mcp-graphql` audience。                           |
 | `SERVICE_AUTH_TOKEN_ENDPOINT`                         | Auth 的 HTTPS `/oauth2/token`。                                                                                                     |
@@ -104,8 +104,8 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 ### 发布顺序与回退
 
 1. 先完成备份恢复、迁移版本核对和凭据重签通知。Phoenix 默认保持 `MCP_GRAPHQL_ENABLED=false`，`seed_prod` 保持关闭。
-2. 构建 Auth Worker 时同时注入 `MCP_RESOURCE=https://mcp.groupher.com/mcp` 与 `PHOENIX_MCP_GRAPHQL=https://api.groupher.com/mcp/graphql`。通过 Auth 的 `SERVICE_AUTH_CLIENTS_JSON_MCP` 独立 secret 配置专用客户端与三个 scope，给 `MCP_OAUTH_PROOF_JWK` 注入对应公钥。为 Phoenix 配置 `SERVICE_AUTH_ISSUER`、`SERVICE_AUTH_JWKS_URL`，核对登录 Cookie 域和精确回跳。
-3. 验证 Worker 构建及绑定，再发布兼容版本。核对专用 KV、Durable Object 类迁移与预注册 manifest。
+2. 构建 Auth Worker 时同时注入 `MCP_RESOURCE=https://mcp.groupher.com` 与 `PHOENIX_MCP_GRAPHQL=https://api.groupher.com/mcp/graphql`。通过 Auth 的 `SERVICE_AUTH_CLIENTS_JSON_MCP` 独立 secret 配置专用客户端与三个 scope，给 `MCP_OAUTH_PROOF_JWK` 注入对应公钥。为 Phoenix 配置 `SERVICE_AUTH_ISSUER`、`SERVICE_AUTH_JWKS_URL`，核对登录 Cookie 域和精确回跳。
+3. 验证 Worker 构建及绑定，再发布使用根路径合同的版本。核对专用 KV、Durable Object 类迁移与预注册 manifest。
 4. 更新 Edge Service Binding，按下文启用受限验收。先验证 Phoenix 关闭，再开启 Phoenix 并验收授权和工具。验收通过后将 Edge 切换到公开模式。
 5. 监控换码与刷新错误、401/403/429/503、实际 SQL 时延、额度锁等待及凭据审计，使用请求 ID 在 Edge、Auth 和 Phoenix 间关联。故障时将 Edge 切回 `MCP_ACCESS=disabled` 并关闭 Phoenix 开关，回退应用版本，根据备份恢复演练单独决策数据回退。
 
@@ -113,7 +113,7 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 
 ### 受限验收与 Auth 限流
 
-两个发布 Edge Router 的 workflow 均从 GitHub 的 `press-production` 环境读取 `MCP_RESOURCE`、`MCP_ACCESS` 和 `MCP_ALLOWED_IPS`。将 `MCP_RESOURCE` 设为 `https://mcp.groupher.com/mcp`。默认模式是 `disabled`，已登记的 MCP 路由返回 503。受限验收设置 `MCP_ACCESS=restricted`，并把浏览器和客户端的固定出口 IP 以逗号分隔填入 `MCP_ALLOWED_IPS`，使用 Cloudflare 实际提供的 IP 文本格式。Edge 以 Worker Route 收到的 `CF-Connecting-IP` 判定，名单外和缺少来源 IP 的请求返回 403。公开发布设置 `MCP_ACCESS=public`。
+两个发布 Edge Router 的 workflow 均从 GitHub 的 `press-production` 环境读取 `MCP_RESOURCE`、`MCP_ACCESS` 和 `MCP_ALLOWED_IPS`。将 `MCP_RESOURCE` 设为 `https://mcp.groupher.com`。默认模式是 `disabled`，已登记的 MCP 路由返回 503。受限验收设置 `MCP_ACCESS=restricted`，并把浏览器和客户端的固定出口 IP 以逗号分隔填入 `MCP_ALLOWED_IPS`，使用 Cloudflare 实际提供的 IP 文本格式。Edge 以 Worker Route 收到的 `CF-Connecting-IP` 判定，名单外和缺少来源 IP 的请求返回 403。公开发布设置 `MCP_ACCESS=public`。
 
 1. 从允许及未允许的出口分别请求 discovery。允许出口应取得 metadata，未允许出口应收到 403。从允许出口使用已登记客户端发起 OAuth，并确认 Phoenix 开关关闭时签发不可用。
 2. 开启 Phoenix 后，用相同出口验收换码、刷新、五个工具、Dash 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
