@@ -44,3 +44,90 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test -c frontend/e2e/playwright.svg-ids.config.ts
       - run: pnpm exec playwright test -c frontend/icons/app/e2e/playwright.config.mts
+
+  artifact-bundle:
+    if: github.event_name == 'pull_request'
+    name: Icons Bundle (Landing and Widget)
+    runs-on: ubuntu-latest
+    env:
+      ICONS_GATE: .playwright/icons-ci
+      ICONS_BASE: .playwright/icons-ci/base
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check out production baseline source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: ${{ env.ICONS_BASE }}
+          persist-credentials: false
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            ${{ env.ICONS_BASE }}/pnpm-lock.yaml
+      - name: Set up separate checkout dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir "$ICONS_BASE" install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Prepare identical measurement instrumentation and generated inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node frontend/icons/scripts/bundle-ci-base.mjs "$ICONS_BASE" "$BASE_SHA"
+          # The production command generates the checked-in route tree and legacy
+          # IconHub input files. Settle them before capturing either source snapshot.
+          pnpm --dir "$ICONS_BASE" run build:prod:landing
+          pnpm run build:prod:landing
+      - name: Build production baseline
+        working-directory: ${{ env.ICONS_BASE }}
+        run: |
+          node frontend/icons/scripts/bundle-build.mjs \
+            --host landing --host widget --out .playwright/baseline
+      - name: Build candidate and zero-reference control
+        run: |
+          node frontend/icons/scripts/bundle-build.mjs \
+            --host landing --host widget --out "$ICONS_GATE/candidate"
+          node frontend/icons/scripts/bundle-build.mjs \
+            --host landing --host widget --zero --out "$ICONS_GATE/zero"
+      - name: Capture cold browser measurements from production artifacts
+        run: |
+          runner=frontend/icons/scripts/measure-bundle.mjs
+          profiles=frontend/icons/scripts/bundle-artifact-profiles.json
+          baseline="$ICONS_BASE/.playwright/baseline"
+          candidate="$ICONS_GATE/candidate"
+          node frontend/icons/scripts/scan-usage.mjs --out "$candidate/usage-report.json"
+          node frontend/icons/scripts/generate-site.mjs --check --report="$candidate/coverage-report.json"
+
+          node "$runner" --host landing --host widget --capture "$profiles" \
+            --artifacts "$baseline/artifacts" --graphs "$baseline/build" \
+            --snapshot "$baseline/source-snapshot.json" --experiment base \
+            --out "$baseline/bundle-report.json"
+          node "$runner" --host landing --host widget --capture "$profiles" \
+            --artifacts "$candidate/artifacts" --graphs "$candidate/build" \
+            --snapshot "$candidate/source-snapshot.json" --experiment candidate \
+            --zero "$ICONS_GATE/zero" --provider-baseline "$baseline/build" \
+            --usage "$candidate/usage-report.json" --coverage "$candidate/coverage-report.json" \
+            --out "$candidate/bundle-report.json"
+      - name: Enforce per-route production budgets
+        run: |
+          node frontend/icons/scripts/measure-bundle.mjs --strict --host landing --host widget \
+            --baseline "$ICONS_BASE/.playwright/baseline/bundle-report.json" \
+            --candidate "$ICONS_GATE/candidate/bundle-report.json" \
+            --out "$ICONS_GATE/comparison.json"
+      - name: Retain public comparison summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: icons-bundle-comparison
+          path: ${{ env.ICONS_GATE }}/comparison.json
+          if-no-files-found: ignore
