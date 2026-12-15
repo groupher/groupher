@@ -29,6 +29,8 @@ const assets = new Set(
 const generated = new Map()
 const names = new Set()
 const symbols = []
+const licenseTexts = new Map()
+const spriteLicenses = new Set()
 for (const {
   name,
   path,
@@ -49,7 +51,9 @@ for (const {
     throw new Error(`New logo requires a documented license: ${name}`)
   }
   if (typeof inline !== 'boolean') throw new Error(`Invalid inline flag for ${name}`)
-  if (licenseFile) await readFile(new URL(licenseFile, root))
+  if (licenseFile && !licenseTexts.has(licenseFile)) {
+    licenseTexts.set(licenseFile, await readFile(new URL(licenseFile, root), 'utf8'))
+  }
   const sourceCode = await readFile(new URL(path, root), 'utf8')
   checkLogoComponent(sourceCode, path, { inherited })
   names.add(name)
@@ -59,6 +63,7 @@ for (const {
   }
   const { defaults, symbol } = await renderLogoSymbol(name, sourceCode, path)
   symbols.push(symbol)
+  if (licenseFile) spriteLicenses.add(licenseFile)
   generated.set(
     `entries/${name}.ts`,
     `import { spriteLogo } from '../SpriteLogo'\n\nexport default spriteLogo(${JSON.stringify(name)}, ${JSON.stringify(defaults)})\n`,
@@ -93,7 +98,21 @@ for (const [path, code] of generated) {
     throw new Error(`Generated logo exports are stale: ${path}`)
 }
 
-const sprite = ['<svg xmlns="http://www.w3.org/2000/svg">', ...symbols, '</svg>', ''].join('\n')
+const notices = [...spriteLicenses].sort().map((licenseFile) => {
+  const text = licenseTexts
+    .get(licenseFile)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+  return `<metadata>${text}</metadata>`
+})
+const sprite = [
+  '<svg xmlns="http://www.w3.org/2000/svg">',
+  ...notices,
+  ...symbols,
+  '</svg>',
+  '',
+].join('\n')
 const spriteFile = new URL('logos.sprite.svg', root)
 if (!check) await writeFile(spriteFile, sprite)
 else if ((await readFile(spriteFile, 'utf8')) !== sprite)

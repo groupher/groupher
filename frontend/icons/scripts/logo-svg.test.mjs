@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+
+import { JSDOM } from 'jsdom'
 
 import { inspectLogoSvg } from './logo-svg.mjs'
 
@@ -25,5 +28,30 @@ test('brand admission rejects missing references, active markup and external ass
     '<use href="https://example.com/brand.svg"/>',
   ]) {
     assert.throws(() => inspectLogoSvg(wrap(rejected), 'brand.svg'))
+  }
+})
+
+test('the published logo sprite carries each referenced license notice once', async () => {
+  const root = new URL('../logos/', import.meta.url)
+  const { entries } = JSON.parse(await readFile(new URL('catalog.json', root), 'utf8'))
+  const spriteEntries = entries.filter(({ inline }) => !inline)
+  const licenses = [...new Set(spriteEntries.map(({ licenseFile }) => licenseFile).filter(Boolean))]
+  const notices = await Promise.all(
+    licenses.sort().map((file) => readFile(new URL(file, root), 'utf8')),
+  )
+  const sprite = await readFile(new URL('logos.sprite.svg', root), 'utf8')
+  const { window } = new JSDOM(sprite, { contentType: 'image/svg+xml' })
+  try {
+    const root = window.document.documentElement
+    assert.deepEqual(
+      [...root.querySelectorAll('metadata')].map((node) => node.textContent),
+      notices,
+    )
+    assert.deepEqual(
+      [...root.querySelectorAll('symbol')].map((symbol) => symbol.id),
+      spriteEntries.map(({ name }) => name),
+    )
+  } finally {
+    window.close()
   }
 })
