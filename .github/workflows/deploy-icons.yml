@@ -1,0 +1,98 @@
+name: Publish Icons resources and Gallery
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/icons/**'
+      - '.github/workflows/deploy-icons.yml'
+      - 'pnpm-lock.yaml'
+  push:
+    branches: [dev]
+    paths:
+      - 'frontend/icons/**'
+      - '.github/workflows/deploy-icons.yml'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: icons-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      resources: ${{ steps.changes.outputs.resources }}
+      gallery: ${{ steps.changes.outputs.gallery }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Classify release outputs
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/icons-changes"
+          if rg -q '^frontend/icons/(site|logos|artwork|providers|generated|iconhub|scripts)/|^frontend/icons/distribution/(build|manifest|publish|publish-r2)\.mjs$|^pnpm-lock\.yaml$|^\.github/workflows/deploy-icons\.yml$' "$RUNNER_TEMP/icons-changes"; then
+            echo 'resources=true' >> "$GITHUB_OUTPUT"
+          fi
+          if rg -q '^frontend/icons/(app|site|logos|artwork|providers|generated|iconhub|scripts)/|^frontend/icons/distribution/.*\.ts$|^pnpm-lock\.yaml$|^\.github/workflows/deploy-icons\.yml$' "$RUNNER_TEMP/icons-changes"; then
+            echo 'gallery=true' >> "$GITHUB_OUTPUT"
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: node --test frontend/icons/distribution/*.test.mjs
+      - run: node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
+      - run: pnpm --filter @groupher/icons-gallery run build
+      - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: icons-production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check current dev before publication
+        run: test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "$GITHUB_SHA"
+      - name: Publish Gallery Worker
+        if: needs.validate.outputs.gallery == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm --filter @groupher/icons-gallery run build
+          pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+      - name: Publish and verify resources
+        if: needs.validate.outputs.resources == 'true'
+        env:
+          ICONS_R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ICONS_R2_BUCKET: groupher-icons
+          ICONS_RELEASE_ORIGIN: https://icons.groupher.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.ICONS_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.ICONS_R2_SECRET_ACCESS_KEY }}
+        run: |
+          node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
+          node frontend/icons/distribution/publish-r2.mjs "$RUNNER_TEMP/icons-resources"
+      - name: Verify deployed Gallery
+        if: needs.validate.outputs.gallery == 'true'
+        run: |
+          curl --fail --silent --show-error --output /dev/null https://icons.groupher.com/
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://icons.groupher.com/gallery-audit)" = 404
