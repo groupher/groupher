@@ -1478,9 +1478,6 @@ importers:
 
 packages:
 
-  '@cloudflare/workers-oauth-provider@1.4.2':
-    resolution: {integrity: sha512-ftx1R3/q9QfFE0HkVB0IAKF1cYegd65UPPb1CKMwaTih4K3EJZVEaRxT1x63FEPcOoc0aec3xTKcwVXoCQcWCg==}
-
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
@@ -1916,6 +1913,9 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
+
+  '@cloudflare/workers-oauth-provider@1.4.2':
+    resolution: {integrity: sha512-ftx1R3/q9QfFE0HkVB0IAKF1cYegd65UPPb1CKMwaTih4K3EJZVEaRxT1x63FEPcOoc0aec3xTKcwVXoCQcWCg==}
 
   '@cloudflare/workers-types@5.20261129.1':
     resolution: {integrity: sha512-jBsVCaw85CI+Unqy3XTwWu/jdKeZaHX92plaSJ8Gh5qvNguOwyNqWYlwiJDDYjNEMv5hU2BCW0HuMKB6yisPgg==}
@@ -10982,8 +10982,6 @@ packages:
 
 snapshots:
 
-  '@cloudflare/workers-oauth-provider@1.4.2': {}
-
   '@adobe/css-tools@4.5.0': {}
 
   '@ardatan/relay-compiler@13.0.3(graphql@17.1.0)':
@@ -11562,6 +11560,8 @@ snapshots:
 
   '@cloudflare/workerd-windows-64@1.20261129.1':
     optional: true
+
+  '@cloudflare/workers-oauth-provider@1.4.2': {}
 
   '@cloudflare/workers-types@5.20261129.1': {}
 
@@ -12876,6 +12876,10 @@ snapshots:
   '@heroicons/react@2.2.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
+
+  '@hono/node-server@2.1.11(hono@4.13.23)':
+    dependencies:
+      hono: 4.13.23
 
   '@hono/node-server@2.1.11(hono@5.0.0)':
     dependencies:
