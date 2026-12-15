@@ -80,6 +80,35 @@ test('distinct writers retry using latest inputs and preserve prior geometry and
   )
 })
 
+test('adds state pairs together, fills a missing provider and refuses conflicts', async (t) => {
+  const options = await fixture(t)
+  const first = await readInputs(options.directory)
+  const entries = [
+    { ...proposal(first.version, 'SaveView', 'bookmark-simple') },
+    { ...proposal(first.version, 'SavedView', 'bookmark-simple:fill') },
+  ]
+  entries[0].entry.pair = 'SavedView'
+  entries[1].entry.pair = 'SaveView'
+  entries[1].entry.filled = true
+  const result = await applySite({ expectedVersion: first.version, entries }, options)
+  assert.equal(result.status, 'added')
+  const completion = {
+    expectedVersion: result.version,
+    entry: entries[0].entry,
+    mappings: { lucide: 'bookmark' },
+  }
+  const update = await applySite(completion, options)
+  assert.equal(update.status, 'updated')
+  const conflict = {
+    ...completion,
+    expectedVersion: update.version,
+    mappings: { lucide: 'archive' },
+  }
+  await assert.rejects(applySite(conflict, options), /source conflicts/)
+  const current = await readInputs(options.directory)
+  assert.equal(current.catalog.providers.lucide.SaveView, 'bookmark')
+})
+
 test('a stale proposal from before an external catalog edit cannot overwrite that edit', async (t) => {
   const options = await fixture(t)
   const first = await readInputs(options.directory)

@@ -28,7 +28,7 @@ node frontend/icons/scripts/scan-usage.mjs --check .playwright/usage-report.json
 
 ## 写入与验收
 
-`find` 返回候选和 `expectedVersion`。新语义用包含 `expectedVersion`、`entry` 和 `mappings` 的 JSON 提案。entry 字段沿用正式清单，mappings 以 Provider 为键，值为同库 SVG 的源文件名。明确允许 Fill 的状态使用 `:fill` 并登记其配对。若缺少素材或配对，先补齐设计和来源证据。
+`find` 返回候选和 `expectedVersion`。新语义用包含 `expectedVersion`、`entry` 和 `mappings` 的 JSON 提案。entry 字段沿用正式清单，mappings 以 Provider 为键，值为同库 SVG 的源文件名。明确允许 Fill 的状态使用 `:fill` 并登记其配对。成对新增时用一个 `entries` 数组提交两条 `{ entry, mappings }`。为已有语义补齐 Provider 时保留原条目的语义并登记缺失映射。已有语义或来源发生冲突时交由维护者判断。
 
 ```sh
 node frontend/icons/scripts/author.mjs apply .playwright/icon-proposal.json
