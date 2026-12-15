@@ -22,6 +22,7 @@
     "@graphql-typed-document-node/core": "3.2.0",
     "@groupher/contracts": "workspace:*",
     "@groupher/frontend-core": "workspace:*",
+    "@groupher/icons": "workspace:*",
     "@groupher/publisher": "workspace:*",
     "@groupher/service": "workspace:*",
     "@tanstack/query-core": "5.108.4",

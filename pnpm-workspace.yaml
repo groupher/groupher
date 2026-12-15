@@ -3,6 +3,7 @@ packages:
   - 'backend/api/sdk'
   - 'infra/*'
   - 'frontend/*'
+  - 'frontend/icons/app'
   - 'local/*'
   - 'ops/*'
   - 'packages/*'

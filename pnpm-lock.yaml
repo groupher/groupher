@@ -658,6 +658,9 @@ importers:
       '@groupher/frontend-core':
         specifier: workspace:*
         version: file:frontend/core(@babel/core@8.1.2)(@babel/template@8.1.2)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@vgpu/adapter-node@0.6.0(supports-color@10.2.2))(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)(supports-color@10.2.2)(typescript@7.0.2)(use-sync-external-store@1.7.0(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -716,6 +719,9 @@ importers:
       '@groupher/frontend-core':
         specifier: workspace:*
         version: file:frontend/core(@babel/core@8.1.2)(@babel/template@8.1.2)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@vgpu/adapter-node@0.6.0(supports-color@10.2.2))(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)(supports-color@10.2.2)(typescript@7.0.2)(use-sync-external-store@1.7.0(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@groupher/route-contract':
         specifier: workspace:*
         version: link:../../packages/route-contract
@@ -801,6 +807,9 @@ importers:
       '@groupher/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@groupher/publisher':
         specifier: workspace:*
         version: file:packages/publisher(@babel/core@7.29.7(supports-color@10.2.2))(@babel/template@7.29.7)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.1.18)(scheduler@0.28.0)(supports-color@10.2.2)(typescript@7.0.2)(use-sync-external-store@1.6.0(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -997,6 +1006,9 @@ importers:
       '@groupher/frontend-core':
         specifier: workspace:*
         version: file:frontend/core(@babel/core@8.1.2)(@babel/template@8.1.2)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@vgpu/adapter-node@0.6.0(supports-color@10.2.2))(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)(supports-color@10.2.2)(typescript@7.0.2)(use-sync-external-store@1.7.0(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@groupher/publisher':
         specifier: workspace:*
         version: link:../../packages/publisher
@@ -1065,6 +1077,43 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  frontend/icons:
+    dependencies:
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+
+  frontend/icons/app:
+    dependencies:
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:..
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
   frontend/inspire-me:
     dependencies:
       '@groupher/frontend-core':
@@ -1122,6 +1171,9 @@ importers:
       '@groupher/frontend-core':
         specifier: workspace:*
         version: file:frontend/core(@babel/core@8.1.2)(@babel/template@8.1.2)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@vgpu/adapter-node@0.6.0(supports-color@10.2.2))(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)(supports-color@10.2.2)(typescript@7.0.2)(use-sync-external-store@1.7.0(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@groupher/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
