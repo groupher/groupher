@@ -10,6 +10,9 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
+
 const landingRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(landingRoot, '../..')
 const landingPort = Number.parseInt(process.env.PORT || '3002', 10)
@@ -104,6 +107,8 @@ export default defineConfig(({ command }) => ({
   },
   ssr: { noExternal: true },
   plugins: [
+    observeIconBundle('landing'),
+    inlineSiteGlyphs(),
     landingPreviewAssetRewrite,
     cloudflare({
       assetsOnly: true,

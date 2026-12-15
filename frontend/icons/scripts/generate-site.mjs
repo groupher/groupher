@@ -126,7 +126,7 @@ export default /* @__PURE__ */ createPathGlyph(${path[1]})
 `
     : `import { createGlyph } from '../../glyph'
 
-export default /* @__PURE__ */ createGlyph(${JSON.stringify(viewBox)}, ${JSON.stringify(attributes)}, () => <>${children}</>)
+export default /* @__PURE__ */ createGlyph(${JSON.stringify(viewBox)}, ${JSON.stringify(attributes)}, <>${children}</>)
 `
   return { key, source }
 }

@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
+import { bytesByEncoding, getAssetFile, getStaticRouteFiles, sumSizes } from './bundle-evidence.mjs'
+import { stableHash } from './snapshot.mjs'
+
+test('root preloads survive omitted intermediate routes; sibling chunks stay out', () => {
+  const manifest = {
+    __root__: { css: ['/landing/assets/base.css'], preloads: ['/landing/assets/base.js'] },
+    '/$community/doc/': { preloads: ['/landing/assets/doc.js'] },
+    '/$community/doc/$id': { preloads: ['/landing/assets/item.js'] },
+    '/$community/post/': { preloads: ['/landing/assets/post.js'] },
+  }
+  const client = {
+    files: [
+      { file: 'assets/base.js', imports: ['assets/shared.js'] },
+      { file: 'assets/shared.js', imports: ['assets/base.js'] },
+    ],
+  }
+  assert.deepEqual(getStaticRouteFiles(manifest, client, '/$community/doc/', 'landing'), [
+    'assets/base.css',
+    'assets/base.js',
+    'assets/doc.js',
+    'assets/shared.js',
+  ])
+  assert.equal(getAssetFile('/landing/intro/home.webp', 'landing'), 'landing/intro/home.webp')
+  assert.throws(() => getStaticRouteFiles(manifest, client, '/absent', 'landing'), /absent/)
+})
+
+test('compressed sizes are reproducible and aggregate without combining resource contents', async () => {
+  const a = Buffer.from('svg '.repeat(20))
+  const b = Buffer.from('icon '.repeat(10))
+  const first = await bytesByEncoding(a)
+  const second = await bytesByEncoding(b)
+  assert.deepEqual(await bytesByEncoding(a), first)
+  assert.deepEqual(sumSizes([first, second]), {
+    bytes: a.length + b.length,
+    gzipBytes: first.gzipBytes + second.gzipBytes,
+    brotliBytes: first.brotliBytes + second.brotliBytes,
+  })
+})
+
+function module(id) {
+  return { id, bytes: 17 }
+}
+
+function chunk(sha256, modules) {
+  return { type: 'chunk', sha256, facade: null, exports: [], modules }
+}
+
+const glyph = module('frontend/icons/site/generated/geometry/glyph-a.tsx')
+const business = module('frontend/dash/src/routes/home.tsx')
+const trace = [
+  {
+    url: 'https://assets.invalid/assets/shared.js',
+    phase: 'first',
+    resource: 'js',
+    sha256: 'shared',
+  },
+  {
+    url: 'https://assets.invalid/assets/icon.js',
+    phase: 'interaction',
+    resource: 'js',
+    sha256: 'isolated',
+  },
+  { url: 'https://assets.invalid/icons/lucide/file-text.svg', phase: 'first', resource: 'svg' },
+]
+const files = [chunk('shared', [business, glyph]), chunk('isolated', [glyph])]
+const resourceRoles = {
+  [trace[2].url]: { role: 'user-selected', evidence: 'Marker fixture selects Lucide file-text' },
+}
+
+test('only a proven independent icon chunk counts as a system request', () => {
+  const result = attributeSystemRequests({
+    route: { browser: { trace } },
+    files,
+    zeroFiles: [chunk('baseline-shared', [business])],
+    resourceRoles,
+  })
+  assert.equal(result.status, 'measured')
+  assert.equal(result.independentRequests, 1)
+  assert.deepEqual(
+    result.requests.map((request) => request.role),
+    ['shared', 'system', 'user-selected'],
+  )
+})
+
+test('unmatched chunks and unspecified resource roles require attribution', () => {
+  const result = attributeSystemRequests({ route: { browser: { trace } }, files })
+  assert.equal(result.status, 'unresolved')
+  assert.equal(result.zeroBuild, false)
+  assert.equal(
+    result.requests.every((request) => request.role === 'unresolved'),
+    true,
+  )
+})
+
+test('Widget graph rejects React and Gallery and audits rendered geometry only', () => {
+  const react = module('node_modules/.pnpm/react@19/node_modules/react/jsx-runtime.js')
+  const other = module('frontend/icons/app/src/App.tsx')
+  const wrapper = module('frontend/icons/site/glyph.tsx')
+  assert.deepEqual(
+    inspectApproach({ host: 'widget', files: [chunk('bundle', [react, other, wrapper, glyph])] }),
+    {
+      forbidden: [other.id, react.id],
+      glyphs: [glyph.id],
+    },
+  )
+})
+
+function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
+  return {
+    id,
+    host: 'dash',
+    inputHash: 'recorded',
+    comparisonHash: stableHash(conditions),
+    conditions,
+    browser: {
+      status: 'measured',
+      first: {
+        resources: {
+          js: {
+            bytes: { gzipBytes, brotliBytes, bytes: 1200 },
+          },
+        },
+      },
+    },
+    buildVerified: true,
+    attribution: { zeroBuild: true, status: 'measured', independentRequests: 0 },
+    moduleAudit: { coverageVerified: true, forbidden: [], unexpectedGlyphs: [] },
+  }
+}
+
+test('gzip and Brotli are enforced independently on each route', () => {
+  const before = [route('a', 300, 200), route('b', 300, 200)]
+  const after = [route('a', 100, 201), route('b', 100, 100)]
+  const result = compareRoutes({ routes: before }, { routes: after })
+  assert.deepEqual(
+    result.map(({ status }) => status),
+    ['failed', 'passed'],
+  )
+  assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('incompatible conditions, absent measurements and absent zero graph cannot pass', () => {
+  const first = route('a', 300, 200)
+  const changed = route('a', 100, 100, { compression: 2 })
+  const [unknown] = compareRoutes({ routes: [first] }, { routes: [changed] })
+  assert.equal(unknown.status, 'unmeasured')
+  assert.equal(unknown.delta, null)
+  const [unattributed] = compareRoutes(
+    { routes: [first] },
+    {
+      routes: [{ ...first, attribution: { zeroBuild: false, status: 'unresolved' } }],
+    },
+  )
+  assert.equal(unattributed.status, 'unmeasured')
+})
+
+test('only unchanged, Rich Editor-owned Lucide modules are excluded from the system provider gate', () => {
+  const iconId =
+    'node_modules/.pnpm/lucide-react@0.542.0_react@19/node_modules/lucide-react/dist/esm/icons/save.js'
+  const dependency = module(iconId)
+  const baselineGraph = { files: [chunk('before', [dependency])] }
+  const files = [chunk('after', [dependency])]
+  const editor = 'node_modules/@groupher/rich-editor/dist/editor.js'
+  const inherited = inspectApproach({
+    files,
+    host: 'dash',
+    baselineGraph,
+    providerProvenance: { [iconId]: [editor] },
+  })
+  assert.deepEqual(inherited.forbidden, [])
+  assert.deepEqual(inherited.preexistingThirdParty[0].importers, [editor])
+  for (const providerProvenance of [
+    {},
+    { [iconId]: ['frontend/icons/site/provider.ts'] },
+    { [iconId]: [editor, 'frontend/icons/site/provider.ts'] },
+  ]) {
+    assert.deepEqual(
+      inspectApproach({ files, host: 'dash', baselineGraph, providerProvenance }).forbidden,
+      [iconId],
+    )
+  }
+  assert.deepEqual(
+    inspectApproach({
+      files,
+      host: 'dash',
+      baselineGraph: { files: [chunk('before', [{ ...dependency, bytes: 16 }])] },
+      providerProvenance: { [iconId]: [editor] },
+    }).forbidden,
+    [iconId],
+  )
+})
+
+test('zero-reference observer preserves JSX/control flow and removes only system component imports', async () => {
+  const { withoutSystemIcons } = await import('./bundle-zero-reference.ts')
+  const input = `'use client'
+import * as Icon from '@groupher/icons/site'
+import Cross from '@groupher/icons/site/Close'
+import { A as Save, type TIcon } from '@groupher/icons/site'
+import type { Props } from '@groupher/icons/site'
+import Logo from '@groupher/icons/logos/GitHub'
+const View = () => <><Icon.Close /><Cross /><Save /><Logo /></>
+`
+  const output = withoutSystemIcons(input, 'fixture.tsx')
+  assert.match(output, /^'use client'/)
+  assert.match(output, /const Icon = \{ Close: __GroupherDiagnosticEmptySystemIcon \}/)
+  assert.match(output, /const Cross = __GroupherDiagnosticEmptySystemIcon/)
+  assert.match(output, /const Save = __GroupherDiagnosticEmptySystemIcon/)
+  assert.match(output, /import type \{ Props \}/)
+  assert.match(output, /import Logo from '@groupher\/icons\/logos\/GitHub'/)
+  assert.match(output, /<Icon.Close \/><Cross \/><Save \/><Logo \/>/)
+  assert.equal((output.match(/function __GroupherDiagnosticEmptySystemIcon\(/g) ?? []).length, 1)
+  assert.equal(
+    withoutSystemIcons("import Logo from '@groupher/icons/logos/GitHub'", 'fixture.tsx'),
+    null,
+  )
+})

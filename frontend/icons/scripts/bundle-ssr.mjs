@@ -1,0 +1,119 @@
+import { realpathSync } from 'node:fs'
+import { readdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+
+import { parse } from 'graphql'
+
+import { readJson } from './bundle-evidence.mjs'
+
+const repoRoot = path.resolve(import.meta.dirname, '../../..')
+const allowedBindingNames = new Set([
+  'DASH_DEFAULT_COMMUNITY',
+  'GRAPHQL_ENDPOINT',
+  'SERVICE_AUTH_CLIENT_ID',
+  'SERVICE_AUTH_CLIENT_SECRET',
+  'SERVICE_AUTH_ISSUER',
+  'SERVICE_AUTH_JWKS_URL',
+  'SERVICE_AUTH_TOKEN_ENDPOINT',
+])
+const localHost = /^(?:127\.0\.0\.1|localhost|(?:[a-z0-9-]+\.)+localhost)$/
+
+function localEndpoint(value, key) {
+  const url = new URL(value)
+  if (
+    !localHost.test(url.hostname) ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(
+      `Production artifact replay binding ${key} must point to a local fixture service`,
+    )
+  }
+  return url
+}
+
+async function readOnlyGraphql(body) {
+  const input = JSON.parse(Buffer.from(body).toString('utf8'))
+  if (typeof input.query !== 'string') return false
+  const operations = parse(input.query).definitions.filter(
+    (definition) => definition.kind === 'OperationDefinition',
+  )
+  return operations.length > 0 && operations.every((definition) => definition.operation === 'query')
+}
+
+export async function createSsrReplay(artifacts, profile) {
+  const metadata = await readJson(path.join(path.dirname(artifacts.server), 'worker.config.json'))
+  const entry = metadata.manifest.mainModule
+  const graph = await readdir(artifacts.server, { recursive: true, withFileTypes: true })
+  const modules = [
+    { type: 'ESModule', path: path.join(artifacts.server, entry) },
+    ...graph
+      .filter((row) => row.isFile() && row.name.endsWith('.js'))
+      .map((row) => path.join(row.parentPath, row.name))
+      .filter((file) => file !== path.join(artifacts.server, entry))
+      .map((file) => ({ type: 'ESModule', path: file })),
+  ]
+
+  const bindings = { ...profile.bindings }
+  for (const [name, variable] of Object.entries(profile.envBindings ?? {})) {
+    if (!/^ICONS_BUNDLE_[A-Z0-9_]+$/.test(variable) || !process.env[variable]) {
+      throw new Error(`Missing private diagnostics environment binding for ${name}`)
+    }
+    bindings[name] = process.env[variable]
+  }
+  for (const name of Object.keys(bindings)) {
+    if (!allowedBindingNames.has(name)) throw new Error(`Unknown fixture binding ${name}`)
+  }
+  const graphql = localEndpoint(bindings.GRAPHQL_ENDPOINT, 'GRAPHQL_ENDPOINT')
+  const browserGraphql = new URL('/graphql', graphql)
+  const token = bindings.SERVICE_AUTH_TOKEN_ENDPOINT
+    ? localEndpoint(bindings.SERVICE_AUTH_TOKEN_ENDPOINT, 'SERVICE_AUTH_TOKEN_ENDPOINT')
+    : null
+  const jwks = bindings.SERVICE_AUTH_JWKS_URL
+    ? localEndpoint(bindings.SERVICE_AUTH_JWKS_URL, 'SERVICE_AUTH_JWKS_URL')
+    : null
+  if (bindings.SERVICE_AUTH_ISSUER)
+    localEndpoint(bindings.SERVICE_AUTH_ISSUER, 'SERVICE_AUTH_ISSUER')
+
+  const require = createRequire(
+    realpathSync(path.join(repoRoot, 'ops/status/node_modules/wrangler/package.json')),
+  )
+  const { Miniflare, convertV4MiniflareOptions } = require('miniflare')
+  return new Miniflare(
+    convertV4MiniflareOptions({
+      modules,
+      modulesRoot: artifacts.server,
+      compatibilityDate: metadata.compatibilityDate,
+      compatibilityFlags: metadata.compatibilityFlags,
+      cf: false,
+      bindings: { NODE_ENV: 'production', ...bindings },
+      async outboundService(request) {
+        const method = request.method
+        const address = new URL(request.url)
+        address.search = ''
+        const isGraphql = [graphql.href, browserGraphql.href].includes(address.href)
+        const allowed = isGraphql || [token?.href, jwks?.href].includes(address.href)
+        if (!allowed || !['GET', 'HEAD', 'POST'].includes(method)) {
+          return new Response('Outbound endpoint was not declared for this fixture', {
+            status: 502,
+          })
+        }
+
+        try {
+          const body = method === 'POST' ? Buffer.from(await request.arrayBuffer()) : undefined
+          if (isGraphql && (!body || !(await readOnlyGraphql(body)))) {
+            return new Response('Production artifact replay GraphQL is query-only', { status: 405 })
+          }
+          const headers = new Headers(Array.from(request.headers.entries()))
+          for (const header of ['accept-encoding', 'content-length', 'connection', 'host'])
+            headers.delete(header)
+          return await fetch(request.url, { method, body, headers, redirect: 'error' })
+        } catch {
+          return new Response('Local fixture service failed', { status: 502 })
+        }
+      },
+    }),
+  )
+}

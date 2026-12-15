@@ -9,25 +9,21 @@ export type TIconProps = Omit<SVGProps<SVGSVGElement>, Forbidden | 'size'> & {
   [K in Forbidden]?: never
 } & { size?: TIconSize }
 
+function svgProps({ size, width, height, weight, provider, ...props }: TIconProps) {
+  const requested = typeof size === 'string' ? dimensions[size] : undefined
+  const dimension = typeof requested === 'number' ? requested : dimensions.md
+  return { 'aria-hidden': true, ...props, width: dimension, height: dimension }
+}
+
 export function createGlyph(
   viewBox: string,
   attributes: SVGProps<SVGSVGElement>,
-  draw: () => ReactNode,
+  geometry: ReactNode,
 ) {
-  return function Icon({ size, width, height, weight, provider, ...props }: TIconProps) {
-    const dimension =
-      typeof size === 'string' && Object.hasOwn(dimensions, size) ? dimensions[size] : dimensions.md
-
+  return function Icon(props: TIconProps) {
     return (
-      <svg
-        aria-hidden='true'
-        {...attributes}
-        {...props}
-        viewBox={viewBox}
-        width={dimension}
-        height={dimension}
-      >
-        {draw()}
+      <svg {...attributes} {...svgProps(props)} viewBox={viewBox}>
+        {geometry}
       </svg>
     )
   }
@@ -35,7 +31,12 @@ export function createGlyph(
 
 /** Creates the common single-path Phosphor glyph using the shared SVG defaults. */
 export function createPathGlyph(d: string) {
-  return createGlyph('0 0 256 256', pathAttributes, () => <path d={d} />)
+  const geometry = <path d={d} />
+  return function Icon(props: TIconProps) {
+    return (
+      <svg fill='currentColor' {...svgProps(props)} viewBox='0 0 256 256'>
+        {geometry}
+      </svg>
+    )
+  }
 }
-
-const pathAttributes = { fill: 'currentColor' }

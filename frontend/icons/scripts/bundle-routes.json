@@ -1,0 +1,94 @@
+{
+  "community": [
+    {
+      "id": "community-post",
+      "path": "/home/post",
+      "purpose": "导航、账号入口、帖子列表和预览",
+      "routeId": "/$community/post/_layout/",
+      "ready": "main, [data-testid=\"community-homepage\"]"
+    },
+    {
+      "id": "community-doc",
+      "path": "/home/doc",
+      "purpose": "文档目录、分享和自选图标",
+      "routeId": "/$community/doc/",
+      "ready": "nav[aria-label=\"Docs\"], nav[aria-label=\"Docs tabs\"]"
+    }
+  ],
+  "dash": [
+    {
+      "id": "dash-overview",
+      "path": "/home/overview",
+      "purpose": "侧边栏、主题和趋势图",
+      "routeId": "/$community/overview",
+      "ready": "svg[role=\"img\"]"
+    },
+    {
+      "id": "dash-assets",
+      "path": "/home/assets",
+      "purpose": "素材上传、复制、打开及占位",
+      "routeId": "/$community/assets",
+      "ready": "button:has-text(\"Upload\")"
+    },
+    {
+      "id": "dash-doc-editor",
+      "path": "/home/doc/editor",
+      "purpose": "文档设置、拖拽、Tabs 和目录自选",
+      "routeId": "/$community/doc/editor",
+      "ready": "[aria-label=\"Docs tabs\"]"
+    }
+  ],
+  "landing": [
+    {
+      "id": "landing-home",
+      "path": "/",
+      "purpose": "营销首页、主题、导入和 SVG 装饰",
+      "routeId": "/",
+      "ready": "[data-testid=\"landing-page\"]"
+    },
+    {
+      "id": "landing-pricing",
+      "path": "/pricing",
+      "purpose": "价格页、共用导航和品牌",
+      "routeId": "/pricing",
+      "ready": "[data-testid=\"pricing-page\"]"
+    },
+    {
+      "id": "landing-demo",
+      "path": "/book-demo",
+      "purpose": "预约页和共用导航",
+      "routeId": "/book-demo",
+      "ready": "body"
+    }
+  ],
+  "apply": [
+    {
+      "id": "apply-start",
+      "path": "/apply/",
+      "purpose": "申请表和登录提示",
+      "routeId": "/",
+      "ready": ".apply-title"
+    },
+    {
+      "id": "apply-review",
+      "path": "/apply/review",
+      "purpose": "审核列表和共用控件",
+      "routeId": "/review/",
+      "ready": ".apply-list"
+    }
+  ],
+  "widget": [
+    {
+      "id": "widget-demo",
+      "path": "/demo/",
+      "purpose": "独立 Lit loader 和 runtime",
+      "ready": ".demo-actions",
+      "interactions": [
+        {
+          "action": "click",
+          "selector": "[data-widget-view=\"posts\"]"
+        }
+      ]
+    }
+  ]
+}

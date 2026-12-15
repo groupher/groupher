@@ -1,0 +1,372 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { setTimeout } from 'node:timers/promises'
+
+import { bytesByEncoding, getAssetFile, sha256, sumSizes } from './bundle-evidence.mjs'
+import { createSsrReplay } from './bundle-ssr.mjs'
+
+const contentTypes = new Map([
+  ['.css', 'text/css; charset=utf-8'],
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
+  ['.json', 'application/json'],
+  ['.svg', 'image/svg+xml'],
+  ['.wasm', 'application/wasm'],
+  ['.woff2', 'font/woff2'],
+  ['.avif', 'image/avif'],
+  ['.jpeg', 'image/jpeg'],
+  ['.jpg', 'image/jpeg'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+])
+
+export const browserDefaults = {
+  cache: 'cold-browser-context-cache-disabled',
+  serviceWorkers: 'block',
+  locale: 'en-US',
+  timezoneId: 'UTC',
+  viewport: { width: 1440, height: 900 },
+  colorScheme: 'light',
+  readyWaitMs: 500,
+  activityTimeoutMs: 15_000,
+}
+
+function publicUrl(source) {
+  if (!source || !/^[a-z]+:/i.test(source)) return undefined
+  const url = new URL(source)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return url.protocol
+  const query = url.search ? `?query-sha256=${sha256(url.search)}` : ''
+  return `${url.origin}${url.pathname}${query}`
+}
+
+function chainFrom(initiator, documentUrl) {
+  const parents = []
+  for (let stack = initiator.stack; stack; stack = stack.parent) {
+    for (const frame of stack.callFrames) {
+      if (!frame.url) continue
+      const parent = publicUrl(frame.url)
+      if (parent && !parents.includes(parent)) parents.push(parent)
+    }
+  }
+  return {
+    type: initiator.type,
+    source: publicUrl(initiator.url ?? documentUrl),
+    stack: parents,
+  }
+}
+
+function classifyResource(type, url, mimeType) {
+  const file = new URL(url).pathname
+  if (type === 'Document') return 'html'
+  if (type === 'Script' || /\.[cm]?js$/i.test(file) || /(?:java|ecma)script/.test(mimeType))
+    return 'js'
+  if (type === 'Stylesheet' || /\.css$/i.test(file)) return 'css'
+  if (type === 'Font' || /\.(?:woff2?|ttf|otf)$/i.test(file)) return 'font'
+  if (file.endsWith('.svg') || mimeType.startsWith('image/svg')) {
+    return /sprite/i.test(file) ? 'sprite' : 'svg'
+  }
+  return 'other'
+}
+
+async function servePrerender(context, browserUrl, host, artifactRoot) {
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== browserUrl.origin) {
+      await route.abort('blockedbyclient')
+      return
+    }
+
+    const relative = getAssetFile(url.href, host)
+    const file = path.resolve(
+      artifactRoot,
+      path.extname(relative) ? relative : path.join(relative, 'index.html'),
+    )
+    if (!file.startsWith(`${path.resolve(artifactRoot)}${path.sep}`)) {
+      await route.fulfill({ status: 400, body: 'Invalid artifact path' })
+      return
+    }
+    const body = await readFile(file).catch((error) => {
+      if (error.code === 'ENOENT' || error.code === 'EISDIR') return null
+      throw error
+    })
+    await route.fulfill(
+      body
+        ? { body, contentType: contentTypes.get(path.extname(file)) ?? 'application/octet-stream' }
+        : { status: 404, body: 'Artifact not found' },
+    )
+  })
+}
+
+async function serveSsrReplay(context, browserUrl, host, artifacts, worker) {
+  const publicAssets = `https://${host}.groupher.com`
+  await context.route('**/*', async (route) => {
+    const browserRequest = route.request()
+    const url = new URL(browserRequest.url())
+    const isLocal = url.origin === browserUrl.origin
+    const isBuildAsset = url.origin === publicAssets && url.pathname.startsWith('/assets/')
+    if (!isLocal && !isBuildAsset) return route.abort('blockedbyclient')
+
+    if (browserRequest.method() === 'GET' && path.extname(url.pathname)) {
+      const file = path.resolve(artifacts.client, getAssetFile(url.href, host))
+      if (file.startsWith(`${path.resolve(artifacts.client)}${path.sep}`)) {
+        const content = await readFile(file).catch((error) => {
+          if (error.code !== 'ENOENT' && error.code !== 'EISDIR') throw error
+          return null
+        })
+        if (content)
+          return route.fulfill({
+            body: content,
+            contentType: contentTypes.get(path.extname(file)) ?? 'application/octet-stream',
+            headers: {
+              'access-control-allow-origin': browserUrl.origin,
+              'cross-origin-resource-policy': 'cross-origin',
+            },
+          })
+      }
+      if (isBuildAsset) return route.fulfill({ status: 404, body: 'Build asset not found' })
+    }
+
+    const response = await worker.dispatchFetch(url.href, {
+      method: browserRequest.method(),
+      headers: await browserRequest.allHeaders(),
+      ...(browserRequest.postDataBuffer() && { body: browserRequest.postDataBuffer() }),
+      redirect: 'manual',
+    })
+    const headers = Object.fromEntries(response.headers)
+    delete headers['content-encoding']
+    delete headers['content-length']
+    return route.fulfill({
+      status: response.status,
+      headers,
+      body: Buffer.from(await response.arrayBuffer()),
+    })
+  })
+}
+
+function createNetworkLog(session) {
+  const requests = []
+  const active = new Map()
+  const bodyReads = []
+  let phase = 'first'
+  let capture = true
+
+  session.on('Network.requestWillBeSent', (event) => {
+    if (!capture || !/^https?:/.test(event.request.url)) return
+    if (event.redirectResponse) {
+      const previous = active.get(event.requestId)
+      if (previous) {
+        previous.status = event.redirectResponse.status
+        previous.transferBytes = event.redirectResponse.encodedDataLength
+      }
+    }
+    const current = {
+      phase,
+      url: publicUrl(event.request.url),
+      method: event.request.method,
+      type: event.type,
+      resource: classifyResource(event.type, event.request.url, ''),
+      initiator: chainFrom(event.initiator, event.documentURL),
+      status: null,
+      transferBytes: null,
+      content: null,
+      sha256: null,
+    }
+    requests.push(current)
+    active.set(event.requestId, current)
+  })
+
+  session.on('Network.responseReceived', (event) => {
+    const request = active.get(event.requestId)
+    if (!request) return
+    request.status = event.response.status
+    request.type = event.type
+    request.resource = classifyResource(event.type, request.url, event.response.mimeType)
+    request.cached = Boolean(event.response.fromDiskCache || event.response.fromServiceWorker)
+  })
+
+  session.on('Network.loadingFinished', (event) => {
+    const request = active.get(event.requestId)
+    if (!request) return
+    request.transferBytes = event.encodedDataLength
+    if (!['html', 'js', 'css', 'svg', 'sprite', 'font'].includes(request.resource)) return
+    bodyReads.push(
+      session.send('Network.getResponseBody', { requestId: event.requestId }).then(
+        async ({ body, base64Encoded }) => {
+          const bytes = Buffer.from(body, base64Encoded ? 'base64' : 'utf8')
+          request.sha256 = sha256(bytes)
+          request.content = await bytesByEncoding(bytes)
+        },
+        (error) => {
+          request.bodyError = error.message
+        },
+      ),
+    )
+  })
+
+  session.on('Network.loadingFailed', (event) => {
+    const request = active.get(event.requestId)
+    if (request) request.networkError = event.errorText
+  })
+
+  return {
+    requests,
+    beginInteractions() {
+      phase = 'interaction'
+    },
+    async finish() {
+      capture = false
+      await Promise.all(bodyReads)
+    },
+  }
+}
+
+function summarizePhase(items) {
+  const unique = [...new Map(items.map((item) => [item.url, item])).values()]
+  const categories = ['js', 'css', 'html', 'svg', 'sprite', 'font']
+  return {
+    requests: items.length,
+    uniqueResources: unique.length,
+    browserTransferBytes: items.reduce((sum, item) => sum + (item.transferBytes ?? 0), 0),
+    resources: Object.fromEntries(
+      categories.map((category) => {
+        const responses = unique.filter(
+          (item) => item.resource === category && item.status >= 200 && item.status < 300,
+        )
+        const sizes = responses.map((item) => item.content).filter(Boolean)
+        const bytes = sizes.length === responses.length ? sumSizes(sizes) : null
+        return [category, { count: responses.length, complete: bytes !== null, bytes }]
+      }),
+    ),
+  }
+}
+
+async function performInteraction(page, step) {
+  const item = page.locator(step.selector).first()
+  if (step.action === 'click') await item.click()
+  else if (step.action === 'hover') await item.hover()
+  else if (step.action === 'press') await item.press(step.key)
+  else throw new Error(`Unknown measurement interaction: ${step.action}`)
+  if (step.result) await page.locator(step.result).first().waitFor()
+}
+
+export async function measureBrowserRoute({
+  browser,
+  url,
+  route,
+  host,
+  profile,
+  artifacts,
+  screenshot,
+  options,
+}) {
+  const browserUrl = new URL(url)
+  const context = await browser.newContext({
+    viewport: options.viewport,
+    colorScheme: options.colorScheme,
+    serviceWorkers: options.serviceWorkers,
+    locale: options.locale,
+    timezoneId: options.timezoneId,
+    storageState: profile.storageState,
+  })
+  let worker = null
+  try {
+    if (profile.fixtureTokenEnv) {
+      if (profile.mode !== 'ssr-replay' || !browserUrl.hostname.endsWith('.invalid')) {
+        throw new Error('Replay fixture tokens require an isolated .invalid host')
+      }
+      const token =
+        /^ICONS_BUNDLE_[A-Z0-9_]+$/.test(profile.fixtureTokenEnv) &&
+        process.env[profile.fixtureTokenEnv]
+      if (!token) throw new Error('The scoped fixture login did not supply a replay token')
+      await context.addCookies([
+        {
+          name: 'groupher-auth.token',
+          value: token,
+          url: browserUrl.origin,
+          httpOnly: true,
+          secure: true,
+        },
+        { name: 'groupher-auth.signed-in', value: '1', url: browserUrl.origin, secure: true },
+      ])
+    }
+    if (profile.mode === 'ssr-replay') {
+      worker = await createSsrReplay(artifacts, profile)
+      await serveSsrReplay(context, browserUrl, host, artifacts, worker)
+    }
+    if (profile.mode === 'artifact')
+      await servePrerender(context, browserUrl, host, artifacts.client)
+    const page = await context.newPage()
+    page.setDefaultTimeout(options.activityTimeoutMs)
+    const session = await context.newCDPSession(page)
+    const network = createNetworkLog(session)
+    await session.send('Network.enable', {
+      maxTotalBufferSize: 64 * 1024 * 1024,
+      maxResourceBufferSize: 12 * 1024 * 1024,
+    })
+    await session.send('Network.setCacheDisabled', { cacheDisabled: true })
+
+    const runtimeErrors = []
+    const pageErrors = []
+    page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 300)))
+    page.on('console', (message) => {
+      if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 300))
+    })
+
+    let readyMs = null
+    let screenshotTaken = false
+    const validation = []
+    const started = performance.now()
+    try {
+      const response = await page.goto(browserUrl.href, { waitUntil: 'load' })
+      if (!response?.ok())
+        throw new Error(`Navigation returned ${response?.status() ?? 'no response'}`)
+      const final = new URL(page.url())
+      if (
+        final.origin !== browserUrl.origin ||
+        final.pathname.replace(/\/$/, '') !== browserUrl.pathname.replace(/\/$/, '')
+      ) {
+        throw new Error(`Navigation redirected to ${publicUrl(page.url())}`)
+      }
+      await page.locator(route.ready).first().waitFor({ state: 'visible' })
+      readyMs = Math.round(performance.now() - started)
+      await setTimeout(options.readyWaitMs)
+      if (screenshot) {
+        await page.screenshot({ path: screenshot, animations: 'disabled', timeout: 5_000 })
+        screenshotTaken = true
+      }
+      network.beginInteractions()
+      for (const step of route.interactions ?? []) await performInteraction(page, step)
+      if (route.interactions?.length) await setTimeout(options.readyWaitMs)
+    } catch (error) {
+      validation.push(error.message.slice(0, 500))
+    }
+
+    await network.finish()
+    const fail = network.requests
+      .filter((request) => new URL(request.url).origin === browserUrl.origin)
+      .filter(
+        (request) =>
+          request.status >= 400 ||
+          (request.networkError && ['js', 'css', 'html'].includes(request.resource)),
+      )
+      .map((request) => `${request.status ?? request.networkError} ${request.url}`)
+    validation.push(...fail, ...pageErrors)
+    return {
+      status: validation.length ? 'invalid' : 'measured',
+      readyMs,
+      finalUrl: publicUrl(page.url()),
+      trace: network.requests,
+      first: summarizePhase(network.requests.filter((request) => request.phase === 'first')),
+      interaction: summarizePhase(
+        network.requests.filter((request) => request.phase === 'interaction'),
+      ),
+      validation,
+      consoleErrors: runtimeErrors,
+      screenshot: screenshotTaken ? path.basename(screenshot) : null,
+    }
+  } finally {
+    await context.close()
+    await worker?.dispose()
+  }
+}
