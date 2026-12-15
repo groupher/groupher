@@ -50,7 +50,14 @@ test('all configured IconHub providers carry a usable asset and attribution reco
   const providers = JSON.parse(
     readFileSync(new URL('../providers/catalog.json', import.meta.url), 'utf8'),
   )
-  assert.deepEqual(Object.keys(providers).sort(), [...PROVIDERS].sort())
+  assert.deepEqual(Object.keys(providers).sort(), [...PROVIDERS, 'devicon'].sort())
+  const devicon = providers.devicon
+  assert.ok(devicon.version)
+  assert.ok(existsSync(new URL(`../providers/${devicon.notice}`, import.meta.url)))
+  assert.deepEqual(
+    readdirSync(new URL('../providers/devicon/', import.meta.url)).sort(),
+    DEV_LOGOS.map((name) => name + '-original.svg').sort(),
+  )
   for (const provider of PROVIDERS) {
     const record = providers[provider]
     assert.ok(record.version)
