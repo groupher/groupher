@@ -22,7 +22,7 @@ const sha256 = (body) => createHash('sha256').update(body).digest('hex')
  */
 export async function publishRelease({ store, resources, expected, verify, inputHash }) {
   const release = {}
-  for (const [path, body] of resources) {
+  const upload = async ([path, body]) => {
     const mediaType = mediaTypes[path.split('.').pop()]
     if (!mediaType) throw new Error(`Unsupported resource type: ${path}`)
     const hash = sha256(body)
@@ -36,8 +36,17 @@ export async function publishRelease({ store, resources, expected, verify, input
       uploaded = await store.read(key)
     }
     if (!uploaded || sha256(uploaded) !== hash) throw new Error(`Upload verification failed: ${path}`)
-    if (!includedHash) release[path] = { hash, mediaType }
+    return includedHash ? undefined : [path, { hash, mediaType }]
   }
+  const entries = [...resources]
+  const parallelUploads = 24
+  for (let offset = 0; offset < entries.length; offset += parallelUploads) {
+    const batch = await Promise.all(entries.slice(offset, offset + parallelUploads).map(upload))
+    for (const result of batch) {
+      if (result) release[result[0]] = result[1]
+    }
+  }
+
   const previous = await store.readCurrent()
   if (previous?.etag !== expected) throw new Error('Icon release changed during publication')
   const prior = previous ? JSON.parse(previous.body) : { assets: {} }
