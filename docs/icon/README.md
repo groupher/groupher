@@ -1,0 +1,62 @@
+# 站点图标与品牌标识
+
+> 状态：current
+
+`frontend/icons` 维护系统图标、固定品牌标识和用户自选素材。业务代码按图标由谁决定来选择入口。
+
+| 用途                     | 入口                                                | 使用例                                |
+| ------------------------ | --------------------------------------------------- | ------------------------------------- |
+| 产品决定的操作和状态     | `@groupher/icons/site/<名称>`                       | 关闭设置抽屉用 Close，复制链接用 Copy |
+| 固定品牌标识             | `@groupher/icons/logos/<名称>`                      | GitHub 登录用 GitHub                  |
+| 用户选择并保存的图标     | Core 的 `MarkerPicker`、`MarkerRender` 和 `IconHub` | 文档目录的文件、链接与置顶项          |
+| 产品插图、旗帜和特殊表情 | `@groupher/icons/artwork/<路径>`                    | 保留与内容或品牌表达相关的原图        |
+
+## 调用
+
+```tsx
+import Close from '@groupher/icons/site/Close'
+import GitHub from '@groupher/icons/logos/GitHub'
+
+<button type="button" aria-label="关闭" onClick={close}>
+  <Close size="lg" />
+</button>
+<GitHub className="size-5" />
+```
+
+业务从单图标子路径导入。Vite 原生模块实验固定消费 3 个图形，生成规模从 20 增到
+1,000 时，子路径一直转换 6 个图标模块，聚合入口则从 40 增到 2,000 个。系统和品牌聚合
+入口提供完整的静态导出，供 Gallery 等需要整套数据的工具使用。业务配置表应存放有限的静态图标组件。
+
+系统图标默认 16px，`lg` 为 20px。根 SVG 展示属性提供默认宽高，Tailwind、
+Salon 或显式 CSS 可以分别覆盖。系统图标继承 `currentColor`。独立的装饰图标默认隐藏，
+图标按钮需要自己的无障碍名称和点击区域。品牌徽章保留原始宽高比。
+
+## 素材与保存契约
+
+- 系统语义和 Provider 映射集中在 [Site 清单](../../frontend/icons/site/catalog.json)。
+  生成器从锁定版本的 Phosphor Regular 读取图形，只有已登记的状态变体能读取 Fill。
+  同图不同语义可复用一份 SVG 实现。切换 Provider 前须补齐该库的全部映射。
+- [Logo 清单](../../frontend/icons/logos/catalog.json)登记外观、来源和许可。AI 图标保存
+  Lobe Icons MIT 声明。其他继承资产保留原有出处，外部素材来源和独立许可状态列在清单。
+- [IconHub 路径工具](../../frontend/icons/iconhub/paths.ts)与[素材和许可](../../frontend/icons/raw/README.md)
+  由独立包提供。Core 负责弹层、主题与持久化。文档 Marker 保存原有 `type`、
+  `provider`、`name`、`src` 及可选 `appearance`。当系统使用 Phosphor 时，只有
+  Canonical Phosphor file-text 可以复用相同的行内图形；其他 Provider 的 file-text 继续
+  走 IconHub。dev 品牌保持其原有保存值和渲染入口。
+
+## 维护与 Gallery
+
+```sh
+pnpm dev:icons
+pnpm devhub url icons-gallery
+pnpm check:icons
+pnpm test:icons
+```
+
+Gallery 可按名称、别名、分类和关键词搜索，切换主题、尺寸和 Provider，查看状态配对并复制
+JSX。开发环境的 Audit 使用实际报告。静态构建仅公开图形、类别、来源和许可证。源码位置、
+调用审计和测量细节由开发服务提供。
+
+常用维护命令见[独立包 README](../../frontend/icons/README.md)；新增和复用工作流见
+[项目级 icons Skill](../../.agents/skills/icons/SKILL.md)。设计依据和历史验收要求见
+[架构](roadmap/architecture.md)、[实施计划](roadmap/implementation.md)和[新增图标](roadmap/authoring.md)。

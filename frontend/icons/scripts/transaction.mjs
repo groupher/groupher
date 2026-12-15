@@ -22,6 +22,7 @@ function processIdentity(pid) {
   try {
     return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
       encoding: 'utf8',
+      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim()
   } catch (error) {
@@ -142,8 +143,6 @@ async function recover(state, directory) {
     await rm(active, { recursive: true })
     return
   }
-  if (version !== oldVersion)
-    throw new Error('External catalog edit during interrupted publication; recovery data retained')
   if (!equal(actual, previous) && !equal(actual, candidate) && actual.size !== 0) {
     throw new Error(
       'External generated file edit during interrupted publication; recovery data retained',
@@ -158,6 +157,9 @@ async function recover(state, directory) {
     }
   }
   await rm(active, { recursive: true })
+  if (version !== oldVersion) {
+    throw new Error('External catalog edit preserved; previous generated files restored')
+  }
 }
 
 export async function runWrite(action, { state = defaultState, directory = packageRoot } = {}) {

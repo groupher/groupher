@@ -107,8 +107,8 @@ frontend/**/public/icons/lucide/
 frontend/**/public/icons/heroicons/
 frontend/**/public/icons/phosphor/
 frontend/**/public/icons/providers/
+frontend/**/public/icons/licenses/
 frontend/**/public/icons/*.sprite.svg
-frontend/core/assets/icons/generated/
 frontend/dash/public/wallpaper/
 frontend/landing/public/wallpaper/
 frontend/core/assets/wallpaper/pattern-bak/

@@ -17,17 +17,28 @@ const prohibited = new Set([
   'style',
 ])
 const localReference = /^#[A-Za-z0-9_.:-]+$/
-const unsafeUrl = /(?:javascript\s*:|@import|expression\s*\()/i
+const unsafeUrl = /(?:javascript\s*:|@import|expression\s*\(|\\)/i
 
 function verifyText(name, value, file) {
   if (unsafeUrl.test(value)) throw new Error(`${file}: unsafe ${name}`)
-  for (const match of value.matchAll(/url\s*\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi)) {
-    if (!localReference.test(match[2])) throw new Error(`${file}: external URL in ${name}`)
+  const locations = [...value.matchAll(/url\s*\(/gi)]
+  const references = [...value.matchAll(/url\s*\(\s*(?:'([^']*)'|"([^"]*)"|([^)]*))\)/gi)]
+  if (locations.length !== references.length)
+    throw new Error(`${file}: malformed SVG URL in ${name}`)
+  for (const [, single, double, plain] of references) {
+    if (!localReference.test((single ?? double ?? plain).trim())) {
+      throw new Error(`${file}: external URL in ${name}`)
+    }
   }
 }
 
 function verifyAttribute(name, value, file) {
-  if (/^on[a-z]/i.test(name) || name === 'dangerouslySetInnerHTML' || /(?:^|:)src$/i.test(name)) {
+  if (
+    /^on[a-z]/i.test(name) ||
+    name === 'dangerouslySetInnerHTML' ||
+    name === 'xml:base' ||
+    /(?:^|:)src$/i.test(name)
+  ) {
     throw new Error(`${file}: active SVG attribute ${name}`)
   }
   if (/^(?:href|xlinkHref|xlink:href)$/.test(name)) {
@@ -83,7 +94,10 @@ export function checkLogoComponent(source, file, { inherited = false } = {}) {
       }
     }
     if (node.type === 'JSXAttribute') {
-      const name = node.name.name
+      const name =
+        node.name.type === 'JSXNamespacedName'
+          ? `${node.name.namespace.name}:${node.name.name.name}`
+          : node.name.name
       if (typeof name === 'string') {
         const value =
           node.value?.value ??

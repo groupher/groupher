@@ -19,6 +19,8 @@ test('brand admission rejects missing references, active markup and external ass
     '<script/>',
     '<style>path { fill: black }</style>',
     '<path onclick="someCall()"/>',
+    '<path xml:base="https://example.com/"/>',
+    '<path fill="url(\'https://example.com/a b\')"/>',
     '<path fill="url(https://example.com/brand.svg)"/>',
     '<use href="https://example.com/brand.svg"/>',
   ]) {
