@@ -12,3 +12,14 @@ export function restoreVerifiedResources<Asset>(
 ) {
   return { ...keepPersistedResources(provisional), ...verified }
 }
+
+export function isVerifiedRelease(
+  release: { verified?: boolean; expiresAt?: number },
+  uploadedAt?: number,
+) {
+  return (
+    release.verified === true &&
+    (release.expiresAt === undefined ||
+      (uploadedAt !== undefined && uploadedAt < release.expiresAt))
+  )
+}

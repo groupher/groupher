@@ -1,8 +1,12 @@
 import { iconResourcePath } from './paths.ts'
-import { restoreVerifiedResources } from './release-assets.ts'
+import { isVerifiedRelease, restoreVerifiedResources } from './release-assets.ts'
 
 type ObjectMetadata = { etag: string }
-type StoredObject = ObjectMetadata & { body: ReadableStream; json(): Promise<unknown> }
+type StoredObject = ObjectMetadata & {
+  body: ReadableStream
+  json(): Promise<unknown>
+  uploaded: Date
+}
 type AssetStore = {
   get(key: string): Promise<StoredObject | null>
   get(
@@ -19,28 +23,36 @@ type Release = {
   assets: Record<string, Asset>
 }
 
-const releaseCache = new WeakMap<AssetStore, { etag: string; release: Release }>()
+type StoredRelease = { etag: string; release: Release; uploadedAt?: number }
+const releaseCache = new WeakMap<AssetStore, StoredRelease>()
 const restoredReleases = new WeakMap<Release, Release>()
 
-async function readRelease(store: AssetStore): Promise<Release | undefined> {
+async function readRelease(store: AssetStore): Promise<StoredRelease | undefined> {
   const cached = releaseCache.get(store)
   const object = cached
     ? await store.get('current.json', { onlyIf: { etagDoesNotMatch: cached.etag } })
     : await store.get('current.json')
   if (!object) return undefined
-  if (!('body' in object)) return cached?.etag === object.etag ? cached.release : undefined
+  if (!('body' in object)) return cached?.etag === object.etag ? cached : undefined
 
-  const release = (await (object as StoredObject).json()) as Release
-  releaseCache.set(store, { etag: object.etag, release })
-  return release
+  const record = {
+    etag: object.etag,
+    release: (await object.json()) as Release,
+    uploadedAt: object.uploaded?.getTime(),
+  }
+  releaseCache.set(store, record)
+  return record
 }
 
 const hashPattern = /^[a-f0-9]{64}$/
 const immutableSprite = /\.sprite\.([a-f0-9]{64})\.svg$/
 
 async function readActiveRelease(store: AssetStore): Promise<Release | undefined> {
-  const candidate = await readRelease(store)
-  if (candidate?.verified !== false || Date.now() < (candidate.expiresAt ?? 0)) return candidate
+  const record = await readRelease(store)
+  if (!record) return undefined
+  const { release: candidate, uploadedAt } = record
+  if (candidate.verified === undefined || isVerifiedRelease(candidate, uploadedAt)) return candidate
+  if (!candidate.verified && Date.now() < (candidate.expiresAt ?? 0)) return candidate
 
   const restored = restoredReleases.get(candidate)
   if (restored) return restored

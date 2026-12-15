@@ -68,7 +68,11 @@ const store = {
   async readCurrent() {
     const result = await get('current.json')
     if (!result) return undefined
-    return { etag: result.ETag, body: await result.Body.transformToString() }
+    return {
+      etag: result.ETag,
+      body: await result.Body.transformToString(),
+      uploadedAt: result.LastModified?.getTime(),
+    }
   },
   compareAndSwap: (expected, body) => put('current.json', body ?? '{}\n', expected),
 }

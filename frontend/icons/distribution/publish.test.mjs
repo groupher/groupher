@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { publishRelease } from './publish.mjs'
+import { serveIconResource } from './serve.ts'
 
 function storeWithPrevious() {
   const blobs = new Map()
@@ -14,7 +15,7 @@ function storeWithPrevious() {
     compareAndSwap: async (expected, body) => {
       if (current?.etag !== expected) return undefined
       const etag = String(++generation)
-      current = body ? { etag, body } : undefined
+      current = body ? { etag, body, uploadedAt: Date.now() } : undefined
       return etag
     },
   }
@@ -190,6 +191,95 @@ test('a probe that finishes after the verification window cannot promote its rel
       /verification window expired/,
     )
     assert.deepEqual(JSON.parse((await store.readCurrent()).body), { assets: {} })
+  } finally {
+    Date.now = originalNow
+  }
+})
+
+test('a late committed candidate stays hidden and its successor retains the verified marker bytes', async () => {
+  const store = storeWithPrevious()
+  const originalNow = Date.now
+  let now = 1_000
+  let duringCommit
+  const cas = store.compareAndSwap
+  const oldHash = 'a'.repeat(64)
+  const lateHash = 'b'.repeat(64)
+  const nextHash = 'c'.repeat(64)
+  const marker = '/lucide/star.svg'
+  const notice = '/licenses/Lucide.txt'
+  const carried = '/lucide/bookmark.svg'
+  const options = (inputHash, resources, expected) => ({
+    store,
+    inputHash,
+    resources: new Map(resources),
+    expected,
+    verify: async () => {},
+  })
+  const worker = {
+    async get(key, conditional) {
+      const current = key === 'current.json' ? await store.readCurrent() : undefined
+      if (current && conditional?.onlyIf.etagDoesNotMatch === current.etag) {
+        return { etag: current.etag }
+      }
+      const body = current?.body ?? (await store.read(key))
+      return body
+        ? Object.assign(new Response(body), {
+            etag: current?.etag ?? key,
+            uploaded: new Date(current?.uploadedAt ?? now),
+          })
+        : null
+    },
+  }
+  const get = (path) => serveIconResource(new Request('https://icons.groupher.com' + path), worker)
+  try {
+    Date.now = () => now
+    const verified = await publishRelease(
+      options(
+        oldHash,
+        [
+          [marker, '<svg id="old"/>'],
+          [notice, 'old notice'],
+        ],
+        'seed',
+      ),
+    )
+    store.compareAndSwap = async (expected, body) => {
+      const candidate = JSON.parse(body)
+      if (candidate.inputHash === lateHash && candidate.verified) {
+        assert.equal(now, candidate.expiresAt - 1)
+        now = candidate.expiresAt
+        duringCommit = await (await get('/release-ready.json')).json()
+      }
+      return cas(expected, body)
+    }
+
+    await assert.rejects(
+      publishRelease({
+        ...options(
+          lateHash,
+          [
+            [marker, '<svg id="late"/>'],
+            [notice, 'late notice'],
+            [carried, '<svg id="carried"/>'],
+          ],
+          verified,
+        ),
+        verify: async () => {
+          now = JSON.parse((await store.readCurrent()).body).expiresAt - 1
+        },
+      }),
+      /expired before the pointer committed/,
+    )
+    assert.deepEqual(duringCommit, { inputHash: oldHash })
+    assert.deepEqual(await (await get('/release-ready.json')).json(), { inputHash: oldHash })
+    assert.equal(await (await get(marker)).text(), '<svg id="old"/>')
+
+    const late = await store.readCurrent()
+    await publishRelease(options(nextHash, [['/manifest.json', '{}']], late.etag))
+    assert.deepEqual(await (await get('/release-ready.json')).json(), { inputHash: nextHash })
+    assert.equal(await (await get(marker)).text(), '<svg id="old"/>')
+    assert.equal(await (await get(notice)).text(), 'old notice')
+    assert.equal(await (await get(carried)).text(), '<svg id="carried"/>')
   } finally {
     Date.now = originalNow
   }

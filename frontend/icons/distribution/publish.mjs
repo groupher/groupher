@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
 
-import { keepPersistedResources, restoreVerifiedResources } from './release-assets.ts'
+import {
+  isVerifiedRelease,
+  keepPersistedResources,
+  restoreVerifiedResources,
+} from './release-assets.ts'
 
 const mediaTypes = {
   svg: 'image/svg+xml',
@@ -50,10 +54,12 @@ export async function publishRelease({ store, resources, expected, verify, input
   const prior = previous ? JSON.parse(previous.body) : { assets: {} }
   let lastVerified = prior.lastVerified
   let baseline = { assets: {} }
-  if (prior.verified) {
-    baseline = prior
-    lastVerified = sha256(previous.body)
-    await store.putImmutable(`releases/${lastVerified}`, previous.body)
+  if (isVerifiedRelease(prior, previous?.uploadedAt)) {
+    const { expiresAt: _deadline, ...verified } = prior
+    baseline = verified
+    const archived = JSON.stringify(baseline) + '\n'
+    lastVerified = sha256(archived)
+    await store.putImmutable(`releases/${lastVerified}`, archived)
   } else if (lastVerified) {
     const body = await store.read(`releases/${lastVerified}`)
     if (!body || sha256(body) !== lastVerified)
@@ -64,9 +70,14 @@ export async function publishRelease({ store, resources, expected, verify, input
     inputHash,
     verified: false,
     lastVerified,
-    assets: { ...keepPersistedResources(prior.assets), ...release },
+    assets: {
+      ...keepPersistedResources(restoreVerifiedResources(baseline.assets, prior.assets)),
+      ...release,
+    },
   }
-  const expiresAt = Date.now() + verificationWindowMs
+  // S3 LastModified resolves to seconds. An integral deadline also makes its
+  // cutoff identical to the finer-grained Worker R2 upload timestamp.
+  const expiresAt = Math.floor((Date.now() + verificationWindowMs) / 1000) * 1000
   const etag = await store.compareAndSwap(
     expected,
     JSON.stringify({ ...candidate, expiresAt }) + '\n',
@@ -74,7 +85,7 @@ export async function publishRelease({ store, resources, expected, verify, input
   if (!etag) throw new Error('Icon release changed during publication')
 
   try {
-    await verify(release, AbortSignal.timeout(verificationWindowMs))
+    await verify(release, AbortSignal.timeout(Math.max(0, expiresAt - Date.now())))
     if (Date.now() >= expiresAt) throw new Error('Icon release verification window expired')
   } catch (error) {
     const rollback = {
@@ -91,8 +102,15 @@ export async function publishRelease({ store, resources, expected, verify, input
   }
   const verified = await store.compareAndSwap(
     etag,
-    JSON.stringify({ ...candidate, verified: true }) + '\n',
+    JSON.stringify({ ...candidate, expiresAt, verified: true }) + '\n',
   )
   if (!verified) throw new Error('Icon release changed while verifying availability')
+  const committed = await store.readCurrent()
+  if (committed?.etag !== verified) {
+    throw new Error('Icon release changed while confirming availability')
+  }
+  if (!isVerifiedRelease(JSON.parse(committed.body), committed.uploadedAt)) {
+    throw new Error('Icon release verification window expired before the pointer committed')
+  }
   return verified
 }
