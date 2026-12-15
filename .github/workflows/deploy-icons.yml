@@ -49,6 +49,7 @@ jobs:
       - run: node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
       - run: pnpm --filter @groupher/icons-gallery run build
       - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+      - run: pnpm --filter @groupher/import exec wrangler deploy --dry-run --env release-probe --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
 
   deploy:
     needs: validate
@@ -77,21 +78,41 @@ jobs:
           test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
           test "$(node frontend/icons/distribution/release-input.mjs resources)" = "$resources"
           test "$(node frontend/icons/distribution/release-input.mjs gallery)" = "$gallery"
-          released_resources=$(curl -fsS https://icons.groupher.com/release-ready.json | jq -r .inputHash || true)
+          ready_status=$(curl --silent --show-error --max-time 30 --output "$RUNNER_TEMP/icons-ready.json" --write-out '%{http_code}' https://icons.groupher.com/release-ready.json)
+          released_resources=
+          case "$ready_status" in
+            200) released_resources=$(jq -er .inputHash "$RUNNER_TEMP/icons-ready.json") ;;
+            404) echo 'bootstrap=true' >> "$GITHUB_OUTPUT" ;;
+            503) ;;
+            *) echo "Unexpected readiness status: $ready_status" >&2; exit 1 ;;
+          esac
           released_gallery=$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash || true)
           if [ "$resources" != "$released_resources" ]; then
             echo 'resources=true' >> "$GITHUB_OUTPUT"
           fi
-          if [ "$gallery" != "$released_gallery" ]; then
+          if [ "$gallery" != "$released_gallery" ] || [ "$ready_status" = 404 ]; then
             echo 'gallery=true' >> "$GITHUB_OUTPUT"
           fi
           echo "gallery_hash=$gallery" >> "$GITHUB_OUTPUT"
+      - name: Build Gallery
+        if: steps.desired.outputs.gallery == 'true'
+        env:
+          GALLERY_INPUT_HASH: ${{ steps.desired.outputs.gallery_hash }}
+        run: |
+          pnpm --filter @groupher/icons-gallery run build
+          jq -n --arg inputHash "$GALLERY_INPUT_HASH" '{inputHash: $inputHash}' > frontend/icons/app/dist/gallery-build.json
+      - name: Prepare isolated production resource probe
+        if: steps.desired.outputs.bootstrap == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @groupher/import exec wrangler deploy --env release-probe --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
       - name: Publish and verify resources
         if: steps.desired.outputs.resources == 'true'
         env:
           ICONS_R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ICONS_R2_BUCKET: groupher-icons
-          ICONS_RELEASE_ORIGIN: https://icons.groupher.com
+          ICONS_RELEASE_ORIGIN: ${{ steps.desired.outputs.bootstrap == 'true' && 'https://icons-release-probe.groupher.workers.dev' || 'https://icons.groupher.com' }}
           AWS_ACCESS_KEY_ID: ${{ secrets.ICONS_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.ICONS_R2_SECRET_ACCESS_KEY }}
         run: |
@@ -104,9 +125,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GALLERY_INPUT_HASH: ${{ steps.desired.outputs.gallery_hash }}
         run: |
-          pnpm --filter @groupher/icons-gallery run build
-          jq -n --arg inputHash "$GALLERY_INPUT_HASH" '{inputHash: $inputHash}' > frontend/icons/app/dist/gallery-build.json
           pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
           curl --fail --silent --show-error --output /dev/null https://icons.groupher.com/
           test "$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash)" = "$GALLERY_INPUT_HASH"
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://icons.groupher.com/gallery-audit)" = 404
+      - name: Verify production readiness
+        if: steps.desired.outputs.resources == 'true' || steps.desired.outputs.gallery == 'true'
+        run: node frontend/icons/distribution/verify-host-release.mjs
