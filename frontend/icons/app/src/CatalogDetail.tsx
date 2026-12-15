@@ -32,8 +32,9 @@ export default function CatalogDetail({
         ref.name === entry.name &&
         ref.classification === (entry.glyphType === 'site' ? 'system' : 'brand'),
     )
-  const assetDirectory = entry.glyphType === 'site' ? 'site' : 'logos'
-  const cdnUrl = `https://icons.groupher.com/${assetDirectory}/${entry.name.toLowerCase()}.svg`
+  const resourcePath =
+    entry.glyphType === 'site' ? `/site/${entry.name.toLowerCase()}.svg` : entry.resourcePath
+  const cdnUrl = resourcePath && `https://icons.groupher.com${resourcePath}`
   const cost = audit?.coverage.status === 'current' ? audit.coverage.value.providers : undefined
   return (
     <aside ref={panel} className='catalog-detail' aria-label={`${entry.name} 详情`}>
@@ -86,8 +87,12 @@ export default function CatalogDetail({
         </dl>
       )}
       <CopyCode key={entry.name + size} value={jsxFor(entry, size)} />
-      <CopyCode label='CDN 地址' value={cdnUrl} />
-      <CopyCode label='HTML' value={`<img src="${cdnUrl}" alt="" />`} />
+      {cdnUrl && (
+        <>
+          <CopyCode label='CDN 地址' value={cdnUrl} />
+          <CopyCode label='HTML' value={`<img src="${cdnUrl}" alt="" />`} />
+        </>
+      )}
       {entry.glyphType === 'site' && (
         <CopyCode
           label='Lit'

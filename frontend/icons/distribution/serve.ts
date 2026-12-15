@@ -2,7 +2,8 @@ import { iconResourcePath } from './paths.ts'
 
 type StoredObject = { body: ReadableStream; json(): Promise<unknown> }
 type AssetStore = { get(key: string): Promise<StoredObject | null> }
-type Release = Record<string, { hash: string; mediaType: string }>
+type Asset = { hash: string; mediaType: string }
+type Release = { inputHash?: string; verified?: boolean; assets: Record<string, Asset> }
 
 const hashPattern = /^[a-f0-9]{64}$/
 const immutableSprite = /\.sprite\.([a-f0-9]{64})\.svg$/
@@ -25,14 +26,23 @@ export async function serveIconResource(request: Request, store: AssetStore): Pr
 
   try {
     const immutable = immutableSprite.exec(resource)?.[1]
-    let entry: Release[string] | undefined
+    let entry: Asset | undefined
     if (immutable) {
       entry = { hash: immutable, mediaType: 'image/svg+xml' }
     } else {
       const current = await store.get('current.json')
       if (!current) return unavailable()
       const release = (await current.json()) as Release
-      entry = Object.hasOwn(release, resource) ? release[resource] : undefined
+      if (resource === '/release-ready.json') {
+        if (!release.verified || !release.inputHash || !hashPattern.test(release.inputHash)) {
+          return unavailable()
+        }
+        const headers = { 'cache-control': 'no-store', 'content-type': 'application/json' }
+        return request.method === 'HEAD'
+          ? new Response(null, { headers })
+          : new Response(JSON.stringify({ inputHash: release.inputHash }), { headers })
+      }
+      entry = Object.hasOwn(release.assets, resource) ? release.assets[resource] : undefined
     }
     if (!entry || !hashPattern.test(entry.hash)) return notFound()
 

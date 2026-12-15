@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { parse } from 'graphql'
 
+import { replayIconDistribution } from './bundle-distribution.mjs'
 import { readJson } from './bundle-evidence.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..')
@@ -156,6 +157,14 @@ export async function createSsrReplay(artifacts, profile) {
       async outboundService(request) {
         const method = request.method
         const address = new URL(request.url)
+        if (address.origin === 'https://icons.groupher.com' && ['GET', 'HEAD'].includes(method)) {
+          const response = await replayIconDistribution(
+            artifacts.iconDirectory,
+            artifacts.iconInventory,
+            address.pathname,
+          )
+          return response ?? new Response('Frozen Icons resource not found', { status: 404 })
+        }
         address.search = ''
         const isGraphql = [graphql?.href, browserGraphql?.href].includes(address.href)
         const allowed = isGraphql || [token?.href, jwks?.href].includes(address.href)

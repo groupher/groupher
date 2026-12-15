@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { PROVIDERS } from '../iconhub/paths.ts'
 import { prepareIconHubAssets } from '../scripts/generate-iconhub.mjs'
 import { inspectLogoSvg } from '../scripts/logo-svg.mjs'
+import { licensedAssetPath } from './catalog-paths.ts'
 import { createManifest } from './manifest.mjs'
 
 const iconsRoot = fileURLToPath(new URL('../', import.meta.url))
@@ -61,13 +62,10 @@ async function buildRelease(root) {
         const notice = basename(entry.licenseFile).replace(/[^a-z0-9-]+/gi, '-')
         notices.set(notice, join(iconsRoot, category, entry.licenseFile))
       }
-      if (!entry.license || !entry.licenseFile || entry.public === false || entry.inherited) continue
+      const resource = licensedAssetPath(category, entry)
+      if (!resource) continue
       const svg = join(iconsRoot, 'generated/svg', category, entry.name + '.svg')
-      const name = entry.name
-        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
-        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-        .toLowerCase()
-      await writeAsset(root, category + '/' + name + '.svg', await readFile(svg))
+      await writeAsset(root, resource.slice(1), await readFile(svg))
     }
   }
   for (const [name, source] of notices) {

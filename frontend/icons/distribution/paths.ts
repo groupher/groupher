@@ -3,7 +3,7 @@ const spriteLibraries = 'logos|phosphor|lucide|heroicons|fa|devicon'
 const svgDirectory = 'site|logos|artwork|phosphor|lucide|heroicons|fa|devicon'
 
 const publicPaths = [
-  /^\/manifest\.json$/,
+  /^\/(?:manifest|release-ready)\.json$/,
   new RegExp(`^/(?:${spriteLibraries})\\.sprite(?:\\.[a-f0-9]{64})?\\.svg$`),
   new RegExp(`^/(?:${svgDirectory})/(?:${assetSegment}/)*${assetSegment}\\.svg$`),
   new RegExp(`^/licenses/${assetSegment}\\.txt$`),

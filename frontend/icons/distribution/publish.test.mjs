@@ -5,7 +5,7 @@ import { publishRelease } from './publish.mjs'
 
 function storeWithPrevious() {
   const blobs = new Map()
-  let current = { etag: 'seed', body: '{}' }
+  let current = { etag: 'seed', body: '{"assets":{}}' }
   let generation = 0
   return {
     putImmutable: async (key, body) => blobs.set(key, body),
@@ -33,7 +33,7 @@ test('restores the previous complete release after verification fails', async ()
     }),
     /probe failed/,
   )
-  assert.deepEqual(JSON.parse((await store.readCurrent()).body), {})
+  assert.deepEqual(JSON.parse((await store.readCurrent()).body), { assets: {} })
 })
 
 test('an older concurrent publisher cannot replace a newer release', async () => {
@@ -59,6 +59,8 @@ test('rollback retains a new stable file that a client could have saved during p
       resources: new Map([
         ['/manifest.json', '{}'],
         ['/lucide/bookmark.svg', '<svg/>'],
+        ['/logos/new.svg', '<svg/>'],
+        ['/licenses/Lucide.txt', 'attribution'],
       ]),
       verify: async () => {
         throw new Error('probe failed')
@@ -66,7 +68,52 @@ test('rollback retains a new stable file that a client could have saved during p
     }),
     /probe failed/,
   )
-  const current = JSON.parse((await store.readCurrent()).body)
+  const { assets: current } = JSON.parse((await store.readCurrent()).body)
   assert.equal(current['/lucide/bookmark.svg'].mediaType, 'image/svg+xml')
   assert.equal(current['/manifest.json'], undefined)
+  assert.equal(current['/logos/new.svg'], undefined)
+  assert.equal(current['/licenses/Lucide.txt'].mediaType, 'text/plain')
+})
+
+
+test('the release stays provisional until the public probe succeeds', async () => {
+  const store = storeWithPrevious()
+  const inputHash = '1'.repeat(64)
+  await publishRelease({
+    store,
+    resources: new Map([['/manifest.json', '{}']]),
+    expected: 'seed',
+    inputHash,
+    verify: async () => {
+      const active = JSON.parse((await store.readCurrent()).body)
+      assert.equal(active.inputHash, inputHash)
+      assert.equal(active.verified, false)
+    },
+  })
+  assert.equal(JSON.parse((await store.readCurrent()).body).verified, true)
+})
+
+test('a successful release drops retired external brands and retains saved Marker paths', async () => {
+  const store = storeWithPrevious()
+  const files = new Map([
+    ['/logos/old.svg', '<svg/>'],
+    ['/lucide/bookmark.svg', '<svg/>'],
+    ['/licenses/Lucide.txt', 'attribution'],
+  ])
+  const first = await publishRelease({
+    store,
+    resources: files,
+    expected: 'seed',
+    verify: async () => {},
+  })
+  await publishRelease({
+    store,
+    resources: new Map([['/manifest.json', '{}']]),
+    expected: first,
+    verify: async () => {},
+  })
+  const { assets } = JSON.parse((await store.readCurrent()).body)
+  assert.equal(assets['/logos/old.svg'], undefined)
+  assert.equal(assets['/lucide/bookmark.svg'].mediaType, 'image/svg+xml')
+  assert.equal(assets['/licenses/Lucide.txt'].mediaType, 'text/plain')
 })

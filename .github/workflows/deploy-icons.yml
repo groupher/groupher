@@ -23,9 +23,6 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    outputs:
-      resources: ${{ steps.changes.outputs.resources }}
-      gallery: ${{ steps.changes.outputs.gallery }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,18 +34,6 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-      - name: Classify release outputs
-        id: changes
-        env:
-          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
-        run: |
-          git diff --name-only "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/icons-changes"
-          if rg -q '^frontend/icons/(site|logos|artwork|providers|generated|iconhub|scripts)/|^frontend/icons/distribution/(build|manifest|publish|publish-r2)\.mjs$|^pnpm-lock\.yaml$|^\.github/workflows/deploy-icons\.yml$' "$RUNNER_TEMP/icons-changes"; then
-            echo 'resources=true' >> "$GITHUB_OUTPUT"
-          fi
-          if rg -q '^frontend/icons/(app|site|logos|artwork|providers|generated|iconhub|scripts)/|^frontend/icons/distribution/.*\.ts$|^pnpm-lock\.yaml$|^\.github/workflows/deploy-icons\.yml$' "$RUNNER_TEMP/icons-changes"; then
-            echo 'gallery=true' >> "$GITHUB_OUTPUT"
-          fi
       - run: pnpm install --frozen-lockfile
       - run: node --test frontend/icons/distribution/*.test.mjs
       - run: node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
@@ -62,6 +47,8 @@ jobs:
     environment: icons-production
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: dev
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -70,18 +57,22 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check current dev before publication
-        run: test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "$GITHUB_SHA"
-      - name: Publish Gallery Worker
-        if: needs.validate.outputs.gallery == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Check latest resource and Gallery inputs
+        id: desired
         run: |
-          pnpm --filter @groupher/icons-gallery run build
-          pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
+          resources=$(node frontend/icons/distribution/release-input.mjs resources)
+          gallery=$(node frontend/icons/distribution/release-input.mjs gallery)
+          released_resources=$(curl -fsS https://icons.groupher.com/release-ready.json | jq -r .inputHash || true)
+          released_gallery=$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash || true)
+          if [ "$resources" != "$released_resources" ]; then
+            echo 'resources=true' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$gallery" != "$released_gallery" ]; then
+            echo 'gallery=true' >> "$GITHUB_OUTPUT"
+          fi
+          echo "gallery_hash=$gallery" >> "$GITHUB_OUTPUT"
       - name: Publish and verify resources
-        if: needs.validate.outputs.resources == 'true'
+        if: steps.desired.outputs.resources == 'true'
         env:
           ICONS_R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ICONS_R2_BUCKET: groupher-icons
@@ -91,8 +82,16 @@ jobs:
         run: |
           node frontend/icons/distribution/build.mjs "$RUNNER_TEMP/icons-resources"
           node frontend/icons/distribution/publish-r2.mjs "$RUNNER_TEMP/icons-resources"
-      - name: Verify deployed Gallery
-        if: needs.validate.outputs.gallery == 'true'
+      - name: Publish and verify Gallery Worker
+        if: steps.desired.outputs.gallery == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GALLERY_INPUT_HASH: ${{ steps.desired.outputs.gallery_hash }}
         run: |
+          pnpm --filter @groupher/icons-gallery run build
+          jq -n --arg inputHash "$GALLERY_INPUT_HASH" '{inputHash: $inputHash}' > frontend/icons/app/dist/gallery-build.json
+          pnpm --filter @groupher/import exec wrangler deploy --config "$GITHUB_WORKSPACE/frontend/icons/app/wrangler.jsonc"
           curl --fail --silent --show-error --output /dev/null https://icons.groupher.com/
+          test "$(curl -fsS https://icons.groupher.com/gallery-build.json | jq -r .inputHash)" = "$GALLERY_INPUT_HASH"
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://icons.groupher.com/gallery-audit)" = 404

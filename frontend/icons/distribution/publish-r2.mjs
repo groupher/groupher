@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 import { iconResourcePath } from './paths.ts'
+import { releaseInput } from './release-input.mjs'
 import { publishRelease } from './publish.mjs'
 
 const { ICONS_R2_ACCOUNT_ID, ICONS_R2_BUCKET, ICONS_RELEASE_ORIGIN } = process.env
@@ -99,5 +100,5 @@ async function verify() {
 }
 
 const expected = (await store.readCurrent())?.etag
-await publishRelease({ store, resources, expected, verify })
+await publishRelease({ store, resources, expected, verify, inputHash: releaseInput('resources') })
 console.log(`Verified ${resources.size} icon resources at ${origin.origin}`)

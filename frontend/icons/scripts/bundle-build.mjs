@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process'
-import { constants } from 'node:fs'
-import { cp, mkdir, open, writeFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { constants, existsSync } from 'node:fs'
+import { cp, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { sha256 } from './bundle-evidence.mjs'
 import { captureSnapshot } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
@@ -60,6 +61,21 @@ for (const host of selected) {
     force: false,
     errorOnExist: true,
   })
+}
+
+const releaseGenerator = path.join(root, 'frontend/icons/distribution/build.mjs')
+if (existsSync(releaseGenerator)) {
+  const directory = path.join(target, 'artifacts/icons-distribution')
+  execFileSync(process.execPath, [releaseGenerator, directory], { cwd: root, stdio: 'inherit' })
+  const files = await readdir(directory, { recursive: true, withFileTypes: true })
+  const assets = await Promise.all(
+    files.filter((file) => file.isFile()).map(async (file) => {
+      const absolute = path.join(file.parentPath, file.name)
+      return ['/' + path.relative(directory, absolute), sha256(await readFile(absolute))]
+    }),
+  )
+  assets.sort(([left], [right]) => left.localeCompare(right, 'en'))
+  await writeFile(path.join(target, 'artifacts/icons-distribution.json'), JSON.stringify(Object.fromEntries(assets)))
 }
 
 const after = captureSnapshot(root)

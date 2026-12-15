@@ -14,7 +14,7 @@ test('serves one stable release and old immutable resources with distinct cachin
   const newHash = 'b'.repeat(64)
   const store = memoryStore({
     'current.json': JSON.stringify({
-      '/lucide.sprite.svg': { hash: newHash, mediaType: 'image/svg+xml' },
+      assets: { '/lucide.sprite.svg': { hash: newHash, mediaType: 'image/svg+xml' } },
     }),
     [`objects/svg+xml/${oldHash}`]: '<svg id="old"/>',
     [`objects/svg+xml/${newHash}`]: '<svg id="new"/>',
@@ -37,4 +37,21 @@ test('serves one stable release and old immutable resources with distinct cachin
   )
   assert.equal(await old.text(), '<svg id="old"/>')
   assert.match(old.headers.get('cache-control'), /immutable/)
+})
+
+
+test('exposes deployment readiness only for a verified resource input', async () => {
+  const request = new Request('https://icons.groupher.com/release-ready.json')
+  const inputHash = 'a'.repeat(64)
+  const provisional = await serveIconResource(
+    request,
+    memoryStore({ 'current.json': JSON.stringify({ assets: {}, inputHash, verified: false }) }),
+  )
+  assert.equal(provisional.status, 503)
+  const ready = await serveIconResource(
+    request,
+    memoryStore({ 'current.json': JSON.stringify({ assets: {}, inputHash, verified: true }) }),
+  )
+  assert.deepEqual(await ready.json(), { inputHash })
+  assert.equal(ready.headers.get('cache-control'), 'no-store')
 })

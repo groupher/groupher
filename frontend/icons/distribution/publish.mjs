@@ -7,13 +7,20 @@ const mediaTypes = {
   txt: 'text/plain',
 }
 
+const isPersistedResource = (path) =>
+  /^\/(?:phosphor|lucide|heroicons|fa|devicon)\/[a-z0-9-]+\.svg$/.test(path) ||
+  /^\/licenses\/(?:Phosphor|Lucide|Heroicons|FontAwesome|Devicon)\.txt$/.test(path)
+
+const keep = (resources) =>
+  Object.fromEntries(Object.entries(resources).filter(([path]) => isPersistedResource(path)))
+
 const sha256 = (body) => createHash('sha256').update(body).digest('hex')
 
 /**
  * Publishes a complete resource set through a conditional release pointer.
  * The store may keep old content-addressed objects for existing clients and rollback.
  */
-export async function publishRelease({ store, resources, expected, verify }) {
+export async function publishRelease({ store, resources, expected, verify, inputHash }) {
   const release = {}
   for (const [path, body] of resources) {
     const mediaType = mediaTypes[path.split('.').pop()]
@@ -33,26 +40,19 @@ export async function publishRelease({ store, resources, expected, verify }) {
   }
   const previous = await store.readCurrent()
   if (previous?.etag !== expected) throw new Error('Icon release changed during publication')
-  const prior = previous ? JSON.parse(previous.body) : {}
-  const retained = Object.fromEntries(
-    Object.entries(prior).filter(([path]) => path.endsWith('.svg')),
-  )
-  const etag = await store.compareAndSwap(
-    expected,
-    JSON.stringify({ ...retained, ...release }) + '\n',
-  )
+  const prior = previous ? JSON.parse(previous.body) : { assets: {} }
+  const candidate = { inputHash, verified: false, assets: { ...keep(prior.assets), ...release } }
+  const etag = await store.compareAndSwap(expected, JSON.stringify(candidate) + '\n')
   if (!etag) throw new Error('Icon release changed during publication')
 
   try {
     await verify(release)
   } catch (error) {
-    const newStableFiles = Object.fromEntries(
-      Object.entries(release).filter(([path]) => path.endsWith('.svg') && !Object.hasOwn(prior, path)),
+    const carried = keep(
+      Object.fromEntries(Object.entries(release).filter(([path]) => !Object.hasOwn(prior.assets, path))),
     )
-    const restored = await store.compareAndSwap(
-      etag,
-      JSON.stringify({ ...newStableFiles, ...prior }) + '\n',
-    )
+    const rollback = { ...prior, assets: { ...carried, ...prior.assets } }
+    const restored = await store.compareAndSwap(etag, JSON.stringify(rollback) + '\n')
     if (!restored) {
       throw new Error('Icon release verification failed and another release owns the pointer', {
         cause: error,
@@ -60,5 +60,10 @@ export async function publishRelease({ store, resources, expected, verify }) {
     }
     throw error
   }
-  return etag
+  const verified = await store.compareAndSwap(
+    etag,
+    JSON.stringify({ ...candidate, verified: true }) + '\n',
+  )
+  if (!verified) throw new Error('Icon release changed while verifying availability')
+  return verified
 }

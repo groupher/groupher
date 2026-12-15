@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
+import { licensedAssetPath } from '../../distribution/catalog-paths.ts'
 import { providerAssetDirectory } from '../../scripts/generate-iconhub.mjs'
 import { buildSite, digest, readInputs } from '../../scripts/generate-site.mjs'
 import { hubPreviewUrl } from '../src/hub-preview.ts'
@@ -24,28 +25,32 @@ export async function readSources(root: string) {
   const logoDirectory = path.join(root, 'frontend/icons/logos')
   const rawDirectory = path.join(root, 'frontend/icons/providers')
   const logoData = JSON.parse(await readFile(path.join(logoDirectory, 'catalog.json'), 'utf8')) as {
-    entries: (Omit<GlyphEntry, 'glyphType'> & { licenseFile?: string })[]
+    entries: (Omit<GlyphEntry, 'glyphType'> & {
+      licenseFile?: string
+      inherited?: boolean
+      public?: boolean
+    })[]
   }
-  const logos = logoData.entries.map(
-    ({ name, category, description, source, license, variants, keywords, licenseFile }) => {
-      const noticeUrl =
-        licenseFile && /^[a-z]+\/[A-Za-z0-9.]+\.txt$/.test(licenseFile)
-          ? `/gallery-assets/notices/logos/${path.basename(licenseFile)}`
-          : undefined
-      if (noticeUrl && licenseFile) assets.set(noticeUrl, path.join(logoDirectory, licenseFile))
-      return {
-        name,
-        category,
-        description,
-        source,
-        license,
-        variants,
-        keywords,
-        noticeUrl,
-        glyphType: 'logo' as const,
-      }
-    },
-  )
+  const logos = logoData.entries.map((entry) => {
+    const { name, category, description, source, license, variants, keywords, licenseFile } = entry
+    const noticeUrl =
+      licenseFile && /^[a-z]+\/[A-Za-z0-9.]+\.txt$/.test(licenseFile)
+        ? `/gallery-assets/notices/logos/${path.basename(licenseFile)}`
+        : undefined
+    if (noticeUrl && licenseFile) assets.set(noticeUrl, path.join(logoDirectory, licenseFile))
+    return {
+      name,
+      category,
+      description,
+      source,
+      license,
+      variants,
+      keywords,
+      noticeUrl,
+      resourcePath: licensedAssetPath('logos', entry),
+      glyphType: 'logo' as const,
+    }
+  })
   const rawProviders = JSON.parse(
     await readFile(path.join(rawDirectory, 'catalog.json'), 'utf8'),
   ) as Record<string, Omit<HubProviderSource, 'noticeUrl'> & { notice: string }>
