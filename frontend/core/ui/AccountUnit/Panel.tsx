@@ -4,7 +4,6 @@ import { listOauthProviders } from '~/auth'
 import usePageLock from '~/hooks/usePageLock'
 import useTrans from '~/hooks/useTrans'
 import { signIn } from '~/oauth'
-import { Link } from '~/platform'
 import type { TOauthProvider } from '~/spec'
 
 import DialogCloseButton from './DialogCloseButton'
@@ -124,12 +123,12 @@ const Panel: FC<TProps> = ({ show, returnTo, onClose }) => {
             })}
           </div>
           <div className={s.footer}>
-            <Link href='/' navigation='document' className={s.link}>
+            <a href='/' className={s.link}>
               {t('login.bind.hint')}
-            </Link>
-            <Link href='/' navigation='document' className={s.link}>
+            </a>
+            <a href='/' className={s.link}>
               {t('need.help')}
-            </Link>
+            </a>
           </div>
         </div>
       </section>
