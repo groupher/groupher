@@ -376,22 +376,26 @@ it('shows the community logo and counts only enabled permissions before opening 
 
 it('only brands recognized OAuth clients', () => {
   const { container, rerender } = render(<AgentLogo name='Codex CLI' type='OAUTH' />)
-  expect(container.querySelector('svg title')).toHaveTextContent('Codex')
+  expect(container.querySelector('svg use')).toHaveAttribute(
+    'href',
+    '/icons/logos.sprite.svg#Codex',
+  )
   expect(container.querySelector('img')).toBeNull()
   rerender(<AgentLogo name='Codex CLI' type='MANUAL' />)
-  expect(container.querySelector('svg title')).toBeNull()
+  expect(container.querySelector('svg use[href$="#Codex"]')).toBeNull()
   rerender(<AgentLogo name='Custom Codex CLI' type='OAUTH' />)
-  expect(container.querySelector('svg title')).toBeNull()
+  expect(container.querySelector('svg use[href$="#Codex"]')).toBeNull()
 })
 
-it('keeps gradient references local to each logo', () => {
+it('reuses the published sprite for multiple connected apps with the same logo', () => {
   const { container } = render(
     <>
       <AgentLogo name='Codex CLI' type='OAUTH' />
       <AgentLogo name='Codex CLI' type='OAUTH' />
     </>,
   )
-  const ids = Array.from(container.querySelectorAll('linearGradient'), (el) => el.id)
-  expect(ids).toHaveLength(2)
-  expect(new Set(ids).size).toBe(2)
+  const references = container.querySelectorAll(
+    'svg[aria-hidden="true"] use[href="/icons/logos.sprite.svg#Codex"]',
+  )
+  expect(references).toHaveLength(2)
 })
