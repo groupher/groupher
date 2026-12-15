@@ -29,7 +29,7 @@ export default function App() {
   )
   const [compared, setCompared] = useState<string>()
   const [audit, setAudit] = useState<AuditData>()
-  const [pending, setPending] = useState(import.meta.env.DEV)
+  const [pending, setPending] = useState(() => import.meta.env.DEV && collection === 'audit')
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
@@ -41,14 +41,15 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!import.meta.env.DEV || collection !== 'audit') return
     const request = new AbortController()
     async function load() {
       setPending(true)
       try {
         const response = await fetch('/gallery-audit', { signal: request.signal })
         if (!response.ok) throw new Error('Audit unavailable')
-        setAudit(await response.json())
+        const data: AuditData = await response.json()
+        if (!request.signal.aborted) setAudit(data)
       } catch {
         if (!request.signal.aborted) setAudit(undefined)
       } finally {
@@ -57,7 +58,7 @@ export default function App() {
     }
     void load()
     return () => request.abort()
-  }, [refresh])
+  }, [collection, refresh])
 
   function compare(name: string) {
     setCompared(name)

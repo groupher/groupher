@@ -304,14 +304,13 @@ export async function readInputs(directory = packageRoot) {
   }
 }
 
-export async function coverageMetadata(selected, coverage) {
+export async function coverageMetadata(selected, coverage, snapshot) {
   const { captureSnapshot, reportMetadata } = await import('./snapshot.mjs')
-  const snapshot = await captureSnapshot(root)
   const inputPaths = (path) =>
     path === 'pnpm-lock.yaml' ||
     path === 'frontend/core/config/oxfmt.json' ||
     /^frontend\/icons\/(?:site\/(?!generated\/)|scripts\/(?:generate-site|snapshot))/.test(path)
-  return reportMetadata(snapshot, {
+  return reportMetadata(snapshot ?? captureSnapshot(root), {
     toolVersion: '1.0.0',
     inputPaths,
     extraInputs: { selected, coverage },

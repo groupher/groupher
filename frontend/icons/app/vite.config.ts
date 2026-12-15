@@ -25,11 +25,15 @@ function galleryData(): Plugin {
     },
     async generateBundle() {
       const result = await read()
-      await Promise.all(
-        [...result.assets.entries()].map(async ([url, file]) => {
-          this.emitFile({ type: 'asset', fileName: url.slice(1), source: await readFile(file) })
-        }),
-      )
+      const assets = [...result.assets]
+      const batchSize = 32
+      for (let offset = 0; offset < assets.length; offset += batchSize) {
+        const batch = assets.slice(offset, offset + batchSize)
+        const bodies = await Promise.all(batch.map(([, file]) => readFile(file)))
+        for (const [index, [url]] of batch.entries()) {
+          this.emitFile({ type: 'asset', fileName: url.slice(1), source: bodies[index] })
+        }
+      }
     },
     configureServer(server) {
       const directories = ['frontend/icons/raw', 'frontend/icons/site', 'frontend/icons/logos'].map(

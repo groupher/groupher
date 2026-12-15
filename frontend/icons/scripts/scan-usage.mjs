@@ -55,7 +55,7 @@ function isReportInput(file) {
   )
 }
 
-function reportInputs(snapshot) {
+export function usageReportMetadata(snapshot) {
   return reportMetadata(snapshot, {
     toolVersion,
     inputPaths: isReportInput,
@@ -550,7 +550,7 @@ export function scanUsage(root, snapshot = captureSnapshot(root)) {
   }
   for (const host of Object.values(hosts)) host.sources = [...host.sources].sort()
   return {
-    ...reportInputs(snapshot),
+    ...usageReportMetadata(snapshot),
     ...inventoryAssets(root, snapshot.files, references),
     references,
     duplicatesByNameAreCandidates: true,
@@ -596,7 +596,7 @@ function main() {
   }
   if (values.check) {
     const actual = JSON.parse(readFileSync(values.check, 'utf8'))
-    const input = reportInputs(captureSnapshot(rootDirectory))
+    const input = usageReportMetadata(captureSnapshot(rootDirectory))
     if (actual.schemaVersion !== input.schemaVersion || actual.inputHash !== input.inputHash) {
       console.error(
         'Icon usage report is stale or has an unsupported schema. Run scan-usage.mjs again.',

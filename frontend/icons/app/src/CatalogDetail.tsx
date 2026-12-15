@@ -136,9 +136,13 @@ export default function CatalogDetail({
           </>
         ) : (
           <p className='muted'>
-            {audit?.usage.status === 'stale'
-              ? '引用报告已过期。'
-              : '当前环境没有可用的内部引用报告。'}
+            {!audit && import.meta.env.DEV ? (
+              <a href='#audit'>在 Audit 加载内部引用报告</a>
+            ) : audit?.usage.status === 'stale' ? (
+              '引用报告已过期。'
+            ) : (
+              '当前环境没有可用的内部引用报告。'
+            )}
           </p>
         )}
       </section>
