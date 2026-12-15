@@ -11,6 +11,7 @@ import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
 import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
 
 const landingRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -107,6 +108,7 @@ export default defineConfig(({ command }) => ({
   },
   ssr: { noExternal: true },
   plugins: [
+    logoAssets(),
     observeIconBundle('landing'),
     inlineSiteGlyphs(),
     landingPreviewAssetRewrite,

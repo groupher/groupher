@@ -111,7 +111,7 @@ type TIconProps = Omit<SVGProps<SVGSVGElement>, Forbidden | 'size'> & {
 | 单色，如 OpenCode    | 继承 `currentColor`                | CSS Mask 配合 `background-color: currentColor`，验证 CORS |
 | 明暗双版本           | 宿主传入实际主题，选择对应资源     | 按主题选择不同 URL，避免主题与系统偏好不一致              |
 
-不假定外部图片能继承页面颜色。可评估在构建时从组件导出 SVG，到 `icons.groupher.com` 发布带版本的资源和清单。域名、存储、缓存、跨域策略和发布流程均待确认。保留原始许可，验证导出后的渐变引用、对比度及加载失败时的可读名称。
+不假定外部图片能继承页面颜色。公网 `icons.groupher.com` 托管静态 Gallery。产品图标继续由各宿主构建和同步；如需独立发布带版本的资源和清单，另行确认存储、缓存、跨域策略和发布流程。保留原始许可，验证导出后的渐变引用、对比度及加载失败时的可读名称。
 
 ### IconHub
 

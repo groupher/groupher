@@ -1,3 +1,4 @@
+import { LOGO_SPRITE_PATH } from '../logos/sprite-path.ts'
 import { validateBundleReport } from './bundle-provenance.mjs'
 import { stableHash } from './snapshot.mjs'
 
@@ -99,6 +100,9 @@ export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles
   const byHash = new Map(
     files.filter((file) => file.type === 'chunk').map((file) => [file.sha256, file]),
   )
+  const logoSprite = files.find(
+    (file) => file.type === 'asset' && file.file === LOGO_SPRITE_PATH.slice(1),
+  )
   const withoutIcons = new Set(
     (zeroFiles ?? []).filter((file) => file.type === 'chunk').map(chunkIdentity),
   )
@@ -133,6 +137,13 @@ export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles
         role = 'unresolved'
         evidence = 'mixed chunk lacks an equivalent in the zero-reference graph'
       }
+    } else if (
+      logoSprite &&
+      request.sha256 === logoSprite.sha256 &&
+      new URL(request.url).pathname === LOGO_SPRITE_PATH
+    ) {
+      role = 'brand'
+      evidence = 'fixed brand sprite matches the emitted production asset'
     }
     results.push({
       url: request.url,

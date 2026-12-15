@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+import { logoAssets } from '../scripts/logo-assets.ts'
 import { readReports } from './server/reports.ts'
 import { readSources } from './server/sources.ts'
 
@@ -93,7 +94,7 @@ function galleryData(): Plugin {
 const rootHost = process.env.DEV_HUB_PUBLIC_ROOT || 'groupher.localhost'
 export default defineConfig(({ command }) => ({
   logLevel: command === 'build' ? 'warn' : 'info',
-  plugins: [react(), galleryData()],
+  plugins: [react(), galleryData(), logoAssets()],
   publicDir: false,
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : undefined,

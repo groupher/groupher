@@ -1,1 +1,9 @@
-export { default } from '../ai/OpenAI'
+import { spriteLogo } from '../SpriteLogo'
+
+export default spriteLogo('OpenAI', {
+  fill: 'currentColor',
+  fillRule: 'evenodd',
+  height: '1em',
+  viewBox: '0 0 24 24',
+  width: '1em',
+})

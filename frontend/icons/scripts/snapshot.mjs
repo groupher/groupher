@@ -25,7 +25,7 @@ const excludedOutput =
 export function isSnapshotSource(file) {
   const reportTool =
     /^frontend\/icons\/scripts\//.test(file) &&
-    !/^frontend\/icons\/scripts\/(?:(?:generate-iconhub|sync-iconhub|generate-site|transaction)\.mjs|site-build\.ts)$/.test(
+    !/^frontend\/icons\/scripts\/(?:(?:generate-iconhub|sync-iconhub|generate-site|transaction)\.mjs|(?:site-build|logo-assets)\.ts)$/.test(
       file,
     )
   return (

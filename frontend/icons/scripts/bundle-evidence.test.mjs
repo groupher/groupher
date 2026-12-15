@@ -308,6 +308,20 @@ test('usage and coverage inputs must be reproducible for the frozen source and a
   )
 })
 
+test('matches a brand sprite by both output path and exact response bytes', () => {
+  const url = 'https://example.invalid/icons/logos.sprite.svg'
+  const asset = { file: 'icons/logos.sprite.svg', type: 'asset', sha256: 'brand' }
+  const compare = (sha256) =>
+    attributeSystemRequests({
+      route: { browser: { trace: [{ url, phase: 'first', resource: 'sprite', sha256 }] } },
+      files: [asset],
+      zeroFiles: [],
+    })
+  assert.equal(compare('brand').requests[0].role, 'brand')
+  assert.equal(compare('brand').independentRequests, 0)
+  assert.equal(compare('unexpected').status, 'unresolved')
+})
+
 test('only unchanged, Rich Editor-owned Lucide modules are excluded from the system provider gate', () => {
   const iconId =
     'node_modules/.pnpm/lucide-react@0.542.0_react@19/node_modules/lucide-react/dist/esm/icons/save.js'

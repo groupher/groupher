@@ -286,13 +286,15 @@ test('allows gallery-owned dynamic preview and observer injection in host build 
   )
   assert.deepEqual(preview.violations, [])
   assert.ok(preview.unresolved.every(({ reason }) => reason === 'gallery-dynamic-access'))
-  const plugin = "import { icons } from '../icons/scripts/bundle-build-plugin'"
-  const context = { resolve: () => 'frontend/icons/scripts/bundle-build-plugin.ts' }
-  assert.deepEqual(scanModule('frontend/dash/app.config.ts', plugin, context).violations, [])
-  assert.equal(
-    scanModule('frontend/dash/src/index.ts', plugin, context).violations[0].rule,
-    'private-icon-entry',
-  )
+  for (const tool of ['bundle-build-plugin', 'logo-assets']) {
+    const plugin = `import { icons } from '../icons/scripts/${tool}'`
+    const context = { resolve: () => `frontend/icons/scripts/${tool}.ts` }
+    assert.deepEqual(scanModule('frontend/dash/app.config.ts', plugin, context).violations, [])
+    assert.equal(
+      scanModule('frontend/dash/src/index.ts', plugin, context).violations[0].rule,
+      'private-icon-entry',
+    )
+  }
 })
 
 test('inventories preserved editorial illustration and records clickable wrapper style separately', () => {

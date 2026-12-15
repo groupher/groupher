@@ -10,6 +10,7 @@ import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
 import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
 
 const communityRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -56,6 +57,7 @@ export default defineConfig({
   },
   ssr: { noExternal: process.env.E2E_AUTH_STACK === '1' ? ['@groupher/tooltip'] : true },
   plugins: [
+    logoAssets(),
     observeIconBundle('community'),
     inlineSiteGlyphs(),
     ...(process.env.E2E_AUTH_STACK === '1'

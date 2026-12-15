@@ -4,7 +4,7 @@ import { selectedProvider, sizes } from './catalog'
 import CatalogView from './CatalogView'
 import type { AuditData, Collection, IconSize } from './spec'
 
-const AuditView = lazy(() => import('./AuditView'))
+const AuditView = import.meta.env.DEV ? lazy(() => import('./AuditView')) : null
 const CompareView = lazy(() => import('./CompareView'))
 const HubView = lazy(() => import('./HubView'))
 
@@ -18,7 +18,9 @@ const nav: Record<Collection, { label: string; description: string }> = {
 
 function activeCollection(): Collection {
   const value = window.location.hash.slice(1)
-  return Object.hasOwn(nav, value) ? (value as Collection) : 'site'
+  return Object.hasOwn(nav, value) && (value !== 'audit' || import.meta.env.DEV)
+    ? (value as Collection)
+    : 'site'
 }
 
 export default function App() {
@@ -72,11 +74,13 @@ export default function App() {
           Groupher <b>Icons</b>
         </a>
         <nav aria-label='图标库'>
-          {(Object.keys(nav) as Collection[]).map((key) => (
-            <a key={key} href={`#${key}`} aria-current={collection === key ? 'page' : undefined}>
-              {nav[key].label}
-            </a>
-          ))}
+          {(Object.keys(nav) as Collection[])
+            .filter((key) => key !== 'audit' || import.meta.env.DEV)
+            .map((key) => (
+              <a key={key} href={`#${key}`} aria-current={collection === key ? 'page' : undefined}>
+                {nav[key].label}
+              </a>
+            ))}
         </nav>
         <button
           className='theme-toggle'
@@ -125,11 +129,11 @@ export default function App() {
         >
           {collection === 'hub' && <HubView size={size} />}
           {collection === 'compare' && <CompareView key={compared} size={size} name={compared} />}
-          {collection === 'audit' && (
+          {collection === 'audit' && AuditView && (
             <AuditView
               data={audit}
               pending={pending}
-              onRefresh={import.meta.env.DEV ? () => setRefresh((value) => value + 1) : undefined}
+              onRefresh={() => setRefresh((value) => value + 1)}
             />
           )}
         </Suspense>

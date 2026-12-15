@@ -71,14 +71,37 @@ test('opens a Logo, compares paired states and looks up a persisted Hub icon', a
   ).toBeVisible()
 })
 
-test('shows audit evidence or explicitly marks missing and stale reports', async ({ page }) => {
+test('keeps audit out of the public Gallery', async ({ page }) => {
   await page.goto('/#audit')
-  await expect(page.getByRole('heading', { name: '宿主实测' })).toBeVisible()
-  const current = page.getByLabel('过滤审计结果')
-  const unavailable = page.getByText(/引用报告已过期|当前环境没有可用的内部引用报告/)
-  await expect(current.or(unavailable)).toBeVisible({ timeout: 25000 })
-  if (await current.isVisible()) {
-    await page.getByLabel('范围').selectOption('unresolved')
-    await expect(page.getByRole('columnheader', { name: '记录' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Site Icons' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Audit', exact: true })).toHaveCount(0)
+  const status = await page.evaluate(async () => (await fetch('/gallery-audit')).status)
+  expect(status).toBe(404)
+})
+
+test('renders platform logos inline and the other fixed logos from the sprite', async ({
+  page,
+}) => {
+  const spriteRequests = new Set<string>()
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname
+    if (pathname.endsWith('.sprite.svg')) spriteRequests.add(pathname)
+  })
+  await page.goto('/#logos')
+  const search = page.getByRole('searchbox', { name: '搜索' })
+  for (const name of ['GitHub', 'LinuxDo', 'Firefox']) {
+    await search.fill(name)
+    const mark = page.getByRole('button', { name: new RegExp(`^${name} `) }).locator('svg')
+    await expect(mark.locator('path').first()).toBeAttached()
+    await expect(mark.locator('use')).toHaveCount(0)
   }
+  await search.fill('WeChat')
+  const mark = page.getByRole('button', { name: /^WeChat / }).locator('svg')
+  const use = mark.locator('use')
+  await expect(use).toHaveAttribute('href', '/icons/logos.sprite.svg#WeChat')
+  await expect
+    .poll(() => use.evaluate((node) => (node as SVGUseElement).getBBox().width))
+    .toBeGreaterThan(0)
+  await expect(mark.locator('path, defs')).toHaveCount(0)
+  expect([...spriteRequests]).toEqual(['/icons/logos.sprite.svg'])
 })

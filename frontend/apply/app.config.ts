@@ -10,6 +10,7 @@ import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
 import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
 
 const applyRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -44,6 +45,7 @@ export default defineConfig({
   },
   ssr: { noExternal: true },
   plugins: [
+    logoAssets(),
     observeIconBundle('apply'),
     inlineSiteGlyphs({ localFactory: true }),
     ...(process.env.E2E_AUTH_STACK === '1'

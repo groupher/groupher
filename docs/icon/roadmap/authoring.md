@@ -2,7 +2,7 @@
 
 > 状态：current
 
-[当前入口](../README.md) · [目标接口](architecture.md) · [交付阶段](implementation.md)
+[当前入口](../README.md) · [可操作的新增、删除和移动示例](../../../.agents/skills/icons/references/lifecycle.md) · [目标接口](architecture.md) · [交付阶段](implementation.md)
 
 ## 先决定是否需要新图标
 
@@ -36,7 +36,7 @@ const entry = {
 const phosphor = { AddMember: 'user-plus' }
 ```
 
-4. 由生成器产出静态组件、类型和覆盖率。对照变更清单检查只产生预期差异，再次生成应无变化。禁止直接编辑 generated。业务端调用 `<Icon.AddMember className={s.action} />`，按钮提供可访问名称。
+4. 由生成器产出静态组件、类型和覆盖率。对照变更清单检查只产生预期差异，再次生成应无变化。禁止直接编辑 generated。业务端从 `@groupher/icons/site/AddMember` 导入并使用 `<AddMember className={s.action} />`，按钮提供可访问名称。
 5. 验证类型补全、非法名称和尺寸、浅深色、实际页面对齐、重复实例及按需打包。提交说明中列出分类依据、复用结果、素材来源、验证结果和未覆盖项。
 
 品牌新增走独立目录和清单。记录品牌专名、用途、许可、来源版本与原色、单色或主题变体。导入 SVG 前检查脚本、事件属性、外部引用与全局样式；保留 viewBox 和宽高比。移除无引用 ID，渐变、遮罩、裁剪和 href 引用按实例隔离。无法确认来源或使用权限时只列候选，不自动引入素材。

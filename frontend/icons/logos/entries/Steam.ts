@@ -1,1 +1,8 @@
-export { default } from '../stores/Steam'
+import { spriteLogo } from '../SpriteLogo'
+
+export default spriteLogo('Steam', {
+  className: 'icon',
+  viewBox: '0 0 1024 1024',
+  width: '200',
+  height: '200',
+})

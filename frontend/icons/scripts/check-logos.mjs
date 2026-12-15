@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { format } from 'oxfmt'
 
+import { renderLogoSymbol } from './logo-sprite.mjs'
 import { checkLogoComponent } from './logo-svg.mjs'
 
 const root = new URL('../logos/', import.meta.url)
@@ -27,7 +28,17 @@ const assets = new Set(
 )
 const generated = new Map()
 const names = new Set()
-for (const { name, path, category, source, license, licenseFile, inherited } of entries) {
+const symbols = []
+for (const {
+  name,
+  path,
+  category,
+  source,
+  license,
+  licenseFile,
+  inherited,
+  inline = false,
+} of entries) {
   if (!/^[A-Z][\w]*$/.test(name) || names.has(name) || !logoCategories.includes(category)) {
     throw new Error(`Invalid or duplicate logo entry: ${name}`)
   }
@@ -37,10 +48,21 @@ for (const { name, path, category, source, license, licenseFile, inherited } of 
   if ((!license || !licenseFile) && !inherited) {
     throw new Error(`New logo requires a documented license: ${name}`)
   }
+  if (typeof inline !== 'boolean') throw new Error(`Invalid inline flag for ${name}`)
   if (licenseFile) await readFile(new URL(licenseFile, root))
-  checkLogoComponent(await readFile(new URL(path, root), 'utf8'), path, { inherited })
+  const sourceCode = await readFile(new URL(path, root), 'utf8')
+  checkLogoComponent(sourceCode, path, { inherited })
   names.add(name)
-  generated.set(`entries/${name}.ts`, `export { default } from '../${path.slice(0, -4)}'\n`)
+  if (inline) {
+    generated.set(`entries/${name}.ts`, `export { default } from '../${path.slice(0, -4)}'\n`)
+    continue
+  }
+  const { defaults, symbol } = await renderLogoSymbol(name, sourceCode, path)
+  symbols.push(symbol)
+  generated.set(
+    `entries/${name}.ts`,
+    `import { spriteLogo } from '../SpriteLogo'\n\nexport default spriteLogo(${JSON.stringify(name)}, ${JSON.stringify(defaults)})\n`,
+  )
 }
 if (assets.size) throw new Error(`Unregistered logos: ${[...assets].join(', ')}`)
 generated.set(
@@ -70,3 +92,9 @@ for (const [path, code] of generated) {
   else if ((await readFile(url, 'utf8')) !== output)
     throw new Error(`Generated logo exports are stale: ${path}`)
 }
+
+const sprite = ['<svg xmlns="http://www.w3.org/2000/svg">', ...symbols, '</svg>', ''].join('\n')
+const spriteFile = new URL('logos.sprite.svg', root)
+if (!check) await writeFile(spriteFile, sprite)
+else if ((await readFile(spriteFile, 'utf8')) !== sprite)
+  throw new Error('Generated logo sprite is stale')

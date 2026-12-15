@@ -17,7 +17,9 @@ export function checkIconImport(file, source, resolved, target, use) {
   }
   if (isInternal(file) || file.startsWith('frontend/icons/app/')) return undefined
   if (
-    /^(?:frontend\/icons\/scripts\/(?:bundle-build-plugin|site-build))\.ts$/.test(resolved ?? '') &&
+    /^(?:frontend\/icons\/scripts\/(?:logo-assets|bundle-build-plugin|site-build))\.ts$/.test(
+      resolved ?? '',
+    ) &&
     /^frontend\/(?:apply|community|dash|landing|widget)\/(?:app|vite)\.config\.ts$/.test(file)
   ) {
     return undefined

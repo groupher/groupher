@@ -31,6 +31,20 @@ import GitHub from '@groupher/icons/logos/GitHub'
 Salon 或显式 CSS 可以分别覆盖。系统图标继承 `currentColor`。独立的装饰图标默认隐藏，
 图标按钮需要自己的无障碍名称和点击区域。品牌徽章保留原始宽高比。
 
+## 固定 Logo 资源
+
+OAuth 和开发平台的固定 Logo（例如 GitHub、Linux DO、Google、Firefox、Notion）
+由组件内联渲染。其余固定 Logo 共用同源 `/icons/logos.sprite.svg`。两类组件均接受
+SVG 的尺寸、class 和颜色属性。
+
+业务使用 `@groupher/icons/logos/<名称>` 单组件入口。Gallery 等需要整套 Logo 的工具
+可以通过 `import * as Logo from '@groupher/icons/logos'` 使用 `<Logo.GitHub />`。
+产品宿主与 Gallery 从同一组生成资源发布雪碧图。
+
+修改 [Logo 清单](../../frontend/icons/logos/catalog.json)或图形后，运行
+`node frontend/icons/scripts/check-logos.mjs` 更新组件入口和雪碧图，使用
+`pnpm check:icons` 检查生成结果。
+
 ## 素材与保存契约
 
 - 系统语义和 Provider 映射集中在 [Site 清单](../../frontend/icons/site/catalog.json)。

@@ -1,6 +1,6 @@
 ---
 name: icons
-description: 在 Groupher 新增、复用、归类或迁移系统图标、品牌标识及用户自选图标时，核对语义、素材和调用位置。
+description: 在 Groupher 新增、删除、移动或复用系统图标、Logo、自选图标和专用图形时，核对语义、素材和调用位置。
 ---
 
 # Groupher Icons
@@ -9,7 +9,7 @@ description: 在 Groupher 新增、复用、归类或迁移系统图标、品牌
 
 ## 查重和归类
 
-从仓库根目录执行：
+在仓库根目录运行下列命令。
 
 ```sh
 node frontend/icons/scripts/author.mjs find Close
@@ -25,6 +25,10 @@ node frontend/icons/scripts/scan-usage.mjs --check .playwright/usage-report.json
 - 用途不明时说明候选和触发条件，例如方向箭头与返回。由维护者确认用途、分类和品牌变体。
 - 品牌先确认已有变体、来源、版本和许可，再按 Logo 分类登记。使用 `node frontend/icons/scripts/author.mjs inspect-logo .playwright/candidate.svg` 检查原始素材的脚本、事件、外部引用、全局样式和局部引用；同页多实例的渐变、遮罩及裁剪引用须通过 SSR 和水合检查。许可无法核实的素材交由维护者复核。
 - 自选素材校验 Provider、name、src 和 appearance 的保存、读取及渲染链路。已有用户选择通过 IconHub 渲染。
+
+## 新增、删除和移动
+
+直接打开[分类维护示例](references/lifecycle.md)，按 Site、固定 Logo、IconHub/Devicon 或 Artwork 选对应的操作。先查当前清单和调用方，再按示例更新源与生成物。删除或移动自选图标前还要确认已保存的 Provider、名称和路径是否需要保留。
 
 ## 写入与验收
 

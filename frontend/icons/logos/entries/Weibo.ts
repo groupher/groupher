@@ -1,1 +1,8 @@
-export { default } from '../social/Weibo'
+import { spriteLogo } from '../SpriteLogo'
+
+export default spriteLogo('Weibo', {
+  width: '200',
+  height: '200',
+  className: 'icon',
+  viewBox: '0 0 1024 1024',
+})
