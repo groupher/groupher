@@ -2,79 +2,46 @@
 
 > 状态：current
 
-`frontend/icons` 维护系统图标、固定品牌标识和用户自选素材。业务代码按图标由谁决定来选择入口。
+[Gallery](https://icons.groupher.com/) · [目录与接口](roadmap/architecture.md) · [构建与发布](roadmap/implementation.md) · [新增与维护](roadmap/authoring.md) · [项目 Skill](../../.agents/skills/icons/SKILL.md)
 
-| 用途                     | 入口                                                | 使用例                                |
-| ------------------------ | --------------------------------------------------- | ------------------------------------- |
-| 产品决定的操作和状态     | `@groupher/icons/site/<名称>`                       | 关闭设置抽屉用 Close，复制链接用 Copy |
-| 固定品牌标识             | `@groupher/icons/logos/<名称>`                      | GitHub 登录用 GitHub                  |
-| 用户选择并保存的图标     | Core 的 `MarkerPicker`、`MarkerRender` 和 `IconHub` | 文档目录的文件、链接与置顶项          |
-| 产品插图、旗帜和特殊表情 | `@groupher/icons/artwork/<路径>`                    | 保留与内容或品牌表达相关的原图        |
+[首轮验收基线](roadmap/baseline.md)保留单文件导入阶段的证据。[第二轮验收目标](roadmap/target.md)列出当前实现需要复测的公开分发和性能边界。
 
-## 调用
+## 从使用场景选择入口
+
+| 场景                     | 入口与真实调用方                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 固定操作和状态           | Site 系统图标，见[文档设置抽屉](../../frontend/core/unit/DsbThread/CMS/Docs/Editor/Tabs/SettingsDrawer/index.tsx)和[资源操作](../../frontend/core/unit/DsbThread/AssetsHub/List/ItemActions.tsx)                                                                                                            |
+| 登录、商店徽章等固定品牌 | Logo，见[登录平台映射](../../frontend/core/ui/AccountUnit/providers.ts)。保留比例、主题、来源和许可                                                                                                                                                                                                         |
+| 用户为文档节点指定图形   | [MarkerPicker](../../frontend/core/ui/MarkerPicker/index.tsx) 选择，[MarkerRender](../../frontend/core/render/MarkerRender/IconNode.tsx) 解析，[IconHub](../../frontend/core/ui/IconHub/index.tsx) 渲染。保留 [Marker](../../frontend/core/spec/marker.d.ts) 的 type、provider、name、src 和可选 appearance |
+| 专用插图、旗帜           | Artwork。图表和交互绘图仍由所属业务维护                                                                                                                                                                                                                                                                     |
+
+React 业务使用以下命名空间的静态成员。构建器将引用转换成内部子路径。
 
 ```tsx
-import Close from '@groupher/icons/site/Close'
-import GitHub from '@groupher/icons/logos/GitHub'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
-<button type="button" aria-label="关闭" onClick={close}>
-  <Close size="lg" />
-</button>
-<GitHub className="size-5" />
+const close = <Icon.Close size='lg' className='size-6' />
+const brand = <Logo.GitHub />
 ```
 
-业务从单图标子路径导入。Vite 原生模块实验固定消费 3 个图形，生成规模从 20 增到
-1,000 时，子路径一直转换 6 个图标模块，聚合入口则从 40 增到 2,000 个。系统和品牌聚合
-入口提供完整的静态导出，供 Gallery 等需要整套数据的工具使用。业务配置表应存放有限的静态图标组件。
+系统默认 Phosphor Regular，只有登记的状态变体使用 Fill。默认 md 为 16px，lg 为 20px，Tailwind、Salon 或显式 CSS 可覆盖。系统图标继承 currentColor，装饰图形默认隐藏，纯图标按钮提供无障碍名称。业务不得传 width、height、weight 或 provider。使用有限的静态组件表，禁止动态索引命名空间。首轮 Vite 实验中，固定使用三个图形，库从 20 扩至 1,000 个时，子路径转换模块数保持 6，未转换的聚合入口从 40 增至 2,000。第二轮使用相同规模重做[对照实验](roadmap/implementation.md#入口与开发性能实验)。
 
-系统图标默认 16px，`lg` 为 20px。根 SVG 展示属性提供默认宽高，Tailwind、
-Salon 或显式 CSS 可以分别覆盖。系统图标继承 `currentColor`。独立的装饰图标默认隐藏，
-图标按钮需要自己的无障碍名称和点击区域。品牌徽章保留原始宽高比。
+## 资源从哪里加载
 
-## 固定 Logo 资源
+| 资源                   | PR #637                                                                     | 长期目标                                                   |
+| ---------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 系统图标和指定内联品牌 | Apply、Community、Dash、Landing 构建时打包                                  | 保持内联，系统操作不等待 CDN 或清单                        |
+| 其他固定 Logo          | 四个宿主分别发布 /icons/logos.sprite.svg                                    | 通过同源代理读取集中发布的 /logos.sprite.svg               |
+| 自选素材               | Community、Dash、Landing 同步四库单文件、Sprite 和许可。Devicon 经 jsDelivr | 五库自托管，首次打开选择器按需取目录，数据库保留稳定路径   |
+| Widget、Inspire Me     | 各自内联手写图形                                                            | Lit 从 SVG 子路径取文本，React 使用统一命名空间            |
+| Gallery                | 浏览、对比、搜索、复制。Audit 只在本地开发可用                              | 与静态资源共享域名，独立发布，公网 /gallery-audit 保持 404 |
 
-OAuth 和开发平台的固定 Logo（例如 GitHub、Linux DO、Google、Firefox、Notion）
-由组件内联渲染。其余固定 Logo 共用同源 `/icons/logos.sprite.svg`。两类组件均接受
-SVG 的尺寸、class 和颜色属性。
+PR #637 的 Apply 单独发布 /icons/licenses/Site.txt。品牌 Sprite 随附声明。上游替换和宿主变化都要检查实际产物的许可。
 
-业务使用 `@groupher/icons/logos/<名称>` 单组件入口。Gallery 等需要整套 Logo 的工具
-可以通过 `import * as Logo from '@groupher/icons/logos'` 使用 `<Logo.GitHub />`。
-产品宿主与 Gallery 从同一组生成资源发布雪碧图。
+## 开发与验证
 
-修改 [Logo 清单](../../frontend/icons/logos/catalog.json)或图形后，运行
-`node frontend/icons/scripts/check-logos.mjs` 更新组件入口和雪碧图，使用
-`pnpm check:icons` 检查生成结果。
-
-## 素材与保存契约
-
-- 系统语义和 Provider 映射集中在 [Site 清单](../../frontend/icons/site/catalog.json)。
-  生成器从锁定版本的 Phosphor Regular 读取图形，只有已登记的状态变体能读取 Fill。
-  同图不同语义可复用一份 SVG 实现。切换 Provider 前须补齐该库的全部映射。
-  Apply 将当前 Site Provider 的上游许可随生产构建发布为 `/icons/licenses/Site.txt`。
-- [Logo 清单](../../frontend/icons/logos/catalog.json)登记外观、来源和许可。AI 图标保存
-  Lobe Icons MIT 声明。其他继承资产保留原有出处，外部素材来源和独立许可状态列在清单。
-- [IconHub 路径工具](../../frontend/icons/iconhub/paths.ts)与[素材和许可](../../frontend/icons/raw/README.md)
-  由独立包提供。Core 负责弹层、主题与持久化。文档 Marker 保存原有 `type`、
-  `provider`、`name`、`src` 及可选 `appearance`。当系统使用 Phosphor 时，只有
-  Canonical Phosphor file-text 可以复用相同的行内图形；其他 Provider 的 file-text 继续
-  走 IconHub。dev 品牌保持其原有保存值和渲染入口。
-
-## 分发与发布
-
-| 图标或宿主                                 | 分发方式                                                                                 |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Apply、Community、Dash、Landing 的系统图标 | 随各宿主构建，组件在页面内渲染 SVG。                                                     |
-| 固定 Logo                                  | OAuth 和开发平台标识由组件内联，其他固定 Logo 使用当前宿主的 `/icons/logos.sprite.svg`。 |
-| IconHub 自选图标                           | Community、Dash、Landing 构建时同步同源 SVG、雪碧图和许可。                              |
-| IconHub 的 Devicon 自选图标                | 沿用 jsDelivr 的 Devicon 资源地址。                                                      |
-| Widget、Inspire Me                         | 保留各自的图标入口和构建流程。                                                           |
-
-图标包的产品文件变动会触发四个业务宿主的构建和 Worker 验证。合入 `dev` 后由各自的
-Worker 工作流发布。**[Icons Gallery](https://icons.groupher.com/) 独立发布**，用于浏览、
-比对和复制。只改 Gallery 应用目录时，按 Gallery 流程单独发布。业务页面从各自宿主取用图标。
-参见 [Gallery 发布流程](../../frontend/icons/app/README.md)。
-
-## 维护与 Gallery
+在仓库根目录按任务选择命令。生成、同步、生产构建与远程发布是不同操作，详见[构建流程](roadmap/implementation.md#构建流程)。
 
 ```sh
 pnpm dev:icons
@@ -83,10 +50,6 @@ pnpm check:icons
 pnpm test:icons
 ```
 
-Gallery 可按名称、别名、分类和关键词搜索，切换主题、尺寸和 Provider，查看状态配对并复制
-JSX。开发环境的 Audit 使用实际报告。静态构建仅公开图形、类别、来源和许可证。源码位置、
-调用审计和测量细节由开发服务提供。
+从[登录面板测试](../../frontend/core/ui/AccountUnit/Panel.test.tsx)和[文档 Tabs 测试](../../frontend/core/unit/DsbThread/CMS/Docs/Editor/Tabs/index.test.tsx)核对固定操作。在 SideTree 实际保存并刷新文件、链接、置顶项，回读 API。只有规范 Phosphor file-text 在选用 Phosphor 时能复用相同内联图形，其他库同名素材仍按原选择显示。
 
-常用维护命令见[独立包 README](../../frontend/icons/README.md)；新增和复用工作流见
-[项目级 icons Skill](../../.agents/skills/icons/SKILL.md)。设计依据和历史验收要求见
-[架构](roadmap/architecture.md)、[实施计划](roadmap/implementation.md)和[新增图标](roadmap/authoring.md)。
+[路线图](roadmap/README.md)列出目标决策、分批验证、发布回滚与[独立复审和实施任务](roadmap/handoff.md)。

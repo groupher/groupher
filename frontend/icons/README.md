@@ -5,28 +5,30 @@
 本目录归属系统 SVG、固定 Logo 和自选素材的目录及路径契约。React 只进入 Site、Logo
 和插图入口。OAuth 和开发平台 Logo 由组件内联渲染，其余固定 Logo 引用同源 SVG 雪碧图。IconHub 的素材和路径契约可独立使用。Gallery 是本包的独立消费者。
 
-| 入口                           | 目录                             | 主要职责                            |
-| ------------------------------ | -------------------------------- | ----------------------------------- |
-| `@groupher/icons/site/Close`   | [site](site)                     | 按语义生成的组件和物理图形去重      |
-| `@groupher/icons/logos/GitHub` | [logos](logos)                   | 保留品牌外观与局部 SVG 定义         |
-| `@groupher/icons/iconhub`      | [iconhub](iconhub)               | 自选图标的名称、Provider 和稳定路径 |
-| `@groupher/icons/types`        | [types](site/generated/types.ts) | 系统尺寸、属性、语义名称和品牌类型  |
-| Gallery                        | [app](app)                       | 浏览、对照、搜索、复制及审计        |
+| 入口                                     | 目录                           | 主要职责                                           |
+| ---------------------------------------- | ------------------------------ | -------------------------------------------------- |
+| `@groupher/icons/site`                   | [site](site)                   | 通过 `Icon.*` 消费系统语义，构建前转换为内部子路径 |
+| `@groupher/icons/logos`                  | [logos](logos)                 | 通过 `Logo.*` 消费品牌，保留比例和局部 SVG 定义    |
+| `@groupher/icons/svg/site/Close.svg?raw` | [系统 SVG](generated/svg/site) | Lit 从构建输入取得已校验的 SVG 文本                |
+| `@groupher/icons/iconhub`                | [iconhub](iconhub)             | 自选图标的名称、Provider 和稳定路径                |
+| `@groupher/icons/types`                  | [类型](generated/types)        | 系统尺寸、属性、语义名称和品牌类型                 |
+| Gallery                                  | [app](app)                     | 浏览、对照、搜索、复制及开发审计                   |
 
 在仓库根目录运行下列命令。默认 Provider 由 [config.json](site/config.json) 决定。
 从[维护规则](../../.agents/skills/icons/SKILL.md)开始添加或复用系统图标。
 
 ```sh
 pnpm --filter @groupher/icons run generate
-node frontend/icons/scripts/check-logos.mjs
+node frontend/icons/scripts/generate-native.mjs
 pnpm generate:icons
 pnpm sync:icons
 pnpm check:icons
 pnpm test:icons
 ```
 
-系统和自选素材用不同的生成入口。系统图标由锁定的 SVG 包生成，业务只加载引用到的组件。
-自选素材源保存于 [raw](raw)，同步命令为各宿主保留单文件和 Sprite 两种同源 URL。
+已审核的上游 SVG 归档在 [providers](providers)。Site 按清单生成 React、标准 SVG
+和类型，IconHub 按自选范围生成目录。普通构建从本地素材生成，业务宿主只加载引用的系统图标。
+Widget 从 SVG 子路径读取文本。Inspire Me 的反馈外链、评论与投票通过 `Icon.*` 复用系统语义。
 
 ## 生成报告
 
@@ -51,7 +53,9 @@ node frontend/icons/scripts/measure-bundle.mjs \
 
 `--capture` 接收按[路由 ID](scripts/bundle-routes.json)组织的浏览器采集配置。SSR 路由需要
 可访问的隔离生产环境，或指向受控本地测试数据的归档 Worker 回放。Landing 和 Widget
-可以直接用归档产物采集。配置中的登录凭据由环境变量传入。
+可以直接用归档产物采集。Inspire Me 用同批 Worker 构建产物中的反馈数据回放，
+使用 [归档采集配置](scripts/bundle-artifact-profiles.json) 访问反馈首页及平台列表。
+配置中的登录凭据由环境变量传入。
 
 用同版本测量工具采集基线与候选后，传入 `--baseline`、`--candidate`、`--out` 和
 `--strict` 比较。校验包括各自的源码和工具指纹、构建输入、上游报告、
