@@ -58,7 +58,16 @@ test('frontend services keep the intended list order', () => {
     SERVICE_DEFINITIONS.filter((definition) => definition.group === 'frontend').map(
       (definition) => definition.id,
     ),
-    ['landing', 'community', 'dash', 'apply', 'inspire-me', 'widget-sandbox', 'core-vgpu-poc'],
+    [
+      'landing',
+      'community',
+      'dash',
+      'apply',
+      'inspire-me',
+      'widget-sandbox',
+      'icons-gallery',
+      'core-vgpu-poc',
+    ],
   )
 })
 
