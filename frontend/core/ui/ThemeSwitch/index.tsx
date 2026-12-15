@@ -4,9 +4,7 @@
  * ThemeSwitch
  */
 
-import MoonSVG from '@groupher/icons/site/Moon'
-import PlanetSVG from '@groupher/icons/site/Planet'
-import SunSVG from '@groupher/icons/site/Sun'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { THEME_MODE } from '~/const/theme'
@@ -46,17 +44,17 @@ const ThemeSwitch: FC<TProps> = ({ ...spacing }) => {
       >
         {renderThemeMode === THEME_MODE.LIGHT && (
           <div className={s.iconBox}>
-            <SunSVG className={s.icon} />
+            <Icon.Sun className={s.icon} />
           </div>
         )}
         {renderThemeMode === THEME_MODE.DARK && (
           <div className={s.iconBox}>
-            <MoonSVG className={s.icon} />
+            <Icon.Moon className={s.icon} />
           </div>
         )}
         {renderThemeMode === THEME_MODE.SYSTEM && (
           <div className={s.iconBox}>
-            <PlanetSVG className={cn(s.icon, 'size-4.5')} />
+            <Icon.Planet className={cn(s.icon, 'size-4.5')} />
           </div>
         )}
       </button>

@@ -4,8 +4,7 @@
  *
  */
 
-import EditSVG from '@groupher/icons/site/Edit'
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo, type ReactNode } from 'react'
 
 import type { TSpace } from '~/spec'
@@ -34,8 +33,8 @@ const AddButton: FC<TProps> = ({
 
   return (
     <button type='button' className={s.wrapper} disabled={disabled} onClick={() => onClick()}>
-      {withIcon && icon === 'adder' && <PlusSVG className={s.icon} />}
-      {withIcon && icon === 'edit' && <EditSVG className={s.icon} />}
+      {withIcon && icon === 'adder' && <Icon.Plus className={s.icon} />}
+      {withIcon && icon === 'edit' && <Icon.Edit className={s.icon} />}
       <div className={s.text}>{children}</div>
     </button>
   )

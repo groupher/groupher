@@ -1,5 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import CloseSVG from '@groupher/icons/site/Close'
+import * as Icon from '@groupher/icons/site'
 import type { FC, ReactNode } from 'react'
 
 import SIZE from '~/const/size'
@@ -42,12 +41,12 @@ const DropdownButton: FC<TProps> = ({
         <div className={s.inner}>
           <PrefixIcon type={prefixIcon} />
           {children}
-          {!noArrow && !(closable && selected) && <ArrowSVG className={s.arrowIcon} />}
+          {!noArrow && !(closable && selected) && <Icon.CaretLeft className={s.arrowIcon} />}
         </div>
       </button>
       {closable && selected && (
         <button type='button' aria-label='Clear selection' className={s.closeBox} onClick={onClear}>
-          <CloseSVG className={s.closeIcon} />
+          <Icon.Close className={s.closeIcon} />
         </button>
       )}
     </div>

@@ -1,8 +1,5 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react'
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import PlusSVG from '@groupher/icons/site/Create'
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
-import SignpostSVG from '@groupher/icons/site/Signpost'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useEffect, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -176,7 +173,7 @@ const Group: FC<TProps> = ({
                 {...attributes}
                 {...listeners}
               >
-                <GrabDotsSVG className={s.dragIcon} />
+                <Icon.DragHandle className={s.dragIcon} />
               </button>
             )}
             {editing ? (
@@ -192,7 +189,7 @@ const Group: FC<TProps> = ({
                 onClick={searching ? undefined : () => onToggle(group.id)}
               >
                 <span className={s.title}>{group.title}</span>
-                <ArrowSVG className={cn(s.arrowIcon, collapsed && s.arrowCollapsed)} />
+                <Icon.CaretLeft className={cn(s.arrowIcon, collapsed && s.arrowCollapsed)} />
               </button>
             )}
             {!searching && !editing && (
@@ -203,7 +200,7 @@ const Group: FC<TProps> = ({
                     role='img'
                     aria-label={t('dsb.cms.docs.side_tree.shown_on_cover')}
                   >
-                    <SignpostSVG className={s.coverStatusIcon} />
+                    <Icon.Signpost className={s.coverStatusIcon} />
                   </div>
                 ) : null}
                 <button
@@ -213,7 +210,7 @@ const Group: FC<TProps> = ({
                   title={addDocLabel}
                   onClick={() => onAddChild(group.id, SIDE_TREE_GROUP_MENU_ACTION.PAGE)}
                 >
-                  <PlusSVG className={s.actionIcon} />
+                  <Icon.Create className={s.actionIcon} />
                 </button>
                 <div className={s.actions}>
                   <GroupMenu

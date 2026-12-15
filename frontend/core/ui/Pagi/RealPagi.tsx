@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import type { TGraphQLPagiPageInfo, TSpace } from '~/spec'
@@ -43,7 +43,7 @@ const RealPagi: FC<TProps> = ({
           disabled={leftDisabled}
           onClick={() => onChange(pageNumber - 1)}
         >
-          <ArrowSVG className={cn(s.arrowIcon, pageNumber === 1 && s.arrowDisabled)} />
+          <Icon.CaretLeft className={cn(s.arrowIcon, pageNumber === 1 && s.arrowDisabled)} />
         </button>
 
         <div className={s.main}>
@@ -71,7 +71,9 @@ const RealPagi: FC<TProps> = ({
           disabled={rightDisabled}
           onClick={() => onChange(pageNumber + 1)}
         >
-          <ArrowSVG className={cn(s.arrowIcon, 'rotate-180', rightDisabled && s.arrowDisabled)} />
+          <Icon.CaretLeft
+            className={cn(s.arrowIcon, 'rotate-180', rightDisabled && s.arrowDisabled)}
+          />
         </button>
       </div>
     </div>

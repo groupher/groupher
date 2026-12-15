@@ -33,7 +33,7 @@ test('audits static Gallery members in JSX, conditional expressions and finite c
   )
 })
 
-test('requires single-glyph imports for business JSX and allows aggregate entries in Gallery', () => {
+test('requires canonical namespace imports for business JSX and allows aggregate entries in Gallery', () => {
   const aggregate = `
     import * as Icon from '@groupher/icons/site'
     import { Close } from '@groupher/icons/site'
@@ -43,7 +43,7 @@ test('requires single-glyph imports for business JSX and allows aggregate entrie
   `
   assert.deepEqual(
     scanModule(file, aggregate).violations.map(({ rule }) => rule),
-    Array(4).fill('aggregate-icon-import'),
+    Array(2).fill('react-icon-namespace-import'),
   )
   assert.deepEqual(scanModule('frontend/icons/app/src/catalog.tsx', aggregate).violations, [])
 
@@ -52,25 +52,28 @@ test('requires single-glyph imports for business JSX and allows aggregate entrie
     import GitHub from '@groupher/icons/logos/GitHub'
     const examples = <><Close /><GitHub /></>
   `
-  assert.deepEqual(scanModule(file, singleGlyphs).violations, [])
+  assert.deepEqual(
+    scanModule(file, singleGlyphs).violations.map(({ rule }) => rule),
+    Array(2).fill('react-icon-subpath'),
+  )
 })
 
-test('flags dynamic, literal-computed and escaped namespace access, even with arbitrary import aliases', () => {
+test('flags dynamic, literal-computed and escaped namespace access, through the canonical binding', () => {
   const result = scanModule(
     file,
     `
-    import * as Glyph from '@groupher/icons/site'
-    const key: keyof typeof Glyph = 'Close'
-    const Dynamic = Glyph[key]
-    const Literal = Glyph['Close']
-    const safe = Glyph.Close
-    const optional = Glyph?.Close
-    const spread = { ...Glyph }
-    const shallowCopy = Glyph
-    const { Close } = Glyph
-    fn(Glyph)
-    Object.keys(Glyph)
-    export { Glyph as AllIcons }
+    import * as Icon from '@groupher/icons/site'
+    const key: keyof typeof Icon = 'Close'
+    const Dynamic = Icon[key]
+    const Literal = Icon['Close']
+    const safe = Icon.Close
+    const optional = Icon?.Close
+    const spread = { ...Icon }
+    const shallowCopy = Icon
+    const { Close } = Icon
+    fn(Icon)
+    Object.keys(Icon)
+    export { Icon as AllIcons }
     export * as Brands from '@groupher/icons/logos'
   `,
   )
@@ -78,7 +81,7 @@ test('flags dynamic, literal-computed and escaped namespace access, even with ar
     result.violations.filter(({ rule }) => rule === 'namespace-computed-access').length,
     2,
   )
-  assert.equal(result.violations.filter(({ rule }) => rule === 'namespace-escape').length, 8)
+  assert.equal(result.violations.filter(({ rule }) => rule === 'namespace-escape').length, 7)
   assert.equal(result.violations.filter(({ rule }) => rule === 'icon-entry-indirection').length, 1)
 })
 
@@ -107,7 +110,7 @@ test('uses lexical binding, including class members, shorthand properties, loops
   )
   assert.deepEqual(
     result.violations.map(({ rule }) => rule),
-    ['aggregate-icon-import', 'namespace-escape'],
+    ['namespace-escape'],
   )
 })
 
@@ -261,8 +264,10 @@ test('detects unsupported browser entry points and stale test mock aliases', () 
     import { createElement } from 'react'
   `,
   )
-  assert.equal(widget.violations.length, 3)
-  assert.ok(widget.violations.every(({ rule }) => rule === 'widget-react-dependency'))
+  assert.deepEqual(
+    widget.violations.map(({ rule }) => rule),
+    ['react-icon-subpath', ...Array(3).fill('widget-react-dependency')],
+  )
   const fixture = scanModule(
     'frontend/core/ui/example.test.tsx',
     `

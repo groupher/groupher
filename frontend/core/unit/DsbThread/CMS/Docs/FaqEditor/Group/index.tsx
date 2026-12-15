@@ -1,5 +1,4 @@
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
-import EditSVG from '@groupher/icons/site/Edit'
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
@@ -66,7 +65,7 @@ export default function Group({
                   {...attributes}
                   {...listeners}
                 >
-                  <GrabDotsSVG className='size-3.5' />
+                  <Icon.DragHandle className='size-3.5' />
                 </button>
               )}
               <div className={s.titleRow}>
@@ -107,7 +106,7 @@ export default function Group({
                         })
                       }
                     >
-                      <EditSVG className={s.editIcon} />
+                      <Icon.Edit className={s.editIcon} />
                     </button>
                   )}
                   <div className={s.actions}>

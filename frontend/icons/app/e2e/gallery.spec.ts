@@ -19,10 +19,18 @@ test('finds icons by alias, previews size and theme, and copies JSX', async ({
   await page.getByLabel('预览尺寸').selectOption('xl')
   await expect(detail.locator('svg').first()).toHaveCSS('width', '24px')
   await detail.getByRole('button', { name: '复制 JSX' }).click()
-  await expect(detail.getByRole('status')).toContainText('已复制')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    'import Close from \'@groupher/icons/site/Close\'\n\n<Close size="xl" />',
-  )
+  await expect(detail.getByRole('status').filter({ hasText: '已复制' })).toHaveCount(1)
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('import * as Icon from \'@groupher/icons/site\'\n\n<Icon.Close size="xl" />')
+  await detail.getByRole('button', { name: '复制 CDN 地址' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('https://icons.groupher.com/site/close.svg')
+  await detail.getByRole('button', { name: '复制 Lit' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain('@groupher/icons/svg/site/Close.svg?raw')
   await page.getByRole('button', { name: '深色', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.screenshot({ path: info.outputPath('site-dark.png'), fullPage: true })
@@ -42,10 +50,10 @@ test('opens a Logo, compares paired states and looks up a persisted Hub icon', a
   await page.getByRole('button', { name: iconCard('GitHub', 'dev'), exact: true }).click()
   const detail = page.getByRole('complementary', { name: 'GitHub 详情' })
   await detail.getByRole('button', { name: '复制 JSX' }).click()
-  await expect(detail.getByRole('status')).toContainText('已复制')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "import GitHub from '@groupher/icons/logos/GitHub'\n\n<GitHub />",
-  )
+  await expect(detail.getByRole('status').filter({ hasText: '已复制' })).toHaveCount(1)
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("import * as Logo from '@groupher/icons/logos'\n\n<Logo.GitHub />")
 
   await page.getByRole('link', { name: 'Compare' }).click()
   await page.getByRole('combobox', { name: '语义', exact: true }).selectOption('Bookmark')

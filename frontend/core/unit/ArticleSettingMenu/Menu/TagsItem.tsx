@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { isEmpty } from 'ramda'
 import type { FC } from 'react'
 
@@ -39,7 +39,7 @@ const TagsItem: FC<TProps> = ({ onClick }) => {
         <div className={s.tagTitle}>{tag.title}</div>
         {tags.length > 1 && <div className={s.tagCount}>({tags.length})</div>}
         <div className='grow' />
-        <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+        <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
       </button>
     )
   }
@@ -49,7 +49,7 @@ const TagsItem: FC<TProps> = ({ onClick }) => {
       <TagNode dotRight={1.5} dotLeft={2} dotTop={1} hashLeft='px' hashRight={1.5} hashSize={3.5} />
       标签
       <div className='grow' />
-      <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+      <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
     </button>
   )
 }

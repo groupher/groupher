@@ -1,5 +1,4 @@
-import FileTextSVG from '@groupher/icons/site/FileText'
-import LinkOutSVG from '@groupher/icons/site/OpenExternal'
+import * as Icon from '@groupher/icons/site'
 import { useLocation } from '@tanstack/react-router'
 import type { FC, ReactNode } from 'react'
 
@@ -28,12 +27,12 @@ const Item: FC<TProps> = ({ item }) => {
         {marker ? (
           <MarkerRender value={marker} size={4} tone={active ? 'primary' : 'digest'} />
         ) : (
-          <FileTextSVG className={s.fallbackIcon} />
+          <Icon.FileText className={s.fallbackIcon} />
         )}
       </span>
       <span className={s.title}>{item.title || 'Untitled'}</span>
       {!!item.badge && <span className={s.badge}>{item.badge}</span>}
-      {external && <LinkOutSVG className={s.externalIcon} />}
+      {external && <Icon.OpenExternal className={s.externalIcon} />}
     </>
   )
 

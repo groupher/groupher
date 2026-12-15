@@ -6,7 +6,10 @@ const distPath = resolve(widgetRoot, 'dist')
 const loaderPath = resolve(distPath, 'v1.js')
 const manifestPath = resolve(distPath, '.vite/manifest.json')
 
-await access(resolve(distPath, 'demo/index.html'))
+await Promise.all([
+  access(resolve(distPath, 'demo/index.html')),
+  access(resolve(distPath, 'icons/licenses/Site.txt')),
+])
 const [loader, manifestSource] = await Promise.all([
   readFile(loaderPath, 'utf8'),
   readFile(manifestPath, 'utf8'),

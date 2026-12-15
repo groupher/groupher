@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import * as Icon from '@groupher/icons/site'
 import { memo, useCallback, useRef } from 'react'
 
 import { cn } from '~/css'
@@ -94,7 +94,7 @@ const SortableTagItemInner = memo(function SortableTagItemInner({
         {...attributes}
         {...listeners}
       >
-        <GrabDotsSVG className='size-4' />
+        <Icon.DragHandle className='size-4' />
       </button>
 
       <TagBar

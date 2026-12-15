@@ -1,8 +1,4 @@
-import CloseSVG from '@groupher/icons/site/Close'
-import FilePlusSVG from '@groupher/icons/site/FilePlus'
-import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
-import MagnifyingGlassSVG from '@groupher/icons/site/MagnifyingGlass'
-import MapPinPlusSVG from '@groupher/icons/site/MapPinPlus'
+import * as Icon from '@groupher/icons/site'
 import { type ChangeEvent, type ComponentType, type FC, type SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -23,14 +19,14 @@ const ACTIONS: TToolbarAction[] = [
   {
     key: 'pin',
     label: 'dsb.cms.docs.side_tree.action.pin',
-    Icon: MapPinPlusSVG,
+    Icon: Icon.MapPinPlus,
   },
   {
     key: 'group',
     label: 'dsb.cms.docs.side_tree.action.group',
-    Icon: FolderPlusSVG,
+    Icon: Icon.FolderPlus,
   },
-  { key: 'doc', label: 'dsb.cms.docs.side_tree.action.doc', Icon: FilePlusSVG },
+  { key: 'doc', label: 'dsb.cms.docs.side_tree.action.doc', Icon: Icon.FilePlus },
 ]
 
 type TProps = {
@@ -63,7 +59,7 @@ const Toolbar: FC<TProps> = ({
     <div className={s.wrapper}>
       {searching ? (
         <div className={s.searchField}>
-          <MagnifyingGlassSVG className={s.searchInputIcon} />
+          <Icon.MagnifyingGlass className={s.searchInputIcon} />
           <Input
             autoFocus
             testid='docs-side-tree-search-input'
@@ -80,7 +76,7 @@ const Toolbar: FC<TProps> = ({
             title={t('dsb.cms.docs.side_tree.search_clear')}
             onClick={onCloseSearch}
           >
-            <CloseSVG className={s.closeIcon} />
+            <Icon.Close className={s.closeIcon} />
           </button>
         </div>
       ) : (
@@ -91,7 +87,7 @@ const Toolbar: FC<TProps> = ({
           title={t('dsb.cms.docs.side_tree.search')}
           onClick={onOpenSearch}
         >
-          <MagnifyingGlassSVG className={s.searchIcon} />
+          <Icon.MagnifyingGlass className={s.searchIcon} />
           <span className={s.searchText}>{t('dsb.cms.docs.side_tree.search')}</span>
         </button>
       )}

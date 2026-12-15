@@ -4,8 +4,7 @@
  *
  */
 
-import CommentSVG from '@groupher/icons/site/ChatCircle'
-import ViewSVG from '@groupher/icons/site/Eye'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
@@ -31,13 +30,13 @@ const ArticleBaseStats: FC<TProps> = ({
 
   return (
     <div className={s.wrapper}>
-      <ViewSVG className={s.viewsIcon} />
+      <Icon.Eye className={s.viewsIcon} />
       <div className={cn(s.count, statsUnavailable && 'view-count-slot-detail')} aria-label='views'>
         {statsUnavailable ? null : stats.views}
       </div>
       <div className={s.divider} />
       <button type='button' className={s.commentBox} onClick={() => scrollToComments(container)}>
-        <CommentSVG className={s.commentIcon} />
+        <Icon.ChatCircle className={s.commentIcon} />
         <div className={s.commentCount}>{stats?.commentsCount ?? 0}</div>
       </button>
     </div>

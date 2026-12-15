@@ -4,7 +4,7 @@
  *
  */
 
-import UpvoteIcon from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import type { TUpvoteLayout } from '~/spec'
@@ -27,7 +27,7 @@ const UpvoteBtn: FC<TProps> = ({
   return (
     <div className={s.wrapper}>
       <div className={s.inner}>
-        <UpvoteIcon className={s.upIcon} />
+        <Icon.ArrowFatUp className={s.upIcon} />
       </div>
     </div>
   )

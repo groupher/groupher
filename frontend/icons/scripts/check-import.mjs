@@ -1,6 +1,6 @@
 const packagePrefix = '@groupher/icons'
 const publicEntry =
-  /^@groupher\/icons\/(?:types|iconhub|site-provider|artwork\/(?:nation\/)?[A-Z][A-Za-z0-9]*|(?:site|logos)(?:\/[A-Z][A-Za-z0-9]*)?)$/
+  /^@groupher\/icons\/(?:types|iconhub|site-provider|artwork\/(?:nation\/)?[A-Z][A-Za-z0-9]*|svg\/(?:site|logos)\/[A-Z][A-Za-z0-9]*\.svg\?raw|(?:site|logos)(?:\/[A-Z][A-Za-z0-9]*)?)$/
 const isInternal = (file) =>
   file.startsWith('frontend/icons/') && !file.startsWith('frontend/icons/app/')
 
@@ -20,21 +20,34 @@ export function checkIconImport(file, source, resolved, target, use) {
     /^(?:frontend\/icons\/scripts\/(?:logo-assets|bundle-build-plugin|site-build))\.ts$/.test(
       resolved ?? '',
     ) &&
-    /^frontend\/(?:apply|community|dash|landing|widget)\/(?:app|vite)\.config\.ts$/.test(file)
+    /^frontend\/(?:apply|community|dash|landing|widget|inspire-me)\/(?:app|vite)\.config\.ts$/.test(
+      file,
+    )
   ) {
     return undefined
   }
+  if (
+    resolved === 'frontend/icons/scripts/react-icons-vite.mjs' &&
+    /^frontend\/(?:apply|community|dash|landing|inspire-me|widget)\/(?:app|vite)\.config\.ts$|^frontend\/core\/vitest\.config\.mts$/.test(
+      file,
+    )
+  )
+    return undefined
   if (
     /^frontend\/widget\/src\//.test(file) &&
     /^(?:react(?:-dom)?(?:\/|$)|@groupher\/icons\/(?:site|logos|artwork)(?:\/|$))/.test(source)
   ) {
     return 'widget-react-dependency'
   }
+  if (source === '@groupher/icons/distribution') {
+    return /^frontend\/(?:apply|community|dash)\/src\/server\.tsx$/.test(file) && use === 'import'
+      ? undefined
+      : 'private-icon-entry'
+  }
   if (source === packagePrefix || source.startsWith(packagePrefix + '/')) {
     if (!publicEntry.test(source)) return 'private-icon-entry'
     if (use === 'dynamic' || use === 'reexport' || use === 'require')
       return 'icon-entry-indirection'
-    if (/^@groupher\/icons\/(?:site|logos)$/.test(source)) return 'aggregate-icon-import'
   }
   if (
     /^~\/ui\/IconHub\/(?:sprite|icons)$/.test(source) ||

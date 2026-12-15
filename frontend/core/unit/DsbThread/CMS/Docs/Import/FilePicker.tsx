@@ -1,4 +1,4 @@
-import DownloadSimpleSVG from '@groupher/icons/site/DownloadSimple'
+import * as Icon from '@groupher/icons/site'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 
@@ -62,7 +62,7 @@ export default function FilePicker({ pending, onSelect }: TProps) {
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}
       >
-        <DownloadSimpleSVG className={s.icon} />
+        <Icon.DownloadSimple className={s.icon} />
         <span className={s.action}>
           {pending ? t('dsb.doc.import.converting') : t('dsb.doc.import.upload')}
         </span>

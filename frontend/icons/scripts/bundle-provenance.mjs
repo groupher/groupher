@@ -8,6 +8,8 @@ import { contentHash, sourceSnapshotId, stableHash } from './snapshot.mjs'
 export const bundleToolVersion = 'icons-bundle/2'
 
 const toolInputs = [
+  'bundle-artifact-profiles.json',
+  'bundle-build.mjs',
   'bundle-build-plugin.ts',
   'bundle-browser.mjs',
   'bundle-compare.mjs',
@@ -15,10 +17,13 @@ const toolInputs = [
   'bundle-provenance.mjs',
   'bundle-routes.json',
   'bundle-ssr.mjs',
-  'bundle-zero-reference.ts',
   'check-import.mjs',
+  'generate-native.mjs',
   'generate-site.mjs',
+  'logo-svg.mjs',
   'measure-bundle.mjs',
+  'react-icons.mjs',
+  'react-icons-vite.mjs',
   'scan-usage.mjs',
   'snapshot.mjs',
   'usage-ast.mjs',

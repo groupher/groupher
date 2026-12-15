@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 import { checkIconImport } from './check-import.mjs'
+import { analyzeReactIcons, isIconToolSource, isReactIconEntry } from './react-icons.mjs'
 import { captureSnapshot, contentHash, reportMetadata } from './snapshot.mjs'
 import { inventoryAssets } from './usage-assets.mjs'
 import {
@@ -18,9 +19,10 @@ import { iconResource, iconTarget, moduleResolver } from './usage-resolve.mjs'
 import { attributeValue, createStyleReader, indexModule, styleFindings } from './usage-styles.mjs'
 
 const rootDirectory = fileURLToPath(new URL('../../../', import.meta.url))
-const toolVersion = '1.0.0'
+const toolVersion = '2.0.0'
 const toolFiles = [
   'check-import.mjs',
+  'react-icons.mjs',
   'scan-usage.mjs',
   'snapshot.mjs',
   'usage-ast.mjs',
@@ -146,6 +148,17 @@ export function scanModule(file, code, context = {}) {
       rule,
       detail,
     })
+  const enforceReactImports = !isIconToolSource(file)
+  const reactMembers = new WeakMap()
+  if (enforceReactImports) {
+    const analysis = analyzeReactIcons(program)
+    for (const { node, rule, detail } of analysis.violations) flag(node, rule, detail)
+    for (const { source, members } of analysis.imports) {
+      for (const [name, references] of members) {
+        for (const reference of references) reactMembers.set(reference, { source, name })
+      }
+    }
+  }
   const unknown = (node, reason, detail) =>
     unresolved.push({
       ...locator(file, node),
@@ -166,7 +179,15 @@ export function scanModule(file, code, context = {}) {
     const resolved = resolve(file, specifier)
     const target = moduleTarget(modules, resolve, file, specifier, member)
     const rule = checkIconImport(file, specifier, resolved, target, use)
-    if (rule) flag(node, rule, specifier)
+    if (
+      rule &&
+      !(
+        enforceReactImports &&
+        isReactIconEntry(specifier) &&
+        ['ExportNamedDeclaration', 'ExportAllDeclaration', 'ImportExpression'].includes(node.type)
+      )
+    )
+      flag(node, rule, specifier)
     if (target) {
       add(node, target, use, { importPath: specifier })
       if (target.namespace && use === 'reexport') flag(node, 'namespace-escape', specifier)
@@ -176,7 +197,17 @@ export function scanModule(file, code, context = {}) {
     }
   }
 
+  const isCanonicalEntry = (binding) =>
+    enforceReactImports && /^@groupher\/icons\/(site|logos)$/.test(binding?.moduleName ?? '')
+  const reactTarget = (reference) =>
+    reference && moduleTarget(modules, resolve, file, reference.source, reference.name)
+
   visitTree(program, (node, parent, key) => {
+    const reference = reactMembers.get(node)
+    if (reference && node.type !== 'JSXMemberExpression' && node.type !== 'TSQualifiedName') {
+      add(node, reactTarget(reference), normalizeCallUse(parent, key))
+      return
+    }
     if (node.type === 'ImportDeclaration') {
       if (
         node.importKind === 'type' ||
@@ -203,6 +234,7 @@ export function scanModule(file, code, context = {}) {
     }
     if (node.type === 'ExportAllDeclaration' || node.type === 'ExportNamedDeclaration') {
       if (!node.source || node.exportKind === 'type') return
+      if (enforceReactImports && isReactIconEntry(node.source.value)) return
       const specifiers = node.specifiers?.filter((item) => item.exportKind !== 'type') ?? []
       if (!node.specifiers) inspectImport(node, node.source.value, '*', 'reexport')
       for (const item of specifiers) {
@@ -319,7 +351,8 @@ export function scanModule(file, code, context = {}) {
           : name.object?.type === 'JSXIdentifier'
             ? scopes.lookup(name.object, name.object.name)
             : undefined
-      const target = referenceTarget(binding)
+      const canonical = reactTarget(reactMembers.get(name))
+      const target = canonical ?? (isCanonicalEntry(binding) ? undefined : referenceTarget(binding))
       if (!target) return
       const styles = style(file, code, node, scopes)
       let useTitle =
@@ -400,6 +433,7 @@ export function scanModule(file, code, context = {}) {
     }
     if (!isIdentifierUse(node, parent, key) || ignoredClosingTag(parent)) return
     const binding = scopes.lookup(node, node.name)
+    if (isCanonicalEntry(binding)) return
     const target = referenceTarget(binding)
     if (!target) return
     const memberAccess =

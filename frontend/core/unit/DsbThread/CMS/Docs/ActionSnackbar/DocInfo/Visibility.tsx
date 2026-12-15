@@ -1,4 +1,4 @@
-import PaperPlaneTiltSVG from '@groupher/icons/site/PaperPlaneTilt'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -20,7 +20,7 @@ const DocInfoStage: FC<TProps> = ({ state }) => {
   if (published) {
     return (
       <div className={s.published}>
-        <PaperPlaneTiltSVG className={s.publishedIcon} />
+        <Icon.PaperPlaneTilt className={s.publishedIcon} />
         <span>{t(DOC_INFO_LABEL_KEY.STAGE_PUBLISHED)}</span>
       </div>
     )

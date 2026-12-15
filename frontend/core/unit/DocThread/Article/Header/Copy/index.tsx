@@ -1,5 +1,4 @@
-import ArrowSimpleSVG from '@groupher/icons/site/CaretLeft'
-import CopySVG from '@groupher/icons/site/Copy'
+import * as Icon from '@groupher/icons/site'
 
 import Tooltip from '~/ui/Tooltip'
 
@@ -25,9 +24,9 @@ export default function Copy() {
       }
     >
       <button type='button' className={s.actionBtn}>
-        <CopySVG className={s.actionIcon} />
+        <Icon.Copy className={s.actionIcon} />
         <span className={s.actionText}>Copy</span>
-        <ArrowSimpleSVG className={s.actionArrow} />
+        <Icon.CaretLeft className={s.actionArrow} />
       </button>
     </Tooltip>
   )

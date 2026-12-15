@@ -1,4 +1,4 @@
-import Close from '@groupher/icons/site/Close'
+import * as Icon from '@groupher/icons/site'
 
 import useSalon from './salon/dialog_close_button'
 
@@ -9,7 +9,7 @@ export default function DialogCloseButton({ label, onClose }: TProps) {
   const s = useSalon()
   return (
     <button type='button' aria-label={label} className={s.button} onClick={onClose}>
-      <Close className={s.icon} />
+      <Icon.Close className={s.icon} />
     </button>
   )
 }

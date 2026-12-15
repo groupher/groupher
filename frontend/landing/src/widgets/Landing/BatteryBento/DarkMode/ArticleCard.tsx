@@ -1,4 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import type { TThemeName } from '~/spec'
@@ -41,7 +41,7 @@ const ArticleCard: FC<TProps> = ({ className = '', theme }) => {
         </div>
       </div>
       <div className={s.footer}>
-        <UpvoteSVG className={s.upvoteIcon} />
+        <Icon.ArrowFatUp className={s.upvoteIcon} />
         <div className={s.count}>65</div>
       </div>
     </div>

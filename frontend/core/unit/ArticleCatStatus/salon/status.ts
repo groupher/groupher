@@ -1,8 +1,5 @@
 // import GtdDoneSVG from '@groupher/icons/site/TaskDone'
-import GtdDoneSVG from '@groupher/icons/site/Check'
-import RejectSVG from '@groupher/icons/site/Prohibit'
-import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
-import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
+import * as Icon from '@groupher/icons/site'
 import { includes } from 'ramda'
 
 import { COLOR } from '~/const/colors'
@@ -11,12 +8,14 @@ import useKanbanBgColors from '~/hooks/useKanbanBgColors'
 import useTwBelt from '~/hooks/useTwBelt'
 import type { TArticleCat, TArticleStatus } from '~/spec'
 
-export const Icon = {
-  Todo: GtdTodoSVG,
-  Wip: GtdWipSVG,
-  Done: GtdDoneSVG,
-  Reject: RejectSVG,
+const StatusGlyph = {
+  Todo: Icon.TaskTodo,
+  Wip: Icon.TaskInProgress,
+  Done: Icon.Check,
+  Reject: Icon.Prohibit,
 }
+
+export { StatusGlyph as Icon }
 
 type TProps = {
   cat: TArticleCat

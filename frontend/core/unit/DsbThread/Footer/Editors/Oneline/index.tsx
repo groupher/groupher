@@ -1,4 +1,4 @@
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -79,7 +79,7 @@ const Oneline: FC = () => {
                   }}
                   className='mt-6 w-28'
                 >
-                  <PlusSVG className={s.icon} />
+                  <Icon.Plus className={s.icon} />
                   {t('dsb.footer.editors.link')}
                 </Button>
               )}

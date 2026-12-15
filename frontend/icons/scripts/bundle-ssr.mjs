@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
@@ -108,8 +108,11 @@ export async function createSsrReplay(artifacts, profile) {
   for (const name of Object.keys(bindings)) {
     if (!allowedBindingNames.has(name)) throw new Error(`Unknown fixture binding ${name}`)
   }
-  const graphql = localEndpoint(bindings.GRAPHQL_ENDPOINT, 'GRAPHQL_ENDPOINT')
-  const browserGraphql = new URL('/graphql', graphql)
+  const usesResearchFixture = metadata.name === 'inspire-me'
+  const graphql = usesResearchFixture
+    ? undefined
+    : localEndpoint(bindings.GRAPHQL_ENDPOINT, 'GRAPHQL_ENDPOINT')
+  const browserGraphql = graphql && new URL('/graphql', graphql)
   const token = bindings.SERVICE_AUTH_TOKEN_ENDPOINT
     ? localEndpoint(bindings.SERVICE_AUTH_TOKEN_ENDPOINT, 'SERVICE_AUTH_TOKEN_ENDPOINT')
     : null
@@ -131,11 +134,30 @@ export async function createSsrReplay(artifacts, profile) {
       compatibilityFlags: metadata.compatibilityFlags,
       cf: false,
       bindings: { NODE_ENV: 'production', ...bindings },
+      ...(usesResearchFixture && {
+        serviceBindings: {
+          async ASSETS(request) {
+            const filename = new URL(request.url).pathname
+            if (
+              request.method !== 'GET' ||
+              !/^\/feedback-platforms\/[a-z0-9-]+\.json$/.test(filename)
+            )
+              return new Response('Not Found', { status: 404 })
+            try {
+              const body = await readFile(path.join(artifacts.client, filename))
+              return new Response(body, { headers: { 'content-type': 'application/json' } })
+            } catch (error) {
+              if (error.code === 'ENOENT') return new Response('Not Found', { status: 404 })
+              throw error
+            }
+          },
+        },
+      }),
       async outboundService(request) {
         const method = request.method
         const address = new URL(request.url)
         address.search = ''
-        const isGraphql = [graphql.href, browserGraphql.href].includes(address.href)
+        const isGraphql = [graphql?.href, browserGraphql?.href].includes(address.href)
         const allowed = isGraphql || [token?.href, jwks?.href].includes(address.href)
         if (!allowed || !['GET', 'HEAD', 'POST'].includes(method)) {
           return new Response('Outbound endpoint was not declared for this fixture', {

@@ -4,7 +4,7 @@
  *
  */
 
-import AdminStarSVG from '@groupher/icons/site/ShieldStar'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import SIZE from '~/const/size'
@@ -31,7 +31,7 @@ const AdminAvatar: FC<TProps> = ({ testid: _testid = 'admin-avatar', user, ...sp
           fallback={<ImgFallback user={user} className={s.avatar} size={SIZE.MEDIUM} />}
         />
         <div className={s.badge}>
-          <AdminStarSVG className={s.starIcon} />
+          <Icon.ShieldStar className={s.starIcon} />
         </div>
       </div>
     </div>

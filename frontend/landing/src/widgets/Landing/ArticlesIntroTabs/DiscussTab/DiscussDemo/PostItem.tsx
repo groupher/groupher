@@ -1,4 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { ARTICLE_CAT } from '~/const/gtd'
@@ -28,7 +28,7 @@ const PostItem: FC<TProps> = ({
   return (
     <div className={cn(s.wrapper, className)}>
       <div className={s.upvote}>
-        <UpvoteSVG className={s.upvoteIcon} />
+        <Icon.ArrowFatUp className={s.upvoteIcon} />
         <div className={s.count}>{count}</div>
       </div>
 

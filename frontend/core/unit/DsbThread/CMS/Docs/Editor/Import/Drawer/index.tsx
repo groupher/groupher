@@ -1,9 +1,5 @@
-import GoogleSVG from '@groupher/icons/logos/Google'
-import NotionSVG from '@groupher/icons/logos/Notion'
-import ArrowSimpleSVG from '@groupher/icons/site/CaretLeft'
-import CloseLightSVG from '@groupher/icons/site/Close'
-import FileTextSVG from '@groupher/icons/site/FileText'
-import LinkSVG from '@groupher/icons/site/Link'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 import type {
   TCursorRef,
   TLocation,
@@ -217,12 +213,12 @@ const ImportDrawer: FC<TProps> = ({ cursor, editor, show, targetDocId, onClose, 
           <div className={s.header}>
             {result ? (
               <button type='button' className={s.backButton} onClick={handleBack}>
-                <ArrowSimpleSVG className={s.backIcon} />
+                <Icon.CaretLeft className={s.backIcon} />
                 {t('dsb.doc.import.back')}
               </button>
             ) : (
               <div className={s.titleGroup}>
-                <FileTextSVG className={s.titleIcon} />
+                <Icon.FileText className={s.titleIcon} />
                 <div className={s.title}>{t('dsb.doc.action.import_content')}</div>
               </div>
             )}
@@ -232,7 +228,7 @@ const ImportDrawer: FC<TProps> = ({ cursor, editor, show, targetDocId, onClose, 
               aria-label={t('dsb.doc.import.close')}
               onClick={onClose}
             >
-              <CloseLightSVG className={s.closeIcon} />
+              <Icon.Close className={s.closeIcon} />
             </button>
           </div>
 
@@ -247,7 +243,7 @@ const ImportDrawer: FC<TProps> = ({ cursor, editor, show, targetDocId, onClose, 
                   <SourceCard
                     title={t('dsb.doc.import.source.local')}
                     description={t('dsb.doc.import.source.local_desc')}
-                    icon={<FileTextSVG className={s.cardIcon} />}
+                    icon={<Icon.FileText className={s.cardIcon} />}
                     expanded={source === 'local-file'}
                     onClick={() => toggleSource('local-file')}
                   >
@@ -256,7 +252,7 @@ const ImportDrawer: FC<TProps> = ({ cursor, editor, show, targetDocId, onClose, 
                   <SourceCard
                     title={t('dsb.doc.import.source.platform')}
                     description={t('dsb.doc.import.source.platform_desc')}
-                    icon={<LinkSVG className={s.cardIcon} />}
+                    icon={<Icon.Link className={s.cardIcon} />}
                     expanded={source === 'documentation-platform'}
                     onClick={() => toggleSource('documentation-platform')}
                   >
@@ -267,14 +263,14 @@ const ImportDrawer: FC<TProps> = ({ cursor, editor, show, targetDocId, onClose, 
                     badge={t('dsb.doc.import.coming_soon')}
                     title={t('dsb.doc.import.source.notion')}
                     description={t('dsb.doc.import.source.notion_desc')}
-                    icon={<NotionSVG className={s.cardIcon} />}
+                    icon={<Logo.Notion className={s.cardIcon} />}
                   />
                   <SourceCard
                     disabled
                     badge={t('dsb.doc.import.coming_soon')}
                     title={t('dsb.doc.import.source.google_docs')}
                     description={t('dsb.doc.import.source.google_docs_desc')}
-                    icon={<GoogleSVG className={s.cardIcon} />}
+                    icon={<Logo.Google className={s.cardIcon} />}
                   />
                 </div>
               </div>

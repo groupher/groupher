@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
@@ -36,7 +36,7 @@ const PermissionItems: FC<TProps> = ({ userHover }) => {
         if (!title) {
           return (
             <div key={key} className={s.holderItem}>
-              <CheckSVG className={cn(s.checkIcon, !active || 'opacity-50')} />
+              <Icon.Check className={cn(s.checkIcon, !active || 'opacity-50')} />
               <div className={cn(s.holderBar, !active || 'opacity-10')} />
             </div>
           )
@@ -44,7 +44,7 @@ const PermissionItems: FC<TProps> = ({ userHover }) => {
 
         return (
           <div key={key} className={cn(s.item, !active || 'opacity-50')}>
-            <CheckSVG className={cn(s.checkIcon, !active || 'opacity-50')} />
+            <Icon.Check className={cn(s.checkIcon, !active || 'opacity-50')} />
             <div className={s.title}>{t(title)}</div>
           </div>
         )

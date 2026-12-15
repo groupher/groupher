@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { sortByIndex } from '~/helper'
@@ -32,7 +32,7 @@ const MediaReports: FC<TProps> = ({ items }) => {
               {title}
             </Link>
             <div className={s.arrowBox}>
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.ArrowUpRight className={s.arrowIcon} />
             </div>
           </div>
         )

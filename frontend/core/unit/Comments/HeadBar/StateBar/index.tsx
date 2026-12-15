@@ -1,4 +1,4 @@
-import EditPenSVG from '@groupher/icons/site/Edit'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -37,7 +37,7 @@ const StateBar: FC<TProps> = ({
 
         <SortMenu mode={mode} isAllFolded={isAllFolded} apiMode={apiMode} />
         <Button size='small' space={2.5} onClick={() => callEditor()}>
-          <EditPenSVG className={s.editIcon} />
+          <Icon.Edit className={s.editIcon} />
           {t('comment.state.write')}
         </Button>
       </div>

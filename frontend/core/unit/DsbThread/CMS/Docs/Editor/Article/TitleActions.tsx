@@ -1,5 +1,4 @@
-import CopyPlusSVG from '@groupher/icons/site/Copy'
-import ImgUploadSVG from '@groupher/icons/site/ImageSquare'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -29,7 +28,7 @@ const TitleActions: FC<TProps> = ({ coverVisible, disabled = false, docId, title
           disabled={disabled}
           onClick={() => openDocCover(docId)}
         >
-          <ImgUploadSVG className={s.icon} />
+          <Icon.ImageSquare className={s.icon} />
           <span className={s.label}>{t('dsb.cms.docs.editor.add_cover')}</span>
         </button>
       ) : null}
@@ -40,7 +39,7 @@ const TitleActions: FC<TProps> = ({ coverVisible, disabled = false, docId, title
         onPointerDown={disabled ? undefined : () => prepareDocImport(docId)}
         onClick={() => openDocImport(docId)}
       >
-        <CopyPlusSVG className={s.icon} />
+        <Icon.Copy className={s.icon} />
         <span className={s.label}>{t('dsb.doc.action.import_content')}</span>
       </button>
       <ArticleCoAuthors key={docId} article={{ id: docId, title }} />

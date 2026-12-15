@@ -9,6 +9,10 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
+import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
+
 const appRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(appRoot, '../..')
 const port = Number.parseInt(process.env.PORT || '3010', 10)
@@ -40,6 +44,9 @@ export default defineConfig({
   },
   ssr: { noExternal: true },
   plugins: [
+    observeIconBundle('inspire-me'),
+    reactIcons(),
+    inlineSiteGlyphs({ publishLicense: true }),
     cloudflare({ viteEnvironment: { name: 'ssr' }, types: { includeRuntime: false } }),
     tanstackStart(),
     createVgpuWgslVitePlugin(),

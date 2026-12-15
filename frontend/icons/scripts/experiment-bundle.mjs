@@ -1,19 +1,20 @@
+import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { build, createServer, version as viteVersion } from 'vite'
+import { build, createServer, optimizeDeps, resolveConfig, version as viteVersion } from 'vite'
 
 import { bytesByEncoding, sumSizes } from './bundle-evidence.mjs'
 import { buildSite, packageRoot, readInputs } from './generate-site.mjs'
+import { reactIcons } from './react-icons-vite.mjs'
 import { captureSnapshot, reportMetadata } from './snapshot.mjs'
 
 const root = path.resolve(packageRoot, '../..')
 const options = parseArgs({
   options: { out: { type: 'string' }, legacy: { type: 'string' } },
 }).values
-if (!options.out || !options.legacy)
-  throw new Error('Specify --out and archived --legacy source directory')
+if (!options.out) throw new Error('Specify --out')
 
 const output = path.resolve(options.out)
 const fixture = path.dirname(output)
@@ -22,21 +23,23 @@ if (!fixture.startsWith(path.join(root, '.playwright') + path.sep)) {
 }
 
 const fixedIcons = ['Close', 'Copy', 'Plus']
+const modes = ['subpath', 'named', 'namespace', 'transformed']
 const cases = [
-  { mode: 'legacy', size: 20, configuration: 'fixed' },
-  ...['subpath', 'named', 'namespace'].flatMap((mode) =>
-    [20, 200, 1000].map((size) => ({ mode, size, configuration: 'fixed' })),
-  ),
-  ...['zero', 'one', 'conditional', 'table', 'same-source', 'routes'].map((configuration) => ({
-    mode: 'namespace',
+  ...(options.legacy ? [{ mode: 'legacy', size: 20, configuration: 'fixed' }] : []),
+  ...modes.flatMap((mode) => [
+    ...[20, 200, 1000].map((size) => ({ mode, size, configuration: 'fixed' })),
+    ...['zero', 'one', 'two', 'four'].map((configuration) => ({ mode, size: 20, configuration })),
+  ]),
+  ...['conditional', 'table', 'same-source', 'routes'].map((configuration) => ({
+    mode: 'transformed',
     size: 20,
     configuration,
   })),
-  { mode: 'namespace', size: 20, configuration: 'fixed', provider: 'lucide' },
+  { mode: 'transformed', size: 20, configuration: 'fixed', provider: 'lucide' },
 ]
 
 const { catalog } = await readInputs()
-const phosphorRegular = path.join(root, 'node_modules/@phosphor-icons/core/assets/regular')
+const phosphorRegular = path.join(packageRoot, 'providers/phosphor/regular')
 const sources = (await readdir(phosphorRegular))
   .filter((file) => file.endsWith('.svg'))
   .map((file) => file.slice(0, -4))
@@ -69,7 +72,7 @@ function fixtureCatalog(size, selected) {
 }
 
 async function stageGenerated(size, provider) {
-  const stage = path.join(fixture, `catalog-${provider}-${size}`, 'site')
+  const stage = path.join(fixture, `catalog-${provider}-${size}`)
   await mkdir(stage, { recursive: true })
   const experimentCatalog = fixtureCatalog(size, provider)
   const { generated, coverage, missing } = await buildSite(experimentCatalog, provider)
@@ -79,8 +82,9 @@ async function stageGenerated(size, provider) {
     await mkdir(path.dirname(target), { recursive: true })
     await writeFile(target, source)
   }
+  await mkdir(path.join(stage, 'site'), { recursive: true })
   await writeFile(
-    path.join(stage, 'glyph.tsx'),
+    path.join(stage, 'site/glyph.tsx'),
     await readFile(path.join(packageRoot, 'site/glyph.tsx')),
   )
   return { stage, geometry: coverage[provider].geometryCount }
@@ -100,8 +104,19 @@ for (const scenario of cases) {
   )
 }
 
+for (const record of results.filter(({ mode }) => mode === 'transformed')) {
+  const comparator = results.find(
+    ({ mode, size, configuration }) =>
+      mode === 'subpath' && size === record.size && configuration === record.configuration,
+  )
+  if (!comparator || record.provider !== 'phosphor') continue
+  assert.equal(record.development.sourceModules, comparator.development.sourceModules)
+  assert.equal(record.development.scannerModules, comparator.development.scannerModules)
+  assert.deepEqual(record.production.shapes, comparator.production.shapes)
+}
+
 const metadata = reportMetadata(captureSnapshot(root), {
-  toolVersion: 'icons-experiment/1',
+  toolVersion: 'icons-experiment/2',
   conditions: {
     platform: process.platform,
     arch: process.arch,
@@ -116,7 +131,10 @@ await writeFile(output, `${JSON.stringify({ ...metadata, results }, null, 2)}\n`
 function inputFor(configuration) {
   if (configuration === 'zero') return [[], 'null']
   if (configuration === 'one') return [['Close'], '<Close />']
-  if (configuration === 'fixed') return [fixedIcons, '<><Close /><Copy /><Plus /><Codex /></>']
+  if (configuration === 'two') return [['Close', 'Copy'], '<><Close /><Copy /></>']
+  if (configuration === 'four')
+    return [['Close', 'Copy', 'Plus', 'Bookmark'], '<><Close /><Copy /><Plus /><Bookmark /></>']
+  if (configuration === 'fixed') return [fixedIcons, '<><Close /><Copy /><Plus /></>']
   if (configuration === 'conditional') {
     return [
       ['Close', 'Copy'],
@@ -149,7 +167,14 @@ function imports(names, mode) {
     return names.map((name) => `import ${name} from '@groupher/icons/site/${name}'`).join('\n')
   }
   if (mode === 'named') return `import { ${names.join(', ')} } from '@groupher/icons/site'`
-  return `import * as Icon from '@groupher/icons/site'\n${names.map((name) => `const ${name} = Icon.${name}`).join('\n')}`
+  return "import * as Icon from '@groupher/icons/site'"
+}
+
+function expressionFor(names, mode, source) {
+  if (mode !== 'namespace' && mode !== 'transformed') return source
+  for (const name of names)
+    source = source.replace(new RegExp(`\\b${name}\\b`, 'g'), `Icon.${name}`)
+  return source
 }
 
 async function run(scenario, dataset) {
@@ -165,12 +190,12 @@ async function run(scenario, dataset) {
     await writeFixture(
       'left.tsx',
       `${imports(['Close', 'Copy', 'Plus'], scenario.mode)}
-export default function Left() { return <><Close /><Copy /><Plus /></> }\n`,
+export default function Left() { return ${expressionFor(['Close', 'Copy', 'Plus'], scenario.mode, '<><Close /><Copy /><Plus /></>')} }\n`,
     )
     await writeFixture(
       'right.tsx',
       `${imports(['Close', 'Bookmark', 'Link'], scenario.mode)}
-export default function Right() { return <><Close /><Bookmark /><Link /></> }\n`,
+export default function Right() { return ${expressionFor(['Close', 'Bookmark', 'Link'], scenario.mode, '<><Close /><Bookmark /><Link /></>')} }\n`,
     )
     await writeFixture(
       'entry.tsx',
@@ -181,15 +206,12 @@ const element = (View) => <View />
     )
   } else {
     const [names, content] = inputFor(scenario.configuration)
-    const logo = content.includes('<Codex')
-      ? `import Codex from ${JSON.stringify(path.resolve(options.legacy, 'Codex.tsx'))}`
-      : ''
     await writeFixture(
       'entry.tsx',
       `import { createRoot } from 'react-dom/client'
-${imports(names, scenario.mode)}\n${logo}
+${imports(names, scenario.mode)}
 const active = location.hash === '#yes'
-createRoot(document.querySelector('#test')!).render(<main>${content === 'null' ? '' : content}</main>)\n`,
+createRoot(document.querySelector('#test')!).render(<main>${content === 'null' ? '' : expressionFor(names, scenario.mode, content)}</main>)\n`,
     )
   }
   await writeFixture(
@@ -199,16 +221,17 @@ createRoot(document.querySelector('#test')!).render(<main>${content === 'null' ?
   const config = {
     root: stage,
     configFile: false,
+    plugins: scenario.mode === 'transformed' ? [reactIcons()] : [],
     logLevel: 'silent',
     resolve: {
       alias: [
         {
           find: /^@groupher\/icons\/site$/,
-          replacement: path.join(dataset.stage, 'generated/index.ts'),
+          replacement: path.join(dataset.stage, 'generated/react/site/index.ts'),
         },
         {
           find: /^@groupher\/icons\/site\//,
-          replacement: path.join(dataset.stage, 'generated/semantics/'),
+          replacement: path.join(dataset.stage, 'generated/react/site/semantics/'),
         },
       ],
     },
@@ -227,7 +250,7 @@ createRoot(document.querySelector('#test')!).render(<main>${content === 'null' ?
     const modules = Object.entries(chunk.modules).filter(([, info]) => info.renderedLength > 0)
     const icons = modules
       .map(([filename]) => filename)
-      .filter((filename) => filename.includes('/generated/geometry/'))
+      .filter((filename) => filename.includes('/generated/react/site/geometry/'))
     for (const file of icons) {
       const shape = path.basename(file)
       shapeHits.set(shape, (shapeHits.get(shape) ?? 0) + 1)
@@ -248,14 +271,19 @@ createRoot(document.querySelector('#test')!).render(<main>${content === 'null' ?
       ...(await bytesByEncoding(Buffer.from(chunk.code))),
     })
   }
-  const native =
-    useRoutes || scenario.mode === 'legacy' ? null : await measureNativeModules(config, dataset)
+  const development =
+    scenario.mode === 'legacy'
+      ? null
+      : {
+          ...(useRoutes ? {} : await measureNativeModules(config, dataset)),
+          ...(await scanDependencies(config, dataset)),
+        }
   return {
     ...scenario,
     provider,
     generatedShapes: dataset.geometry,
     production: { chunks: entries, shapes: [...shapeHits], ...sumSizes(entries), buildMs },
-    nativeDevelopmentPrototype: native,
+    development,
   }
 }
 
@@ -289,5 +317,36 @@ async function measureNativeModules(config, dataset) {
     }
   } finally {
     await server.close()
+  }
+}
+
+async function scanDependencies(config, dataset) {
+  // Trace the real optimizeDeps crawler separately from post-scan browser loading.
+  const discovered = new Set()
+  const resolved = await resolveConfig(
+    {
+      ...config,
+      cacheDir: path.join(config.root, '.vite-scan'),
+      optimizeDeps: {
+        entries: ['index.html'],
+        rolldownOptions: {
+          plugins: [
+            {
+              name: 'trace-groupher-icon-scanner',
+              load(id) {
+                if (id.startsWith(dataset.stage) && id.includes('/generated/')) discovered.add(id)
+              },
+            },
+          ],
+        },
+      },
+    },
+    'serve',
+  )
+  const started = performance.now()
+  await optimizeDeps(resolved, true)
+  return {
+    scannerModules: discovered.size,
+    optimizeMs: Math.round(performance.now() - started),
   }
 }

@@ -12,7 +12,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable'
-import PlusSVG from '@groupher/icons/site/Plus'
+import * as Icon from '@groupher/icons/site'
 
 import type { TDocCoverPinnedDoc } from '../spec'
 import useSalon from './salon'
@@ -54,7 +54,7 @@ export default function EditablePinnedDocsRow({ docs, onAdd, onEdit, onUnpin, on
           ))}
         </SortableContext>
         <button type='button' className={s.addButton} onClick={onAdd}>
-          <PlusSVG className={s.addIcon} />
+          <Icon.Plus className={s.addIcon} />
           <span>Add pinned doc</span>
         </button>
       </div>

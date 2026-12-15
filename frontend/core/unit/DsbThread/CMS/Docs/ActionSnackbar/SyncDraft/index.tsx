@@ -1,5 +1,4 @@
-import RefreshCwSVG from '@groupher/icons/site/ArrowClockwise'
-import FileCheckSVG from '@groupher/icons/site/TaskDone'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -20,7 +19,7 @@ const SyncDraft: FC = () => {
 
   return publishView.isSaving || publishView.isDirty || error ? (
     <button type='button' className={s.button} aria-label={label} onClick={saveDocDraft}>
-      {publishView.isSaving && <RefreshCwSVG className={s.syncIcon} />}
+      {publishView.isSaving && <Icon.ArrowClockwise className={s.syncIcon} />}
       {publishView.isDirty && <span className={s.dirtyDot} />}
       {error && <span className={s.errorDot} />}
     </button>
@@ -32,7 +31,7 @@ const SyncDraft: FC = () => {
       maxWidth={240}
     >
       <button type='button' className={s.button} aria-label={label} onClick={saveDocDraft}>
-        <FileCheckSVG className={s.savedIcon} />
+        <Icon.TaskDone className={s.savedIcon} />
       </button>
     </Tooltip>
   )

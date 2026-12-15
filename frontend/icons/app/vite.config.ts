@@ -37,9 +37,11 @@ function galleryData(): Plugin {
       }
     },
     configureServer(server) {
-      const directories = ['frontend/icons/raw', 'frontend/icons/site', 'frontend/icons/logos'].map(
-        (directory) => path.join(root, directory),
-      )
+      const directories = [
+        'frontend/icons/providers',
+        'frontend/icons/site',
+        'frontend/icons/logos',
+      ].map((directory) => path.join(root, directory))
       server.watcher.add(directories)
       server.watcher.on('all', (_event, file) => {
         if (!directories.some((directory) => file.startsWith(directory + path.sep))) return

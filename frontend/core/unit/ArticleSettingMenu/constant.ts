@@ -1,7 +1,6 @@
 import BugSVG from '@groupher/icons/artwork/ColorBug'
 import LightSVG from '@groupher/icons/artwork/ColorLight'
-import DiscussSVG from '@groupher/icons/site/Discussion'
-import QuestionSVG from '@groupher/icons/site/Question'
+import * as Icon from '@groupher/icons/site'
 
 import { ARTICLE_CAT } from '~/const/gtd'
 
@@ -22,7 +21,7 @@ export enum SUB_MENU {
 export const ICON = {
   // cat
   [ARTICLE_CAT.IDEA]: LightSVG,
-  [ARTICLE_CAT.QA]: QuestionSVG,
+  [ARTICLE_CAT.QA]: Icon.Question,
   [ARTICLE_CAT.BUG]: BugSVG,
-  [ARTICLE_CAT.DISCUSSION]: DiscussSVG,
+  [ARTICLE_CAT.DISCUSSION]: Icon.Discussion,
 }

@@ -1,4 +1,3 @@
-import { parse } from '@babel/parser'
 import { JSDOM } from 'jsdom'
 
 const parser = new new JSDOM().window.DOMParser()
@@ -47,7 +46,7 @@ function verifyAttribute(name, value, file) {
   verifyText(name, value, file)
 }
 
-export function inspectLogoSvg(svg, file) {
+export function parseLogoSvg(svg, file) {
   if (/<!DOCTYPE|<!ENTITY|<\?/i.test(svg)) throw new Error(`${file}: unsafe SVG directive`)
   const root = parser.parseFromString(svg, 'image/svg+xml').documentElement
   if (
@@ -78,43 +77,10 @@ export function inspectLogoSvg(svg, file) {
   for (const ref of refs) {
     if (!ids.has(ref)) throw new Error(`${file}: undefined SVG fragment ${ref}`)
   }
-  return { viewBox: root.getAttribute('viewBox'), needsInstanceIds: ids.size > 0 }
+  return { root, viewBox: root.getAttribute('viewBox'), needsInstanceIds: ids.size > 0 }
 }
 
-export function checkLogoComponent(source, file, { inherited = false } = {}) {
-  const ast = parse(source, { sourceType: 'module', plugins: ['jsx', 'typescript'] })
-  function visit(node) {
-    if (node.type === 'JSXOpeningElement') {
-      const tag = node.name.name
-      if (
-        prohibited.has(tag) &&
-        !(inherited && tag === 'style' && node.selfClosing && !node.attributes.length)
-      ) {
-        throw new Error(`${file}: active SVG element ${tag}`)
-      }
-    }
-    if (node.type === 'JSXAttribute') {
-      const name =
-        node.name.type === 'JSXNamespacedName'
-          ? `${node.name.namespace.name}:${node.name.name.name}`
-          : node.name.name
-      if (typeof name === 'string') {
-        const value =
-          node.value?.value ??
-          (node.value?.expression?.type === 'TemplateLiteral'
-            ? node.value.expression.quasis.map(({ value }) => value.cooked).join('id')
-            : (node.value?.expression?.value ?? ''))
-        verifyAttribute(name, String(value), file)
-      }
-    }
-    if (node.type === 'StringLiteral') verifyText('value', node.value, file)
-    for (const value of Object.values(node)) {
-      if (Array.isArray(value)) {
-        for (const item of value) if (item?.type) visit(item)
-      } else if (value?.type) {
-        visit(value)
-      }
-    }
-  }
-  visit(ast)
+export function inspectLogoSvg(svg, file) {
+  const { viewBox, needsInstanceIds } = parseLogoSvg(svg, file)
+  return { viewBox, needsInstanceIds }
 }

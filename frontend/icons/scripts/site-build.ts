@@ -47,7 +47,7 @@ export function inlineSiteGlyphs({ localFactory = false, publishLicense = false 
       this.emitFile({
         type: 'asset',
         fileName: 'icons/licenses/Site.txt',
-        source: await readFile(new URL('../site/generated/LICENSE.txt', import.meta.url)),
+        source: await readFile(new URL('../generated/react/site/LICENSE.txt', import.meta.url)),
       })
     },
     async resolveId(source, importer) {
@@ -72,13 +72,13 @@ export function inlineSiteGlyphs({ localFactory = false, publishLicense = false 
       const geometry = id.slice(0, index)
       const source = await readFile(geometry, 'utf8')
       if (!localFactory) return tagFactory(source, shape)
-      const factory = path.resolve(path.dirname(geometry), '../../glyph.tsx')
+      const factory = path.resolve(path.dirname(geometry), '../../../../site/glyph.tsx')
       this.addWatchFile(factory)
       // Hosts with only a handful of glyphs avoid loading a shared SVG factory
       // from a shell that does not render those glyphs.
       const runtime = await readFile(factory, 'utf8')
       const component = source.replace(
-        /^import \{ create(?:Path)?Glyph \} from ['"]\.\.\/\.\.\/glyph['"]\s*/,
+        /^import \{ create(?:Path)?Glyph \} from ['"]\.\.\/\.\.\/\.\.\/\.\.\/site\/glyph['"]\s*/,
         '',
       )
       if (component === source) throw new Error(`Unrecognized Site glyph factory: ${geometry}`)

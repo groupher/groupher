@@ -1,7 +1,5 @@
 import CurveLineSVG from '@groupher/icons/artwork/CurveLine'
-import PostSVG from '@groupher/icons/site/Article'
-import AuthSVG from '@groupher/icons/site/UserCircle'
-import WebhookSVG from '@groupher/icons/site/Webhook'
+import * as Icon from '@groupher/icons/site'
 
 import { COLOR } from '~/const/colors'
 import useTrans from '~/hooks/useTrans'
@@ -22,15 +20,15 @@ export default function ContentCard() {
   return (
     <div className={s.wrapper}>
       <div className={cn(s.tip, 'top-24 left-20')}>
-        <AuthSVG className={s.tipLogo} />
+        <Icon.UserCircle className={s.tipLogo} />
         {t('landing.dashboard.post.demo.moderate')}
       </div>
       <div className={cn(s.tip, 'top-36 left-16')}>
-        <WebhookSVG className={s.tipLogo} />
+        <Icon.Webhook className={s.tipLogo} />
         {t('landing.dashboard.post.demo.webhook')}
       </div>
       <div className={cn(s.tip, 'top-48 left-12')}>
-        <PostSVG className={s.tipLogo} />
+        <Icon.Article className={s.tipLogo} />
         {t('landing.dashboard.post.demo.audit')}
       </div>
 

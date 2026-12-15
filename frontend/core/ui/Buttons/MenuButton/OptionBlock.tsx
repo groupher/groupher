@@ -1,4 +1,4 @@
-import UpvoteIcon from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { ICON } from '~/config'
@@ -17,7 +17,7 @@ const resolveIconPath = (icon: string) => (icon.startsWith(ICON) ? icon : `${ICO
 
 const OptionBlock: FC<TProps> = ({ item, onClick }) => {
   const s = useSalon()
-  const LocalIcon = typeof item.icon === 'function' ? item.icon : UpvoteIcon
+  const LocalIcon = typeof item.icon === 'function' ? item.icon : Icon.ArrowFatUp
   const iconNode =
     typeof item.icon === 'string' ? <Img src={resolveIconPath(item.icon)} /> : <LocalIcon />
 

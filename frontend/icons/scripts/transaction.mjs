@@ -135,7 +135,7 @@ async function recover(state, directory) {
 
   const { oldVersion, newVersion, replaceCatalog, oldFiles, newFiles } = JSON.parse(journal)
   const { version } = await readInputs(directory)
-  const target = join(directory, 'site/generated')
+  const target = join(directory, 'generated')
   const actual = await tree(target)
   const previous = new Map(oldFiles)
   const candidate = new Map(newFiles)
@@ -176,7 +176,7 @@ async function publish({ generated, catalog, version, check = false, state, dire
   const inputs = await readInputs(directory)
   if (version !== inputs.version)
     throw new Error('Icons inputs changed; re-scan and re-evaluate the candidate')
-  const target = join(directory, 'site/generated')
+  const target = join(directory, 'generated')
   const previous = await tree(target)
   if (check) {
     if (!equal(previous, generated)) throw new Error('Generated site icons are stale')

@@ -569,5 +569,5 @@ export const getDevLogoFilePath = (name: TDevLogo): string => `/icons/devicon/${
 export function getDevLogoSrc(path: string): string {
   const fileName = path.split('/').pop() ?? ''
   const name = fileName.replace(/-original\.svg$/, '')
-  return `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${name}/${name}-original.svg`
+  return `/icons/devicon/${name}-original.svg`
 }

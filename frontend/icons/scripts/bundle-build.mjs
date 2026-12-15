@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { captureSnapshot } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
-const hosts = ['community', 'dash', 'landing', 'apply', 'widget']
+const hosts = ['community', 'dash', 'landing', 'apply', 'widget', 'inspire-me']
 const options = parseArgs({
   options: {
     out: { type: 'string' },

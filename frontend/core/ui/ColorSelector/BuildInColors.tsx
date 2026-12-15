@@ -4,8 +4,7 @@
  *
  */
 
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 import { endsWith, includes, isEmpty, keys } from 'ramda'
 import type { FC } from 'react'
@@ -69,7 +68,7 @@ const BuildInColors: FC<TProps> = ({
           className={s.backButton}
           onClick={onCollapse}
         >
-          <ArrowSVG className={s.backIcon} />
+          <Icon.CaretLeft className={s.backIcon} />
         </m.button>
       )}
       {colorKeys.map((color, index) => {
@@ -106,7 +105,7 @@ const BuildInColors: FC<TProps> = ({
             }}
           >
             <div className={cn(s.dot, selected && s.dotActive, rainbow(color, 'bg'))}>
-              {selected && <CheckSVG className={s.checkIcon} />}
+              {selected && <Icon.Check className={s.checkIcon} />}
             </div>
           </m.button>
         )

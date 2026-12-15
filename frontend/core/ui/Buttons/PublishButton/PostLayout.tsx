@@ -4,7 +4,7 @@
  *
  */
 
-import EditPenSVG from '@groupher/icons/site/Edit'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import useSalon from '../salon/publish_button/post_layout'
@@ -18,7 +18,7 @@ const PostLayout: FC<TProps> = ({ text }) => {
 
   return (
     <div className={s.wrapper}>
-      <EditPenSVG className={s.editIcon} />
+      <Icon.Edit className={s.editIcon} />
       <div className={s.title}>{text}</div>
       <div className='grow' />
     </div>

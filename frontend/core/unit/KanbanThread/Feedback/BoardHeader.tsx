@@ -1,4 +1,4 @@
-import KanbanIcon from '@groupher/icons/site/Kanban'
+import * as Icon from '@groupher/icons/site'
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useState } from 'react'
 
@@ -24,7 +24,7 @@ export default function BoardHeader({ internal = false }: { internal?: boolean }
   return (
     <div className={s.board}>
       <h3 className={s.count}>
-        <KanbanIcon className='size-4 fill-current' aria-hidden />
+        <Icon.Kanban className='size-4 fill-current' aria-hidden />
         {t(internal ? 'ticket.feedback.public' : 'ticket.feedback.board')} {board?.ticketsCount}
       </h3>
       <div className={s.nav}>

@@ -4,7 +4,7 @@
  *
  */
 
-import AccountSVG from '@groupher/icons/site/UserCircle'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { requestLogin } from '~/auth'
@@ -47,7 +47,7 @@ const AccountUnit: FC<TProps> = ({ withName = false, ...spacing }) => {
           className={s.hoverBox}
           onClick={() => requestLogin()}
         >
-          <AccountSVG className={s.unLoginIcon} />
+          <Icon.UserCircle className={s.unLoginIcon} />
         </button>
       )}
       {!isLogin && withName && <div className={s.nickname}>未登入</div>}

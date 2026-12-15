@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function CopyCode({ value }: { value: string }) {
+export default function CopyCode({ value, label = 'JSX' }: { value: string; label?: string }) {
   const [result, setResult] = useState<{ value: string; state: 'copied' | 'error' }>()
   const copyState = result?.value === value ? result.state : undefined
   async function copy() {
@@ -14,9 +14,9 @@ export default function CopyCode({ value }: { value: string }) {
   return (
     <div className='snippet'>
       <div className='snippet-toolbar'>
-        <span>JSX</span>
+        <span>{label}</span>
         <button type='button' onClick={copy}>
-          复制 JSX
+          复制 {label}
         </button>
       </div>
       <pre>{value}</pre>

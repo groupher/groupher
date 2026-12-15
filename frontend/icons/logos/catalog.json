@@ -2,7 +2,7 @@
   "entries": [
     {
       "name": "Antigravity",
-      "path": "ai/Antigravity.tsx",
+      "path": "ai/Antigravity.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -13,7 +13,7 @@
     },
     {
       "name": "Claude",
-      "path": "ai/Claude.tsx",
+      "path": "ai/Claude.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -24,7 +24,7 @@
     },
     {
       "name": "ClaudeCode",
-      "path": "ai/ClaudeCode.tsx",
+      "path": "ai/ClaudeCode.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -35,7 +35,7 @@
     },
     {
       "name": "Cline",
-      "path": "ai/Cline.tsx",
+      "path": "ai/Cline.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -46,7 +46,7 @@
     },
     {
       "name": "Codex",
-      "path": "ai/Codex.tsx",
+      "path": "ai/Codex.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -57,7 +57,7 @@
     },
     {
       "name": "Cursor",
-      "path": "ai/Cursor.tsx",
+      "path": "ai/Cursor.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -68,7 +68,7 @@
     },
     {
       "name": "Gemini",
-      "path": "ai/Gemini.tsx",
+      "path": "ai/Gemini.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -79,7 +79,7 @@
     },
     {
       "name": "GeminiCLI",
-      "path": "ai/GeminiCLI.tsx",
+      "path": "ai/GeminiCLI.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -90,7 +90,7 @@
     },
     {
       "name": "GitHubCopilot",
-      "path": "ai/GitHubCopilot.tsx",
+      "path": "ai/GitHubCopilot.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -101,7 +101,7 @@
     },
     {
       "name": "OpenAI",
-      "path": "ai/OpenAI.tsx",
+      "path": "ai/OpenAI.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -112,7 +112,7 @@
     },
     {
       "name": "OpenCode",
-      "path": "ai/OpenCode.tsx",
+      "path": "ai/OpenCode.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -123,7 +123,7 @@
     },
     {
       "name": "Windsurf",
-      "path": "ai/Windsurf.tsx",
+      "path": "ai/Windsurf.svg",
       "category": "ai",
       "variants": ["original"],
       "source": "@lobehub/icons-static-svg@1.107.0",
@@ -134,7 +134,7 @@
     },
     {
       "name": "GitHub",
-      "path": "dev/GitHub.tsx",
+      "path": "dev/GitHub.svg",
       "category": "dev",
       "inline": true,
       "variants": ["currentColor"],
@@ -144,11 +144,12 @@
       "inherited": true,
       "sourceEvidence": ["frontend/core/icons/social/Github.tsx"],
       "brandGuidelines": "https://brand.github.com/foundations/logo",
-      "licenseStatus": "外部来源及许可待核实"
+      "licenseStatus": "外部来源及许可待核实",
+      "memo": true
     },
     {
       "name": "GitHubCat",
-      "path": "dev/GitHubCat.tsx",
+      "path": "dev/GitHubCat.svg",
       "category": "dev",
       "inline": true,
       "variants": ["currentColor"],
@@ -162,7 +163,7 @@
     },
     {
       "name": "GitHubCompact",
-      "path": "dev/GitHubCompact.tsx",
+      "path": "dev/GitHubCompact.svg",
       "category": "dev",
       "inline": true,
       "variants": ["currentColor"],
@@ -176,7 +177,7 @@
     },
     {
       "name": "Markdown",
-      "path": "dev/Markdown.tsx",
+      "path": "dev/Markdown.svg",
       "category": "dev",
       "inline": true,
       "variants": ["currentColor"],
@@ -189,7 +190,7 @@
     },
     {
       "name": "Android",
-      "path": "platforms/Android.tsx",
+      "path": "platforms/Android.svg",
       "category": "platforms",
       "inline": true,
       "variants": ["currentColor"],
@@ -202,7 +203,7 @@
     },
     {
       "name": "Apple",
-      "path": "platforms/Apple.tsx",
+      "path": "platforms/Apple.svg",
       "category": "platforms",
       "inline": true,
       "variants": ["currentColor"],
@@ -215,7 +216,7 @@
     },
     {
       "name": "Firefox",
-      "path": "platforms/Firefox.tsx",
+      "path": "platforms/Firefox.svg",
       "category": "platforms",
       "inline": true,
       "variants": ["currentColor"],
@@ -228,7 +229,7 @@
     },
     {
       "name": "Google",
-      "path": "platforms/Google.tsx",
+      "path": "platforms/Google.svg",
       "category": "platforms",
       "inline": true,
       "variants": ["original"],
@@ -237,11 +238,12 @@
       "licenseFile": null,
       "inherited": true,
       "sourceEvidence": ["frontend/core/icons/social/Google.tsx"],
-      "licenseStatus": "外部来源及许可待核实"
+      "licenseStatus": "外部来源及许可待核实",
+      "memo": true
     },
     {
       "name": "Notion",
-      "path": "platforms/Notion.tsx",
+      "path": "platforms/Notion.svg",
       "category": "platforms",
       "inline": true,
       "variants": ["currentColor"],
@@ -250,11 +252,12 @@
       "licenseFile": null,
       "inherited": true,
       "sourceEvidence": ["frontend/core/icons/social/Notion.tsx"],
-      "licenseStatus": "外部来源及许可待核实"
+      "licenseStatus": "外部来源及许可待核实",
+      "memo": true
     },
     {
       "name": "CPLogo",
-      "path": "product/CPLogo.tsx",
+      "path": "product/CPLogo.svg",
       "category": "product",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -266,7 +269,7 @@
     },
     {
       "name": "BiliBili",
-      "path": "social/BiliBili.tsx",
+      "path": "social/BiliBili.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -278,7 +281,7 @@
     },
     {
       "name": "Boss",
-      "path": "social/Boss.tsx",
+      "path": "social/Boss.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -290,7 +293,7 @@
     },
     {
       "name": "Discord",
-      "path": "social/Discord.tsx",
+      "path": "social/Discord.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -302,7 +305,7 @@
     },
     {
       "name": "Douban",
-      "path": "social/Douban.tsx",
+      "path": "social/Douban.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -314,7 +317,7 @@
     },
     {
       "name": "Facebook",
-      "path": "social/Facebook.tsx",
+      "path": "social/Facebook.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -326,7 +329,7 @@
     },
     {
       "name": "Lagou",
-      "path": "social/Lagou.tsx",
+      "path": "social/Lagou.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -338,7 +341,7 @@
     },
     {
       "name": "Line",
-      "path": "social/Line.tsx",
+      "path": "social/Line.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -350,7 +353,7 @@
     },
     {
       "name": "LinkedIn",
-      "path": "social/LinkedIn.tsx",
+      "path": "social/LinkedIn.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -362,7 +365,7 @@
     },
     {
       "name": "LinuxDo",
-      "path": "social/LinuxDo.tsx",
+      "path": "social/LinuxDo.svg",
       "category": "social",
       "inline": true,
       "variants": ["original"],
@@ -371,11 +374,12 @@
       "licenseFile": null,
       "inherited": true,
       "sourceEvidence": ["frontend/core/icons/social/LinuxDo.tsx"],
-      "licenseStatus": "外部来源及许可待核实"
+      "licenseStatus": "外部来源及许可待核实",
+      "memo": true
     },
     {
       "name": "QQ",
-      "path": "social/QQ.tsx",
+      "path": "social/QQ.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -387,7 +391,7 @@
     },
     {
       "name": "Telegram",
-      "path": "social/Telegram.tsx",
+      "path": "social/Telegram.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -399,7 +403,7 @@
     },
     {
       "name": "TikTok",
-      "path": "social/TikTok.tsx",
+      "path": "social/TikTok.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -411,7 +415,7 @@
     },
     {
       "name": "Twitch",
-      "path": "social/Twitch.tsx",
+      "path": "social/Twitch.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -423,7 +427,7 @@
     },
     {
       "name": "Twitter",
-      "path": "social/Twitter.tsx",
+      "path": "social/Twitter.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -435,7 +439,7 @@
     },
     {
       "name": "TwitterSquare",
-      "path": "social/TwitterSquare.tsx",
+      "path": "social/TwitterSquare.svg",
       "category": "social",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -447,7 +451,7 @@
     },
     {
       "name": "WeChat",
-      "path": "social/WeChat.tsx",
+      "path": "social/WeChat.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -459,7 +463,7 @@
     },
     {
       "name": "WeChatRaw",
-      "path": "social/WeChatRaw.tsx",
+      "path": "social/WeChatRaw.svg",
       "category": "social",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -471,7 +475,7 @@
     },
     {
       "name": "Weibo",
-      "path": "social/Weibo.tsx",
+      "path": "social/Weibo.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -483,7 +487,7 @@
     },
     {
       "name": "WeiboRaw",
-      "path": "social/WeiboRaw.tsx",
+      "path": "social/WeiboRaw.svg",
       "category": "social",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -495,7 +499,7 @@
     },
     {
       "name": "X",
-      "path": "social/X.tsx",
+      "path": "social/X.svg",
       "category": "social",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -507,7 +511,7 @@
     },
     {
       "name": "Zhihu",
-      "path": "social/Zhihu.tsx",
+      "path": "social/Zhihu.svg",
       "category": "social",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -519,7 +523,7 @@
     },
     {
       "name": "AppStore",
-      "path": "stores/AppStore.tsx",
+      "path": "stores/AppStore.svg",
       "category": "stores",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -531,7 +535,7 @@
     },
     {
       "name": "AppStoreBadge",
-      "path": "stores/AppStoreBadge.tsx",
+      "path": "stores/AppStoreBadge.svg",
       "category": "stores",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -543,7 +547,7 @@
     },
     {
       "name": "ChromeWebStore",
-      "path": "stores/ChromeWebStore.tsx",
+      "path": "stores/ChromeWebStore.svg",
       "category": "stores",
       "variants": ["original"],
       "source": "Groupher 已有品牌组件",
@@ -555,7 +559,7 @@
     },
     {
       "name": "GooglePlayBadge",
-      "path": "stores/GooglePlayBadge.tsx",
+      "path": "stores/GooglePlayBadge.svg",
       "category": "stores",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",
@@ -567,7 +571,7 @@
     },
     {
       "name": "Steam",
-      "path": "stores/Steam.tsx",
+      "path": "stores/Steam.svg",
       "category": "stores",
       "variants": ["currentColor"],
       "source": "Groupher 已有品牌组件",

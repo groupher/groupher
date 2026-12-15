@@ -1,6 +1,4 @@
-import LinkSVG from '@groupher/icons/site/ArrowUpRight'
-import ReportSVG from '@groupher/icons/site/Flag'
-import SettingSVG from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 
 import { DASH_SITE_URL } from '~/config'
 import useTrans from '~/hooks/useTrans'
@@ -21,18 +19,18 @@ export default function MorePanel() {
       <Link href={`${DASH_SITE_URL}/${slug}`} navigation='document' className={s.linkable}>
         <MenuBar>
           <div className={s.iconBox}>
-            <SettingSVG className={s.dashboardIcon} />
+            <Icon.Settings className={s.dashboardIcon} />
           </div>
           {t('dashboard')}
           <div className='grow' />
-          <LinkSVG className={s.linkIcon} />
+          <Icon.ArrowUpRight className={s.linkIcon} />
         </MenuBar>
       </Link>
 
       <div className={s.divider} />
       <MenuBar>
         <div className={s.iconBox}>
-          <ReportSVG className={s.icon} />
+          <Icon.Flag className={s.icon} />
         </div>
         {t('report')}
       </MenuBar>

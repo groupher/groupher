@@ -12,6 +12,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
 import { logoAssets } from '../icons/scripts/logo-assets.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
 import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
 
 const landingRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -108,9 +109,10 @@ export default defineConfig(({ command }) => ({
   },
   ssr: { noExternal: true },
   plugins: [
-    logoAssets(),
+    reactIcons(),
+    logoAssets({ publishSprite: false }),
     observeIconBundle('landing'),
-    inlineSiteGlyphs(),
+    inlineSiteGlyphs({ publishLicense: true }),
     landingPreviewAssetRewrite,
     cloudflare({
       assetsOnly: true,

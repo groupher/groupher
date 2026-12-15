@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
@@ -21,7 +21,7 @@ const Section: FC<TProps> = ({ item, openedIds, toggle }) => {
     <div className={s.wrapper}>
       <button type='button' className={s.header} onClick={() => toggle(item.id)}>
         <div className={s.title}>{item.title}</div>
-        <ArrowSVG
+        <Icon.CaretLeft
           className={s.arrowIcon}
           style={{
             transform: isOpened ? 'rotate(90deg)' : 'rotate(270deg)',

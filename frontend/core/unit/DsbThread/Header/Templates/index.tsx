@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import { HEADER_LAYOUT } from '~/const/layout'
@@ -67,7 +67,7 @@ const Templates: FC<TProps> = ({ links }) => {
         {!isLayoutTouched && !saving && (
           <Button size='small' ghost noBorder onClick={() => setShowAll(!showAll)}>
             {showAll ? t('dsb.header.templates.collapse') : t('dsb.header.templates.switch')}
-            <ArrowSVG className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
+            <Icon.CaretLeft className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
           </Button>
         )}
       </div>

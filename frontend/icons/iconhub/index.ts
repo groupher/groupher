@@ -11,3 +11,5 @@ export {
   PROVIDERS,
 } from './paths'
 export type { TIconProvider, TMarkerIconProvider } from './paths'
+export { loadIconHubManifest } from './manifest'
+export type { IconHubManifest } from './manifest'

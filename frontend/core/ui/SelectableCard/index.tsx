@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import type { ReactNode } from 'react'
 
 import useSalon, { cn } from './salon'
@@ -37,7 +37,7 @@ export default function SelectableCard({
     >
       {active && (
         <span className={s.activeSign}>
-          <CheckedSVG className={s.checkIcon} />
+          <Icon.Check className={s.checkIcon} />
         </span>
       )}
       <span className={cn(s.content, contentClassName)}>{children}</span>

@@ -9,7 +9,7 @@ import SquareSVG from '@groupher/icons/artwork/SquareDuo'
 import StarSVG from '@groupher/icons/artwork/StarDuo'
 import TriangleSVG from '@groupher/icons/artwork/TriangleDuo'
 import UserSVG from '@groupher/icons/artwork/UserDuo'
-import APISVG from '@groupher/icons/site/BracketsCurly'
+import * as Icon from '@groupher/icons/site'
 import { useReducedMotion } from 'motion/react'
 import { includes, keys } from 'ramda'
 import { type FC, useState } from 'react'
@@ -131,7 +131,7 @@ const GridBlocks: FC = () => {
 
         <div className={s.block}>
           <div className={s.iconBox}>
-            <APISVG className={cn(s.blockIcon, s.fillCyan, 'opacity-60')} />
+            <Icon.BracketsCurly className={cn(s.blockIcon, s.fillCyan, 'opacity-60')} />
           </div>
           <h3 className={s.title}>{t('landing.battery.development.title')}</h3>
           <div className={s.desc}>{t('landing.battery.development.desc')}</div>

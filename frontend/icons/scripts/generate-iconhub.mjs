@@ -18,19 +18,24 @@ import { parseArgs } from 'node:util'
 import { optimize } from 'svgo'
 
 import { PROVIDERS } from '../iconhub/paths.ts'
+import { inspectLogoSvg } from './logo-svg.mjs'
 
 const require = createRequire(import.meta.url)
 const appRoot = fileURLToPath(new URL('../', import.meta.url))
-const rawRoot = path.join(appRoot, 'raw')
+const rawRoot = path.join(appRoot, 'providers')
 const cacheRoot = path.join(appRoot, '.iconhub-cache')
 const catalogFile = path.join(appRoot, 'iconhub/catalog.ts')
+
+export function providerAssetDirectory(provider) {
+  return provider === 'phosphor' ? 'phosphor/regular' : provider
+}
 
 function writeSvg(dir, file, svg) {
   writeFileSync(path.join(dir, file), svg.endsWith('\n') ? svg : svg + '\n', 'utf8')
 }
 
 function namesFor(root, provider) {
-  const names = readdirSync(path.join(root, provider))
+  const names = readdirSync(path.join(root, providerAssetDirectory(provider)))
     .filter((name) => name.endsWith('.svg'))
     .sort()
     .map((name) => name.slice(0, -4))
@@ -62,7 +67,7 @@ function sourceDirectory(packageName, source) {
 }
 
 async function refreshRawSources() {
-  const manifests = JSON.parse(readFileSync(path.join(rawRoot, 'providers.json'), 'utf8'))
+  const manifests = JSON.parse(readFileSync(path.join(rawRoot, 'catalog.json'), 'utf8'))
   const check = (provider) => {
     const info = manifests[provider]
     const dir = sourceDirectory(info.package, '')
@@ -82,7 +87,8 @@ async function refreshRawSources() {
   const roots = Object.fromEntries(PROVIDERS.map((provider) => [provider, check(provider)]))
   const stage = mkdtempSync(path.join(rawRoot, '.refresh-'))
   try {
-    for (const provider of PROVIDERS) mkdirSync(path.join(stage, provider))
+    for (const provider of PROVIDERS)
+      mkdirSync(path.join(stage, providerAssetDirectory(provider)), { recursive: true })
 
     const fa = await import('@fortawesome/free-regular-svg-icons')
     const byName = new Map()
@@ -103,14 +109,23 @@ async function refreshRawSources() {
       writeSvg(path.join(stage, 'fa'), name + '.svg', svg)
     }
 
+    mkdirSync(path.join(stage, 'phosphor/fill'))
     for (const [provider, entry] of [
       ['lucide', 'icons'],
       ['phosphor', 'assets/regular'],
     ]) {
       const source = path.join(roots[provider], entry)
       for (const name of readdirSync(source).filter((file) => file.endsWith('.svg'))) {
-        copyFileSync(path.join(source, name), path.join(stage, provider, name))
+        copyFileSync(
+          path.join(source, name),
+          path.join(stage, providerAssetDirectory(provider), name),
+        )
       }
+    }
+
+    const fillSource = path.join(roots.phosphor, 'assets/fill')
+    for (const name of readdirSync(fillSource).filter((file) => file.endsWith('.svg'))) {
+      copyFileSync(path.join(fillSource, name), path.join(stage, 'phosphor/fill', name))
     }
 
     const [{ default: React }, { renderToStaticMarkup }] = await Promise.all([
@@ -140,12 +155,20 @@ async function refreshRawSources() {
       if (removed.length)
         throw new Error(provider + ' refresh would remove saved icon names: ' + removed.join(', '))
     }
-    for (const provider of PROVIDERS) {
-      for (const file of readdirSync(path.join(stage, provider))) {
-        const candidate = readFileSync(path.join(stage, provider, file))
-        const target = path.join(rawRoot, provider, file)
-        if (!existsSync(target) || !candidate.equals(readFileSync(target)))
+    const directories = [...PROVIDERS.map(providerAssetDirectory), 'phosphor/fill']
+    for (const directory of directories) {
+      for (const file of readdirSync(path.join(stage, directory))) {
+        const source = path.join(stage, directory, file)
+        validateProviderSvg(readFileSync(source, 'utf8'), source)
+      }
+    }
+    for (const directory of directories) {
+      for (const file of readdirSync(path.join(stage, directory))) {
+        const candidate = readFileSync(path.join(stage, directory, file))
+        const target = path.join(rawRoot, directory, file)
+        if (!existsSync(target) || !candidate.equals(readFileSync(target))) {
           writeFileSync(target, candidate)
+        }
       }
     }
   } finally {
@@ -235,13 +258,21 @@ const symbolAttrsFromSvg = (attrs) => {
   return parts.join(' ')
 }
 
+export function validateProviderSvg(svg, file) {
+  if (inspectLogoSvg(svg, file).needsInstanceIds) {
+    throw new Error(`${file}: shared provider sprites cannot contain local IDs`)
+  }
+}
+
 function optimizeProvider(provider, inputs, root) {
   const optimizedDir = path.join(root, 'optimized', provider)
   mkdirSync(optimizedDir, { recursive: true })
   const symbols = []
 
   for (const { name, file, data } of inputs) {
-    const optimizedSvg = optimizeSvg(data.toString('utf8'), path.join(rawRoot, file))
+    const source = data.toString('utf8')
+    validateProviderSvg(source, file)
+    const optimizedSvg = optimizeSvg(source, path.join(rawRoot, file))
     const { attrs, inner, viewBox } = extractSvgParts(optimizedSvg)
 
     writeSvg(optimizedDir, path.basename(file), optimizedSvg)
@@ -297,12 +328,13 @@ export function prepareIconHubAssets() {
   const names = catalogInputs()
   const digest = createHash('sha256')
     .update(readFileSync(fileURLToPath(import.meta.url)))
+    .update(readFileSync(new URL('./logo-svg.mjs', import.meta.url)))
     .update(readFileSync(path.join(sourceDirectory('svgo', ''), 'package.json')))
   const inputs = Object.fromEntries(
     PROVIDERS.map((provider) => [
       provider,
       names[provider].map((name) => {
-        const file = provider + '/' + name + '.svg'
+        const file = providerAssetDirectory(provider) + '/' + name + '.svg'
         const data = readFileSync(path.join(rawRoot, file))
         digest.update(file).update('\0').update(String(data.length)).update('\0').update(data)
         return { name, file, data }

@@ -1,4 +1,4 @@
-import ReplySVG from '@groupher/icons/site/ArrowBendUpLeft'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import { cutRest } from '~/fmt'
@@ -17,7 +17,7 @@ const CommentReplyBar: FC<TProps> = ({ data }) => {
 
   return (
     <div className={s.wrapper}>
-      <ReplySVG className={s.replyIcon} />
+      <Icon.ArrowBendUpLeft className={s.replyIcon} />
       <Img src={author.avatar ?? ''} className={s.avatar} noLazy />
       {cutRest(author.nickname ?? '', 20)}:
       <div

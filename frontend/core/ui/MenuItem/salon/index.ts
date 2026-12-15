@@ -1,7 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/ArrowLeft'
-import Arrow2TopSVG from '@groupher/icons/site/ArrowUp'
-import DeleteSVG from '@groupher/icons/site/Delete'
-import SettingSVG from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 
 import { COLOR } from '~/const/colors'
 import MENU from '~/const/menu'
@@ -30,16 +27,16 @@ export default function useSalon() {
 }
 
 export const MenuIcon = {
-  [MENU.ARROW_LEFT]: ArrowSVG,
-  [MENU.ARROW_TO_LEFT]: Arrow2TopSVG,
-  [MENU.ARROW_RIGHT]: ArrowSVG,
-  [MENU.ARROW_TO_RIGHT]: Arrow2TopSVG, // TODO
+  [MENU.ARROW_LEFT]: Icon.ArrowLeft,
+  [MENU.ARROW_TO_LEFT]: Icon.ArrowUp,
+  [MENU.ARROW_RIGHT]: Icon.ArrowLeft,
+  [MENU.ARROW_TO_RIGHT]: Icon.ArrowUp, // TODO
 
-  [MENU.ARROW_UP]: ArrowSVG,
-  [MENU.ARROW_DOWN]: ArrowSVG,
+  [MENU.ARROW_UP]: Icon.ArrowLeft,
+  [MENU.ARROW_DOWN]: Icon.ArrowLeft,
 
-  [MENU.ARROW_TO_TOP]: Arrow2TopSVG,
-  [MENU.ARROW_TO_BOTTOM]: Arrow2TopSVG,
-  [MENU.SETTING]: SettingSVG,
-  [MENU.DELETE]: DeleteSVG,
+  [MENU.ARROW_TO_TOP]: Icon.ArrowUp,
+  [MENU.ARROW_TO_BOTTOM]: Icon.ArrowUp,
+  [MENU.SETTING]: Icon.Settings,
+  [MENU.DELETE]: Icon.Delete,
 }

@@ -4,7 +4,7 @@
  *
  */
 
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import type { TActive, TSpace } from '~/spec'
@@ -27,7 +27,7 @@ const CheckLabel: FC<TProps> = ({
 
   return (
     <div className={s.wrapper} data-testid={testid}>
-      <CheckSVG className={cn(s.checkIcon, active && s.checkIconActive)} />
+      <Icon.Check className={cn(s.checkIcon, active && s.checkIconActive)} />
       <div className={cn(s.title, active && s.titleActive)}>{title}</div>
     </div>
   )

@@ -1,10 +1,7 @@
 import IntroHeaderFooterSVG from '@groupher/icons/artwork/IntroHeaderFooter'
 import IntroInoutSVG from '@groupher/icons/artwork/IntroInout'
 import SpiderSVG from '@groupher/icons/artwork/Spider'
-import HashTagBoldSVG from '@groupher/icons/site/Hash'
-import LayoutSVG from '@groupher/icons/site/Layout'
-import AdminSVG from '@groupher/icons/site/Shield'
-import CMSSVG from '@groupher/icons/site/Stack'
+import * as Icon from '@groupher/icons/site'
 import { keys } from 'ramda'
 
 import { COLOR } from '~/const/colors'
@@ -24,7 +21,7 @@ const INTROS = {
     title: 'landing.dashboard.appearance.title',
     desc: 'landing.dashboard.appearance.desc',
     color: COLOR.PURPLE,
-    icon: LayoutSVG,
+    icon: Icon.Layout,
 
     items: [
       'landing.dashboard.appearance.feature.0',
@@ -42,7 +39,7 @@ const INTROS = {
     title: 'landing.dashboard.post.title',
     desc: 'landing.dashboard.post.desc',
     color: COLOR.BLUE,
-    icon: CMSSVG,
+    icon: Icon.Stack,
 
     items: [
       'landing.dashboard.post.feature.0',
@@ -77,7 +74,7 @@ const INTROS = {
     title: 'landing.dashboard.tags.title',
     desc: 'landing.dashboard.tags.desc',
     color: COLOR.GREEN,
-    icon: HashTagBoldSVG,
+    icon: Icon.Hash,
 
     items: [
       'landing.dashboard.tags.feature.0',
@@ -94,7 +91,7 @@ const INTROS = {
     title: 'landing.dashboard.admins.title',
     desc: 'landing.dashboard.admins.desc',
     color: COLOR.RED,
-    icon: AdminSVG,
+    icon: Icon.Shield,
 
     items: [
       'landing.dashboard.admins.feature.0',

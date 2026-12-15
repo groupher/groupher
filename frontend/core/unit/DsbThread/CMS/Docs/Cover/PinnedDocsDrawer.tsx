@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import { useMemo, useState } from 'react'
 
 import Input from '~/ui/Input'
@@ -45,7 +45,7 @@ export default function PinnedDocsDrawer({ docs, busyNodeId, onToggle }: TProps)
               onClick={() => onToggle(doc)}
             >
               <span className='align-both border-divider size-5 shrink-0 rounded-full border'>
-                {doc.pinned && <CheckSVG className='size-3' />}
+                {doc.pinned && <Icon.Check className='size-3' />}
               </span>
               <span className='column min-w-0 grow'>
                 <span className='truncate text-sm font-medium'>{doc.title}</span>

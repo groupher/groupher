@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { nativeSiteSvg } from './react-icons.mjs'
+
 const posix = path.posix
 const sourceExtensions = [
   '.tsx',
@@ -76,7 +78,7 @@ export function moduleResolver(root, files) {
 
 const coreIcons = /^frontend\/core\/icons\//
 const rawIcon =
-  /^(?:frontend\/(?:core\/assets\/icons|icons)\/raw\/([^/]+)\/|frontend\/[^/]+\/public\/icons\/([^/]+)\/)/
+  /^(?:frontend\/(?:core\/assets\/icons\/raw|icons\/providers)\/([^/]+)\/|frontend\/[^/]+\/public\/icons\/([^/]+)\/)/
 const external =
   /^(?:@phosphor-icons\/|@heroicons\/|@fortawesome\/|lucide-(?:react|static)(?:\/|$))/
 const hubPath = /^frontend\/core\/ui\/IconHub\/index\./
@@ -113,6 +115,15 @@ export function iconTarget(specifier, resolved, member = 'default') {
       classification: 'artwork',
       source,
       name: posix.basename(artwork?.[1] ?? source).replace(/\.[^.]+$/, ''),
+    }
+  }
+  const svg = specifier.match(nativeSiteSvg)
+  if (svg) {
+    return {
+      classification: 'system',
+      source: specifier,
+      ...(resolved ? { resolved } : {}),
+      name: svg[1],
     }
   }
   const entry = specifier.match(/^@groupher\/icons\/(site|logos)(?:\/([^/]+))?$/)

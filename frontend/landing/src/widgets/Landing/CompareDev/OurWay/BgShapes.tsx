@@ -1,5 +1,4 @@
-import TagSVG from '@groupher/icons/site/Hash'
-import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -20,14 +19,14 @@ export default function BgShapes() {
   return (
     <div className={s.wrapper}>
       <div className={s.wipItem}>
-        <GtdWipSVG className={cn(s.wipIcon, 'animate-spin motion-reduce:animate-none')} />
+        <Icon.TaskInProgress className={cn(s.wipIcon, 'animate-spin motion-reduce:animate-none')} />
         <div className={s.wipText}>{t('landing.compare.shape.wip')}</div>
 
         <TwoLineSVG className={s.waweLine} />
       </div>
 
       <div className={s.topicItem}>
-        <TagSVG className={s.wipIcon} />
+        <Icon.Hash className={s.wipIcon} />
         <div className={s.wipText}>{t('landing.compare.shape.topic')}</div>
       </div>
 

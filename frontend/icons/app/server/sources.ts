@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
+import { providerAssetDirectory } from '../../scripts/generate-iconhub.mjs'
 import { buildSite, digest, readInputs } from '../../scripts/generate-site.mjs'
 import { hubPreviewUrl } from '../src/hub-preview.ts'
 import type { GlyphEntry, HubIndex, HubProviderSource, Provider } from '../src/spec'
@@ -21,7 +22,7 @@ export async function readSources(root: string) {
   const coverage = rawCoverage as Record<string, ProviderCoverage>
   const assets = new Map<string, string>()
   const logoDirectory = path.join(root, 'frontend/icons/logos')
-  const rawDirectory = path.join(root, 'frontend/icons/raw')
+  const rawDirectory = path.join(root, 'frontend/icons/providers')
   const logoData = JSON.parse(await readFile(path.join(logoDirectory, 'catalog.json'), 'utf8')) as {
     entries: (Omit<GlyphEntry, 'glyphType'> & { licenseFile?: string })[]
   }
@@ -46,7 +47,7 @@ export async function readSources(root: string) {
     },
   )
   const rawProviders = JSON.parse(
-    await readFile(path.join(rawDirectory, 'providers.json'), 'utf8'),
+    await readFile(path.join(rawDirectory, 'catalog.json'), 'utf8'),
   ) as Record<string, Omit<HubProviderSource, 'noticeUrl'> & { notice: string }>
   const hubSources = Object.fromEntries(
     Object.entries(rawProviders).map(([provider, { notice, ...metadata }]) => {
@@ -65,7 +66,7 @@ export async function readSources(root: string) {
         if (entry.status !== 'covered' || !entry.path || !entry.hash) {
           return { name: entry.name, mapping: entry.mapping, status: entry.status }
         }
-        const source = path.join(root, 'node_modules', provider.package, entry.path)
+        const source = path.join(rawDirectory, entry.path)
         const url = `/gallery-assets/compare/${name}/${entry.hash}.svg`
         if (digest(await readFile(source)) !== entry.hash)
           throw new Error(`Provider asset changed while reading ${entry.path}`)
@@ -93,7 +94,7 @@ export async function readSources(root: string) {
 
   const hub: HubIndex = {}
   for (const provider of Object.keys(hubSources)) {
-    const directoryPath = path.join(rawDirectory, provider)
+    const directoryPath = path.join(rawDirectory, providerAssetDirectory(provider))
     const files = (await readdir(directoryPath, { withFileTypes: true })).filter(
       (file) => file.isFile() && /^[a-z0-9][a-z0-9-]*\.svg$/.test(file.name),
     )

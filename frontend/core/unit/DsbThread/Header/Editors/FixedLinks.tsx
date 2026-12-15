@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
@@ -38,7 +38,7 @@ const FixedLinks: FC<TProps> = ({ isAboutLinkFold }) => {
           <div className={s.item}>
             <h4 className={s.title}>
               {t('dsb.header.fixed_links.more')}
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretLeft className={s.arrowIcon} />
             </h4>
             <div className={s.linkSlug}>{t('dsb.header.fixed_links.about')}</div>
           </div>

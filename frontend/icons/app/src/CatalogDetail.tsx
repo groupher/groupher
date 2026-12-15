@@ -32,6 +32,8 @@ export default function CatalogDetail({
         ref.name === entry.name &&
         ref.classification === (entry.glyphType === 'site' ? 'system' : 'brand'),
     )
+  const assetDirectory = entry.glyphType === 'site' ? 'site' : 'logos'
+  const cdnUrl = `https://icons.groupher.com/${assetDirectory}/${entry.name.toLowerCase()}.svg`
   const cost = audit?.coverage.status === 'current' ? audit.coverage.value.providers : undefined
   return (
     <aside ref={panel} className='catalog-detail' aria-label={`${entry.name} 详情`}>
@@ -84,6 +86,18 @@ export default function CatalogDetail({
         </dl>
       )}
       <CopyCode key={entry.name + size} value={jsxFor(entry, size)} />
+      <CopyCode label='CDN 地址' value={cdnUrl} />
+      <CopyCode label='HTML' value={`<img src="${cdnUrl}" alt="" />`} />
+      {entry.glyphType === 'site' && (
+        <CopyCode
+          label='Lit'
+          value={`import { html } from 'lit'
+import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+import svg from '@groupher/icons/svg/site/${entry.name}.svg?raw'
+
+html\`<span aria-hidden="true">\${unsafeSVG(svg)}</span>\``}
+        />
+      )}
       {entry.glyphType === 'site' && (
         <section className='detail-block'>
           <div className='inline-heading'>

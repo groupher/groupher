@@ -1,5 +1,5 @@
-import GithubSVG from '@groupher/icons/logos/GitHubCompact'
-import BookSVG from '@groupher/icons/site/Book'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
 import useSalon, { cn } from '../../../salon/articles_intro_tabs/help_tab/help_demo/dir_tree'
 
@@ -9,11 +9,11 @@ export default function DirTree() {
   return (
     <div className={s.wrapper}>
       <div className={s.pinnedItem}>
-        <BookSVG className={s.icon} />
+        <Icon.Book className={s.icon} />
         <div className={s.file}>全部文档</div>
       </div>
       <div className={s.pinnedItem}>
-        <GithubSVG className={s.icon} />
+        <Logo.GitHubCompact className={s.icon} />
         <div className={s.file}>Github</div>
       </div>
 

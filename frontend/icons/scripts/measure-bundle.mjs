@@ -326,7 +326,10 @@ function referencedShapes(host, usage, coverage) {
       .filter((row) => row.classification === 'system' && row.consumers?.includes(host))
       .map((row) => row.name),
   )
+  if (host === 'widget') {
+    return [...used].map((name) => `frontend/icons/generated/svg/site/${name}.svg?raw`)
+  }
   return provider.entries
     .filter((icon) => used.has(icon.name) && icon.shape)
-    .map((icon) => `frontend/icons/site/generated/geometry/${icon.shape}.tsx`)
+    .map((icon) => `frontend/icons/generated/react/site/geometry/${icon.shape}.tsx`)
 }

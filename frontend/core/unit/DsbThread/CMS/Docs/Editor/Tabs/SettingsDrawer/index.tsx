@@ -13,8 +13,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import Close from '@groupher/icons/site/Close'
-import Settings from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import TYPE from '~/const/type'
@@ -91,7 +90,7 @@ const SettingsDrawer: FC<TProps> = ({ controller, show, onClose }) => {
         <div className={s.drawer}>
           <div className={s.header}>
             <div className={s.titleGroup}>
-              <Settings className={s.titleIcon} />
+              <Icon.Settings className={s.titleIcon} />
               <div className={s.title}>{t('dsb.doc.tabs.manage')}</div>
             </div>
             <button
@@ -100,7 +99,7 @@ const SettingsDrawer: FC<TProps> = ({ controller, show, onClose }) => {
               aria-label={t('dsb.doc.tabs.close_settings')}
               onClick={closeDrawer}
             >
-              <Close className={s.closeIcon} />
+              <Icon.Close className={s.closeIcon} />
             </button>
           </div>
 

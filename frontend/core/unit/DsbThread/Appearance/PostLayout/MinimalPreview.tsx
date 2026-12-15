@@ -1,5 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
+import * as Icon from '@groupher/icons/site'
 
 import { cn } from '~/css'
 
@@ -13,7 +12,7 @@ export default function MinimalPreview({ isActive, compact }: TPreviewProps) {
     <div className={s.block({ state: isActive ? 'active' : 'idle' })}>
       <div className={cn(s.contentRow, 'items-start')}>
         <div className={s.upvoteBtn}>
-          <UpvoteSVG className={s.upvoteIcon} />
+          <Icon.ArrowFatUp className={s.upvoteIcon} />
           <div>N</div>
         </div>
 
@@ -23,7 +22,7 @@ export default function MinimalPreview({ isActive, compact }: TPreviewProps) {
           <div className={cn(s.barBase, s.minimalBodyTiny)} />
         </div>
 
-        <CommentSVG className={cn(s.iconBase, 'static size-3')} />
+        <Icon.ChatCircle className={cn(s.iconBase, 'static size-3')} />
       </div>
     </div>
   )

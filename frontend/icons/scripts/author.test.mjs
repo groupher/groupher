@@ -13,7 +13,9 @@ import { runWrite } from './transaction.mjs'
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'groupher-icons-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
-  await cp(join(packageRoot, 'site'), join(directory, 'site'), { recursive: true })
+  for (const path of ['site', 'generated']) {
+    await cp(join(packageRoot, path), join(directory, path), { recursive: true })
+  }
   return { directory, state: join(directory, 'state') }
 }
 
@@ -126,7 +128,7 @@ test('an interrupted multi-file publication restores the previous generation', a
   catalog.providers.phosphor.CreateWorkspace = 'plus'
   const candidate = await buildSite(catalog, config.provider)
   const active = join(options.state, 'active')
-  const target = join(options.directory, 'site/generated')
+  const target = join(options.directory, 'generated')
   await mkdir(active, { recursive: true })
   const newCatalog = JSON.stringify(catalog)
   const previousConfig = await readFile(join(options.directory, 'site/config.json'), 'utf8')

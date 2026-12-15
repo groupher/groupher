@@ -1,6 +1,4 @@
-import GtdDoneSVG from '@groupher/icons/site/TaskDone'
-import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
-import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 import { mockUsers } from '~/mock'
@@ -28,17 +26,17 @@ export default function Banner() {
         </div>
         <div className={s.labelBar}>
           <div className={cn(s.item, 'left-1 bottom-0')}>
-            <GtdWipSVG className={s.icon} />
+            <Icon.TaskInProgress className={s.icon} />
             <div className={s.label}>{t('landing.articles.kanban.banner.todo')}</div>
           </div>
 
           <div className={cn(s.item, 'left-60 bottom-0')}>
-            <GtdDoneSVG className={s.icon} />
+            <Icon.TaskDone className={s.icon} />
             <div className={s.label}>{t('landing.articles.kanban.banner.wip')}</div>
           </div>
 
           <div className={cn(s.item, 'right-36 bottom-0')}>
-            <GtdTodoSVG className={s.icon} />
+            <Icon.TaskTodo className={s.icon} />
             <div className={s.label}>{t('landing.articles.kanban.banner.done')}</div>
           </div>
         </div>

@@ -155,6 +155,14 @@ export default function HubView({ size }: { size: IconSize }) {
               <dd>{'bytes' in selected ? `${selected.bytes} B` : '未测'}</dd>
             </div>
           </dl>
+          <CopyCode
+            label='CDN 地址'
+            value={
+              selected.provider === 'dev'
+                ? `https://icons.groupher.com${getDevLogoFilePath(selected.name as (typeof DEV_LOGOS)[number]).replace(/^\/icons\//, '/')}`
+                : `https://icons.groupher.com/${selected.provider}/${selected.name}.svg`
+            }
+          />
           <CopyCode key={`${selected.provider}/${selected.name}`} value={snippet} />
         </aside>
       )}

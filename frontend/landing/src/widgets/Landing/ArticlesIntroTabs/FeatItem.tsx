@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import type { TColor } from '~/spec'
@@ -15,7 +15,7 @@ const FeatItem: FC<TProps> = ({ text = '--', color }) => {
 
   return (
     <div className={s.wrapper}>
-      <CheckSVG className={s.icon} />
+      <Icon.Check className={s.icon} />
       <div className={s.text}>{text}</div>
     </div>
   )

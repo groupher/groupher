@@ -4,6 +4,10 @@
     {
       "name": "groupher-naming",
       "specifier": "./scripts/oxlint-plugin-naming.mjs"
+    },
+    {
+      "name": "groupher-icons",
+      "specifier": "./scripts/oxlint-plugin-icons.mjs"
     }
   ],
   "ignorePatterns": [
@@ -22,7 +26,8 @@
   ],
   "rules": {
     "groupher-naming/no-kind-field": "error",
-    "groupher-naming/no-get-prefix": "error"
+    "groupher-naming/no-get-prefix": "error",
+    "groupher-icons/namespace-imports": "error"
   },
   "overrides": [
     {

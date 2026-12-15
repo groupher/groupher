@@ -1,5 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -73,14 +72,14 @@ const DiscussDemo: FC = () => {
         <div className={s.title}>{t('landing.articles.discuss.demo.item.0')}</div>
         <div className={s.status}>
           <div className={s.upvote}>
-            <UpvoteSVG className={s.icon} />
+            <Icon.ArrowFatUp className={s.icon} />
             <div className={s.count}>101</div>
           </div>
 
           <Facepile users={users.slice(3, 6)} className='mt-0.5 scale-75 gap-x-1.5 opacity-65' />
 
           <div className='grow' />
-          <CommentSVG className={s.commentIcon} />
+          <Icon.ChatCircle className={s.commentIcon} />
           <div className={s.commentCount}>18</div>
         </div>
 

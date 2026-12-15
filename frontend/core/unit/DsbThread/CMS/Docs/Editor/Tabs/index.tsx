@@ -1,4 +1,4 @@
-import Settings from '@groupher/icons/site/Settings'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useMemo, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -45,7 +45,7 @@ const Tabs: FC<TProps> = ({ controller, showTabs, submenuCollapsed }) => {
             onClick={() => setShowSettings(true)}
           >
             <span className={s.settingsIconBox}>
-              <Settings className={s.settingsIcon} />
+              <Icon.Settings className={s.settingsIcon} />
             </span>
           </button>
         </div>

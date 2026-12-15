@@ -1,5 +1,5 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
-import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useSalon from './salon/group_head'
@@ -26,7 +26,7 @@ const GroupDragHandle: FC<TProps> = ({ attributes, label, listeners, setActivato
       {...attributes}
       {...listeners}
     >
-      <GrabDotsSVG className={s.dragIcon} />
+      <Icon.DragHandle className={s.dragIcon} />
     </button>
   )
 }

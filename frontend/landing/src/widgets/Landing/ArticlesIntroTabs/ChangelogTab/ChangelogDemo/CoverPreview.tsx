@@ -1,5 +1,5 @@
 import Cards2SVG from '@groupher/icons/artwork/Cards2'
-import CardsSVG from '@groupher/icons/site/Cards'
+import * as Icon from '@groupher/icons/site'
 
 import useSalon, {
   cn,
@@ -15,7 +15,7 @@ export default function CoverPreview() {
       <div className={cn(s.dot, ' left-8')} />
 
       <div className={s.cardsWrapper}>
-        <CardsSVG className={s.cardsIcon} />
+        <Icon.Cards className={s.cardsIcon} />
         <Cards2SVG className={s.cardsIcon} />
       </div>
     </div>

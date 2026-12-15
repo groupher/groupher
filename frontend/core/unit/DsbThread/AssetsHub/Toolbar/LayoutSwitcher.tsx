@@ -1,8 +1,6 @@
 'use client'
 
-import LayoutMenuIcon from '@groupher/icons/site/List'
-import LayoutDashboardIcon from '@groupher/icons/site/SquaresFour'
-import LayoutTableIcon from '@groupher/icons/site/Table'
+import * as Icon from '@groupher/icons/site'
 import type { ComponentType, SVGProps } from 'react'
 
 import Tooltip from '~/ui/Tooltip'
@@ -12,9 +10,9 @@ import type { TAssetListViewMode } from '../spec'
 import useSalon from './salon/layout_switcher'
 
 const ICON_BY_VIEW_MODE: Record<TAssetListViewMode, ComponentType<SVGProps<SVGSVGElement>>> = {
-  [ASSETS_HUB_LIST_VIEW.SINGLE]: LayoutMenuIcon,
-  [ASSETS_HUB_LIST_VIEW.DOUBLE]: LayoutTableIcon,
-  [ASSETS_HUB_LIST_VIEW.MASONRY]: LayoutDashboardIcon,
+  [ASSETS_HUB_LIST_VIEW.SINGLE]: Icon.List,
+  [ASSETS_HUB_LIST_VIEW.DOUBLE]: Icon.Table,
+  [ASSETS_HUB_LIST_VIEW.MASONRY]: Icon.SquaresFour,
 }
 
 type TProps = {

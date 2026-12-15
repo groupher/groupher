@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { type FC, Fragment, useState } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
@@ -60,7 +60,9 @@ const LinkGroup: FC<TLinkGroup> = ({ groupTitle, links, showMoreFold, activePath
       {/* @ts-ignore */}
       <div className={cn(s.link, s.groupItem, (menuOpen || isGroupActive) && activeStyle.item)}>
         {groupTitle}{' '}
-        <ArrowSVG className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.CaretLeft
+          className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)}
+        />
       </div>
     </Tooltip>
   )

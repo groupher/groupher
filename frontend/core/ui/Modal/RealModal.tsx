@@ -1,4 +1,4 @@
-import CloseCrossSVG from '@groupher/icons/site/Close'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useCallback, useEffect, useRef } from 'react'
 
 import { toggleGlobalBlur } from '~/dom'
@@ -124,7 +124,7 @@ const RealModal: FC<TProps> = ({
               className={s.closeBox}
               onClick={handleClose}
             >
-              <CloseCrossSVG className={s.closeIcon} />
+              <Icon.Close className={s.closeIcon} />
             </button>
           )}
           {/* {showCloseBtn && <EscHint mode={mode}>Esc</EscHint>} */}

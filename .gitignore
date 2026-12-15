@@ -109,6 +109,9 @@ frontend/**/public/icons/phosphor/
 frontend/**/public/icons/providers/
 frontend/**/public/icons/licenses/
 frontend/**/public/icons/*.sprite.svg
+frontend/**/public/icons/*.sprite.*.svg
+frontend/**/public/icons/devicon/
+frontend/**/public/icons/manifest.json
 frontend/dash/public/wallpaper/
 frontend/landing/public/wallpaper/
 frontend/core/assets/wallpaper/pattern-bak/

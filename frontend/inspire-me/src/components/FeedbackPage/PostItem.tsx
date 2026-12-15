@@ -1,3 +1,5 @@
+import * as Icon from '@groupher/icons/site'
+
 import type { FeedbackPost } from '../../lib/feedback'
 
 type Props = { post: FeedbackPost; rank: number }
@@ -26,15 +28,7 @@ export default function PostItem({ post, rank }: Props) {
             rel='noreferrer'
             aria-label='Open source post'
           >
-            <svg
-              className='size-full fill-none stroke-current stroke-2'
-              viewBox='0 0 24 24'
-              aria-hidden='true'
-            >
-              <path d='M15 3h6v6' />
-              <path d='M10 14 21 3' />
-              <path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' />
-            </svg>
+            <Icon.OpenExternal />
           </a>
         </h2>
         <p className='text-digest mt-1.5 line-clamp-3 overflow-hidden text-base leading-[1.65] max-md:text-sm'>
@@ -43,13 +37,7 @@ export default function PostItem({ post, rank }: Props) {
         <div className='mt-2 flex min-h-5 gap-3'>
           {post.comments !== null ? (
             <span className='text-digest inline-flex items-center gap-1.5 text-[13px]'>
-              <svg
-                className='size-3.5 fill-none stroke-current stroke-2'
-                viewBox='0 0 24 24'
-                aria-hidden='true'
-              >
-                <path d='M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z' />
-              </svg>
+              <Icon.ChatCircle size='sm' />
               {post.comments}
             </span>
           ) : null}
@@ -59,13 +47,7 @@ export default function PostItem({ post, rank }: Props) {
         className='border-outline text-title mt-0.5 flex h-14 w-12 flex-col items-center justify-center rounded-lg border text-[17px] leading-tight font-semibold max-md:h-[50px] max-md:w-[42px] max-md:text-[15px]'
         aria-label={`${post.upvotes} upvotes`}
       >
-        <svg
-          className='size-[17px] fill-none stroke-current stroke-2'
-          viewBox='0 0 24 24'
-          aria-hidden='true'
-        >
-          <path d='m18 15-6-6-6 6' />
-        </svg>
+        <Icon.CaretUp className='size-[17px]' />
         <span>{post.upvotes.toLocaleString()}</span>
       </div>
     </article>

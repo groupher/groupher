@@ -1,4 +1,4 @@
-import GithubSVG from '@groupher/icons/logos/GitHub'
+import * as Logo from '@groupher/icons/logos'
 
 import { DOCS, FEEDBACK, ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
@@ -46,7 +46,7 @@ export default function StaticFooter() {
               aria-label='Groupher on GitHub'
               className={s.socialLink}
             >
-              <GithubSVG className={s.socialIcon} />
+              <Logo.GitHub className={s.socialIcon} />
             </a>
           </div>
 

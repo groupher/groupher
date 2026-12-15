@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 
 import SIZE from '~/const/size'
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
@@ -41,7 +41,7 @@ export default function Gradients({ background }: TProps) {
             >
               {selected && (
                 <span className={s.activeSign}>
-                  <CheckedSVG className={s.checkIcon} />
+                  <Icon.Check className={s.checkIcon} />
                 </span>
               )}
 

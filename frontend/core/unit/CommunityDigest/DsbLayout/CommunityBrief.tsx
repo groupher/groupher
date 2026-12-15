@@ -1,14 +1,6 @@
 import ChangelogSVG from '@groupher/icons/artwork/TadaRaw'
-import GithubSVG from '@groupher/icons/logos/GitHubCompact'
-import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
-import OptionArrowSVG from '@groupher/icons/site/CaretUpDown'
-import DiscussSVG from '@groupher/icons/site/Discussion'
-import GlobalSVG from '@groupher/icons/site/Globe'
-import AboutSVG from '@groupher/icons/site/Info'
-import KanbanSVG from '@groupher/icons/site/Kanban'
-import PlusSVG from '@groupher/icons/site/PlusCircle'
-import SettingSVG from '@groupher/icons/site/Settings'
-import GuideSVG from '@groupher/icons/site/Signpost'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
 import { BRAND_LAYOUT } from '~/const/layout'
 import { APPLY } from '~/const/route'
@@ -43,26 +35,26 @@ export default function CommunityBrief() {
           <div className={s.topPanel}>
             {homepage && (
               <Link navigation='document' className={cn(s.panelItem, s.outside)} href={homepage}>
-                <GlobalSVG className={s.icon} />
+                <Icon.Globe className={s.icon} />
                 <div>{t('dsb.community_brief.back_home')}</div>
                 <div className='grow' />
-                <ArrowSVG className={s.arrowIcon} />
+                <Icon.ArrowUpRight className={s.arrowIcon} />
               </Link>
             )}
 
             <Link navigation='document' className={cn(s.panelItem, s.outside)} href={`/${slug}`}>
-              <GithubSVG className={s.icon} />
+              <Logo.GitHubCompact className={s.icon} />
               <div>{t('dsb.community_brief.github')}</div>
               <div className='grow' />
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.ArrowUpRight className={s.arrowIcon} />
             </Link>
 
             <div className={s.divider} />
             <Link navigation='document' className={cn(s.panelItem, s.outside)} href={APPLY}>
-              <PlusSVG className={s.icon} />
+              <Icon.PlusCircle className={s.icon} />
               <div>{t('dsb.community_brief.new_community')}</div>
               <div className='grow' />
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.ArrowUpRight className={s.arrowIcon} />
             </Link>
           </div>
         }
@@ -85,7 +77,7 @@ export default function CommunityBrief() {
           <div className={s.levelLabel}>{t('dsb.community_brief.plan_free')}</div>
 
           <div className='mr-3' />
-          <OptionArrowSVG className={s.optArrowIcon} />
+          <Icon.CaretUpDown className={s.optArrowIcon} />
         </div>
       </Tooltip>
 
@@ -102,10 +94,10 @@ export default function CommunityBrief() {
                   className={s.panelItem}
                   href={`/${slug}/${item.slug}`}
                 >
-                  {item.slug === THREAD_PATH.POST && <DiscussSVG className={s.icon} />}
-                  {item.slug === THREAD_PATH.KANBAN && <KanbanSVG className={s.icon} />}
+                  {item.slug === THREAD_PATH.POST && <Icon.Discussion className={s.icon} />}
+                  {item.slug === THREAD_PATH.KANBAN && <Icon.Kanban className={s.icon} />}
                   {item.slug === THREAD_PATH.CHANGELOG && <ChangelogSVG className={s.icon} />}
-                  {item.slug === THREAD_PATH.DOC && <GuideSVG className={s.icon} />}
+                  {item.slug === THREAD_PATH.DOC && <Icon.Signpost className={s.icon} />}
 
                   {item.slug !== THREAD_PATH.ABOUT && <div>{item.title}</div>}
                 </Link>
@@ -117,7 +109,7 @@ export default function CommunityBrief() {
               className={s.panelItem}
               href={`/${slug}/${THREAD_PATH.ABOUT}`}
             >
-              <AboutSVG className={s.icon} />
+              <Icon.Info className={s.icon} />
               <div>{t('dsb.community_brief.about')}</div>
             </Link>
           </div>
@@ -129,10 +121,10 @@ export default function CommunityBrief() {
         noPadding
       >
         <div className={s.menuWrapper}>
-          <SettingSVG className={cn(s.icon, 'mr-0')} />
+          <Icon.Settings className={cn(s.icon, 'mr-0')} />
           <div className={s.title}>{t('dsb.community_brief.dashboard')}</div>
           <div className='mr-3' />
-          <OptionArrowSVG className={s.optArrowIcon} />
+          <Icon.CaretUpDown className={s.optArrowIcon} />
         </div>
       </Tooltip>
     </div>

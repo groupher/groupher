@@ -1,4 +1,4 @@
-import CheckedSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
@@ -61,7 +61,7 @@ export default function PresetCard({
       <div className={s.card}>
         {active && (
           <span className={s.activeSign}>
-            <CheckedSVG className={s.checkIcon} />
+            <Icon.Check className={s.checkIcon} />
           </span>
         )}
 

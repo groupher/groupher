@@ -9,6 +9,8 @@ import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
 import { createServer, DevEnvironment, version } from 'vite'
 
+import { reactIcons } from './react-icons-vite.mjs'
+
 const root = path.resolve(import.meta.dirname, '../../..')
 const {
   values: { out },
@@ -24,6 +26,8 @@ const fixture = path.join(evidence, 'source')
 const site = path.join(fixture, 'site')
 await mkdir(fixture, { recursive: true })
 await cp(path.join(root, 'frontend/icons/site'), site, { recursive: true })
+const generatedSite = path.join(fixture, 'generated/react/site')
+await cp(path.join(root, 'frontend/icons/generated/react/site'), generatedSite, { recursive: true })
 const requireDash = createRequire(path.join(root, 'frontend/dash/package.json'))
 const { default: viteReact } = await import(
   pathToFileURL(requireDash.resolve('@vitejs/plugin-react'))
@@ -41,11 +45,10 @@ createRoot(document.querySelector('#root')!).render(<App />)
 await writeFile(
   path.join(fixture, 'App.tsx'),
   `import {useState} from 'react'
-import Close from '@groupher/icons/site/Close'
-import Copy from '@groupher/icons/site/Copy'
+import * as Icon from '@groupher/icons/site'
 export default function App(){
  const [count,setCount]=useState(0)
- return <main><button onClick={()=>setCount(count+1)}>Count {count}</button><Close data-figure="close"/><Copy data-figure="copy" /></main>
+ return <main><button onClick={()=>setCount(count+1)}>Count {count}</button><Icon.Close data-figure="close"/><Icon.Copy data-figure="copy" /></main>
 }
 `,
 )
@@ -58,10 +61,10 @@ const server = await createServer({
   logLevel: 'silent',
   appType: 'custom',
   cacheDir: path.join(fixture, '.vite-fixture'),
-  plugins: [viteReact()],
+  plugins: [reactIcons(), viteReact()],
   resolve: {
     alias: [
-      { find: /^@groupher\/icons\/site\//, replacement: path.join(site, 'generated/semantics/') },
+      { find: /^@groupher\/icons\/site\//, replacement: path.join(generatedSite, 'semantics/') },
     ],
   },
   server: { middlewareMode: true, ws: false, hmr: true, watch: null, fs: { allow: [root] } },
@@ -151,13 +154,13 @@ try {
   await page.getByRole('button', { name: 'Count 0' }).click()
   await page.waitForFunction(() => !!window.__viteFixtureSocket)
 
-  const semantics = path.join(site, 'generated/semantics')
+  const semantics = path.join(generatedSite, 'semantics')
   const getSem = (name) => path.join(semantics, name + '.ts')
   const geometry = async (name) => {
     const exported = await readFile(getSem(name), 'utf8')
     return path.join(
-      site,
-      'generated/geometry',
+      generatedSite,
+      'geometry',
       exported.match(/geometry\/(glyph-[a-f0-9]+)['"]/)[1] + '.tsx',
     )
   }
@@ -183,7 +186,7 @@ try {
   const unusedSemantic = path.join(semantics, 'UnusedProbe.ts')
   await writeFile(unusedSemantic, await readFile(getSem(unusedExport), 'utf8'))
   server.watcher.emit('add', unusedSemantic)
-  const index = path.join(site, 'generated/index.ts')
+  const index = path.join(generatedSite, 'index.ts')
   await writeFile(
     index,
     (await readFile(index, 'utf8')) +
@@ -252,7 +255,7 @@ try {
     ) + '\n',
   )
   await page.screenshot({ path: path.join(evidence, 'hmr.png') })
-  console.log('Single-file Vite HMR state preservation passed')
+  console.log('Transformed namespace Vite HMR state preservation passed')
 } catch (e) {
   await writeFile(
     path.join(evidence, 'failure.json'),

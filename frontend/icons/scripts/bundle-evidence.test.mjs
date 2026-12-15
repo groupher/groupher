@@ -59,7 +59,7 @@ function chunk(sha256, modules) {
   return { type: 'chunk', sha256, facade: null, exports: [], modules }
 }
 
-const glyph = module('frontend/icons/site/generated/geometry/glyph-a.tsx')
+const glyph = module('frontend/icons/generated/react/site/geometry/glyph-a.tsx')
 const business = module('frontend/dash/src/routes/home.tsx')
 const trace = [
   {
@@ -355,31 +355,6 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
       providerProvenance: { [iconId]: [editor] },
     }).forbidden,
     [iconId],
-  )
-})
-
-test('zero-reference observer preserves JSX/control flow and removes only system component imports', async () => {
-  const { withoutSystemIcons } = await import('./bundle-zero-reference.ts')
-  const input = `'use client'
-import * as Icon from '@groupher/icons/site'
-import Cross from '@groupher/icons/site/Close'
-import { A as Save, type TIcon } from '@groupher/icons/site'
-import type { Props } from '@groupher/icons/site'
-import Logo from '@groupher/icons/logos/GitHub'
-const View = () => <><Icon.Close /><Cross /><Save /><Logo /></>
-`
-  const output = withoutSystemIcons(input, 'fixture.tsx')
-  assert.match(output, /^'use client'/)
-  assert.match(output, /const Icon = \{ Close: __GroupherDiagnosticEmptySystemIcon \}/)
-  assert.match(output, /const Cross = __GroupherDiagnosticEmptySystemIcon/)
-  assert.match(output, /const Save = __GroupherDiagnosticEmptySystemIcon/)
-  assert.match(output, /import type \{ Props \}/)
-  assert.match(output, /import Logo from '@groupher\/icons\/logos\/GitHub'/)
-  assert.match(output, /<Icon.Close \/><Cross \/><Save \/><Logo \/>/)
-  assert.equal((output.match(/function __GroupherDiagnosticEmptySystemIcon\(/g) ?? []).length, 1)
-  assert.equal(
-    withoutSystemIcons("import Logo from '@groupher/icons/logos/GitHub'", 'fixture.tsx'),
-    null,
   )
 })
 

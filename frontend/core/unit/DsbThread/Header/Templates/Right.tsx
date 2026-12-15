@@ -1,4 +1,4 @@
-import AccountSVG from '@groupher/icons/site/UserCircle'
+import * as Icon from '@groupher/icons/site'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
@@ -61,7 +61,7 @@ const Right: FC<TProps> = ({ active, threads, links }) => {
 
         <CustomHeaderLinks links={resolvedLinks} />
 
-        <AccountSVG className={s.accountIcon} />
+        <Icon.UserCircle className={s.accountIcon} />
       </div>
     </label>
   )

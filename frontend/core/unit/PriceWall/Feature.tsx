@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -16,7 +16,7 @@ const Feature: FC<TProps> = ({ title, color = COLOR.BLACK }) => {
   return (
     <div className={s.wrapper}>
       <div className={s.iconBox}>
-        <CheckSVG className={s.checkIcon} />
+        <Icon.Check className={s.checkIcon} />
       </div>
       <div className={s.title}>{title}</div>
     </div>

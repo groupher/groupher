@@ -1,6 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import LinkSVG from '@groupher/icons/site/Link'
-import MoreSVG from '@groupher/icons/site/More'
+import * as Icon from '@groupher/icons/site'
 import { type FC, Fragment, useState } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
@@ -60,9 +58,11 @@ const LinkGroup: FC<TLinkGroup> = ({ groupTitle, links, showMoreFold, activePath
     >
       {/* @ts-ignore */}
       <div className={cn(s.groupItem, (menuOpen || isGroupActive) && activeStyle.item)}>
-        <MoreSVG className={cn(s.icon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.More className={cn(s.icon, (menuOpen || isGroupActive) && activeStyle.icon)} />
         {groupTitle}{' '}
-        <ArrowSVG className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.CaretLeft
+          className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)}
+        />
       </div>
     </Tooltip>
   )
@@ -90,7 +90,7 @@ const CustomHeaderLinks: FC<TProps> = ({ links, activePath = '' }) => {
                 href={item.url}
                 navigation='document'
               >
-                <LinkSVG
+                <Icon.Link
                   className={cn(
                     s.icon,
                     'size-4',

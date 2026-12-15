@@ -1,5 +1,4 @@
-import CloseLightSVG from '@groupher/icons/site/Close'
-import InfoSVG from '@groupher/icons/site/Info'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import TYPE from '~/const/type'
@@ -24,7 +23,7 @@ const DocInfoDrawer: FC<TProps> = ({ show, onClose }) => {
       <div className={s.wrapper}>
         <div className={s.header}>
           <div className={s.titleGroup}>
-            <InfoSVG className={s.titleIcon} />
+            <Icon.Info className={s.titleIcon} />
             <div className={s.title}>{t(DOC_INFO_LABEL_KEY.TITLE)}</div>
           </div>
           <button
@@ -33,7 +32,7 @@ const DocInfoDrawer: FC<TProps> = ({ show, onClose }) => {
             aria-label={t(DOC_INFO_LABEL_KEY.CLOSE)}
             onClick={onClose}
           >
-            <CloseLightSVG className={s.closeIcon} />
+            <Icon.Close className={s.closeIcon} />
           </button>
         </div>
 

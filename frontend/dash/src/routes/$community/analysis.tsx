@@ -1,4 +1,4 @@
-import TrendSVG from '@groupher/icons/site/TrendUp'
+import * as Icon from '@groupher/icons/site'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DSB_ROUTE } from '~/const/route'
@@ -25,7 +25,7 @@ function AnalysisCoversPage() {
                 title: t('dsb.menu.trend'),
                 desc: t('dsb.covers.item.trend.desc'),
                 seg: DSB_ROUTE.TREND,
-                Icon: TrendSVG,
+                Icon: Icon.TrendUp,
               },
             ],
           },

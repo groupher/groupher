@@ -1,9 +1,7 @@
 'use client'
 
 import ChangelogSVG from '@groupher/icons/artwork/TadaRaw'
-import BookSVG from '@groupher/icons/site/Book'
-import DiscussSVG from '@groupher/icons/site/DiscussionActive'
-import KanbanSVG from '@groupher/icons/site/Kanban'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useSalon, { cn } from './salon/feature_intro'
@@ -17,7 +15,7 @@ const FeatureIntros: FC = () => {
         <div className={s.iconBlock}>
           <div className={s.blockPurple} />
           <div className={s.blockGrey} />
-          <DiscussSVG className={cn(s.menuIcon, s.purpleIcon)} />
+          <Icon.DiscussionActive className={cn(s.menuIcon, s.purpleIcon)} />
         </div>
 
         <div className={s.head}>
@@ -30,7 +28,7 @@ const FeatureIntros: FC = () => {
         <div className={s.iconBlock}>
           <div className={s.blockBlue} />
           <div className={s.blockGrey} />
-          <KanbanSVG className={cn(s.menuIcon, s.blueIcon, 'rotate-180')} />
+          <Icon.Kanban className={cn(s.menuIcon, s.blueIcon, 'rotate-180')} />
         </div>
 
         <div className={s.head}>
@@ -56,7 +54,7 @@ const FeatureIntros: FC = () => {
         <div className={s.iconBlock}>
           <div className={s.blockCyan} />
           <div className={s.blockGrey} />
-          <BookSVG className={cn(s.menuIcon, s.cyanIcon)} />
+          <Icon.Book className={cn(s.menuIcon, s.cyanIcon)} />
         </div>
 
         <div className={s.head}>

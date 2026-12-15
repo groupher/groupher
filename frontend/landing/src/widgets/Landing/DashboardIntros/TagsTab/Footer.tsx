@@ -1,6 +1,4 @@
-import OptionArrowSVG from '@groupher/icons/site/CaretUpDown'
-import HashTagSVG from '@groupher/icons/site/Hash'
-import ClipSVG from '@groupher/icons/site/Paperclip'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -13,7 +11,7 @@ export default function Footer() {
   return (
     <div className={s.wrapper}>
       <div className={s.inner}>
-        <ClipSVG className={s.clipIcon} />
+        <Icon.Paperclip className={s.clipIcon} />
         <div className={s.left}>
           <div className={s.item}>
             <div className={s.label}>{t('landing.dashboard.tags.demo.color')}</div>
@@ -22,7 +20,7 @@ export default function Footer() {
           <div className={s.item}>
             <div className={s.label}>{t('landing.dashboard.tags.demo.style')}</div>
             <div className='row-center'>
-              <HashTagSVG className={s.hashTagIcon} />
+              <Icon.Hash className={s.hashTagIcon} />
               <div className={s.slash}>/</div>
               <div className={s.dotTag} />
             </div>
@@ -41,7 +39,7 @@ export default function Footer() {
           <div className={s.item}>
             <div className={s.label}>{t('landing.dashboard.tags.demo.layout')}</div>
             <div className={s.value}>{t('landing.dashboard.tags.demo.masonry')}</div>
-            <OptionArrowSVG className={s.optArrowIcon} />
+            <Icon.CaretUpDown className={s.optArrowIcon} />
           </div>
           <div className={s.item}>
             <div className={s.label}>{t('landing.dashboard.tags.demo.description')}</div>

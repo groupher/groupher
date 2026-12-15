@@ -1,4 +1,4 @@
-import HashTagSVG from '@groupher/icons/site/Hash'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -11,7 +11,7 @@ export default function TagBanner() {
   return (
     <div className={s.wrapper}>
       <div className={s.header}>
-        <HashTagSVG className={s.hashIcon} />
+        <Icon.Hash className={s.hashIcon} />
         <div className={s.title}>{t('landing.dashboard.tags.demo.showcase')}</div>
       </div>
       <div className={s.desc}>{t('landing.dashboard.tags.demo.showcaseDesc')}</div>

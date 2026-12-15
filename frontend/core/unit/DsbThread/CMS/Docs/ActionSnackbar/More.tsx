@@ -1,4 +1,4 @@
-import MoreSVG from '@groupher/icons/site/More'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -13,7 +13,7 @@ const More: FC = () => {
 
   return (
     <button type='button' className={s.button} aria-label={label} title={label}>
-      <MoreSVG className={s.icon} />
+      <Icon.More className={s.icon} />
     </button>
   )
 }

@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 
-import * as Icon from './generated'
-import type { TIconName, TIconProps } from './generated/types'
+import * as Icon from '../generated/react/site'
+import type { TIconName, TIconProps } from '../generated/types'
 
 const measure = (props: Record<string, unknown>) => {
   const container = document.createElement('div')

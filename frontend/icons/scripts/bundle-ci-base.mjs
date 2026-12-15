@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { constants } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -8,6 +9,7 @@ const observerImport = "import { observeIconBundle } from '../icons/scripts/bund
 const hosts = [
   ['landing', 'app.config.ts'],
   ['widget', 'vite.config.ts'],
+  ['inspire-me', 'app.config.ts'],
 ]
 
 /** Adds only the diagnostic observer, leaving the baseline's existing plugins intact. */
@@ -47,13 +49,18 @@ async function main() {
 
   const scripts = path.join(base, 'frontend/icons/scripts')
   await mkdir(scripts, { recursive: true })
-  for (const file of [
-    'bundle-build.mjs',
-    'bundle-build-plugin.ts',
-    'bundle-zero-reference.ts',
-    'snapshot.mjs',
-  ]) {
+  for (const file of ['bundle-build.mjs', 'snapshot.mjs']) {
     await copyFile(path.join(import.meta.dirname, file), path.join(scripts, file))
+  }
+  const observer = 'bundle-build-plugin.ts'
+  try {
+    await copyFile(
+      path.join(import.meta.dirname, observer),
+      path.join(scripts, observer),
+      constants.COPYFILE_EXCL,
+    )
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
   }
 
   for (const [host, config] of hosts) {

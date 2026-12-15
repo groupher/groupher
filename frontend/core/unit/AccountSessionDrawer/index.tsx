@@ -7,7 +7,7 @@ import useAccount from '~/stores/account/hooks'
 import Pagi from '~/ui/Pagi'
 ;('use client')
 
-import DesktopSVG from '@groupher/icons/site/Desktop'
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { listSessions, revokeOtherSessions, revokeSession } from '~/auth'
@@ -143,7 +143,7 @@ export default function AccountSessionDrawer({ show, onClose }: TProps) {
                 key={session.publicRef}
               >
                 <div className={s.iconBox}>
-                  <DesktopSVG className={s.icon} />
+                  <Icon.Desktop className={s.icon} />
                 </div>
                 <div className={s.sessionBody}>
                   <div className={s.sessionTitle}>

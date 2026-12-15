@@ -2,8 +2,9 @@ import { LOGO_SPRITE_PATH } from '../logos/sprite-path.ts'
 import { validateBundleReport } from './bundle-provenance.mjs'
 import { stableHash } from './snapshot.mjs'
 
-const systemModule = /^frontend\/icons\/site\//
-const geometryModule = /^frontend\/icons\/site\/generated\/geometry\//
+const systemModule = /^frontend\/icons\/(?:site\/|generated\/(?:react\/site|svg\/site)\/)/
+const geometryModule =
+  /^frontend\/icons\/(?:site\/generated\/geometry\/|generated\/(?:react\/site\/geometry|svg\/site)\/)/
 const geometryConsumer = /\?groupher-icon-consumer=[a-f0-9]{12}$/
 const bundledProvider =
   /(?:^|\/)node_modules\/(?:@phosphor-icons|@fortawesome|@heroicons|lucide-react)(?:\/|$)/

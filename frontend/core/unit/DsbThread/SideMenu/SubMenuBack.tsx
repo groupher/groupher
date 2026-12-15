@@ -1,4 +1,4 @@
-import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import * as Icon from '@groupher/icons/site'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { type MouseEvent, useRef } from 'react'
 
@@ -75,7 +75,7 @@ export default function SubMenuBack({
 
   return (
     <button type='button' className={s.wrapper} onClick={handleBack} aria-label={t(title)}>
-      <ArrowSVG className={s.backIcon} />
+      <Icon.CaretLeft className={s.backIcon} />
       <div className={s.title}>{t(title)}</div>
     </button>
   )

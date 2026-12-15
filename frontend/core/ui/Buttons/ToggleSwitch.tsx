@@ -1,4 +1,4 @@
-import HookSVG from '@groupher/icons/site/Check'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import SIZE from '~/const/size'
@@ -35,7 +35,7 @@ const ToggleSwitch: FC<TProps> = ({
     >
       <div className={s.track}>
         <div className={s.indicator}>
-          <HookSVG className={s.checkIcon} />
+          <Icon.Check className={s.checkIcon} />
         </div>
       </div>
     </button>

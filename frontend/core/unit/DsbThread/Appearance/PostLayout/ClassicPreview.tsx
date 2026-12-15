@@ -1,5 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
-import CommentSVG from '@groupher/icons/site/ChatCircle'
+import * as Icon from '@groupher/icons/site'
 
 import { cn } from '~/css'
 
@@ -18,12 +17,12 @@ export default function ClassicPreview({ isActive, compact }: TPreviewProps) {
             <div className={cn(s.barBase, s.titleBar)} />
             <div className={cn(s.barBase, s.bodyWide)} />
           </div>
-          <CommentSVG className={s.commentIcon} />
+          <Icon.ChatCircle className={s.commentIcon} />
         </div>
 
         <div className={s.footer}>
           <div className={s.footerLeft}>
-            <UpvoteSVG className={s.upvoteIcon} />
+            <Icon.ArrowFatUp className={s.upvoteIcon} />
             <div className={cn(s.barBase, s.scoreBar)} />
             <div className={cn(s.barBase, s.noteBar)} />
           </div>

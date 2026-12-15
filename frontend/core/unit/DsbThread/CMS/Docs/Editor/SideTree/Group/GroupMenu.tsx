@@ -1,9 +1,4 @@
-import CalendarPlusSVG from '@groupher/icons/site/CalendarPlus'
-import CalendarSlashSVG from '@groupher/icons/site/CalendarSlash'
-import PlusSVG from '@groupher/icons/site/Create'
-import DeleteSVG from '@groupher/icons/site/Delete'
-import MoreSVG from '@groupher/icons/site/More'
-import EditSVG from '@groupher/icons/site/PencilSimple'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -36,7 +31,7 @@ const GroupMenu: FC<TProps> = ({
       ? 'dsb.cms.docs.side_tree.menu.remove_from_cover'
       : 'dsb.cms.docs.side_tree.menu.add_to_cover',
   )
-  const CoverActionIcon = inCover ? CalendarSlashSVG : CalendarPlusSVG
+  const CoverActionIcon = inCover ? Icon.CalendarSlash : Icon.CalendarPlus
 
   return (
     <Tooltip
@@ -56,7 +51,7 @@ const GroupMenu: FC<TProps> = ({
             onClick={() => onSelect(SIDE_TREE_GROUP_MENU_ACTION.GROUP)}
           >
             <div className={s.iconBox}>
-              <PlusSVG className={s.itemIcon} />
+              <Icon.Create className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.new_group')}
@@ -69,7 +64,7 @@ const GroupMenu: FC<TProps> = ({
             onClick={() => onSelect(SIDE_TREE_GROUP_MENU_ACTION.PAGE)}
           >
             <div className={s.iconBox}>
-              <PlusSVG className={s.itemIcon} />
+              <Icon.Create className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.new_page')}
@@ -82,7 +77,7 @@ const GroupMenu: FC<TProps> = ({
             onClick={() => onSelect(SIDE_TREE_GROUP_MENU_ACTION.RENAME)}
           >
             <div className={s.iconBox}>
-              <EditSVG className={s.itemIcon} />
+              <Icon.PencilSimple className={s.itemIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.rename')}
@@ -113,7 +108,7 @@ const GroupMenu: FC<TProps> = ({
             onClick={() => onSelect(SIDE_TREE_GROUP_MENU_ACTION.DELETE)}
           >
             <div className={s.iconBox}>
-              <DeleteSVG className={s.itemDangerIcon} />
+              <Icon.Delete className={s.itemDangerIcon} />
             </div>
             <OverflowMarqueeText
               text={t('dsb.cms.docs.side_tree.menu.delete')}
@@ -128,7 +123,7 @@ const GroupMenu: FC<TProps> = ({
         className={s.trigger}
         aria-label={t('dsb.cms.docs.side_tree.group_actions')}
       >
-        <MoreSVG className={s.moreIcon} />
+        <Icon.More className={s.moreIcon} />
       </button>
     </Tooltip>
   )

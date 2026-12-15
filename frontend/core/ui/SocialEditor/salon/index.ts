@@ -1,12 +1,5 @@
-import BiliBiliSVG from '@groupher/icons/logos/BiliBili'
-import BossSVG from '@groupher/icons/logos/Boss'
-import GithubSVG from '@groupher/icons/logos/GitHub'
-import TikTokSVG from '@groupher/icons/logos/TikTok'
-import WeChatSVG from '@groupher/icons/logos/WeChat'
-import WeiboSVG from '@groupher/icons/logos/Weibo'
-import TwitterSVG from '@groupher/icons/logos/X'
-import ZhihuSVG from '@groupher/icons/logos/Zhihu'
-import EmailSVG from '@groupher/icons/site/Envelope'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
 import { SOCIAL_LIST } from '~/const/social'
 import useTheme from '~/hooks/useTheme'
@@ -44,15 +37,17 @@ export default function useSalon({ width, ...spacing }: TProps) {
   }
 }
 
-export const Icon = {
-  [SOCIAL_LIST.TIKTOK]: TikTokSVG,
-  [SOCIAL_LIST.EMAIL]: EmailSVG,
-  [SOCIAL_LIST.TWITTER]: TwitterSVG,
-  [SOCIAL_LIST.ZHIHU]: ZhihuSVG,
-  [SOCIAL_LIST.GITHUB]: GithubSVG,
-  [SOCIAL_LIST.BILIBILI]: BiliBiliSVG,
-  [SOCIAL_LIST.WECHAT]: WeChatSVG,
-  [SOCIAL_LIST.BOSS]: BossSVG,
+const SocialGlyph = {
+  [SOCIAL_LIST.TIKTOK]: Logo.TikTok,
+  [SOCIAL_LIST.EMAIL]: Icon.Envelope,
+  [SOCIAL_LIST.TWITTER]: Logo.X,
+  [SOCIAL_LIST.ZHIHU]: Logo.Zhihu,
+  [SOCIAL_LIST.GITHUB]: Logo.GitHub,
+  [SOCIAL_LIST.BILIBILI]: Logo.BiliBili,
+  [SOCIAL_LIST.WECHAT]: Logo.WeChat,
+  [SOCIAL_LIST.BOSS]: Logo.Boss,
   // [SOCIAL_LIST.LAGOU]: LagouSVG, 14,
-  [SOCIAL_LIST.WEIBO]: WeiboSVG,
+  [SOCIAL_LIST.WEIBO]: Logo.Weibo,
 }
+
+export { SocialGlyph as Icon }

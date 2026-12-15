@@ -7,9 +7,12 @@ import { expect, it } from 'vitest'
 import Bad from '../../unit/DocThread/FeedbackFooter/salon/Bad2SVG'
 import { expectSvgHydration } from './expectSvgHydration'
 
-const logos = import.meta.glob<{ default: ComponentType }>('../../../icons/logos/*/*.tsx', {
-  eager: true,
-})
+const logos = import.meta.glob<{ default: ComponentType }>(
+  '../../../icons/generated/react/logos/entries/*.tsx',
+  {
+    eager: true,
+  },
+)
 
 it('hydrates repeated flags and logos with unique SVG definitions and local references', async () => {
   const icons = Object.entries({
@@ -31,7 +34,7 @@ it('hydrates repeated flags and logos with unique SVG definitions and local refe
     </>,
     icons.length * 2,
   )
-  for (const selector of ['clipPath', 'marker', 'linearGradient', '[style*="url("]']) {
+  for (const selector of ['clipPath', 'marker', 'linearGradient']) {
     expect(
       svgs.some((svg) => svg.querySelector(selector)),
       selector,

@@ -1,4 +1,4 @@
-import LockSVG from '@groupher/icons/site/Lock'
+import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -10,7 +10,7 @@ export default function LockedMessage() {
 
   return (
     <div className={s.wrapper}>
-      <LockSVG className={s.lockIcon} />
+      <Icon.Lock className={s.lockIcon} />
       <div className={s.msg}>{t('comment.locked.message')}</div>
     </div>
   )

@@ -1,4 +1,4 @@
-import CheckSVG from '@groupher/icons/site/CheckCircle'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import type { TColor } from '~/spec'
@@ -14,7 +14,7 @@ const ChecklistItem: FC<TProps> = ({ text, color }) => {
 
   return (
     <li className={s.wrapper}>
-      <CheckSVG className={s.icon} />
+      <Icon.CheckCircle className={s.icon} />
       <div className={s.text}>{text}</div>
     </li>
   )

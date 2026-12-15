@@ -1,4 +1,4 @@
-import TabsAddSVG from '@groupher/icons/site/PlusSquare'
+import * as Icon from '@groupher/icons/site'
 
 import { DSB_DOC_EVENT } from '~/const/dsb/docs'
 import useTrans from '~/hooks/useTrans'
@@ -27,7 +27,7 @@ const AddTabButton = ({ placement = 'breadcrumb', onClick }: TProps) => {
       className={className}
       onClick={onClick ?? (() => send(DSB_DOC_EVENT.ADD_TAB))}
     >
-      <TabsAddSVG className='mr-1.5 size-4' />
+      <Icon.PlusSquare className='mr-1.5 size-4' />
       <span>{label}</span>
     </Button>
   )

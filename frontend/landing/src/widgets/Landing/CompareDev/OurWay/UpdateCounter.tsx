@@ -1,4 +1,4 @@
-import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
@@ -18,7 +18,7 @@ const UpdateCounter: FC<TProps> = ({ text, num = 13, color }) => {
 
   return (
     <div className={s.wrapper}>
-      <UpvoteSVG className={s.upvoteIcon} />
+      <Icon.ArrowFatUp className={s.upvoteIcon} />
       <div className={s.text}>{text ?? t('landing.compare.vote')}</div>
       <div className={s.count}>{num}</div>
     </div>
