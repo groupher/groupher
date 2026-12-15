@@ -36,8 +36,7 @@ export function matchingGlyph(entry: GlyphEntry, query: string) {
 }
 
 export function jsxFor(entry: GlyphEntry, size: IconSize) {
-  const namespace = entry.glyphType === 'site' ? 'Icon' : 'Logo'
   const source = entry.glyphType === 'site' ? 'site' : 'logos'
   const props = entry.glyphType === 'site' && size !== 'md' ? ` size="${size}"` : ''
-  return `import * as ${namespace} from '@groupher/icons/${source}'\n\n<${namespace}.${entry.name}${props} />`
+  return `import ${entry.name} from '@groupher/icons/${source}/${entry.name}'\n\n<${entry.name}${props} />`
 }

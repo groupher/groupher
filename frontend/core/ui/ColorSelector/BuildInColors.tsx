@@ -5,7 +5,7 @@
  */
 
 import ArrowSVG from '@groupher/icons/site/CaretLeft'
-import HookSVG from '@groupher/icons/site/Webhook'
+import CheckSVG from '@groupher/icons/site/Check'
 import { m } from 'motion/react'
 import { endsWith, includes, isEmpty, keys } from 'ramda'
 import type { FC } from 'react'
@@ -106,7 +106,7 @@ const BuildInColors: FC<TProps> = ({
             }}
           >
             <div className={cn(s.dot, selected && s.dotActive, rainbow(color, 'bg'))}>
-              {selected && <HookSVG className={s.checkIcon} />}
+              {selected && <CheckSVG className={s.checkIcon} />}
             </div>
           </m.button>
         )

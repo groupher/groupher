@@ -4,7 +4,7 @@
  *
  */
 
-import HookSVG from '@groupher/icons/site/Webhook'
+import CheckSVG from '@groupher/icons/site/Check'
 import { type FC, memo } from 'react'
 
 import type { TActive, TSpace } from '~/spec'
@@ -27,7 +27,7 @@ const CheckLabel: FC<TProps> = ({
 
   return (
     <div className={s.wrapper} data-testid={testid}>
-      <HookSVG className={cn(s.checkIcon, active && s.checkIconActive)} />
+      <CheckSVG className={cn(s.checkIcon, active && s.checkIconActive)} />
       <div className={cn(s.title, active && s.titleActive)}>{title}</div>
     </div>
   )

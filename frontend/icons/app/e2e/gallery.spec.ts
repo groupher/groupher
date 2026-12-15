@@ -20,8 +20,8 @@ test('finds icons by alias, previews size and theme, and copies JSX', async ({
   await expect(detail.locator('svg').first()).toHaveCSS('width', '24px')
   await detail.getByRole('button', { name: '复制 JSX' }).click()
   await expect(detail.getByRole('status')).toContainText('已复制')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    '<Icon.Close size="xl" />',
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'import Close from \'@groupher/icons/site/Close\'\n\n<Close size="xl" />',
   )
   await page.getByRole('button', { name: '深色', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -31,15 +31,21 @@ test('finds icons by alias, previews size and theme, and copies JSX', async ({
 
 test('opens a Logo, compares paired states and looks up a persisted Hub icon', async ({
   page,
+  context,
+  baseURL,
 }, info) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/#logos')
   await page.getByRole('searchbox', { name: '搜索' }).fill('github')
   await page.getByLabel('分类').selectOption('dev')
   await page.getByRole('button', { name: iconCard('GitHub', 'dev'), exact: true }).click()
-  await expect(
-    page.getByRole('complementary', { name: 'GitHub 详情' }).getByText(/Logo\.GitHub/),
-  ).toBeVisible()
+  const detail = page.getByRole('complementary', { name: 'GitHub 详情' })
+  await detail.getByRole('button', { name: '复制 JSX' }).click()
+  await expect(detail.getByRole('status')).toContainText('已复制')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "import GitHub from '@groupher/icons/logos/GitHub'\n\n<GitHub />",
+  )
 
   await page.getByRole('link', { name: 'Compare' }).click()
   await page.getByRole('combobox', { name: '语义', exact: true }).selectOption('Bookmark')

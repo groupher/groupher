@@ -32,6 +32,7 @@ export function checkIconImport(file, source, resolved, target, use) {
     if (!publicEntry.test(source)) return 'private-icon-entry'
     if (use === 'dynamic' || use === 'reexport' || use === 'require')
       return 'icon-entry-indirection'
+    if (/^@groupher\/icons\/(?:site|logos)$/.test(source)) return 'aggregate-icon-import'
   }
   if (
     /^~\/ui\/IconHub\/(?:sprite|icons)$/.test(source) ||

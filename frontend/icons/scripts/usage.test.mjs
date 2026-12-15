@@ -10,9 +10,9 @@ import { captureSnapshot, reportMetadata, stableHash } from './snapshot.mjs'
 
 const file = 'frontend/dash/src/settings.tsx'
 
-test('allows static members in JSX, conditional expressions and finite configuration', () => {
+test('audits static Gallery members in JSX, conditional expressions and finite configuration', () => {
   const result = scanModule(
-    file,
+    'frontend/icons/app/src/catalog.tsx',
     `
     import * as Glyph from '@groupher/icons/site'
     import * as Brand from '@groupher/icons/logos'
@@ -31,6 +31,28 @@ test('allows static members in JSX, conditional expressions and finite configura
       .sort(),
     ['Check', 'Checked', 'Close', 'Close', 'Create', 'GitHub'],
   )
+})
+
+test('requires single-glyph imports for business JSX and allows aggregate entries in Gallery', () => {
+  const aggregate = `
+    import * as Icon from '@groupher/icons/site'
+    import { Close } from '@groupher/icons/site'
+    import * as Logo from '@groupher/icons/logos'
+    import { GitHub } from '@groupher/icons/logos'
+    const examples = <><Icon.Close /><Close /><Logo.GitHub /><GitHub /></>
+  `
+  assert.deepEqual(
+    scanModule(file, aggregate).violations.map(({ rule }) => rule),
+    Array(4).fill('aggregate-icon-import'),
+  )
+  assert.deepEqual(scanModule('frontend/icons/app/src/catalog.tsx', aggregate).violations, [])
+
+  const singleGlyphs = `
+    import Close from '@groupher/icons/site/Close'
+    import GitHub from '@groupher/icons/logos/GitHub'
+    const examples = <><Close /><GitHub /></>
+  `
+  assert.deepEqual(scanModule(file, singleGlyphs).violations, [])
 })
 
 test('flags dynamic, literal-computed and escaped namespace access, even with arbitrary import aliases', () => {
@@ -83,8 +105,10 @@ test('uses lexical binding, including class members, shorthand properties, loops
     function breakout() { return { Icon } }
   `,
   )
-  assert.equal(result.violations.length, 1)
-  assert.equal(result.violations[0].rule, 'namespace-escape')
+  assert.deepEqual(
+    result.violations.map(({ rule }) => rule),
+    ['aggregate-icon-import', 'namespace-escape'],
+  )
 })
 
 test('follows static import aliases and reports linked Salon risks, fixed IconHub and selectable IconHub separately', () => {
