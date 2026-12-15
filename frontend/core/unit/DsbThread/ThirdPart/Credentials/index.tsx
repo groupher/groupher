@@ -13,6 +13,7 @@ import {
 } from '~/schemas/pages/credentials'
 import Modal from '~/ui/Modal'
 
+import CredentialError from './CredentialError'
 import CredentialForm from './CredentialForm'
 import CredentialSecret from './CredentialSecret'
 import GrantAdder from './GrantAdder'
@@ -71,7 +72,7 @@ export default function Credentials({
       browserGraphQLRequest(revokeCredentialGrant, input, { accountScope }),
     onSuccess: refresh,
   })
-  const error = list.error || revoke.error || rotate.error || revokeGrant.error
+  const mutationError = revoke.error || rotate.error || revokeGrant.error
   const form = (
     <CredentialForm
       key={JSON.stringify([mode, community, accountScope])}
@@ -129,10 +130,13 @@ export default function Credentials({
           </div>
         </Modal>
       )}
-      {error && <p role='alert'>{error.message}</p>}
+      {list.isError && (
+        <CredentialError retry={() => void list.refetch()} pending={list.isFetching} />
+      )}
+      {mutationError && <CredentialError />}
       {!mcp && secret && <CredentialSecret secret={secret} tPrefix={tPrefix} />}
       {list.isPending && <p role='status'>{t(`${tPrefix}.loading`)}</p>}
-      {list.data?.entries.length === 0 && <p>{t(`${tPrefix}.empty`)}</p>}
+      {!list.isError && list.data?.entries.length === 0 && <p>{t(`${tPrefix}.empty`)}</p>}
       {list.data?.entries.map((credential) => {
         const revoked = credential.status === 'REVOKED' || Boolean(credential.revokedAt)
         const expired =

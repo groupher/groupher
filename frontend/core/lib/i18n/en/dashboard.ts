@@ -111,7 +111,11 @@ export default {
   'dsb.third_part.webhooks': 'Webhooks',
   'dsb.third_part.bots': 'Bots',
   'dsb.third_part.email': 'Email',
-  'dsb.third_part.api_tokens': 'API Tokens',
+  'dsb.third_part.api_tokens': 'API',
+  'dsb.credentials.load_failed': 'Could not load credential information.',
+  'dsb.credentials.change_failed':
+    'Could not confirm the change. Refresh the page to check credential status.',
+  'dsb.credentials.retry': 'Retry',
   'dsb.third_part.mcp': 'MCP',
   'dsb.api_tokens.copy': 'Copy',
   'dsb.api_tokens.copied': 'Copied',

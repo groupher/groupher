@@ -8,6 +8,8 @@ import { credentialMutationKeys } from '~/query/credentials'
 import { createCredential } from '~/schemas/pages/credentials'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
+import CredentialError from './CredentialError'
+
 export default function CredentialForm({
   mode,
   community,
@@ -59,10 +61,12 @@ export default function CredentialForm({
       await onCreated(result.token)
     },
   })
-  const error = options.error || create.error
   return (
     <>
-      {error && <p role='alert'>{error.message}</p>}
+      {options.isError && (
+        <CredentialError retry={() => void options.refetch()} pending={options.isFetching} />
+      )}
+      {create.error && <CredentialError />}
       {options.data && (
         <form
           className='flex flex-col gap-3'

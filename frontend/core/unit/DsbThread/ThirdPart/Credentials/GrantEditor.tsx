@@ -7,6 +7,8 @@ import { Q } from '~/query'
 import { updateCredentialGrant } from '~/schemas/pages/credentials'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
+import CredentialError from './CredentialError'
+
 export default function GrantEditor({
   mode,
   credentialId,
@@ -70,6 +72,9 @@ export default function GrantEditor({
 
   return (
     <span className='flex flex-col gap-2'>
+      {options.isError && (
+        <CredentialError retry={() => void options.refetch()} pending={options.isFetching} />
+      )}
       {options.data && (
         <PermissionChecklist
           grantablePermissions={grantable}
@@ -89,7 +94,7 @@ export default function GrantEditor({
           <input checked disabled type='checkbox' /> {key} ({t(`${tPrefix}.locked_permission`)})
         </label>
       ))}
-      {update.error && <p role='alert'>{update.error.message}</p>}
+      {update.error && <CredentialError />}
       <span className='flex gap-2'>
         <button
           type='button'

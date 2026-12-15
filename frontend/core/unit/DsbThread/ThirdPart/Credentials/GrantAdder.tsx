@@ -7,6 +7,8 @@ import { Q } from '~/query'
 import { addCredentialGrant } from '~/schemas/pages/credentials'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
+import CredentialError from './CredentialError'
+
 export default function GrantAdder({
   mode,
   credentialId,
@@ -49,6 +51,10 @@ export default function GrantAdder({
   })
   const available = communities.data?.filter((item) => !existing.includes(item.slug)) || []
 
+  if (communities.isError)
+    return (
+      <CredentialError retry={() => void communities.refetch()} pending={communities.isFetching} />
+    )
   if (available.length === 0) return null
 
   return (
@@ -68,6 +74,9 @@ export default function GrantAdder({
           </option>
         ))}
       </select>
+      {options.isError && (
+        <CredentialError retry={() => void options.refetch()} pending={options.isFetching} />
+      )}
       {community && options.data && (
         <>
           <PermissionChecklist
@@ -82,7 +91,7 @@ export default function GrantAdder({
               )
             }
           />
-          {add.error && <p role='alert'>{add.error.message}</p>}
+          {add.error && <CredentialError />}
           <button
             type='button'
             disabled={add.isPending || (mode === 'API' && permissions.length === 0)}

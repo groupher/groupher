@@ -52,6 +52,8 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 
 MCP 与 API 复用 Passport action。每条渠道独立声明开放的字段和对应 action，社区分别勾选 MCP 授权与 API token 可用的能力。社区能力调用同时满足渠道开放、凭据有效且社区匹配、该授权勾选了所需能力、用户当前拥有对应 Passport 权限。Gate 继续按实际资源执行范围和生命周期检查。第二批以已有的 `analysis.web.read` 验证权限交集；管理员邀请默认拒绝。工具映射、身份摘要和撤销规则见[MCP 授权与字段准入合同](authorization.md)。撤销 MCP 授权只影响该份授权。远程只读工具使用绑定 MCP 凭据的专用委托，Publisher 写入委托另行验收；渠道身份必须来自可验证凭据，客户端自报的来源头不能作为授权依据。
 
+Dash 的「API」标签沿用 `/$community/third-part/api-tokens`。MCP 页分卡片展示手动凭据和 OAuth 授权，展开可查看权限。点击「创建手动凭据」打开弹窗，关闭前复制一次性明文。列表和授权选项加载失败时可单独重试。创建、轮换或撤销结果不确定时，先刷新核对状态，避免重复提交。 [凭据组件](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.tsx) · [交互回归](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.test.tsx)
+
 隔离验收覆盖签发、授权查询、调整 Grant 和撤销。社区 Lord 通过 Dash 的 `/$community/third-part/mcp-authorizations` 管理授权。四个社区分析查询（概览、页面、来源、UTC 流量热力）受 `analysis.web.read` 约束，身份摘要允许零 Grant。每次 OAuth 同意建立独立授权，Dash 调整社区 Grant 后，已连接客户端在下一次调用时使用最新权限。工具定义集中在 `backend/mcp/src/manifest.ts`，Phoenix 固定操作清单与其文档同步。 [撤销合同](authorization.md#远程-oauth-撤销) · [管理入口准入矩阵](authorization.md#管理入口准入矩阵)
 
 ## 平台 MCP Insights

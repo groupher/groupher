@@ -273,3 +273,36 @@ it('keeps API credential creation inline and requires permissions', async () => 
   unmount()
   client.clear()
 })
+
+it.each(['API', 'MCP'] as const)(
+  'retries a failed %s list without exposing GraphQL details',
+  async (mode) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let loads = 0
+    request.mockImplementation(async (document) => {
+      if (document !== pagedCredentials) return { credentialGrantOptions: [] }
+      if (++loads === 1) throw new Error('Unknown type CredentialMode')
+      return { pagedCredentials: { entries: [], totalCount: 0 } }
+    })
+    const tPrefix = mode === 'API' ? 'dsb.api_tokens' : 'dsb.mcp'
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <Credentials
+          mode={mode}
+          community='home'
+          accountScope='owner'
+          tPrefix={tPrefix}
+          allowEmptyPermissions={mode === 'MCP'}
+        />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('dsb.credentials.load_failed')
+    expect(screen.queryByText(/CredentialMode/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'dsb.credentials.retry' }))
+    await screen.findByText(tPrefix + '.empty')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(loads).toBe(2)
+    unmount()
+    client.clear()
+  },
+)
