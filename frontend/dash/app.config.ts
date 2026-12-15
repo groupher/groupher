@@ -37,6 +37,23 @@ export default defineConfig({
       buildAuthEndpoint(process.env.NEXT_PUBLIC_AUTH_ENDPOINT, isProductionBuild),
     ),
   },
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              // Keep the shared SVG factory with its consumers so it adds no request.
+              experimentalInlineCommonChunks: {
+                maxSize: Infinity,
+                exclude: (id) => !id.endsWith('/icons/site/glyph.tsx'),
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   publicDir: path.join(dashRoot, 'public'),
   resolve: {
     alias: {
