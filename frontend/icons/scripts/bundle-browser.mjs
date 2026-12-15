@@ -3,6 +3,7 @@ import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 
 import { expect } from '@playwright/test'
+import { getOperationAST, parse } from 'graphql'
 
 import { resolvePublicRoute } from '../../../packages/route-contract/src/index.ts'
 import { bytesByEncoding, getAssetFile, sha256, sumSizes } from './bundle-evidence.mjs'
@@ -247,6 +248,9 @@ function createNetworkLog(session) {
     endInteraction() {
       interactionId = null
     },
+    get phase() {
+      return phase
+    },
     async finish() {
       capture = false
       await Promise.all(bodyReads)
@@ -396,6 +400,110 @@ export async function measureInteractions(page, route, options, network) {
   return { requiredInteractions, interactions, interactionEvidence }
 }
 
+const operationName = /^[A-Za-z_][A-Za-z0-9_]*$/
+const reasonCode = (value) =>
+  (typeof value === 'string' || Number.isSafeInteger(value)) &&
+  /^[A-Za-z0-9_.:-]{1,100}$/.test(String(value))
+    ? String(value)
+    : null
+
+export function graphqlPolicy(route, profile) {
+  const requiredOperations = [
+    ...new Set([
+      ...(route.graphql?.requiredOperations ?? []),
+      ...(profile?.graphql?.requiredOperations ?? []),
+    ]),
+  ].sort()
+  if (!requiredOperations.every((name) => typeof name === 'string' && operationName.test(name))) {
+    throw new Error('Invalid required GraphQL operation')
+  }
+  const allowedFailures = (profile?.graphql?.allowedFailures ?? []).map((rule) => {
+    if (
+      profile.role !== 'anonymous' ||
+      typeof rule.operation !== 'string' ||
+      !operationName.test(rule.operation) ||
+      typeof rule.ready !== 'string' ||
+      !rule.ready.trim() ||
+      !Array.isArray(rule.reasonCodes) ||
+      !rule.reasonCodes.length ||
+      !rule.reasonCodes.every(reasonCode)
+    )
+      throw new Error('Invalid anonymous GraphQL failure allowance')
+    return {
+      operation: rule.operation,
+      ready: rule.ready,
+      reasonCodes: rule.reasonCodes.map(reasonCode).sort(),
+    }
+  })
+  return { requiredOperations, allowedFailures }
+}
+
+function isGraphqlRequest(request) {
+  return (
+    ['GET', 'POST'].includes(request.method()) &&
+    /(?:^|\/)graphql\/?$/.test(new URL(request.url()).pathname)
+  )
+}
+
+function readOperation(request) {
+  try {
+    const input =
+      request.method() === 'GET'
+        ? Object.fromEntries(new URL(request.url()).searchParams)
+        : request.postDataJSON()
+    if (typeof input?.query !== 'string') return null
+    return (
+      getOperationAST(parse(input.query), input.operationName ?? undefined)?.name?.value ?? null
+    )
+  } catch {
+    return null
+  }
+}
+
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+export function classifyGraphqlResponse({ operation, status, payload, phase }) {
+  const errors = Array.isArray(payload?.errors) ? payload.errors : []
+  const reasons = errors.map((error) =>
+    reasonCode(error?.extensions?.reasonCode ?? error?.extensions?.code),
+  )
+  const result =
+    status < 200 || status >= 300
+      ? 'transport-error'
+      : !isRecord(payload) || (Object.hasOwn(payload, 'errors') && !Array.isArray(payload.errors))
+        ? 'malformed'
+        : errors.length
+          ? 'graphql-error'
+          : !isRecord(payload.data)
+            ? 'malformed'
+            : 'ok'
+  return { operation, status, phase, result, reasons }
+}
+
+export function verifyGraphql(policy, observations, visibleAllowances) {
+  const invalid = []
+  const allowed = []
+  const completed = new Set()
+  for (const observation of observations) {
+    if (observation.result === 'ok') {
+      completed.add(observation.operation)
+      continue
+    }
+    const exception = visibleAllowances.find(
+      (rule) =>
+        observation.status === 200 &&
+        observation.phase === 'first' &&
+        observation.result === 'graphql-error' &&
+        rule.operation === observation.operation &&
+        JSON.stringify(rule.reasonCodes) === JSON.stringify([...observation.reasons].sort()),
+    )
+    if (exception) allowed.push({ ...observation, ready: exception.ready })
+    else invalid.push(observation)
+  }
+  const missing = policy.requiredOperations.filter((name) => !completed.has(name))
+  return { ...policy, observations, allowed, invalid, missing }
+}
+
 export async function measureBrowserRoute({
   browser,
   url,
@@ -454,34 +562,36 @@ export async function measureBrowserRoute({
 
     const runtimeErrors = []
     const pageErrors = []
-    const graphqlFailures = []
+    const policy = graphqlPolicy(route, profile)
     const graphqlReads = []
-    page.on('response', (response) => {
-      if (new URL(response.url()).pathname !== '/graphql' || response.status() < 400) return
+    const visibleAllowances = []
+    const readGraphql = (response) => {
+      const request = response.request()
+      if (!isGraphqlRequest(request)) return
+      const operation = readOperation(request)
+      const status = response.status()
+      const phase = network.phase
       graphqlReads.push(
-        (async () => {
-          const input = response.request().postDataJSON()
-          const operation =
-            input?.operationName ??
-            /\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(input?.query ?? '')?.[1]
-          const payload = await response.json().catch(() => null)
-          const reasons = Array.isArray(payload?.errors)
-            ? payload.errors.map((error) => {
-                const code = error?.extensions?.reasonCode ?? error?.extensions?.code
-                return typeof code === 'number' || /^[A-Z0-9_]+$/.test(code) ? code : null
-              })
-            : []
-          graphqlFailures.push({
-            status: response.status(),
-            operation:
-              typeof operation === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(operation)
-                ? operation
-                : null,
-            reasons,
-          })
-        })(),
+        Promise.race([
+          response.json().catch(() => null),
+          setTimeout(options.activityTimeoutMs, null, { ref: false }),
+        ]).then((payload) => classifyGraphqlResponse({ operation, status, payload, phase })),
       )
-    })
+    }
+    const readGraphqlFailure = (request) => {
+      if (!isGraphqlRequest(request) || request.failure()?.errorText === 'net::ERR_ABORTED') return
+      graphqlReads.push(
+        Promise.resolve({
+          operation: readOperation(request),
+          status: null,
+          phase: network.phase,
+          result: 'transport-error',
+          reasons: [],
+        }),
+      )
+    }
+    page.on('response', readGraphql)
+    page.on('requestfailed', readGraphqlFailure)
     page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 300)))
     page.on('console', (message) => {
       if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 300))
@@ -519,13 +629,25 @@ export async function measureBrowserRoute({
         await page.screenshot({ path: screenshot, animations: 'disabled', timeout: 5_000 })
         screenshotTaken = true
       }
+      for (const rule of policy.allowedFailures) {
+        if (await page.locator(rule.ready).first().isVisible()) visibleAllowances.push(rule)
+      }
       evidence = await measureInteractions(page, route, options, network)
     } catch (error) {
       validation.push(error.message.slice(0, 500))
     }
 
+    page.off('response', readGraphql)
+    page.off('requestfailed', readGraphqlFailure)
     await network.finish()
-    await Promise.allSettled(graphqlReads)
+    const graphql = verifyGraphql(policy, await Promise.all(graphqlReads), visibleAllowances)
+    for (const { operation, result, status, reasons } of graphql.invalid) {
+      validation.push(
+        `GraphQL ${operation ?? '(unknown operation)'} ${result} (HTTP ${status ?? 'unavailable'}${reasons.length ? `, ${reasons.map((reason) => reason ?? 'unknown reason').join(', ')}` : ''})`,
+      )
+    }
+    for (const operation of graphql.missing)
+      validation.push(`Required GraphQL operation ${operation} did not complete successfully`)
     const fail = network.requests
       .filter((request) => new URL(request.url).origin === browserUrl.origin)
       .filter(
@@ -559,7 +681,8 @@ export async function measureBrowserRoute({
       ),
       validation,
       consoleErrors: runtimeErrors,
-      graphqlFailures,
+      graphql,
+      graphqlFailures: graphql.invalid,
       screenshot: screenshotTaken ? path.basename(screenshot) : null,
     }
   } finally {

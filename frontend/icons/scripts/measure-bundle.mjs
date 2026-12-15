@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { browserDefaults, measureBrowserRoute } from './bundle-browser.mjs'
+import { browserDefaults, graphqlPolicy, measureBrowserRoute } from './bundle-browser.mjs'
 import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
 import {
   bytesByEncoding,
@@ -238,6 +238,7 @@ async function capture() {
             ready: route.ready,
             interactions: route.interactions ?? [],
             requiredInteractions: route.requiredInteractions ?? [],
+            graphql: graphqlPolicy(route, profile),
             browser: { ...browserOptions, channel, version: browser.version() },
           }
           const metadata = reportMetadata(snapshot, {

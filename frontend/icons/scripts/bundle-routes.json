@@ -18,7 +18,10 @@
           }
         }
       ],
-      "requiredInteractions": ["switch-post-theme"]
+      "requiredInteractions": ["switch-post-theme"],
+      "graphql": {
+        "requiredOperations": ["ArticleStats", "CommunityTagGroups"]
+      }
     },
     {
       "id": "community-doc",
@@ -37,7 +40,10 @@
           }
         }
       ],
-      "requiredInteractions": ["open-doc-share"]
+      "requiredInteractions": ["open-doc-share"],
+      "graphql": {
+        "requiredOperations": ["DocCover"]
+      }
     }
   ],
   "dash": [
@@ -58,7 +64,10 @@
           }
         }
       ],
-      "requiredInteractions": ["navigate-to-assets"]
+      "requiredInteractions": ["navigate-to-assets"],
+      "graphql": {
+        "requiredOperations": ["CommunityAssetStats", "PagedCommunityAssets"]
+      }
     },
     {
       "id": "dash-assets",
@@ -78,7 +87,10 @@
           }
         }
       ],
-      "requiredInteractions": ["switch-asset-layout"]
+      "requiredInteractions": ["switch-asset-layout"],
+      "graphql": {
+        "requiredOperations": ["CommunityAssetStats", "PagedCommunityAssets"]
+      }
     },
     {
       "id": "dash-doc-editor",
@@ -106,7 +118,10 @@
           }
         }
       ],
-      "requiredInteractions": ["open-tab-settings", "close-tab-settings"]
+      "requiredInteractions": ["open-tab-settings", "close-tab-settings"],
+      "graphql": {
+        "requiredOperations": ["DocsWorkspaceTree"]
+      }
     }
   ],
   "landing": [
