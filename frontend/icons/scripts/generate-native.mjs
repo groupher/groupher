@@ -34,7 +34,19 @@ function serializeJs(value) {
   return JSON.stringify(value).replaceAll('__groupher_instance__', '" + id + "')
 }
 
+const numericSvgAttributes = new Set([
+  'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height',
+  'fill-opacity', 'opacity', 'stroke-opacity', 'stroke-width', 'stroke-miterlimit',
+])
+
 function reactValue(name, value) {
+  if (
+    numericSvgAttributes.has(name) &&
+    /^-?\d+(?:\.\d+)?$/.test(value) &&
+    String(Number(value)) === value
+  ) {
+    return value
+  }
   if (name !== 'style') return serializeJs(value)
   return serializeJs(
     Object.fromEntries(
@@ -50,7 +62,7 @@ function reactValue(name, value) {
 }
 
 function renderElement(node, ids, root = false) {
-  const attributes = [...node.attributes].map(
+  const attributes = [...node.attributes].filter(({ name }) => !root || name !== 'xmlns').map(
     ({ name, value }) =>
       `${reactName(name)}={${reactValue(name, rewriteAttribute(name, value, ids))}}`,
   )

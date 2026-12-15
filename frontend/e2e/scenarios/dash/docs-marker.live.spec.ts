@@ -95,7 +95,22 @@ test('a docs owner can rename a tab and save a cross-library pin icon', async ({
   const pinMask = pinTrigger.getByTestId('icon-hub').locator('span')
   await expect(pinLink).toBeVisible()
   await expect(pinMask).toHaveCSS('mask-image', /\/icons\/phosphor\/star\.svg/)
+  await expect
+    .poll(() =>
+      owner.evaluate(
+        () =>
+          performance.getEntriesByName(new URL('/icons/manifest.json', location.href).href).length,
+      ),
+    )
+    .toBe(0)
+  const directoryRequest = owner.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/icons/manifest.json',
+  )
   await pinTrigger.click()
+  const directory = await directoryRequest
+  expect(directory.ok()).toBe(true)
+  const { lucide: lucideDirectory } = await directory.json()
+  expect(lucideDirectory.sprite).toMatch(/^\/lucide\.sprite\.[a-f0-9]{64}\.svg$/)
   // The browser omits picker control names inside this Tooltip.
   const picker = owner.getByRole('tooltip').filter({
     has: owner.locator('[role="tab"][aria-label="Lucide"]'),
@@ -105,7 +120,7 @@ test('a docs owner can rename a tab and save a cross-library pin icon', async ({
   await expect(lucide).toHaveAttribute('aria-selected', 'true')
   await picker.getByPlaceholder(/^(search|搜索内容)$/i).fill('bookmark')
   const bookmark = picker.locator('button').filter({
-    has: owner.locator('use[href="/icons/lucide.sprite.svg#lucide-bookmark"]'),
+    has: owner.locator(`use[href="/icons${lucideDirectory.sprite}#lucide-bookmark"]`),
   })
   const markerSaved = waitForWorkspaceUpdate(owner, pin.nodeId)
   await bookmark.click()

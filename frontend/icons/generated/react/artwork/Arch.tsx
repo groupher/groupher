@@ -2,14 +2,7 @@ import { type SVGProps } from 'react'
 
 function Arch(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      className={'icon'}
-      viewBox={'0 0 1024 1024'}
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'200'}
-      height={'200'}
-      {...props}
-    >
+    <svg className={'icon'} viewBox={'0 0 1024 1024'} width={200} height={200} {...props}>
       <path d={'m266.4 220-157-156L64 109.1l157 156L97.5 387.8h292.3V97.3z'} />
       <path
         d={

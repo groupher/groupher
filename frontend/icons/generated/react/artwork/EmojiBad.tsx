@@ -2,13 +2,7 @@ import { type SVGProps } from 'react'
 
 function EmojiBad(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'1em'}
-      height={'1em'}
-      viewBox={'0 0 36 36'}
-      {...props}
-    >
+    <svg width={'1em'} height={'1em'} viewBox={'0 0 36 36'} {...props}>
       <path
         fill={'#FFCC4D'}
         d={'M36 18c0 9.941-8.059 18-18 18S0 27.941 0 18 8.059 0 18 0s18 8.059 18 18'}
@@ -26,8 +20,8 @@ function EmojiBad(props: SVGProps<SVGSVGElement>) {
           'M14.999 18c-.15 0-.303-.034-.446-.105-3.512-1.756-7.07-.018-7.105 0a1 1 0 1 1-.895-1.789c.182-.09 4.498-2.197 8.895 0A1 1 0 0 1 14.999 18zm14 0c-.15 0-.303-.034-.446-.105-3.513-1.756-7.07-.018-7.105 0a1 1 0 1 1-.895-1.789c.182-.09 4.501-2.196 8.895 0A1 1 0 0 1 28.999 18z'
         }
       />
-      <ellipse cx={'18'} cy={'34'} fill={'#5DADEC'} rx={'18'} ry={'2'} />
-      <ellipse cx={'18'} cy={'27'} fill={'#E75A70'} rx={'3'} ry={'2'} />
+      <ellipse cx={18} cy={34} fill={'#5DADEC'} rx={18} ry={2} />
+      <ellipse cx={18} cy={27} fill={'#E75A70'} rx={3} ry={2} />
     </svg>
   )
 }

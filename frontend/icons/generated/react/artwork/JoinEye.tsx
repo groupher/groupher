@@ -2,14 +2,7 @@ import { type SVGProps } from 'react'
 
 function JoinEye(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      className={'prefix__icon'}
-      viewBox={'0 0 1024 1024'}
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'200'}
-      height={'200'}
-      {...props}
-    >
+    <svg className={'prefix__icon'} viewBox={'0 0 1024 1024'} width={200} height={200} {...props}>
       <defs />
       <path
         d={

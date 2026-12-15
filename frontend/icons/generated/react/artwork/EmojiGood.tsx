@@ -2,7 +2,7 @@ import { type SVGProps } from 'react'
 
 function EmojiGood(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg xmlns={'http://www.w3.org/2000/svg'} viewBox={'0 0 64 64'} {...props}>
+    <svg viewBox={'0 0 64 64'} {...props}>
       <path
         d={'M62 32c0 16.6-13.4 30-30 30S2 48.6 2 32 15.4 2 32 2s30 13.4 30 30z'}
         fill={'#ffdd67'}

@@ -3,10 +3,10 @@ import { memo, useId, type SVGProps } from 'react'
 function SG(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   return (
-    <svg xmlns={'http://www.w3.org/2000/svg'} viewBox={'0 0 640 480'} {...props}>
+    <svg viewBox={'0 0 640 480'} {...props}>
       <defs>
         <clipPath id={'' + id + '-0'}>
-          <path fillOpacity={'0.7'} d={'M0 0h640v480H0z'} />
+          <path fillOpacity={0.7} d={'M0 0h640v480H0z'} />
         </clipPath>
       </defs>
       <g fillRule={'evenodd'} clipPath={'url(#' + id + '-0)'}>

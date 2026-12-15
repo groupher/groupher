@@ -2,18 +2,12 @@ import { type SVGProps } from 'react'
 
 function HeartDuo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'32'}
-      height={'32'}
-      viewBox={'0 0 256 256'}
-      {...props}
-    >
+    <svg width={32} height={32} viewBox={'0 0 256 256'} {...props}>
       <path
         d={
           'M232 94c0 66-104 122-104 122S24 160 24 94a54 54 0 0 1 54-54c22.59 0 41.94 12.31 50 32 8.06-19.69 27.41-32 50-32a54 54 0 0 1 54 54Z'
         }
-        opacity={'0.2'}
+        opacity={0.2}
       />
       <path
         d={

@@ -1,4 +1,4 @@
-import { getIconFilePath, getIconSpriteHref, getIconSymbolId } from '@groupher/icons/iconhub'
+import { getIconFilePath, getIconSpriteHref } from '@groupher/icons/iconhub'
 import type { CSSProperties, FC } from 'react'
 
 import type { TColorName, TSpace } from '~/spec'
@@ -14,7 +14,7 @@ type TProps = {
   icon?: TIcon
   provider?: TProvider
   mode?: TMode
-  sprite?: string
+  spriteHref?: string
   color?: TColorName
   opacity?: number
   className?: string
@@ -27,7 +27,7 @@ const IconHub: FC<TProps> = ({
   icon = 'user',
   provider = 'fa',
   mode = 'mask',
-  sprite,
+  spriteHref,
   color,
   opacity,
   className,
@@ -50,13 +50,7 @@ const IconHub: FC<TProps> = ({
     <div className={s.wrapper} data-testid={_testid}>
       {mode === 'sprite' ? (
         <svg aria-hidden='true' focusable='false' className={s.icon} style={style}>
-          <use
-            href={
-              sprite
-                ? `/icons${sprite}#${getIconSymbolId(provider, icon)}`
-                : getIconSpriteHref(provider, icon)
-            }
-          />
+          <use href={spriteHref ?? getIconSpriteHref(provider, icon)} />
         </svg>
       ) : (
         <span aria-hidden='true' className={s.icon} style={style} />

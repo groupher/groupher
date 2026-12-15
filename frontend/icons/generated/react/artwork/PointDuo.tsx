@@ -2,18 +2,12 @@ import { type SVGProps } from 'react'
 
 function PointDuo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'32'}
-      height={'32'}
-      viewBox={'0 0 256 256'}
-      {...props}
-    >
+    <svg width={32} height={32} viewBox={'0 0 256 256'} {...props}>
       <path
         d={
           'M208 116v36a80 80 0 0 1-80 80c-44.18 0-55.81-24-93.32-90a20 20 0 0 1 34.64-20L88 152V44a20 20 0 0 1 40 0v56a20 20 0 0 1 40 0v16a20 20 0 0 1 40 0Z'
         }
-        opacity={'0.2'}
+        opacity={0.2}
       />
       <path
         d={

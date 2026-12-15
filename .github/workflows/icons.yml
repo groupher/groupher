@@ -47,7 +47,7 @@ jobs:
 
   artifact-bundle:
     if: github.event_name == 'pull_request'
-    name: Icons Bundle (Landing and Widget)
+    name: Icons Bundle (Landing, Widget and Inspire Me)
     runs-on: ubuntu-latest
     env:
       ICONS_GATE: .playwright/icons-ci
@@ -92,13 +92,13 @@ jobs:
         working-directory: ${{ env.ICONS_BASE }}
         run: |
           node frontend/icons/scripts/bundle-build.mjs \
-            --host landing --host widget --out .playwright/baseline
+            --host landing --host widget --host inspire-me --out .playwright/baseline
       - name: Build candidate and zero-reference control
         run: |
           node frontend/icons/scripts/bundle-build.mjs \
-            --host landing --host widget --out "$ICONS_GATE/candidate"
+            --host landing --host widget --host inspire-me --out "$ICONS_GATE/candidate"
           node frontend/icons/scripts/bundle-build.mjs \
-            --host landing --host widget --zero --out "$ICONS_GATE/zero"
+            --host landing --host widget --host inspire-me --zero --out "$ICONS_GATE/zero"
       - name: Capture cold browser measurements from production artifacts
         run: |
           runner=frontend/icons/scripts/measure-bundle.mjs
@@ -108,11 +108,11 @@ jobs:
           node frontend/icons/scripts/scan-usage.mjs --out "$candidate/usage-report.json"
           node frontend/icons/scripts/generate-site.mjs --check --report="$candidate/coverage-report.json"
 
-          node "$runner" --host landing --host widget --capture "$profiles" \
+          node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
             --artifacts "$baseline/artifacts" --graphs "$baseline/build" \
             --snapshot "$baseline/source-snapshot.json" --experiment base \
             --out "$baseline/bundle-report.json"
-          node "$runner" --host landing --host widget --capture "$profiles" \
+          node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
             --artifacts "$candidate/artifacts" --graphs "$candidate/build" \
             --snapshot "$candidate/source-snapshot.json" --experiment candidate \
             --zero "$ICONS_GATE/zero" --provider-baseline "$baseline/build" \
@@ -120,7 +120,7 @@ jobs:
             --out "$candidate/bundle-report.json"
       - name: Enforce per-route production budgets
         run: |
-          node frontend/icons/scripts/measure-bundle.mjs --strict --host landing --host widget \
+          node frontend/icons/scripts/measure-bundle.mjs --strict --host landing --host widget --host inspire-me \
             --baseline "$ICONS_BASE/.playwright/baseline/bundle-report.json" \
             --candidate "$ICONS_GATE/candidate/bundle-report.json" \
             --out "$ICONS_GATE/comparison.json"

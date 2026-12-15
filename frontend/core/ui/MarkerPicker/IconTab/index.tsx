@@ -28,7 +28,9 @@ const IconTab: FC<TIconTabProps> = ({
   onChange,
 }) => {
   const s = useSalon()
-  const { t } = useTrans()
+  const { locale } = useTrans()
+  const loadingIcons = locale === 'zh' ? '正在加载图标…' : 'Loading icons…'
+  const retryLoadingIcons = locale === 'zh' ? '重新加载图标' : 'Retry loading icons'
   const [providerTab, setProviderTab] = useState<TPickerTabProvider>('all')
   const [query, setQuery] = useState('')
   const [manifest, setManifest] = useState<IconHubManifest>()
@@ -85,12 +87,18 @@ const IconTab: FC<TIconTabProps> = ({
       <div className={s.listWrapper}>
         {panelOpen && !manifest && !loadFailed && (
           <div className={s.emptyState} role='status'>
-            {t('loading_icons')}
+            {loadingIcons}
           </div>
         )}
         {panelOpen && loadFailed && (
-          <button type='button' onClick={() => setAttempt((previous) => previous + 1)}>
-            {t('retry_loading_icons')}
+          <button
+            type='button'
+            onClick={() => {
+              setLoadFailed(false)
+              setAttempt((previous) => previous + 1)
+            }}
+          >
+            {retryLoadingIcons}
           </button>
         )}
         {panelOpen && manifest && providerTab === 'dev' && (

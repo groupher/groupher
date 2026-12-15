@@ -29,3 +29,49 @@
     margin: 0;
   }
 }
+
+@layer components {
+  .feedback-post-card {
+    @apply border-divider grid grid-cols-[minmax(0,1fr)_54px] gap-6 border-b bg-white py-[22px] max-md:grid-cols-[minmax(0,1fr)_46px] max-md:gap-4;
+  }
+
+  .feedback-post-content {
+    @apply min-w-0;
+  }
+
+  .feedback-post-heading {
+    @apply text-title m-0 flex items-center gap-1.5 text-lg leading-[1.35] font-semibold max-md:text-base;
+  }
+
+  .feedback-post-rank {
+    @apply text-digest shrink-0 text-[13px] leading-[1.35] font-semibold tabular-nums max-md:text-[12px];
+  }
+
+  .feedback-post-title {
+    @apply relative min-w-0 cursor-default border-0 bg-transparent p-0 text-left outline-none;
+  }
+
+  .feedback-tooltip {
+    @apply text-title pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-10 w-max max-w-[min(520px,70vw)] translate-y-1 rounded-md border border-[#e5e5e5] bg-white px-2.5 py-1.5 text-[13px] leading-[1.45] font-medium opacity-0 shadow-[0_10px_30px_rgb(0_0_0/10%)] transition duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100;
+  }
+
+  .feedback-post-source {
+    @apply text-link inline-flex size-4 shrink-0 items-center justify-center;
+  }
+
+  .feedback-post-digest {
+    @apply text-digest mt-1.5 line-clamp-3 overflow-hidden text-base leading-[1.65] max-md:text-sm;
+  }
+
+  .feedback-post-info {
+    @apply mt-2 flex min-h-5 gap-3;
+  }
+
+  .feedback-comments {
+    @apply text-digest inline-flex items-center gap-1.5 text-[13px];
+  }
+
+  .feedback-post-votes {
+    @apply border-outline text-title mt-0.5 flex h-14 w-12 flex-col items-center justify-center rounded-lg border text-[17px] leading-tight font-semibold max-md:h-[50px] max-md:w-[42px] max-md:text-[15px];
+  }
+}

@@ -2,14 +2,7 @@ import { type SVGProps } from 'react'
 
 function IntroHeaderFooter(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'200'}
-      height={'200'}
-      className={'icon'}
-      viewBox={'0 0 1024 1024'}
-      {...props}
-    >
+    <svg width={200} height={200} className={'icon'} viewBox={'0 0 1024 1024'} {...props}>
       <path
         d={
           'M804.2 78.4H212.4c-81.7 0-148 66.2-148 148v591.8c0 81.7 66.2 148 148 148H827c18.9 0 34.1-15.3 34.1-34.1 0-18.9-15.3-34.1-34.1-34.1H212.4c-44 0-79.7-35.7-79.7-79.7V226.4c0-44 35.7-79.7 79.7-79.7h591.8c44 0 79.7 35.7 79.7 79.7v523.5c0 18.9 15.3 34.1 34.1 34.1 18.9 0 34.1-15.3 34.1-34.1V226.4c.1-81.7-66.2-148-147.9-148z'

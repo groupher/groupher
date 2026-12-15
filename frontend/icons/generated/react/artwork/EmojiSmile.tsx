@@ -2,14 +2,7 @@ import { type SVGProps } from 'react'
 
 function EmojiSmile(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      className={'icon'}
-      viewBox={'0 0 1024 1024'}
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'200'}
-      height={'200'}
-      {...props}
-    >
+    <svg className={'icon'} viewBox={'0 0 1024 1024'} width={200} height={200} {...props}>
       <path
         d={
           'M512 102.4A409.6 409.6 0 1 1 102.4 512 410.08 410.08 0 0 1 512 102.4m0-64A473.6 473.6 0 1 0 985.6 512 473.6 473.6 0 0 0 512 38.4z'

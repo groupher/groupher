@@ -1,6 +1,11 @@
 'use client'
 
-import { getDevLogoFilePath, getDevLogoSrc, type TIconName } from '@groupher/icons/iconhub'
+import {
+  getDevLogoFilePath,
+  getDevLogoSrc,
+  getIconSymbolId,
+  type TIconName,
+} from '@groupher/icons/iconhub'
 import { type FC } from 'react'
 
 import IconHub from '~/ui/IconHub'
@@ -33,7 +38,7 @@ const IconNode: FC<TProps> = ({ item, iconClassName, color, sprite }) => {
       provider={item.provider}
       icon={item.name as TIconName}
       mode='sprite'
-      sprite={sprite}
+      spriteHref={sprite && `/icons${sprite}#${getIconSymbolId(item.provider, item.name)}`}
       size={4.5}
       className={iconClassName}
       style={color ? { color } : undefined}

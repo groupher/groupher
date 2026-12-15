@@ -3,7 +3,6 @@ import { type SVGProps } from 'react'
 function Spain(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
-      xmlns={'http://www.w3.org/2000/svg'}
       aria-hidden={'true'}
       className={'iconify iconify--twemoji'}
       viewBox={'0 0 36 36'}
@@ -17,8 +16,8 @@ function Spain(props: SVGProps<SVGSVGElement>) {
       <path fill={'#EA596E'} d={'M9 17v3a3 3 0 1 0 6 0v-3H9z'} />
       <path fill={'#F4A2B2'} d={'M12 16h3v3h-3z'} />
       <path fill={'#DD2E44'} d={'M9 16h3v3H9z'} />
-      <ellipse cx={'12'} cy={'14.5'} fill={'#EA596E'} rx={'3'} ry={'1.5'} />
-      <ellipse cx={'12'} cy={'13.75'} fill={'#FFAC33'} rx={'3'} ry={'0.75'} />
+      <ellipse cx={12} cy={14.5} fill={'#EA596E'} rx={3} ry={1.5} />
+      <ellipse cx={12} cy={13.75} fill={'#FFAC33'} rx={3} ry={0.75} />
       <path fill={'#99AAB5'} d={'M7 16h1v7H7zm9 0h1v7h-1z'} />
       <path fill={'#66757F'} d={'M6 22h3v1H6zm9 0h3v1h-3zm-8-7h1v1H7zm9 0h1v1h-1z'} />
     </svg>

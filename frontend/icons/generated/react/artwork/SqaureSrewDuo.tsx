@@ -2,13 +2,7 @@ import { type SVGProps } from 'react'
 
 function SqaureSrewDuo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'32'}
-      height={'32'}
-      viewBox={'0 0 256 256'}
-      {...props}
-    >
+    <svg width={32} height={32} viewBox={'0 0 256 256'} {...props}>
       <path
         d={
           'm239.29 59.28-64.8 144a8 8 0 0 1-7.3 4.72H24a8 8 0 0 1-7.3-11.28l64.8-144A8 8 0 0 1 88.81 48H232a8 8 0 0 1 7.29 11.28Z'

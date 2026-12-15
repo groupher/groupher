@@ -2,13 +2,7 @@ import { type SVGProps } from 'react'
 
 function TriangleDuo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'32'}
-      height={'32'}
-      viewBox={'0 0 256 256'}
-      {...props}
-    >
+    <svg width={32} height={32} viewBox={'0 0 256 256'} {...props}>
       <path
         d={
           'M215.46 216H40.54c-12.62 0-20.54-13.21-14.41-23.91l87.46-151.87c6.3-11 22.52-11 28.82 0l87.46 151.87c6.13 10.7-1.79 23.91-14.41 23.91Z'

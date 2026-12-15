@@ -3,11 +3,11 @@ import { memo, useId, type SVGProps } from 'react'
 function US(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   return (
-    <svg xmlns={'http://www.w3.org/2000/svg'} viewBox={'0 0 640 480'} {...props}>
+    <svg viewBox={'0 0 640 480'} {...props}>
       <path fill={'#bd3d44'} d={'M0 0h640v480H0'} />
       <path
         stroke={'#fff'}
-        strokeWidth={'37'}
+        strokeWidth={37}
         d={'M0 55.3h640M0 129h640M0 203h640M0 277h640M0 351h640M0 425h640'}
       />
       <path fill={'#192f5d'} d={'M0 0h364.8v258.5H0'} />

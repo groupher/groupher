@@ -2,14 +2,7 @@ import { memo, type SVGProps } from 'react'
 
 function Google(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      className={'icon'}
-      viewBox={'0 0 1024 1024'}
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'200'}
-      height={'200'}
-      {...props}
-    >
+    <svg className={'icon'} viewBox={'0 0 1024 1024'} width={200} height={200} {...props}>
       <path
         d={
           'M214.101 512c0-32.512 5.547-63.701 15.36-92.928L57.173 290.219A491.861 491.861 0 0 0 4.693 512c0 79.701 18.859 154.88 52.395 221.61l172.203-129.066A290.56 290.56 0 0 1 214.1 512'

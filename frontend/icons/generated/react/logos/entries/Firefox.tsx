@@ -3,7 +3,7 @@ import { useId, type SVGProps } from 'react'
 function Firefox(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   return (
-    <svg xmlns={'http://www.w3.org/2000/svg'} fill={'none'} viewBox={'0 0 32 32'} {...props}>
+    <svg fill={'none'} viewBox={'0 0 32 32'} {...props}>
       <path
         fill={'url(#' + id + '-10)'}
         d={
@@ -79,9 +79,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
       <defs>
         <radialGradient
           id={'' + id + '-0'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(29.2246 0 0 29.2888 26.06 4.219)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -97,9 +97,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-1'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(29.2246 0 0 29.2888 15.38 16.192)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -111,9 +111,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-2'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(21.172 0 0 21.2184 18.904 -2.428)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -124,9 +124,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-3'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(13.915 0 0 13.9455 12.149 23.843)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -137,9 +137,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-4'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(7.15643 -1.77455 2.08872 8.42342 15.8 12.712)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -150,9 +150,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-5'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(10.0108 0 0 10.0328 15.011 3.02)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -165,9 +165,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-6'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(42.7109 0 0 42.8046 22.88 -3.343)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -179,9 +179,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-7'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'rotate(84.245 8.638 11.035) scale(31.1996 20.4543)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -196,9 +196,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-8'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(26.6644 0 0 26.723 14.776 6.736)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -210,9 +210,9 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <radialGradient
           id={'' + id + '-9'}
-          cx={'0'}
-          cy={'0'}
-          r={'1'}
+          cx={0}
+          cy={0}
+          r={1}
           gradientTransform={'matrix(29.1844 0 0 29.2484 21.814 8.3)'}
           gradientUnits={'userSpaceOnUse'}
         >
@@ -223,10 +223,10 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </radialGradient>
         <linearGradient
           id={'' + id + '-10'}
-          x1={'27.135'}
-          x2={'3.814'}
-          y1={'5.493'}
-          y2={'27.944'}
+          x1={27.135}
+          x2={3.814}
+          y1={5.493}
+          y2={27.944}
           gradientUnits={'userSpaceOnUse'}
         >
           <stop offset={'0.05'} stopColor={'#FFF44F'} />
@@ -240,10 +240,10 @@ function Firefox(props: SVGProps<SVGSVGElement>) {
         </linearGradient>
         <linearGradient
           id={'' + id + '-11'}
-          x1={'26.855'}
-          x2={'7.01'}
-          y1={'5.372'}
-          y2={'25.174'}
+          x1={26.855}
+          x2={7.01}
+          y1={5.372}
+          y2={25.174}
           gradientUnits={'userSpaceOnUse'}
         >
           <stop offset={'0.17'} stopColor={'#FFF44F'} stopOpacity={'0.8'} />

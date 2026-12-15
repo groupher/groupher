@@ -2,16 +2,10 @@ import { type SVGProps } from 'react'
 
 function CloudDuo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns={'http://www.w3.org/2000/svg'}
-      width={'32'}
-      height={'32'}
-      viewBox={'0 0 256 256'}
-      {...props}
-    >
+    <svg width={32} height={32} viewBox={'0 0 256 256'} {...props}>
       <path
         d={'M240 128a80 80 0 0 1-80 80H72A56 56 0 1 1 85.92 97.74v.1A80 80 0 0 1 240 128Z'}
-        opacity={'0.2'}
+        opacity={0.2}
       />
       <path
         d={
