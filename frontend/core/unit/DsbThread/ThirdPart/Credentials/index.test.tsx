@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
 import { createCredential, pagedCredentials, revokeCredential } from '~/schemas/pages/credentials'
@@ -14,6 +15,16 @@ vi.mock('~/query', async () => ({
   Q: { credential: (await import('~/query/credentials')).credentialQueries },
 }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
+vi.mock('~/ui/Modal', () => ({
+  default: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
+    <dialog open>
+      <button type='button' onClick={onClose}>
+        Close
+      </button>
+      {children}
+    </dialog>
+  ),
+}))
 vi.mock('~/hooks/useClipboard', () => ({ default: () => [{}, vi.fn()] }))
 
 it('refreshes the actual credential list after creating and revoking a credential', async () => {
@@ -74,7 +85,9 @@ it('refreshes the actual credential list after creating and revoking a credentia
   )
   await screen.findByText('dsb.mcp.empty')
   expect(loads).toBe(1)
-  expect((screen.getByText('dsb.mcp.create') as HTMLButtonElement).disabled).toBe(false)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_manual' }))
+  await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
   fireEvent.click(screen.getByLabelText('dsb.mcp.no_community'))
   fireEvent.change(screen.getByLabelText('dsb.mcp.name'), { target: { value: 'Demo' } })
   fireEvent.change(screen.getByLabelText('dsb.mcp.expires'), {
@@ -84,8 +97,14 @@ it('refreshes the actual credential list after creating and revoking a credentia
   await screen.findByText(/OAuth/)
   expect(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate CLI' })).toBeNull()
-  expect(screen.getByText('dsb.mcp.authorization_active')).toBeTruthy()
-  expect(screen.getByText(/dsb.mcp.authorization_id #2/)).toBeTruthy()
+  expect(screen.getByText('dsb.mcp.token_ready')).toBeTruthy()
+  expect(screen.getByDisplayValue('test')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_manual' }))
+  await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
+  expect(screen.queryByDisplayValue('test')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.getByText('#2')).toBeTruthy()
   expect(screen.getByText('dsb.mcp.unused')).toBeTruthy()
   expect(screen.getByText('dsb.mcp.grant_notice')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'dsb.mcp.revoke CLI #2' })).toBeTruthy()
@@ -226,6 +245,31 @@ it('discards cancelled changes, preserves locked permissions and resets the next
     { id: '1', community: 'other', permissions: '{}' },
     { accountScope: 'owner' },
   )
+  unmount()
+  client.clear()
+})
+
+it('keeps API credential creation inline and requires permissions', async () => {
+  const client = new QueryClient()
+  request.mockImplementation(async (document) =>
+    document === pagedCredentials
+      ? { pagedCredentials: { entries: [], totalCount: 0 } }
+      : { credentialGrantOptions: [] },
+  )
+  const { unmount } = render(
+    <QueryClientProvider client={client}>
+      <Credentials
+        mode='API'
+        community='home'
+        accountScope='owner'
+        tPrefix='dsb.api_tokens'
+        allowEmptyPermissions={false}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByLabelText('dsb.api_tokens.name')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'dsb.api_tokens.create' })).toBeDisabled()
   unmount()
   client.clear()
 })

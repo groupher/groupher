@@ -9,17 +9,33 @@ export default function CredentialSecret({
   tPrefix: 'dsb.api_tokens' | 'dsb.mcp'
 }) {
   const { t } = useTrans()
+  const mcp = tPrefix === 'dsb.mcp'
   const [clipboard, copy] = useClipboard()
   return (
     <>
       {clipboard.error && <p role='alert'>{clipboard.error.message}</p>}
 
-      <label>
+      <label className={mcp ? 'text-digest block space-y-2 text-sm' : undefined}>
         {t(`${tPrefix}.copy_once`)}{' '}
-        <input readOnly value={secret} onFocus={(event) => event.target.select()} />
+        <input
+          className={
+            mcp
+              ? 'border-divider text-title block w-full rounded-lg border bg-transparent p-2 font-mono'
+              : undefined
+          }
+          readOnly
+          value={secret}
+          onFocus={(event) => event.target.select()}
+        />
       </label>
 
-      <button type='button' onClick={() => void copy(secret)}>
+      <button
+        className={
+          mcp ? 'bg-hoverBg text-title hover:bg-divider rounded-lg px-4 py-2 text-sm' : undefined
+        }
+        type='button'
+        onClick={() => void copy(secret)}
+      >
         {t(clipboard.value === secret ? `${tPrefix}.copied` : `${tPrefix}.copy`)}
       </button>
     </>

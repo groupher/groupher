@@ -24,6 +24,10 @@ export default function CredentialForm({
   onCreated: (secret: string) => void
 }) {
   const { t } = useTrans()
+  const mcp = mode === 'MCP'
+  const inputClass = mcp
+    ? 'border-divider bg-transparent text-title block w-full rounded-lg border px-3 py-2'
+    : undefined
   const [permissions, setPermissions] = useState<string[]>([])
   const [bindCommunity, setBindCommunity] = useState(true)
   const options = useQuery(Q.credential.grantOptions(mode, community, accountScope))
@@ -67,14 +71,16 @@ export default function CredentialForm({
             create.mutate(new FormData(event.currentTarget))
           }}
         >
-          <label>
-            {t(`${tPrefix}.name`)} <input required maxLength={80} name='name' />
+          <label className={mcp ? 'text-digest space-y-1.5 text-sm' : undefined}>
+            <span>{t(`${tPrefix}.name`)}</span>{' '}
+            <input className={inputClass} required maxLength={80} name='name' />
           </label>
-          <label>
-            {t(`${tPrefix}.expires`)} <input required name='expiry' type='datetime-local' />
+          <label className={mcp ? 'text-digest space-y-1.5 text-sm' : undefined}>
+            <span>{t(`${tPrefix}.expires`)}</span>{' '}
+            <input className={inputClass} required name='expiry' type='datetime-local' />
           </label>
           {allowEmptyPermissions && mode === 'MCP' && (
-            <label>
+            <label className='text-digest flex items-center gap-2 text-sm'>
               <input
                 checked={!bindCommunity}
                 onChange={(event) => {
@@ -98,10 +104,13 @@ export default function CredentialForm({
               }
             />
           )}
-          {mode === 'MCP' && (
-            <p className='text-muted-foreground text-sm'>{t('dsb.mcp.empty_capability')}</p>
-          )}
+          {mode === 'MCP' && <p className='text-digest text-sm'>{t('dsb.mcp.empty_capability')}</p>}
           <button
+            className={
+              mcp
+                ? 'bg-hoverBg text-title hover:bg-divider self-end rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50'
+                : undefined
+            }
             type='submit'
             disabled={create.isPending || (mode === 'API' && permissions.length === 0)}
           >
