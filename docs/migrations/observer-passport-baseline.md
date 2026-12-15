@@ -55,7 +55,7 @@
 
 Accounts 表为 achievements、browser_sessions、collect_folder_entries、collect_folder_entry_backfill_failures、collect_folders、credential_audit_events、credential_grants、credential_request_events、credentials、followers、followings、geos、mcp_quota_buckets、oauth_flows、oauth_providers、profile_view_dedupe_states、socials、users。副本 `users` 有 83 条入向 FK 和三个业务触发器，由 `prevent_user_login_change` 和 `guard_users_physical_deletion` 两函数维护。两个旧命名空间无视图，且无单独 schema ACL；`cms` 有 `cms_ticket_write` USAGE，C1 必须对照诊断事务实际执行角色复核迁入表权限。副本无法代证生产角色、自有脚本或仓库外消费者。
 
-B3 所需 DDL 为 `ALTER TABLE statistics.publish_throttles SET SCHEMA cms` 与 `ALTER SCHEMA statistics RENAME TO analysis`。Ecto rename DSL 不提供移动表或重命名 schema 的操作。回滚按相反顺序改回 schema，再将 `cms.publish_throttles` 迁回 `statistics`。复核表、索引、外键与序列对象身份一致。
+B3 通过 `CREATE SCHEMA IF NOT EXISTS analysis` 复用 Press 所在命名空间。用 `ALTER TABLE ... SET SCHEMA` 将两张贡献表移入 `analysis`，将 `statistics.publish_throttles` 移入 `cms`。最后用 `DROP SCHEMA statistics RESTRICT` 确认旧命名空间为空，若有其他对象则整条迁移回滚。回退时重建 `statistics`，仅迁回这三张表，保留共享的 `analysis` 与 Press 权限。核对表、索引、序列、外键及 Press 对象身份和授权。
 
 ## A4 · 事务与恢复
 

@@ -2,12 +2,18 @@ defmodule GroupherServer.Repo.Migrations.MoveContributionAndPublishThrottleSchem
   use Ecto.Migration
 
   def up do
+    # Press 也使用 analysis，保留现有表和授权。
+    execute("CREATE SCHEMA IF NOT EXISTS analysis")
+    execute("ALTER TABLE statistics.community_contributes SET SCHEMA analysis")
+    execute("ALTER TABLE statistics.user_contributes SET SCHEMA analysis")
     execute("ALTER TABLE statistics.publish_throttles SET SCHEMA cms")
-    execute("ALTER SCHEMA statistics RENAME TO analysis")
+    execute("DROP SCHEMA statistics RESTRICT")
   end
 
   def down do
-    execute("ALTER SCHEMA analysis RENAME TO statistics")
+    execute("CREATE SCHEMA statistics")
     execute("ALTER TABLE cms.publish_throttles SET SCHEMA statistics")
+    execute("ALTER TABLE analysis.user_contributes SET SCHEMA statistics")
+    execute("ALTER TABLE analysis.community_contributes SET SCHEMA statistics")
   end
 end
