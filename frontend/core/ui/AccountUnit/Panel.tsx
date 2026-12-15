@@ -1,4 +1,3 @@
-import CloseCrossSVG from '@groupher/icons/site/Close'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 
 import { listOauthProviders } from '~/auth'
@@ -8,6 +7,7 @@ import { signIn } from '~/oauth'
 import { Link } from '~/platform'
 import type { TOauthProvider } from '~/spec'
 
+import DialogCloseButton from './DialogCloseButton'
 import Loading, { LoadingMask } from './Loading'
 import { OAUTH_DISPLAY } from './providers'
 import useSalon from './salon/panel'
@@ -90,14 +90,7 @@ const Panel: FC<TProps> = ({ show, returnTo, onClose }) => {
         aria-label='Sign in'
         className='border-divider bg-modal-bg shadow-modal relative z-1 mx-auto w-full max-w-md rounded-md border'
       >
-        <button
-          type='button'
-          aria-label='Close sign in'
-          className='align-both hover:bg-hoverBg absolute top-3.5 right-4 z-10 size-7 rounded-md'
-          onClick={handleClose}
-        >
-          <CloseCrossSVG className='text-digest size-5 fill-current' />
-        </button>
+        <DialogCloseButton label='Close sign in' onClose={handleClose} />
         <div className={s.wrapper}>
           {loadingProvider && (
             <>

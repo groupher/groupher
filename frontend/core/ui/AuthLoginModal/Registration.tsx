@@ -1,9 +1,9 @@
-import CloseCrossSVG from '@groupher/icons/site/Close'
 import { useEffect, useRef, useState } from 'react'
 
 import { cancelOauthRegistration, completeOauthRegistration, readOauthRegistration } from '~/auth'
 import usePageLock from '~/hooks/usePageLock'
 import useTrans from '~/hooks/useTrans'
+import DialogCloseButton from '~/ui/AccountUnit/DialogCloseButton'
 import { oauthDisplay } from '~/ui/AccountUnit/providers'
 
 export default function Registration({ onClose }: { onClose: () => void }) {
@@ -69,14 +69,7 @@ export default function Registration({ onClose }: { onClose: () => void }) {
         onClick={close}
       />
       <section className='border-divider bg-modal-bg shadow-modal relative z-1 mx-auto w-full max-w-md rounded-md border'>
-        <button
-          type='button'
-          aria-label='Close modal'
-          className='align-both hover:bg-hoverBg absolute top-3.5 right-4 z-10 size-7 rounded-md'
-          onClick={close}
-        >
-          <CloseCrossSVG className='text-digest size-5 fill-current' />
-        </button>
+        <DialogCloseButton label='Close modal' onClose={close} />
         <form
           className='column text-title gap-4 p-6'
           onSubmit={(event) => {
