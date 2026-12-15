@@ -38,10 +38,30 @@ defmodule GroupherServer.CMS.Communities.Admins.Lords do
   @doc "按社区 ID 顺序锁定所需成员行。空列表要求至少一处有效的 Lord 成员关系。"
   def lock_memberships(user_id, community_ids) do
     if Repo.in_transaction?() do
-      lock_current_memberships(user_id, community_ids)
+      ids = community_ids |> Enum.uniq() |> Enum.sort()
+
+      with {:ok, :pass} <- lock_communities(ids) do
+        lock_current_memberships(user_id, ids)
+      end
     else
       {:error, :permission_denied}
     end
+  end
+
+  defp lock_communities([]), do: {:ok, :pass}
+
+  defp lock_communities(ids) do
+    locked =
+      Repo.all(
+        from(c in Community,
+          where: c.id in ^ids,
+          order_by: c.id,
+          select: c.id,
+          lock: "FOR KEY SHARE"
+        )
+      )
+
+    if locked == ids, do: {:ok, :pass}, else: {:error, :permission_denied}
   end
 
   defp lock_current_memberships(user_id, community_ids) do
@@ -57,7 +77,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Lords do
         ids -> where(query, [m], m.community_id in ^ids)
       end
 
-    required = max(1, community_ids |> Enum.uniq() |> length())
+    required = max(1, length(community_ids))
 
     case Repo.all(query) do
       rows when length(rows) == required -> {:ok, rows}

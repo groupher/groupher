@@ -42,8 +42,9 @@ defmodule GroupherServer.CMS.Review.Notice do
     end
   end
 
-  def for_author(_target, _actor),
-    do: {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
+  def for_author(_target, _actor) do
+    {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
+  end
 
   defp target_query(%{type: :article, article_id: id, community_id: community_id})
        when is_binary(id) do

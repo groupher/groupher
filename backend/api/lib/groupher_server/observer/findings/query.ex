@@ -62,19 +62,23 @@ defmodule GroupherServer.Observer.Findings.Query do
       entries = Enum.take(rows, limit)
       last = List.last(entries)
 
-      {:ok,
-       %{
-         entries:
-           Enum.map(entries, fn row ->
-             row
-             |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
-             |> Map.drop([:history_until, :history_ingested_before])
-           end),
-         has_next_page: length(rows) > limit,
-         end_cursor:
-           last &&
-             Cursor.encode(binding, position(last, order), last.last_seen_at, last.finding_id)
-       }}
+      with {:ok, cursor} <-
+             Cursor.encode(
+               binding,
+               last && {position(last, order), last.last_seen_at, last.finding_id}
+             ) do
+        {:ok,
+         %{
+           entries:
+             Enum.map(entries, fn row ->
+               row
+               |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
+               |> Map.drop([:history_until, :history_ingested_before])
+             end),
+           has_next_page: length(rows) > limit,
+           end_cursor: cursor
+         }}
+      end
     end
   end
 

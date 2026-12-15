@@ -101,6 +101,7 @@ export const communityFinding = graphql(`
   query CommunityFinding($community: String!, $findingId: ID!) {
     communityFinding(community: $community, findingId: $findingId) {
       findingId
+      snapshotToken
       component
       reason
       title
@@ -118,12 +119,14 @@ export const communityFindingEvidence = graphql(`
   query CommunityFindingEvidence(
     $community: String!
     $findingId: ID!
+    $snapshotToken: String!
     $filter: CommunityFindingEvidenceFilter
     $cursor: String
   ) {
     communityFindingEvidence(
       community: $community
       findingId: $findingId
+      snapshotToken: $snapshotToken
       filter: $filter
       cursor: $cursor
     ) {

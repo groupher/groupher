@@ -152,7 +152,7 @@ type RootQueryType {
 
   "当前社区发现的诊断证据"
   communityFindingEvidence(
-    community: String!, findingId: ID!, filter: CommunityFindingEvidenceFilter, cursor: String, first: Int
+    community: String!, findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
   ): CommunityFindingEvidence
 
   "Admin candidates excluding current members and pending requests"
@@ -4227,6 +4227,7 @@ input CommunityFindingEvidenceFilter {
 
 type CommunityFinding {
   findingId: ID!
+  snapshotToken: String!
   component: String!
   detector: String!
   reason: String!

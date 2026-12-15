@@ -165,18 +165,20 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
       {entries, rest} = Enum.split(rows, limit)
       last = List.last(entries)
 
-      {:ok,
-       %{
-         entries: entries,
-         window_start: window_start,
-         window_end: window_end,
-         visible_until: visible_until,
-         mcp_release: release,
-         has_next_page: rest != [],
-         end_cursor: last && Cursor.encode(binding, 0, last.occurred_at, last.call_id),
-         evidence_expired: evidence_expired?(finding, mode, retained_after),
-         retained_after: retained_after
-       }}
+      with {:ok, cursor} <- Cursor.encode(binding, last && {0, last.occurred_at, last.call_id}) do
+        {:ok,
+         %{
+           entries: entries,
+           window_start: window_start,
+           window_end: window_end,
+           visible_until: visible_until,
+           mcp_release: release,
+           has_next_page: rest != [],
+           end_cursor: cursor,
+           evidence_expired: evidence_expired?(finding, mode, retained_after),
+           retained_after: retained_after
+         }}
+      end
     end
   end
 

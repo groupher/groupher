@@ -86,6 +86,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
 
   object :community_finding do
     field(:finding_id, non_null(:id))
+    field(:snapshot_token, non_null(:string))
     field(:component, non_null(:string))
     field(:detector, non_null(:string))
     field(:reason, non_null(:string))

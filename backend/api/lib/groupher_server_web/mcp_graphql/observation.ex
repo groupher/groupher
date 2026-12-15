@@ -6,11 +6,13 @@ defmodule GroupherServerWeb.McpGraphql.Observation do
   """
   import Plug.Conn
 
-  alias GroupherServerWeb.ServiceAuth.Verifier
+  alias GroupherServerWeb.{RequestLogger, ServiceAuth.Verifier}
 
   @doc "在验证凭据和服务委托后附上当前账号的公开标识。"
   def identify(conn, verified_token, %{login: login}) when is_binary(verified_token) do
     if Verifier.service_token?(verified_token) do
+      RequestLogger.bind_verified_mcp(conn)
+
       conn
       |> assign(:mcp_observation, true)
       |> identifier_header("x-groupher-observer-login", login, 64)

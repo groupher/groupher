@@ -80,6 +80,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:finding_id, non_null(:id))
       arg(:filter, :community_finding_evidence_filter)
+      arg(:snapshot_token, non_null(:string))
       arg(:cursor, :string)
       arg(:first, :integer)
       middleware(M.Authorize, :login)

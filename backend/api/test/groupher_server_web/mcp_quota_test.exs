@@ -82,6 +82,16 @@ defmodule GroupherServerWeb.McpQuotaTest do
 
       assert with_repo(first, fn -> Quota.charge({:grant, id}, 3) end) == {:ok, :pass}
 
+      with_repo(second, fn ->
+        current =
+          from(bucket in Quota, where: bucket.bucket_type == "grant" and bucket.bucket_id == ^id)
+
+        future_second = System.os_time(:second) + 120
+        assert {1, _} = Repo.update_all(current, set: [observed_second: future_second, used: 2])
+        assert {:error, {:limited, 1}} = Quota.charge({:grant, id}, 3)
+        assert %{used: 2, observed_second: ^future_second} = Repo.one!(current)
+      end)
+
       with_repo(first, fn ->
         assert {:error, :verified} =
                  Repo.transaction(fn ->

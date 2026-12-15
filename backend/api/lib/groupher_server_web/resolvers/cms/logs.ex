@@ -32,10 +32,31 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
 
   defp find(args, info, action) do
     options =
-      Map.merge(Map.get(args, :filter) || %{}, Map.take(args, [:finding_id, :cursor, :first]))
+      Map.merge(
+        Map.get(args, :filter) || %{},
+        Map.take(args, [:finding_id, :cursor, :first, :snapshot_token])
+      )
       |> Map.reject(fn {_key, value} -> is_nil(value) end)
 
     scope = get_in(args, [:passport_scopes, :community])
-    CMS.logs_findings(args.community, info.context.cur_user, action, options, scope)
+
+    case CMS.logs_findings(args.community, info.context.cur_user, action, options, scope) do
+      {:error, reason}
+      when reason in [
+             :invalid_finding_cursor,
+             :invalid_finding_filter,
+             :invalid_finding_page_size,
+             :invalid_finding_sort,
+             :finding_snapshot_stale
+           ] ->
+        {:error,
+         %{
+           message: "Refresh the finding or correct its filters.",
+           extensions: %{code: Atom.to_string(reason)}
+         }}
+
+      result ->
+        result
+    end
   end
 end

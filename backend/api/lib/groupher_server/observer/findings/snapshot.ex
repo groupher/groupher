@@ -68,15 +68,17 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
 
       last = List.last(entries)
 
-      {:ok,
-       %{
-         entries: entries,
-         has_next_page: length(rows) > limit,
-         end_cursor: last && Cursor.encode(binding, 0, last.occurred_at, last.event_id),
-         evidence_expired:
-           DiagnosticQuery.evidence_expired?(community_id, finding, retained_after),
-         retained_after: retained_after
-       }}
+      with {:ok, cursor} <- Cursor.encode(binding, last && {0, last.occurred_at, last.event_id}) do
+        {:ok,
+         %{
+           entries: entries,
+           has_next_page: length(rows) > limit,
+           end_cursor: cursor,
+           evidence_expired:
+             DiagnosticQuery.evidence_expired?(community_id, finding, retained_after),
+           retained_after: retained_after
+         }}
+      end
     end
   end
 

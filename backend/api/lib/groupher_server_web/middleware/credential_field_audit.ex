@@ -42,6 +42,10 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
         action,
         grant
       ) do
+    if match?(%{community_id: id} when is_integer(id), grant) do
+      Logger.metadata(community_id: grant.community_id)
+    end
+
     field = %{credential_id: id, type: type, grant: grant, action: action, denial: nil}
     put_in(resolution.private[__MODULE__], field)
   end

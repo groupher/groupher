@@ -26,17 +26,27 @@ export default function FindingDetail({ community, id, canFilterUser, search, on
     },
     enabled: !!accountScope,
   })
+  const finding = detail.data?.communityFinding
   const evidenceFilter = { login: search.evidenceLogin, ticketId: search.evidenceTicket }
   const evidenceVariables = { ...variables, filter: evidenceFilter, cursor: search.evidenceCursor }
   const evidence = useQuery({
-    queryKey: ['community-findings', 'evidence', accountScope, evidenceVariables],
+    queryKey: [
+      'community-findings',
+      'evidence',
+      accountScope,
+      evidenceVariables,
+      finding?.snapshotToken,
+    ],
     queryFn: () => {
-      if (!accountScope) throw new Error('Account context required for findings')
-      return browserGraphQLRequest(communityFindingEvidence, evidenceVariables, { accountScope })
+      if (!accountScope || !finding?.snapshotToken) throw new Error('Finding snapshot required')
+      return browserGraphQLRequest(
+        communityFindingEvidence,
+        { ...evidenceVariables, snapshotToken: finding.snapshotToken },
+        { accountScope },
+      )
     },
-    enabled: !!accountScope && !deniedFilter && !!detail.data?.communityFinding,
+    enabled: !!accountScope && !deniedFilter && !!finding?.snapshotToken,
   })
-  const finding = detail.data?.communityFinding
   const page = evidence.data?.communityFindingEvidence
   const metrics = (finding?.metrics ?? {}) as Record<string, number>
   const metricLabels = {
@@ -118,7 +128,16 @@ export default function FindingDetail({ community, id, canFilterUser, search, on
               </button>
             </div>
           ) : evidence.isError ? (
-            <button type='button' onClick={() => void evidence.refetch()}>
+            <button
+              type='button'
+              onClick={async () => {
+                const next = await detail.refetch()
+                if (search.evidenceCursor) onSearch({ evidenceCursor: undefined })
+                else if (next.data?.communityFinding?.snapshotToken === finding.snapshotToken) {
+                  await evidence.refetch()
+                }
+              }}
+            >
               {t('logger.queryError')}
             </button>
           ) : evidence.isPending ? (

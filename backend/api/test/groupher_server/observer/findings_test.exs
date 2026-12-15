@@ -34,6 +34,41 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
     state = Repo.get_by!(DetectorState, scope_key: newer.scope_key, detector: "fixture")
     assert state.completed_until == @new_window
     assert state.detector_version == 2
+
+    assert state.completed_ingested_before == @new_window
+
+    {:ok, late} =
+      Window.new(scope, %{
+        until: @new_window,
+        ingested_before: DateTime.add(@new_window, 60, :second)
+      })
+
+    assert {:ok, %{result: :applied}} = Store.publish(late, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = Store.publish(newer, "fixture", 2, [])
+    assert {:ok, %{result: :stale}} = Store.publish(late, "fixture", 2, [])
+    assert Repo.reload!(state).completed_ingested_before == late.ingested_before
+  end
+
+  test "游标签名绑定实际分页位置" do
+    binding = {:community, 123}
+    now = DateTime.utc_now()
+    id = Ecto.UUID.generate()
+
+    assert {:ok, cursor} = Observer.Findings.Cursor.encode(binding, {2, now, id})
+    assert {:ok, {2, ^now, ^id}} = Observer.Findings.Cursor.decode(binding, cursor)
+
+    forged =
+      cursor
+      |> Base.url_decode64!(padding: false)
+      |> Jason.decode!()
+      |> put_in(
+        ["payload", "cursor"],
+        Jason.encode!([3, DateTime.to_unix(now, :microsecond), id])
+      )
+      |> Jason.encode!()
+      |> Base.url_encode64(padding: false)
+
+    assert {:error, :invalid_finding_cursor} = Observer.Findings.Cursor.decode(binding, forged)
   end
 
   test "写回失败同时保留上次已匹配的发现和截止点", %{scope: scope} do
@@ -210,6 +245,59 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
     assert states[identity_key].state == :identity_expired
     assert states[pending_key].state == :unconfirmed
     refute Map.has_key?(states, absent)
+  end
+
+  test "复用的回执不会归到旧 Command 事件", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    occurred = DateTime.add(now, -600, :second)
+    id = Ecto.UUID.generate()
+    key = {"user", "9", id}
+    {:ok, _} = write_command(community.id, occurred, command_id: id)
+
+    assert {:ok, %{result: :applied, findings: 0}} =
+             Findings.scan(scope, :command_pending, %{
+               until: now,
+               ingested_before: DateTime.add(now, 1, :second),
+               receipt_outcomes: fn _, _ ->
+                 {:ok,
+                  %{
+                    key => %{
+                      state: :unconfirmed,
+                      inserted_at: now,
+                      operation_ref: Ecto.UUID.generate()
+                    }
+                  }}
+               end
+             })
+  end
+
+  test "独立 Ticket 失败保留未知影响证据", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    assert {:ok, _} = ticket_event(community.id, "failed", [], DateTime.add(now, -60, :second))
+
+    assert {:ok, %{result: :applied, findings: 1}} =
+             Findings.scan(scope, :ticket_projection_failure, %{
+               until: now,
+               ingested_before: DateTime.add(DateTime.utc_now(:second), 1, :second)
+             })
+
+    assert {:ok,
+            %{
+              entries: [
+                %{
+                  finding_id: id,
+                  metrics: %{
+                    "pending_changes" => 0,
+                    "tickets" => 0,
+                    "unknown_impact_attempts" => 1
+                  }
+                }
+              ]
+            }} =
+             Findings.list(scope, %{})
+
+    assert {:ok, %{entries: [%{detected_status: "unknown_impact"}]}} =
+             Findings.evidence(scope, id, %{})
   end
 
   test "Ticket 按变更排除已恢复影响，证据中的 Ticket 与用户必须属于同一输入", %{scope: scope, community: community} do

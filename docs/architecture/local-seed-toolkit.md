@@ -107,7 +107,7 @@ backend/api/dev/
 
 `pnpm devhub user grant --scope global` 首批保留兼容，新增的 seed 命令面不提供全局授权。现行授予调用 `CMS.Passport.grant_in_transaction`，撤销会按用户删除非 root 的 GlobalPassport 和旧 Passport 行。兼容路径须保留可核对的本次授权及原有权限，清理只撤销可归属的变更；既有授权有后续修改或旧数据归属无法核实时保留并报告受阻。
 
-实现 PR 新增 `scripts/check-dev-fixture-boundary.mjs` 和根脚本 `check:dev-fixture`，接入 push 与 PR 已运行的 `docs:check`。检查覆盖新动作和 `communities.ex`、`grants.ex`、`cleanup.ex` 的迁移点，识别直接或通过 alias 调用内部 Command、Query 和写业务表的行为。例外按具体调用点登记允许操作及理由，覆盖 fixture 绑定、受管测试 lord 的初始化与回收，以及兼容 global 授予与按归属撤销。按用户批量删除 Passport 的现行实现须收窄后才能通过。账号注册和会话撤销先核对 Accounts/Auth 的公开入口。[CI 工作流](../../.github/workflows/documentation.yml)
+实现 PR 新增 `scripts/check-dev-fixture-boundary.mjs` 和根脚本 `check:dev-fixture`，接入 push 与 PR 已运行的 `docs:check`。检查覆盖新动作和 `communities.ex`、`grants.ex`、`cleanup.ex` 的迁移点，识别直接或通过 alias 调用内部 Command、Query、`Passport.Catalog` 和写业务表的行为。例外按具体调用点登记允许操作及理由，覆盖 fixture 绑定、受管测试 lord 的初始化与回收，以及兼容 global 授予与按归属撤销。按用户批量删除 Passport 的现行实现须收窄后才能通过。账号注册和会话撤销先核对 Accounts/Auth 的公开入口。[CI 工作流](../../.github/workflows/documentation.yml)
 
 ### home 与生产 seed
 

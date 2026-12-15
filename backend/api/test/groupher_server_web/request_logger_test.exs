@@ -73,6 +73,20 @@ defmodule GroupherServerWeb.RequestLoggerTest do
     assert Logger.metadata()[:http_request_id] == conn.assigns.http_request_id
   end
 
+  test "MCP correlation is available only after verified service entry" do
+    incoming = Ecto.UUID.generate()
+
+    conn =
+      Plug.Test.conn(:get, "/")
+      |> Plug.Conn.put_req_header("x-groupher-mcp-request-id", incoming)
+      |> RequestLogger.call([])
+
+    assert Logger.metadata()[:mcp_request_id] == nil
+    assert Logger.metadata()[:http_request_id] == conn.assigns.http_request_id
+    RequestLogger.bind_verified_mcp(conn)
+    assert Logger.metadata()[:mcp_request_id] == incoming
+  end
+
   test "请求和根字段边界清理前一社区，同时保留当前请求 ID" do
     Logger.metadata(community_id: 42)
     conn = RequestLogger.call(Plug.Test.conn(:get, "/"), [])

@@ -21,7 +21,7 @@ defmodule GroupherServer.Observer.Findings.Store do
     Repo.transact_result(fn ->
       state = lock_state(window, detector, version)
 
-      if current_window?(state, window.until, version) do
+      if current_window?(state, window, version) do
         identity = %{
           environment: window.environment,
           scope_key: window.scope_key,
@@ -40,6 +40,7 @@ defmodule GroupherServer.Observer.Findings.Store do
                state
                |> Ecto.Changeset.change(
                  completed_until: window.until,
+                 completed_ingested_before: window.ingested_before,
                  succeeded_at: now,
                  detector_version: version
                )
@@ -81,9 +82,26 @@ defmodule GroupherServer.Observer.Findings.Store do
     )
   end
 
-  defp current_window?(state, cutoff, version) do
-    state.detector_version <= version and
-      (is_nil(state.completed_until) or DateTime.after?(cutoff, state.completed_until))
+  defp current_window?(state, window, version) do
+    state.detector_version <= version and later_window?(state, window)
+  end
+
+  defp later_window?(%{completed_until: nil}, _window), do: true
+
+  defp later_window?(state, window) do
+    case DateTime.compare(window.until, state.completed_until) do
+      :gt ->
+        true
+
+      :lt ->
+        false
+
+      :eq ->
+        DateTime.after?(
+          window.ingested_before,
+          state.completed_ingested_before || state.completed_until
+        )
+    end
   end
 
   defp upsert_findings(_window, _identity, _version, [], _now), do: {:ok, :upserted}

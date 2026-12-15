@@ -41,6 +41,13 @@ defmodule GroupherServerWeb.McpGraphql.Quota do
 
     update =
       from(bucket in __MODULE__,
+        where:
+          fragment(
+            "EXCLUDED.observed_second / ? >= ? / ?",
+            @window,
+            bucket.observed_second,
+            @window
+          ),
         update: [
           set: [
             observed_second:
@@ -64,6 +71,7 @@ defmodule GroupherServerWeb.McpGraphql.Quota do
            returning: [:used, :observed_second]
          ) do
       {1, [%{used: used}]} when used <= limit -> {:ok, :pass}
+      {0, []} -> {:error, {:limited, 1}}
       {1, [%{observed_second: second}]} -> {:error, {:limited, @window - rem(second, @window)}}
     end
   rescue

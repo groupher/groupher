@@ -109,10 +109,10 @@ export default {
       grants.delete(url.searchParams.get('id') ?? '')
       return new Response(null, { status: 204 })
     }
-    if (env.REAL_PHOENIX) return localWorker.fetch(request, localBindings(env), context)
     const bindings = request.headers.has('X-Fixture-Fail-Grant')
       ? fixtureBindings(request, env)
       : env
+    if (env.REAL_PHOENIX) return localWorker.fetch(request, localBindings(bindings), context)
     return worker.fetch(request, bindings, context)
   },
 }

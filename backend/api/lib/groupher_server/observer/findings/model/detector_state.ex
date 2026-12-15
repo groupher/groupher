@@ -16,6 +16,7 @@ defmodule GroupherServer.Observer.Findings.Model.DetectorState do
     field(:detector, :string)
     field(:detector_version, :integer)
     field(:completed_until, :utc_datetime)
+    field(:completed_ingested_before, :utc_datetime)
     field(:succeeded_at, :utc_datetime)
   end
 end

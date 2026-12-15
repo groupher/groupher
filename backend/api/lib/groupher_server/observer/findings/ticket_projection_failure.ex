@@ -23,20 +23,25 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
       pending =
         Enum.filter(failed, &(&1.change_id && not MapSet.member?(recovered, &1.change_id)))
 
-      case pending do
+      unknown = Enum.filter(failed, &is_nil(&1.change_id))
+
+      case pending ++ unknown do
         [] ->
           {:ok, []}
 
-        inputs ->
+        impact ->
           matched = Enum.uniq_by(failed, & &1.event_id)
-          pending_refs = MapSet.new(inputs, & &1.event_id)
+          pending_refs = MapSet.new(pending, & &1.event_id)
+          unknown_refs = MapSet.new(unknown, & &1.event_id)
 
           metadata =
             Map.new(matched, fn event ->
               status =
-                if MapSet.member?(pending_refs, event.event_id),
-                  do: "unresolved",
-                  else: "no_pending_input"
+                cond do
+                  MapSet.member?(pending_refs, event.event_id) -> "unresolved"
+                  MapSet.member?(unknown_refs, event.event_id) -> "unknown_impact"
+                  true -> "no_pending_input"
+                end
 
               {event.event_id, %{"detected_status" => status}}
             end)
@@ -50,8 +55,8 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
                matched,
                %{
                  "failed_attempts" => length(matched),
-                 "tickets" => unique_count(inputs, :ticket_id),
-                 "pending_changes" => unique_count(inputs, :change_id),
+                 "tickets" => unique_count(impact, :ticket_id),
+                 "pending_changes" => unique_count(impact, :change_id),
                  "unknown_impact_attempts" => unknown_impact_count(failed)
                }
              )
@@ -63,7 +68,9 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
 
   def detect(_, _), do: {:error, :invalid_ticket_detector_context}
 
-  defp unique_count(rows, field), do: rows |> Enum.uniq_by(&Map.fetch!(&1, field)) |> length()
+  defp unique_count(rows, field) do
+    rows |> Enum.map(&Map.fetch!(&1, field)) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> length()
+  end
 
   defp unknown_impact_count(failed) do
     failed

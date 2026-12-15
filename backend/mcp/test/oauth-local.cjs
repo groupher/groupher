@@ -101,6 +101,7 @@ async function main() {
   let authOrigin
   const authRequestIds = new Set()
   const phoenixRequestIds = new Set()
+  let cancelledIssuances = 0
   let issuedCredential
   let lastDelegatedRequest
   let exchanges = 0
@@ -280,6 +281,10 @@ async function main() {
         body: request.method === 'DELETE' ? undefined : await request.text(),
         redirect: 'manual',
       })
+      if (path === '/mcp/authorization' && request.method === 'DELETE') {
+        assert.equal(response.status, 204)
+        cancelledIssuances++
+      }
       if (path.endsWith('/issue') && response.ok) {
         assert.deepEqual(Object.keys(await response.clone().json()), ['id'])
         const duplicate = await fetch(real + path, { method: 'POST', headers })
@@ -1133,6 +1138,9 @@ async function main() {
       const before = await (await call('/fixture/authorization-count')).json()
       await authorize(sessionCookie, viewer, community, false, false, true)
       assert.equal(await (await call('/fixture/authorization-count')).json(), before)
+    } else {
+      await authorize(sessionCookie, viewer, community, false, false, true)
+      assert.equal(cancelledIssuances, 1)
     }
     if (real && process.env.MCP_E2E_FIXTURE_KEY) {
       const queryIdentity = (connection) =>

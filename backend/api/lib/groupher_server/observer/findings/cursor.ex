@@ -5,20 +5,35 @@ defmodule GroupherServer.Observer.Findings.Cursor do
       Authorized query binding -> cursor -> stable page position
   """
 
-  @doc "生成内部查询位置的不透明表示。"
-  def encode(binding, position, time, id) do
-    [fingerprint(binding), position, DateTime.to_unix(time, :microsecond), id]
-    |> Jason.encode!()
-    |> Base.url_encode64(padding: false)
+  alias Helper.ORM.Pagi.CursorCodec
+
+  @surface "observer:findings"
+  @order %{"fields" => ["position", "time", "id"]}
+
+  @doc "为查询尾项生成已签名的游标。空页没有游标。"
+  def encode(_, nil), do: {:ok, nil}
+
+  def encode(binding, {position, time, id}) do
+    CursorCodec.encode(%{
+      cursor: Jason.encode!([position, DateTime.to_unix(time, :microsecond), id]),
+      surface: @surface,
+      order: @order,
+      fingerprint: fingerprint(binding)
+    })
   end
 
-  @doc "验证游标归属，并恢复 UTC 时间及公开标识。"
+  @doc "验证游标签名和查询归属，并恢复 UTC 时间及公开标识。"
   def decode(_binding, nil), do: {:ok, nil}
 
-  def decode(binding, cursor) when is_binary(cursor) and byte_size(cursor) <= 512 do
-    with {:ok, decoded} <- Base.url_decode64(cursor, padding: false),
-         {:ok, [hash, n, timestamp, id]} <- Jason.decode(decoded),
-         true <- hash == fingerprint(binding) and is_integer(n) and is_integer(timestamp),
+  def decode(binding, cursor) when is_binary(cursor) and byte_size(cursor) <= 2048 do
+    with {:ok, %{cursor: payload}} <-
+           CursorCodec.decode(cursor,
+             surface: @surface,
+             order: @order,
+             fingerprint: fingerprint(binding)
+           ),
+         {:ok, [n, timestamp, id]} <- Jason.decode(payload),
+         true <- is_integer(n) and is_integer(timestamp),
          {:ok, time} <- DateTime.from_unix(timestamp, :microsecond),
          {:ok, id} <- Ecto.UUID.cast(id) do
       {:ok, {n, time, id}}

@@ -7,14 +7,14 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
   @list """
   query Findings($community: String!) {
     pagedCommunityFindings(community: $community) {
-      entries { findingId title occurrences metrics }
+      entries { findingId snapshotToken title occurrences metrics }
     }
   }
   """
   @detail """
-  query Detail($community: String!, $id: ID!, $filter: CommunityFindingEvidenceFilter) {
+  query Detail($community: String!, $id: ID!, $token: String!, $filter: CommunityFindingEvidenceFilter) {
     communityFinding(community: $community, findingId: $id) { findingId title occurrences }
-    communityFindingEvidence(community: $community, findingId: $id, filter: $filter) {
+    communityFindingEvidence(community: $community, findingId: $id, snapshotToken: $token, filter: $filter) {
       entries { eventId relatedEvents { eventId } detectedStatus currentStatus }
     }
   }
@@ -75,10 +75,17 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
     assert %{"findingId" => finding_id, "occurrences" => 1, "metrics" => %{"commands" => 1}} =
              finding
 
-    variables = %{"community" => community.slug, "id" => finding_id}
+    variables = %{
+      "community" => community.slug,
+      "id" => finding_id,
+      "token" => finding["snapshotToken"]
+    }
 
     assert {:ok, %{data: %{"communityFindingEvidence" => %{"entries" => [evidence]}}}} =
              run(@detail, reader, variables)
+
+    assert {:ok, %{errors: [_ | _], data: %{"communityFindingEvidence" => nil}}} =
+             run(@detail, reader, %{variables | "token" => "obsolete"})
 
     assert evidence["eventId"] == event.event_id
     assert evidence["detectedStatus"] == "unconfirmed"

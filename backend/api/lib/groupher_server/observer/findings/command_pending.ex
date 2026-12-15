@@ -41,8 +41,11 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
   defp findings(events, grouped, receipts) do
     {verified, unverifiable, result_expired} =
       Enum.reduce(grouped, {[], 0, 0}, fn {key, related}, {pending, missing, expired} ->
-        case receipt_state(related, Map.get(receipts, key)) do
-          :unconfirmed -> {[{related, receipts[key].operation_ref} | pending], missing, expired}
+        receipt = Map.get(receipts, key)
+        matched = Enum.filter(related, &matches_receipt?(&1, receipt))
+
+        case receipt_state(matched, receipt) do
+          :unconfirmed -> {[{matched, receipt.operation_ref} | pending], missing, expired}
           :result_expired -> {pending, missing, expired + 1}
           :confirmed -> {pending, missing, expired}
           _ -> {pending, missing + 1, expired}
@@ -86,17 +89,19 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
     end
   end
 
-  defp receipt_state(_events, nil), do: :unverifiable
+  defp receipt_state([], _receipt), do: :unverifiable
+  defp receipt_state(_events, receipt), do: receipt.state
 
-  defp receipt_state(events, receipt) do
-    earliest = Enum.min_by(events, & &1.occurred_at, DateTime)
+  defp matches_receipt?(_event, nil), do: false
 
-    # 命令身份窗口结束后同一客户端 UUID 可以成为另一次操作。
-    if DateTime.diff(receipt.inserted_at, earliest.occurred_at, :second) >= 30 * 86_400 do
-      :unverifiable
-    else
-      receipt.state
-    end
+  defp matches_receipt?(%{operation_ref: reference}, receipt) when is_binary(reference) do
+    reference == receipt.operation_ref
+  end
+
+  defp matches_receipt?(event, receipt) do
+    # Without an operation reference, a receipt created later cannot establish the old event's outcome.
+    age = DateTime.diff(event.occurred_at, receipt.inserted_at, :microsecond)
+    age >= 0 and age < 30 * 86_400_000_000
   end
 
   defp complete_identity?(event) do
@@ -127,7 +132,8 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
     with {:ok, receipts} <- lookup(keys, DateTime.add(now, 1, :second), read) do
       entries =
         Enum.map(keyed, fn {event, key} ->
-          state = receipt_state([event], Map.get(receipts, key))
+          receipt = Map.get(receipts, key)
+          state = if matches_receipt?(event, receipt), do: receipt.state, else: :unverifiable
 
           event
           |> Map.delete(:receipt_identity)

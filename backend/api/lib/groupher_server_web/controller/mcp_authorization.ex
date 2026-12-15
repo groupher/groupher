@@ -6,8 +6,10 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
   """
   use GroupherServerWeb, :controller
 
+  require GroupherServerWeb.ErrorCat
+
   alias GroupherServer.{Accounts, CMS}
-  alias GroupherServerWeb.Context
+  alias GroupherServerWeb.{Context, ErrorCat, RequestLogger}
   alias GroupherServerWeb.ServiceAuth.Verifier
 
   @doc "Confirms that the credential is still eligible for OAuth issuance."
@@ -15,6 +17,8 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
     with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, binding} <- Verifier.verify_mcp_lifecycle(token) do
+      RequestLogger.bind_verified_mcp(conn)
+
       case Accounts.check_mcp_authorization(binding) do
         {:ok, _} ->
           send_resp(conn, 204, "")
@@ -27,6 +31,7 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
       end
     else
       false -> send_resp(conn, 503, "")
+      {:error, ErrorCat.error_pattern(reason: :jwks_unavailable)} -> send_resp(conn, 503, "")
       _ -> send_resp(conn, 401, "")
     end
   end
@@ -36,6 +41,8 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
     with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, binding} <- Verifier.verify_mcp_lifecycle(token) do
+      RequestLogger.bind_verified_mcp(conn)
+
       case Accounts.cancel_mcp_authorization(
              binding,
              conn.assigns[:http_request_id] || Ecto.UUID.generate()
@@ -46,6 +53,7 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
       end
     else
       false -> send_resp(conn, 503, "")
+      {:error, ErrorCat.error_pattern(reason: :jwks_unavailable)} -> send_resp(conn, 503, "")
       _ -> send_resp(conn, 401, "")
     end
   end
@@ -56,6 +64,8 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, binding} <- Verifier.verify_mcp_issue(token),
          %{browser_session_user: user} <- conn |> fetch_cookies() |> Context.build_context() do
+      RequestLogger.bind_verified_mcp(conn)
+
       case CMS.issue_mcp_credential(
              user,
              binding,
@@ -66,6 +76,7 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
       end
     else
       false -> send_resp(conn, 503, "")
+      {:error, ErrorCat.error_pattern(reason: :jwks_unavailable)} -> send_resp(conn, 503, "")
       _ -> send_resp(conn, 401, "")
     end
   end

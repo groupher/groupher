@@ -7,12 +7,14 @@ defmodule GroupherServerWeb.Controller.McpObserver do
   use GroupherServerWeb, :controller
 
   alias GroupherServer.Observer
-  alias GroupherServerWeb.ServiceAuth.Verifier
+  alias GroupherServerWeb.{RequestLogger, ServiceAuth.Verifier}
 
   @doc "校验采集服务身份并幂等保存调用摘要。"
   def record(conn, _params) do
     with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, :mcp_observer} <- Verifier.verify_mcp_observer(token) do
+      RequestLogger.bind_verified_mcp(conn)
+
       case Observer.mcp_call_record(conn.body_params) do
         {:ok, :pass} -> send_resp(conn, 204, "")
         {:error, %Ecto.Changeset{}} -> send_resp(conn, 422, "")
@@ -27,6 +29,8 @@ defmodule GroupherServerWeb.Controller.McpObserver do
   def feedback(conn, _params) do
     with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, :mcp_observer} <- Verifier.verify_mcp_observer(token) do
+      RequestLogger.bind_verified_mcp(conn)
+
       status =
         case Observer.mcp_feedback_record(conn.body_params) do
           {:ok, :accepted} -> 201

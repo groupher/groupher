@@ -287,8 +287,8 @@ Web resolver 从当前 GraphQL schema 的 API 开放字段和 MCP 的开放清�
   - `name` 必须非空且不超过 80 字符；`expiresAt` 必须晚于当前时间；`mode` 必须是合法枚举；`community` 必须存在且调用者为 Lord。
   - credential 与 grants 在同一事务写入；任一 grant 失败则整单回滚；只返回一次明文 secret。
   - 创建失败时，事务回滚后另开事务写 `credential.create_failed`；审计写失败只记日志，不改变原始错误。
-  - Accounts 持有凭据事务，在该事务中调用 `CMS.lock_community_lord_memberships/2`。CMS 查询当前成员事实并获取共享锁。跨社区写入按社区 ID 排序获取成员锁，空授权的 MCP 签发锁定一条有效的 Lord 成员关系。[成员锁实现](../../backend/api/lib/groupher_server/cms/communities/admins/lords.ex)
-  - 单条 grant 写入依次锁定 credential（`FOR UPDATE`）、当前 Lord 成员行（`FOR SHARE`）及已有 grant（`FOR UPDATE`）。新增 grant 在 credential 父行锁保护下插入。成员锁与 Lord 交接更新互斥，持续至事务提交。owner 撤销自己的 grant 时依赖所有权，跳过成员锁。
+  - Accounts 持有凭据事务，在该事务中调用 `CMS.lock_community_lord_memberships/2`。CMS 先按社区 ID 锁定目标社区（`FOR KEY SHARE`），再查询并锁定当前成员事实。跨社区写入按社区 ID 排序获取成员锁，空授权的 MCP 签发锁定一条有效的 Lord 成员关系。[成员锁实现](../../backend/api/lib/groupher_server/cms/communities/admins/lords.ex)
+  - 单条 grant 写入依次锁定 credential（`FOR UPDATE`）、目标社区（`FOR KEY SHARE`）、当前 Lord 成员行（`FOR SHARE`）及已有 grant（`FOR UPDATE`）。新增 grant 在 credential 父行锁保护下插入。成员锁与 Lord 交接更新互斥，持续至事务提交。owner 撤销自己的 grant 时依赖所有权，跳过成员锁。
 
 - `addCredentialGrant(id, community, permissions)`：
   - 只有 credential 的 owner 可以调用，且调用者当前仍是该社区 Lord；credential 必须是 `ACTIVE`。

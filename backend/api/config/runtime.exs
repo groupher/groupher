@@ -35,7 +35,7 @@ production = config_env() in [:prod, :seed_prod]
 
 mcp_enabled =
   case {config_env(), System.get_env("MCP_GRAPHQL_ENABLED", "false")} do
-    {:seed_prod, _} -> false
+    {:seed_prod, value} when value in ["true", "false"] -> false
     {_, "false"} -> false
     {_, "true"} -> true
     _ -> raise "MCP_GRAPHQL_ENABLED must be true or false"
