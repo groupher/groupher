@@ -1,0 +1,48 @@
+const packagePrefix = '@groupher/icons'
+const publicEntry =
+  /^@groupher\/icons\/(?:types|iconhub|site-provider|artwork\/(?:nation\/)?[A-Z][A-Za-z0-9]*|(?:site|logos)(?:\/[A-Z][A-Za-z0-9]*)?)$/
+const isInternal = (file) =>
+  file.startsWith('frontend/icons/') && !file.startsWith('frontend/icons/app/')
+
+export function checkIconImport(file, source, resolved, target, use) {
+  if (
+    isInternal(file) &&
+    resolved &&
+    /^(?:frontend\/(?!icons\/)|frontend\/icons\/app\/)/.test(resolved)
+  ) {
+    return 'package-dependency'
+  }
+  if (file.startsWith('frontend/icons/app/') && resolved?.startsWith('frontend/core/')) {
+    return 'gallery-core-dependency'
+  }
+  if (isInternal(file) || file.startsWith('frontend/icons/app/')) return undefined
+  if (
+    resolved === 'frontend/icons/scripts/bundle-build-plugin.ts' &&
+    /^frontend\/(?:apply|community|dash|landing|widget)\/(?:app|vite)\.config\.ts$/.test(file)
+  ) {
+    return undefined
+  }
+  if (
+    /^frontend\/widget\/src\//.test(file) &&
+    /^(?:react(?:-dom)?(?:\/|$)|@groupher\/icons\/(?:site|logos|artwork)(?:\/|$))/.test(source)
+  ) {
+    return 'widget-react-dependency'
+  }
+  if (source === packagePrefix || source.startsWith(packagePrefix + '/')) {
+    if (!publicEntry.test(source)) return 'private-icon-entry'
+    if (use === 'dynamic' || use === 'reexport' || use === 'require')
+      return 'icon-entry-indirection'
+  }
+  if (
+    /^~\/ui\/IconHub\/(?:sprite|icons)$/.test(source) ||
+    /^frontend\/core\/ui\/IconHub\/(?:sprite|icons)\.[jt]s$/.test(resolved ?? '')
+  )
+    return 'legacy-iconhub-import'
+  if (target?.legacy || /^(?:~|@groupher\/frontend-core)\/icons(?:\/|$)/.test(source)) {
+    return 'legacy-icon-import'
+  }
+  if (target?.external) return 'provider-import'
+  if (resolved?.startsWith('frontend/icons/') && !source.startsWith(packagePrefix + '/'))
+    return 'private-icon-entry'
+  return undefined
+}
