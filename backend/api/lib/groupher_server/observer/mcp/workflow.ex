@@ -251,8 +251,7 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
          DateTime.compare(visible_until, now) != :gt do
       {:ok,
        %{
-         window_start:
-           if(DateTime.compare(start_at, retained) == :lt, do: retained, else: start_at),
+         window_start: start_at,
          window_end: end_at,
          visible_until: visible_until,
          retained_after: retained

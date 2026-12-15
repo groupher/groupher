@@ -134,6 +134,7 @@ defmodule GroupherServerWeb.McpObserverTest do
 
     assert [%{"callId" => second_id}] = next_page["entries"]
     assert Enum.sort([first_id, second_id]) == Enum.sort([first["call_id"], second["call_id"]])
+    assert next_page["windowStart"] == first_page["windowStart"]
     assert next_page["windowEnd"] == first_page["windowEnd"]
     assert next_page["visibleUntil"] == first_page["visibleUntil"]
     refute next_page["hasNextPage"]
@@ -281,6 +282,53 @@ defmodule GroupherServerWeb.McpObserverTest do
              )
 
     assert %{eligible_calls: 12, feedback_calls: 10, entries: [_]} = next
+
+    overview =
+      "query Window($filter: McpCallFilter) { mcpInsightsOverview(filter: $filter) { windowStart windowEnd visibleUntil } }"
+
+    feedback =
+      "query Page($filter: McpCallFilter, $after: String) { pagedMcpFeedback(filter: $filter, first: 1, after: $after) { entries { callId } windowStart } }"
+
+    filter = %{
+      "intent" => "compare",
+      "windowStart" => DateTime.to_iso8601(next.window_start),
+      "windowEnd" => DateTime.to_iso8601(next.window_end),
+      "visibleUntil" => DateTime.to_iso8601(next.visible_until)
+    }
+
+    assert {:ok, %{data: %{"mcpInsightsOverview" => bounds}}} =
+             Absinthe.run(overview, Schema,
+               context: %{cur_user: reader},
+               variables: %{"filter" => filter}
+             )
+
+    assert bounds == Map.delete(filter, "intent")
+
+    assert {:ok, %{data: %{"pagedMcpFeedback" => %{"entries" => [_], "windowStart" => start}}}} =
+             Absinthe.run(feedback, Schema,
+               context: %{cur_user: reader},
+               variables: %{
+                 "filter" => Map.put(bounds, "intent", "compare"),
+                 "after" => page["endCursor"]
+               }
+             )
+
+    assert start == bounds["windowStart"]
+
+    assert {:ok, %{data: %{"pagedMcpCalls" => traces}}} =
+             Absinthe.run(@page, Schema,
+               context: %{cur_user: reader},
+               variables: %{"filter" => filter}
+             )
+
+    assert {:ok, %{data: %{"pagedMcpCalls" => %{"entries" => [_], "windowStart" => ^start}}}} =
+             Absinthe.run(@page, Schema,
+               context: %{cur_user: reader},
+               variables: %{
+                 "filter" => Map.put(bounds, "intent", "compare"),
+                 "after" => traces["endCursor"]
+               }
+             )
 
     actor = GroupherServer.Auth.Actor.from_context(%{cur_user: reader})
 

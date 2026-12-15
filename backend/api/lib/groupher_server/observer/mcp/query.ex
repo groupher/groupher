@@ -15,6 +15,13 @@ defmodule GroupherServer.Observer.Mcp.Query do
   def scoped(
         %{window_start: start_at, window_end: end_at, visible_until: visible_until} = filters
       ) do
+    # A moving retention cutoff limits the rows without changing the cursor's fixed window.
+    start_at =
+      case filters[:retained_after] do
+        %DateTime{} = cutoff -> Enum.max([start_at, cutoff], DateTime)
+        nil -> start_at
+      end
+
     base =
       from(call in Call,
         where:
