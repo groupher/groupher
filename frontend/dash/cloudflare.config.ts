@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       name: production ? 'dash' : 'dash-dev',
       compatibilityDate: '2026-08-06',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: '@tanstack/react-start/server-entry',
+      entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
       ...(production ? { domains: ['dash.groupher.com'] } : {}),

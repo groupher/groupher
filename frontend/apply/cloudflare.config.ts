@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       name: 'apply',
       compatibilityDate: '2026-08-06',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: '@tanstack/react-start/server-entry',
+      entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
       domains: production ? ['apply.groupher.com'] : undefined,
