@@ -28,6 +28,8 @@ export const pagedCredentials = graphql(`
           id
           community {
             slug
+            title
+            logo
           }
           permissions
           canRevoke

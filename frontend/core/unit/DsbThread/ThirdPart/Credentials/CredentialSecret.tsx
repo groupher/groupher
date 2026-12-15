@@ -1,5 +1,6 @@
 import useClipboard from '~/hooks/useClipboard'
 import useTrans from '~/hooks/useTrans'
+import Button from '~/ui/Buttons/Button'
 
 export default function CredentialSecret({
   secret,
@@ -29,15 +30,9 @@ export default function CredentialSecret({
         />
       </label>
 
-      <button
-        className={
-          mcp ? 'bg-hoverBg text-title hover:bg-divider rounded-lg px-4 py-2 text-sm' : undefined
-        }
-        type='button'
-        onClick={() => void copy(secret)}
-      >
+      <Button ghost size='small' type='button' onClick={() => void copy(secret)}>
         {t(clipboard.value === secret ? `${tPrefix}.copied` : `${tPrefix}.copy`)}
-      </button>
+      </Button>
     </>
   )
 }

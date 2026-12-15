@@ -5,6 +5,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { Q } from '~/query'
 import { updateCredentialGrant } from '~/schemas/pages/credentials'
+import Button from '~/ui/Buttons/Button'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
 import CredentialError from './CredentialError'
@@ -52,7 +53,9 @@ export default function GrantEditor({
 
   if (!open) {
     return (
-      <button
+      <Button
+        ghost
+        size='small'
         type='button'
         onClick={() => {
           setPermissions(Object.keys(grant.permissions || {}))
@@ -61,7 +64,7 @@ export default function GrantEditor({
         }}
       >
         {t(`${tPrefix}.edit_permissions`)}
-      </button>
+      </Button>
     )
   }
 
@@ -77,6 +80,7 @@ export default function GrantEditor({
       )}
       {options.data && (
         <PermissionChecklist
+          labels={mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined}
           grantablePermissions={grantable}
           permissions={permissions}
           requirements={Object.fromEntries(
@@ -96,7 +100,9 @@ export default function GrantEditor({
       ))}
       {update.error && <CredentialError />}
       <span className='flex gap-2'>
-        <button
+        <Button
+          ghost
+          size='small'
           type='button'
           disabled={
             !options.data || update.isPending || (mode === 'API' && permissions.length === 0)
@@ -104,10 +110,10 @@ export default function GrantEditor({
           onClick={() => update.mutate()}
         >
           {t(`${tPrefix}.save`)}
-        </button>
-        <button type='button' onClick={() => setOpen(false)}>
+        </Button>
+        <Button ghost size='small' type='button' onClick={() => setOpen(false)}>
           {t(`${tPrefix}.cancel`)}
-        </button>
+        </Button>
       </span>
     </span>
   )

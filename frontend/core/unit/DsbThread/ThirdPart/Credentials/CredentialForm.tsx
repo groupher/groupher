@@ -6,6 +6,7 @@ import useTrans from '~/hooks/useTrans'
 import { Q } from '~/query'
 import { credentialMutationKeys } from '~/query/credentials'
 import { createCredential } from '~/schemas/pages/credentials'
+import Button from '~/ui/Buttons/Button'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
 import CredentialError from './CredentialError'
@@ -98,6 +99,9 @@ export default function CredentialForm({
           )}
           {bindCommunity && (
             <PermissionChecklist
+              labels={
+                mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined
+              }
               grantablePermissions={options.data.map((option) => option.action)}
               permissions={permissions}
               requirements={requirements}
@@ -109,17 +113,14 @@ export default function CredentialForm({
             />
           )}
           {mode === 'MCP' && <p className='text-digest text-sm'>{t('dsb.mcp.empty_capability')}</p>}
-          <button
-            className={
-              mcp
-                ? 'bg-hoverBg text-title hover:bg-divider self-end rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50'
-                : undefined
-            }
+          <Button
+            ghost
+            size='small'
             type='submit'
             disabled={create.isPending || (mode === 'API' && permissions.length === 0)}
           >
             {t(`${tPrefix}.create`)}
-          </button>
+          </Button>
         </form>
       )}
     </>
