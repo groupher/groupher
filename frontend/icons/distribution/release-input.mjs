@@ -11,6 +11,7 @@ const resources = [
   'frontend/icons/generated/svg',
   'frontend/icons/generated/react/site/LICENSE.txt',
   'frontend/icons/iconhub',
+  'frontend/icons/package.json',
   'frontend/icons/scripts/generate-iconhub.mjs',
   'frontend/icons/scripts/logo-svg.mjs',
   'frontend/icons/distribution/build.mjs',
@@ -22,15 +23,31 @@ const gallery = [
   ...resources,
   'frontend/icons/app',
   'frontend/icons/generated/react',
+  'frontend/icons/oxfmt.json',
+  'frontend/icons/scripts/bundle-provenance.mjs',
+  'frontend/icons/scripts/check-import.mjs',
+  'frontend/icons/scripts/generate-native.mjs',
+  'frontend/icons/scripts/generate-site.mjs',
+  'frontend/icons/scripts/logo-assets.ts',
+  'frontend/icons/scripts/react-icons.mjs',
+  'frontend/icons/scripts/scan-usage.mjs',
+  'frontend/icons/scripts/snapshot.mjs',
+  'frontend/icons/scripts/usage-assets.mjs',
+  'frontend/icons/scripts/usage-ast.mjs',
+  'frontend/icons/scripts/usage-resolve.mjs',
+  'frontend/icons/scripts/usage-styles.mjs',
   'frontend/icons/distribution/gallery-worker.ts',
   'frontend/icons/distribution/paths.ts',
   'frontend/icons/distribution/serve.ts',
+  'frontend/icons/distribution/release-assets.ts',
 ]
 
 export function releaseInput(channel) {
   const paths = { resources, gallery }[channel]
   if (!paths) throw new Error('Unknown release channel')
-  const entries = execFileSync('git', ['ls-tree', '-r', 'HEAD', '--', ...paths], { cwd: repository })
+  const entries = execFileSync('git', ['ls-tree', '-r', 'HEAD', '--', ...paths], {
+    cwd: repository,
+  })
   return createHash('sha256').update(entries).digest('hex')
 }
 

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 
+import { keepPersistedResources, restoreVerifiedResources } from './release-assets.ts'
+
 const mediaTypes = {
   svg: 'image/svg+xml',
   json: 'application/json',
@@ -7,12 +9,7 @@ const mediaTypes = {
   txt: 'text/plain',
 }
 
-const isPersistedResource = (path) =>
-  /^\/(?:phosphor|lucide|heroicons|fa|devicon)\/[a-z0-9-]+\.svg$/.test(path) ||
-  /^\/licenses\/(?:Phosphor|Lucide|Heroicons|FontAwesome|Devicon)\.txt$/.test(path)
-
-const keep = (resources) =>
-  Object.fromEntries(Object.entries(resources).filter(([path]) => isPersistedResource(path)))
+const verificationWindowMs = 120_000
 
 const sha256 = (body) => createHash('sha256').update(body).digest('hex')
 
@@ -35,7 +32,8 @@ export async function publishRelease({ store, resources, expected, verify, input
       await store.putImmutable(key, body)
       uploaded = await store.read(key)
     }
-    if (!uploaded || sha256(uploaded) !== hash) throw new Error(`Upload verification failed: ${path}`)
+    if (!uploaded || sha256(uploaded) !== hash)
+      throw new Error(`Upload verification failed: ${path}`)
     return includedHash ? undefined : [path, { hash, mediaType }]
   }
   const entries = [...resources]
@@ -58,26 +56,31 @@ export async function publishRelease({ store, resources, expected, verify, input
     await store.putImmutable(`releases/${lastVerified}`, previous.body)
   } else if (lastVerified) {
     const body = await store.read(`releases/${lastVerified}`)
-    if (!body || sha256(body) !== lastVerified) throw new Error('Verified rollback release is unavailable')
+    if (!body || sha256(body) !== lastVerified)
+      throw new Error('Verified rollback release is unavailable')
     baseline = JSON.parse(Buffer.from(body).toString('utf8'))
   }
   const candidate = {
     inputHash,
     verified: false,
     lastVerified,
-    assets: { ...keep(prior.assets), ...release },
+    assets: { ...keepPersistedResources(prior.assets), ...release },
   }
-  const etag = await store.compareAndSwap(expected, JSON.stringify(candidate) + '\n')
+  const expiresAt = Date.now() + verificationWindowMs
+  const etag = await store.compareAndSwap(
+    expected,
+    JSON.stringify({ ...candidate, expiresAt }) + '\n',
+  )
   if (!etag) throw new Error('Icon release changed during publication')
 
   try {
-    await verify(release)
+    await verify(release, AbortSignal.timeout(verificationWindowMs))
+    if (Date.now() >= expiresAt) throw new Error('Icon release verification window expired')
   } catch (error) {
-    const newPaths = { ...prior.assets, ...release }
-    const carried = keep(
-      Object.fromEntries(Object.entries(newPaths).filter(([path]) => !Object.hasOwn(baseline.assets, path))),
-    )
-    const rollback = { ...baseline, assets: { ...carried, ...baseline.assets } }
+    const rollback = {
+      ...baseline,
+      assets: restoreVerifiedResources(baseline.assets, candidate.assets),
+    }
     const restored = await store.compareAndSwap(etag, JSON.stringify(rollback) + '\n')
     if (!restored) {
       throw new Error('Icon release verification failed and another release owns the pointer', {

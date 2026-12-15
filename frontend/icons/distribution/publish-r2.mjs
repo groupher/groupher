@@ -5,13 +5,21 @@ import { join, resolve } from 'node:path'
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 import { iconResourcePath } from './paths.ts'
-import { releaseInput } from './release-input.mjs'
 import { publishRelease } from './publish.mjs'
+import { releaseInput } from './release-input.mjs'
 
 const { ICONS_R2_ACCOUNT_ID, ICONS_R2_BUCKET, ICONS_RELEASE_ORIGIN } = process.env
 const [directory, ...extra] = process.argv.slice(2)
-if (!directory || extra.length || !ICONS_R2_ACCOUNT_ID || !ICONS_R2_BUCKET || !ICONS_RELEASE_ORIGIN) {
-  throw new Error('Usage: configure ICONS_R2_ACCOUNT_ID, ICONS_R2_BUCKET and ICONS_RELEASE_ORIGIN, then pass the release directory')
+if (
+  !directory ||
+  extra.length ||
+  !ICONS_R2_ACCOUNT_ID ||
+  !ICONS_R2_BUCKET ||
+  !ICONS_RELEASE_ORIGIN
+) {
+  throw new Error(
+    'Usage: configure ICONS_R2_ACCOUNT_ID, ICONS_R2_BUCKET and ICONS_RELEASE_ORIGIN, then pass the release directory',
+  )
 }
 if (!/^[a-f\d]{32}$/.test(ICONS_R2_ACCOUNT_ID)) throw new Error('Invalid R2 account ID')
 
@@ -38,12 +46,14 @@ const get = async (key) => {
 }
 const put = async (key, body, expected) => {
   try {
-    const result = await client.send(new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: body,
-      ...(expected ? { IfMatch: expected } : { IfNoneMatch: '*' }),
-    }))
+    const result = await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: body,
+        ...(expected ? { IfMatch: expected } : { IfNoneMatch: '*' }),
+      }),
+    )
     if (!result.ETag) throw new Error(`Missing R2 ETag for ${key}`)
     return result.ETag
   } catch (error) {
@@ -83,18 +93,26 @@ for await (const [path, body] of collect(resolve(directory))) resources.set(path
 const manifestBytes = resources.get('/manifest.json')
 if (!manifestBytes) throw new Error('Missing manifest.json')
 const manifest = JSON.parse(manifestBytes)
-const sprites = Object.values(manifest).flatMap(({ sprite }) => sprite ? [sprite] : [])
+const sprites = Object.values(manifest).flatMap(({ sprite }) => (sprite ? [sprite] : []))
 for (const sprite of sprites) {
   if (!resources.has(sprite)) throw new Error(`Manifest references missing ${sprite}`)
 }
 
-async function verify() {
+async function verify(_assets, signal) {
   for (const path of ['/manifest.json', ...sprites, '/logos.sprite.svg']) {
-    const response = await fetch(new URL(path, origin), { redirect: 'error', cache: 'no-cache' })
+    const response = await fetch(new URL(path, origin), {
+      redirect: 'error',
+      cache: 'no-cache',
+      signal,
+    })
     const body = Buffer.from(await response.arrayBuffer())
-    if (!response.ok || !body.equals(resources.get(path))) throw new Error(`Public probe failed: ${path}`)
+    if (!response.ok || !body.equals(resources.get(path)))
+      throw new Error(`Public probe failed: ${path}`)
     const etag = '"' + createHash('sha256').update(body).digest('hex') + '"'
-    const conditional = await fetch(new URL(path, origin), { headers: { 'if-none-match': etag } })
+    const conditional = await fetch(new URL(path, origin), {
+      headers: { 'if-none-match': etag },
+      signal,
+    })
     if (conditional.status !== 304) throw new Error(`ETag probe failed: ${path}`)
   }
 }

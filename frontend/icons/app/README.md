@@ -47,6 +47,6 @@ pnpm --filter @groupher/import exec wrangler deploy --dry-run --env preview --co
 
 发布任务先校验内容哈希并上传对象，随后使用 R2 的条件写入切换 `current.json`。稳定 URL 按 ETag 重新验证，带哈希的 Sprite 可长期缓存。线上探测失败时，发布器用本次提交的 ETag 恢复旧清单和旧稳定 URL，并保留发布窗口内可能已经保存的新 SVG 地址。保留桶中的历史对象，即可继续为旧会话提供此前的哈希 URL。
 
-隔离预览使用 `groupher-icons-preview`。正式工作流的 `icons-production` 环境需要 Cloudflare Worker 发布权限，以及只对 `groupher-icons` 资源桶生效的 S3 凭据。宿主发布前核对 `/release-ready.json` 的输入摘要、线上稳定 Logo Sprite 的内容和清单。资源发布期间该接口返回 503，只有全部公网探测通过才更新就绪记录。工作流对比最新 dev 和线上发布摘要，静态资源验证成功后才激活新版 Gallery。
+隔离预览使用 `groupher-icons-preview`。正式工作流的 `icons-production` 环境需要 Cloudflare Worker 发布权限，以及只对 `groupher-icons` 资源桶生效的 S3 凭据。宿主发布前核对 `/release-ready.json` 的输入摘要、线上稳定 Logo Sprite 的内容和清单。资源探测期间该接口返回 503，探测通过才更新就绪记录。如果发布进程在两分钟内未完成，Worker 自动恢复最近已验证的清单和就绪记录，保留新建的 Marker 稳定地址及许可。工作流对比最新 dev 和线上发布摘要，静态资源验证成功后才激活新版 Gallery。
 
 首次启用时需要先在隔离预览验证新 Worker 和资源协议，在正式资源桶和凭据准备好后部署初始 Worker，再运行资源发布。资源失败回滚时保留可能已被保存的 Provider SVG 和对应许可，新版独立 Logo 路径随对应发布回滚。

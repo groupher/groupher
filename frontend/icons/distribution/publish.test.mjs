@@ -75,7 +75,6 @@ test('rollback retains a new stable file that a client could have saved during p
   assert.equal(current['/licenses/Lucide.txt'].mediaType, 'text/plain')
 })
 
-
 test('the release stays provisional until the public probe succeeds', async () => {
   const store = storeWithPrevious()
   const inputHash = '1'.repeat(64)
@@ -130,8 +129,12 @@ test('a failed takeover restores the last verified release instead of an abandon
 
   let unblock
   let provisional
-  const paused = new Promise((resolve) => { unblock = resolve })
-  const started = new Promise((resolve) => { provisional = resolve })
+  const paused = new Promise((resolve) => {
+    unblock = resolve
+  })
+  const started = new Promise((resolve) => {
+    provisional = resolve
+  })
   const inFlight = publishRelease({
     store,
     resources: new Map([['/lucide/bookmark.svg', '<svg id="a"/>']]),
@@ -152,7 +155,9 @@ test('a failed takeover restores the last verified release instead of an abandon
       resources: new Map([['/lucide/star.svg', '<svg id="b"/>']]),
       expected: etag,
       inputHash: 'c'.repeat(64),
-      verify: async () => { throw new Error('takeover probe failed') },
+      verify: async () => {
+        throw new Error('takeover probe failed')
+      },
     }),
     /takeover probe failed/,
   )
@@ -165,4 +170,27 @@ test('a failed takeover restores the last verified release instead of an abandon
   assert.ok(release.assets['/manifest.json'])
   assert.ok(release.assets['/lucide/bookmark.svg'])
   assert.ok(release.assets['/lucide/star.svg'])
+})
+
+test('a probe that finishes after the verification window cannot promote its release', async () => {
+  const store = storeWithPrevious()
+  const originalNow = Date.now
+  let now = 1_000
+  try {
+    Date.now = () => now
+    await assert.rejects(
+      publishRelease({
+        store,
+        resources: new Map([['/manifest.json', '{}']]),
+        expected: 'seed',
+        verify: async () => {
+          now = JSON.parse((await store.readCurrent()).body).expiresAt
+        },
+      }),
+      /verification window expired/,
+    )
+    assert.deepEqual(JSON.parse((await store.readCurrent()).body), { assets: {} })
+  } finally {
+    Date.now = originalNow
+  }
 })
