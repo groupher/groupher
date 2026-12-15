@@ -1,7 +1,7 @@
+import CloseLight from '@groupher/icons/site/Close'
 import { useEffect, useRef, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CloseLight from '~/icons/CloseLight'
 import Button from '~/ui/Buttons/Button'
 import Drawer from '~/ui/Drawer'
 

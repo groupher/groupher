@@ -1,5 +1,6 @@
+import Info from '@groupher/icons/site/Info'
+
 import useTrans from '~/hooks/useTrans'
-import Info from '~/icons/Info'
 import CopyButton from '~/ui/Buttons/CopyButton'
 import Tooltip from '~/ui/Tooltip'
 
