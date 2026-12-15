@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { useNavigate } from '@tanstack/react-router'
 
 import useNaviArticle from '~/hooks/useNaviArticle'
-import ArrowSVG from '~/icons/ArrowSimple'
 import useCommunity from '~/stores/community/hooks'
 import { thread2Path } from '~/utils/thread'
 

@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { useState } from 'react'
 
 import { BROADCAST_ARTICLE_LAYOUT } from '~/const/layout'
-import ArrowSVG from '~/icons/ArrowSimple'
 import Button from '~/ui/Buttons/Button'
 
 import useBroadcast from '../../../logic/useBroadcast'

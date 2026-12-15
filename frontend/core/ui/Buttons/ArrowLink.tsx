@@ -4,11 +4,11 @@
  *
  */
 
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { type FC, memo, type ReactNode } from 'react'
 
 import SIZE from '~/const/size'
 import { cn } from '~/css'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TSize } from '~/spec'
 
 import useSalon from './salon/arrow_link'

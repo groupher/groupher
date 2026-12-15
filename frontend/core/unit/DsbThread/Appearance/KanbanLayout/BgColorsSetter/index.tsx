@@ -1,3 +1,5 @@
+import ResetSVG from '@groupher/icons/site/ArrowCounterClockwise'
+import DiceSVG from '@groupher/icons/site/DiceFive'
 import { useState } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -6,8 +8,6 @@ import { KANBAN_LAYOUT } from '~/const/layout'
 import { KANBAN_BOARD } from '~/const/thread'
 import { randomBgNames } from '~/helper'
 import useTrans from '~/hooks/useTrans'
-import DiceSVG from '~/icons/Dice'
-import ResetSVG from '~/icons/Reset'
 import type { TColorName } from '~/spec'
 import ColorSelector from '~/ui/ColorSelector'
 

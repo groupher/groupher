@@ -1,11 +1,12 @@
-import { memo, type SVGProps } from 'react'
+import { memo, type SVGProps, useId } from 'react'
 
 const SVG = (props: SVGProps<SVGSVGElement>) => {
+  const uid = useId()
   return (
     <svg viewBox='0 0 25 25' xmlns='http://www.w3.org/2000/svg' {...props}>
       <defs>
         <linearGradient
-          id='a'
+          id={`${uid}-a`}
           x1={-296.91}
           x2={-161.11}
           y1={469.34}
@@ -23,7 +24,7 @@ const SVG = (props: SVGProps<SVGSVGElement>) => {
           cx={-320.7}
           cy={104.99}
           r={178.15}
-          fill='url(#a)'
+          fill={`url(#${uid}-a)`}
           fillRule='evenodd'
           style={{
             paintOrder: 'stroke fill markers',

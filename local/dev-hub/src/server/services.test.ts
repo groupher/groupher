@@ -58,7 +58,16 @@ test('frontend services keep the intended list order', () => {
     SERVICE_DEFINITIONS.filter((definition) => definition.group === 'frontend').map(
       (definition) => definition.id,
     ),
-    ['landing', 'community', 'dash', 'apply', 'inspire-me', 'widget-sandbox', 'core-vgpu-poc'],
+    [
+      'landing',
+      'community',
+      'dash',
+      'apply',
+      'inspire-me',
+      'widget-sandbox',
+      'icons-gallery',
+      'core-vgpu-poc',
+    ],
   )
 })
 
@@ -441,6 +450,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'dev:dash': 'dash',
     'dev:dev-gateway': 'dev-gateway',
     'dev:edge-router': 'edge-router',
+    'dev:icons': 'icons-gallery',
     'dev:import': 'import',
     'dev:inspire-me': 'inspire-me',
     'dev:landing': 'landing',
@@ -467,6 +477,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'fe.dev.apply': 'apply',
     'fe.dev.community': 'community',
     'fe.dev.dash': 'dash',
+    'fe.dev.icons': 'icons-gallery',
     'fe.dev.inspire': 'inspire-me',
     'fe.dev.landing': 'landing',
     'fe.dev.widget': 'widget-sandbox',

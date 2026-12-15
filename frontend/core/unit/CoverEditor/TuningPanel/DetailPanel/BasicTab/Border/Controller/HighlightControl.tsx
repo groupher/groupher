@@ -1,6 +1,5 @@
+import CheckSVG from '@groupher/icons/site/Check'
 import type { KeyboardEvent, PointerEvent } from 'react'
-
-import CheckSVG from '~/icons/Check'
 
 import { useImageDraftContext } from '../../../../../imageDraftContext'
 import type { TBorderHighlight, TCoverImageWhich } from '../../../../../spec'
@@ -215,8 +214,7 @@ export default function HighlightControl({ borderHighlight, which }: TProps) {
             className={s.centerCheck}
             x={CENTER_POINT.x - CENTER_CHECK_SIZE / 2}
             y={CENTER_POINT.y - CENTER_CHECK_SIZE / 2}
-            width={CENTER_CHECK_SIZE}
-            height={CENTER_CHECK_SIZE}
+            style={{ width: CENTER_CHECK_SIZE, height: CENTER_CHECK_SIZE }}
           />
         )}
       </svg>

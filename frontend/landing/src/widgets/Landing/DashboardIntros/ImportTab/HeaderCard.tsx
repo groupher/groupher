@@ -1,6 +1,7 @@
-import MarkdownSVG from '~/icons/Markdown'
-import GithubSVG from '~/icons/social/Github'
-import NotionSVG from '~/icons/social/Notion'
+import GithubSVG from '@groupher/icons/logos/GitHub'
+import MarkdownSVG from '@groupher/icons/logos/Markdown'
+import NotionSVG from '@groupher/icons/logos/Notion'
+
 import Img from '~/Img'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/import_tab/header_card'

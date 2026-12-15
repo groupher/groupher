@@ -1,6 +1,6 @@
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/Arrow'
 import type { TSpace } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 

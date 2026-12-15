@@ -1,9 +1,9 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import EditSVG from '@groupher/icons/site/Edit'
+import MoreSVG from '@groupher/icons/site/More'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
-import ArrowSVG from '~/icons/ArrowSimple'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreL'
 import Tooltip from '~/ui/Tooltip'
 
 import DeleteMenu from './DeleteMenu'

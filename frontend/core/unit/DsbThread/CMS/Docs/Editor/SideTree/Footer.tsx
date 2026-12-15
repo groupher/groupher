@@ -1,8 +1,8 @@
+import TrashSVG from '@groupher/icons/site/Delete'
+import FileImageSVG from '@groupher/icons/site/FileImage'
 import { useCallback, useState, type FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import FileImageSVG from '~/icons/FileImage'
-import TrashSVG from '~/icons/Trash'
 import useCommunity from '~/stores/community/hooks'
 
 import useSalon from './salon/footer'

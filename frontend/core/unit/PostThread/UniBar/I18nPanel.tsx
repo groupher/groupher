@@ -1,6 +1,7 @@
-import { LANGS_OPTIONS } from '~/const/i18n'
+import CheckSVG from '@groupher/icons/site/Check'
+
+import { LANGS_OPTIONS } from '~/const/languageOptions'
 import useChangeI18n from '~/hooks/useChangeI18n'
-import CheckSVG from '~/icons/Check'
 import type { TLocale } from '~/spec'
 
 import MenuBar from './MenuBar'

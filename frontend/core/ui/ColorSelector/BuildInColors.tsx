@@ -4,14 +4,14 @@
  *
  */
 
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import CheckSVG from '@groupher/icons/site/Check'
 import { m } from 'motion/react'
 import { endsWith, includes, isEmpty, keys } from 'ramda'
 import type { FC } from 'react'
 
 import { COLOR, STACKED_COLOR } from '~/const/colors'
 import useTwBelt from '~/hooks/useTwBelt'
-import ArrowSVG from '~/icons/ArrowSimple'
-import HookSVG from '~/icons/Hook'
 import type { TColorName } from '~/spec'
 
 import useSalon, { cn } from './salon/buildin_colors'
@@ -106,7 +106,7 @@ const BuildInColors: FC<TProps> = ({
             }}
           >
             <div className={cn(s.dot, selected && s.dotActive, rainbow(color, 'bg'))}>
-              {selected && <HookSVG className={s.checkIcon} />}
+              {selected && <CheckSVG className={s.checkIcon} />}
             </div>
           </m.button>
         )

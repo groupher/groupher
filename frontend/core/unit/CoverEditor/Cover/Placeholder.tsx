@@ -1,9 +1,9 @@
+import ImgUploadSVG from '@groupher/icons/site/ImageSquare'
 import { useState } from 'react'
 import type { DragEvent } from 'react'
 
 import { cn } from '~/css'
 import useTrans from '~/hooks/useTrans'
-import ImgUploadSVG from '~/icons/ImgUpload'
 
 import useSalon from './salon/placeholder'
 

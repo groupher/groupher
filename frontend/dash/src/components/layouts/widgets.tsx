@@ -1,9 +1,10 @@
 'use client'
 
+import ViewSVG from '@groupher/icons/site/Eye'
+
 import { WIDGET_TABS } from '~/const/route'
 import useDsbTabs from '~/hooks/useDsbTabs'
 import useTrans from '~/hooks/useTrans'
-import ViewSVG from '~/icons/article/Viewed'
 import Button from '~/ui/Buttons/Button'
 import Tabs from '~/ui/Switcher/Tabs'
 import Portal from '~/unit/DsbThread/Portal'

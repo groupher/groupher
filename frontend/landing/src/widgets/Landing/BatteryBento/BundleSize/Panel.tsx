@@ -1,7 +1,7 @@
+import LoadingGapSVG from '@groupher/icons/site/SpinnerGap'
 import type { FC } from 'react'
 
 import { num2Percent } from '~/helper'
-import LoadingGapSVG from '~/icons/LoadingGap'
 import Img from '~/Img'
 
 import useSalon, { cn } from '../../salon/battery_bento/bundle_size/panel'

@@ -8,12 +8,12 @@
  *
  */
 
+import LinkSVG from '@groupher/icons/site/Link'
 import { lazy, Suspense } from 'react'
 
 import useActiveTag from '~/hooks/useActiveTag'
 import useCommunityDigestViewport from '~/hooks/useCommunityDigestViewport'
 import useTrans from '~/hooks/useTrans'
-import LinkSVG from '~/icons/Link'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 import { Link } from '~/platform'

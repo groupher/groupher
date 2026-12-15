@@ -1,0 +1,83 @@
+import { spawn } from 'node:child_process'
+import { constants } from 'node:fs'
+import { cp, mkdir, open, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { captureSnapshot } from './snapshot.mjs'
+
+const root = path.resolve(import.meta.dirname, '../../..')
+const hosts = ['community', 'dash', 'landing', 'apply', 'widget']
+const options = parseArgs({
+  options: {
+    out: { type: 'string' },
+    host: { type: 'string', multiple: true },
+    zero: { type: 'boolean' },
+  },
+}).values
+if (!options.out) throw new Error('Set --out to a new diagnostics directory under .playwright/')
+const target = path.resolve(options.out)
+if (!target.startsWith(path.join(root, '.playwright') + path.sep)) {
+  throw new Error('Build artifacts contain internal module paths. Store them under .playwright/.')
+}
+const selected = options.host ?? hosts
+if (new Set(selected).size !== selected.length || selected.some((host) => !hosts.includes(host))) {
+  throw new Error(`Expected distinct hosts from ${hosts.join(', ')}`)
+}
+
+await mkdir(path.dirname(target), { recursive: true })
+await mkdir(target)
+const before = captureSnapshot(root)
+await writeFile(path.join(target, 'source-snapshot-before.json'), snapshotJson(before))
+await mkdir(path.join(target, 'artifacts'))
+for (const host of selected) {
+  const log = await open(path.join(target, `build-${host}.log`), 'wx')
+  console.log(`Building ${host}`)
+  try {
+    await new Promise((resolve, reject) => {
+      const command = spawn('pnpm', ['run', `build:prod:${host}`], {
+        cwd: root,
+        env: {
+          ...process.env,
+          ICONS_BUNDLE_BUILD_DIR: path.join(target, 'build', host),
+          ICONS_BUNDLE_ZERO_REFERENCE: options.zero ? '1' : '0',
+        },
+        stdio: ['ignore', log.fd, log.fd],
+      })
+      command.once('error', reject)
+      command.once('exit', (code, signal) => {
+        if (code === 0) resolve()
+        else reject(new Error(`Build ${host} exited with ${code ?? signal}. See build-${host}.log`))
+      })
+    })
+  } finally {
+    await log.close()
+  }
+  const built = host === 'widget' ? 'dist' : '.cloudflare/output'
+  await cp(path.join(root, 'frontend', host, built), path.join(target, 'artifacts', host), {
+    mode: constants.COPYFILE_FICLONE,
+    recursive: true,
+    force: false,
+    errorOnExist: true,
+  })
+}
+
+const after = captureSnapshot(root)
+await writeFile(path.join(target, 'source-snapshot.json'), snapshotJson(after))
+if (before.snapshotId !== after.snapshotId) {
+  throw new Error(
+    'Build inputs changed while measuring; inspect both snapshots and sample stable inputs again',
+  )
+}
+
+function snapshotJson(snapshot) {
+  return `${JSON.stringify(
+    {
+      ...snapshot,
+      files: Object.fromEntries(snapshot.files),
+      deleted: [...snapshot.deleted],
+    },
+    null,
+    2,
+  )}\n`
+}

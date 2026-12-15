@@ -4,12 +4,12 @@
  *
  */
 
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import ViewSVG from '@groupher/icons/site/Eye'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
 import { scrollToComments } from '~/dom'
-import ViewSVG from '~/icons/article/Viewed'
-import CommentSVG from '~/icons/Comment'
 import type { TArticleStats, TContainer, TSpace } from '~/spec'
 
 import useSalon from './salon'

@@ -1,9 +1,9 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TCommunityThread } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 

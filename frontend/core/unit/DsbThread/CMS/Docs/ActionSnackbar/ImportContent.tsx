@@ -1,7 +1,7 @@
+import CopyPlusSVG from '@groupher/icons/site/Copy'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CopyPlusSVG from '~/icons/dsb/CopyPlus'
 
 import { openDocImport, prepareDocImport } from '../Editor/Import/events'
 import useDocsEditor from '../Editor/store/hooks'

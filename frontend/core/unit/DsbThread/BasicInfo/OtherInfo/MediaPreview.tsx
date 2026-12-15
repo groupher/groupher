@@ -1,6 +1,6 @@
+import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowUpRight'
 import Img from '~/Img'
 import type { TMediaReport } from '~/spec'
 

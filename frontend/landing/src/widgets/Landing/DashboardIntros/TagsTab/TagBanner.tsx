@@ -1,5 +1,6 @@
+import HashTagSVG from '@groupher/icons/site/Hash'
+
 import useTrans from '~/hooks/useTrans'
-import HashTagSVG from '~/icons/HashTagBold'
 
 import useSalon from '../../salon/dashboard_intros/tags_tab/tag_barnner'
 

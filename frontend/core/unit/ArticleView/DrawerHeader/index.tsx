@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
+import WarningSVG from '@groupher/icons/site/Warning'
 import { lazy, Suspense } from 'react'
 
-import ArrowSVG from '~/icons/Arrow'
-import WarningSVG from '~/icons/Warning'
 import ArticleSettingMenu from '~/unit/ArticleSettingMenu'
 
 import ArticleNavi from './ArticleNavi'

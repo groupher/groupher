@@ -1,6 +1,7 @@
+import TabsAddSVG from '@groupher/icons/site/PlusSquare'
+
 import { DSB_DOC_EVENT } from '~/const/dsb/docs'
 import useTrans from '~/hooks/useTrans'
-import TabsAddSVG from '~/icons/TabsAdd'
 import { send } from '~/lib/signal'
 import Button from '~/ui/Buttons/Button'
 

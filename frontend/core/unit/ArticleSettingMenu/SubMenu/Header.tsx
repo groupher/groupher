@@ -1,9 +1,9 @@
+import EditSVG from '@groupher/icons/site/Edit'
+import InfoSVG from '@groupher/icons/site/Info'
+import SlugSVG from '@groupher/icons/site/LinkSimple'
+import CategorySVG from '@groupher/icons/site/SquaresFour'
 import type { FC, ReactNode } from 'react'
 
-import CategorySVG from '~/icons/Category'
-import EditSVG from '~/icons/EditPen'
-import InfoSVG from '~/icons/Info'
-import SlugSVG from '~/icons/Slug'
 import TagNode from '~/ui/TagNode'
 
 import { SUB_MENU } from '../constant'

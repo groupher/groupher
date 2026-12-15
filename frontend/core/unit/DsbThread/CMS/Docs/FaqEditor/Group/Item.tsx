@@ -1,6 +1,6 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { useState } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 import MarkdownEditor from '~/ui/MarkdownEditor'
 

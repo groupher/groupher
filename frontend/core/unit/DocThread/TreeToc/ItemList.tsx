@@ -1,6 +1,6 @@
+import SidebarIcon from '@groupher/icons/site/SidebarSimple'
 import { m } from 'motion/react'
 
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import type { TDocPublicTreeGroup } from '~/spec'
 
 import { TREE_TOC_LABEL, TREE_TOC_MOTION } from './constant'

@@ -1,13 +1,14 @@
+import DoubanSVG from '@groupher/icons/logos/Douban'
+import FacebookSVG from '@groupher/icons/logos/Facebook'
+import TelegramSVG from '@groupher/icons/logos/Telegram'
+import TwitterSVG from '@groupher/icons/logos/Twitter'
+import WeChatSVG from '@groupher/icons/logos/WeChat'
+import WeiboSVG from '@groupher/icons/logos/Weibo'
+import CodeSVG from '@groupher/icons/site/Code'
+import EmailSVG from '@groupher/icons/site/Envelope'
+import LinkSVG from '@groupher/icons/site/Link'
+
 import useTwBelt from '~/hooks/useTwBelt'
-import CodeSVG from '~/icons/Code'
-import LinkSVG from '~/icons/Link'
-import EmailSVG from '~/icons/Mail'
-import DoubanSVG from '~/icons/social/Douban'
-import FacebookSVG from '~/icons/social/Facebook'
-import TelegramSVG from '~/icons/social/Telegram'
-import TwitterSVG from '~/icons/social/Twitter'
-import WeChatSVG from '~/icons/social/WeChat'
-import WeiboSVG from '~/icons/social/Weibo'
 
 import { SHARE_TYPE } from '../../constant'
 

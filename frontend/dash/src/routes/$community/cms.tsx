@@ -1,12 +1,12 @@
+import PostSVG from '@groupher/icons/site/Article'
+import KanbanSVG from '@groupher/icons/site/Kanban'
+import BindSVG from '@groupher/icons/site/Link'
+import ThemeSVG from '@groupher/icons/site/Palette'
+import ContentSVG from '@groupher/icons/site/Stack'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DSB_ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import BindSVG from '~/icons/Bind'
-import ContentSVG from '~/icons/dsb/Content'
-import KanbanSVG from '~/icons/Kanban'
-import PostSVG from '~/icons/Post'
-import ThemeSVG from '~/icons/Theme'
 import DsbCovers from '~/unit/DsbCovers'
 
 export const Route = createFileRoute('/$community/cms')({

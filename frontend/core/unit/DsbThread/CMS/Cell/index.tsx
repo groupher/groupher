@@ -1,9 +1,9 @@
 'use client'
 
+import PulseSVG from '@groupher/icons/site/Pulse'
 import * as React from 'react'
 
 import { DSB_ROUTE } from '~/const/route'
-import PulseSVG from '~/icons/Pulse'
 import Img from '~/Img'
 import { Link as PlatformLink } from '~/platform'
 import type { TArticle, TChangelog, TTag } from '~/spec'

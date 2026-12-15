@@ -1,11 +1,11 @@
+import CloseSVG from '@groupher/icons/site/Close'
+import FilePlusSVG from '@groupher/icons/site/FilePlus'
+import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
+import MagnifyingGlassSVG from '@groupher/icons/site/MagnifyingGlass'
+import MapPinPlusSVG from '@groupher/icons/site/MapPinPlus'
 import { type ChangeEvent, type ComponentType, type FC, type SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CloseSVG from '~/icons/CloseLight'
-import FilePlusSVG from '~/icons/FilePlus'
-import FolderPlusSVG from '~/icons/FolderPlus'
-import MagnifyingGlassSVG from '~/icons/MagnifyingGlass'
-import MapPinPlusSVG from '~/icons/MapPinPlus'
 import Input from '~/ui/Input'
 
 import useSalon from '../salon/toolbar'

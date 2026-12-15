@@ -1,9 +1,10 @@
+import CheckedSVG from '@groupher/icons/site/Check'
+
 import { INIT_KANBAN_BOARDS } from '~/const/dashboard'
 import { KANBAN_BOARD } from '~/const/thread'
 import usePrimaryColor from '~/hooks/usePrimaryColor'
 import useTrans from '~/hooks/useTrans'
 import useTwBelt from '~/hooks/useTwBelt'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TKanbanBoard } from '~/spec'
 
 import { FIELD } from '../../constant'

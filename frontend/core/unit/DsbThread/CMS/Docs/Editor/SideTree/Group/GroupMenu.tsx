@@ -1,12 +1,12 @@
+import CalendarPlusSVG from '@groupher/icons/site/CalendarPlus'
+import CalendarSlashSVG from '@groupher/icons/site/CalendarSlash'
+import PlusSVG from '@groupher/icons/site/Create'
+import DeleteSVG from '@groupher/icons/site/Delete'
+import MoreSVG from '@groupher/icons/site/More'
+import EditSVG from '@groupher/icons/site/PencilSimple'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Add'
-import CalendarPlusSVG from '~/icons/CalendarPlus'
-import CalendarSlashSVG from '~/icons/CalendarSlash'
-import MoreSVG from '~/icons/menu/MoreL'
-import EditSVG from '~/icons/PencilSimple'
-import DeleteSVG from '~/icons/Trash'
 import OverflowMarqueeText from '~/ui/OverflowMarqueeText'
 import Tooltip from '~/ui/Tooltip'
 

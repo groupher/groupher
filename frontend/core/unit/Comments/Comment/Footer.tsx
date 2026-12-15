@@ -1,9 +1,9 @@
+import CheckSVG from '@groupher/icons/site/Check'
+import UserBadge from '@groupher/icons/site/IdentificationBadge'
 import type { FC } from 'react'
 
 import { UPVOTE_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckBold'
-import UserBadge from '~/icons/UserBadge'
 import useCommentEmotion from '~/query/mutation/useCommentEmotion'
 import useCommentUpvote from '~/query/mutation/useCommentUpvote'
 import { authWarn } from '~/signal'

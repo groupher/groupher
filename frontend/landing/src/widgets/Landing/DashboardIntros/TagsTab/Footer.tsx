@@ -1,7 +1,8 @@
+import OptionArrowSVG from '@groupher/icons/site/CaretUpDown'
+import HashTagSVG from '@groupher/icons/site/Hash'
+import ClipSVG from '@groupher/icons/site/Paperclip'
+
 import useTrans from '~/hooks/useTrans'
-import ClipSVG from '~/icons/Clip'
-import HashTagSVG from '~/icons/HashTag'
-import OptionArrowSVG from '~/icons/OptionArrow'
 
 import useSalon from '../../salon/dashboard_intros/tags_tab/footer'
 

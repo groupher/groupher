@@ -1,0 +1,32 @@
+{
+  "name": "@groupher/icons",
+  "version": "1.0.0",
+  "private": true,
+  "files": [
+    "site/glyph.tsx",
+    "site/generated",
+    "logos",
+    "artwork",
+    "iconhub"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./site": "./site/generated/index.ts",
+    "./site/*": "./site/generated/semantics/*.ts",
+    "./types": "./site/generated/types.ts",
+    "./logos": "./logos/index.ts",
+    "./logos/*": "./logos/entries/*.ts",
+    "./artwork/*": "./artwork/*.tsx",
+    "./iconhub": "./iconhub/index.ts",
+    "./site-provider": "./site/generated/provider.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit --project tsconfig.json",
+    "generate": "node scripts/generate-site.mjs",
+    "check:generated": "node scripts/generate-site.mjs --check"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  }
+}

@@ -2,10 +2,10 @@
  * cards for job MasonryCards view
  */
 
+import UserSVG from '@groupher/icons/site/User'
 import type { FC } from 'react'
 
 import { cutRest } from '~/fmt'
-import UserSVG from '~/icons/User'
 import Img from '~/Img'
 import { Link } from '~/platform'
 import type { TCommunity } from '~/spec'

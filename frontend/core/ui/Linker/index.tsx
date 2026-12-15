@@ -4,10 +4,10 @@
  *
  */
 
+import LinkSVG from '@groupher/icons/site/Link'
 import type { FC } from 'react'
 
 import { prettyURL } from '~/fmt'
-import LinkSVG from '~/icons/Link'
 import type { TSpace } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 

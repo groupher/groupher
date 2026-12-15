@@ -1,9 +1,8 @@
+import ArchivedSVG from '@groupher/icons/site/Archive'
+import NoticeSVG from '@groupher/icons/site/BellSimple'
+import InfoSVG from '@groupher/icons/site/Info'
+import LockSVG from '@groupher/icons/site/Lock'
 import type { FC } from 'react'
-
-import ArchivedSVG from '~/icons/Archived'
-import InfoSVG from '~/icons/Info'
-import LockSVG from '~/icons/Lock'
-import NoticeSVG from '~/icons/Notice'
 
 import { TYPE } from './constant'
 import useSalon, { cn } from './salon/icon'

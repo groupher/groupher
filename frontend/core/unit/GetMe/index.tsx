@@ -1,9 +1,9 @@
 /*
  */
 
+import DownloadSVG from '@groupher/icons/site/Download'
 import type { FC } from 'react'
 
-import DownloadSVG from '~/icons/DownloadCircle'
 import Tooltip from '~/ui/Tooltip'
 
 import Panel from './Panel'

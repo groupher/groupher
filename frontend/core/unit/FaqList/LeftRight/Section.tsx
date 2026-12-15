@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import Markdown from '~/render/Markdown'
 import type { TFAQSection } from '~/spec'
 

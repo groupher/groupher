@@ -4,10 +4,10 @@
  *
  */
 
+import EditSVG from '@groupher/icons/site/Edit'
+import PlusSVG from '@groupher/icons/site/Plus'
 import { type FC, memo, type ReactNode } from 'react'
 
-import EditSVG from '~/icons/EditPen'
-import PlusSVG from '~/icons/Plus'
 import type { TSpace } from '~/spec'
 
 import useSalon from './salon/add_button'

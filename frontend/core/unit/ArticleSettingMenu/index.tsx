@@ -4,10 +4,10 @@
  *
  */
 
+import SettingSVG from '@groupher/icons/site/Settings'
 import { type FC, useRef, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import SettingSVG from '~/icons/Setting'
 import type { TSpace } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 

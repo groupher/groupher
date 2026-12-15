@@ -1,10 +1,10 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
 import { memo, useCallback, useRef } from 'react'
 
 import { cn } from '~/css'
 import useTrans from '~/hooks/useTrans'
-import GrabDotsSVG from '~/icons/GrabDots'
 import type { TTag } from '~/spec'
 
 import TagBar from './TagBar'

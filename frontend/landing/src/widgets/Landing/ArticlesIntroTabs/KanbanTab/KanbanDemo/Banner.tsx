@@ -1,7 +1,8 @@
+import GtdDoneSVG from '@groupher/icons/site/TaskDone'
+import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
+import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
+
 import useTrans from '~/hooks/useTrans'
-import GtdDoneSVG from '~/icons/GtdDone'
-import GtdTodoSVG from '~/icons/GtdTodo'
-import GtdWipSVG from '~/icons/GtdWip'
 import { mockUsers } from '~/mock'
 import Facepile from '~/ui/Facepile/LandingPage'
 

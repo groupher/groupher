@@ -1,9 +1,8 @@
 'use client'
 
+import CheckSVG from '@groupher/icons/site/Check'
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from 'motion/react'
 import { memo, useEffect, useState } from 'react'
-
-import CheckSVG from '~/icons/CheckBold'
 
 import useSalon from './salon'
 import type { TToastItem } from './spec'

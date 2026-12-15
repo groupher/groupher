@@ -1,6 +1,7 @@
 'use client'
 
-import SlidersHorizontalIcon from '~/icons/SlidersHorizontal'
+import SlidersHorizontalIcon from '@groupher/icons/site/Settings'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { ASSETS_HUB_LABEL } from '../constant'

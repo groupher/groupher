@@ -1,13 +1,13 @@
+import EmailSVG from '@groupher/icons/site/Envelope'
+import DomainSVG from '@groupher/icons/site/Globe'
+import BindSVG from '@groupher/icons/site/Link'
+import AnalysisSVG from '@groupher/icons/site/Pulse'
+import BotSVG from '@groupher/icons/site/Robot'
+import WebhookSVG from '@groupher/icons/site/Webhook'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DSB_DOMAIN_ROUTE, DSB_ROUTE, DSB_THIRD_PART_ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import BindSVG from '~/icons/Bind'
-import BotSVG from '~/icons/Bot'
-import DomainSVG from '~/icons/Domain'
-import AnalysisSVG from '~/icons/Pulse'
-import EmailSVG from '~/icons/social/Email'
-import WebhookSVG from '~/icons/Webhook'
 import DsbCovers from '~/unit/DsbCovers'
 
 export const Route = createFileRoute('/$community/integrations')({

@@ -1,11 +1,11 @@
+import IntroArrowSVG from '@groupher/icons/artwork/IntroArrow'
+import IntroSpinSVG from '@groupher/icons/artwork/IntroSpin'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const/colors'
 import { THREAD } from '~/const/thread'
 import useTrans from '~/hooks/useTrans'
-import IntroArrowSVG from '~/icons/IntroArrow'
-import IntroSpinSVG from '~/icons/IntroSpin'
 import type { TThread } from '~/spec'
 
 import useSalon, { cn, ICON } from '../salon/articles_intro_tabs/tabs'

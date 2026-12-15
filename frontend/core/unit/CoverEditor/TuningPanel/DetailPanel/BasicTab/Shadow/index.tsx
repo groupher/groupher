@@ -1,4 +1,5 @@
-import SettingSVG from '~/icons/Setting'
+import SettingSVG from '@groupher/icons/site/Settings'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { IMAGE_SIZE_RANGE } from '../../../../constant'

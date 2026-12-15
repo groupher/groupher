@@ -1,8 +1,8 @@
-import ArrowSimple from '~/icons/ArrowSimple'
-import BadSVG from '~/icons/EmojiBad'
-import GoodSVG from '~/icons/EmojiGood'
-import SosoSVG from '~/icons/EmojiSoSo'
-import ShareSVG from '~/icons/Share'
+import BadSVG from '@groupher/icons/artwork/EmojiBad'
+import GoodSVG from '@groupher/icons/artwork/EmojiGood'
+import SosoSVG from '@groupher/icons/artwork/EmojiSoSo'
+import ArrowSimple from '@groupher/icons/site/CaretLeft'
+import ShareSVG from '@groupher/icons/site/Share'
 
 import useSalon, { cn } from '../../../salon/articles_intro_tabs/help_tab/help_demo/article'
 

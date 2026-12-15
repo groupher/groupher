@@ -1,11 +1,11 @@
 'use client'
 
+import { DEV_LOGOS, type TDevLogo } from '@groupher/icons/iconhub'
 import { type FC, useMemo } from 'react'
 
 import { MARKER } from '~/const/marker'
 import type { TMarkerValue } from '~/spec'
 
-import { DEV_LOGOS, type TDevLogo } from '../constant/dev_logo'
 import useSalon from '../IconTab/salon'
 import VirtualList from '../VirtualList'
 import LogoContent from './LogoContent'

@@ -1,9 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
 import { memo, type ReactNode, useCallback, useRef } from 'react'
 
 import { cn } from '~/css'
-import GrabDotsSVG from '~/icons/GrabDots'
 
 import useSalon from '../salon/sortable_link_item'
 import type { TLinkDndType } from './spec'

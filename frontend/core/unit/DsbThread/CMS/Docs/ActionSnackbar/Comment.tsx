@@ -1,7 +1,7 @@
+import ChatCircleTextSVG from '@groupher/icons/site/ChatCircleText'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ChatCircleTextSVG from '~/icons/ChatCircleText'
 
 import { DOC_ACTION_LABEL_KEY } from './constant'
 import useSalon from './salon/comment'

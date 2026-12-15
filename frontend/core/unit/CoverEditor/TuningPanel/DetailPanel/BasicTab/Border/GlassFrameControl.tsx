@@ -1,4 +1,4 @@
-import CheckSVG from '~/icons/Check'
+import CheckSVG from '@groupher/icons/site/Check'
 
 import useSalon, { cn } from './salon/glass_frame_control'
 

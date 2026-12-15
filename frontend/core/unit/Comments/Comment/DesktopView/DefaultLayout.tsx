@@ -1,8 +1,8 @@
+// import Tooltip from '~/ui/Tooltip'
+import PinSVG from '@groupher/icons/site/PushPin'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-// import Tooltip from '~/ui/Tooltip'
-import PinSVG from '~/icons/Pin'
 import ArtimentBody from '~/render/ArtimentBody'
 import type { TComment } from '~/spec'
 

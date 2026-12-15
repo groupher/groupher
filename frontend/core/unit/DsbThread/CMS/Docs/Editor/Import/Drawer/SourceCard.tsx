@@ -1,7 +1,6 @@
+import ChevronDownSVG from '@groupher/icons/site/CaretDown'
 import { AnimatePresence, m, MotionConfig } from 'motion/react'
 import type { FC, ReactNode } from 'react'
-
-import ChevronDownSVG from '~/icons/ChevronDown'
 
 import useSalon from './salon/source_card'
 

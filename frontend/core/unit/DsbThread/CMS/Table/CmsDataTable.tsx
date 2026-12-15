@@ -1,5 +1,7 @@
 'use client'
 
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
+import FilterSVG from '@groupher/icons/site/Funnel'
 import { flexRender } from '@tanstack/react-table'
 import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy'
 import type { RowData } from '@tanstack/table-core'
@@ -7,8 +9,6 @@ import { useMemo } from 'react'
 
 import { SELECT_COL_ID, useScrollStuck, useStickyColumns } from '~/hooks/useTanTable'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/Arrow'
-import FilterSVG from '~/icons/Filter'
 import TableLoading from '~/ui/Loading/Table'
 
 import useSalon, { cn } from './salon'

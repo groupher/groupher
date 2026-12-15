@@ -1,7 +1,7 @@
+import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import FolderPlusSVG from '~/icons/FolderPlus'
 
 import useDocsEditor from '../Editor/store/hooks'
 import { TREE_ACTION_LABEL_KEY } from './constant'

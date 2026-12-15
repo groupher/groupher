@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { isEmpty } from 'ramda'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TColorName } from '~/spec'
 import useArticle from '~/stores/article/hooks'
 import TagNode from '~/ui/TagNode'

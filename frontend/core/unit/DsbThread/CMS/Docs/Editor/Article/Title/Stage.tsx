@@ -1,8 +1,8 @@
+import PaperPlaneTiltSVG from '@groupher/icons/site/PaperPlaneTilt'
 import { m } from 'motion/react'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PaperPlaneTiltSVG from '~/icons/PaperPlaneTilt'
 
 import { DOC_EDITOR_LABEL_KEY } from '../../constant'
 import { TITLE_STAGE_VIEW } from './constant'

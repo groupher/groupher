@@ -1,3 +1,9 @@
+import GoogleSVG from '@groupher/icons/logos/Google'
+import NotionSVG from '@groupher/icons/logos/Notion'
+import ArrowSimpleSVG from '@groupher/icons/site/CaretLeft'
+import CloseLightSVG from '@groupher/icons/site/Close'
+import FileTextSVG from '@groupher/icons/site/FileText'
+import LinkSVG from '@groupher/icons/site/Link'
 import type {
   TCursorRef,
   TLocation,
@@ -10,12 +16,6 @@ import { useCallback, useEffect, useRef, useState, type FC } from 'react'
 
 import TYPE from '~/const/type'
 import useTrans from '~/hooks/useTrans'
-import ArrowSimpleSVG from '~/icons/ArrowSimple'
-import CloseLightSVG from '~/icons/CloseLight'
-import FileTextSVG from '~/icons/FileText'
-import LinkSVG from '~/icons/Link'
-import GoogleSVG from '~/icons/social/Google'
-import NotionSVG from '~/icons/social/Notion'
 import {
   importDocument,
   importDocumentationPlatform,

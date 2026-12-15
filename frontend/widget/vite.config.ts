@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+
 const widgetRoot = import.meta.dirname
 
 const publicLoaderDuringDevelopment = (): Plugin => ({
@@ -62,7 +64,12 @@ export default defineConfig(({ command }) => ({
       command === 'serve' ? '/src/main.ts' : 'assets/widget-runtime.00000000.js',
     ),
   },
-  plugins: [publicLoaderDuringDevelopment(), tailwindcss(), wireRuntimeAssetIntoLoader()],
+  plugins: [
+    observeIconBundle('widget'),
+    publicLoaderDuringDevelopment(),
+    tailwindcss(),
+    wireRuntimeAssetIntoLoader(),
+  ],
   build: {
     emptyOutDir: true,
     manifest: true,

@@ -1,9 +1,10 @@
+import AirBallonSVG from '@groupher/icons/artwork/AirBalloon'
+import BookSVG from '@groupher/icons/site/Book'
+import BillingSVG from '@groupher/icons/site/Receipt'
+import AdminSVG from '@groupher/icons/site/ShieldStar'
+import CmsSVG from '@groupher/icons/site/Stack'
+
 import { cn } from '~/css'
-import AdminSVG from '~/icons/AdminStar'
-import AirBallonSVG from '~/icons/AirBalloon'
-import BillingSVG from '~/icons/Billing'
-import BookSVG from '~/icons/Book'
-import CmsSVG from '~/icons/CMS'
 
 import useSalon from './salon/tile_cards_layout'
 

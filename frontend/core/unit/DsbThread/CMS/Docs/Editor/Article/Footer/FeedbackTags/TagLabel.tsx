@@ -1,6 +1,5 @@
+import CheckedSVG from '@groupher/icons/site/Check'
 import type { FC } from 'react'
-
-import CheckedSVG from '~/icons/CheckBold'
 
 import useSalon from './salon/tag_label'
 

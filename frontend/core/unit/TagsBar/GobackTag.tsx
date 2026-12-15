@@ -1,8 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
 import type { FC } from 'react'
 
 import { EMPTY_TAG } from '~/const/utils'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/Arrow'
 import type { TTag } from '~/spec'
 
 import useSalon from './salon/goback_tag'

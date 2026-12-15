@@ -1,12 +1,12 @@
+import TadaSVG from '@groupher/icons/artwork/TadaRaw'
+import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
+import GuideSVG from '@groupher/icons/site/Book'
+import DiscussSVG from '@groupher/icons/site/Discussion'
+import InfoSVG from '@groupher/icons/site/Info'
+import KanbanSVG from '@groupher/icons/site/Kanban'
 import type { FC } from 'react'
 
 import { THREAD } from '~/const/thread'
-import ArrowSVG from '~/icons/ArrowUpRight'
-import GuideSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/Discuss'
-import InfoSVG from '~/icons/Info'
-import KanbanSVG from '~/icons/Kanban'
-import TadaSVG from '~/icons/TadaRaw'
 
 import useSalon, { cn } from '../salon/tabs/local_icon'
 

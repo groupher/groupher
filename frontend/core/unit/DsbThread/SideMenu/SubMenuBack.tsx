@@ -1,8 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { type MouseEvent, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import { dsbRoutes, parseDsbPathname, resolveDsbRoute, toDsbTargetFromPath } from '~/platform'
 
 import { MENU_VIEW } from '../constant'

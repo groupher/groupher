@@ -1,7 +1,8 @@
+import TrashSVG from '@groupher/icons/site/Delete'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import SettingSVG from '@groupher/icons/site/Settings'
+
 import useTheme from '~/hooks/useTheme'
-import GrabDotsSVG from '~/icons/GrabDots'
-import SettingSVG from '~/icons/Setting'
-import TrashSVG from '~/icons/Trash'
 import { Link } from '~/platform'
 import BgRenderer from '~/render/BgRenderer'
 import ContentThumbnail from '~/unit/ArticleDocument/ContentThumbnail'

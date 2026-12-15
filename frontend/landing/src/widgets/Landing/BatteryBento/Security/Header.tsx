@@ -1,6 +1,5 @@
+import MoreSVG from '@groupher/icons/site/More'
 import type { FC } from 'react'
-
-import MoreSVG from '~/icons/menu/MoreL'
 
 import useSalon, { cn } from '../../salon/battery_bento/security/header'
 

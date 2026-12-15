@@ -1,8 +1,9 @@
-import CopySVG from '~/icons/Copy'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreL'
-import PlusSVG from '~/icons/Plus'
-import DeleteSVG from '~/icons/Trash'
+import CopySVG from '@groupher/icons/site/Copy'
+import DeleteSVG from '@groupher/icons/site/Delete'
+import EditSVG from '@groupher/icons/site/Edit'
+import MoreSVG from '@groupher/icons/site/More'
+import PlusSVG from '@groupher/icons/site/Plus'
+
 import Tooltip from '~/ui/Tooltip'
 
 import useSalon from '../salon/group/action_menu'

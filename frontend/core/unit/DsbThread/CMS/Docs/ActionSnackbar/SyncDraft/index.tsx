@@ -1,8 +1,8 @@
+import RefreshCwSVG from '@groupher/icons/site/ArrowClockwise'
+import FileCheckSVG from '@groupher/icons/site/TaskDone'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import FileCheckSVG from '~/icons/FileCheck'
-import RefreshCwSVG from '~/icons/RefreshCw'
 import Tooltip from '~/ui/Tooltip'
 
 import useDocsEditor from '../../Editor/store/hooks'

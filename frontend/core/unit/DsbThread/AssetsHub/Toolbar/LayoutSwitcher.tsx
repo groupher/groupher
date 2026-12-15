@@ -1,10 +1,10 @@
 'use client'
 
+import LayoutMenuIcon from '@groupher/icons/site/List'
+import LayoutDashboardIcon from '@groupher/icons/site/SquaresFour'
+import LayoutTableIcon from '@groupher/icons/site/Table'
 import type { ComponentType, SVGProps } from 'react'
 
-import LayoutDashboardIcon from '~/icons/LayoutDashboard'
-import LayoutMenuIcon from '~/icons/LayoutMenu'
-import LayoutTableIcon from '~/icons/LayoutTable'
 import Tooltip from '~/ui/Tooltip'
 
 import { ASSETS_HUB_LIST_VIEW, ASSETS_HUB_LIST_VIEW_OPTIONS } from '../constant'

@@ -1,6 +1,6 @@
-import BookSVG from '~/icons/Book'
-import QuestionSVG from '~/icons/Question'
-import GithubSVG from '~/icons/social/Github'
+import GithubSVG from '@groupher/icons/logos/GitHub'
+import BookSVG from '@groupher/icons/site/Book'
+import QuestionSVG from '@groupher/icons/site/Question'
 
 import useLogic from '../useLogic'
 import useSalon, { cn } from './salon/pined_tree'

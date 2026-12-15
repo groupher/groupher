@@ -1,9 +1,9 @@
+import ChevronDownSVG from '@groupher/icons/site/CaretDown'
+import CheckSVG from '@groupher/icons/site/Check'
 import type { TRichEditorOutlineItem } from '@groupher/rich-editor'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/Check'
-import ChevronDownSVG from '~/icons/ChevronDown'
 import Tooltip from '~/ui/Tooltip'
 
 import useSalon from './salon/insert_action'

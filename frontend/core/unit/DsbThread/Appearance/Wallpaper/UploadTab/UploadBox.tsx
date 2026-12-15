@@ -1,9 +1,9 @@
+import CopySVG from '@groupher/icons/site/Copy'
+import MoreSVG from '@groupher/icons/site/More'
+import UploadSVG from '@groupher/icons/site/Upload'
 import { type FC, memo, useMemo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CopySVG from '~/icons/menu/Copy'
-import MoreSVG from '~/icons/menu/More'
-import UploadSVG from '~/icons/Upload'
 import MenuButton from '~/ui/Buttons/MenuButton'
 
 import useSalon from './salon/upload_box'

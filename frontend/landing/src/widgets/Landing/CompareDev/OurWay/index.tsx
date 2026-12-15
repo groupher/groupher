@@ -1,7 +1,8 @@
+import SeedSVG from '@groupher/icons/artwork/Seed'
+import TadaSVG from '@groupher/icons/artwork/Tada'
+
 import { COLOR } from '~/const/colors'
 import { ARTICLE_CAT } from '~/const/gtd'
-import SeedSVG from '~/icons/Seed'
-import TadaSVG from '~/icons/Tada'
 
 import useSalon from '../../salon/compare_dev/our_way'
 import BgShapes from './BgShapes'

@@ -1,7 +1,7 @@
+import InfoSVG from '@groupher/icons/site/Info'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import InfoSVG from '~/icons/Info'
 
 import { DOC_ACTION_LABEL_KEY } from '../constant'
 import DocInfoDrawer from '../DocInfoDrawer'

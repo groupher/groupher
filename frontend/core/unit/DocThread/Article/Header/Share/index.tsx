@@ -1,5 +1,6 @@
-import ArrowSimpleSVG from '~/icons/ArrowSimple'
-import ShareNetworkSVG from '~/icons/ShareNetwork'
+import ArrowSimpleSVG from '@groupher/icons/site/CaretLeft'
+import ShareNetworkSVG from '@groupher/icons/site/ShareNetwork'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { SHARE_ACTIONS } from '../constant'

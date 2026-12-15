@@ -1,6 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+
 import { cn } from '~/css'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TAdmin } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 import AdminAvatar from '~/unit/AdminAvatar'

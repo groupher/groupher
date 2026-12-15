@@ -1,7 +1,8 @@
 'use client'
 
+import PinSVG from '@groupher/icons/site/PushPin'
+
 import useTrans from '~/hooks/useTrans'
-import PinSVG from '~/icons/Pin'
 import { Link } from '~/platform'
 import type { TDsbCoversConfig } from '~/spec'
 import useCommunity from '~/stores/community/hooks'

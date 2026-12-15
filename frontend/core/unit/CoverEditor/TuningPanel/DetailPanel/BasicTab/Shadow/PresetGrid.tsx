@@ -1,4 +1,4 @@
-import CheckSVG from '~/icons/Check'
+import CheckSVG from '@groupher/icons/site/Check'
 
 import { getImageShadow, normalizeCoverShadow } from '../../../../helper'
 import type { TCoverImageWhich, TCoverShadow } from '../../../../spec'

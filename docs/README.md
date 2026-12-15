@@ -24,6 +24,8 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ## 工程与交付
 
+- [图标体系](icon/README.md)收录独立图标包、品牌、自选素材、Gallery 和维护工作流。
+
 - [浏览器场景测试](e2e/README.md)包含 Playwright 本地与 CI 启动方式、seed 角色和跨应用场景。
 - [项目规则](rules/README.md)与[验证矩阵](infra/tooling/validation.md)给出命名、边界和各类改动对应的检查。
 - [`architecture/`](./architecture)：跨领域的工程规则和架构决策。

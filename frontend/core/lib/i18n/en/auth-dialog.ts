@@ -1,0 +1,15 @@
+export default {
+  'account.providers.unknown': 'Unknown provider',
+  'account.registration.title': 'Choose a username',
+  'account.registration.provider': 'Finish creating your account with',
+  'account.registration.username': 'Username',
+  'account.registration.submit': 'Create account',
+  'account.registration.cancel': 'Cancel',
+  'account.registration.expired': 'Registration expired. Please sign in again.',
+  'account.registration.failed': 'Could not create your account. Check the username or try again.',
+  'login.with.social': 'Login with your social account',
+  'login.bind.hint': 'can bind other account later',
+  'need.help': 'Need help?',
+  'login.providers.unavailable': 'Could not load sign-in methods.',
+  'login.providers.existing': 'Existing users only',
+}

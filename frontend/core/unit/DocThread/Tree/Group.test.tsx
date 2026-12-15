@@ -5,7 +5,7 @@ import type { TDocPublicTreeGroup } from '~/spec'
 
 import Group from './Group'
 
-vi.mock('~/icons/ArrowSimple', () => ({ default: () => null }))
+vi.mock('@groupher/icons/site/CaretLeft', () => ({ default: () => null }))
 vi.mock('./Item', () => ({ default: ({ item }) => <div>{item.title}</div> }))
 vi.mock('./salon/group', () => ({
   default: ({ open }: { open: boolean }) => ({

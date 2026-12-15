@@ -4,11 +4,11 @@
  *
  */
 
+import DeleteSVG from '@groupher/icons/site/Delete'
+import LinkSVG from '@groupher/icons/site/Link'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DeleteSVG from '~/icons/DeleteSolid'
-import LinkSVG from '~/icons/Link'
 import type { TSocialItem } from '~/spec'
 import Input from '~/ui/Input'
 

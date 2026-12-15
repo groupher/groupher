@@ -1,7 +1,7 @@
+import SprintSVG from '@groupher/icons/site/Timer'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import SprintSVG from '~/icons/Sprint'
 
 import useSalon from '../../salon/compare_dev/our_way/sprint_counter'
 

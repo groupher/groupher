@@ -4,10 +4,10 @@
  *
  */
 
+import CheckSVG from '@groupher/icons/site/Check'
 import { m } from 'motion/react'
 
 import useTrans from '~/hooks/useTrans'
-import HookSVG from '~/icons/Hook'
 
 import useSalon from './salon/custom_color'
 
@@ -52,7 +52,7 @@ const CustomColor = ({
         <div className={s.dot}>
           <div className={s.dotRing} />
           <div className={s.dotInner} style={{ backgroundColor: color }}>
-            {selected && <HookSVG className={s.checkIcon} style={{ fill: checkColor }} />}
+            {selected && <CheckSVG className={s.checkIcon} style={{ fill: checkColor }} />}
           </div>
         </div>
       </m.button>

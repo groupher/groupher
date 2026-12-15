@@ -1,8 +1,8 @@
+import type { TIconName, TIconProvider } from '@groupher/icons/iconhub'
+
 import { COLOR } from '~/const/colors'
 import { MARKER } from '~/const/marker'
 import THEME from '~/const/theme'
-import type { TIconName } from '~/ui/IconHub/icons'
-import type { TIconProvider } from '~/ui/IconHub/sprite'
 
 export const TAB = MARKER
 

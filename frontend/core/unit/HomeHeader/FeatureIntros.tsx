@@ -1,11 +1,10 @@
 'use client'
 
+import ChangelogSVG from '@groupher/icons/artwork/TadaRaw'
+import BookSVG from '@groupher/icons/site/Book'
+import DiscussSVG from '@groupher/icons/site/DiscussionActive'
+import KanbanSVG from '@groupher/icons/site/Kanban'
 import type { FC } from 'react'
-
-import BookSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/DiscussSolid'
-import KanbanSVG from '~/icons/Kanban'
-import ChangelogSVG from '~/icons/TadaRaw'
 
 import useSalon, { cn } from './salon/feature_intro'
 

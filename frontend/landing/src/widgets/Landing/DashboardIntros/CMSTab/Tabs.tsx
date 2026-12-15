@@ -1,7 +1,8 @@
+import TimeSVG from '@groupher/icons/site/ListBullets'
+import CategorySVG from '@groupher/icons/site/SquaresFour'
+import WipSVG from '@groupher/icons/site/TaskInProgress'
+
 import useTrans from '~/hooks/useTrans'
-import CategorySVG from '~/icons/Category'
-import WipSVG from '~/icons/GtdWip'
-import TimeSVG from '~/icons/TimelineMode'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/cms_tab/tabs'
 

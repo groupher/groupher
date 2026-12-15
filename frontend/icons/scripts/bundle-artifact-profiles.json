@@ -1,0 +1,16 @@
+{
+  "landing-home": [
+    {
+      "mode": "artifact",
+      "environment": "archived production assets",
+      "fixture": "public build artifact",
+      "role": "anonymous",
+      "resourceRoles": {
+        "https://icon-bundle-artifact.invalid/landing/wallpaper/stone-green.svg": {
+          "role": "decorative-wallpaper",
+          "evidence": "Landing's cover scene loads this wallpaper as a decorative background."
+        }
+      }
+    }
+  ]
+}

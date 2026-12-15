@@ -1,10 +1,10 @@
+import CheckSVG from '@groupher/icons/site/Check'
 import { type FC, useState } from 'react'
 
 import { POST_CAT_MENU_ITEMS } from '~/const/menu'
 import { toGTDLabelKey } from '~/fmt'
 import useTrans from '~/hooks/useTrans'
 import useViewingArticle from '~/hooks/useViewingArticle'
-import CheckSVG from '~/icons/CheckBold'
 import { updateViewingArticle } from '~/signal'
 import { toast } from '~/ui/Toaster'
 

@@ -1,10 +1,10 @@
+import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import CommentSVG from '@groupher/icons/site/ChatCircle'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const/colors'
 import { ARTICLE_CAT } from '~/const/gtd'
 import useTrans from '~/hooks/useTrans'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 import { mockUsers } from '~/mock'
 import Facepile from '~/ui/Facepile/LandingPage'
 import TagNode from '~/ui/TagNode'

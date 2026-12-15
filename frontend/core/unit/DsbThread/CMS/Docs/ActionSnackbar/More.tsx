@@ -1,7 +1,7 @@
+import MoreSVG from '@groupher/icons/site/More'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import MoreSVG from '~/icons/menu/MoreL'
 
 import { DOC_ACTION_LABEL_KEY } from './constant'
 import useSalon from './salon/more'

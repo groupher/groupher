@@ -1,10 +1,11 @@
+import LinkSVG from '@groupher/icons/site/Link'
+
 import { COMMUNITY_LAYOUT, BRAND_LAYOUT } from '~/const/layout'
 import { THREAD } from '~/const/thread'
 import { prettyURL } from '~/fmt'
 import { assetSrc } from '~/helper'
 import useLayout from '~/hooks/useLayout'
 import useViewingThread from '~/hooks/useViewingThread'
-import LinkSVG from '~/icons/Link'
 import Img from '~/Img'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'

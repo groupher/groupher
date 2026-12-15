@@ -4,12 +4,12 @@
  *
  */
 
+import AccountSVG from '@groupher/icons/site/UserCircle'
 import type { FC } from 'react'
 
 import { requestLogin } from '~/auth'
 import { COMMUNITY_LAYOUT } from '~/const/layout'
 import useLayout from '~/hooks/useLayout'
-import AccountSVG from '~/icons/Account'
 import type { TSpace } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 

@@ -1,10 +1,9 @@
 'use client'
 
+import { getDevLogoFilePath, getDevLogoSrc, type TIconName } from '@groupher/icons/iconhub'
 import { type FC } from 'react'
 
 import IconHub from '~/ui/IconHub'
-import type { TIconName } from '~/ui/IconHub/icons'
-import { getDevLogoFilePath, getDevLogoSrc } from '~/utils/icons'
 
 import type { TDevLogoOption, TIconListOption } from '../spec'
 

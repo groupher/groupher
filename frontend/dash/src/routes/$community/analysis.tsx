@@ -1,8 +1,8 @@
+import TrendSVG from '@groupher/icons/site/TrendUp'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DSB_ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import TrendSVG from '~/icons/dsb/Trend'
 import DsbCovers from '~/unit/DsbCovers'
 
 export const Route = createFileRoute('/$community/analysis')({

@@ -1,10 +1,11 @@
+import TadaSVG from '@groupher/icons/artwork/Tada'
+import GuideSVG from '@groupher/icons/site/Book'
+import DiscussSVG from '@groupher/icons/site/DiscussionActive'
+import KanbanSVG from '@groupher/icons/site/Kanban'
+
 import { COLOR } from '~/const/colors'
 import { THREAD } from '~/const/thread'
 import useTwBelt from '~/hooks/useTwBelt'
-import GuideSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/DiscussSolid'
-import KanbanSVG from '~/icons/Kanban'
-import TadaSVG from '~/icons/Tada'
 
 export { cn } from '~/css'
 

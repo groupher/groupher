@@ -1,8 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import type { ReactNode } from 'react'
 
 import { cn } from '~/css'
 import useWallpaper from '~/hooks/useWallpaper'
-import ArrowSVG from '~/icons/ArrowSimple'
 
 import Button from './Button'
 import useSalon from './salon/border_button'

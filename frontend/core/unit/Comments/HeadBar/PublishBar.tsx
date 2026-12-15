@@ -1,7 +1,7 @@
+import EditPublishSVG from '@groupher/icons/site/NotePencil'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import EditPublishSVG from '~/icons/EditPublish'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 import Button from '~/ui/Buttons/Button'

@@ -1,8 +1,9 @@
+import LinkSVG from '@groupher/icons/site/ArrowUpRight'
+import ReportSVG from '@groupher/icons/site/Flag'
+import SettingSVG from '@groupher/icons/site/Settings'
+
 import { DASH_SITE_URL } from '~/config'
 import useTrans from '~/hooks/useTrans'
-import LinkSVG from '~/icons/ArrowUpRight'
-import ReportSVG from '~/icons/Report'
-import SettingSVG from '~/icons/Setting'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 import HomeLogo from '~/ui/HomeLogo'

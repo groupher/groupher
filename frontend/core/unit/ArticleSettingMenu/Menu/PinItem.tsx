@@ -1,9 +1,9 @@
+import PinSVG from '@groupher/icons/site/PushPin'
+import UnPinSVG from '@groupher/icons/site/PushPinSlash'
+import SpinSVG from '@groupher/icons/site/Spinner'
 import { useCallback, useEffect, useState } from 'react'
 
 import useViewingArticle from '~/hooks/useViewingArticle'
-import PinSVG from '~/icons/Pin'
-import SpinSVG from '~/icons/Spin'
-import UnPinSVG from '~/icons/UnPin'
 import { updateViewingArticle } from '~/signal'
 import { toast } from '~/ui/Toaster'
 

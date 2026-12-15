@@ -4,14 +4,14 @@
  *
  */
 
+// import useTheme from '~/hooks/useTheme'
+import HashSVG from '@groupher/icons/site/Hash'
+// import THEME from '~/const/theme'
+import HashSVGBold from '@groupher/icons/site/Hash'
 import type { FC } from 'react'
 
 import { TAG_LAYOUT } from '~/const/layout'
 import useLayout from '~/hooks/useLayout'
-// import useTheme from '~/hooks/useTheme'
-import HashSVG from '~/icons/HashTag'
-// import THEME from '~/const/theme'
-import HashSVGBold from '~/icons/HashTagBold'
 import MarkerRender from '~/render/MarkerRender'
 import type { TColorName, TMarkerValue } from '~/spec'
 

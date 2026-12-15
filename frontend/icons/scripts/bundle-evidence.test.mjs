@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
+import { bytesByEncoding, getAssetFile, getStaticRouteFiles, sumSizes } from './bundle-evidence.mjs'
+import {
+  bundleReportInputHash,
+  bundleRouteInputHash,
+  bundleToolVersion,
+  checkBuildSnapshots,
+  checkBundleUpstream,
+  validateBundleReport,
+} from './bundle-provenance.mjs'
+import { coverageMetadata } from './generate-site.mjs'
+import { usageReportMetadata } from './scan-usage.mjs'
+import { sourceSnapshotId, stableHash } from './snapshot.mjs'
+
+test('root preloads survive omitted intermediate routes; sibling chunks stay out', () => {
+  const manifest = {
+    __root__: { css: ['/landing/assets/base.css'], preloads: ['/landing/assets/base.js'] },
+    '/$community/doc/': { preloads: ['/landing/assets/doc.js'] },
+    '/$community/doc/$id': { preloads: ['/landing/assets/item.js'] },
+    '/$community/post/': { preloads: ['/landing/assets/post.js'] },
+  }
+  const client = {
+    files: [
+      { file: 'assets/base.js', imports: ['assets/shared.js'] },
+      { file: 'assets/shared.js', imports: ['assets/base.js'] },
+    ],
+  }
+  assert.deepEqual(getStaticRouteFiles(manifest, client, '/$community/doc/', 'landing'), [
+    'assets/base.css',
+    'assets/base.js',
+    'assets/doc.js',
+    'assets/shared.js',
+  ])
+  assert.equal(getAssetFile('/landing/intro/home.webp', 'landing'), 'landing/intro/home.webp')
+  assert.throws(() => getStaticRouteFiles(manifest, client, '/absent', 'landing'), /absent/)
+})
+
+test('compressed sizes are reproducible and aggregate without combining resource contents', async () => {
+  const a = Buffer.from('svg '.repeat(20))
+  const b = Buffer.from('icon '.repeat(10))
+  const first = await bytesByEncoding(a)
+  const second = await bytesByEncoding(b)
+  assert.deepEqual(await bytesByEncoding(a), first)
+  assert.deepEqual(sumSizes([first, second]), {
+    bytes: a.length + b.length,
+    gzipBytes: first.gzipBytes + second.gzipBytes,
+    brotliBytes: first.brotliBytes + second.brotliBytes,
+  })
+})
+
+function module(id) {
+  return { id, bytes: 17 }
+}
+
+function chunk(sha256, modules) {
+  return { type: 'chunk', sha256, facade: null, exports: [], modules }
+}
+
+const glyph = module('frontend/icons/site/generated/geometry/glyph-a.tsx')
+const business = module('frontend/dash/src/routes/home.tsx')
+const trace = [
+  {
+    url: 'https://assets.invalid/assets/shared.js',
+    phase: 'first',
+    resource: 'js',
+    sha256: 'shared',
+  },
+  {
+    url: 'https://assets.invalid/assets/icon.js',
+    phase: 'interaction',
+    resource: 'js',
+    sha256: 'isolated',
+  },
+  { url: 'https://assets.invalid/icons/lucide/file-text.svg', phase: 'first', resource: 'svg' },
+]
+const files = [chunk('shared', [business, glyph]), chunk('isolated', [glyph])]
+const resourceRoles = {
+  [trace[2].url]: { role: 'user-selected', evidence: 'Marker fixture selects Lucide file-text' },
+}
+
+test('only a proven independent icon chunk counts as a system request', () => {
+  const result = attributeSystemRequests({
+    route: { browser: { trace } },
+    files,
+    zeroFiles: [chunk('baseline-shared', [business])],
+    resourceRoles,
+  })
+  assert.equal(result.status, 'measured')
+  assert.equal(result.independentRequests, 1)
+  assert.deepEqual(
+    result.requests.map((request) => request.role),
+    ['shared', 'system', 'user-selected'],
+  )
+})
+
+test('unmatched chunks and unspecified resource roles require attribution', () => {
+  const result = attributeSystemRequests({ route: { browser: { trace } }, files })
+  assert.equal(result.status, 'unresolved')
+  assert.equal(result.zeroBuild, false)
+  assert.equal(
+    result.requests.every((request) => request.role === 'unresolved'),
+    true,
+  )
+})
+
+test('Widget graph rejects React and Gallery and audits rendered geometry only', () => {
+  const react = module('node_modules/.pnpm/react@19/node_modules/react/jsx-runtime.js')
+  const other = module('frontend/icons/app/src/App.tsx')
+  const wrapper = module('frontend/icons/site/glyph.tsx')
+  assert.deepEqual(
+    inspectApproach({ host: 'widget', files: [chunk('bundle', [react, other, wrapper, glyph])] }),
+    {
+      forbidden: [other.id, react.id],
+      glyphs: [glyph.id],
+    },
+  )
+})
+
+function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
+  return {
+    id,
+    host: 'dash',
+    path: '/' + id,
+    inputs: { zero: stableHash('zero-build'), expectedGlyphs: [] },
+    conditions: { ...conditions, host: 'dash', route: '/' + id },
+    browser: {
+      status: 'measured',
+      first: {
+        resources: {
+          js: {
+            bytes: { gzipBytes, brotliBytes, bytes: 1200 },
+          },
+        },
+      },
+    },
+    buildVerified: true,
+    attribution: { zeroBuild: true, status: 'measured', independentRequests: 0 },
+    moduleAudit: { coverageVerified: true, forbidden: [], unexpectedGlyphs: [] },
+  }
+}
+
+const toolFingerprint = stableHash('measurement tool')
+const report = (routes, revision) => {
+  const snapshotId = stableHash(revision)
+  const upstream = ['usage', 'coverage'].map((reportType) => ({
+    reportType,
+    snapshotId,
+    inputHash: stableHash([reportType, revision]),
+  }))
+  const result = {
+    schemaVersion: 1,
+    toolVersion: bundleToolVersion,
+    toolFingerprint,
+    commit: revision,
+    snapshotId,
+    upstream,
+    builds: { dash: { hashes: { clientGraph: stableHash(revision + '-build') } } },
+    routes: routes.map((row) => ({
+      ...row,
+      commit: revision,
+      snapshotId,
+      toolVersion: bundleToolVersion,
+      upstream,
+      comparisonHash: stableHash(row.conditions),
+    })),
+  }
+  for (const row of result.routes) row.inputHash = bundleRouteInputHash(result, row)
+  result.inputHash = bundleReportInputHash(result)
+  return result
+}
+const compare = (before, after, requiredRoutes = []) =>
+  compareRoutes(report(before, 'before'), report(after, 'after'), {
+    toolFingerprint,
+    requiredRoutes,
+  })
+
+test('gzip and Brotli are enforced independently on each route', () => {
+  const before = [route('a', 300, 200), route('b', 300, 200)]
+  const after = [route('a', 100, 201), route('b', 100, 100)]
+  const result = compare(before, after)
+  assert.deepEqual(
+    result.map(({ status }) => status),
+    ['failed', 'passed'],
+  )
+  assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('incompatible conditions, absent measurements and absent zero graph cannot pass', () => {
+  const first = route('a', 300, 200)
+  const changed = route('a', 100, 100, { compression: 2 })
+  const [unknown] = compare([first], [changed])
+  assert.equal(unknown.status, 'unmeasured')
+  assert.equal(unknown.delta, null)
+  const [unattributed] = compare(
+    [first],
+    [{ ...first, attribution: { zeroBuild: false, status: 'unresolved' } }],
+  )
+  assert.equal(unattributed.status, 'unmeasured')
+})
+
+test('missing required routes and interactions keep otherwise identical report rows unmeasured', () => {
+  const same = route('a', 300, 200)
+  const [first, missing] = compare(
+    [same],
+    [same],
+    [{ id: 'a', path: '/a', requiredInteractions: ['save-and-reload'] }, { id: 'missing' }],
+  )
+  assert.equal(first.status, 'unmeasured')
+  assert.match(first.reasons.join(), /required browser interactions/)
+  assert.equal(missing.status, 'unmeasured')
+  const exercised = {
+    ...same,
+    browser: {
+      ...same.browser,
+      interactionEvidence: 'measured',
+      interactions: [{ id: 'save-and-reload', status: 'passed' }],
+    },
+  }
+  assert.equal(
+    compare(
+      [exercised],
+      [exercised],
+      [{ id: 'a', path: '/a', requiredInteractions: ['save-and-reload'] }],
+    )[0].status,
+    'passed',
+  )
+})
+
+test('changed tool, malformed route digest or edited browser bytes invalidate report provenance', () => {
+  const valid = report([route('a', 300, 200)], 'valid')
+  assert.equal(validateBundleReport(valid, toolFingerprint), true)
+  const cases = [
+    { ...valid, toolFingerprint: stableHash('another tool') },
+    { ...valid, routes: [{ ...valid.routes[0], inputHash: 'invalid' }] },
+    { ...valid, upstream: [{ ...valid.upstream[0], snapshotId: stableHash('other revision') }] },
+    { ...valid, routes: [valid.routes[0], valid.routes[0]] },
+  ]
+  const edited = structuredClone(valid)
+  edited.routes[0].browser.first.resources.js.bytes.gzipBytes = 1
+  cases.push(edited)
+  for (const candidate of cases) {
+    assert.equal(validateBundleReport(candidate, toolFingerprint), false)
+    assert.equal(
+      compareRoutes(valid, candidate, { toolFingerprint, requiredRoutes: [] })[0].status,
+      'unmeasured',
+    )
+  }
+})
+
+test('site build plugin changes belong to the product snapshot and reject older zero builds', () => {
+  const plugin = 'frontend/icons/scripts/site-build.ts'
+  const oldFiles = new Map([[plugin, stableHash('previous chunk policy')]])
+  const files = new Map([[plugin, stableHash('changed chunk policy')]])
+  const snapshotId = sourceSnapshotId(files)
+  const previousSnapshotId = sourceSnapshotId(oldFiles)
+  assert.notEqual(snapshotId, previousSnapshotId)
+
+  const snapshot = { files, snapshotId }
+  assert.doesNotThrow(() =>
+    checkBuildSnapshots(snapshot, { files: Object.fromEntries(files), snapshotId }),
+  )
+  for (const id of [snapshotId, previousSnapshotId]) {
+    assert.throws(
+      () => checkBuildSnapshots(snapshot, { files: Object.fromEntries(oldFiles), snapshotId: id }),
+      /Zero-reference graph inputs differ/,
+    )
+  }
+  assert.throws(
+    () => checkBuildSnapshots({ files, snapshotId: previousSnapshotId }, null),
+    /Source snapshot manifest does not match/,
+  )
+})
+
+test('usage and coverage inputs must be reproducible for the frozen source and active scan rules', async () => {
+  const files = new Map([['frontend/core/ui/Example.tsx', stableHash('consumer')]])
+  const snapshot = {
+    files,
+    deleted: new Set(),
+    snapshotId: sourceSnapshotId(files),
+    commit: 'test',
+  }
+  const selected = 'phosphor'
+  const providers = { phosphor: { total: 1, covered: 1, entries: [] } }
+  const coverage = {
+    ...(await coverageMetadata(selected, providers, snapshot)),
+    selected,
+    providers,
+  }
+  const usage = usageReportMetadata(snapshot)
+  const valid = await checkBundleUpstream(snapshot, { usage, coverage })
+  assert.deepEqual(
+    valid.map(({ reportType }) => reportType),
+    ['usage', 'coverage'],
+  )
+
+  await assert.rejects(
+    checkBundleUpstream(snapshot, { usage: { ...usage, inputHash: stableHash('old scan rules') } }),
+    /usage report does not match/,
+  )
+  await assert.rejects(
+    checkBundleUpstream(snapshot, {
+      coverage: { ...coverage, providers: { phosphor: { ...providers.phosphor, covered: 0 } } },
+    }),
+    /coverage report does not match/,
+  )
+})
+
+test('matches a brand sprite by both output path and exact response bytes', () => {
+  const url = 'https://example.invalid/icons/logos.sprite.svg'
+  const asset = { file: 'icons/logos.sprite.svg', type: 'asset', sha256: 'brand' }
+  const compare = (sha256) =>
+    attributeSystemRequests({
+      route: { browser: { trace: [{ url, phase: 'first', resource: 'sprite', sha256 }] } },
+      files: [asset],
+      zeroFiles: [],
+    })
+  assert.equal(compare('brand').requests[0].role, 'brand')
+  assert.equal(compare('brand').independentRequests, 0)
+  assert.equal(compare('unexpected').status, 'unresolved')
+})
+
+test('only unchanged, Rich Editor-owned Lucide modules are excluded from the system provider gate', () => {
+  const iconId =
+    'node_modules/.pnpm/lucide-react@0.542.0_react@19/node_modules/lucide-react/dist/esm/icons/save.js'
+  const dependency = module(iconId)
+  const baselineGraph = { files: [chunk('before', [dependency])] }
+  const files = [chunk('after', [dependency])]
+  const editor = 'node_modules/@groupher/rich-editor/dist/editor.js'
+  const inherited = inspectApproach({
+    files,
+    host: 'dash',
+    baselineGraph,
+    providerProvenance: { [iconId]: [editor] },
+  })
+  assert.deepEqual(inherited.forbidden, [])
+  assert.deepEqual(inherited.preexistingThirdParty[0].importers, [editor])
+  for (const providerProvenance of [
+    {},
+    { [iconId]: ['frontend/icons/site/provider.ts'] },
+    { [iconId]: [editor, 'frontend/icons/site/provider.ts'] },
+  ]) {
+    assert.deepEqual(
+      inspectApproach({ files, host: 'dash', baselineGraph, providerProvenance }).forbidden,
+      [iconId],
+    )
+  }
+  assert.deepEqual(
+    inspectApproach({
+      files,
+      host: 'dash',
+      baselineGraph: { files: [chunk('before', [{ ...dependency, bytes: 16 }])] },
+      providerProvenance: { [iconId]: [editor] },
+    }).forbidden,
+    [iconId],
+  )
+})
+
+test('zero-reference observer preserves JSX/control flow and removes only system component imports', async () => {
+  const { withoutSystemIcons } = await import('./bundle-zero-reference.ts')
+  const input = `'use client'
+import * as Icon from '@groupher/icons/site'
+import Cross from '@groupher/icons/site/Close'
+import { A as Save, type TIcon } from '@groupher/icons/site'
+import type { Props } from '@groupher/icons/site'
+import Logo from '@groupher/icons/logos/GitHub'
+const View = () => <><Icon.Close /><Cross /><Save /><Logo /></>
+`
+  const output = withoutSystemIcons(input, 'fixture.tsx')
+  assert.match(output, /^'use client'/)
+  assert.match(output, /const Icon = \{ Close: __GroupherDiagnosticEmptySystemIcon \}/)
+  assert.match(output, /const Cross = __GroupherDiagnosticEmptySystemIcon/)
+  assert.match(output, /const Save = __GroupherDiagnosticEmptySystemIcon/)
+  assert.match(output, /import type \{ Props \}/)
+  assert.match(output, /import Logo from '@groupher\/icons\/logos\/GitHub'/)
+  assert.match(output, /<Icon.Close \/><Cross \/><Save \/><Logo \/>/)
+  assert.equal((output.match(/function __GroupherDiagnosticEmptySystemIcon\(/g) ?? []).length, 1)
+  assert.equal(
+    withoutSystemIcons("import Logo from '@groupher/icons/logos/GitHub'", 'fixture.tsx'),
+    null,
+  )
+})
+
+test('the same application entry remains attributable when the zero build repartitions modules', () => {
+  const entry = { entry: true, facade: 'node_modules/@tanstack/react-start/client.tsx' }
+  const initial = chunk('shared', [business, glyph, module('frontend/dash/src/settings.ts')])
+  const noIcons = chunk('zero', [business])
+  const result = attributeSystemRequests({
+    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    files: [{ ...initial, ...entry }],
+    zeroFiles: [{ ...noIcons, ...entry }],
+  })
+  assert.equal(result.status, 'measured')
+  assert.equal(result.requests[0].role, 'shared')
+
+  const newMixed = attributeSystemRequests({
+    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    files: [initial],
+    zeroFiles: [noIcons],
+  })
+  assert.equal(newMixed.status, 'unresolved')
+})

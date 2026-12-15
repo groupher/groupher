@@ -1,5 +1,6 @@
-import Github from '~/icons/social/Github'
-import LinuxDo from '~/icons/social/LinuxDo'
+import Github from '@groupher/icons/logos/GitHub'
+import LinuxDo from '@groupher/icons/logos/LinuxDo'
+
 import type { TOauthProvider } from '~/spec'
 
 export const OAUTH_DISPLAY = {

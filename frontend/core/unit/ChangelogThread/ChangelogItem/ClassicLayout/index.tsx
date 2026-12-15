@@ -4,11 +4,11 @@
  *
  */
 
+import ShareSVG from '@groupher/icons/site/Share'
 import { type FC, memo } from 'react'
 
 import { THREAD_PATH } from '~/const/thread'
 import usePreviewItemActive from '~/hooks/usePreviewItemActive'
-import ShareSVG from '~/icons/Share'
 import type { TArticleState, TChangelog } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import CommunityPreviewLink from '~/ui/CommunityPreviewLink'

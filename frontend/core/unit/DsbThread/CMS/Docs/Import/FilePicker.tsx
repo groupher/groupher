@@ -1,8 +1,8 @@
+import DownloadSimpleSVG from '@groupher/icons/site/DownloadSimple'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DownloadSimpleSVG from '~/icons/DownloadSimple'
 import { DOCUMENT_IMPORT_ACCEPT } from '~/lib/documentImport'
 
 import useSalon from './salon/file_picker'

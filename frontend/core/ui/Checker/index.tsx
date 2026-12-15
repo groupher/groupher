@@ -6,10 +6,10 @@
 
 'use client'
 
+import CheckedSVG from '@groupher/icons/site/Check'
 import { type FC, type ReactNode, useEffect, useRef } from 'react'
 
 import SIZE from '~/const/size'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TColorName, TSizeSM, TSpace } from '~/spec'
 
 import useSalon from './salon'

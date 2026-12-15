@@ -22,6 +22,6 @@ export default function useSalon({ showTabs, submenuCollapsed }: TProps) {
       'align-both size-7 rounded-md transition-colors duration-150',
       hover('box'),
     ),
-    settingsIcon: 'bg-current',
+    settingsIcon: 'size-4.5 shrink-0',
   }
 }

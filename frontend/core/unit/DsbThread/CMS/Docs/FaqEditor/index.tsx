@@ -1,8 +1,8 @@
 'use client'
 
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import PlusSVG from '@groupher/icons/site/Plus'
 
-import PlusSVG from '~/icons/Plus'
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 import Button from '~/ui/Buttons/Button'
 import SegmentTab from '~/ui/Switcher/SegmentTab'

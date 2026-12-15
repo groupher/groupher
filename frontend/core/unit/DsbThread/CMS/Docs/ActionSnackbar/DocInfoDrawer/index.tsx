@@ -1,9 +1,9 @@
+import CloseLightSVG from '@groupher/icons/site/Close'
+import InfoSVG from '@groupher/icons/site/Info'
 import type { FC } from 'react'
 
 import TYPE from '~/const/type'
 import useTrans from '~/hooks/useTrans'
-import CloseLightSVG from '~/icons/CloseLight'
-import InfoSVG from '~/icons/Info'
 import Drawer from '~/ui/Drawer'
 
 import { DOC_INFO_LABEL_KEY } from '../constant'

@@ -4,10 +4,10 @@
  *
  */
 
+import BroadcastSVG from '@groupher/icons/site/Broadcast'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const'
-import BroadcastSVG from '~/icons/Broadcast'
 import type { TColorName, TSpace } from '~/spec'
 import ArrowButton from '~/ui/Buttons/ArrowButton'
 

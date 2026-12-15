@@ -1,6 +1,7 @@
+import CheckSVG from '@groupher/icons/site/Check'
+import CloseCrossSVG from '@groupher/icons/site/Close'
+
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckBold'
-import CloseCrossSVG from '~/icons/CloseCross'
 
 import useSalon, { cn } from '../salon/compare_dev'
 import HighWay from './HighWay'

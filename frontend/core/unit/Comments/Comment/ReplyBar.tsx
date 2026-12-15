@@ -1,7 +1,7 @@
+import ReplySVG from '@groupher/icons/site/ArrowBendUpLeft'
 import { type FC, memo } from 'react'
 
 import { cutRest } from '~/fmt'
-import ReplySVG from '~/icons/Reply'
 import Img from '~/Img'
 import type { TComment } from '~/spec'
 

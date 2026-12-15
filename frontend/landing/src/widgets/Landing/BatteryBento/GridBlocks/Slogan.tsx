@@ -1,6 +1,7 @@
+import PointSVG from '@groupher/icons/artwork/PointDuo'
+import PlugSVG from '@groupher/icons/site/PlugCharging'
+
 import useTrans from '~/hooks/useTrans'
-import PlugSVG from '~/icons/Plug'
-import PointSVG from '~/icons/PointDuo'
 
 import useSalon from '../../salon/battery_bento/grid_blocks/slogan'
 

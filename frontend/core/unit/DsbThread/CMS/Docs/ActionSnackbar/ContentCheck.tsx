@@ -1,7 +1,7 @@
+import ShieldCheckSVG from '@groupher/icons/site/ShieldCheck'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ShieldCheckSVG from '~/icons/ShieldCheck'
 
 import { DOC_ACTION_LABEL_KEY } from './constant'
 import useSalon from './salon/content_check'

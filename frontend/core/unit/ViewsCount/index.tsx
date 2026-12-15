@@ -1,6 +1,6 @@
+import ViewedSVG from '@groupher/icons/site/Eye'
 import type { FC } from 'react'
 
-import ViewedSVG from '~/icons/article/Viewed'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'

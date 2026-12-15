@@ -1,5 +1,5 @@
-import BookSVG from '~/icons/Book'
-import GithubSVG from '~/icons/Github8'
+import GithubSVG from '@groupher/icons/logos/GitHubCompact'
+import BookSVG from '@groupher/icons/site/Book'
 
 import useSalon, { cn } from '../../../salon/articles_intro_tabs/help_tab/help_demo/dir_tree'
 

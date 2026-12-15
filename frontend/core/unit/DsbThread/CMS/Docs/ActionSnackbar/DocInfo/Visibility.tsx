@@ -1,7 +1,7 @@
+import PaperPlaneTiltSVG from '@groupher/icons/site/PaperPlaneTilt'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PaperPlaneTiltSVG from '~/icons/PaperPlaneTilt'
 
 import { DOC_PUBLISH_STATUS, getDocPublishStatus } from '../../Editor/SideTree/helper'
 import type { TDocTreeNodePublishState } from '../../Editor/SideTree/spec'

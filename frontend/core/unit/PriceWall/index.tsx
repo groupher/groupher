@@ -1,8 +1,9 @@
 'use client'
 
+import CoffeeSVG from '@groupher/icons/artwork/CoffeeDuo'
+
 import { COLOR } from '~/const/colors'
 import useHover from '~/hooks/useHover'
-import CoffeeSVG from '~/icons/CoffeeDuo'
 import Img from '~/Img'
 import { Link } from '~/platform'
 // import AnimatedCount from '~/ui/AnimatedCount'

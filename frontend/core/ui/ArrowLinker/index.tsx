@@ -4,10 +4,10 @@
  *
  */
 
+import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
 import type { FC, ReactNode } from 'react'
 
 import { cn } from '~/css'
-import ArrowSVG from '~/icons/ArrowUpRight'
 import { Link } from '~/platform'
 import type { TColorName, TSpace } from '~/spec'
 

@@ -1,6 +1,6 @@
+import CheckSVG from '@groupher/icons/site/CheckCircle'
 import type { FC } from 'react'
 
-import CheckSVG from '~/icons/CheckCircle'
 import type { TColor } from '~/spec'
 
 import useSalon from '../salon/dashboard_intros/checklist_item'

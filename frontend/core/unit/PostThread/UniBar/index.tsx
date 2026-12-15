@@ -1,13 +1,13 @@
+import ArrowTopSVG from '@groupher/icons/site/ArrowUp'
+import NotifySVG from '@groupher/icons/site/BellRinging'
+import PeopleSVG from '@groupher/icons/site/Heartbeat'
+import MoreSVG from '@groupher/icons/site/More'
+import I18nSVG from '@groupher/icons/site/Translate'
 import { useCallback, useRef, useState } from 'react'
 
 import { scrollToHeader } from '~/dom'
 import useOutsideClick from '~/hooks/useOutsideClick'
 import useTrans from '~/hooks/useTrans'
-import ArrowTopSVG from '~/icons/Arrow2Top'
-import PeopleSVG from '~/icons/HeartPulse'
-import I18nSVG from '~/icons/I18n'
-import MoreSVG from '~/icons/menu/MoreL'
-import NotifySVG from '~/icons/Notify'
 import ThemeSwitch from '~/ui/ThemeSwitch'
 import Tooltip from '~/ui/Tooltip'
 

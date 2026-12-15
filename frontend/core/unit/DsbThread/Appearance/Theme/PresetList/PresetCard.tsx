@@ -1,6 +1,7 @@
+import CheckedSVG from '@groupher/icons/site/Check'
+
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TTransKey } from '~/spec'
 
 import MiniBars from '../MiniBars'

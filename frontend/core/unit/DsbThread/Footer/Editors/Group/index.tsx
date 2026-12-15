@@ -1,8 +1,8 @@
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import PlusSVG from '@groupher/icons/site/Plus'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Plus'
 import useDsbShell from '~/stores/dsbShell/hooks'
 import Button from '~/ui/Buttons/Button'
 import { FIELD } from '~/unit/DsbThread/constant'

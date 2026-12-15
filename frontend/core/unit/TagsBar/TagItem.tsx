@@ -1,9 +1,9 @@
+import CheckVG from '@groupher/icons/site/Check'
+import CloseSVG from '@groupher/icons/site/Close'
 import type { FC } from 'react'
 
 import { EMPTY_TAG } from '~/const/utils'
 import { cutRest } from '~/fmt'
-import CheckVG from '~/icons/CheckBold'
-import CloseSVG from '~/icons/CloseLight'
 import type { TColorName, TTag } from '~/spec'
 import TagNode from '~/ui/TagNode'
 

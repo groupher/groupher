@@ -1,6 +1,6 @@
+import SettingSVG from '@groupher/icons/site/Settings'
 import { type PointerEvent, useRef } from 'react'
 
-import SettingSVG from '~/icons/Setting'
 import RangeInput from '~/ui/RangeInput'
 import Tooltip from '~/ui/Tooltip'
 

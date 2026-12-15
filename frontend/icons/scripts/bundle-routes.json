@@ -1,0 +1,269 @@
+{
+  "community": [
+    {
+      "id": "community-post",
+      "path": "/home/post",
+      "purpose": "导航、账号入口、帖子列表和预览",
+      "routeId": "/$community/post/_layout/",
+      "ready": "main, [data-testid=\"community-homepage\"]",
+      "interactions": [
+        {
+          "id": "switch-post-theme",
+          "action": "click",
+          "selector": "#theme-toggle",
+          "assertion": {
+            "type": "attribute-changed",
+            "selector": "#theme-toggle",
+            "attribute": "aria-label"
+          }
+        }
+      ],
+      "requiredInteractions": ["switch-post-theme"],
+      "graphql": {
+        "requiredOperations": ["ArticleStats", "CommunityTagGroups"]
+      }
+    },
+    {
+      "id": "community-doc",
+      "path": "/home/doc",
+      "purpose": "文档目录、分享和自选图标",
+      "routeId": "/$community/doc/",
+      "ready": "nav[aria-label=\"Docs\"], nav[aria-label=\"Docs tabs\"]",
+      "interactions": [
+        {
+          "id": "open-doc-share",
+          "action": "click",
+          "selector": "button:has(span:text-is(\"Share\"))",
+          "assertion": {
+            "type": "visible",
+            "selector": "button:has-text(\"WeChat QR\")"
+          }
+        }
+      ],
+      "requiredInteractions": ["open-doc-share"],
+      "graphql": {
+        "requiredOperations": ["DocCover"]
+      }
+    }
+  ],
+  "dash": [
+    {
+      "id": "dash-overview",
+      "path": "/home/overview",
+      "purpose": "侧边栏、主题和趋势图",
+      "routeId": "/$community/overview",
+      "ready": "svg[role=\"img\"]",
+      "interactions": [
+        {
+          "id": "navigate-to-assets",
+          "action": "click",
+          "selector": "a[href=\"/home/assets\"]",
+          "assertion": {
+            "type": "path-changed",
+            "prefix": "/home/assets",
+            "ready": "button:has-text(\"Upload\")"
+          }
+        }
+      ],
+      "requiredInteractions": ["navigate-to-assets"],
+      "graphql": {
+        "requiredOperations": ["DashboardCommunityOverview"]
+      }
+    },
+    {
+      "id": "dash-assets",
+      "path": "/home/assets",
+      "purpose": "素材上传、复制、打开及占位",
+      "routeId": "/$community/assets",
+      "ready": "button:has-text(\"Upload\")",
+      "interactions": [
+        {
+          "id": "switch-asset-layout",
+          "action": "click",
+          "selector": "button[aria-label=\"Two columns\"]",
+          "assertion": {
+            "type": "attribute-changed",
+            "selector": "button[aria-label=\"Two columns\"]",
+            "attribute": "aria-pressed"
+          }
+        }
+      ],
+      "requiredInteractions": ["switch-asset-layout"],
+      "graphql": {
+        "requiredOperations": ["CommunityAssetStats", "PagedCommunityAssets"]
+      }
+    },
+    {
+      "id": "dash-doc-editor",
+      "path": "/home/doc/editor",
+      "purpose": "文档设置、拖拽、Tabs 和目录自选",
+      "routeId": "/$community/doc/editor",
+      "ready": "[aria-label=\"Docs tabs\"]",
+      "interactions": [
+        {
+          "id": "open-tab-settings",
+          "action": "click",
+          "selector": "button[aria-label=\"Manage tabs\"]",
+          "assertion": {
+            "type": "visible",
+            "selector": "button[aria-label=\"Close tab settings\"]"
+          }
+        },
+        {
+          "id": "close-tab-settings",
+          "action": "click",
+          "selector": "button[aria-label=\"Close tab settings\"]",
+          "assertion": {
+            "type": "hidden",
+            "selector": "button[aria-label=\"Close tab settings\"]"
+          }
+        }
+      ],
+      "requiredInteractions": ["open-tab-settings", "close-tab-settings"],
+      "graphql": {
+        "requiredOperations": ["DocsWorkspaceTree"]
+      }
+    }
+  ],
+  "landing": [
+    {
+      "id": "landing-home",
+      "path": "/",
+      "purpose": "营销首页、主题、导入和 SVG 装饰",
+      "routeId": "/",
+      "ready": "[data-testid=\"landing-page\"]",
+      "interactions": [
+        {
+          "id": "cycle-demo-color",
+          "action": "click",
+          "selector": "#dashboard-appearance button[aria-label=\"Change demo theme color\"]",
+          "assertion": {
+            "type": "attribute-changed",
+            "selector": "#dashboard-appearance button[aria-label=\"Change demo theme color\"] > div",
+            "attribute": "class"
+          },
+          "scrollTo": "#dashboard-appearance .dashboard-intro-frame"
+        }
+      ],
+      "requiredInteractions": ["cycle-demo-color"]
+    },
+    {
+      "id": "landing-pricing",
+      "path": "/pricing",
+      "purpose": "价格页、共用导航和品牌",
+      "routeId": "/pricing",
+      "ready": "[data-testid=\"pricing-page\"]",
+      "interactions": [
+        {
+          "id": "switch-pricing-theme",
+          "action": "click",
+          "selector": "#theme-toggle",
+          "assertion": {
+            "type": "attribute-changed",
+            "selector": "#theme-toggle",
+            "attribute": "aria-label"
+          }
+        }
+      ],
+      "requiredInteractions": ["switch-pricing-theme"]
+    },
+    {
+      "id": "landing-demo",
+      "path": "/book-demo",
+      "purpose": "预约页和共用导航",
+      "routeId": "/book-demo",
+      "ready": "[data-testid=\"book-demo-page\"]",
+      "interactions": [
+        {
+          "id": "reveal-demo-contact",
+          "action": "click",
+          "selector": "[data-testid=\"book-demo-page\"] button:has-text(\"预约演示\")",
+          "assertion": {
+            "type": "detached",
+            "selector": "[data-testid=\"book-demo-page\"] button:has-text(\"预约演示\")"
+          }
+        }
+      ],
+      "requiredInteractions": ["reveal-demo-contact"]
+    }
+  ],
+  "apply": [
+    {
+      "id": "apply-start",
+      "path": "/apply/",
+      "purpose": "申请表和登录提示",
+      "routeId": "/",
+      "ready": ".apply-title",
+      "interactions": [
+        {
+          "id": "open-apply-sign-in",
+          "action": "click",
+          "selector": "button:has-text(\"Sign in to continue\")",
+          "assertion": {
+            "type": "visible",
+            "selector": "dialog[aria-label=\"Sign in\"]"
+          }
+        },
+        {
+          "id": "dismiss-apply-sign-in",
+          "action": "press",
+          "selector": "dialog[aria-label=\"Sign in\"]",
+          "key": "Escape",
+          "assertion": {
+            "type": "detached",
+            "selector": "dialog[aria-label=\"Sign in\"]"
+          }
+        }
+      ],
+      "requiredInteractions": ["open-apply-sign-in", "dismiss-apply-sign-in"]
+    },
+    {
+      "id": "apply-review",
+      "path": "/apply/review",
+      "purpose": "审核列表和共用控件",
+      "routeId": "/review/",
+      "ready": ".apply-list",
+      "interactions": [
+        {
+          "id": "open-review-detail",
+          "action": "click",
+          "selector": ".apply-list a",
+          "assertion": {
+            "type": "path-changed",
+            "prefix": "/apply/review/"
+          }
+        }
+      ],
+      "requiredInteractions": ["open-review-detail"]
+    }
+  ],
+  "widget": [
+    {
+      "id": "widget-demo",
+      "path": "/demo/",
+      "purpose": "独立 Lit loader 和 runtime",
+      "ready": ".demo-actions",
+      "interactions": [
+        {
+          "id": "open-widget-posts",
+          "action": "click",
+          "selector": "[data-widget-view=\"posts\"]",
+          "assertion": {
+            "type": "visible",
+            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"] nav[aria-label=\"Views\"] button[aria-current=\"page\"]:text-is(\"Posts\")"
+          }
+        },
+        {
+          "id": "close-widget-posts",
+          "action": "click",
+          "selector": "button[aria-label=\"Close Groupher Widget\"]",
+          "assertion": {
+            "type": "detached",
+            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"]"
+          }
+        }
+      ],
+      "requiredInteractions": ["open-widget-posts", "close-widget-posts"]
+    }
+  ]
+}

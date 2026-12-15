@@ -4,10 +4,10 @@
  *
  */
 
+import PinSVG from '@groupher/icons/site/PushPin'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
-import PinSVG from '~/icons/Pin'
 
 import useSalon from './salon'
 

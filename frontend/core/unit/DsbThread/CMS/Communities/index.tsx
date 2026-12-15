@@ -1,5 +1,7 @@
 'use client'
 
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
+import FilterSVG from '@groupher/icons/site/Funnel'
 import { useQuery } from '@tanstack/react-query'
 import { flexRender, type SortingState } from '@tanstack/react-table'
 import {
@@ -20,8 +22,6 @@ import {
   useStickyColumns,
 } from '~/hooks/useTanTable'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/Arrow'
-import FilterSVG from '~/icons/Filter'
 import type { PagedCommunitiesQuery } from '~/lib/graphql/generated/graphql'
 import { graphqlQueryOptions } from '~/query'
 import { pagedCommunities as pagedCommunitiesDocument } from '~/schemas/pages/community'

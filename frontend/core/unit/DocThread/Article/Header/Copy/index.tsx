@@ -1,5 +1,6 @@
-import ArrowSimpleSVG from '~/icons/ArrowSimple'
-import CopySVG from '~/icons/Copy'
+import ArrowSimpleSVG from '@groupher/icons/site/CaretLeft'
+import CopySVG from '@groupher/icons/site/Copy'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { COPY_ACTIONS } from '../constant'

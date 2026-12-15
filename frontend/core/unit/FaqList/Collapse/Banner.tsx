@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretRight'
 import { pluck } from 'ramda'
 import { type FC, memo, useCallback } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSolid'
 import type { TFAQSection, TMenuOption } from '~/spec'
 import MenuButton from '~/ui/Buttons/MenuButton'
 

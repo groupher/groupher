@@ -1,6 +1,5 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import type { FC } from 'react'
-
-import ArrowSVG from '~/icons/ArrowSimple'
 
 import useSalon, { cn } from './salon/fold_box'
 

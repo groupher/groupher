@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/ArrowUpRight'
 import type { FC } from 'react'
 
 import { sortByIndex } from '~/helper'
-import ArrowSVG from '~/icons/ArrowUpRight'
 import Img from '~/Img'
 import { Link } from '~/platform'
 import type { TMediaReport } from '~/spec'

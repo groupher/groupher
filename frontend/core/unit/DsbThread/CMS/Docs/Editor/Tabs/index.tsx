@@ -1,7 +1,7 @@
+import Settings from '@groupher/icons/site/Settings'
 import { type FC, useMemo, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import IconHub from '~/ui/IconHub'
 import SwitcherTabs from '~/ui/Switcher/Tabs'
 
 import type { TSideTreeController } from '../SideTree/spec'
@@ -45,12 +45,7 @@ const Tabs: FC<TProps> = ({ controller, showTabs, submenuCollapsed }) => {
             onClick={() => setShowSettings(true)}
           >
             <span className={s.settingsIconBox}>
-              <IconHub
-                provider='phosphor'
-                icon='sliders-horizontal'
-                size={4.5}
-                className={s.settingsIcon}
-              />
+              <Settings className={s.settingsIcon} />
             </span>
           </button>
         </div>

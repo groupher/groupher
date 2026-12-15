@@ -1,3 +1,4 @@
+import SettingSVG from '@groupher/icons/site/Settings'
 import {
   ColorSlider,
   ColorThumb,
@@ -7,7 +8,6 @@ import {
   SliderTrack,
 } from 'react-aria-components'
 
-import SettingSVG from '~/icons/Setting'
 import Tooltip from '~/ui/Tooltip'
 
 import { BORDER_HIGHLIGHT_DEFAULT, BORDER_HIGHLIGHT_MODE } from '../../../../../constant'

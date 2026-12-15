@@ -7,10 +7,10 @@ import useAccount from '~/stores/account/hooks'
 import Pagi from '~/ui/Pagi'
 ;('use client')
 
+import DesktopSVG from '@groupher/icons/site/Desktop'
 import { useState } from 'react'
 
 import { listSessions, revokeOtherSessions, revokeSession } from '~/auth'
-import DesktopSVG from '~/icons/Desktop'
 import Modal from '~/ui/Modal'
 
 import useSalon from './salon'

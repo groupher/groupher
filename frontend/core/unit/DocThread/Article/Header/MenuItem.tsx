@@ -1,6 +1,5 @@
+import LinkOutsideSVG from '@groupher/icons/site/OpenExternal'
 import type { FC, SVGProps } from 'react'
-
-import LinkOutsideSVG from '~/icons/LinkOutside'
 
 import useSalon from './salon/action'
 

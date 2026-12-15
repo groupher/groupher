@@ -1,9 +1,9 @@
+import CloseSVG from '@groupher/icons/site/Close'
 import { useState } from 'react'
 
 import { TOP_GLOW_KEYS } from '~/const/top_glow'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import CloseSVG from '~/icons/CloseLight'
 
 import type { TThemePresetOverwrite, TThemePresetTokens } from '../spec'
 import useSalon, { cn } from './salon/texture_balls'

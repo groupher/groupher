@@ -1,8 +1,8 @@
+import DemoSVG from '@groupher/icons/artwork/DemoTV'
 import { useMotionValueEvent, useScroll } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
-import DemoSVG from '~/icons/DemoTV'
 import { Link } from '~/platform'
 import Button from '~/ui/Buttons/Button'
 import ThemeSwitch from '~/ui/ThemeSwitch'
