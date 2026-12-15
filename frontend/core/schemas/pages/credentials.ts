@@ -16,7 +16,6 @@ export const pagedCredentials = graphql(`
       entries {
         id
         isOwner
-        mode
         name
         type
         prefix
@@ -57,9 +56,6 @@ export const createCredential = graphql(`
   ) {
     createCredential(mode: $mode, name: $name, expiresAt: $expiresAt, grants: $grants) {
       token
-      credential {
-        id
-      }
     }
   }
 `)
@@ -68,7 +64,6 @@ export const revokeCredential = graphql(`
   mutation RevokeCredential($id: ID!) {
     revokeCredential(id: $id) {
       id
-      revokedAt
     }
   }
 `)
@@ -77,9 +72,6 @@ export const rotateCredential = graphql(`
   mutation RotateCredential($id: ID!) {
     rotateCredential(id: $id) {
       token
-      credential {
-        id
-      }
     }
   }
 `)
