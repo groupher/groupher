@@ -96,9 +96,15 @@ test('a docs owner can rename a tab and save a cross-library pin icon', async ({
   await expect(pinLink).toBeVisible()
   await expect(pinMask).toHaveCSS('mask-image', /\/icons\/phosphor\/star\.svg/)
   await pinTrigger.click()
-  await owner.getByRole('tab', { name: 'Lucide' }).click()
-  await owner.getByRole('searchbox', { name: /^(search|搜索内容)$/i }).fill('bookmark')
-  const bookmark = owner.getByRole('button').filter({
+  // The browser omits picker control names inside this Tooltip.
+  const picker = owner.getByRole('tooltip').filter({
+    has: owner.locator('[role="tab"][aria-label="Lucide"]'),
+  })
+  const lucide = picker.locator('[role="tab"][aria-label="Lucide"]')
+  await lucide.click()
+  await expect(lucide).toHaveAttribute('aria-selected', 'true')
+  await picker.getByPlaceholder(/^(search|搜索内容)$/i).fill('bookmark')
+  const bookmark = picker.locator('button').filter({
     has: owner.locator('use[href="/icons/lucide.sprite.svg#lucide-bookmark"]'),
   })
   const markerSaved = waitForWorkspaceUpdate(owner, pin.nodeId)
