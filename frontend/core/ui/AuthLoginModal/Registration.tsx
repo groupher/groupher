@@ -1,9 +1,9 @@
+import CloseCrossSVG from '@groupher/icons/site/Close'
 import { useEffect, useRef, useState } from 'react'
 
 import { cancelOauthRegistration, completeOauthRegistration, readOauthRegistration } from '~/auth'
 import usePageLock from '~/hooks/usePageLock'
 import useTrans from '~/hooks/useTrans'
-import CloseCrossSVG from '~/icons/CloseLight'
 import { oauthDisplay } from '~/ui/AccountUnit/providers'
 
 export default function Registration({ onClose }: { onClose: () => void }) {

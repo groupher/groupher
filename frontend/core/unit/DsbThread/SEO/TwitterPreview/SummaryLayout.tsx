@@ -1,5 +1,6 @@
+import ImageSVG from '@groupher/icons/site/Image'
+
 import useTrans from '~/hooks/useTrans'
-import ImageSVG from '~/icons/Image'
 
 import useSEO from '../../logic/useSEO'
 import useSalon from '../salon/twitter_preview/summary_layout'

@@ -1,7 +1,8 @@
+import HashTagSVG from '@groupher/icons/site/Hash'
+import TagSVG from '@groupher/icons/site/Tag'
+
 import { TAG_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import HashTagSVG from '~/icons/HashTag'
-import TagSVG from '~/icons/Tag'
 import CheckLabel from '~/ui/CheckLabel'
 
 import { FIELD } from '../../constant'

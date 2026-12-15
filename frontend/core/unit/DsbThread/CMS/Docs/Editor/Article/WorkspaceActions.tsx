@@ -1,9 +1,9 @@
+import FolderPlusSVG from '@groupher/icons/site/FolderPlus'
+import InfoSVG from '@groupher/icons/site/Info'
+import DatabaseArrowUpSVG from '@groupher/icons/site/Upload'
 import type { FC, SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DatabaseArrowUpSVG from '~/icons/DatabaseArrowUp'
-import FolderPlusSVG from '~/icons/FolderPlus'
-import InfoSVG from '~/icons/Info'
 import type { TTransKey } from '~/spec'
 
 import useSalon from './salon/workspace_actions'

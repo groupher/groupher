@@ -4,9 +4,9 @@
  *
  */
 
+import QuestionSVG from '@groupher/icons/site/Question'
 import type { FC } from 'react'
 
-import QuestionSVG from '~/icons/Question'
 import { Link } from '~/platform'
 import type { TSpace } from '~/spec'
 import TimeAgo from '~/ui/TimeAgo'

@@ -1,5 +1,6 @@
+import CheckSVG from '@groupher/icons/site/CheckCircle'
+
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckCircle'
 
 import useSalon, { cn } from '../salon/custom/step_bar'
 import { DOMAIN_STEP_ORDER, STEPS } from './constant'

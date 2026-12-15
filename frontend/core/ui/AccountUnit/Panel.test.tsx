@@ -13,7 +13,7 @@ const pageLockMocks = vi.hoisted(() => ({
 
 vi.mock('~/dom', () => pageLockMocks)
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
-vi.mock('~/icons/CloseLight', () => ({ default: () => null }))
+vi.mock('@groupher/icons/site/Close', () => ({ default: () => null }))
 vi.mock('~/oauth', () => ({ signIn: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('~/auth', () => ({
   listOauthProviders: vi.fn().mockResolvedValue([

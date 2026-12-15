@@ -1,5 +1,6 @@
+import LockSVG from '@groupher/icons/site/Lock'
+
 import useTrans from '~/hooks/useTrans'
-import LockSVG from '~/icons/Lock'
 
 import useSalon from './salon/locked_message'
 

@@ -13,7 +13,7 @@ vi.mock('~/hooks/useTrans', () => ({
   default: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock('~/icons/dsb/CopyPlus', () => ({
+vi.mock('@groupher/icons/site/Copy', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
 

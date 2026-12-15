@@ -1,11 +1,11 @@
+import ArrowSVG from '@groupher/icons/site/CaretRight'
+import FoldSVG from '@groupher/icons/site/CaretUp'
+import ReplyModeSVG from '@groupher/icons/site/ChatsCircle'
+import ExpandSVG from '@groupher/icons/site/Expand'
+import TimelineModeSVG from '@groupher/icons/site/ListBullets'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSolid'
-import ReplyModeSVG from '~/icons/CommentReplyMode'
-import TimelineModeSVG from '~/icons/CommentTimelineMode'
-import ExpandSVG from '~/icons/Expand'
-import FoldSVG from '~/icons/Fold'
 import Tooltip from '~/ui/Tooltip'
 
 import type { TProps as TBase } from '..'

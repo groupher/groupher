@@ -4,9 +4,9 @@
  *
  */
 
+import HookSVG from '@groupher/icons/site/Webhook'
 import { type FC, memo } from 'react'
 
-import HookSVG from '~/icons/Hook'
 import type { TActive, TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'

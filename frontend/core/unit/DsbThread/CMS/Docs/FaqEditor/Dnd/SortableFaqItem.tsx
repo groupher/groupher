@@ -1,9 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
 import { memo, type ReactNode, useCallback, useRef } from 'react'
 
 import { cn } from '~/css'
 import useTwBelt from '~/hooks/useTwBelt'
-import GrabDotsSVG from '~/icons/GrabDots'
 
 import { toTranslateOnlyTransform } from '../../Editor/SideTree/Dnd/helper'
 import { FAQ_DND_TYPE, FAQ_EDITOR_COPY } from '../constant'

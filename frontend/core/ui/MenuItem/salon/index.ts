@@ -1,10 +1,11 @@
+import ArrowSVG from '@groupher/icons/site/ArrowLeft'
+import Arrow2TopSVG from '@groupher/icons/site/ArrowUp'
+import DeleteSVG from '@groupher/icons/site/Delete'
+import SettingSVG from '@groupher/icons/site/Settings'
+
 import { COLOR } from '~/const/colors'
 import MENU from '~/const/menu'
 import useTwBelt from '~/hooks/useTwBelt'
-import ArrowSVG from '~/icons/Arrow'
-import Arrow2TopSVG from '~/icons/Arrow2Top'
-import SettingSVG from '~/icons/Setting'
-import DeleteSVG from '~/icons/Trash'
 
 export { cn } from '~/css'
 

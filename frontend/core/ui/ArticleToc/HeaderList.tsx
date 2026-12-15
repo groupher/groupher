@@ -1,7 +1,7 @@
+import PinIcon from '@groupher/icons/site/PushPin'
 import { m } from 'motion/react'
 
 import { cn } from '~/css'
-import PinIcon from '~/icons/Pin'
 
 import { ARTICLE_TOC_LABEL, ARTICLE_TOC_MOTION } from './constant'
 import useSalon from './salon/header_list'

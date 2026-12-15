@@ -1,9 +1,9 @@
+import EditPenSVG from '@groupher/icons/site/Edit'
+import MoreSVG from '@groupher/icons/site/More'
 import type { FC } from 'react'
 
 import { CHANGE_MODE } from '~/const/mode'
 import useTrans from '~/hooks/useTrans'
-import EditPenSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreL'
 import CancelButton from '~/ui/Buttons/CancelButton'
 import Input from '~/ui/Input'
 import Linker from '~/ui/Linker'

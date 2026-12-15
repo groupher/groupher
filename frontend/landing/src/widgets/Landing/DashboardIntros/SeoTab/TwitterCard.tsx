@@ -1,10 +1,11 @@
+import XSVG from '@groupher/icons/logos/X'
+import TwMarkSVG from '@groupher/icons/site/Bookmark'
+import ViewSVG from '@groupher/icons/site/Browsers'
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import HeartSVG from '@groupher/icons/site/Heart'
+import RetweetSVG from '@groupher/icons/site/Repeat'
+
 import useTrans from '~/hooks/useTrans'
-import TwMarkSVG from '~/icons/BookMark'
-import CommentSVG from '~/icons/Comment'
-import HeartSVG from '~/icons/Heart'
-import RetweetSVG from '~/icons/Retweet'
-import ViewSVG from '~/icons/TwView'
-import XSVG from '~/icons/X'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/seo_tab/twitter_card'
 

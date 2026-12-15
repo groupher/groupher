@@ -1,17 +1,12 @@
-import GuardSVG from '~/icons/EnGuard'
-import HuaSVG from '~/icons/Huaren'
-import PandaSVG from '~/icons/Panda'
-import RussiaSVG from '~/icons/Russia'
-import SpainSVG from '~/icons/Spain'
+import GuardSVG from '@groupher/icons/artwork/EnGuard'
+import HuaSVG from '@groupher/icons/artwork/Huaren'
+import PandaSVG from '@groupher/icons/artwork/Panda'
+import RussiaSVG from '@groupher/icons/artwork/Russia'
+import SpainSVG from '@groupher/icons/artwork/Spain'
+
 import type { TSelectOption } from '~/spec'
 
-export const LOCALE = {
-  EN: 'en',
-  ZH: 'zh',
-  'ZH-HANT': 'zh-hant',
-  RU: 'ru',
-  ES: 'es',
-} as const
+import { LOCALE } from './i18n'
 
 export const LANGS_OPTIONS = [
   {

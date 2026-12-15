@@ -1,4 +1,4 @@
-import TerminalSVG from '~/icons/Terminal'
+import TerminalSVG from '@groupher/icons/site/Terminal'
 
 import useSalon from '../../salon/battery_bento/integration/embed_script'
 

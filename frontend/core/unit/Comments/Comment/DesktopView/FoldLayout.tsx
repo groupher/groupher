@@ -1,9 +1,9 @@
+import ReplyCurveSVG from '@groupher/icons/site/ArrowBendUpLeft'
+import CheckBoldSVG from '@groupher/icons/site/Check'
+import ExpandSVG from '@groupher/icons/site/Expand'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CheckBoldSVG from '~/icons/CheckBold'
-import ExpandSVG from '~/icons/Expand'
-import ReplyCurveSVG from '~/icons/ReplyCurve'
 import Img from '~/Img'
 import type { TComment } from '~/spec'
 import ImgFallback from '~/ui/ImgFallback'

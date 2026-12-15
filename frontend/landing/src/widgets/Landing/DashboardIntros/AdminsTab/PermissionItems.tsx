@@ -1,8 +1,8 @@
+import CheckSVG from '@groupher/icons/site/Check'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckBold'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/admins_tab/permision_items'
 import { ACTIVE_ITMES, LIST } from './constant'

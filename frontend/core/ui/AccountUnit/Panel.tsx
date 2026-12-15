@@ -1,9 +1,9 @@
+import CloseCrossSVG from '@groupher/icons/site/Close'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 
 import { listOauthProviders } from '~/auth'
 import usePageLock from '~/hooks/usePageLock'
 import useTrans from '~/hooks/useTrans'
-import CloseCrossSVG from '~/icons/CloseLight'
 import { signIn } from '~/oauth'
 import { Link } from '~/platform'
 import type { TOauthProvider } from '~/spec'

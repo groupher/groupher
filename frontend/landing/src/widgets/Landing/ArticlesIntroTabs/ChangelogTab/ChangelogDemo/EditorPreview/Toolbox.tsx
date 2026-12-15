@@ -1,10 +1,10 @@
-import ArchSVG from '~/icons/Arch'
-import BlocksSVG from '~/icons/Blocks'
-import LightSVG from '~/icons/FlashLight'
-import SizeSVG from '~/icons/ImageSize'
-import RatioSVG from '~/icons/Ratio'
-import RotateSVG from '~/icons/Rotate'
-import ShadowSVG from '~/icons/Shadow'
+import ArchSVG from '@groupher/icons/artwork/Arch'
+import RotateSVG from '@groupher/icons/site/ArrowClockwise'
+import ShadowSVG from '@groupher/icons/site/DropHalfBottom'
+import LightSVG from '@groupher/icons/site/Flashlight'
+import RatioSVG from '@groupher/icons/site/FrameCorners'
+import SizeSVG from '@groupher/icons/site/Resize'
+import BlocksSVG from '@groupher/icons/site/SquaresFour'
 
 import useSalon from '../../../../salon/articles_intro_tabs/changelog_tab/changelog_demo/editor_preview/toolbox'
 

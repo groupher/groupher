@@ -1,10 +1,10 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import LinkSVG from '@groupher/icons/site/Link'
 import { type FC, Fragment, useState } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import useHeaderLinks from '~/hooks/useHeaderLinks'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import LinkSVG from '~/icons/Link'
 import { Link } from '~/platform'
 import Tooltip from '~/ui/Tooltip'
 

@@ -1,7 +1,7 @@
+import EditPenSVG from '@groupher/icons/site/Edit'
 import { type FC, memo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import EditPenSVG from '~/icons/EditPen'
 import Button from '~/ui/Buttons/Button'
 import LavaLampLoading from '~/ui/Loading/LavaLampLoading'
 

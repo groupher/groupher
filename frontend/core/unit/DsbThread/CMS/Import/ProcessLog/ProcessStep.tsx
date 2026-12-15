@@ -1,6 +1,6 @@
-import CheckSVG from '~/icons/Check'
-import LoadingGapSVG from '~/icons/LoadingGap'
-import WarningSVG from '~/icons/Warning'
+import CheckSVG from '@groupher/icons/site/Check'
+import LoadingGapSVG from '@groupher/icons/site/SpinnerGap'
+import WarningSVG from '@groupher/icons/site/Warning'
 
 import useSalon from './salon/process_step'
 

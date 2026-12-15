@@ -1,11 +1,10 @@
+import AppStoreSVG from '@groupher/icons/logos/AppStoreBadge'
+import ChromeWebStoreSVG from '@groupher/icons/logos/ChromeWebStore'
+import FirefoxSVG from '@groupher/icons/logos/Firefox'
+import GithubSVG from '@groupher/icons/logos/GitHub'
+import GooglePlaySVG from '@groupher/icons/logos/GooglePlayBadge'
+import LinkSVG from '@groupher/icons/site/ArrowUpRight'
 import type { FC } from 'react'
-
-import AppStoreSVG from '~/icons/AppStore'
-import LinkSVG from '~/icons/ArrowUpRight'
-import ChromeWebStoreSVG from '~/icons/ChromeWebStore'
-import FirefoxSVG from '~/icons/Firefox'
-import GooglePlaySVG from '~/icons/GooglePlay'
-import GithubSVG from '~/icons/social/Github'
 
 import useSalon from './salon/panel'
 

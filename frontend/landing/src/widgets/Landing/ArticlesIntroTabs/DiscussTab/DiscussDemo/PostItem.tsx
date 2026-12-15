@@ -1,8 +1,8 @@
+import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
 import type { FC } from 'react'
 
 import { ARTICLE_CAT } from '~/const/gtd'
 import { cn } from '~/css'
-import UpvoteSVG from '~/icons/Upvote'
 import type { TActive, TArticleCat } from '~/spec'
 import ArticleCatStatus from '~/unit/ArticleCatStatus'
 

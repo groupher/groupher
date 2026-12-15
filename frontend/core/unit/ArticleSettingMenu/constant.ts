@@ -1,8 +1,9 @@
+import BugSVG from '@groupher/icons/artwork/ColorBug'
+import LightSVG from '@groupher/icons/artwork/ColorLight'
+import DiscussSVG from '@groupher/icons/site/Discussion'
+import QuestionSVG from '@groupher/icons/site/Question'
+
 import { ARTICLE_CAT } from '~/const/gtd'
-import BugSVG from '~/icons/ColorBug'
-import LightSVG from '~/icons/ColorLight'
-import DiscussSVG from '~/icons/Discuss'
-import QuestionSVG from '~/icons/Question'
 
 export enum SUB_MENU {
   EDIT = 'edit',

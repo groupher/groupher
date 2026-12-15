@@ -1,10 +1,10 @@
+import PostSVG from '@groupher/icons/site/Article'
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import EmojiSVG from '@groupher/icons/site/Heart'
+import PulseSVG from '@groupher/icons/site/Pulse'
+import UserSVG from '@groupher/icons/site/Users'
 import { type FC, lazy, memo, Suspense } from 'react'
 
-import CommentSVG from '~/icons/Comment'
-import EmojiSVG from '~/icons/Heart'
-import PostSVG from '~/icons/Post'
-import PulseSVG from '~/icons/Pulse'
-import UserSVG from '~/icons/Users'
 import ClientOnly from '~/ui/ClientOnly'
 
 import useSalon, { cn } from './salon'

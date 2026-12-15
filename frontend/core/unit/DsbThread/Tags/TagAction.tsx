@@ -1,8 +1,8 @@
+import EditSVG from '@groupher/icons/site/Edit'
+import SettingSVG from '@groupher/icons/site/Settings'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import EditSVG from '~/icons/EditPen'
-import SettingSVG from '~/icons/Setting'
 
 import useTags from '../logic/useTags'
 import useSalon from './salon/tag_action'

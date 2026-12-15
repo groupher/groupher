@@ -2,12 +2,12 @@
  * OSSUploader
  */
 
+import TurboSVG from '@groupher/icons/artwork/Turbo'
+import CrossSVG from '@groupher/icons/site/Close'
+import UploadSVG from '@groupher/icons/site/Upload'
 import { type FC, type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { assetPath } from '~/helper'
-import CrossSVG from '~/icons/CloseCross'
-import TurboSVG from '~/icons/Turbo'
-import UploadSVG from '~/icons/Upload'
 import { Script } from '~/platform'
 import uid from '~/utils/uid'
 

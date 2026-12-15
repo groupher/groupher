@@ -1,9 +1,8 @@
+import VideoSVG from '@groupher/icons/logos/BiliBili'
+import CodeSVG from '@groupher/icons/site/Code'
+import ImageSVG from '@groupher/icons/site/Image'
+import TitleSVG from '@groupher/icons/site/TextH'
 import type { FC } from 'react'
-
-import CodeSVG from '~/icons/editor/Code'
-import ImageSVG from '~/icons/editor/Image'
-import TitleSVG from '~/icons/editor/Title'
-import VideoSVG from '~/icons/social/BiliBili'
 
 import useSalon, { cn } from '../../salon/battery_bento/rich_content/tool_box'
 

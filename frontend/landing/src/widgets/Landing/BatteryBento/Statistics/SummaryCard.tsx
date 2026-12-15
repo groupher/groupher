@@ -1,7 +1,6 @@
+import DownSVG from '@groupher/icons/site/ArrowFatLineDown'
+import UpSVG from '@groupher/icons/site/ArrowFatLineUp'
 import type { FC } from 'react'
-
-import DownSVG from '~/icons/Godown'
-import UpSVG from '~/icons/Goup'
 
 import useSalon, { cn } from '../../salon/battery_bento/statistics/summary_card'
 

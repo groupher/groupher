@@ -1,6 +1,7 @@
+import GithubSVG from '@groupher/icons/logos/GitHub'
+
 import { DOCS, FEEDBACK, ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import GithubSVG from '~/icons/social/Github'
 import Img from '~/Img'
 
 import useSalon from '../salon/static_footer'

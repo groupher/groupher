@@ -1,6 +1,7 @@
+import BrandSVG from '@groupher/icons/site/Trademark'
+
 import { BRAND_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import BrandSVG from '~/icons/Brand'
 import useCommunity from '~/stores/community/hooks'
 import CheckLabel from '~/ui/CheckLabel'
 

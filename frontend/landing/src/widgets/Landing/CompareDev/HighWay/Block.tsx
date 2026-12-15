@@ -1,7 +1,6 @@
+import GraveSVG from '@groupher/icons/site/Archive'
+import PlaneSVG from '@groupher/icons/site/PaperPlaneTilt'
 import type { FC } from 'react'
-
-import GraveSVG from '~/icons/Grave'
-import PlaneSVG from '~/icons/Plane'
 
 import useSalon, { cn } from '../../salon/compare_dev/high_way/block'
 

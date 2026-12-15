@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import ViewsCount from '.'
 
-vi.mock('~/icons/article/Viewed', () => ({ default: () => <span data-testid='view-icon' /> }))
+vi.mock('@groupher/icons/site/Eye', () => ({ default: () => <span data-testid='view-icon' /> }))
 vi.mock('./salon', () => ({
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
   default: () => ({

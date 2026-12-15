@@ -13,7 +13,7 @@ vi.mock('~/dom', () => pageLockMocks)
 vi.mock('~/hooks/useShortcut', () => ({ default: vi.fn() }))
 vi.mock('~/hooks/useTheme', () => ({ default: () => ({ theme: 'light' }) }))
 vi.mock('~/hooks/useTopGlow', () => ({ default: () => ({ glowType: 'none' }) }))
-vi.mock('~/icons/CloseLight', () => ({ default: () => null }))
+vi.mock('@groupher/icons/site/Close', () => ({ default: () => null }))
 vi.mock('~/ui/ViewportTracker', () => ({
   default: ({ onEnter }: { onEnter: () => void }) => (
     <button

@@ -1,7 +1,6 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
 import type { FC } from 'react'
-
-import GrabDotsSVG from '~/icons/GrabDots'
 
 import useSalon from './salon/group_head'
 

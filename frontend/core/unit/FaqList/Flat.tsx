@@ -1,6 +1,6 @@
+import CheckSVG from '@groupher/icons/site/Check'
 import type { FC } from 'react'
 
-import CheckSVG from '~/icons/Check'
 import Markdown from '~/render/Markdown'
 
 import type { TProps as TIndex } from '.'

@@ -1,8 +1,8 @@
+import MoreSVG from '@groupher/icons/site/More'
 import { type FC, memo, useCallback } from 'react'
 
 import { ICON } from '~/config'
 import useTrans from '~/hooks/useTrans'
-import MoreSVG from '~/icons/menu/More'
 import useCommentModeration from '~/query/mutation/useCommentModeration'
 import { authWarn } from '~/signal'
 import type { TComment, TMenuOption } from '~/spec'

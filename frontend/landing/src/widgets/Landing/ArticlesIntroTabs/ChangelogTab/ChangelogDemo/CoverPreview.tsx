@@ -1,5 +1,5 @@
-import CardsSVG from '~/icons/Cards'
-import Cards2SVG from '~/icons/Cards2'
+import Cards2SVG from '@groupher/icons/artwork/Cards2'
+import CardsSVG from '@groupher/icons/site/Cards'
 
 import useSalon, {
   cn,

@@ -1,8 +1,9 @@
+import GithubSVG from '@groupher/icons/logos/GitHubCompact'
+import WeChatSVG from '@groupher/icons/logos/WeChat'
+import EmailSVG from '@groupher/icons/site/Envelope'
+import GroupSVG from '@groupher/icons/site/Users'
+
 import useTrans from '~/hooks/useTrans'
-import GithubSVG from '~/icons/Github8'
-import GroupSVG from '~/icons/Group'
-import EmailSVG from '~/icons/social/Email'
-import WeChatSVG from '~/icons/social/WeChat'
 
 import useSalon from '../salon/join_our_community/cards'
 

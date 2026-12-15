@@ -1,6 +1,6 @@
+import CheckSVG from '@groupher/icons/site/Check'
 import { useMemo, useState } from 'react'
 
-import CheckSVG from '~/icons/Check'
 import Input from '~/ui/Input'
 
 import type { TCoverDocOption } from './useLogic'

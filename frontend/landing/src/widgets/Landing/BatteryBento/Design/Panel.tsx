@@ -1,7 +1,6 @@
+import CursorSVG from '@groupher/icons/site/Cursor'
+import GridSVG from '@groupher/icons/site/GridFour'
 import type { FC } from 'react'
-
-import CursorSVG from '~/icons/Cursor'
-import GridSVG from '~/icons/Grid'
 
 import useSalon, { cn } from '../../salon/battery_bento/design/panel'
 

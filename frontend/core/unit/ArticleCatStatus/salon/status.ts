@@ -1,14 +1,14 @@
+// import GtdDoneSVG from '@groupher/icons/site/TaskDone'
+import GtdDoneSVG from '@groupher/icons/site/Check'
+import RejectSVG from '@groupher/icons/site/Prohibit'
+import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
+import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
 import { includes } from 'ramda'
 
 import { COLOR } from '~/const/colors'
 import { ARTICLE_CAT, ARTICLE_STATUS } from '~/const/gtd'
 import useKanbanBgColors from '~/hooks/useKanbanBgColors'
 import useTwBelt from '~/hooks/useTwBelt'
-// import GtdDoneSVG from '~/icons/GtdDone'
-import GtdDoneSVG from '~/icons/CheckBold'
-import GtdTodoSVG from '~/icons/GtdTodo'
-import GtdWipSVG from '~/icons/GtdWip'
-import RejectSVG from '~/icons/Reject'
 import type { TArticleCat, TArticleStatus } from '~/spec'
 
 export const Icon = {

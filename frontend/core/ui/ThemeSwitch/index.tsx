@@ -4,15 +4,15 @@
  * ThemeSwitch
  */
 
+import MoonSVG from '@groupher/icons/site/Moon'
+import PlanetSVG from '@groupher/icons/site/Planet'
+import SunSVG from '@groupher/icons/site/Sun'
 import type { FC } from 'react'
 
 import { THEME_MODE } from '~/const/theme'
 import useDidMount from '~/hooks/useDidMount'
 import useTheme from '~/hooks/useTheme'
 import useThemeLoop from '~/hooks/useThemeLoop'
-import MoonSVG from '~/icons/Moon'
-import PlanetSVG from '~/icons/Planet'
-import SunSVG from '~/icons/Sun'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'

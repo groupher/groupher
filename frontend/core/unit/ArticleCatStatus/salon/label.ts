@@ -1,9 +1,10 @@
+import BugSVG from '@groupher/icons/artwork/ColorBug'
+import LightSVG from '@groupher/icons/artwork/ColorLight'
+import OtherSVG from '@groupher/icons/site/ChatCenteredDots'
+import RejectSVG from '@groupher/icons/site/Prohibit'
+import QuestionSVG from '@groupher/icons/site/Question'
+
 import useTwBelt from '~/hooks/useTwBelt'
-import BugSVG from '~/icons/ColorBug'
-import LightSVG from '~/icons/ColorLight'
-import OtherSVG from '~/icons/menu/Feedback'
-import QuestionSVG from '~/icons/Question'
-import RejectSVG from '~/icons/Reject'
 
 type TProps = {
   smaller: boolean

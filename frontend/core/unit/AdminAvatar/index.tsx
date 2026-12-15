@@ -4,10 +4,10 @@
  *
  */
 
+import AdminStarSVG from '@groupher/icons/site/ShieldStar'
 import type { FC } from 'react'
 
 import SIZE from '~/const/size'
-import AdminStarSVG from '~/icons/AdminStar'
 import Img from '~/Img'
 import type { TSpace, TUser } from '~/spec'
 import ImgFallback from '~/ui/ImgFallback'

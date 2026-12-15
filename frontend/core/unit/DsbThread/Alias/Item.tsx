@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretRight'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSolid'
 import AddButton from '~/ui/Buttons/AddButton'
 import Input from '~/ui/Input'
 

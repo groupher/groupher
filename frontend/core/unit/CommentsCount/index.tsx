@@ -1,7 +1,7 @@
+import CommentSVG from '@groupher/icons/site/ChatCircle'
 import { type FC, memo } from 'react'
 
 import SIZE from '~/const/size'
-import CommentSVG from '~/icons/Comment'
 import type { TSizeSM, TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'

@@ -4,14 +4,14 @@
  *
  */
 
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import HookSVG from '@groupher/icons/site/Webhook'
 import { m } from 'motion/react'
 import { endsWith, includes, isEmpty, keys } from 'ramda'
 import type { FC } from 'react'
 
 import { COLOR, STACKED_COLOR } from '~/const/colors'
 import useTwBelt from '~/hooks/useTwBelt'
-import ArrowSVG from '~/icons/ArrowSimple'
-import HookSVG from '~/icons/Hook'
 import type { TColorName } from '~/spec'
 
 import useSalon, { cn } from './salon/buildin_colors'

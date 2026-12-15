@@ -1,8 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { type FC, useState } from 'react'
 
 import { FOOTER_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import Button from '~/ui/Buttons/Button'
 
 import { FIELD } from '../../constant'

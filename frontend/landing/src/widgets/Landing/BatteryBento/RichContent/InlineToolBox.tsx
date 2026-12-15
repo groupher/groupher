@@ -1,9 +1,8 @@
+import HighlightSVG from '@groupher/icons/site/Highlighter'
+import LinkSVG from '@groupher/icons/site/Link'
+import BoldSVG from '@groupher/icons/site/TextB'
+import StrikeSVG from '@groupher/icons/site/TextStrikethrough'
 import type { FC } from 'react'
-
-import BoldSVG from '~/icons/editor/Bold'
-import HighlightSVG from '~/icons/editor/Highlight'
-import LinkSVG from '~/icons/editor/Link'
-import StrikeSVG from '~/icons/editor/Strike'
 
 import useSalon, { cn } from '../../salon/battery_bento/rich_content/inline_tool_box'
 

@@ -1,7 +1,7 @@
+import SettingSVG from '@groupher/icons/site/Settings'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import SettingSVG from '~/icons/Setting'
 import type { TSpace, TUser } from '~/spec'
 import Drawer from '~/ui/Drawer'
 import Facepile from '~/ui/Facepile'

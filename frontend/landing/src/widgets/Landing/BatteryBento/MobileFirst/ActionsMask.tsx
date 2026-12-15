@@ -1,10 +1,9 @@
+import ArchivedSVG from '@groupher/icons/site/Archive'
+import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import DeleteSVG from '@groupher/icons/site/Delete'
+import ShareSVG from '@groupher/icons/site/Share'
 import type { FC } from 'react'
-
-import ArchivedSVG from '~/icons/Archived'
-import CommentSVG from '~/icons/Comment'
-import ShareSVG from '~/icons/Share'
-import DeleteSVG from '~/icons/Trash'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon, { cn } from '../../salon/battery_bento/mobile_first/action_mask'
 

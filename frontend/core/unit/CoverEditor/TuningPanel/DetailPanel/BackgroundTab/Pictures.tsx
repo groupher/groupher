@@ -1,5 +1,6 @@
+import CheckedSVG from '@groupher/icons/site/Check'
+
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TBgConfig } from '~/lib/bg'
 
 import { COVER_PICTURE_WALLPAPER } from '../../../background'

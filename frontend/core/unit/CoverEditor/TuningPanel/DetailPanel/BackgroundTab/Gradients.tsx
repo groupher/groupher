@@ -1,6 +1,7 @@
+import CheckedSVG from '@groupher/icons/site/Check'
+
 import SIZE from '~/const/size'
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TBgConfig } from '~/lib/bg'
 import ColorsPresetBall, { COLORS_PRESET_BALL_LAYOUT } from '~/ui/ColorsPresetBall'
 

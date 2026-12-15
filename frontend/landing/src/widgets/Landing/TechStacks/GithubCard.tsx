@@ -1,8 +1,8 @@
+import GithubSVG from '@groupher/icons/logos/GitHub'
 import { lazy, Suspense } from 'react'
 
 import { COLOR } from '~/const/colors'
 import useTrans from '~/hooks/useTrans'
-import GithubSVG from '~/icons/social/Github'
 import ArrowLinker from '~/ui/ArrowLinker'
 import ClientOnly from '~/ui/ClientOnly'
 

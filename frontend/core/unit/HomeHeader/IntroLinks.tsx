@@ -1,7 +1,7 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import type { FC } from 'react'
 
 import { ROUTE } from '~/const/route'
-import ArrowSVG from '~/icons/ArrowSimple'
 import { Link } from '~/platform'
 
 import { HEAD_MENU } from './constant'

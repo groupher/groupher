@@ -1,7 +1,7 @@
+import ResizeSVG from '@groupher/icons/site/ArrowsOut'
+import ArrowsOutCardinalSVG from '@groupher/icons/site/ArrowsOutCardinal'
 import type { FC, SVGProps } from 'react'
 
-import ArrowsOutCardinalSVG from '~/icons/ArrowsOutCardinal'
-import ResizeSVG from '~/icons/Resize'
 import Tooltip from '~/ui/Tooltip'
 
 import { IMAGE_EDIT_MODE, IMAGE_EDIT_MODE_LABEL } from '../constant'

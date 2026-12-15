@@ -1,7 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import CheckerSVG from '@groupher/icons/site/CheckSquare'
+
 import SIZE from '~/const/size'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import CheckerSVG from '~/icons/Checker'
 import { GRADIENT_RENDERER } from '~/lib/wallpaperMesh'
 import type { TWallpaperData } from '~/spec'
 import ColorsPresetBall from '~/ui/ColorsPresetBall'

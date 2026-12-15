@@ -1,7 +1,7 @@
+import JoinEyeSVG from '@groupher/icons/artwork/JoinEye'
+import EditPenSVG from '@groupher/icons/site/Edit'
 import type { FC, SVGProps } from 'react'
 
-import EditPenSVG from '~/icons/EditPen'
-import JoinEyeSVG from '~/icons/JoinEye'
 import type { TTransKey } from '~/spec'
 
 import { DOC_EDITOR_MODE } from '../../Editor/constant'

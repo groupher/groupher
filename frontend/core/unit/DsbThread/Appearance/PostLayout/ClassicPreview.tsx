@@ -1,6 +1,7 @@
+import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+
 import { cn } from '~/css'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon from './salon'
 import type { TPreviewProps } from './spec'

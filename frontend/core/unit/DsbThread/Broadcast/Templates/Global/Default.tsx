@@ -1,8 +1,8 @@
+import CrossSVG from '@groupher/icons/site/Close'
+import NotifySVG from '@groupher/icons/site/MegaphoneSimple'
 import type { FC } from 'react'
 
 import { BROADCAST_LAYOUT } from '~/const/layout'
-import CrossSVG from '~/icons/CloseCross'
-import NotifySVG from '~/icons/Trumpet'
 
 import useBroadcast from '../../../logic/useBroadcast'
 import useSalon, { cn } from '../../salon/templates/global/default'

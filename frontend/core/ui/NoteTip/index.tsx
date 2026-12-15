@@ -4,10 +4,10 @@
  *
  */
 
+import InfoSVG from '@groupher/icons/site/Info'
 import type { FC, ReactNode } from 'react'
 
 import { cn } from '~/css'
-import InfoSVG from '~/icons/Info'
 import type { TSpace, TTooltipPlacement } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 

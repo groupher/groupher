@@ -4,17 +4,17 @@
  * LandingPage
  */
 
+import BookSVG from '@groupher/icons/site/Book'
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import DiscussSVG from '@groupher/icons/site/DiscussionActive'
+import KanbanSVG from '@groupher/icons/site/Kanban'
+import LinkSVG from '@groupher/icons/site/OpenExternal'
 import { lazy, Suspense } from 'react'
 
 import { DASH_SITE_URL } from '~/config'
 import { ROUTE } from '~/const/route'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import BookSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/DiscussSolid'
-import KanbanSVG from '~/icons/Kanban'
-import LinkSVG from '~/icons/LinkOutside'
 import { mockUsers } from '~/mock'
 import Button from '~/ui/Buttons/Button'
 import Facepile from '~/ui/Facepile'

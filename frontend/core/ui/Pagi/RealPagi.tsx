@@ -1,6 +1,6 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TGraphQLPagiPageInfo, TSpace } from '~/spec'
 
 import type { TProps as TPagiProps } from '.'

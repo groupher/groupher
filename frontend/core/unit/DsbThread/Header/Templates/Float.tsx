@@ -1,3 +1,4 @@
+import AccountSVG from '@groupher/icons/site/UserCircle'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
@@ -8,7 +9,6 @@ import {
   resolveHeaderLinks,
   shouldFoldAboutToMore,
 } from '~/hooks/useHeaderLinks/helper'
-import AccountSVG from '~/icons/Account'
 import type { TActive, TCommunityThread, TLinkItem } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import CommunityBrand from '~/unit/CommunityBrand'

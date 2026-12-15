@@ -1,7 +1,7 @@
+import UpvoteSVG from '@groupher/icons/site/ArrowFatUp'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import UpvoteSVG from '~/icons/Upvote'
 import type { TColorName } from '~/spec'
 
 import useSalon from '../../salon/compare_dev/our_way/upvote_counter'

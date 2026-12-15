@@ -1,6 +1,5 @@
+import CheckedSVG from '@groupher/icons/site/Check'
 import type { ReactNode } from 'react'
-
-import CheckedSVG from '~/icons/CheckBold'
 
 import useSalon, { cn } from './salon'
 

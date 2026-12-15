@@ -1,10 +1,10 @@
+import CloseCrossSVG from '@groupher/icons/site/Close'
 import { type FC, useCallback, useEffect, useRef } from 'react'
 
 import { toggleGlobalBlur } from '~/dom'
 import usePageLock from '~/hooks/usePageLock'
 import useTheme from '~/hooks/useTheme'
 import useTopGlow from '~/hooks/useTopGlow'
-import CloseCrossSVG from '~/icons/CloseLight'
 import Portal from '~/ui/Portal'
 import ViewportTracker from '~/ui/ViewportTracker'
 

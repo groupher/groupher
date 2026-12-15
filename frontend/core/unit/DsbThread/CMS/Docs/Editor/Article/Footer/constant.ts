@@ -1,9 +1,9 @@
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import EditSVG from '@groupher/icons/site/Edit'
+import MoreSVG from '@groupher/icons/site/More'
+import QRCodeSVG from '@groupher/icons/site/QrCode'
 import type { ComponentType, SVGProps } from 'react'
 
-import CommentSVG from '~/icons/Comment'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreDot'
-import QRCodeSVG from '~/icons/QRCode'
 import type { TTransKey } from '~/spec'
 
 type TFooterAction = {

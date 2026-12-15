@@ -1,6 +1,5 @@
+import SlidersHorizontalSVG from '@groupher/icons/site/Settings'
 import type { FC, MouseEvent } from 'react'
-
-import SlidersHorizontalSVG from '~/icons/SlidersHorizontal'
 
 import type { TDocCoverCard } from './spec'
 

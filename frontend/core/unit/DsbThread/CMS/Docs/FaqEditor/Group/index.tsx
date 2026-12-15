@@ -1,7 +1,7 @@
+import GrabDotsSVG from '@groupher/icons/site/DragHandle'
+import EditSVG from '@groupher/icons/site/Edit'
 import { useState } from 'react'
 
-import EditSVG from '~/icons/EditPen'
-import GrabDotsSVG from '~/icons/GrabDots'
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 
 import { FAQ_EDITOR_COPY, FAQ_GROUP_MENU_ACTION, FAQ_SAVE_ZONE } from '../constant'

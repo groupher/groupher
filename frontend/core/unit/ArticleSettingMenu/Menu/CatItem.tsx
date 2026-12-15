@@ -1,10 +1,10 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import CategorySVG from '@groupher/icons/site/SquaresFour'
 import type { FC } from 'react'
 
 import { toGTDLabelKey } from '~/fmt'
 import useTrans from '~/hooks/useTrans'
 import useViewingArticle from '~/hooks/useViewingArticle'
-import ArrowSVG from '~/icons/ArrowSimple'
-import CategorySVG from '~/icons/Category'
 
 import { ICON } from '../constant'
 import useSalon, { cn } from './salon'

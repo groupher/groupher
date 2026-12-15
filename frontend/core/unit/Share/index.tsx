@@ -4,15 +4,15 @@
  *
  */
 
+import WeChatRawSVG from '@groupher/icons/logos/WeChatRaw'
+import WeiboRawSVG from '@groupher/icons/logos/WeiboRaw'
+import LinkSVG from '@groupher/icons/site/Link'
+import MoreSVG from '@groupher/icons/site/ShareFat'
 import copy from 'copy-to-clipboard'
 import { QRCodeSVG } from 'qrcode.react'
 import { type FC, lazy, Suspense, useState } from 'react'
 
 import useViewingArticle from '~/hooks/useViewingArticle'
-import LinkSVG from '~/icons/Link'
-import MoreSVG from '~/icons/ShareArrow'
-import WeChatRawSVG from '~/icons/social/WeChatRaw'
-import WeiboRawSVG from '~/icons/social/WeiboRaw'
 import type { TSpace } from '~/spec'
 import { toast } from '~/ui/Toaster'
 import Tooltip from '~/ui/Tooltip'

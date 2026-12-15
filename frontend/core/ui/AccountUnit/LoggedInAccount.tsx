@@ -4,16 +4,16 @@
  *
  */
 
+import CmdSVG from '@groupher/icons/site/Command'
+import AddSVG from '@groupher/icons/site/Create'
+import DesktopSVG from '@groupher/icons/site/Desktop'
+import SettingSVG from '@groupher/icons/site/Settings'
+import LogoutSVG from '@groupher/icons/site/SignOut'
 import { useRouter } from '@tanstack/react-router'
 import { type FC, useEffect, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import AddSVG from '~/icons/Add'
-import CmdSVG from '~/icons/Cmd'
-import DesktopSVG from '~/icons/Desktop'
-import LogoutSVG from '~/icons/Logout'
-import SettingSVG from '~/icons/Setting'
 import Img from '~/Img'
 import { signOut } from '~/oauth'
 import { Link } from '~/platform'

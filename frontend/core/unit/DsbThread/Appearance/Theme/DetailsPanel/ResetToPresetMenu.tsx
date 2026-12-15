@@ -1,8 +1,8 @@
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
 import { type FC, memo, useCallback, useMemo } from 'react'
 
 import { THEME_PRESET } from '~/const/theme_preset'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TTransKey } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 

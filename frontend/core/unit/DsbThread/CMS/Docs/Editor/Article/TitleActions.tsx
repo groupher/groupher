@@ -1,8 +1,8 @@
+import CopyPlusSVG from '@groupher/icons/site/Copy'
+import ImgUploadSVG from '@groupher/icons/site/ImageSquare'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CopyPlusSVG from '~/icons/dsb/CopyPlus'
-import ImgUploadSVG from '~/icons/ImgUpload'
 
 import ArticleCoAuthors from '../../../ArticleCoAuthors'
 import { openDocImport, prepareDocImport } from '../Import/events'

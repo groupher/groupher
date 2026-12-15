@@ -1,8 +1,8 @@
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import PlusSVG from '@groupher/icons/site/Plus'
 import type { Dispatch, FC, SetStateAction } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Plus'
 import type { TLinkItem } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import Button from '~/ui/Buttons/Button'

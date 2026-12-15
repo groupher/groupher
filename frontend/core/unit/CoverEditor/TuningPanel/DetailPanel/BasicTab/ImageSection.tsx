@@ -1,6 +1,6 @@
-import PlusSVG from '~/icons/Plus'
-import TrashSVG from '~/icons/Trash'
-import UploadSVG from '~/icons/Upload'
+import TrashSVG from '@groupher/icons/site/Delete'
+import PlusSVG from '@groupher/icons/site/Plus'
+import UploadSVG from '@groupher/icons/site/Upload'
 
 import { COVER_IMAGE_WHICH } from '../../../constant'
 import type { TCoverImageConfig, TCoverImageWhich } from '../../../spec'

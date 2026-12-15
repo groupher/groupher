@@ -1,8 +1,8 @@
+import CommentSVG from '@groupher/icons/site/ChatCircle'
+import UserSVG from '@groupher/icons/site/User'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CommentSVG from '~/icons/Comment'
-import UserSVG from '~/icons/User'
 import Img from '~/Img'
 import { createKeyboardClick } from '~/lib/a11y'
 import type { TAccount } from '~/spec'

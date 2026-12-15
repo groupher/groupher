@@ -1,6 +1,7 @@
+import WechatSVG from '@groupher/icons/logos/WeChat'
+import TwitterSVG from '@groupher/icons/logos/X'
+
 import useTrans from '~/hooks/useTrans'
-import WechatSVG from '~/icons/social/WeChat'
-import TwitterSVG from '~/icons/TwitterX'
 
 import useSalon from '../../salon/dashboard_intros/links_tab/footer_card'
 

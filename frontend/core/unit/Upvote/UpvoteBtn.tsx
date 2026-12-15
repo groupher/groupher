@@ -4,9 +4,9 @@
  *
  */
 
+import UpvoteIcon from '@groupher/icons/site/ArrowFatUp'
 import { type FC, memo } from 'react'
 
-import UpvoteIcon from '~/icons/Upvote'
 import type { TUpvoteLayout } from '~/spec'
 
 import useSalon from './salon/upvote_btn'

@@ -3,6 +3,9 @@
  *
  */
 
+import GtdDoneSVG from '@groupher/icons/site/TaskDone'
+import GtdWipSVG from '@groupher/icons/site/TaskInProgress'
+import GtdTodoSVG from '@groupher/icons/site/TaskTodo'
 import type { ReactNode, RefObject, UIEvent } from 'react'
 
 import { KANBAN_BOARD } from '~/const/thread'
@@ -10,9 +13,6 @@ import useKanbanTickets, { type TKanbanPage } from '~/hooks/useKanbanTickets'
 import useLayout from '~/hooks/useLayout'
 import useNameAlias from '~/hooks/useNameAlias'
 import useTrans from '~/hooks/useTrans'
-import GtdDoneSVG from '~/icons/GtdDone'
-import GtdTodoSVG from '~/icons/GtdTodo'
-import GtdWipSVG from '~/icons/GtdWip'
 import type { TKanbanBoard, TTicketFilter } from '~/spec'
 
 import KanbanItem from '../KanbanItem'

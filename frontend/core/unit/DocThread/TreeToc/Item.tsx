@@ -1,8 +1,8 @@
+import FileTextSVG from '@groupher/icons/site/FileText'
+import LinkOutSVG from '@groupher/icons/site/OpenExternal'
 import { useLocation } from '@tanstack/react-router'
 import type { FC, ReactNode } from 'react'
 
-import FileTextSVG from '~/icons/FileText'
-import LinkOutSVG from '~/icons/LinkOut'
 import { Link } from '~/platform'
 import MarkerRender from '~/render/MarkerRender'
 

@@ -1,8 +1,8 @@
+import KanbanIcon from '@groupher/icons/site/Kanban'
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import KanbanIcon from '~/icons/Kanban'
 import { Q } from '~/query'
 import useCommunity from '~/stores/community/hooks'
 import Drawer from '~/ui/Drawer'

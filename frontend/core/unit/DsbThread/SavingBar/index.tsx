@@ -1,9 +1,9 @@
+import RevertSVG from '@groupher/icons/site/Back'
+import SaveSVG from '@groupher/icons/site/FloppyDisk'
 import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from 'motion/react'
 import type { ComponentType, FC, ReactNode, SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import RevertSVG from '~/icons/Back'
-import SaveSVG from '~/icons/Save'
 import type { TSpace } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 

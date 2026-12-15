@@ -1,7 +1,7 @@
+import DeleteSVG from '@groupher/icons/site/Delete'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DeleteSVG from '~/icons/DeleteSolid'
 import type { TMediaReport } from '~/spec'
 import Input from '~/ui/Input'
 import LavaLampLoading from '~/ui/Loading/LavaLampLoading'

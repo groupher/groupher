@@ -51,13 +51,13 @@ vi.mock('../../../SavingBar', () => ({
   default: ({ field }: { field: string }) => <div data-testid='saving-bar'>{field}</div>,
 }))
 
-vi.mock('~/icons/HashTag', () => ({
+vi.mock('@groupher/icons/site/Hash', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='hash-icon' className={className} />
   ),
 }))
 
-vi.mock('~/icons/Tag', () => ({
+vi.mock('@groupher/icons/site/Tag', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='tag-icon' className={className} />
   ),

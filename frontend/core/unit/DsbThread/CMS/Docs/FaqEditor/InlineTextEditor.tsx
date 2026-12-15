@@ -1,6 +1,5 @@
+import EditSVG from '@groupher/icons/site/Edit'
 import { type ChangeEvent, type KeyboardEvent, useEffect, useRef } from 'react'
-
-import EditSVG from '~/icons/EditPen'
 
 import { FIELD } from '../../../constant'
 import SavingBar from '../../../SavingBar'

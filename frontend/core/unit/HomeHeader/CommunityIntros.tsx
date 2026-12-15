@@ -1,12 +1,11 @@
 'use client'
 
+import ChangelogSVG from '@groupher/icons/artwork/TadaRaw'
+import GithubSVG from '@groupher/icons/logos/GitHub'
+import WeChatSVG from '@groupher/icons/logos/WeChat'
+import KanbanSVG from '@groupher/icons/site/Kanban'
+import PeopleSVG from '@groupher/icons/site/Users'
 import type { FC } from 'react'
-
-import KanbanSVG from '~/icons/Kanban'
-import PeopleSVG from '~/icons/People'
-import GithubSVG from '~/icons/social/Github'
-import WeChatSVG from '~/icons/social/WeChat'
-import ChangelogSVG from '~/icons/TadaRaw'
 
 import useSalon, { cn } from './salon/community_intro'
 

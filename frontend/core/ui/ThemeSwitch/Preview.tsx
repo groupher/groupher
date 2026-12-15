@@ -1,9 +1,10 @@
+import MoonSVG from '@groupher/icons/site/Moon'
+import SunSVG from '@groupher/icons/site/Sun'
+
 import THEME from '~/const/theme'
 import useDidMount from '~/hooks/useDidMount'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import MoonSVG from '~/icons/Moon'
-import SunSVG from '~/icons/Sun'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon/preview'

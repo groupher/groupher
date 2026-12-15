@@ -12,8 +12,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable'
-
-import PlusSVG from '~/icons/Plus'
+import PlusSVG from '@groupher/icons/site/Plus'
 
 import type { TDocCoverPinnedDoc } from '../spec'
 import useSalon from './salon'

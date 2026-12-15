@@ -1,7 +1,7 @@
+import SidebarIcon from '@groupher/icons/site/SidebarSimple'
 import { m } from 'motion/react'
 
 import { cn } from '~/css'
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import { Link } from '~/platform'
 import type { TDocPublicTreeGroup } from '~/spec'
 

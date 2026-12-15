@@ -1,8 +1,9 @@
-import ArchSVG from '~/icons/Arch'
-import ArrowSVG from '~/icons/ArrowSimple'
-import ImageSizeSVG from '~/icons/ImageSize'
-import RotateSVG from '~/icons/Rotate'
-import ShadowSVG from '~/icons/Shadow'
+import ArchSVG from '@groupher/icons/artwork/Arch'
+import RotateSVG from '@groupher/icons/site/ArrowClockwise'
+import ArrowSVG from '@groupher/icons/site/CaretLeft'
+import ShadowSVG from '@groupher/icons/site/DropHalfBottom'
+import ImageSizeSVG from '@groupher/icons/site/Resize'
+
 import { normalizeSignedAngle } from '~/lib/angle'
 import { composeBgCss } from '~/lib/bg'
 
