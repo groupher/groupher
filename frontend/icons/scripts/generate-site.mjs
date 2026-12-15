@@ -186,7 +186,13 @@ async function providerSource(name, lockfile) {
     throw new Error(`Installed source does not match lockfile and license: ${provider.packageName}`)
   }
   const license = await readFile(join(dependencyRoot, 'LICENSE'), 'utf8')
-  return { ...provider, dependencyRoot, version: metadata.version, licenseHash: digest(license) }
+  return {
+    ...provider,
+    dependencyRoot,
+    version: metadata.version,
+    licenseText: license,
+    licenseHash: digest(license),
+  }
 }
 
 async function readGlyph(source, name, mapping) {
@@ -222,9 +228,11 @@ export async function buildSite(catalog, selected) {
   const lockfile = await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')
   const generated = new Map()
   const coverage = {}
+  let selectedLicense
 
   for (const provider of Object.keys(providers)) {
     const source = await providerSource(provider, lockfile)
+    if (provider === selected) selectedLicense = source.licenseText
     const cache = new Map()
     const shapes = new Map()
     const rows = []
@@ -291,7 +299,9 @@ export type TIconName = ${entries.map(({ name }) => JSON.stringify(name)).join('
 `,
     )
   }
-  return { generated: await formatGenerated(generated), coverage, missing }
+  const formatted = await formatGenerated(generated)
+  if (!missing.length) formatted.set('LICENSE.txt', selectedLicense)
+  return { generated: formatted, coverage, missing }
 }
 
 export async function readInputs(directory = packageRoot) {

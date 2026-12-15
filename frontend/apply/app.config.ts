@@ -47,7 +47,7 @@ export default defineConfig({
   plugins: [
     logoAssets(),
     observeIconBundle('apply'),
-    inlineSiteGlyphs({ localFactory: true }),
+    inlineSiteGlyphs({ localFactory: true, publishLicense: true }),
     ...(process.env.E2E_AUTH_STACK === '1'
       ? []
       : [cloudflare({ viteEnvironment: { name: 'ssr' }, types: { includeRuntime: false } })]),

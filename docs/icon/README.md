@@ -50,6 +50,7 @@ SVG 的尺寸、class 和颜色属性。
 - 系统语义和 Provider 映射集中在 [Site 清单](../../frontend/icons/site/catalog.json)。
   生成器从锁定版本的 Phosphor Regular 读取图形，只有已登记的状态变体能读取 Fill。
   同图不同语义可复用一份 SVG 实现。切换 Provider 前须补齐该库的全部映射。
+  Apply 将当前 Site Provider 的上游许可随生产构建发布为 `/icons/licenses/Site.txt`。
 - [Logo 清单](../../frontend/icons/logos/catalog.json)登记外观、来源和许可。AI 图标保存
   Lobe Icons MIT 声明。其他继承资产保留原有出处，外部素材来源和独立许可状态列在清单。
 - [IconHub 路径工具](../../frontend/icons/iconhub/paths.ts)与[素材和许可](../../frontend/icons/raw/README.md)

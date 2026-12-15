@@ -45,7 +45,7 @@ host.onclick = () => import('./other-route').then(route => route.default())
         configFile: false,
         logLevel: 'silent',
         plugins: [
-          inlineSiteGlyphs({ localFactory }),
+          inlineSiteGlyphs({ localFactory, publishLicense: localFactory }),
           {
             name: 'resolve-fixture-icons',
             resolveId: (id) =>
@@ -61,6 +61,16 @@ host.onclick = () => import('./other-route').then(route => route.default())
         },
       })
       const files = (Array.isArray(result) ? result : [result]).flatMap((item) => item.output)
+      const license = files.find((file) => file.fileName === 'icons/licenses/Site.txt')
+      if (localFactory) {
+        assert.equal(license?.type, 'asset')
+        assert.deepEqual(
+          Buffer.from(license.source),
+          await readFile(new URL('../site/generated/LICENSE.txt', import.meta.url)),
+        )
+      } else {
+        assert.equal(license, undefined)
+      }
       const chunks = files.filter((file) => file.type === 'chunk')
       const entry = chunks.find((chunk) => chunk.isEntry)
       const dynamic = chunks.find((chunk) => chunk.isDynamicEntry)

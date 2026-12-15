@@ -5,6 +5,7 @@ on:
     paths:
       - 'frontend/apply/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'frontend/apply/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
 
@@ -41,3 +43,6 @@ jobs:
 
       - name: Build project
         run: pnpm run build:prod:apply
+
+      - name: Verify Site icon license
+        run: cmp frontend/icons/site/generated/LICENSE.txt frontend/apply/.cloudflare/output/v1/workers/default/assets/icons/licenses/Site.txt

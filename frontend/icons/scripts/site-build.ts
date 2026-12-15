@@ -32,7 +32,7 @@ function tagFactory(source: string, shape: string): string {
 }
 
 /** Keeps generated glyph data in the client modules that render it. */
-export function inlineSiteGlyphs({ localFactory = false } = {}): Plugin {
+export function inlineSiteGlyphs({ localFactory = false, publishLicense = false } = {}): Plugin {
   return {
     name: 'groupher-inline-site-glyphs',
     apply: 'build',
@@ -41,6 +41,14 @@ export function inlineSiteGlyphs({ localFactory = false } = {}): Plugin {
       if (name === 'client') {
         return { build: { rolldownOptions: { experimental: { nativeMagicString: true } } } }
       }
+    },
+    async generateBundle() {
+      if (this.environment.name !== 'client' || !publishLicense) return
+      this.emitFile({
+        type: 'asset',
+        fileName: 'icons/licenses/Site.txt',
+        source: await readFile(new URL('../site/generated/LICENSE.txt', import.meta.url)),
+      })
     },
     async resolveId(source, importer) {
       if (this.environment.name !== 'client' || !importer || !siteEntry.test(source)) return
