@@ -34,13 +34,55 @@ function localEndpoint(value, key) {
   return url
 }
 
-async function readOnlyGraphql(body) {
+export async function readOnlyGraphql(body) {
   const input = JSON.parse(Buffer.from(body).toString('utf8'))
   if (typeof input.query !== 'string') return false
   const operations = parse(input.query).definitions.filter(
     (definition) => definition.kind === 'OperationDefinition',
   )
   return operations.length > 0 && operations.every((definition) => definition.operation === 'query')
+}
+
+export async function replayPlatformGraphql(request, graphqlEndpoint) {
+  const endpoint = new URL('/graphql', localEndpoint(graphqlEndpoint, 'GRAPHQL_ENDPOINT'))
+  const headers = new Headers()
+  const received = await request.allHeaders()
+  for (const name of [
+    'accept',
+    'content-type',
+    'origin',
+    'user-agent',
+    'x-groupher-csrf',
+    'x-groupher-expected-account',
+  ]) {
+    if (received[name]) headers.set(name, received[name])
+  }
+  const auth = received.cookie
+    ?.split(';')
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('groupher-auth.token='))
+  if (auth) headers.set('cookie', auth)
+  headers.set('x-forwarded-host', 'groupher.com')
+  headers.set('x-forwarded-proto', 'https')
+  const body = request.postDataBuffer()
+  if (
+    request.method() === 'POST' &&
+    (!headers.get('content-type')?.startsWith('application/json') ||
+      headers.get('x-groupher-csrf') !== '1')
+  ) {
+    return new Response('The platform route requires GraphQL JSON and CSRF proof', { status: 400 })
+  }
+  if (request.method() === 'GET') {
+    endpoint.search = new URL(request.url()).search
+  }
+  try {
+    const query = body ?? JSON.stringify({ query: endpoint.searchParams.get('query') })
+    if (!(await readOnlyGraphql(query)))
+      return new Response('Production artifact replay GraphQL is query-only', { status: 405 })
+    return await fetch(endpoint, { method: request.method(), headers, body, redirect: 'error' })
+  } catch {
+    return new Response('Local platform fixture failed', { status: 502 })
+  }
 }
 
 export async function createSsrReplay(artifacts, profile) {

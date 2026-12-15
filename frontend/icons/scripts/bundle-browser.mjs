@@ -2,8 +2,9 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 
+import { resolvePublicRoute } from '../../../packages/route-contract/src/index.ts'
 import { bytesByEncoding, getAssetFile, sha256, sumSizes } from './bundle-evidence.mjs'
-import { createSsrReplay } from './bundle-ssr.mjs'
+import { createSsrReplay, replayPlatformGraphql } from './bundle-ssr.mjs'
 
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
@@ -98,7 +99,7 @@ async function servePrerender(context, browserUrl, host, artifactRoot) {
   })
 }
 
-async function serveSsrReplay(context, browserUrl, host, artifacts, worker) {
+async function serveSsrReplay(context, browserUrl, host, artifacts, worker, profile) {
   const publicAssets = `https://${host}.groupher.com`
   await context.route('**/*', async (route) => {
     const browserRequest = route.request()
@@ -107,9 +108,28 @@ async function serveSsrReplay(context, browserUrl, host, artifacts, worker) {
     const isBuildAsset = url.origin === publicAssets && url.pathname.startsWith('/assets/')
     if (!isLocal && !isBuildAsset) return route.abort('blockedbyclient')
 
+    const platform =
+      host === 'community' && isLocal
+        ? resolvePublicRoute({
+            hostname: 'groupher.com',
+            pathname: url.pathname,
+            method: browserRequest.method(),
+          })
+        : null
+    if (platform?.requestHeaderPolicy === 'graphql-browser-clean') {
+      const response = await replayPlatformGraphql(
+        browserRequest,
+        profile.bindings.GRAPHQL_ENDPOINT,
+      )
+      return fulfillReplay(route, response)
+    }
+
     if (browserRequest.method() === 'GET' && path.extname(url.pathname)) {
-      const file = path.resolve(artifacts.client, getAssetFile(url.href, host))
-      if (file.startsWith(`${path.resolve(artifacts.client)}${path.sep}`)) {
+      const usePlatform = platform?.routeClass === 'landing-asset' && artifacts.platformAssets
+      const directory = usePlatform ? artifacts.platformAssets : artifacts.client
+      const resource = usePlatform ? platform.pathname : url.href
+      const file = path.resolve(directory, getAssetFile(resource, usePlatform ? 'landing' : host))
+      if (file.startsWith(`${path.resolve(directory)}${path.sep}`)) {
         const content = await readFile(file).catch((error) => {
           if (error.code !== 'ENOENT' && error.code !== 'EISDIR') throw error
           return null
@@ -124,7 +144,8 @@ async function serveSsrReplay(context, browserUrl, host, artifacts, worker) {
             },
           })
       }
-      if (isBuildAsset) return route.fulfill({ status: 404, body: 'Build asset not found' })
+      if (isBuildAsset || usePlatform)
+        return route.fulfill({ status: 404, body: 'Build asset not found' })
     }
 
     const response = await worker.dispatchFetch(url.href, {
@@ -133,14 +154,18 @@ async function serveSsrReplay(context, browserUrl, host, artifacts, worker) {
       ...(browserRequest.postDataBuffer() && { body: browserRequest.postDataBuffer() }),
       redirect: 'manual',
     })
-    const headers = Object.fromEntries(response.headers)
-    delete headers['content-encoding']
-    delete headers['content-length']
-    return route.fulfill({
-      status: response.status,
-      headers,
-      body: Buffer.from(await response.arrayBuffer()),
-    })
+    return fulfillReplay(route, response)
+  })
+}
+
+async function fulfillReplay(route, response) {
+  const headers = Object.fromEntries(response.headers)
+  delete headers['content-encoding']
+  delete headers['content-length']
+  return route.fulfill({
+    status: response.status,
+    headers,
+    body: Buffer.from(await response.arrayBuffer()),
   })
 }
 
@@ -292,7 +317,7 @@ export async function measureBrowserRoute({
     }
     if (profile.mode === 'ssr-replay') {
       worker = await createSsrReplay(artifacts, profile)
-      await serveSsrReplay(context, browserUrl, host, artifacts, worker)
+      await serveSsrReplay(context, browserUrl, host, artifacts, worker, profile)
     }
     if (profile.mode === 'artifact')
       await servePrerender(context, browserUrl, host, artifacts.client)
@@ -308,6 +333,34 @@ export async function measureBrowserRoute({
 
     const runtimeErrors = []
     const pageErrors = []
+    const graphqlFailures = []
+    const graphqlReads = []
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname !== '/graphql' || response.status() < 400) return
+      graphqlReads.push(
+        (async () => {
+          const input = response.request().postDataJSON()
+          const operation =
+            input?.operationName ??
+            /\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(input?.query ?? '')?.[1]
+          const payload = await response.json().catch(() => null)
+          const reasons = Array.isArray(payload?.errors)
+            ? payload.errors.map((error) => {
+                const code = error?.extensions?.reasonCode ?? error?.extensions?.code
+                return typeof code === 'number' || /^[A-Z0-9_]+$/.test(code) ? code : null
+              })
+            : []
+          graphqlFailures.push({
+            status: response.status(),
+            operation:
+              typeof operation === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(operation)
+                ? operation
+                : null,
+            reasons,
+          })
+        })(),
+      )
+    })
     page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 300)))
     page.on('console', (message) => {
       if (message.type() === 'error') runtimeErrors.push(message.text().slice(0, 300))
@@ -343,6 +396,7 @@ export async function measureBrowserRoute({
     }
 
     await network.finish()
+    await Promise.allSettled(graphqlReads)
     const fail = network.requests
       .filter((request) => new URL(request.url).origin === browserUrl.origin)
       .filter(
@@ -363,6 +417,7 @@ export async function measureBrowserRoute({
       ),
       validation,
       consoleErrors: runtimeErrors,
+      graphqlFailures,
       screenshot: screenshotTaken ? path.basename(screenshot) : null,
     }
   } finally {

@@ -30,6 +30,18 @@ function activeModules(entry) {
   return entry.modules.filter((module) => module.bytes > 0)
 }
 
+function correspondingAppEntry(chunk, zeroFiles, host) {
+  if (!chunk.entry || !chunk.facade) return false
+  const candidates = zeroFiles.filter(
+    (file) => file.type === 'chunk' && file.entry && file.facade === chunk.facade,
+  )
+  if (candidates.length !== 1) return false
+  const zeroAppModules = new Set(activeModules(candidates[0]).map((module) => module.id))
+  return activeModules(chunk).some(
+    ({ id }) => id.startsWith(`frontend/${host}/src/`) && zeroAppModules.has(id),
+  )
+}
+
 export function inspectApproach({ files, host, providerProvenance = {}, baselineGraph }) {
   const chunks = files.filter((file) => file.type === 'chunk')
   const ownModules = chunks.flatMap(activeModules)
@@ -108,6 +120,10 @@ export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles
       } else if (withoutIcons.has(chunkIdentity(chunk))) {
         role = 'shared'
         evidence = 'non-icon module composition also present in the zero-reference build'
+      } else if (correspondingAppEntry(chunk, zeroFiles, route.host)) {
+        role = 'shared'
+        evidence =
+          'same Vite application entry facade and rendered host source in the zero-reference graph'
       } else if (iconModules.length === modules.length) {
         role = 'system'
         evidence =

@@ -136,6 +136,10 @@ async function capture() {
     for (const [host, matrix] of Object.entries(scenarios)) {
       if (options.host && !options.host.includes(host)) continue
       const roots = await findHostArtifacts(path.resolve(options.artifacts), host)
+      const platformAssets =
+        host === 'community'
+          ? (await findHostArtifacts(path.resolve(options.artifacts), 'landing')).client
+          : undefined
       const clientGraph = await readJson(path.join(options.graphs, host, `${host}-client.json`))
       if (clientGraph.zeroReference)
         throw new Error(`A zero-reference build cannot be measured as ${host} product output`)
@@ -278,7 +282,7 @@ async function capture() {
               route,
               profile,
               host,
-              artifacts: roots,
+              artifacts: { ...roots, platformAssets },
               screenshot,
               options: browserOptions,
             })

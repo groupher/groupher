@@ -218,3 +218,23 @@ const View = () => <><Icon.Close /><Cross /><Save /><Logo /></>
     null,
   )
 })
+
+test('the same application entry remains attributable when the zero build repartitions modules', () => {
+  const entry = { entry: true, facade: 'node_modules/@tanstack/react-start/client.tsx' }
+  const initial = chunk('shared', [business, glyph, module('frontend/dash/src/settings.ts')])
+  const noIcons = chunk('zero', [business])
+  const result = attributeSystemRequests({
+    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    files: [{ ...initial, ...entry }],
+    zeroFiles: [{ ...noIcons, ...entry }],
+  })
+  assert.equal(result.status, 'measured')
+  assert.equal(result.requests[0].role, 'shared')
+
+  const newMixed = attributeSystemRequests({
+    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    files: [initial],
+    zeroFiles: [noIcons],
+  })
+  assert.equal(newMixed.status, 'unresolved')
+})
