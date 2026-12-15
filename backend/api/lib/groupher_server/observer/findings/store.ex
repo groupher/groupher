@@ -7,9 +7,9 @@ defmodule GroupherServer.Observer.Findings.Store do
 
   import Ecto.Query
 
-  alias GroupherServer.Repo
-  alias GroupherServer.Observer.Findings.Model.{DetectorState, Finding}
-  alias GroupherServer.Observer.Findings.{Disposition, Window}
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Findings.Model.{DetectorState, Finding}
+  alias Observer.Findings.{Disposition, Window}
 
   @state_identity [:environment, :scope_key, :detector]
   @group_identity [:environment, :scope_key, :detector, :source, :component, :reason]

@@ -3940,6 +3940,7 @@ input McpCallFilter {
   mcpRelease: String
   apiRelease: String
   intent: String
+  windowDays: Int
   windowStart: DateTime
   windowEnd: DateTime
   visibleUntil: DateTime

@@ -19,8 +19,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
 
   import Ecto.Query, warn: false
 
-  alias GroupherServer.{Accounts, CMS}
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext

@@ -7,8 +7,8 @@ defmodule GroupherServer.CMS.Command.Receipt.Outcomes do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS.Model.CommandReceipt
-  alias GroupherServer.Repo
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Model.CommandReceipt
 
   @doc """
   返回每个可定位身份的结果窗口与身份窗口状态。无记录的键由调用方标为无法确认。

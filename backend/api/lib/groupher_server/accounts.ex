@@ -23,6 +23,9 @@ defmodule GroupherServer.Accounts do
   @doc "Checks that the credential bound to an MCP OAuth grant is active."
   defdelegate check_mcp_authorization(binding), to: __MODULE__.Credentials
 
+  @doc "Revokes the OAuth credential linked to a failed consent."
+  defdelegate cancel_mcp_authorization(binding, request_id), to: __MODULE__.Credentials
+
   @doc "Returns the opaque Auth subject for a browser user."
   defdelegate delegation_subject(user), to: __MODULE__.Profiles
 

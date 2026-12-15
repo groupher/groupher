@@ -17,9 +17,10 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         -> GraphQL response
   """
 
+  alias GroupherServer.Passport
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias Passport.GateAction, as: Action
 
   @doc "Expands the selected mutation pairs for one article thread."
   defmacro article_react_mutations(thread, reactions) do

@@ -7,7 +7,7 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   @behaviour Absinthe.Middleware
 
   alias GroupherServer.{Auth, Observer}
-  alias GroupherServer.Auth.Actor
+  alias Auth.Actor
 
   @impl true
   def call(%{context: %{mcp_request: true, mcp_action: action}} = resolution, :capture_mcp) do

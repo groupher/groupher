@@ -8,7 +8,8 @@ defmodule GroupherServer.Passport do
   alias __MODULE__.{Catalog, GateAction, Permissions, Scope, SeedPrivileges, Store}
   alias __MODULE__.Model.GlobalPassport
   alias __MODULE__.Scope.GlobalGrant
-  alias GroupherServer.Accounts.Model.User
+  alias GroupherServer.Accounts
+  alias Accounts.Model.User
 
   @doc "列出全部已注册 action。"
   defdelegate actions(), to: GateAction
@@ -51,7 +52,7 @@ defmodule GroupherServer.Passport do
         %GlobalGrant{subject_id: id, current: current},
         additions
       )
-      when is_map(additions) do
+      when is_integer(id) and is_map(additions) do
     Store.grant_global_in_transaction(id, current, additions)
   end
 
@@ -63,7 +64,7 @@ defmodule GroupherServer.Passport do
         %GlobalGrant{subject_id: id, current: current},
         removals
       )
-      when is_list(removals) do
+      when is_integer(id) and is_list(removals) do
     Store.revoke_global_in_transaction(id, current, removals)
   end
 

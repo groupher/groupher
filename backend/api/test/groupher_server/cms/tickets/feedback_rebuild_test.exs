@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
   use GroupherServer.TestMate
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Observer, Repo, Test}
+  alias GroupherServer.{Accounts, CMS, Jobs, Observer, Repo, Test}
   alias Test.PostUpvoteFixture
   alias CMS.Tickets.{InteractionIntents, FeedbackProjection, FeedbackRebuild}
   alias CMS.Tickets.Model.{InteractionIntent, FeedbackSummary}
@@ -93,7 +93,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
   end
 
   test "确认事务的关联写入失败后保留意图，修复后由下一次尝试消费", ctx do
-    alias GroupherServer.Jobs.TicketFeedback
+    alias Jobs.TicketFeedback
     alias Observer.Diagnostics.Model.Event
 
     assert {:ok, _} = FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end)

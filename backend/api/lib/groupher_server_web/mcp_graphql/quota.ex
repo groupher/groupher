@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.McpGraphql.Quota do
 
   """
 
+  use Ecto.Schema
   import Ecto.Query
 
   alias GroupherServer.Repo
@@ -13,7 +14,6 @@ defmodule GroupherServerWeb.McpGraphql.Quota do
 
   @schema_prefix DBPrefix.accounts()
   @primary_key false
-  use Ecto.Schema
 
   @window 60
 

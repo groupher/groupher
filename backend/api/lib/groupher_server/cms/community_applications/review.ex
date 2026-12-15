@@ -13,8 +13,8 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
 
   import Ecto.Query, warn: false
 
-  alias GroupherServer.{Accounts, CMS, Repo}
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
+  alias Passport.GateAction, as: Action
   alias Ecto.Multi
   alias Accounts.Model.User
   alias CMS.Communities.{ErrorCat, NameAvailability, SlugClaims}
@@ -22,7 +22,7 @@ defmodule GroupherServer.CMS.CommunityApplications.Review do
   alias CMS.CommunityApplications.Lifecycle, as: ApplicationLifecycle
   alias CMS.CommunityApplications.Transaction
   alias CMS.Model.CommunityApplication
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess, as: Passport
 
   @doc """
   Starts the review of an Application: moves it to `:reviewing` and clears

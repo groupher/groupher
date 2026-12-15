@@ -19,8 +19,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
   error. It does not write Lifecycle state.
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities

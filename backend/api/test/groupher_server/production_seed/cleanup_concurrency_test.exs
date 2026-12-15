@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.ProductionSeed.CleanupConcurrencyTest do
   use ExUnit.Case, async: false
+  alias GroupherServer.{CMS, Passport, Repo}
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias CMS.ProductionSeed
 
   @tag skip: System.get_env("TEST_SEED_ISOLATED") != "1"

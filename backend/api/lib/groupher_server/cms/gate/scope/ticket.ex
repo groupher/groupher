@@ -9,8 +9,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias CMS.Gate.Context.Scope.Ticket, as: TicketContext
   alias CMS.Gate.ErrorCat
 

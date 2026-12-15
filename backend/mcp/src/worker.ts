@@ -113,6 +113,7 @@ export function configuredWorker(env: Env, requestId?: string) {
     ...browser,
     exchange: (_env, consent, queryId) => delegation.exchange(consent, queryId),
     grant: (request, _env, consent) => delegation.issue(request, consent),
+    cancel: (_env, consent, id) => delegation.cancel(consent, id),
     lifecycle: (_env, consent, feedbackRequestId) =>
       delegation.lifecycle(consent, feedbackRequestId ?? requestId),
     insights: configuredInsights(env, resource.origin, proofKey.d),

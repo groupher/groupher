@@ -5,7 +5,8 @@ defmodule GroupherServer.Observer.Diagnostics.Query do
       授权读取 -> Query -> PostgreSQL
   """
   import Ecto.Query
-  alias GroupherServer.Observer.Diagnostics.Model.{Event, Input}
+  alias GroupherServer.Observer
+  alias Observer.Diagnostics.Model.{Event, Input}
 
   @doc """
   构造单社区查询，用户和 Ticket 在同一输入上联合匹配。

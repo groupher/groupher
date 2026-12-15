@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorTest do
 
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess, as: Passport
 
   test "member facts and SQL scope share actor identity, dependencies and owner boundary" do
     {_community, public, _, owner} = mock_article(:post)
@@ -28,7 +28,10 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorTest do
     assert scope.membership.revision == 1
     assert {:ok, true} = GroupherServer.Passport.allowed?(member_user, scope, "article.update")
     assert {:ok, false} = GroupherServer.Passport.allowed?(member_user, scope, "article.publish")
-    assert {:ok, false} = GroupherServer.Passport.allowed?(member_user, scope, "article.author.manage")
+
+    assert {:ok, false} =
+             GroupherServer.Passport.allowed?(member_user, scope, "article.author.manage")
+
     assert {:ok, owner_global} = GroupherServer.Passport.global_scope(owner)
 
     assert {:ok, owner_query} =
@@ -98,7 +101,12 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorTest do
       ]
     )
 
-    root_row = Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{user_id: member_user.id, is_root: true})
+    root_row =
+      Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{
+        user_id: member_user.id,
+        is_root: true
+      })
+
     assert {:ok, root_scope} = GroupherServer.Passport.global_scope(member_user)
     assert {:error, :unknown_action} = Passport.article_scope(member_user, article)
 

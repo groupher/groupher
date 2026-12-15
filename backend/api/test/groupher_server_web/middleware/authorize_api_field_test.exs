@@ -1,7 +1,8 @@
 defmodule GroupherServerWeb.Middleware.AuthorizeApiFieldTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.Auth.Actor
+  alias GroupherServer.Auth
+  alias Auth.Actor
   alias GroupherServerWeb.Middleware.AuthorizeApiField
 
   test "API admission uses the actor's grants without prior audit middleware" do

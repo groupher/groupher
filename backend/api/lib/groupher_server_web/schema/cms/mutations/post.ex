@@ -13,7 +13,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Post do
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Mutations
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
 
   object :cms_post_mutations do
     @desc "set cat for a post"

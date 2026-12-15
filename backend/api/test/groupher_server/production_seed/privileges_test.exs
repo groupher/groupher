@@ -1,7 +1,7 @@
 defmodule GroupherServer.CMS.ProductionSeed.PrivilegesTest do
   use GroupherServer.TestMate, async: false
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias GroupherServer.{CMS, Passport, Repo}
+  alias Passport.Model.GlobalPassport
   alias CMS.ProductionSeed.Privileges
 
   test "temporary root is visible only inside the transaction and restores the original row" do

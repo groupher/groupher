@@ -39,7 +39,8 @@ defmodule GroupherServer.LocalTestUsers.Grants do
          {:ok, manager, _} <- GroupherServer.Seed.Run.user(run, by),
          {:ok, community} <-
            CMS.fetch_community(slug, manager, inc_views: false, policy_mode: :admin),
-         {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:community, permissions),
+         {:ok, normalized} <-
+           GroupherServer.Passport.validate_permissions(:community, permissions),
          {:ok, current_memberships} <- CMS.list_own_community_admin_memberships(subject) do
       case Enum.find(current_memberships, &(&1.community_ref == community.ref)) do
         nil ->

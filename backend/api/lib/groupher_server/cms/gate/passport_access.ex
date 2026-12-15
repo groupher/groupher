@@ -13,9 +13,8 @@ defmodule GroupherServer.CMS.Gate.PassportAccess do
   """
 
   alias __MODULE__.{Authorization, Store}
-  alias GroupherServer.Passport
+  alias GroupherServer.{Auth, Passport}
   alias Passport.Scope.{Article, GlobalGrant}
-  alias GroupherServer.Auth
   alias Auth.Actor
 
   @doc "Checks a Passport action against the supplied context."
@@ -302,5 +301,4 @@ defmodule GroupherServer.CMS.Gate.PassportAccess do
   end
 
   def revoke_in_transaction(_, _, _, _), do: {:error, :permission_revision_conflict}
-
 end

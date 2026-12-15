@@ -90,7 +90,7 @@ defmodule GroupherServer.Observer do
     as: :latest_analysis
 
   @doc "分页读取检测任务需要的社区标识。"
-  defdelegate findings_community_page(after_id, limit),
+  defdelegate findings_community_page(after_id, limit, now),
     to: __MODULE__.Findings,
     as: :community_page
 

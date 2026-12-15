@@ -284,11 +284,14 @@ defmodule GroupherServer.Seed.CleanupTest do
 
     before =
       Repo.insert!(
-        GroupherServer.Passport.Model.GlobalPassport.changeset(%GroupherServer.Passport.Model.GlobalPassport{}, %{
-          user_id: subject.id,
-          permissions: %{},
-          revision: 1
-        })
+        GroupherServer.Passport.Model.GlobalPassport.changeset(
+          %GroupherServer.Passport.Model.GlobalPassport{},
+          %{
+            user_id: subject.id,
+            permissions: %{},
+            revision: 1
+          }
+        )
       )
 
     input = %{

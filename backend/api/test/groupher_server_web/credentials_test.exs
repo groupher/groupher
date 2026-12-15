@@ -4,7 +4,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   import Ecto.Query
   import Plug.Conn
 
-  alias GroupherServer.Accounts.Profiles.BrowserSessions
+  alias GroupherServer.{Accounts, CMS, Observer}
+  alias Accounts.Profiles.BrowserSessions
 
   @create """
   mutation CreateCredential(
@@ -128,7 +129,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   test "owner creates, lists, updates and revokes an API credential", ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.CredentialManagementAudit
+    alias Accounts.Model.CredentialManagementAudit
 
     expires_at = DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601()
 
@@ -381,7 +382,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         ]
       })
 
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
     import Ecto.Query
 
     GroupherServer.Repo.update_all(
@@ -414,7 +415,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         ]
       })
 
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
 
     GroupherServer.Repo.update_all(
       from(g in CredentialGrant, where: g.credential_id == ^credential_id),
@@ -446,7 +447,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         ]
       })
 
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
 
     GroupherServer.Repo.update_all(
       from(g in CredentialGrant, where: g.credential_id == ^credential_id),
@@ -466,7 +467,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "update rejects newly submitted unknown and non-grantable permissions",
        ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
     %{"credential" => %{"id" => id}} = issue(conn, community, "MCP")
     grant = Repo.get_by!(CredentialGrant, credential_id: id, community_id: community.id)
 
@@ -494,7 +495,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     @locked locked
     @submitted submitted
     test "removing the final editable MCP action: #{scenario}", ~m(conn community owner)a do
-      alias GroupherServer.Accounts.Model.CredentialGrant
+      alias Accounts.Model.CredentialGrant
       %{"token" => token, "credential" => %{"id" => id}} = issue(conn, community, "MCP")
       initial = Map.put(@locked, "analysis.web.read", true)
       grant = Repo.get_by!(CredentialGrant, credential_id: id, community_id: community.id)
@@ -526,7 +527,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   test "empty API update requires explicit grant revocation", ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
     %{"credential" => %{"id" => id}} = issue(conn, community, "API")
     grant = Repo.get_by!(CredentialGrant, credential_id: id, community_id: community.id)
 
@@ -542,8 +543,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "disabled MCP origin halts before authentication or GraphQL and leaves other routes available",
        ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.Credential
-    alias GroupherServer.Observer.CredentialAccess.Model.Event, as: CredentialAccessEvent
+    alias Accounts.Model.Credential
     %{"token" => mcp, "credential" => %{"id" => id}} = issue(conn, community, "MCP")
     %{"token" => api} = issue(conn, community, "API")
     assert json_response(mcp_request(api, %{query: @identity}), 401)
@@ -595,7 +595,11 @@ defmodule GroupherServerWeb.CredentialsTest do
       :telemetry.detach(tag)
     end
 
-    refute Repo.get_by(CredentialAccessEvent, request_id: request_id, credential_id: id)
+    refute Repo.get_by(Observer.CredentialAccess.Model.Event,
+             request_id: request_id,
+             credential_id: id
+           )
+
     assert Repo.get!(Credential, id).last_used_at == last_used
 
     api_result =
@@ -615,7 +619,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   test "credential authentication samples last_used_at once per window", ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.Credential
+    alias Accounts.Model.Credential
     %{"token" => token, "credential" => %{"id" => id}} = issue(conn, community, "MCP")
     card = Repo.get!(Credential, id)
     key = {Accounts.Credentials, :last_used, card.id}
@@ -663,7 +667,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "negative monotonic samples retry an uncached first write after failure",
        ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.Credential
+    alias Accounts.Model.Credential
     %{"credential" => %{"id" => id}} = issue(conn, community, "MCP")
     card = Repo.get!(Credential, id)
     key = {Accounts.Credentials, :last_used, card.id}
@@ -683,7 +687,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   test "wrong mode, expiry and revocation never sample last_used_at", ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.Credential
+    alias Accounts.Model.Credential
     %{"token" => token, "credential" => %{"id" => id}} = issue(conn, community, "MCP")
     card = Repo.get!(Credential, id)
     observe_usage_sql()
@@ -744,8 +748,8 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "credential request events record one trusted decision per request",
        ~m(conn community owner)a do
-    alias GroupherServer.Accounts.Model.CredentialGrant
-    alias GroupherServer.CMS.Model.CommunityAdmin
+    alias Accounts.Model.CredentialGrant
+    alias CMS.Model.CommunityAdmin
     %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
     %{"token" => mcp, "credential" => %{"id" => mcp_id}} = issue(conn, community, "MCP")
     api_grant = Repo.get_by!(CredentialGrant, credential_id: api_id)
@@ -822,7 +826,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       assert_event(result, "deny", "passport_denied", action, grant.credential_id, grant)
     end
 
-    alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+    alias CMS.Gate.PassportAccess, as: Passport
     assert {:ok, scope} = Passport.community_scope(owner, community)
     assert {:ok, false} = GroupherServer.Passport.allowed?(owner, scope, action)
     assert Repo.reload!(mcp_grant).permissions == %{action => true}
@@ -838,7 +842,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "credential audit tracks sibling fields independently and skips browser sessions",
        ~m(conn community)a do
-    alias GroupherServer.Accounts.Model.CredentialGrant
+    alias Accounts.Model.CredentialGrant
     %{"token" => token, "credential" => %{"id" => id}} = issue(conn, community, "API")
     grant = Repo.get_by!(CredentialGrant, credential_id: id)
 
@@ -1013,9 +1017,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   defp request_events(response) do
-    alias GroupherServer.Observer.CredentialAccess.Model.Event, as: CredentialAccessEvent
     [id] = get_resp_header(response, "x-request-id")
-    Repo.all(from(e in CredentialAccessEvent, where: e.request_id == ^id))
+    Repo.all(from(e in Observer.CredentialAccess.Model.Event, where: e.request_id == ^id))
   end
 
   defp issue(conn, community, mode) do
@@ -1144,11 +1147,9 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert json_response(malformed, 400)
 
-    alias GroupherServer.Observer.CredentialAccess.Model.Event, as: CredentialAccessEvent
-
     events =
       GroupherServer.Repo.all(
-        from(e in CredentialAccessEvent,
+        from(e in Observer.CredentialAccess.Model.Event,
           where: e.credential_id in ^[api_id, mcp_id],
           order_by: [asc: e.id]
         )

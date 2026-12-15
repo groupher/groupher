@@ -26,7 +26,7 @@ defmodule GroupherServer.Jobs.CommunityFindings do
   end
 
   defp scan(after_id, now, outcome) do
-    with {:ok, community_ids} <- Observer.findings_community_page(after_id, 50) do
+    with {:ok, community_ids} <- Observer.findings_community_page(after_id, 50, now) do
       case community_ids do
         [] ->
           outcome

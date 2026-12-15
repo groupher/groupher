@@ -5,8 +5,8 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
       Detector candidate -> event references -> paged evidence
   """
 
-  alias GroupherServer.Accounts
-  alias GroupherServer.Observer.Findings.{Cursor, DiagnosticQuery}
+  alias GroupherServer.{Accounts, Observer}
+  alias Observer.Findings.{Cursor, DiagnosticQuery}
 
   @doc "建立社区事件候选的稳定分组与样本标识。"
   def candidate(component, reason, title, events, metrics) do

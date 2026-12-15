@@ -6,8 +6,8 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
   """
   import Ecto.Query
 
-  alias GroupherServer.Repo
-  alias GroupherServer.Observer.Diagnostics.Model.{Event, Input, ReadAudit}
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Diagnostics.Model.{Event, Input, ReadAudit}
 
   @doc """
   保存事件，重复 ID 返回数据库中原事件。

@@ -107,12 +107,23 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.UpdatePermissions do
   defp grant_if_needed(_subject, _scope, [], member), do: {:ok, member}
 
   defp grant_if_needed(subject, scope, additions, nil) do
-      CMS.Gate.PassportAccess.grant_in_transaction(subject, scope, Map.new(additions), scope.member.revision)
+    CMS.Gate.PassportAccess.grant_in_transaction(
+      subject,
+      scope,
+      Map.new(additions),
+      scope.member.revision
+    )
   end
 
   defp grant_if_needed(subject, scope, additions, member) do
     updated_scope = %{scope | member: member}
-    CMS.Gate.PassportAccess.grant_in_transaction(subject, updated_scope, Map.new(additions), member.revision)
+
+    CMS.Gate.PassportAccess.grant_in_transaction(
+      subject,
+      updated_scope,
+      Map.new(additions),
+      member.revision
+    )
   end
 
   defp record_changes(before, after_member, actor, subject, operation) do

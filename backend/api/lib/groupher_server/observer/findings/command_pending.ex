@@ -7,7 +7,8 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
 
   @behaviour GroupherServer.Observer.Findings.Detector
 
-  alias GroupherServer.Observer.Findings.{DiagnosticQuery, Snapshot, Window}
+  alias GroupherServer.Observer
+  alias Observer.Findings.{DiagnosticQuery, Snapshot, Window}
 
   @observation_seconds 300
 
@@ -138,8 +139,9 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
   end
 
   defp evidence_key({type, key, uuid})
-       when is_binary(type) and is_binary(key) and is_binary(uuid),
-       do: {type, key, uuid}
+       when is_binary(type) and is_binary(key) and is_binary(uuid) do
+    {type, key, uuid}
+  end
 
   defp evidence_key(_), do: nil
 end

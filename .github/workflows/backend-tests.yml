@@ -259,7 +259,7 @@ jobs:
 
       - name: Install JavaScript dependencies for Production Seed and MCP contract tests
         working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server...
+        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
 
       - name: Verify MCP tools contracts and Worker behavior
         working-directory: ${{ github.workspace }}

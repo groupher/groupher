@@ -5,10 +5,11 @@ defmodule GroupherServer.Passport.Permissions do
       已验证身份 + Scope -> Passport.Permissions -> 授权结果
   """
 
-  alias GroupherServer.Accounts.Model.{Credential, CredentialGrant, User}
-  alias GroupherServer.Auth.Actor
-  alias GroupherServer.Passport.Catalog
-  alias GroupherServer.Passport.Scope.{Article, Community, Global}
+  alias GroupherServer.{Accounts, Auth, Passport}
+  alias Accounts.Model.{Credential, CredentialGrant, User}
+  alias Auth.Actor
+  alias Passport.Catalog
+  alias Passport.Scope.{Article, Community, Global}
 
   @doc "Checks actor-bound Community facts for one Action."
   def allowed?(%Actor{credential: nil, user: user}, scope, action) do

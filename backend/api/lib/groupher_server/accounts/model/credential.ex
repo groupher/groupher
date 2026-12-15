@@ -9,7 +9,8 @@ defmodule GroupherServer.Accounts.Model.Credential do
 
   @flop_options [filterable: [], sortable: [:id], pagination_types: [:page]]
 
-  alias GroupherServer.Accounts.Model.{CredentialGrant, User}
+  alias GroupherServer.Accounts
+  alias Accounts.Model.{CredentialGrant, User}
 
   @schema_prefix Helper.Constant.DBPrefix.accounts()
   schema "credentials" do

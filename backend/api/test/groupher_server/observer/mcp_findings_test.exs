@@ -1,11 +1,11 @@
 defmodule GroupherServer.Test.Observer.McpFindingsTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{Observer, Repo}
-  alias GroupherServer.Observer.Findings
-  alias GroupherServer.Observer.Findings.Model.{Disposition, Finding}
-  alias GroupherServer.Observer.Mcp.Model.Call
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias GroupherServer.{Observer, Passport, Repo}
+  alias Observer.Findings
+  alias Observer.Findings.Model.{Disposition, Finding}
+  alias Observer.Mcp.Model.Call
+  alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.Schema
 
   @tool "community_analysis_pages"
@@ -573,7 +573,10 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
       assert {:ok, %{data: %{"mcpFinding" => finding}}} =
                Absinthe.run(
                  "query($id: ID!) { mcpFinding(findingId: $id) { occurrences snapshotToken } }",
-                 Schema, context: %{cur_user: reader}, variables: %{"id" => id})
+                 Schema,
+                 context: %{cur_user: reader},
+                 variables: %{"id" => id}
+               )
 
       finding
     end
@@ -587,7 +590,10 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
           }
         }
         """,
-        Schema, context: %{cur_user: reader}, variables: %{"id" => id, "token" => token})
+        Schema,
+        context: %{cur_user: reader},
+        variables: %{"id" => id, "token" => token}
+      )
     end
 
     assert %{"occurrences" => 5, "snapshotToken" => old} = read.()

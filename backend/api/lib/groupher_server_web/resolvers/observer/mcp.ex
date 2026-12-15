@@ -154,14 +154,17 @@ defmodule GroupherServerWeb.Resolvers.Observer.Mcp do
   def product_link_batch(_configuration, ids), do: Observer.mcp_finding_product_links(ids)
 
   @doc "将产品类型映射到 GraphQL 的固定枚举。"
-  def product_type(%{product_type: type}, _, _) when type in [:feedback_post, "feedback_post"],
-    do: {:ok, :feedback_post}
+  def product_type(%{product_type: type}, _, _) when type in [:feedback_post, "feedback_post"] do
+    {:ok, :feedback_post}
+  end
 
-  def product_type(%{product_type: type}, _, _) when type in [:roadmap, "roadmap"],
-    do: {:ok, :roadmap}
+  def product_type(%{product_type: type}, _, _) when type in [:roadmap, "roadmap"] do
+    {:ok, :roadmap}
+  end
 
-  def product_type(%{product_type: type}, _, _) when type in [:changelog, "changelog"],
-    do: {:ok, :changelog}
+  def product_type(%{product_type: type}, _, _) when type in [:changelog, "changelog"] do
+    {:ok, :changelog}
+  end
 
   @doc "将持久化的处置值映射到 GraphQL 枚举。"
   def finding_status(%{status: "resolved"}, _, _), do: {:ok, :resolved}
@@ -184,15 +187,17 @@ defmodule GroupherServerWeb.Resolvers.Observer.Mcp do
 
   defp present_result({:ok, value}), do: {:ok, value}
 
-  defp present_result({:error, :permission_denied}),
-    do: {:error, CMS.permission_denied_error()}
+  defp present_result({:error, :permission_denied}) do
+    {:error, CMS.permission_denied_error()}
+  end
 
   defp present_result({:error, :finding_not_found}) do
     {:error, %{message: "MCP finding not found.", extensions: %{code: "mcp_finding_not_found"}}}
   end
 
-  defp present_result({:error, :mcp_finding_not_found}),
-    do: present_result({:error, :finding_not_found})
+  defp present_result({:error, :mcp_finding_not_found}) do
+    present_result({:error, :finding_not_found})
+  end
 
   defp present_result({:error, :mcp_product_target_not_found}) do
     {:error,

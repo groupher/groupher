@@ -6,7 +6,8 @@ defmodule GroupherServer.Observer.Mcp.Query do
   """
   import Ecto.Query
 
-  alias GroupherServer.Observer.Mcp.Model.Call
+  alias GroupherServer.Observer
+  alias Observer.Mcp.Model.Call
 
   @dimensions ~w(tool result failure_stage failure_field error_code request_id login community_slug client transport mcp_release api_release intent)a
 

@@ -274,7 +274,8 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
 
   defp demote_article_owner(community, owner) do
     passport =
-      Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) || %GroupherServer.Passport.Model.GlobalPassport{}
+      Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) ||
+        %GroupherServer.Passport.Model.GlobalPassport{}
 
     Repo.insert_or_update!(
       GroupherServer.Passport.Model.GlobalPassport.changeset(passport, %{

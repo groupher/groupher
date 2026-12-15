@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.Authorization do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.Model.GlobalPassport
   alias CMS.Gate.PassportAccess.Authorization
 
   test "passport check accepts a stored global reviewer grant and rejects the normalized legacy projection" do

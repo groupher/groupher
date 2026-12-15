@@ -3,10 +3,10 @@ defmodule GroupherServer.Test.CMS.OutboxRecoveryTest do
 
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Passport}
   alias CMS.Outbox
   alias Outbox.{Event, Recovery, Retry}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})

@@ -354,8 +354,9 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
     })
   end
 
-  defp receipt_key(receipt),
-    do: {receipt.initiator_type, receipt.initiator_key, receipt.command_id}
+  defp receipt_key(receipt) do
+    {receipt.initiator_type, receipt.initiator_key, receipt.command_id}
+  end
 
   defp candidate do
     %{

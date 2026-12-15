@@ -1,11 +1,11 @@
 defmodule GroupherServer.Test.Observer.McpProductTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Auth.Actor
-  alias GroupherServer.Observer.Findings.{Model.Finding, Window}
-  alias GroupherServer.Observer.Mcp.Product
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias GroupherServer.{Auth, CMS, Observer, Passport, Repo}
+  alias Auth.Actor
+  alias Observer.Findings.{Model.Finding, Window}
+  alias Observer.Mcp.Product
+  alias Passport.Model.GlobalPassport
 
   setup do
     {:ok, owner} = db_insert(:user)

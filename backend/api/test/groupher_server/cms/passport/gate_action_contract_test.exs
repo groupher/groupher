@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GateActionContract do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.GateAction
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction
 
   test "the generated Gate metadata matches every canonical permission" do
     contract =

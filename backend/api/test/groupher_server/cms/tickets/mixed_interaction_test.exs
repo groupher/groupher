@@ -14,7 +14,10 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   test "a Post and a Doc comment share current users across two cards and enforce each source's roster grant" do
     {community, post, _, post_author} = mock_article(:post)
     # mock_article 为发布夹具授予全局权限，本用例需要普通文章作者。
-    Repo.delete_all(from(p in GroupherServer.Passport.Model.GlobalPassport, where: p.user_id == ^post_author.id))
+    Repo.delete_all(
+      from(p in GroupherServer.Passport.Model.GlobalPassport, where: p.user_id == ^post_author.id)
+    )
+
     {:ok, doc_author} = db_insert(:user)
     {_, doc, _, _} = mock_article(:doc, community, doc_author)
     {:ok, admin} = db_insert(:user)

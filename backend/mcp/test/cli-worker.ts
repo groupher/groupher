@@ -37,6 +37,7 @@ function fixtureWorker(resource: URL) {
         },
       }
     },
+    async cancel() {},
     async lifecycle(_env, consent) {
       return consent.userId === viewer
     },

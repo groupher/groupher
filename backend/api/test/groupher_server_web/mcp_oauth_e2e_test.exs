@@ -1,11 +1,11 @@
 defmodule GroupherServerWeb.McpOAuthE2eTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Accounts.Profiles.BrowserSessions
-  alias GroupherServer.Accounts.Model.Credential
-  alias GroupherServer.Analysis.Web.Provision
-  alias GroupherServer.Passport.Model.GlobalPassport
-  alias GroupherServer.Repo
+  alias GroupherServer.{Accounts, Analysis, Passport, Repo}
+  alias Accounts.Profiles.BrowserSessions
+  alias Accounts.Model.Credential
+  alias Analysis.Web.Provision
+  alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.ServiceAuth.Verifier
 
   import Ecto.Query

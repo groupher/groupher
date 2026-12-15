@@ -2,12 +2,12 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Accounts.Model.{Credential, CredentialGrant}
-  alias GroupherServer.Auth.Actor
+  alias GroupherServer.{Accounts, Auth, CMS, Passport, Repo}
+  alias Accounts.Model.{Credential, CredentialGrant}
+  alias Auth.Actor
   alias CMS.Model.{Article, ArticleCoAuthor, Author, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias Passport.Model.GlobalPassport
+  alias CMS.Gate.PassportAccess, as: Passport
 
   test "owner and root use actor bound Article facts without inventing membership" do
     {:ok, owner} = db_insert(:user)
@@ -34,8 +34,11 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
     assert {:error, :permission_scope_mismatch} =
              GroupherServer.Passport.allowed?(owner, owner_scope, "doc.queue.write")
 
-    assert {:error, :unknown_action} = GroupherServer.Passport.allowed?(owner, owner_scope, "article.future")
-    assert {:error, :invalid_scope} = GroupherServer.Passport.allowed?(other, owner_scope, "article.update")
+    assert {:error, :unknown_action} =
+             GroupherServer.Passport.allowed?(owner, owner_scope, "article.future")
+
+    assert {:error, :invalid_scope} =
+             GroupherServer.Passport.allowed?(other, owner_scope, "article.update")
 
     assert {:ok, other_scope} = Passport.article_scope(other, article)
 
@@ -146,7 +149,9 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
     {:ok, actor} = db_insert(:user)
     {:ok, other} = db_insert(:user)
     assert {:ok, scope} = GroupherServer.Passport.global_scope(actor)
-    assert {:ok, false} = GroupherServer.Passport.allowed?(actor, scope, "community.application.review")
+
+    assert {:ok, false} =
+             GroupherServer.Passport.allowed?(actor, scope, "community.application.review")
 
     assert {:error, :invalid_scope} =
              GroupherServer.Passport.allowed?(other, scope, "community.application.review")
@@ -188,22 +193,42 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
              GroupherServer.Passport.allowed?(actor, global_scope, "community.application.review")
 
     assert {:ok, true} =
-             GroupherServer.Passport.allowed?(actor, community_scope, "community.article.hide", :post)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :post
+             )
 
     assert {:ok, false} =
-             GroupherServer.Passport.allowed?(actor, community_scope, "community.article.hide", :doc)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :doc
+             )
 
     assert {:error, :thread_required} =
              GroupherServer.Passport.allowed?(actor, community_scope, "community.article.hide")
 
     assert {:error, :unknown_thread} =
-             GroupherServer.Passport.allowed?(actor, community_scope, "community.article.hide", :unknown)
+             GroupherServer.Passport.allowed?(
+               actor,
+               community_scope,
+               "community.article.hide",
+               :unknown
+             )
 
     assert {:error, :unknown_action} =
              GroupherServer.Passport.allowed?(actor, community_scope, "community.article.unknown")
 
     assert {:error, :invalid_scope} =
-             GroupherServer.Passport.allowed?(other, community_scope, "community.article.hide", :post)
+             GroupherServer.Passport.allowed?(
+               other,
+               community_scope,
+               "community.article.hide",
+               :post
+             )
   end
 
   test "catalog is filtered by scope and unknown scopes fail closed" do
@@ -215,7 +240,9 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
 
   test "public authorization facade rejects unsupported scope values" do
     assert {:error, :invalid_scope} = GroupherServer.Passport.allowed?(nil, %{}, "article.update")
-    assert {:error, :invalid_scope} = GroupherServer.Passport.allowed?(nil, %{}, "community.article.hide", :post)
+
+    assert {:error, :invalid_scope} =
+             GroupherServer.Passport.allowed?(nil, %{}, "community.article.hide", :post)
   end
 
   test "Gate refuses malformed loaded Global facts rather than dropping them" do
@@ -373,6 +400,8 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.LoadedScopeTest do
     assert scope.community.member_id == member.id
     assert scope.community.revision == member.revision
     assert {:ok, true} = GroupherServer.Passport.allowed?(subject, scope, "doc.queue.write", :doc)
-    assert {:error, :invalid_scope} = GroupherServer.Passport.allowed?(outsider, scope, "doc.queue.write", :doc)
+
+    assert {:error, :invalid_scope} =
+             GroupherServer.Passport.allowed?(outsider, scope, "doc.queue.write", :doc)
   end
 end

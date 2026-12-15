@@ -9,8 +9,8 @@ defmodule GroupherServer.CMS.Gate.Scope.DocsContent do
   """
 
   import Ecto.Query
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias CMS.Gate.Context.Access.Community, as: Context
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, ArticleReviewBlock, Author}
 
@@ -30,7 +30,8 @@ defmodule GroupherServer.CMS.Gate.Scope.DocsContent do
         {:ok, true}
 
     local =
-      GroupherServer.Passport.allowed?(actor, community_scope, Action.review_read()) == {:ok, true}
+      GroupherServer.Passport.allowed?(actor, community_scope, Action.review_read()) ==
+        {:ok, true}
 
     blocked =
       from(b in ArticleReviewBlock,

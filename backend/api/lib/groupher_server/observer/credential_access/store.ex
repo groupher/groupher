@@ -7,8 +7,8 @@ defmodule GroupherServer.Observer.CredentialAccess.Store do
 
   require Logger
 
-  alias GroupherServer.Repo
-  alias GroupherServer.Observer.CredentialAccess.Model.Event
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.CredentialAccess.Model.Event
 
   @doc "记录服务端确定的准入决策。采集失败时保留请求的原结果。"
   def record(attrs) do

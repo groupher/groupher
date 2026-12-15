@@ -18,11 +18,11 @@ defmodule GroupherServer.Test.ConnSimulator do
 
   import GroupherServer.FrontDesk, only: [article_author: 1]
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
 
   alias Accounts.Model.User
   alias CMS.Model.{Community, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias Helper.{Guardian, ORM}
 
   @spec simu_conn(:guest | :invalid_token | :user) :: Plug.Conn.t()
@@ -95,11 +95,18 @@ defmodule GroupherServer.Test.ConnSimulator do
        })
        when is_boolean(is_root) and is_map(communities) do
     {:ok, global} = GroupherServer.Passport.validate_permissions(:global, global)
-    {:ok, defaults} = GroupherServer.Passport.validate_permissions(:community, default_permissions)
+
+    {:ok, defaults} =
+      GroupherServer.Passport.validate_permissions(:community, default_permissions)
+
     current = Repo.get_by(GlobalPassport, user_id: user_id) || %GlobalPassport{}
 
     current
-    |> GroupherServer.Passport.global_changeset(%{user_id: user_id, is_root: is_root, permissions: global})
+    |> GroupherServer.Passport.global_changeset(%{
+      user_id: user_id,
+      is_root: is_root,
+      permissions: global
+    })
     |> Repo.insert_or_update!()
 
     scoped =

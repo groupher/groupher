@@ -10,7 +10,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
       GraphQL field
           -> middleware(M.Passport, action: "...")
-          -> CMS.Gate.PassportAccess.Catalog scope dispatch
+          -> GroupherServer.Passport.Catalog scope dispatch
           -> Global / Community Passport Store or fail closed
 
   Registered Global action example (`community.create`):
@@ -97,7 +97,12 @@ defmodule GroupherServerWeb.Middleware.Passport do
          {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
          {:ok, scope} <- CMS.community_passport_scope(actor.user, community),
          {:ok, true} <-
-           GroupherServer.Passport.allowed?(actor, scope, action, passport_thread(resolution, opts)) do
+           GroupherServer.Passport.allowed?(
+             actor,
+             scope,
+             action,
+             passport_thread(resolution, opts)
+           ) do
       maybe_put_passport_scope(resolution, opts, :community, scope)
     else
       _ -> passport_denied(resolution)

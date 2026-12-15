@@ -927,10 +927,13 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
     {:ok, community} = mock_community(owner)
 
     Repo.insert!(
-      GroupherServer.Passport.Model.GlobalPassport.changeset(%GroupherServer.Passport.Model.GlobalPassport{}, %{
-        user_id: actor.id,
-        permissions: %{"community.update" => true}
-      })
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{
+          user_id: actor.id,
+          permissions: %{"community.update" => true}
+        }
+      )
     )
 
     assert {:ok, %CMS.Model.Community{}} = CMS.Gate.access_check(actor, :update, community)

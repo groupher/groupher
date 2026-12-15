@@ -6,9 +6,9 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
   """
 
   import Ecto.Query
-  alias GroupherServer.Observer.Diagnostics.Model.{Event, Input}
-  alias GroupherServer.Observer.Findings.Window
-  alias GroupherServer.Repo
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Diagnostics.Model.{Event, Input}
+  alias Observer.Findings.Window
 
   @scan_limit 10_000
 

@@ -10,6 +10,8 @@ defmodule GroupherServer.Observer.Findings.Model.Finding do
   @schema_prefix Helper.Constant.DBPrefix.observer()
   @primary_key {:finding_id, Ecto.UUID, autogenerate: true}
 
+  @type t :: %__MODULE__{}
+
   schema "findings" do
     field(:environment, :string)
     field(:scope_key, :string)

@@ -1,7 +1,8 @@
 defmodule GroupherServer.Observer.McpCallContractTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.Observer.Mcp.Model.Call
+  alias GroupherServer.Observer
+  alias Observer.Mcp.Model.Call
 
   @contract Application.app_dir(:groupher_server, "priv/mcp-call-contract.json")
             |> File.read!()

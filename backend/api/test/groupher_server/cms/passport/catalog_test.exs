@@ -2,6 +2,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CatalogTest do
   use ExUnit.Case, async: true
 
   alias GroupherServer.Passport, as: Catalog
+
   test "validates grant scope, values, grantability and dependencies" do
     assert {:ok, %{"article.read_draft" => true, "article.update" => true}} =
              Catalog.validate_permissions(:article, %{

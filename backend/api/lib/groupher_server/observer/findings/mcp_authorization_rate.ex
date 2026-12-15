@@ -6,7 +6,8 @@ defmodule GroupherServer.Observer.Findings.McpAuthorizationRate do
   """
   @behaviour GroupherServer.Observer.Findings.Detector
 
-  alias GroupherServer.Observer.Findings.{McpQuery, Window}
+  alias GroupherServer.Observer
+  alias Observer.Findings.{McpQuery, Window}
 
   @min_sample 30
   @min_rejected 5

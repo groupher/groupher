@@ -2,9 +2,9 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
   use ExUnit.Case, async: false
   import Ecto.Query
   import GroupherServer.Support.Factory
+  alias GroupherServer.{CMS, Passport, Repo}
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias CMS.ProductionSeed.Privileges
 
   test "temporary root stays invisible and a concurrent grant is not lost" do

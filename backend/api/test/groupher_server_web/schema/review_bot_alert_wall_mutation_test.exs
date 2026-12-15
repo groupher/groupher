@@ -3,11 +3,10 @@ defmodule GroupherServer.TestWeb.Schema.ReviewBotAlertWallMutationTest do
 
   import Ecto.Query
 
+  alias GroupherServer.{AlertWall, CMS, Passport, Repo}
   alias GroupherServer
-  alias GroupherServer.{AlertWall, Repo}
-  alias GroupherServer.CMS
   alias CMS.Model.{Community, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias AlertWall.Model.Item
   alias GroupherServerWeb.Schema
 

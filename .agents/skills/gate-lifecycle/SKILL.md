@@ -43,7 +43,7 @@ Command 管道的 gate 阶段
 - Lifecycle 负责资源状态、允许的转换、阻断条件、能力判断、锁和版本或并发保护。它不判断执行者的角色或权限。
 - Scope 构造一条可组合的查询，不执行 Repo 操作。列表和搜索的读取方不得逐行检查 Gate，也不能重复底层对公开读取的过滤。
 - 根据事务归属选择 Gate 入口。管道的 gate 阶段在现有事务内检查，将权威结果传给 change 阶段。
-- Credential 和 Grant 写入由 Accounts 保持事务，社区 Lord 事实和成员锁通过 `CMS.lock_community_lord_memberships/2` 获取。调整多社区凭据写入时，核对社区 ID 排序、Lord 交接与失败回滚。 [凭据与授权模型](../../../docs/auth/credential-grant-model.md)
+- Credential 和 Grant 写入由 Accounts 保持事务，需要校验 Lord 的操作通过 `CMS.lock_community_lord_memberships/2` 获取社区成员锁。保留授权模型中由凭据所有权决定的撤销、轮换等路径。调整多社区凭据写入时，核对社区 ID 排序、Lord 交接与失败回滚。 [凭据与授权模型](../../../docs/auth/credential-grant-model.md)
 - CMS Gate 归 CMS 所有。不得引入全局 Gate，或绕过现有 CMS Reader 和管理操作的授权边界。
 
 ## 类型与默认拒绝规则

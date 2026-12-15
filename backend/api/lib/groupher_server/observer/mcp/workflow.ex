@@ -6,11 +6,10 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
   """
   import Ecto.Query
 
-  alias GroupherServer.{Passport, Repo}
-  alias GroupherServer.Accounts.Model.User
-  alias GroupherServer.Auth.Actor
-  alias GroupherServer.Observer.Mcp.{Feedback, Model.Call, Query}
-  alias GroupherServer.Observer.Mcp.Model.Feedback, as: FeedbackEntry
+  alias GroupherServer.{Accounts, Auth, Observer, Passport, Repo}
+  alias Accounts.Model.User
+  alias Auth.Actor
+  alias Observer.Mcp.{Feedback, Model.Call, Query}
   alias Helper.ORM.Pagi.CursorCodec
 
   @retention_days 30
@@ -108,7 +107,7 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
       eligible =
         from(call in calls,
           where: call.result == "success" and not is_nil(call.feedback_subject),
-          left_join: feedback in FeedbackEntry,
+          left_join: feedback in Observer.Mcp.Model.Feedback,
           on:
             feedback.call_id == call.call_id and feedback.category == ^category and
               feedback.inserted_at <= ^window.visible_until
@@ -239,8 +238,9 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
     now = DateTime.utc_now()
     retained = DateTime.add(now, -@retention_days, :day)
     rows = Map.merge(cursor, Map.reject(filters, fn {_, item} -> is_nil(item) end))
-    start_at = rows[:window_start] || retained
+    days = rows[:window_days] || @retention_days
     end_at = rows[:window_end] || now
+    start_at = rows[:window_start] || relative_start(end_at, days)
     visible_until = rows[:visible_until] || now
 
     if match?(%DateTime{}, start_at) and match?(%DateTime{}, end_at) and
@@ -261,6 +261,12 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
       {:error, :invalid_mcp_call_filter}
     end
   end
+
+  defp relative_start(%DateTime{} = last, days) when days in 1..@retention_days do
+    DateTime.add(last, -days, :day)
+  end
+
+  defp relative_start(_, _), do: nil
 
   defp valid_window?(_filters, cursor) when map_size(cursor) == 0, do: true
 

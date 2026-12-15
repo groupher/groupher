@@ -596,3 +596,32 @@ it('routes Roadmap to Dash and public products to the same environment Community
   )
   expect(productHref('//other.example/home/post/1', 'FEEDBACK_POST', source)).toBeUndefined()
 })
+
+it('sends a relative window and drops both cursors when overview filters change', async () => {
+  gate.mockReturnValue({ loading: false, can: () => true })
+  request.mockResolvedValue({})
+  const change = vi.fn()
+  const { container, unmount } = renderInsights(
+    {
+      view: 'overview',
+      traceCursor: 'old-trace',
+      feedbackCursor: 'old-feedback',
+      ...evidenceWindow,
+    },
+    change,
+  )
+
+  const form = container.querySelector('form')!
+  fireEvent.change(within(form).getByLabelText('mcp_insights.window'), { target: { value: '7' } })
+  fireEvent.submit(form)
+
+  expect(change.mock.calls[0][0]).toMatchObject({
+    windowDays: 7,
+    windowStart: undefined,
+    windowEnd: undefined,
+    visibleUntil: undefined,
+    traceCursor: undefined,
+    feedbackCursor: undefined,
+  })
+  unmount()
+})

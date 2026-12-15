@@ -8,10 +8,10 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Scope.Query do
   """
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS}
+  alias GroupherServer.{Accounts, CMS, Passport}
   alias Accounts.Model.User
   alias CMS.Model.{Article, ArticleCoAuthor, Author}
-  alias GroupherServer.Passport.Scope
+  alias Passport.Scope
   alias GroupherServer.Passport, as: Catalog
 
   @doc "Restricts an Article query to the actor's registered Article permission."

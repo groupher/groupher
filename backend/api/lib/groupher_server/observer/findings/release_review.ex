@@ -6,15 +6,16 @@ defmodule GroupherServer.Observer.Findings.ReleaseReview do
   """
   import Ecto.Query
 
-  alias GroupherServer.Observer.Findings.{
+  alias GroupherServer.{Observer, Repo}
+
+  alias Observer.Findings.{
     McpAuthorizationRate,
     McpParameterError,
     McpQuery,
     Window
   }
 
-  alias GroupherServer.Observer.Mcp.Query
-  alias GroupherServer.Repo
+  alias Observer.Mcp.Query
 
   @review_group_types %{
     finding_id: Ecto.UUID,

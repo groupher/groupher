@@ -123,7 +123,8 @@ defmodule GroupherServer.Seed.GraphQLOperations do
     with {:ok, c} <-
            CMS.fetch_community(input["community"], user, inc_views: false, policy_mode: :admin),
          {:ok, subject, _} <- Run.user(run, input["to"]),
-         {:ok, permissions} <- GroupherServer.Passport.validate_permissions(:community, input["permissions"]),
+         {:ok, permissions} <-
+           GroupherServer.Passport.validate_permissions(:community, input["permissions"]),
          {:ok, entry} <- Admin.Invite.entry(run, input["key"], c, user, subject, permissions) do
       {:ok,
        %{

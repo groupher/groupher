@@ -19,8 +19,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   error. It does not write Lifecycle state.
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias GroupherServer.ErrorCat, as: DomainErrors
   alias DomainErrors.Error, as: DomainError
 
@@ -256,7 +256,13 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
         {:ok, :pass}
 
       range == :binding ->
-        authorize_passport(user, GroupherServer.Passport.GateAction.article_insights_read(), community, nil, context)
+        authorize_passport(
+          user,
+          GroupherServer.Passport.GateAction.article_insights_read(),
+          community,
+          nil,
+          context
+        )
 
       true ->
         {:error, ErrorCat.permission_denied()}
@@ -376,7 +382,12 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     end
   end
 
-  defp matching_scope(context, %GroupherServer.Passport.Scope.Article{article_id: id}, :article, _community) do
+  defp matching_scope(
+         context,
+         %GroupherServer.Passport.Scope.Article{article_id: id},
+         :article,
+         _community
+       ) do
     article = Map.get(context, :article) || Map.get(context, :doc)
 
     if is_map(article) and Map.get(article, :id) == id do

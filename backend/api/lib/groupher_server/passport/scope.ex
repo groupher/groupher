@@ -10,7 +10,12 @@ defmodule GroupherServer.Passport.Scope do
   @doc "构造当前操作者在目标社区的权限范围。"
   def community_scope(actor_id, community_id, global, membership)
       when is_integer(actor_id) and is_integer(community_id) do
-    %Community{actor_id: actor_id, community_id: community_id, global: global, community: membership}
+    %Community{
+      actor_id: actor_id,
+      community_id: community_id,
+      global: global,
+      community: membership
+    }
   end
 
   @doc "构造当前操作者在目标文章的权限范围。"

@@ -258,9 +258,19 @@ defmodule GroupherServer.CMS.Assets.Query do
   defp article_usage_scope_ids(actor) do
     with {:ok, global_scope} <- GroupherServer.Passport.global_scope(actor),
          {:ok, history} <-
-           CMS.Gate.PassportAccess.scope_articles(Article, actor, global_scope, "article.history.read"),
+           CMS.Gate.PassportAccess.scope_articles(
+             Article,
+             actor,
+             global_scope,
+             "article.history.read"
+           ),
          {:ok, draft} <-
-           CMS.Gate.PassportAccess.scope_articles(Article, actor, global_scope, "article.read_draft") do
+           CMS.Gate.PassportAccess.scope_articles(
+             Article,
+             actor,
+             global_scope,
+             "article.read_draft"
+           ) do
       {:ok, select(history, [article], article.id), select(draft, [article], article.id)}
     end
   end

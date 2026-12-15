@@ -4,10 +4,10 @@ defmodule GroupherServerWeb.CredentialsConcurrencyTest do
   import Ecto.Query
   import GroupherServer.Support.Factory
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, CMS, Repo}
-  alias GroupherServer.Accounts.Model.{Credential, CredentialGrant}
-  alias GroupherServer.CMS.Model.CommunityAdmin
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Accounts.Model.{Credential, CredentialGrant}
+  alias CMS.Model.CommunityAdmin
 
   test "revoke rechecks the current Lord after waiting for the credential lock" do
     Sandbox.unboxed_run(Repo, fn ->
@@ -113,9 +113,11 @@ defmodule GroupherServerWeb.CredentialsConcurrencyTest do
                     {:started, Repo.one!(select(row, [], fragment("pg_backend_pid()")))}
                   )
 
-                  if @mode == :revoke,
-                    do: Accounts.Credentials.revoke(credential, lord.id, "race"),
-                    else: create.(lord)
+                  if @mode == :revoke do
+                    Accounts.Credentials.revoke(credential, lord.id, "race")
+                  else
+                    create.(lord)
+                  end
                 end)
               end)
 

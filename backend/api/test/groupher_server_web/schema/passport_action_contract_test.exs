@@ -1,7 +1,8 @@
 defmodule GroupherServerWeb.Schema.PassportActionContractTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
   alias GroupherServerWeb.{Middleware, Schema}
 
   @grant_functions Action.all() |> Enum.map(&String.replace(&1, ".", "_"))

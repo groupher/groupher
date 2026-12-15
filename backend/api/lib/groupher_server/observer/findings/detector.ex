@@ -5,7 +5,8 @@ defmodule GroupherServer.Observer.Findings.Detector do
       Detection window -> candidates -> Finding and evidence
   """
 
-  alias GroupherServer.Observer.Findings.{Window, Model.Finding}
+  alias GroupherServer.Observer
+  alias Observer.Findings.{Window, Model.Finding}
 
   @type candidate :: %{
           required(:source) => String.t(),

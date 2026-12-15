@@ -102,6 +102,7 @@ defmodule GroupherServerWeb.Router do
 
     post("/", GroupherServerWeb.Controller.McpAuthorization, :check)
     post("/issue", GroupherServerWeb.Controller.McpAuthorization, :issue)
+    delete("/", GroupherServerWeb.Controller.McpAuthorization, :cancel)
   end
 
   scope "/internal/observer", log: false do

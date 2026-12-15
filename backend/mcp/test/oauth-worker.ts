@@ -72,6 +72,9 @@ const worker = createMcpOAuthWorker<Env>({
     if (!grant || grant.userId !== consent.userId) return null
     return delegation(_env).exchange(consent)
   },
+  async cancel(_env, consent) {
+    grants.delete(consent.credentialId)
+  },
   async lifecycle(env, consent) {
     await fetch('https://fixture.test/lifecycle')
     return grants.get(consent.credentialId)?.userId === consent.userId
@@ -101,25 +104,32 @@ export default {
         await worker.registerClient(env, 'Local test', 'http://127.0.0.1:8610/callback'),
       )
     }
+    if (url.pathname === '/fixture/authorization-count') return Response.json(grants.size)
     if (url.pathname === '/fixture/revoke' && request.method === 'POST') {
       grants.delete(url.searchParams.get('id') ?? '')
       return new Response(null, { status: 204 })
     }
     if (env.REAL_PHOENIX) return localWorker.fetch(request, localBindings(env), context)
-    return worker.fetch(request, env, context)
+    const bindings = request.headers.has('X-Fixture-Fail-Grant')
+      ? fixtureBindings(request, env)
+      : env
+    return worker.fetch(request, bindings, context)
   },
 }
 
 function fixtureBindings(request: Request, env: Env) {
   const failCleanup = request.headers.has('X-Fixture-Fail-Cleanup')
-  if (failCleanup || request.headers.has('X-Fixture-Fail-Second-Write')) {
+  const failGrant = request.headers.has('X-Fixture-Fail-Grant')
+  if (failCleanup || failGrant || request.headers.has('X-Fixture-Fail-Second-Write')) {
     let writes = 0
     const kv = (env as Env & { OAUTH_KV: object }).OAUTH_KV
     const failingKv = new Proxy(kv, {
       get(target, field) {
         if (!failCleanup && field === 'put')
           return async (...args: unknown[]) => {
-            if (++writes === 2) throw new Error('KV write unavailable')
+            if (failGrant ? String(args[0]).startsWith('grant:') : ++writes === 2) {
+              throw new Error('KV write unavailable')
+            }
             return Reflect.apply(Reflect.get(target, field), target, args)
           }
         if (failCleanup && field === 'delete')

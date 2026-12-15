@@ -55,6 +55,7 @@ interface OAuthOptions<Env> {
   browser: (request: Request, env: Env) => Promise<Browser | Response>
   grant: (request: Request, env: Env, consent: ApprovedGrant) => Promise<string | null>
   exchange: (env: Env, consent: Consent, requestId: string) => Promise<GraphqlClient | null>
+  cancel: (env: Env, consent: Consent, requestId: string) => Promise<void>
   lifecycle: (env: Env, consent: Consent, requestId?: string) => Promise<boolean>
   insights?: {
     release?: string
@@ -73,6 +74,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
   grant,
   exchange,
   lifecycle,
+  cancel,
   insights,
 }: OAuthOptions<Env>) {
   const origin = resource.origin
@@ -263,14 +265,20 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
         credentialId,
         authorizationId,
       }
-      const { redirectTo } = await oauth.completeAuthorization({
-        request: approved.request,
-        userId: viewer.userId,
-        scope: [readScope],
-        metadata: {},
-        props,
-        revokeExistingGrants: false,
-      })
+      const { redirectTo } = await oauth
+        .completeAuthorization({
+          request: approved.request,
+          userId: viewer.userId,
+          scope: [readScope],
+          metadata: {},
+          props,
+          revokeExistingGrants: false,
+        })
+        .catch(async (error: unknown) => {
+          // No redirect was sent. Revoke only the credential issued for this attempt.
+          await cancel(env, props, mcpRequestId(request))
+          throw error
+        })
       approved.headers.set('Location', redirectTo)
       return new Response(null, { status: 303, headers: approved.headers })
     } catch (error) {

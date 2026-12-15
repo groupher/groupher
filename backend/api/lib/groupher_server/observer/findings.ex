@@ -67,12 +67,12 @@ defmodule GroupherServer.Observer.Findings do
   def compare_releases(_, _, _, _, _), do: {:error, :invalid_finding_release_comparison}
 
   defp comparison_options(finding, options) do
-    now = DateTime.utc_now(:second)
+    until = options[:until] || finding.window_until
 
     %{
       from: options[:from] || finding.window_from,
-      until: options[:until] || now,
-      ingested_before: options[:ingested_before] || now
+      until: until,
+      ingested_before: options[:ingested_before] || options[:until] || finding.ingested_before
     }
   end
 
@@ -119,7 +119,7 @@ defmodule GroupherServer.Observer.Findings do
   defp match_source(_, _), do: {:error, :finding_not_found}
 
   @doc "按社区 ID 分页调度待检测的社区。"
-  defdelegate community_page(after_id, limit), to: Query
+  defdelegate community_page(after_id, limit, now), to: Query
 
   defp detector("command_pending"), do: {:ok, CommandPending}
   defp detector(:command_pending), do: {:ok, CommandPending}

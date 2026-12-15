@@ -11,8 +11,8 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
   """
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo, AlertWall}
-  alias GroupherServer.Accounts.Model.CollectFolderEntry
+  alias GroupherServer.{Accounts, AlertWall, CMS, Repo}
+  alias Accounts.Model.CollectFolderEntry
   alias CMS.Model.{Community, CommunityLifecycle}
   alias CMS.DocTree.Publish.SiteLock
 

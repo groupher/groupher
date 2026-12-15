@@ -456,6 +456,7 @@ async function main() {
       selectedCommunity,
       expectBlocked = false,
       failStorage = false,
+      failGrant = false,
     ) => {
       const verifier = randomBytes(32).toString('base64url')
       const challenge = createHash('sha256').update(verifier).digest('base64url')
@@ -556,7 +557,11 @@ async function main() {
       const submit = (decision) =>
         call('/authorize', {
           method: 'POST',
-          headers: { origin, cookie: browserCookie + '; ' + cookie },
+          headers: {
+            origin,
+            cookie: browserCookie + '; ' + cookie,
+            ...(failGrant ? { 'X-Fixture-Fail-Grant': 'yes' } : {}),
+          },
           body: new URLSearchParams({
             handle,
             viewer: subject,
@@ -583,6 +588,11 @@ async function main() {
       assert.doesNotMatch(page, /<input[^>]+checked/)
       assert.match(page, /value="deny" formnovalidate/)
       const consent = await submit('allow')
+      if (failGrant) {
+        assert.equal(consent.status, 503)
+        assert.equal(consent.headers.get('Location'), null)
+        return
+      }
       assert.equal(consent.status, 303, await consent.clone().text())
       const done = new URL(consent.headers.get('location'))
       assert.equal(done.searchParams.get('state'), 'local-state')
@@ -619,7 +629,9 @@ async function main() {
         replay: () => tokenRequest(verifier),
       }
     }
-    if (!real) await authorize('test-user=bob', 'B'.repeat(43), '', true)
+    if (!real) {
+      await authorize('test-user=bob', 'B'.repeat(43), '', true)
+    }
     const {
       request,
       replay,
@@ -1116,6 +1128,11 @@ async function main() {
         await second.request('tools/call', { name: 'current_user', arguments: {} })
       ).json()
       assert.notEqual(stillActive.result.isError, true)
+    }
+    if (!real) {
+      const before = await (await call('/fixture/authorization-count')).json()
+      await authorize(sessionCookie, viewer, community, false, false, true)
+      assert.equal(await (await call('/fixture/authorization-count')).json(), before)
     }
     if (real && process.env.MCP_E2E_FIXTURE_KEY) {
       const queryIdentity = (connection) =>

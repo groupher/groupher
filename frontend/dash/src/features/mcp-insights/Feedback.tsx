@@ -28,7 +28,11 @@ export default function Feedback({
   const s = useSalon()
   const { t, locale } = useTrans()
   const { accountScope } = useAccount()
-  const filter = { ...windowFrom(search), tool: search.tool }
+  const filter = {
+    ...windowFrom(search),
+    windowDays: search.windowEnd ? undefined : search.windowDays,
+    tool: search.tool,
+  }
   const variables = {
     filter,
     category: search.feedbackCategory,
@@ -51,7 +55,7 @@ export default function Feedback({
       ...window,
       ...Object.fromEntries(new FormData(event.currentTarget)),
     })
-    changeSearch({ ...updated, feedbackCursor: undefined })
+    changeSearch({ ...updated, feedbackCursor: undefined, traceCursor: undefined })
   }
 
   return (
@@ -126,6 +130,7 @@ export default function Feedback({
                   view: 'traces',
                   callId: entry.callId,
                   traceCursor: undefined,
+                  feedbackCursor: undefined,
                   windowStart: undefined,
                   windowEnd: undefined,
                   visibleUntil: page.visibleUntil,

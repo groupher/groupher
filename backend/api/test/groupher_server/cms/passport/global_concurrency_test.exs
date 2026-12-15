@@ -3,9 +3,9 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalConcurrencyTest do
   import Ecto.Query
   import GroupherServer.Support.Factory
 
+  alias GroupherServer.{CMS, Passport, Repo}
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias GroupherServer.Passport, as: Store
 
   @tag timeout: 60_000

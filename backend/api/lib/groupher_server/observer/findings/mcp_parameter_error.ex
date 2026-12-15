@@ -6,7 +6,8 @@ defmodule GroupherServer.Observer.Findings.McpParameterError do
   """
   @behaviour GroupherServer.Observer.Findings.Detector
 
-  alias GroupherServer.Observer.Findings.{McpQuery, Window}
+  alias GroupherServer.Observer
+  alias Observer.Findings.{McpQuery, Window}
 
   @min_count 5
   @min_ratio 100_000

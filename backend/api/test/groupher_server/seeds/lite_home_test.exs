@@ -3,11 +3,11 @@ defmodule GroupherServer.Test.Seeds.LiteHomeTest do
   use GroupherServer.TestMate, async: false
   @moduletag timeout: 300_000
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Passport}
   alias CMS.Seeds.LiteHome
 
   alias CMS.Model.{Article, ArticleBinding, ArticleBindingTag, ArticleLifecycle, TicketState}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
 
   defmodule TransactionProbe do
     def create_batch(_capability) do

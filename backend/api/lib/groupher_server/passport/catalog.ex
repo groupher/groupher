@@ -5,7 +5,8 @@ defmodule GroupherServer.Passport.Catalog do
       Contract -> Catalog -> Passport Store -> resource admission
   """
 
-  alias GroupherServer.Passport.GateAction
+  alias GroupherServer.Passport
+  alias Passport.GateAction
 
   @scopes [:global, :community, :article]
 

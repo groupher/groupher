@@ -3,10 +3,20 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{AlertWall, CMS, Repo, ReviewBot}
+  alias GroupherServer.{AlertWall, CMS, Passport, Repo, ReviewBot}
 
-  alias CMS.Model.{ArticleCoAuthor, ArticlePublic, ArticleWorkingCopy, Author, ArticleReviewBlock, ArtimentReview, CommentReviewBlock, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias CMS.Model.{
+    ArticleCoAuthor,
+    ArticlePublic,
+    ArticleWorkingCopy,
+    Author,
+    ArticleReviewBlock,
+    ArtimentReview,
+    CommentReviewBlock,
+    CommunityAdmin
+  }
+
+  alias Passport.Model.GlobalPassport
 
   alias AlertWall.Model.{Item, UserReport}
   alias ReviewBot.Model.ReviewBotConfig

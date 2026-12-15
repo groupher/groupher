@@ -13,13 +13,22 @@ defmodule GroupherServer.Support.Factory do
   """
   import Helper.Utils, only: [done: 1]
   import GroupherServer.CMS.Artiment.Matcher
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo, ReviewBot, Support}
+  alias GroupherServer.{Accounts, CMS, Messaging, Passport, Repo, ReviewBot, Support}
   alias Support.FakeData
 
   alias Accounts.Model.User
 
-  alias CMS.Model.{Author, Category, Comment, Community, CommunityAdmin, CommunityTag, CommunityTagGroup}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias CMS.Model.{
+    Author,
+    Category,
+    Comment,
+    Community,
+    CommunityAdmin,
+    CommunityTag,
+    CommunityTagGroup
+  }
+
+  alias Passport.Model.GlobalPassport
 
   @default_article_meta CMS.Model.Embeds.ArticleMeta.default_meta()
   @default_emotions CMS.Model.Embeds.CommentEmotion.default_emotions()

@@ -100,7 +100,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
 
   def paged_events(article_id, %User{} = actor, opts) when is_list(opts) do
     with {:ok, article} <- load_article(article_id),
-         {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
+         {:ok, :pass} <-
+           authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
          {:ok, cursor} <- cursor(opts[:cursor] || pagi_value(opts[:pagi], :cursor)),
          {:ok, actor_id} <- actor_id_filter(opts[:actor_id]),
          limit <- normalize_limit(opts[:limit] || pagi_value(opts[:pagi], :limit)) do
@@ -156,7 +157,12 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
 
         [{article_id, work_id}] ->
           with {:ok, article} <- load_article(article_id),
-               {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()) do
+               {:ok, :pass} <-
+                 authorize(
+                   article,
+                   actor,
+                   GroupherServer.Passport.GateAction.article_history_read()
+                 ) do
             snapshot_id =
               case Repo.get(ArticlePublic, article_id) do
                 %ArticlePublic{snapshot_id: id} -> id
@@ -191,7 +197,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
          {:ok, work_id} <- cast_uuid(work_id),
          {:ok, command_id} <- cast_uuid(command_id),
          {:ok, %Article{thread: :post} = article} <- load_article(article_id),
-         {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
+         {:ok, :pass} <-
+           authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
          %Author{user_id: ^user_id} <- Repo.get(Author, article.author_id),
          %ArticleWorkingCopy{
            article_id: ^article_id,
@@ -250,7 +257,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
 
   def event(article_id, event_id, %User{} = actor, opts) when is_list(opts) do
     with {:ok, article} <- load_article(article_id),
-         {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
+         {:ok, :pass} <-
+           authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
          {:ok, event_id} <- cast_uuid(event_id),
          %ArticleEvent{} = event <- Repo.get(ArticleEvent, event_id),
          true <- event.article_id == article.id,
@@ -307,7 +315,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
   @doc "Compares a fixed Snapshot with another Snapshot or the current WorkingCopy."
   def compare(article_id, before, after_version, %User{} = actor) do
     with {:ok, article} <- load_article(article_id),
-         {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
+         {:ok, :pass} <-
+           authorize(article, actor, GroupherServer.Passport.GateAction.article_history_read()),
          {:ok, before_id} <- snapshot_ref(before),
          %ArticleSnapshot{article_id: article_id} = before_snapshot <-
            Repo.get(ArticleSnapshot, before_id),
@@ -523,7 +532,8 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.History.Query do
   defp working_copy_ref(id, revision, article, actor) do
     with {:ok, id} <- cast_uuid(id),
          true <- is_integer(revision) and revision > 0,
-         {:ok, :pass} <- authorize(article, actor, GroupherServer.Passport.GateAction.article_read_draft()),
+         {:ok, :pass} <-
+           authorize(article, actor, GroupherServer.Passport.GateAction.article_read_draft()),
          %ArticleWorkingCopy{article_id: article_id} = work <- Repo.get(ArticleWorkingCopy, id),
          true <- article_id == article.id do
       if work.revision == revision do

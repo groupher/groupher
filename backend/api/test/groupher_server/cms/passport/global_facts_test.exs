@@ -1,14 +1,16 @@
 defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias GroupherServer.{CMS, Passport}
+  alias CMS.Gate.PassportAccess, as: Passport
   alias CMS.Model.{CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
 
   test "returns normalized facts and fails closed for invalid stored grants" do
     {:ok, user} = db_insert(:user)
-    assert {:ok, %{is_root: false, permissions: %{}}} = GroupherServer.Passport.global_facts(user.id)
+
+    assert {:ok, %{is_root: false, permissions: %{}}} =
+             GroupherServer.Passport.global_facts(user.id)
 
     row =
       Repo.insert!(

@@ -4,8 +4,8 @@ defmodule GroupherServer.Accounts.Credentials do
 
       Bearer secret -> credential digest -> grants + user
   """
-  import Ecto.Query
   require Logger
+  import Ecto.Query
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.{Credential, CredentialGrant, CredentialManagementAudit}
@@ -49,6 +49,14 @@ defmodule GroupherServer.Accounts.Credentials do
   def check_mcp_authorization(binding) do
     with {:ok, _credential} <- bound_mcp_credential(binding) do
       {:ok, :active}
+    end
+  end
+
+  @doc "Revokes only the OAuth credential identified by the verified lifecycle binding."
+  def cancel_mcp_authorization(binding, request_id) do
+    case bound_mcp_credential(binding) do
+      {:ok, credential} -> revoke(credential, credential.user_id, request_id)
+      {:error, _} = error -> error
     end
   end
 
@@ -572,11 +580,13 @@ defmodule GroupherServer.Accounts.Credentials do
     CMS.lock_community_lord_memberships(actor_id, [community_id])
   end
 
-  defp secret_for(:api),
-    do: "grp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  defp secret_for(:api) do
+    "grp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  end
 
-  defp secret_for(:mcp),
-    do: "mcp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  defp secret_for(:mcp) do
+    "mcp_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  end
 
   @doc "Records a credential management failure after the operation rolls back."
   def record_management_audit(attrs) do

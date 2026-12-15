@@ -24,7 +24,8 @@ type FindingCategory = (typeof findingCategories)[number]
 
 type TraceKey = (typeof traceKeys)[number]
 type Window = { windowStart?: string; windowEnd?: string; visibleUntil?: string }
-type TraceFilter = Partial<Record<TraceKey, string>> & Window & { missingFailureField?: boolean }
+type TraceFilter = Partial<Record<TraceKey, string>> &
+  Window & { missingFailureField?: boolean; windowDays?: number }
 
 export type InsightSearch = TraceFilter & {
   view?: (typeof insightViews)[number]
@@ -98,6 +99,7 @@ export function validateInsightSearch(input: Record<string, unknown>): InsightSe
     feedbackCategory: clean(input.feedbackCategory),
     baselineRelease: clean(input.baselineRelease),
     currentRelease: clean(input.currentRelease),
+    windowDays: [1, 7, 30].find((days) => days === Number(input.windowDays)),
     windowStart: date(input.windowStart),
     windowEnd: date(input.windowEnd),
     visibleUntil: date(input.visibleUntil),
@@ -109,6 +111,7 @@ export function validateInsightSearch(input: Record<string, unknown>): InsightSe
 export const traceFilter = (search: InsightSearch): TraceFilter => ({
   ...Object.fromEntries(traceKeys.map((key) => [key, search[key]])),
   missingFailureField: search.failureField ? undefined : search.missingFailureField,
+  windowDays: search.windowEnd ? undefined : search.windowDays,
   windowStart: search.windowStart,
   windowEnd: search.windowEnd,
   visibleUntil: search.visibleUntil,
@@ -156,17 +159,18 @@ export function traceFromFinding(
     login: search.evidenceLogin,
     communitySlug: search.evidenceCommunity,
     requestId: search.evidenceRequestId,
+    windowDays: undefined,
+    feedbackCursor: undefined,
     windowStart: finding.windowFrom,
     windowEnd: finding.windowUntil,
     visibleUntil: finding.ingestedBefore,
   }
 }
 
-/** 为主动切换到最近若干天的查询计算 UTC 时间边界。 */
-export function windowEndingAt(days: number, now = Date.now()): Window {
-  return {
-    windowStart: new Date(now - days * 86_400_000).toISOString(),
-    windowEnd: new Date(now).toISOString(),
-    visibleUntil: new Date(now).toISOString(),
-  }
-}
+/** 选择由服务端时间解析的新窗口。 */
+export const relativeWindow = (windowDays: number): Window & { windowDays: number } => ({
+  windowDays,
+  windowStart: undefined,
+  windowEnd: undefined,
+  visibleUntil: undefined,
+})

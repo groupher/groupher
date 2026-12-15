@@ -155,7 +155,12 @@ defmodule GroupherServer.Test.CMS.Assets.UsageHistoryScopeTest do
              )
 
     Repo.delete!(member)
-    Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{user_id: outsider.id, is_root: true})
+
+    Repo.insert!(%GroupherServer.Passport.Model.GlobalPassport{
+      user_id: outsider.id,
+      is_root: true
+    })
+
     assert {:ok, root_usages} = CMS.Assets.Query.usages(community, asset.id, outsider)
     assert Enum.any?(root_usages, &(&1.working_copy_id == work.id))
     assert Enum.any?(root_usages, &(&1.snapshot_id == historical.id))

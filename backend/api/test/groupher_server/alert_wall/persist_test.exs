@@ -3,9 +3,9 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{AlertWall, CMS, Repo}
+  alias GroupherServer.{AlertWall, CMS, Passport, Repo}
   alias CMS.Model.{ArtimentReview, CommandReceipt, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias AlertWall.Model.{Action, Item, UserReport}
 
   test "add is idempotent and a fresh AI source replaces the opinion as one unit" do

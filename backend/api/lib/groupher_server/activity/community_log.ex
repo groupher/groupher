@@ -12,11 +12,11 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   import Ecto.Query
 
-  alias GroupherServer.{Activity, CMS, Repo}
+  alias GroupherServer.{Activity, CMS, Passport, Repo}
   alias Activity.{ErrorCat, Event, Filter}
   alias Activity.Model.CommunityTimelineRow
   alias CMS.Model.Community
-  alias GroupherServer.Passport.Scope.Community, as: CommunityPassportScope
+  alias Passport.Scope.Community, as: CommunityPassportScope
   alias Helper.ORM
   alias Helper.ORM.Pagi.{Order, Page}
 

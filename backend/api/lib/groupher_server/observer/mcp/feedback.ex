@@ -6,8 +6,8 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
   """
   import Ecto.Query
 
-  alias GroupherServer.Repo
-  alias GroupherServer.Observer.Mcp.Model.{Call, Feedback, FeedbackQuota}
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Mcp.Model.{Call, Feedback, FeedbackQuota}
 
   @category "missing_capability"
   @limit 10
@@ -82,8 +82,8 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
              conflict_target: :subject,
              returning: true
            ) do
-      now = DateTime.utc_now(:second)
-      window = %{now | minute: 0, second: 0}
+      now = DateTime.utc_now()
+      window = %{now | minute: 0, second: 0, microsecond: {0, 0}}
 
       effective_window =
         if DateTime.after?(quota.window_start, window), do: quota.window_start, else: window

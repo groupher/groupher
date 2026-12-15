@@ -7,9 +7,9 @@ defmodule GroupherServer.Passport.SeedPrivileges do
 
   import Ecto.Query
 
-  alias GroupherServer.Accounts.Model.User
-  alias GroupherServer.Passport.Model.GlobalPassport
-  alias GroupherServer.Repo
+  alias GroupherServer.{Accounts, Passport, Repo}
+  alias Accounts.Model.User
+  alias Passport.Model.GlobalPassport
 
   def provision!(users, expected, roles) do
     unless Repo.in_transaction?(), do: raise("seed privilege transaction required")
@@ -58,6 +58,8 @@ defmodule GroupherServer.Passport.SeedPrivileges do
   def valid?(_, _), do: false
 
   def lock_owned!(users) do
+    unless Repo.in_transaction?(), do: raise("seed privilege transaction required")
+
     lock_users!(Map.values(users))
 
     Repo.all(

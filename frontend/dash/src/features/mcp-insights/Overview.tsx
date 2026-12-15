@@ -14,7 +14,7 @@ import {
   type InsightSearch,
   traceFilter,
   validateInsightSearch,
-  windowEndingAt,
+  relativeWindow,
   windowFrom,
 } from './search'
 
@@ -30,6 +30,7 @@ export default function Overview({
   const { accountScope } = useAccount()
   const filter = {
     ...windowFrom(search),
+    windowDays: search.windowEnd ? undefined : search.windowDays,
     tool: search.tool,
     client: search.client,
     mcpRelease: search.mcpRelease,
@@ -52,6 +53,8 @@ export default function Overview({
     ...traceFilter({}),
     ...filter,
     ...window,
+    windowDays: undefined,
+    feedbackCursor: undefined,
     ...extra,
     view: 'traces',
     callId: undefined,
@@ -62,12 +65,13 @@ export default function Overview({
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const days = Number(form.get('interval'))
-    const time = days > 0 ? windowEndingAt(days) : window
+    const time = days > 0 ? relativeWindow(days) : window
     changeSearch(
       validateInsightSearch({
         ...search,
         ...Object.fromEntries(form),
         ...time,
+        feedbackCursor: undefined,
         traceCursor: undefined,
       }),
     )

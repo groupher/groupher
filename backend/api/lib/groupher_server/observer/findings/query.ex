@@ -7,9 +7,9 @@ defmodule GroupherServer.Observer.Findings.Query do
 
   import Ecto.Query
 
-  alias GroupherServer.Observer.Diagnostics.Model.Event
-  alias GroupherServer.Observer.Findings.{Cursor, Model.Finding, Snapshot, Window}
-  alias GroupherServer.Repo
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Diagnostics.Model.Event
+  alias Observer.Findings.{Cursor, Model.Finding, Snapshot, Window}
 
   @sort_fields %{recent: :last_seen_at, occurrences: :occurrences, ratio: :ratio_ppm}
 
@@ -127,8 +127,9 @@ defmodule GroupherServer.Observer.Findings.Query do
   end
 
   @doc "确定应继续检查的社区，包含尚需复核是否消退的发现。"
-  def community_page(after_id, limit) when is_integer(after_id) and is_integer(limit) do
-    threshold = DateTime.add(DateTime.utc_now(:second), -30, :day)
+  def community_page(after_id, limit, %DateTime{} = now)
+      when is_integer(after_id) and is_integer(limit) do
+    threshold = DateTime.add(now, -30, :day)
     {:ok, global_identity} = Window.identity(:global)
 
     active =

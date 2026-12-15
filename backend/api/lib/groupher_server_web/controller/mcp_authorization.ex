@@ -31,6 +31,25 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
     end
   end
 
+  @doc "Revokes a bound credential when provider completion did not return a consent redirect."
+  def cancel(conn, _params) do
+    with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
+         ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, binding} <- Verifier.verify_mcp_lifecycle(token) do
+      case Accounts.cancel_mcp_authorization(
+             binding,
+             conn.assigns[:http_request_id] || Ecto.UUID.generate()
+           ) do
+        {:ok, _} -> send_resp(conn, 204, "")
+        {:error, :invalid_token} -> send_resp(conn, 410, "")
+        {:error, _} -> send_resp(conn, 503, "")
+      end
+    else
+      false -> send_resp(conn, 503, "")
+      _ -> send_resp(conn, 401, "")
+    end
+  end
+
   @doc "Requires independent browser and signed Worker identities for consent."
   def issue(conn, _params) do
     with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),

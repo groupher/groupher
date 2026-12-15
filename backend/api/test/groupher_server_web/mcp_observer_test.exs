@@ -4,10 +4,10 @@ defmodule GroupherServerWeb.McpObserverTest do
   import Ecto.Query
   import Plug.Conn
 
-  alias GroupherServer.{Observer, Repo}
-  alias GroupherServer.Jobs.McpCallRetention
-  alias GroupherServer.Observer.Mcp.Model.Call
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias GroupherServer.{Jobs, Observer, Passport, Repo}
+  alias Jobs.McpCallRetention
+  alias Observer.Mcp.Model.{Call, Feedback}
+  alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.{Schema, ServiceAuth.Verifier}
 
   @ingest_path "/internal/observer/mcp-calls"
@@ -281,6 +281,44 @@ defmodule GroupherServerWeb.McpObserverTest do
              )
 
     assert %{eligible_calls: 12, feedback_calls: 10, entries: [_]} = next
+
+    actor = GroupherServer.Auth.Actor.from_context(%{cur_user: reader})
+
+    assert {:ok, %{window_start: from, window_end: to}} =
+             Observer.mcp_calls_page(actor, %{window_days: 7}, %{})
+
+    assert DateTime.diff(to, from, :second) == 7 * 86_400
+
+    assert {:error, :invalid_mcp_call_filter} =
+             Observer.mcp_calls_page(actor, %{window_days: 31}, %{})
+
+    assert %Feedback{inserted_at: %{microsecond: {_, 6}}} =
+             Repo.get_by!(Feedback, call_id: call["call_id"])
+
+    boundary = DateTime.add(DateTime.utc_now(:second), -1, :second)
+    later = %{boundary | microsecond: {800_000, 6}}
+    cutoff = %{boundary | microsecond: {200_000, 6}}
+    earlier = DateTime.add(boundary, -1, :second)
+
+    Repo.update_all(from(row in Call, where: row.intent == "compare"),
+      set: [occurred_at: earlier, inserted_at: earlier]
+    )
+
+    Repo.update_all(
+      from(row in Feedback,
+        where:
+          row.call_id in subquery(
+            from(c in Call, where: c.intent == "compare", select: c.call_id)
+          )
+      ),
+      set: [inserted_at: later]
+    )
+
+    assert {:ok, %{eligible_calls: 12, feedback_calls: 0, entries: []}} =
+             Observer.mcp_feedback_page(actor, %{intent: "compare", visible_until: cutoff}, %{})
+
+    assert {:ok, %{eligible_calls: 12, feedback_calls: 10}} =
+             Observer.mcp_feedback_page(actor, %{intent: "compare", visible_until: later}, %{})
   end
 
   defp post_call(token, attrs, path \\ @ingest_path) do

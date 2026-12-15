@@ -55,9 +55,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.ArticleCoAuthorConcurrency
         assert Enum.count(request_results, &match?({:ok, _}, &1)) == 1
         assert Enum.count(request_results, &match?({:error, _}, &1)) == 1
       after
-        Repo.delete_all(
-          from(r in ArticleCoAuthorRequest, where: r.article_id == ^public.id)
-        )
+        Repo.delete_all(from(r in ArticleCoAuthorRequest, where: r.article_id == ^public.id))
 
         Repo.delete_all(from(m in ArticleCoAuthor, where: m.article_id == ^public.id))
         CMS.Seeds.FullCommunity.delete(community.slug)

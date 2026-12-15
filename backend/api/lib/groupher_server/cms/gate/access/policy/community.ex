@@ -24,8 +24,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
 
   require GroupherServer.CMS.Gate.ErrorCat
 
-  alias GroupherServer.{Accounts, CMS}
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities.Lifecycle
@@ -418,7 +418,9 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   defp admin?(_, _, _), do: false
 
   defp root?(_community, %CommunityContext{
-         community_passport_scope: %GroupherServer.Passport.Scope.Community{community: %{is_lord: true}}
+         community_passport_scope: %GroupherServer.Passport.Scope.Community{
+           community: %{is_lord: true}
+         }
        }) do
     true
   end

@@ -14,7 +14,7 @@ import {
   type InsightSearch,
   traceFilter,
   validateInsightSearch,
-  windowEndingAt,
+  relativeWindow,
   windowFrom,
 } from './search'
 import TraceDetail from './TraceDetail'
@@ -66,11 +66,12 @@ export default function Traces({
     const form = new FormData(event.currentTarget)
     const submitted = Object.fromEntries(form)
     const proposed = Number(form.get('interval'))
-    const targetWindow = proposed > 0 ? windowEndingAt(proposed) : selectedWindow
+    const targetWindow = proposed > 0 ? relativeWindow(proposed) : selectedWindow
     const { callId, ...input } = validateInsightSearch({
       ...search,
       ...submitted,
       ...targetWindow,
+      feedbackCursor: undefined,
       traceCursor: undefined,
       missingFailureField:
         form.has('missingFailureField') && !String(submitted.failureField ?? '').trim(),

@@ -66,7 +66,9 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityAdmissionReviewTe
           :category_unset
         ] do
       Repo.delete_all(
-        from(passport in GroupherServer.Passport.Model.GlobalPassport, where: passport.user_id == ^user.id)
+        from(passport in GroupherServer.Passport.Model.GlobalPassport,
+          where: passport.user_id == ^user.id
+        )
       )
 
       assert {:error, %CMS.Gate.Decision{allowed: false}} =
@@ -74,10 +76,13 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityAdmissionReviewTe
     end
 
     Repo.insert!(
-      GroupherServer.Passport.Model.GlobalPassport.changeset(%GroupherServer.Passport.Model.GlobalPassport{}, %{
-        user_id: actor.id,
-        permissions: %{"category.create" => true}
-      })
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{
+          user_id: actor.id,
+          permissions: %{"category.create" => true}
+        }
+      )
     )
 
     assert {:ok, %CMS.Model.Community{}} =

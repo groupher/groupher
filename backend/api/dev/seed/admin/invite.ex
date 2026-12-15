@@ -18,7 +18,8 @@ defmodule GroupherServer.Seed.Admin.Invite do
          {:ok, subject, _} <- GroupherServer.Seed.Run.user(run, to),
          {:ok, community} <-
            CMS.fetch_community(slug, user, inc_views: false, policy_mode: :admin),
-         {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:community, permissions),
+         {:ok, normalized} <-
+           GroupherServer.Passport.validate_permissions(:community, permissions),
          {:ok, entry} <- entry(run, key, community, user, subject, normalized),
          {:ok, request} <-
            CMS.create_community_admin_request(

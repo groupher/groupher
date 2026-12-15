@@ -6,9 +6,9 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, Repo}
-  alias GroupherServer.Observer.Diagnostics.{Query, Store}
-  alias GroupherServer.Observer.Diagnostics.Model.Input
+  alias GroupherServer.{Accounts, Observer, Repo}
+  alias Observer.Diagnostics.{Query, Store}
+  alias Observer.Diagnostics.Model.Input
 
   @doc "读取同一社区内已授权的诊断记录。"
   def read(community_id, actor_id, action, filter) when action in [:list, :stats, :detail] do

@@ -4,11 +4,18 @@ defmodule GroupherServer.Test.CMS.Gate.G1SurfaceConsistencyTest do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Passport}
   alias CMS.Comments.Lifecycle
 
-  alias CMS.Model.{ArticleBinding, ArticlePublic, ArticleReviewBlock, CommunityAdmin, CommunityLifecycle}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias CMS.Model.{
+    ArticleBinding,
+    ArticlePublic,
+    ArticleReviewBlock,
+    CommunityAdmin,
+    CommunityLifecycle
+  }
+
+  alias Passport.Model.GlobalPassport
 
   test "public Article detail, list, and count consume the same Gate visibility" do
     {community, article, _attrs, author} = mock_article(:post)

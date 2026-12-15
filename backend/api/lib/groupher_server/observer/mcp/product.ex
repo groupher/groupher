@@ -7,11 +7,11 @@ defmodule GroupherServer.Observer.Mcp.Product do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Auth.Actor
-  alias GroupherServer.CMS.Model.Article
-  alias GroupherServer.Observer.Findings.{Model.Finding, Window}
-  alias GroupherServer.Observer.Mcp.{Model.ProductLink, ProductConfirmation, Workflow}
+  alias GroupherServer.{Auth, CMS, Observer, Repo}
+  alias Auth.Actor
+  alias CMS.Model.Article
+  alias Observer.Findings.{Model.Finding, Window}
+  alias Observer.Mcp.{Model.ProductLink, ProductConfirmation, Workflow}
 
   @preview_salt "mcp-finding-product-preview-v1"
   @preview_lifetime 24 * 60 * 60
@@ -258,8 +258,9 @@ defmodule GroupherServer.Observer.Mcp.Product do
     end
   end
 
-  defp create_link(_actor, context),
-    do: insert_link(context, context.target_ref, context.target_inner_id)
+  defp create_link(_actor, context) do
+    insert_link(context, context.target_ref, context.target_inner_id)
+  end
 
   defp insert_link(context, target_ref, target_inner_id) do
     Repo.insert(%ProductLink{

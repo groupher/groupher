@@ -3,10 +3,10 @@ defmodule GroupherServer.Test.CMS.Gate.Scope.ReviewReadPassportTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Passport, Repo}
   alias CMS.Gate.Context.Scope.{Comment, Doc}
   alias CMS.Model.{ArticleReviewBlock, CommentReviewBlock, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
 
   test "public Article and Comment scopes use current Community Passport grants" do
     {community_a, article_a, _, author_a} = mock_article(:doc)

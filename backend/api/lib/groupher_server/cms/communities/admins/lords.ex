@@ -7,8 +7,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Lords do
 
   import Ecto.Query
 
-  alias GroupherServer.Repo
-  alias GroupherServer.CMS.Model.{Community, CommunityAdmin}
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Model.{Community, CommunityAdmin}
 
   @doc "列出用户当前担任 Lord 的社区，按社区 ID 排序。"
   def communities(user_id) do
@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Lords do
         ids -> where(query, [m], m.community_id in ^ids)
       end
 
-    required = max(1, length(community_ids))
+    required = max(1, community_ids |> Enum.uniq() |> length())
 
     case Repo.all(query) do
       rows when length(rows) == required -> {:ok, rows}

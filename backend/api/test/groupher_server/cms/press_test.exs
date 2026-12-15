@@ -223,10 +223,13 @@ defmodule GroupherServer.Test.CMS.Press do
     )
 
     Repo.insert!(
-      GroupherServer.Passport.Model.GlobalPassport.changeset(%GroupherServer.Passport.Model.GlobalPassport{}, %{
-        user_id: editor.id,
-        permissions: %{"community.update" => true}
-      })
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{
+          user_id: editor.id,
+          permissions: %{"community.update" => true}
+        }
+      )
     )
 
     connection = simu_conn(:user, editor)

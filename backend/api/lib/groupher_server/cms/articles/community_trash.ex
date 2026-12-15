@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
 
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.{FrontDesk, Gate}
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess, as: Passport
   alias CMS.Model.Community
 
   @ordinary [:post, :blog, :changelog]

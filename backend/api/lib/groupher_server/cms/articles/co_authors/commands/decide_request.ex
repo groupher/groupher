@@ -268,7 +268,12 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
         scope = %ArticleGrant{subject_id: subject.id, article_id: article.id, member: member}
 
         with {:ok, updated} <-
-               CMS.Gate.PassportAccess.grant_in_transaction(subject, scope, granted, member.revision) do
+               CMS.Gate.PassportAccess.grant_in_transaction(
+                 subject,
+                 scope,
+                 granted,
+                 member.revision
+               ) do
           {:ok, {updated, :grant, member.permissions}}
         end
 

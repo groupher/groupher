@@ -4,10 +4,10 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, PublicCache, ReviewBot}
+  alias GroupherServer.{CMS, Passport, PublicCache, ReviewBot}
 
   alias CMS.Model.{CommentLifecycle, CommentReviewBlock, CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias CMS.Outbox.Event, as: OutboxEvent
   alias CMS.SearchArtiments.Capacity
 

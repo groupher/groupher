@@ -37,7 +37,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.UpdatePermissions do
            {:ok, locked} <- Locks.lock(canonical.id, [actor.id, prior.user_id], []),
            %CommunityAdmin{} = member <- Enum.find(locked.admins, &(&1.id == member_id)),
            {:ok, :pass} <- authorized_locked?(locked.community, actor),
-           {:ok, normalized} <- GroupherServer.Passport.validate_permissions(:community, permissions),
+           {:ok, normalized} <-
+             GroupherServer.Passport.validate_permissions(:community, permissions),
            {:ok, updated} <- update_member(member, normalized, revision),
            {:ok, _} <-
              CMS.Communities.Admins.Effects.activity(

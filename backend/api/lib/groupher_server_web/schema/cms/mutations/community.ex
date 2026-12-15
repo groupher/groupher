@@ -14,7 +14,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
   """
 
   use Helper.GqlSchemaSuite
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
 
   object :cms_mutation_community do
     @desc "Create an Application-scoped Community Logo upload intent"

@@ -23,6 +23,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
     field(:mcp_release, :string)
     field(:api_release, :string)
     field(:intent, :string)
+    field(:window_days, :integer)
     field(:window_start, :datetime)
     field(:window_end, :datetime)
     field(:visible_until, :datetime)

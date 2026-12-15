@@ -7,7 +7,8 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
 
   @behaviour GroupherServer.Observer.Findings.Detector
 
-  alias GroupherServer.Observer.Findings.{DiagnosticQuery, Snapshot, Window}
+  alias GroupherServer.Observer
+  alias Observer.Findings.{DiagnosticQuery, Snapshot, Window}
 
   @impl true
   def key, do: "ticket_projection_failure"

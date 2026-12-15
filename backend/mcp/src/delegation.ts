@@ -103,6 +103,14 @@ export function createMcpDelegationExchange({
       const accessToken = await token(consent, 'query', requestId)
       return createGraphqlClient({ endpoint: phoenixEndpoint.href, token: accessToken, requestId })
     },
+    async cancel(consent: Consent, requestId: string) {
+      const accessToken = await token(consent, 'lifecycle', requestId)
+      const response = await upstream(lifecycleEndpoint, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}`, [MCP_REQUEST_ID_HEADER]: requestId },
+      })
+      if (response.status !== 204 && response.status !== 410) throw unavailable()
+    },
     async lifecycle(consent: Consent, requestId: string = crypto.randomUUID()) {
       const accessToken = await token(consent, 'lifecycle', requestId)
       const response = await upstream(lifecycleEndpoint, {

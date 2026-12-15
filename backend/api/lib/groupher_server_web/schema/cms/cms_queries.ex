@@ -17,8 +17,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   use Helper.GqlSchemaSuite
   import GroupherServerWeb.Schema.Helper.Queries
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   object :cms_queries do
     @desc "社区诊断日志"

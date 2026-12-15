@@ -7,11 +7,11 @@ defmodule GroupherServer.Passport.Store do
 
   import Ecto.Query
 
-  alias GroupherServer.Accounts.Model.User
-  alias GroupherServer.Repo
-  alias GroupherServer.Passport.Catalog
-  alias GroupherServer.Passport.Model.GlobalPassport
-  alias GroupherServer.Passport.Scope.Global
+  alias GroupherServer.{Accounts, Passport, Repo}
+  alias Accounts.Model.User
+  alias Passport.Catalog
+  alias Passport.Model.GlobalPassport
+  alias Passport.Scope.Global
 
   @doc "Loads Global facts for an already authenticated actor."
   def global_scope(%User{id: user_id}) when is_integer(user_id) do

@@ -3,10 +3,10 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Jobs}
+  alias GroupherServer.{Accounts, CMS, Jobs, Passport}
   alias Accounts.Model.User
   alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy, Comment, Community}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
 
   setup do

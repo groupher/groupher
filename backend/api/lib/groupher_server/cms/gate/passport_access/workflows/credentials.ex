@@ -5,11 +5,11 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
       Browser session -> Credential workflow -> Credential + Grant
   """
 
-  alias GroupherServer.Accounts
-  alias GroupherServer.CMS.Communities.Admins.Lords
-  alias GroupherServer.CMS.Gate.PassportAccess
-  alias PassportAccess.{ErrorCat, Mcp}
-  alias GroupherServer.Passport
+  alias GroupherServer.{Accounts, CMS, ErrorCat, Passport}
+  alias CMS.Communities.Admins.Lords
+  alias CMS.Gate.PassportAccess
+  alias PassportAccess.ErrorCat, as: PassportErrorCat
+  alias PassportAccess.Mcp
 
   @default_page 1
   @default_size 20
@@ -277,16 +277,18 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
 
   defp lord_grant?(lord_ids, grant), do: MapSet.member?(lord_ids, grant.community_id)
 
-  defp can_revoke_credential?(credential, _lord_ids, true, _active?),
-    do: is_nil(credential.revoked_at)
+  defp can_revoke_credential?(credential, _lord_ids, true, _active?) do
+    is_nil(credential.revoked_at)
+  end
 
   defp can_revoke_credential?(credential, lord_ids, false, active?) do
     active? and credential.grants != [] and
       Enum.all?(credential.grants, &lord_grant?(lord_ids, &1))
   end
 
-  defp credential_status(%{revoked_at: revoked_at}, _active?) when not is_nil(revoked_at),
-    do: :revoked
+  defp credential_status(%{revoked_at: revoked_at}, _active?) when not is_nil(revoked_at) do
+    :revoked
+  end
 
   defp credential_status(_credential, true), do: :active
   defp credential_status(_credential, false), do: :expired
@@ -304,8 +306,9 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
 
   defp require_lord_for_empty(_grants, _user), do: {:ok, nil}
 
-  defp prepare_grants([], _user, :api, _open_actions),
-    do: {:error, invalid_request("API credentials require at least one grant")}
+  defp prepare_grants([], _user, :api, _open_actions) do
+    {:error, invalid_request("API credentials require at least one grant")}
+  end
 
   defp prepare_grants(grants, user, mode, open_actions) do
     Enum.reduce_while(grants, {:ok, []}, fn grant, {:ok, acc} ->
@@ -355,8 +358,9 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   defp update_permissions(_, _, _, _, _, _), do: {:error, invalid_request("invalid permissions")}
 
   defp validate_permissions(:api, permissions, _user, _community, _open_actions)
-       when is_map(permissions) and map_size(permissions) == 0,
-       do: {:error, invalid_request("API grants require at least one permission")}
+       when is_map(permissions) and map_size(permissions) == 0 do
+    {:error, invalid_request("API grants require at least one permission")}
+  end
 
   defp validate_permissions(_type, permissions, user, community, open_actions)
        when is_map(permissions) do
@@ -371,8 +375,9 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     end
   end
 
-  defp validate_permissions(_type, _permissions, _user, _community, _),
-    do: {:error, invalid_request("invalid permissions")}
+  defp validate_permissions(_type, _permissions, _user, _community, _) do
+    {:error, invalid_request("invalid permissions")}
+  end
 
   defp editable_actions(open_actions, user, scope) do
     Enum.filter(open_actions, fn action ->
@@ -470,9 +475,11 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   end
 
   defp active(credential) do
-    if active?(credential),
-      do: {:ok, nil},
-      else: {:error, invalid_request("credential is not active")}
+    if active?(credential) do
+      {:ok, nil}
+    else
+      {:error, invalid_request("credential is not active")}
+    end
   end
 
   defp active?(credential) do
@@ -493,9 +500,11 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   defp validate_name(name) when is_binary(name) do
     trimmed = String.trim(name)
 
-    if byte_size(trimmed) > 0 and String.length(trimmed) <= 80,
-      do: {:ok, nil},
-      else: {:error, invalid_request("name must be between 1 and 80 characters")}
+    if byte_size(trimmed) > 0 and String.length(trimmed) <= 80 do
+      {:ok, nil}
+    else
+      {:error, invalid_request("name must be between 1 and 80 characters")}
+    end
   end
 
   defp validate_name(_), do: {:error, invalid_request("name is required")}
@@ -527,7 +536,7 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     })
   end
 
-  defp grant_error(%GroupherServer.ErrorCat.Error{} = reason), do: reason
+  defp grant_error(%ErrorCat.Error{} = reason), do: reason
   defp grant_error(:inactive), do: conflict("credential is not active")
   defp grant_error(:grant_exists), do: conflict("grant already exists")
   defp grant_error(:grant_not_found), do: not_found("grant not found")
@@ -535,8 +544,8 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   defp grant_error(:permission_denied), do: permission_denied()
   defp grant_error(_), do: invalid_request("invalid grant")
 
-  defp permission_denied, do: ErrorCat.permission_denied()
-  defp not_found(message), do: ErrorCat.credential_not_found(message)
-  defp conflict(message), do: ErrorCat.credential_conflict(message)
-  defp invalid_request(message), do: ErrorCat.credential_invalid(message)
+  defp permission_denied, do: PassportErrorCat.permission_denied()
+  defp not_found(message), do: PassportErrorCat.credential_not_found(message)
+  defp conflict(message), do: PassportErrorCat.credential_conflict(message)
+  defp invalid_request(message), do: PassportErrorCat.credential_invalid(message)
 end

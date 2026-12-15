@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityAdminTest do
 
   alias GroupherServer.CMS
   alias CMS.Model.CommunityAdmin
-  alias GroupherServer.CMS.Gate.PassportAccess, as: Passport
+  alias CMS.Gate.PassportAccess, as: Passport
   alias CMS.Gate.PassportAccess.Store
 
   test "Community destroy removes current admin membership atomically" do

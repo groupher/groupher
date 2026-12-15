@@ -1,9 +1,9 @@
 defmodule GroupherServerWeb.Middleware.PassportTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, ErrorCat, Repo}
+  alias GroupherServer.{CMS, ErrorCat, Passport, Repo}
   alias CMS.Model.{CommunityAdmin}
-  alias GroupherServer.Passport.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.Middleware.{FrontDesk, Passport}
 
   test "registered Global actions use stored grants and ignore stale god passport data" do

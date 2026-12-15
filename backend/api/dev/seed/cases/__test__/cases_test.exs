@@ -33,7 +33,10 @@ defmodule GroupherServer.Seed.CasesTest do
     assert first.limited_invite.requestId == second.limited_invite.requestId
     community = Repo.get_by!(CMS.Model.Community, slug: "seed-theme-scenario")
     assert {:ok, editor_facts} = CMS.Gate.PassportAccess.community_facts(editor.id, community.id)
-    assert {:ok, limited_facts} = CMS.Gate.PassportAccess.community_facts(limited.id, community.id)
+
+    assert {:ok, limited_facts} =
+             CMS.Gate.PassportAccess.community_facts(limited.id, community.id)
+
     assert editor_facts.permissions["dashboard.theme.update"]
     refute limited_facts.permissions["dashboard.theme.update"]
   end

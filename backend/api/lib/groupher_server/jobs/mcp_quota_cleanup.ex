@@ -6,7 +6,7 @@ defmodule GroupherServer.Jobs.McpQuotaCleanup do
 
   """
 
-  use Oban.Worker, queue: :default
+  use Oban.Worker, queue: :default, unique: [period: :infinity, states: :incomplete]
 
   alias GroupherServerWeb.McpGraphql.Quota
 

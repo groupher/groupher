@@ -6,10 +6,10 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
   """
   import Ecto.Query
 
-  alias GroupherServer.Observer.Findings.{Cursor, ReleaseReview, Snapshot, Window}
-  alias GroupherServer.Observer.Findings.Model.DetectorState
-  alias GroupherServer.Observer.Mcp.Query
-  alias GroupherServer.Repo
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Findings.{Cursor, ReleaseReview, Snapshot, Window}
+  alias Observer.Findings.Model.DetectorState
+  alias Observer.Mcp.Query
 
   @doc "返回两类平台 MCP 检测都已成功时，较早的成功时间。"
   def latest_analysis do

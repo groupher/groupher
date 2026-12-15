@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Insights.Query do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.Artiment.Matcher
@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Insights.Query do
   alias CMS.Gate.Context.Scope.Doc, as: DocContext
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Model.{Article, Community, CommunityAdmin}
-  alias GroupherServer.Passport.Scope.Community, as: CommunityScope
+  alias Passport.Scope.Community, as: CommunityScope
 
   @doc """
   Extracts current community-scoped insight grants from Passport Store.
@@ -53,7 +53,11 @@ defmodule GroupherServer.CMS.Insights.Query do
                community: %{is_lord: admin.is_lord, permissions: permissions}
              },
              {:ok, allowed} <-
-               GroupherServer.Passport.allowed?(viewer, scope, GroupherServer.Passport.GateAction.article_insights_read()) do
+               GroupherServer.Passport.allowed?(
+                 viewer,
+                 scope,
+                 GroupherServer.Passport.GateAction.article_insights_read()
+               ) do
           if allowed do
             {:cont, {:ok, [community.slug | slugs]}}
           else

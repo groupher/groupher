@@ -14,6 +14,6 @@ defmodule GroupherServer.Observer.Mcp.Model.Feedback do
   schema "mcp_feedbacks" do
     field(:call_id, :binary_id, primary_key: true)
     field(:category, :string, primary_key: true)
-    field(:inserted_at, :utc_datetime)
+    field(:inserted_at, :utc_datetime_usec)
   end
 end
