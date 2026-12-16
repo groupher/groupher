@@ -123,7 +123,9 @@ defmodule GroupherServerWeb.Router do
     match(:*, "/graphql", GroupherServerWeb.GraphQL.Ordinary,
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
-      token_limit: Limits.token_limit(:ordinary)
+      token_limit: Limits.token_limit(:ordinary),
+      analyze_complexity: true,
+      max_complexity: Limits.max_complexity(:ordinary)
     )
   end
 
