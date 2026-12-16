@@ -28,7 +28,7 @@
 - [`protocol-constants.md`](./protocol-constants.md)：前端裸写协议字符串的历史审计和现有归属记录。
 - [`policy.md`](./policy.md)：后端 Policy 的准入决策职责，以及与 Gate、Lifecycle、Config、Workflow 和 Persist 的边界。
 - [`orm.md`](./orm.md)：`Helper.ORM` namespace、Ecto 默认写入、AdvisoryLock API 与裸 SQL 边界。
-- [GraphQL 执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)（planned）记录调用方切换、Absinthe 原生计分、各入口预算和分批验收。
+- [GraphQL 执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)（本地实现完成，集成与发布待验）。现行合同见 [GraphQL 执行入口与请求预算](graphql-execution.md)，验收数据见 [回放与 SQL 基线](roadmap/graphql-complexity-baseline.md)。
 - [`pagination.md`](./pagination.md)：统一 offset/cursor 分页、Flop adapter、Lite read model、领域 Query 目录与 N+1 门禁。
 - [`article-stats-and-public-cache.md`](./article-stats-and-public-cache.md)：ArticleStats 公共计数、SSR hydration、HTML/CDN 缓存和 tracking 判断。
 - [`roadmap/article-stats-target.md`](roadmap/article-stats-target.md)：ArticleStats 模型 direct-cutover 的历史设计记录；
