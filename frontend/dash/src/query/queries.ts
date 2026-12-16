@@ -6,7 +6,7 @@ import {
 } from '@dash/server/cms'
 import { queryOptions } from '@tanstack/react-query'
 
-import { DEFAULT_EFFECTIVE_PAGI_CONFIG } from '~/lib/pagination/params'
+import { DEFAULT_EFFECTIVE_PAGI_CONFIG, firstOffsetPagi } from '~/lib/pagination/params'
 import { articleQueryKeys, ticketQueryKeys } from '~/query'
 import { feedbackRefreshMs } from '~/query/ticketFeedbackRefresh'
 
@@ -63,13 +63,7 @@ export const dashQueries = {
         loadKanban({
           data: {
             community,
-            pagi: {
-              offset: {
-                page: 1,
-                size: config.defaultSize,
-                configRevision: config.revision,
-              },
-            },
+            pagi: firstOffsetPagi(config),
           },
         }),
       staleTime: 0,
