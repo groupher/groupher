@@ -31,7 +31,7 @@ pnpm --filter @groupher/widget run dev
 pnpm --filter @groupher/widget run test
 pnpm --filter @groupher/widget run type-check
 pnpm --filter @groupher/widget run format:check
-pnpm --filter @groupher/widget run verify:build
+pnpm --filter @groupher/widget run build
 ```
 
 Runtime CSS is loaded only with the Widget route/runtime and is injected into
@@ -43,8 +43,8 @@ the ShadowRoot. The stable loader must remain classic-script compatible.
 - [`docs/widget/roadmap/embedded-runtime.md`](../../docs/widget/roadmap/embedded-runtime.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)
 
-## Icons
+## 图标
 
-Lit renders generated system SVG inline. Import the validated SVG as text with `@groupher/icons/svg/site/Close.svg?raw` and follow the [Launcher example](src/components/Launcher.ts). Run `pnpm --filter @groupher/widget run test` and `pnpm --filter @groupher/widget run verify:build`. The Widget publishes these icons with the runtime bundle.
+Lit 将已校验的生成 SVG 内联到组件。使用 `@groupher/icons/svg/site/Close.svg?raw` 等路径读取 SVG 文本，参见 [Launcher 示例](src/components/Launcher.ts)。运行 `pnpm --filter @groupher/widget run test` 和 `pnpm --filter @groupher/widget run build`。构建会验证本次产物，图标随 Widget 运行时一同发布。
 
-[Icon authoring and release guide](../../docs/icon/README.md)
+[图标维护与发布指南](../../docs/icon/README.md)

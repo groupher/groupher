@@ -51,8 +51,13 @@ export function releaseInput(channel) {
   if (!paths) throw new Error('Unknown release channel')
   const entries = execFileSync('git', ['ls-tree', '-r', 'HEAD', '--', ...paths], {
     cwd: repository,
+    encoding: 'utf8',
   })
-  return createHash('sha256').update(entries).digest('hex')
+  const inputs =
+    channel === 'gallery'
+      ? entries.replace(/^.*\tfrontend\/icons\/providers\/previews\/.*\n/gm, '')
+      : entries
+  return createHash('sha256').update(inputs).digest('hex')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

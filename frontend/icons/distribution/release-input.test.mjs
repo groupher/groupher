@@ -43,8 +43,10 @@ test('Gallery and CDN-only inputs change only their own channel digest', (t) => 
   copyFileSync(new URL('./release-input.mjs', import.meta.url), join(repo, script))
   const galleryFile = 'frontend/icons/app/src/styles.css'
   const cdnFile = 'frontend/icons/generated/svg/site/Close.svg'
+  const preview = 'frontend/icons/providers/previews/lucide.png'
+  const provider = 'frontend/icons/providers/lucide/bookmark.svg'
   const sprite = 'frontend/icons/generated/svg/logos.sprite.svg'
-  for (const file of [galleryFile, cdnFile, sprite]) write(file, 'original')
+  for (const file of [galleryFile, cdnFile, preview, provider, sprite]) write(file, 'original')
   commit()
   const baseline = digests()
 
@@ -60,9 +62,21 @@ test('Gallery and CDN-only inputs change only their own channel digest', (t) => 
   assert.notEqual(cdnOnly.resources, galleryOnly.resources)
   assert.equal(cdnOnly.gallery, galleryOnly.gallery)
 
+  write(preview, 'updated')
+  commit()
+  const previewOnly = digests()
+  assert.notEqual(previewOnly.resources, cdnOnly.resources)
+  assert.equal(previewOnly.gallery, cdnOnly.gallery)
+
+  write(provider, 'updated')
+  commit()
+  const providerOnly = digests()
+  assert.notEqual(providerOnly.resources, previewOnly.resources)
+  assert.notEqual(providerOnly.gallery, previewOnly.gallery)
+
   write(sprite, 'updated')
   commit()
   const shared = digests()
-  assert.notEqual(shared.resources, cdnOnly.resources)
-  assert.notEqual(shared.gallery, cdnOnly.gallery)
+  assert.notEqual(shared.resources, providerOnly.resources)
+  assert.notEqual(shared.gallery, providerOnly.gallery)
 })

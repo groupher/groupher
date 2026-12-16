@@ -36,8 +36,8 @@ script; generated route output is not hand-maintained.
 - [`docs/apply/README.md`](../../docs/apply/README.md)
 - [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
 
-## Icons
+## 图标
 
-Use `Icon.*` for system icons and `Logo.*` for brand graphics. Published resources are available through the same-origin `/icons/*` proxy. Run `pnpm check:icons` and `pnpm build:prod:apply` from the repository root. Apply deployment verifies the required icon release before publishing the Worker.
+系统图标使用 `Icon.*`，品牌图形使用 `Logo.*`。已发布资源通过同源 `/icons/*` 代理读取。从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:apply`。Apply 发布 Worker 前会验证所需的图标资源版本。
 
-[Icon authoring and release guide](../../docs/icon/README.md)
+[图标维护与发布指南](../../docs/icon/README.md)

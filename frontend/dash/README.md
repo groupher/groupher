@@ -47,8 +47,8 @@ not be edited by hand.
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
 - [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
 
-## Icons
+## 图标
 
-Use `Icon.*` for built-in controls and `Logo.*` for brand graphics. Persisted Marker choices use IconHub paths under the same-origin `/icons/*` proxy. Run `pnpm check:icons` and `pnpm build:prod:dash` from the repository root. Dash deployment checks the required resource release before publishing the Worker.
+内置控件使用 `Icon.*`，品牌图形使用 `Logo.*`。已保存的 Marker 通过 IconHub 保留原路径，由同源 `/icons/*` 代理提供资源。从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:dash`。Dash 发布 Worker 前会验证所需的图标资源版本。
 
-[Icon authoring and release guide](../../docs/icon/README.md)
+[图标维护与发布指南](../../docs/icon/README.md)
