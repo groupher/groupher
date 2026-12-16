@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.GraphQL.PagiCost do
         hard_max
       end
 
-    1 + estimated_size * child_complexity
+    1 + estimated_size * max(child_complexity, 1)
   end
 
   defp requested_size(nil, omitted_size, _branch_size), do: omitted_size

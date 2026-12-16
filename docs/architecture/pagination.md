@@ -54,7 +54,7 @@ Offset count 来自同一个已授权、已过滤集合，join 去重后的 entr
 
 ### GraphQL 分页成本
 
-Schema 中使用 `pagi()` 声明 `PagiInput` 参数和复杂度回调。原生 Absinthe 按 `1 + 估算页大小 × 子字段复杂度` 计分，嵌套分页逐层相乘，仅请求元数据时也使用这一公式。
+Schema 中使用 `pagi()` 声明 `PagiInput` 参数和复杂度回调。原生 Absinthe 按 `1 + 估算页大小 × max(子字段复杂度, 1)` 计分，嵌套分页逐层相乘。即使只选零成本的 `__typename`，父 Resolver 也要处理请求页，因此每条估算结果至少贡献 1 分。
 
 显式且合法的 `offset.size`、`cursor.first` 使用请求值。缺省时按字段的静态执行默认值计分，常规为 20。存在不同缺省值时复用对应业务模块的策略。执行前无法判定或提交的大小不合法时用平台硬上限 100 估算。计分不访问数据库。业务层继续验证分页位置、大小、模式、revision 和授权。Ticket 业务执行仍只接受 offset。 [GraphQL 执行预算](graphql-execution.md) · [基线与样本](roadmap/graphql-complexity-baseline.md)
 

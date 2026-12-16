@@ -60,6 +60,20 @@ defmodule GroupherServerWeb.Query.PagiCostTest do
     end
   end
 
+  test "zero-cost selections still pay for each requested entry" do
+    for size <- [1, 20, 100] do
+      assert PagiCost.calculate(%{pagi: %{offset: %{size: size}}}, 0) == size + 1
+      assert PagiCost.calculate(%{pagi: %{cursor: %{first: size}}}, 0) == size + 1
+    end
+
+    assert PagiCost.calculate(%{}, 0) == 21
+    assert PagiCost.with_defaults(50, 20).(%{pagi: nil}, 0) == 51
+    assert PagiCost.with_defaults(50, 20).(%{pagi: %{offset: %{}}}, 0) == 21
+
+    assert {:ok, %{score: 51}} =
+             ComplexityReplay.analyze("{ myReports { __typename } }", %{}, nil)
+  end
+
   test "fallback distinguishes no explicit size from invalid explicit sizes" do
     ordinary = 1 + Pagi.platform_default_size() * 5
     conservative = 1 + Pagi.platform_hard_max() * 5

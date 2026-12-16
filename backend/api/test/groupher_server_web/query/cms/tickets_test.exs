@@ -357,6 +357,12 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       """
     end
 
+    kanban_typename = """
+    query ReplayKanbanTypename($community: String!, $pagi: PagiInput) {
+      ticketKanbanInternal(community: $community, pagi: $pagi) { __typename }
+    }
+    """
+
     scenarios = [
       {"subscriptions-offset", subscriptions, %{"login" => ctx.actor.login, "pagi" => offset}},
       {"subscriptions-cursor", subscriptions, %{"login" => ctx.actor.login, "pagi" => cursor}},
@@ -372,9 +378,16 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
        %{"community" => ctx.community.slug, "pagi" => offset}}
     ]
 
-    for {scenario, query, variables} <- scenarios do
+    typename_scenarios =
+      for size <- [1, 20, 100] do
+        {"kanban-typename-#{size}", kanban_typename,
+         %{"community" => ctx.community.slug, "pagi" => %{"offset" => %{"size" => size}}}}
+      end
+
+    for {scenario, query, variables} <- scenarios ++ typename_scenarios do
       analysis = fn -> ComplexityReplay.analyze(query, variables, nil) end
-      conn = if scenario == "ticket-nested", do: ctx.internal_conn, else: ctx.guest_conn
+      internal? = scenario == "ticket-nested" or query == kanban_typename
+      conn = if internal?, do: ctx.internal_conn, else: ctx.guest_conn
       execute = fn -> gq_query(conn, query, variables) end
       assert {:ok, _} = analysis.()
       assert is_map(execute.())
@@ -387,6 +400,11 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       if scenario == "ticket-nested" do
         assert %{"entries" => [%{"activity" => %{"entries" => entries}}]} = response
         assert is_list(entries)
+      end
+
+      if query == kanban_typename do
+        assert %{"__typename" => "TicketKanbanColumns"} = response
+        assert cost.score == variables["pagi"]["offset"]["size"] + 1
       end
 
       assert analysis_sql == 0
