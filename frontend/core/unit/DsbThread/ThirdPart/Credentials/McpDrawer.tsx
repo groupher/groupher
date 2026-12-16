@@ -1,5 +1,5 @@
 import * as Icon from '@groupher/icons/site'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import Button from '~/ui/Buttons/Button'
@@ -51,19 +51,47 @@ export default function McpDrawer({
     tPrefix: 'dsb.mcp',
     onSaved: refresh,
   } as const
-  useEffect(() => {
+  const attachPanel = useCallback((node: HTMLDivElement | null) => {
+    panel.current = node
+    if (!node) return
     const previous = document.activeElement
-    panel.current?.focus()
+    node.focus()
     return () => {
+      panel.current = null
       if (previous instanceof HTMLElement) previous.focus()
     }
   }, [])
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose()
+    const handleDialogKeys = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !panel.current) return
+      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Tab') return
+
+      const dialog = panel.current
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button, a[href], input, select, textarea, summary, [tabindex]',
+        ),
+      ).filter(
+        (element) =>
+          element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length,
+      )
+      const first = controls[0]
+      const last = controls.at(-1)
+      const focused = document.activeElement
+      if (
+        !first ||
+        !dialog.contains(focused) ||
+        focused === dialog ||
+        focused === (event.shiftKey ? first : last)
+      ) {
+        event.preventDefault()
+        const next = (event.shiftKey ? last : first) ?? dialog
+        next.focus()
+      }
     }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
+    document.addEventListener('keydown', handleDialogKeys)
+    return () => document.removeEventListener('keydown', handleDialogKeys)
   }, [onClose])
   const change = async (request: () => Promise<unknown>, close = true) => {
     setFailed(false)
@@ -77,7 +105,8 @@ export default function McpDrawer({
   return (
     <Drawer show wide={false} onClose={onClose}>
       <div
-        ref={panel}
+        ref={attachPanel}
+        aria-modal
         tabIndex={-1}
         role='dialog'
         aria-label={t('dsb.mcp.details')}

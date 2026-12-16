@@ -111,7 +111,7 @@ export default function Credentials({
       {list.isError && (
         <CredentialError retry={() => void list.refetch()} pending={list.isFetching} />
       )}
-      {!mcp && mutationError && <CredentialError />}
+      {mutationError && <CredentialError />}
       {!mcp && secret && <CredentialSecret secret={secret} tPrefix={tPrefix} />}
       {list.isPending && <p role='status'>{t(`${tPrefix}.loading`)}</p>}
       {!mcp && !list.isError && list.data?.entries.length === 0 && <p>{t(`${tPrefix}.empty`)}</p>}

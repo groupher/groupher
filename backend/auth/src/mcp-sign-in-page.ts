@@ -65,7 +65,8 @@ export function mcpSignInPage(
     .join('')
   const available = Boolean(csrfToken && forms)
   const callback = new URL(callbackUrl)
-  const registrationOrigin = `https://community.${callback.hostname.slice(4)}`
+  const domain = callback.hostname.slice(4)
+  const registrationOrigin = `https://${domain.endsWith('.localhost') ? 'community.' : ''}${domain}`
   // Browsers can apply form-action to redirects as well as the initial POST.
   const providerOrigins = Object.values(OAUTH_PROVIDERS).map(
     ({ endpoints }) => new URL(endpoints.authorization).origin,

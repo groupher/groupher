@@ -2,7 +2,6 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { LOCALE } from '~/const/i18n'
 import { loadLocaleFile } from '~/i18n'
-import { mcpMessages } from '~/i18n/mcp-authorizations'
 import { I18N_NS } from '~/i18n/namespaces'
 
 export type TCommunityLocale = {
@@ -19,7 +18,7 @@ export const loadLocale = createServerFn({ method: 'GET', strict: false })
 
     return {
       locale,
-      localeData: JSON.stringify({ ...localeData, ...mcpMessages[locale] }),
+      localeData: JSON.stringify(localeData),
       routeOverride: Boolean(data.routeOverride),
     }
   })

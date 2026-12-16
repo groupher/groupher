@@ -11,14 +11,26 @@ const localeLoaders = {
   en: {
     base: () => import('~/i18n/en/base').then((m) => m.default),
     main: () => import('~/i18n/en/main').then((m) => m.default),
-    dashboard: () => import('~/i18n/en/dashboard').then((m) => m.default),
+    dashboard: async () => {
+      const [dashboard, { mcpMessages }] = await Promise.all([
+        import('~/i18n/en/dashboard'),
+        import('~/i18n/mcp-authorizations'),
+      ])
+      return { ...dashboard.default, ...mcpMessages.en }
+    },
     landing: () => import('~/i18n/en/landing').then((m) => m.default),
     passport: () => import('~/i18n/en/passport').then((m) => m.default),
   },
   zh: {
     base: () => import('~/i18n/zh/base').then((m) => m.default),
     main: () => import('~/i18n/zh/main').then((m) => m.default),
-    dashboard: () => import('~/i18n/zh/dashboard').then((m) => m.default),
+    dashboard: async () => {
+      const [dashboard, { mcpMessages }] = await Promise.all([
+        import('~/i18n/zh/dashboard'),
+        import('~/i18n/mcp-authorizations'),
+      ])
+      return { ...dashboard.default, ...mcpMessages.zh }
+    },
     landing: () => import('~/i18n/zh/landing').then((m) => m.default),
     passport: () => import('~/i18n/zh/passport').then((m) => m.default),
   },

@@ -16,4 +16,14 @@ describe('Dash 语言切换的权限标签', () => {
     expect(zh['passport.logger.read']).toBe('查看社区日志')
     expect(zh['passport.logger.user.read']).toBe('按用户查询社区日志')
   })
+
+  it('保留 Dashboard 初始语言和社区繁体中文覆盖中的 MCP 操作文案', async () => {
+    const namespaces = getI18nNamespacesByMetric(METRIC.DASHBOARD)
+    const en = await loadLocaleFile(LOCALE.EN, namespaces)
+    const zhHant = await loadLocaleFile(LOCALE['ZH-HANT'], namespaces)
+
+    expect(en['dsb.mcp.view']).toBe('Details')
+    expect(zhHant['dsb.mcp.view']).toBe('查看详情')
+    expect(zhHant['dsb.mcp.remove']).toBe('移除社区授权')
+  })
 })

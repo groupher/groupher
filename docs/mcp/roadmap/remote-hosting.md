@@ -60,7 +60,7 @@ node -e 'const url = new URL(process.argv[1]); url.hash = ""; console.log(requir
 ## 推荐部署边界
 
 - **Provider 与资源服务**。授权服务器放在独立的 MCP Worker 宿主，建议与 `backend/mcp` 的 HTTP 入口同源部署。Provider 管理 metadata、授权码、token、刷新和撤销，Worker 资源端处理根路径 `/`。早期选型已完成，专项实现与版本见下方本地验收记录。Edge 只转发请求。现有 `backend/auth` 继续负责浏览器登录及签发服务身份 JWT；Phoenix 保有用户、Credential/Grant 与 Passport 判定权。Provider 的协议状态使用其隔离存储，不增加线上 Neon 资源。
-- **首批客户端预注册**。环境配置列出已验证的客户端 ID 及精确回调地址。原生 CLI 的 HTTP loopback 允许端口变化，主机与路径须匹配登记值。公网回调使用精确登记的 HTTPS 地址。授权请求要求单个非空 `state` 和唯一的完整 `resource`，重复参数拒绝。公共客户端走 authorization code + PKCE S256。验证回调、`state`、PKCE、一次性授权码以及 OAuth `resource`，目标资源固定为部署配置里的完整 `/mcp` URL。通过现有网站登录后进入明确的同意步骤。先验收两个已知客户端；动态注册和客户端自托管 metadata 文档另排。
+- **首批客户端预注册**。环境配置列出已验证的客户端 ID 及精确回调地址。原生 CLI 的 HTTP loopback 允许端口变化，主机与路径须匹配登记值。公网回调使用精确登记的 HTTPS 地址。授权请求要求单个非空 `state` 和唯一的完整 `resource`，重复参数拒绝。公共客户端走 authorization code + PKCE S256。验证回调、`state`、PKCE、一次性授权码以及 OAuth `resource`，目标资源固定为部署配置里的完整根 URL（包含尾部 `/`）。通过现有网站登录后进入明确的同意步骤。先验收两个已知客户端；动态注册和客户端自托管 metadata 文档另排。
 - **同意与 grant**。同意记录绑定用户、预注册客户端、MCP 资源与 Phoenix 的 MCP credential ID。可选择的社区及能力由 Phoenix 按当前权限校验；可沿用仅身份摘要的空权限语义。OAuth scope 用于渠道能力上限，Phoenix 保持社区 grant 和当前用户权限的最终判定。外部 access token 的受众只包含 MCP 资源。每次调用分别核对连接和业务授权。
 
 ## Phoenix 委托契约
