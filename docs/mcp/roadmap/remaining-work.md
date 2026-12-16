@@ -27,16 +27,16 @@
 
 ### 路由和运行时
 
-1. 在 [route-contract](../../../packages/route-contract/package.json) 声明 MCP 专用 host、精确路径与方法，在 [Edge Router](../../../infra/edge-router/README.md) 通过 Worker Service Binding 转发。以环境提供的 MCP_RESOURCE 完整 URL 为准，资源路径 /mcp，授权服务器同源。沿用独立 Auth 登录域。增加主站、API、Auth 与 MCP 同名路径隔离测试。
+1. 在 [route-contract](../../../packages/route-contract/package.json) 声明 MCP 专用 host、精确路径与方法，在 [Edge Router](../../../infra/edge-router/README.md) 通过 Worker Service Binding 转发。以环境提供的 MCP_RESOURCE 完整 URL 为准，资源根路径 /，授权服务器同源。沿用独立 Auth 登录域。增加主站、API、Auth 与 MCP 同名路径隔离测试。
 2. 对照 OAuth 入口（专项提交 `backend/mcp/src/oauth.ts`） 和真实 discovery 响应建立下表。让测试逐个请求 metadata 中声明的端点，覆盖错误 host、未知路径、错误方法和缺失 binding。
 
-| 路径                                                                               | 处理                                                                                                  |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| /.well-known/oauth-protected-resource/mcp、/.well-known/oauth-authorization-server | GET，核对 resource、issuer 和各端点的公开 URL                                                         |
-| /authorize、/authorize/resume                                                      | 授权 GET、同意 POST 和回跳 GET 按 Worker 合同转发，保留浏览器会话、Origin、Location 与多条 Set-Cookie |
-| /oauth/token、metadata 中的 revocation_endpoint                                    | POST，保留表单，Provider 公布为同一路由。继续按 client_id 进入 McpTokens                              |
-| /mcp                                                                               | 按现有无状态 HTTP handler 处理方法、协议头、认证挑战及流式响应，验证初始化、发现和调用                |
-| /mcp/graphql、/mcp/authorization、/mcp/authorization/issue、本地注册与 fixture     | MCP 公共 host 拒绝，前者通过配置的 Phoenix 地址单独验收                                               |
+| 路径                                                                           | 处理                                                                                                  |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| /.well-known/oauth-protected-resource、/.well-known/oauth-authorization-server | GET，核对 resource、issuer 和各端点的公开 URL                                                         |
+| /authorize、/authorize/resume                                                  | 授权 GET、同意 POST 和回跳 GET 按 Worker 合同转发，保留浏览器会话、Origin、Location 与多条 Set-Cookie |
+| /oauth/token、metadata 中的 revocation_endpoint                                | POST，保留表单，Provider 公布为同一路由。继续按 client_id 进入 McpTokens                              |
+| /                                                                              | 按现有无状态 HTTP handler 处理方法、协议头、认证挑战及流式响应，验证初始化、发现和调用                |
+| /mcp/graphql、/mcp/authorization、/mcp/authorization/issue、本地注册与 fixture | MCP 公共 host 拒绝，前者通过配置的 Phoenix 地址单独验收                                               |
 
 3. Edge 使用可信请求 ID，清理伪造内部头。Worker 到 Auth 和 Phoenix 的子请求可追溯至同一调用。禁止记录 token、Cookie、完整回跳 URL 或表单。按路径传递必要凭据，跳转交给浏览器。保留 WWW-Authenticate、Cache-Control、Retry-After、状态和响应体，禁止缓存授权及工具响应。测试 API_TOKEN_RATE_LIMITER 只处理直接 API。
 4. 参照本地配置（专项提交 `backend/mcp/wrangler.local.jsonc`）准备独立生产配置，入口为 worker.ts（专项提交 `backend/mcp/src/worker.ts`），绑定隔离 OAUTH_KV、MCP_TOKENS 和 McpTokens 类迁移。用部署环境注入真实资源 ID。按 Env 列出资源 URL、登录 URL、两个 Phoenix URL、Auth token endpoint、服务客户端 ID，私钥和客户端密钥走 secret。核对 Auth 公钥、issuer、浏览器 Cookie 域、回跳白名单和三个服务 scope。沿用预注册 helper，设计受控的预注册命令并在本地验证幂等和回调冲突。

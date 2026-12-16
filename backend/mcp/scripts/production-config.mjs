@@ -22,7 +22,7 @@ function endpoint(key, pathname) {
   return value
 }
 
-const resource = endpoint('MCP_RESOURCE', '/mcp')
+const resource = endpoint('MCP_RESOURCE', '/')
 const login = endpoint('MCP_AUTH_SIGN_IN_URL', '/api/auth/signin')
 const browser = endpoint('PHOENIX_BROWSER_GRAPHQL', '/graphql')
 const graphql = endpoint('PHOENIX_MCP_GRAPHQL', '/mcp/graphql')
@@ -60,7 +60,7 @@ const configuration = {
   migrations: [{ tag: 'v1', new_sqlite_classes: ['McpTokens'] }],
   kv_namespaces: [{ binding: 'OAUTH_KV', id: kvId }],
   vars: {
-    MCP_RESOURCE: resource.href,
+    MCP_RESOURCE: resource.origin,
     MCP_AUTH_SIGN_IN_URL: login.href,
     PHOENIX_BROWSER_GRAPHQL: browser.href,
     PHOENIX_MCP_GRAPHQL: graphql.href,

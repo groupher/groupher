@@ -1,4 +1,5 @@
 import useTrans from '~/hooks/useTrans'
+import Button from '~/ui/Buttons/Button'
 
 export default function CredentialError({
   retry,
@@ -13,9 +14,9 @@ export default function CredentialError({
     <span role='alert' className='text-digest flex flex-wrap items-center gap-2 text-sm'>
       {t(retry ? 'dsb.credentials.load_failed' : 'dsb.credentials.change_failed')}
       {retry && (
-        <button type='button' className='text-title underline' disabled={pending} onClick={retry}>
+        <Button ghost size='small' type='button' noBorder disabled={pending} onClick={retry}>
           {t('dsb.credentials.retry')}
-        </button>
+        </Button>
       )}
     </span>
   )

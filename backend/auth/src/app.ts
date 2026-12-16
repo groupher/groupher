@@ -51,6 +51,7 @@ import {
   type TLinkedOauthAccount,
 } from './auth'
 import { createLinkIntent, decodeLinkState, encodeLinkState } from './link-intent'
+import { mcpSignInPage } from './mcp-sign-in-page'
 import { OAUTH_PROVIDERS, oauthProvider, type TOauthProvider } from './oauth-providers'
 import { createMemoryRateLimiter, type TRateLimitBinding } from './rate-limit'
 import { issueServiceToken, serviceJwks } from './service-auth'
@@ -971,6 +972,40 @@ export const createApp = ({
       if (session) await revokeSession(session.browserSessionRef).catch(() => undefined)
       return context.json({ code: 'REGISTRATION_FAILED' }, 400, noStore())
     }
+  })
+
+  app.get('/api/auth/signin', async (context) => {
+    const request = context.req.raw
+    const url = new URL(request.url)
+    const callbacks = url.searchParams.getAll('callbackUrl')
+    const callback = callbacks.length === 1 ? URL.parse(callbacks[0]) : null
+    if (!callback || !isMcpLoginResume(callback, process.env.AUTH_COOKIE_DOMAIN)) {
+      return authHandler(request)
+    }
+
+    try {
+      const [csrf, providers] = await Promise.all([
+        authHandler(new Request(new URL('/api/auth/csrf', url), { headers: request.headers })),
+        listProviders(),
+      ])
+      if (csrf.ok) {
+        const { csrfToken } = (await csrf.json()) as { csrfToken?: unknown }
+        if (typeof csrfToken === 'string' && csrfToken.length > 0) {
+          return mcpSignInPage(
+            request,
+            callback.href,
+            providers
+              .filter(({ state }) => state === 'open' || state === 'existing')
+              .map(({ provider }) => provider),
+            csrfToken,
+            csrf.headers.getSetCookie(),
+          )
+        }
+      }
+    } catch {
+      // Keep the MCP return address intact when sign-in dependencies are unavailable.
+    }
+    return mcpSignInPage(request, callback.href, [])
   })
 
   app.on(['GET', 'POST'], AUTH_ROUTE.ROOT, (context) => authHandler(context.req.raw))

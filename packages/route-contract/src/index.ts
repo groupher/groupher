@@ -247,16 +247,22 @@ const resolveCustomDomainRoute = (pathname: string, communitySlug: string): Publ
 }
 
 const MCP_METHODS = new Map<string, readonly string[]>([
-  ['/.well-known/oauth-protected-resource/mcp', ['GET']],
+  ['/.well-known/oauth-protected-resource', ['GET']],
   ['/.well-known/oauth-authorization-server', ['GET']],
   ['/authorize', ['GET', 'POST']],
   ['/authorize/resume', ['GET']],
   ['/oauth/token', ['POST']],
-  ['/mcp', ['GET', 'POST', 'DELETE', 'OPTIONS']],
+  ['/', ['GET', 'POST', 'DELETE', 'OPTIONS']],
 ])
 
-const isReservedMcpPath = (path: string): boolean =>
-  MCP_METHODS.has(normalizeExplicitPath(path)) || path.startsWith('/mcp/')
+const isReservedMcpPath = (path: string): boolean => {
+  const normalized = normalizeExplicitPath(path)
+  return (
+    (normalized !== '/' && MCP_METHODS.has(normalized)) ||
+    normalized === '/mcp' ||
+    path.startsWith('/mcp/')
+  )
+}
 
 /** Resolves the production public host/path contract without runtime dependencies. */
 export const resolvePublicRoute = ({

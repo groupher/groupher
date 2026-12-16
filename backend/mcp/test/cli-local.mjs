@@ -177,7 +177,7 @@ async function verifySdkClient(base) {
       redirect = url
     },
   }
-  const resource = new URL('/mcp', base)
+  const resource = new URL('/', base)
   const transport = new StreamableHTTPClientTransport(resource, { authProvider })
   const initial = new Client({ name: 'SDK OAuth smoke', version: '1.0.0' })
   await assert.rejects(initial.connect(transport), UnauthorizedError)
@@ -220,7 +220,7 @@ try {
   await once(bridge, 'listening')
   const base = `http://127.0.0.1:${bridge.address().port}`
   await verifySdkClient(base)
-  const url = base + '/mcp'
+  const url = base + '/'
   const suffix = createHash('sha256').update(url).digest().subarray(0, 9).toString('base64url')
   const callbackProbe = createServer().listen(0, '127.0.0.1')
   await once(callbackProbe, 'listening')

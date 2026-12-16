@@ -5,7 +5,7 @@ const { createHash, randomBytes } = require('node:crypto')
 const { build } = require('esbuild')
 const { Miniflare, convertV4MiniflareOptions } = require('miniflare')
 const origin = 'https://mcp.groupher.localhost'
-const resource = origin + '/mcp'
+const resource = origin + '/'
 async function verifyStdio(endpoint, cookie, community, login) {
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
   const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js')
@@ -383,7 +383,7 @@ async function main() {
       authOrigin = `http://127.0.0.1:${port}`
       assert.equal((await fetch(authOrigin + '/.well-known/jwks.json')).status, 200)
     }
-    const localWorker = await call('/fixture/local-worker/.well-known/oauth-protected-resource/mcp')
+    const localWorker = await call('/fixture/local-worker/.well-known/oauth-protected-resource')
     assert.equal(localWorker.status, 200)
     assert.equal((await localWorker.json()).resource, resource)
     const registerLocal = (redirectUri, token) =>
@@ -407,14 +407,15 @@ async function main() {
     assert.ok(app.clientId)
     const { discoverOAuthProtectedResourceMetadata, extractResourceMetadataUrl } =
       await import('@modelcontextprotocol/sdk/client/auth.js')
-    const challenge = await call('/mcp', { method: 'POST' })
+    const challenge = await call('/', { method: 'POST' })
     assert.equal(challenge.status, 401)
+    assert.equal((await call('/mcp', { method: 'POST' })).status, 404)
     assert.equal(
-      (await call('/mcp', { method: 'POST', headers: { Authorization: 'Bearer invalid' } })).status,
+      (await call('/', { method: 'POST', headers: { Authorization: 'Bearer invalid' } })).status,
       401,
     )
     assert.equal(
-      (await call('/mcp', { method: 'POST', headers: { Origin: 'https://other.example' } })).status,
+      (await call('/', { method: 'POST', headers: { Origin: 'https://other.example' } })).status,
       403,
     )
     const discovered = await discoverOAuthProtectedResourceMetadata(
@@ -426,7 +427,7 @@ async function main() {
     )
     assert.equal(discovered.resource, resource)
     assert.deepEqual(discovered.authorization_servers, [origin])
-    const protectedMetadata = await call('/.well-known/oauth-protected-resource/mcp')
+    const protectedMetadata = await call('/.well-known/oauth-protected-resource')
     assert.equal((await protectedMetadata.json()).resource, resource)
     assert.equal(protectedMetadata.headers.get('cache-control'), 'no-store')
     assert.match(protectedMetadata.headers.get('x-request-id'), /^[a-f0-9-]{36}$/)
@@ -446,7 +447,7 @@ async function main() {
         resource: target,
       })
     const requestWith = (accessToken) => (method, params) =>
-      call('/mcp', {
+      call('/', {
         method: 'POST',
         headers: {
           authorization: 'Bearer ' + accessToken,
@@ -616,6 +617,7 @@ async function main() {
         })
       assert.equal((await tokenRequest('bad_verifier_'.repeat(5))).status, 400)
       assert.equal((await tokenRequest(verifier, 'https://elsewhere.example/mcp')).status, 400)
+      assert.equal((await tokenRequest(verifier, origin + '/mcp')).status, 400)
       const token = await tokenRequest(verifier)
       if (failStorage) {
         assert.equal(token.status, 503)

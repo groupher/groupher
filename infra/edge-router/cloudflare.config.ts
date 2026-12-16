@@ -19,13 +19,12 @@ export default defineConfig(({ mode }) => {
   if (
     mcpUrl &&
     (mcpUrl.protocol !== 'https:' ||
-      mcpUrl.pathname !== '/mcp' ||
-      mcpUrl.href !== mcpUrl.origin + '/mcp' ||
+      mcpUrl.href !== mcpUrl.origin + '/' ||
       ['groupher.com', 'www.groupher.com', 'api.groupher.com', 'auth.groupher.com'].includes(
         mcpUrl.hostname,
       ))
   ) {
-    throw new Error('MCP_RESOURCE must be an HTTPS URL ending in /mcp')
+    throw new Error('MCP_RESOURCE must be the root URL of a dedicated HTTPS host')
   }
 
   const mcpAccess = local ? 'public' : process.env.MCP_ACCESS || 'disabled'
@@ -33,7 +32,7 @@ export default defineConfig(({ mode }) => {
   if (!['disabled', 'restricted', 'public'].includes(mcpAccess)) {
     throw new Error('MCP_ACCESS must be disabled, restricted or public')
   }
-  if (!local && mcpAccess !== 'disabled' && mcpResource !== 'https://mcp.groupher.com/mcp') {
+  if (!local && mcpAccess !== 'disabled' && mcpResource !== 'https://mcp.groupher.com') {
     throw new Error('MCP access requires the registered production MCP_RESOURCE')
   }
   if (mcpAccess === 'restricted' && mcpAllowedIps.some((ip) => !isIP(ip))) {

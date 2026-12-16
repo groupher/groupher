@@ -157,7 +157,9 @@ const report = (routes, revision) => {
     commit: revision,
     snapshotId,
     upstream,
-    builds: { dash: { hashes: { clientGraph: stableHash(revision + '-build') } } },
+    builds: Object.fromEntries(
+      routes.map(({ host }) => [host, { hashes: { clientGraph: stableHash(revision + '-build') } }]),
+    ),
     routes: routes.map((row) => ({
       ...row,
       commit: revision,
@@ -186,6 +188,17 @@ test('gzip and Brotli are enforced independently on each route', () => {
     ['failed', 'passed'],
   )
   assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('Landing allows up to 128 bytes of Brotli growth per route', () => {
+  const landing = (gzip, brotli) => {
+    const sample = route('landing-home', gzip, brotli)
+    return { ...sample, host: 'landing', conditions: { ...sample.conditions, host: 'landing' } }
+  }
+  const before = [landing(300, 200)]
+  assert.equal(compare(before, [landing(300, 328)])[0].status, 'passed')
+  assert.equal(compare(before, [landing(300, 329)])[0].status, 'failed')
+  assert.equal(compare(before, [landing(301, 328)])[0].status, 'failed')
 })
 
 test('incompatible conditions, absent measurements and absent zero graph cannot pass', () => {

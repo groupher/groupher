@@ -5,7 +5,7 @@ import { createMcpOAuthWorker } from '../src/oauth.ts'
 import { tokenCoordinator, type TokenEnvironment } from '../src/token-endpoint.ts'
 import localWorker, { McpTokens as LocalTokens } from '../src/worker-local.ts'
 
-const resource = new URL('https://mcp.groupher.localhost/mcp')
+const resource = new URL('https://mcp.groupher.localhost')
 const grants = new Map<string, { userId: string; community: string | null }>()
 interface Env extends TokenEnvironment {
   OAUTH_KV: unknown
@@ -17,7 +17,7 @@ let nextId = 0
 
 const localBindings = (env: Env) => ({
   ...env,
-  MCP_RESOURCE: resource.href,
+  MCP_RESOURCE: resource.origin,
   MCP_AUTH_SIGN_IN_URL: 'https://auth.groupher.localhost/api/auth/signin',
   MCP_PROOF_PRIVATE_JWK_B64: btoa(env.PROOF_KEY),
   MCP_LOCAL_PROVISION_TOKEN: 'local-registration-fixture',

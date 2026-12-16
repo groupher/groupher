@@ -29,7 +29,7 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 `backend/mcp` 的 TypeScript 服务已实现，在 `backend/api/sdk` 建立 `@groupher/api-sdk` 由第一批 seed 迁移使用。本地 stdio 和远程 HTTP 入口共用工具定义与处理函数。客户端凭据通过调用上下文传递。MCP 复用第一批确定的 endpoint、凭据和错误约定，但固定只读查询由 MCP 专用客户端直接发往 `/mcp/graphql`，不调用公开 SDK 的业务方法；这样 MCP 凭据和仅 MCP 使用的查询不会进入 SDK 的公开能力面。
 
 ```text
-远程 MCP 客户端 → /mcp ─┐
+远程 MCP 客户端 → /    ─┐
 本地 MCP 客户端 → stdio ┴→ backend/mcp → 固定查询客户端 → Phoenix /mcp/graphql
 直接 API 客户端 ─────────────────────────────────────────→ Phoenix /api/graphql
 普通网页 ─────────────────────────────────────────────────→ Phoenix /graphql
@@ -43,7 +43,7 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 
 | 入口                                      | 职责                                                                                                                                                                                                      |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TS 服务的 `/mcp`                          | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出五个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
+| TS 服务的 `/`                             | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出五个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
 | Phoenix 的 `/mcp/graphql`                 | 供 MCP 服务执行正式 GraphQL 操作。本地接受专用 MCP 凭据，远程验证绑定凭据的 `mcp:query` 委托，由同一份授权设置 cur_user 与受限 actor。校验完整的固定查询投影及变量，再进入共享 schema、Passport 和 Gate。 |
 | Phoenix 的 `/mcp/authorization`           | 以 `mcp:lifecycle` 只读检查 OAuth 业务授权。                                                                                                                                                              |
 | Phoenix 的 `/mcp/authorization/issue`     | 以 `mcp:issue` 和同用户浏览器会话签发 OAuth 业务授权。                                                                                                                                                    |
@@ -52,9 +52,27 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 
 MCP 与 API 复用 Passport action。每条渠道独立声明开放的字段和对应 action，社区分别勾选 MCP 授权与 API token 可用的能力。社区能力调用同时满足渠道开放、凭据有效且社区匹配、该授权勾选了所需能力、用户当前拥有对应 Passport 权限。Gate 继续按实际资源执行范围和生命周期检查。第二批以已有的 `analysis.web.read` 验证权限交集；管理员邀请默认拒绝。工具映射、身份摘要和撤销规则见[MCP 授权与字段准入合同](authorization.md)。撤销 MCP 授权只影响该份授权。远程只读工具使用绑定 MCP 凭据的专用委托，Publisher 写入委托另行验收；渠道身份必须来自可验证凭据，客户端自报的来源头不能作为授权依据。
 
-Dash 的「API」标签沿用 `/$community/third-part/api-tokens`。MCP 页分卡片展示手动凭据和 OAuth 授权，展开可查看权限。点击「创建手动凭据」打开弹窗，关闭前复制一次性明文。列表和授权选项加载失败时可单独重试。创建、轮换或撤销结果不确定时，先刷新核对状态，避免重复提交。 [凭据组件](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.tsx) · [交互回归](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.test.tsx)
+Dash 的「API」标签沿用 `/$community/third-part/api-tokens`。MCP 页展示已连接的应用、授权历史和高级设置。打开连接详情可查看社区权限和撤销授权。在高级设置创建手动凭据，关闭弹窗前复制一次性明文。列表和授权选项加载失败时可单独重试。创建、轮换或撤销结果不确定时，先刷新核对状态，避免重复提交。 [凭据组件](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.tsx) · [交互回归](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.test.tsx)
 
 隔离验收覆盖签发、授权查询、调整 Grant 和撤销。社区 Lord 通过 Dash 的 `/$community/third-part/mcp-authorizations` 管理授权。四个社区分析查询（概览、页面、来源、UTC 流量热力）受 `analysis.web.read` 约束，身份摘要允许零 Grant。每次 OAuth 同意建立独立授权，Dash 调整社区 Grant 后，已连接客户端在下一次调用时使用最新权限。工具定义集中在 `backend/mcp/src/manifest.ts`，Phoenix 固定操作清单与其文档同步。 [撤销合同](authorization.md#远程-oauth-撤销) · [管理入口准入矩阵](authorization.md#管理入口准入矩阵)
+
+## 连接 Codex 或 OpenCode
+
+在 Dashboard 的 MCP 页复制 `https://mcp.groupher.com`，并向 Groupher 获取与客户端回调 URI 对应的预注册 OAuth 客户端 ID。本地测试使用 `pnpm devhub url mcp` 返回的根地址，并在同一环境预注册客户端。 [预注册和回调配置](../../backend/mcp/README.md#dev-hub-托管)
+
+Codex CLI 使用下面的命令添加服务。若客户端需要重新授权，运行 `codex mcp login groupher`。OpenCode V2 在 `mcp.servers.groupher` 下设置 `type: "remote"` 和 `url`，在 `oauth` 中填写该客户端的 `client_id` 和预注册的 `redirect_uri`，然后运行 `opencode mcp auth groupher`。 [OpenCode 预注册客户端配置](https://opencode.ai/docs/mcp-servers/#pre-registered-clients) OpenCode V1 将服务放在 `mcp.groupher`，使用 `oauth.clientId`，本地默认回调为 `http://127.0.0.1:19876/mcp/oauth/callback`。
+
+```bash
+codex mcp add groupher --url https://mcp.groupher.com --oauth-client-id '<client-id>'
+```
+
+从客户端打开浏览器。Groupher 登录页会说明登录用途和接下来可授予的权限。登录后选中允许读取分析数据的社区并确认授权。连接完成后，可以询问「我的社区最近七天访问情况怎么样？」。只授予身份读取时，客户端可读取当前用户摘要。需要收回访问时，在 Dashboard 打开连接详情并撤销授权。
+
+### 正式环境验收
+
+发布前核对 Auth、MCP Worker 和 Edge Router 的 `MCP_RESOURCE=https://mcp.groupher.com`，确认生产客户端已预注册，Phoenix 的 MCP 查询和 Worker 的 Insights 采集已按获批配置启用。 [生产配置](../../backend/mcp/README.md#生产配置准备)
+
+发布后从 Dashboard 复制正式地址，用 Codex 或 OpenCode 走完登录、社区授权和工具调用。选择已有流量数据的社区，用同一个社区和同一个 UTC 七天窗口对比 MCP 与 Dashboard 的访问量、访客数、页面、来源和流量时段，再检查连接详情、撤销后拒绝、重新授权恢复，以及 Insights 中对应的 Trace。分析状态为 `unavailable` 时，返回的零值和空列表不能作为流量数据。关联 worktree 的本地验收覆盖连接和权限，真实流量对账在正式环境执行。
 
 ## 平台 MCP Insights
 

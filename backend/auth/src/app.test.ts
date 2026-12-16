@@ -85,6 +85,43 @@ describe('Auth Hono application', () => {
   })
 
   const mcpResume = `https://mcp.groupher.localhost/authorize/resume?state=${'a'.repeat(43)}`
+  it('shows MCP sign-in context and uses the existing Auth.js CSRF state', async () => {
+    vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+    const authHandler = vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === '/api/auth/csrf') {
+        return Response.json(
+          { csrfToken: 'test-csrf' },
+          {
+            headers: { 'Set-Cookie': 'csrf=test; HttpOnly; Secure' },
+          },
+        )
+      }
+      return new Response('Generic sign-in')
+    })
+    const app = createApp({
+      authHandler,
+      listOauthProviders: async () => [
+        { provider: 'github', state: 'open' },
+        { provider: 'linuxdo', state: 'closed' },
+      ],
+    })
+    const url = new URL('https://auth.groupher.localhost/api/auth/signin')
+    url.searchParams.set('callbackUrl', mcpResume)
+    const response = await app.request(url, { headers: { 'Accept-Language': 'zh-CN' } })
+    expect(response.status).toBe(200)
+    expect(response.headers.getSetCookie()).toEqual(['csrf=test; HttpOnly; Secure'])
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const page = await response.text()
+    expect(page).toContain('将 AI 客户端连接到 Groupher')
+    expect(page).toContain('name="callbackUrl" value="' + mcpResume + '"')
+    expect(page).toContain('name="csrfToken" value="test-csrf"')
+    expect(page).toContain('action="/api/auth/signin/github"')
+    expect(page).not.toContain('action="/api/auth/signin/linuxdo"')
+
+    url.searchParams.append('callbackUrl', 'https://attacker.example')
+    expect(await (await app.request(url)).text()).toBe('Generic sign-in')
+  })
+
   it.each([
     [mcpResume, { done: true, returnTo: mcpResume }],
     [`${mcpResume}&redirect_uri=https://attacker.example/`, { done: true }],

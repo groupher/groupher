@@ -6,15 +6,23 @@ import { expect, it, vi } from 'vitest'
 import { createCredential, pagedCredentials, revokeCredential } from '~/schemas/pages/credentials'
 
 import Credentials from '.'
+import AgentLogo from './AgentLogo'
 import GrantAdder from './GrantAdder'
 import GrantEditor from './GrantEditor'
 
+vi.mock('~/hooks/useTwBelt', () => ({ default: () => new Proxy({}, { get: () => () => '' }) }))
+vi.mock('~/Img', () => ({ default: ({ src }: { src: string }) => <img src={src} alt='' /> }))
+vi.mock('~/ui/Buttons/CopyButton', () => ({ default: () => null }))
 const request = vi.hoisted(() => vi.fn())
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: request }))
 vi.mock('~/query', async () => ({
   Q: { credential: (await import('~/query/credentials')).credentialQueries },
 }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
+vi.mock('~/ui/Tooltip', () => ({ default: ({ children }: { children: ReactNode }) => children }))
+vi.mock('~/ui/Drawer', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
 vi.mock('~/ui/Modal', () => ({
   default: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
     <dialog open>
@@ -84,9 +92,13 @@ it('refreshes the actual credential list after creating and revoking a credentia
     </QueryClientProvider>,
   )
   await screen.findByText('dsb.mcp.empty')
+  expect(screen.getByRole('button', { name: 'dsb.mcp.guide' })).toBeInTheDocument()
+  const advanced = screen.getByText('dsb.mcp.advanced')
+  expect(advanced.closest('details')).not.toHaveAttribute('open')
+  fireEvent.click(advanced)
   expect(loads).toBe(1)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_manual' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_button' }))
   await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
   fireEvent.click(screen.getByLabelText('dsb.mcp.no_community'))
   fireEvent.change(screen.getByLabelText('dsb.mcp.name'), { target: { value: 'Demo' } })
@@ -94,22 +106,29 @@ it('refreshes the actual credential list after creating and revoking a credentia
     target: { value: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16) },
   })
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create' }))
-  await screen.findByText(/OAuth/)
-  expect(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate CLI' })).toBeNull()
+  await screen.findByText('CLI')
   expect(screen.getByText('dsb.mcp.token_ready')).toBeTruthy()
   expect(screen.getByDisplayValue('test')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_manual' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_button' }))
   await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
   expect(screen.queryByDisplayValue('test')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByText('#2')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details CLI #2' }))
+  expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate CLI' })).toBeNull()
   expect(screen.getByText('#2')).toBeTruthy()
-  expect(screen.getByText('dsb.mcp.unused')).toBeTruthy()
+  expect(within(screen.getByRole('dialog')).getByText('dsb.mcp.unused')).toBeTruthy()
   expect(screen.getByText('dsb.mcp.grant_notice')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'dsb.mcp.revoke CLI #2' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
+  expect(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeEnabled()
   fireEvent.click(await screen.findByRole('button', { name: 'dsb.mcp.revoke Demo' }))
-  await screen.findByText('dsb.mcp.revoked')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect((await screen.findByText('dsb.mcp.revoked')).closest('details')).not.toHaveAttribute(
+    'open',
+  )
   await waitFor(() => expect(loads).toBe(3))
   unmount()
   client.clear()
@@ -171,15 +190,21 @@ it('renders a delayed ACTIVE snapshot as expired, including when it arrives agai
     await waitFor(() => expect(loads).toBe(1))
     vi.setSystemTime(start + 1001)
     await act(async () => delayed.resolve())
+    fireEvent.click(await screen.findByText(/dsb.mcp.history/))
     const assertExpired = () => {
       const [owner, other, revoked] = screen.getAllByRole('article').map((row) => within(row))
       expect(owner.getByText('dsb.mcp.expired')).toBeInTheDocument()
-      expect(owner.getByRole('button', { name: 'dsb.mcp.revoke Owner card' })).toBeEnabled()
-      expect(owner.getAllByRole('button')).toHaveLength(1)
       expect(other.getByText('dsb.mcp.expired')).toBeInTheDocument()
-      expect(other.queryByRole('button')).not.toBeInTheDocument()
       expect(revoked.getByText('dsb.mcp.revoked')).toBeInTheDocument()
-      expect(revoked.queryByRole('button')).not.toBeInTheDocument()
+      for (const row of [owner, other, revoked]) {
+        fireEvent.click(row.getByRole('button'))
+        const drawer = within(screen.getByRole('dialog'))
+        expect(drawer.queryByText('dsb.mcp.rotate')).toBeNull()
+        if (row === owner)
+          expect(drawer.getByRole('button', { name: 'dsb.mcp.revoke Owner card' })).toBeEnabled()
+        else expect(drawer.queryByText('dsb.mcp.revoke')).toBeNull()
+        fireEvent.click(drawer.getByRole('button', { name: 'dsb.mcp.close' }))
+      }
     }
     await waitFor(assertExpired)
     expect(loads).toBe(1)
@@ -223,21 +248,21 @@ it('discards cancelled changes, preserves locked permissions and resets the next
   )
   const edit = () => fireEvent.click(screen.getByText('dsb.mcp.edit_permissions'))
   edit()
-  fireEvent.click(await screen.findByLabelText('analysis.web.read'))
+  fireEvent.click(await screen.findByLabelText('dsb.mcp.read_analytics'))
   fireEvent.click(screen.getByText('dsb.mcp.cancel'))
   edit()
-  expect(((await screen.findByLabelText('analysis.web.read')) as HTMLInputElement).checked).toBe(
-    true,
-  )
+  expect(
+    ((await screen.findByLabelText('dsb.mcp.read_analytics')) as HTMLInputElement).checked,
+  ).toBe(true)
   expect((screen.getByLabelText(/admin.invite/) as HTMLInputElement).disabled).toBe(true)
   fireEvent.click(screen.getByText('dsb.mcp.cancel'))
   const select = await screen.findByRole('combobox')
   fireEvent.change(select, { target: { value: 'home' } })
-  fireEvent.click(await screen.findByLabelText('analysis.web.read'))
+  fireEvent.click(await screen.findByLabelText('dsb.mcp.read_analytics'))
   fireEvent.change(select, { target: { value: 'other' } })
-  expect(((await screen.findByLabelText('analysis.web.read')) as HTMLInputElement).checked).toBe(
-    false,
-  )
+  expect(
+    ((await screen.findByLabelText('dsb.mcp.read_analytics')) as HTMLInputElement).checked,
+  ).toBe(false)
   fireEvent.click(screen.getByText('dsb.mcp.add'))
   await waitFor(() => expect(props.onSaved).toHaveBeenCalledOnce())
   expect(request).toHaveBeenCalledWith(
@@ -306,3 +331,71 @@ it.each(['API', 'MCP'] as const)(
     client.clear()
   },
 )
+
+it('shows the community logo and counts only enabled permissions before opening details', async () => {
+  const client = new QueryClient()
+  const grant = {
+    id: 'g',
+    community: { slug: 'home', title: 'Home', logo: 'https://example.com/home.png' },
+    permissions: { 'analysis.web.read': true, 'admin.invite': false },
+  }
+  const entry = {
+    id: '1',
+    name: 'CLI',
+    type: 'OAUTH',
+    status: 'ACTIVE',
+    issuer: { login: 'owner' },
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    grants: [grant],
+  }
+  request.mockResolvedValue({
+    pagedCredentials: { entries: [entry], totalCount: 1 },
+    credentialCommunities: [],
+    credentialGrantOptions: [],
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Credentials
+        mode='MCP'
+        community='home'
+        accountScope='owner'
+        tPrefix='dsb.mcp'
+        allowEmptyPermissions
+      />
+    </QueryClientProvider>,
+  )
+  const card = await screen.findByRole('article')
+  expect(card).toHaveTextContent('1 dsb.mcp.permission')
+  expect(card.querySelector('img')?.src).toContain('home.png')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(within(card).getByRole('button'))
+  expect(screen.getByRole('dialog')).toHaveTextContent('dsb.mcp.read_analytics')
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('admin.invite')
+  client.clear()
+})
+
+it('only brands recognized OAuth clients', () => {
+  const { container, rerender } = render(<AgentLogo name='Codex CLI' type='OAUTH' />)
+  expect(container.querySelector('svg use')).toHaveAttribute(
+    'href',
+    '/icons/logos.sprite.svg#Codex',
+  )
+  expect(container.querySelector('img')).toBeNull()
+  rerender(<AgentLogo name='Codex CLI' type='MANUAL' />)
+  expect(container.querySelector('svg use[href$="#Codex"]')).toBeNull()
+  rerender(<AgentLogo name='Custom Codex CLI' type='OAUTH' />)
+  expect(container.querySelector('svg use[href$="#Codex"]')).toBeNull()
+})
+
+it('reuses the published sprite for multiple connected apps with the same logo', () => {
+  const { container } = render(
+    <>
+      <AgentLogo name='Codex CLI' type='OAUTH' />
+      <AgentLogo name='Codex CLI' type='OAUTH' />
+    </>,
+  )
+  const references = container.querySelectorAll(
+    'svg[aria-hidden="true"] use[href="/icons/logos.sprite.svg#Codex"]',
+  )
+  expect(references).toHaveLength(2)
+})

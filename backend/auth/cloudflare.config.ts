@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
   const phoenixMcp = process.env.PHOENIX_MCP_GRAPHQL
   if (
     (mcpResource || phoenixMcp) &&
-    (mcpResource !== 'https://mcp.groupher.com/mcp' ||
+    (mcpResource !== 'https://mcp.groupher.com' ||
       phoenixMcp !== 'https://api.groupher.com/mcp/graphql')
   ) {
     throw new Error('Production MCP requires its registered Auth callback and Phoenix resource')

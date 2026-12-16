@@ -319,7 +319,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
       }
       if (
         url.pathname === resource.pathname ||
-        url.pathname === '/.well-known/oauth-protected-resource' + resource.pathname
+        url.pathname === '/.well-known/oauth-protected-resource'
       ) {
         const requestOrigin = request.headers.get('Origin')
         if (requestOrigin !== null && requestOrigin !== origin) {

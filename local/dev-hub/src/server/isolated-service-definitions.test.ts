@@ -91,7 +91,7 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('status'))
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('mcp'))
   assert.equal(mcp.localEnvironment?.env?.PORT, String(ports.mcp))
-  assert.equal(mcp.portlessAppUrl, 'https://mcp.groupher-feature-login.localhost/mcp')
+  assert.equal(mcp.portlessAppUrl, 'https://mcp.groupher-feature-login.localhost')
   assert.equal(mcp.localEnvironment?.env?.MCP_RESOURCE, mcp.portlessAppUrl)
   assert.equal(
     mcp.localEnvironment?.env?.MCP_AUTH_SIGN_IN_URL,

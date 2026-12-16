@@ -220,23 +220,25 @@ describe('dedicated MCP host', () => {
   const mcpHost = 'mcp.groupher.com'
 
   it.each([
-    ['/.well-known/oauth-protected-resource/mcp', 'GET'],
+    ['/.well-known/oauth-protected-resource', 'GET'],
     ['/.well-known/oauth-authorization-server', 'GET'],
     ['/authorize', 'GET'],
     ['/authorize', 'POST'],
     ['/authorize/resume', 'GET'],
     ['/oauth/token', 'POST'],
-    ['/mcp', 'POST'],
-  ])('accepts %s %s only on the MCP host', (pathname, method) => {
+    ['/', 'POST'],
+  ])('accepts %s %s on the MCP host', (pathname, method) => {
     expect(resolvePublicRoute({ hostname: mcpHost, pathname, method, mcpHost }).targetType).toBe(
       'mcp',
     )
     expect(
       resolvePublicRoute({ hostname: 'groupher.com', pathname, method, mcpHost }).targetType,
-    ).toBe('not-found')
+    ).toBe(pathname === '/' ? 'landing' : 'not-found')
   })
 
   it.each([
+    '/mcp',
+    '/.well-known/oauth-protected-resource/mcp',
     '/mcp/graphql',
     '/mcp/authorization/issue',
     '/_local/mcp/clients',

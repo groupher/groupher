@@ -5,6 +5,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { Q } from '~/query'
 import { addCredentialGrant } from '~/schemas/pages/credentials'
+import Button from '~/ui/Buttons/Button'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
 import CredentialError from './CredentialError'
@@ -80,6 +81,9 @@ export default function GrantAdder({
       {community && options.data && (
         <>
           <PermissionChecklist
+            labels={
+              mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined
+            }
             grantablePermissions={options.data.map((option) => option.action)}
             permissions={permissions}
             requirements={Object.fromEntries(
@@ -92,13 +96,15 @@ export default function GrantAdder({
             }
           />
           {add.error && <CredentialError />}
-          <button
+          <Button
+            ghost
+            size='small'
             type='button'
             disabled={add.isPending || (mode === 'API' && permissions.length === 0)}
             onClick={() => add.mutate()}
           >
             {t(`${tPrefix}.add`)}
-          </button>
+          </Button>
         </>
       )}
     </span>

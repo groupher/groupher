@@ -20,7 +20,7 @@ const seed = 'isolated-fixture-proof-seed'
 const callId = '811f93bd-13b1-4ad8-a63d-e9dd53984e70'
 
 function message(method: string, params?: object) {
-  return new Request(issuer + '/mcp', {
+  return new Request(issuer, {
     method: 'POST',
     headers: {
       accept: 'application/json, text/event-stream',
