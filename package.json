@@ -110,6 +110,7 @@
     "contract:health": "node contracts/services/health/scripts/assert-health.mjs && vitest --config frontend/core/vitest.config.mts run frontend/community/src/server/health.test.ts",
     "contract:graphql": "node contracts/graphql/scripts/assert-graphql-contract.mjs && node contracts/graphql/scripts/assert-static-graphql.mjs && node contracts/graphql/scripts/assert-no-urql.mjs",
     "contract:graphql:generated": "node contracts/graphql/scripts/assert-generated-graphql.mjs",
+    "report:graphql-endpoints": "node scripts/check-graphql-endpoints.mjs",
     "build": "pnpm --recursive --filter '!@groupher/root' --if-present run build",
     "build:clean": "run-s dist clean",
     "build:ci": "pnpm --recursive --filter '!@groupher/root' --if-present run build",

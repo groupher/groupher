@@ -1,0 +1,133 @@
+import { execFileSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const repository = fileURLToPath(new URL('..', import.meta.url))
+const expression =
+  '/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE'
+
+const historical = (path) =>
+  /(?:^|\/)(?:migrations|roadmap|issues)\//.test(path) || path.endsWith('CHANGELOG.md')
+
+function ideUse(path, source) {
+  if (path === 'backend/api/lib/groupher_server_web/router.ex') {
+    return /^\s*(?:\/graphiql\s*$|(?:get\(\s*|match\(\s*:\*,\s*)["']\/graphiql["'])/.test(source)
+  }
+
+  if (path === 'backend/api/lib/groupher_server_web/controller/page_html/home.html.heex') {
+    return /href="https?:\/\/[^"\/]+\/graphiql"/.test(source)
+  }
+
+  return (
+    path === 'backend/api/test/groupher_server_web/graphql_playground_test.exs' &&
+    /\b(?:get|post|put|head|delete|options|patch|conn)\(/.test(source)
+  )
+}
+
+function owner(path) {
+  const [area, workspace] = path.split('/')
+  return ['backend', 'frontend', 'infra', 'local', 'packages'].includes(area)
+    ? `${area}/${workspace}`
+    : area
+}
+
+export function identify(path, line, source) {
+  const old = /\/graphiql(?![\w-])/.test(source)
+  const docs = /\.md$/.test(path)
+  const fixture = /(?:^|\/)(?:test|__test__|e2e)\/|\.test\./.test(path)
+  const config = /(?:^|\/)(?:\.env|\.dev\.vars)|cloudflare\.config\.|\.ya?ml$/.test(path)
+  const envKeys = [
+    ...new Set(
+      source.match(
+        /\b(?:[A-Z_]*GRAPHQL_ENDPOINTS?|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE)\b/g,
+      ),
+    ),
+  ]
+
+  let target =
+    source.match(/\/(?:seed|mcp|api)\/graphql(?![\w-])/)?.[0] ??
+    (source.match(/\/graphql(?![\w-])/) ? '/graphql' : '由配置解析')
+
+  let purpose = '执行或代理'
+  let status = '正常'
+
+  if (old) {
+    target = '/graphiql'
+    if (docs && historical(path)) {
+      purpose = '历史记录'
+      status = '保留'
+    } else if (ideUse(path, source)) {
+      purpose = fixture ? 'IDE 合同测试' : 'IDE'
+      status = '保留'
+    } else {
+      purpose = docs ? '现行文档' : fixture ? '测试执行' : '执行或配置'
+      status = '迁移'
+    }
+  } else if (docs) {
+    purpose = '文档'
+  } else if (path.startsWith('frontend/mock-server/') || envKeys.includes('MOCK_GRAPHQL_PATH')) {
+    purpose = 'Mock'
+  } else if (target === '/seed/graphql' || path.includes('/seed/')) {
+    purpose = 'Seed'
+  } else if (target === '/api/graphql' || target === '/mcp/graphql') {
+    purpose = '专用凭据'
+  } else if (fixture) {
+    purpose = '测试'
+  } else if (config) {
+    purpose = '配置'
+  } else if (target === '由配置解析' && envKeys.length === 0) {
+    purpose = '未分类'
+    status = '未分类'
+  } else if (target === '由配置解析' && /process\.env|bindings|\bvars\.|runtimeEnv/.test(source)) {
+    purpose = '运行时覆盖'
+    status = '核对部署值'
+  }
+
+  return { path, line, owner: owner(path), purpose, target, status, envKeys }
+}
+
+function inventory() {
+  let hits
+  try {
+    hits = execFileSync(
+      'git',
+      [
+        'grep',
+        '--untracked',
+        '-nI',
+        '-E',
+        expression,
+        '--',
+        '.',
+        ':!scripts/check-graphql-endpoints*.mjs',
+      ],
+      { cwd: repository, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    )
+  } catch (error) {
+    if (error.status === 1) return []
+    throw error
+  }
+
+  return hits
+    .trimEnd()
+    .split('\n')
+    .map((hit) => {
+      const [, path, line, source] = hit.match(/^(.+?):(\d+):(.*)$/)
+      return identify(path, Number(line), source)
+    })
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const entries = inventory()
+  for (const entry of entries) {
+    const { path, line, owner, purpose, target, status, envKeys } = entry
+    console.log(
+      [`${path}:${line}`, owner, purpose, target, status, envKeys.join(',')].join('\t').trimEnd(),
+    )
+  }
+
+  const legacy = entries.filter(({ status }) => status === '迁移').length
+  const unknown = entries.filter(({ status }) => status === '未分类').length
+  console.log(`共 ${entries.length} 处，旧入口待迁移 ${legacy} 处，未分类 ${unknown} 处`)
+  if (process.argv.includes('--check') && (legacy || unknown)) process.exitCode = 1
+}
