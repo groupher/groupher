@@ -126,7 +126,7 @@ SSR community layout
 ## Provider Registry
 
 后端拥有 provider registry。它应暴露一个 GraphQL 查询，供 Dashboard 渲染卡片
-和设置表单。
+和设置表单。卡片和设置弹窗根据 `provider` 复用 [@groupher/icons/logos](../../frontend/icons/README.md) 的品牌组件。
 
 建议形态：
 
@@ -137,7 +137,6 @@ thirdPartyAnalyticsProviders: [
     title: "Google Analytics",
     desc: "Pageviews, traffic sources, user paths, and events.",
     docsUrl: "https://developers.google.com/analytics",
-    icon: "/integrations/ga.png",
     configFields: [
       {
         key: "measurementId",

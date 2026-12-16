@@ -19,7 +19,6 @@ export type TIntegrateAnalysisTool = {
   desc: TTransKey
   detail: TTransKey
   docsUrl: string
-  icon: string
   identityField: TThirdPartyAnalyticsField
   configFields: readonly TThirdPartyAnalyticsProviderField[]
 }
