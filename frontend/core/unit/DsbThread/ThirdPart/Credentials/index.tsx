@@ -54,12 +54,13 @@ export default function Credentials({
   })
   const rotate = useMutation({
     mutationKey: credentialMutationKeys.rotate(mode, community, accountScope),
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, beforeReveal }: { id: string; beforeReveal?: () => void }) => {
       const { rotateCredential: result } = await browserGraphQLRequest(
         rotateCredential,
         { id },
         { accountScope },
       )
+      beforeReveal?.()
       setSecret(result.token)
     },
     onSuccess: refresh,
@@ -99,7 +100,7 @@ export default function Credentials({
           clearSecret={() => setSecret('')}
           refresh={refresh}
           onRevoke={revoke.mutateAsync}
-          onRotate={rotate.mutateAsync}
+          onRotate={(id, beforeReveal) => rotate.mutateAsync({ id, beforeReveal })}
           onRemove={revokeGrant.mutateAsync}
           pending={revoke.isPending || rotate.isPending || revokeGrant.isPending}
           paginated={(list.data?.totalCount ?? 0) > 20}
@@ -243,7 +244,7 @@ export default function Credentials({
                       type='button'
                       ariaLabel={`${t(`${tPrefix}.rotate`)} ${credential.name}`}
                       disabled={rotate.isPending || !credential.canRotate}
-                      onClick={() => rotate.mutate(credential.id)}
+                      onClick={() => rotate.mutate({ id: credential.id })}
                     >
                       {t(`${tPrefix}.rotate`)}
                     </Button>

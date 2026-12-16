@@ -3,7 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
-import { createCredential, pagedCredentials, revokeCredential } from '~/schemas/pages/credentials'
+import {
+  createCredential,
+  pagedCredentials,
+  revokeCredential,
+  rotateCredential,
+} from '~/schemas/pages/credentials'
 
 import Credentials from '.'
 import AgentLogo from './AgentLogo'
@@ -54,9 +59,11 @@ it('refreshes the actual credential list after creating and revoking a credentia
   }
   let entries: (typeof card)[] = []
   let loads = 0
+  const refreshAfterRotation = Promise.withResolvers<void>()
   request.mockImplementation(async (document) => {
     if (document === pagedCredentials) {
       loads++
+      if (loads === 3) await refreshAfterRotation.promise
       return { pagedCredentials: { entries, totalCount: entries.length } }
     }
     if (document === createCredential) {
@@ -74,6 +81,7 @@ it('refreshes the actual credential list after creating and revoking a credentia
       ]
       return { createCredential: { token: 'test' } }
     }
+    if (document === rotateCredential) return { rotateCredential: { token: 'rotated-test' } }
     if (document === revokeCredential) {
       entries = [{ ...card, status: 'REVOKED' }]
       return { revokeCredential: entries[0] }
@@ -123,13 +131,19 @@ it('refreshes the actual credential list after creating and revoking a credentia
   expect(screen.getByRole('button', { name: 'dsb.mcp.revoke CLI #2' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.close' }))
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
-  expect(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' }))
+  expect(await screen.findByDisplayValue('rotated-test')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeNull()
+  expect(loads).toBe(3)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await act(async () => refreshAfterRotation.resolve())
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
   fireEvent.click(await screen.findByRole('button', { name: 'dsb.mcp.revoke Demo' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect((await screen.findByText('dsb.mcp.revoked')).closest('details')).not.toHaveAttribute(
     'open',
   )
-  await waitFor(() => expect(loads).toBe(3))
+  await waitFor(() => expect(loads).toBe(4))
   unmount()
   client.clear()
 })

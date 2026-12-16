@@ -20,7 +20,7 @@ type Props = {
   clearSecret: () => void
   refresh: () => void
   onRevoke: (id: string) => Promise<unknown>
-  onRotate: (id: string) => Promise<unknown>
+  onRotate: (id: string, beforeReveal: () => void) => Promise<unknown>
   onRemove: (input: { id: string; community: string }) => Promise<unknown>
   pending: boolean
   paginated: boolean
@@ -106,7 +106,7 @@ export default function McpPanel({
           refresh={refresh}
           pending={pending}
           onRevoke={onRevoke}
-          onRotate={onRotate}
+          onRotate={(id) => onRotate(id, () => setSelected(null))}
           onRemove={onRemove}
         />
       )}

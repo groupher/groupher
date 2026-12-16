@@ -228,7 +228,7 @@ export default function McpDrawer({
               ghost
               ariaLabel={`${t('dsb.mcp.rotate')} ${name}`}
               disabled={pending}
-              onClick={() => void change(() => onRotate(id))}
+              onClick={() => void change(() => onRotate(id), false)}
             >
               {t('dsb.mcp.rotate')}
             </Button>
