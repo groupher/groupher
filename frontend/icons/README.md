@@ -14,6 +14,13 @@
 | `@groupher/icons/types`                  | [类型](generated/types)        | 系统尺寸、属性、语义名称和品牌类型                 |
 | Gallery                                  | [app](app)                     | 浏览、对照、搜索、复制及开发审计                   |
 
+## 品牌源文件
+
+[品牌清单](logos/catalog.json) 的 `path` 使用分类目录和小写短横线文件名，`name` 使用 PascalCase。
+例如 `dev/github-compact.svg` 对应 `Logo.GitHubCompact`。生成的组件、SVG 子路径和 Sprite ID 仍以 `name` 为准。
+
+## 生成与检查
+
 在仓库根目录运行下列命令。默认 Provider 由 [config.json](site/config.json) 决定。
 从[维护规则](../../.agents/skills/icons/SKILL.md)开始添加或复用系统图标。
 

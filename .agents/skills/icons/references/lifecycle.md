@@ -45,7 +45,7 @@
 
 ### 新增
 
-例如新增一个登录提供商。先查清单中的品牌名和变体，用 `inspect-logo` 校验候选 SVG，记录正式来源、版本及许可。把原生 SVG 放进对应分类目录，在清单中登记同名条目和对应路径。登录和常用开发平台 Logo 设置 `"inline": true`，例如现有 GitHub。其余固定品牌走同源雪碧图，例如 WeChat。运行 Logo 生成命令，按当前业务规则接入产品，目标写法为 `<Logo.GitHub />`，并检查尺寸、配色和无障碍名称。生成命令为 `node frontend/icons/scripts/generate-native.mjs`。
+例如新增一个登录提供商。先查清单中的品牌名和变体，用 `inspect-logo` 校验候选 SVG，记录正式来源、版本及许可。把原生 SVG 放进对应分类目录，源文件名采用小写短横线，在清单中分别登记 PascalCase 组件名和源文件路径。登录和常用开发平台 Logo 设置 `"inline": true`，例如现有 GitHub。其余固定品牌走同源雪碧图，例如 WeChat。运行 Logo 生成命令，按当前业务规则接入产品，目标写法为 `<Logo.GitHub />`，并检查尺寸、配色和无障碍名称。生成命令为 `node frontend/icons/scripts/generate-site.mjs`。
 
 ### 删除或移动
 
