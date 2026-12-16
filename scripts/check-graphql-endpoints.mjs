@@ -10,8 +10,20 @@ const historical = (path) =>
   /(?:^|\/)(?:migrations|roadmap|issues)\//.test(path) || path.endsWith('CHANGELOG.md')
 
 function ideUse(path, source) {
+  if (path === 'docs/architecture/graphql-execution.md') {
+    return /^\|\s+`\/graphiql`\s+\|\s+由 Phoenix 渲染 Playground HTML/.test(source)
+  }
+
   if (path === 'backend/api/lib/groupher_server_web/router.ex') {
-    return /^\s*(?:\/graphiql\s*$|(?:get\(\s*|match\(\s*:\*,\s*)["']\/graphiql["'])/.test(source)
+    return (
+      /^\s*\/graphiql\s*$/.test(source) ||
+      /^\s*get\("\/graphiql", GroupherServerWeb\.Controller\.GraphQLPlayground, :show\)$/.test(
+        source,
+      ) ||
+      /^\s*match\(:\*, "\/graphiql", GroupherServerWeb\.Controller\.GraphQLPlayground, :method_not_allowed\)$/.test(
+        source,
+      )
+    )
   }
 
   if (path === 'backend/api/lib/groupher_server_web/controller/page_html/home.html.heex') {
@@ -20,7 +32,7 @@ function ideUse(path, source) {
 
   return (
     path === 'backend/api/test/groupher_server_web/graphql_playground_test.exs' &&
-    /\b(?:get|post|put|head|delete|options|patch|conn)\(/.test(source)
+    /\b(?:get|post|put|head|delete|options|patch|conn|http_post|Finch\.build)\(/.test(source)
   )
 }
 
@@ -31,6 +43,7 @@ function owner(path) {
     : area
 }
 
+/** 将命中记录归类，保留文件位置而省略部署变量值。 */
 export function identify(path, line, source) {
   const old = /\/graphiql(?![\w-])/.test(source)
   const docs = /\.md$/.test(path)

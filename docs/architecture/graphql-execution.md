@@ -1,0 +1,35 @@
+# GraphQL 执行入口与请求预算
+
+运行时使用 Absinthe 1.14.2 和 absinthe_plug 1.6.1。OneOf 校验沿用原生阶段，并补充字面量及变量中的显式 null 规则。字段值来自未提供的变量时按省略处理。 [OneOf 校验](../../backend/api/lib/groupher_server_web/graphql/one_of_validation.ex)
+
+| 路由            | 职责                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `/graphql`      | 浏览器 Cookie、普通 Bearer、SSR 和内部服务统一执行。浏览器 Cookie mutation 须通过 BrowserCsrf |
+| `/graphiql`     | 由 Phoenix 渲染 Playground HTML，浏览器在同一主机请求 `/graphql`。POST 返回 405               |
+| `/api/graphql`  | API Token 鉴权、字段 Passport 与独立预算                                                      |
+| `/mcp/graphql`  | MCP 身份、固定操作与独立预算                                                                  |
+| `/seed/graphql` | 开发环境的本地 Seed 专用身份与 Schema                                                         |
+
+浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。请求含批量格式时，缺少 CSRF 凭据的 mutation 会在执行任何一项之前拒绝。现有 JSON 数组与批量包装格式沿用 Absinthe 的处理，Token 和复杂度上限按单文档、单操作执行。生产流量尚待核实，因此保留对外部 Batch 消费者的发布核验项。 [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
+
+普通入口的单文档 Token 上限为 2048。基线中最高为 `Community` 的 310 Token。该上限在浏览器 CSRF 预解析和 Absinthe 执行阶段共用。Playground 的两种 Introspection 文档分别为 150 和 146 Token。 [共享预算](../../backend/api/lib/groupher_server_web/graphql/limits.ex) · [回放基线](roadmap/graphql-complexity-baseline.md)
+
+## 复杂度预算
+
+| 入口      | 迁移前最高分 | 迁移后最高分 |   上限 |  余量 |
+| --------- | -----------: | -----------: | -----: | ----: |
+| 普通      |        8,921 |       26,821 | 36,000 | 9,179 |
+| API Token |           40 |           40 |  3,000 | 2,960 |
+| MCP       |           16 |           16 |  3,000 | 2,984 |
+
+普通入口的候选峰值来自 `TicketKanbanInternal` 的三列选集。Dash SSR 和浏览器按平台默认值请求 20 条，后续翻页使用单列查询。预算在该峰值上保留约 34% 余量。单列与三列样本各执行 17 条 SQL，分页成本使用统一公式。API Token 和 MCP 的最高成本分别来自 `AnalysisTrendsOverview` 和 `McpAnalysisTrendPages`，保留原有上限。 [计分与 SQL 对照](roadmap/graphql-complexity-baseline.md)
+
+API Token 已认证的请求若同时超过复杂度和缺少字段权限，会先返回复杂度错误，字段授权和字段审计不会执行。MCP 先验证固定操作，修改后超出授权范围的文档产生 `operation_not_allowed` 审计。两条路由共享原生复杂度阶段并保留各自上限。
+
+## 验证与切换
+
+在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分阶段，在 Resolver 之前停止。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
+
+先逐环境验证新入口和身份，发布消费者并确认部署覆盖值与实际请求路径。核对仓库外消费者、Worker bindings、旧入口业务流量和 HTTP Batch 后，再发布仅 HTML 的 IDE 和请求预算。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [冻结方案与发布顺序](roadmap/graphql-execution-and-pagination-cost.md)
+
+优先保留已迁移消费者。必须回退到仍依赖旧入口的消费者时，先恢复支持该入口的服务端版本并实测，再回退消费者和绑定。预算误拒可单独回滚预算提交，计分错误需要同步回滚计分和依赖该分数的预算。Absinthe 回滚应同时回滚对应的 OneOf 和 SDL，再重跑回放与生成合同。

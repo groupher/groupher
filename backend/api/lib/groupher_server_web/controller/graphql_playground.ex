@@ -1,5 +1,9 @@
 defmodule GroupherServerWeb.Controller.GraphQLPlayground do
-  @moduledoc "提供 GraphQL Playground 页面。页面通过 /graphql 执行操作。"
+  @moduledoc """
+  提供 GraphQL Playground 页面。页面通过 /graphql 执行操作。
+
+      浏览器 -> Playground HTML -> /graphql
+  """
 
   use GroupherServerWeb, :controller
 

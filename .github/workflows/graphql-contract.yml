@@ -3,32 +3,38 @@ name: GraphQL schema contract
 on:
   pull_request:
     paths:
-      - 'backend/api/**'
-      - 'frontend/core/schemas/**'
-      - 'frontend/core/schemas/fragments/**'
-      - 'frontend/core/unit/**'
+      - 'backend/**'
+      - 'frontend/**'
       - 'contracts/graphql/**'
-      - 'frontend/core/lib/graphql/**'
-      - 'frontend/apply/**'
+      - 'packages/**'
+      - 'infra/dev-gateway/**'
+      - 'infra/edge-router/**'
+      - 'local/dev-hub/**'
+      - 'scripts/**'
+      - 'docs/**'
+      - 'pnpm-workspace.yaml'
       - 'codegen.ts'
       - 'Makefile'
       - 'package.json'
       - 'pnpm-lock.yaml'
-      - '.github/workflows/graphql-contract.yml'
+      - '.github/workflows/**'
   push:
     paths:
-      - 'backend/api/**'
-      - 'frontend/core/schemas/**'
-      - 'frontend/core/schemas/fragments/**'
-      - 'frontend/core/unit/**'
+      - 'backend/**'
+      - 'frontend/**'
       - 'contracts/graphql/**'
-      - 'frontend/core/lib/graphql/**'
-      - 'frontend/apply/**'
+      - 'packages/**'
+      - 'infra/dev-gateway/**'
+      - 'infra/edge-router/**'
+      - 'local/dev-hub/**'
+      - 'scripts/**'
+      - 'docs/**'
+      - 'pnpm-workspace.yaml'
       - 'codegen.ts'
       - 'Makefile'
       - 'package.json'
       - 'pnpm-lock.yaml'
-      - '.github/workflows/graphql-contract.yml'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
@@ -69,6 +75,9 @@ jobs:
       - name: Fail when the checked-in SDL is stale
         run: git diff --exit-code -- backend/api/schema.graphql
 
+      - name: Validate GraphQL execution endpoints
+        run: pnpm run check:graphql-endpoints
+
       - name: Validate repository GraphQL invariants
         run: pnpm run contract:graphql
 
@@ -85,3 +94,10 @@ jobs:
         run: |
           pnpm run graphql:codegen
           pnpm run contract:graphql:generated
+
+      - name: Check pagination complexity on the compiled schema
+        working-directory: backend/api
+        run: mix graphql.check_pagi_complexity
+
+      - name: Replay GraphQL operations against their entry budgets
+        run: pnpm run check:graphql-complexity

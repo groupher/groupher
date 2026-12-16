@@ -52,6 +52,12 @@ Offset PageInfo：`page, size, totalCount, totalPages, hasPreviousPage, hasNextP
 
 Offset count 来自同一个已授权、已过滤集合，join 去重后的 entry identity 决定 count；cursor SQL 使用 keyset + 多取一条判断终点，不执行 count。空结果同样返回正确类型和完整边界信息。
 
+### GraphQL 分页成本
+
+Schema 中使用 `pagi()` 声明 `PagiInput` 参数和复杂度回调。原生 Absinthe 按 `1 + 估算页大小 × 子字段复杂度` 计分，嵌套分页逐层相乘，仅请求元数据时也使用这一公式。
+
+显式且合法的 `offset.size`、`cursor.first` 使用请求值。缺省时按字段的静态执行默认值计分，常规为 20。存在不同缺省值时复用对应业务模块的策略。执行前无法判定或提交的大小不合法时用平台硬上限 100 估算。计分不访问数据库。业务层继续验证分页位置、大小、模式、revision 和授权。Ticket 业务执行仍只接受 offset。 [GraphQL 执行预算](graphql-execution.md) · [基线与样本](roadmap/graphql-complexity-baseline.md)
+
 ### 2.1 Cursor 与安全边界
 
 CursorCodec 提供版本化、URL-safe、签名且有长度上限的 envelope。外部 cursor 不能暴露裸 Flop 或未签名位置。绑定 surface、完整 order identity、查询 fingerprint；fingerprint 包括资源/所有者、关系方向、filter/sort 和权限范围。变更收件人、root、文章、community 或筛选条件必须拒绝复用 cursor。

@@ -33,6 +33,7 @@ const codegenPaths = [
 const internalPaths = [
   'backend/assets-hub/src/generated-batch-do.ts',
   'backend/assets-hub/src/local-batch.ts',
+  'backend/assets-hub/src/phoenix.ts',
   'backend/auth/src/auth.ts',
   'backend/import/src/lib/groupherGraphql.ts',
   'backend/import/src/lib/import/transport/phoenix/docsImport.ts',
@@ -280,12 +281,24 @@ function deduplicate(rows) {
 }
 
 const generated = await generatedRows()
-const rows = deduplicate([
-  ...generated,
-  ...ssrRows(generated),
-  ...internalPaths.flatMap(internalRows),
-  ...fixtureRows(),
-])
+const internal = internalPaths.flatMap(internalRows)
+const requiredAssetOperations = [
+  'completeCommunityAssetUpload',
+  'completeCommunityApplicationLogoUpload',
+  'communityAssetOriginInfo',
+  'communityApplicationLogoOriginInfo',
+]
+for (const name of requiredAssetOperations) {
+  if (
+    !internal.some(
+      (sample) => sample.source === 'backend/assets-hub/src/phoenix.ts' && sample.name === name,
+    )
+  ) {
+    throw new Error(`缺少 Assets Hub 操作 ${name}: backend/assets-hub/src/phoenix.ts`)
+  }
+}
+
+const rows = deduplicate([...generated, ...ssrRows(generated), ...internal, ...fixtureRows()])
 
 const processResult = spawnSync('mix', ['graphql.complexity', ...process.argv.slice(2)], {
   cwd: path.join(root, backend),

@@ -2,6 +2,8 @@ defmodule GroupherServerWeb.GraphQL.ComplexityReplay do
   @moduledoc """
   离线复用 HTTP 文档 pipeline，执行复杂度分析和错误格式化阶段。
   不调用 Resolution、授权 middleware 或任何业务 Resolver。
+
+      操作文档与变量 -> HTTP 校验阶段 -> Absinthe 原生复杂度 -> 计分报告
   """
 
   alias Absinthe.{Blueprint, Pipeline}

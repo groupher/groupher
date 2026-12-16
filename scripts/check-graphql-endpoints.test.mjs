@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+
 import { identify } from './check-graphql-endpoints.mjs'
 
 test('识别旧执行入口、现行文档和环境覆盖', () => {
@@ -20,9 +21,19 @@ test('识别旧执行入口、现行文档和环境覆盖', () => {
 
 test('只保留明确的 IDE 声明、测试及历史记录', () => {
   const router = 'backend/api/lib/groupher_server_web/router.ex'
-  assert.equal(identify(router, 1, 'get("/graphiql", Playground, :show)').status, '保留')
+  const ide = 'get("/graphiql", GroupherServerWeb.Controller.GraphQLPlayground, :show)'
+  assert.equal(identify(router, 1, ide).status, '保留')
+  assert.equal(identify(router, 1, 'get("/graphiql", Other, :execute)').status, '迁移')
   assert.equal(identify(router, 2, 'forward("/graphiql", Absinthe.Plug)').status, '迁移')
   assert.equal(identify('docs/deploy/roadmap/plan.md', 2, '/graphiql').purpose, '历史记录')
+  assert.equal(
+    identify(
+      'docs/architecture/graphql-execution.md',
+      8,
+      '| `/graphiql`     | 由 Phoenix 渲染 Playground HTML |',
+    ).purpose,
+    'IDE',
+  )
   assert.equal(identify('frontend/new/consumer.ts', 3, 'fetch("/graphiql/subpath")').status, '迁移')
 })
 

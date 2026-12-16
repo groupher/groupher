@@ -1,9 +1,10 @@
 defmodule GroupherServerWeb.GraphQL.OneOfValidation do
   @moduledoc """
-  Preserves the requirement that a OneOf object has one supplied, non-null field.
+  校验 OneOf 输入对象恰好提供一个非 null 字段。
 
-  Absinthe counts non-null values. This phase distinguishes explicit nulls from
-  omitted variables before Absinthe reports the OneOf validation errors.
+  在 Absinthe 原生校验前区分显式 null 和未提供的变量。
+
+      已解析的输入 -> 显式 null 检查 -> 原生 OneOf 校验
   """
 
   use Absinthe.Phase
@@ -14,12 +15,12 @@ defmodule GroupherServerWeb.GraphQL.OneOfValidation do
   alias Absinthe.Phase.Error
   alias Absinthe.Type
 
-  @doc "Adds the validation to an Absinthe document pipeline."
+  @doc "向 Absinthe 文档 pipeline 添加补充校验。"
   def pipeline(pipeline, _options \\ []) do
     Absinthe.Pipeline.insert_before(pipeline, OneOfDirective, __MODULE__)
   end
 
-  @doc "Builds the HTTP pipeline with the OneOf validation phase."
+  @doc "构建包含 OneOf 校验的 HTTP pipeline。"
   def plug_pipeline(config, options) do
     config
     |> Absinthe.Plug.default_pipeline(options)

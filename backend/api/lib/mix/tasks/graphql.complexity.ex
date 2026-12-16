@@ -3,6 +3,8 @@ defmodule Mix.Tasks.Graphql.Complexity do
   @moduledoc """
   从标准输入读取普通入口操作样本，附加 API 开放字段与 MCP 固定操作。
   报告采用 JSON Lines，运行同一分析器的 --check 模式会拒绝超限样本。
+
+      操作清单 -> 原生 pipeline 回放 -> JSON Lines 报告与 CI 退出状态
   """
 
   use Mix.Task
