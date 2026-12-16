@@ -35,7 +35,7 @@ defmodule GroupherServer.Test.Query.CMS.DocCover do
 
   defp doc_cover(variables) do
     simu_conn(:guest)
-    |> post("/graphiql", query: @doc_cover, variables: variables)
+    |> post("/graphql", query: @doc_cover, variables: variables)
     |> json_response(200)
   end
 end

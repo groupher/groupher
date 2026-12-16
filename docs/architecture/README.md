@@ -28,6 +28,7 @@
 - [`protocol-constants.md`](./protocol-constants.md)：前端裸写协议字符串的历史审计和现有归属记录。
 - [`policy.md`](./policy.md)：后端 Policy 的准入决策职责，以及与 Gate、Lifecycle、Config、Workflow 和 Persist 的边界。
 - [`orm.md`](./orm.md)：`Helper.ORM` namespace、Ecto 默认写入、AdvisoryLock API 与裸 SQL 边界。
+- [GraphQL 执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)（本地实现完成，集成与发布待验）。现行合同见 [GraphQL 执行入口与请求预算](graphql-execution.md)，验收数据见 [回放与 SQL 基线](roadmap/graphql-complexity-baseline.md)。
 - [`pagination.md`](./pagination.md)：统一 offset/cursor 分页、Flop adapter、Lite read model、领域 Query 目录与 N+1 门禁。
 - [`article-stats-and-public-cache.md`](./article-stats-and-public-cache.md)：ArticleStats 公共计数、SSR hydration、HTML/CDN 缓存和 tracking 判断。
 - [`roadmap/article-stats-target.md`](roadmap/article-stats-target.md)：ArticleStats 模型 direct-cutover 的历史设计记录；
@@ -46,6 +47,7 @@
 - [`cms-context-module-architecture.md`](./cms-context-module-architecture.md)：CMS Context 的 specialization、ownership、调用路径与共享基础设施边界；通用模块结构见 [`be-context-module-structure.md`](../rules/be-context-module-structure.md)。
 - [本地 seed 工具箱](./local-seed-toolkit.md)（提案）：本地 fixture 命令、Context 调用、重试和回收。
 - [`cms-multi-entry-boundary.md`](./cms-multi-entry-boundary.md)：GraphQL、CLI、MCP 与 Plugin 复用同一 CMS facade 和领域用例的多入口架构。
+- [GraphQL 执行入口与请求预算](graphql-execution.md)：Phoenix 路由职责、请求合同、成本门禁和切换顺序。
 - [`graphql-resolver-boundary.md`](./graphql-resolver-boundary.md)：GraphQL resolver 越界审计、目标职责和 R1-R5 完成结果。
 - [`cms-outbox.md`](./cms-outbox.md)：当前 CMS Domain Outbox、typed event、Jobs Worker、Workflow 和
   provider effect 边界；不建立 Dispatcher 或动态 handler registry。

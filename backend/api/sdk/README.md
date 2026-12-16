@@ -21,7 +21,7 @@ const sdk = createApiSdk({
 const viewer = await sdk.viewer({ token: 'user-token' })
 ```
 
-端点由宿主决定：产品 API 使用 `/graphql`，Dev Hub seed 仍可使用受管环境的 `/graphiql`。SDK 不会自行拼接或改写路径。
+端点由宿主决定：产品请求和 Dev Hub Seed 的正式业务请求使用 `/graphql`。Dev Hub 的本地账本操作使用 `/seed/graphql`。SDK 直接请求宿主提供的地址。
 
 | 选项                 | 说明                                                              |
 | -------------------- | ----------------------------------------------------------------- |

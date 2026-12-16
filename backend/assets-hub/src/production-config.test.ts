@@ -18,7 +18,7 @@ import config from '../cloudflare.config'
 afterEach(() => vi.unstubAllEnvs())
 
 it('keeps production Worker destinations when local values are inherited', () => {
-  vi.stubEnv('PHOENIX_GRAPHQL_ENDPOINT', 'http://127.0.0.1:14001/graphiql')
+  vi.stubEnv('PHOENIX_GRAPHQL_ENDPOINT', 'http://127.0.0.1:14001/graphql')
   vi.stubEnv('SERVICE_AUTH_ISSUER', 'https://auth.groupher-feature.localhost')
   vi.stubEnv('SERVICE_AUTH_JWKS_URL', 'http://127.0.0.1:14004/.well-known/jwks.json')
   vi.stubEnv('SERVICE_AUTH_TOKEN_ENDPOINT', 'http://127.0.0.1:14004/oauth2/token')
@@ -27,7 +27,7 @@ it('keeps production Worker destinations when local values are inherited', () =>
       worker: { env: Record<string, unknown> }
     }
   )({ mode: 'production' }).worker
-  expect(worker.env.PHOENIX_GRAPHQL_ENDPOINT).toBe('https://api.groupher.com/graphiql')
+  expect(worker.env.PHOENIX_GRAPHQL_ENDPOINT).toBe('https://api.groupher.com/graphql')
   expect(worker.env.SERVICE_AUTH_ISSUER).toBe('https://auth.groupher.com')
   expect(worker.env.SERVICE_AUTH_JWKS_URL).toBe('https://auth.groupher.com/.well-known/jwks.json')
   expect(worker.env.SERVICE_AUTH_TOKEN_ENDPOINT).toBe('https://auth.groupher.com/oauth2/token')

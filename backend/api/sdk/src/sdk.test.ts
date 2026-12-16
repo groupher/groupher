@@ -39,7 +39,7 @@ describe('api sdk graphql calls', () => {
       }),
     )
     const sdk = createApiSdk({
-      endpoint: 'https://api.example.test/graphiql',
+      endpoint: 'https://api.example.test/graphql',
       graphqlTransport: transport,
     })
 
@@ -47,8 +47,8 @@ describe('api sdk graphql calls', () => {
     await sdk.viewer({ token: 'bob-token' })
 
     expect(calls.map((call) => call.url)).toEqual([
-      'https://api.example.test/graphiql',
-      'https://api.example.test/graphiql',
+      'https://api.example.test/graphql',
+      'https://api.example.test/graphql',
     ])
     expect(calls.map((call) => call.authorization)).toEqual([
       'Bearer alice-token',
@@ -59,7 +59,7 @@ describe('api sdk graphql calls', () => {
 
   test('surfaces the backend business code and message', async () => {
     const sdk = createApiSdk({
-      endpoint: 'https://api.example.test/graphiql',
+      endpoint: 'https://api.example.test/graphql',
       graphqlTransport: async () =>
         Response.json({
           errors: [{ message: 'Not allowed', extensions: { code: 'forbidden' } }],
@@ -76,7 +76,7 @@ describe('api sdk graphql calls', () => {
 
   test('rejects an HTTP failure without a session credential cache', async () => {
     const sdk = createApiSdk({
-      endpoint: 'https://api.example.test/graphiql',
+      endpoint: 'https://api.example.test/graphql',
       graphqlTransport: async () => new Response('', { status: 502 }),
     })
 
@@ -89,7 +89,7 @@ describe('api sdk graphql calls', () => {
   test('requires a credential before contacting the endpoint', async () => {
     let calls = 0
     const sdk = createApiSdk({
-      endpoint: 'https://api.example.test/graphiql',
+      endpoint: 'https://api.example.test/graphql',
       graphqlTransport: async () => {
         calls += 1
         return Response.json({ data: {} })
@@ -161,7 +161,7 @@ describe('api sdk publisher calls', () => {
   })
 
   test('requires a configured publisher endpoint', async () => {
-    const sdk = createApiSdk({ endpoint: 'https://api.example.test/graphiql' })
+    const sdk = createApiSdk({ endpoint: 'https://api.example.test/graphql' })
 
     await expect(
       sdk.createComment(

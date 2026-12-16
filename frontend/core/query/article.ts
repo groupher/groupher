@@ -2,7 +2,11 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
 import { THREAD } from '~/const/thread'
 import { browserGraphQLRequest } from '~/graphql/client'
-import { DEFAULT_EFFECTIVE_PAGI_CONFIG, toPagiGraphQLInput } from '~/lib/pagination/params'
+import {
+  articlePagiRequest,
+  DEFAULT_EFFECTIVE_PAGI_CONFIG,
+  toPagiGraphQLInput,
+} from '~/lib/pagination/params'
 import { blog } from '~/schemas/pages/blog'
 import { changelog, changelogPage } from '~/schemas/pages/changelog'
 import { doc } from '~/schemas/pages/doc'
@@ -11,7 +15,6 @@ import { post, postPage } from '~/schemas/pages/post'
 import type {
   TEffectivePagiConfig,
   TPagedArticlesParams,
-  TPagiRequest,
   TPost,
   TTagStats,
   TTagGroup,
@@ -21,29 +24,6 @@ import type {
 import { articleStats, articleStatsBatch } from './articleStats'
 import { toArticlePageFilter } from './filter'
 import { articleQueryKeys } from './key'
-
-/** Builds the GraphQL pagination request while preserving the configured API and revision. */
-export const articlePagiRequest = (
-  filter: TPagedArticlesParams,
-  config: TEffectivePagiConfig,
-  after?: string | null,
-): TPagiRequest => {
-  if (config.api === 'offset') {
-    return {
-      api: 'offset',
-      page: filter.page ?? 1,
-      size: filter.size ?? config.defaultSize,
-      configRevision: config.revision,
-    }
-  }
-
-  return {
-    api: 'cursor',
-    first: filter.size ?? config.defaultSize,
-    ...((after ?? filter.after) ? { after: (after ?? filter.after)! } : {}),
-    configRevision: config.revision,
-  }
-}
 
 /** Reads the shared Article page contract. */
 const posts = (filter: TPagedArticlesParams, config = DEFAULT_EFFECTIVE_PAGI_CONFIG) =>

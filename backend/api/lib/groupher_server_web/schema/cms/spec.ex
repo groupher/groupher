@@ -15,6 +15,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   """
   use Helper.GqlSchemaSuite
 
+  import GroupherServerWeb.Schema.Helper.Queries, only: [pagi: 0, pagi: 1]
+
   import GroupherServerWeb.Schema.Helper.Fields
   import GroupherServerWeb.Schema.Helper.Objects
 
@@ -128,7 +130,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:removed_member_count, non_null(:integer))
 
     field :paged_members, non_null(:community_doc_trash_member_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:record_revision, :string)
       resolve(&R.CMS.CommunityTrash.doc_members/3)
     end
@@ -735,11 +737,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Paged activity history for this ticket."
     field :activity, :ticket_activity_connection do
-      complexity(fn args, child ->
-        1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
-      end)
-
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       resolve(&R.CMS.Tickets.activity/3)
     end
 
@@ -1125,7 +1123,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Paged history of application transitions."
     field :events, non_null(:community_application_event_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(
         &GroupherServerWeb.Resolvers.CMS.CommunityApplications.community_application_events/3

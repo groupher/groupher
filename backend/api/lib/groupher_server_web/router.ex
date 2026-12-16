@@ -20,6 +20,8 @@ defmodule GroupherServerWeb.Router do
 
   use GroupherServerWeb, :router
 
+  alias GroupherServerWeb.GraphQL.Limits
+
   # Neither the route nor its implementation exists in a production release.
   if Application.compile_env(:groupher_server, :env) == :dev do
     post("/seed/graphql", GroupherServer.LocalTestUsers.Controller, :graphql, log: false)
@@ -47,7 +49,6 @@ defmodule GroupherServerWeb.Router do
 
   pipeline :api do
     plug(:accepts, ["json"])
-    plug(GroupherServerWeb.Middleware.BrowserCsrf)
     plug(GroupherServerWeb.Context)
   end
 
@@ -82,7 +83,7 @@ defmodule GroupherServerWeb.Router do
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
-      max_complexity: 3000
+      max_complexity: Limits.max_complexity(:api)
     )
   end
 
@@ -93,7 +94,7 @@ defmodule GroupherServerWeb.Router do
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
-      max_complexity: 3000
+      max_complexity: Limits.max_complexity(:mcp)
     )
   end
 
@@ -112,26 +113,26 @@ defmodule GroupherServerWeb.Router do
     post("/mcp-feedbacks", GroupherServerWeb.Controller.McpObserver, :feedback)
   end
 
-  scope "/graphql" do
-    pipe_through([:api, :graph_no_store])
+  pipeline :ordinary_graphql do
+    plug(:accepts, ["json"])
+  end
 
-    forward("/", Absinthe.Plug,
+  scope "/" do
+    pipe_through([:graph_no_store, :ordinary_graphql])
+
+    match(:*, "/graphql", GroupherServerWeb.GraphQL.Ordinary,
       schema: GroupherServerWeb.Schema,
-      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline}
+      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
+      token_limit: Limits.token_limit(:ordinary),
+      analyze_complexity: true,
+      max_complexity: Limits.max_complexity(:ordinary)
     )
   end
 
-  scope "/graphiql" do
-    pipe_through([:api, :graph_no_store])
+  scope "/" do
+    pipe_through(:graph_no_store)
 
-    forward(
-      "/",
-      Absinthe.Plug.GraphiQL,
-      schema: GroupherServerWeb.Schema,
-      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
-      # json_codec: Jason,
-      interface: :playground
-      # context: %{pubsub: GroupherServerWeb.Endpoint}
-    )
+    get("/graphiql", GroupherServerWeb.Controller.GraphQLPlayground, :show)
+    match(:*, "/graphiql", GroupherServerWeb.Controller.GraphQLPlayground, :method_not_allowed)
   end
 end

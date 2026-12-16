@@ -1009,6 +1009,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Tickets,
     as: :feedback_page
 
+  @doc "Returns the static page size for Ticket offset reads."
+  defdelegate ticket_default_page_size(),
+    to: GroupherServer.CMS.Tickets,
+    as: :default_page_size
+
   @doc "Pages public Ticket Timeline rows by overlapping plan dates."
   defdelegate page_ticket_timeline(community, args), to: GroupherServer.CMS.Tickets, as: :timeline
 

@@ -1,22 +1,16 @@
 defmodule GroupherServerWeb.Middleware.BrowserCsrf do
   @moduledoc """
-  Final CSRF boundary for browser-cookie GraphQL mutations.
+  在普通 GraphQL 入口验证浏览器 Cookie 身份的 mutation 请求。
 
-  Gateway rejects malformed browser requests early, but Phoenix verifies the
-  original request metadata again before any GraphQL resolver can run.
+  复用 Absinthe.Plug 的请求归一化，检查同一批文档和 operationName。
 
-  Business position:
-
-      Resolver result
-        -> BrowserCsrf middleware
-        -> next middleware
-        -> GraphQL field result
+      Cookie 请求 -> Absinthe 请求归一化 -> CSRF 决策 -> Context
   """
 
   alias Absinthe.Phase.Parse
+  alias Absinthe.Plug.Request
+  alias Absinthe.Plug.Request.Query
   import Plug.Conn
-
-  @behaviour Plug
 
   @production_hosts MapSet.new([
                       "groupher.com",
@@ -34,55 +28,64 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
     "dash.groupher.localhost" => MapSet.new([nil, 80, 3103])
   }
 
-  @doc "Returns the options passed to the browser CSRF plug."
-  def init(options), do: options
-
-  @doc "Halts browser-cookie mutations when the request method or CSRF proof is invalid."
-  def call(conn, _options) do
+  @doc "在执行前拒绝缺少 POST 或 CSRF 凭据的浏览器 mutation。"
+  def call(conn, config) do
     conn = conn |> fetch_cookies() |> fetch_query_params()
 
-    cond do
-      not browser_cookie?(conn) or not mutation_request?(conn) ->
-        conn
-
-      conn.method != "POST" ->
-        reject(
-          conn,
-          405,
-          "Mutations must use POST.",
-          GroupherServer.Auth.contract_invalid_request()
-        )
-
-      valid_browser_mutation?(conn) ->
-        conn
-
-      true ->
-        reject(conn, 400, "CSRF proof is required.", GroupherServer.Auth.contract_invalid_csrf())
+    if browser_cookie?(conn) and not verified_post?(conn) do
+      check_documents(conn, config)
+    else
+      conn
     end
   end
 
   defp browser_cookie?(conn), do: Map.has_key?(conn.req_cookies, "groupher-auth.token")
 
-  defp mutation_request?(%Plug.Conn{method: "GET", query_params: params}) do
-    mutation_params?(params)
+  defp verified_post?(conn), do: conn.method == "POST" and valid_browser_mutation?(conn)
+
+  defp check_documents(conn, config) do
+    case Request.parse(conn, config) do
+      {:ok, conn, request} ->
+        if Enum.any?(request.queries, &mutation_query?(&1, config.raw_options)) do
+          reject_mutation(conn)
+        else
+          preserve_raw_document(conn, request)
+        end
+
+      {:input_error, _reason, message} ->
+        conn
+        |> put_resp_content_type("application/json")
+        |> send_resp(400, Jason.encode!(%{errors: [%{message: message}]}))
+        |> halt()
+    end
   end
 
-  defp mutation_request?(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}}), do: false
-  defp mutation_request?(%Plug.Conn{body_params: params}), do: mutation_params?(params)
-
-  defp mutation_params?(params) when is_list(params), do: Enum.any?(params, &mutation_params?/1)
-
-  defp mutation_params?(params) when is_map(params) do
-    query = Map.get(params, "query") || Map.get(params, :query)
-    operation_name = Map.get(params, "operationName") || Map.get(params, :operation_name)
-
-    is_binary(query) and mutation_operation?(query, operation_name)
+  # Absinthe.Plug 会再次构建带身份的请求。仅在归一化消耗了原始 GraphQL 请求体时
+  # 保存文档，供原生执行 Plug 读取。
+  defp preserve_raw_document(conn, %Request{batch: false, queries: [%Query{document: document}]})
+       when is_binary(document) do
+    %{conn | params: Map.put_new(conn.params, "query", document)}
   end
 
-  defp mutation_params?(_), do: false
+  defp preserve_raw_document(conn, _request), do: conn
 
-  defp mutation_operation?(query, operation_name) do
-    case Parse.run(query, []) do
+  defp reject_mutation(%{method: "POST"} = conn) do
+    reject(conn, 400, "CSRF proof is required.", GroupherServer.Auth.contract_invalid_csrf())
+  end
+
+  defp reject_mutation(conn) do
+    reject(conn, 405, "Mutations must use POST.", GroupherServer.Auth.contract_invalid_request())
+  end
+
+  defp mutation_query?(%Query{document: document, operation_name: operation_name}, options)
+       when is_binary(document) do
+    mutation_operation?(document, operation_name, options)
+  end
+
+  defp mutation_query?(_query, _options), do: false
+
+  defp mutation_operation?(query, operation_name, options) do
+    case Parse.run(query, options) do
       {:ok, %{input: %Absinthe.Language.Document{definitions: definitions}}} ->
         operations =
           Enum.filter(definitions, &match?(%Absinthe.Language.OperationDefinition{}, &1))

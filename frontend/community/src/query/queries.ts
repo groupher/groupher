@@ -13,9 +13,13 @@ import { infiniteQueryOptions, type QueryClient, queryOptions } from '@tanstack/
 import { print } from 'graphql'
 
 import { THREAD } from '~/const/thread'
-import { DEFAULT_EFFECTIVE_PAGI_CONFIG, toPagiGraphQLInput } from '~/lib/pagination/params'
+import {
+  articlePagiRequest,
+  DEFAULT_EFFECTIVE_PAGI_CONFIG,
+  firstOffsetPagi,
+  toPagiGraphQLInput,
+} from '~/lib/pagination/params'
 import { articleQueryKeys, graphqlKeys, ticketQueryKeys, ticketQueries } from '~/query'
-import { articlePagiRequest } from '~/query/article'
 import { articlePathKey } from '~/query/articlePath'
 import {
   ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
@@ -235,12 +239,7 @@ export const communityQueries = {
         loadKanban({
           data: {
             community,
-            pagi: toPagiGraphQLInput({
-              api: 'offset',
-              page: 1,
-              size: config.defaultSize,
-              configRevision: config.revision,
-            }),
+            pagi: firstOffsetPagi(config),
           },
         }),
       gcTime: 10 * 60_000,

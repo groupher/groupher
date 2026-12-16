@@ -28,7 +28,7 @@ defmodule GroupherServer.CMS.Dashboard.PagiMode do
         mode: mode,
         revision: revision,
         schema_version: 1,
-        default_size: 20,
+        default_size: Pagi.platform_default_size(),
         max_size: 100
       })
     end

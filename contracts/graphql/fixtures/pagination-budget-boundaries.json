@@ -1,0 +1,6 @@
+{
+  "PagedComments": { "modes": ["offset", "cursor"], "last_allowed": 89 },
+  "PagedTicketsInternal": { "modes": ["offset"], "last_allowed": 80 },
+  "TicketKanbanInternal": { "modes": ["offset"], "last_allowed": 26 },
+  "TicketSearch": { "modes": ["offset"], "last_allowed": 80 }
+}
