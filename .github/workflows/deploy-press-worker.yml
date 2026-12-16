@@ -70,7 +70,6 @@ jobs:
     environment: press-production
     env:
       PRESS_HYPERDRIVE_ID: ${{ vars.PRESS_HYPERDRIVE_ID }}
-      PHOENIX_GRAPHQL_ENDPOINT: ${{ vars.PHOENIX_GRAPHQL_ENDPOINT }}
       PHOENIX_PRESS_RESOURCE: ${{ vars.PHOENIX_PRESS_RESOURCE }}
       SERVICE_AUTH_ISSUER: ${{ vars.SERVICE_AUTH_ISSUER }}
       SERVICE_AUTH_JWKS_URL: ${{ vars.SERVICE_AUTH_JWKS_URL }}
@@ -112,7 +111,6 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$PRESS_HYPERDRIVE_ID"
           test "$PRESS_HYPERDRIVE_ID" != "00000000-0000-0000-0000-000000000000"
-          test -n "$PHOENIX_GRAPHQL_ENDPOINT"
           test -n "$PHOENIX_PRESS_RESOURCE"
           test -n "$SERVICE_AUTH_ISSUER"
           test -n "$SERVICE_AUTH_JWKS_URL"
