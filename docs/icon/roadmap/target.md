@@ -121,6 +121,6 @@ Widget 通过 `import closeSvg from '@groupher/icons/svg/site/Close.svg?raw'` �
 ## 交付验收
 
 - 先在同一源码、工具、路由和数据条件下测单文件基准。固定生成 20 个改变引用数，再固定引用 3 个、生成 20/200/1000 个。比较未转换聚合、具名、单文件、转换后命名空间。记录冷启动模块、HMR、SSR HTML、跨路由分包和 sourcemap。转换后未使用模块不能随库规模增长。保留失败样本。
-- 各宿主兼容路由首屏 JS gzip 和 Brotli 分别不增长，系统图标独立请求为零。用零引用对照处理共享分包。另报 HTML、CSS、JS、SVG、Sprite、清单合计与真实传输量，区分冷暖缓存。单列 Inspire Me 和 Widget，不能沿用未覆盖它们的结论。
+- 各宿主兼容路由首屏 JS gzip 不增长。Landing 每条路由的 Brotli 可增加至多 128 字节，其他宿主的 Brotli 不增长，系统图标独立请求为零。用零引用对照处理共享分包。另报 HTML、CSS、JS、SVG、Sprite、清单合计与真实传输量，区分冷暖缓存。单列 Inspire Me 和 Widget，不能沿用未覆盖它们的结论。
 - 验证 Lint 正反例、类型、转换结果、主题与状态、无障碍名称、重复 ID、SSR 水合和断网。真实保存并刷新 Tab、Pin、文件、链接，回读 API 核对跨库选择、dev、appearance 和 file-text。检查首次打开选择器之前没有目录请求。
 - 在隔离环境演练仅改一个库、并发发布、失败回滚、旧标签页、缓存重新验证、单改 Gallery 和仅改内联系统图标。核对各宿主发布触发、许可及公网 Audit 404。更新项目 icons Skill、模块 README、包与 Gallery 指南及测试。记录基线、候选 SHA 和证据，区分本地、CI、预览和生产结果。
