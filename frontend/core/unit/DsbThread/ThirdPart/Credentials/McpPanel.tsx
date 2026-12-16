@@ -16,7 +16,7 @@ type Props = {
   observedAt: number
   accountScope: string
   form: ReactNode
-  secret: string
+  secret: { token: string; rotatedCredentialId?: string } | null
   clearSecret: () => void
   refresh: () => void
   onRevoke: (id: string) => Promise<unknown>
@@ -46,7 +46,8 @@ export default function McpPanel({
   const s = useSalon()
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const current = secret ? undefined : entries.find((item) => item.id === selected)
+  const current = entries.find((item) => item.id === selected)
+  const modalOpen = creating || Boolean(secret)
   const apps: ReactNode[] = []
   const manual: ReactNode[] = []
   const history: ReactNode[] = []
@@ -100,6 +101,7 @@ export default function McpPanel({
         <McpDrawer
           key={current.id}
           credential={current}
+          suspended={modalOpen}
           state={credentialState(current, observedAt)}
           accountScope={accountScope}
           onClose={() => setSelected(null)}
@@ -110,14 +112,14 @@ export default function McpPanel({
           onRemove={onRemove}
         />
       )}
-      {(creating || secret) && (
+      {modalOpen && (
         <Modal
           show
           showCloseBtn
           width='480px'
           onClose={() => {
             setCreating(false)
-            if (secret) setSelected(null)
+            if (secret?.rotatedCredentialId === selected) setSelected(null)
             clearSecret()
           }}
         >
@@ -126,7 +128,7 @@ export default function McpPanel({
               {t(secret ? 'dsb.mcp.token_ready' : 'dsb.mcp.create_manual')}
             </h3>
             {secret ? (
-              <CredentialSecret secret={secret} tPrefix='dsb.mcp' />
+              <CredentialSecret secret={secret.token} tPrefix='dsb.mcp' />
             ) : (
               <>
                 <p className={s.muted}>{t('dsb.mcp.manual_hint')}</p>

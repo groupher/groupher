@@ -39,7 +39,7 @@ export default function Credentials({
   const { t } = useTrans()
   const client = useQueryClient()
   const [page, setPage] = useState(1)
-  const [secret, setSecret] = useState('')
+  const [secret, setSecret] = useState<{ token: string; rotatedCredentialId?: string } | null>(null)
   const mcp = mode === 'MCP'
   const list = useQuery(Q.credential.list(mode, accountScope, page))
   const refresh = () => invalidatePrefix(client, credentialListPrefix(mode, accountScope))
@@ -48,7 +48,7 @@ export default function Credentials({
     mutationKey: credentialMutationKeys.revoke(mode, community, accountScope),
     mutationFn: (id: string) => browserGraphQLRequest(revokeCredential, { id }, { accountScope }),
     onSuccess: () => {
-      setSecret('')
+      setSecret(null)
       return refresh()
     },
   })
@@ -60,7 +60,7 @@ export default function Credentials({
         { id },
         { accountScope },
       )
-      setSecret(result.token)
+      setSecret({ token: result.token, rotatedCredentialId: id })
     },
     onSuccess: refresh,
   })
@@ -81,7 +81,7 @@ export default function Credentials({
       allowEmptyPermissions={allowEmptyPermissions}
       onCreated={(token) => {
         setPage(1)
-        setSecret(token)
+        setSecret({ token })
         return refresh()
       }}
     />
@@ -96,7 +96,7 @@ export default function Credentials({
           form={form}
           accountScope={accountScope}
           secret={secret}
-          clearSecret={() => setSecret('')}
+          clearSecret={() => setSecret(null)}
           refresh={refresh}
           onRevoke={revoke.mutateAsync}
           onRotate={rotate.mutateAsync}
@@ -112,7 +112,7 @@ export default function Credentials({
         <CredentialError retry={() => void list.refetch()} pending={list.isFetching} />
       )}
       {mutationError && <CredentialError />}
-      {!mcp && secret && <CredentialSecret secret={secret} tPrefix={tPrefix} />}
+      {!mcp && secret && <CredentialSecret secret={secret.token} tPrefix={tPrefix} />}
       {list.isPending && <p role='status'>{t(`${tPrefix}.loading`)}</p>}
       {!mcp && !list.isError && list.data?.entries.length === 0 && <p>{t(`${tPrefix}.empty`)}</p>}
       {!mcp &&

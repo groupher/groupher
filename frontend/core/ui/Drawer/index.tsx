@@ -18,6 +18,7 @@ type TProps = {
   type?: string
   wide?: boolean
   modal?: boolean
+  suspended?: boolean
 }
 
 export default function Drawer({
@@ -27,6 +28,7 @@ export default function Drawer({
   type = TYPE.DRAWER.POST_VIEW,
   wide,
   modal = false,
+  suspended = false,
 }: TProps) {
   const contentRef = useRef<HTMLDivElement | null>(null)
   const drawerRef = useRef<HTMLDivElement | null>(null)
@@ -192,5 +194,15 @@ export default function Drawer({
     </>
   )
 
-  return <Portal>{modal ? <div ref={isolateBackground}>{content}</div> : content}</Portal>
+  return (
+    <Portal>
+      {modal ? (
+        <div hidden={suspended} ref={suspended ? undefined : isolateBackground}>
+          {content}
+        </div>
+      ) : (
+        content
+      )}
+    </Portal>
+  )
 }

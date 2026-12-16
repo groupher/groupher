@@ -43,3 +43,24 @@ it('isolates the background only while a modal drawer is mounted', async () => {
   expect(added.inert).toBe(false)
   expect(existing.inert).toBe(true)
 })
+
+it('keeps drawer content mounted while releasing background isolation for another dialog', async () => {
+  const close = vi.fn()
+  const drawer = (suspended: boolean) => (
+    <Drawer show modal suspended={suspended} onClose={close}>
+      <input aria-label='Draft' defaultValue='' />
+    </Drawer>
+  )
+  const view = render(drawer(false))
+  const draft = await screen.findByRole('textbox', { name: 'Draft' })
+  fireEvent.change(draft, { target: { value: 'unsaved' } })
+
+  view.rerender(drawer(true))
+  expect(view.container.inert).toBe(false)
+  expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull()
+
+  view.rerender(drawer(false))
+  expect(view.container.inert).toBe(true)
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft)
+  expect(draft).toHaveValue('unsaved')
+})

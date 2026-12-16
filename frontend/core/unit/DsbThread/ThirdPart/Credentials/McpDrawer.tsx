@@ -15,6 +15,7 @@ import { type Credential, type credentialState, permissionKeys } from './spec'
 
 type Props = {
   credential: Credential
+  suspended: boolean
   state: ReturnType<typeof credentialState>
   accountScope: string
   onClose: () => void
@@ -27,6 +28,7 @@ type Props = {
 
 export default function McpDrawer({
   credential,
+  suspended,
   state,
   accountScope,
   onClose,
@@ -68,6 +70,17 @@ export default function McpDrawer({
     }
   }, [])
   useEffect(() => {
+    if (suspended) return
+
+    const frame = requestAnimationFrame(() => {
+      const dialog = panel.current
+      if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [suspended])
+  useEffect(() => {
+    if (suspended) return
+
     const handleDialogKeys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !panel.current) return
       if (event.key === 'Escape') onClose()
@@ -98,7 +111,7 @@ export default function McpDrawer({
     }
     document.addEventListener('keydown', handleDialogKeys)
     return () => document.removeEventListener('keydown', handleDialogKeys)
-  }, [onClose])
+  }, [onClose, suspended])
   const change = async (request: () => Promise<unknown>, close = true) => {
     setFailed(false)
     try {
@@ -109,7 +122,7 @@ export default function McpDrawer({
     }
   }
   return (
-    <Drawer show modal wide={false} onClose={onClose}>
+    <Drawer show modal suspended={suspended} wide={false} onClose={onClose}>
       <div
         ref={attachPanel}
         aria-modal
