@@ -20,7 +20,7 @@ type Props = {
   clearSecret: () => void
   refresh: () => void
   onRevoke: (id: string) => Promise<unknown>
-  onRotate: (id: string, beforeReveal: () => void) => Promise<unknown>
+  onRotate: (id: string) => Promise<unknown>
   onRemove: (input: { id: string; community: string }) => Promise<unknown>
   pending: boolean
   paginated: boolean
@@ -46,7 +46,7 @@ export default function McpPanel({
   const s = useSalon()
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const current = entries.find((item) => item.id === selected)
+  const current = secret ? undefined : entries.find((item) => item.id === selected)
   const apps: ReactNode[] = []
   const manual: ReactNode[] = []
   const history: ReactNode[] = []
@@ -106,7 +106,7 @@ export default function McpPanel({
           refresh={refresh}
           pending={pending}
           onRevoke={onRevoke}
-          onRotate={(id) => onRotate(id, () => setSelected(null))}
+          onRotate={onRotate}
           onRemove={onRemove}
         />
       )}
@@ -117,6 +117,7 @@ export default function McpPanel({
           width='480px'
           onClose={() => {
             setCreating(false)
+            if (secret) setSelected(null)
             clearSecret()
           }}
         >

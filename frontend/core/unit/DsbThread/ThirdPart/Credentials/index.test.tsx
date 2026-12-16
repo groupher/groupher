@@ -60,13 +60,16 @@ it('refreshes the actual credential list after creating and revoking a credentia
   let entries: (typeof card)[] = []
   let loads = 0
   const refreshAfterRotation = Promise.withResolvers<void>()
+  const secondCreation = Promise.withResolvers<void>()
+  let creates = 0
   request.mockImplementation(async (document) => {
     if (document === pagedCredentials) {
       loads++
-      if (loads === 3) await refreshAfterRotation.promise
+      if (loads === 4) await refreshAfterRotation.promise
       return { pagedCredentials: { entries, totalCount: entries.length } }
     }
     if (document === createCredential) {
+      if (++creates === 2) await secondCreation.promise
       entries = [
         card,
         {
@@ -121,6 +124,19 @@ it('refreshes the actual credential list after creating and revoking a credentia
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_button' }))
   await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
   expect(screen.queryByDisplayValue('test')).toBeNull()
+  fireEvent.click(screen.getByLabelText('dsb.mcp.no_community'))
+  fireEvent.change(screen.getByLabelText('dsb.mcp.name'), { target: { value: 'Second' } })
+  fireEvent.change(screen.getByLabelText('dsb.mcp.expires'), {
+    target: { value: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16) },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create' }))
+  await waitFor(() => expect(creates).toBe(2))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details CLI #2' }))
+  expect(screen.getByText('#2')).toBeInTheDocument()
+  await act(async () => secondCreation.resolve())
+  expect(await screen.findByDisplayValue('test')).toBeInTheDocument()
+  expect(screen.queryByText('#2')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByText('#2')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details CLI #2' }))
@@ -134,7 +150,7 @@ it('refreshes the actual credential list after creating and revoking a credentia
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' }))
   expect(await screen.findByDisplayValue('rotated-test')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeNull()
-  expect(loads).toBe(3)
+  expect(loads).toBe(4)
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   await act(async () => refreshAfterRotation.resolve())
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
@@ -143,7 +159,7 @@ it('refreshes the actual credential list after creating and revoking a credentia
   expect((await screen.findByText('dsb.mcp.revoked')).closest('details')).not.toHaveAttribute(
     'open',
   )
-  await waitFor(() => expect(loads).toBe(4))
+  await waitFor(() => expect(loads).toBe(5))
   unmount()
   client.clear()
 })
