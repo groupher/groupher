@@ -1,4 +1,4 @@
-import Img from '~/Img'
+import * as Logo from '@groupher/icons/logos'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/import_tab/content'
 
@@ -8,7 +8,7 @@ export default function Content() {
   return (
     <div className={s.wrapper}>
       <div className={s.head}>
-        <Img src='groupher.png' className={s.logo} />
+        <Logo.Groupher aria-hidden='true' className={s.logo} />
         <div className={s.title}>Groupher</div>
       </div>
 

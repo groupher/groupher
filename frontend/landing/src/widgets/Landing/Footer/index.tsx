@@ -1,6 +1,7 @@
+import * as Logo from '@groupher/icons/logos'
+
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import Img from '~/Img'
 import BorderButton from '~/ui/Buttons/BorderButton'
 
 import useSalon from '../salon/footer'
@@ -11,7 +12,7 @@ export default function Footer() {
 
   return (
     <div className={s.wrapper} data-landing-section='footer'>
-      <Img src='groupher.png' className={s.logo} />
+      <Logo.Groupher role='img' aria-label='Groupher' className={s.logo} />
 
       <h3 className={s.title}>{t('landing.footer.title')}</h3>
       <div className={s.desc}>

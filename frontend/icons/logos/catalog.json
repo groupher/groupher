@@ -256,16 +256,28 @@
       "memo": true
     },
     {
-      "name": "CPLogo",
-      "path": "product/cp-logo.svg",
+      "name": "Groupher",
+      "path": "product/groupher.svg",
       "category": "product",
-      "variants": ["currentColor"],
-      "source": "Groupher 已有品牌组件",
-      "license": null,
-      "licenseFile": null,
-      "inherited": true,
-      "sourceEvidence": ["frontend/core/icons/CPLogo.tsx"],
-      "licenseStatus": "外部来源及许可待核实"
+      "inline": true,
+      "variants": ["original"],
+      "source": "Groupher 自有品牌 A 横眼版",
+      "version": "1",
+      "license": "Groupher",
+      "licenseFile": "product/Groupher.NOTICE.txt",
+      "inherited": false
+    },
+    {
+      "name": "GroupherLite",
+      "path": "product/groupher-lite.svg",
+      "category": "product",
+      "inline": true,
+      "variants": ["original"],
+      "source": "Groupher 自有品牌 A 横眼版",
+      "version": "1",
+      "license": "Groupher",
+      "licenseFile": "product/Groupher.NOTICE.txt",
+      "inherited": false
     },
     {
       "name": "BiliBili",

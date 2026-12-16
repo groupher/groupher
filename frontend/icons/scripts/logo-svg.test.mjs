@@ -66,4 +66,12 @@ test('brand SVG sources use lowercase paths while preserving component names', a
     assert.match(entry.path, /^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/)
     assert.match(entry.name, /^[A-Z][A-Za-z0-9]*$/)
   }
+  for (const [name, path] of [
+    ['Groupher', 'product/groupher.svg'],
+    ['GroupherLite', 'product/groupher-lite.svg'],
+  ]) {
+    const entry = entries.find((item) => item.name === name)
+    assert.equal(entry.path, path)
+    assert.equal(entry.inline, true)
+  }
 })

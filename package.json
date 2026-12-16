@@ -57,7 +57,7 @@
     "clean:inspire-me": "pnpm --filter @groupher/inspire-me exec rimraf dist *.tsbuildinfo",
     "devhub": "pnpm --filter @groupher/local-dev-hub exec tsx src/server/cli.ts",
     "seed": "pnpm --filter @groupher/local-dev-hub exec tsx src/server/cli.ts seed",
-    "check:icons": "node frontend/icons/scripts/generate-site.mjs --check && node frontend/icons/scripts/generate-iconhub.mjs --check && node frontend/icons/scripts/scan-usage.mjs --strict",
+    "check:icons": "node frontend/icons/scripts/generate-site.mjs --check && node frontend/icons/scripts/groupher-assets.mjs --check && node frontend/icons/scripts/generate-iconhub.mjs --check && node frontend/icons/scripts/scan-usage.mjs --strict",
     "test:icons": "node --test frontend/icons/scripts/*.test.mjs frontend/icons/distribution/*.test.mjs && pnpm exec vitest run --environment jsdom frontend/icons/site/contract.test.tsx && pnpm --filter @groupher/frontend-core exec vitest run config/test/svgIds.test.tsx render/MarkerRender unit/DsbThread/Analysis/WebOverview/TrendChart unit/DsbThread/CMS/Docs/Editor/Tabs unit/DsbThread/CMS/Docs/Editor/SideTree unit/DsbThread/AssetsHub && pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/landing/src/widgets/Landing/salon/compare_dev/bg_shapes/svgIds.test.tsx",
     "test:seed-isolated": "python3 scripts/test-local-seed-isolated.py",
     "dev:dash": "pnpm devhub start dash",
