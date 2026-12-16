@@ -7,7 +7,7 @@ const environmentExpression = 'GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GR
 const environmentMatch = new RegExp(environmentExpression)
 const expression = `/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
 const moduleSpecifiers =
-  /(?:^\s*(?:import|export)\s+(?:[^'"]*?\bfrom\s+)?|^\s*}\s*from\s+|\b(?:import|require)\s*\(\s*)(['"])[^'"]*\1/g
+  /(?:^\s*(?:import|export)\s+(?:[^'"]*?\bfrom\s+)?|^\s*}\s*from\s+|(?<!\.\s*)(?<![$\w])(?:import|require)\s*\(\s*)(['"])[^'"]*\1/g
 
 const historical = (path) =>
   /(?:^|\/)(?:migrations|roadmap|issues)\//.test(path) || path.endsWith('CHANGELOG.md')

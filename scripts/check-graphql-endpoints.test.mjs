@@ -106,3 +106,14 @@ test('同一行按实际入口分别记录并保留旧入口迁移诊断', () =>
     ],
   )
 })
+
+test('保留对象方法传入的旧执行入口', () => {
+  const path = 'frontend/new/consumer.ts'
+  for (const source of [
+    "api.import('/graphiql/legacy')",
+    "api?.require('/graphiql/legacy')",
+    "api . import('/graphiql/legacy')",
+  ]) {
+    assert.equal(identifyOne(path, 1, source).status, '迁移')
+  }
+})
