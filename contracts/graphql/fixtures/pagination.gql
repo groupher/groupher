@@ -1,0 +1,77 @@
+query Pagination($pagi: PagiInput) {
+  subscribedCommunities(login: "fixture", pagi: $pagi) {
+    entries { slug }
+    pageInfo { hasNextPage }
+  }
+}
+
+query PaginationOffsetLiteral {
+  subscribedCommunities(login: "fixture", pagi: {offset: {page: 1, size: 20}}) {
+    entries { slug }
+    pageInfo { hasNextPage }
+  }
+}
+
+query PaginationCursorLiteral {
+  subscribedCommunities(login: "fixture", pagi: {cursor: {first: 20}}) {
+    entries { slug }
+    pageInfo { hasNextPage }
+  }
+}
+
+query PaginationMetadata($pagi: PagiInput) {
+  subscribedCommunities(login: "fixture", pagi: $pagi) { pageInfo { hasNextPage hasPreviousPage } }
+}
+
+query PaginationSelections($include: Boolean!, $skip: Boolean!) {
+  aliases: subscribedCommunities(login: "fixture", pagi: {offset: {size: 20}}) {
+    entries { ...CostCommunity slug second: slug @include(if: $include) }
+  }
+  users: subscribedCommunities(login: "fixture", pagi: {cursor: {first: 20}}) @skip(if: $skip) {
+    entries { ...CostCommunity }
+  }
+}
+
+fragment CostCommunity on Community {
+  slug
+}
+
+query TicketNested($outer: PagiInput, $inner: PagiInput) {
+  ticketPageInternal(community: "home", pagi: $outer) {
+    entries { activity(pagi: $inner) { entries { id action } } }
+  }
+}
+
+query CommunityApplicationNested($outer: PagiInput, $inner: PagiInput) {
+  pagedCommunityApplications(filter: {}, pagi: $outer) {
+    entries { events(pagi: $inner) { entries { __typename } } }
+  }
+}
+
+query CommunityDocTreeTrashNested($outer: PagiInput, $inner: PagiInput) {
+  communityArticleTrashItems(communityRef: "fixture", thread: DOC, pagi: $outer) {
+    entries {
+      ... on CommunityDocTreeTrashItem {
+        pagedMembers(pagi: $inner) { entries { __typename } }
+      }
+    }
+  }
+}
+
+query KanbanSingleColumn($pagi: PagiInput) {
+  ticketKanban(community: "home", pagi: $pagi) {
+    todo { entries { title } pageInfo { hasNextPage } }
+  }
+}
+
+query KanbanThreeColumns($pagi: PagiInput) {
+  ticketKanban(community: "home", pagi: $pagi) {
+    todo { entries { title } pageInfo { hasNextPage } }
+    wip { entries { title } pageInfo { hasNextPage } }
+    done { entries { title } pageInfo { hasNextPage } }
+  }
+}
+
+query AlertReportPagination($pagi: PagiInput) {
+  myReports(pagi: $pagi) { entries { __typename } }
+}

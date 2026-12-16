@@ -1,0 +1,49 @@
+defmodule GroupherServerWeb.GraphQL.ComplexityReplay do
+  @moduledoc """
+  离线复用 HTTP 文档 pipeline，执行复杂度分析和错误格式化阶段。
+  不调用 Resolution、授权 middleware 或任何业务 Resolver。
+  """
+
+  alias Absinthe.{Blueprint, Pipeline}
+  alias Absinthe.Phase.Document
+  alias Absinthe.Phase.Parse
+  alias GroupherServerWeb.GraphQL.OneOfValidation
+  alias GroupherServerWeb.Schema
+
+  @doc "返回所选操作的原生复杂度及离线 Lexer 的 Token 数。"
+  def analyze(document, variables, operation_name, schema \\ Schema) do
+    options = [
+      analyze_complexity: true,
+      operation_name: operation_name,
+      variables: variables
+    ]
+
+    pipeline =
+      %{schema_mod: schema, conn_private: %{http_method: "POST"}}
+      |> OneOfValidation.plug_pipeline(options)
+      |> Pipeline.upto(Document.Complexity.Analysis)
+      |> Kernel.++([Document.Result])
+
+    case Pipeline.run(document, pipeline) do
+      {:ok, %{execution: %{validation_errors: [_ | _] = errors}}, _phases} ->
+        {:error, Enum.map(errors, & &1.message)}
+
+      {:ok, blueprint, phases} ->
+        score(blueprint, document, phases)
+
+      {:error, reason, _phases} ->
+        {:error, List.wrap(reason)}
+    end
+  end
+
+  defp score(blueprint, document, phases) do
+    with true <- Document.Complexity.Analysis in phases,
+         %{complexity: complexity} when is_integer(complexity) <-
+           Blueprint.current_operation(blueprint),
+         {:ok, tokens} <- Parse.tokenize(document) do
+      {:ok, %{score: complexity, tokens: length(tokens)}}
+    else
+      _ -> {:error, ["所选操作未返回复杂度"]}
+    end
+  end
+end

@@ -1,0 +1,2 @@
+query ReplaySelected { sessionState { isValid } }
+query ReplayOther { pagedUsers(pagi: {offset: {size: 100}}) { entries { login } } }

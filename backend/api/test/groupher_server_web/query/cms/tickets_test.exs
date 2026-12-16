@@ -319,4 +319,120 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     assert is_nil(result["draftContent"])
     assert result["publishedContent"]["digest"] == "Public summary"
   end
+
+  @tag :graphql_cost_measurement
+  test "records native analysis and resolver SQL on identical pagination inputs", ctx do
+    alias GroupherServerWeb.GraphQL.ComplexityReplay
+
+    assert {:ok, _} = CMS.Communities.Subscriptions.Setup.subscribe(ctx.community, ctx.actor)
+    offset = %{"offset" => %{"page" => 1, "size" => 20}}
+    cursor = %{"cursor" => %{"first" => 20}}
+
+    subscriptions = """
+    query ReplaySubscriptions($login: String!, $pagi: PagiInput) {
+      subscribedCommunities(login: $login, pagi: $pagi) {
+        entries { slug }
+        pageInfo { hasNextPage }
+      }
+    }
+    """
+
+    nested = """
+    query ReplayNestedTicket($community: String!, $outer: PagiInput, $inner: PagiInput) {
+      ticketPageInternal(community: $community, pagi: $outer) {
+        entries { activity(pagi: $inner) { entries { id action } } }
+      }
+    }
+    """
+
+    column = "{ entries { title } pageInfo { hasNextPage } }"
+
+    kanban = fn columns ->
+      selection = Enum.map_join(columns, " ", &"#{&1} #{column}")
+
+      """
+      query ReplayKanban($community: String!, $pagi: PagiInput) {
+        ticketKanban(community: $community, pagi: $pagi) { #{selection} }
+      }
+      """
+    end
+
+    scenarios = [
+      {"subscriptions-offset", subscriptions, %{"login" => ctx.actor.login, "pagi" => offset}},
+      {"subscriptions-cursor", subscriptions, %{"login" => ctx.actor.login, "pagi" => cursor}},
+      {"ticket-nested", nested,
+       %{
+         "community" => ctx.community.slug,
+         "outer" => offset,
+         "inner" => %{"offset" => %{"page" => 1, "size" => 10}}
+       }},
+      {"kanban-single", kanban.(["todo"]),
+       %{"community" => ctx.community.slug, "pagi" => offset}},
+      {"kanban-three", kanban.(["todo", "wip", "done"]),
+       %{"community" => ctx.community.slug, "pagi" => offset}}
+    ]
+
+    for {scenario, query, variables} <- scenarios do
+      analysis = fn -> ComplexityReplay.analyze(query, variables, nil) end
+      conn = if scenario == "ticket-nested", do: ctx.internal_conn, else: ctx.guest_conn
+      execute = fn -> gq_query(conn, query, variables) end
+      assert {:ok, _} = analysis.()
+      assert is_map(execute.())
+
+      {analysis_us, analysis_sql, {:ok, cost}} = cost_measurement(analysis)
+      {request_us, request_sql, response} = cost_measurement(execute)
+
+      assert is_map(response)
+
+      if scenario == "ticket-nested" do
+        assert %{"entries" => [%{"activity" => %{"entries" => entries}}]} = response
+        assert is_list(entries)
+      end
+
+      assert analysis_sql == 0
+      assert request_sql > 0
+
+      if System.get_env("GRAPHQL_COST_MEASURE") == "1" do
+        IO.puts(
+          Jason.encode!(%{
+            scenario: scenario,
+            score: cost.score,
+            timer_unit: "microsecond",
+            analysis_us: analysis_us,
+            analysis_sql: analysis_sql,
+            request_us: request_us,
+            request_sql: request_sql
+          })
+        )
+      end
+    end
+  end
+
+  defp cost_measurement(fun) do
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(ref, event, &__MODULE__.observe_cost_query/4, {self(), ref})
+
+    try do
+      {elapsed, result} = :timer.tc(fun)
+      {elapsed, drain_cost_queries(ref, 0), result}
+    after
+      :telemetry.detach(ref)
+    end
+  end
+
+  @doc false
+  def observe_cost_query(_event, _measurements, _metadata, {owner, ref}) do
+    if self() == owner or owner in Process.get(:"$callers", []) do
+      send(owner, {:cost_query, ref})
+    end
+  end
+
+  defp drain_cost_queries(ref, count) do
+    receive do
+      {:cost_query, ^ref} -> drain_cost_queries(ref, count + 1)
+    after
+      0 -> count
+    end
+  end
 end

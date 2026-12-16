@@ -130,6 +130,9 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
 
   def names, do: Map.keys(@operations)
 
+  @doc "读取固定操作的原始文档，供合约回放使用。"
+  def document(name), do: elem(Map.fetch!(@operations, name), 0)
+
   @doc "Validates one MCP GraphQL request against the operation and community authorization."
   def validate(params, authorization) do
     with {:ok, _} <- single_operation(params),
