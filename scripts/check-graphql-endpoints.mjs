@@ -3,8 +3,11 @@ import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const repository = fileURLToPath(new URL('..', import.meta.url))
-const expression =
-  '/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE'
+const environmentExpression = 'GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE'
+const environmentMatch = new RegExp(environmentExpression)
+const expression = `/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
+const moduleSpecifiers =
+  /(?:^\s*(?:import|export)\s+(?:[^'"]*?\bfrom\s+)?|^\s*}\s*from\s+|\b(?:import|require)\s*\(\s*)(['"])[^'"]*\1/g
 
 const historical = (path) =>
   /(?:^|\/)(?:migrations|roadmap|issues)\//.test(path) || path.endsWith('CHANGELOG.md')
@@ -45,27 +48,36 @@ function owner(path) {
 
 /** 将命中记录归类，保留文件位置而省略部署变量值。 */
 export function identify(path, line, source) {
-  const old = /\/graphiql(?![\w-])/.test(source)
-  const docs = path.endsWith('.md')
-  const fixture = /(?:^|\/)(?:test|__test__|e2e)\/|\.test\./.test(path)
-  const config = /(?:^|\/)(?:\.env|\.dev\.vars)|cloudflare\.config\.|\.ya?ml$/.test(path)
+  const input = /\.[cm]?[jt]sx?$/.test(path) ? source.replace(moduleSpecifiers, '') : source
+  const targets = [
+    ...new Set(input.match(/\/(?:graphiql|(?:(?:api|mcp|seed)\/)?graphql)(?![\w-])/g)),
+  ]
+
+  if (targets.length === 0) {
+    if (!environmentMatch.test(input)) return []
+    targets.push('由配置解析')
+  }
+
   const envKeys = [
     ...new Set(
-      source.match(
+      input.match(
         /\b(?:[A-Z_]*GRAPHQL_ENDPOINTS?|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE)\b/g,
       ),
     ),
   ]
 
-  let target =
-    source.match(/\/(?:seed|mcp|api)\/graphql(?![\w-])/)?.[0] ??
-    (source.match(/\/graphql(?![\w-])/) ? '/graphql' : '由配置解析')
+  return targets.map((target) => classify(path, line, input, target, envKeys))
+}
+
+function classify(path, line, source, target, envKeys) {
+  const docs = path.endsWith('.md')
+  const fixture = /(?:^|\/)(?:test|__test__|e2e)\/|\.test\./.test(path)
+  const config = /(?:^|\/)(?:\.env|\.dev\.vars)|cloudflare\.config\.|\.ya?ml$/.test(path)
 
   let purpose = '执行或代理'
   let status = '正常'
 
-  if (old) {
-    target = '/graphiql'
+  if (target === '/graphiql') {
     if (docs && historical(path)) {
       purpose = '历史记录'
       status = '保留'
@@ -124,7 +136,7 @@ function inventory() {
   return hits
     .trimEnd()
     .split('\n')
-    .map((hit) => {
+    .flatMap((hit) => {
       const [, path, line, source] = hit.match(/^(.+?):(\d+):(.*)$/)
       return identify(path, Number(line), source)
     })

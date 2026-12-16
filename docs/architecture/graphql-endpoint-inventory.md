@@ -1,6 +1,6 @@
 # GraphQL 执行入口盘点
 
-本清单基于 `dev@bce3bbf10` 的仓库配置和客户端源码。用 `pnpm report:graphql-endpoints` 复核当前 checkout 的文件、行号、应用、用途、入口和迁移状态。工具只输出匹配位置、已知路径及变量名，省略部署变量的值。基线报告定位 141 处待迁移记录，其中一处是 Phoenix 的旧 IDE 转发 scope，未分类为零。方案与发布顺序见 [执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)。
+本清单基于 `dev@bce3bbf10` 的仓库配置和客户端源码。用 `pnpm report:graphql-endpoints` 复核当前 checkout 的文件、行号、应用、用途、入口和迁移状态。扫描器跳过源码中的模块导入路径，在同一行分别记录每个命中的请求入口。工具只输出匹配位置、已知路径及变量名，省略部署变量的值。基线报告定位 141 处待迁移记录，其中一处是 Phoenix 的旧 IDE 转发 scope，未分类为零。方案与发布顺序见 [执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)。
 
 ## 配置与请求目标
 
