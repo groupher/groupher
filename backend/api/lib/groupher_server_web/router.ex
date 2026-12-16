@@ -20,7 +20,7 @@ defmodule GroupherServerWeb.Router do
 
   use GroupherServerWeb, :router
 
-  alias GroupherServerWeb.GraphQL.Limits
+  alias GroupherServerWeb.GraphQL.{BatchGuard, Limits}
 
   # Neither the route nor its implementation exists in a production release.
   if Application.compile_env(:groupher_server, :env) == :dev do
@@ -115,6 +115,7 @@ defmodule GroupherServerWeb.Router do
 
   pipeline :ordinary_graphql do
     plug(:accepts, ["json"])
+    plug(BatchGuard)
   end
 
   scope "/" do
