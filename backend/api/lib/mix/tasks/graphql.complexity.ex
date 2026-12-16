@@ -11,6 +11,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
 
   alias Absinthe.Language.{Document, Field, OperationDefinition}
   alias Absinthe.Phase.Parse
+  alias GroupherServer.Pagi
   alias GroupherServerWeb.GraphQL.ComplexityReplay
   alias GroupherServerWeb.GraphQL.Limits
   alias GroupherServerWeb.McpGraphql.Operation
@@ -26,7 +27,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
 
     ordinary = :stdio |> IO.read(:eof) |> Jason.decode!()
     validate_inventory!(ordinary)
-    validate_boundaries!(ordinary)
+    validate_pagination_samples!(ordinary)
     rows = Enum.map(ordinary ++ credential_samples(ordinary), &analyze/1)
 
     Enum.each(rows, &emit/1)
@@ -137,28 +138,82 @@ defmodule Mix.Tasks.Graphql.Complexity do
     end
   end
 
-  defp validate_boundaries!(samples) do
-    collected =
-      Map.new(samples, fn sample ->
-        {{sample["name"], sample["scenario"]}, Map.get(sample, "expected", "success")}
-      end)
+  defp validate_pagination_samples!(samples) do
+    collected = Enum.group_by(samples, &{&1["name"], &1["scenario"], &1["kind"]})
+    manifest = read_fixture!("required-pagination-samples.json")
 
-    required = read_fixture!("pagination-budget-boundaries.json")
+    required =
+      budget_samples() ++
+        large_page_samples(manifest["large_offset"]) ++
+        zero_cost_samples(manifest["zero_cost"]) ++
+        cursor_ssr_samples(manifest["ssr_cursor"])
 
-    missing =
-      for {name, %{"modes" => modes, "last_allowed" => last_allowed}} <- Enum.sort(required),
-          mode <- modes,
-          size <- [20, last_allowed, last_allowed + 1, 100],
-          scenario = boundary_scenario(mode, size),
-          expected = if(size <= last_allowed, do: "success", else: "complexity"),
-          Map.get(collected, {name, scenario}) != expected do
-        "#{name}: #{scenario} (#{expected})"
+    errors =
+      for {key, expected} <- required,
+          actual = Map.get(collected, key, []),
+          not sample_matches?(actual, expected) do
+        {name, scenario, _kind} = key
+        "#{name}: #{scenario} (期望 #{inspect(expected)})"
       end
 
-    if missing != [] do
-      Mix.raise("缺少或误分类的分页预算样本：\n" <> Enum.join(missing, "\n"))
+    if errors != [] do
+      Mix.raise("缺少或不符合清单的分页样本：\n" <> Enum.join(errors, "\n"))
     end
   end
+
+  defp sample_matches?(
+         [%{"entry" => "ordinary", "variables" => variables} = sample],
+         {outcome, pagi, score}
+       )
+       when is_map(variables) do
+    Map.get(sample, "expected", "success") == outcome and
+      Map.fetch(variables, "pagi") === pagi and
+      (is_nil(score) or sample["expected_score"] === score)
+  end
+
+  defp sample_matches?(_, _), do: false
+
+  defp budget_samples do
+    required = read_fixture!("pagination-budget-boundaries.json")
+
+    for {name, %{"modes" => modes, "last_allowed" => last_allowed}} <- Enum.sort(required),
+        mode <- modes,
+        size <- [20, last_allowed, last_allowed + 1, 100] do
+      outcome = if size <= last_allowed, do: "success", else: "complexity"
+      {{name, boundary_scenario(mode, size), "generated"}, {outcome, page_input(mode, size), nil}}
+    end
+  end
+
+  defp large_page_samples(%{"size" => size, "operations" => operations}) do
+    for name <- operations do
+      {{name, "caller-offset-#{size}", "generated"}, {"success", page_input("offset", size), nil}}
+    end
+  end
+
+  defp zero_cost_samples(%{"sizes" => sizes, "operations" => operations}) do
+    Enum.flat_map(Enum.sort(operations), fn {name, modes} ->
+      default =
+        {{name, "default", "fixture"}, {"success", :error, 1 + Pagi.platform_default_size()}}
+
+      explicit =
+        for mode <- modes, size <- sizes do
+          {{name, "#{mode}-#{size}", "fixture"}, {"success", page_input(mode, size), 1 + size}}
+        end
+
+      [default | explicit]
+    end)
+  end
+
+  defp cursor_ssr_samples(%{"revision" => revision, "articles" => articles}) do
+    pagi = %{"cursor" => %{"first" => Pagi.platform_default_size(), "configRevision" => revision}}
+
+    for name <- Enum.sort(Map.keys(articles)) do
+      {{name, "cursor-route-inputs", "ssr"}, {"success", {:ok, pagi}, nil}}
+    end
+  end
+
+  defp page_input("offset", size), do: {:ok, %{"offset" => %{"page" => 1, "size" => size}}}
+  defp page_input("cursor", size), do: {:ok, %{"cursor" => %{"first" => size}}}
 
   defp boundary_scenario("offset", 20), do: "offset-20"
   defp boundary_scenario(mode, size), do: "budget-#{mode}-#{size}"

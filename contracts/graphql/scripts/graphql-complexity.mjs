@@ -40,6 +40,7 @@ const codegenPaths = [
   ),
 ].sort()
 const requiredInternalOperations = JSON.parse(read(`${fixtures}/required-internal-operations.json`))
+const requiredPagination = JSON.parse(read(`${fixtures}/required-pagination-samples.json`))
 
 function sampleValue(type) {
   if (isNonNullType(type)) return sampleValue(type.ofType)
@@ -195,11 +196,6 @@ const scenarios = {
   KanbanThreeColumns: { default: {}, 'offset-20': { pagi: offset(20) } },
 }
 
-const zeroCost = {
-  ZeroCostSubscriptions: { offset, cursor },
-  ZeroCostKanban: { offset },
-}
-
 function fixtureRows() {
   const source = `${fixtures}/pagination.gql`
   const definitions = separateOperations(parse(read(source)))
@@ -215,17 +211,19 @@ function fixtureRows() {
       document: print(definitions[name]),
     }))
   })
-  for (const [name, modes] of Object.entries(zeroCost)) {
+  const { operations, sizes } = requiredPagination.zero_cost
+  const pagination = { offset, cursor }
+  for (const [name, modes] of Object.entries(operations)) {
     if (!definitions[name]) throw new Error(`缺少必测操作 ${name}: ${source}`)
-    for (const [mode, pagi] of Object.entries(modes)) {
-      for (const size of [1, 20, 100]) {
+    for (const mode of modes) {
+      for (const size of sizes) {
         rows.push({
           entry: 'ordinary',
           kind: 'fixture',
           source,
           name,
           scenario: `${mode}-${size}`,
-          variables: { pagi: pagi(size) },
+          variables: { pagi: pagination[mode](size) },
           document: print(definitions[name]),
           expected_score: 1 + size,
         })
@@ -292,13 +290,18 @@ function paginationBoundaries(generated) {
       )
     },
   )
-  const largePageCallers = ['TicketAssigneeCandidates', 'TicketTimelinePage'].map((name) => {
+  const { operations, size } = requiredPagination.large_offset
+  const largePageCallers = operations.map((name) => {
     const row = generatedOperation(generated, name)
     const variables =
       name === 'TicketTimelinePage'
         ? { ...row.variables, windowEnd: '2026-12-31T00:00:00Z' }
         : row.variables
-    return { ...row, scenario: 'caller-offset-100', variables: { ...variables, pagi: offset(100) } }
+    return {
+      ...row,
+      scenario: `caller-offset-${size}`,
+      variables: { ...variables, pagi: offset(size) },
+    }
   })
   return [...rows, ...largePageCallers]
 }
@@ -316,10 +319,12 @@ function ssrRows(generated) {
 
   const articleCases = (config, scenario) => {
     const pagi = toPagiGraphQLInput(articlePagiRequest(filter, config))
-    return [
-      [community, 'PagedPosts', scenario, { filter, thread: 'POST', pagi }],
-      [community, 'PagedChangelogs', scenario, { filter, thread: 'CHANGELOG', pagi }],
-    ]
+    return Object.entries(requiredPagination.ssr_cursor.articles).map(([name, thread]) => [
+      community,
+      name,
+      scenario,
+      { filter, thread, pagi },
+    ])
   }
   const cases = Object.entries(configs).flatMap(([scenario, config]) => [
     ...articleCases(config, scenario),
@@ -327,7 +332,10 @@ function ssrRows(generated) {
     [dashCms, 'TicketKanbanInternal', scenario, { ...filter, pagi: firstOffsetPagi(config) }],
   ])
   cases.push(
-    ...articleCases(toEffectivePagiConfig({ pagiRevision: 7 }, true), 'cursor-route-inputs'),
+    ...articleCases(
+      toEffectivePagiConfig({ pagiRevision: requiredPagination.ssr_cursor.revision }, true),
+      'cursor-route-inputs',
+    ),
     [dash, 'SessionState', 'route-inputs', {}],
   )
 

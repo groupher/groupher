@@ -97,3 +97,9 @@ Dash 与 Community 看板的首屏请求以及回放使用同一个 Offset 构�
 | MCP  |    5 |            0 |           0 / 0 |                       16 / 58 |                             — |
 
 严格检查共验证 467 个场景。修复前从提交基线移除 `RefreshBrowserSession` 后，严格检查以状态 0 通过剩余的 431 个场景。内部操作清单现按来源和操作名独立必查；负例从传给 Mix 的样本中移除 `RefreshBrowserSession`，同文件其他操作仍在，真实严格命令以状态 1 退出并打印来源和操作名。大页预算边界独立声明在样本清单中，移除 `TicketSearch` 的 81 条 Offset 拒绝样本或改变声明的预期也会失败。另一个负例验证意外放行、字段校验错误均不能满足预期复杂度拒绝。三项负例进入 GraphQL Contract CI。 [内部操作清单](../../../contracts/graphql/fixtures/required-internal-operations.json) · [预算边界清单](../../../contracts/graphql/fixtures/pagination-budget-boundaries.json) · [CI 负例](../../../contracts/graphql/scripts/graphql-complexity.test.mjs)
+
+### 复评后的样本完整性加固
+
+严格回放逐项核对分页样本的操作名、场景、来源类别、实际分页输入和预期结果。必测清单包含两个真实 100 条调用、零子成本的缺省与显式分页场景，以及两条 Community SSR Cursor 操作。零子成本样本还必须提供清单要求的固定分数，由原生回放复核。
+
+复评基线漏掉整个场景组时仍可通过，边界标签为 81 条且实际发送 100 条也会通过。新增永久负例分别删去必测场景组、修改仍超预算的 Offset `size` 和 Cursor `first`，两组均以状态 1 退出。正常回放仍覆盖 467 项，分数、Token 和预算沿用上表。 [必测分页样本](../../../contracts/graphql/fixtures/required-pagination-samples.json) · [CI 回放负例](../../../contracts/graphql/scripts/graphql-complexity.test.mjs)
