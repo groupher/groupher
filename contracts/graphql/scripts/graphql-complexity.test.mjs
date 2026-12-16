@@ -41,6 +41,16 @@ test('strict replay fails when RefreshBrowserSession is missing but Auth still h
   )
 })
 
+test('strict replay fails if a declared rejecting boundary is missing', () => {
+  const result = strictReplay((samples) =>
+    samples.filter(
+      (sample) => sample.name !== 'TicketSearch' || sample.scenario !== 'budget-offset-81',
+    ),
+  )
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /缺少或误分类的分页预算样本：\nTicketSearch: budget-offset-81/)
+})
+
 test('strict replay requires native complexity rejection and retains SSR route variants', () => {
   const result = strictReplay((samples) => {
     for (const name of ['TicketKanbanInternal', 'TicketKanban', 'PagedPosts', 'PagedChangelogs']) {
@@ -58,14 +68,14 @@ test('strict replay requires native complexity rejection and retains SSR route v
       }
     }
 
-    const allowed = samples.find(
-      (sample) => sample.name === 'TicketSearch' && sample.scenario === 'budget-offset-80',
-    )
-    allowed.expected = 'complexity'
-    const rejected = samples.find(
+    const incorrectlyAllowed = samples.find(
       (sample) => sample.name === 'TicketSearch' && sample.scenario === 'budget-offset-81',
     )
-    rejected.document = 'query TicketSearch { unknownField }'
+    incorrectlyAllowed.variables.pagi.offset.size = 80
+    const invalid = samples.find(
+      (sample) => sample.name === 'TicketSearch' && sample.scenario === 'budget-offset-100',
+    )
+    invalid.document = 'query TicketSearch { unknownField }'
     return samples
   })
 
@@ -74,7 +84,7 @@ test('strict replay requires native complexity rejection and retains SSR route v
     .split('\n')
     .filter((line) => line.startsWith('{'))
     .map(JSON.parse)
-  for (const scenario of ['budget-offset-80', 'budget-offset-81']) {
+  for (const scenario of ['budget-offset-81', 'budget-offset-100']) {
     const row = rows.find(
       (sample) => sample.name === 'TicketSearch' && sample.scenario === scenario,
     )

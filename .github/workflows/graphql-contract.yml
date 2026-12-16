@@ -102,8 +102,8 @@ jobs:
         working-directory: backend/api
         run: mix graphql.check_pagi_complexity
 
-      - name: Verify strict GraphQL replay rejects incomplete and misclassified samples
-        run: node --test contracts/graphql/scripts/graphql-complexity.test.mjs
-
       - name: Replay GraphQL operations against their entry budgets
         run: pnpm run check:graphql-complexity
+
+      - name: Verify strict GraphQL replay rejects incomplete and misclassified samples
+        run: node --test contracts/graphql/scripts/graphql-complexity.test.mjs

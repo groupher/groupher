@@ -17,10 +17,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
   alias GroupherServerWeb.Schema
 
   @requirements ["compile", "app.config"]
-  @internal_manifest Path.expand(
-                       "../../../../../contracts/graphql/fixtures/required-internal-operations.json",
-                       __DIR__
-                     )
+  @fixtures Path.expand("../../../../../contracts/graphql/fixtures", __DIR__)
 
   @impl Mix.Task
   def run(args) when args in [[], ["--check"]] do
@@ -29,6 +26,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
 
     ordinary = :stdio |> IO.read(:eof) |> Jason.decode!()
     validate_inventory!(ordinary)
+    validate_boundaries!(ordinary)
     rows = Enum.map(ordinary ++ credential_samples(ordinary), &analyze/1)
 
     Enum.each(rows, &emit/1)
@@ -125,7 +123,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
         {path, name}
       end
 
-    required = @internal_manifest |> File.read!() |> Jason.decode!()
+    required = read_fixture!("required-internal-operations.json")
 
     missing =
       for {source, names} <- Enum.sort(required),
@@ -137,6 +135,36 @@ defmodule Mix.Tasks.Graphql.Complexity do
     if missing != [] do
       Mix.raise("缺少必测内部操作（#{length(missing)} 项）:\n" <> Enum.join(missing, "\n"))
     end
+  end
+
+  defp validate_boundaries!(samples) do
+    collected =
+      Map.new(samples, fn sample ->
+        {{sample["name"], sample["scenario"]}, Map.get(sample, "expected", "success")}
+      end)
+
+    required = read_fixture!("pagination-budget-boundaries.json")
+
+    missing =
+      for {name, %{"modes" => modes, "last_allowed" => last_allowed}} <- Enum.sort(required),
+          mode <- modes,
+          size <- [20, last_allowed, last_allowed + 1, 100],
+          scenario = boundary_scenario(mode, size),
+          expected = if(size <= last_allowed, do: "success", else: "complexity"),
+          Map.get(collected, {name, scenario}) != expected do
+        "#{name}: #{scenario} (#{expected})"
+      end
+
+    if missing != [] do
+      Mix.raise("缺少或误分类的分页预算样本：\n" <> Enum.join(missing, "\n"))
+    end
+  end
+
+  defp boundary_scenario("offset", 20), do: "offset-20"
+  defp boundary_scenario(mode, size), do: "budget-#{mode}-#{size}"
+
+  defp read_fixture!(name) do
+    @fixtures |> Path.join(name) |> File.read!() |> Jason.decode!()
   end
 
   defp analyze(%{"name" => name, "document" => document, "variables" => variables} = sample) do

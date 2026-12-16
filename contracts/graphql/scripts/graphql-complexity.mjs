@@ -275,27 +275,23 @@ function generatedOperation(generated, name) {
 
 // 预算边界以实际生成文档为准，最大页用来观测公开合同可表达的请求。
 function paginationBoundaries(generated) {
-  const boundaries = {
-    PagedComments: 89,
-    PagedTicketsInternal: 80,
-    TicketKanbanInternal: 26,
-    TicketSearch: 80,
-  }
-
-  const rows = Object.entries(boundaries).flatMap(([name, lastAllowed]) => {
-    const row = generatedOperation(generated, name)
-    const modes = name === 'PagedComments' ? { offset, cursor } : { offset }
-    return Object.entries(modes).flatMap(([mode, pagi]) =>
-      [20, lastAllowed, lastAllowed + 1, 100]
-        .filter((size) => mode !== 'offset' || size !== 20)
-        .map((size) => ({
-          ...row,
-          scenario: `budget-${mode}-${size}`,
-          variables: { ...row.variables, pagi: pagi(size) },
-          expected: size <= lastAllowed ? 'success' : 'complexity',
-        })),
-    )
-  })
+  const boundaries = JSON.parse(read(`${fixtures}/pagination-budget-boundaries.json`))
+  const rows = Object.entries(boundaries).flatMap(
+    ([name, { modes, last_allowed: lastAllowed }]) => {
+      const row = generatedOperation(generated, name)
+      const pagination = { offset, cursor }
+      return modes.flatMap((mode) =>
+        [20, lastAllowed, lastAllowed + 1, 100]
+          .filter((size) => mode !== 'offset' || size !== 20)
+          .map((size) => ({
+            ...row,
+            scenario: `budget-${mode}-${size}`,
+            variables: { ...row.variables, pagi: pagination[mode](size) },
+            expected: size <= lastAllowed ? 'success' : 'complexity',
+          })),
+      )
+    },
+  )
   const largePageCallers = ['TicketAssigneeCandidates', 'TicketTimelinePage'].map((name) => {
     const row = generatedOperation(generated, name)
     const variables =
