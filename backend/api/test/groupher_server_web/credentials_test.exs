@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   alias GroupherServer.{Accounts, CMS, Observer}
   alias Accounts.Profiles.BrowserSessions
+  alias GroupherServerWeb.GraphQL.ComplexityReplay
 
   @create """
   mutation CreateCredential(
@@ -30,8 +31,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   """
 
   @paged """
-  query PagedCredentials($mode: CredentialMode) {
-    pagedCredentials(mode: $mode) {
+  query PagedCredentials($mode: CredentialMode, $pagi: OffsetPagiInput, $community: String) {
+    pagedCredentials(mode: $mode, pagi: $pagi, community: $community) {
       totalCount
       entries { id mode prefix status isOwner grants { community { slug } permissions } canRevokeCredential unmanagedGrantCount }
     }
@@ -126,6 +127,57 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("origin", "https://dash.groupher.localhost")
 
     ~m(owner community conn)a
+  end
+
+  test "credential pagination preserves browser identity and clamps sizes", ~m(conn community)a do
+    for name <- ["Reporting", "Monitoring"] do
+      assert %{"credential" => %{"id" => _}} =
+               gq_query(conn, @create, %{
+                 mode: "API",
+                 name: name,
+                 expiresAt: DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601(),
+                 grants: [
+                   %{
+                     community: community.slug,
+                     permissions: Jason.encode!(%{"analysis.web.read" => true})
+                   }
+                 ]
+               })
+    end
+
+    observe_credential_page_sql()
+    assert {:ok, %{score: _}} = ComplexityReplay.analyze(@paged, %{}, "PagedCredentials")
+    assert credential_page_sql() == []
+
+    for {size, expected} <- [{nil, 2}, {-1, 1}, {1, 1}, {20, 2}, {100, 2}, {101, 2}] do
+      assert %{"totalCount" => 2, "entries" => entries} =
+               gq_query(conn, @paged, %{mode: "API", pagi: %{size: size}})
+
+      assert length(entries) == expected
+      measurements = credential_page_sql()
+
+      if System.get_env("GRAPHQL_COST_MEASURE") == "1" do
+        IO.inspect({size, measurements}, label: "credential page SQL (microseconds)")
+      end
+    end
+
+    assert %{"errors" => [_ | _]} =
+             build_conn()
+             |> post("/graphql", query: @paged)
+             |> json_response(200)
+
+    {:ok, outsider} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(outsider)
+
+    outsider_conn =
+      build_conn()
+      |> put_req_cookie("groupher-auth.token", session.access_token)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("x-groupher-csrf", "1")
+      |> put_req_header("origin", "https://dash.groupher.localhost")
+
+    assert %{"totalCount" => 0, "entries" => []} =
+             gq_query(outsider_conn, @paged, %{mode: "API", community: community.slug})
   end
 
   test "owner creates, lists, updates and revokes an API credential", ~m(conn community)a do
@@ -715,6 +767,33 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert Repo.reload!(card).last_used_at == nil
   end
 
+  defp observe_credential_page_sql do
+    tag = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        tag,
+        Repo.config()[:telemetry_prefix] ++ [:query],
+        fn _, measurements, metadata, caller ->
+          if self() == caller do
+            time = System.convert_time_unit(measurements.query_time || 0, :native, :microsecond)
+            send(caller, {:credential_page_sql, metadata.source, time})
+          end
+        end,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(tag) end)
+  end
+
+  defp credential_page_sql do
+    receive do
+      {:credential_page_sql, source, time} -> [{source, time} | credential_page_sql()]
+    after
+      0 -> []
+    end
+  end
+
   defp observe_usage_sql do
     tag = make_ref()
     event = Repo.config()[:telemetry_prefix] ++ [:query]
@@ -1131,6 +1210,13 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert %{"data" => %{"analysisTrendsOverview" => %{"status" => _}}} =
              json_response(api_conn, 200)
 
+    api_batch = %{"_json" => [%{"query" => "{ __typename }"}]}
+    assert build_conn() |> post("/api/graphql", api_batch) |> json_response(401)
+
+    rejected_api_batch = credential_request("/api/graphql", api_token, api_batch)
+    assert json_response(rejected_api_batch, 400)
+    assert_event(rejected_api_batch, "deny", "batch", nil, String.to_integer(api_id), nil)
+
     %{"token" => mcp_token, "credential" => %{"id" => mcp_id}} =
       gq_query(conn, @create, %{
         mode: "MCP",
@@ -1195,6 +1281,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert Enum.map(events, &{&1.mode, &1.type, &1.result, &1.action, &1.reason}) == [
              {:api, :manual, "allow", "analysis.web.read", "ok"},
+             {:api, :manual, "deny", nil, "batch"},
              {:mcp, :manual, "allow", "analysis.web.read", "ok"},
              {:mcp, :manual, "deny", nil, "batch"},
              {:mcp, :manual, "deny", nil, "malformed"}

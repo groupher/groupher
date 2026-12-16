@@ -12,6 +12,10 @@ defmodule GroupherServerWeb.Query.PagiCostTest do
       field(:offset, :integer)
     end
 
+    input_object :offset_pagi_input do
+      field(:size, :integer)
+    end
+
     object :unreferenced do
       field :missing_cost, :integer do
         arg(:pagi, :pagi_input)
@@ -21,6 +25,10 @@ defmodule GroupherServerWeb.Query.PagiCostTest do
     query do
       field :missing_cost, :integer do
         arg(:position, non_null(:pagi_input))
+      end
+
+      field :missing_offset_cost, :integer do
+        arg(:position, non_null(:offset_pagi_input))
       end
 
       field :unrelated_cost, :integer do
@@ -35,17 +43,19 @@ defmodule GroupherServerWeb.Query.PagiCostTest do
     end
   end
 
-  test "the compiled schema binds all PagiInput fields to the common cost" do
+  test "the compiled schema binds all pagination fields to the common cost" do
     assert [_ | _] = fields = PagiCoverage.fields(Schema)
+    assert List.keymember?(fields, "RootQueryType.paged_credentials", 0)
     assert PagiCoverage.missing(fields) == []
   end
 
-  test "coverage detects missing and unrelated callbacks for PagiInput of any argument name" do
+  test "coverage detects missing and unrelated callbacks for pagination inputs of any argument name" do
     assert IncompleteSchema
            |> PagiCoverage.fields()
            |> PagiCoverage.missing() ==
              [
                "RootQueryType.missing_cost",
+               "RootQueryType.missing_offset_cost",
                "RootQueryType.unrelated_cost",
                "RootQueryType.wrong_callback",
                "Unreferenced.missing_cost"
@@ -116,6 +126,38 @@ defmodule GroupherServerWeb.Query.PagiCostTest do
 
     assert {:ok, %{score: ^branch_default}} =
              ComplexityReplay.analyze(document, %{"pagi" => %{"offset" => %{}}}, "Reports")
+  end
+
+  test "compiled Credentials costs follow the direct Offset execution rule" do
+    document = """
+    query Credentials($pagi: OffsetPagiInput) {
+      pagedCredentials(pagi: $pagi) { entries { id } }
+    }
+    """
+
+    for {input, expected_size} <- [
+          {%{}, 20},
+          {%{"pagi" => nil}, 20},
+          {%{"pagi" => %{}}, 20},
+          {%{"pagi" => %{"size" => nil}}, 20},
+          {%{"pagi" => %{"size" => -1}}, 1},
+          {%{"pagi" => %{"size" => 0}}, 1},
+          {%{"pagi" => %{"size" => 1}}, 1},
+          {%{"pagi" => %{"size" => 20}}, 20},
+          {%{"pagi" => %{"size" => 100}}, 100},
+          {%{"pagi" => %{"size" => 101}}, 100}
+        ] do
+      assert {:ok, %{score: score}} = ComplexityReplay.analyze(document, input, "Credentials")
+      assert score == 1 + 2 * expected_size
+    end
+  end
+
+  test "compiled Credentials charges the page with metadata-only and zero-cost selections" do
+    for size <- [1, 20, 100], selection <- ["totalCount", "__typename"] do
+      query = "{ pagedCredentials(pagi: {size: #{size}}) { #{selection} } }"
+      assert {:ok, %{score: score}} = ComplexityReplay.analyze(query, %{}, nil)
+      assert score == 1 + size
+    end
   end
 
   test "compiled native analysis multiplies nested Ticket pagination" do

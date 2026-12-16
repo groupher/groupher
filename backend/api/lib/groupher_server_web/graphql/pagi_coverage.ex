@@ -2,13 +2,15 @@ defmodule GroupherServerWeb.GraphQL.PagiCoverage do
   @moduledoc """
   从编译后的 Absinthe Schema 找到分页参数及其复杂度回调。
 
-      编译后的 Schema 类型 -> PagiInput -> Absinthe.Type.function -> PagiCost
+      编译后的 Schema 类型 -> 分页输入类型 -> Absinthe.Type.function -> PagiCost
   """
 
   alias Absinthe.{Schema, Type}
   alias GroupherServerWeb.GraphQL.PagiCost
 
-  @doc "列出所有使用 PagiInput 参数的字段，附其 Absinthe 成本回调。"
+  @pagination_input_types [:pagi_input, :offset_pagi_input]
+
+  @doc "列出使用分页输入类型的字段，附其 Absinthe 成本回调。"
   @spec fields(Schema.t()) :: [{String.t(), term()}]
   def fields(schema) do
     schema.__absinthe_types__(:all)
@@ -18,7 +20,7 @@ defmodule GroupherServerWeb.GraphQL.PagiCoverage do
       %type{fields: fields, name: name} when type in [Type.Object, Type.Interface] ->
         for {_identifier, field} <- fields,
             Enum.any?(field.args, fn {_identifier, arg} ->
-              Type.unwrap(arg.type) == :pagi_input
+              Type.unwrap(arg.type) in @pagination_input_types
             end) do
           {"#{name}.#{field.name}", Type.function(field, :complexity)}
         end

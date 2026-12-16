@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Graphql.CheckPagiComplexity do
 
     case {fields, PagiCoverage.missing(fields)} do
       {[], []} ->
-        Mix.raise("编译后的 Schema 中没有 PagiInput 参数")
+        Mix.raise("编译后的 Schema 中没有分页输入参数")
 
       {covered, []} ->
         Mix.shell().info("分页复杂度覆盖通过（#{length(covered)} 个字段）")

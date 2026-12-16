@@ -145,6 +145,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
     required =
       budget_samples() ++
         large_page_samples(manifest["large_offset"]) ++
+        direct_offset_samples(manifest["direct_offset"]) ++
         zero_cost_samples(manifest["zero_cost"]) ++
         cursor_ssr_samples(manifest["ssr_cursor"])
 
@@ -187,6 +188,13 @@ defmodule Mix.Tasks.Graphql.Complexity do
   defp large_page_samples(%{"size" => size, "operations" => operations}) do
     for name <- operations do
       {{name, "caller-offset-#{size}", "generated"}, {"success", page_input("offset", size), nil}}
+    end
+  end
+
+  defp direct_offset_samples(%{"sizes" => sizes, "operations" => operations}) do
+    for name <- operations, size <- sizes do
+      pagi = {:ok, %{"page" => 1, "size" => size}}
+      {{name, "direct-offset-#{size}", "generated"}, {"success", pagi, nil}}
     end
   end
 

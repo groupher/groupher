@@ -421,12 +421,13 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     end
   end
 
-  defp pagination(nil), do: {:ok, @default_page, @default_size}
+  @doc "按照凭据列表的实际默认值和范围规范化 Offset 页大小。"
+  @spec page_size(map() | nil) :: pos_integer()
+  def page_size(pagi), do: min(max(pagi[:size] || @default_size, 1), @max_size)
 
   defp pagination(pagi) do
     page = max(pagi[:page] || @default_page, 1)
-    size = min(max(pagi[:size] || @default_size, 1), @max_size)
-    {:ok, page, size}
+    {:ok, page, page_size(pagi)}
   end
 
   defp load(id) do
