@@ -8,6 +8,9 @@ defmodule GroupherServer.AlertWall do
   alias GroupherServer.AlertWall
   alias AlertWall.{Persist, Query}
 
+  @doc "Returns the default size when the entire pagination input is omitted."
+  defdelegate default_page_size(), to: Query
+
   @doc "Returns the missing AlertWall item error."
   defdelegate item_not_found_error(), to: GroupherServer.AlertWall.ErrorCat, as: :item_not_found
 
