@@ -15,6 +15,7 @@ import { type Credential, type credentialState, permissionKeys } from './spec'
 
 type Props = {
   credential: Credential
+  suspended: boolean
   state: ReturnType<typeof credentialState>
   accountScope: string
   onClose: () => void
@@ -27,6 +28,7 @@ type Props = {
 
 export default function McpDrawer({
   credential,
+  suspended,
   state,
   accountScope,
   onClose,
@@ -40,6 +42,7 @@ export default function McpDrawer({
   const s = useSalon()
   const [failed, setFailed] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
   const { id, grants, name, type, issuer, issuedAt, expiresAt, lastUsedAt, prefix } = credential
   const active = state === 'active'
   const oauth = type === 'OAUTH'
@@ -54,14 +57,30 @@ export default function McpDrawer({
   const attachPanel = useCallback((node: HTMLDivElement | null) => {
     panel.current = node
     if (!node) return
-    const previous = document.activeElement
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && !node.contains(focused)) previousFocus.current = focused
     node.focus()
     return () => {
       panel.current = null
-      if (previous instanceof HTMLElement) previous.focus()
+      // The Drawer releases background inertness during the same unmount.
+      queueMicrotask(() => {
+        if (!panel.current && document.activeElement === document.body)
+          previousFocus.current?.focus()
+      })
     }
   }, [])
   useEffect(() => {
+    if (suspended) return
+
+    const frame = requestAnimationFrame(() => {
+      const dialog = panel.current
+      if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [suspended])
+  useEffect(() => {
+    if (suspended) return
+
     const handleDialogKeys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !panel.current) return
       if (event.key === 'Escape') onClose()
@@ -92,7 +111,7 @@ export default function McpDrawer({
     }
     document.addEventListener('keydown', handleDialogKeys)
     return () => document.removeEventListener('keydown', handleDialogKeys)
-  }, [onClose])
+  }, [onClose, suspended])
   const change = async (request: () => Promise<unknown>, close = true) => {
     setFailed(false)
     try {
@@ -103,7 +122,7 @@ export default function McpDrawer({
     }
   }
   return (
-    <Drawer show wide={false} onClose={onClose}>
+    <Drawer show modal suspended={suspended} wide={false} onClose={onClose}>
       <div
         ref={attachPanel}
         aria-modal
@@ -222,7 +241,7 @@ export default function McpDrawer({
               ghost
               ariaLabel={`${t('dsb.mcp.rotate')} ${name}`}
               disabled={pending}
-              onClick={() => void change(() => onRotate(id))}
+              onClick={() => void change(() => onRotate(id), false)}
             >
               {t('dsb.mcp.rotate')}
             </Button>

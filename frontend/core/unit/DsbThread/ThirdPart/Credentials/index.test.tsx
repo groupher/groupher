@@ -3,7 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
-import { createCredential, pagedCredentials, revokeCredential } from '~/schemas/pages/credentials'
+import {
+  createCredential,
+  pagedCredentials,
+  revokeCredential,
+  rotateCredential,
+} from '~/schemas/pages/credentials'
 
 import Credentials from '.'
 import AgentLogo from './AgentLogo'
@@ -21,7 +26,9 @@ vi.mock('~/query', async () => ({
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/ui/Tooltip', () => ({ default: ({ children }: { children: ReactNode }) => children }))
 vi.mock('~/ui/Drawer', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  default: ({ children, suspended }: { children: ReactNode; suspended?: boolean }) => (
+    <div hidden={suspended}>{children}</div>
+  ),
 }))
 vi.mock('~/ui/Modal', () => ({
   default: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
@@ -35,7 +42,7 @@ vi.mock('~/ui/Modal', () => ({
 }))
 vi.mock('~/hooks/useClipboard', () => ({ default: () => [{}, vi.fn()] }))
 
-it('refreshes the actual credential list after creating and revoking a credential', async () => {
+it('preserves an unsaved grant across a delayed rotation and refreshes credential changes', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const expiresAt = new Date(Date.now() + 86400000).toISOString()
   const card = {
@@ -52,33 +59,42 @@ it('refreshes the actual credential list after creating and revoking a credentia
     status: 'ACTIVE',
     canRevokeCredential: true,
   }
-  let entries: (typeof card)[] = []
+  const cli = {
+    ...card,
+    name: 'CLI',
+    id: '2',
+    type: 'OAUTH',
+    prefix: '',
+    canRotate: false,
+    canUpdate: true,
+    grants: [{ id: 'grant', community: { slug: 'home' }, permissions: {}, canUpdate: true }],
+  }
+  let entries: (typeof card | typeof cli)[] = []
   let loads = 0
+  const refreshAfterRotation = Promise.withResolvers<void>()
+  const secondCreation = Promise.withResolvers<void>()
+  const rotation = Promise.withResolvers<void>()
+  let creates = 0
   request.mockImplementation(async (document) => {
     if (document === pagedCredentials) {
       loads++
+      if (loads === 4) await refreshAfterRotation.promise
       return { pagedCredentials: { entries, totalCount: entries.length } }
     }
     if (document === createCredential) {
-      entries = [
-        card,
-        {
-          ...card,
-          name: 'CLI',
-          id: '2',
-          type: 'OAUTH',
-          prefix: '',
-          canRotate: false,
-          canUpdate: true,
-        },
-      ]
+      if (++creates === 2) await secondCreation.promise
+      entries = [card, cli]
       return { createCredential: { token: 'test' } }
+    }
+    if (document === rotateCredential) {
+      await rotation.promise
+      return { rotateCredential: { token: 'rotated-test' } }
     }
     if (document === revokeCredential) {
       entries = [{ ...card, status: 'REVOKED' }]
       return { revokeCredential: entries[0] }
     }
-    return { credentialGrantOptions: [] }
+    return { credentialGrantOptions: [{ action: 'analysis.web.read', requires: [] }] }
   })
   const { unmount } = render(
     <QueryClientProvider client={client}>
@@ -113,9 +129,20 @@ it('refreshes the actual credential list after creating and revoking a credentia
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create_button' }))
   await within(await screen.findByRole('dialog')).findByLabelText('dsb.mcp.name')
   expect(screen.queryByDisplayValue('test')).toBeNull()
+  fireEvent.click(screen.getByLabelText('dsb.mcp.no_community'))
+  fireEvent.change(screen.getByLabelText('dsb.mcp.name'), { target: { value: 'Second' } })
+  fireEvent.change(screen.getByLabelText('dsb.mcp.expires'), {
+    target: { value: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16) },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.create' }))
+  await waitFor(() => expect(creates).toBe(2))
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  expect(screen.queryByText('#2')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details CLI #2' }))
+  expect(screen.getByText('#2')).toBeInTheDocument()
+  await act(async () => secondCreation.resolve())
+  expect(await screen.findByDisplayValue('test')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'dsb.mcp.details' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('button', { name: 'dsb.mcp.rotate CLI' })).toBeNull()
   expect(screen.getByText('#2')).toBeTruthy()
   expect(within(screen.getByRole('dialog')).getByText('dsb.mcp.unused')).toBeTruthy()
@@ -123,13 +150,34 @@ it('refreshes the actual credential list after creating and revoking a credentia
   expect(screen.getByRole('button', { name: 'dsb.mcp.revoke CLI #2' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.close' }))
   fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
-  expect(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.rotate Demo' }))
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(rotateCredential, { id: '1' }, { accountScope: 'owner' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details CLI #2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.edit_permissions' }))
+  const draft = await screen.findByRole('checkbox', { name: 'dsb.mcp.read_analytics' })
+  expect(draft).not.toBeChecked()
+  fireEvent.click(draft)
+  expect(draft).toBeChecked()
+
+  await act(async () => rotation.resolve())
+  expect(await screen.findByDisplayValue('rotated-test')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'dsb.mcp.read_analytics' })).toBeNull()
+  expect(loads).toBe(4)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('checkbox', { name: 'dsb.mcp.read_analytics' })).toBeChecked()
+  await act(async () => refreshAfterRotation.resolve())
+  expect(screen.getByRole('checkbox', { name: 'dsb.mcp.read_analytics' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.mcp.details Demo #1' }))
   fireEvent.click(await screen.findByRole('button', { name: 'dsb.mcp.revoke Demo' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect((await screen.findByText('dsb.mcp.revoked')).closest('details')).not.toHaveAttribute(
     'open',
   )
-  await waitFor(() => expect(loads).toBe(3))
+  await waitFor(() => expect(loads).toBe(5))
   unmount()
   client.clear()
 })
