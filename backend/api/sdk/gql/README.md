@@ -12,4 +12,4 @@
 
 文章和评论的调用方把用户 Bearer 和 Markdown 交给 Community 的 `/api/content/publish`。Publisher 转换正文，携带自己的服务凭据和委托用户凭据执行这里的文档。
 
-Dev Hub 通过本地账本把别名、邀请 key、成员和版本解析为业务 variables。然后 CLI 把用户 Bearer 和正式 mutation 发送到 Phoenix 的 `/graphiql`。对于已登记的社区或管理员命令，开发环境在 resolver 成功的同一数据库事务中记下业务结果和资源归属。普通客户端直接提供 variables 和用户凭据即可。创建测试用户、获取 token 和清理所用的本地操作见 [Dev Hub 本地操作](../dev/gql/README.md)，命令示例见 [seed 手册](../../dev/seed/README.md)。
+Dev Hub 通过本地账本把别名、邀请 key、成员和版本解析为业务 variables。然后 CLI 把用户 Bearer 和正式 mutation 发送到 Phoenix 的 `/graphql`。对于已登记的社区或管理员命令，开发环境在 resolver 成功的同一数据库事务中记下业务结果和资源归属。普通客户端直接提供 variables 和用户凭据即可。创建测试用户、获取 token 和清理所用的本地操作见 [Dev Hub 本地操作](../dev/gql/README.md)，命令示例见 [seed 手册](../../dev/seed/README.md)。

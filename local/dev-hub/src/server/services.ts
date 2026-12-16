@@ -912,10 +912,10 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     localEnvironment: { env: { PORT: '4010', MOCK_GRAPHQL_PORT: '4010' } },
     port: 4010,
     url: 'http://127.0.0.1:4010/health',
-    appUrl: 'http://127.0.0.1:4010/graphiql',
+    appUrl: 'http://127.0.0.1:4010/graphql',
     portlessName: 'mock',
     portlessUrl: 'https://mock.groupher.localhost/health',
-    portlessAppUrl: 'https://mock.groupher.localhost/graphiql',
+    portlessAppUrl: 'https://mock.groupher.localhost/graphql',
     metrics: BACKEND_METRICS,
   },
 ]

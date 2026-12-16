@@ -109,7 +109,7 @@ defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
 
       response =
         simu_conn(:guest)
-        |> post("/graphiql", query: document, variables: %{site: community.slug})
+        |> post("/graphql", query: document, variables: %{site: community.slug})
         |> json_response(200)
 
       refute Map.has_key?(response, "errors"), inspect(response)
@@ -141,7 +141,7 @@ defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
   defp read(key), do: request(key) |> Map.fetch!("data") |> Map.fetch!("reactionMemberPreview")
 
   defp request(variables) do
-    conn = post(simu_conn(:guest), "/graphiql", %{query: @query, variables: variables})
+    conn = post(simu_conn(:guest), "/graphql", %{query: @query, variables: variables})
     assert get_resp_header(conn, "cache-control") == ["no-store"]
     json_response(conn, 200)
   end

@@ -27,15 +27,15 @@ it('does not load local dotenv values into production or managed Auth', async ()
 
 it('uses the production Phoenix endpoint and rejects inherited local configuration', () => {
   expect(resolvePhoenixGraphqlEndpoint({ NODE_ENV: 'production' })).toBe(
-    'https://api.groupher.com/graphiql',
+    'https://api.groupher.com/graphql',
   )
   expect(resolvePhoenixGraphqlEndpoint({ NODE_ENV: 'development' })).toBe(
-    'http://127.0.0.1:4001/graphiql',
+    'http://127.0.0.1:4001/graphql',
   )
   for (const [key, value] of Object.entries({
     AUTH_URL: 'https://auth.groupher-feature.localhost',
     AUTH_COOKIE_DOMAIN: '.groupher-feature.localhost',
-    PHOENIX_GRAPHQL_ENDPOINT: 'http://127.0.0.1:14001/graphiql',
+    PHOENIX_GRAPHQL_ENDPOINT: 'http://127.0.0.1:14001/graphql',
     SERVICE_AUTH_ISSUER: 'https://auth.groupher-feature.localhost',
     SERVICE_AUTH_JWKS_URL: 'http://[::1]:14004/.well-known/jwks.json',
     SERVICE_AUTH_TOKEN_ENDPOINT: 'http://127.0.0.1:14004/oauth2/token',

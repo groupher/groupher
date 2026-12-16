@@ -58,7 +58,7 @@ describe('local user login boundary', () => {
     const env = {
       ...environment,
       DEV_HUB_PUBLIC_ROOT: 'groupher-feature.localhost',
-      PHOENIX_GRAPHQL_ENDPOINT: 'http://127.0.0.1:14001/graphiql',
+      PHOENIX_GRAPHQL_ENDPOINT: 'http://127.0.0.1:14001/graphql',
     }
     const request = loginRequest('https://auth.groupher-feature.localhost')
     request.headers.set('Origin', 'https://dash.groupher-feature.localhost')
@@ -69,7 +69,7 @@ describe('local user login boundary', () => {
     expect(
       (
         await localTestUserLogin(
-          { ...env, PHOENIX_GRAPHQL_ENDPOINT: 'https://api.groupher.com/graphiql' },
+          { ...env, PHOENIX_GRAPHQL_ENDPOINT: 'https://api.groupher.com/graphql' },
           backend,
         )(request)
       ).status,

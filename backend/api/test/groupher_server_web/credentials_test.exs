@@ -237,7 +237,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("origin", "https://dash.groupher.localhost")
 
     response =
-      post(member_conn, "/graphiql", %{
+      post(member_conn, "/graphql", %{
         query: @create,
         variables: %{mode: "MCP", name: "Identity", expiresAt: expires_at, grants: []}
       })
@@ -250,7 +250,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     expires_at = DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601()
 
     response =
-      post(conn, "/graphiql", %{
+      post(conn, "/graphql", %{
         query: @create,
         variables: %{
           mode: "API",
@@ -320,7 +320,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
       |> put_req_header("origin", "https://dash.groupher.localhost")
-      |> post("/graphiql", query: @revoke, variables: %{id: id})
+      |> post("/graphql", query: @revoke, variables: %{id: id})
 
     assert %{"errors" => [%{"extensions" => %{"code" => 4353}}]} =
              json_response(outsider_conn, 200)

@@ -71,7 +71,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
       response =
         from_stale_tab
-        |> post("/graphiql",
+        |> post("/graphql",
           query: @shadow_query,
           variables: shadow_vars(community, true, command_id)
         )
@@ -581,7 +581,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   defp raw_call(conn, query, variables) do
     conn
-    |> post("/graphiql", query: query, variables: variables)
+    |> post("/graphql", query: query, variables: variables)
     |> json_response(200)
   end
 

@@ -109,7 +109,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
     conn =
       conn(
         :get,
-        "/graphiql?query=mutation%20Update%20%7B%20updateProfile(profile%3A%20%7B%7D)%20%7B%20id%20%7D%20%7D"
+        "/graphql?query=mutation%20Update%20%7B%20updateProfile(profile%3A%20%7B%7D)%20%7B%20id%20%7D%20%7D"
       )
       |> put_req_cookie("groupher-auth.token", "token")
       |> BrowserCsrf.call([])
@@ -119,7 +119,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
   end
 
   defp request(method, params, headers \\ []) do
-    conn(method, "/graphiql")
+    conn(method, "/graphql")
     |> put_req_cookie("groupher-auth.token", "token")
     |> Map.put(:body_params, params)
     |> then(fn conn ->

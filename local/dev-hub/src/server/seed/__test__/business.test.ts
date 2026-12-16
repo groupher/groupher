@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { runBusinessOperation } from '../graphql.ts'
+import { runBusinessOperation, sdkRequest } from '../graphql.ts'
 
-const phoenix = new URL('http://127.0.0.1:4001/graphiql')
+const phoenix = new URL('http://127.0.0.1:4001/graphql')
 
 function stubFetch(login: string | null, data: unknown) {
   const calls: { authorization: string | null; query: string }[] = []
@@ -103,4 +103,25 @@ test('rejects an invalid viewer before preparing an operation key', async () => 
   )
   assert.equal(prepared, false)
   assert.equal(calls.length, 1)
+})
+
+test('sends business and local Seed operations to distinct paths with distinct credentials', async () => {
+  const calls: Array<{ pathname: string; token: string | null; localSecret: string | null }> = []
+  const fetcher: typeof fetch = async (input, options) => {
+    const address = new URL(String(input))
+    const headers = new Headers(options?.headers)
+    calls.push({
+      pathname: address.pathname,
+      token: headers.get('authorization'),
+      localSecret: headers.get('x-groupher-local-test'),
+    })
+    return Response.json({ data: { fixture: { id: 'fixture-1' } } })
+  }
+  await sdkRequest(phoenix, 'community/create_community', {}, { token: 'user-test' }, fetcher)
+  await sdkRequest(phoenix, 'dev/list_seed_users', {}, { localSecret: 'local-test' }, fetcher)
+
+  assert.deepEqual(calls, [
+    { pathname: '/graphql', token: 'Bearer user-test', localSecret: null },
+    { pathname: '/seed/graphql', token: null, localSecret: 'local-test' },
+  ])
 })

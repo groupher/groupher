@@ -1629,7 +1629,7 @@ real deployed Phoenix/Auth endpoints and a disposable V1 access token:
 
 ```bash
 AUTH_SMOKE_AUTH_ENDPOINT=https://auth.groupher.com/api/auth \
-AUTH_SMOKE_PHOENIX_ENDPOINT=https://api.groupher.com/graphiql \
+AUTH_SMOKE_PHOENIX_ENDPOINT=https://api.groupher.com/graphql \
 AUTH_SMOKE_TOKEN='<disposable-v1-access-token>' \
 pnpm run smoke:auth:v1
 ```

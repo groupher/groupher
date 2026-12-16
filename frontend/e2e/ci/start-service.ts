@@ -17,7 +17,7 @@ async function main() {
   const state = await prepareLocalEnvironment(REPO_ROOT)
   const { env } = resolveLocalEnvironment(id, state, definition)
   const auth = `http://auth.groupher.localhost:${scenarioPorts.auth}`
-  const graphql = `http://127.0.0.1:${scenarioPorts.phoenix}/graphiql`
+  const graphql = `http://127.0.0.1:${scenarioPorts.phoenix}/graphql`
   const commands: Record<keyof typeof scenarioPorts, [string, string[], string]> = {
     phoenix: ['mix', ['phx.server'], 'backend/api'],
     auth: ['pnpm', ['exec', 'tsx', 'src/server.ts'], 'backend/auth'],

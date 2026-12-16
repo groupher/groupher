@@ -37,7 +37,7 @@ test('derives a sibling domain, independent service ports and the owned database
   )
   assert.equal(
     auth.localEnvironment?.env?.PHOENIX_GRAPHQL_ENDPOINT,
-    `http://127.0.0.1:${ports.phoenix}/graphiql`,
+    `http://127.0.0.1:${ports.phoenix}/graphql`,
   )
   assert.equal(phoenix.localEnvironment?.env?.DB_NAME, database.database)
   assert.equal(phoenix.localEnvironment?.env?.DB_POOL_SIZE, '10')

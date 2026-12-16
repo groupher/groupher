@@ -131,7 +131,7 @@ defmodule GroupherServer.Seed.AdminTest do
 
   defp graphql_response(user, query, variables) do
     simu_conn(:user, user)
-    |> post("/graphiql", query: query, variables: variables)
+    |> post("/graphql", query: query, variables: variables)
     |> json_response(200)
   end
 end

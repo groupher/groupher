@@ -84,7 +84,7 @@ defmodule GroupherServer.TestWeb.CommunityAdmissionConflictTest do
                 |> put_req_header("x-groupher-test-service-auth", "enabled")
 
               send(parent, :saving)
-              conn |> post("/graphiql", query: @query, variables: variables) |> json_response(200)
+              conn |> post("/graphql", query: @query, variables: variables) |> json_response(200)
             end)
           end)
 
@@ -118,7 +118,7 @@ defmodule GroupherServer.TestWeb.CommunityAdmissionConflictTest do
           simu_conn(:user, author) |> put_req_header("x-groupher-test-service-auth", "enabled")
 
         result =
-          conn |> post("/graphiql", query: @query, variables: variables) |> json_response(200)
+          conn |> post("/graphql", query: @query, variables: variables) |> json_response(200)
 
         assert %{
                  "data" => %{
