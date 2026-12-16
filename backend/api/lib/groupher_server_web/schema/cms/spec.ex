@@ -3174,8 +3174,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:detail, :string)
     @desc "Provider documentation URL."
     field(:docs_url, :string)
-    @desc "Icon identifying the provider."
-    field(:icon, :string)
     @desc "Configuration key identifying the tracked property."
     field(:identity_field, :string)
     @desc "Settings accepted by the provider."
