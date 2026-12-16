@@ -40,6 +40,7 @@ export default function McpDrawer({
   const s = useSalon()
   const [failed, setFailed] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
   const { id, grants, name, type, issuer, issuedAt, expiresAt, lastUsedAt, prefix } = credential
   const active = state === 'active'
   const oauth = type === 'OAUTH'
@@ -54,11 +55,16 @@ export default function McpDrawer({
   const attachPanel = useCallback((node: HTMLDivElement | null) => {
     panel.current = node
     if (!node) return
-    const previous = document.activeElement
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && !node.contains(focused)) previousFocus.current = focused
     node.focus()
     return () => {
       panel.current = null
-      if (previous instanceof HTMLElement) previous.focus()
+      // The Drawer releases background inertness during the same unmount.
+      queueMicrotask(() => {
+        if (!panel.current && document.activeElement === document.body)
+          previousFocus.current?.focus()
+      })
     }
   }, [])
   useEffect(() => {
@@ -103,7 +109,7 @@ export default function McpDrawer({
     }
   }
   return (
-    <Drawer show wide={false} onClose={onClose}>
+    <Drawer show modal wide={false} onClose={onClose}>
       <div
         ref={attachPanel}
         aria-modal

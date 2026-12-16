@@ -17,6 +17,7 @@ type TProps = {
   onClose: () => void
   type?: string
   wide?: boolean
+  modal?: boolean
 }
 
 export default function Drawer({
@@ -25,6 +26,7 @@ export default function Drawer({
   onClose,
   type = TYPE.DRAWER.POST_VIEW,
   wide,
+  modal = false,
 }: TProps) {
   const contentRef = useRef<HTMLDivElement | null>(null)
   const drawerRef = useRef<HTMLDivElement | null>(null)
@@ -135,10 +137,34 @@ export default function Drawer({
     }
   }, [clearCloseTimer, clearEnterFrame, unlockPageOnce])
 
+  const isolateBackground = useCallback((layer: HTMLDivElement | null) => {
+    const parent = layer?.parentElement
+    if (!parent) return
+
+    const isolated = new Set<HTMLElement>()
+    const isolate = () => {
+      for (const sibling of parent.children) {
+        if (sibling instanceof HTMLElement && sibling !== layer && !sibling.inert) {
+          sibling.inert = true
+          isolated.add(sibling)
+        }
+      }
+    }
+
+    isolate()
+    const observer = new MutationObserver(isolate)
+    observer.observe(parent, { childList: true })
+
+    return () => {
+      observer.disconnect()
+      for (const sibling of isolated) sibling.inert = false
+    }
+  }, [])
+
   if (!show && !visible && !closing) return null
 
-  return (
-    <Portal>
+  const content = (
+    <>
       <div
         ref={drawerRef}
         className={s.drawer}
@@ -163,6 +189,8 @@ export default function Drawer({
         // State drawer close is caller controlled
         onClick={onClose}
       />
-    </Portal>
+    </>
   )
+
+  return <Portal>{modal ? <div ref={isolateBackground}>{content}</div> : content}</Portal>
 }
