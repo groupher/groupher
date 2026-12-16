@@ -58,3 +58,20 @@ test('the published logo sprite carries each referenced license notice once', as
     window.close()
   }
 })
+
+test('brand SVG sources use lowercase paths while preserving component names', async () => {
+  const root = new URL('../logos/', import.meta.url)
+  const { entries } = JSON.parse(await readFile(new URL('catalog.json', root), 'utf8'))
+  for (const entry of entries) {
+    assert.match(entry.path, /^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/)
+    assert.match(entry.name, /^[A-Z][A-Za-z0-9]*$/)
+  }
+  for (const [name, path] of [
+    ['Groupher', 'product/groupher.svg'],
+    ['GroupherLite', 'product/groupher-lite.svg'],
+  ]) {
+    const entry = entries.find((item) => item.name === name)
+    assert.equal(entry.path, path)
+    assert.equal(entry.inline, true)
+  }
+})

@@ -9,7 +9,7 @@ export default function useSalon() {
     main: 'grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4',
     brand: 'col-span-2 flex flex-col items-start',
     brandLink: cn('inline-flex items-center gap-2 text-base font-semibold', fg('title')),
-    logo: 'size-8 rounded-lg object-cover',
+    logo: 'size-8',
     tagline: cn('mt-4 max-w-xs text-sm', fg('digest')),
     socialLink: cn('mt-5 inline-flex size-9 items-center justify-center rounded-lg', fg('digest')),
     socialIcon: cn('size-5', fill('digest')),

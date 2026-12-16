@@ -14,12 +14,26 @@
 | `@groupher/icons/types`                  | [类型](generated/types)        | 系统尺寸、属性、语义名称和品牌类型                 |
 | Gallery                                  | [app](app)                     | 浏览、对照、搜索、复制及开发审计                   |
 
+## 品牌源文件与站点标识
+
+[品牌清单](logos/catalog.json) 的 `path` 使用分类目录和小写短横线文件名，`name` 使用 PascalCase。
+例如 `product/groupher-lite.svg` 对应 `Logo.GroupherLite`。生成的组件、SVG 子路径和 Sprite ID 仍以 `name` 为准。
+
+导航和页脚使用带外框的 [Groupher](logos/product/groupher.svg)，小尺寸入口和 Favicon 使用
+[GroupherLite](logos/product/groupher-lite.svg)。两者都内联渲染。社区自定义标识继续使用社区配置。
+
+修改 Groupher 源图后，在仓库根目录运行 `node frontend/icons/scripts/generate-site.mjs`，再运行
+`node frontend/icons/scripts/groupher-assets.mjs`，将无框版 ICO 同步到 Landing、Community、Dash、
+Apply 和开发网关。脚本也同步 Landing、Dash 的品牌 PNG，加 `--check` 可校验这些产物。
+Dash 的 `/groupher.png` 也供 MCP OAuth 使用。
+
+## 生成与检查
+
 在仓库根目录运行下列命令。默认 Provider 由 [config.json](site/config.json) 决定。
 从[维护规则](../../.agents/skills/icons/SKILL.md)开始添加或复用系统图标。
 
 ```sh
 pnpm --filter @groupher/icons run generate
-node frontend/icons/scripts/generate-native.mjs
 pnpm generate:icons
 pnpm sync:icons
 pnpm check:icons

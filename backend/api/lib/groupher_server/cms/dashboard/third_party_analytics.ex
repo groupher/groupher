@@ -26,7 +26,6 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
       desc: "dsb.third_part.ga.desc",
       detail: "dsb.third_part.ga.detail",
       docs_url: "https://developers.google.com/analytics",
-      icon: "/integrations/ga.png",
       identity_field: "measurementId",
       config_fields: [
         %{
@@ -45,7 +44,6 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
       desc: "dsb.third_part.gtm.desc",
       detail: "dsb.third_part.gtm.detail",
       docs_url: "https://developers.google.com/tag-platform/tag-manager",
-      icon: "/integrations/gtm.png",
       identity_field: "containerId",
       config_fields: [
         %{
@@ -64,7 +62,6 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
       desc: "dsb.third_part.clarity.desc",
       detail: "dsb.third_part.clarity.detail",
       docs_url: "https://learn.microsoft.com/zh-cn/clarity/",
-      icon: "/integrations/clarity.png",
       identity_field: "projectId",
       config_fields: [
         %{
@@ -83,7 +80,6 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
       desc: "dsb.third_part.plausible.desc",
       detail: "dsb.third_part.plausible.detail",
       docs_url: "https://plausible.io/docs",
-      icon: "/integrations/plausible.png",
       identity_field: "domain",
       config_fields: [
         %{
@@ -103,7 +99,6 @@ defmodule GroupherServer.CMS.Dashboard.ThirdPartyAnalytics do
       desc: "dsb.third_part.fathom.desc",
       detail: "dsb.third_part.fathom.detail",
       docs_url: "https://usefathom.com/docs",
-      icon: "/integrations/fathom.png",
       identity_field: "siteId",
       config_fields: [
         %{

@@ -1,3 +1,4 @@
+import * as Logo from '@groupher/icons/logos'
 import type { FC } from 'react'
 
 import { BRAND_LAYOUT } from '~/const/layout'
@@ -21,13 +22,12 @@ const CommunityBrand: FC<TProps> = ({ className = '', landingBrand = false, ...s
   const { logo, title } = useCommunity()
   const { brandLayout } = useLayout()
 
-  const landingLogo = '/groupher.png'
   const landingTitle = 'Groupher'
 
   if (landingBrand) {
     return (
       <div className={s.wrapper}>
-        <Img src={landingLogo} className={s.logo} noLazy fallback={<ImgFallback title={title} />} />
+        <Logo.Groupher aria-hidden='true' className={s.brandLogo} />
 
         <h1 className={s.title}>{landingTitle}</h1>
       </div>

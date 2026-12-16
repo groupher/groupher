@@ -9,7 +9,6 @@ export const thirdPartyAnalyticsProviders = graphql(`
       desc
       detail
       docsUrl
-      icon
       identityField
       configFields {
         key

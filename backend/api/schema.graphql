@@ -8839,9 +8839,6 @@ type DsbThirdPartyAnalyticsProvider {
   "Provider documentation URL."
   docsUrl: String
 
-  "Icon identifying the provider."
-  icon: String
-
   "Configuration key identifying the tracked property."
   identityField: String
 

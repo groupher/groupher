@@ -24,6 +24,7 @@ export const Route = createRootRouteWithContext<TRouterContext>()({
     return { locale, renderedAt: Date.now(), theme }
   },
   head: () => ({
+    links: [{ rel: 'icon', href: '/favicon.ico' }],
     meta: [
       { charSet: 'utf-8' },
       {

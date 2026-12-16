@@ -1,0 +1,1 @@
+Groupher 自有品牌标识。正式版和简洁版用于识别 Groupher 项目。项目源代码许可见仓库根目录 LICENSE。

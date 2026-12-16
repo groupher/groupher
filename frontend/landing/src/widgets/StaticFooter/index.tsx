@@ -2,7 +2,6 @@ import * as Logo from '@groupher/icons/logos'
 
 import { DOCS, FEEDBACK, ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import Img from '~/Img'
 
 import useSalon from '../salon/static_footer'
 
@@ -35,7 +34,7 @@ export default function StaticFooter() {
         <div className={s.main}>
           <div className={s.brand}>
             <a href='/' className={s.brandLink}>
-              <Img src='/groupher.png' className={s.logo} noLazy />
+              <Logo.Groupher aria-hidden='true' className={s.logo} />
               <span>Groupher</span>
             </a>
             <p className={s.tagline}>{t('landing.hero.title')}</p>

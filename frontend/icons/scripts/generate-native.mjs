@@ -134,7 +134,13 @@ async function catalogAssets(kind, categories) {
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name) || names.has(name) || !categories.includes(category)) {
       throw new Error(`Invalid or duplicate ${kind} entry: ${name}`)
     }
-    if (path !== `${category}/${name}.svg` || !files.delete(path) || !source) {
+    const validPath =
+      kind === 'logos'
+        ? typeof path === 'string' &&
+          path.startsWith(category + '/') &&
+          /^[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(path.slice(category.length + 1))
+        : path === `${category}/${name}.svg`
+    if (!validPath || !files.delete(path) || !source) {
       throw new Error(`Invalid or missing ${kind} SVG: ${path}`)
     }
     if (

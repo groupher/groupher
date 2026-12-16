@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import Img from '~/Img'
 import type { TThirdPartyAnalyticsConfig } from '~/lib/thirdPartyAnalytics'
 import { isValidThirdPartyAnalyticsConfig } from '~/lib/thirdPartyAnalytics'
 import useDsbShell from '~/stores/dsbShell/hooks'
@@ -14,7 +13,7 @@ import { toast } from '~/ui/Toaster'
 
 import { FIELD } from '../constant'
 import useHelper from '../logic/useHelper'
-import { getIntegrationIconSrc } from './constant'
+import ProviderLogo from './ProviderLogo'
 import useSalon, { cn } from './salon/setting_modal'
 import type { TIntegrateAnalysisTool, TThirdPartyAnalyticsProviderField } from './spec'
 
@@ -90,9 +89,8 @@ const SettingModal = ({ show, onClose, service }: TProps) => {
       <div className={s.wrapper}>
         <div className={s.header}>
           <div className={s.iconBox}>
-            <Img
-              src={getIntegrationIconSrc(service.provider)}
-              alt={`${service.title} icon`}
+            <ProviderLogo
+              provider={service.provider}
               className={cn(s.icon, service.provider === 'gtm' && 'w-8 h-auto')}
             />
           </div>
