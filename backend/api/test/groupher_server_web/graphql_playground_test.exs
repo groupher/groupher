@@ -34,11 +34,11 @@ defmodule GroupherServerWeb.GraphQLPlaygroundTest do
   end
 
   test "rejects JSON, POST and the former forwarded subpath without executing" do
-    assert_error_sent 406, fn ->
+    assert_error_sent(406, fn ->
       build_conn()
       |> put_req_header("accept", "application/json")
       |> get("/graphiql", %{"query" => @query})
-    end
+    end)
 
     conn = post(build_conn(), "/graphiql", %{"query" => @query})
     assert response(conn, 405) == ""
@@ -48,6 +48,46 @@ defmodule GroupherServerWeb.GraphQLPlaygroundTest do
     assert response(post(build_conn(), "/graphiql/legacy", %{"query" => @query}), 404)
 
     refute_received :graphql_execution
+  end
+
+  test "serves IDE and execution contracts over the actual HTTP transport" do
+    listener = start_supervised!({Bandit, plug: @endpoint, ip: {127, 0, 0, 1}, port: 0})
+    {:ok, {_, port}} = ThousandIsland.listener_info(listener)
+    origin = "http://127.0.0.1:#{port}"
+
+    assert {:ok, %{status: 200, body: html}} =
+             :get
+             |> Finch.build(origin <> "/graphiql", [{"accept", "text/html"}])
+             |> Finch.request(GroupherServer.Finch)
+
+    assert html =~ ~s(endpoint: "/graphql")
+
+    introspection =
+      File.read!(
+        Path.expand(
+          "../../../../contracts/graphql/fixtures/playground-introspection.gql",
+          __DIR__
+        )
+      )
+
+    assert {:ok, %{status: 200, body: body}} =
+             http_post(origin <> "/graphql", %{"query" => introspection})
+
+    assert %{"data" => %{"__schema" => %{"queryType" => %{"name" => "RootQueryType"}}}} =
+             Jason.decode!(body)
+
+    assert {:ok, %{status: 200, body: body}} =
+             http_post(origin <> "/graphql", %{"query" => @query})
+
+    assert %{"data" => %{"__typename" => "RootQueryType"}} = Jason.decode!(body)
+
+    assert {:ok, %{status: 405}} = http_post(origin <> "/graphiql", %{"query" => @query})
+  end
+
+  defp http_post(url, payload) do
+    :post
+    |> Finch.build(url, [{"content-type", "application/json"}], Jason.encode!(payload))
+    |> Finch.request(GroupherServer.Finch)
   end
 
   def observe_pipeline(_event, _measurements, _metadata, owner) when owner == self() do

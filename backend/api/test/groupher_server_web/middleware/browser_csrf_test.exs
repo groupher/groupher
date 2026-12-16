@@ -6,6 +6,8 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
 
   alias GroupherServerWeb.Middleware.BrowserCsrf
 
+  @config Absinthe.Plug.init(schema: GroupherServerWeb.Schema)
+
   test "allows authenticated background queries without browser CSRF proof" do
     conn = request(:post, %{"query" => "query Viewer { me { id } }"})
 
@@ -112,19 +114,18 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
         "/graphql?query=mutation%20Update%20%7B%20updateProfile(profile%3A%20%7B%7D)%20%7B%20id%20%7D%20%7D"
       )
       |> put_req_cookie("groupher-auth.token", "token")
-      |> BrowserCsrf.call([])
+      |> BrowserCsrf.call(@config)
 
     assert conn.halted
     assert conn.status == 405
   end
 
   defp request(method, params, headers \\ []) do
-    conn(method, "/graphql")
+    conn(method, "/graphql", params)
     |> put_req_cookie("groupher-auth.token", "token")
-    |> Map.put(:body_params, params)
     |> then(fn conn ->
       Enum.reduce(headers, conn, &put_req_header(&2, elem(&1, 0), elem(&1, 1)))
     end)
-    |> BrowserCsrf.call([])
+    |> BrowserCsrf.call(@config)
   end
 end
