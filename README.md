@@ -1,3 +1,5 @@
+<img src="frontend/icons/logos/product/groupher.svg" width="80" height="80" alt="Groupher 标志" />
+
 # Groupher
 
 Groupher 是一套面向产品团队的用户社区与内容运营平台，帮助 SaaS 公司、开源项目和

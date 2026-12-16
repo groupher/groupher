@@ -24,6 +24,7 @@ export const Route = createRootRouteWithContext<TRouterContext>()({
     return { theme, renderedAt: Date.now(), directOriginPage: requestContext.directOriginPage }
   },
   head: () => ({
+    links: [{ rel: 'icon', href: `${import.meta.env.BASE_URL}favicon.ico` }],
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },

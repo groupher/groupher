@@ -160,7 +160,7 @@ thirdPartyAnalyticsProviders: [
 前端职责：
 
 - 从后端 provider registry 渲染 Dashboard 卡片和表单。
-- 如果图标只被 Dashboard 使用，将其放在 `frontend/dashboard/public/integrations`。
+- 按 `provider` 选择品牌图标。列表和设置弹窗共用 [ProviderLogo](../../frontend/core/unit/DsbThread/ThirdPart/ProviderLogo.tsx)，素材登记在 [Logo 清单](../../frontend/icons/logos/catalog.json)。
 - 脚本渲染实现保留在前端代码，因为它依赖 Next `Script`、CSP/运行时行为，并
   且要避免后端下发可执行脚本字符串。
 
@@ -401,8 +401,7 @@ v1 阶段每个 provider 使用一个 config 字段。在基础加载路径证�
   Fathom。
 - 同一实现切片内，移除或停止引用被移除 provider 的 i18n key、设置元数据和
   Dashboard 图标。
-- 只为 Dashboard 仍渲染的 provider 把图标保留在
-  `frontend/dashboard/public/integrations`。
+- 五个保留的品牌标识已迁入 Icons，当前接入方式见 [Provider Registry](#provider-registry)。
 - 不需要兼容性迁移，因为这些不支持的 provider 从未作为公开特性发布。
 
 GTD 状态：`Done`。

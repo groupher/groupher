@@ -47,7 +47,13 @@ const ico = favicon(
     })),
   ),
 )
-for (const app of ['frontend/landing', 'frontend/dash', 'infra/dev-gateway']) {
+for (const app of [
+  'frontend/landing',
+  'frontend/community',
+  'frontend/dash',
+  'frontend/apply',
+  'infra/dev-gateway',
+]) {
   await publish(`${app}/public/favicon.ico`, ico)
 }
 await publish('frontend/landing/public/groupher.png', brand)
