@@ -32,6 +32,6 @@ pnpm run dev:community
 
 ## 图标
 
-系统图标使用 `Icon.*`，固定品牌图形使用 `Logo.*`。已保存的 Marker 通过 IconHub 按原路径显示，公开资源由同源 `/icons/*` 提供。改动后从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:community`。发布 Worker 前会校验依赖的图标资源版本。
+系统图标使用 `Icon.*`，固定品牌图形使用 `Logo.*`。读取已保存的 Marker 时，`IconNode` 用保存的 `src` 解析 Devicon 图片地址，并以 `<img>` 显示。一般图标交给 `IconHub`，按 `provider` 和 `name` 生成同源 `/icons/*` 的 SVG 路径。Phosphor 为当前系统 Provider 且 Marker 匹配默认 `file-text` 时，直接渲染 `Icon.FileText`。改动后从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:community`。发布 Worker 前会校验依赖的图标资源版本。
 
 [图标维护与发布指南](../../docs/icon/README.md)
