@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ICONS_GATE: .playwright/icons-ci
-      ICONS_BASE: .playwright/icons-ci/base
+      ICONS_BUILD_ROOT: .playwright/icons-ci/build-checkout
     steps:
       - name: Check out candidate
         uses: actions/checkout@v7
@@ -62,7 +62,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
-          path: ${{ env.ICONS_BASE }}
+          path: ${{ env.ICONS_BUILD_ROOT }}
           persist-credentials: false
       - uses: pnpm/setup@v3
         with:
@@ -73,40 +73,47 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
-            ${{ env.ICONS_BASE }}/pnpm-lock.yaml
+            ${{ env.ICONS_BUILD_ROOT }}/pnpm-lock.yaml
       - name: Set up separate checkout dependencies
         run: |
           pnpm install --frozen-lockfile
-          pnpm --dir "$ICONS_BASE" install --frozen-lockfile
+          pnpm --dir "$ICONS_BUILD_ROOT" install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      - name: Prepare identical measurement instrumentation and generated inputs
+      - name: Prepare baseline measurement instrumentation
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          node frontend/icons/scripts/bundle-ci-base.mjs "$ICONS_BASE" "$BASE_SHA"
-          # The production command generates the checked-in route tree and legacy
-          # IconHub input files. Settle them before capturing either source snapshot.
-          pnpm --dir "$ICONS_BASE" run build:prod:landing
-          pnpm run build:prod:landing
+        run: node frontend/icons/scripts/bundle-ci-base.mjs "$ICONS_BUILD_ROOT" "$BASE_SHA"
       - name: Build production baseline
-        working-directory: ${{ env.ICONS_BASE }}
+        working-directory: ${{ env.ICONS_BUILD_ROOT }}
         run: |
+          pnpm run build:prod:landing
           node frontend/icons/scripts/bundle-build.mjs \
             --host landing --host widget --host inspire-me --out .playwright/baseline
+          mv .playwright/baseline ../baseline
+      # Use the same build directory for both revisions so checkout paths cannot
+      # cause different chunk hashes and compressed sizes for unchanged sources.
+      - name: Check out candidate at the baseline build path
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: ${{ env.ICONS_BUILD_ROOT }}
+          persist-credentials: false
       - name: Build candidate and zero-reference control
+        working-directory: ${{ env.ICONS_BUILD_ROOT }}
         run: |
-          node frontend/icons/scripts/bundle-build.mjs \
-            --host landing --host widget --host inspire-me --out "$ICONS_GATE/candidate"
-          node frontend/icons/scripts/bundle-build.mjs \
-            --host landing --host widget --host inspire-me --zero --out "$ICONS_GATE/zero"
+          pnpm install --frozen-lockfile
+          pnpm run build:prod:landing
+          node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --out .playwright/candidate
+          node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --zero --out .playwright/zero
+          node frontend/icons/scripts/scan-usage.mjs --out .playwright/candidate/usage-report.json
+          node frontend/icons/scripts/generate-site.mjs --check --report=.playwright/candidate/coverage-report.json
+          mv .playwright/candidate .playwright/zero ..
       - name: Capture cold browser measurements from production artifacts
         run: |
           runner=frontend/icons/scripts/measure-bundle.mjs
           profiles=frontend/icons/scripts/bundle-artifact-profiles.json
-          baseline="$ICONS_BASE/.playwright/baseline"
+          baseline="$ICONS_GATE/baseline"
           candidate="$ICONS_GATE/candidate"
-          node frontend/icons/scripts/scan-usage.mjs --out "$candidate/usage-report.json"
-          node frontend/icons/scripts/generate-site.mjs --check --report="$candidate/coverage-report.json"
 
           node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
             --artifacts "$baseline/artifacts" --graphs "$baseline/build" \
@@ -121,7 +128,7 @@ jobs:
       - name: Enforce per-route production budgets
         run: |
           node frontend/icons/scripts/measure-bundle.mjs --strict --host landing --host widget --host inspire-me \
-            --baseline "$ICONS_BASE/.playwright/baseline/bundle-report.json" \
+            --baseline "$ICONS_GATE/baseline/bundle-report.json" \
             --candidate "$ICONS_GATE/candidate/bundle-report.json" \
             --out "$ICONS_GATE/comparison.json"
       - name: Retain public comparison summary

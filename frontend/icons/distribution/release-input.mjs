@@ -3,24 +3,28 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
-const resources = [
+const shared = [
   'frontend/icons/site',
   'frontend/icons/logos',
   'frontend/icons/artwork',
   'frontend/icons/providers',
-  'frontend/icons/generated/svg',
-  'frontend/icons/generated/react/site/LICENSE.txt',
   'frontend/icons/iconhub',
   'frontend/icons/package.json',
   'frontend/icons/scripts/generate-iconhub.mjs',
   'frontend/icons/scripts/logo-svg.mjs',
-  'frontend/icons/distribution/build.mjs',
   'frontend/icons/distribution/catalog-paths.ts',
-  'frontend/icons/distribution/manifest.mjs',
   'pnpm-lock.yaml',
 ]
+const resources = [
+  ...shared,
+  'frontend/icons/generated/svg',
+  'frontend/icons/generated/react/site/LICENSE.txt',
+  'frontend/icons/distribution/build.mjs',
+  'frontend/icons/distribution/manifest.mjs',
+]
 const gallery = [
-  ...resources,
+  ...shared,
+  'frontend/icons/generated/svg/logos.sprite.svg',
   'frontend/icons/app',
   'frontend/icons/generated/react',
   'frontend/icons/oxfmt.json',
@@ -47,8 +51,13 @@ export function releaseInput(channel) {
   if (!paths) throw new Error('Unknown release channel')
   const entries = execFileSync('git', ['ls-tree', '-r', 'HEAD', '--', ...paths], {
     cwd: repository,
+    encoding: 'utf8',
   })
-  return createHash('sha256').update(entries).digest('hex')
+  const inputs =
+    channel === 'gallery'
+      ? entries.replace(/^.*\tfrontend\/icons\/providers\/previews\/.*\n/gm, '')
+      : entries
+  return createHash('sha256').update(inputs).digest('hex')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

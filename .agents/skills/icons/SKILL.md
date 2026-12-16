@@ -28,7 +28,7 @@ const brand = <Logo.Codex />
 
 ## 查重和归类
 
-以下命令在独立包工作区执行。先核对脚本存在与参数，在仓库根目录按任务运行。
+以下命令从仓库根目录执行。新建 worktree 时先按 [GrStack 工作区依赖准备](../grstack/SKILL.md#prepare-worktree-dependencies) 确认本地 workspace 依赖已安装，再运行查重或生成脚本。
 
 ```sh
 node frontend/icons/scripts/author.mjs find Close

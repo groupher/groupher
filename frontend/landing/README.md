@@ -44,3 +44,9 @@ production availability is covered by Edge Router health and Gatus page probes.
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
 - [`docs/architecture/ssr-theme.md`](../../docs/architecture/ssr-theme.md)
 - [`docs/migrations/tanstack/landing-rewrite.md`](../../docs/migrations/tanstack/landing-rewrite.md)
+
+## 图标
+
+React 控件使用 `Icon.*` 渲染系统图标，使用 `Logo.*` 渲染品牌图形。Edge Router 在 Landing 域名的 `/icons/*` 提供已发布资源。改动后从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:landing`。
+
+[图标维护与发布指南](../../docs/icon/README.md)
