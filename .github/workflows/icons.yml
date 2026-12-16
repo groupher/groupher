@@ -105,6 +105,8 @@ jobs:
           pnpm run build:prod:landing
           node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --out .playwright/candidate
           node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --zero --out .playwright/zero
+          node frontend/icons/scripts/scan-usage.mjs --out .playwright/candidate/usage-report.json
+          node frontend/icons/scripts/generate-site.mjs --check --report=.playwright/candidate/coverage-report.json
           mv .playwright/candidate .playwright/zero ..
       - name: Capture cold browser measurements from production artifacts
         run: |
@@ -112,8 +114,6 @@ jobs:
           profiles=frontend/icons/scripts/bundle-artifact-profiles.json
           baseline="$ICONS_GATE/baseline"
           candidate="$ICONS_GATE/candidate"
-          node frontend/icons/scripts/scan-usage.mjs --out "$candidate/usage-report.json"
-          node frontend/icons/scripts/generate-site.mjs --check --report="$candidate/coverage-report.json"
 
           node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
             --artifacts "$baseline/artifacts" --graphs "$baseline/build" \
