@@ -27,7 +27,7 @@ function ideUse(path, source) {
   }
 
   if (path === 'backend/api/lib/groupher_server_web/controller/page_html/home.html.heex') {
-    return /href="https?:\/\/[^"\/]+\/graphiql"/.test(source)
+    return /href="https?:\/\/[^"/]+\/graphiql"/.test(source)
   }
 
   return (
@@ -46,7 +46,7 @@ function owner(path) {
 /** 将命中记录归类，保留文件位置而省略部署变量值。 */
 export function identify(path, line, source) {
   const old = /\/graphiql(?![\w-])/.test(source)
-  const docs = /\.md$/.test(path)
+  const docs = path.endsWith('.md')
   const fixture = /(?:^|\/)(?:test|__test__|e2e)\/|\.test\./.test(path)
   const config = /(?:^|\/)(?:\.env|\.dev\.vars)|cloudflare\.config\.|\.ya?ml$/.test(path)
   const envKeys = [

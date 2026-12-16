@@ -76,7 +76,9 @@ jobs:
         run: git diff --exit-code -- backend/api/schema.graphql
 
       - name: Validate GraphQL execution endpoints
-        run: pnpm run check:graphql-endpoints
+        run: |
+          node --test scripts/check-graphql-endpoints.test.mjs
+          pnpm run check:graphql-endpoints
 
       - name: Validate repository GraphQL invariants
         run: pnpm run contract:graphql
