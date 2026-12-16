@@ -87,7 +87,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: PostThread
+    thread: PostThread = POST
   ): PostPage
 
   "List blogs published by the user with the given login."
@@ -102,7 +102,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: BlogThread
+    thread: BlogThread = BLOG
   ): BlogPage
 
   "List changelogs published by the user with the given login."
@@ -117,7 +117,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: ChangelogThread
+    thread: ChangelogThread = CHANGELOG
   ): ChangelogPage
 
   "List docs published by the user with the given login."
@@ -132,7 +132,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: DocThread
+    thread: DocThread = DOC
   ): DocPage
 
   "社区诊断日志"
@@ -227,7 +227,7 @@ type RootQueryType {
   "Paged immutable editing and publication events for one Article"
   pagedArticleEvents(articleId: ID!, pagi: Json, type: ArticleEventType, actorId: ID): Json!
 
-  "One immutable Article event and its before\/after Diff"
+  "One immutable Article event and its before/after Diff"
   articleEvent(articleId: ID!, eventId: ID!, pagi: Json): Json
 
   "Compares explicit saved Article versions"
@@ -238,7 +238,7 @@ type RootQueryType {
 
   "Hourly business metrics for one readable Article"
   articleInsights(
-    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], interval: ArticleInsightsInterval, emotion: ArticleEmotion, actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
+    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], interval: ArticleInsightsInterval = HOUR, emotion: ArticleEmotion, actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
   ): ArticleInsightsTrend!
 
   "Distinct accounts interacting in a period, by method and emotion."
@@ -251,7 +251,7 @@ type RootQueryType {
     article: ArticlePathInput!, scope: ArticleParticipationScope!, from: DateTime!, to: DateTime!, method: ArticleInteractionKind, emotion: ArticleEmotion, pagi: PagiInput
   ): ArticleInteractionMemberPage!
 
-  "Current public Article headline stats for one Community\/thread batch"
+  "Current public Article headline stats for one Community/thread batch"
   articleStats(community: String!, thread: Thread!, innerIds: [ID!]!): [ArticleStats!]!
 
   "Safe Community Activity timeline across readable resource streams"
@@ -288,7 +288,7 @@ type RootQueryType {
   trashedArticle(id: ID!, community: String!, thread: Thread!): TrashedArticle
 
   "Built-in community Web Analysis summary"
-  analysisWebSummary(community: String!, days: Int): AnalysisWebSummary
+  analysisWebSummary(community: String!, days: Int = 7): AnalysisWebSummary
 
   "Public Umami website id for built-in community Analysis tracking"
   analysisTrackingWebsiteId(community: String!): String
@@ -297,25 +297,25 @@ type RootQueryType {
   analysisVisitorLocationMap(community: String!): AnalysisVisitorLocationMap
 
   "Built-in community Analysis Trends summary and chart"
-  analysisTrendsOverview(community: String!, days: Int): AnalysisTrendsOverview
+  analysisTrendsOverview(community: String!, days: Int = 7): AnalysisTrendsOverview
 
   "Current active visitors for the built-in community Analysis"
   analysisActiveVisitors(community: String!): AnalysisWebActive
 
   "One built-in community Analysis page dimension"
-  analysisTrendPages(community: String!, days: Int, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
+  analysisTrendPages(community: String!, days: Int = 7, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
 
   "One built-in community Analysis source dimension"
-  analysisTrendSources(community: String!, days: Int, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
+  analysisTrendSources(community: String!, days: Int = 7, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
 
   "One built-in community Analysis environment dimension"
-  analysisTrendEnvironment(community: String!, days: Int, dimension: AnalysisTrendEnvironmentDimension!): AnalysisTrendEnvironmentSection
+  analysisTrendEnvironment(community: String!, days: Int = 7, dimension: AnalysisTrendEnvironmentDimension!): AnalysisTrendEnvironmentSection
 
   "One built-in community Analysis location dimension"
-  analysisTrendLocation(community: String!, days: Int, dimension: AnalysisTrendLocationDimension!): AnalysisTrendLocationSection
+  analysisTrendLocation(community: String!, days: Int = 7, dimension: AnalysisTrendLocationDimension!): AnalysisTrendLocationSection
 
   "UTC weekly traffic cells for built-in community Analysis"
-  analysisTrendTraffic(community: String!, days: Int): AnalysisTrendTrafficSection
+  analysisTrendTraffic(community: String!, days: Int = 7): AnalysisTrendTrafficSection
 
   "dashboard theme preset registry"
   themePresets: [DsbThemePresetOption!]!
@@ -345,10 +345,10 @@ type RootQueryType {
   docsWorkspaceDeletePreview(community: String!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!): DocsWorkspaceDeletePreview
 
   "public community docs cover"
-  docCover(community: String!, view: DocCoverView): DocCover
+  docCover(community: String!, view: DocCoverView = PUBLIC): DocCover
 
   "Look up a community by slug."
-  community(slug: String!, incViews: Boolean): Community
+  community(slug: String!, incViews: Boolean = true): Community
 
   "paged assets owned by a community"
   pagedCommunityAssets(community: String!, filter: CommunityAssetFilter, pagi: PagiInput): CommunityAssetPage
@@ -381,7 +381,7 @@ type RootQueryType {
   categories: [Category!]!
 
   "get community tag groups"
-  communityTagGroups(community: String!, thread: Thread): [CommunityTagGroup]
+  communityTagGroups(community: String!, thread: Thread = POST): [CommunityTagGroup]
 
   "get community tag stats by community, thread and slug"
   communityTagStats(community: String!, thread: Thread!, slug: String!): CommunityTagStat
@@ -415,8 +415,8 @@ type RootQueryType {
   "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
   mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): MentionedCommentContent
 
-  "Comment Lite page using the shared offset\/cursor pagination contract"
-  commentPage(article: ArticlePathInput!, mode: CommentsMode, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
+  "Comment Lite page using the shared offset/cursor pagination contract"
+  commentPage(article: ArticlePathInput!, mode: CommentsMode = REPLIES, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
 
   "get paged article comments participants"
   pagedCommentsParticipants(article: ArticlePathInput!, pagi: PagiInput): UserPage
@@ -431,7 +431,7 @@ type RootQueryType {
   mentionedBy(community: String!, target: MentionTargetInput!, pagi: PagiInput): ArtimentMentionPage
 
   "Pages mention relationships around a focused resource in a community."
-  mentionsGraph(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int): MentionsGraphPage!
+  mentionsGraph(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int = 20): MentionsGraphPage!
 
   "Reads Artiment title, URL and body status by stable resource identity"
   artimentStatus(community: String!, locator: ArtimentStatusInput!): ArtimentStatus
@@ -440,14 +440,14 @@ type RootQueryType {
   mentionsGraphRevision(community: String!, focus: MentionsGraphLocatorInput!): ID!
 
   "Pages article comments associated with a focused mention graph resource."
-  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: ID, first: Int): MentionsGraphArticleCommentsPage!
+  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: ID, first: Int = 20): MentionsGraphArticleCommentsPage!
 
   "search communities by title"
   searchCommunities(title: String!, category: String): [Community!]!
 
   "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
   ticketTimeline(
-    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean, filter: TicketFilter, pagi: PagiInput
+    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean = false, filter: TicketFilter, pagi: PagiInput
   ): TicketTimelinePage!
 
   "Incoming and outgoing edges visible in the Ticket workbench."
@@ -502,17 +502,17 @@ type RootQueryType {
   "get open graph info by url"
   openGraphInfo(url: String!): OpenGraph
 
-  "Article Lite page using the shared offset\/cursor pagination contract"
-  postPage(pagi: PagiInput, filter: PostFilter, thread: PostThread): PostPage!
+  "Article Lite page using the shared offset/cursor pagination contract"
+  postPage(pagi: PagiInput, filter: PostFilter, thread: PostThread = POST): PostPage!
 
-  "Changelog Lite page using the shared offset\/cursor pagination contract"
-  changelogPage(pagi: PagiInput, filter: ChangelogFilter, thread: ChangelogThread): ChangelogPage!
+  "Changelog Lite page using the shared offset/cursor pagination contract"
+  changelogPage(pagi: PagiInput, filter: ChangelogFilter, thread: ChangelogThread = CHANGELOG): ChangelogPage!
 
   "Blog Lite page using the shared pagination contract"
-  blogPage(pagi: PagiInput, filter: ArticlePageFilter, thread: BlogThread): BlogPage!
+  blogPage(pagi: PagiInput, filter: ArticlePageFilter, thread: BlogThread = BLOG): BlogPage!
 
   "Doc Lite page using the shared pagination contract"
-  docPage(pagi: PagiInput, filter: ArticlePageFilter, thread: DocThread): DocPage!
+  docPage(pagi: PagiInput, filter: ArticlePageFilter, thread: DocThread = DOC): DocPage!
 
   "Search Article and Comment content through the unified Artiment index"
   searchArtiments(query: SearchArtimentsQueryInput!, pagi: PagiInput): SearchArtimentPage!
@@ -560,7 +560,7 @@ type RootQueryType {
   ): Doc!
 
   "Lists pending content reviews in a review scope."
-  pendingArtimentReviews(scope: ReviewBotScopeInput!, limit: Int, offset: Int): [CmsArtimentReview!]!
+  pendingArtimentReviews(scope: ReviewBotScopeInput!, limit: Int = 50, offset: Int = 0): [CmsArtimentReview!]!
 
   "Loads the current review for a content target."
   artimentReview(target: ArtimentReviewTargetInput!): CmsArtimentReview
@@ -569,7 +569,7 @@ type RootQueryType {
   artimentReviewNotice(target: ArtimentReviewTargetInput!): ArtimentReviewNotice
 
   "Lists past reviews for a content target."
-  artimentReviewHistory(target: ArtimentReviewTargetInput!, limit: Int, offset: Int): [CmsArtimentReview!]!
+  artimentReviewHistory(target: ArtimentReviewTargetInput!, limit: Int = 50, offset: Int = 0): [CmsArtimentReview!]!
 
   "Loads the Press configuration for a community."
   pressConfig(community: String!): PressConfig
@@ -733,10 +733,10 @@ type RootMutationType {
   removeFromCollect(article: ArticlePathInput!, folderId: ID!, commandId: ID!): ArticleCollectResult
 
   "Mark the selected mentions or notifications in the viewer's mailbox as read."
-  markRead(ids: [ID], type: MailboxType): Done
+  markRead(ids: [ID], type: MailboxType = MENTION): Done
 
   "Mark all messages of the selected type in the viewer's mailbox as read."
-  markReadAll(type: MailboxType): Done
+  markReadAll(type: MailboxType = MENTION): Done
 
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
@@ -799,25 +799,25 @@ type RootMutationType {
 
   "create a tag"
   createCommunityTag(
-    commandId: ID!, title: String!, slug: String!, color: RainbowColor!, layout: String, community: String!, groupId: ID!, thread: Thread, extra: [String], marker: MarkerInput
+    commandId: ID!, title: String!, slug: String!, color: RainbowColor!, layout: String, community: String!, groupId: ID!, thread: Thread = POST, extra: [String], marker: MarkerInput
   ): CommunityTag
 
   "update a tag"
   updateCommunityTag(
-    commandId: ID!, id: ID!, community: String!, title: String, layout: String, desc: String, slug: String, color: RainbowColor, groupId: ID, thread: Thread, extra: [String], marker: MarkerInput
+    commandId: ID!, id: ID!, community: String!, title: String, layout: String, desc: String, slug: String, color: RainbowColor, groupId: ID, thread: Thread = POST, extra: [String], marker: MarkerInput
   ): CommunityTag
 
   "create a tag group"
-  createCommunityTagGroup(commandId: ID!, title: String!, community: String!, thread: Thread): CommunityTagGroup
+  createCommunityTagGroup(commandId: ID!, title: String!, community: String!, thread: Thread = POST): CommunityTagGroup
 
   "update a tag group"
-  updateCommunityTagGroup(commandId: ID!, id: ID!, community: String!, title: String!, thread: Thread): CommunityTagGroup
+  updateCommunityTagGroup(commandId: ID!, id: ID!, community: String!, title: String!, thread: Thread = POST): CommunityTagGroup
 
   "delete a tag group"
-  deleteCommunityTagGroup(commandId: ID!, id: ID!, community: String!, thread: Thread): CommunityTagGroup
+  deleteCommunityTagGroup(commandId: ID!, id: ID!, community: String!, thread: Thread = POST): CommunityTagGroup
 
   "delete a tag by thread"
-  deleteCommunityTag(commandId: ID!, id: ID!, community: String!, thread: Thread): CommunityTag
+  deleteCommunityTag(commandId: ID!, id: ID!, community: String!, thread: Thread = POST): CommunityTag
 
   "Create an Admin invitation or submit the current user's application"
   createCommunityAdminRequest(
@@ -1087,22 +1087,24 @@ type RootMutationType {
   unsetCommunityTag(commandId: ID!, article: ArticlePathInput!, communityTagId: ID!): Article
 
   "reindex tags in given group"
-  reindexTagsInGroup(commandId: ID!, community: String!, thread: Thread, groupId: ID!, tags: [ReindexTagInput]): Done
+  reindexTagsInGroup(commandId: ID!, community: String!, thread: Thread = POST, groupId: ID!, tags: [ReindexTagInput]): Done
 
   "reindex tags across groups"
-  reindexCommunityTags(commandId: ID!, community: String!, thread: Thread, tags: [ReindexCommunityTagInput]): Done
+  reindexCommunityTags(commandId: ID!, community: String!, thread: Thread = POST, tags: [ReindexCommunityTagInput]): Done
 
   "reindex tag groups"
-  reindexCommunityTagGroups(commandId: ID!, community: String!, thread: Thread, groups: [ReindexCommunityTagGroupInput]): Done
+  reindexCommunityTagGroups(
+    commandId: ID!, community: String!, thread: Thread = POST, groups: [ReindexCommunityTagGroupInput]
+  ): Done
 
   "mirror article to other community"
-  mirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID]): Article
+  mirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID] = []): Article
 
   "unmirror article for community"
   unmirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!): Article
 
   "move article to other community"
-  moveArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID]): Article
+  moveArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID] = []): Article
 
   "set cat for a post"
   setPostCat(article: ArticlePathInput!, cat: ArticleCatEnum!, commandId: ID!): Post
@@ -1600,7 +1602,7 @@ type RootMutationType {
   updateDashboardBaseInfo(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = BASE_INFO
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1640,7 +1642,7 @@ type RootMutationType {
   updateDashboardSeo(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = SEO
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1702,7 +1704,7 @@ type RootMutationType {
 
   "Updates the community-wide list interaction preference"
   updateDashboardPagiMode(
-    community: String!, dsbSection: DsbSection, expectedRevision: Int!, mode: PagiMode!, mobileMode: PagiMode!, commandId: ID!
+    community: String!, dsbSection: DsbSection = PAGI_MODE, expectedRevision: Int!, mode: PagiMode!, mobileMode: PagiMode!, commandId: ID!
   ): Dsb
 
   "Prepares the generated images for one current-theme Wallpaper save"
@@ -1715,7 +1717,7 @@ type RootMutationType {
   updateDashboardEnable(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = ENABLE
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1771,14 +1773,14 @@ type RootMutationType {
 
   "update thread-specific emotion settings in dashboard"
   updateDashboardThreadEmotions(
-    community: String!, dsbSection: DsbSection, commandId: ID!, post: [EmotionType], blog: [EmotionType], changelog: [EmotionType], doc: [EmotionType], postComment: [EmotionType], blogComment: [EmotionType], changelogComment: [EmotionType], docComment: [EmotionType]
+    community: String!, dsbSection: DsbSection = THREAD_EMOTIONS, commandId: ID!, post: [EmotionType], blog: [EmotionType], changelog: [EmotionType], doc: [EmotionType], postComment: [EmotionType], blogComment: [EmotionType], changelogComment: [EmotionType], docComment: [EmotionType]
   ): Dsb
 
   "update layout in dashboard"
   updateDashboardLayout(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = LAYOUT
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1880,7 +1882,7 @@ type RootMutationType {
   updateDashboardRss(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = RSS
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1893,36 +1895,42 @@ type RootMutationType {
   ): Dsb
 
   "update name alias in dashboard"
-  updateDashboardNameAlias(community: String!, dsbSection: DsbSection, commandId: ID!, nameAlias: [DsbAliasMap]): Dsb
+  updateDashboardNameAlias(
+    community: String!, dsbSection: DsbSection = NAME_ALIAS, commandId: ID!, nameAlias: [DsbAliasMap]
+  ): Dsb
 
   "update header links in dashboard"
-  updateDashboardHeaderLinks(community: String!, dsbSection: DsbSection, commandId: ID!, headerLinks: [DsbLinkMap]): Dsb
+  updateDashboardHeaderLinks(
+    community: String!, dsbSection: DsbSection = HEADER_LINKS, commandId: ID!, headerLinks: [DsbLinkMap]
+  ): Dsb
 
   "update footer links in dashboard"
-  updateDashboardFooterLinks(community: String!, dsbSection: DsbSection, commandId: ID!, footerLinks: [DsbLinkMap]): Dsb
+  updateDashboardFooterLinks(
+    community: String!, dsbSection: DsbSection = FOOTER_LINKS, commandId: ID!, footerLinks: [DsbLinkMap]
+  ): Dsb
 
   "update footer oneline links in dashboard"
   updateDashboardFooterOnelineLinks(
-    community: String!, dsbSection: DsbSection, commandId: ID!, footerOnelineLinks: [DsbLinkChildMap]
+    community: String!, dsbSection: DsbSection = FOOTER_ONELINE_LINKS, commandId: ID!, footerOnelineLinks: [DsbLinkChildMap]
   ): Dsb
 
   "update social links in dashboard"
   updateDashboardSocialLinks(
-    community: String!, dsbSection: DsbSection, commandId: ID!, socialLinks: [DsbSocialLinkMap]
+    community: String!, dsbSection: DsbSection = SOCIAL_LINKS, commandId: ID!, socialLinks: [DsbSocialLinkMap]
   ): Dsb
 
   "update media reports in dashboard"
   updateDashboardMediaReports(
-    community: String!, dsbSection: DsbSection, commandId: ID!, mediaReports: [DsbMediaReportMap]
+    community: String!, dsbSection: DsbSection = MEDIA_REPORTS, commandId: ID!, mediaReports: [DsbMediaReportMap]
   ): Dsb
 
   "update third-party analytics integrations in dashboard"
   updateDashboardThirdPartyAnalytics(
-    community: String!, dsbSection: DsbSection, commandId: ID!, thirdPartyAnalytics: [DsbThirdPartyAnalyticsInput]
+    community: String!, dsbSection: DsbSection = THIRD_PARTY_ANALYTICS, commandId: ID!, thirdPartyAnalytics: [DsbThirdPartyAnalyticsInput]
   ): Dsb
 
   "update docs FAQ in dashboard"
-  updateDashboardDocFaq(community: String!, dsbSection: DsbSection, commandId: ID!, docFaq: DsbDocFaqInput!): Dsb
+  updateDashboardDocFaq(community: String!, dsbSection: DsbSection = DOC_FAQ, commandId: ID!, docFaq: DsbDocFaqInput!): Dsb
 
   "Updates a community's Press configuration."
   updatePressConfig(input: UpdatePressConfigInput!, commandId: ID!): PressConfigPayload
@@ -1945,7 +1953,7 @@ type RootMutationType {
 
   "Resolve a Doc's post-publication conflict into its default working copy"
   resolveDocsPostPublish(
-    commandId: ID!, community: String!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]!
+    commandId: ID!, community: String!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsPostPublishResolution
 
   "Save the queued working copy of a Doc"
@@ -2009,7 +2017,7 @@ type RootMutationType {
 
   "Merge the current default Doc copy into its queued copy"
   mergeDocsQueueCopy(
-    commandId: ID!, community: String!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]!
+    commandId: ID!, community: String!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsQueueMergeResult
 
   "Permanently remove an unreferenced Docs Trash action"
@@ -2284,7 +2292,7 @@ input ImportSourcePreviewInput {
 }
 
 input ImportSourceDocumentInput {
-  overwriteConfirmed: Boolean
+  overwriteConfirmed: Boolean = false
 
   "Stable source identifier for matching the document."
   sourceRef: String!
@@ -9840,7 +9848,7 @@ type DocPage {
   pageInfo: PageInfo!
 }
 
-"Stable public offset\/cursor page metadata."
+"Stable public offset/cursor page metadata."
 interface PageInfo {
   "Whether results precede this page."
   hasPreviousPage: Boolean!
@@ -10402,10 +10410,10 @@ input SearchArtimentsQueryInput {
   filters: SearchArtimentsFiltersInput
 
   "How to rank matches."
-  sort: SearchArtimentSort
+  sort: SearchArtimentSort = RELEVANCE
 
   "Whether to return highlighted match fragments."
-  highlight: Boolean
+  highlight: Boolean = true
 }
 
 enum MentionType {
@@ -10818,7 +10826,7 @@ input CommentPageFilter {
   sort: CommentPageSortEnum
 }
 
-"Thread scope for an account's Article\/folder collections."
+"Thread scope for an account's Article/folder collections."
 input ArticleCollectionFilter {
   "Restrict collected articles to this thread."
   thread: Thread
@@ -11917,12 +11925,12 @@ enum MailboxType {
 
 input MailboxMentionsFilter {
   "Selects read mentions when true and unread mentions when false."
-  read: Boolean
+  read: Boolean = false
 }
 
 input MailboxNotificationsFilter {
   "Selects read notifications when true and unread notifications when false."
-  read: Boolean
+  read: Boolean = false
 }
 
 input UserListFilter {
