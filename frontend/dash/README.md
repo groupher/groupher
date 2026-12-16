@@ -46,3 +46,9 @@ not be edited by hand.
 - [`docs/dash/roadmap/routes.md`](../../docs/dash/roadmap/routes.md)
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
 - [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
+
+## Icons
+
+Use `Icon.*` for built-in controls and `Logo.*` for brand graphics. Persisted Marker choices use IconHub paths under the same-origin `/icons/*` proxy. Run `pnpm check:icons` and `pnpm build:prod:dash` from the repository root. Dash deployment checks the required resource release before publishing the Worker.
+
+[Icon authoring and release guide](../../docs/icon/README.md)

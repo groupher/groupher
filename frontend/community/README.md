@@ -29,3 +29,9 @@ pnpm run dev:community
 
 默认地址是 `http://127.0.0.1:3007`。生成 route tree、类型检查、格式检查和生产构建
 均由该 workspace 自己负责；`routeTree.gen.ts` 是生成产物，不手工编辑。
+
+## 图标
+
+系统图标使用 `Icon.*`，固定品牌图形使用 `Logo.*`。已保存的 Marker 通过 IconHub 按原路径显示，公开资源由同源 `/icons/*` 提供。改动后从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:community`。发布 Worker 前会校验依赖的图标资源版本。
+
+[图标维护与发布指南](../../docs/icon/README.md)

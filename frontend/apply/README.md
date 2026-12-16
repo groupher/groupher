@@ -35,3 +35,9 @@ script; generated route output is not hand-maintained.
 - [`docs/apply/roadmap/application-review.md`](../../docs/apply/roadmap/application-review.md)
 - [`docs/apply/README.md`](../../docs/apply/README.md)
 - [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
+
+## Icons
+
+Use `Icon.*` for system icons and `Logo.*` for brand graphics. Published resources are available through the same-origin `/icons/*` proxy. Run `pnpm check:icons` and `pnpm build:prod:apply` from the repository root. Apply deployment verifies the required icon release before publishing the Worker.
+
+[Icon authoring and release guide](../../docs/icon/README.md)

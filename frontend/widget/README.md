@@ -42,3 +42,9 @@ the ShadowRoot. The stable loader must remain classic-script compatible.
 - [Current module guide](../../docs/widget/README.md)
 - [`docs/widget/roadmap/embedded-runtime.md`](../../docs/widget/roadmap/embedded-runtime.md)
 - [`docs/infra/contracts/health.md`](../../docs/infra/contracts/health.md)
+
+## Icons
+
+Lit renders generated system SVG inline. Import the validated SVG as text with `@groupher/icons/svg/site/Close.svg?raw` and follow the [Launcher example](src/components/Launcher.ts). Run `pnpm --filter @groupher/widget run test` and `pnpm --filter @groupher/widget run verify:build`. The Widget publishes these icons with the runtime bundle.
+
+[Icon authoring and release guide](../../docs/icon/README.md)

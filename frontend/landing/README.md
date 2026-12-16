@@ -44,3 +44,9 @@ production availability is covered by Edge Router health and Gatus page probes.
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
 - [`docs/architecture/ssr-theme.md`](../../docs/architecture/ssr-theme.md)
 - [`docs/migrations/tanstack/landing-rewrite.md`](../../docs/migrations/tanstack/landing-rewrite.md)
+
+## Icons
+
+React controls use `Icon.*` for system icons and `Logo.*` for brand graphics. The Edge Router serves published icon resources on the Landing origin at `/icons/*`. Validate icon changes with `pnpm check:icons` and `pnpm build:prod:landing` from the repository root.
+
+[Icon authoring and release guide](../../docs/icon/README.md)

@@ -50,3 +50,5 @@ pnpm --filter @groupher/import exec wrangler deploy --dry-run --env preview --co
 隔离预览使用 `groupher-icons-preview`。正式工作流的 `icons-production` 环境需要 Cloudflare Worker 发布权限，以及只对 `groupher-icons` 资源桶生效的 S3 凭据。宿主发布前核对 `/release-ready.json` 的输入摘要、线上稳定 Logo Sprite 的内容和清单。资源探测期间该接口返回 503，探测通过才更新就绪记录。如果发布进程在两分钟内未完成，Worker 自动恢复最近已验证的清单和就绪记录，保留新建的 Marker 稳定地址及许可。工作流对比最新 dev 和线上发布摘要，静态资源验证成功后才激活新版 Gallery。首次发布时，如果正式域名尚未提供就绪接口，工作流先在 `icons-release-probe.groupher.workers.dev` 对正式桶做公网探测，随后激活正式 Gallery 并复核正式域名。
 
 正式资源桶和凭据就绪后，首发工作流自动创建或更新独立探针 Worker。探针只绑定公开图标资源所在的桶，不上传 Gallery 静态文件，不接管正式域名，保留该入口用于首发重试。每次发布任务结束前都会复核正式首页、Gallery 摘要、审计页屏蔽和资源就绪记录。资源失败回滚时保留可能已被保存的 Provider SVG 和对应许可，新版独立 Logo 路径随对应发布回滚。
+
+仅改 Gallery 界面时更新 Gallery 摘要。仅供 CDN 分发的生成 SVG 改动只更新资源摘要。Gallery 构建也读取的输入会同时影响两个摘要，例如 Gallery 自带的 Logo Sprite 和用于预览的 Provider 素材。只改 Gallery 或 CDN 专用 SVG 时，四个业务宿主的构建及部署路径过滤器会跳过该改动。
