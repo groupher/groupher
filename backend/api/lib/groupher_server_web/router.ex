@@ -121,17 +121,10 @@ defmodule GroupherServerWeb.Router do
     )
   end
 
-  scope "/graphiql" do
-    pipe_through([:api, :graph_no_store])
+  scope "/" do
+    pipe_through(:graph_no_store)
 
-    forward(
-      "/",
-      Absinthe.Plug.GraphiQL,
-      schema: GroupherServerWeb.Schema,
-      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
-      # json_codec: Jason,
-      interface: :playground
-      # context: %{pubsub: GroupherServerWeb.Endpoint}
-    )
+    get("/graphiql", GroupherServerWeb.Controller.GraphQLPlayground, :show)
+    match(:*, "/graphiql", GroupherServerWeb.Controller.GraphQLPlayground, :method_not_allowed)
   end
 end

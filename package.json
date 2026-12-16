@@ -111,6 +111,7 @@
     "contract:graphql": "node contracts/graphql/scripts/assert-graphql-contract.mjs && node contracts/graphql/scripts/assert-static-graphql.mjs && node contracts/graphql/scripts/assert-no-urql.mjs",
     "contract:graphql:generated": "node contracts/graphql/scripts/assert-generated-graphql.mjs",
     "report:graphql-endpoints": "node scripts/check-graphql-endpoints.mjs",
+    "check:graphql-endpoints": "node scripts/check-graphql-endpoints.mjs --check",
     "build": "pnpm --recursive --filter '!@groupher/root' --if-present run build",
     "build:clean": "run-s dist clean",
     "build:ci": "pnpm --recursive --filter '!@groupher/root' --if-present run build",
