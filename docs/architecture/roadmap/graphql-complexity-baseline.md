@@ -103,3 +103,18 @@ Dash 与 Community 看板的首屏请求以及回放使用同一个 Offset 构�
 严格回放逐项核对分页样本的操作名、场景、来源类别、实际分页输入和预期结果。必测清单包含两个真实 100 条调用、零子成本的缺省与显式分页场景，以及两条 Community SSR Cursor 操作。零子成本样本还必须提供清单要求的固定分数，由原生回放复核。
 
 复评基线漏掉整个场景组时仍可通过，边界标签为 81 条且实际发送 100 条也会通过。新增永久负例分别删去必测场景组、修改仍超预算的 Offset `size` 和 Cursor `first`，两组均以状态 1 退出。正常回放仍覆盖 467 项，分数、Token 和预算沿用上表。 [必测分页样本](../../../contracts/graphql/fixtures/required-pagination-samples.json) · [CI 回放负例](../../../contracts/graphql/scripts/graphql-complexity.test.mjs)
+
+## 发布后收口实测
+
+凭据列表的独立 `OffsetPagiInput` 已纳入编译覆盖检查。由于该字段既在内部查询类型声明，又组装进入公开根查询，覆盖计数从 115 增至 117，公开分页字段从 59 增至 60。SDL 合同保持不变。执行和计分共享同一个页大小处理函数，缺省 20，显式大小限制到 1–100。
+
+| 凭据列表样本            | 1 条 | 20 条 | 100 条 |
+| ----------------------- | ---: | ----: | -----: |
+| `entries { id }` 修复前 |    3 |     3 |      3 |
+| `entries { id }` 修复后 |    3 |    41 |    201 |
+| 仅元数据或 `__typename` |    2 |    21 |    101 |
+| Dash 实际选集           |   28 |   541 |  2,701 |
+
+分析阶段 SQL 为 0。隔离夹具中各页大小的 HTTP 请求修复前后均为 6 条 SQL，涉及用户、浏览器会话、管理员、两次凭据查询和社区。20 条样本的单次 SQL 合计耗时由 2.496 ms 到 0.909 ms，该观测仅用于核对查询范围。
+
+严格回放新增三条 Dash 独立 Offset 场景，总计 470 条，460 成功、10 项复杂度预期拒绝、0 意外失败。普通正式调用峰值 26,821，边界通过峰值 35,690，最高 310 Token。API Token 峰值 40，MCP 峰值 16。严格回放永久负例同时核对独立 Offset 必测场景与实际页大小。 [凭据分页测试](../../../backend/api/test/groupher_server_web/credentials_test.exs) · [回放清单](../../../contracts/graphql/fixtures/required-pagination-samples.json)

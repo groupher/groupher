@@ -10,7 +10,7 @@
 | `/mcp/graphql`  | MCP 身份、固定操作与独立预算                                                                  |
 | `/seed/graphql` | 开发环境的本地 Seed 专用身份与 Schema                                                         |
 
-浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。请求含批量格式时，缺少 CSRF 凭据的 mutation 会在执行任何一项之前拒绝。现有 JSON 数组与批量包装格式沿用 Absinthe 的处理，Token 和复杂度上限按单文档、单操作执行。生产流量尚待核实，因此保留对外部 Batch 消费者的发布核验项。 [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
+浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。HTTP 请求只执行一个操作。普通入口在执行前以 400 拒绝 JSON 数组、单元素数组及批量包装。API Token 和 MCP 按各自的身份及审计顺序拒绝批量请求，本地 Seed 拒绝批量文档。一个文档可以包含多个操作并使用 `operationName` 选择其中一个。Token 上限按单文档、复杂度上限按选中操作执行。 [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
 
 普通入口的单文档 Token 上限为 2048。基线中最高为 `Community` 的 310 Token。该上限在浏览器 CSRF 预解析和 Absinthe 执行阶段共用。Playground 的两种 Introspection 文档分别为 150 和 146 Token。 [共享预算](../../backend/api/lib/groupher_server_web/graphql/limits.ex) · [回放基线](roadmap/graphql-complexity-baseline.md)
 
@@ -30,16 +30,14 @@ API Token 已认证的请求若同时超过复杂度和缺少字段权限，会�
 
 ## 开发维护
 
-- **新增分页字段**。通过 `pagi()` 声明 `PagiInput` 和成本回调。缺省页大小沿用执行方的平台默认值。字段有独立策略时，用 `pagi/1` 绑定已有的静态默认值，省略整个输入和省略分支大小语义不同时用 `pagi/2` 分别传入。运行编译后分页覆盖检查，并用原生回放验证支持的分页模式、零成本选集和嵌套计分。 [分页声明](../../backend/api/lib/groupher_server_web/schema/helper/queries.ex) · [成本实现](../../backend/api/lib/groupher_server_web/graphql/pagi_cost.ex) · [分页合同](pagination.md)
+- **新增分页字段**。通过 `pagi()` 声明 `PagiInput` 和成本回调。缺省页大小沿用执行方的平台默认值。字段有独立策略时，用 `pagi/1` 绑定已有的静态默认值，省略整个输入和省略分支大小语义不同时用 `pagi/2` 分别传入。保留独立 `OffsetPagiInput` 的字段也须声明成本回调，并复用执行方的页大小归一化。运行编译后分页覆盖检查，并用原生回放验证支持的分页模式、零成本选集和嵌套计分。 [分页声明](../../backend/api/lib/groupher_server_web/schema/helper/queries.ex) · [成本实现](../../backend/api/lib/groupher_server_web/graphql/pagi_cost.ex) · [分页合同](pagination.md)
 - **调整客户端或 SSR 查询**。沿真实请求核对操作选集、分页模式、页大小和 revision。SSR 与浏览器复用分页变量构造。在回放中保留实际调用的代表性输入，覆盖适用的非默认配置与 Cursor。 [共享构造](../../frontend/core/lib/pagination/params.ts) · [样本采集器](../../contracts/graphql/scripts/graphql-complexity.mjs)
-- **维护回放清单**。新增或迁移内部服务操作时，按真实来源和操作名更新 [required-internal-operations.json](../../contracts/graphql/fixtures/required-internal-operations.json)。实际大页成功请求、零子成本场景与 SSR Cursor 更新 [required-pagination-samples.json](../../contracts/graphql/fixtures/required-pagination-samples.json)。受预算影响的通过点与拒绝点更新 [pagination-budget-boundaries.json](../../contracts/graphql/fixtures/pagination-budget-boundaries.json)。清单里的预期以真实输入和原生预算结果为依据。
+- **维护回放清单**。新增或迁移内部服务操作时，按真实来源和操作名更新 [required-internal-operations.json](../../contracts/graphql/fixtures/required-internal-operations.json)。实际大页成功请求、独立 Offset 分页、零子成本场景与 SSR Cursor 更新 [required-pagination-samples.json](../../contracts/graphql/fixtures/required-pagination-samples.json)。受预算影响的通过点与拒绝点更新 [pagination-budget-boundaries.json](../../contracts/graphql/fixtures/pagination-budget-boundaries.json)。清单里的预期以真实输入和原生预算结果为依据。
 - **开放 API 或 MCP 操作**。API 新增开放根字段时，补齐 API 身份的实际选集回放，并测试允许与缺权路径。MCP 固定操作从注册表获取文档，新增操作时补齐参数和回放输入，并测试允许、授权范围不符以及非登记操作的拒绝与审计。 [API 字段合同](../../backend/api/lib/groupher_server_web/schema/api_fields.ex) · [MCP 操作注册](../../backend/api/lib/groupher_server_web/mcp_graphql/operation.ex) · [凭据测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [MCP 操作测试](../../backend/api/test/groupher_server_web/mcp_operation_test.exs)
 - **调整预算**。对照真实调用峰值和边界通过峰值，记录各入口的余量、Token 分布、原生拒绝及拒绝前的业务副作用。用代表性 HTTP 请求与 SQL 记录校验成本判断，涉及外部调用时在发布前核验实际流量。 [实测基线](roadmap/graphql-complexity-baseline.md) · [验证矩阵](../infra/tooling/validation.md#graphql-验收矩阵)
 
 ## 验证与切换
 
-在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
+在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查公开 `PagiInput` 和 `OffsetPagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
 
-先逐环境验证新入口和身份，发布消费者并确认部署覆盖值与实际请求路径。核对仓库外消费者、Worker bindings、旧入口业务流量和 HTTP Batch 后，再发布仅 HTML 的 IDE 和请求预算。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [冻结方案与发布顺序](roadmap/graphql-execution-and-pagination-cost.md)
-
-优先保留已迁移消费者。必须回退到仍依赖旧入口的消费者时，先恢复支持该入口的服务端版本并实测，再回退消费者和绑定。预算误拒可单独回滚预算提交，计分错误需要同步回滚计分和依赖该分数的预算。Absinthe 回滚应同时回滚对应的 OneOf 和 SDL，再重跑回放与生成合同。
+逐环境核对活跃消费者的执行地址和身份，直接切换到 `/graphql`。入口迁移允许发布期间短时不可用。发布后实测普通入口、IDE 和独立凭据入口，记录消费者配置及业务调用证据。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [生产切换记录](graphql-endpoint-inventory.md) · [冻结方案](roadmap/graphql-execution-and-pagination-cost.md)
