@@ -54,7 +54,7 @@ Kanban 单列和三列都触发三次状态分页，17 次 SQL 的观测与执�
 
 ## 计分迁移结果
 
-同一操作集在 Batch E 后回放全部成功。验收新增 Assets Hub 的四个真实操作后，最终严格回放通过 432 个场景，其中普通入口 425、API 2、MCP 5。普通入口最高为 `TicketKanbanInternal` 的 26,821 分和 298 Token，缺省、显式 20 和 Dash SSR 输入三种场景相同。Dash SSR 和浏览器的首屏三列请求均使用共享的 `defaultSize: 20`。后续列分页使用单列 Ticket 查询。API/MCP 最高分仍为 40/16，IDE 两种 Introspection 分别为 181/179。[Dash SSR 查询](../../../frontend/dash/src/query/queries.ts) · [Kanban 浏览器调用](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [分页默认](../../../packages/contracts/fixtures/pagination-default-v1.json)
+同一操作集在 Batch E 后回放全部成功。验收新增 Assets Hub 的四个真实操作后，首次交付严格回放通过 432 个场景，其中普通入口 425、API 2、MCP 5。普通入口最高为 `TicketKanbanInternal` 的 26,821 分和 298 Token，缺省、显式 20 和 Dash SSR 输入三种场景相同。Dash SSR 和浏览器的首屏三列请求均使用共享的 `defaultSize: 20`。后续列分页使用单列 Ticket 查询。API/MCP 最高分仍为 40/16，IDE 两种 Introspection 分别为 181/179。[Dash SSR 查询](../../../frontend/dash/src/query/queries.ts) · [Kanban 浏览器调用](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [分页默认](../../../packages/contracts/fixtures/pagination-default-v1.json)
 
 离线对照在独立的 Mix 进程内只把通用回调的缺省大小从 20 改为平台硬上限 100，保留 Ticket 与 AlertWall 的静态策略。原生分析器在相同样本上给出的结果如下。
 
@@ -70,3 +70,30 @@ Kanban 单列和三列都触发三次状态分页，17 次 SQL 的观测与执�
 采用已核对的默认大小可显著减小缺省请求高估。显式合法大小仍以请求输入计分，未知或非法大小按平台上限估算。离线回放结果与 SQL 观测共同用于上限决策。
 
 最终普通入口上限为 36,000 分和 2,048 Token。最高合法样本的复杂度余量为 9,179 分。编译后的分页覆盖检查通过 115 个字段，包含 59 个发布 SDL 字段和 56 个参与组装根查询的内部声明。临时负例分别验证了缺失 IDE 样本、未知字段导致无法分析，以及 544 Token 的请求达到 362,412 分时，严格回放返回失败。负例输入保存在测试进程之外，工作树没有这些改动。
+
+## 独立评审修复与验收
+
+以 `b01b34b21` 为复现基线。普通入口仍为 36,000 分和 2,048 Token，API、MCP 各为 3,000 分。此前的 432 个场景继续进入回放；复核增加了零子成本、真实页大小、预算边界和 SSR 配置变体。
+
+| 样本                          | 页大小或模式                        |                         修复前分数 |                         修复后分数 | 修复后入口结果             |
+| ----------------------------- | ----------------------------------- | ---------------------------------: | ---------------------------------: | -------------------------- |
+| 内部 Kanban 仅选 `__typename` | Offset 1 / 20 / 100                 |                          1 / 1 / 1 |                       2 / 21 / 101 | 通过                       |
+| 订阅社区仅选 `__typename`     | Offset 或 Cursor 1 / 20 / 100       |                          1 / 1 / 1 |                       2 / 21 / 101 | 通过                       |
+| PagedComments                 | Offset 或 Cursor 20 / 89 / 90 / 100 |   8,021 / 35,690 / 36,091 / 40,101 |   8,021 / 35,690 / 36,091 / 40,101 | 前两项通过，后两项原生拒绝 |
+| PagedTicketsInternal          | Offset 20 / 80 / 81 / 100           |   8,921 / 35,681 / 36,127 / 44,601 |   8,921 / 35,681 / 36,127 / 44,601 | 前两项通过，后两项原生拒绝 |
+| TicketKanbanInternal          | Offset 20 / 26 / 27 / 100           | 26,821 / 34,867 / 36,208 / 134,101 | 26,821 / 34,867 / 36,208 / 134,101 | 前两项通过，后两项原生拒绝 |
+| TicketSearch                  | Offset 20 / 80 / 81 / 100           |   8,921 / 35,681 / 36,127 / 44,601 |   8,921 / 35,681 / 36,127 / 44,601 | 前两项通过，后两项原生拒绝 |
+
+内部 Kanban 的三个 `__typename` 请求各执行 33 条 SQL，返回 `TicketKanbanColumns`，证明父 Resolver 仍执行三列分页。对应离线计分均为 0 条 SQL。请求单次耗时分别为 13.049、8.830 和 8.261 ms。五个 100 条边界场景使用真实生成文档经过 Phoenix Endpoint 获得 HTTP 200 及原生复杂度错误，无业务数据、无请求进程 SQL。内部 Ticket 嵌套样本保持 641 分和 37 条 SQL。 [SQL 夹具与观测](../../../backend/api/test/groupher_server_web/query/cms/tickets_test.exs)
+
+正式调用分别核对评论分页配置、Ticket Case 列表、看板首屏与列续页，以及 Ticket 搜索。评论和看板首屏取固定平台默认大小，Case 列表显式用 20，Ticket 搜索缺省由 Ticket 查询提供 20。SDK 的具名操作未包含上述四个文档。真实请求 100 条的 `TicketAssigneeCandidates` 和 `TicketTimelinePage` 分别以 401、1,501 分通过。100 条的大选集仍可由 GraphQL 参数表达，仓库外调用及部署覆盖值继续作为发布待验项。 [评论构造](../../../frontend/core/query/commentPage.ts) · [Ticket 浏览器查询](../../../frontend/core/query/ticket.ts) · [看板续页](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [时间线](../../../frontend/core/unit/KanbanThread/Timeline/useTimelinePage.ts)
+
+Dash 与 Community 看板的首屏请求以及回放使用同一个 Offset 构造函数，Community 文章继续使用共同的 Offset/Cursor 构造。新增大小 17、revision 7 的调用方合同测试和回放样本，另覆盖 Community 文章 Cursor 的真实变量形状。 [分页变量构造](../../../frontend/core/lib/pagination/params.ts) · [Dash 测试](../../../frontend/dash/src/query/queries.test.ts) · [Community 测试](../../../frontend/community/src/query/queries.test.ts)
+
+| 入口 | 通过 | 原生预期拒绝 | 意外失败 / 缺失 | 通过峰值（分数 / 最高 Token） | 拒绝峰值（分数 / 最高 Token） |
+| ---- | ---: | -----------: | --------------: | ----------------------------: | ----------------------------: |
+| 普通 |  450 |           10 |           0 / 0 |                  35,690 / 310 |                 134,101 / 298 |
+| API  |    2 |            0 |           0 / 0 |                       40 / 87 |                             — |
+| MCP  |    5 |            0 |           0 / 0 |                       16 / 58 |                             — |
+
+严格检查共验证 467 个场景。修复前从提交基线移除 `RefreshBrowserSession` 后，严格检查以状态 0 通过剩余的 431 个场景。内部操作清单现按来源和操作名独立必查；负例从传给 Mix 的样本中移除 `RefreshBrowserSession`，同文件其他操作仍在，真实严格命令以状态 1 退出并打印来源和操作名。另一个负例验证意外放行、字段校验错误均不能满足预期复杂度拒绝。两项负例进入 GraphQL Contract CI。 [内部操作清单](../../../contracts/graphql/fixtures/required-internal-operations.json) · [CI 负例](../../../contracts/graphql/scripts/graphql-complexity.test.mjs)

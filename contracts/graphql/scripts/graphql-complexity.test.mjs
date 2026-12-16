@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const script = fileURLToPath(new URL('./graphql-complexity.mjs', import.meta.url))
+
+function strictReplay(rewrite) {
+  const preload = `
+    import childProcess from 'node:child_process'
+    import { syncBuiltinESMExports } from 'node:module'
+    const run = childProcess.spawnSync
+    childProcess.spawnSync = (command, args, options) => {
+      const samples = (${rewrite})(JSON.parse(options.input))
+      return run(command, args, {...options, input: JSON.stringify(samples)})
+    }
+    syncBuiltinESMExports()
+  `
+
+  const url = `data:text/javascript;base64,${Buffer.from(preload).toString('base64')}`
+  const result = spawnSync(process.execPath, ['--import', url, script, '--check'], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+  assert.ifError(result.error)
+  return result
+}
+
+test('strict replay fails when RefreshBrowserSession is missing but Auth still has operations', () => {
+  const result = strictReplay((samples) => {
+    if (!samples.some((sample) => sample.name === 'RefreshBrowserSession')) {
+      throw new Error('RefreshBrowserSession was missing before the test')
+    }
+    return samples.filter((sample) => sample.name !== 'RefreshBrowserSession')
+  })
+
+  assert.equal(result.status, 1)
+  assert.match(
+    result.stderr,
+    /缺少必测内部操作.*\nbackend\/auth\/src\/auth\.ts: RefreshBrowserSession/,
+  )
+})
+
+test('strict replay requires native complexity rejection and retains SSR route variants', () => {
+  const result = strictReplay((samples) => {
+    for (const name of ['TicketKanbanInternal', 'TicketKanban', 'PagedPosts', 'PagedChangelogs']) {
+      const alternate = samples.find(
+        (sample) =>
+          sample.kind === 'ssr' &&
+          sample.name === name &&
+          sample.scenario === 'alternate-route-inputs',
+      )
+      if (
+        alternate?.variables.pagi.offset.size !== 17 ||
+        alternate?.variables.pagi.offset.configRevision !== 7
+      ) {
+        throw new Error(`Missing SSR override for ${name}`)
+      }
+    }
+
+    const allowed = samples.find(
+      (sample) => sample.name === 'TicketSearch' && sample.scenario === 'budget-offset-80',
+    )
+    allowed.expected = 'complexity'
+    const rejected = samples.find(
+      (sample) => sample.name === 'TicketSearch' && sample.scenario === 'budget-offset-81',
+    )
+    rejected.document = 'query TicketSearch { unknownField }'
+    return samples
+  })
+
+  assert.equal(result.status, 1)
+  const rows = result.stdout
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map(JSON.parse)
+  for (const scenario of ['budget-offset-80', 'budget-offset-81']) {
+    const row = rows.find(
+      (sample) => sample.name === 'TicketSearch' && sample.scenario === scenario,
+    )
+    assert.equal(row?.outcome, 'unexpected')
+  }
+})

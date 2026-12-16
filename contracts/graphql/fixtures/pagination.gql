@@ -75,3 +75,11 @@ query KanbanThreeColumns($pagi: PagiInput) {
 query AlertReportPagination($pagi: PagiInput) {
   myReports(pagi: $pagi) { entries { __typename } }
 }
+
+query ZeroCostSubscriptions($pagi: PagiInput) {
+  subscribedCommunities(login: "fixture", pagi: $pagi) { __typename }
+}
+
+query ZeroCostKanban($pagi: PagiInput) {
+  ticketKanbanInternal(community: "home", pagi: $pagi) { __typename }
+}

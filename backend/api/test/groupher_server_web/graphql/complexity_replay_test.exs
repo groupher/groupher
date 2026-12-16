@@ -29,6 +29,19 @@ defmodule GroupherServerWeb.GraphQL.ComplexityReplayTest do
              ComplexityReplay.analyze(document, %{}, "Second", Schema)
   end
 
+  test "distinguishes the native complexity rejection from validation errors" do
+    document = "query Limited { wouldResolve }"
+
+    assert {:ok, %{score: 7, rejection: nil}} =
+             ComplexityReplay.analyze(document, %{}, "Limited", Schema, 7)
+
+    assert {:ok, %{score: 7, rejection: :complexity}} =
+             ComplexityReplay.analyze(document, %{}, "Limited", Schema, 6)
+
+    assert {:error, [_ | _]} =
+             ComplexityReplay.analyze("query Limited { unknown }", %{}, "Limited", Schema, 6)
+  end
+
   test "reports parser, operation selection and validation errors without treating them as scores" do
     assert {:error, [_ | _]} = ComplexityReplay.analyze("query {", %{}, nil, Schema)
 

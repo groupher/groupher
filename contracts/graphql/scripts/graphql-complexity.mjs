@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import {
   buildSchema,
   getNamedType,
@@ -17,6 +18,14 @@ import {
   typeFromAST,
 } from 'graphql'
 
+import {
+  DEFAULT_EFFECTIVE_PAGI_CONFIG,
+  articlePagiRequest,
+  firstOffsetPagi,
+  toEffectivePagiConfig,
+  toPagiGraphQLInput,
+} from '../../../frontend/core/lib/pagination/params.ts'
+
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const read = (source) => fs.readFileSync(path.join(root, source), 'utf8')
 const backend = 'backend/api'
@@ -30,17 +39,7 @@ const codegenPaths = [
     ),
   ),
 ].sort()
-const internalPaths = [
-  'backend/assets-hub/src/generated-batch-do.ts',
-  'backend/assets-hub/src/local-batch.ts',
-  'backend/assets-hub/src/phoenix.ts',
-  'backend/auth/src/auth.ts',
-  'backend/import/src/lib/groupherGraphql.ts',
-  'backend/import/src/lib/import/transport/phoenix/docsImport.ts',
-  'backend/press/src/origin.ts',
-  'frontend/community/src/server/mentionedComment.ts',
-  'frontend/community/src/server/restrictedResource.ts',
-]
+const requiredInternalOperations = JSON.parse(read(`${fixtures}/required-internal-operations.json`))
 
 function sampleValue(type) {
   if (isNonNullType(type)) return sampleValue(type.ofType)
@@ -147,7 +146,6 @@ function internalRows(source) {
   const documents = [...content.matchAll(/`([^\x60]+)`/g)]
     .map((match) => match[1])
     .filter((template) => /^(?:"[^"\n]+"\s*)?(query|mutation)\s+\w+/.test(template.trim()))
-  if (!documents.length) throw new Error(`缺少内部服务操作: ${source}`)
   return documents.flatMap((template) => {
     const document = template.replace(/\$\{(\w+)\}/g, (_, name) => {
       if (!templates.has(name)) throw new Error(`无法展开 ${source} 中的 ${name}`)
@@ -197,6 +195,11 @@ const scenarios = {
   KanbanThreeColumns: { default: {}, 'offset-20': { pagi: offset(20) } },
 }
 
+const zeroCost = {
+  ZeroCostSubscriptions: { offset, cursor },
+  ZeroCostKanban: { offset },
+}
+
 function fixtureRows() {
   const source = `${fixtures}/pagination.gql`
   const definitions = separateOperations(parse(read(source)))
@@ -212,6 +215,33 @@ function fixtureRows() {
       document: print(definitions[name]),
     }))
   })
+  for (const [name, modes] of Object.entries(zeroCost)) {
+    if (!definitions[name]) throw new Error(`缺少必测操作 ${name}: ${source}`)
+    for (const [mode, pagi] of Object.entries(modes)) {
+      for (const size of [1, 20, 100]) {
+        rows.push({
+          entry: 'ordinary',
+          kind: 'fixture',
+          source,
+          name,
+          scenario: `${mode}-${size}`,
+          variables: { pagi: pagi(size) },
+          document: print(definitions[name]),
+          expected_score: 1 + size,
+        })
+      }
+    }
+    rows.push({
+      entry: 'ordinary',
+      kind: 'fixture',
+      source,
+      name,
+      scenario: 'default',
+      variables: {},
+      document: print(definitions[name]),
+      expected_score: 1 + DEFAULT_EFFECTIVE_PAGI_CONFIG.defaultSize,
+    })
+  }
   const multiSource = `${fixtures}/multiple-operations.gql`
   rows.push({
     entry: 'ordinary',
@@ -237,32 +267,77 @@ function fixtureRows() {
   return rows
 }
 
-// Select the generated documents invoked by the SSR code and supply the route variables.
+function generatedOperation(generated, name) {
+  const row = generated.find((sample) => sample.name === name && sample.scenario === 'default')
+  if (!row) throw new Error(`缺少必测生成操作 ${name}`)
+  return row
+}
+
+// 预算边界以实际生成文档为准，最大页用来观测公开合同可表达的请求。
+function paginationBoundaries(generated) {
+  const boundaries = {
+    PagedComments: 89,
+    PagedTicketsInternal: 80,
+    TicketKanbanInternal: 26,
+    TicketSearch: 80,
+  }
+
+  const rows = Object.entries(boundaries).flatMap(([name, lastAllowed]) => {
+    const row = generatedOperation(generated, name)
+    const modes = name === 'PagedComments' ? { offset, cursor } : { offset }
+    return Object.entries(modes).flatMap(([mode, pagi]) =>
+      [20, lastAllowed, lastAllowed + 1, 100]
+        .filter((size) => mode !== 'offset' || size !== 20)
+        .map((size) => ({
+          ...row,
+          scenario: `budget-${mode}-${size}`,
+          variables: { ...row.variables, pagi: pagi(size) },
+          expected: size <= lastAllowed ? 'success' : 'complexity',
+        })),
+    )
+  })
+  const largePageCallers = ['TicketAssigneeCandidates', 'TicketTimelinePage'].map((name) => {
+    const row = generatedOperation(generated, name)
+    const variables =
+      name === 'TicketTimelinePage'
+        ? { ...row.variables, windowEnd: '2026-12-31T00:00:00Z' }
+        : row.variables
+    return { ...row, scenario: 'caller-offset-100', variables: { ...variables, pagi: offset(100) } }
+  })
+  return [...rows, ...largePageCallers]
+}
+
+// 复用 SSR 查询选项所调用的纯构造函数，并覆盖非平台默认值和 Cursor 模式。
 function ssrRows(generated) {
   const community = 'frontend/community/src/server/community.ts'
   const dash = 'frontend/dash/src/server/community.ts'
   const dashCms = 'frontend/dash/src/server/cms.ts'
-  const cases = [
-    [community, 'PagedPosts', { filter: { community: 'home' }, thread: 'POST', pagi: offset(20) }],
-    [
-      community,
-      'PagedChangelogs',
-      { filter: { community: 'home' }, thread: 'CHANGELOG', pagi: offset(20) },
-    ],
-    [community, 'TicketKanban', { community: 'home', pagi: offset(20) }],
-    [dashCms, 'TicketKanbanInternal', { community: 'home', pagi: offset(20) }],
-    [dash, 'SessionState', {}],
-  ]
-  return cases.map(([source, name, variables]) => {
-    const row = generated.find((sample) => sample.name === name && sample.scenario === 'default')
-    if (!row) throw new Error(`缺少 SSR 操作 ${name}: ${source}`)
-    return {
-      ...row,
-      source,
-      kind: 'ssr',
-      scenario: 'route-inputs',
-      variables: { ...row.variables, ...variables },
-    }
+  const filter = { community: 'home' }
+  const configs = {
+    'route-inputs': DEFAULT_EFFECTIVE_PAGI_CONFIG,
+    'alternate-route-inputs': { ...DEFAULT_EFFECTIVE_PAGI_CONFIG, defaultSize: 17, revision: 7 },
+  }
+
+  const articleCases = (config, scenario) => {
+    const pagi = toPagiGraphQLInput(articlePagiRequest(filter, config))
+    return [
+      [community, 'PagedPosts', scenario, { filter, thread: 'POST', pagi }],
+      [community, 'PagedChangelogs', scenario, { filter, thread: 'CHANGELOG', pagi }],
+    ]
+  }
+  const cases = Object.entries(configs).flatMap(([scenario, config]) => [
+    ...articleCases(config, scenario),
+    [community, 'TicketKanban', scenario, { ...filter, pagi: firstOffsetPagi(config) }],
+    [dashCms, 'TicketKanbanInternal', scenario, { ...filter, pagi: firstOffsetPagi(config) }],
+  ])
+  cases.push(
+    ...articleCases(toEffectivePagiConfig({ pagiRevision: 7 }, true), 'cursor-route-inputs'),
+    [dash, 'SessionState', 'route-inputs', {}],
+  )
+
+  return cases.map(([source, name, scenario, variables]) => {
+    const row = generatedOperation(generated, name)
+    return { ...row, source, kind: 'ssr', scenario, variables: { ...row.variables, ...variables } }
   })
 }
 
@@ -281,24 +356,15 @@ function deduplicate(rows) {
 }
 
 const generated = await generatedRows()
-const internal = internalPaths.flatMap(internalRows)
-const requiredAssetOperations = [
-  'completeCommunityAssetUpload',
-  'completeCommunityApplicationLogoUpload',
-  'communityAssetOriginInfo',
-  'communityApplicationLogoOriginInfo',
-]
-for (const name of requiredAssetOperations) {
-  if (
-    !internal.some(
-      (sample) => sample.source === 'backend/assets-hub/src/phoenix.ts' && sample.name === name,
-    )
-  ) {
-    throw new Error(`缺少 Assets Hub 操作 ${name}: backend/assets-hub/src/phoenix.ts`)
-  }
-}
+const internal = Object.keys(requiredInternalOperations).flatMap(internalRows)
 
-const rows = deduplicate([...generated, ...ssrRows(generated), ...internal, ...fixtureRows()])
+const rows = deduplicate([
+  ...generated,
+  ...paginationBoundaries(generated),
+  ...ssrRows(generated),
+  ...internal,
+  ...fixtureRows(),
+])
 
 const processResult = spawnSync('mix', ['graphql.complexity', ...process.argv.slice(2)], {
   cwd: path.join(root, backend),

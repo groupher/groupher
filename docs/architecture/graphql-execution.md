@@ -22,13 +22,15 @@
 | API Token |           40 |           40 |  3,000 | 2,960 |
 | MCP       |           16 |           16 |  3,000 | 2,984 |
 
-普通入口的候选峰值来自 `TicketKanbanInternal` 的三列选集。Dash SSR 和浏览器按平台默认值请求 20 条，后续翻页使用单列查询。预算在该峰值上保留约 34% 余量。单列与三列样本各执行 17 条 SQL，分页成本使用统一公式。API Token 和 MCP 的最高成本分别来自 `AnalysisTrendsOverview` 和 `McpAnalysisTrendPages`，保留原有上限。 [计分与 SQL 对照](roadmap/graphql-complexity-baseline.md)
+普通入口的正式调用基线峰值来自 `TicketKanbanInternal` 的三列选集。Dash SSR 和浏览器按平台默认值请求 20 条，后续翻页使用单列查询。预算在该峰值上保留约 34% 余量。单列与三列样本各执行 17 条 SQL，分页成本使用统一公式。API Token 和 MCP 的最高成本分别来自 `AnalysisTrendsOverview` 和 `McpAnalysisTrendPages`，保留原有上限。 [计分与 SQL 对照](roadmap/graphql-complexity-baseline.md)
 
 API Token 已认证的请求若同时超过复杂度和缺少字段权限，会先返回复杂度错误，字段授权和字段审计不会执行。MCP 先验证固定操作，修改后超出授权范围的文档产生 `operation_not_allowed` 审计。两条路由共享原生复杂度阶段并保留各自上限。
 
+大页边界回放的最高通过分数为 35,690，来自 `PagedComments` 的 89 条请求。评论 90 条、内部 Ticket 列表和搜索 81 条、内部 Kanban 三列 27 条已分别超出预算。评论同时覆盖 Offset 和 Cursor。当前正式调用分别使用平台默认值或调用方固定的 20 条；经核对实际请求 100 条的 Timeline 和人员候选操作均通过。对仓库外自定义大页调用的发布验收继续待确认。 [调用范围与边界实测](roadmap/graphql-complexity-baseline.md#独立评审修复与验收)
+
 ## 验证与切换
 
-在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分阶段，在 Resolver 之前停止。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
+在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
 
 先逐环境验证新入口和身份，发布消费者并确认部署覆盖值与实际请求路径。核对仓库外消费者、Worker bindings、旧入口业务流量和 HTTP Batch 后，再发布仅 HTML 的 IDE 和请求预算。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [冻结方案与发布顺序](roadmap/graphql-execution-and-pagination-cost.md)
 

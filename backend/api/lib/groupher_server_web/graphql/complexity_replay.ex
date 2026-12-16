@@ -13,9 +13,10 @@ defmodule GroupherServerWeb.GraphQL.ComplexityReplay do
   alias GroupherServerWeb.Schema
 
   @doc "返回所选操作的原生复杂度及离线 Lexer 的 Token 数。"
-  def analyze(document, variables, operation_name, schema \\ Schema) do
+  def analyze(document, variables, operation_name, schema \\ Schema, limit \\ :infinity) do
     options = [
       analyze_complexity: true,
+      max_complexity: limit,
       operation_name: operation_name,
       variables: variables
     ]
@@ -23,13 +24,10 @@ defmodule GroupherServerWeb.GraphQL.ComplexityReplay do
     pipeline =
       %{schema_mod: schema, conn_private: %{http_method: "POST"}}
       |> OneOfValidation.plug_pipeline(options)
-      |> Pipeline.upto(Document.Complexity.Analysis)
+      |> Pipeline.upto(Document.Complexity.Result)
       |> Kernel.++([Document.Result])
 
     case Pipeline.run(document, pipeline) do
-      {:ok, %{execution: %{validation_errors: [_ | _] = errors}}, _phases} ->
-        {:error, Enum.map(errors, & &1.message)}
-
       {:ok, blueprint, phases} ->
         score(blueprint, document, phases)
 
@@ -39,13 +37,25 @@ defmodule GroupherServerWeb.GraphQL.ComplexityReplay do
   end
 
   defp score(blueprint, document, phases) do
-    with true <- Document.Complexity.Analysis in phases,
+    with {:ok, rejection} <- classify(blueprint.execution.validation_errors),
+         true <- Document.Complexity.Result in phases,
          %{complexity: complexity} when is_integer(complexity) <-
            Blueprint.current_operation(blueprint),
          {:ok, tokens} <- Parse.tokenize(document) do
-      {:ok, %{score: complexity, tokens: length(tokens)}}
+      {:ok, %{score: complexity, tokens: length(tokens), rejection: rejection}}
     else
+      {:error, _} = error -> error
       _ -> {:error, ["所选操作未返回复杂度"]}
+    end
+  end
+
+  defp classify([]), do: {:ok, nil}
+
+  defp classify(errors) do
+    if Enum.all?(errors, &(&1.phase == Document.Complexity.Result)) do
+      {:ok, :complexity}
+    else
+      {:error, Enum.map(errors, & &1.message)}
     end
   end
 end

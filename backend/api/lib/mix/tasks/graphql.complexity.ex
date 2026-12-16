@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
   @shortdoc "回放普通、API 和 MCP 的原生 GraphQL 复杂度"
   @moduledoc """
   从标准输入读取普通入口操作样本，附加 API 开放字段与 MCP 固定操作。
-  报告采用 JSON Lines，运行同一分析器的 --check 模式会拒绝超限样本。
+  报告采用 JSON Lines，运行同一分析器的 --check 模式会校验样本声明的正常通过或原生复杂度拒绝。
 
       操作清单 -> 原生 pipeline 回放 -> JSON Lines 报告与 CI 退出状态
   """
@@ -17,6 +17,10 @@ defmodule Mix.Tasks.Graphql.Complexity do
   alias GroupherServerWeb.Schema
 
   @requirements ["compile", "app.config"]
+  @internal_manifest Path.expand(
+                       "../../../../../contracts/graphql/fixtures/required-internal-operations.json",
+                       __DIR__
+                     )
 
   @impl Mix.Task
   def run(args) when args in [[], ["--check"]] do
@@ -112,38 +116,76 @@ defmodule Mix.Tasks.Graphql.Complexity do
     unless MapSet.size(missing) == 0 do
       Mix.raise("缺少必测样本类别: #{Enum.join(Enum.sort(missing), ", ")}")
     end
+
+    collected =
+      for %{"kind" => "internal", "scenario" => "default", "source" => source, "name" => name} <-
+            samples,
+          path <- String.split(source, ", "),
+          into: MapSet.new() do
+        {path, name}
+      end
+
+    required = @internal_manifest |> File.read!() |> Jason.decode!()
+
+    missing =
+      for {source, names} <- Enum.sort(required),
+          name <- names,
+          not MapSet.member?(collected, {source, name}) do
+        "#{source}: #{name}"
+      end
+
+    if missing != [] do
+      Mix.raise("缺少必测内部操作（#{length(missing)} 项）:\n" <> Enum.join(missing, "\n"))
+    end
   end
 
   defp analyze(%{"name" => name, "document" => document, "variables" => variables} = sample) do
     row = Map.drop(sample, ["document", "variables"])
     entry = Map.fetch!(%{"ordinary" => :ordinary, "api" => :api, "mcp" => :mcp}, sample["entry"])
     limit = Limits.max_complexity(entry)
+    expected = Map.get(sample, "expected", "success")
 
-    case ComplexityReplay.analyze(document, variables, name) do
-      {:ok, %{score: score, tokens: tokens} = result} ->
+    case ComplexityReplay.analyze(document, variables, name, Schema, limit) do
+      {:ok, %{score: score, tokens: tokens, rejection: rejection} = result} ->
         token_limit = if entry == :ordinary, do: Limits.token_limit(:ordinary), else: :infinity
+
+        outcome =
+          outcome(expected, sample["expected_score"], score, rejection, tokens > token_limit)
 
         Map.merge(
           row,
           Map.merge(result, %{
             limit: limit,
-            over_limit: score > limit,
+            over_limit: rejection == :complexity,
+            outcome: outcome,
             token_limit: token_limit,
             over_token_limit: tokens > token_limit
           })
         )
 
       {:error, reasons} ->
-        Map.put(row, :errors, Enum.map(reasons, &format_error/1))
+        Map.merge(row, %{errors: Enum.map(reasons, &format_error/1), outcome: :unexpected})
     end
   end
 
   defp format_error(reason) when is_binary(reason), do: reason
   defp format_error(reason), do: inspect(reason)
 
+  defp outcome(_expected, _expected_score, _score, _rejection, true), do: :unexpected
+
+  defp outcome(expected, expected_score, score, rejection, false)
+       when is_nil(expected_score) or expected_score == score do
+    case {expected, rejection} do
+      {"success", nil} -> :success
+      {"complexity", :complexity} -> :expected_rejection
+      _ -> :unexpected
+    end
+  end
+
+  defp outcome(_, _, _, _, _), do: :unexpected
+
   defp failed?(%{errors: _}, _args), do: true
-  defp failed?(%{over_limit: true}, ["--check"]), do: true
-  defp failed?(%{over_token_limit: true}, ["--check"]), do: true
+  defp failed?(%{outcome: :unexpected}, ["--check"]), do: true
   defp failed?(_row, _args), do: false
 
   defp summary(rows) do
@@ -151,15 +193,20 @@ defmodule Mix.Tasks.Graphql.Complexity do
       rows
       |> Enum.group_by(& &1["entry"])
       |> Map.new(fn {entry, entries} ->
-        valid = Enum.filter(entries, &Map.has_key?(&1, :score))
+        successes = Enum.filter(entries, &(&1.outcome == :success))
+        rejections = Enum.filter(entries, &(&1.outcome == :expected_rejection))
 
         {entry,
          %{
            operations: entries |> Enum.uniq_by(& &1["name"]) |> length(),
            scenarios: length(entries),
-           failures: length(entries) - length(valid),
-           highest_score: Enum.max_by(valid, & &1.score, fn -> nil end),
-           highest_tokens: Enum.max_by(valid, & &1.tokens, fn -> nil end)
+           successes: length(successes),
+           expected_rejections: length(rejections),
+           failures: length(entries) - length(successes) - length(rejections),
+           highest_score: Enum.max_by(successes, & &1.score, fn -> nil end),
+           highest_tokens: Enum.max_by(successes, & &1.tokens, fn -> nil end),
+           highest_rejected_score: Enum.max_by(rejections, & &1.score, fn -> nil end),
+           highest_rejected_tokens: Enum.max_by(rejections, & &1.tokens, fn -> nil end)
          }}
       end)
 
