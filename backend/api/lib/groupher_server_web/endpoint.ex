@@ -57,6 +57,8 @@ defmodule GroupherServerWeb.Endpoint do
     plug(Phoenix.CodeReloader)
   end
 
+  plug(GroupherServerWeb.Widget.PublicEndpoint)
+
   plug(
     Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -81,7 +83,7 @@ defmodule GroupherServerWeb.Endpoint do
       "http://localhost:3001",
       "http://localhost:3002",
       ~r{^https://([a-z0-9-]+\.)?groupher\.localhost$},
-      ~r{^https://(.*\.?)groupher\.com$}
+      ~r{\Ahttps://(?:[a-z0-9-]+\.)*groupher\.com\z}
     ],
     # origins: "*",
     allow_headers: [

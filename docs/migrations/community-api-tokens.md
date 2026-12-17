@@ -62,6 +62,8 @@
   -> Passport.action_predicate(actor, {:community, community_id}, "ticket.read_internal")
 ```
 
+同一平台路径上显式带 `widgetId` 的请求先进入 Widget 公开读取分支。网关拒绝混合凭据，Phoenix 校验安装和 Origin，执行已登记的匿名只读操作。社区 token 的 `api.action` 检查适用于无 widgetId 的 token 请求。[Widget 入口与验收](../widget/README.md)
+
 ## MCP 入口的现行边界
 
 当前开放 API 通过 `/api/graphql` 验证手动 API Credential。MCP 本地 stdio 使用手动 MCP Credential，远程 Worker 使用 OAuth 绑定的短时委托，两者通过固定查询调用 `/mcp/graphql`。各入口验证各自的凭据或委托，共用目标社区 Grant 和用户当前 Passport 权限。

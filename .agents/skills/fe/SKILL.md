@@ -11,6 +11,8 @@ description: 在 Groupher 的 Core 和各产品宿主中开发或评审组件、
 
 从受影响的宿主路由入手，按[目录归属](../../../docs/rules/fe.md#目录归属)定位负责该功能的 UI、查询、手写的 GraphQL operation 或服务端 handler。修改 Core 时，找出使用该能力的宿主，在相关宿主中验证共享行为。修改 Widget 时，检查其嵌入运行环境。
 
+普通 GraphQL 请求统一使用 `/graphql`。修改分页选集时核对真实请求的页大小、模式和 revision，SSR 与浏览器复用分页变量构造，并用代表性操作和变量运行严格回放。 [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)
+
 ## 评审组件
 
 将修改的组件、对应的 Salon 和直接使用该组件的调用方放在一起评审。遵循[组件拆分约定](../../../docs/rules/fe.md#组件拆分)、[样式写法](../../../docs/rules/fe.md#class-书写)及[常量和 spec 的归属](../../../docs/rules/fe.md#constant-与-spec)。修改交互时，检查控件的无障碍名称、键盘操作、焦点可见性和减少动态效果时的表现。

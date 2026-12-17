@@ -219,7 +219,7 @@ defmodule GroupherServer.Test.Query.Account.Basic do
 
       response =
         user_conn
-        |> post("/graphiql", query: @query, variables: %{})
+        |> post("/graphql", query: @query, variables: %{})
         |> json_response(200)
 
       assert get_in(response, ["errors", Access.at(0), "extensions", "code"]) ==

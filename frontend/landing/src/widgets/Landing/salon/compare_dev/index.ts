@@ -2,18 +2,20 @@ import { COLOR } from '~/const/colors'
 import useTheme from '~/hooks/useTheme'
 import useTwBelt from '~/hooks/useTwBelt'
 
+import useSectionHeading from '../section_heading'
+
 export { cn } from '~/css'
 
 export default function useSalon() {
   const { isDarkTheme } = useTheme()
-  const { cn, fg, br, rainbow, rainbowLite, landingTitle } = useTwBelt()
+  const { cn, fg, br, rainbow, rainbowLite } = useTwBelt()
+
+  const heading = useSectionHeading()
 
   return {
     wrapper: 'column align-both w-full mt-36',
-    slogan: 'column align-both mb-10',
+    ...heading,
     topping: cn('text-xs border mb-3 px-3.5 py-1.5 rounded-lg', fg('title'), br('divider')),
-    title: landingTitle(),
-    desc: cn('text-lg mt-3', fg('digest'), isDarkTheme && 'opacity-65'),
     //
     ourWall: 'relative column-align-both w-full h-auto pl-10 overflow-hidden',
     ourWallBg: cn(

@@ -27,7 +27,7 @@ groupher.com/graphql                  同源浏览器 GraphQL facade
 groupher.com/api/graphql              社区 token GraphQL API
 dash.groupher.com                     Dash
 apply.groupher.com                    Apply
-api.groupher.com/graphiql             Phoenix GraphQL origin
+api.groupher.com/graphql             Phoenix GraphQL origin
 press.groupher.com                    Press 服务 origin
 ```
 

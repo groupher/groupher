@@ -28,6 +28,10 @@ defmodule GroupherServer.Pagi do
           {:ok, EffectiveConfig.t()} | {:error, ErrorCat.error()}
   defdelegate normalize(raw), to: Config
 
+  @doc "Returns the standard execution page size."
+  @spec platform_default_size() :: pos_integer()
+  defdelegate platform_default_size(), to: Config
+
   @doc "Returns the server-owned hard maximum for page size."
   @spec platform_hard_max() :: pos_integer()
   defdelegate platform_hard_max(), to: Config

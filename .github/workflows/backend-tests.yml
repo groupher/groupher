@@ -137,7 +137,11 @@ jobs:
         run: mix deps.get
 
       - name: Check backend source style
-        run: mix lint.style
+        env:
+          RAW_SQL_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$RAW_SQL_BASE" || "$RAW_SQL_BASE" =~ ^0+$ ]]; then export RAW_SQL_BASE=HEAD^; fi
+          mix lint.style
 
       - name: Check Backend context layout
         run: mix lint.context

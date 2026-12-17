@@ -205,7 +205,7 @@ defmodule GroupherServer.Test.Query.CMS.MemberPreviewCacheTest do
   defp read(key, document, variables) do
     response =
       simu_conn(:guest)
-      |> post("/graphiql", query: document, variables: variables)
+      |> post("/graphql", query: document, variables: variables)
       |> json_response(200)
 
     refute Map.has_key?(response, "errors"), inspect(response)

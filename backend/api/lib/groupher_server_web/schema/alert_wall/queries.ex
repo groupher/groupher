@@ -11,11 +11,15 @@ defmodule GroupherServerWeb.Schema.AlertWall.Queries do
 
   use Helper.GqlSchemaSuite
 
+  import GroupherServerWeb.Schema.Helper.Queries, only: [pagi: 2]
+
+  alias GroupherServer.{AlertWall, Pagi}
+
   object :alert_wall_queries do
     @desc "Lists reports submitted by the current user."
     field :my_reports, non_null(:alert_report_page) do
       arg(:filter, :alert_report_filter)
-      arg(:pagi, :pagi_input)
+      pagi(AlertWall.default_page_size(), Pagi.platform_default_size())
       middleware(M.Authorize, :login)
       resolve(&R.AlertWall.my_reports/3)
     end
@@ -24,7 +28,7 @@ defmodule GroupherServerWeb.Schema.AlertWall.Queries do
     field :alert_items, non_null(:alert_item_page) do
       arg(:scope, non_null(:review_bot_scope_input))
       arg(:filter, :alert_item_filter)
-      arg(:pagi, :pagi_input)
+      pagi(AlertWall.default_page_size(), Pagi.platform_default_size())
       middleware(M.Authorize, :login)
       resolve(&R.AlertWall.alert_items/3)
     end
@@ -39,7 +43,7 @@ defmodule GroupherServerWeb.Schema.AlertWall.Queries do
     @desc "Lists reports associated with an alert item."
     field :alert_item_reports, non_null(:alert_report_page) do
       arg(:id, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi(AlertWall.default_page_size(), Pagi.platform_default_size())
       middleware(M.Authorize, :login)
       resolve(&R.AlertWall.item_reports/3)
     end

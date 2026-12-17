@@ -10,8 +10,10 @@
  */
 
 import {
+  isWidgetAssetPath,
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
+  isLandingPath,
   isPressRoute as isPublicPressRoute,
   PLATFORM_ROOT_HOSTS,
   resolvePublicRoute,
@@ -59,8 +61,6 @@ const APP = {
   COMMUNITY: 'community',
 } as const
 
-export const STATIC_PATHS = ['/', '/pricing', '/book-demo']
-
 export const SITE = {
   LANDING: process.env.LANDING_SITE || `https://${APP.LANDING}.groupher.com`,
   DASH: process.env.DASH_SITE || `https://${APP.DASH}.groupher.com`,
@@ -78,7 +78,9 @@ export const isAuthRoute = (pathname: string): boolean => isPublicAuthRoute(path
 /** Reports whether graphql route at the gateway boundary. */
 export const isGraphqlRoute = (pathname: string): boolean => isPublicGraphqlRoute(pathname)
 const isDashViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__dash_hmr')
-const isLandingViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__landing_hmr')
+const isLandingViteAssetRoute = (pathname: string): boolean =>
+  pathname.startsWith('/__landing_hmr') ||
+  (process.env.NODE_ENV !== 'production' && pathname.startsWith('/__landing_dev/'))
 const isSharedViteAssetRoute = (pathname: string): boolean =>
   pathname.startsWith('/@fs/') ||
   pathname.startsWith('/@id/') ||
@@ -229,6 +231,7 @@ const publicTarget = (
 ): TGatewayTarget => {
   const resolved = resolvePublicRoute({
     hostname: routingHost,
+    search,
     pathname,
     method,
     customDomainCommunities: customDomainCommunities(),
@@ -284,6 +287,10 @@ export const resolveGatewayTarget = ({
     return target('community', new URL(fullPath, SITE.COMMUNITY), method)
   }
 
+  if (isPlatformRootHost(routingHost) && isWidgetAssetPath(pathname)) {
+    return publicTarget(pathname, search, method, routingHost)
+  }
+
   if (isApplyViteAssetRoute(pathname)) {
     return target('apply', new URL(fullPath, SITE.APPLY), method)
   }
@@ -316,7 +323,7 @@ export const resolveGatewayTarget = ({
       return target('apply', new URL(fullPath, SITE.APPLY), method)
     }
 
-    if (STATIC_PATHS.includes(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
+    if (isLandingPath(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
       return target('landing', new URL(fullPath, SITE.LANDING), method)
     }
   }

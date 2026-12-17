@@ -42,6 +42,9 @@ defmodule GroupherServer.CMS.Tickets do
   @doc "Reads both directions of an internal Ticket dependency."
   defdelegate dependencies(community, id, actor), to: Query
 
+  @doc "Returns the static page size for Ticket offset reads."
+  defdelegate default_page_size(), to: Query
+
   @doc "Pages public User Tickets for one Community."
   def page_public(%Community{} = community, filter \\ %{}, pagi \\ nil) do
     Query.page_public(community, filter, pagi)

@@ -4,7 +4,7 @@ import { proxyGraphQLRequest } from './proxy'
 
 describe('proxyGraphQLRequest', () => {
   beforeEach(() => {
-    vi.stubEnv('GRAPHQL_ENDPOINT', 'https://api.groupher.test/graphiql')
+    vi.stubEnv('GRAPHQL_ENDPOINT', 'https://api.groupher.test/graphql')
   })
 
   afterEach(() => {

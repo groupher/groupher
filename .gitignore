@@ -123,6 +123,7 @@ frontend/**/public/icons/devicon/
 frontend/**/public/icons/manifest.json
 frontend/dash/public/wallpaper/
 frontend/landing/public/wallpaper/
+frontend/landing/public/widget/
 frontend/core/assets/wallpaper/pattern-bak/
 
 # TanStack Router generated output

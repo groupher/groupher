@@ -73,6 +73,33 @@ function classifyResource(type, url, mimeType) {
   return 'other'
 }
 
+const widgetFixtureId = 'w_AAECAwQFBgcICQoLDA0ODw'
+
+function widgetFixture(request) {
+  if (request.method() === 'GET') {
+    return {
+      theme: 'system',
+      wallpaper: 'none',
+      accentLight: '#2563eb',
+      accentDark: '#2563eb',
+      inkLight: '#ffffff',
+      inkDark: '#ffffff',
+    }
+  }
+  if (request.method() === 'POST' && request.postDataJSON()?.operation === 'WidgetBootstrap') {
+    return {
+      data: {
+        widgetBootstrap: {
+          community: { slug: 'example', title: 'Example community', logo: null },
+          views: ['post'],
+          content: { view: 'post', viewAllUrl: 'https://groupher.com/example/post', items: [] },
+        },
+      },
+    }
+  }
+  return null
+}
+
 async function servePrerender(context, browserUrl, host, artifacts) {
   const artifactRoot = artifacts.client
   await context.route('**/*', async (route) => {
@@ -81,6 +108,16 @@ async function servePrerender(context, browserUrl, host, artifacts) {
     if (url.origin !== browserUrl.origin) {
       await route.abort('blockedbyclient')
       return
+    }
+
+    if (
+      host === 'widget' &&
+      browserUrl.hostname === 'icon-bundle-artifact.invalid' &&
+      url.pathname === '/api/graphql' &&
+      url.searchParams.get('widgetId') === widgetFixtureId
+    ) {
+      const fixture = widgetFixture(request)
+      if (fixture) return route.fulfill({ json: fixture })
     }
 
     if (url.pathname.startsWith('/icons/')) {
@@ -463,6 +500,15 @@ export function graphqlPolicy(route, profile) {
 }
 
 function isGraphqlRequest(request) {
+  const url = new URL(request.url())
+  // A Widget appearance GET shares the endpoint but does not execute GraphQL.
+  if (
+    request.method() === 'GET' &&
+    url.searchParams.has('widgetId') &&
+    !url.searchParams.has('query')
+  ) {
+    return false
+  }
   return (
     ['GET', 'POST'].includes(request.method()) &&
     /(?:^|\/)graphql\/?$/.test(new URL(request.url()).pathname)
@@ -475,7 +521,9 @@ function readOperation(request) {
       request.method() === 'GET'
         ? Object.fromEntries(new URL(request.url()).searchParams)
         : request.postDataJSON()
-    if (typeof input?.query !== 'string') return null
+    if (typeof input?.query !== 'string') {
+      return typeof input?.operation === 'string' ? input.operation : null
+    }
     return (
       getOperationAST(parse(input.query), input.operationName ?? undefined)?.name?.value ?? null
     )
@@ -572,8 +620,7 @@ export async function measureBrowserRoute({
       worker = await createSsrReplay(artifacts, profile)
       await serveSsrReplay(context, browserUrl, host, artifacts, worker, profile)
     }
-    if (profile.mode === 'artifact')
-      await servePrerender(context, browserUrl, host, artifacts)
+    if (profile.mode === 'artifact') await servePrerender(context, browserUrl, host, artifacts)
     const page = await context.newPage()
     page.setDefaultTimeout(options.activityTimeoutMs)
     const session = await context.newCDPSession(page)

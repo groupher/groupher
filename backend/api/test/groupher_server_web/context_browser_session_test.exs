@@ -42,7 +42,7 @@ defmodule GroupherServerWeb.ContextBrowserSessionTest do
 
   defp bearer_context(token) do
     :get
-    |> conn("/graphiql")
+    |> conn("/graphql")
     |> put_req_header("authorization", "Bearer #{token}")
     |> fetch_cookies()
     |> Context.build_context()
@@ -50,7 +50,7 @@ defmodule GroupherServerWeb.ContextBrowserSessionTest do
 
   defp cookie_context(token) do
     :get
-    |> conn("/graphiql")
+    |> conn("/graphql")
     |> put_req_header("cookie", "groupher-auth.token=#{token}")
     |> fetch_cookies()
     |> Context.build_context()

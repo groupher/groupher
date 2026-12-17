@@ -100,6 +100,7 @@
   }
 
   .keyboard-wall {
+    --showcase-panel: #242426;
     background: var(--landing-scene-keyboardWall);
   }
 

@@ -110,9 +110,6 @@ export const FIELD = {
   FOOTER_ONELINE_LINKS: 'footerOnelineLinks',
   DOC_FAQ: 'docFaq',
   NAME_ALIAS: 'nameAlias',
-  WIDGETS_PRIMARY_COLOR: 'widgetsPrimaryColor',
-  WIDGETS_SIZE: 'widgetsSize',
-  WIDGETS_THREADS: 'widgetsThreads',
   BROADCAST_ENABLE: 'broadcastEnable',
 } as const
 

@@ -1,10 +1,8 @@
 import { LazyMotion, domAnimation, m, useInView } from 'motion/react'
 import { useEffect, useReducer, useRef } from 'react'
 
-import { COLOR } from '~/const/colors'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import ArrowLinker from '~/ui/ArrowLinker'
 
 import useSalon from '../salon/tech_stacks/keyboard'
 import HolderKey from './HolderKey'
@@ -219,9 +217,9 @@ export default function Keyboard() {
       </div>
       <div className={s.bottom}>
         <span className={s.detail}>{t('landing.tech.keyboard.detail')}</span>
-        <ArrowLinker href='/' color={COLOR.PURPLE} className='pl-0.5'>
+        <a href='#architecture' className='oss-anchor'>
           {t('landing.tech.keyboard.link')}
-        </ArrowLinker>
+        </a>
       </div>
     </div>
   )

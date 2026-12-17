@@ -22,11 +22,16 @@ defmodule Helper.ORM.Pagi.Config do
         }
 
   @execution_keys [:api, :default_size, :max_size, :revision, :platform_hard_max]
+  @platform_default_size 20
   @platform_hard_max 100
 
   @doc "Returns the server-owned hard maximum enforced at the ORM boundary."
   @spec platform_hard_max() :: pos_integer()
   def platform_hard_max, do: @platform_hard_max
+
+  @doc "Returns the standard execution page size."
+  @spec platform_default_size() :: pos_integer()
+  def platform_default_size, do: @platform_default_size
 
   @doc """
   Returns the frozen platform execution defaults.
@@ -39,7 +44,7 @@ defmodule Helper.ORM.Pagi.Config do
   def default do
     %__MODULE__{
       api: :offset,
-      default_size: 20,
+      default_size: @platform_default_size,
       max_size: 100,
       revision: 0,
       platform_hard_max: @platform_hard_max

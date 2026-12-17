@@ -1,0 +1,47 @@
+:host {
+  all: initial;
+}
+button {
+  all: unset;
+  position: fixed;
+  right: max(var(--groupher-widget-offset-inline, 20px), env(safe-area-inset-right));
+  bottom: max(var(--groupher-widget-offset-block, 20px), env(safe-area-inset-bottom));
+  z-index: 2147482999;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--groupher-widget-launcher-ink, white);
+  background: var(--groupher-widget-accent, #333333);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 20%);
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+button:hover {
+  transform: translateY(-2px);
+}
+button:active {
+  transform: scale(0.95);
+}
+svg {
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+button[aria-expanded='false'] svg + svg,
+button[aria-expanded='true'] svg:first-child {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: transform 160ms ease;
+  }
+  svg {
+    transition: opacity 160ms ease;
+  }
+}

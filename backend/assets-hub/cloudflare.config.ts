@@ -46,7 +46,7 @@ export default defineConfig(({ mode }) => {
         ),
         ENVIRONMENT: bindings.text(localValue('ENVIRONMENT', 'production')),
         PHOENIX_GRAPHQL_ENDPOINT: bindings.text(
-          localValue('PHOENIX_GRAPHQL_ENDPOINT', 'https://api.groupher.com/graphiql'),
+          localValue('PHOENIX_GRAPHQL_ENDPOINT', 'https://api.groupher.com/graphql'),
         ),
         SERVICE_AUTH_ISSUER: bindings.text(
           localValue('SERVICE_AUTH_ISSUER', 'https://auth.groupher.com'),

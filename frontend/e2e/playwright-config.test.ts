@@ -1,11 +1,46 @@
-import assert from 'node:assert/strict'
-import test from 'node:test'
+import { afterEach, expect, test, vi } from 'vitest'
 
-import config from './playwright.config.ts'
+vi.mock('./checkout-guard', () => ({ assertLegacyE2ECheckout: vi.fn() }))
 
-test('Dash readiness uses the loopback health endpoint while browser tests keep the product host', () => {
+async function loadConfig(app: string) {
+  vi.resetModules()
+  vi.stubEnv('E2E_APP', app)
+  vi.stubEnv('CI', undefined)
+  vi.stubEnv('E2E_BASE_URL', undefined)
+  vi.stubEnv('DASH_E2E_PORT', '3103')
+  vi.stubEnv('MOCK_GRAPHQL_PORT', '4107')
+  vi.stubEnv('MOCK_GRAPHQL_PATH', '/fixtures/graphql')
+  return (await import('./playwright.config')).default
+}
+
+afterEach(() => vi.unstubAllEnvs())
+
+test('Dash checks loopback health and keeps the product host for browsers', async () => {
+  const config = await loadConfig('dash')
   const servers = Array.isArray(config.webServer) ? config.webServer : [config.webServer]
-  const port = process.env.DASH_E2E_PORT ?? '3103'
-  assert.ok(servers.some((server) => server?.url === `http://127.0.0.1:${port}/health`))
-  assert.equal(config.use?.baseURL, `http://dash.groupher.localhost:${port}`)
+  expect(servers.some((server) => server?.url === 'http://127.0.0.1:3103/health')).toBe(true)
+  expect(config.use?.baseURL).toBe('http://dash.groupher.localhost:3103')
+})
+
+test.each(['dash', 'community-ssr'])('%s uses the configured Mock path and port', async (app) => {
+  const config = await loadConfig(app)
+  const servers = Array.isArray(config.webServer) ? config.webServer : [config.webServer]
+  const appServer = servers.at(-1)
+  expect(appServer?.command).toContain('GRAPHQL_ENDPOINT=http://localhost:4107/fixtures/graphql')
+})
+
+test('Auth stack clients use the configured Mock path on the Auth fixture listener', async () => {
+  const config = await loadConfig('auth')
+  const servers = Array.isArray(config.webServer) ? config.webServer : [config.webServer]
+  expect(servers.slice(1)).toHaveLength(3)
+  for (const server of servers.slice(1)) {
+    expect(server?.command).toContain('GRAPHQL_ENDPOINT=http://127.0.0.1:4104/fixtures/graphql')
+  }
+})
+
+test.each(['dash-api-tokens', 'community'])('%s keeps the real Phoenix endpoint', async (app) => {
+  const config = await loadConfig(app)
+  const servers = Array.isArray(config.webServer) ? config.webServer : [config.webServer]
+  expect(servers[0]?.url).toBe('http://127.0.0.1:4001/health')
+  expect(servers[1]?.command).toContain('GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql')
 })
