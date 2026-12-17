@@ -66,6 +66,7 @@ defmodule GroupherServerWeb.ContextBrowserSessionTest do
       build_conn()
       |> Phoenix.ConnTest.put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("authorization", "Bearer invalid-sdk")
+      |> put_req_header("x-groupher-test-service-auth", "enabled")
       |> post("/graphql", query: query)
 
     assert %{"errors" => [_]} = json_response(result, 401)

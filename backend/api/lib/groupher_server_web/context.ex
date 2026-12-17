@@ -152,9 +152,13 @@ defmodule GroupherServerWeb.Context do
   def build_context(conn) do
     case Authorization.credential(conn) do
       {:bearer, _token} = credential ->
-        %{}
-        |> authorize_context(credential, conn)
-        |> maybe_bind_delegated_actor()
+        case authorize_context(%{}, credential, conn) do
+          %{cur_user: _} = context ->
+            context |> maybe_put_test_service_actor(conn) |> maybe_bind_delegated_actor()
+
+          context ->
+            maybe_bind_delegated_actor(context)
+        end
 
       :absent ->
         context = maybe_put_test_service_actor(%{}, conn)
@@ -230,6 +234,8 @@ defmodule GroupherServerWeb.Context do
       scopes: MapSet.new([])
     }
   }
+
+  defp maybe_put_test_service_actor(%{service_actor: _} = context, _conn), do: context
 
   defp maybe_put_test_service_actor(context, conn) do
     if @allow_test_service_auth and Application.get_env(:groupher_server, :env) == :test do
