@@ -125,15 +125,17 @@ export function getAssetFile(url, host) {
 }
 
 export function normalizeBuildAssetNames(files) {
-  const byStem = new Map()
-  for (const file of files) {
+  const byName = new Map()
+  const byIdentity = new Map()
+  for (const { file, facade } of files) {
     const name = path.posix.basename(file)
     const match = /^(.+)-[\w-]{8}(\.(?:[cm]?js|css))$/.exec(name)
     if (!match) continue
-    const stem = `${match[1]}-${match[2]}`
-    byStem.set(stem, byStem.has(stem) ? null : name)
+    const identity = `${match[1]}-${facade ? sha256(facade) : ''}${match[2]}`
+    byName.set(name, byName.has(name) ? null : identity)
+    byIdentity.set(identity, byIdentity.has(identity) ? null : name)
   }
-  const names = new Map([...byStem].filter(([, name]) => name).map(([stem, name]) => [name, stem]))
+  const names = new Map([...byName].filter(([name, identity]) => byIdentity.get(identity) === name))
 
   return (source) =>
     source.replace(

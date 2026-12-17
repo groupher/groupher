@@ -201,8 +201,8 @@ test('gzip and Brotli are enforced independently on each route', () => {
 })
 
 test('only unambiguous emitted asset filenames are normalized', () => {
-  const baseline = normalizeBuildAssetNames(['assets/vendor-1abCD_ef.js'])
-  const candidate = normalizeBuildAssetNames(['assets/vendor-2abCD_ef.js'])
+  const baseline = normalizeBuildAssetNames([{ file: 'assets/vendor-1abCD_ef.js' }])
+  const candidate = normalizeBuildAssetNames([{ file: 'assets/vendor-2abCD_ef.js' }])
   assert.equal(
     baseline('import "./vendor-1abCD_ef.js";'),
     candidate('import "./vendor-2abCD_ef.js";'),
@@ -212,11 +212,30 @@ test('only unambiguous emitted asset filenames are normalized', () => {
     candidate('import "./vendor-2abCD_ef.js";foo(2);'),
   )
   const distinct = normalizeBuildAssetNames([
-    'assets/vendor-1abCD_ef.js',
-    'assets/vendor-2abCD_ef.js',
+    { file: 'assets/vendor-1abCD_ef.js' },
+    { file: 'assets/vendor-2abCD_ef.js' },
   ])
   assert.equal(distinct('import "./vendor-1abCD_ef.js";'), 'import "./vendor-1abCD_ef.js";')
   assert.equal(baseline('import "./other-1abCD_ef.js";'), 'import "./other-1abCD_ef.js";')
+})
+
+test('chunks sharing a filename stem retain their distinct Vite entry identities', () => {
+  const baseline = normalizeBuildAssetNames([
+    { file: 'assets/dashboard-En123456.js', facade: 'en/dashboard.ts' },
+    { file: 'assets/dashboard-Zh123456.js', facade: 'zh/dashboard.ts' },
+  ])
+  const candidate = normalizeBuildAssetNames([
+    { file: 'assets/dashboard-Zh234567.js', facade: 'zh/dashboard.ts' },
+    { file: 'assets/dashboard-En234567.js', facade: 'en/dashboard.ts' },
+  ])
+  assert.equal(
+    baseline('import(`./dashboard-En123456.js`)'),
+    candidate('import(`./dashboard-En234567.js`)'),
+  )
+  assert.notEqual(
+    baseline('import(`./dashboard-En123456.js`)'),
+    candidate('import(`./dashboard-Zh234567.js`)'),
+  )
 })
 
 test('first-view identity requires the exact emitted script for every captured response', async () => {

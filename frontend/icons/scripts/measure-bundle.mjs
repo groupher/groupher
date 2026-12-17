@@ -159,11 +159,10 @@ async function capture() {
         serverGraph: serverGraph ? stableHash(serverGraph.files) : null,
       }
       const assetCache = new Map()
-      const clientFiles = clientGraph.files.map(({ file }) => file)
       const builtChunks = new Set(
         clientGraph.files.filter(({ type }) => type === 'chunk').map(({ file }) => file),
       )
-      const normalizeAssetNames = normalizeBuildAssetNames(clientFiles)
+      const normalizeAssetNames = normalizeBuildAssetNames(clientGraph.files)
       const getAsset = (file) => {
         if (!assetCache.has(file)) {
           assetCache.set(
