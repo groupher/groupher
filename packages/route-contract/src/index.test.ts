@@ -18,9 +18,12 @@ describe('community slug contract', () => {
 })
 
 describe('platform root routes', () => {
-  it.each(['/', '/pricing', '/pricing/', '/book-demo'])('routes Landing page %s', (pathname) => {
-    expect(resolveRoot(pathname).targetType).toBe('landing')
-  })
+  it.each(['/', '/pricing', '/pricing/', '/book-demo', '/brand', '/brand/'])(
+    'routes Landing page %s',
+    (pathname) => {
+      expect(resolveRoot(pathname).targetType).toBe('landing')
+    },
+  )
 
   it.each([
     '/sitemap.xml',

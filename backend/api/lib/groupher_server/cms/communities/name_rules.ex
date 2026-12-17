@@ -12,10 +12,11 @@ defmodule GroupherServer.CMS.Communities.NameRules do
   alias CMS.Communities.ErrorCat
 
   @seed_reserved ~w(dev mock tmp)
+  @platform_reserved ~w(brand)
   @reserved ~w(
     home dev mock tmp dash dashboard apply api auth login logout pricing assets static _next
     graphql health press docs admin settings
-  )
+  ) ++ @platform_reserved
   @slug_pattern ~r/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
   @doc """
@@ -70,17 +71,19 @@ defmodule GroupherServer.CMS.Communities.NameRules do
   def reserved_slugs, do: @reserved
 
   @doc """
-  Rejects public renames into or out of the fixed acceptance namespace.
+  Rejects changes to a platform route and changes into or out of the fixed acceptance namespace.
 
   ## Examples
 
-      NameRules.check_seed_slug_change("dev", "other")
+      NameRules.check_slug_change("dev", "other")
       #=> {:error, ErrorCat.reserved_slug()}
   """
-  def check_seed_slug_change(current, candidate) do
+  def check_slug_change(current, candidate) do
     target = normalize(candidate)
 
-    if target != current and (current in @seed_reserved or target in @seed_reserved) do
+    protected_destination? = target in @seed_reserved or target in @platform_reserved
+
+    if target != current and (current in @seed_reserved or protected_destination?) do
       {:error, ErrorCat.reserved_slug()}
     else
       {:ok, :unchanged_or_unprotected}

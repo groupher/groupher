@@ -22,7 +22,7 @@ const Panel: FC<TProps> = ({ active, onMouseEnter, onMouseLeave }) => {
   return (
     <LazyMotion features={domAnimation}>
       <m.div
-        initial={false}
+        initial={{ scaleY: 0, opacity: 0 }}
         className={s.wrapper}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
