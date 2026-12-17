@@ -1,6 +1,6 @@
 # C2 · 凭据字段及访问审计
 
-应用代码、GraphQL 与 Dash 同步使用 `mode` 表示 API 或 MCP、`type` 表示手动签发或 OAuth。账户授权仍落在 Accounts。Observer 每条访问事件保留可信 mode，只有凭据验证通过后才记录 type。认证前拒绝、入口拒绝和根字段决策共用 [访问审计入口](../../../../backend/api/lib/groupher_server/observer/credential_access.ex)。
+应用代码、GraphQL 与 Dash 同步使用 `mode` 表示 API 或 MCP、`type` 表示手动签发或 OAuth。账户授权仍落在 Accounts。Observer 每条访问事件保留可信 mode，只有凭据验证通过后才记录 type。认证前拒绝、入口拒绝和根字段决策共用 [访问审计入口](../../../../backend/api/lib/groupher_server/observer/access.ex)。
 
 两个 HTTP 请求头 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 仅作诊断，分别限制为 80 和 40 个 ASCII 标识字符，过滤格式完整的手动凭据。API 的 HTTP 来源由路径确定。MCP OAuth 请求经授权服务的委托链确认 HTTP，源站无法确认手动 MCP 凭据对应的 Agent 传输方式时留空。访问审计写入失败保留原请求结果。成功管理审计与签发、授权、撤销和轮换在同一事务写入，回滚后的失败记录尝试独立写入。
 

@@ -78,6 +78,11 @@ codex mcp add groupher --url https://mcp.groupher.com --oauth-client-id '<client
 
 ## 平台 MCP Insights
 
+社区 Dashboard 的 Logs 页面也提供 MCP Findings 与 Traces。社区访问使用 `mcp.community.read`，
+只展示 Phoenix 在凭据授权中已确认社区 ID 的记录。没有可靠社区 ID 的历史记录和 Worker
+参数校验拒绝只参与平台观察。平台处置历史、发布复查及 CMS 产品关联由平台管理权限控制。
+[范围与来源](../infra/diagnostics/README.md#范围与来源)
+
 具备全局 `mcp.insights.read` 的用户可进入 Dash 的 `/mcp-insights`。例如 Pages 在参数校验时拒绝 `REFERRER`，托管 Worker 仍为这条工具调用提交脱敏摘要。参数错误检测器按工具、字段和错误码汇总，管理员通过 Findings 的证据打开对应 Trace。Trace 保留原检测时间窗和入库截止点；未到达 Phoenix 时，后端请求 ID 和未确认的身份字段留空。 [HTTP 采集](../../backend/mcp/src/http.ts) · [检测与证据](../../backend/api/test/groupher_server/observer/mcp_findings_test.exs)
 
 读取 `mcpFinding` 后，将返回的 `snapshotToken` 传给 `mcpFindingEvidence`。若两次请求之间发生检测写回或人工处置，Dash 收到 `finding_snapshot_stale` 后清除分页并刷新一次。Trace 链接使用证据页返回的窗口、截止点与实际发布版本。 [证据查询](../../backend/api/lib/groupher_server/observer/findings/mcp_query.ex) · [页面](../../frontend/dash/src/features/mcp-insights/FindingDetail.tsx)
