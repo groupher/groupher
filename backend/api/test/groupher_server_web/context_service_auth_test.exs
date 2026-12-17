@@ -37,7 +37,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
   test "keeps service verification failure separate from browser auth failure", %{key: key} do
     context =
       :post
-      |> conn("/graphiql")
+      |> conn("/graphql")
       |> put_req_header(
         "authorization",
         "Bearer #{service_token(key, %{"iss" => "https://wrong-issuer.test"})}"
@@ -86,7 +86,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
       build_conn()
       |> put_req_header("authorization", "Bearer #{service_token(key)}")
       |> put_req_header("x-groupher-user-authorization", "Bearer #{session.access_token}")
-      |> post("/graphiql",
+      |> post("/graphql",
         query:
           "query($community: String!) { communityActivityConfig(community: $community) { __typename } }",
         variables: %{community: community.slug}
@@ -134,7 +134,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
       |> put_req_header("authorization", "Bearer #{service}")
       |> put_req_header("x-groupher-user-authorization", "Bearer #{token}")
       |> put_req_header("x-groupher-expected-account", "user:" <> URI.encode(expected.login))
-      |> post("/graphiql", query: query, variables: vars)
+      |> post("/graphql", query: query, variables: vars)
     end
 
     second_id = Ecto.UUID.generate()
@@ -176,7 +176,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
   test "distinguishes a missing delegation from a malformed delegation header", %{key: key} do
     service_context =
       :post
-      |> conn("/graphiql")
+      |> conn("/graphql")
       |> put_req_header("authorization", "Bearer #{service_token(key)}")
       |> Context.call([])
       |> request_context()
@@ -195,7 +195,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     malformed_context =
       :post
-      |> conn("/graphiql")
+      |> conn("/graphql")
       |> put_req_header("authorization", "Bearer #{service_token(key)}")
       |> put_req_header("x-groupher-user-authorization", "not-a-bearer-token")
       |> Context.call([])
@@ -262,7 +262,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     response_conn =
       conn
       |> request_conn(key, "invalid-browser-token")
-      |> post("/graphiql",
+      |> post("/graphql",
         query: mutation,
         variables: %{
           "article" => %{
@@ -303,7 +303,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     response_conn =
       conn
       |> put_req_header("user-agent", "ExampleBot/1.0")
-      |> post("/graphiql",
+      |> post("/graphql",
         query: mutation,
         variables: %{
           "article" => %{
@@ -464,7 +464,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
   defp request_conn(key, delegated_token) do
     :post
-    |> conn("/graphiql")
+    |> conn("/graphql")
     |> request_conn(key, delegated_token)
   end
 

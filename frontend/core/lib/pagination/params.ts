@@ -7,6 +7,7 @@ import type {
   TPagiPreference,
   TPagiGraphQLInput,
   TPagiRequest,
+  TPagedArticlesParams,
   TOffsetPagi,
   TCursorPagi,
 } from '~/spec'
@@ -38,6 +39,38 @@ export const toPagiGraphQLInput = (pagi: TPagiRequest): TPagiGraphQLInput => {
   if (pagi.api === 'offset') return { offset: toOffsetInput(pagi) }
   return { cursor: toCursorInput(pagi) }
 }
+
+/** Builds the GraphQL pagination request while preserving the configured API and revision. */
+export const articlePagiRequest = (
+  filter: TPagedArticlesParams,
+  config: TEffectivePagiConfig,
+  after?: string | null,
+): TPagiRequest => {
+  if (config.api === 'offset') {
+    return {
+      api: 'offset',
+      page: filter.page ?? 1,
+      size: filter.size ?? config.defaultSize,
+      configRevision: config.revision,
+    }
+  }
+
+  return {
+    api: 'cursor',
+    first: filter.size ?? config.defaultSize,
+    ...((after ?? filter.after) ? { after: (after ?? filter.after)! } : {}),
+    configRevision: config.revision,
+  }
+}
+
+/** Builds first-page offset input for surfaces whose execution mode is always Offset. */
+export const firstOffsetPagi = (config: Pick<TEffectivePagiConfig, 'defaultSize' | 'revision'>) =>
+  toPagiGraphQLInput({
+    api: 'offset',
+    page: 1,
+    size: config.defaultSize,
+    configRevision: config.revision,
+  })
 
 /** Returns the config identity that must be part of every list query key. */
 export const pagiConfigKey = (config: TEffectivePagiConfig) => ({

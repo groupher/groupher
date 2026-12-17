@@ -11,6 +11,7 @@
 
 import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
 import { GROUPHER_COMMUNITY_SLUG_HEADER } from '@groupher/contracts/headers'
+import { validateWidgetRequest } from '@groupher/route-contract'
 
 import type { TGatewayTarget } from './routing'
 
@@ -118,6 +119,12 @@ export const proxyRequest = async (
   target: TGatewayTarget,
   { fetcher = fetch }: TProxyOptions = {},
 ): Promise<Response> => {
+  if (target.requestHeaderPolicy === 'widget-public') {
+    const rejection = await validateWidgetRequest(request, (headers, signal) =>
+      fetcher(target.targetUrl, { method: 'OPTIONS', headers, signal, redirect: 'manual' }),
+    )
+    if (rejection) return rejection
+  }
   const init: TNodeRequestInit = {
     method: request.method,
     headers: buildProxyHeaders(request, target),

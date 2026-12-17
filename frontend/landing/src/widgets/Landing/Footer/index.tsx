@@ -2,7 +2,7 @@ import * as Logo from '@groupher/icons/logos'
 
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import BorderButton from '~/ui/Buttons/BorderButton'
+import Button from '~/ui/Buttons/Button'
 
 import useSalon from '../salon/footer'
 
@@ -24,7 +24,7 @@ export default function Footer() {
       </div>
       <div className={s.buttons}>
         <a href={ROUTE.APPLY} className={s.linkable}>
-          <BorderButton space={8}>{t('landing.footer.cta')}</BorderButton>
+          <Button space={8}>{t('landing.footer.cta')}</Button>
         </a>
       </div>
     </div>

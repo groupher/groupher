@@ -37,7 +37,7 @@ test('derives a sibling domain, independent service ports and the owned database
   )
   assert.equal(
     auth.localEnvironment?.env?.PHOENIX_GRAPHQL_ENDPOINT,
-    `http://127.0.0.1:${ports.phoenix}/graphiql`,
+    `http://127.0.0.1:${ports.phoenix}/graphql`,
   )
   assert.equal(phoenix.localEnvironment?.env?.DB_NAME, database.database)
   assert.equal(phoenix.localEnvironment?.env?.DB_POOL_SIZE, '10')
@@ -66,7 +66,9 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(assetsEnvironment.ASSETS_R2_ENDPOINT, '')
   assert.equal(assetsEnvironment.ASSETS_R2_ACCESS_KEY_ID, undefined)
   for (const service of result.filter((item) =>
-    ['dev-gateway', 'auth', 'phoenix', 'community', 'dash', 'assets-hub'].includes(item.id),
+    ['dev-gateway', 'auth', 'phoenix', 'community', 'landing', 'dash', 'assets-hub'].includes(
+      item.id,
+    ),
   )) {
     for (const [key, value] of Object.entries(service.localEnvironment?.env || {})) {
       if (!/(?:ENDPOINT|_SITE|_URL|_ISSUER)$/.test(key) || !/^https?:\/\//.test(value)) continue
@@ -89,6 +91,8 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(status.localEnvironment?.env?.PORT, String(ports.status))
   assert.equal(status.workerEnvFile, true)
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('status'))
+  assert.ok(ISOLATED_CORE_SERVICE_IDS.has('landing'))
+  assert.equal(gateway.localEnvironment?.env?.LANDING_SITE, `http://127.0.0.1:${ports.landing}`)
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('mcp'))
   assert.equal(mcp.localEnvironment?.env?.PORT, String(ports.mcp))
   assert.equal(mcp.portlessAppUrl, 'https://mcp.groupher-feature-login.localhost')

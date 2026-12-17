@@ -156,7 +156,7 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
 
   defp graphql(conn, query, variables) do
     conn
-    |> post("/graphiql", query: query, variables: variables)
+    |> post("/graphql", query: query, variables: variables)
     |> json_response(200)
   end
 

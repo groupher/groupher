@@ -124,7 +124,7 @@ type TIconProps = Omit<SVGProps<SVGSVGElement>, Forbidden | 'size'> & {
 
 - 源码只允许静态成员和显式有限组件表。Lint 与转换共享导入绑定解析，禁止计算索引、枚举、展开、解构、整体传参或再导出。业务直引单文件报错。构建内部按需导入不受源码禁令影响。
 - 每个宿主都在扫描聚合入口前完成转换。开发预构建、HMR、SSR、预渲染和测试均须覆盖。若模块数随库大小增长，修复转换并重新验证。详见[入口实验](implementation.md#入口与开发性能实验)。
-- [Widget](../../../frontend/widget/src/components/Launcher.ts) 从 `@groupher/icons/svg/site/Close.svg?raw` 读取构建时已验证的完整 SVG。?raw 仅表示 Vite 文本导入。保留 Lit 和 Shadow DOM，检查旧 fill、stroke 样式，不引入 React 或 JSX runtime。
+- [Widget](../../../frontend/widget/src/loader/launcher.ts) 从 `@groupher/icons/svg/site/Close.svg?raw` 读取构建时已验证的完整 SVG。?raw 仅表示 Vite 文本导入。保留 Lit 和 Shadow DOM，检查旧 fill、stroke 样式，不引入 React 或 JSX runtime。
 - [Inspire Me](../../../frontend/inspire-me/src/components/FeedbackPage/PostItem.tsx) 使用 Icon.OpenExternal、Icon.ChatCircle、Icon.CaretUp，验证按钮名称、尺寸与外链。所有宿主验证实际分发的许可。
 - Gallery 允许全量浏览。复制结果必须符合业务 Lint。仅本地开发提供引用位置和报告，公网构建排除 Audit 模块、报告和服务端接口。
 

@@ -237,7 +237,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("origin", "https://dash.groupher.localhost")
 
     response =
-      post(member_conn, "/graphiql", %{
+      post(member_conn, "/graphql", %{
         query: @create,
         variables: %{mode: "MCP", name: "Identity", expiresAt: expires_at, grants: []}
       })
@@ -250,7 +250,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     expires_at = DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601()
 
     response =
-      post(conn, "/graphiql", %{
+      post(conn, "/graphql", %{
         query: @create,
         variables: %{
           mode: "API",
@@ -320,7 +320,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
       |> put_req_header("origin", "https://dash.groupher.localhost")
-      |> post("/graphiql", query: @revoke, variables: %{id: id})
+      |> post("/graphql", query: @revoke, variables: %{id: id})
 
     assert %{"errors" => [%{"extensions" => %{"code" => 4353}}]} =
              json_response(outsider_conn, 200)
@@ -838,6 +838,44 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert login == owner.login
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
+  end
+
+  test "credential routes preserve complexity and fixed-operation rejection order",
+       ~m(conn community)a do
+    alias Accounts.Model.CredentialGrant
+    alias GroupherServerWeb.GraphQL.Limits
+
+    %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
+    %{"token" => mcp, "credential" => %{"id" => mcp_id}} = issue(conn, community, "MCP")
+    api_grant = Repo.get_by!(CredentialGrant, credential_id: api_id)
+    maximum = Limits.max_complexity(:api)
+    fields = Enum.map_join(1..maximum, " ", &"candidate#{&1}: status")
+
+    oversized = %{
+      query: """
+      query Oversized($community: String!) {
+        analysisTrendsOverview(community: $community) { #{fields} }
+      }
+      """,
+      variables: %{community: community.slug}
+    }
+
+    for permissions <- [api_grant.permissions, %{}] do
+      Repo.update!(Ecto.Changeset.change(api_grant, permissions: permissions))
+      response = credential_request("/api/graphql", api, oversized)
+
+      assert %{"errors" => errors} = json_response(response, 200)
+
+      expected =
+        "Field analysisTrendsOverview is too complex: complexity is #{maximum + 1} and maximum is #{maximum}"
+
+      assert Enum.any?(errors, &(&1["message"] == expected))
+      assert request_events(response) == []
+    end
+
+    response = mcp_request(mcp, oversized)
+    assert %{"errors" => [_]} = json_response(response, 403)
+    assert_event(response, "deny", "operation_not_allowed", nil, String.to_integer(mcp_id), nil)
   end
 
   test "credential audit tracks sibling fields independently and skips browser sessions",

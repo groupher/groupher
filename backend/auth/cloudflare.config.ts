@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => {
           : {}),
         SERVICE_AUTH_TOKEN_TTL_SECONDS: bindings.text('600'),
         SERVICE_AUTH_TOKEN_ENDPOINT: bindings.text('https://auth.groupher.com/oauth2/token'),
-        PHOENIX_GRAPHQL_ENDPOINT: bindings.text('https://api.groupher.com/graphiql'),
+        PHOENIX_GRAPHQL_ENDPOINT: bindings.text('https://api.groupher.com/graphql'),
         NODE_ENV: bindings.text('production'),
         AUTH_GITHUB_ID: bindings.secret(),
         AUTH_GITHUB_SECRET: bindings.secret(),

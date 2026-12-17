@@ -438,7 +438,7 @@ export const runLocalTestCommand = async (
       throw new Error(`Start ${id} through pnpm devhub start ${id} first.`)
   }
   const state = await prepareLocalEnvironment()
-  const phoenix = new URL('/graphiql', localFixtureEndpoint(status))
+  const phoenix = new URL('/graphql', localFixtureEndpoint(status))
   const call = async (body: Record<string, unknown>): Promise<any> => {
     if (sdk)
       return localSeedRequest(phoenix, localTestUsersSecret(state), String(options.run), body)
@@ -529,7 +529,7 @@ export const runLocalTestCommand = async (
     return createLocalComment(
       prepared,
       token,
-      new URL('/graphiql', localFixtureEndpoint(status)),
+      new URL('/graphql', localFixtureEndpoint(status)),
       publicRoot,
       (result) => call({ ...input, ...result, command: 'comment.record' }),
     )

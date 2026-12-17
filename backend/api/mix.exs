@@ -72,7 +72,7 @@ defmodule GroupherServer.Mixfile do
       {:plug_cowboy, "~> 2.9.0"},
       {:plug, "~> 1.20"},
       # GraphQl tool
-      {:absinthe, "~> 1.11"},
+      {:absinthe, "~> 1.14.2"},
       # Plug support for Absinthe
       {:absinthe_plug, "~> 1.6.1"},
       # CORS
@@ -147,6 +147,8 @@ defmodule GroupherServer.Mixfile do
         "cmd node ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
+        "cmd node --test ../../scripts/check-backend-raw-sql.test.mjs",
+        "cmd elixir scripts/check_raw_sql.exs",
         "cmd node ../../scripts/check-elixir-module-style.mjs",
         "cmd elixir scripts/rewrite_wrapped_inline_do.exs --check lib test"
       ],

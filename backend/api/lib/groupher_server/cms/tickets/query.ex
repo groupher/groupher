@@ -46,6 +46,9 @@ defmodule GroupherServer.CMS.Tickets.Query do
   @default_size 20
   @max_size 100
 
+  @doc "Returns the static page size for Ticket offset reads."
+  def default_page_size, do: @default_size
+
   @doc "Loads a source Post through the canonical public Gate. The caller owns mutation locks."
   def source_post(community, post_id) do
     scope = CMS.Gate.Context.Scope.Article.public(:post)

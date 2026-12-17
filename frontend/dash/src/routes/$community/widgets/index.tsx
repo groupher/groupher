@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import Drawer from '~/unit/DsbThread/Widgets/Drawer'
-import WidgetPreviewLoader from '~/unit/DsbThread/Widgets/PreviewLoader'
+import useAccount from '~/stores/account/hooks'
+import WidgetInstallation from '~/unit/DsbThread/Widgets'
 
 export const Route = createFileRoute('/$community/widgets/')({
   component: WidgetsIndexPage,
@@ -9,11 +9,13 @@ export const Route = createFileRoute('/$community/widgets/')({
 
 function WidgetsIndexPage() {
   const { community } = Route.useParams()
-
-  return (
-    <>
-      <Drawer />
-      <WidgetPreviewLoader community={community} />
-    </>
-  )
+  const { accountScope } = useAccount()
+  return accountScope ? (
+    <WidgetInstallation
+      key={JSON.stringify([community, accountScope])}
+      community={community}
+      accountScope={accountScope}
+      loaderUrl={process.env.NEXT_PUBLIC_WIDGET_LOADER_URL!}
+    />
+  ) : null
 }

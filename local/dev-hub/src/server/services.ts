@@ -264,6 +264,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     command: 'make',
     args: ['fe.dev.landing.managed'],
     localEnvironment: {
+      editableEnvKeys: ['VITE_GROUPHER_WIDGET_ID'],
       env: {
         PORT: '3002',
         NEXT_PUBLIC_SITE_URL: 'http://localhost:3002',
@@ -912,10 +913,10 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     localEnvironment: { env: { PORT: '4010', MOCK_GRAPHQL_PORT: '4010' } },
     port: 4010,
     url: 'http://127.0.0.1:4010/health',
-    appUrl: 'http://127.0.0.1:4010/graphiql',
+    appUrl: 'http://127.0.0.1:4010/graphql',
     portlessName: 'mock',
     portlessUrl: 'https://mock.groupher.localhost/health',
-    portlessAppUrl: 'https://mock.groupher.localhost/graphiql',
+    portlessAppUrl: 'https://mock.groupher.localhost/graphql',
     metrics: BACKEND_METRICS,
   },
 ]
@@ -933,7 +934,7 @@ export const SERVICE_RELATIONS: TServiceRelation[] = [
     source: 'dev-gateway',
     target: 'landing',
     type: 'route',
-    label: '/, /pricing, /book-demo',
+    label: '/, /pricing, /oss, /book-demo, /brand',
   },
   {
     id: 'gateway-dash',

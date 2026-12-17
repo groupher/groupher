@@ -18,15 +18,20 @@ describe('community slug contract', () => {
 })
 
 describe('platform root routes', () => {
-  it.each(['/', '/pricing', '/pricing/', '/book-demo'])('routes Landing page %s', (pathname) => {
-    expect(resolveRoot(pathname).targetType).toBe('landing')
-  })
+  it.each(['/', '/pricing', '/pricing/', '/oss', '/oss/', '/book-demo', '/brand', '/brand/'])(
+    'routes Landing page %s',
+    (pathname) => {
+      expect(resolveRoot(pathname).targetType).toBe('landing')
+    },
+  )
 
   it.each([
     '/sitemap.xml',
     '/llms.txt',
     '/robots.txt',
     '/favicon.ico',
+    '/widget/v1.js',
+    '/widget/assets/widget-runtime.12345678.js',
     '/landing/assets/app.js',
     '/landing/wallpaper/amber-mauve-wide.webp',
     '/icons/logo.svg',
@@ -67,6 +72,16 @@ describe('platform root routes', () => {
       pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',
     })
+  })
+
+  it('classifies a present widgetId before any token header cleanup', () => {
+    const route = resolvePublicRoute({
+      hostname: 'groupher.com',
+      pathname: '/api/graphql',
+      search: '?widgetId=',
+    })
+    expect(route.requestHeaderPolicy).toBe('widget-public')
+    expect(resolveRoot('/widget/post/1').targetType).toBe('community')
   })
 
   it('keeps slugify in Community', () => {
