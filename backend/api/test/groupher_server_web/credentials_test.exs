@@ -889,6 +889,36 @@ defmodule GroupherServerWeb.CredentialsTest do
     refute Repo.exists?(from(r in ApiRequest, where: r.request_id == ^request_id))
   end
 
+  test "community API origin proof is required before authentication and metering",
+       ~m(conn community)a do
+    alias Observer.CredentialAccess.Model.ApiRequest
+
+    Application.put_env(:groupher_server, :api_token_origin_secret, "trusted-edge-proof")
+    %{"token" => api} = issue(conn, community, "API")
+    analysis = %{query: @overview, variables: %{community: community.slug}}
+
+    for proof <- [nil, "forged-edge-proof", "trusted-edge-proof"] do
+      request = put_req_header(conn, "authorization", "Bearer " <> api)
+
+      request =
+        if proof, do: put_req_header(request, "x-groupher-api-origin", proof), else: request
+
+      result = post(request, "/graphql", analysis)
+      [id] = get_resp_header(result, "x-request-id")
+      usage = from(r in ApiRequest, where: r.request_id == ^id)
+
+      if proof == "trusted-edge-proof" do
+        assert %{"data" => %{"analysisTrendsOverview" => %{}}} = json_response(result, 200)
+        assert Repo.aggregate(usage, :count) == 1
+      else
+        assert %{"errors" => [%{"extensions" => %{"code" => "API_ORIGIN_INVALID"}}]} =
+                 json_response(result, 403)
+
+        refute Repo.exists?(usage)
+      end
+    end
+  end
+
   test "credential routes preserve complexity and fixed-operation rejection order",
        ~m(conn community)a do
     alias Accounts.Model.CredentialGrant

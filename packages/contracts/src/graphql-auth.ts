@@ -5,6 +5,7 @@ export const hasCommunityBearer = (authorization: string | null): boolean =>
   authorization?.split(',').some((value) => /^[ \t]*[Bb][Ee][Aa][Rr][Ee][Rr] +grp_/.test(value)) ??
   false
 
+/** Returns the product proxy rejection for a community API credential. */
 export const rejectProductCommunityBearer = (): Response =>
   Response.json(
     {

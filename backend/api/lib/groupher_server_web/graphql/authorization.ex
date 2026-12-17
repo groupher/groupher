@@ -1,6 +1,8 @@
 defmodule GroupherServerWeb.GraphQL.Authorization do
   @moduledoc """
-  Classifies a single Authorization header before choosing a GraphQL identity.
+  在 GraphQL 执行前识别唯一的 Authorization 请求头。
+
+      HTTP Authorization -> Authorization -> 社区 Token / 普通 Bearer / Cookie
   """
 
   import Plug.Conn
