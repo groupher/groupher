@@ -11,6 +11,24 @@ describe('proxyGraphQLRequest', () => {
     vi.unstubAllEnvs()
   })
 
+  it('rejects community credentials before proxying even when a browser session is present', async () => {
+    const fetcher = vi.fn()
+    const request = new Request('https://dash.groupher.com/graphql', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer another, bearer  grp_candidate',
+        cookie: 'groupher-auth.token=session',
+      },
+    })
+
+    const response = await proxyGraphQLRequest(request, fetcher)
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({
+      errors: [{ extensions: { code: 'COMMUNITY_TOKEN_REQUIRES_API_HOST' } }],
+    })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('forwards only Groupher auth and viewer session cookies', async () => {
     const token = 'phoenix token'
     const fetcher = vi.fn(async () => Response.json({ data: { me: { login: 'dev' } } }))

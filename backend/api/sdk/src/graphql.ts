@@ -138,41 +138,48 @@ export async function executeGraphQL<T>(options: GraphQLRequestOptions): Promise
     body: JSON.stringify({ query, variables: options.variables }),
   })
 
-  if (!response.ok)
-    throw new ApiSdkError(`${options.document}: request failed with HTTP ${response.status}.`, {
-      code: 'graphql_http_error',
-      document: options.document,
-      status: response.status,
-    })
-
   let payload: GraphQLPayload
   try {
     payload = (await response.json()) as GraphQLPayload
   } catch (cause) {
     throw new ApiSdkError(`${options.document}: response was not valid JSON.`, {
-      code: 'graphql_invalid_response',
+      code: response.ok ? 'graphql_invalid_response' : 'graphql_http_error',
+      status: response.status,
       document: options.document,
       cause,
     })
   }
 
-  const error = payload.errors?.[0]
+  const error = payload?.errors?.[0]
   if (error) {
     const message =
       typeof error.message === 'string' ? error.message : JSON.stringify(error.message)
     const code =
-      typeof error.extensions?.code === 'string' ? error.extensions.code : 'graphql_error'
+      typeof error.extensions?.code === 'string' || typeof error.extensions?.code === 'number'
+        ? String(error.extensions.code)
+        : response.ok
+          ? 'graphql_error'
+          : 'graphql_http_error'
     throw new ApiSdkError(
       `${options.document}: ${message}${error.extensions?.code ? ` (${error.extensions.code})` : ''}`,
       {
         code,
         document: options.document,
         details: error.extensions,
+        status: response.status,
       },
     )
   }
 
-  if (!payload.data || Object.keys(payload.data).length !== 1)
+  if (!response.ok) {
+    throw new ApiSdkError(`${options.document}: request failed with HTTP ${response.status}.`, {
+      code: 'graphql_http_error',
+      document: options.document,
+      status: response.status,
+    })
+  }
+
+  if (!payload?.data || Object.keys(payload.data).length !== 1)
     throw new ApiSdkError('Missing GraphQL operation result.', {
       code: 'graphql_missing_result',
       document: options.document,

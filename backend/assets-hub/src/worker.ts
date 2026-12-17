@@ -442,17 +442,28 @@ const serveOriginalByStorageKey = async (
 const originLookupFailed = (error: unknown) => {
   const message =
     error instanceof Error ? error.message : 'Asset origin lookup failed before public read.'
-  const status = error instanceof PhoenixGraphQLError && error.status >= 500 ? 503 : 502
-
+  let status = 502
+  let code = 'asset_origin_lookup_failed'
   if (error instanceof PhoenixGraphQLError) {
+    const upstreamCode = error.errors[0]?.extensions?.code
+    if (typeof upstreamCode === 'string' || typeof upstreamCode === 'number') {
+      code = String(upstreamCode)
+    }
+    if ([401, 403, 503].includes(error.status)) {
+      status = error.status
+    } else if (code === '4031' || code === 'SERVICE_SCOPE_FORBIDDEN') {
+      status = 403
+    } else if (error.status >= 500) {
+      status = 503
+    }
     console.warn('[assets-hub] Phoenix origin lookup failed', {
-      message,
+      code,
       phoenixStatus: error.status,
       status,
     })
   }
 
-  return errorResponse('asset_origin_lookup_failed', message, status, {
+  return errorResponse(code, message, status, {
     'cache-control': noStore,
     ...corsHeaders,
   })

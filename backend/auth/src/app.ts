@@ -194,6 +194,13 @@ export const mapBrowserSessionError = (
     ) {
       return { code: error.code, status: 409 }
     }
+    if (
+      error.upstreamStatus === 401 ||
+      error.upstreamStatus === 403 ||
+      error.upstreamStatus === 503
+    ) {
+      return { code: error.code ?? fallbackCode, status: error.upstreamStatus }
+    }
   }
 
   return { code: fallbackCode, status: 503 }

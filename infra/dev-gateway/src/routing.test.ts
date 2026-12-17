@@ -118,6 +118,9 @@ describe('dev-gateway/routing', () => {
     expect(resolve('/home/overview', 'dash.groupher.localhost').targetType).toBe('dash')
     expect(resolve('/review', 'apply.groupher.localhost').targetType).toBe('apply')
     expect(resolve('/pricing', 'landing.groupher.localhost').targetType).toBe('landing')
+    expect(resolve('/graphql', 'landing.groupher.localhost').requestHeaderPolicy).toBe(
+      'graphql-browser-clean',
+    )
     expect(resolve('/oss', 'landing.groupher.localhost').targetType).toBe('landing')
     expect(resolve('/home', 'community.groupher.localhost').targetType).toBe('community')
   })

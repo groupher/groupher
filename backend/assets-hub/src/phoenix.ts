@@ -206,22 +206,12 @@ const requestPhoenixGraphQL = async <TData>({
     method: 'POST',
   })
 
-  if (!response.ok) {
-    const responseText = await response.text()
-    const result = parseGraphQLResponse(responseText) as TGraphQLPayload<TData> | null
-    const message =
-      result?.errors?.[0]?.message || `Phoenix GraphQL failed: ${response.status}: ${responseText}`
-    throw new PhoenixGraphQLError(message, response.status || 502, result?.errors ?? [])
-  }
-
-  const responseText = await response.text()
-  const result = parseGraphQLResponse(responseText) as TGraphQLPayload<TData> | null
-
-  if (result?.errors?.length) {
+  const result = parseGraphQLResponse(await response.text()) as TGraphQLPayload<TData> | null
+  if (!response.ok || result?.errors?.length) {
     throw new PhoenixGraphQLError(
-      result.errors[0]?.message || 'Phoenix GraphQL returned an error.',
-      response.status || 502,
-      result.errors,
+      result?.errors?.[0]?.message || `Phoenix GraphQL failed: ${response.status}`,
+      response.status,
+      result?.errors ?? [],
     )
   }
 
