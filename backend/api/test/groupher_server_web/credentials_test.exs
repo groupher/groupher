@@ -892,7 +892,11 @@ defmodule GroupherServerWeb.CredentialsTest do
       assert [
                %{credential_id: ^credential_id, community_ids: [^community_id], status: ^status}
              ] =
-               Repo.all(from(r in Observer.API.Model.Request, where: r.request_id == ^request_id))
+               Repo.all(
+                 from(r in Observer.API.Model.Request,
+                   where: r.request_id == ^request_id and ^community_id in r.community_ids
+                 )
+               )
     end
 
     invalid = "grp_" <> String.duplicate("a", 43)

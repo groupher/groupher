@@ -89,7 +89,7 @@ Cloudflare 将限流表达式中的请求头匹配列为 Enterprise with App Sec
 
 第三方用量包含执行成功、字段或社区权限拒绝，以及通过认证后被拒绝的 HTTP Batch、超复杂度请求和其他 GraphQL 请求错误。一个 Batch 请求只计一次。记录相应结果供排查和分析。伪造、过期或撤销的 Token 记为认证失败，Edge `429` 记为限流，均不增加社区用量。用户会话、匿名、SDK 用户 Bearer 和服务 OAuth 也不增加社区用量。边缘计数用于限流，后端计量用于用量统计。
 
-Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录，保存凭据 ID、当时绑定的社区 ID 数组和服务端生成的请求 ID。响应发送前更新同一条记录的 HTTP 状态、耗时和执行证实的社区归属。多社区凭据仍按请求记一条，社区视图继续只展示执行证实归属的记录。认证失败保留平台传输观测和凭据审计，只有包含已验证凭据 ID 的记录计入社区用量。用量写入失败返回 HTTP 503 和 `API_USAGE_UNAVAILABLE`，当前请求在准入前结束。迁移扩展既有表结构与索引，旧行保持原状。
+Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录，保存凭据 ID、当时绑定的社区 ID 数组和服务端生成的请求 ID。响应发送前更新同一条记录的 HTTP 状态、耗时和执行证实的社区归属。多社区凭据仍按请求记一条。统计某社区用量时，从用量记录中筛选 `credential_id IS NOT NULL` 且目标社区 ID 属于 `community_ids` 的行，并按请求 ID 计数。Observer 的社区请求视图按执行证实的 `community_id` 过滤，展示已完成传输。认证失败保留平台传输观测和凭据审计，只有包含已验证凭据 ID 的记录计入社区用量。用量写入失败返回 HTTP 503 和 `API_USAGE_UNAVAILABLE`，当前请求在准入前结束。响应前更新失败时保留业务响应，并按请求 ID 记录告警。已认证的用量行仍计数，`status IS NULL` 表示响应观测尚未补齐；切换期间按时间窗口检查长时间未完成的行。归属与结果核对在 Observer 和日志中完成，禁止因补齐结果而重放原请求。迁移扩展既有表结构与索引，旧行保持原状。
 
 ## 本地与隔离环境证据
 
@@ -144,7 +144,7 @@ Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录�
 - 在额度内提交格式正确但未签发的 Token，确认返回 `401`，且任何社区的第三方用量都未增加。用有效社区 Token 直连 Fly，确认缺少来源证明时返回 `403`。
 - 从 Community、Dash 和 Apply 验证 SSR，以及产品浏览器交互和 CSRF。复核 API 回源、MCP OAuth discovery 和 Widget 跨站链路。
 - 对 Auth、Assets Hub、Import、Press 和 SDK 分别验证正常响应及适用的错误映射。无效 Bearer 在入口返回 HTTP `401`，已认证但被入口拒绝访问时返回 HTTP `403`。字段级 scope 不足时，断言调用方即使收到 HTTP `200` 也能识别 GraphQL `errors[].extensions.code` 中的权限错误。仅对服务 OAuth 调用链模拟 JWKS 不可用，确认调用方保留 HTTP `503` 和对应依赖错误码。
-- 用有效社区 Token 分别发送成功请求、越权请求、HTTP Batch 和超复杂度查询，证明每个 HTTP 请求各增加一次社区用量。使用 Worker 请求 ID 或 Cloudflare Security Events 对照记录，确认 Edge `429` 和认证失败均不增加社区用量。若生产走 WAF，回读匹配条件、计数条件和实际响应码。
+- 用有效社区 Token 分别发送成功请求、越权请求、HTTP Batch 和超复杂度查询，按可信请求 ID、非空凭据 ID 和 `community_ids` 成员关系复核用量，证明每个 HTTP 请求各增加一次。Batch 的执行归属为空，继续从原始用量行计数。使用 Worker 请求 ID 或 Cloudflare Security Events 对照记录，确认 Edge `429` 和认证失败均不增加社区用量。若生产走 WAF，回读匹配条件、计数条件和实际响应码。
 - 在切换演练中复核 DNS 记录与证书，演练域名接管失败和 Phoenix 鉴权回归两个场景。恢复后分别验证普通 GraphQL、旧社区 Token 和 Widget。正式退出后验证旧 `/api/graphql` 无法继续执行社区 Token 请求。
 
 ## 问答

@@ -46,9 +46,30 @@ jobs:
   validate:
     name: Validate Edge Router
     runs-on: ubuntu-latest
+    outputs:
+      release_sha: ${{ steps.release.outputs.sha }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+
+      - name: Select the reviewed release commit
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::source_sha must be a full commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::source_sha must be in the dispatch revision's history."
+            exit 1
+          fi
+          git checkout --detach "$RELEASE_SHA" || exit 1
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@v3
         with:
@@ -91,16 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-
-      - name: Select the reviewed release commit
-        working-directory: ${{ github.workspace }}
-        env:
-          RELEASE_SHA: ${{ inputs.source_sha }}
-        run: |
-          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          git merge-base --is-ancestor "$RELEASE_SHA" HEAD
-          git checkout --detach "$RELEASE_SHA"
+          ref: ${{ needs.validate.outputs.release_sha }}
 
       - uses: pnpm/setup@v3
         with:
