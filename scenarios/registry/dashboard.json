@@ -40,6 +40,14 @@
     }
   },
   {
+    "id": "dashboard.widget-installation",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.widget-installation.configure"]
+      }
+    }
+  },
+  {
     "id": "dashboard.initialize",
     "checks": {
       "sql": {
