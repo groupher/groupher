@@ -567,11 +567,6 @@ export class GroupherWidgetElement extends LitElement {
           >
             ${icon('annotate')}
           </button>
-          <select aria-label="反馈类型">
-            <option value="feature">功能建议</option>
-            <option value="bug">报告 Bug</option>
-            <option value="discussion">一般讨论</option>
-          </select>
           <button
             class="preview send"
             aria-label="预览反馈"

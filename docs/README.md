@@ -13,7 +13,7 @@
   [`converter/`](./converter)
 - [`gateway/`](./gateway)、[`press/`](./press)、[`umami/`](./umami)、[`widget/`](./widget)
 - [Landing 宿主](../frontend/landing/README.md)、[Inspire Me](../frontend/inspire-me/README.md)、[审核 AI Worker](../backend/review-ai-worker/README.md)
-- 规划中的 [`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
+- 规划中的 [产品 MCP](./mcp/README.md)、[`ai/`](./ai)、[`posthouse/`](./posthouse)、[`risk-center/`](./risk-center)
 
 应用划分原则及运行时边界见 [`architecture/apps.md`](./architecture/apps.md)。
 
@@ -23,6 +23,8 @@
 Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ## 工程与交付
+
+- [图标体系](icon/README.md)收录独立图标包、品牌、自选素材和 Gallery，详见[目录与接口](icon/roadmap/architecture.md)、[构建与发布](icon/roadmap/implementation.md)和[图标维护 Skill](../.agents/skills/icons/SKILL.md)。
 
 - [浏览器场景测试](e2e/README.md)包含 Playwright 本地与 CI 启动方式、seed 角色和跨应用场景。
 - [项目规则](rules/README.md)与[验证矩阵](infra/tooling/validation.md)给出命名、边界和各类改动对应的检查。

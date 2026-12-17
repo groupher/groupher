@@ -36,7 +36,7 @@ export const localTestUserLogin =
         throw new Error('Invalid local environment.')
       if (root !== 'groupher.localhost' && !env.PHOENIX_GRAPHQL_ENDPOINT)
         throw new Error('Phoenix endpoint is missing.')
-      const phoenix = new URL(env.PHOENIX_GRAPHQL_ENDPOINT || 'http://127.0.0.1:4001/graphiql')
+      const phoenix = new URL(env.PHOENIX_GRAPHQL_ENDPOINT || 'http://127.0.0.1:4001/graphql')
       if (
         phoenix.protocol !== 'http:' ||
         phoenix.hostname !== '127.0.0.1' ||

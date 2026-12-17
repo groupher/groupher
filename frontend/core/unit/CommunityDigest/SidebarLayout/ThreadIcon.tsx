@@ -1,11 +1,8 @@
+import TadaSVG from '@groupher/icons/artwork/TadaRaw'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { THREAD } from '~/const/thread'
-import GuideSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/Discuss'
-import InfoSVG from '~/icons/Info'
-import KanbanSVG from '~/icons/Kanban'
-import TadaSVG from '~/icons/TadaRaw'
 import type { TActive, TThread } from '~/spec'
 
 import useSalon, { cn } from '../salon/sidebar_layout/thread_icon'
@@ -21,7 +18,7 @@ const ThreadIcon: FC<TProps> = ({ thread, active }) => {
     case THREAD.POST: {
       return (
         <div className={s.wrapper}>
-          <DiscussSVG className={cn(s.icon, active && s.iconActive)} />
+          <Icon.Discussion className={cn(s.icon, active && s.iconActive)} />
         </div>
       )
     }
@@ -35,14 +32,14 @@ const ThreadIcon: FC<TProps> = ({ thread, active }) => {
     case THREAD.KANBAN: {
       return (
         <div className={s.wrapper}>
-          <KanbanSVG className={cn(s.icon, 'size-4 rotate-180', active && s.iconActive)} />
+          <Icon.Kanban className={cn(s.icon, 'size-4 rotate-180', active && s.iconActive)} />
         </div>
       )
     }
     case THREAD.DOC: {
       return (
         <div className={s.wrapper}>
-          <GuideSVG className={cn(s.icon, 'size-3.5', active && s.iconActive)} />
+          <Icon.Book className={cn(s.icon, 'size-3.5', active && s.iconActive)} />
         </div>
       )
     }
@@ -50,7 +47,7 @@ const ThreadIcon: FC<TProps> = ({ thread, active }) => {
     case THREAD.ABOUT: {
       return (
         <div className={s.wrapper}>
-          <InfoSVG className={cn(s.icon, active && s.iconActive)} />
+          <Icon.Info className={cn(s.icon, active && s.iconActive)} />
         </div>
       )
     }
@@ -58,7 +55,7 @@ const ThreadIcon: FC<TProps> = ({ thread, active }) => {
     default: {
       return (
         <div className={s.wrapper}>
-          <InfoSVG className={cn(s.icon, active && s.iconActive)} />
+          <Icon.Info className={cn(s.icon, active && s.iconActive)} />
         </div>
       )
     }

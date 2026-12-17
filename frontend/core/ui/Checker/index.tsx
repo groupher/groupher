@@ -6,10 +6,10 @@
 
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import { type FC, type ReactNode, useEffect, useRef } from 'react'
 
 import SIZE from '~/const/size'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TColorName, TSizeSM, TSpace } from '~/spec'
 
 import useSalon from './salon'
@@ -80,7 +80,7 @@ const Checker: FC<TProps> = ({
       />
 
       <span className={s.iconBox} aria-hidden='true'>
-        <CheckedSVG className={s.checkIcon} />
+        <Icon.Check className={s.checkIcon} />
         <span className={s.mixedIcon} />
       </span>
 

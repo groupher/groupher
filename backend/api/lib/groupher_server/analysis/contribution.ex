@@ -59,8 +59,8 @@ defmodule GroupherServer.Analysis.Contribution do
 
   ## Examples
 
-      Analysis.Contribution.get_contributes_then_cache(community)
+      Analysis.Contribution.contributes_then_cache(community)
   """
-  @spec get_contributes_then_cache(struct()) :: {:ok, term()} | {:error, term()}
-  defdelegate get_contributes_then_cache(community), to: Query
+  @spec contributes_then_cache(struct()) :: {:ok, term()} | {:error, term()}
+  defdelegate contributes_then_cache(community), to: Query
 end

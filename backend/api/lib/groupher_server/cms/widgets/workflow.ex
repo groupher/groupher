@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{CommunityAdmin, CommunityWidget, CommunityWidgetEvent}
-  alias CMS.Passport.ErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat
   alias CMS.Widgets.{Appearance, Policy}
 
   def settings(community, user), do: manage(community, user, & &1)

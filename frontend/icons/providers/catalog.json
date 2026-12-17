@@ -1,0 +1,39 @@
+{
+  "fa": {
+    "package": "@fortawesome/free-regular-svg-icons",
+    "version": "7.3.1",
+    "license": "CC-BY-4.0",
+    "notice": "licenses/FontAwesome.txt"
+  },
+  "lucide": {
+    "package": "lucide-static",
+    "version": "1.85.0",
+    "license": "ISC AND MIT",
+    "notice": "licenses/Lucide.txt"
+  },
+  "heroicons": {
+    "package": "@heroicons/react",
+    "version": "2.2.0",
+    "license": "MIT",
+    "notice": "licenses/Heroicons.txt"
+  },
+  "phosphor": {
+    "package": "@phosphor-icons/core",
+    "version": "2.1.1",
+    "license": "MIT",
+    "notice": "licenses/Phosphor.txt"
+  },
+  "devicon": {
+    "package": "devicon",
+    "version": "2.18.0",
+    "license": "MIT",
+    "notice": "licenses/Devicon.txt",
+    "integrity": "sha512-jmLZPdTfO9d0GlnTX8Qw2SxZj71My6WAVEZtgmWErVju/uSUqmk2hxKzXo9Pw7IfqV9PEwcOKrywZA1etryRPA==",
+    "historical": {
+      "framermotion": {
+        "version": "2.17.0",
+        "sha256": "a248c2c0c1d0c14a9f92f059198c200dc636c2fa932d30c1fd72dd5d1fd3ca38"
+      }
+    }
+  }
+}

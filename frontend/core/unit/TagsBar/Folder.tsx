@@ -1,10 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import { findIndex, reverse } from 'ramda'
 import { type FC, useEffect, useMemo, useRef, useState } from 'react'
 
 import { sortByColor } from '~/helper'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import MoreSVG from '~/icons/menu/MoreL'
 import type { TTag } from '~/spec'
 
 import useSalon from './salon/folder'
@@ -79,7 +78,7 @@ const Folder: FC<TProps> = ({
         {!isFolderOpen && isActiveTagInFolder && activeTag && <TagItem tag={activeTag} active />}
 
         <div className={s.arrowBox}>
-          <ArrowSVG className={s.arrow} />
+          <Icon.CaretLeft className={s.arrow} />
         </div>
       </button>
 
@@ -103,7 +102,7 @@ const Folder: FC<TProps> = ({
               )
             }}
           >
-            <MoreSVG className={s.toggleIcon} />
+            <Icon.More className={s.toggleIcon} />
             <div className={s.subToggleTitle}>
               {curDisplayCount === maxDisplayCount
                 ? t('tags.fold.expand')

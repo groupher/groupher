@@ -51,7 +51,7 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.Generation do
 
   defp schedule(info, rows) do
     keys =
-      for row <- rows, kind <- kinds(row, info), do: Projection.key(info, row.target, kind)
+      for row <- rows, type <- kinds(row, info), do: Projection.key(info, row.target, type)
 
     Enum.reduce_while(keys, {:ok, :pass}, fn key, _ ->
       case Workflow.generate(key) do

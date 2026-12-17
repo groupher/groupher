@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { MORE_TAB } from '~/hooks/useHeaderLinks/constant'
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Plus'
 import Button from '~/ui/Buttons/Button'
 
 import LinkEditor from '../../LinkEditor'
@@ -165,7 +165,7 @@ const HeaderColumn: FC<TProps> = ({ column, editor, isCollapsed, isCrossGroupTar
                   noBorder
                   left={1.5}
                 >
-                  <PlusSVG className={s.plusIcon} />
+                  <Icon.Plus className={s.plusIcon} />
                   {t('dsb.header.editors.link')}
                 </Button>
               </div>

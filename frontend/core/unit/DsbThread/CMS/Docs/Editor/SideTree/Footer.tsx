@@ -1,8 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { useCallback, useState, type FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import FileImageSVG from '~/icons/FileImage'
-import TrashSVG from '~/icons/Trash'
 import useCommunity from '~/stores/community/hooks'
 
 import useSalon from './salon/footer'
@@ -61,7 +60,7 @@ const Footer: FC<TProps> = ({
             onClick={openTrash}
           >
             <span className={s.iconButtonSurface}>
-              <TrashSVG className={s.trashIcon} />
+              <Icon.Delete className={s.trashIcon} />
               <span className={s.trashText}>{trashLabel}</span>
               <span className={s.count}>{trashCount}</span>
             </span>
@@ -74,7 +73,7 @@ const Footer: FC<TProps> = ({
             title={assetsLabel}
           >
             <span className={s.iconButtonSurface}>
-              <FileImageSVG className={s.icon} />
+              <Icon.FileImage className={s.icon} />
               <span className={s.assetsText}>{assetsLabel}</span>
               <span className={s.count}>0</span>
             </span>

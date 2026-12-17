@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 
 import { cn } from '~/css'
-import PinIcon from '~/icons/Pin'
 
 import { ARTICLE_TOC_LABEL, ARTICLE_TOC_MOTION } from './constant'
 import useSalon from './salon/header_list'
@@ -27,7 +27,7 @@ export default function HeaderList({ items, activeId, pinned, onSelect, onToggle
         aria-label={pinned ? ARTICLE_TOC_LABEL.unpin : ARTICLE_TOC_LABEL.pin}
         onClick={onTogglePin}
       >
-        <PinIcon className={s.pinIcon} />
+        <Icon.PushPin className={s.pinIcon} />
       </button>
 
       <div className={s.inner}>

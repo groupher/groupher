@@ -7,7 +7,7 @@
     "dev": "pnpm --dir ../.. devhub start landing",
     "prepare:widget": "pnpm --filter @groupher/widget run build && node scripts/sync-widget-assets.mjs",
     "dev:managed": "pnpm run prepare:widget && pnpm --dir ../.. run sync:assets:landing && vite --config app.config.ts --host 127.0.0.1",
-    "build": "pnpm run prepare:widget && pnpm --dir ../.. run sync:assets:landing && vite build --config app.config.ts && node ./scripts/finalize-static-build.mjs",
+    "build": "pnpm run prepare:widget && node ../icons/scripts/sync-iconhub.mjs --clean landing && pnpm --dir ../.. run sync:wallpaper:landing && vite build --config app.config.ts && node ./scripts/finalize-static-build.mjs",
     "preview": "vite preview --config app.config.ts",
     "deploy:worker": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt",
     "deploy:worker:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --dry-run",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@groupher/frontend-core": "workspace:*",
+    "@groupher/icons": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.170.0",

@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Mutation.ArticleBinding.Blog do
   use GroupherServer.TestMate
 
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
-  alias CMS.Passport.ErrorCat, as: PassportErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat, as: PassportErrorCat
 
   setup do
     {community, blog, _, user} = mock_article(:blog)

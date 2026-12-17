@@ -53,7 +53,7 @@ defmodule GroupherServer.CMS.Review.Threshold do
   end
 
   defp threshold_context(report, scope_key, _locked_target) do
-    CMS.Review.load_for_update("#{report.target_type}:#{report.target_id}", scope_key)
+    CMS.Review.target_for_update("#{report.target_type}:#{report.target_id}", scope_key)
   end
 
   defp maybe_apply(context, report, count) do

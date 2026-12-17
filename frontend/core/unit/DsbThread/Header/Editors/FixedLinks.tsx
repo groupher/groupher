@@ -1,9 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TCommunityThread } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 
@@ -38,7 +38,7 @@ const FixedLinks: FC<TProps> = ({ isAboutLinkFold }) => {
           <div className={s.item}>
             <h4 className={s.title}>
               {t('dsb.header.fixed_links.more')}
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretLeft className={s.arrowIcon} />
             </h4>
             <div className={s.linkSlug}>{t('dsb.header.fixed_links.about')}</div>
           </div>

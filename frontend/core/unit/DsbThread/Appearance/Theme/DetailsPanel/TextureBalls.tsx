@@ -1,9 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { TOP_GLOW_KEYS } from '~/const/top_glow'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import CloseSVG from '~/icons/CloseLight'
 
 import type { TThemePresetOverwrite, TThemePresetTokens } from '../spec'
 import useSalon, { cn } from './salon/texture_balls'
@@ -69,7 +69,7 @@ export default function TextureBalls({
                 <div className={s.glowLayer} style={{ background: `${s.glowStyle(effect)}` }} />
               </div>
             ) : (
-              <CloseSVG className={cn(s.icon, 'opacity-60')} />
+              <Icon.Close className={cn(s.icon, 'opacity-60')} />
             )}
           </button>
         ))}

@@ -4,15 +4,14 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DeleteSVG from '~/icons/DeleteSolid'
-import LinkSVG from '~/icons/Link'
 import type { TSocialItem } from '~/spec'
 import Input from '~/ui/Input'
 
-import useSalon, { Icon } from './salon/input_bar'
+import useSalon, { Icon as LocalIconGlyph } from './salon/input_bar'
 
 type TProps = {
   social: TSocialItem
@@ -26,7 +25,7 @@ const InputBar: FC<TProps> = ({ social, onDelete, onChange }) => {
 
   // Existing communities may retain a legacy social type no longer shown in
   // the picker. Preserve that saved link instead of failing the editor render.
-  const SocialIcon = Icon[social.type] || LinkSVG
+  const SocialIcon = LocalIconGlyph[social.type] || Icon.Link
 
   return (
     <div className={s.wrapper}>
@@ -38,7 +37,7 @@ const InputBar: FC<TProps> = ({ social, onDelete, onChange }) => {
         value={social.link}
         onChange={(e) => onChange(social.type, e.target.value)}
       />
-      <DeleteSVG onClick={() => onDelete(social)} className={s.deleteIcon} />
+      <Icon.Delete onClick={() => onDelete(social)} className={s.deleteIcon} />
     </div>
   )
 }

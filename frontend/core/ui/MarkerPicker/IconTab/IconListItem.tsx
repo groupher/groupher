@@ -6,6 +6,7 @@ import useSalon from './salon/icon_list_item'
 
 type TProps = {
   item: TIconListOption
+  sprite?: string
   active: boolean
   activeColor?: string
   activeBg?: string
@@ -15,7 +16,7 @@ type TMarkerStyle = CSSProperties & {
   '--marker-active-color'?: string
 }
 
-export default function IconListItem({ item, active, activeColor, activeBg }: TProps) {
+export default function IconListItem({ item, sprite, active, activeColor, activeBg }: TProps) {
   const s = useSalon({ active, hasActiveColor: Boolean(activeColor) })
   const markerStyle: TMarkerStyle | undefined =
     activeColor || (active && activeBg)
@@ -27,7 +28,12 @@ export default function IconListItem({ item, active, activeColor, activeBg }: TP
 
   return (
     <span className={s.marker} style={markerStyle}>
-      <IconNode item={item} iconClassName={s.icon} color={active ? activeColor : undefined} />
+      <IconNode
+        item={item}
+        sprite={sprite}
+        iconClassName={s.icon}
+        color={active ? activeColor : undefined}
+      />
     </span>
   )
 }

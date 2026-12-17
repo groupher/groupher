@@ -927,10 +927,13 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
     {:ok, community} = mock_community(owner)
 
     Repo.insert!(
-      CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{
-        user_id: actor.id,
-        permissions: %{"community.update" => true}
-      })
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{
+          user_id: actor.id,
+          permissions: %{"community.update" => true}
+        }
+      )
     )
 
     assert {:ok, %CMS.Model.Community{}} = CMS.Gate.access_check(actor, :update, community)
@@ -1028,7 +1031,7 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
   end
 
   defp community_passport_scope(actor, community, permissions) do
-    %CMS.Passport.Scope.Community{
+    %GroupherServer.Passport.Scope.Community{
       actor_id: actor.id,
       community_id: community.id,
       global: %{is_root: false, permissions: %{}},
@@ -1042,14 +1045,14 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
   end
 
   defp global_passport_scope(actor, permissions, is_root \\ false) do
-    %CMS.Passport.Scope.Global{
+    %GroupherServer.Passport.Scope.Global{
       actor_id: actor.id,
       global: %{is_root: is_root, permissions: permissions}
     }
   end
 
   defp article_passport_scope(actor, article, is_root \\ false) do
-    %CMS.Passport.Scope.Article{
+    %GroupherServer.Passport.Scope.Article{
       actor_id: actor.id,
       article_id: article.id,
       owner_user_id: article.author.user_id,

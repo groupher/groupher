@@ -1,9 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { ComponentType, SVGProps } from 'react'
 
-import CommentSVG from '~/icons/Comment'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreDot'
-import QRCodeSVG from '~/icons/QRCode'
 import type { TTransKey } from '~/spec'
 
 type TFooterAction = {
@@ -84,25 +81,25 @@ export const FOOTER_ACTIONS: readonly TFooterAction[] = [
   {
     key: 'comment',
     label: 'dsb.cms.docs.editor.footer.discuss',
-    Icon: CommentSVG,
+    Icon: Icon.ChatCircle,
     count: '269',
   },
   {
     key: 'suggest-edit',
     label: 'dsb.cms.docs.editor.footer.suggest_edit',
-    Icon: EditSVG,
+    Icon: Icon.Edit,
     count: null,
   },
   {
     key: 'share',
     label: 'dsb.cms.docs.editor.footer.share',
-    Icon: QRCodeSVG,
+    Icon: Icon.QrCode,
     count: null,
   },
   {
     key: 'more',
     label: 'dsb.cms.docs.editor.footer.more_actions',
-    Icon: MoreSVG,
+    Icon: Icon.More,
     count: null,
   },
 ]

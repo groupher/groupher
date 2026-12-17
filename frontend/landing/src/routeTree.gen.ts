@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as R404RouteImport } from './routes/404'
 import { Route as BookDemoRouteImport } from './routes/book-demo'
+import { Route as BrandRouteImport } from './routes/brand'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as OssRouteImport } from './routes/oss'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -29,6 +30,11 @@ const R404Route = R404RouteImport.update({
 const BookDemoRoute = BookDemoRouteImport.update({
   id: '/book-demo',
   path: '/book-demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandRoute = BrandRouteImport.update({
+  id: '/brand',
+  path: '/brand',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HealthRoute = HealthRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/oss': typeof OssRoute
   '/pricing': typeof PricingRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/oss': typeof OssRoute
   '/pricing': typeof PricingRoute
@@ -68,22 +76,33 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/oss': typeof OssRoute
   '/pricing': typeof PricingRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/404' | '/book-demo' | '/health' | '/oss' | '/pricing'
+  fullPaths:
+    '/' | '/404' | '/book-demo' | '/brand' | '/health' | '/oss' | '/pricing'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/404' | '/book-demo' | '/health' | '/oss' | '/pricing'
-  id: '__root__' | '/' | '/404' | '/book-demo' | '/health' | '/oss' | '/pricing'
+  to: '/' | '/404' | '/book-demo' | '/brand' | '/health' | '/oss' | '/pricing'
+  id:
+    | '__root__'
+    | '/'
+    | '/404'
+    | '/book-demo'
+    | '/brand'
+    | '/health'
+    | '/oss'
+    | '/pricing'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   R404Route: typeof R404Route
   BookDemoRoute: typeof BookDemoRoute
+  BrandRoute: typeof BrandRoute
   HealthRoute: typeof HealthRoute
   OssRoute: typeof OssRoute
   PricingRoute: typeof PricingRoute
@@ -110,6 +129,13 @@ declare module '@tanstack/react-router' {
       path: '/book-demo'
       fullPath: '/book-demo'
       preLoaderRoute: typeof BookDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brand': {
+      id: '/brand'
+      path: '/brand'
+      fullPath: '/brand'
+      preLoaderRoute: typeof BrandRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/health': {
@@ -140,6 +166,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   R404Route: R404Route,
   BookDemoRoute: BookDemoRoute,
+  BrandRoute: BrandRoute,
   HealthRoute: HealthRoute,
   OssRoute: OssRoute,
   PricingRoute: PricingRoute,

@@ -1,10 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import THEME from '~/const/theme'
 import useTheme from '~/hooks/useTheme'
-import MoonSolidSVG from '~/icons/MoonSolid'
-import SunSVG from '~/icons/Sun'
-import SunSolidSVG from '~/icons/SunSolid'
 
 import useSalon, { cn } from '../../salon/battery_bento/dark_mode/panel'
 import ArticleCard from './ArticleCard'
@@ -28,17 +26,17 @@ const Panel: FC<TProps> = ({ hovering }) => {
         <div className={cn(s.switchBox, hovering && 'rotate-180')}>
           <div className={cn(s.themeBox, !hovering && s.boxSolid)}>
             {!hovering ? (
-              <SunSolidSVG className={cn(s.icon, s.iconSolid)} />
+              <Icon.SunSelected className={cn(s.icon, s.iconSolid)} />
             ) : (
-              <SunSVG className={cn(s.icon, 'size-5')} />
+              <Icon.Sun className={cn(s.icon, 'size-5')} />
             )}
           </div>
 
           <div className={cn(s.themeBox, hovering && s.boxSolid)}>
             {!hovering ? (
-              <MoonSolidSVG className={s.icon} />
+              <Icon.MoonSelected className={s.icon} />
             ) : (
-              <MoonSolidSVG className={cn(s.icon, s.iconSolid, 'size-3.5 rotate-180')} />
+              <Icon.MoonSelected className={cn(s.icon, s.iconSolid, 'size-3.5 rotate-180')} />
             )}
           </div>
         </div>
@@ -60,17 +58,17 @@ const Panel: FC<TProps> = ({ hovering }) => {
       <div className={cn(s.switchBox, hovering && 'rotate-180')}>
         <div className={cn(s.themeBox, !hovering && s.boxSolid)}>
           {hovering ? (
-            <MoonSolidSVG className={cn(s.icon, 'rotate-180')} />
+            <Icon.MoonSelected className={cn(s.icon, 'rotate-180')} />
           ) : (
-            <MoonSolidSVG className={cn(s.icon, s.iconSolid, 'size-3.5')} />
+            <Icon.MoonSelected className={cn(s.icon, s.iconSolid, 'size-3.5')} />
           )}
         </div>
 
         <div className={cn(s.themeBox, hovering && s.boxSolid)}>
           {hovering ? (
-            <SunSolidSVG className={cn(s.icon, s.iconSolid)} />
+            <Icon.SunSelected className={cn(s.icon, s.iconSolid)} />
           ) : (
-            <SunSVG className={cn(s.icon, 'size-5')} />
+            <Icon.Sun className={cn(s.icon, 'size-5')} />
           )}
         </div>
       </div>

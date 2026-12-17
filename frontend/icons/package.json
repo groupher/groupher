@@ -1,0 +1,40 @@
+{
+  "name": "@groupher/icons",
+  "version": "1.0.0",
+  "private": true,
+  "files": [
+    "site/glyph.tsx",
+    "generated",
+    "logos",
+    "artwork",
+    "iconhub",
+    "distribution"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./site": "./generated/react/site/index.ts",
+    "./site/*": "./generated/react/site/semantics/*.ts",
+    "./types": "./generated/types/index.ts",
+    "./logos": "./generated/react/logos/index.ts",
+    "./logos/*": "./generated/react/logos/entries/*.tsx",
+    "./svg/site/*.svg": "./generated/svg/site/*.svg",
+    "./svg/logos/*.svg": "./generated/svg/logos/*.svg",
+    "./svg/artwork/*.svg": "./generated/svg/artwork/*.svg",
+    "./artwork/*": "./generated/react/artwork/*.tsx",
+    "./distribution": "./distribution/proxy.ts",
+    "./iconhub": "./iconhub/index.ts",
+    "./site-provider": "./generated/react/site/provider.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit --project tsconfig.json",
+    "generate": "node scripts/generate-site.mjs",
+    "check:generated": "node scripts/generate-site.mjs --check"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "3.1182.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  }
+}

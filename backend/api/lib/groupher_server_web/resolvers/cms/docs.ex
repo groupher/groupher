@@ -207,18 +207,18 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   def doc_cover(
         _root,
         %{community: %Community{} = community} = args,
-        %{context: %{cur_user: user}}
+        %{context: context}
       ) do
-    CMS.doc_cover(community, doc_cover_view(args), user)
+    CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
   end
 
   def doc_cover(
         _root,
         %{community: community} = args,
-        %{context: %{cur_user: user}}
+        %{context: context}
       ) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.doc_cover(community, doc_cover_view(args), user)
+      CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
     end
   end
 

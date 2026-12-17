@@ -22,7 +22,7 @@ defmodule GroupherServer.Accounts.Model.Social do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
 
   @required_fields ~w(user_id)a
   @optional_fields ~w(github twitter blog company zhihu dribble huaban douban pinterest)a

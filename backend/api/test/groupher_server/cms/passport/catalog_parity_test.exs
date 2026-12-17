@@ -1,8 +1,8 @@
-defmodule GroupherServer.Test.CMS.Passport.CatalogParityTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CatalogParityTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.CMS
-  alias CMS.GateAction
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction
 
   test "generated Article threads match runtime and GraphQL enums" do
     runtime = CMS.Artiment.Config.threads() |> Enum.map(&to_string/1) |> Enum.sort()

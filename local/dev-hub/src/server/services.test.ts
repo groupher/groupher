@@ -22,7 +22,7 @@ test('frontend and Phoenix stacks match their runtime boundaries', () => {
 
   const landing = SERVICE_DEFINITIONS.find((definition) => definition.id === 'landing')
   assert.deepEqual(landing?.technologies, ['tanstack-start', 'react', 'typescript', 'tailwindcss'])
-  assert.equal(landing?.config?.kind, 'env-files')
+  assert.equal(landing?.config?.type, 'env-files')
 
   const community = SERVICE_DEFINITIONS.find((definition) => definition.id === 'community')
   assert.equal(community?.appUrl, 'http://127.0.0.1:3007/home/post')
@@ -30,11 +30,11 @@ test('frontend and Phoenix stacks match their runtime boundaries', () => {
 
   const gateway = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dev-gateway')
   assert.deepEqual(gateway?.technologies, ['hono', 'nodejs', 'typescript', 'routing'])
-  assert.equal(gateway?.config?.kind, 'env-files')
+  assert.equal(gateway?.config?.type, 'env-files')
 
   const auth = SERVICE_DEFINITIONS.find((definition) => definition.id === 'auth')
   assert.deepEqual(auth?.technologies, ['hono', 'authjs', 'typescript', 'oauth'])
-  assert.equal(auth?.config?.kind, 'env-files')
+  assert.equal(auth?.config?.type, 'env-files')
 
   const phoenix = SERVICE_DEFINITIONS.find((definition) => definition.id === 'phoenix')
   assert.deepEqual(phoenix?.technologies, ['phoenix', 'elixir', 'absinthe', 'postgresql'])
@@ -58,7 +58,16 @@ test('frontend services keep the intended list order', () => {
     SERVICE_DEFINITIONS.filter((definition) => definition.group === 'frontend').map(
       (definition) => definition.id,
     ),
-    ['landing', 'community', 'dash', 'apply', 'inspire-me', 'widget-sandbox', 'core-vgpu-poc'],
+    [
+      'landing',
+      'community',
+      'dash',
+      'apply',
+      'inspire-me',
+      'widget-sandbox',
+      'icons-gallery',
+      'core-vgpu-poc',
+    ],
   )
 })
 
@@ -74,6 +83,7 @@ test('backend services keep the intended list order', () => {
       'import',
       'press',
       'assets-hub',
+      'mcp',
       'converter',
       'assets-read-worker',
       'status',
@@ -119,7 +129,7 @@ test('the request flow documents gateway routing and GraphQL dependencies', () =
     SERVICE_RELATIONS.map(({ source, target, label }) => ({ source, target, label })),
     [
       { source: 'dev-gateway', target: 'auth', label: '/api/auth/*' },
-      { source: 'dev-gateway', target: 'landing', label: '/, /pricing, /oss, /book-demo' },
+      { source: 'dev-gateway', target: 'landing', label: '/, /pricing, /oss, /book-demo, /brand' },
       { source: 'dev-gateway', target: 'dash', label: '/:community/dash/*' },
       { source: 'dev-gateway', target: 'apply', label: '/apply/*' },
       { source: 'dev-gateway', target: 'press', label: '*.md, feed.*, llms.txt, sitemap.xml' },
@@ -187,7 +197,7 @@ test('service configuration roots stay scoped to each runtime', () => {
       definition.id,
       definition.config
         ? {
-            kind: definition.config.kind,
+            type: definition.config.type,
             root: definition.config.root.replaceAll('\\', '/'),
           }
         : null,
@@ -200,7 +210,7 @@ test('service configuration roots stay scoped to each runtime', () => {
   assert.match(configByService.auth?.root || '', /backend\/auth$/)
   assert.match(configByService['inspire-me']?.root || '', /frontend\/inspire-me$/)
   assert.match(configByService['import']?.root || '', /backend\/import$/)
-  assert.equal(configByService.phoenix?.kind, 'elixir-config')
+  assert.equal(configByService.phoenix?.type, 'elixir-config')
   assert.match(configByService.phoenix?.root || '', /backend\/api\/config$/)
   assert.equal(configByService.converter, null)
 })
@@ -440,6 +450,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'dev:dash': 'dash',
     'dev:dev-gateway': 'dev-gateway',
     'dev:edge-router': 'edge-router',
+    'dev:icons': 'icons-gallery',
     'dev:import': 'import',
     'dev:inspire-me': 'inspire-me',
     'dev:landing': 'landing',
@@ -466,6 +477,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'fe.dev.apply': 'apply',
     'fe.dev.community': 'community',
     'fe.dev.dash': 'dash',
+    'fe.dev.icons': 'icons-gallery',
     'fe.dev.inspire': 'inspire-me',
     'fe.dev.landing': 'landing',
     'fe.dev.widget': 'widget-sandbox',

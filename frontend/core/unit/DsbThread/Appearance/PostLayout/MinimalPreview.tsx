@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import { cn } from '~/css'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon from './salon'
 import type { TPreviewProps } from './spec'
@@ -12,7 +12,7 @@ export default function MinimalPreview({ isActive, compact }: TPreviewProps) {
     <div className={s.block({ state: isActive ? 'active' : 'idle' })}>
       <div className={cn(s.contentRow, 'items-start')}>
         <div className={s.upvoteBtn}>
-          <UpvoteSVG className={s.upvoteIcon} />
+          <Icon.ArrowFatUp className={s.upvoteIcon} />
           <div>N</div>
         </div>
 
@@ -22,7 +22,7 @@ export default function MinimalPreview({ isActive, compact }: TPreviewProps) {
           <div className={cn(s.barBase, s.minimalBodyTiny)} />
         </div>
 
-        <CommentSVG className={cn(s.iconBase, 'static size-3')} />
+        <Icon.ChatCircle className={cn(s.iconBase, 'static size-3')} />
       </div>
     </div>
   )

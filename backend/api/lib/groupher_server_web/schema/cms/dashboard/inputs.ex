@@ -70,7 +70,7 @@ defmodule GroupherServerWeb.Schema.CMS.Dashboard.Metrics.Inputs do
     field(:type, non_null(:custom_wallpaper_type))
     @desc "Public reference of the source image asset."
     field(:asset_public_ref, :string)
-    @desc "Custom settings for the selected wallpaper kind."
+    @desc "Custom settings for the selected wallpaper type."
     field(:config, non_null(:json))
   end
 

@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 
 import { cn } from '~/css'
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import { Link } from '~/platform'
 import type { TDocPublicTreeGroup } from '~/spec'
 
@@ -31,7 +31,7 @@ export default function DashList({ activeId, groups, onOpenTree, onSelect }: TPr
         title={TREE_TOC_LABEL.openTree}
         onClick={onOpenTree}
       >
-        <SidebarIcon className={s.openIcon} />
+        <Icon.SidebarSimple className={s.openIcon} />
       </button>
 
       <div className={s.groupList}>

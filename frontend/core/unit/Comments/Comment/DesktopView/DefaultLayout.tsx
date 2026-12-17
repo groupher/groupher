@@ -1,8 +1,8 @@
+// import Tooltip from '~/ui/Tooltip'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-// import Tooltip from '~/ui/Tooltip'
-import PinSVG from '~/icons/Pin'
 import ArtimentBody from '~/render/ArtimentBody'
 import type { TComment } from '~/spec'
 
@@ -38,7 +38,7 @@ const DefaultLayout: FC<TProps> = ({
     <div className={cn(s.wrapper, isPinned && 'pt-6')}>
       {isPinned && (
         <div className={s.pinState}>
-          <PinSVG className={s.pinIcon} />
+          <Icon.PushPin className={s.pinIcon} />
           <div className={s.pinText}>{t('comment.pin.label')}</div>
         </div>
       )}

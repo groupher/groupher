@@ -1,3 +1,4 @@
+import * as Icon from '@groupher/icons/site'
 import { reject } from 'ramda'
 import type { FC } from 'react'
 
@@ -8,7 +9,6 @@ import {
   resolveHeaderLinks,
   shouldFoldAboutToMore,
 } from '~/hooks/useHeaderLinks/helper'
-import AccountSVG from '~/icons/Account'
 import type { TActive, TCommunityThread, TLinkItem } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import CommunityBrand from '~/unit/CommunityBrand'
@@ -62,7 +62,7 @@ const Float: FC<TProps> = ({ active, threads, links }) => {
         <CustomHeaderLinks links={resolvedLinks} />
       </div>
 
-      <AccountSVG className={s.accountIcon} />
+      <Icon.UserCircle className={s.accountIcon} />
     </label>
   )
 }

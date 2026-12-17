@@ -1,0 +1,30 @@
+{
+  "landing-home": [
+    {
+      "mode": "artifact",
+      "environment": "archived production assets",
+      "fixture": "public build artifact",
+      "role": "anonymous",
+      "resourceRoles": {
+        "https://icon-bundle-artifact.invalid/landing/wallpaper/stone-green.svg": {
+          "role": "decorative-wallpaper",
+          "evidence": "Landing's cover scene loads this wallpaper as a decorative background."
+        }
+      }
+    }
+  ],
+  "inspire-me-feedback": [
+    {
+      "mode": "ssr-replay",
+      "environment": "archived production Worker",
+      "fixture": "generated feedback assets from the same output",
+      "role": "anonymous",
+      "resourceRoles": {
+        "https://icon-bundle-artifact.invalid/favicon.svg": {
+          "role": "brand",
+          "evidence": "Inspire Me declares this favicon in the document head."
+        }
+      }
+    }
+  ]
+}

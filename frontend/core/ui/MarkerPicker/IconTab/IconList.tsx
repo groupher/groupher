@@ -1,14 +1,17 @@
 'use client'
 
+import {
+  PROVIDERS,
+  type IconHubManifest,
+  type TIconName,
+  type TPickerProvider,
+  type TDevLogo,
+} from '@groupher/icons/iconhub'
 import { type FC, useMemo } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import type { TMarkerValue } from '~/spec'
-import { ICONS, PROVIDERS } from '~/ui/IconHub/icons'
-import type { TIconName, TPickerProvider } from '~/ui/IconHub/icons'
 
-import { DEV_LOGOS } from '../constant/dev_logo'
-import type { TDevLogo } from '../constant/dev_logo'
 import type { TDevLogoOption, TIconListOption, TIconOption, TIconSelect } from '../spec'
 import VirtualList from '../VirtualList'
 import IconListItem from './IconListItem'
@@ -16,6 +19,7 @@ import useSalon from './salon'
 import { isDevLogoOption, isSelectedIconOption } from './selection'
 
 type TProps = {
+  manifest: IconHubManifest
   providerTab: TPickerProvider
   query: string
   selectedValue: TMarkerValue
@@ -32,6 +36,7 @@ const toDevLogoOption = (name: TDevLogo): TDevLogoOption => ({
 })
 
 const IconList: FC<TProps> = ({
+  manifest,
   providerTab,
   query,
   selectedValue,
@@ -47,15 +52,15 @@ const IconList: FC<TProps> = ({
       providerTab === 'all'
         ? [
             ...PROVIDERS.flatMap((provider) =>
-              ICONS[provider].map<TIconOption>((name) => ({
+              manifest[provider].icons.map<TIconOption>((name) => ({
                 type: 'icon' as const,
                 provider,
                 name,
               })),
             ),
-            ...DEV_LOGOS.map(toDevLogoOption),
+            ...(manifest.devicon.icons as TDevLogo[]).map(toDevLogoOption),
           ]
-        : ICONS[providerTab].map<TIconOption>((name) => ({
+        : manifest[providerTab].icons.map<TIconOption>((name) => ({
             type: 'icon' as const,
             provider: providerTab,
             name,
@@ -71,7 +76,7 @@ const IconList: FC<TProps> = ({
         normalizedName.replaceAll('-', '').includes(normalizedQuery.replaceAll('-', ''))
       )
     })
-  }, [providerTab, query])
+  }, [manifest, providerTab, query])
 
   if (iconOptions.length === 0) {
     return <div className={s.emptyState}>{t('no_icon_found')}</div>
@@ -94,7 +99,12 @@ const IconList: FC<TProps> = ({
         isDevLogoOption(item) ? `dev-${item.name}` : `${item.provider}-${item.name}`
       }
       ItemContent={(props) => (
-        <IconListItem {...props} activeColor={activeColor} activeBg={activeBg} />
+        <IconListItem
+          {...props}
+          sprite={isDevLogoOption(props.item) ? undefined : manifest[props.item.provider].sprite}
+          activeColor={activeColor}
+          activeBg={activeBg}
+        />
       )}
     />
   )

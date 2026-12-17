@@ -153,7 +153,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   end
 
   defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
-    with {:ok, configs} <- ReviewBot.get_configs_for_target(community_id, :comment) do
+    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment) do
       content = %{
         title: "",
         body: comment.body.plain_text,

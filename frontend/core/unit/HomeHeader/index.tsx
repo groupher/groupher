@@ -1,20 +1,21 @@
+import DemoSVG from '@groupher/icons/artwork/DemoTV'
 import { useMotionValueEvent, useScroll } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
-import DemoSVG from '~/icons/DemoTV'
 import { Link } from '~/platform'
 import Button from '~/ui/Buttons/Button'
 import ThemeSwitch from '~/ui/ThemeSwitch'
 
 import IntroLinks from './IntroLinks'
-import Panel from './Panel'
 import useSalon, { cn } from './salon'
 
 const HOVER_DELAY = 150
+const Panel = lazy(() => import('./Panel'))
 
 export default function HomeHeader() {
   const [activeMenu, setActiveMenu] = useState('')
+  const [hasOpenedMenu, setHasOpenedMenu] = useState(false)
   const timerRef = useRef<number | null>(null)
   const isInsideRef = useRef(false)
   const headerRef = useRef<HTMLElement>(null)
@@ -55,6 +56,11 @@ export default function HomeHeader() {
     scheduleClose()
   }
 
+  const selectMenu = (menu: string) => {
+    if (menu) setHasOpenedMenu(true)
+    setActiveMenu(menu)
+  }
+
   const s = useSalon({ extend: !!activeMenu, isSticky })
 
   return (
@@ -65,17 +71,17 @@ export default function HomeHeader() {
         onMouseLeave={handleMouseLeave}
         aria-hidden='true'
       >
-        <IntroLinks
-          activeMenu={activeMenu}
-          setActiveMenu={setActiveMenu}
-          onLinkHover={cancelClose}
-        />
+        <IntroLinks activeMenu={activeMenu} setActiveMenu={selectMenu} onLinkHover={cancelClose} />
 
-        <Panel
-          active={activeMenu}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        />
+        {hasOpenedMenu && (
+          <Suspense fallback={null}>
+            <Panel
+              active={activeMenu}
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+            />
+          </Suspense>
+        )}
 
         <div className={s.extraInfo}>
           <ThemeSwitch />

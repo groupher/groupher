@@ -1,10 +1,9 @@
+import TadaSVG from '@groupher/icons/artwork/Tada'
+import * as Icon from '@groupher/icons/site'
+
 import { COLOR } from '~/const/colors'
 import { THREAD } from '~/const/thread'
 import useTwBelt from '~/hooks/useTwBelt'
-import GuideSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/DiscussSolid'
-import KanbanSVG from '~/icons/Kanban'
-import TadaSVG from '~/icons/Tada'
 
 export { cn } from '~/css'
 
@@ -57,8 +56,8 @@ export default function useSalon() {
 }
 
 export const ICON = {
-  [THREAD.POST]: DiscussSVG,
-  [THREAD.KANBAN]: KanbanSVG,
+  [THREAD.POST]: Icon.DiscussionActive,
+  [THREAD.KANBAN]: Icon.Kanban,
   [THREAD.CHANGELOG]: TadaSVG,
-  [THREAD.DOC]: GuideSVG,
+  [THREAD.DOC]: Icon.Book,
 }

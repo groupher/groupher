@@ -4,10 +4,10 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const'
-import BroadcastSVG from '~/icons/Broadcast'
 import type { TColorName, TSpace } from '~/spec'
 import ArrowButton from '~/ui/Buttons/ArrowButton'
 
@@ -32,7 +32,7 @@ const ArticleBroadcast: FC<TProps> = ({
       {!simple && <div className={s.bgWrapper} style={s.bgStyle} />}
       {!simple && <div className={s.bgWrapper2} style={s.bgStyle2} />}
       {!simple && (
-        <BroadcastSVG
+        <Icon.Broadcast
           className={cn(s.notifyIcon, s.rainbow(color, 'fill'))}
           style={s.notifyStyle}
         />

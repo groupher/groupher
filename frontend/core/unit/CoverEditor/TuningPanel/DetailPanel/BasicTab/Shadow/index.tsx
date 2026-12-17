@@ -1,4 +1,5 @@
-import SettingSVG from '~/icons/Setting'
+import * as Icon from '@groupher/icons/site'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { IMAGE_SIZE_RANGE } from '../../../../constant'
@@ -37,7 +38,7 @@ export function ShadowSettings({ shadow, which }: TSettingsProps) {
       content={<Panel shadow={normalizedShadow} which={which} />}
     >
       <button type='button' className={s.settingButton} aria-label='Shadow settings'>
-        <SettingSVG className={s.settingIcon} />
+        <Icon.Settings className={s.settingIcon} />
       </button>
     </Tooltip>
   )

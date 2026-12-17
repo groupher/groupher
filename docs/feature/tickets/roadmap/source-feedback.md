@@ -92,7 +92,7 @@
 
 132.8 ms 的复现样本还说明了记录往返间隔的必要性。事务和回执共占 113.9 ms，其中驱动记录的 SQL 耗时合计 14.4 ms。回执写入前和恢复超时前都有明显间隔。单看 PostgreSQL 慢查询会漏掉这一类请求。现有采样可以定位间隔出现在哪两次调用之间，更细的应用调度原因尚未测出。
 
-改动保留同一命令的去重、重放和超时。原先每个命令在认领回执前后分六次设置超时，现在认领前用一次数据库调用设置两项 4 秒期限，认领后只把语句期限恢复到 30 秒。取得准入锁后，普通文章所需的绑定、作者和生命周期用一次查询读取，账号的三层权限用另一次查询读取。所有绑定重查、准入锁、公开可见性检查和权限校验继续执行。[回执事务](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [Gate 数据读取](../../../../backend/api/lib/groupher_server/cms/gate/access/load/queries.ex) · [Passport 读取](../../../../backend/api/lib/groupher_server/cms/passport/store.ex)
+改动保留同一命令的去重、重放和超时。原先每个命令在认领回执前后分六次设置超时，现在认领前用一次数据库调用设置两项 4 秒期限，认领后只把语句期限恢复到 30 秒。取得准入锁后，普通文章所需的绑定、作者和生命周期用一次查询读取，账号的三层权限用另一次查询读取。所有绑定重查、准入锁、公开可见性检查和权限校验继续执行。[回执事务](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [Gate 数据读取](../../../../backend/api/lib/groupher_server/cms/gate/access/load/queries.ex) · [Passport 读取](../../../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex)
 
 同一测试机按「旧、新、新、旧、旧、新」分别运行六个 60 秒窗口。每轮从同一已迁移的空库模板复制，创建 10,000 个初始赞、20 张卡片，按固定时间表发起 400 次点赞、400 次撤赞和 400 次评论。真实的 Ticket、头像和 Analysis 消费都开启，Analysis 于第 30 秒运行。本文用每个新版窗口的点赞 p95 都不超过 90 ms 验收“稳定回到 90 ms”。
 

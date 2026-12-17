@@ -4,10 +4,10 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import SIZE from '~/const/size'
-import AdminStarSVG from '~/icons/AdminStar'
 import Img from '~/Img'
 import type { TSpace, TUser } from '~/spec'
 import ImgFallback from '~/ui/ImgFallback'
@@ -31,7 +31,7 @@ const AdminAvatar: FC<TProps> = ({ testid: _testid = 'admin-avatar', user, ...sp
           fallback={<ImgFallback user={user} className={s.avatar} size={SIZE.MEDIUM} />}
         />
         <div className={s.badge}>
-          <AdminStarSVG className={s.starIcon} />
+          <Icon.ShieldStar className={s.starIcon} />
         </div>
       </div>
     </div>

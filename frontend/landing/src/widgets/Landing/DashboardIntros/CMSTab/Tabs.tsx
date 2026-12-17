@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import CategorySVG from '~/icons/Category'
-import WipSVG from '~/icons/GtdWip'
-import TimeSVG from '~/icons/TimelineMode'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/cms_tab/tabs'
 
@@ -27,13 +26,13 @@ export default function Tabs() {
 
       <div className={s.bottomItem}>
         <div className={s.bottomGradient} />
-        <TimeSVG className={s.icon} />
+        <Icon.ListBullets className={s.icon} />
         <div className={s.title}>{t('landing.dashboard.post.demo.week')}</div>
         <div className='mr-2.5' />
-        <CategorySVG className={s.icon} />
+        <Icon.SquaresFour className={s.icon} />
         <div className={s.title}>{t('landing.dashboard.post.demo.request')}</div>
         <div className='mr-2.5' />
-        <WipSVG className={s.icon} />
+        <Icon.TaskInProgress className={s.icon} />
         <div className={s.title}>{t('article.status.wip')}</div>
         <div className='grow' />
         <div className={s.title}>1 / 9</div>

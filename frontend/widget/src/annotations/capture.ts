@@ -177,6 +177,7 @@ async function rasterize(
   })
 }
 
+/** 将宿主页可见内容裁剪为标注截图。 */
 export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
   const delay = Number(
     (window as Window & { __GROUPHER_WIDGET_CAPTURE_DELAY__?: number })
@@ -268,6 +269,30 @@ export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
   }
   copyChildren(document.body, clone)
   sanitizeClone(sources, clones, missing)
+  // Scrolling is DOM state and is lost when the clone is serialized. Move
+  // the children inside the original clipping box without altering layout.
+  sources.forEach((source, index) => {
+    const { scrollLeft, scrollTop } = source
+    const copy = clones[index]
+    if ((!scrollLeft && !scrollTop) || !clone.contains(copy) || !(copy instanceof HTMLElement)) {
+      return
+    }
+    copy.style.overflow = 'hidden'
+    for (const node of Array.from(copy.childNodes)) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+        const span = document.createElement('span')
+        node.replaceWith(span)
+        span.append(node)
+        span.style.display = 'inline-block'
+        span.style.translate = `${-scrollLeft}px ${-scrollTop}px`
+      } else if (node instanceof HTMLElement || node instanceof SVGElement) {
+        const declared = node.style.translate
+        // Keep a host-defined translation by composing this offset.
+        const axes = declared && declared !== 'none' ? declared.split(/\s+(?![^()]*\))/) : []
+        node.style.translate = `calc(${axes[0] ?? '0px'} - ${scrollLeft}px) calc(${axes[1] ?? '0px'} - ${scrollTop}px)${axes[2] ? ` ${axes[2]}` : ''}`
+      }
+    }
+  })
 
   const width = viewport.width
   const height = viewport.height
@@ -331,6 +356,7 @@ export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
   }
 }
 
+/** 根据标注类型截取目标与周围上下文。 */
 export async function captureAnnotation(annotation: Annotation): Promise<Screenshot> {
   const target = clampRect(cropFor(annotation), {
     width: window.innerWidth,

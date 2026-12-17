@@ -92,7 +92,9 @@ defmodule GroupherServerWeb.Endpoint do
       "special",
       "accept",
       "origin",
-      "x-requested-with"
+      "x-requested-with",
+      "x-groupher-client",
+      "x-groupher-client-version"
     ],
     allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_credentials: true,

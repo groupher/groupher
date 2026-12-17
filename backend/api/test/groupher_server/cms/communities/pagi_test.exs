@@ -14,26 +14,28 @@ defmodule GroupherServer.Test.CMS.Communities.Pagi do
 
     for user <- Enum.reverse(users) do
       {:ok, _} = CMS.Communities.Subscriptions.Setup.subscribe(community, user)
-      {:ok, _} = Repo.insert(%CommunityAdmin{
-        user_id: user.id,
-        community_id: community.id,
-        permissions: %{},
-        revision: 1
-      })
+
+      {:ok, _} =
+        Repo.insert(%CommunityAdmin{
+          user_id: user.id,
+          community_id: community.id,
+          permissions: %{},
+          revision: 1
+        })
     end
 
-    for kind <- [:subscribers, :admins] do
+    for type <- [:subscribers, :admins] do
       assert {:ok, %Page.Offset{entries: expected}} =
-               CMS.Communities.members(kind, community, %{}, %Params.Offset{page: 1, size: 100})
+               CMS.Communities.members(type, community, %{}, %Params.Offset{page: 1, size: 100})
 
       ids = Enum.map(expected, &Map.get(&1, :member_id, Map.get(&1, :id)))
       assert ids == Enum.sort(ids, :desc)
 
       assert {:ok, %Page.Cursor{entries: first, end_cursor: cursor, has_next_page: true}} =
-               CMS.Communities.members(kind, community, %{}, %Params.Cursor{first: 2})
+               CMS.Communities.members(type, community, %{}, %Params.Cursor{first: 2})
 
       assert {:ok, %Page.Cursor{entries: rest, has_next_page: false}} =
-               CMS.Communities.members(kind, community, %{}, %Params.Cursor{
+               CMS.Communities.members(type, community, %{}, %Params.Cursor{
                  first: 100,
                  after: cursor
                })
@@ -41,7 +43,7 @@ defmodule GroupherServer.Test.CMS.Communities.Pagi do
       assert Enum.map(first ++ rest, &Map.get(&1, :member_id, Map.get(&1, :id))) == ids
 
       assert {:error, _} =
-               CMS.Communities.members(kind, other, %{}, %Params.Cursor{first: 2, after: cursor})
+               CMS.Communities.members(type, other, %{}, %Params.Cursor{first: 2, after: cursor})
     end
   end
 

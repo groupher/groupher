@@ -260,7 +260,7 @@ export class AnnotationController {
               : [rect]
           }
         } else if (annotation.kind === 'region' && annotation.region) {
-          const root = objectRoot(annotation)
+          const root = findAnnotationElement(annotation) && objectRoot(annotation)
           const rect = root && liveRegionRect(annotation.region, root)
           if (rect) {
             live = true
@@ -527,7 +527,7 @@ export class AnnotationController {
       identity: annotationIdentity(context, element ?? document.body, this.options.getContext()),
       target: {
         name: '区域',
-        selector: selectorForContainer(container) || stableSelector(container),
+        selector: stableSelector(element ?? document.body),
       },
       viewport: selection,
       scroll: { x: window.scrollX, y: window.scrollY },
@@ -597,7 +597,7 @@ export class AnnotationController {
     const annotation = this.store.draft.annotations.find((item) => item.id === id)
     if (!annotation?.region) return
     const clamped = clampRect(outer, viewport())
-    const root = objectRoot(annotation)
+    const root = findAnnotationElement(annotation) && objectRoot(annotation)
     const bounds = root && anchorRect(annotation.region.containerSelector, root)
     const inner = root && liveRegionRect(annotation.region, root)
     if (!bounds || !inner) return
@@ -644,6 +644,7 @@ export class AnnotationController {
   }
 }
 
+/** 返回当前草稿目标的显示名称。 */
 export function targetLabel(target: DraftTarget): string {
   return target.label
 }

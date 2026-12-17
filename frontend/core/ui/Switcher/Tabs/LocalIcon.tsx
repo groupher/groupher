@@ -1,12 +1,8 @@
+import TadaSVG from '@groupher/icons/artwork/TadaRaw'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { THREAD } from '~/const/thread'
-import ArrowSVG from '~/icons/ArrowUpRight'
-import GuideSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/Discuss'
-import InfoSVG from '~/icons/Info'
-import KanbanSVG from '~/icons/Kanban'
-import TadaSVG from '~/icons/TadaRaw'
 
 import useSalon, { cn } from '../salon/tabs/local_icon'
 
@@ -23,15 +19,15 @@ const TabIcon: FC<TProps> = ({ slug, active, small = false }) => {
 
   switch (slug) {
     case THREAD.POST: {
-      return <DiscussSVG className={className} />
+      return <Icon.Discussion className={className} />
     }
 
     case THREAD.KANBAN: {
-      return <KanbanSVG className={cn(className, 'rotate-180')} />
+      return <Icon.Kanban className={cn(className, 'rotate-180')} />
     }
 
     case THREAD.DOC: {
-      return <GuideSVG className={className} />
+      return <Icon.Book className={className} />
     }
 
     case THREAD.CHANGELOG: {
@@ -39,11 +35,11 @@ const TabIcon: FC<TProps> = ({ slug, active, small = false }) => {
     }
 
     case THREAD.ABOUT: {
-      return <InfoSVG className={className} />
+      return <Icon.Info className={className} />
     }
 
     default: {
-      return <ArrowSVG className={className} />
+      return <Icon.ArrowUpRight className={className} />
     }
   }
 }

@@ -71,7 +71,7 @@ defmodule GroupherServer.Test.CMS.ShadowSyncTest do
     {:ok, current} = db_insert(:user, nickname: "Current profile")
 
     [[missing_id]] =
-      Repo.query!("SELECT nextval(pg_get_serial_sequence('account.users','id'))", []).rows
+      Repo.query!("SELECT nextval(pg_get_serial_sequence('accounts.users','id'))", []).rows
 
     missing = %GroupherServer.Accounts.Model.User{
       id: missing_id,

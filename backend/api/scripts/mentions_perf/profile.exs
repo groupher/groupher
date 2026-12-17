@@ -90,7 +90,7 @@ query = fn sql -> Ecto.Adapters.SQL.query!(repo, sql, [], timeout: 5_000).rows e
                 own =
                   case {Map.get(value, "type"), Map.get(value, "key")} do
                     {"mention", key} when is_binary(key) -> [{"mention", key}]
-                    {kind, _} when kind in ["a", "link"] -> [{"link", ""}]
+                    {type, _} when type in ["a", "link"] -> [{"link", ""}]
                     _ -> []
                   end
 
@@ -102,21 +102,21 @@ query = fn sql -> Ecto.Adapters.SQL.query!(repo, sql, [], timeout: 5_000).rows e
           end
 
           rows =
-            Enum.map(bodies, fn [kind, body] ->
+            Enum.map(bodies, fn [type, body] ->
               case Jason.decode(body) do
                 {:ok, ast} ->
                   candidates = walk.(walk, ast)
 
                   internal =
                     candidates
-                    |> Enum.filter(fn {kind, key} ->
-                      kind == "mention" and
+                    |> Enum.filter(fn {type, key} ->
+                      type == "mention" and
                         hd(String.split(key, ":", parts: 2)) in ~w(post blog changelog doc ticket comment)
                     end)
                     |> Enum.uniq()
 
                   %{
-                    kind: kind,
+                    type: type,
                     bytes: byte_size(body),
                     internal_keys: length(internal),
                     mentions: Enum.count(candidates, &(elem(&1, 0) == "mention")),
@@ -126,7 +126,7 @@ query = fn sql -> Ecto.Adapters.SQL.query!(repo, sql, [], timeout: 5_000).rows e
 
                 _ ->
                   %{
-                    kind: kind,
+                    type: type,
                     bytes: byte_size(body),
                     internal_keys: 0,
                     mentions: 0,
@@ -155,9 +155,9 @@ query = fn sql -> Ecto.Adapters.SQL.query!(repo, sql, [], timeout: 5_000).rows e
             recognized_inline_formats_only: true,
             by_type:
               rows
-              |> Enum.group_by(& &1.kind)
-              |> Map.new(fn {kind, group} ->
-                {kind,
+              |> Enum.group_by(& &1.type)
+              |> Map.new(fn {type, group} ->
+                {type,
                  %{
                    bodies: length(group),
                    invalid_json: Enum.sum(Enum.map(group, & &1.invalid_json)),

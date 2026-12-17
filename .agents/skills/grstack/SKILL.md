@@ -7,6 +7,8 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 评估和实施都遵循[仓库协作约定](../../../AGENTS.md)。动手前先看目标文件已有的改动，以便交付时辨认本次修改的差异块。
 
+CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)。公开门面及 Passport 全模块（含私有函数、宏、委托）禁用 `get_` 和 `load_` 前缀。直接写 `Passport.global_scope/1` 和 `CMS.community_passport_scope/2` 等资源名，按条件查询用 `community_by_slug/1`。改名同步调用方、seed 和测试，运行 `pnpm check:cms-facade-boundary`。
+
 ## 优先跑通验收路径
 
 - 根据用户要求，找出能证明目标已达成的最短流程及其环境前提。先跑通主流程，再查异常情况。验证写入时，从真实产品入口操作，然后以预期读者的身份刷新页面或重新读取，确认改动已保存。无关发现另行记录。
@@ -19,7 +21,7 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 ## 并行处理独立任务
 
-当并行节省的时间超过协调和集成成本时，可以把任务分给子代理。先确定共享契约。如果两个子任务无论哪个先完成，最终行为都一致、各自的检查都有效，就可以并行。给每个子代理明确的交付物、互不重叠的写入范围和验收检查。授权和 worktree 使用遵循仓库协作约定。
+只有用户明确要求使用子代理时，才判断哪些子任务适合并行。先确定共享契约。如果两个子任务无论哪个先完成，最终行为都一致、各自的检查都有效，就可以并行。给每个子代理明确的交付物、互不重叠的写入范围和验收检查。授权和 worktree 使用遵循仓库协作约定。
 
 除了文件，还要考虑共享运行状态。例如，两项检查都要重置同一个测试数据库时，应隔离数据，或让检查依次执行，同时继续可并行的实现工作。出现新的依赖时，由主代理协调，其余工作继续。最后由主代理集成结果，端到端验证用户最初要求的流程。
 
@@ -38,7 +40,9 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 | 维护模块指南、版本历史、问题或想法             | [模块文档](../module-docs/SKILL.md)                                                                                                                                                          |
 | 修改前端组件、路由或共享 Core                  | [前端](../fe/SKILL.md)                                                                                                                                                                       |
 | 新增或修改后端 Context API 或 GraphQL resolver | [后端规则](../../../docs/rules/be.md)、[Context 模块布局](../../../docs/rules/be-context-module-structure.md)、[resolver 边界](../../../docs/architecture/graphql-resolver-boundary.md)      |
-| 核对后端改动实际执行的 SQL、事务耗时与热点性能 | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md) |
+| 修改 GraphQL 执行入口、身份或预算              | [GraphQL 执行入口与请求预算](../../../docs/architecture/graphql-execution.md) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)                                       |
+| 新增 GraphQL 分页字段或修改调用方选集          | [分页合同](../../../docs/architecture/pagination.md) · [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护)                                                          |
+| 核对后端改动实际执行的 SQL、事务耗时与热点性能 | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md)                                                                                                                                   |
 | 验证 A、B 两个环境的并行开发                   | [双 worktree 验收流程](../../../docs/infra/tooling/acceptance/two-worktrees.md)                                                                                                              |
 | 诊断访问、权限或资源状态问题                   | [Gate 与 Lifecycle](../gate-lifecycle/SKILL.md)                                                                                                                                              |
 | 修改可重试的 CMS 写入或其副作用                | 按需查阅 [Command 契约](../../../docs/architecture/cms-command.md)、[确认与恢复](../../../docs/architecture/cms-command-confirmation.md)、[Outbox](../../../docs/architecture/cms-outbox.md) |
@@ -58,7 +62,6 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 ## 数据库列命名
 
 分类列命名为 `type`，需要领域限定时使用 `*_type`。数据库列名的任何位置、任何大小写都不得包含 `kind`。直接重命名列，并在同一次切换中更新所有读写方；不保留别名、双写或回退读取。参见[命名规则](../../../docs/rules/naming.md)。在当前 checkout 所属且已完成迁移的数据库上，从 `backend/api` 运行 `MIX_ENV=test mix lint.db_columns`。CI 检查 API 和 Press 的最终 PostgreSQL catalog、Press schema 测试及 D1 migrations。已应用的历史迁移须保持可重放。
-
 
 ## 数据库访问
 

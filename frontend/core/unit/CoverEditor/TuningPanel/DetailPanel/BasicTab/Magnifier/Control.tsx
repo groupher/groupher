@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
-
-import CheckSVG from '~/icons/Check'
 
 import { MAGNIFIER_ZOOM_RANGE } from '../../../../constant'
 import type { TCoverPoint } from '../../../../spec'
@@ -424,12 +423,11 @@ export default function MagnifierControl({
           r={CENTER_DOT_RADIUS}
         />
         {!disabled && (
-          <CheckSVG
+          <Icon.Check
             className={s.centerCheck}
             x={centerPoint.x - CENTER_CHECK_SIZE / 2}
             y={centerPoint.y - CENTER_CHECK_SIZE / 2}
-            width={CENTER_CHECK_SIZE}
-            height={CENTER_CHECK_SIZE}
+            style={{ width: CENTER_CHECK_SIZE, height: CENTER_CHECK_SIZE }}
           />
         )}
       </svg>

@@ -10,6 +10,11 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
+import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
+
 const landingRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(landingRoot, '../..')
 const landingPort = Number.parseInt(process.env.PORT || '3002', 10)
@@ -116,6 +121,10 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   ssr: { noExternal: true },
   plugins: [
+    reactIcons(),
+    logoAssets({ publishSprite: false }),
+    observeIconBundle('landing'),
+    inlineSiteGlyphs({ publishLicense: true }),
     {
       name: 'widget-static-headers',
       configureServer(server) {
@@ -160,6 +169,7 @@ export default defineConfig(({ command, isPreview }) => ({
         { path: '/pricing', prerender: { enabled: true } },
         { path: '/oss', prerender: { enabled: true } },
         { path: '/book-demo', prerender: { enabled: true } },
+        { path: '/brand', prerender: { enabled: true } },
         { path: '/404', prerender: { enabled: true } },
       ],
       prerender: {

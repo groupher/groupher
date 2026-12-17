@@ -1,9 +1,8 @@
+import BugSVG from '@groupher/icons/artwork/ColorBug'
+import LightSVG from '@groupher/icons/artwork/ColorLight'
+import * as Icon from '@groupher/icons/site'
+
 import useTwBelt from '~/hooks/useTwBelt'
-import BugSVG from '~/icons/ColorBug'
-import LightSVG from '~/icons/ColorLight'
-import OtherSVG from '~/icons/menu/Feedback'
-import QuestionSVG from '~/icons/Question'
-import RejectSVG from '~/icons/Reject'
 
 type TProps = {
   smaller: boolean
@@ -21,10 +20,10 @@ export default function useSalon({ smaller }: TProps) {
   }
 }
 
-export const Icon = {
-  REJECT: RejectSVG,
+export const StatusGlyph = {
+  REJECT: Icon.Prohibit,
   IDEA: LightSVG,
   BUG: BugSVG,
-  QA: QuestionSVG,
-  DISCUSSION: OtherSVG,
+  QA: Icon.Question,
+  DISCUSSION: Icon.ChatCenteredDots,
 }

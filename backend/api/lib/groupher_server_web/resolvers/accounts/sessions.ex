@@ -18,7 +18,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
   end
 
   def session_state(_root, _args, %{context: %{cur_user: cur_user}}) do
-    Accounts.get_session_state(cur_user)
+    Accounts.session_state(cur_user)
   end
 
   def session_state(_root, _args, _info) do
@@ -57,7 +57,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
 
   @doc "Returns the summary of a pending registration flow to Auth."
   def oauth_registration_summary(_root, %{flow_ref: ref}, _info) do
-    Accounts.get_oauth_registration_summary(ref)
+    Accounts.oauth_registration_summary(ref)
   end
 
   @doc "Lists public OAuth providers and their admission states."
@@ -86,7 +86,7 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
   end
 
   def oauth_link_summary(_root, args, %{context: %{cur_user: user}}) do
-    Accounts.get_oauth_link_summary(user, args.ref, args.browser_session_ref)
+    Accounts.oauth_link_summary(user, args.ref, args.browser_session_ref)
   end
 
   def oauth_link_cancel(_root, args, %{context: %{cur_user: user}}) do

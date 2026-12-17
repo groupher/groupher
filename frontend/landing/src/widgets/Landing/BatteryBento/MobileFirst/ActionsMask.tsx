@@ -1,10 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import ArchivedSVG from '~/icons/Archived'
-import CommentSVG from '~/icons/Comment'
-import ShareSVG from '~/icons/Share'
-import DeleteSVG from '~/icons/Trash'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon, { cn } from '../../salon/battery_bento/mobile_first/action_mask'
 
@@ -19,22 +14,22 @@ const ActionsMask: FC<TProps> = ({ hovering }) => {
     <div className={cn(s.wrapper, !hovering ? '-bottom-24' : '-bottom-1')}>
       <div className={s.top}>
         <div className={s.actionBlock}>
-          <UpvoteSVG className={cn(s.icon, 'size-5 brightness-90', s.fillOrange)} />
+          <Icon.ArrowFatUp className={cn(s.icon, 'size-5 brightness-90', s.fillOrange)} />
         </div>
         <div className={s.actionBlock}>
-          <CommentSVG className={s.icon} />
+          <Icon.ChatCircle className={s.icon} />
         </div>
         <div className={s.actionBlock}>
-          <ShareSVG className={s.icon} />
+          <Icon.Share className={s.icon} />
         </div>
       </div>
       <div className={s.bottomActions}>
         <div className={s.menuItem}>
-          <ArchivedSVG className={s.icon} />
+          <Icon.Archive className={s.icon} />
           <div className={cn(s.bar, 'w-12')} />
         </div>
         <div className={s.menuItem}>
-          <DeleteSVG className={s.icon} />
+          <Icon.Delete className={s.icon} />
           <div className={s.bar} />
         </div>
       </div>

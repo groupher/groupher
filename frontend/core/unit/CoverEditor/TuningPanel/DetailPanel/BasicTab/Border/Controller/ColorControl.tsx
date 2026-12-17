@@ -1,3 +1,4 @@
+import * as Icon from '@groupher/icons/site'
 import {
   ColorSlider,
   ColorThumb,
@@ -7,7 +8,6 @@ import {
   SliderTrack,
 } from 'react-aria-components'
 
-import SettingSVG from '~/icons/Setting'
 import Tooltip from '~/ui/Tooltip'
 
 import { BORDER_HIGHLIGHT_DEFAULT, BORDER_HIGHLIGHT_MODE } from '../../../../../constant'
@@ -254,7 +254,7 @@ export default function ColorControl({ borderHighlight, variant = 'swatch', whic
     >
       {variant === 'setting' ? (
         <button type='button' className={s.settingButton} aria-label='Edit border color'>
-          <SettingSVG className={s.settingIcon} />
+          <Icon.Settings className={s.settingIcon} />
         </button>
       ) : (
         <button

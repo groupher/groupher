@@ -4,6 +4,12 @@ fe.install:
 	pnpm install --frozen-lockfile
 
 # landing
+fe.dev.icons:
+	pnpm devhub start icons-gallery
+
+fe.dev.icons.managed:
+	pnpm --filter @groupher/icons-gallery run dev:managed
+
 fe.dev.landing:
 	pnpm devhub start landing
 
@@ -188,6 +194,12 @@ be.assets-read-worker.start:
 
 be.assets-read-worker.start.managed:
 	pnpm --filter @groupher/assets-hub run dev:read-worker:managed
+
+be.mcp.start:
+	pnpm devhub start mcp
+
+be.mcp.start.managed:
+	pnpm --filter @groupher/mcp-server run dev:managed
 
 be.edge-router.start:
 	pnpm devhub start edge-router

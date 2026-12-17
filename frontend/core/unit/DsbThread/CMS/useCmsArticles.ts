@@ -11,10 +11,10 @@ import type { TPagedArticleViewModels, TArticleViewerState } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import useDsb from '~/stores/dsb/hooks'
 
-type TArticleKind = 'changelog' | 'post'
+type TArticleThread = 'changelog' | 'post'
 
 /** Exposes cms articles state and actions through the shared React hook boundary. */
-export default function useCmsArticles(kind: TArticleKind) {
+export default function useCmsArticles(type: TArticleThread) {
   const queryClient = useQueryClient()
   const { slug: community } = useCommunity()
   const config = {
@@ -22,7 +22,7 @@ export default function useCmsArticles(kind: TArticleKind) {
     api: 'offset' as const,
     mode: 'PAGE' as const,
   }
-  const position = usePagiPosition(`${community}:${kind}:${config.revision}`, config.defaultSize)
+  const position = usePagiPosition(`${community}:${type}:${config.revision}`, config.defaultSize)
   const filter = {
     page: position.request.api === 'offset' ? position.request.page : 1,
     size: config.defaultSize,
@@ -30,14 +30,14 @@ export default function useCmsArticles(kind: TArticleKind) {
   }
   const postsQuery = useQuery({
     ...Q.article.posts(filter, config),
-    enabled: kind === 'post',
+    enabled: type === 'post',
   })
   const changelogsQuery = useQuery({
     ...Q.article.changelogs(filter, config),
-    enabled: kind === 'changelog',
+    enabled: type === 'changelog',
   })
-  const query = kind === 'post' ? postsQuery : changelogsQuery
-  const thread = kind === 'post' ? THREAD.POST : THREAD.CHANGELOG
+  const query = type === 'post' ? postsQuery : changelogsQuery
+  const thread = type === 'post' ? THREAD.POST : THREAD.CHANGELOG
   const statsQuery = useQuery(
     Q.article.statsBatch(
       queryClient,

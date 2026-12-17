@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@groupher/contracts": "workspace:*",
+    "@groupher/icons": "workspace:*",
     "lit": "^3.3.3"
   },
   "devDependencies": {

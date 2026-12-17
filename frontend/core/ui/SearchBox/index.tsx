@@ -4,9 +4,9 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import SearchSVG from '~/icons/HeaderSearch'
 import { openSearch } from '~/signal'
 import type { TSpace } from '~/spec'
 
@@ -21,7 +21,7 @@ const SearchBox: FC<TProps> = ({ testid: _testid = 'search-box', ...spacing }) =
 
   return (
     <button type='button' className={s.wrapper} onClick={() => openSearch()}>
-      <SearchSVG className={s.icon} />
+      <Icon.MagnifyingGlass className={s.icon} />
       <div className={s.text}>搜索内容</div>
     </button>
   )

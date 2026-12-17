@@ -8,7 +8,7 @@
 
 实现入口：
 
-- `packages/content-publisher`：Plate/Markdown normalization 与唯一 BodyBag 生成权威；
+- `packages/publisher`：Plate/Markdown normalization 与唯一 BodyBag 生成权威；
 - `packages/contracts/src/content-publish.ts`：action、type、scope、command 与 runtime parser；
 - `frontend/dash/src/routes/api/content/publish.ts` 与
   `frontend/community/src/routes/api/content/publish.ts`：产品 host 的同源认证 route；
@@ -42,7 +42,7 @@ raw rich content
 
 Groupher 已有大部分基础能力：
 
-- `@groupher/content-publisher` 已能从 Plate 生成完整 BodyBag；
+- `@groupher/publisher` 已能从 Plate 生成完整 BodyBag；
 - `@groupher/rich-editor/node` 已提供 Markdown deserialization 与 diagnostics；
 - Auth 已有 client-credentials、audience 和 scope registry；
 - Phoenix 已有 service actor、delegated actor、`BodyBagTrust`、Gate 与 `CMS.Command`；
@@ -88,7 +88,7 @@ Trusted Node host route
       +-- parse and validate command shape
       +-- derive content type from action
       v
-@groupher/content-publisher
+@groupher/publisher
       |
       +-- Plate ----------------------+
       +-- Markdown -> deserialize ----+-> canonical Plate
@@ -124,7 +124,7 @@ Browser --X-> caller-selected type, scope or audience
 
 ## 4. Package 与职责
 
-旧 `@groupher/artiment-publisher` 已直接改名并演进为 `@groupher/content-publisher`，不能通过 package
+旧 `@groupher/artiment-publisher` 已直接改名并演进为 `@groupher/publisher`，不能通过 package
 alias、re-export 或兼容 wrapper 并行保留旧入口。共享包保持 transport-neutral：不读取 HTTP request、
 session 或环境变量，也不调用 Phoenix。
 
@@ -135,7 +135,7 @@ package 引用；完成后仓库中不得再出现 `@groupher/artiment-publisher
 当前保持扁平结构，等真实复杂度出现后再拆目录：
 
 ```text
-packages/content-publisher/
+packages/publisher/
   index.ts
   types.ts
   constants.ts
@@ -732,7 +732,7 @@ forbidden 和 rate limit，并落实上述 reload/reconcile/retry 语义，不�
 - 在 `packages/route-contract` 定义 route；
 - action-specific runtime parsers；
 - 冻结符合 Auth registry taxonomy 的 capability scope 常量；
-- 将 `@groupher/artiment-publisher` 直接改名为 `@groupher/content-publisher`，迁移 Content Import、
+- 将 `@groupher/artiment-publisher` 直接改名为 `@groupher/publisher`，迁移 Content Import、
   tests、workspace 和 lockfile 的全部引用，不保留 alias/re-export；
 - 交付 Node 可用的 generated operations 入口，至少包含 `update_doc_draft`；
 - server build/import compatibility test、generated freshness CI 和 type-check。

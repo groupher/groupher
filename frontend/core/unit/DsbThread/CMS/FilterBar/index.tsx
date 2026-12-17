@@ -1,10 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { CONDITION_MODE } from '~/const/mode'
 import useTrans from '~/hooks/useTrans'
-import DabbleCheckSVG from '~/icons/DabbleCircleCheck'
-import SearchSVG from '~/icons/HeaderSearch'
-import ResetSVG from '~/icons/Reset'
 import Button from '~/ui/Buttons/Button'
 import Input from '~/ui/Input'
 import ConditionSelector from '~/unit/ConditionSelector'
@@ -32,13 +30,13 @@ const FilterBar: FC<TProps> = ({ checkboxActive, triggerCheckbox, selectedCount 
           ghost
           noBorder
         >
-          <DabbleCheckSVG className={s.icon} />
+          <Icon.CheckCircle className={s.icon} />
           {checkboxActive && t('dsb.cms.filter.cancel')}
           {t('dsb.cms.filter.multi_select')}
         </Button>
 
         <div className={s.inputWrapper}>
-          <SearchSVG className={cn(s.icon, 'absolute left-2 top-2')} />
+          <Icon.MagnifyingGlass className={cn(s.icon, 'absolute left-2 top-2')} />
           <Input placeholder={t('dsb.cms.filter.search_placeholder')} className={s.input} />
         </div>
 
@@ -48,7 +46,7 @@ const FilterBar: FC<TProps> = ({ checkboxActive, triggerCheckbox, selectedCount 
         <div className={s.dateRange}>{t('dsb.cms.filter.date_range')}</div>
         <div className='grow' />
         <Button size='small' ghost noBorder>
-          <ResetSVG className={s.icon} />
+          <Icon.ArrowCounterClockwise className={s.icon} />
           {t('dsb.cms.filter.reset')}
         </Button>
       </div>

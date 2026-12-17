@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DeleteSVG from '~/icons/DeleteSolid'
 import type { TMediaReport } from '~/spec'
 import Input from '~/ui/Input'
 import LavaLampLoading from '~/ui/Loading/LavaLampLoading'
@@ -34,7 +34,7 @@ const InputBox: FC<TProps> = ({ item, queryingMediaReportIndex }) => {
           onChange={(e) => mediaReportOnChange(item.index, e.target.value)}
           onBlur={() => queryOpenGraphInfo(item)}
         />
-        <DeleteSVG className={s.deleteIcon} onClick={() => removeMediaReport(index)} />
+        <Icon.Delete className={s.deleteIcon} onClick={() => removeMediaReport(index)} />
       </div>
       {editUrl && <div className='mb-5' />}
       {!editUrl && <p>{t('dsb.base_info.media.placeholder')}</p>}

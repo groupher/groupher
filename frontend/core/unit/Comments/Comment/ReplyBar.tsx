@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import { cutRest } from '~/fmt'
-import ReplySVG from '~/icons/Reply'
 import Img from '~/Img'
 import type { TComment } from '~/spec'
 
@@ -17,7 +17,7 @@ const CommentReplyBar: FC<TProps> = ({ data }) => {
 
   return (
     <div className={s.wrapper}>
-      <ReplySVG className={s.replyIcon} />
+      <Icon.ArrowBendUpLeft className={s.replyIcon} />
       <Img src={author.avatar ?? ''} className={s.avatar} noLazy />
       {cutRest(author.nickname ?? '', 20)}:
       <div

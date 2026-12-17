@@ -682,6 +682,7 @@ export class AnnotationOverlay {
     this.composerEvents = new AbortController()
     let outsidePress = false
     const guardOutside = (event: Event) => {
+      if (event.type === 'pointerdown') outsidePress = false
       const path = event.composedPath()
       if (
         path.includes(popover) ||
@@ -790,6 +791,7 @@ export class AnnotationOverlay {
   }
 }
 
+/** 为当前文档内的新标注生成标识。 */
 export function nextAnnotationId(): string {
   sequence += 1
   return `ann_${Date.now().toString(36)}_${sequence.toString(36)}`

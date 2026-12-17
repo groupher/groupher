@@ -46,3 +46,9 @@ not be edited by hand.
 - [`docs/dash/roadmap/routes.md`](../../docs/dash/roadmap/routes.md)
 - [`docs/architecture/platform/links.md`](../../docs/architecture/platform/links.md)
 - [`docs/auth/browser-session.md`](../../docs/auth/browser-session.md)
+
+## 图标
+
+内置控件使用 `Icon.*`，品牌图形使用 `Logo.*`。读取已保存的 Marker 时，`IconNode` 用保存的 `src` 解析 Devicon 图片地址，并以 `<img>` 显示。一般图标交给 `IconHub`，按 `provider` 和 `name` 生成同源 `/icons/*` 的 SVG 路径。Phosphor 为当前系统 Provider 且 Marker 匹配默认 `file-text` 时，直接渲染 `Icon.FileText`。从仓库根目录运行 `pnpm check:icons` 和 `pnpm build:prod:dash`。Dash 发布 Worker 前会验证所需的图标资源版本。
+
+[图标维护与发布指南](../../docs/icon/README.md)

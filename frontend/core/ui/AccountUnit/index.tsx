@@ -4,12 +4,12 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { requestLogin } from '~/auth'
 import { COMMUNITY_LAYOUT } from '~/const/layout'
 import useLayout from '~/hooks/useLayout'
-import AccountSVG from '~/icons/Account'
 import type { TSpace } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 
@@ -47,7 +47,7 @@ const AccountUnit: FC<TProps> = ({ withName = false, ...spacing }) => {
           className={s.hoverBox}
           onClick={() => requestLogin()}
         >
-          <AccountSVG className={s.unLoginIcon} />
+          <Icon.UserCircle className={s.unLoginIcon} />
         </button>
       )}
       {!isLogin && withName && <div className={s.nickname}>未登入</div>}

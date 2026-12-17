@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PaperPlaneTiltSVG from '~/icons/PaperPlaneTilt'
 
 import { DOC_PUBLISH_STATUS, getDocPublishStatus } from '../../Editor/SideTree/helper'
 import type { TDocTreeNodePublishState } from '../../Editor/SideTree/spec'
@@ -20,7 +20,7 @@ const DocInfoStage: FC<TProps> = ({ state }) => {
   if (published) {
     return (
       <div className={s.published}>
-        <PaperPlaneTiltSVG className={s.publishedIcon} />
+        <Icon.PaperPlaneTilt className={s.publishedIcon} />
         <span>{t(DOC_INFO_LABEL_KEY.STAGE_PUBLISHED)}</span>
       </div>
     )

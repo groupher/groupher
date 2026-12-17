@@ -1,5 +1,6 @@
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import { flexRender } from '@tanstack/react-table'
 import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy'
 import type { RowData } from '@tanstack/table-core'
@@ -7,8 +8,6 @@ import { useMemo } from 'react'
 
 import { SELECT_COL_ID, useScrollStuck, useStickyColumns } from '~/hooks/useTanTable'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/Arrow'
-import FilterSVG from '~/icons/Filter'
 import TableLoading from '~/ui/Loading/Table'
 
 import useSalon, { cn } from './salon'
@@ -106,9 +105,9 @@ export default function CmsDataTable<TData extends RowData>({
 
                   {!isSelectCol && canSort && (
                     <>
-                      {sortDir === 'asc' && <ArrowSVG className={s.icon.arrowUp} />}
-                      {sortDir === 'desc' && <ArrowSVG className={s.icon.arrowDown} />}
-                      {!sortDir && <FilterSVG className={s.icon.filter} />}
+                      {sortDir === 'asc' && <Icon.ArrowLeft className={s.icon.arrowUp} />}
+                      {sortDir === 'desc' && <Icon.ArrowLeft className={s.icon.arrowDown} />}
+                      {!sortDir && <Icon.Funnel className={s.icon.filter} />}
                     </>
                   )}
                 </button>

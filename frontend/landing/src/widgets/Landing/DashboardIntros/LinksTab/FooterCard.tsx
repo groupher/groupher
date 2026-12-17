@@ -1,6 +1,6 @@
+import * as Logo from '@groupher/icons/logos'
+
 import useTrans from '~/hooks/useTrans'
-import WechatSVG from '~/icons/social/WeChat'
-import TwitterSVG from '~/icons/TwitterX'
 
 import useSalon from '../../salon/dashboard_intros/links_tab/footer_card'
 
@@ -15,8 +15,8 @@ export default function FooterCard() {
         <div className={s.title}>Tiki-taka</div>
         <div className={s.desc}>Visca Barca Visca Catalunya!</div>
         <div className={s.social}>
-          <WechatSVG className={s.icon} />
-          <TwitterSVG className={s.icon} />
+          <Logo.WeChat className={s.icon} />
+          <Logo.X className={s.icon} />
         </div>
       </div>
       <div className={s.links}>

@@ -58,7 +58,7 @@ defmodule GroupherServer.CMS.Outbox.ManualRetry do
   end
 
   defp authorize_root(actor) do
-    case CMS.Passport.system_root?(actor.id) do
+    case GroupherServer.Passport.system_root?(actor.id) do
       {:ok, true} -> {:ok, :authorized}
       _ -> {:error, :permission_denied}
     end

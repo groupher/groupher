@@ -165,9 +165,8 @@ test('region resize keeps the inner box and tolerance changes only the live box'
   const grip = await handle.boundingBox()
   if (!grip) throw new Error('resize handle missing')
   await drag(page, { x: grip.x + 5, y: grip.y + 5 }, { x: grip.x + 35, y: grip.y + 25 })
-  const finalGrip = await handle.boundingBox()
-  expect(finalGrip!.x - grip.x).toBeCloseTo(30, 0)
-  expect(finalGrip!.y - grip.y).toBeCloseTo(20, 0)
+  await expect.poll(async () => (await handle.boundingBox())?.x).toBeCloseTo(grip.x + 30, 0)
+  await expect.poll(async () => (await handle.boundingBox())?.y).toBeCloseTo(grip.y + 20, 0)
   const after = await box.getAttribute('style')
   expect(after).toBe(before)
 
@@ -438,6 +437,41 @@ test('tabs isolate drafts and storage failure stays in memory', async ({ page })
   await failed.close()
 })
 
+test('a popup with copied session storage preserves the original tab draft', async ({ page }) => {
+  await openPanel(page)
+  await page.locator('groupher-widget [data-body]').fill('原标签页草稿')
+  await expect
+    .poll(async () => (await readDrafts(page)).some((d) => d.body === '原标签页草稿'))
+    .toBe(true)
+  const opened = page.waitForEvent('popup')
+  await page.evaluate(() => window.open(location.href, '_blank'))
+  const popup = await opened
+  await openPanel(popup, '')
+  await expect(popup.locator('groupher-widget [data-body]')).toHaveValue('')
+  await popup.locator('groupher-widget [data-body]').fill('弹出标签页草稿')
+  await expect
+    .poll(async () => (await readDrafts(popup)).map((d) => d.body).sort())
+    .toEqual(['原标签页草稿', '弹出标签页草稿'].sort())
+  await page.reload()
+  await openPanel(page, '')
+  await expect(page.locator('groupher-widget [data-body]')).toHaveValue('原标签页草稿')
+  await popup.close()
+})
+
+test('reports a failed IndexedDB write and keeps the draft usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = function () {
+      this.transaction.abort()
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    }
+  })
+  await openPanel(page)
+  const draft = page.locator('groupher-widget [data-body]')
+  await draft.fill('暂存草稿')
+  await expect(page.locator('groupher-widget .storage-note')).toBeVisible()
+  await expect(draft).toHaveValue('暂存草稿')
+})
+
 test('settings surface identity and clear removes the local draft', async ({ page }) => {
   await openPanel(page, '/strict/cart')
   await startAnnotating(page)
@@ -537,6 +571,55 @@ test('point snapshot keeps the pixels from selection through scrolling and savin
     return Array.from(ctx.getImageData(img.width / 2, img.height / 2, 1, 1).data)
   }, shot.dataUrl!)
   expect(pixel).toEqual([211, 61, 73, 255])
+})
+
+test('nested scrolling keeps visible row pixels in the screenshot', async ({ page }) => {
+  await openPanel(page)
+  await startAnnotating(page)
+  const point = await page.getByTestId('order-1001').evaluate((order) => {
+    const scroller = document.createElement('div')
+    scroller.style.cssText = 'width:100px;height:60px;overflow:auto'
+    const first = document.createElement('div')
+    first.style.cssText = 'height:60px;background:blue'
+    const second = document.createElement('div')
+    second.style.cssText = 'height:60px;background:rgb(211, 61, 73)'
+    scroller.append(first, second)
+    order.prepend(scroller)
+    scroller.scrollTop = 60
+    const rect = second.getBoundingClientRect()
+    return { x: rect.left + 30, y: rect.top + 30 }
+  })
+  await page.mouse.click(point.x, point.y)
+  await saveNote(page, '滚动容器第二行')
+  await waitForShot(page, '滚动容器第二行', 'ok')
+  const shot = (await draftByNote(page, '滚动容器第二行'))!.screenshot
+  const pixel = await page.evaluate(async (url) => {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return Array.from(ctx.getImageData(img.width / 2, img.height / 2, 1, 1).data)
+  }, shot.dataUrl!)
+  expect(pixel).toEqual([211, 61, 73, 255])
+})
+
+test('region goes to history when its DOM state changes', async ({ page }) => {
+  await openPanel(page)
+  await startAnnotating(page)
+  const order = page.getByTestId('order-1001')
+  await order.evaluate((el) => el.setAttribute('data-groupher-state-key', 'state:original'))
+  await createRegion(page, '检查区域状态')
+  const badge = page.locator(OVERLAY).getByRole('button', { name: '检查区域状态', exact: true })
+  await expect(badge).toBeVisible()
+  await order.evaluate((el) => el.setAttribute('data-groupher-state-key', 'state:changed'))
+  await expect(badge).toHaveCount(0)
+  await expect(page.locator(`${OVERLAY} .row`).filter({ hasText: '检查区域状态' })).toContainText(
+    '历史预览',
+  )
 })
 
 test('duplicate and removed business objects keep their comments in history', async ({ page }) => {

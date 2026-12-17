@@ -1,19 +1,19 @@
 export type TSceneColor =
-  | { kind: 'hex'; value: string }
-  | { kind: 'oklch'; lightness: number; chroma: number; hue: number; alpha?: number }
+  | { type: 'hex'; value: string }
+  | { type: 'oklch'; lightness: number; chroma: number; hue: number; alpha?: number }
   | {
-      kind: 'token'
+      type: 'token'
       name: 'pageBg' | 'cardColor' | 'dividerColor' | 'primaryColor' | 'accentColor'
     }
 
 export type TSceneBackground =
-  | { kind: 'inherit' | 'none' }
-  | { kind: 'solid'; color: TSceneColor }
-  | { kind: 'gradient'; angle: number; stops: readonly { offset: number; color: TSceneColor }[] }
-  | { kind: 'image'; asset: `/landing/${string}` | `/wallpaper/${string}`; overlay?: TSceneColor }
-  | { kind: 'token'; name: `landing-gradient-${string}` | `gradient-${string}` }
+  | { type: 'inherit' | 'none' }
+  | { type: 'solid'; color: TSceneColor }
+  | { type: 'gradient'; angle: number; stops: readonly { offset: number; color: TSceneColor }[] }
+  | { type: 'image'; asset: `/landing/${string}` | `/wallpaper/${string}`; overlay?: TSceneColor }
+  | { type: 'token'; name: `landing-gradient-${string}` | `gradient-${string}` }
 
-export type TSceneEffect = { kind: 'inherit' | 'none' } | { kind: 'color'; color: TSceneColor }
+export type TSceneEffect = { type: 'inherit' | 'none' } | { type: 'color'; color: TSceneColor }
 
 export type TSceneSurface = {
   background: TSceneBackground
@@ -37,8 +37,8 @@ const validNumber = (value: number, min: number, max: number): number => {
 
 /** Converts scene tokens, hex, or OKLCH values to CSS, rejecting invalid colors or numeric ranges. */
 export const sceneColor = (color: TSceneColor): string => {
-  if (color.kind === 'token') return `var(${COLOR_TOKENS[color.name]})`
-  if (color.kind === 'hex') {
+  if (color.type === 'token') return `var(${COLOR_TOKENS[color.name]})`
+  if (color.type === 'hex') {
     if (!/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color.value)) {
       throw new Error('Invalid scene hex color')
     }
@@ -53,7 +53,7 @@ export const sceneColor = (color: TSceneColor): string => {
 
 /** Builds a CSS background from scene colors, tokens, gradients, or validated local image paths. */
 export const sceneBackground = (background: TSceneBackground): string => {
-  switch (background.kind) {
+  switch (background.type) {
     case 'inherit':
       return 'transparent'
     case 'none':

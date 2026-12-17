@@ -4,17 +4,13 @@
  * LandingPage
  */
 
+import * as Icon from '@groupher/icons/site'
 import { lazy, Suspense } from 'react'
 
 import { DASH_SITE_URL } from '~/config'
 import { ROUTE } from '~/const/route'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import BookSVG from '~/icons/Book'
-import DiscussSVG from '~/icons/DiscussSolid'
-import KanbanSVG from '~/icons/Kanban'
-import LinkSVG from '~/icons/LinkOutside'
 import { mockUsers } from '~/mock'
 import Button from '~/ui/Buttons/Button'
 import Facepile from '~/ui/Facepile'
@@ -75,12 +71,12 @@ export default function Landing() {
             </a>
           </div> */}
           <div className={s.iconHead}>
-            <DiscussSVG className={cn(s.icon, s.purpleFill, '-rotate-6')} />
+            <Icon.DiscussionActive className={cn(s.icon, s.purpleFill, '-rotate-6')} />
             <div className='inline-block -rotate-12'>
-              <KanbanSVG className={cn(s.icon, s.blueFill, 'rotate-180')} />
+              <Icon.Kanban className={cn(s.icon, s.blueFill, 'rotate-180')} />
             </div>
             <span className='mr-1 inline-block -rotate-12 text-3xl'>📝</span>
-            <BookSVG className={cn(s.icon, s.cyanFill, 'rotate-12')} />
+            <Icon.Book className={cn(s.icon, s.cyanFill, 'rotate-12')} />
             <div className={s.iconFootBar} />
           </div>
 
@@ -104,12 +100,12 @@ export default function Landing() {
                 <div className={s.demoPanel}>
                   <a href={`/${ROUTE.HOME}`} className={s.demoItem}>
                     <div className={s.demoItemTitle}>{t('landing.hero.demo.official')}</div>
-                    <LinkSVG className={s.outLink} />
+                    <Icon.OpenExternal className={s.outLink} />
                   </a>
                   <a href={`${DASH_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
                     <div className={s.demoItemTitle}>{t('landing.hero.demo.dashboard')}</div>
 
-                    <LinkSVG className={s.outLink} />
+                    <Icon.OpenExternal className={s.outLink} />
                   </a>
                 </div>
               }
@@ -125,7 +121,7 @@ export default function Landing() {
                 className={isLightTheme ? 'brightness-95' : undefined}
               >
                 <div className='ml-2' />
-                {t('landing.hero.cta.demo')} <ArrowSVG className={s.arrow} />
+                {t('landing.hero.cta.demo')} <Icon.CaretLeft className={s.arrow} />
               </Button>
             </Tooltip>
           </div>

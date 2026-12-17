@@ -35,7 +35,7 @@ export const buildUpgradeTargetUrl = (request: IncomingMessage): URL => {
     referer: firstHeaderValue(request.headers.referer),
   })
 
-  if (target.targetKind === 'not-found') {
+  if (target.targetType === 'not-found') {
     return new URL('http://gateway.invalid')
   }
 

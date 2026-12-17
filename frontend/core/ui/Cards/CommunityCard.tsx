@@ -2,10 +2,10 @@
  * cards for job MasonryCards view
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { cutRest } from '~/fmt'
-import UserSVG from '~/icons/User'
 import Img from '~/Img'
 import { Link } from '~/platform'
 import type { TCommunity } from '~/spec'
@@ -38,7 +38,7 @@ const CommunityCard: FC<TProps> = ({ item: { logo, title, slug, desc } }) => {
             </Link>
             <DotDivider className='mx-1.5' />
             <div className={s.subsInfo}>
-              <UserSVG className={s.userIcon} />
+              <Icon.User className={s.userIcon} />
               <div className={s.userCount}>74</div>
             </div>
           </div>

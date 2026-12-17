@@ -2,7 +2,7 @@ import { runBusinessOperation } from '../graphql.ts'
 
 /** Compose public operations with the token of the user performing each step. */
 export async function prepareCase(
-  kind: string,
+  type: string,
   run: string,
   slug: string,
   phoenix: URL,
@@ -53,7 +53,7 @@ export async function prepareCase(
       : request
     return { profile: subject.profile, result }
   }
-  if (kind === 'case.theme-edit-permission') {
+  if (type === 'case.theme-edit-permission') {
     const editor = await invite('editor', 'case-editor', { 'dashboard.theme.update': true }, true)
     const limited = await invite('limited', 'case-limited', {}, true)
     return {
@@ -69,7 +69,7 @@ export async function prepareCase(
     'invitee',
     'case-invitation',
     { 'dashboard.theme.update': true },
-    kind === 'case.admin-invitation-accepted',
+    type === 'case.admin-invitation-accepted',
   )
   return { owner: owner.profile, community, invitee: invitee.profile, invitation: invitee.result }
 }

@@ -5,6 +5,16 @@ on:
     paths:
       - 'frontend/apply/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
+      - 'frontend/icons/distribution/verify-host-release.mjs'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -13,6 +23,16 @@ on:
     paths:
       - 'frontend/apply/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
+      - 'frontend/icons/distribution/verify-host-release.mjs'
       - 'package.json'
       - 'pnpm-lock.yaml'
 
@@ -72,6 +92,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify required Icons release
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if node frontend/icons/distribution/verify-host-release.mjs; then exit 0; fi
+            sleep 30
+          done
+          exit 1
 
       - name: Deploy Worker
         run: pnpm --filter @groupher/frontend-apply run deploy

@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Gate.RateLimit.Publish do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.Model.GlobalPassport
   alias CMS.Gate.RateLimit.Publish.Model.PublishThrottle
 
   @throttle_interval CMS.Gate.RateLimit.Publish.Config.publish_throttle().interval_minutes

@@ -1,10 +1,10 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useCallback, useEffect, useRef } from 'react'
 
 import { toggleGlobalBlur } from '~/dom'
 import usePageLock from '~/hooks/usePageLock'
 import useTheme from '~/hooks/useTheme'
 import useTopGlow from '~/hooks/useTopGlow'
-import CloseCrossSVG from '~/icons/CloseLight'
 import Portal from '~/ui/Portal'
 import ViewportTracker from '~/ui/ViewportTracker'
 
@@ -124,7 +124,7 @@ const RealModal: FC<TProps> = ({
               className={s.closeBox}
               onClick={handleClose}
             >
-              <CloseCrossSVG className={s.closeIcon} />
+              <Icon.Close className={s.closeIcon} />
             </button>
           )}
           {/* {showCloseBtn && <EscHint mode={mode}>Esc</EscHint>} */}

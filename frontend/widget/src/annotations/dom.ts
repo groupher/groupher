@@ -1,6 +1,7 @@
 import { normalizationContainer } from './region-container'
 import type { AnnotationText, RegionGeometry, ViewportRect } from './types'
 
+/** 判断元素是否属于 Widget 的标注覆盖层。 */
 export function isOverlayElement(element: Element | null): boolean {
   return Boolean(
     element?.closest(
@@ -9,6 +10,7 @@ export function isOverlayElement(element: Element | null): boolean {
   )
 }
 
+/** 从视口坐标定位宿主页元素。 */
 export function elementAtPoint(x: number, y: number): Element | null {
   let element = document.elementFromPoint(x, y)
   while (element?.shadowRoot) {
@@ -19,6 +21,7 @@ export function elementAtPoint(x: number, y: number): Element | null {
   return element
 }
 
+/** 从事件中取得用于标注的 DOM 元素。 */
 export function eventElement(event: Event): Element | null {
   const path = event.composedPath()
   for (const node of path) {
@@ -27,6 +30,7 @@ export function eventElement(event: Event): Element | null {
   return event.target instanceof Element ? event.target : null
 }
 
+/** 为元素生成选择器的单段。 */
 export function selectorSegment(element: Element): string {
   if (element.id) return `#${CSS.escape(element.id)}`
   const testId = element.getAttribute('data-testid')
@@ -36,6 +40,7 @@ export function selectorSegment(element: Element): string {
   return element.tagName.toLowerCase()
 }
 
+/** 生成可在宿主页重新定位元素的选择器。 */
 export function stableSelector(element: Element, root: Element = document.body): string {
   const direct = selectorSegment(element)
   if (direct !== element.tagName.toLowerCase() && document.querySelectorAll(direct).length === 1) {
@@ -51,6 +56,7 @@ export function stableSelector(element: Element, root: Element = document.body):
   return segments.length ? segments.join(' > ') : direct
 }
 
+/** 生成相对于业务对象根元素的选择器。 */
 export function relativeSelector(element: Element, container: Element): string {
   const segments: string[] = []
   let current: Element | null = element
@@ -72,6 +78,7 @@ export function relativeSelector(element: Element, container: Element): string {
   return segments.join(' > ')
 }
 
+/** 在给定根节点下安全解析选择器。 */
 export function findRelative(root: ParentNode, selector: string): Element | null {
   if (!selector) return null
   try {
@@ -91,6 +98,7 @@ function findUnique(root: ParentNode, selector: string): Element | null {
   }
 }
 
+/** 定位标注所属的唯一业务对象根元素。 */
 export function objectRoot(annotation: {
   identity: { businessObjectKey?: string; scope?: string }
 }): Element | null {
@@ -99,6 +107,7 @@ export function objectRoot(annotation: {
   return findUnique(document, `[data-groupher-object-key="${CSS.escape(key)}"]`)
 }
 
+/** 定位标注目标并校验其属性及状态。 */
 export function findAnnotationElement(annotation: {
   identity: { businessObjectKey?: string; stateKey?: string; scope?: string; hostStateKey?: string }
   target: { selector: string; relativeSelector?: string; attributes?: Record<string, string> }
@@ -127,6 +136,7 @@ export function findAnnotationElement(annotation: {
   return element
 }
 
+/** 从可访问名称或文本生成简短描述。 */
 export function describeElement(element: Element): string {
   const text = (element.getAttribute('aria-label') || element.textContent || '')
     .replace(/\s+/g, ' ')
@@ -135,6 +145,7 @@ export function describeElement(element: Element): string {
   return element.tagName.toLowerCase()
 }
 
+/** 提取重新定位时用于校验的元素属性。 */
 export function elementAttributes(element: Element): Record<string, string> {
   const result: Record<string, string> = {}
   for (const name of [
@@ -152,6 +163,7 @@ export function elementAttributes(element: Element): Record<string, string> {
   return result
 }
 
+/** 记录从根元素到节点的子节点索引路径。 */
 export function nodePath(node: Node, root: Element): number[] {
   const path: number[] = []
   let current: Node | null = node
@@ -164,6 +176,7 @@ export function nodePath(node: Node, root: Element): number[] {
   return path
 }
 
+/** 从根元素按索引路径还原节点。 */
 export function nodeAtPath(root: Element, path: number[]): Node | null {
   let current: Node | null = root
   for (const index of path) {
@@ -173,6 +186,7 @@ export function nodeAtPath(root: Element, path: number[]): Node | null {
   return current
 }
 
+/** 计算文本边界在根节点文本中的偏移。 */
 export function textOffset(root: Element, node: Node, offset: number): number {
   const range = document.createRange()
   range.setStart(root, 0)
@@ -180,6 +194,7 @@ export function textOffset(root: Element, node: Node, offset: number): number {
   return range.toString().length
 }
 
+/** 将当前文本选区保存为可重定位的数据。 */
 export function textSelection(): AnnotationText | null {
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null
@@ -220,6 +235,7 @@ export function textSelection(): AnnotationText | null {
   }
 }
 
+/** 从保存的文本锚点重新构造选区。 */
 export function textSelectionRange(
   text: AnnotationText,
   root: ParentNode = document.body,
@@ -243,6 +259,7 @@ export function textSelectionRange(
   }
 }
 
+/** 读取恢复后文本选区的视口矩形。 */
 export function textRects(
   text: AnnotationText,
   root: ParentNode = document.body,
@@ -254,6 +271,7 @@ export function textRects(
     .map((rect) => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }))
 }
 
+/** 为区域几何选取附近的布局锚点。 */
 export function findRegionAnchors(
   selection: ViewportRect,
   container: Element,
@@ -337,10 +355,12 @@ export function findRegionAnchors(
   }
 }
 
+/** 定位用于保存区域相对位置的容器。 */
 export function regionContainer(element: Element): Element {
   return normalizationContainer(element)
 }
 
+/** 判断元素当前是否具有可显示的几何范围。 */
 export function isVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect()
   return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden'
@@ -348,6 +368,7 @@ export function isVisible(element: Element): boolean {
 
 const COLORS = ['#2f6fed', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490']
 
+/** 根据标注内容选择覆盖层颜色。 */
 export function colorFor(id: string): string {
   let hash = 0
   for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) >>> 0

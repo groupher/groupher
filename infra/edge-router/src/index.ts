@@ -11,11 +11,32 @@ import {
   type PublicRoute,
 } from '@groupher/route-contract'
 
+import { iconResourcePath } from '../../../frontend/icons/distribution/paths'
+import { proxyIconResource } from '../../../frontend/icons/distribution/proxy'
+
 import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
 
 let startedAt: number | undefined
 
 const notFound = (): Response => new Response('Not Found', { status: 404 })
+
+const mcpUnavailable = (status: number): Response => new Response('MCP unavailable', { status })
+
+const mcpResponse = (upstream: Response, requestId: string): Response => {
+  const response = new Response(upstream.body, upstream)
+  response.headers.set('cache-control', 'no-store')
+  response.headers.set('x-request-id', requestId)
+  return response
+}
+
+const checkMcpAccess = (request: Request, env: Env): Response | null => {
+  if (env.MCP_ACCESS === 'public') return null
+  if (env.MCP_ACCESS !== 'restricted') return mcpUnavailable(503)
+
+  // Cloudflare supplies this header on the public Worker Route.
+  const ip = request.headers.get('cf-connecting-ip')
+  return ip && env.MCP_ALLOWED_IPS?.split(',').includes(ip) ? null : mcpUnavailable(403)
+}
 
 const pressDisabled = (): Response =>
   new Response('Press public output is temporarily disabled.\n', {
@@ -96,8 +117,21 @@ const checkApiTokenLimit = async (headers: Headers, env: Env): Promise<Response 
   return null
 }
 
-const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Promise<Response> => {
+const proxyRequest = async (
+  request: Request,
+  target: PublicRoute,
+  env: Env,
+  requestId?: string,
+): Promise<Response> => {
   const incomingUrl = new URL(request.url)
+  if (
+    env.NODE_ENV === 'production' &&
+    target.targetType === 'landing' &&
+    iconResourcePath(incomingUrl.pathname)
+  ) {
+    const iconResponse = await proxyIconResource(request)
+    if (iconResponse) return iconResponse
+  }
   const headers = buildProxyHeaders(request, target.requestHeaderPolicy, target.communitySlug)
   if (target.requestHeaderPolicy === 'graphql-token') {
     const rejection = await checkApiTokenLimit(headers, env)
@@ -131,14 +165,14 @@ const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Pr
   }
 
   if (
-    target.targetKind === 'landing' ||
-    target.targetKind === 'community' ||
-    target.targetKind === 'auth'
+    target.targetType === 'landing' ||
+    target.targetType === 'community' ||
+    target.targetType === 'auth'
   ) {
     const binding =
-      target.targetKind === 'landing'
+      target.targetType === 'landing'
         ? env.LANDING
-        : target.targetKind === 'community'
+        : target.targetType === 'community'
           ? env.COMMUNITY
           : env.AUTH
     if (!binding) return notFound()
@@ -146,7 +180,13 @@ const proxyRequest = async (request: Request, target: PublicRoute, env: Env): Pr
     return binding.fetch(new Request(incomingUrl, init))
   }
 
-  if (target.targetKind === 'press') {
+  if (target.targetType === 'mcp') {
+    if (!env.MCP) return mcpUnavailable(503)
+    if (requestId) headers.set('x-request-id', requestId)
+    return env.MCP.fetch(new Request(incomingUrl, init))
+  }
+
+  if (target.targetType === 'press') {
     incomingUrl.pathname = target.pathname
     return env.PRESS.fetch(new Request(incomingUrl, init))
   }
@@ -181,27 +221,37 @@ export default {
       method: request.method,
       customDomainCommunities: readCustomDomains(env.CUSTOM_DOMAIN_COMMUNITIES),
       platformHosts: platformHosts(env),
+      mcpHost: env.MCP_RESOURCE ? new URL(env.MCP_RESOURCE).hostname : undefined,
     })
 
+    const requestId = target.requestHeaderPolicy === 'mcp' ? crypto.randomUUID() : undefined
     try {
-      const response =
-        target.targetKind === 'health'
+      const upstream =
+        target.targetType === 'health'
           ? healthResponse(env)
-          : target.targetKind === 'not-found'
-            ? notFound()
-            : target.targetKind === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
+          : target.targetType === 'not-found'
+            ? target.allowedMethods
+              ? new Response('Method Not Allowed', {
+                  status: 405,
+                  headers: { allow: target.allowedMethods.join(', ') },
+                })
+              : notFound()
+            : target.targetType === 'press' && env.PRESS_PUBLIC_DISABLED !== 'false'
               ? pressDisabled()
-              : validateGraphQLRequest(request, target) ||
-                (await proxyRequest(request, target, env))
+              : (target.targetType === 'mcp' && checkMcpAccess(request, env)) ||
+                validateGraphQLRequest(request, target) ||
+                (await proxyRequest(request, target, env, requestId))
 
+      const response = requestId ? mcpResponse(upstream, requestId) : upstream
       console.log(
         JSON.stringify({
           event: 'edge_router_request',
           hostname: url.hostname,
           method: request.method,
           routeClass: target.routeClass,
-          target: target.targetKind,
+          target: target.targetType,
           status: response.status,
+          requestId,
           durationMs: Date.now() - requestStartedAt,
         }),
       )
@@ -213,12 +263,19 @@ export default {
           hostname: url.hostname,
           method: request.method,
           routeClass: target.routeClass,
-          target: target.targetKind,
+          target: target.targetType,
           durationMs: Date.now() - requestStartedAt,
-          error: error instanceof Error ? error.message : 'Unknown error',
+          requestId,
+          error:
+            target.targetType === 'mcp'
+              ? undefined
+              : error instanceof Error
+                ? error.message
+                : 'Unknown error',
         }),
       )
-      if (target.targetKind === 'press') return pressDisabled()
+      if (target.targetType === 'press') return pressDisabled()
+      if (requestId) return mcpResponse(mcpUnavailable(502), requestId)
       throw error
     }
   },

@@ -1,0 +1,140 @@
+name: Icons contracts
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.agents/skills/icons/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/icons.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'frontend/**'
+      - '.agents/skills/icons/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/icons.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:icons
+      - run: pnpm test:icons
+      - run: pnpm --filter @groupher/icons run type-check
+      - run: pnpm --filter @groupher/icons-gallery run type-check
+      - run: pnpm --filter @groupher/icons-gallery run build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c frontend/e2e/playwright.svg-ids.config.ts
+      - run: pnpm exec playwright test -c frontend/icons/app/e2e/playwright.config.mts
+
+  artifact-bundle:
+    if: github.event_name == 'pull_request'
+    name: Icons Bundle (Landing, Widget and Inspire Me)
+    runs-on: ubuntu-latest
+    env:
+      ICONS_GATE: .playwright/icons-ci
+      ICONS_BUILD_ROOT: .playwright/icons-ci/build-checkout
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check out production baseline source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: ${{ env.ICONS_BUILD_ROOT }}
+          persist-credentials: false
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            ${{ env.ICONS_BUILD_ROOT }}/pnpm-lock.yaml
+      - name: Set up separate checkout dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir "$ICONS_BUILD_ROOT" install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Prepare baseline measurement instrumentation
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node frontend/icons/scripts/bundle-ci-base.mjs "$ICONS_BUILD_ROOT" "$BASE_SHA"
+      - name: Build production baseline
+        working-directory: ${{ env.ICONS_BUILD_ROOT }}
+        run: |
+          pnpm run build:prod:landing
+          node frontend/icons/scripts/bundle-build.mjs \
+            --host landing --host widget --host inspire-me --out .playwright/baseline
+          mv .playwright/baseline ../baseline
+      # Use the same build directory for both revisions so checkout paths cannot
+      # cause different chunk hashes and compressed sizes for unchanged sources.
+      - name: Check out candidate at the baseline build path
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: ${{ env.ICONS_BUILD_ROOT }}
+          persist-credentials: false
+      - name: Build candidate and zero-reference control
+        working-directory: ${{ env.ICONS_BUILD_ROOT }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:prod:landing
+          node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --out .playwright/candidate
+          node frontend/icons/scripts/bundle-build.mjs --host landing --host widget --host inspire-me --zero --out .playwright/zero
+          node frontend/icons/scripts/scan-usage.mjs --out .playwright/candidate/usage-report.json
+          node frontend/icons/scripts/generate-site.mjs --check --report=.playwright/candidate/coverage-report.json
+          mv .playwright/candidate .playwright/zero ..
+      - name: Capture cold browser measurements from production artifacts
+        run: |
+          runner=frontend/icons/scripts/measure-bundle.mjs
+          profiles=frontend/icons/scripts/bundle-artifact-profiles.json
+          baseline="$ICONS_GATE/baseline"
+          candidate="$ICONS_GATE/candidate"
+
+          node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
+            --artifacts "$baseline/artifacts" --graphs "$baseline/build" \
+            --snapshot "$baseline/source-snapshot.json" --experiment base \
+            --out "$baseline/bundle-report.json"
+          node "$runner" --host landing --host widget --host inspire-me --capture "$profiles" \
+            --artifacts "$candidate/artifacts" --graphs "$candidate/build" \
+            --snapshot "$candidate/source-snapshot.json" --experiment candidate \
+            --zero "$ICONS_GATE/zero" --provider-baseline "$baseline/build" \
+            --usage "$candidate/usage-report.json" --coverage "$candidate/coverage-report.json" \
+            --out "$candidate/bundle-report.json"
+      - name: Enforce per-route production budgets
+        run: |
+          node frontend/icons/scripts/measure-bundle.mjs --strict --host landing --host widget --host inspire-me \
+            --baseline "$ICONS_GATE/baseline/bundle-report.json" \
+            --candidate "$ICONS_GATE/candidate/bundle-report.json" \
+            --out "$ICONS_GATE/comparison.json"
+      - name: Retain public comparison summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: icons-bundle-comparison
+          path: ${{ env.ICONS_GATE }}/comparison.json
+          if-no-files-found: ignore

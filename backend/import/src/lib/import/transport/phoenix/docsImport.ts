@@ -12,7 +12,7 @@
  * @see docs/import/import-architecture.md
  * @see docs/import/article-publish-import-refactor.md
  */
-import type { TArtimentBodyBag } from '@groupher/content-publisher'
+import type { TArtimentBodyBag } from '@groupher/publisher'
 
 import {
   requestGroupherGraphQL,

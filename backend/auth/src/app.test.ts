@@ -1,3 +1,4 @@
+import { getAuthCookieNames } from '@groupher/contracts/auth'
 import {
   AUTH_ERROR,
   GROUPHER_AUTH_CSRF_HEADER,
@@ -81,6 +82,81 @@ describe('Auth Hono application', () => {
     expect(cancelled.status).toBe(200)
     expect(cancelled.headers.get('set-cookie')).toContain('Max-Age=0')
     expect(complete).toHaveBeenCalledTimes(1)
+  })
+
+  const mcpResume = `https://mcp.groupher.localhost/authorize/resume?state=${'a'.repeat(43)}`
+  it('shows MCP sign-in context and uses the existing Auth.js CSRF state', async () => {
+    vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+    const authHandler = vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === '/api/auth/csrf') {
+        return Response.json(
+          { csrfToken: 'test-csrf' },
+          {
+            headers: { 'Set-Cookie': 'csrf=test; HttpOnly; Secure' },
+          },
+        )
+      }
+      return new Response('Generic sign-in')
+    })
+    const app = createApp({
+      authHandler,
+      listOauthProviders: async () => [
+        { provider: 'github', state: 'open' },
+        { provider: 'linuxdo', state: 'closed' },
+      ],
+    })
+    const url = new URL('https://auth.groupher.localhost/api/auth/signin')
+    url.searchParams.set('callbackUrl', mcpResume)
+    const response = await app.request(url, { headers: { 'Accept-Language': 'zh-CN' } })
+    expect(response.status).toBe(200)
+    expect(response.headers.getSetCookie()).toEqual(['csrf=test; HttpOnly; Secure'])
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const page = await response.text()
+    expect(page).toContain('将 AI 客户端连接到 Groupher')
+    expect(page).toContain('name="callbackUrl" value="' + mcpResume + '"')
+    expect(page).toContain('name="csrfToken" value="test-csrf"')
+    expect(page).toContain('action="/api/auth/signin/github"')
+    expect(page).not.toContain('action="/api/auth/signin/linuxdo"')
+
+    url.searchParams.append('callbackUrl', 'https://attacker.example')
+    expect(await (await app.request(url)).text()).toBe('Generic sign-in')
+  })
+
+  it.each([
+    [mcpResume, { done: true, returnTo: mcpResume }],
+    [`${mcpResume}&redirect_uri=https://attacker.example/`, { done: true }],
+    ['https://attacker.example/authorize/resume', { done: true }],
+  ])('only returns a valid saved MCP resume (%s)', async (returnTo, expected) => {
+    vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+    try {
+      const app = createApp({
+        readOauthRegistration: async () => ({
+          provider: 'github',
+          suggestedLogin: 'alice',
+          returnTo,
+        }),
+        completeOauthRegistration: async () => ({
+          accessToken: 'token',
+          accessExpiresAt: '2030-01-01T00:00:00Z',
+          browserSessionRef: 'bs-test',
+          sessionAbsoluteExpiresAt: '2030-01-02T00:00:00Z',
+        }),
+        createSignedInResponse: async () => new Response(null, { status: 303 }),
+      })
+      const response = await app.request('https://auth.groupher.localhost/api/auth/register', {
+        method: 'POST',
+        headers: {
+          cookie: `${useSecureCookies ? '__Host-' : ''}groupher-auth.registration=flow-ref`,
+          origin: 'https://community.groupher.localhost',
+          [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ login: 'alice', returnTo: 'https://attacker.example/' }),
+      })
+      expect(await response.json()).toEqual(expected)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('revokes the browser session if signing the registration cookies fails', async () => {
@@ -192,6 +268,17 @@ describe('Auth Hono application', () => {
     expect(authHandler).toHaveBeenCalledOnce()
   })
 
+  it('returns the production Auth landing to Groupher after standalone sign-in', async () => {
+    const app = createApp()
+    const result = await app.request(
+      'https://auth.groupher.com/?callbackUrl=https://elsewhere.example',
+    )
+    expect(result.status).toBe(302)
+    expect(result.headers.get('location')).toBe('https://groupher.com/')
+    expect(result.headers.get('cache-control')).toBe('no-store')
+    expect((await app.request('https://auth.groupher.localhost/')).status).toBe(404)
+  })
+
   it('shows a retry page when an OAuth login cannot be completed', async () => {
     const authHandler = vi.fn(async () => new Response(null, { status: 204 }))
     const response = await createApp({ authHandler }).request('/api/auth/error?error=Configuration')
@@ -199,6 +286,28 @@ describe('Auth Hono application', () => {
     expect(await response.text()).toContain('try signing in again')
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(authHandler).not.toHaveBeenCalled()
+  })
+
+  it('returns canceled login to the bound MCP callback path on the shared domain', async () => {
+    vi.stubEnv('AUTH_COOKIE_DOMAIN', '.groupher.localhost')
+    const resume = `https://mcp.groupher.localhost/authorize/resume?state=${'A'.repeat(43)}`
+    const app = createApp()
+    const errorPage = async (target: string) => {
+      const cookie = getAuthCookieNames(false).callbackUrl
+      const secureCookie = getAuthCookieNames(true).callbackUrl
+      const value = encodeURIComponent(target)
+      const result = await app.request('/api/auth/error', {
+        headers: { cookie: `${cookie}=${value}; ${secureCookie}=${value}` },
+      })
+      return result.text()
+    }
+    expect(await errorPage(resume)).toContain(`href="${resume}"`)
+    expect(
+      await errorPage(resume.replace('mcp.groupher.localhost', 'elsewhere.example')),
+    ).not.toContain('elsewhere.example')
+    expect(await errorPage(resume.replace('/authorize/resume', '/elsewhere'))).not.toContain(
+      '/elsewhere',
+    )
   })
 
   it('keeps the OAuth error fallback within the managed development environment', async () => {
@@ -928,6 +1037,26 @@ describe('Auth Hono application', () => {
       error: 'slow_down',
       error_description: 'Too many token requests.',
     })
+  })
+
+  it('rate limits service-token issuance for MCP under one service client key', async () => {
+    const limit = vi.fn(async (_input: { key: string }) => ({ success: false }))
+    const app = createApp({ serviceTokenRateLimiter: { limit } })
+    for (const purpose of ['issue', 'lifecycle', 'query']) {
+      const response = await app.request('https://auth.test/oauth2/token', {
+        method: 'POST',
+        headers: { authorization: 'Basic ' + btoa('mcp-production:test-secret') },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          subject_token: purpose,
+          resource: 'https://api.groupher.com/mcp/graphql',
+        }),
+      })
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('60')
+    }
+    expect(limit).toHaveBeenCalledTimes(3)
+    expect(new Set(limit.mock.calls.map(([input]) => input.key)).size).toBe(1)
   })
 
   it('clears Phoenix and Auth cookies through the custom logout endpoint', async () => {

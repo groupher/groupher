@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import UpvoteSVG from '~/icons/Upvote'
 import type { TColorName } from '~/spec'
 
 import useSalon from '../../salon/compare_dev/our_way/upvote_counter'
@@ -18,7 +18,7 @@ const UpdateCounter: FC<TProps> = ({ text, num = 13, color }) => {
 
   return (
     <div className={s.wrapper}>
-      <UpvoteSVG className={s.upvoteIcon} />
+      <Icon.ArrowFatUp className={s.upvoteIcon} />
       <div className={s.text}>{text ?? t('landing.compare.vote')}</div>
       <div className={s.count}>{num}</div>
     </div>

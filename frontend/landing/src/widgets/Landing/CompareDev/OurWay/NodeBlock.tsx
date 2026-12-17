@@ -1,17 +1,10 @@
+import LightSVG from '@groupher/icons/artwork/Light'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { COLOR } from '~/const/colors'
 import { ARTICLE_CAT } from '~/const/gtd'
 import useTrans from '~/hooks/useTrans'
-import BugSVG from '~/icons/Bug'
-import ClipSVG from '~/icons/Clip'
-import DiscussSVG from '~/icons/Discuss'
-import TagSVG from '~/icons/HashTag'
-import LightSVG from '~/icons/Light'
-import PinSVG from '~/icons/Pin'
-import QuestionSVG from '~/icons/Question'
-import TargetSVG from '~/icons/TargetBold'
-import ToolSVG from '~/icons/Tool'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 import type { TArticleCat, TColorName } from '~/spec'
@@ -47,10 +40,12 @@ const NodeBlock: FC<TProps> = ({
 
   return (
     <div className={cn(s.wrapper, className)}>
-      {cat === ARTICLE_CAT.IDEA && <ClipSVG className={s.attachIcon} />}
-      {cat === ARTICLE_CAT.QA && <PinSVG className={cn(s.attachIcon, 'rotate-12 size-5 -top-2')} />}
-      {cat === ARTICLE_CAT.BUG && <TargetSVG className={s.attachIcon} />}
-      {cat === ARTICLE_CAT.DISCUSSION && <TagSVG className={cn(s.attachIcon, 'rotate-12')} />}
+      {cat === ARTICLE_CAT.IDEA && <Icon.Paperclip className={s.attachIcon} />}
+      {cat === ARTICLE_CAT.QA && (
+        <Icon.PushPin className={cn(s.attachIcon, 'rotate-12 size-5 -top-2')} />
+      )}
+      {cat === ARTICLE_CAT.BUG && <Icon.Target className={s.attachIcon} />}
+      {cat === ARTICLE_CAT.DISCUSSION && <Icon.Hash className={cn(s.attachIcon, 'rotate-12')} />}
 
       {cat === ARTICLE_CAT.BUG && (
         <div className={cn(s.avatarGroup, 'top-4 right-4 rotate-6 opacity-65')}>
@@ -76,10 +71,10 @@ const NodeBlock: FC<TProps> = ({
 
       <div className={s.header}>
         {cat === ARTICLE_CAT.IDEA && <LightSVG className={s.headIcon} />}
-        {cat === ARTICLE_CAT.QA && <QuestionSVG className={s.headIcon} />}
-        {cat === ARTICLE_CAT.BUG && <BugSVG className={s.headIcon} />}
-        {cat === ARTICLE_CAT.DISCUSSION && <DiscussSVG className={s.headIcon} />}
-        {cat === 'DEFAULT' && <ToolSVG className={cn(s.headIcon, 'size-2.5 opacity-80')} />}
+        {cat === ARTICLE_CAT.QA && <Icon.Question className={s.headIcon} />}
+        {cat === ARTICLE_CAT.BUG && <Icon.Bug className={s.headIcon} />}
+        {cat === ARTICLE_CAT.DISCUSSION && <Icon.Discussion className={s.headIcon} />}
+        {cat === 'DEFAULT' && <Icon.Wrench className={cn(s.headIcon, 'size-2.5 opacity-80')} />}
 
         <div className={s.text}>{metric.title}</div>
       </div>

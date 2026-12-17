@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo, ReviewBot}
-  alias CMS.Passport.Authorization
+  alias CMS.Gate.PassportAccess.Authorization
   alias CMS.Review.{RequestSubmission, Target}
   alias CMS.Command.ConfirmationDefinition
 
@@ -108,7 +108,7 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
          %{target_key: target_key, scope_key: scope_key, target_type: target_type},
          operation_ref
        ) do
-    with {:ok, context} <- Target.load_for_update(target_key, scope_key),
+    with {:ok, context} <- Target.target_for_update(target_key, scope_key),
          {:ok, content} <- current_content(context),
          {:ok, configs} <- current_configs(context, scope_key),
          {:ok, requested_scope} <- request_scope(scope_key),
@@ -227,7 +227,7 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
 
   defp current_configs(%{type: :comment}, scope_key) do
     with {:ok, community_id} <- parse_scope(scope_key) do
-      ReviewBot.get_configs_for_target(community_id, :comment)
+      ReviewBot.configs_for_target(community_id, :comment)
     end
   end
 

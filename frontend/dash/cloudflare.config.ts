@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       name: production ? 'dash' : 'dash-dev',
       compatibilityDate: '2026-08-06',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: '@tanstack/react-start/server-entry',
+      entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
       ...(production ? { domains: ['dash.groupher.com'] } : {}),
@@ -31,9 +31,9 @@ export default defineConfig(({ mode }) => {
             : process.env.IMPORT_APP_ENDPOINT || 'http://127.0.0.1:8001',
         ),
         GRAPHQL_ENDPOINT: production
-          ? bindings.text('https://api.groupher.com/graphiql')
+          ? bindings.text('https://api.groupher.com/graphql')
           : bindings.text(
-              process.env.GRAPHQL_ENDPOINT || 'http://api.groupher.localhost:4001/graphiql',
+              process.env.GRAPHQL_ENDPOINT || 'http://api.groupher.localhost:4001/graphql',
             ),
         IMPORT_SERVICE_AUTH_RESOURCE: bindings.text('https://import.groupher.com/internal'),
         IMPORT_SERVICE_AUTH_SCOPES: bindings.text('docs:import:proxy'),

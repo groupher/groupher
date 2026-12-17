@@ -16,12 +16,12 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
 
   @default_opts [mode: :stale_first]
 
-  @doc "Patches a flat list of snapshots for one kind and optional thread."
+  @doc "Patches a flat list of snapshots for one type and optional thread."
   @spec resolve_many(:user | :article | :comment, atom() | nil, [map()], keyword()) :: [map()]
-  def resolve_many(kind, thread, snapshots, opts) do
-    summary_by_id = resolve_summary_by_id(kind, thread, snapshots, opts)
+  def resolve_many(type, thread, snapshots, opts) do
+    summary_by_id = resolve_summary_by_id(type, thread, snapshots, opts)
 
-    Enum.map(snapshots, &patch_snapshot(&1, Map.get(summary_by_id, snapshot_id(kind, &1))))
+    Enum.map(snapshots, &patch_snapshot(&1, Map.get(summary_by_id, snapshot_id(type, &1))))
   end
 
   @doc "Patches snapshot maps or lists found at the requested item paths."
@@ -32,27 +32,27 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
           [atom() | [atom()]],
           keyword()
         ) :: [map()]
-  def resolve_in(kind, thread, items, fields, opts) do
+  def resolve_in(type, thread, items, fields, opts) do
     paths = Enum.map(fields, &List.wrap/1)
     snapshots = collect_snapshots_from_items(items, paths)
-    summary_by_id = resolve_summary_by_id(kind, thread, snapshots, opts)
+    summary_by_id = resolve_summary_by_id(type, thread, snapshots, opts)
 
-    patch_items(kind, items, paths, summary_by_id)
+    patch_items(type, items, paths, summary_by_id)
   end
 
-  defp resolve_summary_by_id(kind, thread, snapshots, opts) do
+  defp resolve_summary_by_id(type, thread, snapshots, opts) do
     opts = Keyword.merge(@default_opts, opts)
-    ids = snapshots |> Enum.map(&snapshot_id(kind, &1)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    ids = snapshots |> Enum.map(&snapshot_id(type, &1)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
     case Keyword.fetch!(opts, :mode) do
       :blocking ->
-        kind
+        type
         |> Query.load_summaries(thread, ids)
-        |> tap(&Cache.put_summaries(&1, kind, thread, opts))
+        |> tap(&Cache.put_summaries(&1, type, thread, opts))
 
       :stale_first ->
-        {hits, misses} = Cache.summaries(kind, thread, ids)
-        Refresh.enqueue_missing(kind, thread, misses, opts)
+        {hits, misses} = Cache.summaries(type, thread, ids)
+        Refresh.enqueue_missing(type, thread, misses, opts)
         hits
     end
   end
@@ -67,15 +67,15 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
     end)
   end
 
-  defp patch_items(kind, items, paths, summary_by_id) do
+  defp patch_items(type, items, paths, summary_by_id) do
     Enum.map(items, fn item ->
       Enum.reduce(paths, item, fn path, acc ->
         case get_nested(acc, path) do
           value when is_list(value) ->
-            put_nested(acc, path, Enum.map(value, &patch_snapshot_by_id(kind, &1, summary_by_id)))
+            put_nested(acc, path, Enum.map(value, &patch_snapshot_by_id(type, &1, summary_by_id)))
 
           value when is_map(value) ->
-            put_nested(acc, path, patch_snapshot_by_id(kind, value, summary_by_id))
+            put_nested(acc, path, patch_snapshot_by_id(type, value, summary_by_id))
 
           _ ->
             acc
@@ -88,8 +88,8 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
   defp snapshot_values(value) when is_map(value), do: [value]
   defp snapshot_values(_value), do: []
 
-  defp patch_snapshot_by_id(kind, snapshot, summary_by_id) do
-    patch_snapshot(snapshot, Map.get(summary_by_id, snapshot_id(kind, snapshot)))
+  defp patch_snapshot_by_id(type, snapshot, summary_by_id) do
+    patch_snapshot(snapshot, Map.get(summary_by_id, snapshot_id(type, snapshot)))
   end
 
   defp patch_snapshot(snapshot, nil), do: snapshot
@@ -100,7 +100,7 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
       Map.get(snapshot, "user_id")
   end
 
-  defp snapshot_id(kind, snapshot) when kind in [:article, :comment] and is_map(snapshot) do
+  defp snapshot_id(type, snapshot) when type in [:article, :comment] and is_map(snapshot) do
     Map.get(snapshot, :id) || Map.get(snapshot, "id")
   end
 

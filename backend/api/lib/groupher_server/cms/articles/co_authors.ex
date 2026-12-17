@@ -129,10 +129,10 @@ defmodule GroupherServer.CMS.Articles.CoAuthors do
       Query.present_member(member)
     else
       {:error, :permission_dependency_missing} ->
-        {:error, CMS.Passport.ErrorCat.permission_dependency_missing()}
+        {:error, CMS.Gate.PassportAccess.ErrorCat.permission_dependency_missing()}
 
       {:error, :permission_revision_conflict} ->
-        {:error, CMS.Passport.ErrorCat.permission_revision_conflict()}
+        {:error, CMS.Gate.PassportAccess.ErrorCat.permission_revision_conflict()}
 
       {:error, _} = error ->
         error

@@ -4,10 +4,10 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
-import PinSVG from '~/icons/Pin'
 
 import useSalon from './salon'
 
@@ -18,7 +18,7 @@ type TProps = {
 const ArticlePinLabel: FC<TProps> = ({ isPinned, className }) => {
   const s = useSalon()
 
-  if (isPinned) return <PinSVG className={cn(s.pinIcon, className)} />
+  if (isPinned) return <Icon.PushPin className={cn(s.pinIcon, className)} />
 
   return null
 }

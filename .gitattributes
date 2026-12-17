@@ -3,3 +3,4 @@
 *.tsx linguist-language=TypeScript
 *.js.map linguist-generated
 *.js linguist-generated
+frontend/icons/site/generated/LICENSE.txt -text whitespace=cr-at-eol

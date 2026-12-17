@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSolid'
 import AddButton from '~/ui/Buttons/AddButton'
 import Input from '~/ui/Input'
 
@@ -52,7 +52,7 @@ const Item: FC<TProps> = ({ alias }) => {
           <>
             <div className={s.arrowBar}>
               <div className={s.arrowLine} />
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretRight className={s.arrowIcon} />
             </div>
             <div className={cn(s.title, 'w-auto')}>{alias.name}</div>
           </>

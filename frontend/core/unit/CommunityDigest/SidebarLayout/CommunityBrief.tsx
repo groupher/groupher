@@ -1,10 +1,11 @@
+import * as Icon from '@groupher/icons/site'
+
 import { COMMUNITY_LAYOUT, BRAND_LAYOUT } from '~/const/layout'
 import { THREAD } from '~/const/thread'
 import { prettyURL } from '~/fmt'
 import { assetSrc } from '~/helper'
 import useLayout from '~/hooks/useLayout'
 import useViewingThread from '~/hooks/useViewingThread'
-import LinkSVG from '~/icons/Link'
 import Img from '~/Img'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
@@ -50,7 +51,7 @@ export default function CommunityBrief() {
       {homepage && (
         <div className={s.homeLink}>
           <div className={s.linkIconBox}>
-            <LinkSVG className={s.linkIcon} />
+            <Icon.Link className={s.linkIcon} />
           </div>
           <Link href={homepage} navigation='document' className={s.link}>
             {prettyURL(homepage)}

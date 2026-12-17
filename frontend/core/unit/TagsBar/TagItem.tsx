@@ -1,9 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { EMPTY_TAG } from '~/const/utils'
 import { cutRest } from '~/fmt'
-import CheckVG from '~/icons/CheckBold'
-import CloseSVG from '~/icons/CloseLight'
 import type { TColorName, TTag } from '~/spec'
 import TagNode from '~/ui/TagNode'
 
@@ -26,8 +25,8 @@ const TagItem: FC<TProps> = ({ tag, active, onSelect }) => {
       </button>
       {active && (
         <button type='button' className={s.closeBox} onClick={(_e) => onSelect?.(EMPTY_TAG)}>
-          <CloseSVG className={s.closeIcon} />
-          <CheckVG className={s.checkIcon} />
+          <Icon.Close className={s.closeIcon} />
+          <Icon.Check className={s.checkIcon} />
         </button>
       )}
     </div>

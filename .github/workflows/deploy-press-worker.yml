@@ -78,6 +78,9 @@ jobs:
       API_SITE: ${{ vars.API_SITE }}
       CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
       PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
+      MCP_RESOURCE: ${{ vars.MCP_RESOURCE }}
+      MCP_ACCESS: ${{ vars.MCP_ACCESS }}
+      MCP_ALLOWED_IPS: ${{ vars.MCP_ALLOWED_IPS }}
 
     steps:
       - uses: actions/checkout@v7
@@ -131,6 +134,11 @@ jobs:
           pnpm --filter @groupher/edge-router run type-check
           pnpm --filter @groupher/edge-router run test
           pnpm --filter @groupher/edge-router run build
+
+      - name: Verify Auth limits before enabling MCP
+        if: env.MCP_ACCESS == 'restricted' || env.MCP_ACCESS == 'public'
+        run: |
+          pnpm --filter @groupher/backend-auth test -t 'production MCP routes|rate limits service-token issuance'
 
       - name: Create protected Worker secrets file
         env:

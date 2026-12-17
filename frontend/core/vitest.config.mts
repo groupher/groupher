@@ -1,10 +1,11 @@
-// @ts-nocheck
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+// @ts-nocheck
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
 import { createVgpuWgslVitePlugin } from './config/vgpuVitePlugin.mjs'
 
 // This config is shared by frontend apps and Hono backend apps.
@@ -15,7 +16,7 @@ const repoRoot = path.resolve(configDir, '../..')
 export default defineConfig({
   root: repoRoot,
   resolve: { tsconfigPaths: true },
-  plugins: [createVgpuWgslVitePlugin(), react()],
+  plugins: [reactIcons(), createVgpuWgslVitePlugin(), react()],
   test: {
     environment: 'jsdom',
     setupFiles: [path.join(repoRoot, 'frontend/core/vitest.setup.ts')],

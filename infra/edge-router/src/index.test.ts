@@ -14,6 +14,10 @@ const createEnv = () =>
     LANDING: fetcher('landing'),
     COMMUNITY: fetcher('community'),
     AUTH: fetcher('auth'),
+    MCP: fetcher('mcp'),
+    MCP_RESOURCE: 'https://mcp.groupher.com',
+    MCP_ACCESS: 'public',
+    MCP_ALLOWED_IPS: '',
     PRESS: fetcher('press'),
     API_SITE: 'https://api.groupher.com',
     API_TOKEN_RATE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
@@ -28,6 +32,54 @@ const dispatch = (request: Request, env = createEnv()) =>
   worker.fetch(request as Parameters<typeof worker.fetch>[0], env)
 
 describe('edge-router', () => {
+  it('restricts discovery, browser consent, token and tool traffic to Cloudflare client IPs', async () => {
+    const env = createEnv()
+    env.MCP_ACCESS = 'restricted'
+    env.MCP_ALLOWED_IPS = '192.0.2.5,2001:db8::5'
+    for (const [path, method] of [
+      ['/.well-known/oauth-protected-resource', 'GET'],
+      ['/.well-known/oauth-authorization-server', 'GET'],
+      ['/authorize', 'GET'],
+      ['/authorize', 'POST'],
+      ['/authorize/resume', 'GET'],
+      ['/oauth/token', 'POST'],
+      ['/', 'POST'],
+    ]) {
+      const url = 'https://mcp.groupher.com' + path
+      const refused = await dispatch(
+        new Request(url, {
+          method,
+          headers: { 'cf-connecting-ip': '192.0.2.6', 'x-forwarded-for': '192.0.2.5' },
+        }),
+        env,
+      )
+      expect(refused.status).toBe(403)
+      expect(refused.headers.get('cache-control')).toBe('no-store')
+      const accepted = await dispatch(
+        new Request(url, {
+          method,
+          headers: { 'cf-connecting-ip': '2001:db8::5' },
+        }),
+        env,
+      )
+      expect(accepted.status).toBe(200)
+    }
+    expect(env.MCP.fetch).toHaveBeenCalledTimes(7)
+  })
+
+  it('fails closed before calling the MCP binding and keeps platform routes available', async () => {
+    const env = createEnv()
+    env.MCP_ACCESS = 'restricted'
+    env.MCP_ALLOWED_IPS = '192.0.2.5'
+    expect((await dispatch(new Request(env.MCP_RESOURCE), env)).status).toBe(403)
+    env.MCP_ACCESS = 'disabled'
+    const disabled = await dispatch(new Request(env.MCP_RESOURCE), env)
+    expect(disabled.status).toBe(503)
+    expect(disabled.headers.get('cache-control')).toBe('no-store')
+    expect(env.MCP.fetch).not.toHaveBeenCalled()
+    expect((await dispatch(new Request('https://groupher.com/health'), env)).status).toBe(200)
+  })
+
   it('forwards Publisher POST body and caller cookies to the Community binding', async () => {
     const env = createEnv()
     const body = JSON.stringify({ action: 'comment.create', commandId: 'acceptance-command' })
@@ -288,5 +340,87 @@ describe('edge-router', () => {
     expect((await dispatch(new Request('https://groupher.localhost/health'), env)).status).toBe(200)
     expect((await dispatch(new Request('http://localhost/health'), env)).status).toBe(200)
     expect((await dispatch(new Request('http://127.0.0.1/health'), env)).status).toBe(200)
+  })
+})
+
+describe('MCP Worker binding', () => {
+  it('forwards consent body, cookies and redirect while preventing cache', async () => {
+    const env = createEnv()
+    const cookies = new Headers({ location: 'http://127.0.0.1:8610/callback?code=fixture' })
+    cookies.append('set-cookie', 'a=yes; Secure')
+    cookies.append('set-cookie', 'b=yes; Secure')
+    vi.mocked(env.MCP.fetch).mockResolvedValueOnce(
+      new Response(null, { status: 303, headers: cookies }),
+    )
+
+    const response = await dispatch(
+      new Request('https://mcp.groupher.com/authorize', {
+        method: 'POST',
+        headers: {
+          cookie: 'session=fixture',
+          origin: 'https://mcp.groupher.com',
+          'x-request-id': 'forged',
+        },
+        body: new URLSearchParams({ consent: 'yes' }),
+      }),
+      env,
+    )
+    const forwarded = vi.mocked(env.MCP.fetch).mock.calls[0][0] as Request
+    expect(forwarded.redirect).toBe('manual')
+    expect(forwarded.headers.get('cookie')).toBe('session=fixture')
+    expect(forwarded.headers.get('origin')).toBe('https://mcp.groupher.com')
+    expect(forwarded.headers.get('x-request-id')).not.toBe('forged')
+    expect(await forwarded.text()).toBe('consent=yes')
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(cookies.get('location'))
+    expect(response.headers.getSetCookie()).toEqual(cookies.getSetCookie())
+    expect(response.headers.get('x-request-id')).toBe(forwarded.headers.get('x-request-id'))
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(env.API_TOKEN_RATE_LIMITER.limit).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [401, 'www-authenticate', 'Bearer realm="mcp"'],
+    [429, 'retry-after', '19'],
+  ])('passes through status %s and its protocol header', async (status, key, value) => {
+    const env = createEnv()
+    vi.mocked(env.MCP.fetch).mockResolvedValueOnce(
+      new Response('fixture', { status, headers: { [key]: value } }),
+    )
+    const response = await dispatch(
+      new Request('https://mcp.groupher.com', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer fixture',
+          cookie: 'session=fixture',
+          'mcp-protocol-version': '2025-11-25',
+          accept: 'application/json, text/event-stream',
+        },
+        body: '{}',
+      }),
+      env,
+    )
+    const forwarded = vi.mocked(env.MCP.fetch).mock.calls[0][0] as Request
+    expect(forwarded.headers.get('cookie')).toBeNull()
+    expect(forwarded.headers.get('authorization')).toBe('Bearer fixture')
+    expect(forwarded.headers.get('mcp-protocol-version')).toBe('2025-11-25')
+    expect(response.status).toBe(status)
+    expect(response.headers.get(key)).toBe(value)
+    expect(await response.text()).toBe('fixture')
+  })
+
+  it('rejects wrong methods and missing or failing bindings', async () => {
+    const env = createEnv()
+    const url = 'https://mcp.groupher.com/oauth/token'
+    const wrongMethod = await dispatch(new Request(url), env)
+    expect(wrongMethod.status).toBe(405)
+    expect(wrongMethod.headers.get('allow')).toBe('POST')
+    const post = () => new Request(url, { method: 'POST', body: 'fixture' })
+    const missing = { ...env, MCP: undefined } as unknown as Env
+    expect((await dispatch(post(), missing)).status).toBe(503)
+    vi.mocked(env.MCP.fetch).mockRejectedValueOnce(new Error('private-value'))
+    const failure = await dispatch(post(), env)
+    expect(failure.status).toBe(502)
+    expect(await failure.text()).toBe('MCP unavailable')
   })
 })

@@ -1,10 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, lazy, memo, Suspense } from 'react'
 
-import CommentSVG from '~/icons/Comment'
-import EmojiSVG from '~/icons/Heart'
-import PostSVG from '~/icons/Post'
-import PulseSVG from '~/icons/Pulse'
-import UserSVG from '~/icons/Users'
 import ClientOnly from '~/ui/ClientOnly'
 
 import useSalon, { cn } from './salon'
@@ -18,7 +14,7 @@ const BasicStates: FC = () => {
     <div className={s.wrapper}>
       <div className={cn(s.block, 'pl-0')}>
         <div className={cn(s.iconBox, s.greenBg)}>
-          <PulseSVG className={cn(s.icon, s.greenFill)} />
+          <Icon.Pulse className={cn(s.icon, s.greenFill)} />
         </div>
         <h4 className={s.title}>活跃度</h4>
         <div className={s.desc}>最近 30 天</div>
@@ -41,7 +37,7 @@ const BasicStates: FC = () => {
       </div>
       <div className={cn(s.block, 'pl-3')}>
         <div className={cn(s.iconBox, s.purpleBg)}>
-          <PostSVG className={cn(s.icon, 'size-4', s.purpleFill)} />
+          <Icon.Article className={cn(s.icon, 'size-4', s.purpleFill)} />
         </div>
         <h4 className={s.title}>内容</h4>
         <div className={s.desc}>所有板块内容总和</div>
@@ -50,7 +46,7 @@ const BasicStates: FC = () => {
 
       <div className={cn(s.block, 'pl-6')}>
         <div className={cn(s.iconBox, s.blueBg)}>
-          <CommentSVG className={cn(s.icon, 'size-3', s.blueFill)} />
+          <Icon.ChatCircle className={cn(s.icon, 'size-3', s.blueFill)} />
         </div>
         <h4 className={s.title}>评论</h4>
         <div className={s.desc}>所有评论总和</div>
@@ -58,7 +54,7 @@ const BasicStates: FC = () => {
       </div>
       <div className={cn(s.block, 'pl-7')}>
         <div className={cn(s.iconBox, s.orangeBg)}>
-          <UserSVG className={cn(s.icon, s.orangeFill)} />
+          <Icon.Users className={cn(s.icon, s.orangeFill)} />
         </div>
         <h4 className={s.title}>互动人数</h4>
         <div className={s.desc}>参与互动的用户</div>
@@ -66,7 +62,7 @@ const BasicStates: FC = () => {
       </div>
       <div className={cn(s.block, 'pl-12')}>
         <div className={cn(s.iconBox, s.redBg)}>
-          <EmojiSVG className={cn(s.icon, s.redFill)} />
+          <Icon.Heart className={cn(s.icon, s.redFill)} />
         </div>
 
         <h4 className={s.title}>表情</h4>

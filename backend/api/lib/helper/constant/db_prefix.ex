@@ -14,8 +14,10 @@ defmodule Helper.Constant.DBPrefix do
 
   @default "public"
   @cms "cms"
-  @account "account"
-  @statistics "statistics"
+  @accounts "accounts"
+  @passport "passport"
+  @observer "observer"
+  @analysis "analysis"
   @delivery "delivery"
   @messaging "messaging"
   @log "log"
@@ -31,10 +33,14 @@ defmodule Helper.Constant.DBPrefix do
   def messaging, do: @messaging
   @doc "Returns the Delivery PostgreSQL schema prefix."
   def delivery, do: @delivery
-  @doc "Returns the Statistics PostgreSQL schema prefix."
-  def statistics, do: @statistics
+  @doc "Returns the Analysis PostgreSQL schema prefix."
+  def analysis, do: @analysis
   @doc "Returns the Accounts PostgreSQL schema prefix."
-  def account, do: @account
+  def accounts, do: @accounts
+  @doc "Returns the Passport PostgreSQL schema prefix."
+  def passport, do: @passport
+  @doc "Returns the Observer PostgreSQL schema prefix."
+  def observer, do: @observer
   @doc "Returns the Log PostgreSQL schema prefix."
   def log, do: @log
   @doc "Returns the Activity PostgreSQL schema prefix."

@@ -129,6 +129,7 @@ export const DSB_THIRD_PART_ROUTE = {
   BOTS: 'bots',
   EMAIL: 'email',
   API_TOKENS: 'api-tokens',
+  MCP: 'mcp-authorizations',
   CONTENT_SYNC: 'content-sync',
 } as const
 
@@ -219,6 +220,7 @@ export const THIRD_PART_TABS: TDsbTabs = {
     { title: 'dsb.third_part.bots', slug: DSB_THIRD_PART_ROUTE.BOTS },
     { title: 'dsb.third_part.email', slug: DSB_THIRD_PART_ROUTE.EMAIL },
     { title: 'dsb.third_part.api_tokens', slug: DSB_THIRD_PART_ROUTE.API_TOKENS },
+    { title: 'dsb.third_part.mcp', slug: DSB_THIRD_PART_ROUTE.MCP },
     { title: 'dsb.third_part.content_sync', slug: DSB_THIRD_PART_ROUTE.CONTENT_SYNC },
   ],
 }

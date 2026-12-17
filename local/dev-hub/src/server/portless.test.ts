@@ -34,13 +34,17 @@ function fixture(
     untrusted?: boolean
     verifyAliases?: boolean
     badAlias?: boolean
+    verifyOnDemand?: boolean
   } = {},
 ) {
   let running = options.running ?? false
   let routes = [{ ...canonicalRoute, port: 3103, ...(options.owned ? { pid: 123 } : {}) }]
   const calls: string[][] = []
   const manager = new PortlessManager(
-    definitions,
+    definitions.map((definition) => ({
+      ...definition,
+      verifyPortlessOnDemand: options.verifyOnDemand,
+    })),
     {
       probe: async (ca) => running && (!ca || !options.badTLS),
       readCA: async () => 'test-ca',
@@ -81,6 +85,17 @@ test('isolated environments require each alias to pass DNS and TLS checks', asyn
     fixture({ running: true, verifyAliases: true, badAlias: true }).manager.ensure(),
     /DNS or TLS verification failed/,
   )
+})
+
+test('a missing optional alias blocks that service without blocking Hub startup', async () => {
+  const { manager } = fixture({
+    running: true,
+    verifyAliases: true,
+    badAlias: true,
+    verifyOnDemand: true,
+  })
+  await manager.ensure()
+  await assert.rejects(manager.ensureService('dash'), /DNS or TLS verification failed for dash/)
 })
 
 test('serializes route changes across independent managers', async () => {

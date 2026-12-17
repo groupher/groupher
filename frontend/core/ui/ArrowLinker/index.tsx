@@ -4,10 +4,10 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC, ReactNode } from 'react'
 
 import { cn } from '~/css'
-import ArrowSVG from '~/icons/ArrowUpRight'
 import { Link } from '~/platform'
 import type { TColorName, TSpace } from '~/spec'
 
@@ -43,7 +43,7 @@ const ArrowLinker: FC<TProps> = ({
     <Link href={href} navigation='document' target={target} className='inline-block'>
       <div className={cn(s.wrapper, className)} data-testid={testid}>
         <div className={s.title}>{children}</div>
-        <ArrowSVG className={s.arrowIcon} />
+        <Icon.ArrowUpRight className={s.arrowIcon} />
       </div>
     </Link>
   )

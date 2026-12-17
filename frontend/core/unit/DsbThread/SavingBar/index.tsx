@@ -1,9 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from 'motion/react'
 import type { ComponentType, FC, ReactNode, SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import RevertSVG from '~/icons/Back'
-import SaveSVG from '~/icons/Save'
 import type { TSpace } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 
@@ -56,7 +55,7 @@ const SavingBar: FC<TProps> = ({
   cancelText,
   saveText,
   cancelIcon,
-  saveIcon: SaveIcon = SaveSVG,
+  saveIcon: SaveIcon = Icon.FloppyDisk,
   onCancel = console.log,
   onConfirm = console.log,
   width = 'w-full',
@@ -72,7 +71,7 @@ const SavingBar: FC<TProps> = ({
   const resolvedCancelText = cancelText ?? t('dsb.saving_bar.cancel')
   const resolvedSaveText = saveText ?? t('dsb.saving_bar.save')
   const resolvedLoading = loading ?? isPending
-  const CancelIcon = cancelIcon === undefined && resolvedView === 'bottom' ? RevertSVG : cancelIcon
+  const CancelIcon = cancelIcon === undefined && resolvedView === 'bottom' ? Icon.Back : cancelIcon
   const cancel = (): void => {
     onCancel?.()
     if (field) {
@@ -162,7 +161,7 @@ const SavingBar: FC<TProps> = ({
                 <div className={s.container}>
                   <div className={cn(s.wrapper, 'pl-2.5', 'saving-bar-right-linear')}>
                     <div className={s.message}>
-                      <SaveSVG className={s.infoIcon} />
+                      <Icon.FloppyDisk className={s.infoIcon} />
                       <div className={s.hintText}>
                         <span>{resolvedPrefix}</span>
                         {hint && <span className={s.hint}>{hint}</span>}

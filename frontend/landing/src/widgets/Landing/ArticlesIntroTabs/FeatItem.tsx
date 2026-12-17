@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import CheckSVG from '~/icons/CheckBold'
 import type { TColor } from '~/spec'
-// import CheckSVG from '~/icons/CheckCircle'
+// import CheckSVG from '@groupher/icons/site/CheckCircle'
 
 import useSalon from '../salon/articles_intro_tabs/feat_item'
 
@@ -15,7 +15,7 @@ const FeatItem: FC<TProps> = ({ text = '--', color }) => {
 
   return (
     <div className={s.wrapper}>
-      <CheckSVG className={s.icon} />
+      <Icon.Check className={s.icon} />
       <div className={s.text}>{text}</div>
     </div>
   )

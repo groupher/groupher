@@ -1,5 +1,9 @@
 'use client'
 
+import CoffeeDuoSVG from '@groupher/icons/artwork/CoffeeDuo'
+import EmojiSmileSVG from '@groupher/icons/artwork/EmojiSmile'
+import SeedSVG from '@groupher/icons/artwork/Seed'
+import * as Icon from '@groupher/icons/site'
 import EmojiPicker, { Categories, EmojiStyle, Theme } from 'emoji-picker-react'
 import type { CSSProperties, FC, ReactNode } from 'react'
 
@@ -8,15 +12,6 @@ import { camelize } from '~/fmt'
 import useOverlayDark from '~/hooks/useOverlayDark'
 import usePrimaryColor from '~/hooks/usePrimaryColor'
 import useTheme from '~/hooks/useTheme'
-import CoffeeDuoSVG from '~/icons/CoffeeDuo'
-import EmojiSmileSVG from '~/icons/EmojiSmile'
-import FlagSVG from '~/icons/Flag'
-import GameSVG from '~/icons/Game'
-import HashTagSVG from '~/icons/HashTag'
-import PlaneSVG from '~/icons/Plane'
-import PuzzleSVG from '~/icons/Puzzle'
-import SeedSVG from '~/icons/Seed'
-import WatchSVG from '~/icons/Watch'
 import type { TMarkerValue } from '~/spec'
 
 import { toBgAppearance } from '../helper'
@@ -38,15 +33,15 @@ const renderCategoryIcon = (icon: ReactNode) => (
 )
 
 const CATEGORY_ICONS = {
-  [Categories.SUGGESTED]: renderCategoryIcon(<WatchSVG />),
+  [Categories.SUGGESTED]: renderCategoryIcon(<Icon.Eye />),
   [Categories.SMILEYS_PEOPLE]: renderCategoryIcon(<EmojiSmileSVG />),
   [Categories.ANIMALS_NATURE]: renderCategoryIcon(<SeedSVG />),
   [Categories.FOOD_DRINK]: renderCategoryIcon(<CoffeeDuoSVG />),
-  [Categories.TRAVEL_PLACES]: renderCategoryIcon(<PlaneSVG />),
-  [Categories.ACTIVITIES]: renderCategoryIcon(<GameSVG />),
-  [Categories.OBJECTS]: renderCategoryIcon(<PuzzleSVG />),
-  [Categories.SYMBOLS]: renderCategoryIcon(<HashTagSVG />),
-  [Categories.FLAGS]: renderCategoryIcon(<FlagSVG />),
+  [Categories.TRAVEL_PLACES]: renderCategoryIcon(<Icon.PaperPlaneTilt />),
+  [Categories.ACTIVITIES]: renderCategoryIcon(<Icon.GameController />),
+  [Categories.OBJECTS]: renderCategoryIcon(<Icon.PuzzlePiece />),
+  [Categories.SYMBOLS]: renderCategoryIcon(<Icon.Hash />),
+  [Categories.FLAGS]: renderCategoryIcon(<Icon.Flag />),
 }
 
 const EmojiTab: FC<TProps> = ({ open, selectedValue, onChange }) => {

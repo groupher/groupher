@@ -1,6 +1,7 @@
-import { LANGS_OPTIONS } from '~/const/i18n'
+import * as Icon from '@groupher/icons/site'
+
+import { LANGS_OPTIONS } from '~/const/languageOptions'
 import useChangeI18n from '~/hooks/useChangeI18n'
-import CheckSVG from '~/icons/Check'
 import type { TLocale } from '~/spec'
 
 import MenuBar from './MenuBar'
@@ -14,7 +15,7 @@ export default function I18nPanel() {
   return (
     <div className={s.wrapper}>
       {LANGS_OPTIONS.map((LANG) => {
-        const Icon = LANG.icon
+        const LocalIconGlyph = LANG.icon
 
         return (
           <MenuBar
@@ -24,11 +25,11 @@ export default function I18nPanel() {
           >
             <div className={s.iconBox}>
               {/* @ts-ignore */}
-              <Icon />
+              <LocalIconGlyph />
             </div>
             {LANG.label}
             <div className='grow' />
-            {LANG.value === locale && <CheckSVG className={s.checked} />}
+            {LANG.value === locale && <Icon.Check className={s.checked} />}
           </MenuBar>
         )
       })}

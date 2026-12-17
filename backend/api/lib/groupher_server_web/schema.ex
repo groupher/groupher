@@ -28,9 +28,10 @@ defmodule GroupherServerWeb.Schema do
   # cms
   import_types(CMS.Widgets)
   import_types(CMS.WidgetPublic)
-  import_types(CMS.ApiTokens)
+  import_types(CMS.Credentials)
   import_types(CMS.Spec)
   import_types(CMS.Logs)
+  import_types(GroupherServerWeb.Schema.Observer.Mcp)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
   import_types(CMS.Review.Spec)
@@ -65,7 +66,7 @@ defmodule GroupherServerWeb.Schema do
   query do
     import_fields(:widget_management_queries)
     import_fields(:widget_public_queries)
-    import_fields(:api_token_queries)
+    import_fields(:credential_queries)
     import_fields(:account_queries)
     import_fields(:cms_queries)
     import_fields(:cms_review_queries)
@@ -73,12 +74,14 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:cms_import_queries)
     import_fields(:alert_wall_queries)
     import_fields(:review_bot_queries)
+    import_fields(:observer_mcp_queries)
   end
 
   mutation do
     # account
     import_fields(:widget_management_mutations)
-    import_fields(:api_token_mutations)
+    import_fields(:credential_mutations)
+    import_fields(:observer_mcp_mutations)
     import_fields(:account_mutations)
     # cms
     import_fields(:cms_mutation_community)
@@ -102,23 +105,22 @@ defmodule GroupherServerWeb.Schema do
 
   @doc "Appends result and error formatting to each field's middleware chain."
   def middleware(middleware, field, object) do
-    guard =
-      if object.identifier in [:query, :mutation] do
-        [
-          {M.LoggerScope, :begin},
-          {M.AuthorizeApiField,
-           GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)}
-        ]
-      else
-        []
-      end
-
-    audit = if guard == [], do: [], else: [{M.AuthorizeApiField, :audit}]
-
-    guard ++
+    chain =
       track_seed_mutation(middleware, field.identifier, object.identifier) ++
-      [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError] ++
-      audit ++ if(guard == [], do: [], else: [{M.LoggerScope, :reset}])
+        [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
+
+    if object.identifier in [:query, :mutation] do
+      action = GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)
+
+      [
+        {M.LoggerScope, :begin},
+        {M.AuthorizeApiField, action},
+        {M.CredentialFieldAudit, :capture_mcp}
+      ] ++
+        chain ++ [{M.CredentialFieldAudit, :record}, {M.LoggerScope, :reset}]
+    else
+      chain
+    end
   end
 
   if Application.compile_env(:groupher_server, :env) == :dev do
@@ -160,7 +162,7 @@ defmodule GroupherServerWeb.Schema do
   def context(ctx) do
     ctx
     |> Map.put(:actor, GroupherServer.Auth.actor_from_context(ctx))
-    |> Map.delete(:api_token)
+    |> Map.delete(:credential)
     |> Map.put(:loader, dataloader())
   end
 end

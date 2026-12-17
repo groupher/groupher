@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -61,6 +61,25 @@ test('keeps seven local days and returns recorded history', async () => {
       new Set(['server', 'browser']),
     )
     assert.equal(store.getNotices().length, 0)
+  } finally {
+    await store.close()
+    await rm(rootDir, { force: true, recursive: true })
+  }
+})
+
+test('reads legacy samples that used kind as the discriminator', async () => {
+  const rootDir = await mkdtemp(path.join(tmpdir(), 'dev-hub-metrics-legacy-'))
+  const now = new Date(2026, 6, 23, 12, 0, 0).getTime()
+  await mkdir(path.join(rootDir, '2026-07-23'), { recursive: true })
+  const legacySample = `{"v":1,"kind":"sample","source":"server","at":${now - 1_000},"serviceId":"community","runId":"legacy-run","cpuPercent":5,"rssBytes":${100 * MB},"processCount":1}`
+  await writeFile(path.join(rootDir, '2026-07-23', 'community.jsonl'), `${legacySample}\n`)
+
+  const store = new MetricsStore(rootDir, [definition], { now: () => now })
+  try {
+    await store.initialize()
+    const history = await store.getHistory('community', '1h')
+    assert.equal(history.samples.length, 1)
+    assert.equal(history.samples[0]?.type, 'sample')
   } finally {
     await store.close()
     await rm(rootDir, { force: true, recursive: true })

@@ -1,9 +1,6 @@
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import CodeSVG from '~/icons/editor/Code'
-import ImageSVG from '~/icons/editor/Image'
-import TitleSVG from '~/icons/editor/Title'
-import VideoSVG from '~/icons/social/BiliBili'
 
 import useSalon, { cn } from '../../salon/battery_bento/rich_content/tool_box'
 
@@ -18,25 +15,25 @@ const ToolBox: FC<TProps> = ({ hovering }) => {
     <div className={cn(s.wrapper, hovering && s.hover)}>
       <div className={s.item}>
         <div className={s.iconBox}>
-          <TitleSVG className={s.icon} />
+          <Icon.TextH className={s.icon} />
         </div>
         标题
       </div>
       <div className={s.item}>
         <div className={s.iconBox}>
-          <ImageSVG className={s.icon} />
+          <Icon.Image className={s.icon} />
         </div>
         图片
       </div>
       <div className={s.item}>
         <div className={s.iconBox}>
-          <CodeSVG className={s.icon} />
+          <Icon.Code className={s.icon} />
         </div>
         代码块
       </div>
       <div className={s.item}>
         <div className={s.iconBox}>
-          <VideoSVG className={s.icon} />
+          <Logo.BiliBili className={s.icon} />
         </div>
         视频
       </div>

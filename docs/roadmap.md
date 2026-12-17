@@ -20,6 +20,7 @@
 
 ## Planned
 
+- [Observer 与 Passport](migrations/observer-passport.md) 整理权限、数据库前缀与诊断归属，交付共享 Findings 和 MCP Insights。
 - [AI](./ai/README.md)：首期应用仍处于规划阶段。
 - [多平台 OAuth 与账号绑定](auth/roadmap/multi-provider-accounts.md)：本地已接入 GitHub/Linux DO 登录、选名和手动绑定确认，真实浏览器已验证两平台换码与绑定；解绑已有本地实现与集成测试覆盖，真实浏览器复验尚未进行。剩余并发、错误换码、生产配置和完整验收。[OAuth V2 方案](auth/roadmap/provider-integration.md)的平台定义和展示映射已在本地收拢；完整回归、真实平台和生产验收仍待完成。
 - [Post Merge](feature/post/roadmap/post-merge.md)：relation-based merge 仍为草案。

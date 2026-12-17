@@ -610,7 +610,7 @@ backend/api/test/fixtures/content_import
 
 @type entry :: %{
         required(:external_ref) => external_ref(),
-        required(:kind) => :file | :record | :link | :asset,
+        required(:type) => :file | :record | :link | :asset,
         optional(:path) => String.t(),
         optional(:title) => String.t(),
         optional(:body) => binary() | map() | list(),
@@ -630,9 +630,9 @@ backend/api/test/fixtures/content_import
 - `external_ref` 在同一个 Connection 内稳定且唯一。
 - `content_hash` 只由规范化后的来源内容生成。
 - `Entry` 不包含 `article_id`、数据库 row id 或目标 thread 的 draft/public 状态。
-- GitHub repository/ZIP 中的配置文件也可以是 `kind=:file` 的 Entry。
-- GitHub Release、Notion page 等 API 记录使用 `kind=:record`。
-- `kind=:asset` 只表示平台能够独立枚举的来源文件或附件，例如 repository 中的图片、Notion attachment；正文里的任意 URL 不自动升级为 Entry。
+- GitHub repository/ZIP 中的配置文件也可以是 `type=:file` 的 Entry。
+- GitHub Release、Notion page 等 API 记录使用 `type=:record`。
+- `type=:asset` 只表示平台能够独立枚举的来源文件或附件，例如 repository 中的图片、Notion attachment；正文里的任意 URL 不自动升级为 Entry。
 - `Entry.revision` 是可选的、平台原生的单条内容版本。只有平台能够低成本提供稳定条目版本时才填写，否则留空。
 - GitHub repository 的 Entry revision 优先使用 Tree/Blob API 已提供的 blob SHA；不为取得“文件最后 commit”逐文件请求 API。
 - Entry revision 只用于快速判断和来源追踪，diff 正确性仍以 `content_hash` 为准。
@@ -643,7 +643,7 @@ backend/api/test/fixtures/content_import
 - `normalization_version = 1` 将文本换行统一为 LF，并统一为恰好一个结尾换行；不对行首、行尾或代码块做全局 trim。
 - `body`/`metadata` 等结构化数据递归按 key 排序后编码；list 保持来源顺序。
 - frontmatter 先解析成结构化数据，再按同一 canonical encoding 编码，不依赖原始 key 顺序。
-- hash 输入包括会影响导入结果的 `kind/path/title/body/body_format` 与有效 metadata。
+- hash 输入包括会影响导入结果的 `type/path/title/body/body_format` 与有效 metadata。
 - `fetched_at`、临时签名 URL、token、request id 等易变或敏感字段不得进入 hash。
 - `revision` 是平台的单条内容版本标识，不等价于内容 hash，也不进入内容规范化规则。
 - 任何会改变 hash 结果的规范化规则都必须递增 `normalization_version`，不能静默修改。

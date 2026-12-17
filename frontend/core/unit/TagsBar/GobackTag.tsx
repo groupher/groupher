@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { EMPTY_TAG } from '~/const/utils'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/Arrow'
 import type { TTag } from '~/spec'
 
 import useSalon from './salon/goback_tag'
@@ -17,7 +17,7 @@ const GoBackTag: FC<TProps> = ({ onSelect }) => {
 
   return (
     <button type='button' className={s.wrapper} onClick={() => onSelect?.(EMPTY_TAG)}>
-      <ArrowSVG className={s.arrow} />
+      <Icon.ArrowLeft className={s.arrow} />
       <div className={s.title}>{t('tags.all')}</div>
     </button>
   )

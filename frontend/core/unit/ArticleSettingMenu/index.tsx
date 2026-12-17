@@ -4,10 +4,10 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import { type FC, useRef, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import SettingSVG from '~/icons/Setting'
 import type { TSpace } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 
@@ -73,7 +73,7 @@ const ArticleSettingMenu: FC<TProps> = ({
           aria-expanded={menuOpen}
           onClick={handleToggle}
         >
-          <SettingSVG className={s.settingIcon} />
+          <Icon.Settings className={s.settingIcon} />
         </button>
       </Tooltip>
     </div>

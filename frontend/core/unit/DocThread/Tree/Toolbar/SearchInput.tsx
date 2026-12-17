@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { type ChangeEvent, type FC } from 'react'
 
-import CloseSVG from '~/icons/CloseLight'
-import MagnifyingGlassSVG from '~/icons/MagnifyingGlass'
 import Input from '~/ui/Input'
 
 import { DOC_PUBLIC_TREE_LABEL, DOC_PUBLIC_TREE_SEARCH_INPUT_TESTID } from '../constant'
@@ -31,7 +30,7 @@ const SearchInput: FC<TProps> = ({
   if (searching) {
     return (
       <div className={s.field}>
-        <MagnifyingGlassSVG className={s.inputIcon} />
+        <Icon.MagnifyingGlass className={s.inputIcon} />
         <Input
           autoFocus
           testid={DOC_PUBLIC_TREE_SEARCH_INPUT_TESTID}
@@ -48,7 +47,7 @@ const SearchInput: FC<TProps> = ({
           title={DOC_PUBLIC_TREE_LABEL.clearSearch}
           onClick={onCloseSearch}
         >
-          <CloseSVG className={s.closeIcon} />
+          <Icon.Close className={s.closeIcon} />
         </button>
       </div>
     )
@@ -62,7 +61,7 @@ const SearchInput: FC<TProps> = ({
       title={DOC_PUBLIC_TREE_LABEL.search}
       onClick={onOpenSearch}
     >
-      <MagnifyingGlassSVG className={s.searchIcon} />
+      <Icon.MagnifyingGlass className={s.searchIcon} />
       <span className={s.searchText}>{DOC_PUBLIC_TREE_LABEL.search}</span>
     </button>
   )

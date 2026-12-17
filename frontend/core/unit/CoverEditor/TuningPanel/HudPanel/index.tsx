@@ -1,8 +1,6 @@
-import ArchSVG from '~/icons/Arch'
-import ArrowSVG from '~/icons/ArrowSimple'
-import ImageSizeSVG from '~/icons/ImageSize'
-import RotateSVG from '~/icons/Rotate'
-import ShadowSVG from '~/icons/Shadow'
+import ArchSVG from '@groupher/icons/artwork/Arch'
+import * as Icon from '@groupher/icons/site'
+
 import { normalizeSignedAngle } from '~/lib/angle'
 import { composeBgCss } from '~/lib/bg'
 
@@ -66,13 +64,13 @@ export default function HudPanel({ setting, onExpand }: TProps) {
         <HudItem
           label='大小'
           active={size !== IMAGE_SIZE_RANGE.MAX}
-          icon={<ImageSizeSVG className={s.icon} />}
+          icon={<Icon.Resize className={s.icon} />}
           value={`${Math.round(size)}%`}
         />
         <HudItem
           label='阴影'
           active={shadow ? isCoverShadowActive(shadow) : false}
-          icon={<ShadowSVG className={s.icon} />}
+          icon={<Icon.DropHalfBottom className={s.icon} />}
         />
         <HudItem
           label='边框'
@@ -83,7 +81,7 @@ export default function HudPanel({ setting, onExpand }: TProps) {
         <HudItem
           label='旋转'
           active={rotate !== 0}
-          icon={<RotateSVG className={s.icon} />}
+          icon={<Icon.ArrowClockwise className={s.icon} />}
           value={`${rotate}°`}
         />
         <HudItem
@@ -119,7 +117,7 @@ export default function HudPanel({ setting, onExpand }: TProps) {
         aria-label='展开封面设置'
         onClick={onExpand}
       >
-        <ArrowSVG className={s.expandIcon} />
+        <Icon.CaretLeft className={s.expandIcon} />
       </button>
     </div>
   )

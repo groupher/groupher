@@ -19,11 +19,11 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
     assert Repo.get_by(ReviewBotConfig, community_id: community.id, subject_type: :article)
 
     assert {:error, %{reason: :config_not_found}} =
-             ReviewBot.get_configs_for_target(community.id, :article)
+             ReviewBot.configs_for_target(community.id, :article)
 
     {result, queries} =
       capture_sql(fn ->
-        ReviewBot.get_community_config(
+        ReviewBot.community_config(
           %{type: :community, community: community},
           reviewer,
           :article
@@ -57,7 +57,7 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
 
     {result, queries} =
       capture_sql(fn ->
-        ReviewBot.get_community_config(
+        ReviewBot.community_config(
           %{type: :community, community: community},
           reviewer,
           :article
@@ -75,7 +75,7 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
     {:ok, community} = mock_community()
 
     assert {:error, %{reason: :permission_denied}} =
-             ReviewBot.get_community_config(
+             ReviewBot.community_config(
                %{type: :community, community: community},
                nil,
                :article
@@ -87,7 +87,7 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
     {:ok, actor} = db_insert(:user)
 
     assert {:error, %{reason: :permission_denied}} =
-             ReviewBot.get_community_config(
+             ReviewBot.community_config(
                %{type: :community, community: community},
                actor,
                :article
@@ -128,10 +128,10 @@ defmodule GroupherServer.Test.ReviewBot.CommunityConfigTest do
     grant_review_read(community, reviewer)
 
     assert {:error, %{reason: :permission_denied}} =
-             ReviewBot.get_community_config(%{type: :platform}, reviewer, :article)
+             ReviewBot.community_config(%{type: :platform}, reviewer, :article)
 
     assert {:error, %{reason: :invalid_config}} =
-             ReviewBot.get_community_config(
+             ReviewBot.community_config(
                %{type: :community, community: community},
                reviewer,
                :other

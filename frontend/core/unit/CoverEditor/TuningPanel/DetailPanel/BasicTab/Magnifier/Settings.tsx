@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { type PointerEvent, useRef } from 'react'
 
-import SettingSVG from '~/icons/Setting'
 import RangeInput from '~/ui/RangeInput'
 import Tooltip from '~/ui/Tooltip'
 
@@ -348,7 +348,7 @@ export default function MagnifierSettings({ magnifier, which }: TProps) {
       }
     >
       <button type='button' className={s.settingButton} aria-label='Magnifier settings'>
-        <SettingSVG className={s.settingIcon} />
+        <Icon.Settings className={s.settingIcon} />
       </button>
     </Tooltip>
   )

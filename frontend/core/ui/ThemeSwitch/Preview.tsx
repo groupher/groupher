@@ -1,9 +1,9 @@
+import * as Icon from '@groupher/icons/site'
+
 import THEME from '~/const/theme'
 import useDidMount from '~/hooks/useDidMount'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import MoonSVG from '~/icons/Moon'
-import SunSVG from '~/icons/Sun'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon/preview'
@@ -26,7 +26,7 @@ export default function ThemeSwitchPreview({ ...spacing }: TSpace) {
         className={cn(s.section, theme === THEME.LIGHT && s.sectionActive)}
         onClick={() => preview(THEME.LIGHT)}
       >
-        {theme === THEME.LIGHT && <SunSVG className={s.icon} />}
+        {theme === THEME.LIGHT && <Icon.Sun className={s.icon} />}
         <div className={cn(s.title, theme === THEME.LIGHT && s.active)}>
           {t('dsb.section_label.theme.light')}
         </div>
@@ -39,7 +39,7 @@ export default function ThemeSwitchPreview({ ...spacing }: TSpace) {
         className={cn(s.section, theme === THEME.DARK && s.sectionActive)}
         onClick={() => preview(THEME.DARK)}
       >
-        {theme === THEME.DARK && <MoonSVG className={s.icon} />}
+        {theme === THEME.DARK && <Icon.Moon className={s.icon} />}
         <div className={cn(s.title, theme === THEME.DARK && s.active)}>
           {t('dsb.section_label.theme.dark')}
         </div>

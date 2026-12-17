@@ -13,7 +13,7 @@ defmodule GroupherServer.Support.Factory do
   """
   import Helper.Utils, only: [done: 1]
   import GroupherServer.CMS.Artiment.Matcher
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo, ReviewBot, Support}
+  alias GroupherServer.{Accounts, CMS, Messaging, Passport, Repo, ReviewBot, Support}
   alias Support.FakeData
 
   alias Accounts.Model.User
@@ -25,9 +25,10 @@ defmodule GroupherServer.Support.Factory do
     Community,
     CommunityAdmin,
     CommunityTag,
-    CommunityTagGroup,
-    GlobalPassport
+    CommunityTagGroup
   }
+
+  alias Passport.Model.GlobalPassport
 
   @default_article_meta CMS.Model.Embeds.ArticleMeta.default_meta()
   @default_emotions CMS.Model.Embeds.CommentEmotion.default_emotions()
@@ -147,7 +148,7 @@ defmodule GroupherServer.Support.Factory do
     }
   end
 
-  @doc "Builds default attributes for a supported fixture kind and merges caller overrides."
+  @doc "Builds default attributes for a supported fixture type and merges caller overrides."
   def mock_attrs(_, attrs \\ %{})
   def mock_attrs(:user, attrs), do: mock_meta(:user) |> Map.merge(attrs)
   def mock_attrs(:author, attrs), do: mock_meta(:author) |> Map.merge(attrs)
@@ -232,7 +233,7 @@ defmodule GroupherServer.Support.Factory do
     passport = Repo.get_by(GlobalPassport, user_id: user_id) || %GlobalPassport{}
 
     passport
-    |> GlobalPassport.changeset(%{
+    |> GroupherServer.Passport.global_changeset(%{
       user_id: user_id,
       is_root: true,
       permissions: passport.permissions

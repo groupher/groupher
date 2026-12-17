@@ -4,14 +4,13 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 import { endsWith, includes, isEmpty, keys } from 'ramda'
 import type { FC } from 'react'
 
 import { COLOR, STACKED_COLOR } from '~/const/colors'
 import useTwBelt from '~/hooks/useTwBelt'
-import ArrowSVG from '~/icons/ArrowSimple'
-import HookSVG from '~/icons/Hook'
 import type { TColorName } from '~/spec'
 
 import useSalon, { cn } from './salon/buildin_colors'
@@ -69,7 +68,7 @@ const BuildInColors: FC<TProps> = ({
           className={s.backButton}
           onClick={onCollapse}
         >
-          <ArrowSVG className={s.backIcon} />
+          <Icon.CaretLeft className={s.backIcon} />
         </m.button>
       )}
       {colorKeys.map((color, index) => {
@@ -106,7 +105,7 @@ const BuildInColors: FC<TProps> = ({
             }}
           >
             <div className={cn(s.dot, selected && s.dotActive, rainbow(color, 'bg'))}>
-              {selected && <HookSVG className={s.checkIcon} />}
+              {selected && <Icon.Check className={s.checkIcon} />}
             </div>
           </m.button>
         )

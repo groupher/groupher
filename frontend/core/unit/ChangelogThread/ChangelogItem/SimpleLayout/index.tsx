@@ -4,11 +4,11 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import { THREAD_PATH } from '~/const/thread'
 import usePreviewItemActive from '~/hooks/usePreviewItemActive'
-import ShareSVG from '~/icons/Share'
 import type { TArticleState, TChangelog } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import CommunityPreviewLink from '~/ui/CommunityPreviewLink'
@@ -57,7 +57,7 @@ const SimpleLayout: FC<TProps> = ({ viewModel }) => {
           <EmotionSelector emotions={demoEmotion} />
           <div className='grow' />
           <CommentsCount count={stats?.commentsCount ?? 0} size='medium' right={15} />
-          <ShareSVG className={s.shareIcon} />
+          <Icon.Share className={s.shareIcon} />
         </div>
       </div>
     </div>

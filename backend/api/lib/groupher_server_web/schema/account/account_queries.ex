@@ -39,7 +39,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "List browser sessions for the account identified by the current session reference. Auth service only."
     field :browser_sessions, non_null(:browser_session_page) do
       arg(:browser_session_ref, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.ServiceScope, audience: "phoenix:auth-api", scope: "auth:session:read")
       resolve(&R.Accounts.Sessions.browser_sessions/3)
@@ -54,7 +54,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "List user profiles one page at a time."
     field :paged_users, non_null(:user_page) do
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(&R.Accounts.Profiles.paged_users/3)
     end
@@ -67,7 +67,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "Return the signed-in user's global Passport permissions."
     field :current_global_passport, non_null(:global_passport) do
       middleware(M.Authorize, :login)
-      resolve(&R.CMS.Passport.current_global/3)
+      resolve(&R.CMS.Gate.PassportAccess.current_global/3)
     end
 
     @desc "Look up a user's profile by login."
@@ -87,7 +87,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     field :subscribed_communities, :community_page do
       arg(:login, non_null(:string))
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :user)
       resolve(&R.Accounts.Profiles.subscribed_communities/3)
@@ -100,7 +100,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
 
     @desc "List the viewer's mailbox mentions by read state; defaults to unread."
     field :paged_mentions, :paged_mailbox_mentions do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :mailbox_mentions_filter)
 
       middleware(M.Authorize, :login)
@@ -109,7 +109,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
 
     @desc "List the viewer's mailbox notifications by read state; defaults to unread."
     field :paged_notifications, :paged_mailbox_notifications do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :mailbox_notifications_filter)
 
       middleware(M.Authorize, :login)
@@ -120,7 +120,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     field :paged_followers, :user_page do
       arg(:login, non_null(:string))
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :user)
       resolve(&R.Accounts.Relationships.paged_followers/3)
@@ -130,7 +130,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     field :paged_followings, :user_page do
       arg(:login, non_null(:string))
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :user)
       resolve(&R.Accounts.Relationships.paged_followings/3)
@@ -139,7 +139,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "List articles upvoted by the specified user."
     field :paged_upvoted_articles, :article_collection_page do
       arg(:login, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :article_collection_filter)
 
       middleware(M.FrontDesk, :user)
@@ -149,7 +149,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "List the specified user's collection folders visible to the viewer."
     field :paged_collect_folders, :collect_folder_page do
       arg(:login, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :article_collection_filter)
 
       middleware(M.FrontDesk, :user)
@@ -159,7 +159,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "List articles in the specified collection folder."
     field :paged_collected_articles, :article_collection_page do
       arg(:folder_id, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :article_collection_filter)
 
       resolve(&R.Accounts.Relationships.paged_collected_articles/3)
@@ -168,7 +168,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     @desc "paged communities which the user it's the editor"
     field :administered_communities, :community_page do
       arg(:login, :string)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, {:user, optional: true})
       resolve(&R.Accounts.Profiles.administered_communities/3)
@@ -185,7 +185,7 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
     field :paged_published_comments, :comment_collection_page do
       arg(:login, non_null(:string))
       arg(:filter, :comment_page_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:thread, :thread)
 
       middleware(M.FrontDesk, :user)

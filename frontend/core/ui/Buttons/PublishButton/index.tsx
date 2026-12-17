@@ -1,3 +1,4 @@
+import * as Icon from '@groupher/icons/site'
 /*
  * PublishButton
  */
@@ -7,7 +8,6 @@ import { ARTICLE_CAT } from '~/const/gtd'
 import { POST_CAT_MENU_ITEMS } from '~/const/menu'
 import { PUBLISH_MODE } from '~/const/mode'
 import useViewingThread from '~/hooks/useViewingThread'
-import ArrowSVG from '~/icons/ArrowSolid'
 import type { TArticleCat, TPublishMode, TSpace, TTooltipPlacement } from '~/spec'
 import Menu from '~/ui/Menu'
 
@@ -63,7 +63,7 @@ const PublishButton: FC<TProps> = ({
             popWidth={48}
           >
             <Button width='w-full' space={0} className={s.arrowBtn} noLeftRound noBorder>
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretRight className={s.arrowIcon} />
             </Button>
           </Menu>
         </div>

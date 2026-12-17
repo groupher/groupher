@@ -8,7 +8,12 @@ import { assertLegacyE2ECheckout } from './checkout-guard'
 const app = process.env.E2E_APP ?? 'dash'
 const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1'
 const browserChannel = useSystemChrome ? 'chrome' : 'chromium'
-const mockGraphQLEndpoint = `http://localhost:${process.env.MOCK_GRAPHQL_PORT ?? '4001'}/graphiql`
+const mockGraphQLPath = process.env.MOCK_GRAPHQL_PATH ?? '/graphql'
+const mockGraphQLEndpoint = new URL(
+  mockGraphQLPath,
+  `http://localhost:${process.env.MOCK_GRAPHQL_PORT ?? '4001'}`,
+).href
+const mockAuthGraphQLEndpoint = new URL(mockGraphQLPath, 'http://127.0.0.1:4104').href
 const dashPort = process.env.DASH_E2E_PORT ?? '3103'
 const repoRoot = path.resolve(__dirname, '../..')
 assertLegacyE2ECheckout(repoRoot, registryRoot())
@@ -52,7 +57,7 @@ const appConfig = {
     testDir: path.join(repoRoot, 'frontend/e2e/scenarios/dash'),
   },
   'dash-api-tokens': {
-    cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql ${appDevCommand('@groupher/frontend-dash')}`,
+    cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql ${appDevCommand('@groupher/frontend-dash')}`,
     url: 'http://dash.groupher.localhost:3103',
     testDir: path.join(repoRoot, 'frontend/e2e/tests/dash-api-tokens'),
   },
@@ -72,7 +77,7 @@ const appConfig = {
     testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/ssr'),
   },
   community: {
-    cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphiql ${appDevCommand('@groupher/frontend-community')}`,
+    cmd: `pnpm exec cross-env E2E_AUTH_STACK=1 PORT=3107 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql ${appDevCommand('@groupher/frontend-community')}`,
     url: 'http://community.groupher.localhost:3107/home/post',
     testDir: path.join(repoRoot, 'frontend/e2e/scenarios/community/post/pagination'),
   },
@@ -133,7 +138,7 @@ const webServer: TWebServer[] = communityStack
         },
         {
           ...webServerCommand(
-            'pnpm exec cross-env NODE_ENV=test E2E_AUTH_STACK=1 AUTH_GITHUB_ID=e2e-github AUTH_GITHUB_SECRET=e2e-github-secret PORT=3104 AUTH_URL=http://auth.groupher.localhost:3104 AUTH_COOKIE_SECURE=true AUTH_COOKIE_DOMAIN=.groupher.localhost NEXTAUTH_SECRET=e2e-auth-secret-e2e-auth-secret SERVICE_AUTH_CLIENT_ID=auth-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4104/graphiql AUTH_TEST_ALLOWED_ORIGINS=http://dash.groupher.localhost:3103,http://community.groupher.localhost:3107 pnpm --filter @groupher/backend-auth exec tsx src/e2e/server.ts',
+            `pnpm exec cross-env NODE_ENV=test E2E_AUTH_STACK=1 AUTH_GITHUB_ID=e2e-github AUTH_GITHUB_SECRET=e2e-github-secret PORT=3104 AUTH_URL=http://auth.groupher.localhost:3104 AUTH_COOKIE_SECURE=true AUTH_COOKIE_DOMAIN=.groupher.localhost NEXTAUTH_SECRET=e2e-auth-secret-e2e-auth-secret SERVICE_AUTH_CLIENT_ID=auth-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} AUTH_TEST_ALLOWED_ORIGINS=http://dash.groupher.localhost:3103,http://community.groupher.localhost:3107 pnpm --filter @groupher/backend-auth exec tsx src/e2e/server.ts`,
           ),
           cwd: repoRoot,
           gracefulShutdown,
@@ -143,7 +148,7 @@ const webServer: TWebServer[] = communityStack
         },
         {
           ...webServerCommand(
-            `pnpm exec cross-env PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4104/graphiql PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4104/graphiql SERVICE_AUTH_CLIENT_ID=publisher-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-dash')}`,
+            `pnpm exec cross-env PORT=3103 GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} SERVICE_AUTH_CLIENT_ID=publisher-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-dash')}`,
           ),
           cwd: repoRoot,
           gracefulShutdown,
@@ -153,7 +158,7 @@ const webServer: TWebServer[] = communityStack
         },
         {
           ...webServerCommand(
-            `pnpm exec cross-env PORT=3107 GRAPHQL_ENDPOINT=http://127.0.0.1:4104/graphiql NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-community')}`,
+            `pnpm exec cross-env PORT=3107 GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-community')}`,
           ),
           cwd: repoRoot,
           gracefulShutdown,

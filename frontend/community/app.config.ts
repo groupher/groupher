@@ -9,6 +9,11 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
+import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
+
 const communityRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(communityRoot, '../..')
 const communityPort = Number.parseInt(process.env.PORT || '3007', 10)
@@ -53,6 +58,10 @@ export default defineConfig({
   },
   ssr: { noExternal: process.env.E2E_AUTH_STACK === '1' ? ['@groupher/tooltip'] : true },
   plugins: [
+    reactIcons(),
+    logoAssets({ publishSprite: false }),
+    observeIconBundle('community'),
+    inlineSiteGlyphs({ publishLicense: true }),
     ...(process.env.E2E_AUTH_STACK === '1'
       ? []
       : [cloudflare({ viteEnvironment: { name: 'ssr' }, types: { includeRuntime: false } })]),

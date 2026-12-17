@@ -1,12 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DSB_ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import BindSVG from '~/icons/Bind'
-import ContentSVG from '~/icons/dsb/Content'
-import KanbanSVG from '~/icons/Kanban'
-import PostSVG from '~/icons/Post'
-import ThemeSVG from '~/icons/Theme'
 import DsbCovers from '~/unit/DsbCovers'
 
 export const Route = createFileRoute('/$community/cms')({
@@ -29,31 +25,31 @@ function CMSCoversPage() {
                 title: t('dsb.menu.assets'),
                 desc: t('dsb.covers.item.assets.desc'),
                 seg: DSB_ROUTE.ASSETS,
-                Icon: ContentSVG,
+                Icon: Icon.Stack,
               },
               {
                 title: t('dsb.menu.post'),
                 desc: t('dsb.covers.item.posts.desc'),
                 seg: DSB_ROUTE.POST,
-                Icon: BindSVG,
+                Icon: Icon.Link,
               },
               {
                 title: t('dsb.menu.changelog'),
                 desc: t('dsb.covers.item.changelog_manage.desc'),
                 seg: DSB_ROUTE.CHANGELOG,
-                Icon: ThemeSVG,
+                Icon: Icon.Palette,
               },
               {
                 title: t('dsb.menu.doc'),
                 desc: t('dsb.covers.item.docs.desc'),
                 seg: DSB_ROUTE.DOC,
-                Icon: PostSVG,
+                Icon: Icon.Article,
               },
               {
                 title: t('dsb.menu.tags'),
                 desc: t('dsb.covers.item.tags.desc'),
                 seg: DSB_ROUTE.TAGS,
-                Icon: KanbanSVG,
+                Icon: Icon.Kanban,
               },
             ],
           },
@@ -64,13 +60,13 @@ function CMSCoversPage() {
                 title: t('dsb.menu.communities'),
                 desc: t('dsb.covers.item.communities.desc'),
                 seg: DSB_ROUTE.COMMUNITIES,
-                Icon: BindSVG,
+                Icon: Icon.Link,
               },
               {
                 title: t('dsb.menu.blackhouse'),
                 desc: t('dsb.covers.item.blackhouse.desc'),
                 seg: DSB_ROUTE.BLACKHOUSE,
-                Icon: ThemeSVG,
+                Icon: Icon.Palette,
               },
             ],
           },
@@ -81,19 +77,19 @@ function CMSCoversPage() {
                 title: t('dsb.menu.broadcast'),
                 desc: t('dsb.covers.item.broadcast.desc'),
                 seg: DSB_ROUTE.BROADCAST,
-                Icon: BindSVG,
+                Icon: Icon.Link,
               },
               {
                 title: t('dsb.menu.rss'),
                 desc: t('dsb.covers.item.rss.desc'),
                 seg: DSB_ROUTE.RSS,
-                Icon: ThemeSVG,
+                Icon: Icon.Palette,
               },
               {
                 title: t('dsb.menu.inout'),
                 desc: t('dsb.covers.item.inout.desc'),
                 seg: DSB_ROUTE.INOUT,
-                Icon: PostSVG,
+                Icon: Icon.Article,
               },
             ],
           },

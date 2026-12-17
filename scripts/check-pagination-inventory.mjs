@@ -61,7 +61,7 @@ export const paginationInventory = (root = backendRoot) => {
         helperDefinitions.push({
           disposition: 'delete_after_runtime_migration',
           function: helperDefinition[1],
-          kind: 'helper_definition',
+          type: 'helper_definition',
           line: lineNumber,
           source: sourceRelative,
         })
@@ -70,13 +70,13 @@ export const paginationInventory = (root = backendRoot) => {
       const matches = [...line.matchAll(/\b(ORM\.(?:paginator|embeds_paginator)|Repo\.paginate)\s*\(/g)]
       for (const match of matches) {
         const isHelperRepoAdapter = sourceRelative === 'backend/api/lib/helper/orm.ex'
-        const kind = isHelperRepoAdapter ? 'helper_definition' : 'executable_call'
+        const type = isHelperRepoAdapter ? 'helper_definition' : 'executable_call'
         entries.push({
           disposition: isHelperRepoAdapter
             ? 'delete_after_runtime_migration'
             : dispositionFor(sourceRelative),
           function: functionAt(lines, index),
-          kind,
+          type,
           line: lineNumber,
           symbol: match[1],
           source: sourceRelative,
@@ -88,7 +88,7 @@ export const paginationInventory = (root = backendRoot) => {
   entries.sort((left, right) => left.source.localeCompare(right.source) || left.line - right.line)
   helperDefinitions.sort((left, right) => left.line - right.line)
 
-  const executable = entries.filter((entry) => entry.kind === 'executable_call')
+  const executable = entries.filter((entry) => entry.type === 'executable_call')
   return {
     generated_from: 'backend/api/lib',
     schema: 1,
@@ -115,7 +115,7 @@ const report = (manifest) => {
     `Raw matches: ${summary.raw_matches}; helper definitions: ${summary.helper_definitions}`,
     ...manifest.entries.map(
       (entry) =>
-        `- ${entry.source}:${entry.line} ${entry.function ?? '<unknown>'} ${entry.symbol ?? entry.function} [${entry.kind}; ${entry.disposition}]`,
+        `- ${entry.source}:${entry.line} ${entry.function ?? '<unknown>'} ${entry.symbol ?? entry.function} [${entry.type}; ${entry.disposition}]`,
     ),
   ].join('\n')
 }

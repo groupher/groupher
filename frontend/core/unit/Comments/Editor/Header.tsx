@@ -1,8 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CommentSVG from '~/icons/Comment'
-import UserSVG from '~/icons/User'
 import Img from '~/Img'
 import { createKeyboardClick } from '~/lib/a11y'
 import type { TAccount } from '~/spec'
@@ -41,11 +40,11 @@ const EditorHeader: FC<TProps> = ({ accountInfo, showEditor }) => {
       {accountInfo.avatar ? (
         <Img src={accountInfo.avatar} className={s.avatar} />
       ) : (
-        <UserSVG className={s.unLogUserIcon} />
+        <Icon.User className={s.unLogUserIcon} />
       )}
       <div className={s.leaveRes}>{t('comment.editor.invite')}</div>
       <div className='grow' />
-      <CommentSVG className={s.commentIcon} />
+      <Icon.ChatCircle className={s.commentIcon} />
     </div>
   )
 }

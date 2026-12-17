@@ -33,6 +33,68 @@ config :groupher_server,
 
 production = config_env() in [:prod, :seed_prod]
 
+mcp_enabled =
+  case {config_env(), System.get_env("MCP_GRAPHQL_ENABLED", "false")} do
+    {:seed_prod, value} when value in ["true", "false"] -> false
+    {_, "false"} -> false
+    {_, "true"} -> true
+    _ -> raise "MCP_GRAPHQL_ENABLED must be true or false"
+  end
+
+config :groupher_server, :mcp_graphql_enabled, mcp_enabled
+
+mcp_limit =
+  case Integer.parse(System.get_env("MCP_REQUESTS_PER_MINUTE", "60")) do
+    {limit, ""} when limit in 1..2_147_483_647 -> limit
+    _ -> raise "MCP_REQUESTS_PER_MINUTE must be a positive integer"
+  end
+
+mcp_policy =
+  Enum.reduce(
+    [
+      allow_credentials: "MCP_ALLOW_CREDENTIALS",
+      deny_credentials: "MCP_DENY_CREDENTIALS",
+      allow_communities: "MCP_ALLOW_COMMUNITIES",
+      deny_communities: "MCP_DENY_COMMUNITIES"
+    ],
+    %{requests_per_minute: mcp_limit},
+    fn {field, key}, policy ->
+      case System.get_env(key) do
+        nil ->
+          policy
+
+        "" ->
+          Map.put(policy, field, [])
+
+        value ->
+          ids =
+            Enum.map(String.split(value, ","), fn item ->
+              case Integer.parse(String.trim(item)) do
+                {id, ""} when id > 0 -> id
+                _ -> raise "#{key} must contain comma-separated positive IDs"
+              end
+            end)
+
+          Map.put(policy, field, ids)
+      end
+    end
+  )
+
+config :groupher_server, :mcp_channel_policy, mcp_policy
+
+if config_env() == :prod and mcp_enabled do
+  for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL) do
+    case URI.parse(System.fetch_env!(key)) do
+      %URI{scheme: "https", host: host, userinfo: nil, query: nil, fragment: nil}
+      when is_binary(host) and host != "" ->
+        :ok
+
+      _ ->
+        raise "#{key} must be an HTTPS URL to enable MCP"
+    end
+  end
+end
+
 config :groupher_server, GroupherServer.Analysis.Config,
   hourly_upvotes_enabled:
     System.get_env("ARTICLE_HOURLY_UPVOTES_ENABLED", if(production, do: "false", else: "true")) ==
@@ -87,6 +149,10 @@ end
 config :groupher_server, :ai,
   profiles: GroupherServer.AI.Config.profiles_from_env(System.get_env()),
   review_profile_id: System.get_env("REVIEW_BOT_PROFILE_ID")
+
+if environment = System.get_env("OBSERVER_ENVIRONMENT") do
+  config :groupher_server, :observer_environment, environment
+end
 
 config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,
   issuer: System.get_env("SERVICE_AUTH_ISSUER") || service_auth_origin,

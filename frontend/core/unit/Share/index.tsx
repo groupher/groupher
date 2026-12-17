@@ -4,15 +4,13 @@
  *
  */
 
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 import copy from 'copy-to-clipboard'
 import { QRCodeSVG } from 'qrcode.react'
 import { type FC, lazy, Suspense, useState } from 'react'
 
 import useViewingArticle from '~/hooks/useViewingArticle'
-import LinkSVG from '~/icons/Link'
-import MoreSVG from '~/icons/ShareArrow'
-import WeChatRawSVG from '~/icons/social/WeChatRaw'
-import WeiboRawSVG from '~/icons/social/WeiboRaw'
 import type { TSpace } from '~/spec'
 import { toast } from '~/ui/Toaster'
 import Tooltip from '~/ui/Tooltip'
@@ -47,7 +45,7 @@ const Share: FC<TProps> = ({ modalOffset = '', ...spacing }) => {
             toast('已复制到剪切板')
           }}
         >
-          <LinkSVG className={cn(s.icon, 'size-6')} />
+          <Icon.Link className={cn(s.icon, 'size-6')} />
         </button>
       </Tooltip>
 
@@ -63,7 +61,7 @@ const Share: FC<TProps> = ({ modalOffset = '', ...spacing }) => {
         delay={200}
       >
         <div className={cn(s.iconBox, '-mt-px')}>
-          <WeChatRawSVG className={cn(s.icon, 'size-5')} />
+          <Logo.WeChatRaw className={cn(s.icon, 'size-5')} />
         </div>
       </Tooltip>
 
@@ -75,13 +73,13 @@ const Share: FC<TProps> = ({ modalOffset = '', ...spacing }) => {
             toPlatform(article, SHARE_TYPE.WEIBO, articleLink)
           }}
         >
-          <WeiboRawSVG className={cn(s.icon, 'size-5')} />
+          <Logo.WeiboRaw className={cn(s.icon, 'size-5')} />
         </button>
       </Tooltip>
 
       <Tooltip content={<div className={s.linkTip}>更多分享</div>} placement='bottom' delay={500}>
         <button type='button' className={s.iconBox} onClick={() => setShowMore(true)}>
-          <MoreSVG className={cn(s.icon, 'size-5')} />
+          <Icon.ShareFat className={cn(s.icon, 'size-5')} />
         </button>
       </Tooltip>
 

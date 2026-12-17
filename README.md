@@ -1,3 +1,5 @@
+<img src="frontend/icons/logos/product/groupher.svg" width="80" height="80" alt="Groupher 标志" />
+
 # Groupher
 
 Groupher 是一套面向产品团队的用户社区与内容运营平台，帮助 SaaS 公司、开源项目和
@@ -35,6 +37,7 @@ Groupher 由公开 Community、内容管理 Dashboard、社区申请 Apply、统
 | Community        | [`frontend/community`](frontend/community)                       | 面向访客的公开社区                 |
 | Dash             | [`frontend/dash`](frontend/dash)                                 | 管理员与运营工作台                 |
 | Apply            | [`frontend/apply`](frontend/apply)                               | 社区申请与创建流程                 |
+| Icons Gallery    | [`frontend/icons/app`](frontend/icons/app)                       | 开发用图标目录与审计               |
 | Widget           | [`frontend/widget`](frontend/widget)                             | 可嵌入的社区组件                   |
 | Inspire Me       | [`frontend/inspire-me`](frontend/inspire-me)                     | 反馈平台研究工具                   |
 | Auth             | [`backend/auth`](backend/auth)                                   | OAuth、登录与会话边界              |
@@ -57,7 +60,7 @@ Groupher 由公开 Community、内容管理 Dashboard、社区申请 Apply、统
 [`frontend/mock-server`](frontend/mock-server)、[`local/dev-hub`](local/dev-hub)、
 [`packages/contracts`](packages/contracts)、[`packages/service`](packages/service)、
 [`packages/route-contract`](packages/route-contract) 和
-[`packages/content-publisher`](packages/content-publisher)。
+[`packages/publisher`](packages/publisher)。
 
 ## 技术与部署
 

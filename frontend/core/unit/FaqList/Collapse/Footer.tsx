@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
-import BookSVG from '~/icons/Book'
-import PeopleSVG from '~/icons/People'
 import Button from '~/ui/Buttons/Button'
 
 import useSalon from './salon/footer'
@@ -15,11 +14,11 @@ const Footer: FC = () => {
       <div className={s.note}>没能解决你的问题？</div>
       <div className={s.bottom}>
         <Button space={5}>
-          <BookSVG className={s.bookIcon} />
+          <Icon.Book className={s.bookIcon} />
           更多文档
         </Button>
         <Button ghost space={5}>
-          <PeopleSVG className={s.peopleIcon} />
+          <Icon.Users className={s.peopleIcon} />
           社区求助
         </Button>
       </div>

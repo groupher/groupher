@@ -2,13 +2,14 @@ import { isWidgetAssetPath } from './widget'
 
 export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from './widget'
 
-export type RouteTargetKind =
+export type RouteTargetType =
   | 'health'
   | 'landing'
   | 'community'
   | 'auth'
   | 'phoenix'
   | 'press'
+  | 'mcp'
   | 'not-found'
 
 export type RequestHeaderPolicy =
@@ -17,13 +18,15 @@ export type RequestHeaderPolicy =
   | 'widget-public'
   | 'graphql-token'
   | 'public-output'
+  | 'mcp'
 
 export type PublicRoute = {
   routeClass: string
-  targetKind: RouteTargetKind
+  targetType: RouteTargetType
   pathname: string
   requestHeaderPolicy: RequestHeaderPolicy
   communitySlug?: string
+  allowedMethods?: readonly string[]
 }
 
 export type ResolvePublicRouteInput = {
@@ -33,6 +36,7 @@ export type ResolvePublicRouteInput = {
   method?: string
   customDomainCommunities?: Readonly<Record<string, string>>
   platformHosts?: readonly string[]
+  mcpHost?: string
 }
 
 export const PRODUCTION_PLATFORM_HOSTS = ['groupher.com', 'www.groupher.com'] as const
@@ -95,7 +99,7 @@ export const DOCS_IMPORT_ROUTE = {
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-const LANDING_PATHS = new Set(['/', '/pricing', '/oss', '/book-demo'])
+const LANDING_PATHS = new Set(['/', '/pricing', '/oss', '/book-demo', '/brand'])
 const LANDING_STATIC_ASSET_PREFIXES = [
   '/landing/assets/',
   '/landing/apply/',
@@ -175,14 +179,14 @@ const landingTargetPath = (pathname: string): string =>
   pathname.startsWith('/landing/assets/') ? pathname.slice('/landing'.length) : pathname
 
 const route = (
-  targetKind: RouteTargetKind,
+  targetType: RouteTargetType,
   pathname: string,
   requestHeaderPolicy: RequestHeaderPolicy = 'pass-through',
   communitySlug?: string,
-  routeClass: string = targetKind,
+  routeClass: string = targetType,
 ): PublicRoute => ({
   routeClass,
-  targetKind,
+  targetType,
   pathname,
   requestHeaderPolicy,
   ...(communitySlug ? { communitySlug } : {}),
@@ -253,6 +257,24 @@ const resolveCustomDomainRoute = (pathname: string, communitySlug: string): Publ
   return route('community', internalPath, 'pass-through', communitySlug)
 }
 
+const MCP_METHODS = new Map<string, readonly string[]>([
+  ['/.well-known/oauth-protected-resource', ['GET']],
+  ['/.well-known/oauth-authorization-server', ['GET']],
+  ['/authorize', ['GET', 'POST']],
+  ['/authorize/resume', ['GET']],
+  ['/oauth/token', ['POST']],
+  ['/', ['GET', 'POST', 'DELETE', 'OPTIONS']],
+])
+
+const isReservedMcpPath = (path: string): boolean => {
+  const normalized = normalizeExplicitPath(path)
+  return (
+    (normalized !== '/' && MCP_METHODS.has(normalized)) ||
+    normalized === '/mcp' ||
+    path.startsWith('/mcp/')
+  )
+}
+
 /** Resolves the production public host/path contract without runtime dependencies. */
 export const resolvePublicRoute = ({
   hostname,
@@ -261,8 +283,16 @@ export const resolvePublicRoute = ({
   search = '',
   customDomainCommunities = {},
   platformHosts = PRODUCTION_PLATFORM_HOSTS,
+  mcpHost,
 }: ResolvePublicRouteInput): PublicRoute => {
   const normalizedHost = normalizeHostname(hostname)
+  if (mcpHost && normalizedHost === normalizeHostname(mcpHost)) {
+    const allowedMethods = MCP_METHODS.get(pathname)
+    if (!allowedMethods) return route('not-found', pathname, 'mcp')
+    if (allowedMethods.includes(method.toUpperCase())) return route('mcp', pathname, 'mcp')
+    return { ...route('not-found', pathname, 'mcp', undefined, 'mcp-method'), allowedMethods }
+  }
+  if (isReservedMcpPath(pathname)) return route('not-found', pathname)
   const normalizedPlatformHosts = platformHosts.map(normalizeHostname)
   if (normalizedPlatformHosts.includes(normalizedHost)) {
     return resolvePlatformRoute(pathname, method.toUpperCase(), search)

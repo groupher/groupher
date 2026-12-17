@@ -27,17 +27,17 @@ defmodule GroupherServer.ReviewBot do
   defdelegate config_not_found_error(), to: ErrorCat, as: :config_not_found
 
   @doc "Reads the platform and community policy snapshot for a content type."
-  defdelegate get_configs_for_target(community_id, subject_type),
+  defdelegate configs_for_target(community_id, subject_type),
     to: ReviewBotConfig,
     as: :configs_for_target
 
   @doc """
   Authorizes and reads only the community policy for one subject type.
 
-  Unlike `get_configs_for_target/2`, this entry point never reads the platform
+  Unlike `configs_for_target/2`, this entry point never reads the platform
   policy. Missing community configuration returns `config_not_found`.
   """
-  def get_community_config(
+  def community_config(
         %{type: :community, community: %Community{id: community_id}} = scope,
         actor,
         subject_type
@@ -48,7 +48,7 @@ defmodule GroupherServer.ReviewBot do
     end
   end
 
-  def get_community_config(_scope, _actor, _subject_type) do
+  def community_config(_scope, _actor, _subject_type) do
     {:error, GroupherServer.CMS.permission_denied_error()}
   end
 

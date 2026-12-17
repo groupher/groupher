@@ -45,7 +45,7 @@ test('a Lord issues, uses and revokes a community API token', async ({
       await call('query($community:String!){ticketPageInternal(community:$community){entries{id}}}')
     ).json(),
   ).toHaveProperty('errors')
-  await row.getByRole('button', { name: 'Revoke', exact: true }).click()
+  await row.getByRole('button', { name: `Revoke ${name}`, exact: true }).click()
   await expect(row.getByText('Revoked', { exact: true })).toBeVisible()
   expect((await call(analytics)).status()).toBe(401)
 })

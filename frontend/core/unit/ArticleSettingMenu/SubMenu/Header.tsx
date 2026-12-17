@@ -1,9 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC, ReactNode } from 'react'
 
-import CategorySVG from '~/icons/Category'
-import EditSVG from '~/icons/EditPen'
-import InfoSVG from '~/icons/Info'
-import SlugSVG from '~/icons/Slug'
 import TagNode from '~/ui/TagNode'
 
 import { SUB_MENU } from '../constant'
@@ -24,10 +21,10 @@ const Header: FC<TProps> = ({ type }) => {
     case SUB_MENU.EDIT: {
       Content = (
         <>
-          <EditSVG className={s.icon} />
+          <Icon.Edit className={s.icon} />
           修改标题
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
       showDivider = false
@@ -38,10 +35,10 @@ const Header: FC<TProps> = ({ type }) => {
     case SUB_MENU.BODY: {
       Content = (
         <>
-          <EditSVG className={s.icon} />
+          <Icon.Edit className={s.icon} />
           编辑正文
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
       showDivider = false
@@ -51,10 +48,10 @@ const Header: FC<TProps> = ({ type }) => {
     case SUB_MENU.CATEGORY: {
       Content = (
         <>
-          <CategorySVG className={s.icon} />
+          <Icon.SquaresFour className={s.icon} />
           设置分类
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
 
@@ -64,10 +61,10 @@ const Header: FC<TProps> = ({ type }) => {
     case SUB_MENU.SLUG: {
       Content = (
         <>
-          <SlugSVG className={s.icon} />
+          <Icon.LinkSimple className={s.icon} />
           设置路径 (Slug)
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
       showDivider = false
@@ -81,7 +78,7 @@ const Header: FC<TProps> = ({ type }) => {
           <TagNode hashSize={3.5} hashRight={0.5} />
           设置标签
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
       break
@@ -90,7 +87,7 @@ const Header: FC<TProps> = ({ type }) => {
     case SUB_MENU.HISTORY: {
       Content = (
         <>
-          <EditSVG className={s.icon} />
+          <Icon.Edit className={s.icon} />
           历史记录
           <div className='grow' />
         </>
@@ -103,7 +100,7 @@ const Header: FC<TProps> = ({ type }) => {
         <>
           <div>??</div>
           <div className='grow' />
-          <InfoSVG className={s.questionIcon} />
+          <Icon.Info className={s.questionIcon} />
         </>
       )
     }

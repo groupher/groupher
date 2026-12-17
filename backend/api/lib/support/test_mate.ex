@@ -35,7 +35,7 @@ defmodule GroupherServer.TestMate do
       import GroupherServer.ErrorCat
 
       import Helper.Utils,
-        only: [camelize_map_key: 1, camelize_map_key: 2, get_config: 2]
+        only: [camelize_map_key: 1, camelize_map_key: 2, config: 2]
 
       import ShortMaps
 

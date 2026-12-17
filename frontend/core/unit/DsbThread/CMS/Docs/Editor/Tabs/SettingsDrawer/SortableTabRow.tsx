@@ -1,9 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import * as Icon from '@groupher/icons/site'
 import { type FC, type KeyboardEvent, useEffect, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import IconHub from '~/ui/IconHub'
 import SavingBar from '~/unit/DsbThread/SavingBar'
 
 import type { TSideTreeTab } from '../../SideTree/spec'
@@ -98,7 +98,7 @@ const SortableTabRow: FC<TProps> = ({
           {...attributes}
           {...listeners}
         >
-          <IconHub provider='phosphor' icon='dots-six-vertical' size={4} className={s.dragIcon} />
+          <Icon.DragHandle />
         </button>
       )}
 
@@ -137,12 +137,7 @@ const SortableTabRow: FC<TProps> = ({
               disabled={interactionLocked}
               onClick={startEditing}
             >
-              <IconHub
-                provider='phosphor'
-                icon='pencil'
-                size={4}
-                className={cn(s.actionIcon, s.editIcon)}
-              />
+              <Icon.Edit className={s.editIcon} />
             </button>
             <button
               type='button'
@@ -151,12 +146,7 @@ const SortableTabRow: FC<TProps> = ({
               disabled={!canDelete || interactionLocked}
               onClick={() => onDelete(tab)}
             >
-              <IconHub
-                provider='phosphor'
-                icon='trash'
-                size={4}
-                className={cn(s.actionIcon, s.deleteIcon)}
-              />
+              <Icon.Delete className={s.deleteIcon} />
             </button>
           </div>
         )}

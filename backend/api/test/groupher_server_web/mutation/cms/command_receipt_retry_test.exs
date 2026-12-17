@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Observer}
   alias CMS.Model.CommandReceipt
 
   @shadow_query S.Dsb.m(:update_dashboard_content_shadow)
@@ -45,7 +45,10 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
       assert receipt!(command_id).confirmation == receipt.confirmation
       assert dashboard_value(community) == true
-      events = Repo.all(from(e in CMS.Logs.Model.Event, where: e.command_id == ^command_id))
+
+      events =
+        Repo.all(from(e in Observer.Diagnostics.Model.Event, where: e.command_id == ^command_id))
+
       assert length(events) == 2
       assert Enum.sort(Enum.map(events, & &1.outcome)) == ["committed", "recovered"]
       assert Enum.uniq(Enum.map(events, & &1.operation_ref)) == [receipt.operation_ref]
@@ -68,7 +71,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
       response =
         from_stale_tab
-        |> post("/graphiql",
+        |> post("/graphql",
           query: @shadow_query,
           variables: shadow_vars(community, true, command_id)
         )
@@ -578,7 +581,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   defp raw_call(conn, query, variables) do
     conn
-    |> post("/graphiql", query: query, variables: variables)
+    |> post("/graphql", query: query, variables: variables)
     |> json_response(200)
   end
 
@@ -600,12 +603,12 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
   end
 
   defp dashboard_value(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.content_shadow
   end
 
   defp dashboard_layout(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.layout
   end
 
@@ -618,7 +621,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
   end
 
   defp dashboard_revision(community) do
-    {:ok, dashboard} = CMS.Dashboard.Persist.get_dashboard(community)
+    {:ok, dashboard} = CMS.Dashboard.Persist.dashboard(community)
     dashboard.pagi_revision
   end
 

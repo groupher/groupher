@@ -7,12 +7,7 @@ defmodule GroupherServerWeb.Middleware.LoggerScope do
   @behaviour Absinthe.Middleware
 
   @impl true
-  def call(%{context: %{actor: %{api_token: %{community_id: id}}}} = resolution, :begin) do
-    Logger.metadata(community_id: id)
-    resolution
-  end
-
-  def call(resolution, :begin), do: call(resolution, :reset)
+  def call(resolution, :begin), do: resolution
 
   def call(resolution, :reset) do
     Logger.metadata(community_id: nil)

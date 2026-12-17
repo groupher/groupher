@@ -1,9 +1,9 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react'
+import * as Icon from '@groupher/icons/site'
 import { type FC, Fragment } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import { Link } from '~/platform'
 import Tooltip from '~/ui/Tooltip'
 
@@ -34,7 +34,7 @@ const LinkGroup: FC<TLinkGroup> = ({ groupTitle, links, showMoreFold }) => {
       offset={[-5, 5]}
     >
       <div className={s.groupItem}>
-        {groupTitle} <ArrowSVG className={s.arrowIcon} />
+        {groupTitle} <Icon.CaretLeft className={s.arrowIcon} />
       </div>
     </Tooltip>
   )

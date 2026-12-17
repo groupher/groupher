@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start dash",
     "dev:managed": "pnpm --dir ../.. run sync:assets:dash && vite --config app.config.ts --host 127.0.0.1",
-    "build": "pnpm --dir ../.. run sync:assets:dash && CLOUDFLARE_ENV=production vite build --config app.config.ts",
+    "build": "node ../icons/scripts/sync-iconhub.mjs --clean dash && pnpm --dir ../.. run sync:wallpaper:dash && CLOUDFLARE_ENV=production vite build --config app.config.ts",
     "preview": "vite preview --config app.config.ts",
     "deploy": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --mode production",
     "deploy:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --dry-run --mode production",
@@ -20,9 +20,10 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "3.2.0",
-    "@groupher/content-publisher": "workspace:*",
     "@groupher/contracts": "workspace:*",
     "@groupher/frontend-core": "workspace:*",
+    "@groupher/icons": "workspace:*",
+    "@groupher/publisher": "workspace:*",
     "@groupher/service": "workspace:*",
     "@tanstack/query-core": "5.108.4",
     "@tanstack/react-query": "^5.108.4",

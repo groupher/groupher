@@ -176,8 +176,8 @@ defmodule GroupherServer.CMS.Communities.Admins do
   end
 
   defp authorize_manager(actor, community) do
-    with {:ok, scope} <- CMS.Passport.load_community_scope(actor, community),
-         {:ok, true} <- CMS.Passport.allowed?(actor, scope, "admin.invite") do
+    with {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "admin.invite") do
       {:ok, :pass}
     else
       _ -> {:error, :permission_denied}

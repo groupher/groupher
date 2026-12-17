@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/Arrow'
 import type { TColorName } from '~/spec'
 
 import useSalon from '../salon/arrow_button/arrow'
@@ -21,26 +21,26 @@ const Arrow: FC<TProps> = ({ leftLayout, up, down }) => {
     if (down)
       return (
         <span className={s.downArrow}>
-          <ArrowSVG className={s.downArrowIcon} />
+          <Icon.ArrowLeft className={s.downArrowIcon} />
         </span>
       )
     if (up)
       return (
         <span className={s.upArrow}>
-          <ArrowSVG className={s.upArrowIcon} />
+          <Icon.ArrowLeft className={s.upArrowIcon} />
         </span>
       )
 
     return (
       <span className={s.rightArrow}>
-        <ArrowSVG className={s.rightArrowIcon} />
+        <Icon.ArrowLeft className={s.rightArrowIcon} />
       </span>
     )
   }
 
   return (
     <span className={s.leftArrow}>
-      <ArrowSVG className={s.leftArrowIcon} />
+      <Icon.ArrowLeft className={s.leftArrowIcon} />
     </span>
   )
 }

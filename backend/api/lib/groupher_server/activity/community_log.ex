@@ -12,11 +12,11 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   import Ecto.Query
 
-  alias GroupherServer.{Activity, CMS, Repo}
+  alias GroupherServer.{Activity, CMS, Passport, Repo}
   alias Activity.{ErrorCat, Event, Filter}
   alias Activity.Model.CommunityTimelineRow
   alias CMS.Model.Community
-  alias CMS.Passport.Scope.Community, as: CommunityPassportScope
+  alias Passport.Scope.Community, as: CommunityPassportScope
   alias Helper.ORM
   alias Helper.ORM.Pagi.{Order, Page}
 
@@ -297,9 +297,9 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   ## Examples
 
-      Activity.CommunityLog.get_event(community, actor, event_ref)
+      Activity.CommunityLog.event(community, actor, event_ref)
   """
-  def get_event(%Community{} = community, actor, event_ref) do
+  def event(%Community{} = community, actor, event_ref) do
     with {:ok, visibility} <- authorize_audit_read(actor, community) do
       get_event_with_visibility(community, event_ref, visibility)
     end
@@ -310,9 +310,9 @@ defmodule GroupherServer.Activity.CommunityLog do
 
   ## Examples
 
-      Activity.CommunityLog.get_event_detail(community, actor, event_ref)
+      Activity.CommunityLog.event_detail(community, actor, event_ref)
   """
-  def get_event_detail(%Community{} = community, actor, event_ref) do
+  def event_detail(%Community{} = community, actor, event_ref) do
     with {:ok, visibility} <- authorize_audit_read(actor, community),
          {:ok, event} <- get_event_with_visibility(community, event_ref, visibility),
          {:ok, parent_event} <-
@@ -329,8 +329,8 @@ defmodule GroupherServer.Activity.CommunityLog do
   end
 
   defp authorize_audit_read(actor, community) do
-    with {:ok, scope} <- CMS.build_community_passport_scope(actor, community),
-         {:ok, true} <- CMS.passport_allowed?(actor, scope, "audit.read") do
+    with {:ok, scope} <- CMS.community_passport_scope(actor, community),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "audit.read") do
       {:ok, %{private_admin_events?: scope.global.is_root or scope.community.is_lord}}
     else
       _ -> {:error, CMS.permission_denied_error()}
@@ -342,7 +342,7 @@ defmodule GroupherServer.Activity.CommunityLog do
   defp authorize_audit_read(actor, %Community{id: community_id}, {:provided, scope}) do
     with %GroupherServer.Accounts.Model.User{id: actor_id} <- actor,
          %CommunityPassportScope{actor_id: ^actor_id, community_id: ^community_id} <- scope,
-         {:ok, true} <- CMS.passport_allowed?(actor, scope, "audit.read") do
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "audit.read") do
       {:ok, %{private_admin_events?: scope.global.is_root or scope.community.is_lord}}
     else
       _ -> {:error, CMS.permission_denied_error()}

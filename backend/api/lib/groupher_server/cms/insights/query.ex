@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Insights.Query do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.Artiment.Matcher
@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Insights.Query do
   alias CMS.Gate.Context.Scope.Doc, as: DocContext
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Model.{Article, Community, CommunityAdmin}
-  alias CMS.Passport.Scope.Community, as: CommunityScope
+  alias Passport.Scope.Community, as: CommunityScope
 
   @doc """
   Extracts current community-scoped insight grants from Passport Store.
@@ -32,7 +32,7 @@ defmodule GroupherServer.CMS.Insights.Query do
   def passport_granted_community_slugs(%{id: user_id}) when is_integer(user_id) do
     viewer = %User{id: user_id}
 
-    with {:ok, global_scope} <- CMS.Passport.load_global_scope(viewer) do
+    with {:ok, global_scope} <- GroupherServer.Passport.global_scope(viewer) do
       admins =
         Repo.all(
           from(admin in CommunityAdmin,
@@ -45,7 +45,7 @@ defmodule GroupherServer.CMS.Insights.Query do
 
       Enum.reduce_while(admins, {:ok, []}, fn {community, admin}, {:ok, slugs} ->
         with {:ok, permissions} <-
-               CMS.Passport.Catalog.validate_permissions(:community, admin.permissions),
+               GroupherServer.Passport.validate_permissions(:community, admin.permissions),
              scope <- %CommunityScope{
                actor_id: user_id,
                community_id: community.id,
@@ -53,7 +53,11 @@ defmodule GroupherServer.CMS.Insights.Query do
                community: %{is_lord: admin.is_lord, permissions: permissions}
              },
              {:ok, allowed} <-
-               CMS.Passport.allowed?(viewer, scope, CMS.GateAction.article_insights_read()) do
+               GroupherServer.Passport.allowed?(
+                 viewer,
+                 scope,
+                 GroupherServer.Passport.GateAction.article_insights_read()
+               ) do
           if allowed do
             {:cont, {:ok, [community.slug | slugs]}}
           else
@@ -222,7 +226,7 @@ defmodule GroupherServer.CMS.Insights.Query do
   end
 
   defp global_root?(viewer) when is_map(viewer) do
-    case CMS.Passport.system_root?(Map.get(viewer, :id)) do
+    case GroupherServer.Passport.system_root?(Map.get(viewer, :id)) do
       {:ok, true} -> true
       _ -> false
     end

@@ -19,8 +19,8 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
   error. It does not write Lifecycle state.
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Communities
@@ -155,13 +155,13 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
   defp passport_action(:pin), do: {:ok, Action.comment_pin()}
 
   defp authorize_passport(user, action, _community, context) do
-    with {:ok, %{scope: :article}} <- CMS.Passport.Catalog.get(action),
-         %CMS.Passport.Scope.Article{article_id: article_id} = scope <-
+    with {:ok, %{scope: :article}} <- GroupherServer.Passport.action(action),
+         %GroupherServer.Passport.Scope.Article{article_id: article_id} = scope <-
            Map.get(context, :article_passport_scope),
          true <- article_id == Map.get(Map.get(context, :article), :id),
          allowed <-
            Map.get(context, :comment_author_user_id) == user.id or
-             CMS.Passport.allowed?(user, scope, action) == {:ok, true},
+             GroupherServer.Passport.allowed?(user, scope, action) == {:ok, true},
          true <- allowed do
       {:ok, :pass}
     else

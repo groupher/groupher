@@ -9,14 +9,14 @@ const backendLibRoot = path.join(repoRoot, 'backend', 'api', 'lib')
 /**
  * Permanent protocol exceptions are limited to framework callbacks whose
  * public return contract is not owned by Groupher. Entries are matched by
- * function and occurrence kind, not by line number, so edits cannot silently
+ * function and occurrence type, not by line number, so edits cannot silently
  * broaden an exception.
  */
 export const businessReturnShapeExceptions = [
   {
     path: 'backend/api/lib/groupher_server/application.ex',
     function: 'config_change/3',
-    kind: 'bare_return',
+    type: 'bare_return',
     occurrences: 1,
     protocol: 'Application.config_change/3',
     owner: 'GroupherServer.Application',
@@ -25,7 +25,7 @@ export const businessReturnShapeExceptions = [
   {
     path: 'backend/api/lib/support/data_case.ex',
     function: 'setup/1',
-    kind: 'bare_return',
+    type: 'bare_return',
     occurrences: 1,
     protocol: 'ExUnit.CaseTemplate setup/1',
     owner: 'GroupherServer.DataCase',
@@ -34,7 +34,7 @@ export const businessReturnShapeExceptions = [
   {
     path: 'backend/api/lib/support/channel_case.ex',
     function: 'setup/1',
-    kind: 'bare_return',
+    type: 'bare_return',
     occurrences: 1,
     protocol: 'ExUnit.CaseTemplate setup/1',
     owner: 'GroupherServerWeb.ChannelCase',
@@ -158,11 +158,11 @@ export const findingsForSource = (source, relativePath) => {
   lines.forEach((line, index) => {
     const lineNumber = index + 1
     const functionName = nearestFunction(headers, lineNumber)
-    const add = (kind, sourceText) => findings.push({
+    const add = (type, sourceText) => findings.push({
       path: relativePath,
       line: lineNumber,
       function: functionName,
-      kind,
+      type,
       source: sourceText.trim(),
     })
 
@@ -189,7 +189,7 @@ export const businessReturnShapeFindings = (root = backendLibRoot) => {
   })
 }
 
-const exceptionKey = ({ path: filePath, function: functionName, kind }) => `${filePath}|${functionName}|${kind}`
+const exceptionKey = ({ path: filePath, function: functionName, type }) => `${filePath}|${functionName}|${type}`
 
 /** Applies the exception manifest and reports unmatched or stale findings. */
 export const unmatchedBusinessReturnShapeFindings = (findings, exceptions = businessReturnShapeExceptions) => {
@@ -219,7 +219,7 @@ export const unmatchedBusinessReturnShapeFindings = (findings, exceptions = busi
 
 /** Validates required fields and uniqueness in the exception manifest. */
 export const validateBusinessReturnShapeExceptions = (exceptions) => {
-  const required = ['path', 'function', 'kind', 'occurrences', 'protocol', 'owner', 'reason']
+  const required = ['path', 'function', 'type', 'occurrences', 'protocol', 'owner', 'reason']
   const errors = []
   const seen = new Set()
 
@@ -252,7 +252,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...exceptionErrors.map((message) => `- ${message}`),
       ...staleExceptions.map((exception) => `- stale exception ${exceptionKey(exception)}`),
       ...unmatched.map((finding) =>
-        `- ${finding.path}:${finding.line}: ${finding.kind} in ${finding.function}: ${finding.source}`,
+        `- ${finding.path}:${finding.line}: ${finding.type} in ${finding.function}: ${finding.source}`,
       ),
     ]
     console.error(`Business return-shape findings (${findings.length} total):\n${messages.join('\n')}`)

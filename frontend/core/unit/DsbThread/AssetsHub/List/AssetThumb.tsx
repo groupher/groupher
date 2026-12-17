@@ -1,6 +1,6 @@
 'use client'
 
-import IconHub from '~/ui/IconHub'
+import * as Icon from '@groupher/icons/site'
 
 import { ASSETS_HUB_LABEL } from '../constant'
 import { assetLabel, assetPublicReadUrl, isPreviewableImage } from '../helper'
@@ -28,7 +28,7 @@ export default function AssetThumb({ asset, variant, onSelect }: TProps) {
       {previewable && publicReadUrl ? (
         <img className={s.image} src={publicReadUrl} alt={assetLabel(asset)} loading='lazy' />
       ) : (
-        <IconHub provider='lucide' icon='file' size={variant === 'masonry' ? 5 : 3.5} />
+        <Icon.File size={variant === 'masonry' ? 'lg' : 'sm'} />
       )}
     </button>
   )

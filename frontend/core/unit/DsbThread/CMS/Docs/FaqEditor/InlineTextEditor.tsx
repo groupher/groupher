@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import { type ChangeEvent, type KeyboardEvent, useEffect, useRef } from 'react'
-
-import EditSVG from '~/icons/EditPen'
 
 import { FIELD } from '../../../constant'
 import SavingBar from '../../../SavingBar'
@@ -105,7 +104,7 @@ export default function InlineTextEditor({
           aria-label={FAQ_EDITOR_COPY.EDIT_TEXT_ARIA_LABEL}
           onClick={onStart}
         >
-          <EditSVG className={s.editIcon} />
+          <Icon.Edit className={s.editIcon} />
         </button>
       )}
     </div>

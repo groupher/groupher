@@ -1,7 +1,7 @@
+import * as Logo from '@groupher/icons/logos'
+
 import { DOCS, FEEDBACK, ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import GithubSVG from '~/icons/social/Github'
-import Img from '~/Img'
 
 import useSalon from '../salon/static_footer'
 
@@ -12,6 +12,7 @@ const GROUPS = [
       { title: 'landing.oss.link', href: `/${ROUTE.OSS}` },
       { title: 'landing.static_footer.pricing', href: `/${ROUTE.PRICE}` },
       { title: 'landing.static_footer.book_demo', href: `/${ROUTE.BOOK_DEMO}` },
+      { title: 'landing.brand.title', href: '/brand' },
       { title: 'landing.static_footer.create', href: ROUTE.APPLY },
     ],
   },
@@ -35,7 +36,7 @@ export default function StaticFooter() {
         <div className={s.main}>
           <div className={s.brand}>
             <a href='/' className={s.brandLink}>
-              <Img src='/groupher.png' className={s.logo} noLazy />
+              <Logo.Groupher aria-hidden='true' className={s.logo} />
               <span>Groupher</span>
             </a>
             <p className={s.tagline}>{t('landing.hero.title')}</p>
@@ -46,7 +47,7 @@ export default function StaticFooter() {
               aria-label='Groupher on GitHub'
               className={s.socialLink}
             >
-              <GithubSVG className={s.socialIcon} />
+              <Logo.GitHub className={s.socialIcon} />
             </a>
           </div>
 

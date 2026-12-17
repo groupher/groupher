@@ -1,5 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import LockSVG from '~/icons/Lock'
 
 import useSalon from './salon/locked_message'
 
@@ -9,7 +10,7 @@ export default function LockedMessage() {
 
   return (
     <div className={s.wrapper}>
-      <LockSVG className={s.lockIcon} />
+      <Icon.Lock className={s.lockIcon} />
       <div className={s.msg}>{t('comment.locked.message')}</div>
     </div>
   )

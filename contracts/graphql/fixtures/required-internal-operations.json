@@ -1,0 +1,47 @@
+{
+  "backend/assets-hub/src/generated-batch-do.ts": ["WallpaperBatchPublished"],
+  "backend/assets-hub/src/local-batch.ts": ["WallpaperBatchPublished"],
+  "backend/assets-hub/src/phoenix.ts": [
+    "completeCommunityAssetUpload",
+    "completeCommunityApplicationLogoUpload",
+    "communityAssetOriginInfo",
+    "communityApplicationLogoOriginInfo"
+  ],
+  "backend/auth/src/auth.ts": [
+    "SigninOauth",
+    "RefreshBrowserSession",
+    "RevokeBrowserSession",
+    "BrowserSessions",
+    "RevokeBrowserSessionPublic",
+    "RevokeOtherBrowserSessions",
+    "LinkedOauthAccounts",
+    "UnlinkOauthIdentity",
+    "OauthProviders",
+    "OauthLinkStart",
+    "OauthLinkClaim",
+    "OauthLinkVerified",
+    "OauthLinkSummary",
+    "OauthLinkCancel",
+    "OauthLinkConfirm",
+    "OauthRegistrationSummary",
+    "CompleteOauthRegistration"
+  ],
+  "backend/import/src/lib/groupherGraphql.ts": ["ResolveDelegationSubject"],
+  "backend/import/src/lib/import/transport/phoenix/docsImport.ts": [
+    "CanImportDocs",
+    "PreviewDocImportTarget",
+    "StartDocImport",
+    "StageDocImportBodies",
+    "ApplyDocImport",
+    "FailDocImport",
+    "CancelDocImport"
+  ],
+  "backend/press/src/origin.ts": [
+    "PressArticle",
+    "PressCommunityFeed",
+    "PressThreadFeed",
+    "PressSite"
+  ],
+  "frontend/community/src/server/mentionedComment.ts": ["MentionedComment"],
+  "frontend/community/src/server/restrictedResource.ts": ["ArtimentStatus"]
+}

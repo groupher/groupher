@@ -33,18 +33,37 @@ function openDatabase(): Promise<IDBDatabase | null> {
   return database
 }
 
-function tabId(): string {
+let activeTab: Promise<string> | undefined
+
+function newTabId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+async function claimTab(id: string): Promise<boolean> {
+  if (!navigator.locks) return true
+  return new Promise((resolve, reject) => {
+    void navigator.locks
+      .request(`groupher-widget-draft:${id}`, { ifAvailable: true }, (lock) => {
+        resolve(Boolean(lock))
+        // The browser releases the lock when this document is discarded.
+        if (lock) return new Promise<void>(() => {})
+      })
+      .catch(reject)
+  })
+}
+
+async function tabId(): Promise<string> {
   try {
     const existing = sessionStorage.getItem(TAB_KEY)
-    if (existing) return existing
-    const created =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+    if (existing && (await claimTab(existing))) return existing
+    const created = newTabId()
+    await claimTab(created)
     sessionStorage.setItem(TAB_KEY, created)
     return created
   } catch {
-    return 'memory-tab'
+    return newTabId()
   }
 }
 
@@ -65,7 +84,8 @@ export class DraftStore {
   readonly widgetId: string
   readonly origin: string
   readonly userId: string
-  readonly tab: string
+  private tab = newTabId()
+  private readonly activeTab: Promise<string>
 
   private current: Draft
   private status: 'saved' | 'temporary' = 'saved'
@@ -78,7 +98,7 @@ export class DraftStore {
     this.widgetId = widgetId
     this.origin = window.location.origin
     this.userId = userId
-    this.tab = tabId()
+    this.activeTab = activeTab ??= tabId()
     this.current = emptyDraft(
       { kind: 'post', key: 'post:new', label: '新帖' },
       this.keyFor('post:new'),
@@ -123,6 +143,7 @@ export class DraftStore {
   }
 
   async open(target: DraftTarget, restoreLast = false): Promise<Draft> {
+    this.tab = await this.activeTab
     let resolved = target
     if (restoreLast) {
       const last = this.lastTargetKey()
@@ -176,7 +197,7 @@ export class DraftStore {
   }
 
   async persist(): Promise<void> {
-    const snapshot = this.current
+    const snapshot = structuredClone(this.current)
     const key = this.keyFor(snapshot.target.key)
     this.writeChain = this.writeChain.then(async () => {
       const db = await openDatabase()
@@ -185,20 +206,19 @@ export class DraftStore {
         this.emit()
         return
       }
-      await new Promise<void>((resolve) => {
+      const saved = await new Promise<boolean>((resolve) => {
         try {
           const tx = db.transaction(STORE, 'readwrite')
           tx.objectStore(STORE).put(snapshot, key)
-          tx.oncomplete = () => resolve()
-          tx.onerror = () => resolve()
-          tx.onabort = () => resolve()
+          tx.oncomplete = () => resolve(true)
+          tx.onerror = () => resolve(false)
+          tx.onabort = () => resolve(false)
         } catch {
-          resolve()
+          resolve(false)
         }
-      }).then(() => {
-        this.status = db ? 'saved' : 'temporary'
-        this.emit()
       })
+      this.status = saved ? 'saved' : 'temporary'
+      this.emit()
     })
     await this.writeChain
   }

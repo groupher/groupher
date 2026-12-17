@@ -1,10 +1,10 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import { POST_CAT_MENU_ITEMS } from '~/const/menu'
 import { toGTDLabelKey } from '~/fmt'
 import useTrans from '~/hooks/useTrans'
 import useViewingArticle from '~/hooks/useViewingArticle'
-import CheckSVG from '~/icons/CheckBold'
 import { updateViewingArticle } from '~/signal'
 import { toast } from '~/ui/Toaster'
 
@@ -75,7 +75,7 @@ const CatSetting: FC<TProps> = ({ onBack }) => {
             <div className={cn(s.title, $active && s.titleActive)}>
               {t(toGTDLabelKey(item.key))}
             </div>
-            {$active && <CheckSVG className={s.checkIcon} />}
+            {$active && <Icon.Check className={s.checkIcon} />}
           </button>
         )
       })}

@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { useRef, useState, type ChangeEvent, type DragEvent, type FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DownloadSimpleSVG from '~/icons/DownloadSimple'
 import { DOCUMENT_IMPORT_ACCEPT } from '~/lib/documentImport'
 
 import useSalon, { cn } from './salon/local_file_picker'
@@ -59,7 +59,7 @@ const LocalFilePicker: FC<TProps> = ({ pending, onSelect }) => {
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}
       >
-        <DownloadSimpleSVG className={cn(s.filePickerIcon, pending && 'animate-pulse')} />
+        <Icon.DownloadSimple className={cn(s.filePickerIcon, pending && 'animate-pulse')} />
         <span className={s.filePickerAction}>
           {pending ? t('dsb.doc.import.converting') : t('dsb.doc.import.upload')}
         </span>

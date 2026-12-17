@@ -1,11 +1,10 @@
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import type { ChangeEvent, FC } from 'react'
 import { useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CloseLightSVG from '~/icons/CloseLight'
-import SearchSVG from '~/icons/HeaderSearch'
 
 import useSalon from './salon'
 
@@ -30,7 +29,7 @@ const SearchBar: FC<TProps> = ({ value, onChange }) => {
   return (
     <div className={s.searchWrapper}>
       <div className={s.searchBox(focused)}>
-        <SearchSVG className={s.searchIcon} />
+        <Icon.MagnifyingGlass className={s.searchIcon} />
         <input
           type='search'
           value={value}
@@ -50,7 +49,7 @@ const SearchBar: FC<TProps> = ({ value, onChange }) => {
             onClick={handleClear}
             aria-label={t('clear_search')}
           >
-            <CloseLightSVG className={s.clearIcon} />
+            <Icon.Close className={s.clearIcon} />
           </button>
         )}
       </div>

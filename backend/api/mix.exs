@@ -72,7 +72,7 @@ defmodule GroupherServer.Mixfile do
       {:plug_cowboy, "~> 2.9.0"},
       {:plug, "~> 1.20"},
       # GraphQl tool
-      {:absinthe, "~> 1.11"},
+      {:absinthe, "~> 1.14.2"},
       # Plug support for Absinthe
       {:absinthe_plug, "~> 1.6.1"},
       # CORS

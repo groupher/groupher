@@ -8,7 +8,9 @@ defmodule GroupherServer.Accounts.Model.OauthFlow do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @schema_prefix "account"
+  alias Helper.Constant.DBPrefix
+
+  @schema_prefix DBPrefix.accounts()
 
   schema "oauth_flows" do
     field(:ref, :string)

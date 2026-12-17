@@ -177,15 +177,15 @@ describe('Docs workspace tree', () => {
     ['page', 'page-created'],
     ['link', 'link-created'],
     ['pin', 'pin-created'],
-  ])('deletes a %s after its in-flight creation completes', async (kind, createdId) => {
+  ])('deletes a %s after its in-flight creation completes', async (type, createdId) => {
     loadRemoteGroup()
     const { result } = renderHook(() => useLogic(initialData))
     let localId: string
-    if (kind === 'group') {
+    if (type === 'group') {
       act(() => result.current.addGroup())
       localId = result.current.groups[0].id
       act(() => result.current.renameGroup(localId, 'New group'))
-    } else if (kind === 'pin') {
+    } else if (type === 'pin') {
       act(() => result.current.addPin())
       localId = result.current.pins[0].id
       act(() => result.current.savePin(localId, { href: 'https://example.com', title: 'New pin' }))
@@ -193,11 +193,11 @@ describe('Docs workspace tree', () => {
       act(() =>
         result.current.addChild(
           'group-remote',
-          kind === 'page' ? SIDE_TREE_CHILD_MENU_ACTION.PAGE : SIDE_TREE_CHILD_MENU_ACTION.LINK,
+          type === 'page' ? SIDE_TREE_CHILD_MENU_ACTION.PAGE : SIDE_TREE_CHILD_MENU_ACTION.LINK,
         ),
       )
       localId = result.current.groups[0].pages[0].id
-      if (kind === 'page')
+      if (type === 'page')
         act(() => result.current.renameChild('group-remote', localId, 'New page'))
       else
         act(() =>
@@ -213,12 +213,12 @@ describe('Docs workspace tree', () => {
         expect.objectContaining({
           community: 'home',
           treeRevision: 1,
-          input: expect.objectContaining({ type: kind.toUpperCase() }),
+          input: expect.objectContaining({ type: type.toUpperCase() }),
         }),
       ),
     )
-    if (kind === 'group') act(() => result.current.deleteGroup(localId))
-    else if (kind === 'pin') act(() => result.current.deletePin(localId))
+    if (type === 'group') act(() => result.current.deleteGroup(localId))
+    else if (type === 'pin') act(() => result.current.deletePin(localId))
     else
       act(() =>
         result.current.handleChildAction(
@@ -227,7 +227,7 @@ describe('Docs workspace tree', () => {
           SIDE_TREE_NODE_MENU_ACTION.DELETE,
         ),
       )
-    await resolveCreated(createdId, kind === 'page' ? 'doc-created' : undefined)
+    await resolveCreated(createdId, type === 'page' ? 'doc-created' : undefined)
     await waitFor(() => expect(result.current.deleteConfirmation).not.toBeNull())
     act(() => result.current.finishDeleteConfirmation(true))
     await waitFor(() =>

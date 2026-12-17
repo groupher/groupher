@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo, useCallback } from 'react'
 
 import { ICON } from '~/config'
 import useTrans from '~/hooks/useTrans'
-import MoreSVG from '~/icons/menu/More'
 import useCommentModeration from '~/query/mutation/useCommentModeration'
 import { authWarn } from '~/signal'
 import type { TComment, TMenuOption } from '~/spec'
@@ -111,7 +111,7 @@ const Actions: FC<TProps> = ({ data }) => {
 
       <div className='grow' />
       <MenuButton options={menuOptions} extraOptions={extraOptions} onClick={handleAction}>
-        <MoreSVG className={s.moreIcon} />
+        <Icon.More className={s.moreIcon} />
       </MenuButton>
     </div>
   )

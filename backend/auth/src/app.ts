@@ -22,6 +22,7 @@ import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { serialize } from 'hono/utils/cookie'
 
+import { isMcpLoginResume } from '../redirect-url'
 import {
   appendPhoenixTokenCookie,
   startOauthLink,
@@ -50,6 +51,7 @@ import {
   type TLinkedOauthAccount,
 } from './auth'
 import { createLinkIntent, decodeLinkState, encodeLinkState } from './link-intent'
+import { mcpSignInPage } from './mcp-sign-in-page'
 import { OAUTH_PROVIDERS, oauthProvider, type TOauthProvider } from './oauth-providers'
 import { createMemoryRateLimiter, type TRateLimitBinding } from './rate-limit'
 import { issueServiceToken, serviceJwks } from './service-auth'
@@ -299,6 +301,12 @@ export const createApp = ({
 
   app.use(AUTH_ROUTE.ROOT, authCors)
   app.use(AUTH_ROUTE.WILDCARD, authCors)
+
+  app.get('/', (context) => {
+    if (new URL(context.req.url).origin !== 'https://auth.groupher.com') return context.notFound()
+    context.header('Cache-Control', 'no-store')
+    return context.redirect('https://groupher.com/', 302)
+  })
 
   app.get('/health', (context) => context.json(createHealthResponse({ service: 'auth' })))
 
@@ -860,7 +868,12 @@ export const createApp = ({
       )
       if (cookie) {
         const candidate = new URL(decodeURIComponent(cookie))
-        if (isAllowedAuthOrigin(candidate.origin) && !candidate.username && !candidate.password) {
+        if (
+          (isAllowedAuthOrigin(candidate.origin) ||
+            isMcpLoginResume(candidate, process.env.AUTH_COOKIE_DOMAIN)) &&
+          !candidate.username &&
+          !candidate.password
+        ) {
           target = candidate.toString()
         }
       }
@@ -935,6 +948,11 @@ export const createApp = ({
     let session: Awaited<ReturnType<typeof completeRegistration>> | undefined
     try {
       const summary = await readRegistration(ref)
+      const resume = URL.parse(summary.returnTo || '')
+      const mcpReturnTo =
+        resume && isMcpLoginResume(resume, process.env.AUTH_COOKIE_DOMAIN)
+          ? resume.toString()
+          : undefined
       session = await completeRegistration(ref, body.login, {
         userAgentSummary: context.req.header('user-agent')?.slice(0, 255),
       })
@@ -946,11 +964,48 @@ export const createApp = ({
       headers.delete('location')
       headers.set('content-type', 'application/json')
       headers.append('set-cookie', clearCookie())
-      return new Response(JSON.stringify({ done: true }), { status: 200, headers })
+      return new Response(JSON.stringify({ done: true, returnTo: mcpReturnTo }), {
+        status: 200,
+        headers,
+      })
     } catch {
       if (session) await revokeSession(session.browserSessionRef).catch(() => undefined)
       return context.json({ code: 'REGISTRATION_FAILED' }, 400, noStore())
     }
+  })
+
+  app.get('/api/auth/signin', async (context) => {
+    const request = context.req.raw
+    const url = new URL(request.url)
+    const callbacks = url.searchParams.getAll('callbackUrl')
+    const callback = callbacks.length === 1 ? URL.parse(callbacks[0]) : null
+    if (!callback || !isMcpLoginResume(callback, process.env.AUTH_COOKIE_DOMAIN)) {
+      return authHandler(request)
+    }
+
+    try {
+      const [csrf, providers] = await Promise.all([
+        authHandler(new Request(new URL('/api/auth/csrf', url), { headers: request.headers })),
+        listProviders(),
+      ])
+      if (csrf.ok) {
+        const { csrfToken } = (await csrf.json()) as { csrfToken?: unknown }
+        if (typeof csrfToken === 'string' && csrfToken.length > 0) {
+          return mcpSignInPage(
+            request,
+            callback.href,
+            providers
+              .filter(({ state }) => state === 'open' || state === 'existing')
+              .map(({ provider }) => provider),
+            csrfToken,
+            csrf.headers.getSetCookie(),
+          )
+        }
+      }
+    } catch {
+      // Keep the MCP return address intact when sign-in dependencies are unavailable.
+    }
+    return mcpSignInPage(request, callback.href, [])
   })
 
   app.on(['GET', 'POST'], AUTH_ROUTE.ROOT, (context) => authHandler(context.req.raw))

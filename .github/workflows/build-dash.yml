@@ -5,6 +5,15 @@ on:
     paths:
       - 'frontend/dash/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
@@ -13,6 +22,15 @@ on:
     paths:
       - 'frontend/dash/**'
       - 'frontend/core/**'
+      - 'frontend/icons/**'
+      - '!frontend/icons/app/**'
+      - '!frontend/icons/providers/**'
+      - '!frontend/icons/generated/svg/**'
+      - '!frontend/icons/logos/**'
+      - '!frontend/icons/artwork/**'
+      - '!frontend/icons/distribution/**'
+      - 'frontend/icons/distribution/paths.ts'
+      - 'frontend/icons/distribution/proxy.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
 

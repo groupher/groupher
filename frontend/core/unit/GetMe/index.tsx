@@ -1,9 +1,9 @@
 /*
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import DownloadSVG from '~/icons/DownloadCircle'
 import Tooltip from '~/ui/Tooltip'
 
 import Panel from './Panel'
@@ -15,7 +15,7 @@ const GetMe: FC = () => {
   return (
     <div className={s.wrapper}>
       <Tooltip content={<Panel />} placement='bottom-end' noPadding>
-        <DownloadSVG className={s.downloadIcon} />
+        <Icon.Download className={s.downloadIcon} />
       </Tooltip>
     </div>
   )

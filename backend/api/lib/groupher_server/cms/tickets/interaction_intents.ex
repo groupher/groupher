@@ -10,6 +10,9 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   alias CMS.Model.{Article, Comment, CommentReply, Community}
   alias CMS.Tickets.Model.InteractionSource
   alias CMS.Tickets.{FeedbackProjection, Model.InteractionIntent, Model.FeedbackPath}
+  alias Helper.Constant.DBPrefix
+
+  @accounts_prefix DBPrefix.accounts()
 
   @doc "将文章或评论的直接互动投递给引用该来源的 Ticket。"
   def source_changed(resource, user_id, operation_ref \\ nil, initiator \\ nil)
@@ -177,7 +180,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
              'login', u.login, 'nickname', coalesce(u.nickname,u.login), 'avatar', u.avatar
            ) ELSE item END FROM unnest(s.preview_users) WITH ORDINALITY AS items(item,pos) ORDER BY pos
          )
-        FROM account.users u, cms.ticket_feedback_members m
+        FROM #{@accounts_prefix}.users u, cms.ticket_feedback_members m
        WHERE m.community_id = $2 AND m.user_id = $1 AND u.id = m.user_id AND
              s.community_id = m.community_id AND s.scope = m.scope AND
              EXISTS (SELECT 1 FROM unnest(s.preview_users) AS item WHERE (item->>'id')::bigint = $1)

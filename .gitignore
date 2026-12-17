@@ -107,8 +107,11 @@ frontend/**/public/icons/lucide/
 frontend/**/public/icons/heroicons/
 frontend/**/public/icons/phosphor/
 frontend/**/public/icons/providers/
+frontend/**/public/icons/licenses/
 frontend/**/public/icons/*.sprite.svg
-frontend/core/assets/icons/generated/
+frontend/**/public/icons/*.sprite.*.svg
+frontend/**/public/icons/devicon/
+frontend/**/public/icons/manifest.json
 frontend/dash/public/wallpaper/
 frontend/landing/public/wallpaper/
 frontend/landing/public/widget/
@@ -179,6 +182,7 @@ backend/api/priv/pipeline_graph.json
 !/.agents/skills/gate-lifecycle/
 !/.agents/skills/content-publisher/
 !/.agents/skills/import/
+!/.agents/skills/icons/
 /.agents/skills/*/*
 !/.agents/skills/*/SKILL.md
 !/.agents/skills/*/references/

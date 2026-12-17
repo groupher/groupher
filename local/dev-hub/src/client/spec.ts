@@ -3,10 +3,10 @@ import type { TGitDiffScope } from '@shared/contracts'
 export type THubViewMode = 'list' | 'flow'
 
 export type THubDrawer =
-  | { kind: 'git'; scope: TGitDiffScope }
-  | { kind: 'infra' }
-  | { kind: 'metrics'; serviceId: string }
-  | { kind: 'config'; serviceId: string }
-  | { kind: 'dependencies'; serviceId: string }
-  | { kind: 'external'; serviceId: string }
+  | { type: 'git'; scope: TGitDiffScope }
+  | { type: 'infra' }
+  | { type: 'metrics'; serviceId: string }
+  | { type: 'config'; serviceId: string }
+  | { type: 'dependencies'; serviceId: string }
+  | { type: 'external'; serviceId: string }
   | null

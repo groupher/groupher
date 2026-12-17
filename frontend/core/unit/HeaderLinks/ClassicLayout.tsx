@@ -1,10 +1,10 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, Fragment, useState } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import useHeaderLinks from '~/hooks/useHeaderLinks'
 import useNavActiveLayoutSalon from '~/hooks/useNavActiveLayoutSalon'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 import Tooltip from '~/ui/Tooltip'
@@ -60,7 +60,9 @@ const LinkGroup: FC<TLinkGroup> = ({ groupTitle, links, showMoreFold, activePath
       {/* @ts-ignore */}
       <div className={cn(s.link, s.groupItem, (menuOpen || isGroupActive) && activeStyle.item)}>
         {groupTitle}{' '}
-        <ArrowSVG className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.CaretLeft
+          className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)}
+        />
       </div>
     </Tooltip>
   )

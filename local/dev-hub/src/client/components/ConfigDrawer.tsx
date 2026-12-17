@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import type { TPublicService, TServiceConfigKind } from '@shared/contracts'
+import type { TPublicService, TServiceConfigType } from '@shared/contracts'
 import { FileBraces, RefreshCw, X } from 'lucide-react'
 
 import { useServiceConfig } from '@/hooks/useServiceConfig'
@@ -11,7 +11,7 @@ type TProps = {
   onClose: () => void
 }
 
-const KIND_LABEL: Record<TServiceConfigKind, string> = {
+const SERVICE_CONFIG_TYPE_LABEL: Record<TServiceConfigType, string> = {
   'env-files': 'Environment files',
   'elixir-config': 'Elixir configuration',
   'python-settings': 'Python settings',
@@ -46,7 +46,7 @@ export function ConfigDrawer({ service, onClose }: TProps) {
 
             <div className='config-drawer-toolbar'>
               <div>
-                <strong>{manifest ? KIND_LABEL[manifest.kind] : 'Configuration'}</strong>
+                <strong>{manifest ? SERVICE_CONFIG_TYPE_LABEL[manifest.type] : 'Configuration'}</strong>
                 {manifest?.environment ? <span>{manifest.environment}</span> : null}
               </div>
               <div>

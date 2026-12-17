@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import { cn } from '~/css'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon from './salon'
 import type { TPreviewProps } from './spec'
@@ -21,11 +21,11 @@ export default function CoverPreview({ isActive, compact }: TPreviewProps) {
 
           <div className={s.footer}>
             <div className={s.footerLeft}>
-              <UpvoteSVG className={s.upvoteIcon} />
+              <Icon.ArrowFatUp className={s.upvoteIcon} />
               <div className={cn(s.barBase, s.coverScore)} />
             </div>
             <div className={s.footerRight}>
-              <CommentSVG className={cn(s.iconBase, 'static size-3.5')} />
+              <Icon.ChatCircle className={cn(s.iconBase, 'static size-3.5')} />
               <div className={cn(s.barBase, s.coverNote)} />
             </div>
           </div>

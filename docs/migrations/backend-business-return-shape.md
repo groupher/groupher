@@ -575,7 +575,7 @@ def config_change(_changed, _new, _removed), do: :ok
 {
   path: 'backend/api/lib/...',
   function: 'perform/1',
-  kind: 'bare_return',
+  type: 'bare_return',
   occurrences: 1,
   protocol: 'Oban.Worker',
   owner: 'CMS.Outbox',
@@ -583,7 +583,7 @@ def config_change(_changed, _new, _removed), do: :ok
 }
 ```
 
-例外按 `path + function + kind` 匹配，并要求实际命中数等于 `occurrences`；不使用容易随编辑漂移的
+例外按 `path + function + type` 匹配，并要求实际命中数等于 `occurrences`；不使用容易随编辑漂移的
 行号，也不允许仅按目录跳过。测试必须拒绝缺少字段、重复项、找不到目标函数的 stale 项，以及
 超过登记数量的额外裸 `:ok`。adapter 只有在第三方协议要求其公开返回裸 `:ok` 时才能登记；基础库
 调用自身返回 `:ok` 不会因为调用方使用了基础库就自动获得例外，进入 Groupher 业务链路的 adapter

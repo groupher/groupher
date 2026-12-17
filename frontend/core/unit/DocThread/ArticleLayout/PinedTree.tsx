@@ -1,6 +1,5 @@
-import BookSVG from '~/icons/Book'
-import QuestionSVG from '~/icons/Question'
-import GithubSVG from '~/icons/social/Github'
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
 
 import useLogic from '../useLogic'
 import useSalon, { cn } from './salon/pined_tree'
@@ -14,21 +13,21 @@ export default function PinedTree() {
       <button type='button' className={s.item} onClick={() => back2Layout()}>
         <div className={s.iconBox}>
           <div className={cn(s.cover, s.grayBg)} />
-          <BookSVG className={s.bookIcon} />
+          <Icon.Book className={s.bookIcon} />
         </div>
         <h3 className={s.title}>全部文档</h3>
       </button>
       <button type='button' className={s.item} onClick={() => gotoFAQDetailLayout()}>
         <div className={s.iconBox}>
           <div className={cn(s.cover, s.purpleBg)} />
-          <QuestionSVG className={s.normalIcon} />
+          <Icon.Question className={s.normalIcon} />
         </div>
         <h3 className={s.title}>常见问题</h3>
       </button>
       <button type='button' className={s.item} onClick={() => gotoFAQDetailLayout()}>
         <div className={s.iconBox}>
           <div className={cn(s.cover, s.blackBg)} />
-          <GithubSVG className={s.normalIcon} />
+          <Logo.GitHub className={s.normalIcon} />
         </div>
         <h3 className={s.title}>Github</h3>
       </button>

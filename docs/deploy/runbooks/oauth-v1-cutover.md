@@ -36,7 +36,7 @@ provider bindings。
 - [ ] 证明没有旧的 registration 或 link writer 仍在运行。
 - [ ] 记录 rollout 完成时间和排空证据/链接。
 
-只要旧 writer 仍可能写入 `account.oauth_providers.raw`，就不要运行清理；后续登录可能
+只要旧 writer 仍可能写入 `accounts.oauth_providers.raw`，就不要运行清理；后续登录可能
 再次填充该值。
 
 ## 执行清理
@@ -56,7 +56,7 @@ psql --set ON_ERROR_STOP=1 "$DATABASE_URL" \\
 ## 运行后验证
 
 - [ ] 重复 `(user_id, provider)` 数量仍为 `0`。
-- [ ] `account.oauth_providers.raw IS NOT NULL` 数量为 `0`。
+- [ ] `accounts.oauth_providers.raw IS NOT NULL` 数量为 `0`。
 - [ ] 新登录只保存有边界的 allowlist metadata。
 - [ ] 通过 Auth 和 GitHub callback 的 link smoke test 成功。
 - [ ] unlink smoke test 成功，并保留最后登录方式规则。

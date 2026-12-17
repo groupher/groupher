@@ -1,9 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import { useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import useDsbTab from '~/hooks/useDsbTab'
 import useTrans from '~/hooks/useTrans'
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import { dsbRoutes, Link, parseDsbPathname, resolveDsbRoute } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 
@@ -71,7 +71,7 @@ export default function SubMenu({
           aria-label={t('dsb.aria.collapse_dashboard_submenu')}
           onClick={onCollapse}
         >
-          <SidebarIcon className={s.collapseIcon} />
+          <Icon.SidebarSimple className={s.collapseIcon} />
         </button>
       </div>
 

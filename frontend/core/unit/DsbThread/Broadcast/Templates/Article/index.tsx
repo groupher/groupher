@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { BROADCAST_ARTICLE_LAYOUT } from '~/const/layout'
-import ArrowSVG from '~/icons/ArrowSimple'
 import Button from '~/ui/Buttons/Button'
 
 import useBroadcast from '../../../logic/useBroadcast'
@@ -32,7 +32,7 @@ export default function Article() {
 
       <Button size='small' ghost noBorder onClick={() => setShowAll(!showAll)}>
         {showAll ? '收起' : '更换模板'}
-        <ArrowSVG className={cn(s.arrow, showAll ? 'rotate-90' : 'rotate-180')} />
+        <Icon.CaretLeft className={cn(s.arrow, showAll ? 'rotate-90' : 'rotate-180')} />
       </Button>
 
       <div className={cn(s.divider, 'mt-8')} />

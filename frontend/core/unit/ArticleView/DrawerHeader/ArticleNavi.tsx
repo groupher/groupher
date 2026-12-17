@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { useNavigate } from '@tanstack/react-router'
 
 import useNaviArticle from '~/hooks/useNaviArticle'
-import ArrowSVG from '~/icons/ArrowSimple'
 import useCommunity from '~/stores/community/hooks'
 import { thread2Path } from '~/utils/thread'
 
@@ -37,7 +37,7 @@ export default function ArticleNavi() {
             } as never)
           }
         >
-          <ArrowSVG className={s.upArrow} />
+          <Icon.CaretLeft className={s.upArrow} />
           {/* <div className={cn(s.indexWrapper)}>
             <div className={s.upIndex}>上一篇</div>
           </div> */}
@@ -54,7 +54,7 @@ export default function ArticleNavi() {
             } as never)
           }
         >
-          <ArrowSVG className={s.downArrow} />
+          <Icon.CaretLeft className={s.downArrow} />
           {/* <div className={cn(s.indexWrapper)}>
             <div className={s.downIndex}>下一篇</div>
           </div> */}

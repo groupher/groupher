@@ -14,15 +14,15 @@ export default defineConfig(({ mode }) => {
       name: 'apply',
       compatibilityDate: '2026-08-06',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: '@tanstack/react-start/server-entry',
+      entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
       domains: production ? ['apply.groupher.com'] : undefined,
       env: {
         GRAPHQL_ENDPOINT: bindings.text(
           production
-            ? 'https://api.groupher.com/graphiql'
-            : 'http://api.groupher.localhost:4001/graphiql',
+            ? 'https://api.groupher.com/graphql'
+            : 'http://api.groupher.localhost:4001/graphql',
         ),
       },
     },

@@ -1,0 +1,436 @@
+{
+  "entries": [
+    {
+      "name": "AirBalloon",
+      "path": "illustrations/AirBalloon.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "AirBalloon",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Arch",
+      "path": "illustrations/Arch.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Arch",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Cards2",
+      "path": "illustrations/Cards2.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Cards2",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CircleDuo",
+      "path": "illustrations/CircleDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "CircleDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CloudDuo",
+      "path": "illustrations/CloudDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "CloudDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CoffeeDuo",
+      "path": "illustrations/CoffeeDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "CoffeeDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "ColorBug",
+      "path": "illustrations/ColorBug.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "ColorBug",
+      "source": "https://www.svgrepo.com/svg/317047/redbug?edit=true",
+      "public": false
+    },
+    {
+      "name": "ColorLight",
+      "path": "illustrations/ColorLight.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "ColorLight",
+      "source": "https://www.svgrepo.com/svg/406090/light-bulb?edit=true",
+      "public": false
+    },
+    {
+      "name": "CurveLine",
+      "path": "illustrations/CurveLine.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "CurveLine",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "DemoTV",
+      "path": "illustrations/DemoTV.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "DemoTV",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "DiamandDuo",
+      "path": "illustrations/DiamandDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "DiamandDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EmojiBad",
+      "path": "illustrations/EmojiBad.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EmojiBad",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EmojiGood",
+      "path": "illustrations/EmojiGood.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EmojiGood",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EmojiSmile",
+      "path": "illustrations/EmojiSmile.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EmojiSmile",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EmojiSoSo",
+      "path": "illustrations/EmojiSoSo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EmojiSoSo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EnGuard",
+      "path": "illustrations/EnGuard.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EnGuard",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "FingerPrintDuo",
+      "path": "illustrations/FingerPrintDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "FingerPrintDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "HeartDuo",
+      "path": "illustrations/HeartDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "HeartDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Huaren",
+      "path": "illustrations/Huaren.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Huaren",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "IntroArrow",
+      "path": "illustrations/IntroArrow.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "IntroArrow",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "IntroHeaderFooter",
+      "path": "illustrations/IntroHeaderFooter.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "IntroHeaderFooter",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "IntroInout",
+      "path": "illustrations/IntroInout.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "IntroInout",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "IntroSpin",
+      "path": "illustrations/IntroSpin.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "IntroSpin",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "JoinEye",
+      "path": "illustrations/JoinEye.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "JoinEye",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Light",
+      "path": "illustrations/Light.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Light",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Panda",
+      "path": "illustrations/Panda.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Panda",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "PointDuo",
+      "path": "illustrations/PointDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "PointDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Russia",
+      "path": "flags/Russia.svg",
+      "category": "flags",
+      "memo": false,
+      "export": "Russia",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "SearchDuo",
+      "path": "illustrations/SearchDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "SearchDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Seed",
+      "path": "illustrations/Seed.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Seed",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Spain",
+      "path": "flags/Spain.svg",
+      "category": "flags",
+      "memo": false,
+      "export": "Spain",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Spider",
+      "path": "illustrations/Spider.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Spider",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "SqaureSrewDuo",
+      "path": "illustrations/SqaureSrewDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "SqaureSrewDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "SquareDuo",
+      "path": "illustrations/SquareDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "SquareDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "StarDuo",
+      "path": "illustrations/StarDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "StarDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Tada",
+      "path": "illustrations/Tada.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Tada",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "TadaRaw",
+      "path": "illustrations/TadaRaw.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "TadaRaw",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "TriangleDuo",
+      "path": "illustrations/TriangleDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "TriangleDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Turbo",
+      "path": "illustrations/Turbo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Turbo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "UserDuo",
+      "path": "illustrations/UserDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "UserDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "AU",
+      "path": "flags/AU.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/AU",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CA",
+      "path": "flags/CA.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/CA",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "DE",
+      "path": "flags/DE.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/DE",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EN",
+      "path": "flags/EN.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/EN",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "JP",
+      "path": "flags/JP.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/JP",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "SG",
+      "path": "flags/SG.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/SG",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "TH",
+      "path": "flags/TH.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/TH",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "US",
+      "path": "flags/US.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/US",
+      "source": "Groupher 现有插图",
+      "public": false
+    }
+  ]
+}

@@ -13,14 +13,15 @@ import {
   isWidgetAssetPath,
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
+  isLandingPath,
   isPressRoute as isPublicPressRoute,
   PLATFORM_ROOT_HOSTS,
   resolvePublicRoute,
   type RequestHeaderPolicy as PublicRequestHeaderPolicy,
-  type RouteTargetKind,
+  type RouteTargetType,
 } from '@groupher/route-contract'
 
-export type GatewayTargetKind =
+export type GatewayTargetType =
   | 'dash'
   | 'apply'
   | 'landing'
@@ -35,7 +36,7 @@ export type TResponsePolicy = 'pass-through'
 export type TRedirectPolicy = 'preserve-upstream'
 
 export type TGatewayTarget = {
-  targetKind: GatewayTargetKind
+  targetType: GatewayTargetType
   targetUrl: URL
   requestHeaderPolicy: TRequestHeaderPolicy
   responsePolicy: TResponsePolicy
@@ -59,8 +60,6 @@ const APP = {
   APPLY: 'apply',
   COMMUNITY: 'community',
 } as const
-
-export const STATIC_PATHS = ['/', '/pricing', '/oss', '/book-demo']
 
 export const SITE = {
   LANDING: process.env.LANDING_SITE || `https://${APP.LANDING}.groupher.com`,
@@ -198,13 +197,13 @@ const shouldForwardBody = (method = 'GET'): boolean =>
   !['GET', 'HEAD'].includes(method.toUpperCase())
 
 const target = (
-  targetKind: GatewayTargetKind,
+  targetType: GatewayTargetType,
   targetUrl: URL,
   method?: string,
   requestHeaderPolicy: TRequestHeaderPolicy = 'pass-through',
   communitySlug?: string,
 ): TGatewayTarget => ({
-  targetKind,
+  targetType,
   targetUrl,
   requestHeaderPolicy,
   responsePolicy: 'pass-through',
@@ -216,7 +215,7 @@ const target = (
 const notFoundTarget = (pathname: string, search: string, method?: string): TGatewayTarget =>
   target('not-found', new URL(pathname + search, 'http://gateway.invalid'), method)
 
-const PUBLIC_TARGET_SITE: Partial<Record<RouteTargetKind, string>> = {
+const PUBLIC_TARGET_SITE: Partial<Record<RouteTargetType, string>> = {
   landing: SITE.LANDING,
   community: SITE.COMMUNITY,
   auth: SITE.AUTH,
@@ -239,14 +238,19 @@ const publicTarget = (
     platformHosts: managedLocalRoot() ? [managedLocalRoot()!] : PLATFORM_ROOT_HOSTS,
   })
 
-  if (resolved.targetKind === 'not-found' || resolved.targetKind === 'health') {
+  // Dev Hub serves MCP on its own host outside the site gateway.
+  if (
+    resolved.targetType === 'not-found' ||
+    resolved.targetType === 'health' ||
+    resolved.targetType === 'mcp'
+  ) {
     return notFoundTarget(pathname, search, method)
   }
 
-  const site = PUBLIC_TARGET_SITE[resolved.targetKind]
+  const site = PUBLIC_TARGET_SITE[resolved.targetType]
   if (!site) return notFoundTarget(pathname, search, method)
   return target(
-    resolved.targetKind,
+    resolved.targetType,
     new URL(resolved.pathname + search, site),
     method,
     resolved.requestHeaderPolicy,
@@ -319,7 +323,7 @@ export const resolveGatewayTarget = ({
       return target('apply', new URL(fullPath, SITE.APPLY), method)
     }
 
-    if (STATIC_PATHS.includes(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
+    if (isLandingPath(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
       return target('landing', new URL(fullPath, SITE.LANDING), method)
     }
   }

@@ -135,12 +135,12 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
   end
 
   defp authorize_member_read(community, article, actor) do
-    with {:ok, article_scope} <- CMS.Passport.load_article_scope(actor, article),
+    with {:ok, article_scope} <- CMS.Gate.PassportAccess.article_scope(actor, article),
          {:ok, true} <-
-           CMS.Passport.allowed?(
+           GroupherServer.Passport.allowed?(
              actor,
              article_scope,
-             CMS.GateAction.article_read_draft()
+             GroupherServer.Passport.GateAction.article_read_draft()
            ),
          {:ok, :pass} <- authorize_member_edit(community, article.id, actor) do
       {:ok, :pass}

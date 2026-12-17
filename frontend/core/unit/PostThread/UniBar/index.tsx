@@ -1,13 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import { useCallback, useRef, useState } from 'react'
 
 import { scrollToHeader } from '~/dom'
 import useOutsideClick from '~/hooks/useOutsideClick'
 import useTrans from '~/hooks/useTrans'
-import ArrowTopSVG from '~/icons/Arrow2Top'
-import PeopleSVG from '~/icons/HeartPulse'
-import I18nSVG from '~/icons/I18n'
-import MoreSVG from '~/icons/menu/MoreL'
-import NotifySVG from '~/icons/Notify'
 import ThemeSwitch from '~/ui/ThemeSwitch'
 import Tooltip from '~/ui/Tooltip'
 
@@ -57,7 +53,7 @@ export default function UniBar() {
       <div className={s.buttonBar}>
         <Tooltip content={<div className={s.tipText}>{t('to.top')}</div>} {...TIP_OPTIONS}>
           <button type='button' className={s.topBox} onClick={() => scrollToHeader()}>
-            <ArrowTopSVG className={s.icon} />
+            <Icon.ArrowUp className={s.icon} />
           </button>
         </Tooltip>
 
@@ -67,7 +63,7 @@ export default function UniBar() {
             className={cn(s.iconBox, menu === MENU.NOTIFY.key && s.iconActive)}
             onClick={() => handleOpenMenu(MENU.NOTIFY.key)}
           >
-            <NotifySVG className={s.icon} />
+            <Icon.BellRinging className={s.icon} />
           </button>
         </Tooltip>
 
@@ -77,7 +73,9 @@ export default function UniBar() {
             className={cn(s.iconBox, menu === MENU.PEOPLE.key && s.iconActive)}
             onClick={() => handleOpenMenu(MENU.PEOPLE.key)}
           >
-            <PeopleSVG className={cn(s.icon, menu === MENU.PEOPLE.key && s.iconPeopleActive)} />
+            <Icon.Heartbeat
+              className={cn(s.icon, menu === MENU.PEOPLE.key && s.iconPeopleActive)}
+            />
           </button>
         </Tooltip>
 
@@ -87,7 +85,7 @@ export default function UniBar() {
             className={cn(s.iconBox, menu === MENU.I18N.key && s.iconActive)}
             onClick={() => handleOpenMenu(MENU.I18N.key)}
           >
-            <I18nSVG className={s.iconI18n} />
+            <Icon.Translate className={s.iconI18n} />
           </button>
         </Tooltip>
 
@@ -101,7 +99,7 @@ export default function UniBar() {
             className={cn(s.iconBox, menu === MENU.MORE.key && s.iconActive)}
             onClick={() => handleOpenMenu(MENU.MORE.key)}
           >
-            <MoreSVG className={s.icon} />
+            <Icon.More className={s.icon} />
           </button>
         </Tooltip>
       </div>

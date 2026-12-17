@@ -47,6 +47,7 @@ export const buildProxyHeaders = (
 
   for (const header of HOP_BY_HOP_HEADERS) headers.delete(header)
   headers.delete(API_TOKEN_ORIGIN_HEADER)
+  headers.delete('x-groupher-mcp-request-id')
   headers.delete('forwarded')
   headers.delete('x-forwarded-for')
   headers.delete('x-forwarded-host')
@@ -68,6 +69,15 @@ export const buildProxyHeaders = (
     if (authToken) {
       headers.set('cookie', `${GROUPHER_AUTH_TOKEN_COOKIE}=${encodeURIComponent(authToken)}`)
     }
+  }
+
+  if (requestHeaderPolicy === 'mcp') {
+    headers.delete('x-request-id')
+    headers.delete('x-groupher-service-authorization')
+    if (!['/authorize', '/authorize/resume'].includes(requestUrl.pathname)) {
+      headers.delete('cookie')
+    }
+    if (!['/', '/oauth/token'].includes(requestUrl.pathname)) headers.delete('authorization')
   }
 
   if (requestHeaderPolicy === 'graphql-token') headers.delete('cookie')

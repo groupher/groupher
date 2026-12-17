@@ -306,11 +306,11 @@ defmodule GroupherServer.Scripts.DocsQueueB0Ddl do
       )
     end
 
-    for {table, kind} <- [
+    for {table, type} <- [
           {:docs_b0_release_articles, "release"}
         ] do
       execute(
-        "CREATE TRIGGER #{table}_immutable BEFORE INSERT OR UPDATE OR DELETE ON cms.#{table} FOR EACH ROW EXECUTE FUNCTION cms.docs_b0_history_member('#{kind}')",
+        "CREATE TRIGGER #{table}_immutable BEFORE INSERT OR UPDATE OR DELETE ON cms.#{table} FOR EACH ROW EXECUTE FUNCTION cms.docs_b0_history_member('#{type}')",
         "DROP TRIGGER #{table}_immutable ON cms.#{table}"
       )
     end

@@ -285,11 +285,19 @@ export async function runHubCommand(
     )
   }
   const verifyPage = args.length === 2 && args[0] === 'identity' && args[1] === '--page'
-  const [action, id, mode, ...extra] = verifyPage ? ['identity'] : args
+  const registerMcp = args[0] === 'mcp' && args[1] === 'register'
+  if (registerMcp && (args.length !== 4 || !args[2] || !args[3]))
+    throw new Error('Usage: pnpm devhub mcp register <name> <loopback-callback>')
+  const [action, id, mode, ...extra] = verifyPage
+    ? ['identity']
+    : registerMcp
+      ? ['register-mcp', 'mcp']
+      : args
   if (!action || extra.length) throw new Error(USAGE)
   if (action === 'identity' && (id || mode)) throw new Error(USAGE)
   if (
-    !['identity', 'status', 'logs', 'start', 'stop', 'restart', 'url'].includes(action) ||
+    (!registerMcp &&
+      !['identity', 'status', 'logs', 'start', 'stop', 'restart', 'url'].includes(action)) ||
     (['identity', 'status'].includes(action) ? Boolean(id) : !id) ||
     (mode && (action !== 'start' || !['chain', 'related', 'self'].includes(mode)))
   )
@@ -393,6 +401,30 @@ export async function runHubCommand(
     const url = service.portlessAppUrl || service.portlessUrl
     if (!url) throw new Error(`${id} has no canonical Portless URL.`)
     return url
+  }
+  if (action === 'register-mcp' && registerMcp) {
+    if (service.status !== 'running' || !service.url)
+      throw new Error(
+        'Start the MCP Worker with pnpm devhub start mcp before registering a client.',
+      )
+    const target = new URL('/_local/mcp/clients', service.url)
+    if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port)
+      throw new Error('MCP registration requires the managed loopback Worker.')
+    const { localMcpProvisionToken, prepareLocalEnvironment } =
+      await import('./local-environment.ts')
+    const response = await request(target, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${localMcpProvisionToken(await prepareLocalEnvironment(REPO_ROOT))}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: args[2], redirectUri: args[3] }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!response.ok)
+      throw new Error(`Local MCP client registration failed (HTTP ${response.status}).`)
+    return response.json()
   }
   const servicePath = `/api/services/${encodeURIComponent(id!)}`
   if (action === 'logs') return call(`${servicePath}/logs`)

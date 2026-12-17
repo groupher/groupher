@@ -2,11 +2,11 @@ import { render } from '@testing-library/react'
 
 import FullCardPreview from './FullCardPreview'
 
-vi.mock('~/icons/Comment', () => ({
+vi.mock('@groupher/icons/site/ChatCircle', () => ({
   default: ({ className }: { className?: string }) => <svg className={className} />,
 }))
 
-vi.mock('~/icons/Upvote', () => ({
+vi.mock('@groupher/icons/site/ArrowFatUp', () => ({
   default: ({ className }: { className?: string }) => <svg className={className} />,
 }))
 

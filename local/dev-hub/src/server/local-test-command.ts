@@ -1,6 +1,8 @@
 /** Local fixture CLI. No target URL, database override or force option is accepted. */
 import { randomBytes, randomUUID } from 'node:crypto'
 
+import { isBusinessOperation } from '@groupher/api-sdk'
+
 import { localTestUsersSecret, prepareLocalEnvironment } from './local-environment.ts'
 import {
   cleanUserBrowsers,
@@ -17,12 +19,7 @@ import { beginArticleDispatch, createLocalArticle } from './seed/article.ts'
 import { prepareCase } from './seed/cases/prepare.ts'
 import { ciSeedDatabase } from './seed/ci.ts'
 import { createLocalComment } from './seed/comment.ts'
-import {
-  businessDocuments,
-  localSeedRequest,
-  runBusinessOperation,
-  verifySeedUser,
-} from './seed/graphql.ts'
+import { localSeedRequest, runBusinessOperation, verifySeedUser } from './seed/graphql.ts'
 
 type TOptions = Record<string, string | boolean>
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
@@ -441,7 +438,7 @@ export const runLocalTestCommand = async (
       throw new Error(`Start ${id} through pnpm devhub start ${id} first.`)
   }
   const state = await prepareLocalEnvironment()
-  const phoenix = new URL('/graphiql', localFixtureEndpoint(status))
+  const phoenix = new URL('/graphql', localFixtureEndpoint(status))
   const call = async (body: Record<string, unknown>): Promise<any> => {
     if (sdk)
       return localSeedRequest(phoenix, localTestUsersSecret(state), String(options.run), body)
@@ -482,7 +479,7 @@ export const runLocalTestCommand = async (
   }
   if (sdk && command.startsWith('case.'))
     return prepareCase(command, String(options.run), String(options.community), phoenix, call)
-  if (sdk && businessDocuments[command]) {
+  if (sdk && isBusinessOperation(command)) {
     const input: Record<string, unknown> = { ...options }
     if (options.revision !== undefined) input.revision = Number(options.revision)
     if (options.permissions !== undefined)
@@ -532,7 +529,7 @@ export const runLocalTestCommand = async (
     return createLocalComment(
       prepared,
       token,
-      new URL('/graphiql', localFixtureEndpoint(status)),
+      new URL('/graphql', localFixtureEndpoint(status)),
       publicRoot,
       (result) => call({ ...input, ...result, command: 'comment.record' }),
     )

@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
+
 import SIZE from '~/const/size'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import CheckerSVG from '~/icons/Checker'
 import { GRADIENT_RENDERER } from '~/lib/wallpaperMesh'
 import type { TWallpaperData } from '~/spec'
 import ColorsPresetBall from '~/ui/ColorsPresetBall'
@@ -40,7 +40,7 @@ export default function HudPanel({
           <div className={s.hudItem}>
             <span className={s.hudLabel}>{t('dsb.appearance.wallpaper.hud.pattern')}</span>
             <span className={s.hudSwatchWrap}>
-              <CheckerSVG className={s.hudPatternIcon} />
+              <Icon.CheckSquare className={s.hudPatternIcon} />
             </span>
           </div>
         )}
@@ -105,7 +105,7 @@ export default function HudPanel({
         aria-label={t('dsb.appearance.wallpaper.hud.expand')}
         onClick={onExpand}
       >
-        <ArrowSVG className={s.expandIcon} />
+        <Icon.CaretLeft className={s.expandIcon} />
       </button>
     </div>
   )

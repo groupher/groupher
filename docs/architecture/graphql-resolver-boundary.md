@@ -344,7 +344,7 @@ Accounts resolver 函数拆入 `Profiles`、`Sessions`、`Relationships`、`Mail
 | browser session、OAuth identity                                                                       | `Resolvers.Accounts.Sessions`                                |
 | fans、collect folders/entries                                                                         | `Resolvers.Accounts.Relationships`                           |
 | mailbox                                                                                               | `Resolvers.Accounts.Mailbox`                                 |
-| `current_global_passport`                                                                             | `Resolvers.CMS.Passport`                                     |
+| `current_global_passport`                                                                             | `Resolvers.CMS.Gate.PassportAccess`                          |
 | Import，包括 canImportDocs 能力查询                                                                   | `Resolvers.CMS.Import`                                       |
 | `command_id` 等通用 command payload field                                                             | `Resolvers.CMS.CommandPayload`                               |
 | Article logs、Community Activity                                                                      | `Resolvers.CMS.Activity`                                     |

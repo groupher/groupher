@@ -1,9 +1,10 @@
+import * as Icon from '@groupher/icons/site'
+
 import { ANCHOR } from '~/const/dom'
 import { BRAND_LAYOUT } from '~/const/layout'
 import { assetSrc } from '~/helper'
 import useActiveTag from '~/hooks/useActiveTag'
 import useLayout from '~/hooks/useLayout'
-import MoreSVG from '~/icons/menu/More'
 import Img from '~/Img'
 import { callGEditor, callSyncSelector } from '~/signal'
 import useCommunity from '~/stores/community/hooks'
@@ -58,7 +59,7 @@ export default function CommunityBrief() {
             offset={[0, 5]}
           />
           <Button ghost left={1} className='mt-0.5 scale-90'>
-            <MoreSVG className={s.more} />
+            <Icon.More className={s.more} />
           </Button>
         </div>
       </div>

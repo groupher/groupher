@@ -155,7 +155,7 @@ DB 使用 scope 行上的通用 `ban_words`、`prompt` 列：`community_id IS NU
 以下为已实施的公开接口；具体 GraphQL 调用见 §11。
 
 ```elixir
-ReviewBot.get_configs_for_target(community_id, subject_type)
+ReviewBot.configs_for_target(community_id, subject_type)
 # {:ok, %{system: config, community: config}} | {:error, error}
 
 # 内部读取；system 值不得经 GraphQL 返回

@@ -1,0 +1,37 @@
+[
+  {
+    "tool": "current_user",
+    "summary": {},
+    "feedback": false
+  },
+  {
+    "tool": "community_analysis_overview",
+    "summary": {
+      "days": [1, 90]
+    },
+    "feedback": true
+  },
+  {
+    "tool": "community_analysis_pages",
+    "summary": {
+      "days": [1, 90],
+      "dimension": ["PATH", "ENTRY", "EXIT", "TITLE", "QUERY"]
+    },
+    "feedback": true
+  },
+  {
+    "tool": "community_analysis_sources",
+    "summary": {
+      "days": [1, 90],
+      "dimension": ["REFERRER", "CHANNEL", "DOMAIN"]
+    },
+    "feedback": false
+  },
+  {
+    "tool": "community_analysis_traffic",
+    "summary": {
+      "days": [1, 90]
+    },
+    "feedback": false
+  }
+]

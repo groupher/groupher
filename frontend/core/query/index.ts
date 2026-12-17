@@ -1,6 +1,7 @@
 export { activityCommands, activityQueries } from './activity'
 export { articleActivityQueries } from './articleActivity'
 export { Q } from './client'
+export { credentialMutationKeys, credentialQueries } from './credentials'
 export { mentionsGraphKeys, mentionsGraphQueries } from './mentionsGraph'
 export { default as QueryProvider } from './Provider'
 export {

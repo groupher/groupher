@@ -22,7 +22,7 @@ defmodule GroupherServer.CMS.Gate.RateLimit.Publish.Model.PublishThrottle do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.statistics()
+  @schema_prefix DBPrefix.cms()
 
   @optional_fields ~w(user_id publish_hour publish_date hour_count date_count last_publish_time)a
   @required_fields ~w(user_id)a

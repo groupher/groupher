@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import InfoSVG from '~/icons/Info'
 
 import { DOC_ACTION_LABEL_KEY } from '../constant'
 import DocInfoDrawer from '../DocInfoDrawer'
@@ -22,7 +22,7 @@ const DocInfo: FC = () => {
         title={label}
         onClick={() => setVisible(true)}
       >
-        <InfoSVG className={cn(s.icon, visible && s.iconActive)} />
+        <Icon.Info className={cn(s.icon, visible && s.iconActive)} />
       </button>
 
       <DocInfoDrawer show={visible} onClose={() => setVisible(false)} />

@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 import MarkdownEditor from '~/ui/MarkdownEditor'
 
@@ -93,7 +93,7 @@ export default function Item({
             }
             onClick={handleToggle}
           >
-            <ArrowSVG className={cn(s.chevron, opened && s.chevronOpen)} />
+            <Icon.CaretLeft className={cn(s.chevron, opened && s.chevronOpen)} />
           </button>
         )}
       </div>

@@ -1,10 +1,11 @@
 defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{Accounts, CMS, Jobs}
+  alias GroupherServer.{Accounts, CMS, Jobs, Passport}
   alias Accounts.Model.{Achievement, User}
   alias CMS.Interactions.Effects
-  alias CMS.Model.{Article, GlobalPassport}
+  alias CMS.Model.{Article}
+  alias Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
 
   setup do

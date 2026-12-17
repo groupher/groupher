@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo } from 'react'
 
 import SIZE from '~/const/size'
-import CommentSVG from '~/icons/Comment'
 import type { TSizeSM, TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'
@@ -16,13 +16,13 @@ const CommentsCount: FC<TProps> = ({ count, size = SIZE.SMALL, ...spacing }) => 
 
   return count >= 100 ? (
     <div className={cn(s.wrapper, s.highlightWrapper)}>
-      <CommentSVG className={cn(s.icon, s.iconHighlight)} />
+      <Icon.ChatCircle className={cn(s.icon, s.iconHighlight)} />
       {size === SIZE.MEDIUM && <div className='mr-0.5' />}
       <div className={s.count}>{count}</div>
     </div>
   ) : (
     <div className={s.wrapper}>
-      <CommentSVG className={s.icon} />
+      <Icon.ChatCircle className={s.icon} />
       {size === SIZE.MEDIUM && <div className='mr-0.5' />}
       <div className={s.count}>{count}</div>
     </div>

@@ -17,7 +17,7 @@ export default function Panel({ community, ticketNumber, title, onClose }: Props
   const { t } = useTrans()
   const s = useSalon()
   const [stack, setStack] = useState<{ screen: FeedbackScreen; label?: string }[]>([
-    { screen: { kind: 'sources' } },
+    { screen: { type: 'sources' } },
   ])
   const { screen, label } = stack[stack.length - 1]
   const panel = useRef<HTMLElement>(null)
@@ -77,8 +77,8 @@ export default function Panel({ community, ticketNumber, title, onClose }: Props
         )}
         <button
           type='button'
-          aria-pressed={stack.length === 1 && screen.kind === 'sources'}
-          onClick={() => setStack([{ screen: { kind: 'sources' } }])}
+          aria-pressed={stack.length === 1 && screen.type === 'sources'}
+          onClick={() => setStack([{ screen: { type: 'sources' } }])}
         >
           {t('ticket.feedback.sources')}
         </button>
@@ -91,7 +91,7 @@ export default function Panel({ community, ticketNumber, title, onClose }: Props
         screen={screen}
         open={(next, label) => setStack([...stack, { screen: next, label }])}
         filter={(reason) => {
-          if (screen.kind === 'participants')
+          if (screen.type === 'participants')
             setStack([...stack.slice(0, -1), { screen: { ...screen, reason }, label }])
         }}
       />

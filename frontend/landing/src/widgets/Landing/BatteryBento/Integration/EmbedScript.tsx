@@ -1,4 +1,4 @@
-import TerminalSVG from '~/icons/Terminal'
+import * as Icon from '@groupher/icons/site'
 
 import useSalon from '../../salon/battery_bento/integration/embed_script'
 
@@ -7,7 +7,7 @@ export default function EmbedScript() {
 
   return (
     <div className={s.wrapper}>
-      <TerminalSVG className={s.icon} />
+      <Icon.Terminal className={s.icon} />
 
       <div className={s.codes}>
         script: groupher/<span className={s.embed}>embed</span>?id=

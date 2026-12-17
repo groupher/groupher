@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import ArrowSVG from '~/icons/ArrowSimple'
 
 import useSalon, { cn } from './salon/fold_box'
 
@@ -19,13 +18,13 @@ const FoldBox: FC<TProps> = ({ fold, onFold, onExpand, mode }) => {
       {!fold && (
         <div className={cn(s.hint, 'opacity-20', mode === 'article' ? 'text-base' : 'text-sm')}>
           折叠内容
-          <ArrowSVG className={cn(s.arrowIcon, 'rotate-180')} />
+          <Icon.CaretLeft className={cn(s.arrowIcon, 'rotate-180')} />
         </div>
       )}
       {fold && (
         <div className={cn(s.hint, mode === 'article' ? 'text-base' : 'text-sm')}>
           展开全部
-          <ArrowSVG className={s.arrowIcon} />
+          <Icon.CaretLeft className={s.arrowIcon} />
         </div>
       )}
     </button>

@@ -1,6 +1,7 @@
 'use client'
 
-import SlidersHorizontalIcon from '~/icons/SlidersHorizontal'
+import * as Icon from '@groupher/icons/site'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { ASSETS_HUB_LABEL } from '../constant'
@@ -12,7 +13,7 @@ export default function FilterButton() {
   return (
     <Tooltip content={ASSETS_HUB_LABEL.FILTER} placement='top'>
       <button type='button' className={s.wrapper} aria-label={ASSETS_HUB_LABEL.FILTER}>
-        <SlidersHorizontalIcon className={s.icon} />
+        <Icon.Settings className={s.icon} />
       </button>
     </Tooltip>
   )

@@ -66,9 +66,9 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   let disposed = false
   let runtime: WidgetRuntime | undefined
   const initialPageKey = script.dataset.pageKey?.trim()
-  let latestContext: WidgetPageContext | null | undefined = initialPageKey
-    ? { pageKey: initialPageKey }
-    : undefined
+  let latestContext: WidgetPageContext | null = {
+    pageKey: initialPageKey || window.location.pathname,
+  }
 
   const validContext = (payload: unknown): payload is WidgetPageContext | null => {
     if (payload === null) return true

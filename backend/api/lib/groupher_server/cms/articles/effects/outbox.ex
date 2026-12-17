@@ -266,7 +266,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
 
         {:ok,
          %{
-           registered: Map.new(children, fn {kind, child} -> {kind, child.id} end),
+           registered: Map.new(children, fn {type, child} -> {type, child.id} end),
            failed_child_ids:
              children |> Map.values() |> Enum.filter(&(&1.status == :failed)) |> Enum.map(& &1.id)
          }}
@@ -274,9 +274,9 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
     end)
   end
 
-  defp child(event, kind, worker) do
+  defp child(event, type, worker) do
     register_child(event.id, %{
-      event: kind,
+      event: type,
       worker: worker,
       resource_type: event.resource_type,
       resource_id: event.resource_id,
@@ -286,10 +286,10 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
     })
   end
 
-  defp child_data(%{event: kind, data: data})
-       when kind in ["article.visibility_changed", "article.review_changed"] do
+  defp child_data(%{event: type, data: data})
+       when type in ["article.visibility_changed", "article.review_changed"] do
     data
-    |> Map.put("source_event", kind)
+    |> Map.put("source_event", type)
     |> Map.put("snapshot_id", nil)
   end
 

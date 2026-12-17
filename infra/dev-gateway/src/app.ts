@@ -97,7 +97,7 @@ export const createApp = ({ fetcher }: TOptions = {}) => {
     const invalidRequest = validateBrowserGraphQLRequest(context.req.raw, target)
     return (
       invalidRequest ||
-      (target.targetKind === 'not-found'
+      (target.targetType === 'not-found'
         ? notFound()
         : proxyRequest(context.req.raw, target, { fetcher }))
     )
