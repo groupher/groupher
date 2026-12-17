@@ -4,6 +4,8 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
   @moduledoc false
   use ExUnit.Case, async: false
 
+  import Ecto.Query
+
   import GroupherServer.Support.Factory,
     only: [db_insert: 2, mock_body_bag: 1, mock_community: 1, mock_rich_text: 1]
 
@@ -78,10 +80,6 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
   end
 
   defp move_under_lock(supervisor, conn, community, actor) do
-    config =
-      Keyword.take(Repo.config(), [:hostname, :port, :username, :password, :database, :ssl])
-
-    {:ok, blocker} = Postgrex.start_link(config)
     parent = self()
 
     task =
@@ -89,7 +87,7 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
         Sandbox.unboxed_run(Repo, fn ->
           Repo.transaction(fn ->
             state = draft_ticket(community, actor)
-            %{rows: [[db_pid]]} = Repo.query!("SELECT pg_backend_pid()")
+            db_pid = backend_pid()
             send(parent, {:move_connection, self(), db_pid})
 
             assert_receive :move, 2_000
@@ -102,26 +100,33 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
     try do
       task_pid = task.pid
       assert_receive {:move_connection, ^task_pid, db_pid}, 5_000
-      Postgrex.query!(blocker, "BEGIN", [])
 
-      # NO KEY UPDATE remains compatible with the fixture's FK key-share lock.
-      assert %{num_rows: 1} =
-               Postgrex.query!(
-                 blocker,
-                 "SELECT id FROM cms.communities WHERE id = $1 FOR NO KEY UPDATE NOWAIT",
-                 [community.id]
-               )
+      assert {:ok, wait_us} =
+               Repo.transaction(fn ->
+                 # NO KEY UPDATE remains compatible with the fixture's FK key-share lock.
+                 Repo.one!(
+                   from(c in Community,
+                     where: c.id == ^community.id,
+                     select: c.id,
+                     lock: "FOR NO KEY UPDATE NOWAIT"
+                   )
+                 )
 
-      send(task.pid, :move)
-      wait_us = observed_wait(blocker, db_pid, System.monotonic_time(:millisecond) + 2_000)
-      Postgrex.query!(blocker, "ROLLBACK", [])
+                 send(task.pid, :move)
+                 observed_wait(db_pid, System.monotonic_time(:millisecond) + 2_000)
+               end)
+
       assert {:error, {:sample, sample}} = Task.await(task, 5_000)
       {sample, wait_us}
     after
-      Postgrex.query(blocker, "ROLLBACK", [])
       Task.shutdown(task, :brutal_kill)
-      GenServer.stop(blocker)
     end
+  end
+
+  defp backend_pid do
+    Repo.one!(
+      from(a in "pg_stat_activity", where: a.pid == fragment("pg_backend_pid()"), select: a.pid)
+    )
   end
 
   defp draft_ticket(community, actor) do
@@ -166,24 +171,28 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
     sample
   end
 
-  defp observed_wait(blocker, waiter, deadline) do
-    query = """
-    SELECT (EXTRACT(EPOCH FROM clock_timestamp() - waitstart) * 1000000)::bigint
-    FROM pg_locks
-    WHERE pid = $1 AND NOT granted AND waitstart IS NOT NULL
-      AND pg_backend_pid() = ANY(pg_blocking_pids($1))
-    """
+  defp observed_wait(waiter, deadline) do
+    elapsed =
+      Repo.one(
+        from(l in "pg_locks",
+          prefix: "pg_catalog",
+          where: l.pid == ^waiter and not l.granted and not is_nil(l.waitstart),
+          where: fragment("pg_backend_pid() = ANY(pg_blocking_pids(?))", l.pid),
+          select:
+            fragment("(EXTRACT(EPOCH FROM clock_timestamp() - ?) * 1000000)::bigint", l.waitstart),
+          order_by: [asc: l.waitstart],
+          limit: 1
+        )
+      )
 
-    case Postgrex.query!(blocker, query, [waiter]).rows do
-      [[elapsed_us] | _] when elapsed_us > 0 ->
-        elapsed_us
+    if is_integer(elapsed) and elapsed > 0 do
+      elapsed
+    else
+      assert System.monotonic_time(:millisecond) < deadline,
+             "MoveTicket did not wait on the Community Gate row"
 
-      _ ->
-        assert System.monotonic_time(:millisecond) < deadline,
-               "MoveTicket did not wait on the Community Gate row"
-
-        Process.sleep(10)
-        observed_wait(blocker, waiter, deadline)
+      Process.sleep(10)
+      observed_wait(waiter, deadline)
     end
   end
 end
