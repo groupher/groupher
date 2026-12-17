@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { hasCommunityBearer } from '@groupher/contracts/graphql-auth'
 
 import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
-import { PHOENIX_ORIGIN, phoenixUrl, tokenDigest } from './phoenix'
+import { PHOENIX_ORIGIN, phoenixUrl } from './phoenix'
 
 type RateLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
 
@@ -28,18 +28,24 @@ const checkLimit = async (
   limiter: RateLimiter,
   key: string,
   period: number,
-  reason: string,
+  layer: 'ip' | 'token',
 ): Promise<Response | null> => {
   try {
     const { success } = await limiter.limit({ key })
     if (success === true) return null
     if (success === false) {
+      console.info(JSON.stringify({ event: 'api_graphql_rate_limited', layer }))
       return reject(429, 'API_RATE_LIMITED', { 'retry-after': String(period) })
     }
-    return unavailable(reason)
+    return unavailable(`${layer}_binding`)
   } catch {
-    return unavailable(reason)
+    return unavailable(`${layer}_binding`)
   }
+}
+
+const tokenDigest = async (token: string): Promise<string> => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 const checkCommunityToken = async (request: Request, headers: Headers, env: ApiEnv) => {
@@ -50,7 +56,7 @@ const checkCommunityToken = async (request: Request, headers: Headers, env: ApiE
   const ip = request.headers.get('cf-connecting-ip')
   if (!ip || !isIP(ip)) return unavailable('missing_client_ip')
 
-  const ipRejection = await checkLimit(env.API_IP_RATE_LIMITER, ip, 10, 'ip_binding')
+  const ipRejection = await checkLimit(env.API_IP_RATE_LIMITER, ip, 10, 'ip')
   if (ipRejection) return ipRejection
 
   const token = /^[Bb][Ee][Aa][Rr][Ee][Rr] +(grp_[A-Za-z0-9_-]{43})$/.exec(
@@ -62,7 +68,7 @@ const checkCommunityToken = async (request: Request, headers: Headers, env: ApiE
     env.API_TOKEN_RATE_LIMITER,
     await tokenDigest(token),
     60,
-    'token_binding',
+    'token',
   )
   if (tokenRejection) return tokenRejection
 
