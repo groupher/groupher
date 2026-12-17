@@ -142,7 +142,7 @@
             "selector": "#dashboard-appearance button[aria-label=\"Change demo theme color\"] > div",
             "attribute": "class"
           },
-          "scrollTo": "#dashboard-appearance button[aria-label=\"Change demo theme color\"]"
+          "scrollTo": "#dashboard-appearance .dashboard-intro-frame, #dashboard-appearance .dashboard-tile"
         }
       ],
       "requiredInteractions": ["cycle-demo-color"]
