@@ -17,6 +17,9 @@
     "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.json *.md *.mts",
     "build": "echo 'skip build'"
   },
+  "dependencies": {
+    "@groupher/contracts": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "vitest": "^5.1.2"

@@ -50,7 +50,7 @@ function owner(path) {
 export function identify(path, line, source) {
   const input = /\.[cm]?[jt]sx?$/.test(path) ? source.replace(moduleSpecifiers, '') : source
   const targets = [
-    ...new Set(input.match(/\/(?:graphiql|(?:(?:api|mcp|seed)\/)?graphql)(?![\w-])/g)),
+    ...new Set(input.match(/\/(?:graphiql|(?:(?:api(?:\/widget)?|mcp|seed)\/)?graphql)(?![\w-])/g)),
   ]
 
   if (targets.length === 0) {
@@ -94,7 +94,7 @@ function classify(path, line, source, target, envKeys) {
     purpose = 'Mock'
   } else if (target === '/seed/graphql' || path.includes('/seed/')) {
     purpose = 'Seed'
-  } else if (target === '/api/graphql' || target === '/mcp/graphql') {
+  } else if (['/api/graphql', '/api/widget/graphql', '/mcp/graphql'].includes(target)) {
     purpose = '专用凭据'
   } else if (fixture) {
     purpose = '测试'

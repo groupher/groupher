@@ -105,7 +105,7 @@ describe('edge-router', () => {
 
   it('rejects mixed widget credentials with the installation origin decision', async () => {
     const origin = 'https://customer.example'
-    const url = 'https://groupher.com/api/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'
+    const url = 'https://groupher.com/api/widget/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'
     const upstream = vi.fn(
       async () =>
         new Response(null, {

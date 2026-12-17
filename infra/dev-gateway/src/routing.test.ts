@@ -105,6 +105,13 @@ describe('dev-gateway/routing', () => {
     expect(api.targetType).toBe('phoenix')
     expect(api.targetUrl.pathname).toBe('/api/graphql')
     expect(api.requestHeaderPolicy).toBe('graphql-token')
+
+    const widget = resolve('/api/widget/graphql', 'groupher.localhost', '?widgetId=example')
+    expect(widget.targetType).toBe('phoenix')
+    expect(widget.targetUrl.pathname + widget.targetUrl.search).toBe(
+      '/api/widget/graphql?widgetId=example',
+    )
+    expect(widget.requestHeaderPolicy).toBe('widget-public')
   })
 
   it('routes surviving dedicated product hosts directly', () => {

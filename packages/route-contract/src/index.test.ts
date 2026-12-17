@@ -74,11 +74,10 @@ describe('platform root routes', () => {
     })
   })
 
-  it('classifies a present widgetId before any token header cleanup', () => {
+  it('routes the public Widget path before any token header cleanup', () => {
     const route = resolvePublicRoute({
       hostname: 'groupher.com',
-      pathname: '/api/graphql',
-      search: '?widgetId=',
+      pathname: '/api/widget/graphql',
     })
     expect(route.requestHeaderPolicy).toBe('widget-public')
     expect(resolveRoot('/widget/post/1').targetType).toBe('community')
@@ -259,6 +258,7 @@ describe('dedicated MCP host', () => {
     '/_local/mcp/clients',
     '/fixture/register',
     '/api/graphql',
+    '/api/widget/graphql',
     '/api/auth/session',
     '/home',
     '/mcp/',

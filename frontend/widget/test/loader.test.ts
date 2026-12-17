@@ -65,7 +65,7 @@ describe('script-only installation', () => {
     modules[0].dispatchEvent(new Event('load'))
     await vi.waitFor(() => expect(toggle).toHaveBeenCalledWith(button))
     expect(window.__groupherWidgetCreateRuntime).toHaveBeenCalledWith(
-      new URL('https://widget.example/api/graphql?widgetId=' + id),
+      new URL('https://widget.example/api/widget/graphql?widgetId=' + id),
       root,
       'none',
       { pageKey: 'cart', title: '购物车' },

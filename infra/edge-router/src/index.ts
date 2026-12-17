@@ -217,7 +217,6 @@ export default {
     const target = resolvePublicRoute({
       hostname: url.hostname,
       pathname: url.pathname,
-      search: url.search,
       method: request.method,
       customDomainCommunities: readCustomDomains(env.CUSTOM_DOMAIN_COMMUNITIES),
       platformHosts: platformHosts(env),

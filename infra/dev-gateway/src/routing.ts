@@ -231,7 +231,6 @@ const publicTarget = (
 ): TGatewayTarget => {
   const resolved = resolvePublicRoute({
     hostname: routingHost,
-    search,
     pathname,
     method,
     customDomainCommunities: customDomainCommunities(),
