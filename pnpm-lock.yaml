@@ -12941,7 +12941,9 @@ snapshots:
       - use-sync-external-store
       - vite
 
-  '@groupher/route-contract@file:packages/route-contract': {}
+  '@groupher/route-contract@file:packages/route-contract':
+    dependencies:
+      '@groupher/contracts': file:packages/contracts
 
   '@groupher/service@file:packages/service':
     dependencies:
