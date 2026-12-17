@@ -1,6 +1,6 @@
 # GraphQL 字段内的 Passport Scope
 
-> 状态：`communityActivity` 和 `communityActivityStats` 字段内的 Community scope 传递已实施；Article Action 接入仍按本文逐项设计和验收。
+> 当前社区日志、Findings 和 Activity 共八个字段显式传递 Community Scope。Global 和 Community 默认保留字段私有 Scope 见 [V2 计划](../migrations/observer-passport-v2.md)，尚未实施。Article Action 仍按本文单独验收。
 
 独立的 `GroupherServer.Passport` 持有生成的 action、Scope 合同和 `passport.global_passports`。CMS 持有社区与文章成员事实，Gate 通过联合查询装配 Scope，Passport 校验操作者、action 依赖和凭据上限。迁移与逐批验收见 [Observer 与 Passport 重构计划](../migrations/observer-passport.md)。
 
@@ -41,7 +41,7 @@ flowchart LR
   Resolver --> Activity["CommunityLog 校验 actor 和 Community 并复用 scope"]
 ```
 
-首批保持 middleware 顺序，仅在 `communityActivity` 的 `M.Passport` 声明中设置
+最初试点保持 middleware 顺序，仅在 `communityActivity` 的 `M.Passport` 声明中设置
 `pass_scope: true`。判权成功后，middleware 由服务端填入
 `arguments.passport_scopes = %{community: %GroupherServer.Passport.Scope.Community{...}}`。
 共享通道使用按范围命名的 map，值为现有 typed scope；后续 Article 字段可以加入
@@ -223,7 +223,7 @@ Trash 的 `opts` 会参与 Receipt intent 编码，权限事实不能混入命�
 | 部分                         | 当前状态                                                                      | 本提案的变化                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `communityActivity`          | 已在工作区启用 Community typed scope 传递；CommunityLog 校验 actor/社区并复用 | 已落地；focused 验收结果在 Article 迁移实施记录中汇总                                   |
-| `M.Passport` `pass_scope`    | Community scope 支持字段局部 opt-in 和内部 arguments 写入                     | 已落地；目前仅用于 `communityActivity`                                                  |
+| `M.Passport` `pass_scope`    | Community scope 支持字段局部 opt-in 和内部 arguments 写入                     | 已落地，覆盖社区日志、Findings 和 Activity 共八个字段                                   |
 | Article 普通读取             | 已在工作区返回 `%Article{}`，并带当前 community 和预加载作者                  | 已满足资源形状前置条件；Article Action 接入仍须逐个完成                                 |
 | 多 scope 的共享 Global facts | Store 的现有二参 loader 各自加载所需 scope                                    | 如 Action 需要多个 scope，新增接收 actor-bound Global scope 的三参 loader；二参入口保留 |
 | Command 写入                 | 事务中由 Gate / Access Loader 对 canonical resource 做检查                    | 不把字段参数并入 Receipt intent；是否复用必须逐 Command 证明安全                        |

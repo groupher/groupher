@@ -1,5 +1,7 @@
 # Groupher 产品 MCP
 
+后续规划见 [Observer 与 Passport V2](../migrations/observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+
 > 状态：in-progress
 >
 > 当前实施工作区已接入五个只读工具、托管 HTTP Worker、OAuth，以及 MCP Insights 首版。隔离环境通过 Worker、Auth、Phoenix 写入与平台查询链路验收，主 Dev Hub 浏览器验证了权限隔离及 Findings → Trace。生产采集默认关闭，生产发布待验收。 [远程托管路线图](roadmap/remote-hosting.md) · [首版验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
