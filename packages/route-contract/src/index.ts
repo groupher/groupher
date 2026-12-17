@@ -1,6 +1,6 @@
-import { isWidgetAssetPath } from './widget'
+import { isWidgetAssetPath } from '#widget'
 
-export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from './widget'
+export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'
 
 export type RouteTargetType =
   | 'health'

@@ -522,7 +522,8 @@ test('saved marker, closed list, right toolbar and Escape from viewing', async (
   await page.keyboard.press('Escape')
   await expect(badge).toHaveCount(0)
   await backToWidget(page)
-  await expect(page.locator('.draft-item')).toContainText('核对编号')
+  await page.getByRole('button', { name: '查看截图：核对编号' }).click()
+  await expect(page.locator('.screenshot-preview')).toContainText('核对编号')
 })
 
 test('point snapshot keeps the pixels from selection through scrolling and saving', async ({
