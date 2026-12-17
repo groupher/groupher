@@ -1,5 +1,4 @@
 import DemoSVG from '@groupher/icons/artwork/DemoTV'
-import { useMotionValueEvent, useScroll } from 'motion/react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
@@ -19,7 +18,6 @@ export default function HomeHeader() {
   const timerRef = useRef<number | null>(null)
   const isInsideRef = useRef(false)
   const headerRef = useRef<HTMLElement>(null)
-  const { scrollY } = useScroll()
   const [isSticky, setIsSticky] = useState(false)
 
   useEffect(() => {
@@ -28,9 +26,12 @@ export default function HomeHeader() {
     }
   }, [])
 
-  useMotionValueEvent(scrollY, 'change', (latest) => {
-    setIsSticky(latest > 400)
-  })
+  useEffect(() => {
+    const update = () => setIsSticky(window.scrollY > 400)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
 
   const cancelClose = () => {
     if (timerRef.current) {

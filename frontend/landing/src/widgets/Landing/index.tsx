@@ -5,7 +5,8 @@
  */
 
 import * as Icon from '@groupher/icons/site'
-import { lazy, Suspense } from 'react'
+import { useInView } from 'motion/react'
+import { lazy, Suspense, useRef } from 'react'
 
 import { DASH_SITE_URL } from '~/config'
 import { ROUTE } from '~/const/route'
@@ -22,11 +23,11 @@ import ArticlesIntroTabs from './ArticlesIntroTabs'
 import CoversPreview from './CoversPreview'
 import Footer from './Footer'
 import JoinOurCommunity from './JoinOurCommunity'
-import McpDemo from './McpDemo'
 import useSalon, { cn } from './salon'
 
 const BatteryBento = lazy(() => import('./BatteryBento'))
 const DashboardIntros = lazy(() => import('./DashboardIntros'))
+const McpDemo = lazy(() => import('./McpDemo'))
 const CompareDev = lazy(() => import('./CompareDev'))
 const UsersWall = lazy(() => import('./UsersWall'))
 
@@ -34,6 +35,8 @@ export default function Landing() {
   const s = useSalon()
   const { isLightTheme } = useTheme()
   const { t } = useTrans()
+  const mcpDemo = useRef<HTMLDivElement>(null)
+  const loadMcpDemo = useInView(mcpDemo, { margin: '400px 0px', once: true })
   const users = mockUsers(6)
   const faqKeys = [
     ['landing.faq.0.title', 'landing.faq.0.body'],
@@ -141,7 +144,13 @@ export default function Landing() {
           <DashboardIntros />
         </Suspense>
 
-        <McpDemo />
+        <div ref={mcpDemo} className='min-h-96'>
+          {loadMcpDemo && (
+            <Suspense fallback={null}>
+              <McpDemo />
+            </Suspense>
+          )}
+        </div>
 
         <Suspense fallback={null}>
           <CompareDev />

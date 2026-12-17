@@ -102,6 +102,9 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' ? '/landing/' : isPreview ? '/' : '/__landing_dev/',
   publicDir: path.join(landingRoot, 'public'),
   define: {
+    'import.meta.env.VITE_GROUPHER_WIDGET_ID': JSON.stringify(
+      process.env.VITE_GROUPHER_WIDGET_ID ?? '',
+    ),
     'import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT': JSON.stringify(
       `https://${process.env.DEV_HUB_PUBLIC_ROOT || (command === 'serve' ? 'groupher.localhost' : 'groupher.com')}/widget/v1.js`,
     ),

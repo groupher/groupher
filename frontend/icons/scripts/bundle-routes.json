@@ -142,7 +142,7 @@
             "selector": "#dashboard-appearance button[aria-label=\"Change demo theme color\"] > div",
             "attribute": "class"
           },
-          "scrollTo": "#dashboard-appearance .dashboard-intro-frame"
+          "scrollTo": "#dashboard-appearance button[aria-label=\"Change demo theme color\"]"
         }
       ],
       "requiredInteractions": ["cycle-demo-color"]
@@ -240,26 +240,26 @@
   "widget": [
     {
       "id": "widget-demo",
-      "path": "/demo/",
+      "path": "/demo/?widgetId=w_AAECAwQFBgcICQoLDA0ODw",
       "purpose": "独立 Lit loader 和 runtime",
-      "ready": ".demo-actions",
+      "ready": ".demo-actions, groupher-widget-host button[aria-label=\"Community updates\"]",
       "interactions": [
         {
           "id": "open-widget-posts",
           "action": "click",
-          "selector": "[data-widget-view=\"posts\"]",
+          "selector": "[data-widget-view=\"posts\"], groupher-widget-host button[aria-label=\"Community updates\"]",
           "assertion": {
             "type": "visible",
-            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"] nav[aria-label=\"Views\"] button[aria-current=\"page\"]:text-is(\"Posts\")"
+            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"] nav[aria-label=\"Views\"] button[aria-current=\"page\"]:text-is(\"Posts\"), groupher-widget dialog[open] #tab-post[aria-selected=\"true\"]"
           }
         },
         {
           "id": "close-widget-posts",
           "action": "click",
-          "selector": "button[aria-label=\"Close Groupher Widget\"]",
+          "selector": "button[aria-label=\"Close Groupher Widget\"], groupher-widget dialog[open] button[data-close]",
           "assertion": {
             "type": "detached",
-            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"]"
+            "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"], groupher-widget dialog[open]"
           }
         }
       ],
