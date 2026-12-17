@@ -33,6 +33,15 @@ defmodule GroupherServerWeb.CredentialAccess do
     )
   end
 
+  @doc "为已认证的社区 API HTTP 请求记录一条用量事件。"
+  def record_api_request(conn, credential) do
+    Observer.record_community_api_request(%{
+      credential_id: credential.id,
+      community_ids: Enum.map(credential.grants, & &1.community_id),
+      request_id: conn.assigns[:http_request_id]
+    })
+  end
+
   defp transport(:api, _), do: :http
   defp transport(:mcp, %{type: :oauth}), do: :http
   defp transport(:mcp, _), do: nil

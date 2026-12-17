@@ -8,6 +8,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
   alias GroupherServer.Auth
   alias GroupherServerWeb.CredentialAccess
+  alias GroupherServerWeb.GraphQL.Authorization
 
   def init(opts), do: opts
 
@@ -16,20 +17,34 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          {:ok, :pass} <- verify_origin(conn),
-         {:ok, raw_token} <- bearer_token(get_req_header(conn, "authorization")),
-         {:ok, credential} <- Auth.verify_api_credential(raw_token) do
-      admit_operation(conn, credential)
+         {:community, raw_token} <- Authorization.credential(conn),
+         {:ok, credential} <- Auth.verify_api_credential(raw_token),
+         {:ok, _event} <- CredentialAccess.record_api_request(conn, credential) do
+      if conn.method == "POST" do
+        admit_operation(conn, credential)
+      else
+        conn
+        |> put_resp_header("allow", "POST")
+        |> Authorization.reject(
+          405,
+          "API_METHOD_NOT_ALLOWED",
+          "Use POST for community API requests"
+        )
+      end
     else
       false ->
-        reject(conn, 503, "API unavailable")
+        Authorization.reject(conn, 503, "API_UNAVAILABLE", "API unavailable")
 
       {:error, :origin} ->
         CredentialAccess.deny(conn, :api, :invalid_origin)
-        reject(conn, 403, "Edge origin verification failed")
+        Authorization.reject(conn, 403, "API_ORIGIN_INVALID", "Edge origin verification failed")
+
+      {:error, :api_usage_not_recorded} ->
+        Authorization.reject(conn, 503, "API_USAGE_UNAVAILABLE", "API unavailable")
 
       _ ->
         CredentialAccess.deny(conn, :api, :invalid_secret)
-        reject(conn, 401, "Invalid API token")
+        Authorization.reject(conn, 401, "API_TOKEN_INVALID", "Invalid API token")
     end
   end
 
@@ -50,7 +65,13 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
       {:error, :batch} ->
         CredentialAccess.deny(conn, :api, :batch, credential)
-        reject(conn, 400, "Send a single GraphQL operation per API request")
+
+        Authorization.reject(
+          conn,
+          400,
+          "API_BATCH_NOT_ALLOWED",
+          "Send a single GraphQL operation per API request"
+        )
     end
   end
 
@@ -68,30 +89,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
     end
   end
 
-  defp bearer_token([value]) do
-    case :binary.split(value, " ") do
-      [scheme, credential] ->
-        if String.downcase(scheme, :ascii) == "bearer" do
-          {:ok, String.trim_leading(credential, " ")}
-        else
-          {:error, :credential}
-        end
-
-      _ ->
-        {:error, :credential}
-    end
-  end
-
-  defp bearer_token(_headers), do: {:error, :credential}
-
   defp single_operation(%{"_json" => _}), do: {:error, :batch}
   defp single_operation(%{"operations" => _}), do: {:error, :batch}
   defp single_operation(_params), do: {:ok, :pass}
-
-  defp reject(conn, status, message) do
-    conn
-    |> put_resp_content_type("application/json")
-    |> send_resp(status, Jason.encode!(%{errors: [%{message: message}]}))
-    |> halt()
-  end
 end

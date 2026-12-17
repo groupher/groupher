@@ -8,7 +8,29 @@ defmodule GroupherServer.Observer.CredentialAccess.Store do
   require Logger
 
   alias GroupherServer.{Observer, Repo}
-  alias Observer.CredentialAccess.Model.Event
+  alias Observer.CredentialAccess.Model.{ApiRequest, Event}
+
+  @doc "在 GraphQL 准入前写入一条用量记录。"
+  def record_api_request(attrs) do
+    request = struct(ApiRequest, Map.put(attrs, :inserted_at, DateTime.utc_now(:second)))
+    opts = if Repo.in_transaction?(), do: [log: false, mode: :savepoint], else: [log: false]
+
+    case Repo.insert(request, opts) do
+      {:ok, saved} -> {:ok, saved}
+      {:error, _} -> usage_failed(attrs)
+    end
+  rescue
+    DBConnection.ConnectionError -> usage_failed(attrs)
+    Postgrex.Error -> usage_failed(attrs)
+  end
+
+  defp usage_failed(attrs) do
+    Logger.error("community API request usage could not be recorded",
+      request_id: attrs.request_id
+    )
+
+    {:error, :api_usage_not_recorded}
+  end
 
   @doc "记录服务端确定的准入决策。采集失败时保留请求的原结果。"
   def record(attrs) do

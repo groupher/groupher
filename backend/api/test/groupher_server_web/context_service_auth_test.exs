@@ -273,10 +273,8 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
         }
       )
 
-    assert response_conn.private.absinthe.context.delegation_auth_failure ==
-             AuthContract.token_invalid()
-
-    response = json_response(response_conn, 200)
+    refute Map.has_key?(response_conn.private, :absinthe)
+    response = json_response(response_conn, 401)
 
     assert get_in(response, ["data", "trackArticleView"]) == nil
 

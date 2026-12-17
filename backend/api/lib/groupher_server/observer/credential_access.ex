@@ -5,6 +5,9 @@ defmodule GroupherServer.Observer.CredentialAccess do
       Observer -> CredentialAccess -> Store
   """
 
+  @doc "记录一次已经认证的社区 API HTTP 请求。"
+  defdelegate record_api_request(attrs), to: __MODULE__.Store
+
   @doc "记录服务端确定的准入决策。"
   defdelegate record(attrs), to: __MODULE__.Store
 end

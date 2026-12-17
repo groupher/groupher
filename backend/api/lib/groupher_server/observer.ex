@@ -33,6 +33,11 @@ defmodule GroupherServer.Observer do
   @doc "分别按事件与读取审计的留存截止点清理一批诊断数据。"
   defdelegate diagnostics_prune(event_cutoff, audit_cutoff, limit), to: Diagnostics, as: :prune
 
+  @doc "记录一次已认证的社区 API HTTP 请求。"
+  defdelegate record_community_api_request(attrs),
+    to: __MODULE__.CredentialAccess,
+    as: :record_api_request
+
   @doc "保存可信入口的单次凭据访问决策。"
   defdelegate record_credential_access(attrs), to: __MODULE__.CredentialAccess, as: :record
 

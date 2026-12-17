@@ -840,6 +840,55 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
   end
 
+  test "unified GraphQL counts each authenticated community request before admission",
+       ~m(conn community)a do
+    alias Observer.CredentialAccess.Model.ApiRequest
+
+    %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
+    credential_id = String.to_integer(api_id)
+    community_id = community.id
+    analysis = %{query: @overview, variables: %{community: community.slug}}
+    fields = Enum.map_join(1..3000, " ", &"candidate#{&1}: status")
+
+    oversized = %{
+      query: """
+      query Oversized($community: String!) {
+        analysisTrendsOverview(community: $community) { #{fields} }
+      }
+      """,
+      variables: %{community: community.slug}
+    }
+
+    for {scenario, body, status, root} <- [
+          {:success, analysis, 200, "data"},
+          {:field_denied, %{query: @identity}, 200, "errors"},
+          {:batch, %{"_json" => [analysis, analysis]}, 400, "errors"},
+          {:complexity, oversized, 200, "errors"}
+        ] do
+      result =
+        measure_usage_request(scenario, fn ->
+          conn |> put_req_header("authorization", "bEaReR  " <> api) |> post("/graphql", body)
+        end)
+
+      assert %{^root => _} = json_response(result, status)
+      [request_id] = get_resp_header(result, "x-request-id")
+
+      assert [%{credential_id: ^credential_id, community_ids: [^community_id]}] =
+               Repo.all(from(r in ApiRequest, where: r.request_id == ^request_id))
+    end
+
+    invalid = "grp_" <> String.duplicate("a", 43)
+
+    result =
+      conn |> put_req_header("authorization", "Bearer " <> invalid) |> post("/graphql", analysis)
+
+    assert %{"errors" => [%{"extensions" => %{"code" => "API_TOKEN_INVALID"}}]} =
+             json_response(result, 401)
+
+    [request_id] = get_resp_header(result, "x-request-id")
+    refute Repo.exists?(from(r in ApiRequest, where: r.request_id == ^request_id))
+  end
+
   test "credential routes preserve complexity and fixed-operation rejection order",
        ~m(conn community)a do
     alias Accounts.Model.CredentialGrant
@@ -1052,6 +1101,55 @@ defmodule GroupherServerWeb.CredentialsTest do
             event.community_id} ==
              {result, reason, action, credential_id, grant && grant.id,
               grant && grant.community_id}
+  end
+
+  defp measure_usage_request(scenario, operation) do
+    id = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(id, event, &__MODULE__.observe_usage_query/4, {self(), id})
+
+    try do
+      {elapsed_us, result} = :timer.tc(operation)
+      queries = collect_usage_queries(id, [])
+
+      inserts =
+        Enum.filter(queries, fn {query, _} ->
+          query =~ ~s(INSERT INTO "observer"."community_api_requests")
+        end)
+
+      assert length(inserts) == 1
+
+      if System.get_env("GRAPHQL_API_USAGE_MEASURE") == "1" do
+        sql_time =
+          queries |> Enum.sum_by(&elem(&1, 1)) |> System.convert_time_unit(:native, :microsecond)
+
+        IO.inspect(%{
+          scenario: scenario,
+          sql_queries: length(queries),
+          sql_us: sql_time,
+          request_us: elapsed_us
+        })
+      end
+
+      result
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  def observe_usage_query(_event, %{total_time: duration}, %{query: query}, {owner, id})
+      when owner == self() do
+    send(owner, {id, query, duration})
+  end
+
+  def observe_usage_query(_, _, _, _), do: :ok
+
+  defp collect_usage_queries(id, queries) do
+    receive do
+      {^id, query, duration} -> collect_usage_queries(id, [{query, duration} | queries])
+    after
+      0 -> queries
+    end
   end
 
   defp request_events(response) do

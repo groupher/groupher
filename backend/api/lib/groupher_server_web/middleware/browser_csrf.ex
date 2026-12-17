@@ -14,12 +14,15 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
   @production_hosts MapSet.new([
                       "groupher.com",
-                      "dash.groupher.com"
+                      "dash.groupher.com",
+                      "apply.groupher.com"
                     ])
   @development_hosts MapSet.new([
                        "groupher.localhost",
                        "community.groupher.localhost",
                        "dash.groupher.localhost",
+                       "apply.groupher.localhost",
+                       "landing.groupher.localhost",
                        "mcp.groupher.localhost"
                      ])
   @development_http_ports %{
@@ -165,7 +168,14 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
     System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" and
       Regex.match?(~r/\Agroupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost\z/, root) and
-      host in [root, "community.#{root}", "dash.#{root}", "mcp.#{root}"]
+      host in [
+        root,
+        "community.#{root}",
+        "dash.#{root}",
+        "apply.#{root}",
+        "landing.#{root}",
+        "mcp.#{root}"
+      ]
   end
 
   defp reject(conn, status, message, code) do
