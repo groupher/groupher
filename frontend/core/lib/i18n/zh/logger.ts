@@ -11,6 +11,11 @@ export default {
   'observer.callUnavailable': '此次调用时工具不可用。',
   'observer.callUnknown': '这次调用的最终结果未知。',
 
+  'observer.apiSource': '来源',
+  'observer.apiRequests': 'HTTP 请求',
+  'observer.apiDecisions': '准入决定',
+  'observer.apiWeekEnding': '截止日期（含前 7 天）',
+
   'observer.eventId': '事件 ID',
   'observer.today': '今天',
   'observer.yesterday': '昨天',

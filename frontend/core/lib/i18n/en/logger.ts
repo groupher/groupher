@@ -11,6 +11,11 @@ export default {
   'observer.callUnavailable': 'The tool was unavailable for this call.',
   'observer.callUnknown': 'The final call result is unknown.',
 
+  'observer.apiSource': 'Source',
+  'observer.apiRequests': 'HTTP requests',
+  'observer.apiDecisions': 'Admission decisions',
+  'observer.apiWeekEnding': 'Week ending',
+
   'observer.eventId': 'Event ID',
   'observer.today': 'Today',
   'observer.yesterday': 'Yesterday',

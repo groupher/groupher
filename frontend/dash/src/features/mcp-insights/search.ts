@@ -20,7 +20,15 @@ const traceKeys = [
 
 const sorts = ['RECENT', 'OCCURRENCES', 'RATIO'] as const
 export type FindingSort = (typeof sorts)[number]
-export const insightViews = ['findings', 'overview', 'traces', 'tools', 'feedback', 'logs'] as const
+export const insightViews = [
+  'findings',
+  'overview',
+  'traces',
+  'tools',
+  'feedback',
+  'logs',
+  'api',
+] as const
 export const findingStatuses = ['OPEN', 'RESOLVED', 'IGNORED'] as const
 export type FindingStatus = (typeof findingStatuses)[number]
 export const findingCategories = ['mcp_parameter_error', 'mcp_authorization_rate'] as const

@@ -1,3 +1,4 @@
+import ApiObservations from '@dash/features/observer/ApiObservations'
 import SourceObservations from '@dash/features/observer/SourceObservations'
 import { platformLogSource } from '@dash/features/observer/sources'
 import { GATE_ACTION } from '@groupher/contracts/gate'
@@ -27,7 +28,10 @@ export default function Insights({
   const allowed = gate.can(GATE_ACTION.MCP_INSIGHTS_READ)
   const canManage = gate.can(GATE_ACTION.MCP_INSIGHTS_MANAGE)
   const canReadLogs = gate.can(GATE_ACTION.LOGGER_PLATFORM_READ)
-  const visible = insightViews.filter((item) => (item === 'logs' ? canReadLogs : allowed))
+  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_PLATFORM_READ)
+  const visible = insightViews.filter((item) =>
+    item === 'logs' ? canReadLogs : item === 'api' ? canReadApi : allowed,
+  )
   const requested = search.view ?? 'findings'
   const view = visible.includes(requested) ? requested : visible[0]
 
@@ -58,7 +62,11 @@ export default function Insights({
                 aria-current={view === item ? 'page' : undefined}
                 className={view === item ? s.activeTab : s.text}
               >
-                {item === 'logs' ? t('logger.logs') : t(`mcp_insights.${item}`)}
+                {item === 'api'
+                  ? 'API'
+                  : item === 'logs'
+                    ? t('logger.logs')
+                    : t(`mcp_insights.${item}`)}
               </Link>
             ))}
           </nav>
@@ -75,6 +83,7 @@ export default function Insights({
               onSearch={(observation, replace) => changeSearch({ observation }, replace)}
             />
           )}
+          {view === 'api' && <ApiObservations />}
           {view === 'feedback' && <Feedback search={search} changeSearch={changeSearch} />}
         </>
       )}

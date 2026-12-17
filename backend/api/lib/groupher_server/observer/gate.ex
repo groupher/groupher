@@ -56,6 +56,19 @@ defmodule GroupherServer.Observer.Gate do
     allowed(actor, scope, Action.mcp_community_read())
   end
 
+  def read_access(actor, :global, "api", %Passport.Scope.Global{} = scope) do
+    allowed(actor, scope, Action.api_observer_platform_read())
+  end
+
+  def read_access(
+        actor,
+        {:community, id},
+        "api",
+        %Passport.Scope.Community{community_id: id} = scope
+      ) do
+    allowed(actor, scope, Action.api_observer_read())
+  end
+
   def read_access(_, _, _, _), do: {:error, :permission_denied}
 
   @doc "按 login 查询日志时额外校验当前范围的用户检索权限。"

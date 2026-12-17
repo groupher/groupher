@@ -31,6 +31,7 @@ defmodule GroupherServerWeb.Schema do
   import_types(CMS.Logs)
   import_types(GroupherServerWeb.Schema.Observer.Mcp)
   import_types(GroupherServerWeb.Schema.Observer.Logs)
+  import_types(GroupherServerWeb.Schema.Observer.Api)
   import_types(GroupherServerWeb.Schema.Observer.Presentation)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
@@ -74,6 +75,7 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:review_bot_queries)
     import_fields(:observer_mcp_queries)
     import_fields(:observer_logs_queries)
+    import_fields(:observer_api_queries)
   end
 
   mutation do

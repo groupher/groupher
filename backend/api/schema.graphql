@@ -682,6 +682,10 @@ type RootQueryType {
   platformFindingEvidence(
     findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
   ): CommunityFindingEvidence
+
+  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+
+  pagedCommunityApiEvents(community: String!, filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
 }
 
 type RootMutationType {
@@ -4011,6 +4015,35 @@ type ObserverPeriodCount {
   count: Int!
 }
 
+enum ApiObservationType {
+  REQUESTS
+  DECISIONS
+}
+
+input ApiObservationFilter {
+  recordType: ApiObservationType!
+  after: DateTime!
+  before: DateTime!
+  requestId: String
+}
+
+type ApiObservation {
+  requestId: String
+  occurredAt: DateTime!
+  durationMs: Int
+  status: Int
+  action: String
+  result: String
+  reason: String
+}
+
+type ApiObservations {
+  entries: [ApiObservation!]!
+  total: Int!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
 input McpCallFilter {
   periods: ObserverPeriods
   tool: String
@@ -4389,6 +4422,12 @@ enum PassportAction {
 
   "Identifies the Gate action `analysis.web.read`."
   ANALYSIS_WEB_READ
+
+  "Identifies the Gate action `api.observer.platform.read`."
+  API_OBSERVER_PLATFORM_READ
+
+  "Identifies the Gate action `api.observer.read`."
+  API_OBSERVER_READ
 
   "Identifies the Gate action `article.author.manage`."
   ARTICLE_AUTHOR_MANAGE

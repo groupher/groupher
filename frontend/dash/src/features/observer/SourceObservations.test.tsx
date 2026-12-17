@@ -176,6 +176,6 @@ test.each([
   ])
 })
 
-test.each(['findings', 'events', 'mcp'])('社区 Logs URL 保留视图 %s', (view) => {
+test.each(['findings', 'events', 'mcp', 'api'])('社区 Logs URL 保留视图 %s', (view) => {
   expect(validateFindingsSearch({ view }).view).toBe(view)
 })

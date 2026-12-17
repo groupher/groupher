@@ -172,3 +172,112 @@ export const communityMcpCall = graphql(`
     }
   }
 `)
+
+export const platformApiEvents = graphql(`
+  query PagedPlatformApiEvents($filter: ApiObservationFilter!, $cursor: String) {
+    pagedPlatformApiEvents(filter: $filter, cursor: $cursor) {
+      total
+      entries {
+        requestId
+        occurredAt
+        status
+        durationMs
+        action
+        result
+        reason
+      }
+      endCursor
+      hasNextPage
+    }
+  }
+`)
+
+export const communityApiEvents = graphql(`
+  query PagedCommunityApiEvents(
+    $community: String!
+    $filter: ApiObservationFilter!
+    $cursor: String
+  ) {
+    pagedCommunityApiEvents(community: $community, filter: $filter, cursor: $cursor) {
+      total
+      entries {
+        requestId
+        occurredAt
+        status
+        durationMs
+        action
+        result
+        reason
+      }
+      endCursor
+      hasNextPage
+    }
+  }
+`)
+
+export const platformLog = graphql(`
+  query PlatformLog($eventId: ID!, $filter: CommunityLogFilter) {
+    platformLog(eventId: $eventId, filter: $filter) {
+      eventId
+      communityId
+      occurredAt
+      event
+      component
+      level
+      outcome
+      errorCode
+      httpRequestId
+      relatedEvents {
+        eventId
+        occurredAt
+        event
+        level
+        outcome
+      }
+      inputs {
+        ticketId
+        operationRef
+      }
+    }
+  }
+`)
+
+export const platformFinding = graphql(`
+  query PlatformLogFinding($findingId: ID!) {
+    platformFinding(findingId: $findingId) {
+      findingId
+      title
+      snapshotToken
+      category
+      severity
+      impact {
+        count
+        unit
+        unknown
+      }
+      firstSeenAt
+      lastSeenAt
+      reason
+    }
+  }
+`)
+
+export const communityMcpFinding = graphql(`
+  query CommunityMcpFinding($community: String!, $findingId: ID!) {
+    communityMcpFinding(community: $community, findingId: $findingId) {
+      findingId
+      title
+      snapshotToken
+      category
+      severity
+      impact {
+        count
+        unit
+        unknown
+      }
+      firstSeenAt
+      lastSeenAt
+      reason
+    }
+  }
+`)

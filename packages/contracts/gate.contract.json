@@ -49,6 +49,22 @@
       "requires_thread": {}
     },
     {
+      "action": "api.observer.platform.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "api.observer.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "article.author.manage",
       "scope": "article",
       "grantable": false,

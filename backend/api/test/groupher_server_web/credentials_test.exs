@@ -925,10 +925,12 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   defmodule FailingRequestEvents do
-    def insert(_event, _opts) do
+    def insert(event, opts) do
       case Process.get(:event_failure) do
         :return -> {:error, :unavailable}
         :raise -> raise Postgrex.Error, message: "private database details"
+        {:community, id} when id == event.community_id -> {:error, :unavailable}
+        {:community, _id} -> GroupherServer.Repo.insert(event, opts)
       end
     end
   end
@@ -995,6 +997,75 @@ defmodule GroupherServerWeb.CredentialsTest do
     refute log =~ marker
     refute log =~ api
     refute log =~ mcp
+  end
+
+  test "API 传输请求只记录一次，准入决定按同一服务端请求 ID 关联", ~m(conn community)a do
+    %{"token" => token} = issue(conn, community, "API")
+    injected = Ecto.UUID.generate()
+
+    response =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> put_req_header("x-request-id", injected)
+      |> post("/api/graphql", %{
+        query:
+          "query($community: String!) { a: analysisTrendsOverview(community: $community) { status } b: analysisTrendsOverview(community: $community) { status } }",
+        variables: %{community: community.slug}
+      })
+
+    assert %{"data" => %{"a" => %{}, "b" => %{}}} = json_response(response, 200)
+    assert [assigned] = get_resp_header(response, "x-request-id")
+    refute assigned == injected
+    refute Repo.get_by(Observer.API.Model.Request, request_id: injected)
+
+    assert %{status: 200, duration_ms: elapsed, community_id: community_id} =
+             Repo.get_by!(Observer.API.Model.Request, request_id: assigned)
+
+    assert community_id == community.id
+    assert elapsed >= 0
+    assert [first, second] = request_events(response)
+    assert Enum.all?([first, second], &(&1.result == "allow" && &1.community_id == community.id))
+  end
+
+  test "API 请求归属使用全部字段的执行事实，即使一个社区的审计写入失败",
+       ~m(conn community owner)a do
+    {:ok, other} = mock_community(owner)
+
+    grants =
+      for target <- [community, other] do
+        %{community: target.slug, permissions: Jason.encode!(%{"analysis.web.read" => true})}
+      end
+
+    %{"token" => token} =
+      gq_query(conn, @create, %{
+        mode: "API",
+        name: "cross-community-reporting",
+        expiresAt: DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601(),
+        grants: grants
+      })
+
+    Application.put_env(:groupher_server, :credential_access_event_repo, FailingRequestEvents)
+    on_exit(fn -> Application.delete_env(:groupher_server, :credential_access_event_repo) end)
+    Process.put(:event_failure, {:community, other.id})
+
+    response =
+      credential_request("/api/graphql", token, %{
+        query: """
+        query($first: String!, $second: String!) {
+          a: analysisTrendsOverview(community: $first) { status }
+          b: analysisTrendsOverview(community: $second) { status }
+        }
+        """,
+        variables: %{first: community.slug, second: other.slug}
+      })
+
+    assert %{"data" => %{"a" => %{"status" => _}, "b" => %{"status" => _}}} =
+             json_response(response, 200)
+
+    assert [%{community_id: id, result: "allow"}] = request_events(response)
+    assert id == community.id
+    assert [request_id] = get_resp_header(response, "x-request-id")
+    assert %{community_id: nil} = Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
   end
 
   defp credential_request(route, token, body) do

@@ -7,7 +7,8 @@ import type { TFindingsSearch } from './spec'
 export default function validateFindingsSearch(input: Record<string, unknown>): TFindingsSearch {
   const { view, findingSort, findingComponent, findingHistory } = input
   const result: TFindingsSearch = {}
-  if (view === 'events' || view === 'findings' || view === 'mcp') result.view = view
+  if (view === 'events' || view === 'findings' || view === 'mcp' || view === 'api')
+    result.view = view
   if (findingSort === 'RECENT' || findingSort === 'OCCURRENCES' || findingSort === 'RATIO')
     result.findingSort = findingSort
   if (findingComponent === 'command' || findingComponent === 'ticket_projection')

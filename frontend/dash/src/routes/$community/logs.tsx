@@ -1,3 +1,4 @@
+import ApiObservations from '@dash/features/observer/ApiObservations'
 import { validateObservationSearch } from '@dash/features/observer/search'
 import SourceObservations from '@dash/features/observer/SourceObservations'
 import { communityMcpSource } from '@dash/features/observer/sources'
@@ -30,8 +31,10 @@ function LogsPage() {
   const gate = useGate({ community: { slug: community, ref: ref ?? '' } })
   const target = { scope: 'community' as const, community }
   const canReadMcp = gate.can(GATE_ACTION.MCP_COMMUNITY_READ, target)
+  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_READ, target)
   const canReadLogs = gate.can(GATE_ACTION.LOGGER_READ, target)
-  const view = search.view ?? (canReadLogs ? 'findings' : canReadMcp ? 'mcp' : 'findings')
+  const view =
+    search.view ?? (canReadLogs ? 'findings' : canReadMcp ? 'mcp' : canReadApi ? 'api' : 'findings')
   const onSearch = (patch: Partial<typeof search>) => {
     void navigate({ replace: true, search: (prev) => ({ ...prev, ...patch }) })
   }
@@ -73,6 +76,16 @@ function LogsPage() {
             MCP
           </Link>
         )}
+        {canReadApi && (
+          <Link
+            from={Route.fullPath}
+            to={Route.fullPath}
+            search={(prev) => ({ ...prev, view: 'api' })}
+            aria-current={view === 'api' ? 'page' : undefined}
+          >
+            API
+          </Link>
+        )}
       </nav>
       {view === 'findings' ? (
         <Findings key={community} search={search} onSearch={onSearch} />
@@ -87,6 +100,8 @@ function LogsPage() {
             }
           />
         )
+      ) : view === 'api' ? (
+        canReadApi && <ApiObservations community={community} key={community} />
       ) : (
         <Logger
           key={community}

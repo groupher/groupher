@@ -121,4 +121,135 @@ defmodule GroupherServer.Test.Observer.ScopesTest do
     assert length(entries) == 10
     assert Enum.all?(entries, &(&1.community_id == community.id))
   end
+
+  test "API 请求与准入分别计数，多社区或未知归属请求仅进入平台范围" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, platform} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, other} = mock_community(owner)
+
+    Repo.insert!(%GlobalPassport{
+      user_id: platform.id,
+      permissions: %{"api.observer.platform.read" => true}
+    })
+
+    {:ok, facts} = CMS.community_passport_scope(owner, community)
+    {:ok, global_facts} = Passport.global_scope(platform)
+    now = DateTime.utc_now(:second)
+    start = DateTime.add(now, -60, :second)
+    stop = DateTime.add(now, 1, :second)
+    own_id = Ecto.UUID.generate()
+    mixed_id = Ecto.UUID.generate()
+    unknown_id = Ecto.UUID.generate()
+
+    for id <- [own_id, mixed_id, unknown_id] do
+      assert {:ok, :pass} =
+               Observer.record_api_request(%{
+                 request_id: id,
+                 community_id: if(id == own_id, do: community.id),
+                 status: 200,
+                 duration_ms: 4,
+                 occurred_at: now
+               })
+    end
+
+    for {id, cid} <- [
+          {own_id, community.id},
+          {own_id, community.id},
+          {mixed_id, community.id},
+          {unknown_id, nil},
+          {unknown_id, other.id}
+        ] do
+      assert {:ok, _} =
+               Observer.record_credential_access(%{
+                 request_id: id,
+                 community_id: cid,
+                 mode: :api,
+                 transport: :http,
+                 result: "deny",
+                 reason: "test"
+               })
+    end
+
+    query = %{record_type: :requests, after: start, before: stop}
+    range = {:community, community.id}
+    actor = %Actor{user: owner}
+    platform_actor = %Actor{user: platform}
+
+    assert {:ok, %{total: 1, entries: [%{request_id: ^own_id}]}} =
+             read_profile(:community_api_requests, 2, fn ->
+               Observer.api_events(range, actor, facts, query)
+             end)
+
+    assert {:ok, %{total: 3}} =
+             read_profile(:platform_api_requests, 2, fn ->
+               Observer.api_events(:global, platform_actor, global_facts, query)
+             end)
+
+    assert {:ok, %{total: 3, end_cursor: cursor}} =
+             Observer.api_events(
+               range,
+               actor,
+               facts,
+               %{query | record_type: :decisions} |> Map.put(:first, 1)
+             )
+
+    assert {:error, :invalid_finding_cursor} =
+             Observer.api_events(
+               :global,
+               platform_actor,
+               global_facts,
+               %{query | record_type: :decisions} |> Map.put(:cursor, cursor)
+             )
+
+    assert {:ok, %{total: 5}} =
+             Observer.api_events(:global, platform_actor, global_facts, %{
+               query
+               | record_type: :decisions
+             })
+  end
+
+  defp read_profile(label, count, fun) do
+    tag = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    owner = self()
+
+    :ok =
+      :telemetry.attach(
+        tag,
+        event,
+        fn _, timings, %{query: sql}, _ ->
+          if self() == owner do
+            sample = System.convert_time_unit(timings.query_time, :native, :microsecond)
+            send(owner, {tag, sample, String.contains?(sql, ~s("api_requests"))})
+          end
+        end,
+        nil
+      )
+
+    try do
+      {elapsed, result} = :timer.tc(fun)
+      queries = drain(tag, [])
+      assert length(queries) == count
+      assert Enum.all?(queries, fn {_time, api_request?} -> api_request? end)
+
+      if System.get_env("OBSERVER_SQL_PROFILE") == "1" do
+        IO.puts(
+          "OBSERVER_API_SQL #{label} elapsed_us=#{elapsed} sql_us=#{inspect(Enum.map(queries, &elem(&1, 0)))}"
+        )
+      end
+
+      result
+    after
+      :telemetry.detach(tag)
+    end
+  end
+
+  defp drain(tag, acc) do
+    receive do
+      {^tag, timing, api_request?} -> drain(tag, [{timing, api_request?} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
 end

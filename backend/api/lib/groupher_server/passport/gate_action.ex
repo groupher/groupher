@@ -16,6 +16,8 @@ defmodule GroupherServer.Passport.GateAction do
     "admin.remove",
     "admin.request.decide",
     "analysis.web.read",
+    "api.observer.platform.read",
+    "api.observer.read",
     "article.author.manage",
     "article.history.read",
     "article.history.restore",
@@ -166,6 +168,20 @@ defmodule GroupherServer.Passport.GateAction do
       requires_thread: %{}
     },
     "analysis.web.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "api.observer.platform.read" => %{
+      scope: :global,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "api.observer.read" => %{
       scope: :community,
       grantable: true,
       owner_only: false,
@@ -942,6 +958,14 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `analysis.web.read` Gate action name."
   @spec analysis_web_read() :: String.t()
   def analysis_web_read, do: "analysis.web.read"
+
+  @doc "Returns the stable `api.observer.platform.read` Gate action name."
+  @spec api_observer_platform_read() :: String.t()
+  def api_observer_platform_read, do: "api.observer.platform.read"
+
+  @doc "Returns the stable `api.observer.read` Gate action name."
+  @spec api_observer_read() :: String.t()
+  def api_observer_read, do: "api.observer.read"
 
   @doc "Returns the stable `article.author.manage` Gate action name."
   @spec article_author_manage() :: String.t()

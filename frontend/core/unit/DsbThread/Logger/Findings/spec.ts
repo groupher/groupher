@@ -1,7 +1,7 @@
 export type TFindingSort = 'RECENT' | 'OCCURRENCES' | 'RATIO'
 
 export type TFindingsSearch = {
-  view?: 'findings' | 'events' | 'mcp'
+  view?: 'findings' | 'events' | 'mcp' | 'api'
   findingId?: string
   findingSort?: TFindingSort
   findingComponent?: 'command' | 'ticket_projection'

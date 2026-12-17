@@ -53,6 +53,15 @@ defmodule GroupherServer.Observer do
   @doc "保存可信入口的单次凭据访问决策。"
   defdelegate record_credential_access(attrs), to: __MODULE__.Access, as: :record
 
+  @doc "记录 API transport 的最终 HTTP 结果。"
+  defdelegate record_api_request(attrs), to: __MODULE__.API, as: :record
+
+  @doc "分别查询请求与准入决定。"
+  defdelegate api_events(range, actor, scope, options), to: __MODULE__.API, as: :page
+
+  @doc "清理已超过留存期的 API 请求与准入记录。"
+  defdelegate prune_api_events(cutoff, limit), to: __MODULE__.API, as: :prune
+
   @doc "写入托管 MCP 工具调用的白名单摘要。"
   defdelegate mcp_call_record(attrs), to: __MODULE__.Mcp, as: :record
 
