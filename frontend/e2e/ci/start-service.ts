@@ -36,6 +36,7 @@ async function main() {
       DB_HOST: process.env.DB_HOST,
       DB_POOL_SIZE: process.env.DB_POOL_SIZE,
       E2E_AUTH_STACK: '1',
+      SCENARIO_SSR_TRACE: '1',
       AUTH_URL: auth,
       NEXT_PUBLIC_AUTH_ENDPOINT: `${auth}/api/auth`,
       SERVICE_AUTH_ISSUER: auth,

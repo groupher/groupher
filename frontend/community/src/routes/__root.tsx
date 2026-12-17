@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-router'
 
 import '../../../core/tailwind/global.css'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 
 import { prePaintRuntimeSeedScript, prePaintThemeDetectScript } from '~/lib/ssr/script'
 
@@ -41,6 +41,12 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true'
+    return () => {
+      delete document.documentElement.dataset.hydrated
+    }
+  }, [])
   const { theme, renderedAt } = Route.useLoaderData()
   return (
     <html

@@ -81,6 +81,8 @@ CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)
 
 只有任务产生待交付的差异时才做清理。检查涉及的差异块和新文件，清理未使用的辅助函数、冗余的转换或回退逻辑，以及重复显而易见信息的注释和文字。删除代码前核对调用方及契约要求，保留解释非显然约束的理由。如果职责归属、公开行为、错误语义或副作用发生变化，对照实现检查受影响的模块文档、API 注释和流程图。更新过时说明，遵守相关目录的文档要求。若任务要求全面审查源码文档，按[源码文档审查流程](references/codedoc-audit.md)执行。清理后重跑受影响的检查。
 
+跨 E2E、SSR、SQL、Bundle 或 Load 的入口从[业务场景验收指南](../../../docs/infra/tooling/acceptance/scenarios.md)开始，用 `pnpm scenario:affected` 查看计划，再用 `pnpm scenario:run` 执行所需检查。
+
 ## 按行为汇报验证证据
 
 按[验证指南](../../../docs/infra/tooling/validation.md)选择检查并汇报结果。涉及高风险变更时，遵循其中对应的要求。

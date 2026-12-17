@@ -1,0 +1,180 @@
+{
+  "assets.reference/paged": [
+    { "identity": "asset-manager", "page": 1, "population": 10, "size": 10 },
+    { "identity": "asset-manager", "page": 1, "population": 50, "size": 10 },
+    { "identity": "asset-manager", "page": 2, "population": 50, "size": 10 }
+  ],
+  "background.oban/schedule-repair": [
+    { "fixtureMissing": 0, "phase": "scheduled" },
+    { "fixtureMissing": 4, "phase": "repair" }
+  ],
+  "background.outbox/dispatch-backlog": [
+    { "backlog": 120, "batch": 1, "handedOff": 100 },
+    { "backlog": 20, "batch": 2, "handedOff": 20 },
+    { "backlog": 0, "batch": 3, "handedOff": 0 }
+  ],
+  "background.projection/post-upvote-delivery": [
+    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "first" },
+    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "replay" }
+  ],
+  "comment.page/author-scaling": [
+    { "api": "offset", "authors": 5, "configRevision": 0, "identity": "guest", "size": 10 },
+    { "api": "offset", "authors": 5, "configRevision": 0, "identity": "guest", "size": 50 }
+  ],
+  "comment.page/cursor-next-page": [
+    {
+      "api": "cursor",
+      "authors": 5,
+      "configRevision": 1,
+      "identity": "guest",
+      "page": 1,
+      "size": 10
+    },
+    {
+      "api": "cursor",
+      "authors": 5,
+      "configRevision": 1,
+      "identity": "guest",
+      "page": 2,
+      "size": 10
+    }
+  ],
+  "comment.page/deep-pagination": [
+    {
+      "api": "offset",
+      "authors": 5,
+      "configRevision": 0,
+      "depth": 180,
+      "identity": "guest",
+      "population": 220,
+      "size": 20
+    },
+    {
+      "api": "cursor",
+      "authors": 5,
+      "configRevision": 1,
+      "depth": 180,
+      "identity": "guest",
+      "population": 220,
+      "size": 20
+    }
+  ],
+  "comment.page/nested": [
+    {
+      "api": "offset",
+      "authors": 5,
+      "configRevision": 0,
+      "identity": "guest",
+      "pinned": 1,
+      "replies": 1,
+      "requestedSize": 10,
+      "size": 2
+    }
+  ],
+  "comment.page/offset-next-page": [
+    {
+      "api": "offset",
+      "authors": 5,
+      "configRevision": 0,
+      "identity": "guest",
+      "page": 1,
+      "size": 10
+    },
+    {
+      "api": "offset",
+      "authors": 5,
+      "configRevision": 0,
+      "identity": "guest",
+      "page": 2,
+      "size": 10
+    }
+  ],
+  "comment.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
+  "comment.upvote/first": [{ "identity": "signed-in", "size": 1 }],
+  "comment.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
+  "comment.upvote/undo": [{ "identity": "signed-in", "size": 1 }],
+  "dashboard.initialize/signed-in-shell": [
+    { "identity": "owner", "operation": "Community" },
+    { "identity": "owner", "operation": "SessionState" }
+  ],
+  "doc.publish/queue-release": [
+    { "attempt": "first", "identity": "owner", "size": 1 },
+    { "attempt": "replay", "identity": "owner", "size": 1 }
+  ],
+  "post.collect/duplicate": [{ "identity": "collector", "size": 1 }],
+  "post.collect/first": [{ "identity": "collector", "size": 1 }],
+  "post.collect/remove": [{ "identity": "collector", "size": 1 }],
+  "post.collect/replay": [{ "identity": "collector", "size": 1 }],
+  "post.create/draft": [{ "identity": "owner-service", "size": 1 }],
+  "post.detail/deleted-status": [{ "identity": "guest", "visibility": "deleted" }],
+  "post.detail/read": [
+    { "identity": "guest", "size": 1 },
+    { "identity": "signed-in-reader", "size": 1 }
+  ],
+  "post.edit/unpublished-revision": [{ "identity": "owner-service", "size": 1 }],
+  "post.emotion/first": [{ "identity": "owner", "size": 1 }],
+  "post.permanent-delete/asset-scope": [
+    { "identity": "owner-with-trash-grant", "size": 1 },
+    { "identity": "owner-with-trash-grant", "size": 20 }
+  ],
+  "post.permanent-delete/first": [
+    { "identity": "owner-with-trash-grant", "size": 0 },
+    { "identity": "owner-with-trash-grant", "size": 20 }
+  ],
+  "post.publish/direct-first": [{ "identity": "owner-service", "size": 1 }],
+  "post.publish/direct-replay": [{ "identity": "owner-service", "size": 1 }],
+  "post.publish/from-working-copy": [{ "identity": "owner-service", "size": 1 }],
+  "post.publish/republish": [{ "identity": "owner-service", "size": 1 }],
+  "post.publish/stale-snapshot": [{ "identity": "owner-service", "size": 1 }],
+  "post.restore/first": [{ "identity": "owner", "size": 0 }],
+  "post.restore/stale-entry": [{ "identity": "owner-with-trash-grant", "size": 0 }],
+  "post.track-view/excluded-bot": [{ "identity": "self-reported-bot", "size": 1 }],
+  "post.track-view/first": [{ "identity": "signed-in-reader", "size": 1 }],
+  "post.track-view/immediate-retry": [{ "identity": "signed-in-reader", "size": 1 }],
+  "post.trash/first": [{ "identity": "owner", "size": 0 }],
+  "post.undo-upvote/first": [{ "identity": "signed-in", "size": 1 }],
+  "post.undo-upvote/replay": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/first": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
+  "ticket.detail/visibility": [
+    { "identity": "guest", "publication": "published", "sources": 1 },
+    { "identity": "ticket-manager", "publication": "draft", "sources": 1 }
+  ],
+  "ticket.kanban/multi-column": [
+    { "identity": "guest", "page": 1, "population": 4, "size": 1 },
+    { "identity": "ticket-manager", "page": 1, "population": 4, "size": 3 }
+  ],
+  "ticket.move/column-scale": [
+    { "identity": "ticket-manager", "move": "same-column", "population": 10 },
+    { "identity": "ticket-manager", "move": "cross-column", "population": 10 },
+    { "identity": "ticket-manager", "move": "same-column", "population": 100 },
+    { "identity": "ticket-manager", "move": "cross-column", "population": 100 },
+    { "identity": "ticket-manager", "move": "same-column", "population": 1000 },
+    { "identity": "ticket-manager", "move": "cross-column", "population": 1000 }
+  ],
+  "ticket.move/contended-community": [
+    { "contention": "community-gate-row", "identity": "ticket-manager", "move": "same-column" }
+  ],
+  "ticket.page/public-and-internal": [
+    { "identity": "guest", "page": 1, "population": 3, "size": 1 },
+    { "identity": "guest", "page": 2, "population": 3, "size": 1 },
+    { "identity": "ticket-manager", "page": 1, "population": 3, "size": 3 }
+  ],
+  "ticket.publish/reviewed-draft": [{ "identity": "ticket-manager", "publication": "draft" }],
+  "ticket.timeline/window": [
+    { "identity": "guest", "population": 3, "scheduled": true, "windowDays": 14 }
+  ],
+  "ticket.transition/case-resolve": [
+    { "identity": "ticket-manager", "publication": "draft", "size": 1, "type": "case" }
+  ],
+  "ticket.transition/user-start": [
+    { "identity": "ticket-manager", "publication": "draft", "size": 1 }
+  ],
+  "ticket.transition/user-workers-incomplete": [
+    { "identity": "ticket-manager", "publication": "draft", "size": 1, "type": "user" }
+  ],
+  "ticket.transition/worker-complete": [
+    { "identity": "ticket-manager", "publication": "draft", "size": 1, "type": "worker" }
+  ],
+  "ticket.unpublish/public-to-draft": [{ "identity": "ticket-manager", "publication": "published" }]
+}

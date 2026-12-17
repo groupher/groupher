@@ -20,6 +20,15 @@ tools/reports
 # Playwright
 # =====================
 .playwright/
+# Scenario CI inputs, isolated checkout and generated reports
+/scenario-plan.json
+/runtime-comparison.json
+/.scenario-baseline/
+/baseline-sql/
+/candidate-sql/
+/baseline-bundle/
+/candidate-bundle/
+/full-e2e/
 .playwright-cli/
 .playwright-mcp/
 playwright-report/

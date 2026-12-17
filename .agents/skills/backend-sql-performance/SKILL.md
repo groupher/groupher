@@ -7,6 +7,8 @@ description: 在 Groupher 后端改动后审计实际执行的 SQL、调用次�
 
 [验收标准与实测案例](../../../docs/infra/tooling/backend-sql-performance.md) 记录检查级别、采样方式、优化原则和交付字段。[通用验证矩阵](../../../docs/infra/tooling/validation.md) 负责功能、契约和工具链检查。
 
+已有 Registry 的业务入口用 `pnpm scenario:run <业务 ID> --check sql` 采样。新增 case 用明确的场景执行键、实测返回规模和正确性断言。采样和业务读回的边界见[统一验收指南](../../../docs/infra/tooling/acceptance/scenarios.md)。
+
 ## 改动后的必查项
 
 1. **从真实入口确定影响。** 定位被改动的 GraphQL 字段集、HTTP 端点、领域命令或 worker。确认身份、数据规模、事务边界和副作用 owner。有数据库访问时执行代表性场景并检查实际 SQL。纯内存改动说明为什么数据库调用路径不受影响。

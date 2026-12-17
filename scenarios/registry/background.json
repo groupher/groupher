@@ -1,0 +1,26 @@
+[
+  {
+    "id": "background.outbox",
+    "checks": {
+      "sql": {
+        "cases": ["dispatch-backlog"]
+      }
+    }
+  },
+  {
+    "id": "background.oban",
+    "checks": {
+      "sql": {
+        "cases": ["schedule-repair"]
+      }
+    }
+  },
+  {
+    "id": "background.projection",
+    "checks": {
+      "sql": {
+        "cases": ["post-upvote-delivery"]
+      }
+    }
+  }
+]

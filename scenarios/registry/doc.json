@@ -1,0 +1,26 @@
+[
+  {
+    "id": "doc.edit",
+    "checks": {
+      "bundle": {
+        "targets": ["dash.doc.editor"]
+      }
+    }
+  },
+  {
+    "id": "doc.detail",
+    "checks": {
+      "e2e": {
+        "tests": ["community.doc.read"]
+      }
+    }
+  },
+  {
+    "id": "doc.publish",
+    "checks": {
+      "sql": {
+        "cases": ["queue-release"]
+      }
+    }
+  }
+]

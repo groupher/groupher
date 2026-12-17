@@ -1,23 +1,21 @@
 name: Full-stack scenarios
 on:
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'backend/api/**'
-      - 'backend/auth/**'
-      - 'packages/**'
-      - 'local/dev-hub/**'
-      - 'ops/postgres/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/e2e-scenarios.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      load_only:
+        type: boolean
+        default: false
+      ssr_only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: scenarios-${{ github.ref }}
+  group: scenarios-${{ github.ref }}-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,9 +32,13 @@ jobs:
       E2E_DASH_URL: http://dash.groupher.localhost:3103
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: '29.1.2'
+          otp-version: '29.1.3'
           elixir-version: '1.20.5'
       - uses: pnpm/setup@v1
         with:
@@ -45,11 +47,30 @@ jobs:
         with:
           node-version-file: package.json
           cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Start disposable database
+      - name: Generate the scenario plan
+        id: plan
+        env:
+          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+          SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          LOAD_ONLY: ${{ inputs.load_only }}
+          SSR_ONLY: ${{ inputs.ssr_only }}
         run: |
-          docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
+          extra=()
+          if [ "$LOAD_ONLY" = true ]; then extra=(--full --check load); fi
+          if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
+          bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
+          echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
+      - run: pnpm exec playwright install --with-deps chromium
+        if: '!inputs.load_only'
+      - name: Build disposable PostgreSQL image
+        run: docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
+      - name: Start disposable database
+        if: '!inputs.load_only'
+        run: |
           docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1
           if ! timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done'; then
             docker logs scenarios-db
@@ -65,15 +86,152 @@ jobs:
             backend/api/_build/dev
           key: e2e-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
       - name: Migrate the isolated database
+        if: '!inputs.load_only'
         working-directory: backend/api
         run: |
           mix deps.get
           mix ecto.migrate
       - name: Run browser scenarios
-        run: pnpm test:e2e
+        if: '!inputs.load_only'
+        env:
+          SSR_ONLY: ${{ inputs.ssr_only }}
+          SCENARIO_SSR_REPEAT_WARM: ${{ inputs.ssr_only && '1' || '0' }}
+        run: |
+          mode=(--check e2e --full-e2e)
+          if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
+          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --output full-e2e
+      - uses: actions/upload-artifact@v7
+        if: always() && !inputs.load_only
+        with:
+          name: e2e-evidence-${{ github.run_attempt }}
+          path: |
+            scenario-plan.json
+            full-e2e/e2e/report.json
+      - uses: actions/checkout@v4
+        if: inputs.load_only
+        with:
+          ref: ${{ steps.plan.outputs.baseline }}
+          path: .scenario-load-baseline
+          persist-credentials: false
+      - name: Measure interleaved nightly read load windows
+        if: inputs.load_only
+        env:
+          SCENARIO_JS_RUNTIME: bun
+        run: |
+          export SCENARIO_LOAD_PLAN="$GITHUB_WORKSPACE/scenario-plan.json"
+          mkdir -p nightly-load
+          cat > nightly-load/mark-database.sql <<'SQL'
+          SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
+          SQL
+
+          reset_database() {
+            if docker container inspect scenarios-db >/dev/null 2>&1; then
+              docker rm -f scenarios-db || return
+            fi
+            docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1 || return
+            timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done' || return
+            docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" < "$GITHUB_WORKSPACE/nightly-load/mark-database.sql"
+          }
+
+          baseline_root="$GITHUB_WORKSPACE/.scenario-load-baseline"
+          baseline_supported=false
+          status=0
+          if git -C "$baseline_root" grep -q SCENARIO_LOAD_FIXTURE HEAD -- frontend/e2e/load; then
+            if (cd "$baseline_root" && pnpm install --frozen-lockfile && cd backend/api && mix deps.get); then
+              baseline_supported=true
+            else
+              printf '负载基准依赖准备失败，继续测量候选。\n' >> "$GITHUB_STEP_SUMMARY"
+              status=1
+            fi
+          fi
+          (cd backend/api && mix deps.get)
+          for window in baseline:1 candidate:1 candidate:2 baseline:2; do
+            export SCENARIO_LOAD_SIDE="${window%:*}" SCENARIO_LOAD_ROUND="${window#*:}"
+            export SCENARIO_LOAD_OUTPUT="$GITHUB_WORKSPACE/nightly-load/${window/:/-}"
+            export SCENARIO_LOAD_FIXTURE="$SCENARIO_LOAD_OUTPUT-fixture.json"
+            root="$GITHUB_WORKSPACE"
+            if [ "$SCENARIO_LOAD_SIDE" = baseline ]; then
+              if [ "$baseline_supported" != true ]; then continue; fi
+              root="$baseline_root"
+            fi
+            if ! reset_database || ! (cd "$root/backend/api" && mix ecto.migrate) ||
+               ! (cd "$root" && SCENARIO_LOAD_PHASE=prepare pnpm exec playwright test -c frontend/e2e/playwright.load.config.ts) ||
+               ! (cd "$root" && SCENARIO_LOAD_PHASE=measure pnpm exec playwright test -c frontend/e2e/playwright.load.config.ts); then
+              printf '负载窗口 %s 执行失败。\n' "$window" >> "$GITHUB_STEP_SUMMARY"
+              status=1
+            fi
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.load_only
+        with:
+          name: scenario-load-${{ github.run_attempt }}
+          path: |
+            scenario-plan.json
+            nightly-load/*/load/report.json
+            nightly-load/*-fixture.json
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: scenarios-report
+          name: scenarios-report-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}
           path: .playwright/scenarios
           include-hidden-files: true
+
+  summary:
+    name: Browser or load summary
+    if: always()
+    needs: scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+      SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      LOAD_ONLY: ${{ inputs.load_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SCENARIO_HEAD }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.load_only && 'scenario-load' || 'e2e-evidence' }}-${{ github.run_attempt }}
+          path: scenario-artifacts
+      - name: Reconcile the run using the approved target-branch summarizer
+        shell: bash
+        run: |
+          export APPROVED_BASE="$(git rev-parse "$SCENARIO_BASE")"
+          bun -e '
+            const plan = require("./scenario-artifacts/scenario-plan.json")
+            if (plan.baseline !== process.env.APPROVED_BASE || plan.candidate !== process.env.SCENARIO_HEAD)
+              throw Error("plan revision mismatch")
+          '
+          runner=scripts/scenarios/summary.mjs
+          provenance=bootstrap
+          if git cat-file -e "$APPROVED_BASE:scripts/scenarios/summary.mjs" 2>/dev/null; then
+            mkdir -p approved-runner
+            git archive "$APPROVED_BASE" scripts/scenarios | tar -x -C approved-runner
+            runner=approved-runner/scripts/scenarios/summary.mjs
+            provenance=target-branch
+          fi
+          printf '汇总器来源：%s\n' "$provenance" >> "$GITHUB_STEP_SUMMARY"
+          mode=--browser
+          if [ "$LOAD_ONLY" = true ]; then mode=--load; fi
+          bun "$runner" "$mode" --provenance "$provenance" --plan scenario-artifacts/scenario-plan.json --artifacts scenario-artifacts --output scenario-summary.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: scenario-summary-${{ github.run_attempt }}
+          path: scenario-summary.json
+      - name: Require successful browser or load execution
+        if: always()
+        env:
+          SCENARIOS_RESULT: ${{ needs.scenarios.result }}
+        run: |
+          if [ "$SCENARIOS_RESULT" != success ]; then
+            printf '浏览器或 Load 执行未成功（%s）\n' "$SCENARIOS_RESULT" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

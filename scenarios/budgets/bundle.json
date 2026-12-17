@@ -1,0 +1,80 @@
+{
+  "budgets": [
+    {
+      "check": "bundle",
+      "key": "community.post.detail",
+      "mode": "report",
+      "comparison": "absolute",
+      "metric": "initial-editor-modules",
+      "dimensions": {
+        "route": "/$community/post/$id",
+        "locale": "zh-CN",
+        "phase": "initial",
+        "identity": "guest"
+      },
+      "limit": 0,
+      "triggers": [
+        "frontend/community",
+        "frontend/core",
+        "frontend/icons",
+        "packages",
+        "scenarios",
+        "scripts",
+        "pnpm-lock.yaml"
+      ],
+      "owner": "Community",
+      "source": "本机 Cloudflare 生产图实测，详情静态闭包的编辑器匹配模块为 0"
+    },
+    {
+      "check": "bundle",
+      "key": "community.post.detail",
+      "mode": "report",
+      "comparison": "absolute",
+      "metric": "client-js-gzip-kb",
+      "dimensions": {
+        "route": "/$community/post/$id",
+        "locale": "zh-CN",
+        "phase": "initial",
+        "identity": "guest"
+      },
+      "limit": 467.954,
+      "triggers": [
+        "frontend/community",
+        "frontend/core",
+        "frontend/icons",
+        "packages",
+        "scenarios",
+        "scripts",
+        "pnpm-lock.yaml"
+      ],
+      "owner": "Community",
+      "source": "本机 Cloudflare 生产构建恢复前后，首屏 JS gzip 均为 467.954 KB，本地观察线，待 PR CI 复核"
+    },
+    {
+      "check": "bundle",
+      "key": "community.post.detail",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "client-js-gzip-kb",
+      "dimensions": {
+        "route": "/$community/post/$id",
+        "locale": "zh-CN",
+        "phase": "initial",
+        "identity": "guest"
+      },
+      "limit": 0,
+      "triggers": [
+        "frontend/community",
+        "frontend/core",
+        "frontend/icons",
+        "packages",
+        "scenarios",
+        "scripts",
+        "pnpm-lock.yaml"
+      ],
+      "owner": "Community",
+      "source": "本机 Cloudflare 生产构建恢复前后，首屏 JS gzip 均为 467.954 KB，本地观察线，待 PR CI 复核"
+    }
+  ],
+  "exceptions": []
+}

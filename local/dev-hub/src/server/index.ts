@@ -123,7 +123,9 @@ const portless = new PortlessManager(
   managedIdentity?.role === 'secondary',
 )
 console.info('Checking Portless HTTPS proxy and canonical aliases…')
-await portless.ensure()
+const syncSecondaryHosts =
+  managedIdentity?.role === 'secondary' && process.env.DEV_HUB_SYNC_HOSTS === '1'
+await portless.ensure(false, syncSecondaryHosts)
 const manager = new ServiceManager(
   serviceDefinitions,
   origin,

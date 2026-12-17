@@ -19,6 +19,10 @@ For retryable CMS writes, start with the [Command API and ownership](../../archi
 
 For repeatable Community browser acceptance, use the [feature map](acceptance/README.md). Its initial journey verifies reading a prepared published Post through the list, preview and detail UI; it does not establish publishing-UI or draft-editing coverage. Record the journey result, evidence and fixture cleanup separately from static checks.
 
+## 业务场景验收
+
+用 [统一场景验收](acceptance/scenarios.md) 按业务 ID 选择 E2E、SSR、SQL、Bundle 和定期 Load。涉及共享 Query、Fragment、依赖与预算时，核对计划命中、实际样本和报告来源。
+
 ## 后端 SQL 与性能验收
 
 后端改动先按 [SQL 与性能验收标准](backend-sql-performance.md) 审查受影响入口的数据库访问。对实际执行的 SQL 核对调用次数、业务理由和耗时，区分请求、关联加载和后台任务。热点、事务锁、批量读取或调度变化再做同负载对照；纯内存改动记录无数据库调用影响的依据。实施和复核从 [后端 SQL 与性能 skill](../../../.agents/skills/backend-sql-performance/SKILL.md) 进入。

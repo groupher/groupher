@@ -312,9 +312,9 @@ export class PortlessManager {
     private readonly verifyAliasHosts = false,
   ) {}
 
-  ensure(initialize = false): Promise<void> {
+  ensure(initialize = false, syncHosts = false): Promise<void> {
     if (this.pending) return this.pending
-    this.pending = this.ensureAliases(initialize).finally(() => {
+    this.pending = this.ensureAliases(initialize, undefined, syncHosts).finally(() => {
       this.pending = null
     })
     return this.pending
@@ -328,15 +328,15 @@ export class PortlessManager {
       : Promise.resolve()
   }
 
-  private ensureAliases(initialize: boolean, serviceId?: string): Promise<void> {
-    return withPortlessLock(this.lockDirectory, () => this.prepare(initialize, serviceId)).catch(
-      (error: unknown) => {
-        const reason = error instanceof Error ? error.message : String(error)
-        throw new PortlessError(
-          `Portless is not ready: ${reason}\nRun pnpm portless:setup in a terminal if certificate trust or sudo is required. Do not change ports or disable HTTPS.`,
-        )
-      },
-    )
+  private ensureAliases(initialize: boolean, serviceId?: string, syncHosts = false): Promise<void> {
+    return withPortlessLock(this.lockDirectory, () =>
+      this.prepare(initialize, serviceId, syncHosts),
+    ).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new PortlessError(
+        `Portless is not ready: ${reason}\nRun pnpm portless:setup in a terminal if certificate trust or sudo is required. Do not change ports or disable HTTPS.`,
+      )
+    })
   }
 
   /** Remove only static aliases that still point to this instance's reserved ports. */
@@ -365,7 +365,7 @@ export class PortlessManager {
     })
   }
 
-  private async prepare(initialize: boolean, serviceId?: string): Promise<void> {
+  private async prepare(initialize: boolean, serviceId?: string, syncHosts = false): Promise<void> {
     const aliases = buildPortlessAliases(this.definitions)
     if (!(await this.controls.probe())) {
       await this.controls.run([
@@ -425,6 +425,7 @@ export class PortlessManager {
         throw new Error(`Canonical alias verification failed for ${alias.hostname}.`)
       }
     }
+    if (initialize || syncHosts) await this.controls.run(['hosts', 'sync'])
     if (this.verifyAliasHosts) {
       const probe = this.controls.probeAlias || probePortlessAlias
       const required = buildPortlessAliases(
@@ -437,7 +438,6 @@ export class PortlessManager {
       if (badIndex >= 0)
         throw new Error(`Local DNS or TLS verification failed for ${required[badIndex].hostname}.`)
     }
-    if (initialize) await this.controls.run(['hosts', 'sync'])
   }
 
   private async routes(): Promise<TRoute[]> {
