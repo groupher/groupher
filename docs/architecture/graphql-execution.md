@@ -40,6 +40,6 @@ API Token 已认证的请求若同时超过复杂度和缺少字段权限，会�
 
 在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
 
-先逐环境验证新入口和身份，发布消费者并确认部署覆盖值与实际请求路径。核对仓库外消费者、Worker bindings、旧入口业务流量和 HTTP Batch 后，再发布仅 HTML 的 IDE 和请求预算。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [冻结方案与发布顺序](roadmap/graphql-execution-and-pagination-cost.md)
+生产入口已完成直接切换。后续发布逐环境核对活跃消费者的执行地址与身份，实测普通入口、IDE 及独立凭据入口，然后记录实际响应与 Worker 绑定。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的固定调用。 [生产入口切换记录](graphql-endpoint-inventory.md#生产入口切换记录) · [冻结方案](roadmap/graphql-execution-and-pagination-cost.md)
 
-优先保留已迁移消费者。必须回退到仍依赖旧入口的消费者时，先恢复支持该入口的服务端版本并实测，再回退消费者和绑定。预算误拒可单独回滚预算提交，计分错误需要同步回滚计分和依赖该分数的预算。Absinthe 回滚应同时回滚对应的 OneOf 和 SDL，再重跑回放与生成合同。
+预算误拒可单独回滚预算提交，计分错误需要同步回滚计分和依赖该分数的预算。Absinthe 回滚应同时回滚对应的 OneOf 和 SDL，再重跑回放与生成合同。
