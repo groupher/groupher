@@ -623,6 +623,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     audit =
       Repo.insert!(%Observer.Logs.Model.ReadAudit{
+        environment: first.environment,
         community_id: community.id,
         actor_id: owner.id,
         action: "list",
