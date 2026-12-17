@@ -96,25 +96,39 @@ describe('API Worker', () => {
     expect(env.API_TOKEN_RATE_LIMITER.limit).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['/health', '/graphiql', '/mcp/graphql', '/mcp/authorization/issue'])(
-    'forwards the API host path %s to Fly without community proof',
-    async (path) => {
-      const env = makeEnv()
-      const upstream = vi.fn(async (_request: Request, _options: RequestInit) => new Response())
-      vi.stubGlobal('fetch', upstream)
-      const response = await worker.fetch(
-        new Request('https://api.groupher.com' + path, {
-          headers: { 'x-groupher-api-origin': 'untrusted' },
-        }),
-        env,
-      )
-      expect(response.status).toBe(200)
-      const [request, options] = upstream.mock.calls[0]
-      expect(request.url).toBe('https://groupher-api.fly.dev' + path)
-      expect(new Headers(options.headers).has('x-groupher-api-origin')).toBe(false)
-      expect(env.API_IP_RATE_LIMITER.limit).not.toHaveBeenCalled()
-    },
-  )
+  it.each([
+    ['/health', false],
+    ['/graphiql', false],
+    ['/graphql', false],
+    ['/mcp/graphql', true],
+    ['/mcp/authorization', true],
+    ['/mcp/authorization/issue', true],
+    ['/internal/observer/mcp-calls', true],
+    ['/internal/observer/mcp-feedbacks', true],
+  ])('forwards %s with the applicable MCP correlation header', async (path, isMcp) => {
+    const env = makeEnv()
+    const upstream = vi.fn(async (_request: Request, _options: RequestInit) => new Response())
+    const requestId = 'a7b82cff-e617-4b7b-a6d1-83f6407af6a1'
+    vi.stubGlobal('fetch', upstream)
+
+    const response = await worker.fetch(
+      new Request('https://api.groupher.com' + path, {
+        headers: {
+          'x-groupher-api-origin': 'untrusted',
+          'x-groupher-mcp-request-id': requestId,
+        },
+      }),
+      env,
+    )
+
+    expect(response.status).toBe(200)
+    const [request, options] = upstream.mock.calls[0]
+    expect(request.url).toBe('https://groupher-api.fly.dev' + path)
+    const headers = new Headers(options.headers)
+    expect(headers.has('x-groupher-api-origin')).toBe(false)
+    expect(headers.get('x-groupher-mcp-request-id')).toBe(isMcp ? requestId : null)
+    expect(env.API_IP_RATE_LIMITER.limit).not.toHaveBeenCalled()
+  })
 
   it('rejects community token requests outside POST without checking quotas', async () => {
     const env = makeEnv()

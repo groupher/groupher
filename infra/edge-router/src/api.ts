@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 
 import { hasCommunityBearer } from '@groupher/contracts/graphql-auth'
 
-import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
+import { API_TOKEN_ORIGIN_HEADER, MCP_REQUEST_ID_HEADER, buildProxyHeaders } from './headers'
 import { PHOENIX_ORIGIN, phoenixUrl } from './phoenix'
 
 type RateLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
@@ -12,6 +12,14 @@ type ApiEnv = {
   API_TOKEN_RATE_LIMITER: RateLimiter
   API_TOKEN_ORIGIN_SECRET: string
 }
+
+const mcpUpstreamPaths = new Set([
+  '/mcp/graphql',
+  '/mcp/authorization',
+  '/mcp/authorization/issue',
+  '/internal/observer/mcp-calls',
+  '/internal/observer/mcp-feedbacks',
+])
 
 const reject = (status: number, code: string, headers?: Record<string, string>) =>
   Response.json(
@@ -82,6 +90,12 @@ export default {
   async fetch(request: Request, env: ApiEnv): Promise<Response> {
     const { pathname, search } = new URL(request.url)
     const headers = buildProxyHeaders(request, 'pass-through')
+    const mcpRequestId = request.headers.get(MCP_REQUEST_ID_HEADER)
+
+    if (mcpRequestId && mcpUpstreamPaths.has(pathname)) {
+      // Phoenix binds this ID only after verifying the MCP caller and the UUID.
+      headers.set(MCP_REQUEST_ID_HEADER, mcpRequestId)
+    }
 
     if (pathname === '/graphql' && hasCommunityBearer(headers.get('authorization'))) {
       const rejection = await checkCommunityToken(request, headers, env)

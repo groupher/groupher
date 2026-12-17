@@ -3,6 +3,7 @@ import { GROUPHER_COMMUNITY_SLUG_HEADER } from '@groupher/contracts/headers'
 import type { RequestHeaderPolicy } from '@groupher/route-contract'
 
 export const API_TOKEN_ORIGIN_HEADER = 'x-groupher-api-origin'
+export const MCP_REQUEST_ID_HEADER = 'x-groupher-mcp-request-id'
 
 const HOP_BY_HOP_HEADERS = [
   'connection',
@@ -47,7 +48,7 @@ export const buildProxyHeaders = (
 
   for (const header of HOP_BY_HOP_HEADERS) headers.delete(header)
   headers.delete(API_TOKEN_ORIGIN_HEADER)
-  headers.delete('x-groupher-mcp-request-id')
+  headers.delete(MCP_REQUEST_ID_HEADER)
   headers.delete('forwarded')
   headers.delete('x-forwarded-for')
   headers.delete('x-forwarded-host')

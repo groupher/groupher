@@ -100,10 +100,10 @@ const failure = (error: unknown): Response => {
         : error.code === 'SERVICE_SCOPE_FORBIDDEN' || error.upstreamCode === 4031
           ? 403
           : 500
-    return json(
-      { error: { code: error.code ?? 'docs_import_failed', message: error.message }, ok: false },
-      status,
-    )
+    const code =
+      error.code ??
+      (error.upstreamCode === undefined ? 'docs_import_failed' : String(error.upstreamCode))
+    return json({ error: { code, message: error.message }, ok: false }, status)
   }
   if (error instanceof DocsImportError) {
     return json(

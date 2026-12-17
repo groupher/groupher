@@ -320,6 +320,19 @@ describe('Docs import apply confirmation', () => {
     })
   })
 
+  it('preserves the numeric Phoenix scope rejection in the HTTP response', async () => {
+    mocks.startJob.mockRejectedValueOnce(
+      new GroupherGraphQLError('service_scope_forbidden', undefined, undefined, 4031),
+    )
+    const response = await apply([a])
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: '4031', message: 'service_scope_forbidden' },
+    })
+    expect(mocks.start).not.toHaveBeenCalled()
+  })
+
   it('keeps input rejection in the generic import failure response', async () => {
     mocks.startJob.mockRejectedValueOnce(new GroupherGraphQLError('import_input_invalid'))
     const response = await apply([a])
