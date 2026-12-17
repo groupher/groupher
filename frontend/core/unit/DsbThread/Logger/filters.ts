@@ -1,3 +1,5 @@
+import { validDay } from '~/unit/ObserverGroups/periods'
+
 import { LOG_SEARCH_KEYS, type TLogSearch } from './spec'
 
 /** 与服务端 byte_size 合同一致，文本最多 512 个 UTF-8 字节。 */
@@ -51,5 +53,9 @@ export const validateLogSearch = (input: Record<string, unknown>): TLogSearch =>
       throw new Error(`Invalid log filter: ${key}`)
     result[key] = value
   }
+  const eventDay = validDay(input.eventDay)
+  if (eventDay) result.eventDay = eventDay
+  if (typeof input.eventId === 'string' && isCompleteLogId(input.eventId))
+    result.eventId = input.eventId
   return result
 }

@@ -13,7 +13,9 @@ export const LOG_SEARCH_KEYS = [
   'cursor',
 ] as const
 
-export type TLogSearch = Partial<Record<(typeof LOG_SEARCH_KEYS)[number], string>>
+export type TLogSearch = Partial<
+  Record<(typeof LOG_SEARCH_KEYS)[number] | 'eventId' | 'eventDay', string>
+>
 
 export type TLogProps = {
   search: TLogSearch

@@ -1,3 +1,7 @@
+import { validDay } from '~/unit/ObserverGroups/periods'
+
+import { type ObservationSearch, validateObservationSearch } from '../observer/search'
+
 const traceKeys = [
   'tool',
   'result',
@@ -16,7 +20,7 @@ const traceKeys = [
 
 const sorts = ['RECENT', 'OCCURRENCES', 'RATIO'] as const
 export type FindingSort = (typeof sorts)[number]
-export const insightViews = ['findings', 'overview', 'traces', 'tools', 'feedback'] as const
+export const insightViews = ['findings', 'overview', 'traces', 'tools', 'feedback', 'logs'] as const
 export const findingStatuses = ['OPEN', 'RESOLVED', 'IGNORED'] as const
 export type FindingStatus = (typeof findingStatuses)[number]
 export const findingCategories = ['mcp_parameter_error', 'mcp_authorization_rate'] as const
@@ -28,6 +32,7 @@ type TraceFilter = Partial<Record<TraceKey, string>> &
   Window & { missingFailureField?: boolean; windowDays?: number }
 
 export type InsightSearch = TraceFilter & {
+  observation?: ObservationSearch
   view?: (typeof insightViews)[number]
   callId?: string
   traceCursor?: string
@@ -38,6 +43,10 @@ export type InsightSearch = TraceFilter & {
   findingStatus?: FindingStatus | 'ALL'
   history?: boolean
   findingCursor?: string
+  findingDay?: string
+  findingFrom?: string
+  findingUntil?: string
+  traceDay?: string
   evidenceCursor?: string
   evidenceLogin?: string
   evidenceCommunity?: string
@@ -76,6 +85,7 @@ const uuid = (input: unknown) => {
 export function validateInsightSearch(input: Record<string, unknown>): InsightSearch {
   return {
     ...Object.fromEntries(traceKeys.map((key) => [key, clean(input[key])])),
+    observation: validateObservationSearch(input.observation),
     view: insightViews.find((value) => value === input.view) ?? 'findings',
     callId: uuid(input.callId),
     traceCursor: clean(input.traceCursor, 2048),
@@ -88,6 +98,10 @@ export function validateInsightSearch(input: Record<string, unknown>): InsightSe
         ? 'ALL'
         : findingStatuses.find((value) => value === input.findingStatus),
     history: truthy(input.history),
+    findingDay: validDay(input.findingDay),
+    findingFrom: validDay(input.findingFrom),
+    findingUntil: validDay(input.findingUntil),
+    traceDay: validDay(input.traceDay),
     findingCursor: clean(input.findingCursor, 2048),
     evidenceCursor: clean(input.evidenceCursor, 2048),
     evidenceLogin: clean(input.evidenceLogin),

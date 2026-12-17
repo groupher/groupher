@@ -8,6 +8,7 @@ const config: CodegenConfig = {
     'frontend/core/schemas/pages/passport.ts',
     'frontend/core/schemas/pages/logger.ts',
     'frontend/dash/src/features/mcp-insights/queries.ts',
+    'frontend/dash/src/features/observer/queries.ts',
     'frontend/core/schemas/pages/user.fragments.ts',
     'frontend/core/schemas/pages/article.fragments.ts',
     'frontend/core/schemas/pages/articleStats.ts',

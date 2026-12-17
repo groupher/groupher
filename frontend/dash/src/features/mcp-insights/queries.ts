@@ -16,6 +16,10 @@ export const mcpTraces = graphql(`
         login
         communitySlug
       }
+      groups {
+        period
+        count
+      }
       hasNextPage
       endCursor
       retainedAfter
@@ -66,6 +70,9 @@ export const mcpFindings = graphql(`
     $status: McpFindingStatus
     $includeInactive: Boolean
     $sort: McpFindingSort
+    $periods: ObserverPeriods
+    $from: DateTime
+    $until: DateTime
     $first: Int
     $after: String
   ) {
@@ -75,11 +82,23 @@ export const mcpFindings = graphql(`
       status: $status
       includeInactive: $includeInactive
       sort: $sort
+      periods: $periods
+      from: $from
+      until: $until
       first: $first
       after: $after
     ) {
       entries {
         findingId
+        period
+        createdAt
+        severity
+        category
+        impact {
+          count
+          unit
+          unknown
+        }
         component
         detector
         reason
@@ -93,6 +112,10 @@ export const mcpFindings = graphql(`
         firstSeenAt
         lastSeenAt
       }
+      groups {
+        period
+        count
+      }
       hasNextPage
       endCursor
       latestAnalyzedAt
@@ -105,6 +128,14 @@ export const mcpFinding = graphql(`
     mcpFinding(findingId: $findingId) {
       snapshotToken
       findingId
+      createdAt
+      severity
+      category
+      impact {
+        count
+        unit
+        unknown
+      }
       component
       detector
       computedAt

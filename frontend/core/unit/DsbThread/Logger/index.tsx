@@ -1,4 +1,6 @@
 import useTrans from '~/hooks/useTrans'
+import ObserverGroups from '~/unit/ObserverGroups'
+import { occurrencePeriod } from '~/unit/ObserverGroups/periods'
 
 import Detail from './Detail'
 import FilterInput from './FilterInput'
@@ -69,6 +71,15 @@ export default function Logger(props: TLogProps) {
         <Histogram selection={state.selection} buckets={buckets} onSelect={state.setSelection} />
       )}
       <div className={s.filters}>
+        <label>
+          {t('observer.eventId')}{' '}
+          <FilterInput
+            uuid
+            value={props.search.eventId ?? ''}
+            onCommit={(value) => state.update({ eventId: value })}
+          />
+        </label>
+
         <label>
           {t('logger.jobId')}
           <FilterInput
@@ -235,35 +246,29 @@ export default function Logger(props: TLogProps) {
       ) : entries.length === 0 ? (
         <p>{t('logger.empty')}</p>
       ) : (
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th>{t('logger.time')}</th>
-              <th>{t('logger.level')}</th>
-              <th>{t('logger.event')}</th>
-              <th>{t('logger.phase')}</th>
-              <th>{t('logger.duration')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.eventId} className={s.row}>
-                <td>{e.occurredAt}</td>
-                <td>{e.level}</td>
-                <td>
-                  <Detail
-                    title={e.event}
-                    community={state.slug}
-                    eventId={e.eventId}
-                    filter={state.filter}
-                  />
-                </td>
-                <td>{e.phase}</td>
-                <td>{e.durationMs ?? '—'} ms</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ObserverGroups
+          listClass='space-y-3 py-2'
+          entries={entries}
+          groups={state.list.data?.pagedCommunityLogs?.groups}
+          periodOf={(entry) => occurrencePeriod(entry.occurredAt, state.periods)}
+          render={(entry) => (
+            <li key={entry.eventId}>
+              <div className='flex items-center gap-3 text-sm text-neutral-500'>
+                <time dateTime={entry.occurredAt}>
+                  {new Date(entry.occurredAt).toLocaleString()}
+                </time>
+                <span>{entry.level}</span>
+                {entry.durationMs != null && <span>{entry.durationMs} ms</span>}
+              </div>
+              <Detail
+                title={entry.event}
+                community={state.slug}
+                eventId={entry.eventId}
+                filter={state.filter}
+              />
+            </li>
+          )}
+        />
       )}
       <div className='flex gap-4'>
         <button type='button' onClick={() => state.setCursor(undefined)}>
