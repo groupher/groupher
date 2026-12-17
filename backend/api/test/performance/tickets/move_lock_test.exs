@@ -14,7 +14,7 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, CMS, Performance, Repo}
   alias CMS.Model.{Article, ArticleBinding, Author, Community, TicketState}
-  alias Performance.SqlCase
+  alias Performance.{SqlCapture, SqlCase}
 
   @moduletag :performance
 
@@ -102,16 +102,7 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
       assert_receive {:move_connection, ^task_pid, db_pid}, 5_000
 
       assert {:ok, wait_us} =
-               Repo.transaction(fn ->
-                 # NO KEY UPDATE remains compatible with the fixture's FK key-share lock.
-                 Repo.one!(
-                   from(c in Community,
-                     where: c.id == ^community.id,
-                     select: c.id,
-                     lock: "FOR NO KEY UPDATE NOWAIT"
-                   )
-                 )
-
+               with_community_lock(community.id, fn ->
                  send(task.pid, :move)
                  observed_wait(db_pid, System.monotonic_time(:millisecond) + 2_000)
                end)
@@ -121,6 +112,24 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
     after
       Task.shutdown(task, :brutal_kill)
     end
+  end
+
+  defp with_community_lock(community_id, observe) do
+    # The lock probe has its own window so its catalog queries stay out of MoveTicket.
+    SqlCapture.with_window(Ecto.UUID.generate(), "ObserveCommunityLock", fn _window ->
+      Repo.transaction(fn ->
+        # NO KEY UPDATE remains compatible with the fixture's FK key-share lock.
+        Repo.one!(
+          from(c in Community,
+            where: c.id == ^community_id,
+            select: c.id,
+            lock: "FOR NO KEY UPDATE NOWAIT"
+          )
+        )
+
+        observe.()
+      end)
+    end)
   end
 
   defp backend_pid do

@@ -51,7 +51,7 @@ defmodule GroupherServer.Performance.CommentPlan do
 
     assert [query] = queries, "expected one #{variant} comment page SELECT"
 
-    assert [%{"Plan" => root}] =
+    assert {:ok, [%{"Plan" => root}]} =
              Repo.explain(:all, query,
                analyze: true,
                buffers: true,
