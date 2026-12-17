@@ -61,6 +61,16 @@ defmodule GroupherServer.Test.CMS.Communities.NameAvailabilityTest do
     assert {:ok, "new-community"} = NameRules.format_check(" New-Community ")
   end
 
+  test "reserves the brand page slug across community application, creation, and rename rules" do
+    assert {:error, %ErrorCat.Error{reason: :reserved_slug}} = NameAvailability.check(" Brand ")
+
+    assert {:error, %ErrorCat.Error{reason: :reserved_slug}} =
+             NameRules.check_slug_change(nil, "brand")
+
+    assert {:error, %ErrorCat.Error{reason: :reserved_slug}} =
+             NameRules.check_slug_change("existing-community", "brand")
+  end
+
   defp insert_claim!(user, slug, status, attrs \\ []) do
     %CommunitySlugClaim{}
     |> CommunitySlugClaim.changeset(

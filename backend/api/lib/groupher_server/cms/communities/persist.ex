@@ -34,7 +34,7 @@ defmodule GroupherServer.CMS.Communities.Persist do
 
       _ ->
         with {:ok, _} <-
-               CMS.Communities.NameRules.check_seed_slug_change(
+               CMS.Communities.NameRules.check_slug_change(
                  community.slug,
                  Map.get(args, :slug, Map.get(args, "slug", community.slug))
                ) do
@@ -54,7 +54,7 @@ defmodule GroupherServer.CMS.Communities.Persist do
   @spec update_fields(Community.t(), map()) :: T.domain_res(Community.t())
   def update_fields(%Community{} = community, args) do
     with {:ok, _} <-
-           CMS.Communities.NameRules.check_seed_slug_change(
+           CMS.Communities.NameRules.check_slug_change(
              community.slug,
              Map.get(args, :slug, Map.get(args, "slug", community.slug))
            ) do

@@ -1,6 +1,6 @@
 import * as Icon from '@groupher/icons/site'
-import groupher from '@groupher/icons/svg/logos/Groupher.svg?no-inline'
-import groupherLite from '@groupher/icons/svg/logos/GroupherLite.svg?no-inline'
+import groupher from '@groupher/icons/svg/logos/Groupher.svg?raw'
+import groupherLite from '@groupher/icons/svg/logos/GroupherLite.svg?raw'
 
 import useSalon from './salon'
 
@@ -8,16 +8,19 @@ const LOGOS = [
   {
     title: 'Groupher',
     description: 'The primary logo for websites, publications, and presentations.',
-    src: groupher,
+    svg: groupher,
     id: 'groupher',
   },
   {
     title: 'Groupher Lite',
     description: 'The compact logo for favicons and other small placements.',
-    src: groupherLite,
+    svg: groupherLite,
     id: 'groupher-lite',
   },
-] as const
+].map(({ svg, ...logo }) => ({
+  ...logo,
+  src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+}))
 
 export default function Brand() {
   const s = useSalon()

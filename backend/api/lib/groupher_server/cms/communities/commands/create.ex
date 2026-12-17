@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Communities.Commands.Create do
 
   defp create_community(args, %User{} = user, command_id, operation_ref) do
     with {:ok, _slug} <-
-           CMS.Communities.NameRules.check_seed_slug_change(
+           CMS.Communities.NameRules.check_slug_change(
              nil,
              Map.get(args, :slug, Map.get(args, "slug"))
            ),
