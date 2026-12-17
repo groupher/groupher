@@ -225,7 +225,12 @@ function workspaceFiles() {
 
 /** 固定提交模式仅接受干净的源文件。 */
 export function assertCleanWorkspace() {
-  if (workspaceFiles().length) throw new Error('固定提交模式要求干净的工作区')
+  const files = workspaceFiles()
+  if (files.length) {
+    throw new Error(
+      `固定提交模式要求干净的工作区，发现变更路径：\n${files.map((file) => JSON.stringify(file)).join('\n')}`,
+    )
+  }
 }
 
 /** 固定本地 checkout 中已修改和未跟踪文件的内容。 */
