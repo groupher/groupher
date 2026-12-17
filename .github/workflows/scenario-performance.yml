@@ -137,7 +137,7 @@ jobs:
         working-directory: .scenario-baseline
         run: |
           pnpm install --frozen-lockfile
-          (cd backend/api && mix deps.get && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
           bun scripts/scenarios/run.mjs --check sql --plan ../scenario-plan.json --side baseline --output ../baseline-sql
       - name: Measure candidate
         env:
@@ -145,7 +145,7 @@ jobs:
           MIX_ENV: test
         run: |
           pnpm install --frozen-lockfile
-          (cd backend/api && mix deps.get && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
           bun scripts/scenarios/run.mjs --check sql --plan scenario-plan.json --output candidate-sql
       - uses: actions/upload-artifact@v7
         if: always()

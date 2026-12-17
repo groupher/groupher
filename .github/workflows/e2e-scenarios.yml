@@ -90,6 +90,7 @@ jobs:
         working-directory: backend/api
         run: |
           mix deps.get
+          git diff --exit-code -- mix.lock
           mix ecto.migrate
       - name: Run browser scenarios
         if: '!inputs.load_only'
