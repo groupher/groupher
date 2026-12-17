@@ -113,6 +113,7 @@ async function servePrerender(context, browserUrl, host, artifacts) {
     if (
       host === 'widget' &&
       browserUrl.hostname === 'icon-bundle-artifact.invalid' &&
+      request.resourceType() === 'fetch' &&
       url.searchParams.get('widgetId') === widgetFixtureId
     ) {
       const fixture = widgetFixture(request)

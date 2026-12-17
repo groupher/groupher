@@ -77,7 +77,7 @@ Auth、Assets Hub、Import、Press 和 SDK 在切换前分别核对 HTTP 非 2xx
 | 默认实施                                                  | Worker       | 两个独立的 binding 分别按客户端 IP 和 Token 摘要计数。两层都是节点内近似限流，恢复时间按实测验收。                                                                 |
 | 已核实生产 zone 支持请求头匹配，且决定使用 WAF 承担 IP 层 | WAF + Worker | WAF 的匹配表达式同时包含 Host、路径、方法和 Bearer 前缀，计数沿用同一表达式。沿用 120 次 / 10 秒、拦截 10 秒，回读实际响应码是否为 `429`。Worker 负责 Token 限流。 |
 
-Cloudflare 将限流表达式中的请求头匹配列为 Enterprise with App Security 起支持。生产 zone 的实际套餐和规则配置尚待回读。WAF 超限时拦截所有命中匹配表达式的请求，因此第三方条件必须写进匹配表达式。若另设计数表达式，也要带上完整条件。 [套餐能力](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability) · [匹配与计数规则](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/) · [Worker 限流](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+Cloudflare 将限流表达式中的请求头匹配列为 Enterprise with App Security 起支持。生产 zone 回读为 Free Website，旧规则和 DNS 基线见发布运行手册。WAF 超限时拦截所有命中匹配表达式的请求，因此第三方条件必须写进匹配表达式。若另设计数表达式，也要带上完整条件。 [套餐能力](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability) · [匹配与计数规则](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/) · [Worker 限流](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
 
 ## 用量口径
 
@@ -104,16 +104,16 @@ Phoenix 向 `observer.community_api_requests` 写一条记录。记录包含凭�
 
 该样本通过 `GRAPHQL_API_USAGE_MEASURE=1` 采集，按 Repo query 遥测记录入口进程触发的 SQL，包含凭据与 grant 读取。超复杂度样本主要时间花在文档解析和计分。这里的单次用时用于定位数据库访问，生产吞吐、峰值和跨 Cloudflare 节点的实际限流以切换窗口复测为准。
 
-| 验收行为                                            | 已取得的证据                                                                            | 待复测                                                   |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| 匿名、Cookie、SDK、服务 OAuth、社区 Token、身份冲突 | Phoenix HTTP 专项，覆盖 Bearer 优先、重复与歧义凭据、SDK 会话和用户委托                 | 生产真实签发凭据                                         |
-| 产品在凭据清理前拒绝社区 Token                      | Edge、共享产品代理和 Dev Gateway 专项                                                   | Community、Landing、Dash、Apply 四个独立浏览器入口       |
-| 社区隔离、字段授权、撤销、CSRF 与敏感日志           | Phoenix 入口和字段测试                                                                  | 生产真实社区及会话                                       |
-| 非 POST、HTTP Batch、复杂度与计量                   | Worker 单测和 Phoenix SQL 遥测                                                          | 生产用量和拒绝比对                                       |
-| 双层 IP/Token 限流、共享出口、绑定故障              | workerd 实测绑定阈值，单测注入缺 IP、IP binding 和 Token binding 故障，普通请求继续转发 | 生产节点近似计数、可信 IP 和 Security Events             |
-| HTTP 与 GraphQL 错误映射                            | Auth、Assets Hub、Import、Press 及 SDK 专项和签发授权夹具                               | 各服务真实生产调用                                       |
-| Widget GET、OPTIONS、POST                           | Edge、路由、loader、Widget 构建和 Phoenix 公开安装夹具                                  | 已部署安装、缓存重新验证                                 |
-| 独立 Fly 回源、MCP 路径、切换恢复                   | Fly 健康探针、路由测试、API Worker 配置 dry-run、数据库回滚                             | API Custom Domain、MCP 同 zone fetch、DNS 与应用回滚演练 |
+| 验收行为                                            | 已取得的证据                                                                   | 待复测                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 匿名、Cookie、SDK、服务 OAuth、社区 Token、身份冲突 | Phoenix HTTP 专项，覆盖 Bearer 优先、重复与歧义凭据、SDK 会话和用户委托        | 生产真实签发凭据                                         |
+| 产品在凭据清理前拒绝社区 Token                      | Edge、共享产品代理和 Dev Gateway 专项                                          | Community、Landing、Dash、Apply 四个独立浏览器入口       |
+| 社区隔离、字段授权、撤销、CSRF 与敏感日志           | Phoenix 入口和字段测试                                                         | 生产真实社区及会话                                       |
+| 非 POST、HTTP Batch、复杂度与计量                   | Worker 单测和 Phoenix SQL 遥测                                                 | 生产用量和拒绝比对                                       |
+| 双层 IP/Token 限流、共享出口、绑定故障              | workerd 用独立测试配额验证真实绑定，单测注入缺 IP 和绑定故障，普通请求继续转发 | 生产节点近似计数、可信 IP 和 Security Events             |
+| HTTP 与 GraphQL 错误映射                            | Auth、Assets Hub、Import、Press 及 SDK 专项和签发授权夹具                      | 各服务真实生产调用                                       |
+| Widget GET、OPTIONS、POST                           | Edge、路由、loader、Widget 构建和 Phoenix 公开安装夹具                         | 已部署安装、缓存重新验证                                 |
+| 独立 Fly 回源、MCP 路径、切换恢复                   | Fly 健康探针、MCP OAuth 隔离 E2E、Worker dry-run、数据库回滚                   | API Custom Domain、MCP 同 zone fetch、DNS 与应用回滚演练 |
 
 完整浏览器链路依赖当前 worktree 的 Dev Hub HTTPS 别名。首次给该 worktree 写入系统 hosts 需要操作者在终端批准。本地 Worker 发布 dry-run 只验证产物及绑定。
 
