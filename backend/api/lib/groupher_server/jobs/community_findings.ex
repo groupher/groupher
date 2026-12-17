@@ -22,7 +22,7 @@ defmodule GroupherServer.Jobs.CommunityFindings do
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
     now = DateTime.utc_now(:second)
-    scan(0, now, {:ok, :pass})
+    scan(0, now, scan_logs(:global, now))
   end
 
   defp scan(after_id, now, outcome) do
@@ -34,21 +34,23 @@ defmodule GroupherServer.Jobs.CommunityFindings do
         ids ->
           next_outcome =
             Enum.reduce(ids, outcome, fn id, result ->
-              command_result =
-                Observer.finding_scan({:community, id}, :command_pending, %{
-                  until: now,
-                  receipt_outcomes: &CMS.command_receipt_outcomes/2
-                })
-
-              ticket_result =
-                Observer.finding_scan({:community, id}, :ticket_projection_failure, %{until: now})
-
-              failed_result([result, command_result, ticket_result])
+              failed_result([result, scan_logs({:community, id}, now)])
             end)
 
           scan(List.last(ids), now, next_outcome)
       end
     end
+  end
+
+  defp scan_logs(scope, now) do
+    command_result =
+      Observer.finding_scan(scope, :command_pending, %{
+        until: now,
+        receipt_outcomes: &CMS.command_receipt_outcomes/2
+      })
+
+    ticket_result = Observer.finding_scan(scope, :ticket_projection_failure, %{until: now})
+    failed_result([command_result, ticket_result])
   end
 
   defp failed_result(results) do

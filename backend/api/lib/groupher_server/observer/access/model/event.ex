@@ -1,4 +1,4 @@
-defmodule GroupherServer.Observer.CredentialAccess.Model.Event do
+defmodule GroupherServer.Observer.Access.Model.Event do
   @moduledoc """
   一次可信入口或根字段准入决策。
 
@@ -8,6 +8,7 @@ defmodule GroupherServer.Observer.CredentialAccess.Model.Event do
 
   @schema_prefix Helper.Constant.DBPrefix.observer()
   schema "credential_access_events" do
+    field(:environment, :string)
     field(:credential_id, :integer)
     field(:grant_id, :integer)
     field(:community_id, :integer)

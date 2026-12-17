@@ -11,6 +11,9 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
   alias Helper.Constant.DBPrefix
 
   @schema_prefix DBPrefix.observer()
+  alias GroupherServer.Observer
+  alias Observer.Findings.Window
+
   @primary_key {:call_id, :binary_id, autogenerate: false}
   @fields [
     :call_id,
@@ -25,6 +28,7 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
     :upstream_result,
     :login,
     :community_slug,
+    :community_id,
     :client,
     :client_version,
     :transport,
@@ -47,6 +51,7 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
   @errors ~w(analysis_unavailable graphql_error invalid_credential invalid_enum invalid_input permission_denied rate_limited response_unavailable upstream_body_unavailable upstream_invalid_response upstream_timeout upstream_unavailable)
 
   schema "mcp_calls" do
+    field(:environment, :string)
     field(:request_id, :string)
     field(:tool, :string)
     field(:occurred_at, :utc_datetime_usec)
@@ -58,6 +63,7 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
     field(:upstream_result, :string)
     field(:login, :string)
     field(:community_slug, :string)
+    field(:community_id, :integer)
     field(:client, :string)
     field(:client_version, :string)
     field(:transport, :string)
@@ -72,7 +78,7 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
 
   @doc "验证托管 Worker 的摘要字段及可公开标识。"
   def changeset(attrs) do
-    %__MODULE__{}
+    %__MODULE__{environment: Window.environment()}
     |> cast(attrs, @fields)
     |> validate_required(@required)
     |> validate_inclusion(:tool, @tools)
@@ -92,6 +98,11 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
     |> identifier(:request_id, 128)
     |> identifier(:login, 64)
     |> identifier(:community_slug, 128)
+    |> validate_number(:community_id,
+      greater_than: 0,
+      less_than_or_equal_to: 9_223_372_036_854_775_807
+    )
+    |> validate_community()
     |> identifier(:client, 64)
     |> identifier(:client_version, 32)
     |> identifier(:mcp_release, 100)
@@ -100,6 +111,14 @@ defmodule GroupherServer.Observer.Mcp.Model.Call do
     |> validate_format(:feedback_subject, ~r/\A[a-f0-9]{64}\z/)
     |> validate_feedback_subject()
     |> validate_summary()
+  end
+
+  defp validate_community(changeset) do
+    if get_field(changeset, :community_id) do
+      validate_required(changeset, [:community_slug, :request_id])
+    else
+      changeset
+    end
   end
 
   defp validate_feedback_subject(changeset) do

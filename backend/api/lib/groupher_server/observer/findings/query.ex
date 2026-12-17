@@ -8,23 +8,53 @@ defmodule GroupherServer.Observer.Findings.Query do
   import Ecto.Query
 
   alias GroupherServer.{Observer, Repo}
-  alias Observer.Diagnostics.Model.Event
-  alias Observer.Findings.{Cursor, Model.Finding, Snapshot, Window}
+  alias Observer.{Gate, Periods}
+  alias Observer.Logs.Model.Event
+  alias Observer.Findings.{Cursor, Model.Finding, Presentation, Snapshot, Window}
 
   @sort_fields %{recent: :last_seen_at, occurrences: :occurrences, ratio: :ratio_ppm}
 
   @doc "按范围读取发现列表。"
   def list(scope, options) do
-    with {:ok, identity} <- Window.identity(scope),
-         {:ok, limit} <- Snapshot.page_limit(options),
+    with {:ok, identity} <- Window.identity(scope) do
+      list_query(scoped(identity), identity, options)
+    end
+  end
+
+  @doc "按 Gate 允许的范围和来源读取发现。"
+  def visible_list(scope, source, actor, facts, options) do
+    with {:ok, query} <- Gate.scope(Finding, scope, source, {actor, facts}),
+         {:ok, identity} <- Window.identity(scope) do
+      list_query(query, identity, Map.put(options, :source, source))
+    end
+  end
+
+  defp list_query(base, identity, options) do
+    with {:ok, limit} <- Snapshot.page_limit(options),
          {:ok, order} <- sort_order(options[:sort]),
-         {:ok, query} <- filter(scoped(identity), options),
-         filters = Map.take(options, [:component, :detector, :include_inactive, :source, :status]),
-         binding = {identity, order, filters},
+         {:ok, query} <- filter(base, options),
+         {:ok, boundaries} <- Periods.boundaries(options[:periods]),
+         {:ok, query} <- time_filter(query, options),
+         filters =
+           Map.take(options, [
+             :component,
+             :detector,
+             :include_inactive,
+             :source,
+             :status,
+             :from,
+             :until
+           ]),
+         binding = {identity, order, filters, boundaries},
          {:ok, after_cursor} <- Cursor.decode(binding, options[:cursor]) do
+      rank = if boundaries, do: Periods.rank(:created_at, boundaries)
+      query = exclude_future(query, boundaries)
+      groups = if rank, do: Periods.counts(query, rank), else: []
+
       rows =
         query
-        |> after_cursor(order, after_cursor)
+        |> after_group_cursor(rank, order, after_cursor)
+        |> rank_order(rank)
         |> ordered(order)
         |> limit(^(limit + 1))
         |> select([f], %{
@@ -50,6 +80,7 @@ defmodule GroupherServer.Observer.Findings.Query do
           occurrences: f.occurrences,
           ratio_ppm: f.ratio_ppm,
           metrics: f.metrics,
+          created_at: f.created_at,
           first_seen_at: f.first_seen_at,
           last_seen_at: f.last_seen_at,
           computed_at: f.computed_at,
@@ -57,6 +88,7 @@ defmodule GroupherServer.Observer.Findings.Query do
           window_until: f.window_until,
           ingested_before: f.ingested_before
         })
+        |> apply_groups(rank)
         |> Repo.all()
 
       entries = Enum.take(rows, limit)
@@ -65,16 +97,23 @@ defmodule GroupherServer.Observer.Findings.Query do
       with {:ok, cursor} <-
              Cursor.encode(
                binding,
-               last && {position(last, order), last.last_seen_at, last.finding_id}
+               last && cursor_position(last, order)
              ) do
         {:ok,
          %{
            entries:
              Enum.map(entries, fn row ->
                row
+               |> Presentation.describe()
+               |> then(fn finding ->
+                 if rank,
+                   do: Map.put(finding, :period, Periods.name(row.group_rank)),
+                   else: finding
+               end)
                |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
                |> Map.drop([:history_until, :history_ingested_before])
              end),
+           groups: groups,
            has_next_page: length(rows) > limit,
            end_cursor: cursor
          }}
@@ -85,10 +124,22 @@ defmodule GroupherServer.Observer.Findings.Query do
   @doc "在原已授权范围内查找公开发现 ID。"
   def detail(scope, id) do
     with {:ok, identity} <- Window.identity(scope), {:ok, id} <- uuid(id) do
-      case Repo.one(where(scoped(identity), [f], f.finding_id == ^id)) do
-        nil -> {:error, :finding_not_found}
-        finding -> {:ok, finding}
-      end
+      one(scoped(identity), id)
+    end
+  end
+
+  @doc "从 Gate 限制过的查询中读取同一来源的发现。"
+  def visible_detail(scope, source, actor, facts, id) do
+    with {:ok, query} <- Gate.scope(Finding, scope, source, {actor, facts}),
+         {:ok, id} <- uuid(id) do
+      one(query, id)
+    end
+  end
+
+  defp one(query, id) do
+    case Repo.one(where(query, [f], f.finding_id == ^id)) do
+      nil -> {:error, :finding_not_found}
+      finding -> {:ok, finding}
     end
   end
 
@@ -130,6 +181,16 @@ defmodule GroupherServer.Observer.Findings.Query do
     end
   end
 
+  @doc "锁定需要刷新发布复查快照的同范围 MCP 发现。"
+  def locked_closed_mcp(window, detector) do
+    from(f in scoped(window),
+      where: f.detector == ^detector and f.source == "mcp" and f.status != "open",
+      order_by: f.finding_id,
+      lock: "FOR UPDATE"
+    )
+    |> Repo.all()
+  end
+
   @doc "确定应继续检查的社区，包含尚需复核是否消退的发现。"
   def community_page(after_id, limit, %DateTime{} = now)
       when is_integer(after_id) and is_integer(limit) do
@@ -146,7 +207,9 @@ defmodule GroupherServer.Observer.Findings.Query do
 
     events =
       from(e in Event,
-        where: e.community_id > ^after_id and e.occurred_at >= ^threshold,
+        where:
+          e.environment == ^global_identity.environment and e.community_id > ^after_id and
+            e.occurred_at >= ^threshold,
         where: e.outcome == "unknown" or e.phase == "failed",
         select: e.community_id
       )
@@ -209,6 +272,63 @@ defmodule GroupherServer.Observer.Findings.Query do
     end
   end
 
+  defp time_filter(query, options) do
+    case {options[:from], options[:until]} do
+      {nil, nil} ->
+        {:ok, query}
+
+      {%DateTime{} = start, nil} ->
+        {:ok, where(query, [f], f.created_at >= ^start)}
+
+      {nil, %DateTime{} = stop} ->
+        {:ok, where(query, [f], f.created_at < ^stop)}
+
+      {%DateTime{} = start, %DateTime{} = stop} ->
+        if DateTime.before?(start, stop) do
+          {:ok, where(query, [f], f.created_at >= ^start and f.created_at < ^stop)}
+        else
+          {:error, :invalid_finding_filter}
+        end
+
+      _ ->
+        {:error, :invalid_finding_filter}
+    end
+  end
+
+  defp exclude_future(query, nil), do: query
+
+  defp exclude_future(query, {tomorrow, _, _, _, _}) do
+    where(query, [f], is_nil(f.created_at) or f.created_at < ^tomorrow)
+  end
+
+  defp apply_groups(query, nil), do: query
+
+  defp apply_groups(query, rank) do
+    groups = %{group_rank: rank}
+    select_merge(query, ^groups)
+  end
+
+  defp rank_order(query, nil), do: query
+
+  defp rank_order(query, rank) do
+    orders = [asc: rank]
+    order_by(query, ^orders)
+  end
+
+  defp after_group_cursor(query, _, _, nil), do: query
+  defp after_group_cursor(query, nil, order, cursor), do: after_cursor(query, order, cursor)
+
+  defp after_group_cursor(query, rank, order, {group, value, time, id}) do
+    within_group = position_condition(order, {value, time, id})
+    where(query, ^dynamic([f], ^rank > ^group or (^rank == ^group and ^within_group)))
+  end
+
+  defp cursor_position(%{group_rank: group} = row, order) do
+    {group, position(row, order), row.last_seen_at, row.finding_id}
+  end
+
+  defp cursor_position(row, order), do: {position(row, order), row.last_seen_at, row.finding_id}
+
   defp visibility(query, true, nil), do: query
 
   defp visibility(query, false, nil) do
@@ -245,15 +365,14 @@ defmodule GroupherServer.Observer.Findings.Query do
     order_by(query, [f], desc: field(f, ^field), desc: f.last_seen_at, desc: f.finding_id)
   end
 
-  defp after_cursor(query, _order, nil), do: query
+  defp after_cursor(query, order, cursor), do: where(query, ^position_condition(order, cursor))
 
-  defp after_cursor(query, :last_seen_at, {_metric, time, id}) do
-    where(query, [f], f.last_seen_at < ^time or (f.last_seen_at == ^time and f.finding_id < ^id))
+  defp position_condition(:last_seen_at, {_metric, time, id}) do
+    dynamic([f], f.last_seen_at < ^time or (f.last_seen_at == ^time and f.finding_id < ^id))
   end
 
-  defp after_cursor(query, field, {metric, time, id}) do
-    where(
-      query,
+  defp position_condition(field, {metric, time, id}) do
+    dynamic(
       [f],
       field(f, ^field) < ^metric or
         (field(f, ^field) == ^metric and

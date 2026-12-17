@@ -47,7 +47,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert dashboard_value(community) == true
 
       events =
-        Repo.all(from(e in Observer.Diagnostics.Model.Event, where: e.command_id == ^command_id))
+        Repo.all(from(e in Observer.Logs.Model.Event, where: e.command_id == ^command_id))
 
       assert length(events) == 2
       assert Enum.sort(Enum.map(events, & &1.outcome)) == ["committed", "recovered"]

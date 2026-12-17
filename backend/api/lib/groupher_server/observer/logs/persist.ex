@@ -1,4 +1,4 @@
-defmodule GroupherServer.Observer.Diagnostics.Store do
+defmodule GroupherServer.Observer.Logs.Persist do
   @moduledoc """
   社区诊断事件的持久化入口。写入者提供稳定事件 ID，重投保持原记录。
 
@@ -7,7 +7,7 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
   import Ecto.Query
 
   alias GroupherServer.{Observer, Repo}
-  alias Observer.Diagnostics.Model.{Event, Input, ReadAudit}
+  alias Observer.Logs.Model.{Event, Input, ReadAudit}
 
   @doc """
   保存事件，重复 ID 返回数据库中原事件。
@@ -45,7 +45,9 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
 
   defp insert_event(attrs) do
     attrs = Map.put_new(attrs, :occurred_at, DateTime.utc_now() |> DateTime.truncate(:second))
-    changeset = Event.changeset(%Event{}, attrs)
+
+    changeset =
+      Event.changeset(%Event{environment: Observer.Findings.Window.environment()}, attrs)
 
     case Repo.insert(changeset, write_options()) do
       {:ok, event} -> {:ok, {event, :created}}
@@ -61,7 +63,10 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
       end)
 
     if duplicate? do
-      case Repo.get(Event, Ecto.Changeset.get_field(changeset, :event_id)) do
+      case Repo.get_by(Event,
+             event_id: Ecto.Changeset.get_field(changeset, :event_id),
+             environment: Observer.Findings.Window.environment()
+           ) do
         nil -> {:error, changeset}
         event -> {:ok, {event, :existing}}
       end
@@ -74,6 +79,7 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
   def audit(community_id, actor_id, action, filter, outcome) do
     Repo.insert(
       %ReadAudit{
+        environment: Observer.Findings.Window.environment(),
         community_id: community_id,
         actor_id: actor_id,
         action: Atom.to_string(action),
@@ -110,9 +116,11 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
   """
   def prune(event_cutoff, audit_cutoff, limit)
       when is_integer(limit) and limit > 0 and limit <= 10_000 do
+    environment = Observer.Findings.Window.environment()
+
     expired =
       from(e in Event,
-        where: e.occurred_at < ^event_cutoff,
+        where: e.environment == ^environment and e.occurred_at < ^event_cutoff,
         order_by: [e.occurred_at, e.event_id],
         limit: ^limit,
         select: e.event_id
@@ -122,7 +130,7 @@ defmodule GroupherServer.Observer.Diagnostics.Store do
 
     audit_ids =
       from(a in ReadAudit,
-        where: a.occurred_at < ^audit_cutoff,
+        where: a.environment == ^environment and a.occurred_at < ^audit_cutoff,
         order_by: [a.occurred_at, a.event_id],
         limit: ^limit,
         select: a.event_id

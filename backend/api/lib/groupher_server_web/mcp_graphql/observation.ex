@@ -28,8 +28,10 @@ defmodule GroupherServerWeb.McpGraphql.Observation do
   def community(%{assigns: %{mcp_observation: true}} = conn, grants, requested)
       when is_binary(requested) and is_list(grants) do
     case Enum.find(grants, &match?(%{community: %{slug: ^requested}}, &1)) do
-      %{community: %{slug: slug}} ->
-        identifier_header(conn, "x-groupher-observer-community", slug, 128)
+      %{community: %{slug: slug, id: id}} when is_integer(id) ->
+        conn
+        |> identifier_header("x-groupher-observer-community", slug, 128)
+        |> identifier_header("x-groupher-observer-community-id", Integer.to_string(id), 19)
 
       _ ->
         conn

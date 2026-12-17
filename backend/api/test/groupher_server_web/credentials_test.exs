@@ -595,7 +595,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       :telemetry.detach(tag)
     end
 
-    refute Repo.get_by(Observer.CredentialAccess.Model.Event,
+    refute Repo.get_by(Observer.Access.Model.Event,
              request_id: request_id,
              credential_id: id
            )
@@ -1018,7 +1018,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   defp request_events(response) do
     [id] = get_resp_header(response, "x-request-id")
-    Repo.all(from(e in Observer.CredentialAccess.Model.Event, where: e.request_id == ^id))
+    Repo.all(from(e in Observer.Access.Model.Event, where: e.request_id == ^id))
   end
 
   defp issue(conn, community, mode) do
@@ -1149,7 +1149,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     events =
       GroupherServer.Repo.all(
-        from(e in Observer.CredentialAccess.Model.Event,
+        from(e in Observer.Access.Model.Event,
           where: e.credential_id in ^[api_id, mcp_id],
           order_by: [asc: e.id]
         )

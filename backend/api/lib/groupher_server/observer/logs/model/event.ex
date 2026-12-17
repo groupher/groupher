@@ -1,4 +1,4 @@
-defmodule GroupherServer.Observer.Diagnostics.Model.Event do
+defmodule GroupherServer.Observer.Logs.Model.Event do
   @moduledoc """
   社区诊断事件。稳定 event_id 用于投递去重，用户与异步处理分别保留可查询的身份。
 
@@ -10,6 +10,7 @@ defmodule GroupherServer.Observer.Diagnostics.Model.Event do
   @primary_key {:event_id, Ecto.UUID, autogenerate: true}
   @schema_prefix Helper.Constant.DBPrefix.observer()
   schema "diagnostic_events" do
+    field(:environment, :string)
     field(:community_id, :integer)
     field(:occurred_at, :utc_datetime)
     field(:component, :string)
@@ -32,7 +33,7 @@ defmodule GroupherServer.Observer.Diagnostics.Model.Event do
   @doc false
   def changeset(event, attrs) do
     event
-    |> cast(attrs, __schema__(:fields) -- [:inserted_at, :updated_at])
+    |> cast(attrs, __schema__(:fields) -- [:environment, :inserted_at, :updated_at])
     |> validate_required([:community_id, :occurred_at, :component, :event, :level, :outcome])
     |> validate_inclusion(:component, ["command", "ticket_projection"])
     |> validate_inclusion(:level, ["info", "warning", "error"])

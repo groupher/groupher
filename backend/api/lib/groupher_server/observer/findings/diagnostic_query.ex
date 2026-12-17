@@ -7,14 +7,14 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
 
   import Ecto.Query
   alias GroupherServer.{Observer, Repo}
-  alias Observer.Diagnostics.Model.{Event, Input}
+  alias Observer.Logs.Model.{Event, Input}
+  alias Observer.Logs.Query, as: LogsQuery
   alias Observer.Findings.Window
 
   @scan_limit 10_000
 
   @doc "读取超过观察期且尚需核对回执的 Command 记录。"
-  def command_unknown(%Window{community_id: community_id} = window, observed_before)
-      when is_integer(community_id) do
+  def command_unknown(%Window{} = window, observed_before) do
     window
     |> events("command")
     |> where([e], e.outcome == "unknown" and e.occurred_at <= ^observed_before)
@@ -33,8 +33,7 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
   end
 
   @doc "分别读取 Ticket 失败和恢复输入，两个方向都使用相同的社区与时间窗。"
-  def ticket_attempts(%Window{community_id: community_id} = window)
-      when is_integer(community_id) do
+  def ticket_attempts(%Window{} = window) do
     failures =
       window
       |> events("ticket_projection")
@@ -81,12 +80,14 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
     retained_after = DateTime.add(window.until, -days, :day)
 
     from(e in Event,
-      where: e.community_id == ^window.community_id and e.component == ^component,
+      where: e.component == ^component,
       where:
         e.occurred_at >= ^window.from and e.occurred_at >= ^retained_after and
           e.occurred_at < ^window.until and
           e.inserted_at < ^window.ingested_before
     )
+    |> where([event], event.environment == ^window.environment)
+    |> LogsQuery.community_scope(window.community_id || :global)
   end
 
   defp sample(query) do
@@ -101,7 +102,7 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
 
   @doc "返回单社区诊断快照可下钻的公开字段。"
   def evidence(community_id, finding, filter, after_cursor, retained_after, limit) do
-    query = GroupherServer.Observer.Diagnostics.Query.scoped(community_id, filter)
+    query = GroupherServer.Observer.Logs.Query.scoped(community_id, filter)
 
     query
     |> where([e], e.event_id in ^finding.evidence_refs)
@@ -115,6 +116,7 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
     |> limit(^(limit + 1))
     |> select([e], %{
       event_id: e.event_id,
+      community_id: e.community_id,
       occurred_at: e.occurred_at,
       component: e.component,
       event: e.event,
@@ -135,11 +137,10 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
   def evidence_expired?(community_id, finding, retained_after) do
     DateTime.before?(finding.window_from, retained_after) and
       Repo.aggregate(
-        from(e in Event,
-          where:
-            e.community_id == ^community_id and e.event_id in ^finding.evidence_refs and
-              e.occurred_at >= ^retained_after
-        ),
+        Event
+        |> LogsQuery.environment_scope()
+        |> LogsQuery.community_scope(community_id)
+        |> where([e], e.event_id in ^finding.evidence_refs and e.occurred_at >= ^retained_after),
         :count
       ) < length(finding.evidence_refs)
   end
@@ -156,7 +157,7 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
   def evidence_inputs(community_id, refs, filters) do
     query =
       from(i in Input,
-        where: i.community_id == ^community_id and i.event_id in ^refs,
+        where: i.event_id in ^refs,
         order_by: [asc: i.event_id, asc: i.ticket_id],
         select:
           {i.event_id,
@@ -164,7 +165,7 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
       )
 
     [:ticket_id, :initiator_key]
-    |> Enum.reduce(query, fn field, acc ->
+    |> Enum.reduce(LogsQuery.community_scope(query, community_id), fn field, acc ->
       case Map.get(filters, field) do
         nil -> acc
         value -> where(acc, [i], field(i, ^field) == ^value)
@@ -182,12 +183,14 @@ defmodule GroupherServer.Observer.Findings.DiagnosticQuery do
       join: i in Input,
       on: i.event_id == e.event_id and i.community_id == e.community_id,
       where:
-        e.community_id == ^community_id and e.component == "ticket_projection" and
+        e.component == "ticket_projection" and
           e.phase in ["published", "rebuilt"] and e.occurred_at >= ^from_time and
           e.inserted_at < ^before_time and i.change_id in ^changes,
       distinct: true,
       select: i.change_id
     )
+    |> LogsQuery.environment_scope()
+    |> LogsQuery.community_scope(community_id)
     |> Repo.all()
     |> MapSet.new()
   end

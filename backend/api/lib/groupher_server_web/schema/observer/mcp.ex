@@ -6,9 +6,13 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
   """
   use Absinthe.Schema.Notation
 
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
+  alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers.Observer.Mcp
 
   input_object :mcp_call_filter do
+    field(:periods, :observer_periods)
     field(:tool, :string)
     field(:result, :string)
     field(:failure_stage, :string)
@@ -60,6 +64,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
   end
 
   object :mcp_calls do
+    field(:groups, non_null(list_of(non_null(:observer_period_count))))
     field(:entries, non_null(list_of(non_null(:mcp_call))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)
@@ -89,6 +94,11 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
   end
 
   object :mcp_finding do
+    field(:category, non_null(:finding_category))
+    field(:severity, non_null(:finding_severity))
+    field(:impact, non_null(:finding_impact))
+    field(:created_at, :datetime)
+    field(:period, :observer_period)
     field(:snapshot_token, non_null(:string))
     field(:finding_id, non_null(:id))
     field(:source, non_null(:string))
@@ -124,6 +134,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
   end
 
   object :mcp_findings do
+    field(:groups, non_null(list_of(non_null(:observer_period_count))))
     field(:entries, non_null(list_of(non_null(:mcp_finding))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)
@@ -230,6 +241,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
     @desc "读取固定窗口内的 MCP 工具调用统计。"
     field :mcp_insights_overview, non_null(:mcp_insights_overview) do
       arg(:filter, :mcp_call_filter)
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.overview/3)
     end
 
@@ -239,6 +251,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
       arg(:category, :string)
       arg(:first, :integer)
       arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.feedback/3)
     end
 
@@ -247,6 +260,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
       arg(:filter, :mcp_call_filter)
       arg(:first, :integer)
       arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.page/3)
     end
 
@@ -254,6 +268,7 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
     field :mcp_call, :mcp_call do
       arg(:call_id, non_null(:id))
       arg(:filter, :mcp_call_filter)
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.read/3)
     end
 
@@ -264,14 +279,19 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
       arg(:include_inactive, :boolean)
       arg(:status, :mcp_finding_status)
       arg(:sort, :mcp_finding_sort)
+      arg(:periods, :observer_periods)
+      arg(:from, :datetime)
+      arg(:until, :datetime)
       arg(:first, :integer)
       arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.findings/3)
     end
 
     @desc "获取平台 MCP 发现及其用于下钻的固定窗口。"
     field :mcp_finding, :mcp_finding do
       arg(:finding_id, non_null(:id))
+      middleware(M.Passport, action: Action.mcp_insights_read())
       resolve(&Mcp.finding/3)
     end
 
@@ -284,6 +304,82 @@ defmodule GroupherServerWeb.Schema.Observer.Mcp do
       arg(:history, :boolean)
       arg(:first, :integer)
       arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_insights_read())
+      resolve(&Mcp.evidence/3)
+    end
+
+    field :community_mcp_overview, non_null(:mcp_insights_overview) do
+      arg(:community, non_null(:string))
+      arg(:filter, :mcp_call_filter)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.overview/3)
+    end
+
+    field :paged_community_mcp_feedback, non_null(:mcp_feedback_page) do
+      arg(:community, non_null(:string))
+      arg(:filter, :mcp_call_filter)
+      arg(:category, :string)
+      arg(:first, :integer)
+      arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.feedback/3)
+    end
+
+    field :paged_community_mcp_calls, non_null(:mcp_calls) do
+      arg(:community, non_null(:string))
+      arg(:filter, :mcp_call_filter)
+      arg(:first, :integer)
+      arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.page/3)
+    end
+
+    field :community_mcp_call, :mcp_call do
+      arg(:community, non_null(:string))
+      arg(:call_id, non_null(:id))
+      arg(:filter, :mcp_call_filter)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.read/3)
+    end
+
+    field :paged_community_mcp_findings, non_null(:mcp_findings) do
+      arg(:community, non_null(:string))
+      arg(:component, :string)
+      arg(:detector, :string)
+      arg(:include_inactive, :boolean)
+      arg(:status, :mcp_finding_status)
+      arg(:sort, :mcp_finding_sort)
+      arg(:periods, :observer_periods)
+      arg(:from, :datetime)
+      arg(:until, :datetime)
+      arg(:first, :integer)
+      arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.findings/3)
+    end
+
+    field :community_mcp_finding, :mcp_finding do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&Mcp.finding/3)
+    end
+
+    field :community_mcp_finding_evidence, non_null(:mcp_finding_evidence) do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      arg(:filter, :mcp_finding_evidence_filter)
+      arg(:snapshot_token, non_null(:string))
+      arg(:first, :integer)
+      arg(:after, :string)
+      middleware(M.Passport, action: Action.mcp_community_read())
+      middleware(M.FrontDesk, :community)
       resolve(&Mcp.evidence/3)
     end
 

@@ -8,8 +8,42 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
 
   alias GroupherServer.{Observer, Repo}
   alias Observer.Findings.{Cursor, ReleaseReview, Snapshot, Window}
-  alias Observer.Findings.Model.DetectorState
+  alias Observer.Findings.Model.{DetectorState, Finding}
+  alias Observer.Mcp.Model.Call
   alias Observer.Mcp.Query
+
+  @doc "分页列出观测窗口中有可信社区的调用和仍然活跃的社区发现。"
+  def community_page(after_id, limit, now) do
+    {:ok, identity} = Window.identity(:global)
+    threshold = DateTime.add(now, -1, :day)
+
+    calls =
+      from(c in Call,
+        where:
+          c.environment == ^identity.environment and c.community_id > ^after_id and
+            c.occurred_at >= ^threshold,
+        select: c.community_id
+      )
+
+    active =
+      from(f in Finding,
+        where:
+          f.environment == ^identity.environment and f.source == "mcp" and
+            f.community_id > ^after_id and f.active,
+        select: f.community_id
+      )
+
+    ids = union(calls, ^active)
+
+    {:ok,
+     Repo.all(
+       from(id in subquery(ids),
+         select: id.community_id,
+         order_by: id.community_id,
+         limit: ^limit
+       )
+     )}
+  end
 
   @doc "返回两类平台 MCP 检测都已成功时，较早的成功时间。"
   def latest_analysis do
@@ -54,9 +88,9 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
         code: call.error_code,
         occurrences: count(),
         users: count(call.login, :distinct),
-        communities: count(call.community_slug, :distinct),
+        communities: count(call.community_id, :distinct),
         unknown_users: filter(count(), is_nil(call.login)),
-        unknown_communities: filter(count(), is_nil(call.community_slug)),
+        unknown_communities: filter(count(), is_nil(call.community_id)),
         first: min(call.occurred_at),
         last: max(call.occurred_at),
         sample: fragment("min(?::text)", call.call_id)
@@ -91,7 +125,7 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
         ),
       communities:
         filter(
-          count(call.community_slug, :distinct),
+          count(call.community_id, :distinct),
           call.failure_stage == "authorization" and call.result == "rejected"
         ),
       unknown_users:
@@ -104,7 +138,7 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
         filter(
           count(),
           call.failure_stage == "authorization" and call.result == "rejected" and
-            is_nil(call.community_slug)
+            is_nil(call.community_id)
         ),
       first:
         filter(
@@ -130,13 +164,14 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
   defp restrict_tools(query, tools), do: where(query, [call], call.tool in ^tools)
 
   @doc "按相同来源分组和检测快照读取脱敏证据。"
-  def evidence(:global, finding, options, dimensions) do
+  def evidence(scope, finding, options, dimensions) do
+    {:ok, identity} = Window.identity(scope)
     requested = Map.take(options, [:login, :community_slug, :request_id])
     mode = evidence_mode(options)
     {window_end, visible_until, release} = evidence_bounds(finding, mode)
 
     binding =
-      {finding.finding_id, finding.status_version, finding.detector_version, mode,
+      {identity, finding.finding_id, finding.status_version, finding.detector_version, mode,
        finding.window_from, window_end, visible_until, release, requested}
 
     retained_after = DateTime.add(DateTime.utc_now(), -30, :day)
@@ -149,6 +184,7 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
         |> Map.merge(requested)
         |> Map.merge(%{
           tool: finding.component,
+          community_id: identity.community_id,
           result: "rejected",
           mcp_release: release,
           window_start: window_start,
@@ -181,8 +217,6 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
       end
     end
   end
-
-  def evidence(_, _, _, _), do: {:error, :invalid_finding_scope}
 
   defp evidence_mode(%{history: true}), do: :history
   defp evidence_mode(%{review: true}), do: :recurrence
@@ -269,7 +303,12 @@ defmodule GroupherServer.Observer.Findings.McpQuery do
   def ratio(numerator, denominator), do: div(numerator * 1_000_000, denominator)
 
   defp filters(%Window{} = window) do
-    %{window_start: window.from, window_end: window.until, visible_until: window.ingested_before}
+    %{
+      window_start: window.from,
+      window_end: window.until,
+      visible_until: window.ingested_before,
+      community_id: window.community_id
+    }
   end
 
   defp latest(first, second) do

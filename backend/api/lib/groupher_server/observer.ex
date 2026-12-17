@@ -7,34 +7,51 @@ defmodule GroupherServer.Observer do
       Authorized caller -> Observer -> diagnostics or Findings
   """
 
-  alias __MODULE__.Diagnostics
+  alias __MODULE__.Logs
 
   @doc "保存一条诊断事件。相同事件标识重投时返回原记录。"
-  defdelegate diagnostic_record(attrs), to: Diagnostics, as: :record
+  defdelegate diagnostic_record(attrs), to: Logs, as: :record
 
   @doc "在 Ticket 确认事务内原子保存事件与逐条关联。"
   defdelegate ticket_projection_record(attrs, inputs),
-    to: Diagnostics,
+    to: Logs,
     as: :record_ticket_projection
 
   @doc "使用调用方已验证的社区权限读取诊断列表、统计或详情。"
-  defdelegate diagnostic_read(community_id, actor_id, action, filter), to: Diagnostics, as: :read
+  defdelegate diagnostic_read(community_id, actor_id, action, filter), to: Logs, as: :read
+
+  @doc "检查同一社区的 Logs 授权及可选用户检索权限。"
+  def community_logs_access(actor, community_id, scope, login) do
+    range = {:community, community_id}
+
+    with {:ok, :pass} <- __MODULE__.Gate.read_access(actor, range, "logs", scope) do
+      __MODULE__.Gate.logs_user_access(actor, range, scope, login)
+    end
+  end
+
+  @doc "使用字段内权限读取平台日志。"
+  defdelegate platform_logs(actor, facts, action, filter), to: Logs, as: :platform_read
+
+  @doc "使用字段内权限读取来源对应的发现或证据。"
+  defdelegate visible_findings(action, scope, source, actor, facts, options),
+    to: __MODULE__.Findings,
+    as: :visible
 
   @doc "记录已执行的社区诊断读取及筛选。"
   defdelegate diagnostic_read_audit(community_id, actor_id, action, filter, outcome),
-    to: Diagnostics,
+    to: Logs,
     as: :audit
 
   @doc "记录一次领域拒绝的诊断读取。"
   defdelegate diagnostic_read_denied(community_id, actor_id, action, filter),
-    to: Diagnostics,
+    to: Logs,
     as: :read_denied
 
   @doc "分别按事件与读取审计的留存截止点清理一批诊断数据。"
-  defdelegate diagnostics_prune(event_cutoff, audit_cutoff, limit), to: Diagnostics, as: :prune
+  defdelegate diagnostics_prune(event_cutoff, audit_cutoff, limit), to: Logs, as: :prune
 
   @doc "保存可信入口的单次凭据访问决策。"
-  defdelegate record_credential_access(attrs), to: __MODULE__.CredentialAccess, as: :record
+  defdelegate record_credential_access(attrs), to: __MODULE__.Access, as: :record
 
   @doc "写入托管 MCP 工具调用的白名单摘要。"
   defdelegate mcp_call_record(attrs), to: __MODULE__.Mcp, as: :record
@@ -45,14 +62,21 @@ defmodule GroupherServer.Observer do
   @doc "读取匹配当前视图的托管 MCP 调用。"
   defdelegate mcp_call(actor, call_id, filters), to: __MODULE__.Mcp, as: :read
 
+  @doc "读取由托管入口确认社区归属的 MCP 视图。"
+  defdelegate mcp_view(action, actor, range, facts, filters, opts),
+    to: __MODULE__.Mcp.Workflow,
+    as: :view
+
+  @doc "分页取得窗口内有可信归属的 MCP 社区或仍需复核的发现。"
+  defdelegate mcp_finding_communities(after_id, limit, now),
+    to: __MODULE__.Findings.McpQuery,
+    as: :community_page
+
   @doc "分批清理过期 MCP 调用。"
   defdelegate mcp_calls_prune(cutoff, limit), to: __MODULE__.Mcp, as: :prune
 
   @doc "校验平台 MCP Insights 的全局读取权限。"
   defdelegate mcp_insights_access(actor), to: __MODULE__.Mcp, as: :authorize
-
-  @doc "检查平台用户的 MCP Insights 管理权限。"
-  defdelegate mcp_insights_manage(actor), to: __MODULE__.Mcp, as: :authorize_manage
 
   @doc "保存托管 Worker 提交的可信反馈。"
   defdelegate mcp_feedback_record(attrs), to: __MODULE__.Mcp, as: :feedback_record
@@ -64,8 +88,8 @@ defmodule GroupherServer.Observer do
   defdelegate mcp_insights_overview(actor, filters), to: __MODULE__.Mcp, as: :overview
 
   @doc "提交平台 MCP 发现处置并核对预期版本。"
-  def mcp_finding_decide(id, actor_id, action, options) do
-    __MODULE__.Findings.decide(:global, id, actor_id, action, options)
+  def mcp_finding_decide(id, actor, action, options) do
+    __MODULE__.Findings.decide(:global, id, actor, action, options)
   end
 
   @doc "用同一规则和窗口复查两个 Worker 版本。"

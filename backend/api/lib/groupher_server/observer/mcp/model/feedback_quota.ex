@@ -9,9 +9,11 @@ defmodule GroupherServer.Observer.Mcp.Model.FeedbackQuota do
   alias Helper.Constant.DBPrefix
 
   @schema_prefix DBPrefix.observer()
-  @primary_key {:subject, :string, autogenerate: false}
+  @primary_key false
 
   schema "mcp_feedback_quotas" do
+    field(:environment, :string, primary_key: true)
+    field(:subject, :string, primary_key: true)
     field(:window_start, :utc_datetime)
     field(:used, :integer)
   end

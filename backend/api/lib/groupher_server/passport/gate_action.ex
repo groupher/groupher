@@ -89,8 +89,11 @@ defmodule GroupherServer.Passport.GateAction do
     "doc.undo_lock_comment",
     "doc.undo_pin",
     "doc.undo_sink",
+    "logger.platform.read",
+    "logger.platform.user.read",
     "logger.read",
     "logger.user.read",
+    "mcp.community.read",
     "mcp.insights.manage",
     "mcp.insights.read",
     "post.lock_comment",
@@ -680,6 +683,20 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "logger.platform.read" => %{
+      scope: :global,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "logger.platform.user.read" => %{
+      scope: :global,
+      grantable: true,
+      owner_only: false,
+      requires: ["logger.platform.read"],
+      requires_thread: %{}
+    },
     "logger.read" => %{
       scope: :community,
       grantable: true,
@@ -692,6 +709,13 @@ defmodule GroupherServer.Passport.GateAction do
       grantable: true,
       owner_only: false,
       requires: ["logger.read"],
+      requires_thread: %{}
+    },
+    "mcp.community.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
       requires_thread: %{}
     },
     "mcp.insights.manage" => %{
@@ -1211,6 +1235,14 @@ defmodule GroupherServer.Passport.GateAction do
   @spec doc_undo_sink() :: String.t()
   def doc_undo_sink, do: "doc.undo_sink"
 
+  @doc "Returns the stable `logger.platform.read` Gate action name."
+  @spec logger_platform_read() :: String.t()
+  def logger_platform_read, do: "logger.platform.read"
+
+  @doc "Returns the stable `logger.platform.user.read` Gate action name."
+  @spec logger_platform_user_read() :: String.t()
+  def logger_platform_user_read, do: "logger.platform.user.read"
+
   @doc "Returns the stable `logger.read` Gate action name."
   @spec logger_read() :: String.t()
   def logger_read, do: "logger.read"
@@ -1218,6 +1250,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `logger.user.read` Gate action name."
   @spec logger_user_read() :: String.t()
   def logger_user_read, do: "logger.user.read"
+
+  @doc "Returns the stable `mcp.community.read` Gate action name."
+  @spec mcp_community_read() :: String.t()
+  def mcp_community_read, do: "mcp.community.read"
 
   @doc "Returns the stable `mcp.insights.manage` Gate action name."
   @spec mcp_insights_manage() :: String.t()

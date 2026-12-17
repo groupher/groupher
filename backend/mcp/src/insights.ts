@@ -40,6 +40,7 @@ export interface McpCallSummary {
   upstream_result?: Exclude<Result, 'unknown'>
   login?: string
   community_slug?: string
+  community_id?: string
   client?: string
   client_version?: string
   summary?: {
@@ -182,6 +183,10 @@ export function observeMcpCall(
         response.headers.get('x-groupher-observer-community'),
         128,
       )
+      const communityId = response.headers.get('x-groupher-observer-community-id')
+      if (call.community_slug && communityId && /^[1-9][0-9]{0,18}$/.test(communityId)) {
+        call.community_id = communityId
+      }
       call.api_release = boundedIdentifier(response.headers.get('x-groupher-api-release'), 100)
     },
   }

@@ -28,7 +28,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
     filter = Map.get(args, :filter) || %{}
     filter = Map.merge(filter, Map.take(args, [:event_id, :cursor]))
     scope = Passport.scope(info, :community)
-    CMS.logs_read(args.community, info.context.cur_user, action, filter, scope)
+    CMS.logs_read(args.community, info.context.actor, action, filter, scope)
   end
 
   defp find(args, info, action) do
@@ -41,7 +41,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
 
     scope = Passport.scope(info, :community)
 
-    case CMS.logs_findings(args.community, info.context.cur_user, action, options, scope) do
+    case CMS.logs_findings(args.community, info.context.actor, action, options, scope) do
       {:error, reason}
       when reason in [
              :invalid_finding_cursor,

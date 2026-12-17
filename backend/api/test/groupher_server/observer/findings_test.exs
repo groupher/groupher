@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
   alias CMS.Command.Receipt.Outcomes
   alias CMS.Model.CommandReceipt
   alias Observer.Findings
-  alias Observer.Findings.{Store, Window}
+  alias Observer.Findings.{Workflow, Window}
   alias Observer.Findings.Model.DetectorState
 
   @old_window ~U[2026-12-14 10:00:00Z]
@@ -19,15 +19,81 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
     %{scope: {:community, community.id}, community: community}
   end
 
+  test "按本地午夜分组，计数覆盖全部筛选结果并隔离游标", %{scope: scope} do
+    {:ok, window} = Window.new(scope, %{until: @new_window})
+    now = DateTime.utc_now(:second)
+    today = DateTime.new!(DateTime.to_date(now), ~T[00:00:00]) |> DateTime.add(-8, :hour)
+
+    periods = %{
+      tomorrow: DateTime.add(today, 1, :day),
+      today: today,
+      yesterday: DateTime.add(today, -1, :day),
+      week: DateTime.add(today, -6, :day),
+      month: DateTime.add(today, -29, :day)
+    }
+
+    cases = [{"today", today}, {"yesterday", DateTime.add(today, -1)}, {"unknown", nil}]
+    candidates = Enum.map(cases, fn {name, _} -> %{candidate() | reason: name} end)
+    assert {:ok, %{result: :applied}} = Workflow.publish(window, "fixture", 1, candidates)
+    alias Observer.Findings.Model.Finding
+
+    for {name, created_at} <- cases do
+      Repo.update_all(
+        from(f in Finding, where: f.scope_key == ^window.scope_key and f.reason == ^name),
+        set: [created_at: created_at]
+      )
+    end
+
+    options = %{periods: periods, first: 1, source: "logs"}
+
+    assert {:ok, %{entries: [first], groups: groups, end_cursor: cursor}} =
+             Findings.list(scope, options)
+
+    assert %{period: :today, reason: "today", created_at: ^today} = first
+
+    assert groups == [
+             %{period: :today, count: 1},
+             %{period: :yesterday, count: 1},
+             %{period: :unknown, count: 1}
+           ]
+
+    assert {:ok, %{entries: [second], groups: ^groups, end_cursor: next}} =
+             Findings.list(scope, Map.put(options, :cursor, cursor))
+
+    assert %{period: :yesterday, reason: "yesterday"} = second
+
+    assert {:ok, %{entries: [%{period: :unknown, created_at: nil}], has_next_page: false}} =
+             Findings.list(scope, Map.put(options, :cursor, next))
+
+    shifted = Map.new(periods, fn {key, boundary} -> {key, DateTime.add(boundary, 1, :day)} end)
+
+    assert {:error, :invalid_finding_cursor} =
+             Findings.list(
+               scope,
+               options |> Map.put(:periods, shifted) |> Map.put(:cursor, cursor)
+             )
+
+    assert {:ok, _} =
+             Workflow.publish(
+               %{window | until: DateTime.add(window.until, 1)},
+               "fixture",
+               1,
+               candidates
+             )
+
+    assert {:ok, %{entries: [%{created_at: ^today}]}} =
+             Findings.list(scope, Map.put(options, :from, today))
+  end
+
   test "首次零命中推进截止点，晚到旧任务、重复窗口和旧版本均无法写回", %{scope: scope} do
     {:ok, older} = Window.new(scope, %{until: @old_window})
     {:ok, newer} = Window.new(scope, %{until: @new_window})
     {:ok, next} = Window.new(scope, %{until: DateTime.add(@new_window, 300, :second)})
 
-    assert {:ok, %{result: :applied, findings: 0}} = Store.publish(newer, "fixture", 2, [])
-    assert {:ok, %{result: :stale}} = Store.publish(older, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Store.publish(newer, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Store.publish(next, "fixture", 1, [candidate()])
+    assert {:ok, %{result: :applied, findings: 0}} = Workflow.publish(newer, "fixture", 2, [])
+    assert {:ok, %{result: :stale}} = Workflow.publish(older, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = Workflow.publish(newer, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = Workflow.publish(next, "fixture", 1, [candidate()])
 
     assert {:ok, %{entries: []}} = Findings.list(scope, %{include_inactive: true})
 
@@ -43,9 +109,9 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
         ingested_before: DateTime.add(@new_window, 60, :second)
       })
 
-    assert {:ok, %{result: :applied}} = Store.publish(late, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Store.publish(newer, "fixture", 2, [])
-    assert {:ok, %{result: :stale}} = Store.publish(late, "fixture", 2, [])
+    assert {:ok, %{result: :applied}} = Workflow.publish(late, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = Workflow.publish(newer, "fixture", 2, [])
+    assert {:ok, %{result: :stale}} = Workflow.publish(late, "fixture", 2, [])
     assert Repo.reload!(state).completed_ingested_before == late.ingested_before
   end
 
@@ -75,10 +141,10 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
     {:ok, older} = Window.new(scope, %{until: @old_window})
     {:ok, newer} = Window.new(scope, %{until: @new_window})
 
-    assert {:ok, %{result: :applied}} = Store.publish(older, "fixture", 1, [candidate()])
+    assert {:ok, %{result: :applied}} = Workflow.publish(older, "fixture", 1, [candidate()])
 
     assert {:error, :finding_write_unavailable} =
-             Store.publish(newer, "fixture", 1, [%{candidate() | reason: nil}])
+             Workflow.publish(newer, "fixture", 1, [%{candidate() | reason: nil}])
 
     assert {:ok, %{entries: [%{active: true, reason: "projected"}]}} = Findings.list(scope, %{})
 
@@ -108,7 +174,7 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
       Task.async(fn ->
         Sandbox.unboxed_run(Repo, fn ->
           Repo.transact_result(fn ->
-            result = Store.publish(newer, detector, 1, [])
+            result = Workflow.publish(newer, detector, 1, [])
             send(owner, {:window_written, self()})
             assert_receive :release_window, 5_000
             result
@@ -122,7 +188,7 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
       Task.async(fn ->
         Sandbox.unboxed_run(Repo, fn ->
           send(owner, :older_attempt_started)
-          Store.publish(older, detector, 1, [candidate()])
+          Workflow.publish(older, detector, 1, [candidate()])
         end)
       end)
 
@@ -382,12 +448,15 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
         evidence_refs: [old_event.event_id, recent_event.event_id]
     }
 
-    assert {:ok, %{result: :applied}} = Store.publish(first, "command_pending", 1, [current])
+    assert {:ok, %{result: :applied}} = Workflow.publish(first, "command_pending", 1, [current])
     assert {:ok, %{entries: [%{finding_id: id}]}} = Findings.list(scope, %{})
     assert {:ok, %{evidence_expired: true, entries: [_]}} = Findings.evidence(scope, id, %{})
 
     refreshed = %{current | first_seen_at: recent, evidence_refs: [recent_event.event_id]}
-    assert {:ok, %{result: :applied}} = Store.publish(second, "command_pending", 1, [refreshed])
+
+    assert {:ok, %{result: :applied}} =
+             Workflow.publish(second, "command_pending", 1, [refreshed])
+
     assert {:ok, %{first_seen_at: ^historical}} = Findings.detail(scope, id)
     assert {:ok, %{evidence_expired: false, entries: [_]}} = Findings.evidence(scope, id, %{})
   end
@@ -448,7 +517,7 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
 
   defp candidate do
     %{
-      source: "community",
+      source: "logs",
       component: "ticket_projection",
       reason: "projected",
       title: "Fixture",
