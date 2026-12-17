@@ -1,6 +1,6 @@
 # GraphQL 字段内的 Passport Scope
 
-> 当前社区日志、Findings 和 Activity 共八个字段显式传递 Community Scope。Global 和 Community 默认保留字段私有 Scope 见 [V2 计划](../migrations/observer-passport-v2.md)，尚未实施。Article Action 仍按本文单独验收。
+> Global 和 Community 授权成功后，现有 `M.Passport` 默认保留本字段的 typed Scope。Article 按专项逐 Action 接入。
 
 独立的 `GroupherServer.Passport` 持有生成的 action、Scope 合同和 `passport.global_passports`。CMS 持有社区与文章成员事实，Gate 通过联合查询装配 Scope，Passport 校验操作者、action 依赖和凭据上限。迁移与逐批验收见 [Observer 与 Passport 重构计划](../migrations/observer-passport.md)。
 
@@ -22,66 +22,30 @@ Passport 持久化与 Action 合同见
 
 `meta(:api, true)` 表示允许 token 调用。API 字段守卫和 Dash 签发读取同一条 Passport 声明。Passport 检查 token 绑定的社区、action 和签发用户的当前权限。Gate 继续限制资源行范围。工单分页在产品入口显式声明读取权限，仅开放给产品调用方。[工单与统计的入口合同](../auth/README.md#社区集成凭据)
 
-## 已实施：`communityActivity` Community scope 传递
+## 字段内的读取与校验
 
-现有字段依次执行 `M.Authorize`、`M.Passport(action: "audit.read")`、
-`M.FrontDesk, :community` 和 resolver。Passport 加载 Community scope 并当场判权，
-随后返回原 resolution。resolver 调用 `Activity.list_community_logs`，
-`CommunityLog` 再从 Store 加载同一用户和社区的 scope，用于检查 `audit.read`
-以及决定是否展示私有 Admin 事件。
-[GraphQL 字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) ·
-[Resolver](../../backend/api/lib/groupher_server_web/resolvers/cms/activity.ex) ·
-[CommunityLog](../../backend/api/lib/groupher_server/activity/community_log.ex)
+`M.Passport` 将通过授权的 Global 或 Community scope 写入本字段的 `resolution.private`。Resolver 通过
+`GroupherServerWeb.Middleware.Passport.scope(resolution, :community | :global)` 显式取用。
+该函数确认当前字段无错误、scope 类型和 actor 一致。领域入口仍检查 action、凭据上限及真实目标。
+兄弟字段和别名拥有独立的授权事实。Schema 参数与请求共享 context 保留其原有用途。
 
 ```mermaid
 flowchart LR
-  Auth["认证当前用户"] --> Passport["M.Passport 加载并检查 audit.read"]
-  Passport --> FrontDesk["M.FrontDesk 保留现有 Community 读取"]
-  FrontDesk --> Resolver["communityActivity resolver 显式传递 scope"]
-  Resolver --> Activity["CommunityLog 校验 actor 和 Community 并复用 scope"]
+  Actor["已认证 Actor"] --> Passport["M.Passport 加载 typed scope 并检查 action"]
+  Passport --> Resolver["Resolver 从字段 private 读取 scope"]
+  Resolver --> Gate["领域复核 actor、目标和 action"]
+  Gate --> Query["按授权范围读取"]
 ```
 
-最初试点保持 middleware 顺序，仅在 `communityActivity` 的 `M.Passport` 声明中设置
-`pass_scope: true`。判权成功后，middleware 由服务端填入
-`arguments.passport_scopes = %{community: %GroupherServer.Passport.Scope.Community{...}}`。
-共享通道使用按范围命名的 map，值为现有 typed scope；后续 Article 字段可以加入
-`global` 和 `article`，按需提供键。这个参数属于当前字段的内部 arguments，
-GraphQL schema 和共享 `context.cur_user` 保持原样。同一 operation 的兄弟字段各自加载。
+社区 Logs、Findings、Activity 列表与统计显式转交 Community scope。平台 Logs、MCP Insights 和 API
+读取使用相应 Global scope。需要复用的调用将缺失、错误类型或错配视为权限拒绝。
+Activity 的非 GraphQL 入口仍负责加载自己的权限事实。前置 Passport 拒绝先于 FrontDesk 资源错误。
+Activity 的私有管理事件仍限定平台 root 或该社区 lord。
 
-Resolver 把其中的 Community scope 显式传给
-`Activity.list_community_logs(community, actor, selection, pagi, passport_scope: scope)`，
-经 `Activity.Workflow.list_community_logs/5` 交给
-`CommunityLog.list(community, actor, selection, pagi, passport_scope: scope)`。
-`Activity.Workflow.list_community_logs` 和 `CommunityLog.list` 保留现有的
-`pagi \\ nil` 定义生成三参和四参入口，并各自显式定义独立的五参子句。第五参不设默认值，
-避免五参定义生成与现有入口重叠的四参。只有三参和四参入口从 Store 加载，
-供 CLI、MCP、Jobs、Seeds 等调用。
-五参入口必须收到有效的 `passport_scope`，包括 `passport_scope: nil` 或未提供该键
-在内的无效传入一律返回 4353，不回查 Store。
-首批只接列表，Activity 的 stats、config、export 和详情留在首批之外。
-
-`CommunityLog` 用该字段实际解析出的 Community 检查 scope 的社区 ID，再通过
-Passport 检查 actor 和 `audit.read`。私有 Admin 事件仍只对 root 或本社区 lord
-可见。scope 错配或类型无效时返回现有的 Passport `permission_denied`（4353），
-不回查 Store。启用传递的 GraphQL 字段若未收到 scope，也按该错误拒绝。原有错误优先级
-沿用当前顺序，Passport 前置检查失败时仍返回 4353，通过后再由 FrontDesk 原样返回其资源
-读取错误。
-
-本次回归补充了完整 GraphQL `communityActivity` query 到 resolver 和 `CommunityLog` 的传递，
-以及同一 actor、同一 Community 但缺少 `audit.read` 的 provided scope 被拒绝为 4353；见
-[GraphQL 回归](../../backend/api/test/groupher_server_web/query/cms/community_activity_test.exs)
-和 [CommunityLog scope 回归](../../backend/api/test/groupher_server/activity_test.exs)。
-
-范围边界：`pass_scope: true` 目前只在 Community action 分支生效；Global action 分支会忽略该选项，
-不填充 `passport_scopes.global`。当前没有 Global action 启用该选项。接入 Global 或 Article scope 前，
-必须先补对应分支和回归断言，不能依赖这个 Community-only 行为。
-
-首批验收对比现有行为，确认单字段省掉下游一次 Community scope 加载，同一 operation
-的兄弟字段各自加载，actor 或社区错配时拒绝。覆盖无授权、普通 `audit.read`、lord 和
-root 的可见性，以及资源不存在或不可见时原有的错误及其优先级。增加回归用例，
-确认五参传 `passport_scope: nil` 返回 4353 且未加载 Store；启用传递的字段缺少
-`passport_scopes.community` 时也返回 4353。此处的去重只指
-Passport 事实，Community 资源读取仍按现有两个读取模式执行。
+[Passport 中间件](../../backend/api/lib/groupher_server_web/middleware/passport.ex) ·
+[字段内授权测试](../../backend/api/test/groupher_server_web/middleware/passport_test.exs) ·
+[跨范围与别名测试](../../backend/api/test/groupher_server_web/query/cms/community_logger_test.exs) ·
+[Activity SQL 对照](../../backend/api/test/groupher_server_web/query/cms/community_activity_test.exs)
 
 ## 后续按 Action 接入 Article
 
@@ -120,7 +84,7 @@ Article 普通读取已在工作区切换为 `%CMS.Model.Article{}`，作者关�
 
 A2 提供资源返回结构。新增 `M.Passport` 的 `:article` typed 分支、选择各 Action 的
 读取路径和 middleware 顺序、明确错误语义，都属于后续 scope 接入工作。FrontDesk
-解析目标后，`M.Passport` 在 `passport_scopes` 中组装 Action 所需的 scope。
+解析目标后，`M.Passport` 在字段的 `resolution.private` 中组装 Action 所需的 scope。
 
 多 scope 字段由 CMS 准备领域事实，再交给 `GroupherServer.Passport` 构造和检查 Scope。单独读取 Global facts 使用 `Passport.global_scope/1`，
 再把同一份 `%Scope.Global{}` 传给新增的
@@ -191,13 +155,8 @@ Trash 的 `opts` 会参与 Receipt intent 编码，权限事实不能混入命�
 
 ## 接入顺序与验收边界
 
-本文定义的是字段内复用 Passport 事实的目标合同；以下顺序不代表代码已经接入。
-
-1. **Community 列表试点**：只为 `communityActivity` 添加 `pass_scope: true`，沿用现有
-   middleware 顺序和 GraphQL 参数。检查 middleware 成功后写入内部
-   `passport_scopes.community`，resolver 传入领域函数，CommunityLog 校验并消费。
-   先验证拒绝路径、错误优先级、lord/root 私有事件可见性，以及无重复 Store 加载，
-   再决定是否扩展到 stats、config、export 或详情；这些字段不随列表试点自动迁移。
+1. **Global 与 Community**。读入口从字段私有状态显式取用授权事实。验证拒绝路径、错误优先级、
+   lord/root 私有事件可见性及领域层的 SQL 去重。
 2. **Article 逐 Action 接入**：先满足 Article 读取统一方案 A2，再逐个列出 Action、
    资源读取模式、权限事实、Gate 检查点和既有错误合同。每个 Action 单独迁移并验收；
    不以 middleware 已能加载 Article scope 作为整条读写路径完成的依据。
@@ -223,7 +182,7 @@ Trash 的 `opts` 会参与 Receipt intent 编码，权限事实不能混入命�
 | 部分                         | 当前状态                                                                      | 本提案的变化                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `communityActivity`          | 已在工作区启用 Community typed scope 传递；CommunityLog 校验 actor/社区并复用 | 已落地；focused 验收结果在 Article 迁移实施记录中汇总                                   |
-| `M.Passport` `pass_scope`    | Community scope 支持字段局部 opt-in 和内部 arguments 写入                     | 已落地，覆盖社区日志、Findings 和 Activity 共八个字段                                   |
+| `M.Passport` 字段私有 scope  | Global 和 Community 判权成功后默认保留本字段 typed scope                      | GraphQL 与领域回归覆盖日志、Findings、Activity、MCP 与 API                              |
 | Article 普通读取             | 已在工作区返回 `%Article{}`，并带当前 community 和预加载作者                  | 已满足资源形状前置条件；Article Action 接入仍须逐个完成                                 |
 | 多 scope 的共享 Global facts | Store 的现有二参 loader 各自加载所需 scope                                    | 如 Action 需要多个 scope，新增接收 actor-bound Global scope 的三参 loader；二参入口保留 |
 | Command 写入                 | 事务中由 Gate / Access Loader 对 canonical resource 做检查                    | 不把字段参数并入 Receipt intent；是否复用必须逐 Command 证明安全                        |
