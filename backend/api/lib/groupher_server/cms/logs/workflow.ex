@@ -23,8 +23,9 @@ defmodule GroupherServer.CMS.Logs.Workflow do
     end
   end
 
-  defp finding(scope, :findings_list, options),
-    do: Observer.findings_list(scope, Map.put(options, :source, "logs"))
+  defp finding(scope, :findings_list, options) do
+    Observer.findings_list(scope, Map.put(options, :source, "logs"))
+  end
 
   defp finding(scope, :finding_detail, %{finding_id: id}) do
     case Observer.finding_detail(scope, id) do

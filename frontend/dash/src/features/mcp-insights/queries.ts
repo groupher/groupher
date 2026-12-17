@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/observer-authoring'
 
 export const mcpTraces = graphql(`
   query PlatformMcpTraces($filter: McpCallFilter, $first: Int, $after: String) {

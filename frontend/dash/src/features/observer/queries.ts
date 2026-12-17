@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/observer-authoring'
 
 export const platformFindings = graphql(`
   query PagedPlatformFindings($filter: CommunityFindingFilter, $cursor: String) {

@@ -106,9 +106,11 @@ defmodule GroupherServer.Observer.Findings.Query do
                row
                |> Presentation.describe()
                |> then(fn finding ->
-                 if rank,
-                   do: Map.put(finding, :period, Periods.name(row.group_rank)),
-                   else: finding
+                 if rank do
+                   Map.put(finding, :period, Periods.name(row.group_rank))
+                 else
+                   finding
+                 end
                end)
                |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
                |> Map.drop([:history_until, :history_ingested_before])

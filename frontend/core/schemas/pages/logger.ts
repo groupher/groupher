@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/observer-authoring'
 
 export const pagedCommunityLogs = graphql(`
   query PagedCommunityLogs($community: String!, $filter: CommunityLogFilter, $cursor: String) {

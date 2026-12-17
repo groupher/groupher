@@ -29,8 +29,9 @@ defmodule GroupherServerWeb.Resolvers.Observer.Api do
     end
   end
 
-  defp scope(%{community: %{id: id}}, info),
-    do: {{:community, id}, Passport.scope(info, :community)}
+  defp scope(%{community: %{id: id}}, info) do
+    {{:community, id}, Passport.scope(info, :community)}
+  end
 
   defp scope(_, info), do: {:global, Passport.scope(info, :global)}
 end
