@@ -9,6 +9,7 @@
 - [`README.md`](./README.md)：当前整体部署入口、域名和服务拓扑。
 - [`cloudflare.md`](./cloudflare.md)：当前 Cloudflare 生产架构。
 - [`roadmap/cloudflare-migration-proposal.md`](roadmap/cloudflare-migration-proposal.md)：已被当前架构取代的历史迁移提案。
+- [GraphQL API 域名收口](../migrations/graphql-api-domain.md)记录待实施的统一入口、Cloudflare 限流和切换验收。
 - [`runbooks/oauth-v1-cutover.md`](./runbooks/oauth-v1-cutover.md)：OAuth V1 切换运行手册。
 - [`runbooks/mentions-graph-maintenance-auth.md`](./runbooks/mentions-graph-maintenance-auth.md)：maintenance client 目标登记、真实签发及隔离 Phoenix 验证记录。
 - [`runbooks/mentions-graph-cutover.md`](./runbooks/mentions-graph-cutover.md)：MentionsGraph 空库切换已执行；第 6 节的同步关系版本发布尚未执行。
