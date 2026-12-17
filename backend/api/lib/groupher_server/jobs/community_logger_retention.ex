@@ -24,10 +24,11 @@ defmodule GroupherServer.Jobs.CommunityLoggerRetention do
     event_cutoff = DateTime.add(now, -event_days, :day)
     audit_cutoff = DateTime.add(now, -audit_days, :day)
 
-    case GroupherServer.Observer.diagnostics_prune(event_cutoff, audit_cutoff, 1000) do
-      {:ok, %{more?: true}} -> {:snooze, 1}
-      {:ok, %{more?: false}} -> {:ok, :pass}
-      {:error, reason} -> {:error, reason}
+    with {:ok, logs} <-
+           GroupherServer.Observer.diagnostics_prune(event_cutoff, audit_cutoff, 1000),
+         {:ok, api} <-
+           GroupherServer.Observer.prune_api_events(DateTime.add(now, -30, :day), 1000) do
+      if logs.more? or api.more?, do: {:snooze, 1}, else: {:ok, :pass}
     end
   end
 end

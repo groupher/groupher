@@ -1,5 +1,7 @@
 # Groupher 产品 MCP
 
+后续规划见 [Observer 与 Passport V2](../migrations/observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+
 > 状态：in-progress
 >
 > 当前实施工作区已接入五个只读工具、托管 HTTP Worker、OAuth，以及 MCP Insights 首版。隔离环境通过 Worker、Auth、Phoenix 写入与平台查询链路验收，主 Dev Hub 浏览器验证了权限隔离及 Findings → Trace。生产采集默认关闭，生产发布待验收。 [远程托管路线图](roadmap/remote-hosting.md) · [首版验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
@@ -75,6 +77,11 @@ codex mcp add groupher --url https://mcp.groupher.com --oauth-client-id '<client
 发布后从 Dashboard 复制正式地址，用 Codex 或 OpenCode 走完登录、社区授权和工具调用。选择已有流量数据的社区，用同一个社区和同一个 UTC 七天窗口对比 MCP 与 Dashboard 的访问量、访客数、页面、来源和流量时段，再检查连接详情、撤销后拒绝、重新授权恢复，以及 Insights 中对应的 Trace。分析状态为 `unavailable` 时，返回的零值和空列表不能作为流量数据。关联 worktree 的本地验收覆盖连接和权限，真实流量对账在正式环境执行。
 
 ## 平台 MCP Insights
+
+社区 Dashboard 的 Logs 页面也提供 MCP Findings 与 Traces。社区访问使用 `mcp.community.read`，
+只展示 Phoenix 在凭据授权中已确认社区 ID 的记录。没有可靠社区 ID 的历史记录和 Worker
+参数校验拒绝只参与平台观察。平台处置历史、发布复查及 CMS 产品关联由平台管理权限控制。
+[范围与来源](../infra/diagnostics/README.md#范围与来源)
 
 具备全局 `mcp.insights.read` 的用户可进入 Dash 的 `/mcp-insights`。例如 Pages 在参数校验时拒绝 `REFERRER`，托管 Worker 仍为这条工具调用提交脱敏摘要。参数错误检测器按工具、字段和错误码汇总，管理员通过 Findings 的证据打开对应 Trace。Trace 保留原检测时间窗和入库截止点；未到达 Phoenix 时，后端请求 ID 和未确认的身份字段留空。 [HTTP 采集](../../backend/mcp/src/http.ts) · [检测与证据](../../backend/api/test/groupher_server/observer/mcp_findings_test.exs)
 

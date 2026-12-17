@@ -70,6 +70,7 @@ export default function TraceDetail({ callId, search }: { callId: string; search
       {entry && (
         <>
           <h2 className={s.title}>{entry.tool}</h2>
+          <h3 className={s.title}>{t('observer.overview')}</h3>
           <dl className={s.facts}>
             {facts.map(({ label, value }) => (
               <div className={s.fact} key={label}>
@@ -78,22 +79,20 @@ export default function TraceDetail({ callId, search }: { callId: string; search
               </div>
             ))}
           </dl>
-          {entry.summary && (
-            <section>
-              <h3 className={s.title}>{t('mcp_insights.summary')}</h3>
-              <pre className='border-divider mt-2 overflow-x-auto rounded-lg border p-4 text-xs'>
-                {JSON.stringify(
-                  Object.fromEntries(
-                    Object.entries(entry.summary).filter(
-                      ([key, value]) => key !== '__typename' && value !== null,
-                    ),
+          <details>
+            <summary className={s.title}>{t('observer.raw')}</summary>
+            <pre className='border-divider mt-2 overflow-x-auto rounded-lg border p-4 text-xs'>
+              {JSON.stringify(
+                Object.fromEntries(
+                  Object.entries(entry).filter(
+                    ([key, value]) => key !== '__typename' && value !== null,
                   ),
-                  null,
-                  2,
-                )}
-              </pre>
-            </section>
-          )}
+                ),
+                null,
+                2,
+              )}
+            </pre>
+          </details>
         </>
       )}
     </section>

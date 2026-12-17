@@ -8,22 +8,25 @@ defmodule GroupherServer.Observer.Findings do
   alias __MODULE__.{
     CommandPending,
     Cursor,
-    Disposition,
     McpAuthorizationRate,
     McpParameterError,
+    Presentation,
     Query,
     ReleaseReview,
-    Store,
     TicketProjectionFailure,
-    Window
+    Window,
+    Workflow
   }
+
+  alias GroupherServer.Observer
+  alias Observer.Gate
 
   @doc "完成一次检测后原子发布。失败不修改上次成功结果。"
   def scan(scope, selection, options) when is_map(options) do
     with {:ok, window} <- Window.new(scope, options),
          {:ok, detector} <- detector(selection),
          {:ok, candidates} <- detector.detect(window, options) do
-      Store.publish(window, detector.key(), detector.version(), candidates)
+      Workflow.publish(window, detector.key(), detector.version(), candidates)
     end
   rescue
     _error in [DBConnection.ConnectionError, Postgrex.Error] ->
@@ -48,8 +51,8 @@ defmodule GroupherServer.Observer.Findings do
   end
 
   @doc "在已授权的平台范围内记录一次人工处置。"
-  def decide(scope, id, actor_id, action, options) do
-    with {:ok, finding} <- Disposition.decide(scope, id, actor_id, action, options) do
+  def decide(scope, id, actor, action, options) do
+    with {:ok, finding} <- Workflow.decide(scope, id, actor, action, options) do
       {:ok, public_fields(finding)}
     end
   end
@@ -76,12 +79,41 @@ defmodule GroupherServer.Observer.Findings do
     }
   end
 
+  @doc "在字段授权范围中读取发现、详情或对应证据。"
+  def visible(:list, scope, source, actor, facts, options) do
+    Query.visible_list(scope, source, actor, facts, options)
+  end
+
+  def visible(:detail, scope, source, actor, facts, %{finding_id: id}) do
+    with {:ok, finding} <- Query.visible_detail(scope, source, actor, facts, id) do
+      {:ok, public_fields(finding)}
+    end
+  end
+
+  def visible(:evidence, scope, source, actor, facts, %{finding_id: id} = options) do
+    with {:ok, :pass} <- evidence_access(scope, source, actor, facts, options),
+         {:ok, finding} <- Query.visible_detail(scope, source, actor, facts, id) do
+      evidence_from(scope, finding, options)
+    end
+  end
+
+  defp evidence_access(scope, "logs", actor, facts, options) do
+    Gate.logs_user_access(actor, scope, facts, options[:login])
+  end
+
+  defp evidence_access(_scope, _source, _actor, _facts, _options), do: {:ok, :pass}
+
   @doc "读取与原检测窗口、分组和已授权范围一致的证据。"
   def evidence(scope, id, options) do
     with {:ok, finding} <- Query.detail(scope, id),
-         {:ok, :pass} <- match_source(finding, options[:source]),
-         {:ok, :pass} <- check_snapshot(finding, options),
-         {:ok, snapshot} <- Disposition.evidence(finding, options),
+         {:ok, :pass} <- match_source(finding, options[:source]) do
+      evidence_from(scope, finding, options)
+    end
+  end
+
+  defp evidence_from(scope, finding, options) do
+    with {:ok, :pass} <- check_snapshot(finding, options),
+         {:ok, snapshot} <- ReleaseReview.evidence(finding, options),
          {:ok, detector} <- detector(finding.detector) do
       detector.evidence(scope, snapshot, options)
     end
@@ -100,6 +132,7 @@ defmodule GroupherServer.Observer.Findings do
   defp public_fields(finding) do
     finding
     |> Map.from_struct()
+    |> Presentation.describe()
     |> Map.put(:snapshot_token, Cursor.snapshot_token(finding))
     |> Map.drop([
       :__meta__,

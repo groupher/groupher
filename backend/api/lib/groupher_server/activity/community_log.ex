@@ -340,8 +340,7 @@ defmodule GroupherServer.Activity.CommunityLog do
   defp authorize_audit_read(actor, community, :load), do: authorize_audit_read(actor, community)
 
   defp authorize_audit_read(actor, %Community{id: community_id}, {:provided, scope}) do
-    with %GroupherServer.Accounts.Model.User{id: actor_id} <- actor,
-         %CommunityPassportScope{actor_id: ^actor_id, community_id: ^community_id} <- scope,
+    with %CommunityPassportScope{community_id: ^community_id} <- scope,
          {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "audit.read") do
       {:ok, %{private_admin_events?: scope.global.is_root or scope.community.is_lord}}
     else

@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
   """
 
   alias GroupherServer.CMS
+  alias GroupherServerWeb.Middleware.Passport
 
   @doc "读取社区日志列表。"
   def list(_root, args, info), do: read(args, info, :list)
@@ -26,8 +27,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
   defp read(args, info, action) do
     filter = Map.get(args, :filter) || %{}
     filter = Map.merge(filter, Map.take(args, [:event_id, :cursor]))
-    scope = get_in(args, [:passport_scopes, :community])
-    CMS.logs_read(args.community, info.context.cur_user, action, filter, scope)
+    scope = Passport.scope(info, :community)
+    CMS.logs_read(args.community, info.context.actor, action, filter, scope)
   end
 
   defp find(args, info, action) do
@@ -38,9 +39,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
       )
       |> Map.reject(fn {_key, value} -> is_nil(value) end)
 
-    scope = get_in(args, [:passport_scopes, :community])
+    scope = Passport.scope(info, :community)
 
-    case CMS.logs_findings(args.community, info.context.cur_user, action, options, scope) do
+    case CMS.logs_findings(args.community, info.context.actor, action, options, scope) do
       {:error, reason}
       when reason in [
              :invalid_finding_cursor,

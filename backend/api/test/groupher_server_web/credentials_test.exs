@@ -595,7 +595,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       :telemetry.detach(tag)
     end
 
-    refute Repo.get_by(Observer.CredentialAccess.Model.Event,
+    refute Repo.get_by(Observer.Access.Model.Event,
              request_id: request_id,
              credential_id: id
            )
@@ -860,7 +860,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "unified GraphQL counts each authenticated community request before admission",
        ~m(conn community)a do
-    alias Observer.CredentialAccess.Model.ApiRequest
+    alias Observer.API.Model.Request, as: ApiRequest
 
     %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
     credential_id = String.to_integer(api_id)
@@ -891,8 +891,9 @@ defmodule GroupherServerWeb.CredentialsTest do
       assert %{^root => _} = json_response(result, status)
       [request_id] = get_resp_header(result, "x-request-id")
 
-      assert [%{credential_id: ^credential_id, community_ids: [^community_id]}] =
-               Repo.all(from(r in ApiRequest, where: r.request_id == ^request_id))
+      assert [
+               %{credential_id: ^credential_id, community_ids: [^community_id], status: ^status}
+             ] = Repo.all(from(r in ApiRequest, where: r.request_id == ^request_id))
     end
 
     invalid = "grp_" <> String.duplicate("a", 43)
@@ -904,12 +905,14 @@ defmodule GroupherServerWeb.CredentialsTest do
              json_response(result, 401)
 
     [request_id] = get_resp_header(result, "x-request-id")
-    refute Repo.exists?(from(r in ApiRequest, where: r.request_id == ^request_id))
+
+    assert %{credential_id: nil, community_ids: nil, status: 401} =
+             Repo.get_by!(ApiRequest, request_id: request_id)
   end
 
   test "community API origin proof is required before authentication and metering",
        ~m(conn community)a do
-    alias Observer.CredentialAccess.Model.ApiRequest
+    alias Observer.API.Model.Request, as: ApiRequest
 
     Application.put_env(:groupher_server, :api_token_origin_secret, "trusted-edge-proof")
     %{"token" => api} = issue(conn, community, "API")
@@ -923,7 +926,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       result = post(request, "/graphql", analysis)
       [id] = get_resp_header(result, "x-request-id")
-      usage = from(r in ApiRequest, where: r.request_id == ^id)
+      usage = from(r in ApiRequest, where: r.request_id == ^id and not is_nil(r.credential_id))
 
       if proof == "trusted-edge-proof" do
         assert %{"data" => %{"analysisTrendsOverview" => %{}}} = json_response(result, 200)
@@ -1060,10 +1063,12 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   defmodule FailingRequestEvents do
-    def insert(_event, _opts) do
+    def insert(event, opts) do
       case Process.get(:event_failure) do
         :return -> {:error, :unavailable}
         :raise -> raise Postgrex.Error, message: "private database details"
+        {:community, id} when id == event.community_id -> {:error, :unavailable}
+        {:community, _id} -> GroupherServer.Repo.insert(event, opts)
       end
     end
   end
@@ -1132,6 +1137,75 @@ defmodule GroupherServerWeb.CredentialsTest do
     refute log =~ mcp
   end
 
+  test "API 传输请求只记录一次，准入决定按同一服务端请求 ID 关联", ~m(conn community)a do
+    %{"token" => token} = issue(conn, community, "API")
+    injected = Ecto.UUID.generate()
+
+    response =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> put_req_header("x-request-id", injected)
+      |> post("/graphql", %{
+        query:
+          "query($community: String!) { a: analysisTrendsOverview(community: $community) { status } b: analysisTrendsOverview(community: $community) { status } }",
+        variables: %{community: community.slug}
+      })
+
+    assert %{"data" => %{"a" => %{}, "b" => %{}}} = json_response(response, 200)
+    assert [assigned] = get_resp_header(response, "x-request-id")
+    refute assigned == injected
+    refute Repo.get_by(Observer.API.Model.Request, request_id: injected)
+
+    assert %{status: 200, duration_ms: elapsed, community_id: community_id} =
+             Repo.get_by!(Observer.API.Model.Request, request_id: assigned)
+
+    assert community_id == community.id
+    assert elapsed >= 0
+    assert [first, second] = request_events(response)
+    assert Enum.all?([first, second], &(&1.result == "allow" && &1.community_id == community.id))
+  end
+
+  test "API 请求归属使用全部字段的执行事实，即使一个社区的审计写入失败",
+       ~m(conn community owner)a do
+    {:ok, other} = mock_community(owner)
+
+    grants =
+      for target <- [community, other] do
+        %{community: target.slug, permissions: Jason.encode!(%{"analysis.web.read" => true})}
+      end
+
+    %{"token" => token} =
+      gq_query(conn, @create, %{
+        mode: "API",
+        name: "cross-community-reporting",
+        expiresAt: DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601(),
+        grants: grants
+      })
+
+    Application.put_env(:groupher_server, :credential_access_event_repo, FailingRequestEvents)
+    on_exit(fn -> Application.delete_env(:groupher_server, :credential_access_event_repo) end)
+    Process.put(:event_failure, {:community, other.id})
+
+    response =
+      credential_request("/graphql", token, %{
+        query: """
+        query($first: String!, $second: String!) {
+          a: analysisTrendsOverview(community: $first) { status }
+          b: analysisTrendsOverview(community: $second) { status }
+        }
+        """,
+        variables: %{first: community.slug, second: other.slug}
+      })
+
+    assert %{"data" => %{"a" => %{"status" => _}, "b" => %{"status" => _}}} =
+             json_response(response, 200)
+
+    assert [%{community_id: id, result: "allow"}] = request_events(response)
+    assert id == community.id
+    assert [request_id] = get_resp_header(response, "x-request-id")
+    assert %{community_id: nil} = Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
+  end
+
   defp credential_request(route, token, body) do
     build_conn() |> put_req_header("authorization", "Bearer #{token}") |> post(route, body)
   end
@@ -1162,10 +1236,17 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       inserts =
         Enum.filter(queries, fn {query, _} ->
-          query =~ ~s(INSERT INTO "observer"."community_api_requests")
+          query =~ ~s(INSERT INTO "observer"."api_requests")
+        end)
+
+      updates =
+        Enum.filter(queries, fn {query, _} ->
+          query =~ ~s(UPDATE "observer"."api_requests")
         end)
 
       assert length(inserts) == 1
+      assert length(updates) == 1
+      assert Enum.filter(queries, &(&1 in inserts or &1 in updates)) == inserts ++ updates
 
       if System.get_env("GRAPHQL_API_USAGE_MEASURE") == "1" do
         sql_time =
@@ -1196,13 +1277,13 @@ defmodule GroupherServerWeb.CredentialsTest do
     receive do
       {^id, query, duration} -> collect_usage_queries(id, [{query, duration} | queries])
     after
-      0 -> queries
+      0 -> Enum.reverse(queries)
     end
   end
 
   defp request_events(response) do
     [id] = get_resp_header(response, "x-request-id")
-    Repo.all(from(e in Observer.CredentialAccess.Model.Event, where: e.request_id == ^id))
+    Repo.all(from(e in Observer.Access.Model.Event, where: e.request_id == ^id))
   end
 
   defp issue(conn, community, mode) do
@@ -1333,7 +1414,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     events =
       GroupherServer.Repo.all(
-        from(e in Observer.CredentialAccess.Model.Event,
+        from(e in Observer.Access.Model.Event,
           where: e.credential_id in ^[api_id, mcp_id],
           order_by: [asc: e.id]
         )

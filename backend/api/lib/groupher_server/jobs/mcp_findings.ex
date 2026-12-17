@@ -23,14 +23,34 @@ defmodule GroupherServer.Jobs.McpFindings do
     until = DateTime.utc_now(:second)
     filters = %{until: until, from: DateTime.add(until, -1, :day), ingested_before: until}
 
-    results =
-      Enum.map([:mcp_parameter_error, :mcp_authorization_rate], fn detector ->
-        Observer.finding_scan(:global, detector, filters)
-      end)
+    scan_communities(0, filters, scan(:global, filters))
+  end
 
-    case Enum.find(results, &match?({:error, _}, &1)) do
-      nil -> {:ok, :pass}
-      error -> error
+  defp scan_communities(after_id, filters, outcome) do
+    with {:ok, ids} <- Observer.mcp_finding_communities(after_id, 50, filters.until) do
+      case ids do
+        [] ->
+          outcome
+
+        ids ->
+          outcome =
+            Enum.reduce(ids, outcome, fn id, outcome ->
+              result = scan({:community, id}, filters)
+              first_error([outcome, result])
+            end)
+
+          scan_communities(List.last(ids), filters, outcome)
+      end
     end
+  end
+
+  defp scan(scope, filters) do
+    [:mcp_parameter_error, :mcp_authorization_rate]
+    |> Enum.map(&Observer.finding_scan(scope, &1, filters))
+    |> first_error()
+  end
+
+  defp first_error(results) do
+    Enum.find(results, {:ok, :pass}, &match?({:error, _}, &1))
   end
 end

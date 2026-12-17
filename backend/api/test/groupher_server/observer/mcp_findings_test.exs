@@ -128,6 +128,8 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
   end
 
   test "authorization recurrences use each closed tool's historical baseline" do
+    manager = manager()
+
     now = DateTime.utc_now(:second)
     current = DateTime.add(now, -60, :second)
     previous = DateTime.add(current, -1, :day)
@@ -143,7 +145,7 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
 
     for finding <- Repo.all(Finding) do
       assert {:ok, %{status: "resolved"}} =
-               Findings.decide(:global, finding.finding_id, 42, :resolve, %{
+               Findings.decide(:global, finding.finding_id, manager, :resolve, %{
                  release: "r-fixed",
                  expected_version: 0
                })
@@ -174,6 +176,11 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
   end
 
   test "closed findings retain historical evidence and reopen only after review of a new release" do
+    manager = manager()
+    manager_id = manager.user.id
+    other_manager = manager()
+    other_manager_id = other_manager.user.id
+
     now = DateTime.utc_now(:second)
     old = DateTime.add(now, -60, :second)
     append(old, now, "rejected", "parameter", 5, "r-old")
@@ -186,13 +193,22 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
              Findings.list(:global, %{source: "mcp"})
 
     assert {:ok, %{status: "resolved", status_version: 1, disposition_release: "r-fixed"}} =
-             Findings.decide(:global, id, 42, :resolve, %{release: "r-fixed", expected_version: 0})
+             Findings.decide(:global, id, manager, :resolve, %{
+               release: "r-fixed",
+               expected_version: 0
+             })
 
     assert {:error, :finding_disposition_conflict} =
-             Findings.decide(:global, id, 43, :ignore, %{release: "r-fixed", expected_version: 0})
+             Findings.decide(:global, id, other_manager, :ignore, %{
+               release: "r-fixed",
+               expected_version: 0
+             })
 
     assert {:error, :finding_recurrence_unverified} =
-             Findings.decide(:global, id, 42, :reopen, %{release: "r-fixed", expected_version: 1})
+             Findings.decide(:global, id, manager, :reopen, %{
+               release: "r-fixed",
+               expected_version: 1
+             })
 
     assert {:ok, %{entries: []}} = Findings.list(:global, %{source: "mcp"})
 
@@ -256,7 +272,10 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
     append(late, DateTime.utc_now(), "success", nil, 1, "r-new")
 
     assert {:error, :finding_recurrence_unverified} =
-             Findings.decide(:global, id, 43, :reopen, %{release: "r-new", expected_version: 1})
+             Findings.decide(:global, id, other_manager, :reopen, %{
+               release: "r-new",
+               expected_version: 1
+             })
 
     final_cutoff = DateTime.add(next_cutoff, 20, :second)
     append(post_fix, final_cutoff, "rejected", "parameter", 5, "r-next")
@@ -276,14 +295,27 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
               ratio_ppm: 1_000_000,
               recurrence_release: nil
             }} =
-             Findings.decide(:global, id, 43, :reopen, %{release: "r-next", expected_version: 1})
+             Findings.decide(:global, id, other_manager, :reopen, %{
+               release: "r-next",
+               expected_version: 1
+             })
 
     assert {:ok, %{entries: reopened}} = Findings.evidence(:global, id, %{})
     assert Enum.frequencies_by(reopened, & &1.mcp_release) == %{"r-next" => 5}
 
     assert [
-             %{status: "resolved", actor_id: 42, release: "r-fixed", evidence_snapshot: frozen},
-             %{status: "open", actor_id: 43, release: "r-next", evidence_snapshot: promoted}
+             %{
+               status: "resolved",
+               actor_id: ^manager_id,
+               release: "r-fixed",
+               evidence_snapshot: frozen
+             },
+             %{
+               status: "open",
+               actor_id: ^other_manager_id,
+               release: "r-next",
+               evidence_snapshot: promoted
+             }
            ] = Repo.all(Ecto.Query.order_by(Disposition, :status_version))
 
     assert frozen["window_until"] == DateTime.to_iso8601(now)
@@ -291,17 +323,25 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
     assert promoted["metrics"]["tool_calls"] == 5
 
     assert {:ok, %{status: "ignored", status_version: 3}} =
-             Findings.decide(:global, id, 42, :ignore, %{release: "r-next", expected_version: 2})
+             Findings.decide(:global, id, manager, :ignore, %{
+               release: "r-next",
+               expected_version: 2
+             })
   end
 
   test "both aggregate and per-release hits preserve the closed original snapshot" do
+    manager = manager()
+
     now = DateTime.utc_now(:second)
     append(DateTime.add(now, -60, :second), now, "rejected", "parameter", 5, "r-old")
     assert {:ok, %{findings: 1}} = Findings.scan(:global, :mcp_parameter_error, window(now, 1))
     assert {:ok, %{entries: [%{finding_id: id}]}} = Findings.list(:global, %{source: "mcp"})
 
     assert {:ok, %{disposition_at: closed_at}} =
-             Findings.decide(:global, id, 42, :ignore, %{release: "r-fixed", expected_version: 0})
+             Findings.decide(:global, id, manager, :ignore, %{
+               release: "r-fixed",
+               expected_version: 0
+             })
 
     reopen_at = DateTime.add(closed_at, 5, :second)
     cutoff = DateTime.add(closed_at, 20, :second)
@@ -335,7 +375,10 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
     assert Enum.frequencies_by(review, & &1.mcp_release) == %{"r-new" => 5}
 
     assert {:ok, %{snapshot_token: token}} =
-             Findings.decide(:global, id, 42, :reopen, %{release: "r-new", expected_version: 1})
+             Findings.decide(:global, id, manager, :reopen, %{
+               release: "r-new",
+               expected_version: 1
+             })
 
     assert {:ok,
             %{
@@ -359,6 +402,7 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
   for size <- [1, 10, 50] do
     @size size
     test "parameter recurrence uses a bounded number of Calls queries for #{size} closed groups" do
+      manager = manager()
       now = DateTime.utc_now(:second)
       old = DateTime.add(now, -60, :second)
 
@@ -371,7 +415,7 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
 
       for finding <- Repo.all(Finding) do
         assert {:ok, %{status: "resolved"}} =
-                 Findings.decide(:global, finding.finding_id, 42, :resolve, %{
+                 Findings.decide(:global, finding.finding_id, manager, :resolve, %{
                    release: "r-fixed",
                    expected_version: 0
                  })
@@ -391,6 +435,20 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
 
       assert Enum.count(Repo.all(Finding), &(&1.recurrence_release == "r-new")) == @size
     end
+  end
+
+  defp manager do
+    {:ok, user} = db_insert(:user)
+
+    %GlobalPassport{}
+    |> GlobalPassport.changeset(%{
+      user_id: user.id,
+      is_root: false,
+      permissions: %{"mcp.insights.read" => true, "mcp.insights.manage" => true}
+    })
+    |> Repo.insert!()
+
+    %GroupherServer.Auth.Actor{user: user}
   end
 
   defp append_group(occurred, ingested, release, index) do
@@ -653,7 +711,11 @@ defmodule GroupherServer.Test.Observer.McpFindingsTest do
         }
       end
 
-    {^count, nil} = Repo.insert_all(Call, entries)
+    {^count, nil} =
+      Repo.insert_all(
+        Call,
+        Enum.map(entries, &Map.put(&1, :environment, Findings.Window.environment()))
+      )
   end
 
   defp fixture_error_code("parameter"), do: "invalid_enum"

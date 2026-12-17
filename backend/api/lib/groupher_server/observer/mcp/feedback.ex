@@ -28,9 +28,11 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
 
   @doc "清理长期没有收到新反馈的主体配额。"
   def prune(cutoff, limit) do
+    environment = Observer.Findings.Window.environment()
+
     pending =
       from(quota in FeedbackQuota,
-        where: quota.window_start < ^cutoff,
+        where: quota.environment == ^environment and quota.window_start < ^cutoff,
         order_by: quota.window_start,
         limit: ^limit,
         select: quota.subject
@@ -38,7 +40,9 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
 
     Repo.delete_all(
       from(quota in FeedbackQuota,
-        where: quota.subject in subquery(pending) and quota.window_start < ^cutoff
+        where:
+          quota.environment == ^environment and quota.subject in subquery(pending) and
+            quota.window_start < ^cutoff
       )
     )
 
@@ -51,7 +55,8 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
     call =
       Repo.one(
         from(call in Call,
-          where: call.call_id == ^id,
+          where:
+            call.call_id == ^id and call.environment == ^Observer.Findings.Window.environment(),
           select: {call.feedback_subject, call.occurred_at},
           lock: "FOR KEY SHARE"
         )
@@ -77,9 +82,15 @@ defmodule GroupherServer.Observer.Mcp.Feedback do
     window = %{now | minute: 0, second: 0}
 
     with {:ok, quota} <-
-           Repo.insert(%FeedbackQuota{subject: subject, window_start: window, used: 0},
+           Repo.insert(
+             %FeedbackQuota{
+               environment: Observer.Findings.Window.environment(),
+               subject: subject,
+               window_start: window,
+               used: 0
+             },
              on_conflict: [set: [subject: subject]],
-             conflict_target: :subject,
+             conflict_target: [:environment, :subject],
              returning: true
            ) do
       now = DateTime.utc_now()

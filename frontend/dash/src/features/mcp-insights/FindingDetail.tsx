@@ -5,6 +5,8 @@ import { type SubmitEvent, useEffect, useRef } from 'react'
 import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
+import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/ObserverGroups/finding'
+import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
 
 import FindingComparison from './FindingComparison'
 import FindingProductLink from './FindingProductLink'
@@ -154,233 +156,257 @@ export default function FindingDetail({
       )}
       {finding && (
         <>
-          <header className='space-y-1'>
-            <h2 className={s.title}>{finding.title}</h2>
-            <p className={s.text}>
-              {finding.reason}
-              {` · ${t(`mcp_insights.status_${finding.status}`)}`}
-              {!finding.active && ` · ${t('mcp_insights.inactive')}`}
-            </p>
-          </header>
-          {canManage &&
-            (finding.status === 'OPEN' ||
-              (review && !!evidence?.entries.length && !evidence.evidenceExpired)) && (
-              <FindingStatusForm
-                findingId={findingId}
-                status={finding.status}
-                version={finding.statusVersion}
-                recurrenceRelease={review ? finding.recurrenceRelease : undefined}
-              />
-            )}
-          <dl className={s.facts}>
-            <div>
-              <dt className={s.labelMuted}>{t('mcp_insights.occurrences')}</dt>
-              <dd>
-                {finding.occurrences} · {ratio(finding.ratioPpm, locale)}
-              </dd>
-            </div>
-            {(
-              [
-                ['affected_users', 'affected_users'],
-                ['affected_communities', 'affected_communities'],
-                ['unknown_users', 'unidentified'],
-              ] as const
-            ).map(([metricKey, label]) => {
-              const value = metric(finding.metrics, metricKey)
-              return value == null ? null : (
-                <div key={metricKey}>
-                  <dt className={s.labelMuted}>{t(`mcp_insights.${label}`)}</dt>
-                  <dd>{value}</dd>
+          <div className='grid gap-6 lg:grid-cols-2'>
+            <div className='space-y-4'>
+              <header className='space-y-1'>
+                <h2 className={s.title}>{finding.title}</h2>
+                <p className={s.text}>
+                  {finding.category && t(categoryLabel[finding.category])}
+                  {finding.severity && ` · ${t(severityLabel[finding.severity])}`}
+                  {` · ${t(`mcp_insights.status_${finding.status}`)}`}
+                  {!finding.active && ` · ${t('mcp_insights.inactive')}`}
+                </p>
+              </header>
+              <p className={s.text}>
+                {t('observer.trigger')} · {finding.reason}
+              </p>
+              {finding.category && suggestionLabel[finding.category] && (
+                <p className={s.text}>
+                  {t('observer.suggestion')} · {t(suggestionLabel[finding.category]!)}
+                </p>
+              )}
+              {canManage &&
+                (finding.status === 'OPEN' ||
+                  (review && !!evidence?.entries.length && !evidence.evidenceExpired)) && (
+                  <FindingStatusForm
+                    findingId={findingId}
+                    status={finding.status}
+                    version={finding.statusVersion}
+                    recurrenceRelease={review ? finding.recurrenceRelease : undefined}
+                  />
+                )}
+              <dl className={s.facts}>
+                <div>
+                  <dt className={s.labelMuted}>{t('mcp_insights.occurrences')}</dt>
+                  <dd>
+                    {finding.impact ? (
+                      <FindingImpact impact={finding.impact} />
+                    ) : (
+                      finding.occurrences
+                    )}{' '}
+                    · {ratio(finding.ratioPpm, locale)}
+                  </dd>
                 </div>
-              )
-            })}
-            <div>
-              <dt className={s.labelMuted}>{t('mcp_insights.first_seen')}</dt>
-              <dd>{utcTime(finding.firstSeenAt, locale)} UTC</dd>
+                {(
+                  [
+                    ['affected_users', 'affected_users'],
+                    ['affected_communities', 'affected_communities'],
+                    ['unknown_users', 'unidentified'],
+                  ] as const
+                ).map(([metricKey, label]) => {
+                  const value = metric(finding.metrics, metricKey)
+                  return value == null ? null : (
+                    <div key={metricKey}>
+                      <dt className={s.labelMuted}>{t(`mcp_insights.${label}`)}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  )
+                })}
+                <div>
+                  <dt className={s.labelMuted}>{t('mcp_insights.first_seen')}</dt>
+                  <dd>{utcTime(finding.firstSeenAt, locale)} UTC</dd>
+                </div>
+                <div>
+                  <dt className={s.labelMuted}>{t('mcp_insights.last_seen')}</dt>
+                  <dd>{utcTime(finding.lastSeenAt, locale)} UTC</dd>
+                </div>
+                <div>
+                  <dt className={s.labelMuted}>{t('mcp_insights.window')}</dt>
+                  <dd>
+                    {utcTime(finding.windowFrom, locale)} – {utcTime(finding.windowUntil, locale)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={s.labelMuted}>{t('mcp_insights.as_of')}</dt>
+                  <dd>{utcTime(finding.ingestedBefore, locale)} UTC</dd>
+                </div>
+                {finding.dispositionAt && (
+                  <div>
+                    <dt className={s.labelMuted}>{t('mcp_insights.disposition_at')}</dt>
+                    <dd>
+                      {utcTime(finding.dispositionAt, locale)} UTC
+                      {finding.dispositionRelease && ` · ${finding.dispositionRelease}`}
+                    </dd>
+                  </div>
+                )}
+                {finding.recurrenceAt && (
+                  <div>
+                    <dt className={s.labelMuted}>{t('mcp_insights.recurrence_at')}</dt>
+                    <dd>
+                      {utcTime(finding.recurrenceAt, locale)} UTC
+                      {finding.recurrenceRelease && ` · ${finding.recurrenceRelease}`}
+                    </dd>
+                  </div>
+                )}
+              </dl>
             </div>
-            <div>
-              <dt className={s.labelMuted}>{t('mcp_insights.last_seen')}</dt>
-              <dd>{utcTime(finding.lastSeenAt, locale)} UTC</dd>
-            </div>
-            <div>
-              <dt className={s.labelMuted}>{t('mcp_insights.window')}</dt>
-              <dd>
-                {utcTime(finding.windowFrom, locale)} – {utcTime(finding.windowUntil, locale)}
-              </dd>
-            </div>
-            <div>
-              <dt className={s.labelMuted}>{t('mcp_insights.as_of')}</dt>
-              <dd>{utcTime(finding.ingestedBefore, locale)} UTC</dd>
-            </div>
-            {finding.dispositionAt && (
-              <div>
-                <dt className={s.labelMuted}>{t('mcp_insights.disposition_at')}</dt>
-                <dd>
-                  {utcTime(finding.dispositionAt, locale)} UTC
-                  {finding.dispositionRelease && ` · ${finding.dispositionRelease}`}
-                </dd>
-              </div>
-            )}
-            {finding.recurrenceAt && (
-              <div>
-                <dt className={s.labelMuted}>{t('mcp_insights.recurrence_at')}</dt>
-                <dd>
-                  {utcTime(finding.recurrenceAt, locale)} UTC
-                  {finding.recurrenceRelease && ` · ${finding.recurrenceRelease}`}
-                </dd>
-              </div>
-            )}
-          </dl>
-          <header className='flex items-center justify-between gap-3'>
-            <h3 className={s.title}>{t('mcp_insights.evidence')}</h3>
-            {recurrence && (
-              <Link
-                to='/mcp-insights'
-                className={s.link}
-                search={{
-                  ...search,
-                  reviewEvidence: review ? undefined : true,
-                  historyEvidence: undefined,
-                  evidenceCursor: undefined,
-                }}
-              >
-                {t(review ? 'mcp_insights.original_evidence' : 'mcp_insights.review_evidence')}
-              </Link>
-            )}
-            {finding.status !== 'OPEN' && (
-              <Link
-                to='/mcp-insights'
-                className={s.link}
-                search={{
-                  ...search,
-                  historyEvidence: history ? undefined : true,
-                  reviewEvidence: undefined,
-                  evidenceCursor: undefined,
-                }}
-              >
-                {t(history ? 'mcp_insights.original_evidence' : 'mcp_insights.history_evidence')}
-              </Link>
-            )}
-            {!history && evidence && !evidence.evidenceExpired && (
-              <Link to='/mcp-insights' search={traceSearch()} className={s.link}>
-                {t('mcp_insights.open_traces')}
-              </Link>
-            )}
-          </header>
-          <form
-            className={s.controls}
-            onSubmit={submit}
-            key={[findingId, filter.login, filter.communitySlug, filter.requestId].join(':')}
-          >
-            {(
-              [
-                ['evidenceLogin', 'login', filter.login],
-                ['evidenceCommunity', 'community', filter.communitySlug],
-                ['evidenceRequestId', 'request_id', filter.requestId],
-              ] as const
-            ).map(([name, label, value]) => (
-              <label key={name} className={s.label}>
-                {t(`mcp_insights.${label}`)}
-                <input name={name} defaultValue={value} maxLength={128} className={s.input} />
-              </label>
-            ))}
-            <button type='submit' className={s.button}>
-              {t('mcp_insights.apply')}
-            </button>
-          </form>
-          {samples.isPending && <p className={s.text}>{t('mcp_insights.loading')}</p>}
-          {samples.isError && (
-            <p role='alert' className={s.error}>
-              {t('mcp_insights.load_error')}{' '}
-              <button
-                type='button'
-                className={s.link}
-                onClick={() => {
-                  if (stale) {
-                    void refreshFinding()
-                  } else {
-                    void samples.refetch()
-                  }
-                }}
-              >
-                {t('mcp_insights.retry')}
-              </button>
-            </p>
-          )}
-          {evidence?.evidenceExpired && (
-            <p className={s.text}>{t('mcp_insights.evidence_expired')}</p>
-          )}
-          {evidence &&
-            !history &&
-            !evidence.evidenceExpired &&
-            Date.parse((review && finding.recurrenceFrom) || finding.windowFrom) <
-              Date.parse(evidence.retainedAfter) && (
-              <p className={s.text}>{t('mcp_insights.evidence_partial')}</p>
-            )}
-          {evidence && !evidence.evidenceExpired && evidence.entries.length === 0 && (
-            <p className={s.text}>{t('mcp_insights.empty_evidence')}</p>
-          )}
-          {evidence && evidence.entries.length > 0 && (
-            <ul className={s.list}>
-              {evidence.entries.map((entry) => (
-                <li key={entry.callId}>
+            <div className='min-w-0 space-y-3'>
+              <header className='flex items-center justify-between gap-3'>
+                <h3 className={s.title}>{t('mcp_insights.evidence')}</h3>
+                {recurrence && (
                   <Link
                     to='/mcp-insights'
-                    search={traceSearch(entry.callId)}
-                    className={s.listItem}
+                    className={s.link}
+                    search={{
+                      ...search,
+                      reviewEvidence: review ? undefined : true,
+                      historyEvidence: undefined,
+                      evidenceCursor: undefined,
+                    }}
                   >
-                    <span>
-                      <strong>{entry.tool}</strong>
-                      <span className={`mt-1 block ${s.text}`}>
-                        {[entry.failureStage, entry.failureField, entry.errorCode]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    <time className={s.text} dateTime={entry.occurredAt}>
-                      {utcTime(entry.occurredAt, locale)}
-                    </time>
+                    {t(review ? 'mcp_insights.original_evidence' : 'mcp_insights.review_evidence')}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {(search.evidenceCursor || evidence?.hasNextPage) && (
-            <div className='flex justify-end gap-3'>
-              <button
-                type='button'
-                className={s.button}
-                disabled={!search.evidenceCursor}
-                onClick={() => changeSearch({ evidenceCursor: undefined })}
+                )}
+                {finding.status !== 'OPEN' && (
+                  <Link
+                    to='/mcp-insights'
+                    className={s.link}
+                    search={{
+                      ...search,
+                      historyEvidence: history ? undefined : true,
+                      reviewEvidence: undefined,
+                      evidenceCursor: undefined,
+                    }}
+                  >
+                    {t(
+                      history ? 'mcp_insights.original_evidence' : 'mcp_insights.history_evidence',
+                    )}
+                  </Link>
+                )}
+                {!history && evidence && !evidence.evidenceExpired && (
+                  <Link to='/mcp-insights' search={traceSearch()} className={s.link}>
+                    {t('mcp_insights.open_traces')}
+                  </Link>
+                )}
+              </header>
+              <form
+                className={s.controls}
+                onSubmit={submit}
+                key={[findingId, filter.login, filter.communitySlug, filter.requestId].join(':')}
               >
-                {t('mcp_insights.first')}
-              </button>
-              <button
-                type='button'
-                className={s.button}
-                disabled={!evidence?.hasNextPage || !evidence.endCursor}
-                onClick={() => changeSearch({ evidenceCursor: evidence?.endCursor ?? undefined })}
-              >
-                {t('mcp_insights.next')}
-              </button>
+                {(
+                  [
+                    ['evidenceLogin', 'login', filter.login],
+                    ['evidenceCommunity', 'community', filter.communitySlug],
+                    ['evidenceRequestId', 'request_id', filter.requestId],
+                  ] as const
+                ).map(([name, label, value]) => (
+                  <label key={name} className={s.label}>
+                    {t(`mcp_insights.${label}`)}
+                    <input name={name} defaultValue={value} maxLength={128} className={s.input} />
+                  </label>
+                ))}
+                <button type='submit' className={s.button}>
+                  {t('mcp_insights.apply')}
+                </button>
+              </form>
+              {samples.isPending && <p className={s.text}>{t('mcp_insights.loading')}</p>}
+              {samples.isError && (
+                <p role='alert' className={s.error}>
+                  {t('mcp_insights.load_error')}{' '}
+                  <button
+                    type='button'
+                    className={s.link}
+                    onClick={() => {
+                      if (stale) {
+                        void refreshFinding()
+                      } else {
+                        void samples.refetch()
+                      }
+                    }}
+                  >
+                    {t('mcp_insights.retry')}
+                  </button>
+                </p>
+              )}
+              {evidence?.evidenceExpired && (
+                <p className={s.text}>{t('mcp_insights.evidence_expired')}</p>
+              )}
+              {evidence &&
+                !history &&
+                !evidence.evidenceExpired &&
+                Date.parse((review && finding.recurrenceFrom) || finding.windowFrom) <
+                  Date.parse(evidence.retainedAfter) && (
+                  <p className={s.text}>{t('mcp_insights.evidence_partial')}</p>
+                )}
+              {evidence && !evidence.evidenceExpired && evidence.entries.length === 0 && (
+                <p className={s.text}>{t('mcp_insights.empty_evidence')}</p>
+              )}
+              {evidence && evidence.entries.length > 0 && (
+                <ul className={s.list}>
+                  {evidence.entries.map((entry) => (
+                    <li key={entry.callId}>
+                      <Link
+                        to='/mcp-insights'
+                        search={traceSearch(entry.callId)}
+                        className={s.listItem}
+                      >
+                        <span>
+                          <strong>{entry.tool}</strong>
+                          <span className={`mt-1 block ${s.text}`}>
+                            {[entry.failureStage, entry.failureField, entry.errorCode]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <time className={s.text} dateTime={entry.occurredAt}>
+                          {utcTime(entry.occurredAt, locale)}
+                        </time>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(search.evidenceCursor || evidence?.hasNextPage) && (
+                <div className='flex justify-end gap-3'>
+                  <button
+                    type='button'
+                    className={s.button}
+                    disabled={!search.evidenceCursor}
+                    onClick={() => changeSearch({ evidenceCursor: undefined })}
+                  >
+                    {t('mcp_insights.first')}
+                  </button>
+                  <button
+                    type='button'
+                    className={s.button}
+                    disabled={!evidence?.hasNextPage || !evidence.endCursor}
+                    onClick={() =>
+                      changeSearch({ evidenceCursor: evidence?.endCursor ?? undefined })
+                    }
+                  >
+                    {t('mcp_insights.next')}
+                  </button>
+                </div>
+              )}
+              <FindingComparison
+                findingId={findingId}
+                finding={finding}
+                search={search}
+                changeSearch={changeSearch}
+              />
+              {evidence && !review && !history && (
+                <FindingRegression finding={finding} entries={evidence.entries} />
+              )}
+              <FindingProductLinks entries={finding.productLinks ?? []} />
+              {canManage && (
+                <FindingProductLink
+                  key={JSON.stringify([findingId, accountScope])}
+                  findingId={findingId}
+                />
+              )}
             </div>
-          )}
-          <FindingComparison
-            findingId={findingId}
-            finding={finding}
-            search={search}
-            changeSearch={changeSearch}
-          />
-          {evidence && !review && !history && (
-            <FindingRegression finding={finding} entries={evidence.entries} />
-          )}
-          <FindingProductLinks entries={finding.productLinks ?? []} />
-          {canManage && (
-            <FindingProductLink
-              key={JSON.stringify([findingId, accountScope])}
-              findingId={findingId}
-            />
-          )}
+          </div>
         </>
       )}
     </section>

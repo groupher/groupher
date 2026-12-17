@@ -24,6 +24,7 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
       record(resolution, field, "allow", reason)
     end
 
+    resolution = track_api_community(resolution, field)
     %{resolution | private: Map.delete(resolution.private, __MODULE__)}
   end
 
@@ -51,6 +52,18 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   end
 
   def capture(resolution, _action, _grant), do: resolution
+
+  # The request accumulator travels with Absinthe execution, even when audit storage fails.
+  defp track_api_community(%{context: %{api_request: true}} = resolution, field) do
+    [key] = Absinthe.Resolution.path(resolution)
+    id = if is_nil(field.denial), do: field.grant && field.grant.community_id
+
+    update_in(resolution.acc, fn acc ->
+      Map.update(acc, :api_field_communities, %{key => id}, &Map.put(&1, key, id))
+    end)
+  end
+
+  defp track_api_community(resolution, _field), do: resolution
 
   defp record(resolution, field, result, reason) do
     context = resolution.context

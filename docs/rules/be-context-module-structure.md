@@ -32,6 +32,14 @@ Backend 采用“约定大于配置”的 Context 结构。完整设计、角色
 - 禁止 `import` Context 根 Facade；普通函数必须显式保留 Context 名称，编译期宏按需使用 `require`；
 - 不使用 profile、shared facility 分类、逐文件 allowlist 或常规 exception。
 
+## 跨 Context 职责一致性
+
+相同职责采用相同命名和行为约定。按实际业务需要建立模块，不补空壳，不为统一目录引入通用基类。跨 Context 通过公开 Facade 复用能力，领域规则由资源所属 Context 维护。
+
+- Passport 提供绑定执行者的权限事实。领域 Gate 的 `scope/4` 将读取范围应用于查询，`access_check/3` 校验对具体目标的操作权限。各 Context 独立实现本领域规则，不能直接调用其他 Context 内部的 Gate。
+- 资源 Lifecycle 管理合法状态、转换和阻断条件。Workflow 编排事务和调用顺序。写入涉及并发时，在事务内对锁定的真实目标执行准入和状态检查。
+- Query 读取数据，Persist 保存变更。新增持久化职责使用 Persist。遇到混合读写的 Store，按职责拆分，避免只改文件名。
+
 ## 合法结构
 
 ```text

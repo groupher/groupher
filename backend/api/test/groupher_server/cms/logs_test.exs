@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Observer, Repo}
-  alias Observer.Diagnostics.Model.Event
+  alias Observer.Logs.Model.Event
 
   test "命令事件丢弃有可见 warning 且不阻断原事务" do
     import ExUnit.CaptureLog
@@ -43,7 +43,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     audits =
       Repo.all(
-        from(a in Observer.Diagnostics.Model.ReadAudit,
+        from(a in Observer.Logs.Model.ReadAudit,
           where: a.community_id == ^community.id,
           select: a.outcome
         )
@@ -73,7 +73,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              end)
 
     assert Repo.aggregate(
-             from(i in Observer.Diagnostics.Model.Input, where: i.event_id == ^event.event_id),
+             from(i in Observer.Logs.Model.Input, where: i.event_id == ^event.event_id),
              :count,
              :id
            ) == 12_000
@@ -389,7 +389,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                           5
                         )
 
-               assert Repo.get_by!(Observer.Diagnostics.Model.Input, event_id: event.event_id).ticket_id ==
+               assert Repo.get_by!(Observer.Logs.Model.Input, event_id: event.event_id).ticket_id ==
                         ticket
 
                {:error, :abort}
@@ -410,7 +410,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     assert event.attempt == 2
 
-    assert Repo.get_by!(Observer.Diagnostics.Model.Input, event_id: event.event_id).change_id ==
+    assert Repo.get_by!(Observer.Logs.Model.Input, event_id: event.event_id).change_id ==
              301
   end
 
@@ -468,10 +468,10 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     assert first == replay
     refute first.event_id == retry.event_id
 
-    assert Repo.get_by!(Observer.Diagnostics.Model.Input, event_id: first.event_id).ticket_id ==
+    assert Repo.get_by!(Observer.Logs.Model.Input, event_id: first.event_id).ticket_id ==
              initial_ticket
 
-    assert Repo.get_by!(Observer.Diagnostics.Model.Input, event_id: retry.event_id).ticket_id ==
+    assert Repo.get_by!(Observer.Logs.Model.Input, event_id: retry.event_id).ticket_id ==
              later_ticket
   end
 
@@ -523,7 +523,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     t8 = Ecto.UUID.generate()
 
     for {key, ticket, change} <- [{"alice", t7, 1}, {"bob", t8, 2}] do
-      Repo.insert!(%Observer.Diagnostics.Model.Input{
+      Repo.insert!(%Observer.Logs.Model.Input{
         community_id: community.id,
         event_id: event.event_id,
         initiator_key: key,
@@ -534,7 +534,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     assert [matched] =
              Repo.all(
-               Observer.Diagnostics.Query.scoped(community.id, %{
+               Observer.Logs.Query.scoped(community.id, %{
                  initiator_key: "alice",
                  ticket_id: t7
                })
@@ -544,7 +544,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     assert [] ==
              Repo.all(
-               Observer.Diagnostics.Query.scoped(community.id, %{
+               Observer.Logs.Query.scoped(community.id, %{
                  initiator_key: "alice",
                  ticket_id: t8
                })
@@ -622,7 +622,8 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     audit_at = DateTime.utc_now() |> DateTime.add(-35, :day) |> DateTime.truncate(:second)
 
     audit =
-      Repo.insert!(%Observer.Diagnostics.Model.ReadAudit{
+      Repo.insert!(%Observer.Logs.Model.ReadAudit{
+        environment: first.environment,
         community_id: community.id,
         actor_id: owner.id,
         action: "list",
@@ -638,9 +639,9 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     assert is_nil(Repo.get(Event, first.event_id))
     assert Repo.get(Event, retained.event_id)
-    assert Repo.get(Observer.Diagnostics.Model.ReadAudit, audit.event_id)
+    assert Repo.get(Observer.Logs.Model.ReadAudit, audit.event_id)
 
     assert {:ok, _} = Observer.diagnostics_prune(event_cutoff, event_cutoff, 1000)
-    refute Repo.get(Observer.Diagnostics.Model.ReadAudit, audit.event_id)
+    refute Repo.get(Observer.Logs.Model.ReadAudit, audit.event_id)
   end
 end

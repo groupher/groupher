@@ -19,6 +19,7 @@ defmodule GroupherServerWeb.GraphQL.Execute do
       ordinary
       |> Keyword.delete(:token_limit)
       |> Keyword.put(:max_complexity, community_limit)
+      |> Keyword.put(:before_send, {ApiTokenContext, :assign_community})
 
     {Absinthe.Plug.init(community), Absinthe.Plug.init(ordinary)}
   end

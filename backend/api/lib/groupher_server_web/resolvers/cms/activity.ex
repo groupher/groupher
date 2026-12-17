@@ -7,6 +7,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Activity do
 
   alias GroupherServer.Pagi
   alias GroupherServer.CMS
+  alias GroupherServerWeb.Middleware.Passport
 
   alias GroupherServer.Activity
   alias CMS.Model.Community
@@ -22,10 +23,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Activity do
 
   @doc "Pages the selected community activity using the viewer and supplied community Passport scope."
   def community_activity(_root, %{community: %Community{} = community} = args, info) do
-    actor = Map.get(info.context, :cur_user)
+    actor = Map.get(info.context, :actor)
 
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      passport_scope = get_in(args, [:passport_scopes, :community])
+      passport_scope = Passport.scope(info, :community)
 
       Activity.list_community_logs(community, actor, args.selection, pagi,
         passport_scope: passport_scope
@@ -36,11 +37,11 @@ defmodule GroupherServerWeb.Resolvers.CMS.Activity do
   @doc "Returns community activity statistics for the viewer's selection."
   def community_activity_stats(
         _root,
-        %{community: %Community{} = community, selection: selection} = args,
+        %{community: %Community{} = community, selection: selection},
         info
       ) do
-    actor = Map.get(info.context, :cur_user)
-    scope = get_in(args, [:passport_scopes, :community])
+    actor = Map.get(info.context, :actor)
+    scope = Passport.scope(info, :community)
     Activity.community_log_stats(community, actor, selection, passport_scope: scope)
   end
 

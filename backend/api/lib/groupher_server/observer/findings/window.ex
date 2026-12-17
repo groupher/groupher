@@ -47,7 +47,8 @@ defmodule GroupherServer.Observer.Findings.Window do
 
   defp utc(_), do: {:error, :invalid_detector_window}
 
-  defp environment do
+  @doc "标记当前部署的原始记录与检测范围。"
+  def environment do
     Application.get_env(
       :groupher_server,
       :observer_environment,

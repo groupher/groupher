@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/observer-authoring'
 
 export const pagedCommunityLogs = graphql(`
   query PagedCommunityLogs($community: String!, $filter: CommunityLogFilter, $cursor: String) {
@@ -19,6 +19,10 @@ export const pagedCommunityLogs = graphql(`
         errorCode
       }
       retainedAfter
+      groups {
+        period
+        count
+      }
       hasNextPage
       endCursor
     }
@@ -82,6 +86,15 @@ export const pagedCommunityFindings = graphql(`
     pagedCommunityFindings(community: $community, filter: $filter, cursor: $cursor) {
       entries {
         findingId
+        period
+        createdAt
+        category
+        severity
+        impact {
+          count
+          unit
+          unknown
+        }
         component
         reason
         title
@@ -89,7 +102,12 @@ export const pagedCommunityFindings = graphql(`
         occurrences
         ratioPpm
         metrics
+        firstSeenAt
         lastSeenAt
+      }
+      groups {
+        period
+        count
       }
       hasNextPage
       endCursor
@@ -102,6 +120,14 @@ export const communityFinding = graphql(`
     communityFinding(community: $community, findingId: $findingId) {
       findingId
       snapshotToken
+      createdAt
+      category
+      severity
+      impact {
+        count
+        unit
+        unknown
+      }
       component
       reason
       title
@@ -111,6 +137,7 @@ export const communityFinding = graphql(`
       lastSeenAt
       windowFrom
       windowUntil
+      ingestedBefore
     }
   }
 `)

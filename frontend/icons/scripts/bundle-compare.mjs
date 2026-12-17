@@ -99,7 +99,13 @@ function relevantRequests(route) {
  * Classifies chunks by production module composition and a zero-system-reference build.
  * Independent resources require reviewed provenance when initiator/module data cannot resolve their use.
  */
-export function attributeSystemRequests({ route, files, zeroFiles, resourceRoles = {}, iconInventory }) {
+export function attributeSystemRequests({
+  route,
+  files,
+  zeroFiles,
+  resourceRoles = {},
+  iconInventory,
+}) {
   const byHash = new Map(
     files.filter((file) => file.type === 'chunk').map((file) => [file.sha256, file]),
   )
@@ -253,9 +259,15 @@ export function compareRoutes(baseline, candidate, { toolFingerprint, requiredRo
         ? sizeDelta(initial.staticGraph.js, final.staticGraph.js)
         : null
     const regressions = []
-    if (delta?.gzipBytes > 0) regressions.push('first-view gzip JavaScript grew')
+    const sameFirstViewJs =
+      delta?.bytes === 0 &&
+      /^[a-f0-9]{64}$/.test(initial?.browser?.firstViewScriptIdentity) &&
+      initial.browser.firstViewScriptIdentity === final?.browser?.firstViewScriptIdentity
+    if (delta?.gzipBytes > 0 && !sameFirstViewJs)
+      regressions.push('first-view gzip JavaScript grew')
     const brotliTolerance = final?.host === 'landing' ? landingBrotliToleranceBytes : 0
-    if (delta?.brotliBytes > brotliTolerance) regressions.push('first-view Brotli JavaScript grew')
+    if (delta?.brotliBytes > brotliTolerance && !sameFirstViewJs)
+      regressions.push('first-view Brotli JavaScript grew')
     if (final?.attribution?.independentRequests > 0)
       regressions.push('independent system icon request')
     if (final?.moduleAudit?.forbidden?.length)
@@ -275,6 +287,7 @@ export function compareRoutes(baseline, candidate, { toolFingerprint, requiredRo
       after: finalBytes,
       delta,
       staticDelta,
+      sameFirstViewJs,
       independentRequests:
         final?.attribution?.status === 'measured' ? final.attribution.independentRequests : null,
       reasons: [...reasons, ...regressions],

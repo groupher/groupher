@@ -1,3 +1,5 @@
+import { validDay } from '~/unit/ObserverGroups/periods'
+
 import { isCompleteLogId, isValidLogText } from '../filters'
 import type { TFindingsSearch } from './spec'
 
@@ -5,7 +7,8 @@ import type { TFindingsSearch } from './spec'
 export default function validateFindingsSearch(input: Record<string, unknown>): TFindingsSearch {
   const { view, findingSort, findingComponent, findingHistory } = input
   const result: TFindingsSearch = {}
-  if (view === 'events' || view === 'findings') result.view = view
+  if (view === 'events' || view === 'findings' || view === 'mcp' || view === 'api')
+    result.view = view
   if (findingSort === 'RECENT' || findingSort === 'OCCURRENCES' || findingSort === 'RATIO')
     result.findingSort = findingSort
   if (findingComponent === 'command' || findingComponent === 'ticket_projection')
@@ -18,6 +21,10 @@ export default function validateFindingsSearch(input: Record<string, unknown>): 
   for (const field of ['findingCursor', 'evidenceCursor', 'evidenceLogin'] as const) {
     const value = input[field]
     if (typeof value === 'string' && value && isValidLogText(value)) result[field] = value
+  }
+  for (const field of ['findingDay', 'findingFrom', 'findingUntil'] as const) {
+    const day = validDay(input[field])
+    if (day) result[field] = day
   }
   return result
 }

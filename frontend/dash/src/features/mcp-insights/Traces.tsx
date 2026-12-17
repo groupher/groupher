@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { SubmitEvent } from 'react'
+import { type SubmitEvent, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
+import ObserverGroups from '~/unit/ObserverGroups'
+import { localDay, observerPeriods, occurrencePeriod } from '~/unit/ObserverGroups/periods'
 
 import { utcTime } from './format'
 import { mcpTraces } from './queries'
@@ -45,7 +47,10 @@ export default function Traces({
   const s = useSalon()
   const { t, locale } = useTrans()
   const { accountScope } = useAccount()
-  const filter = traceFilter(search)
+  const [today] = useState(localDay)
+  const day = search.traceDay ?? today
+  const periods = observerPeriods(day)
+  const filter = { ...traceFilter(search), periods }
   const query = useQuery({
     queryKey: ['platform-mcp-traces', accountScope, filter, search.traceCursor],
     queryFn: () =>
@@ -73,6 +78,7 @@ export default function Traces({
       ...targetWindow,
       feedbackCursor: undefined,
       traceCursor: undefined,
+      traceDay: today,
       missingFailureField:
         form.has('missingFailureField') && !String(submitted.failureField ?? '').trim(),
     })
@@ -167,12 +173,16 @@ export default function Traces({
         </p>
       )}
       {page && page.entries.length > 0 && (
-        <ul className={s.list}>
-          {page.entries.map((entry) => (
+        <ObserverGroups
+          listClass={s.list}
+          entries={page.entries}
+          groups={page.groups}
+          periodOf={(entry) => occurrencePeriod(entry.occurredAt, periods)}
+          render={(entry) => (
             <li key={entry.callId}>
               <Link
                 to='/mcp-insights'
-                search={{ ...search, ...selectedWindow, callId: entry.callId }}
+                search={{ ...search, ...selectedWindow, traceDay: day, callId: entry.callId }}
                 className={s.listItem}
               >
                 <span>
@@ -189,8 +199,8 @@ export default function Traces({
                 </span>
               </Link>
             </li>
-          ))}
-        </ul>
+          )}
+        />
       )}
       {(search.traceCursor || page?.hasNextPage) && (
         <div className='flex justify-end gap-3'>
@@ -198,7 +208,9 @@ export default function Traces({
             type='button'
             className={s.button}
             disabled={!search.traceCursor}
-            onClick={() => changeSearch({ ...selectedWindow, traceCursor: undefined })}
+            onClick={() =>
+              changeSearch({ ...selectedWindow, traceDay: today, traceCursor: undefined })
+            }
           >
             {t('mcp_insights.first')}
           </button>
@@ -207,7 +219,11 @@ export default function Traces({
             className={s.button}
             disabled={!page?.hasNextPage || !page.endCursor}
             onClick={() =>
-              changeSearch({ ...selectedWindow, traceCursor: page?.endCursor ?? undefined })
+              changeSearch({
+                ...selectedWindow,
+                traceDay: day,
+                traceCursor: page?.endCursor ?? undefined,
+              })
             }
           >
             {t('mcp_insights.next')}

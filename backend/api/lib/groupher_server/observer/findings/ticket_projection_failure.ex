@@ -17,7 +17,7 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
   def version, do: 1
 
   @impl true
-  def detect(%Window{scope: {:community, _}} = window, _options) do
+  def detect(%Window{} = window, _options) do
     with {:ok, {failed, recovered}} <- DiagnosticQuery.ticket_attempts(window) do
       # 已消费的变更 ID 不会重新分配。发布或重建均可证明这条变更已恢复。
       pending =
@@ -65,8 +65,6 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
       end
     end
   end
-
-  def detect(_, _), do: {:error, :invalid_ticket_detector_context}
 
   defp unique_count(rows, field) do
     rows |> Enum.map(&Map.fetch!(&1, field)) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> length()

@@ -36,6 +36,7 @@ export default function Detail({ title, ...variables }: TProps) {
         <p>{t('logger.invisible')}</p>
       ) : (
         <div>
+          <h3 className='font-medium'>{t('observer.overview')}</h3>
           <p>
             {event.outcome} · {t('logger.httpId')} {event.httpRequestId}
           </p>
@@ -43,23 +44,43 @@ export default function Detail({ title, ...variables }: TProps) {
             {t('logger.operation')} {event.operationRef} · {t('logger.jobId')} {event.jobId} ·{' '}
             {t('logger.attempt')} {event.attempt}
           </p>
-          {event.relatedEvents?.map(
-            (item) =>
-              item && (
-                <p key={item.eventId}>
-                  {item.occurredAt} · {item.event} · {item.phase} · {item.durationMs ?? '—'} ms ·{' '}
-                  {item.errorCode}
-                </p>
-              ),
-          )}
-          {event.inputs?.map(
-            (item) =>
-              item && (
-                <p key={`${item.changeId}-${item.ticketId}`}>
-                  {t('logger.intent')} {item.changeId} · {t('logger.ticket')} {item.ticketId}
-                </p>
-              ),
-          )}
+          <details>
+            <summary>{t('observer.raw')}</summary>
+            <pre className='overflow-x-auto text-xs'>
+              {JSON.stringify(
+                Object.fromEntries(
+                  Object.entries(event).filter(
+                    ([key, value]) =>
+                      !['relatedEvents', 'inputs', '__typename'].includes(key) && value != null,
+                  ),
+                ),
+                null,
+                2,
+              )}
+            </pre>
+          </details>
+          {event.relatedEvents?.length || event.inputs?.length ? (
+            <details>
+              <summary>{t('observer.related')}</summary>
+              {event.relatedEvents?.map(
+                (item) =>
+                  item && (
+                    <p key={item.eventId}>
+                      {item.occurredAt} · {item.event} · {item.phase} · {item.durationMs ?? '—'} ms
+                      · {item.errorCode}
+                    </p>
+                  ),
+              )}
+              {event.inputs?.map(
+                (item) =>
+                  item && (
+                    <p key={`${item.changeId}-${item.ticketId}`}>
+                      {t('logger.intent')} {item.changeId} · {t('logger.ticket')} {item.ticketId}
+                    </p>
+                  ),
+              )}
+            </details>
+          ) : null}
         </div>
       )}
     </details>

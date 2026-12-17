@@ -19,7 +19,7 @@ defmodule GroupherServer.Observer.Findings.McpParameterError do
   def version, do: 1
 
   @impl true
-  def detect(%Window{scope: :global} = window, _) do
+  def detect(%Window{} = window, _) do
     findings =
       window
       |> McpQuery.parameter_groups()
@@ -40,8 +40,6 @@ defmodule GroupherServer.Observer.Findings.McpParameterError do
 
     {:ok, findings}
   end
-
-  def detect(_, _), do: {:error, :invalid_finding_scope}
 
   @doc "返回足以评估参数错误阈值的最小样本数。"
   def minimum_sample, do: @min_count
