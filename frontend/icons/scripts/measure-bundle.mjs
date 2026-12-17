@@ -11,7 +11,9 @@ import {
   collectArtifacts,
   compression,
   findHostArtifacts,
+  firstViewScriptIdentity,
   getStaticRouteFiles,
+  normalizeBuildAssetNames,
   readJson,
   readStartManifest,
   sha256,
@@ -107,13 +109,15 @@ async function capture() {
   }
 
   const artifactDirectory = path.resolve(options.artifacts)
-  const iconInventory = await readJson(path.join(artifactDirectory, 'icons-distribution.json')).catch(
-    (error) => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    },
-  )
-  const iconDirectory = iconInventory ? path.join(artifactDirectory, 'icons-distribution') : undefined
+  const iconInventory = await readJson(
+    path.join(artifactDirectory, 'icons-distribution.json'),
+  ).catch((error) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  const iconDirectory = iconInventory
+    ? path.join(artifactDirectory, 'icons-distribution')
+    : undefined
   const routes = []
   const builds = {}
   const screenshotRoot = path.dirname(path.resolve(options.out))
@@ -155,6 +159,11 @@ async function capture() {
         serverGraph: serverGraph ? stableHash(serverGraph.files) : null,
       }
       const assetCache = new Map()
+      const clientFiles = clientGraph.files.map(({ file }) => file)
+      const builtChunks = new Set(
+        clientGraph.files.filter(({ type }) => type === 'chunk').map(({ file }) => file),
+      )
+      const normalizeAssetNames = normalizeBuildAssetNames(clientFiles)
       const getAsset = (file) => {
         if (!assetCache.has(file)) {
           assetCache.set(
@@ -162,6 +171,12 @@ async function capture() {
             readFile(path.join(roots.client, file)).then(async (bytes) => ({
               file,
               sha256: sha256(bytes),
+              identity: builtChunks.has(file)
+                ? JSON.stringify([
+                    normalizeAssetNames(file),
+                    sha256(normalizeAssetNames(bytes.toString('utf8'))),
+                  ])
+                : null,
               ...(await bytesByEncoding(bytes)),
             })),
           )
@@ -280,6 +295,11 @@ async function capture() {
             result.buildVerified =
               verifyAssetProvenance(result.browser, clientGraph, host) &&
               ['production', 'artifact', 'ssr-replay'].includes(captureMode)
+            result.browser.firstViewScriptIdentity = await firstViewScriptIdentity(
+              result.browser.trace,
+              host,
+              (file) => (builtChunks.has(file) ? getAsset(file) : null),
+            )
             result.attribution = attributeSystemRequests({
               route: result,
               files: clientGraph.files,

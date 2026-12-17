@@ -74,7 +74,7 @@ const glyph = <IconClose />
 | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Core、Community、Dash、Landing、Apply                                                           | React 统一接口，直接或经 Core 消费。Core 只组合交互、主题和持久化 | SSR、水合、预渲染、独立请求、每个宿主的许可                                |
 | [Inspire Me 的 PostItem](../../../frontend/inspire-me/src/components/FeedbackPage/PostItem.tsx) | 外链、评论、投票分别复用 OpenExternal、ChatCircle、CaretUp        | 保持原尺寸、颜色、点击区和名称，加入体积与发布检查                         |
-| [Widget 的 Launcher](../../../frontend/widget/src/loader/launcher.ts)                       | Close 和消息入口使用标准 SVG，沿用 Lit 与 Shadow DOM              | 校对描边与填充、开合动画、第三方页面嵌入，loader 与 runtime 都不引入 React |
+| [Widget 的 Launcher](../../../frontend/widget/src/loader/launcher.ts)                           | Close 和消息入口使用标准 SVG，沿用 Lit 与 Shadow DOM              | 校对描边与填充、开合动画、第三方页面嵌入，loader 与 runtime 都不引入 React |
 | Gallery                                                                                         | 与产品共享清单，预览、搜索、对比、复制                            | 公网无 Audit，开发端按需加载审计，过期证据不能显示通过                     |
 
 Widget 通过 `import closeSvg from '@groupher/icons/svg/site/Close.svg?raw'` 读取完整 SVG 字符串。这里的 ?raw 是 Vite 导入方式。包导出必须覆盖该路径并有类型声明。只允许内联构建时已校验的内容，禁止直接插入远程响应和用户输入。支持多个图元、分组和局部定义。图表、交互绘图等专用 SVG 保持原有业务归属。
@@ -122,5 +122,6 @@ Widget 通过 `import closeSvg from '@groupher/icons/svg/site/Close.svg?raw'` �
 
 - 先在同一源码、工具、路由和数据条件下测单文件基准。固定生成 20 个改变引用数，再固定引用 3 个、生成 20/200/1000 个。比较未转换聚合、具名、单文件、转换后命名空间。记录冷启动模块、HMR、SSR HTML、跨路由分包和 sourcemap。转换后未使用模块不能随库规模增长。保留失败样本。
 - 各宿主兼容路由首屏 JS gzip 不增长。Landing 每条路由的 Brotli 可增加至多 128 字节，其他宿主的 Brotli 不增长，系统图标独立请求为零。用零引用对照处理共享分包。另报 HTML、CSS、JS、SVG、Sprite、清单合计与真实传输量，区分冷暖缓存。单列 Inspire Me 和 Widget，不能沿用未覆盖它们的结论。
+- 首屏脚本经产物校验并确认仅构建文件名的哈希不同、原始大小相同时，记录压缩差值，按同一份 JS 内容处理。
 - 验证 Lint 正反例、类型、转换结果、主题与状态、无障碍名称、重复 ID、SSR 水合和断网。真实保存并刷新 Tab、Pin、文件、链接，回读 API 核对跨库选择、dev、appearance 和 file-text。检查首次打开选择器之前没有目录请求。
 - 在隔离环境演练仅改一个库、并发发布、失败回滚、旧标签页、缓存重新验证、单改 Gallery 和仅改内联系统图标。核对各宿主发布触发、许可及公网 Audit 404。更新项目 icons Skill、模块 README、包与 Gallery 指南及测试。记录基线、候选 SHA 和证据，区分本地、CI、预览和生产结果。

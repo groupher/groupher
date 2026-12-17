@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
-import { bytesByEncoding, getAssetFile, getStaticRouteFiles, sumSizes } from './bundle-evidence.mjs'
+import {
+  bytesByEncoding,
+  firstViewScriptIdentity,
+  getAssetFile,
+  getStaticRouteFiles,
+  normalizeBuildAssetNames,
+  sumSizes,
+} from './bundle-evidence.mjs'
 import {
   bundleReportInputHash,
   bundleRouteInputHash,
@@ -158,7 +165,10 @@ const report = (routes, revision) => {
     snapshotId,
     upstream,
     builds: Object.fromEntries(
-      routes.map(({ host }) => [host, { hashes: { clientGraph: stableHash(revision + '-build') } }]),
+      routes.map(({ host }) => [
+        host,
+        { hashes: { clientGraph: stableHash(revision + '-build') } },
+      ]),
     ),
     routes: routes.map((row) => ({
       ...row,
@@ -188,6 +198,68 @@ test('gzip and Brotli are enforced independently on each route', () => {
     ['failed', 'passed'],
   )
   assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('only unambiguous emitted asset filenames are normalized', () => {
+  const baseline = normalizeBuildAssetNames(['assets/vendor-1abCD_ef.js'])
+  const candidate = normalizeBuildAssetNames(['assets/vendor-2abCD_ef.js'])
+  assert.equal(
+    baseline('import "./vendor-1abCD_ef.js";'),
+    candidate('import "./vendor-2abCD_ef.js";'),
+  )
+  assert.notEqual(
+    baseline('import "./vendor-1abCD_ef.js";foo(1);'),
+    candidate('import "./vendor-2abCD_ef.js";foo(2);'),
+  )
+  const distinct = normalizeBuildAssetNames([
+    'assets/vendor-1abCD_ef.js',
+    'assets/vendor-2abCD_ef.js',
+  ])
+  assert.equal(distinct('import "./vendor-1abCD_ef.js";'), 'import "./vendor-1abCD_ef.js";')
+  assert.equal(baseline('import "./other-1abCD_ef.js";'), 'import "./other-1abCD_ef.js";')
+})
+
+test('first-view identity requires the exact emitted script for every captured response', async () => {
+  const entry = {
+    url: 'https://example.com/landing/assets/vendor-1abCD_ef.js',
+    phase: 'first',
+    resource: 'js',
+    status: 200,
+    sha256: 'served-hash',
+  }
+  const asset = (file) =>
+    file === 'assets/vendor-1abCD_ef.js'
+      ? { sha256: 'served-hash', identity: 'script-identity' }
+      : null
+  const identity = await firstViewScriptIdentity([entry], 'landing', asset)
+  assert.match(identity, /^[a-f0-9]{64}$/)
+  assert.equal(await firstViewScriptIdentity([entry, entry], 'landing', asset), identity)
+  assert.equal(
+    await firstViewScriptIdentity(
+      [entry, { ...entry, url: 'https://other.com/other.js' }],
+      'landing',
+      asset,
+    ),
+    null,
+  )
+  assert.equal(
+    await firstViewScriptIdentity([{ ...entry, sha256: 'different' }], 'landing', asset),
+    null,
+  )
+})
+
+test('compressed growth is only waived for equal raw sizes and matching script identity', () => {
+  const before = route('a', 300, 200)
+  const after = route('a', 308, 202)
+  const identity = stableHash('identical normalized JavaScript')
+  before.browser.firstViewScriptIdentity = identity
+  after.browser.firstViewScriptIdentity = identity
+  assert.equal(compare([before], [after])[0].status, 'passed')
+  after.browser.first.resources.js.bytes.bytes += 1
+  assert.equal(compare([before], [after])[0].status, 'failed')
+  after.browser.first.resources.js.bytes.bytes -= 1
+  after.browser.firstViewScriptIdentity = stableHash('changed script')
+  assert.equal(compare([before], [after])[0].status, 'failed')
 })
 
 test('Landing allows up to 128 bytes of Brotli growth per route', () => {
