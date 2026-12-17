@@ -59,8 +59,13 @@ describe('platform root routes', () => {
     expect(resolveRoot(pathname).targetType).toBe('auth')
   })
 
-  it('routes the browser endpoint and rejects the retired API path', () => {
-    expect(resolveRoot('/api/graphql').targetType).toBe('not-found')
+  it('routes browser and token requests to their respective Phoenix pipelines', () => {
+    expect(resolveRoot('/api/graphql')).toEqual({
+      routeClass: 'phoenix',
+      targetType: 'phoenix',
+      pathname: '/api/graphql',
+      requestHeaderPolicy: 'graphql-token',
+    })
     expect(resolveRoot('/graphql')).toEqual({
       routeClass: 'phoenix',
       targetType: 'phoenix',

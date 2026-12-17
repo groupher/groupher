@@ -348,7 +348,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     old_conn =
       build_conn()
       |> put_req_header("authorization", "Bearer #{old_token}")
-      |> post("/graphql", %{
+      |> post("/api/graphql", %{
         query:
           "query($community: String!) { analysisTrendsOverview(community: $community, days: 7) { status } }",
         variables: %{community: community.slug}
@@ -359,7 +359,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     new_conn =
       build_conn()
       |> put_req_header("authorization", "Bearer #{new_token}")
-      |> post("/graphql", %{
+      |> post("/api/graphql", %{
         query:
           "query($community: String!) { analysisTrendsOverview(community: $community, days: 7) { status } }",
         variables: %{community: community.slug}
@@ -605,7 +605,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     api_result =
       build_conn()
       |> put_req_header("authorization", "Bearer #{api}")
-      |> post("/graphql", %{
+      |> post("/api/graphql", %{
         query:
           "query($community: String!) { analysisTrendsOverview(community: $community) { status } }",
         variables: %{community: community.slug}
@@ -760,7 +760,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     action = "analysis.web.read"
 
     for {route, token, grant} <- [
-          {"/graphql", api, api_grant},
+          {"/api/graphql", api, api_grant},
           {"/mcp/graphql", mcp, mcp_grant}
         ] do
       result = credential_request(route, token, analysis)
@@ -769,11 +769,7 @@ defmodule GroupherServerWeb.CredentialsTest do
                json_response(result, 200)
 
       assert_event(result, "allow", "ok", action, grant.credential_id, grant)
-
-      invalid_token =
-        if route == "/graphql", do: "grp_" <> String.duplicate("a", 43), else: "invalid"
-
-      invalid = credential_request(route, invalid_token, identity)
+      invalid = credential_request(route, "invalid", identity)
       assert json_response(invalid, 401)
       assert_event(invalid, "deny", "invalid_secret", nil, nil, nil)
     end
@@ -781,10 +777,10 @@ defmodule GroupherServerWeb.CredentialsTest do
     result = mcp_request(mcp, identity)
     assert json_response(result, 200)["data"]["sessionState"]["isValid"]
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
-    result = credential_request("/graphql", api, identity)
+    result = credential_request("/api/graphql", api, identity)
     assert_denied_field(result)
     assert_event(result, "deny", "field_not_allowed", nil, api_grant.credential_id, nil)
-    result = credential_request("/graphql", api, other)
+    result = credential_request("/api/graphql", api, other)
     assert_denied_field(result)
     assert_event(result, "deny", "grant_missing", action, api_grant.credential_id, nil)
     result = mcp_request(mcp, other)
@@ -801,7 +797,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert_event(result, "deny", "operation_not_allowed", nil, mcp_grant.credential_id, nil)
 
     Repo.update!(Ecto.Changeset.change(api_grant, permissions: %{}))
-    result = credential_request("/graphql", api, analysis)
+    result = credential_request("/api/graphql", api, analysis)
     assert_denied_field(result)
     assert_event(result, "deny", "permission_denied", action, api_grant.credential_id, api_grant)
 
@@ -822,7 +818,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     |> Repo.update!()
 
     for {route, token, grant} <- [
-          {"/graphql", api, api_grant},
+          {"/api/graphql", api, api_grant},
           {"/mcp/graphql", mcp, mcp_grant}
         ] do
       result = credential_request(route, token, analysis)
@@ -842,20 +838,6 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert login == owner.login
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
-  end
-
-  test "the retired API path cannot execute a valid community credential",
-       ~m(conn community)a do
-    %{"token" => api} = issue(conn, community, "API")
-
-    result =
-      credential_request("/api/graphql", api, %{
-        query: @overview,
-        variables: %{community: community.slug}
-      })
-
-    assert result.status == 404
-    refute Map.has_key?(result.private, :absinthe)
   end
 
   test "unified GraphQL counts each authenticated community request before admission",
@@ -959,7 +941,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     for permissions <- [api_grant.permissions, %{}] do
       Repo.update!(Ecto.Changeset.change(api_grant, permissions: permissions))
-      response = credential_request("/graphql", api, oversized)
+      response = credential_request("/api/graphql", api, oversized)
 
       assert %{"errors" => errors} = json_response(response, 200)
 
@@ -991,7 +973,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       variables: %{community: community.slug}
     }
 
-    response = credential_request("/graphql", token, body)
+    response = credential_request("/api/graphql", token, body)
 
     assert %{
              "data" => %{"analysisTrendsOverview" => %{"status" => _}, "sessionState" => nil},
@@ -1031,7 +1013,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("authorization", "Bearer #{token}")
       |> put_req_header("x-groupher-client", "reporter.cli")
       |> put_req_header("x-groupher-client-version", "1.2.3")
-      |> post("/graphql", body)
+      |> post("/api/graphql", body)
 
     assert %{"data" => %{"analysisTrendsOverview" => %{"status" => _}}} =
              json_response(response, 200)
@@ -1101,7 +1083,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       log =
         ExUnit.CaptureLog.capture_log(fn ->
-          assert_denied_field(credential_request("/graphql", api, %{query: @identity}))
+          assert_denied_field(credential_request("/api/graphql", api, %{query: @identity}))
         end)
 
       assert log =~ "credential access event could not be recorded"
@@ -1121,7 +1103,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       ExUnit.CaptureLog.capture_log([level: :debug], fn ->
         body = %{query: "# #{marker}\n" <> @overview, variables: %{community: community.slug}}
 
-        for {route, token} <- [{"/graphql", api}, {"/mcp/graphql", mcp}] do
+        for {route, token} <- [{"/api/graphql", api}, {"/mcp/graphql", mcp}] do
           response = credential_request(route, token, body)
           assert json_response(response, 200)["data"]["analysisTrendsOverview"]
         end
@@ -1142,7 +1124,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   defp assert_event(response, result, reason, action, credential_id, grant) do
     assert [event] = request_events(response)
-    assert event.mode == if(response.request_path == "/graphql", do: :api, else: :mcp)
+    assert event.mode == if(response.request_path == "/api/graphql", do: :api, else: :mcp)
     assert event.type == if(credential_id, do: :manual)
 
     assert {event.result, event.reason, event.action, event.credential_id, event.grant_id,
@@ -1249,7 +1231,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert String.to_integer(retry_after) in 1..60
 
     assert %{"data" => %{"analysisTrendsOverview" => %{}}} =
-             credential_request("/graphql", api, body) |> json_response(200)
+             credential_request("/api/graphql", api, body) |> json_response(200)
   end
 
   test "API and MCP transports authenticate the unified credential", ~m(conn community)a do
@@ -1268,7 +1250,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     api_conn =
       build_conn()
       |> put_req_header("authorization", "Bearer #{api_token}")
-      |> post("/graphql", %{
+      |> post("/api/graphql", %{
         query:
           "query($community: String!) { analysisTrendsOverview(community: $community, days: 7) { status } }",
         variables: %{community: community.slug}

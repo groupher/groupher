@@ -1,6 +1,6 @@
 defmodule GroupherServerWeb.ApiTokenContext do
   @moduledoc """
-  验证社区 API Token、计量请求并检查 GraphQL 操作准入。
+  Authenticates the API-only GraphQL transport before Absinthe execution.
 
       Bearer credential -> verified Actor -> GraphQL context
   """
@@ -10,11 +10,14 @@ defmodule GroupherServerWeb.ApiTokenContext do
   alias GroupherServerWeb.CredentialAccess
   alias GroupherServerWeb.GraphQL.Authorization
 
-  def authenticate(conn, raw_token) do
+  def init(opts), do: opts
+
+  def call(conn, _) do
     conn = fetch_query_params(conn)
 
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          {:ok, :pass} <- verify_origin(conn),
+         {:community, raw_token} <- Authorization.credential(conn),
          {:ok, credential} <- Auth.verify_api_credential(raw_token),
          {:ok, _event} <- CredentialAccess.record_api_request(conn, credential) do
       if conn.method == "POST" do

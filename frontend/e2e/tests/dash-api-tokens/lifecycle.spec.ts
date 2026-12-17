@@ -30,7 +30,7 @@ test('a Lord issues, uses and revokes a community API token', async ({
   await expect(page.locator('input[readonly]')).toHaveCount(0)
 
   const call = (query: string, community = 'home') =>
-    request.post('http://127.0.0.1:4001/graphql', {
+    request.post('http://127.0.0.1:4001/api/graphql', {
       headers: { authorization: `Bearer ${token}` },
       data: { query, variables: { community } },
     })

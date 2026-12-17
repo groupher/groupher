@@ -26,8 +26,8 @@ defmodule GroupherServerWeb.GraphQL.Execute do
   @impl Plug
   def call(conn, {community, ordinary}) do
     case Authorization.credential(conn) do
-      {:community, token} ->
-        with %{halted: false} = conn <- ApiTokenContext.authenticate(conn, token) do
+      {:community, _token} ->
+        with %{halted: false} = conn <- ApiTokenContext.call(conn, []) do
           CredentialGraphQL.call(conn, community)
         end
 

@@ -66,9 +66,25 @@ defmodule GroupherServerWeb.Router do
     get("/og-info", GroupherServerWeb.Controller.OG, :index)
   end
 
+  pipeline :api_graphql do
+    plug(:accepts, ["json"])
+    plug(GroupherServerWeb.ApiTokenContext)
+  end
+
   pipeline :mcp_graphql do
     plug(:accepts, ["json"])
     plug(GroupherServerWeb.McpGraphqlContext)
+  end
+
+  scope "/api/graphql", log: false do
+    pipe_through([:graph_no_store, :api_graphql])
+
+    forward("/", GroupherServerWeb.CredentialGraphQL,
+      schema: GroupherServerWeb.Schema,
+      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
+      analyze_complexity: true,
+      max_complexity: Limits.max_complexity(:api)
+    )
   end
 
   scope "/mcp/graphql", log: false do

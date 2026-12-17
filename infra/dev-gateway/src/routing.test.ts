@@ -52,7 +52,7 @@ describe('dev-gateway/routing', () => {
   it('keeps public route predicates at the dev boundary', () => {
     expect(isAuthRoute('/api/auth/callback/github')).toBe(true)
     expect(isGraphqlRoute('/graphql')).toBe(true)
-    expect(isGraphqlRoute('/api/graphql')).toBe(false)
+    expect(isGraphqlRoute('/api/graphql')).toBe(true)
     expect(isPressRoute('/home/post/1.md')).toBe(true)
     expect(isPlatformRootHost('groupher.localhost')).toBe(true)
     expect(isPlatformRootHost('docs.example.com')).toBe(false)
@@ -101,8 +101,10 @@ describe('dev-gateway/routing', () => {
     expect(graphql.targetUrl.pathname).toBe('/graphql')
     expect(graphql.requestHeaderPolicy).toBe('graphql-browser-clean')
 
-    const retired = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
-    expect(retired.targetType).toBe('not-found')
+    const api = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
+    expect(api.targetType).toBe('phoenix')
+    expect(api.targetUrl.pathname).toBe('/api/graphql')
+    expect(api.requestHeaderPolicy).toBe('graphql-token')
 
     const widget = resolve('/api/widget/graphql', 'groupher.localhost', '?widgetId=example')
     expect(widget.targetType).toBe('phoenix')
