@@ -60,8 +60,7 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   }
 
   const moduleUrl = new URL(asset, script.src)
-  const endpoint = new URL(WIDGET_GRAPHQL_ROUTE, script.src)
-  endpoint.searchParams.set('widgetId', widgetId)
+  const endpoint = new URL(`${WIDGET_GRAPHQL_ROUTE}?widgetId=${widgetId}`, script.src)
   let loading = false
   let disposed = false
   let runtime: WidgetRuntime | undefined

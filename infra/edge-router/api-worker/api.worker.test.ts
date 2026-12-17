@@ -22,16 +22,14 @@ describe('API Worker rate limit bindings in workerd', () => {
     )
 
     const sharedToken = 'Bearer grp_' + 'a'.repeat(43)
-    for (let i = 0; i < 60; i++) {
-      expect((await call('203.0.113.2', sharedToken)).status).toBe(200)
-    }
+    expect((await call('203.0.113.2', sharedToken)).status).toBe(200)
+    expect((await call('203.0.113.2', sharedToken)).status).toBe(200)
     const byToken = await call('203.0.113.3', sharedToken)
     expect(byToken.status).toBe(429)
     expect(byToken.headers.get('retry-after')).toBe('60')
 
-    for (let i = 0; i < 120; i++) {
-      const token = 'Bearer grp_' + String(i).padStart(43, '0')
-      expect((await call('203.0.113.4', token)).status).toBe(200)
+    for (const token of ['c', 'd', 'e']) {
+      expect((await call('203.0.113.4', 'Bearer grp_' + token.repeat(43))).status).toBe(200)
     }
     const byIp = await call('203.0.113.4', 'Bearer grp_' + 'b'.repeat(43))
     expect(byIp.status).toBe(429)

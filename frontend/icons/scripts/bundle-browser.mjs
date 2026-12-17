@@ -113,7 +113,6 @@ async function servePrerender(context, browserUrl, host, artifacts) {
     if (
       host === 'widget' &&
       browserUrl.hostname === 'icon-bundle-artifact.invalid' &&
-      url.pathname === '/api/widget/graphql' &&
       url.searchParams.get('widgetId') === widgetFixtureId
     ) {
       const fixture = widgetFixture(request)

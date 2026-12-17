@@ -1,6 +1,6 @@
 import { bindings, defineConfig } from 'cf/config'
 
-export const graphqlRateLimits = {
+const graphqlRateLimits = {
   API_IP_RATE_LIMITER: bindings.rateLimit({
     namespace: '9001005',
     simple: { limit: 120, period: 10 },
