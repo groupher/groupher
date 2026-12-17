@@ -860,8 +860,6 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   test "unified GraphQL counts each authenticated community request before admission",
        ~m(conn community)a do
-    alias Observer.API.Model.Request, as: ApiRequest
-
     %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
     credential_id = String.to_integer(api_id)
     community_id = community.id
@@ -893,7 +891,8 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       assert [
                %{credential_id: ^credential_id, community_ids: [^community_id], status: ^status}
-             ] = Repo.all(from(r in ApiRequest, where: r.request_id == ^request_id))
+             ] =
+               Repo.all(from(r in Observer.API.Model.Request, where: r.request_id == ^request_id))
     end
 
     invalid = "grp_" <> String.duplicate("a", 43)
@@ -907,13 +906,11 @@ defmodule GroupherServerWeb.CredentialsTest do
     [request_id] = get_resp_header(result, "x-request-id")
 
     assert %{credential_id: nil, community_ids: nil, status: 401} =
-             Repo.get_by!(ApiRequest, request_id: request_id)
+             Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
   end
 
   test "community API origin proof is required before authentication and metering",
        ~m(conn community)a do
-    alias Observer.API.Model.Request, as: ApiRequest
-
     Application.put_env(:groupher_server, :api_token_origin_secret, "trusted-edge-proof")
     %{"token" => api} = issue(conn, community, "API")
     analysis = %{query: @overview, variables: %{community: community.slug}}
@@ -926,7 +923,11 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       result = post(request, "/graphql", analysis)
       [id] = get_resp_header(result, "x-request-id")
-      usage = from(r in ApiRequest, where: r.request_id == ^id and not is_nil(r.credential_id))
+
+      usage =
+        from(r in Observer.API.Model.Request,
+          where: r.request_id == ^id and not is_nil(r.credential_id)
+        )
 
       if proof == "trusted-edge-proof" do
         assert %{"data" => %{"analysisTrendsOverview" => %{}}} = json_response(result, 200)
