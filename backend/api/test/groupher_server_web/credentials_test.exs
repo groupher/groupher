@@ -844,7 +844,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
   end
 
-  test "the pre-retirement API path still executes and meters a valid credential",
+  test "the retired API path cannot execute a valid community credential",
        ~m(conn community)a do
     %{"token" => api} = issue(conn, community, "API")
 
@@ -854,14 +854,8 @@ defmodule GroupherServerWeb.CredentialsTest do
         variables: %{community: community.slug}
       })
 
-    assert %{"data" => %{"analysisTrendsOverview" => %{}}} = json_response(result, 200)
-    assert [request_id] = get_resp_header(result, "x-request-id")
-
-    assert %{credential_id: credential_id, community_ids: [id], status: 200} =
-             Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
-
-    assert is_integer(credential_id)
-    assert id == community.id
+    assert result.status == 404
+    refute Map.has_key?(result.private, :absinthe)
   end
 
   test "unified GraphQL counts each authenticated community request before admission",

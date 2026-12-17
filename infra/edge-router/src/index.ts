@@ -15,7 +15,7 @@ import {
 import { iconResourcePath } from '../../../frontend/icons/distribution/paths'
 import { proxyIconResource } from '../../../frontend/icons/distribution/proxy'
 import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
-import { phoenixUrl, tokenDigest } from './phoenix'
+import { phoenixUrl } from './phoenix'
 
 let startedAt: number | undefined
 
@@ -86,29 +86,6 @@ const platformHosts = (env: Env): readonly string[] =>
     ? [...PRODUCTION_PLATFORM_HOSTS, 'groupher.localhost', 'localhost', '127.0.0.1']
     : PRODUCTION_PLATFORM_HOSTS
 
-const checkApiTokenLimit = async (headers: Headers, env: Env): Promise<Response | null> => {
-  const token = /^Bearer +(grp_[A-Za-z0-9_-]{43})$/i.exec(headers.get('authorization') ?? '')?.[1]
-  if (!token || !token.startsWith('grp_')) {
-    return Response.json({ errors: [{ message: 'Invalid API token' }] }, { status: 401 })
-  }
-
-  const { success } = await env.API_TOKEN_RATE_LIMITER.limit({ key: await tokenDigest(token) })
-  if (!success) {
-    return Response.json(
-      { errors: [{ message: 'Rate limit exceeded' }] },
-      {
-        status: 429,
-        headers: { 'cache-control': 'no-store', 'retry-after': '60' },
-      },
-    )
-  }
-  if (env.NODE_ENV === 'production' && !env.API_TOKEN_ORIGIN_SECRET) {
-    return Response.json({ errors: [{ message: 'API unavailable' }] }, { status: 503 })
-  }
-  if (env.API_TOKEN_ORIGIN_SECRET) headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
-  return null
-}
-
 const proxyRequest = async (
   request: Request,
   target: PublicRoute,
@@ -125,10 +102,6 @@ const proxyRequest = async (
     if (iconResponse) return iconResponse
   }
   const headers = buildProxyHeaders(request, target.requestHeaderPolicy, target.communitySlug)
-  if (target.requestHeaderPolicy === 'graphql-token') {
-    const rejection = await checkApiTokenLimit(headers, env)
-    if (rejection) return rejection
-  }
   if (target.requestHeaderPolicy === 'widget-public') {
     if (env.API_TOKEN_ORIGIN_SECRET)
       headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)

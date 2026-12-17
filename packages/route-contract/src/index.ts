@@ -18,7 +18,6 @@ export type RequestHeaderPolicy =
   | 'pass-through'
   | 'graphql-browser-clean'
   | 'widget-public'
-  | 'graphql-token'
   | 'public-output'
   | 'mcp'
 
@@ -64,7 +63,6 @@ export const BROWSER_GRAPHQL_ROUTE = '/graphql'
 
 export const API_ROUTE = {
   AUTH: '/api/auth',
-  GRAPHQL: '/api/graphql',
   ARTIMENT_IMPORT: '/api/artiment/import',
   CONTENT_PUBLISH: '/api/content/publish',
   SLUGIFY: '/api/utils/slugify',
@@ -146,11 +144,9 @@ export const isLandingStaticAssetPath = (pathname: string): boolean =>
 export const isAuthRoute = (pathname: string): boolean =>
   pathname === API_ROUTE.AUTH || pathname.startsWith(`${API_ROUTE.AUTH}/`)
 
-/** Identifies the browser and API token GraphQL paths handled by Phoenix. */
+/** Identifies GraphQL execution and public Widget paths handled by Phoenix. */
 export const isGraphqlRoute = (pathname: string): boolean =>
-  pathname === BROWSER_GRAPHQL_ROUTE ||
-  pathname === API_ROUTE.GRAPHQL ||
-  pathname === WIDGET_GRAPHQL_ROUTE
+  pathname === BROWSER_GRAPHQL_ROUTE || pathname === WIDGET_GRAPHQL_ROUTE
 
 /** Identifies public Press output paths for platform-host routing. */
 export const isPressRoute = (pathname: string): boolean =>
@@ -216,9 +212,6 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
   if (isAuthRoute(pathname)) return route('auth', pathname)
   if (pathname === BROWSER_GRAPHQL_ROUTE) {
     return route('phoenix', pathname, 'graphql-browser-clean')
-  }
-  if (pathname === API_ROUTE.GRAPHQL) {
-    return route('phoenix', pathname, 'graphql-token')
   }
   if (pathname === WIDGET_GRAPHQL_ROUTE) {
     return route('phoenix', pathname, 'widget-public')
