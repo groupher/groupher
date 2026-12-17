@@ -147,6 +147,7 @@ export default defineConfig(({ command }) => ({
         { path: '/', prerender: { enabled: true } },
         { path: '/pricing', prerender: { enabled: true } },
         { path: '/book-demo', prerender: { enabled: true } },
+        { path: '/brand', prerender: { enabled: true } },
         { path: '/404', prerender: { enabled: true } },
       ],
       prerender: {

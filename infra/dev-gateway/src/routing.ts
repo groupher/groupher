@@ -12,6 +12,7 @@
 import {
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
+  isLandingPath,
   isPressRoute as isPublicPressRoute,
   PLATFORM_ROOT_HOSTS,
   resolvePublicRoute,
@@ -58,8 +59,6 @@ const APP = {
   APPLY: 'apply',
   COMMUNITY: 'community',
 } as const
-
-export const STATIC_PATHS = ['/', '/pricing', '/book-demo']
 
 export const SITE = {
   LANDING: process.env.LANDING_SITE || `https://${APP.LANDING}.groupher.com`,
@@ -316,7 +315,7 @@ export const resolveGatewayTarget = ({
       return target('apply', new URL(fullPath, SITE.APPLY), method)
     }
 
-    if (STATIC_PATHS.includes(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
+    if (isLandingPath(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
       return target('landing', new URL(fullPath, SITE.LANDING), method)
     }
   }

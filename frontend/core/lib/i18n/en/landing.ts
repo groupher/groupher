@@ -380,6 +380,7 @@ export default {
   'landing.footer.cta': 'Create a Community',
   'landing.static_footer.product': 'Product',
   'landing.static_footer.pricing': 'Pricing',
+  'landing.static_footer.brand': 'Brand assets',
   'landing.static_footer.book_demo': 'Book a Demo',
   'landing.static_footer.create': 'Create a Community',
   'landing.static_footer.community': 'Community',

@@ -358,6 +358,7 @@ export default {
   'landing.footer.cta': '创建新社区',
   'landing.static_footer.product': '产品',
   'landing.static_footer.pricing': '价格',
+  'landing.static_footer.brand': '品牌素材',
   'landing.static_footer.book_demo': '预约演示',
   'landing.static_footer.create': '创建社区',
   'landing.static_footer.community': '社区',

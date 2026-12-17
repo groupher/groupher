@@ -93,7 +93,7 @@ export const DOCS_IMPORT_ROUTE = {
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-const LANDING_PATHS = new Set(['/', '/pricing', '/book-demo'])
+const LANDING_PATHS = new Set(['/', '/pricing', '/book-demo', '/brand'])
 const LANDING_STATIC_ASSET_PREFIXES = [
   '/landing/assets/',
   '/landing/apply/',

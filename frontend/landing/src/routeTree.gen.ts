@@ -11,6 +11,7 @@
 import { Route as R404RouteImport } from './routes/404'
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as BookDemoRouteImport } from './routes/book-demo'
+import { Route as BrandRouteImport } from './routes/brand'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -30,6 +31,11 @@ const BookDemoRoute = BookDemoRouteImport.update({
   path: '/book-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandRoute = BrandRouteImport.update({
+  id: '/brand',
+  path: '/brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HealthRoute = HealthRouteImport.update({
   id: '/health',
   path: '/health',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/pricing': typeof PricingRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/pricing': typeof PricingRoute
 }
@@ -60,21 +68,23 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/404': typeof R404Route
   '/book-demo': typeof BookDemoRoute
+  '/brand': typeof BrandRoute
   '/health': typeof HealthRoute
   '/pricing': typeof PricingRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/404' | '/book-demo' | '/health' | '/pricing'
+  fullPaths: '/' | '/404' | '/book-demo' | '/brand' | '/health' | '/pricing'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/404' | '/book-demo' | '/health' | '/pricing'
-  id: '__root__' | '/' | '/404' | '/book-demo' | '/health' | '/pricing'
+  to: '/' | '/404' | '/book-demo' | '/brand' | '/health' | '/pricing'
+  id: '__root__' | '/' | '/404' | '/book-demo' | '/brand' | '/health' | '/pricing'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   R404Route: typeof R404Route
   BookDemoRoute: typeof BookDemoRoute
+  BrandRoute: typeof BrandRoute
   HealthRoute: typeof HealthRoute
   PricingRoute: typeof PricingRoute
 }
@@ -102,6 +112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BookDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brand': {
+      id: '/brand'
+      path: '/brand'
+      fullPath: '/brand'
+      preLoaderRoute: typeof BrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/health': {
       id: '/health'
       path: '/health'
@@ -123,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   R404Route: R404Route,
   BookDemoRoute: BookDemoRoute,
+  BrandRoute: BrandRoute,
   HealthRoute: HealthRoute,
   PricingRoute: PricingRoute,
 }
