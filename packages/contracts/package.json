@@ -21,6 +21,7 @@
     "./pagination": "./src/pagination.ts",
     "./review-ai": "./src/review-ai.generated.ts",
     "./wallpaper": "./src/wallpaper.ts",
+    "./graphql-auth": "./src/graphql-auth.ts",
     "./widget": "./src/widget.ts"
   },
   "scripts": {

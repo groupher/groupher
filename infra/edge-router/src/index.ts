@@ -3,6 +3,7 @@ import {
   GROUPHER_AUTH_CSRF_HEADER,
   GROUPHER_AUTH_CSRF_VALUE,
 } from '@groupher/contracts/auth'
+import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/contracts/graphql-auth'
 import { SERVICE_HEALTH_SCHEMA_VERSION } from '@groupher/contracts/health'
 import {
   PRODUCTION_PLATFORM_HOSTS,
@@ -13,8 +14,8 @@ import {
 
 import { iconResourcePath } from '../../../frontend/icons/distribution/paths'
 import { proxyIconResource } from '../../../frontend/icons/distribution/proxy'
-
 import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
+import { phoenixUrl, tokenDigest } from './phoenix'
 
 let startedAt: number | undefined
 
@@ -55,9 +56,11 @@ const invalidGraphQLRequest = (message: string): Response =>
   )
 
 const validateGraphQLRequest = (request: Request, target: PublicRoute): Response | null => {
-  if (target.requestHeaderPolicy !== 'graphql-browser-clean' || request.method !== 'POST') {
-    return null
+  if (target.requestHeaderPolicy !== 'graphql-browser-clean') return null
+  if (hasCommunityBearer(request.headers.get('authorization'))) {
+    return rejectProductCommunityBearer()
   }
+  if (request.method !== 'POST') return null
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
     return invalidGraphQLRequest('JSON is required.')
   }
@@ -83,24 +86,13 @@ const platformHosts = (env: Env): readonly string[] =>
     ? [...PRODUCTION_PLATFORM_HOSTS, 'groupher.localhost', 'localhost', '127.0.0.1']
     : PRODUCTION_PLATFORM_HOSTS
 
-const targetUrl = (base: string, pathname: string, search: string): URL => {
-  const url = new URL(base)
-  url.pathname = pathname
-  url.search = search
-  return url
-}
-
 const checkApiTokenLimit = async (headers: Headers, env: Env): Promise<Response | null> => {
   const token = /^Bearer +(grp_[A-Za-z0-9_-]{43})$/i.exec(headers.get('authorization') ?? '')?.[1]
   if (!token || !token.startsWith('grp_')) {
     return Response.json({ errors: [{ message: 'Invalid API token' }] }, { status: 401 })
   }
 
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
-  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
-    '',
-  )
-  const { success } = await env.API_TOKEN_RATE_LIMITER.limit({ key })
+  const { success } = await env.API_TOKEN_RATE_LIMITER.limit({ key: await tokenDigest(token) })
   if (!success) {
     return Response.json(
       { errors: [{ message: 'Rate limit exceeded' }] },
@@ -145,7 +137,7 @@ const proxyRequest = async (
         preflight.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
       const ip = request.headers.get('cf-connecting-ip')
       if (ip) preflight.set('x-forwarded-for', ip)
-      return fetch(targetUrl(env.API_SITE, target.pathname, incomingUrl.search), {
+      return fetch(phoenixUrl(env.API_SITE, target.pathname, incomingUrl.search), {
         method: 'OPTIONS',
         headers: preflight,
         signal,
@@ -191,7 +183,7 @@ const proxyRequest = async (
     return env.PRESS.fetch(new Request(incomingUrl, init))
   }
 
-  return fetch(new Request(targetUrl(env.API_SITE, target.pathname, incomingUrl.search), init))
+  return fetch(new Request(phoenixUrl(env.API_SITE, target.pathname, incomingUrl.search), init))
 }
 
 const healthResponse = (env: Env): Response => {

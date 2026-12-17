@@ -301,6 +301,24 @@ describe('edge-router', () => {
     )
   })
 
+  it('rejects community credentials on the product path before forwarding the session', async () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    const response = await worker.fetch(
+      new Request('https://groupher.com/graphql', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer grp_candidate',
+          cookie: 'groupher-auth.token=session',
+        },
+      }),
+      createEnv(),
+    )
+
+    expect(response.status).toBe(403)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('enforces browser GraphQL CSRF and keeps only the Groupher auth cookie', async () => {
     expect(
       (await dispatch(new Request('https://groupher.com/graphql', { method: 'POST', body: '{}' })))

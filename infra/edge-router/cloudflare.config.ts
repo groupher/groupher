@@ -2,6 +2,8 @@ import { isIP } from 'node:net'
 
 import { bindings, defineConfig, triggers } from 'cf/config'
 
+import { PHOENIX_ORIGIN } from './src/phoenix.ts'
+
 const observability = {
   enabled: true,
   logs: { headSamplingRate: 1 },
@@ -74,9 +76,7 @@ export default defineConfig(({ mode }) => {
           simple: { limit: 60, period: 60 },
         }),
         API_TOKEN_ORIGIN_SECRET: local ? bindings.text('') : bindings.secret(),
-        API_SITE: bindings.text(
-          local ? 'http://127.0.0.1:4001' : 'https://groupher-api.fly.dev',
-        ),
+        API_SITE: bindings.text(local ? 'http://127.0.0.1:4001' : PHOENIX_ORIGIN),
         PRESS_PUBLIC_DISABLED: bindings.text(
           local ? 'false' : process.env.PRESS_PUBLIC_DISABLED || 'true',
         ),

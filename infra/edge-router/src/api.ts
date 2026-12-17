@@ -1,0 +1,90 @@
+import { isIP } from 'node:net'
+
+import { hasCommunityBearer } from '@groupher/contracts/graphql-auth'
+
+import { API_TOKEN_ORIGIN_HEADER, buildProxyHeaders } from './headers'
+import { PHOENIX_ORIGIN, phoenixUrl, tokenDigest } from './phoenix'
+
+type RateLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
+
+type ApiEnv = {
+  API_IP_RATE_LIMITER: RateLimiter
+  API_TOKEN_RATE_LIMITER: RateLimiter
+  API_TOKEN_ORIGIN_SECRET: string
+}
+
+const reject = (status: number, code: string, headers?: Record<string, string>) =>
+  Response.json(
+    { errors: [{ message: code, extensions: { code } }] },
+    { status, headers: { 'cache-control': 'no-store', ...headers } },
+  )
+
+const unavailable = (reason: string) => {
+  console.error(JSON.stringify({ event: 'api_graphql_unavailable', reason }))
+  return reject(503, 'API_UNAVAILABLE')
+}
+
+const checkLimit = async (
+  limiter: RateLimiter,
+  key: string,
+  period: number,
+  reason: string,
+): Promise<Response | null> => {
+  try {
+    const { success } = await limiter.limit({ key })
+    if (success === true) return null
+    if (success === false) {
+      return reject(429, 'API_RATE_LIMITED', { 'retry-after': String(period) })
+    }
+    return unavailable(reason)
+  } catch {
+    return unavailable(reason)
+  }
+}
+
+const checkCommunityToken = async (request: Request, headers: Headers, env: ApiEnv) => {
+  if (request.method !== 'POST') {
+    return reject(405, 'API_METHOD_NOT_ALLOWED', { allow: 'POST' })
+  }
+
+  const ip = request.headers.get('cf-connecting-ip')
+  if (!ip || !isIP(ip)) return unavailable('missing_client_ip')
+
+  const ipRejection = await checkLimit(env.API_IP_RATE_LIMITER, ip, 10, 'ip_binding')
+  if (ipRejection) return ipRejection
+
+  const token = /^[Bb][Ee][Aa][Rr][Ee][Rr] +(grp_[A-Za-z0-9_-]{43})$/.exec(
+    headers.get('authorization') ?? '',
+  )?.[1]
+  if (!token) return reject(401, 'API_TOKEN_INVALID')
+
+  const tokenRejection = await checkLimit(
+    env.API_TOKEN_RATE_LIMITER,
+    await tokenDigest(token),
+    60,
+    'token_binding',
+  )
+  if (tokenRejection) return tokenRejection
+
+  if (!env.API_TOKEN_ORIGIN_SECRET) return unavailable('origin_secret')
+  headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
+  headers.delete('cookie')
+  return null
+}
+
+export default {
+  async fetch(request: Request, env: ApiEnv): Promise<Response> {
+    const { pathname, search } = new URL(request.url)
+    const headers = buildProxyHeaders(request, 'pass-through')
+
+    if (pathname === '/graphql' && hasCommunityBearer(headers.get('authorization'))) {
+      const rejection = await checkCommunityToken(request, headers, env)
+      if (rejection) return rejection
+    }
+
+    return fetch(new Request(phoenixUrl(PHOENIX_ORIGIN, pathname, search), request), {
+      headers,
+      redirect: 'manual',
+    })
+  },
+}
