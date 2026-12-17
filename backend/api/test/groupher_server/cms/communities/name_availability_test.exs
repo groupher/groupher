@@ -58,6 +58,7 @@ defmodule GroupherServer.Test.CMS.Communities.NameAvailabilityTest do
     assert NameRules.normalize("  GroupHer ") == "groupher"
     assert NameRules.normalize("  ") == nil
     assert {:error, %ErrorCat.Error{reason: :reserved_slug}} = NameRules.format_check("home")
+    assert {:error, %ErrorCat.Error{reason: :reserved_slug}} = NameRules.format_check("oss")
     assert {:ok, "new-community"} = NameRules.format_check(" New-Community ")
   end
 

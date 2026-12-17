@@ -264,6 +264,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     command: 'make',
     args: ['fe.dev.landing.managed'],
     localEnvironment: {
+      editableEnvKeys: ['VITE_GROUPHER_WIDGET_ID'],
       env: {
         PORT: '3002',
         NEXT_PUBLIC_SITE_URL: 'http://localhost:3002',
@@ -933,7 +934,7 @@ export const SERVICE_RELATIONS: TServiceRelation[] = [
     source: 'dev-gateway',
     target: 'landing',
     type: 'route',
-    label: '/, /pricing, /book-demo',
+    label: '/, /pricing, /oss, /book-demo, /brand',
   },
   {
     id: 'gateway-dash',

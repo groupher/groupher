@@ -26,13 +26,11 @@ import type {
   TPostLayout,
   TPaginationMode,
   TResolvedThemePreset,
-  TSizeSML,
   TSocialItem,
   TTagLayout,
   TThemePreset,
   TThemePresetOption,
   TThemePresetOverwrite,
-  TThread,
   TThirdPartyAnalyticsConfig,
 } from '~/spec'
 
@@ -133,10 +131,6 @@ export type TDsbFieldMap = {
   footerLinks: readonly TLinkItem[]
   footerOnelineLinks: readonly TFooterOnelineLink[]
   headerLinks: readonly TLinkItem[]
-
-  widgetsPrimaryColor: TColorName
-  widgetsThreads: readonly TThread[]
-  widgetsSize: TSizeSML
 }
 
 export type TDsbFieldKey = keyof TDsbFieldMap

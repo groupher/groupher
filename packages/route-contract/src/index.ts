@@ -1,3 +1,7 @@
+import { isWidgetAssetPath } from '#widget'
+
+export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'
+
 export type RouteTargetType =
   | 'health'
   | 'landing'
@@ -11,6 +15,7 @@ export type RouteTargetType =
 export type RequestHeaderPolicy =
   | 'pass-through'
   | 'graphql-browser-clean'
+  | 'widget-public'
   | 'graphql-token'
   | 'public-output'
   | 'mcp'
@@ -27,6 +32,7 @@ export type PublicRoute = {
 export type ResolvePublicRouteInput = {
   hostname: string
   pathname: string
+  search?: string
   method?: string
   customDomainCommunities?: Readonly<Record<string, string>>
   platformHosts?: readonly string[]
@@ -93,7 +99,7 @@ export const DOCS_IMPORT_ROUTE = {
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-const LANDING_PATHS = new Set(['/', '/pricing', '/book-demo', '/brand'])
+const LANDING_PATHS = new Set(['/', '/pricing', '/oss', '/book-demo', '/brand'])
 const LANDING_STATIC_ASSET_PREFIXES = [
   '/landing/assets/',
   '/landing/apply/',
@@ -131,6 +137,7 @@ export const isLandingPath = (pathname: string): boolean =>
 
 /** Identifies landing static assets before a path can be interpreted as a slug. */
 export const isLandingStaticAssetPath = (pathname: string): boolean =>
+  isWidgetAssetPath(pathname) ||
   LANDING_STATIC_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   LANDING_ROOT_STATIC_ASSET_RE.test(pathname)
 
@@ -185,7 +192,7 @@ const route = (
   ...(communitySlug ? { communitySlug } : {}),
 })
 
-const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => {
+const resolvePlatformRoute = (pathname: string, method: string, search: string): PublicRoute => {
   if (pathname === '/health' && method === 'GET') return route('health', pathname)
   if (pathname === '/health') {
     return route('not-found', pathname, 'pass-through', undefined, 'health-method')
@@ -208,7 +215,11 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
     return route('phoenix', pathname, 'graphql-browser-clean')
   }
   if (pathname === API_ROUTE.GRAPHQL) {
-    return route('phoenix', pathname, 'graphql-token')
+    return route(
+      'phoenix',
+      pathname,
+      new URLSearchParams(search).has('widgetId') ? 'widget-public' : 'graphql-token',
+    )
   }
   if (pathname === API_ROUTE.SLUGIFY) {
     return route('community', pathname, 'pass-through', undefined, 'community-tool')
@@ -269,6 +280,7 @@ export const resolvePublicRoute = ({
   hostname,
   pathname,
   method = 'GET',
+  search = '',
   customDomainCommunities = {},
   platformHosts = PRODUCTION_PLATFORM_HOSTS,
   mcpHost,
@@ -283,7 +295,7 @@ export const resolvePublicRoute = ({
   if (isReservedMcpPath(pathname)) return route('not-found', pathname)
   const normalizedPlatformHosts = platformHosts.map(normalizeHostname)
   if (normalizedPlatformHosts.includes(normalizedHost)) {
-    return resolvePlatformRoute(pathname, method.toUpperCase())
+    return resolvePlatformRoute(pathname, method.toUpperCase(), search)
   }
 
   const communitySlug = customDomainCommunities[normalizedHost]

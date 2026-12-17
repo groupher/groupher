@@ -20,9 +20,7 @@ import {
   POST_LAYOUT,
   TAG_LAYOUT,
 } from '~/const/layout'
-import SIZE from '~/const/size'
 import { DEFAULT_THEME_PRESET } from '~/const/theme_preset'
-import { THREAD } from '~/const/thread'
 import type { TDsbFieldMap } from '~/spec'
 
 export const DEFAULT_DOC_FAQ = {
@@ -165,7 +163,4 @@ export const FIELDS: TDsbFieldMap = {
   footerLinks: [],
   footerOnelineLinks: [],
   headerLinks: [],
-  widgetsPrimaryColor: COLOR.BLACK,
-  widgetsThreads: [THREAD.POST],
-  widgetsSize: SIZE.MEDIUM,
 }

@@ -58,3 +58,5 @@ Changes to authorization or state transitions, database constraints or indexes, 
 - How to recover if the change fails; reverting code may not undo data changes or external effects.
 
 Scale the explanation and checks to the risk. AI advice alone is not evidence; this requirement does not mandate a full suite for every change.
+
+Backend `mix lint.style` checks new raw SQL calls and statement fragments in Elixir application code and tests, including untracked files. The local baseline is HEAD. Use `RAW_SQL_BASE=<review-base-sha> mix lint.style` for committed branch changes. Backend CI sets the baseline to the pull request base or the previous push revision.

@@ -1,35 +1,16 @@
-'use client'
+import type { ReactNode } from 'react'
 
-import * as Icon from '@groupher/icons/site'
-
-import { WIDGET_TABS } from '~/const/route'
-import useDsbTabs from '~/hooks/useDsbTabs'
 import useTrans from '~/hooks/useTrans'
-import Button from '~/ui/Buttons/Button'
-import Tabs from '~/ui/Switcher/Tabs'
 import Portal from '~/unit/DsbThread/Portal'
-import BaseSetting from '~/unit/DsbThread/Widgets/BaseSetting'
 import useSalon from '~/unit/DsbThread/Widgets/salon'
 
-export default function Layout({ children }) {
+export default function Layout({ children }: { children: ReactNode }) {
   const s = useSalon()
-  const { items, activeTab } = useDsbTabs(WIDGET_TABS)
   const { t } = useTrans()
 
   return (
     <div className={s.wrapper}>
       <Portal title={t('dsb.portal.widgets.title')} desc={t('dsb.portal.widgets.desc')} />
-      <BaseSetting />
-      <div className={s.typeSelect}>
-        <div className={s.tabs}>
-          <Tabs items={items} activeKey={activeTab} />
-        </div>
-        <Button size='small' space={8} ghost className='w-20'>
-          <Icon.Eye className={s.viewIcon} />
-          {t('dsb.portal.widgets.preview')}
-        </Button>
-      </div>
-
       {children}
     </div>
   )

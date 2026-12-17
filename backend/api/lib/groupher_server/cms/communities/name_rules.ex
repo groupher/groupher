@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Communities.NameRules do
   alias CMS.Communities.ErrorCat
 
   @seed_reserved ~w(dev mock tmp)
-  @platform_reserved ~w(brand)
+  @platform_reserved ~w(brand oss)
   @reserved ~w(
     home dev mock tmp dash dashboard apply api auth login logout pricing assets static _next
     graphql health press docs admin settings

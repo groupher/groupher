@@ -7,7 +7,7 @@ export default function useSalon() {
 
   return {
     wrapper: cn(
-      'absolute bottom-16 left-0 w-[420px] h-[460px] rounded-xl z-10',
+      'absolute top-1 left-5 w-[420px] h-[460px] rounded-xl z-10',
       bg('card'),
       shadow('sm'),
     ),

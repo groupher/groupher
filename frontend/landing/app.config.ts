@@ -19,6 +19,12 @@ const landingRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(landingRoot, '../..')
 const landingPort = Number.parseInt(process.env.PORT || '3002', 10)
 const isDevelopment = process.env.NODE_ENV !== 'production'
+const managedRoot = process.env.DEV_HUB_PUBLIC_ROOT || ''
+const localRoot =
+  process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' &&
+  /^groupher-[a-z0-9-]+\.localhost$/.test(managedRoot)
+    ? managedRoot
+    : 'groupher.localhost'
 
 const landingPreviewAssetRewrite: Plugin = {
   name: 'landing-preview-asset-rewrite',
@@ -89,19 +95,28 @@ const landingPreviewAssetRewrite: Plugin = {
   },
 }
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   // Managed local runs consume Hub-injected values, not project dotenv files.
   envDir: process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' ? false : undefined,
-  base: command === 'build' ? '/landing/' : '/',
+  // Keep the page at / while Vite's nested module requests identify their owning app.
+  base: command === 'build' ? '/landing/' : isPreview ? '/' : '/__landing_dev/',
   publicDir: path.join(landingRoot, 'public'),
+  define: {
+    'import.meta.env.VITE_GROUPHER_WIDGET_ID': JSON.stringify(
+      process.env.VITE_GROUPHER_WIDGET_ID ?? '',
+    ),
+    'import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT': JSON.stringify(
+      `https://${process.env.DEV_HUB_PUBLIC_ROOT || (command === 'serve' ? 'groupher.localhost' : 'groupher.com')}/widget/v1.js`,
+    ),
+  },
   resolve: { tsconfigPaths: true },
   server: {
     port: landingPort,
     strictPort: true,
-    allowedHosts: ['landing.groupher.localhost', 'groupher.localhost'],
+    allowedHosts: [`landing.${localRoot}`, localRoot],
     ws: {
       protocol: isDevelopment ? 'ws' : 'wss',
-      host: 'landing.groupher.localhost',
+      host: `landing.${localRoot}`,
       clientPort: isDevelopment ? landingPort : 443,
       path: '__landing_hmr',
     },
@@ -113,6 +128,15 @@ export default defineConfig(({ command }) => ({
     logoAssets({ publishSprite: false }),
     observeIconBundle('landing'),
     inlineSiteGlyphs({ publishLicense: true }),
+    {
+      name: 'widget-static-headers',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.startsWith('/widget/')) res.setHeader('Access-Control-Allow-Origin', '*')
+          next()
+        })
+      },
+    },
     landingPreviewAssetRewrite,
     cloudflare({
       assetsOnly: true,
@@ -146,6 +170,7 @@ export default defineConfig(({ command }) => ({
       pages: [
         { path: '/', prerender: { enabled: true } },
         { path: '/pricing', prerender: { enabled: true } },
+        { path: '/oss', prerender: { enabled: true } },
         { path: '/book-demo', prerender: { enabled: true } },
         { path: '/brand', prerender: { enabled: true } },
         { path: '/404', prerender: { enabled: true } },

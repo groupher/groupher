@@ -4,24 +4,20 @@ import useTrans from '~/hooks/useTrans'
 import useWindowResize from '~/hooks/useWindowResize'
 
 import useSalon from '../salon/dashboard_intros'
-import Backdrop from './Backdrop'
-import { SECTIONS } from './constant'
-import IntroSection from './IntroSection'
+import { chapters } from './catalog'
+import Chapter from './Chapter'
 import SectionNav from './SectionNav'
-import type { TIntroSection } from './spec'
-
-import './styles.css'
 
 export default function DashboardIntros() {
-  const [active, setActive] = useState<TIntroSection>(SECTIONS[0])
-  const visible = useRef(new Set<TIntroSection>())
-  const reportVisibility = useCallback((id: TIntroSection, inView: boolean) => {
+  const [active, setActive] = useState<string>(chapters[0].id)
+  const visible = useRef(new Set<string>())
+  const reportVisibility = useCallback((id: string, inView: boolean) => {
     if (inView) visible.current.add(id)
     else visible.current.delete(id)
 
     // Adjacent sections can both touch the reading line at their shared edge.
-    const current = SECTIONS.find((section) => visible.current.has(section))
-    if (current) setActive(current)
+    const current = chapters.find((section) => visible.current.has(section.id))
+    if (current) setActive(current.id)
   }, [])
   const { height = 0 } = useWindowResize()
   const inset = Math.max(0, Math.floor(height / 2) - 1)
@@ -42,12 +38,16 @@ export default function DashboardIntros() {
       </header>
 
       <div className={s.body}>
-        <Backdrop active={active} />
         <div className={s.columns}>
           <SectionNav active={active} />
           <div className={s.chapters}>
-            {SECTIONS.map((id) => (
-              <IntroSection key={id} id={id} inset={inset} onVisibilityChange={reportVisibility} />
+            {chapters.map((chapter) => (
+              <Chapter
+                key={chapter.id}
+                chapter={chapter}
+                inset={inset}
+                onVisibilityChange={reportVisibility}
+              />
             ))}
           </div>
         </div>

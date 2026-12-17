@@ -4,6 +4,18 @@ schema {
 }
 
 type RootQueryType {
+  widgetInstallation(community: String!): WidgetInstallation
+
+  widgetBootstrap: WidgetPublicBootstrap
+
+  widgetPostList: WidgetPublicContent
+
+  widgetKanban: WidgetPublicContent
+
+  widgetChangelog: WidgetPublicContent
+
+  widgetDocTree: WidgetPublicContent
+
   credentialCommunities: [Community!]!
 
   credentialGrantOptions(mode: CredentialMode!, community: String!): [CredentialActionOption!]!
@@ -647,6 +659,12 @@ type RootQueryType {
 }
 
 type RootMutationType {
+  saveWidgetInstallation(
+    community: String!, allowedOrigins: [String!]!, enabled: Boolean!, theme: String, wallpaper: String
+  ): WidgetInstallation!
+
+  rotateWidgetInstallation(community: String!, publicId: String!): WidgetInstallation!
+
   createCredential(mode: CredentialMode!, name: String!, expiresAt: DateTime!, grants: [CredentialGrantInput!]!): CreateCredentialPayload!
 
   addCredentialGrant(id: ID!, community: String!, permissions: Json!): Credential!
@@ -11421,6 +11439,51 @@ type CredentialPage {
 type CreateCredentialPayload {
   credential: Credential!
   token: String!
+}
+
+type WidgetPublicCommunity {
+  slug: String!
+  title: String!
+  logo: String
+}
+
+type WidgetPublicItem {
+  id: ID!
+  innerId: Int
+  title: String!
+  summary: String
+  url: String
+  publishedAt: DateTime
+  group: String
+  depth: Int
+}
+
+type WidgetPublicContent {
+  view: String!
+  viewAllUrl: String!
+  items: [WidgetPublicItem!]!
+}
+
+type WidgetPublicBootstrap {
+  community: WidgetPublicCommunity!
+  views: [String!]!
+  content: WidgetPublicContent
+}
+
+type WidgetAppearance {
+  theme: String!
+  wallpaper: String!
+  accentLight: String!
+  accentDark: String!
+  inkLight: String!
+  inkDark: String!
+}
+
+type WidgetInstallation {
+  appearance: WidgetAppearance!
+  publicId: String!
+  allowedOrigins: [String!]!
+  enabled: Boolean!
 }
 
 type SessionState {

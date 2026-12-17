@@ -1,0 +1,155 @@
+.oss-page {
+  container-type: inline-size;
+  padding: 1px 2% 6rem;
+  max-width: 1600px;
+  margin: auto;
+  color: var(--fg-title, inherit);
+}
+.oss-page h1,
+.oss-page h1 + div {
+  text-align: center;
+}
+.oss-page .oss-keyboard {
+  width: 66%;
+  overflow: hidden;
+}
+.oss-page .oss-github {
+  width: 34%;
+  position: relative;
+  background: var(--showcase-panel);
+  color: #ddd;
+  padding: 64px 4%;
+}
+.oss-page .keyboard-wall svg {
+  pointer-events: none;
+}
+.oss-anchor {
+  color: #c2a2eb;
+  margin-inline-start: 4px;
+}
+.oss-repo,
+.oss-links {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #ffffff20;
+  display: grid;
+  gap: 1rem;
+}
+.oss-repo div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.oss-repo dt {
+  color: #aaa;
+}
+.oss-page a:hover {
+  text-decoration: underline;
+}
+.oss-page #architecture {
+  scroll-margin-top: 90px;
+  margin: 32px auto;
+  max-width: 1200px;
+}
+.oss-page h2 {
+  font-size: 28px;
+  text-align: center;
+}
+.oss-page ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 36px;
+}
+.oss-page li {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border-radius: 18px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.oss-page li small,
+.oss-page li a {
+  font: 13px monospace;
+}
+.oss-page h3 {
+  font-size: 21px;
+  margin: 18px 0 10px;
+}
+.oss-page p {
+  opacity: 0.76;
+  line-height: 1.65;
+  margin-bottom: 28px;
+}
+.oss-page li a {
+  margin-top: auto;
+}
+@container (min-width:1101px) {
+  .oss-page .oss-keys {
+    zoom: min(1, tan(atan2(100cqw, 1560px)));
+  }
+  .oss-page .oss-keyboard {
+    justify-content: center;
+  }
+  .oss-page .oss-keyboard .ml-24 {
+    margin-left: 6%;
+    margin-right: 5%;
+  }
+}
+@container (max-width:1100px) {
+  .oss-page .oss-keys {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+    gap: 8px;
+  }
+  .oss-keys > div {
+    display: contents;
+  }
+  .oss-keys > div > div:not([role='button']) {
+    display: none;
+  }
+  .oss-keys .keyboard-block {
+    width: 100%;
+    height: 105px;
+  }
+  .oss-page .keyboard-wall {
+    height: auto;
+    min-height: 0;
+  }
+  .oss-page .oss-inner {
+    height: auto;
+    align-items: stretch;
+    padding: 0;
+  }
+  .oss-page .oss-keyboard {
+    padding: 48px 3%;
+    height: auto;
+  }
+  .oss-page .oss-inner > div {
+    height: auto;
+  }
+  .oss-page .keyboard-wall .ml-24 {
+    margin: 0;
+  }
+  .oss-page .keyboard-wall > div:first-child {
+    display: none;
+  }
+}
+@container (max-width:850px) {
+  .oss-page .oss-inner {
+    flex-direction: column;
+  }
+  .oss-page :is(.oss-keyboard, .oss-github) {
+    width: 100%;
+    padding: 32px 5%;
+  }
+  .oss-page .oss-keys {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .oss-page ol {
+    grid-template-columns: 1fr;
+  }
+  .oss-links {
+    margin-bottom: 32px;
+  }
+}
