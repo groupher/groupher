@@ -96,6 +96,26 @@ describe('API Worker', () => {
     expect(env.API_TOKEN_RATE_LIMITER.limit).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['/health', '/graphiql', '/mcp/graphql', '/mcp/authorization/issue'])(
+    'forwards the API host path %s to Fly without community proof',
+    async (path) => {
+      const env = makeEnv()
+      const upstream = vi.fn(async (_request: Request, _options: RequestInit) => new Response())
+      vi.stubGlobal('fetch', upstream)
+      const response = await worker.fetch(
+        new Request('https://api.groupher.com' + path, {
+          headers: { 'x-groupher-api-origin': 'untrusted' },
+        }),
+        env,
+      )
+      expect(response.status).toBe(200)
+      const [request, options] = upstream.mock.calls[0]
+      expect(request.url).toBe('https://groupher-api.fly.dev' + path)
+      expect(new Headers(options.headers).has('x-groupher-api-origin')).toBe(false)
+      expect(env.API_IP_RATE_LIMITER.limit).not.toHaveBeenCalled()
+    },
+  )
+
   it('rejects community token requests outside POST without checking quotas', async () => {
     const env = makeEnv()
     const response = await worker.fetch(request('Bearer ' + token, 'GET'), env)
