@@ -22,9 +22,6 @@ defmodule GroupherServer.Observer.Mcp do
   @doc "检查请求身份当前的全局 MCP Insights 权限。"
   defdelegate authorize(actor), to: Workflow
 
-  @doc "检查平台用户的 MCP Insights 管理权限。"
-  defdelegate authorize_manage(actor), to: Workflow
-
   @doc "保存同主体的固定类别反馈。"
   defdelegate feedback_record(attrs), to: Feedback, as: :record
 

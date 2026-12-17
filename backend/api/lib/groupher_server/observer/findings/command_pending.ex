@@ -19,7 +19,7 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
   def version, do: 1
 
   @impl true
-  def detect(%Window{scope: {:community, _}} = window, %{receipt_outcomes: outcomes})
+  def detect(%Window{} = window, %{receipt_outcomes: outcomes})
       when is_function(outcomes, 2) do
     observed_before = DateTime.add(window.until, -@observation_seconds, :second)
 

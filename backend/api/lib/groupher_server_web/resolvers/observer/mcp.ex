@@ -5,92 +5,83 @@ defmodule GroupherServerWeb.Resolvers.Observer.Mcp do
       平台 GraphQL -> Observer -> Traces 与 Findings
   """
   alias GroupherServer.{CMS, Observer}
+  alias GroupherServerWeb.Middleware.Passport
 
-  @doc "读取同一快照的总体和按工具统计。"
-  def overview(_parent, args, %{context: context}) do
-    Observer.mcp_insights_overview(context[:actor], filter(args)) |> present_result()
-  end
+  @doc "读取同一窗口的总体和按工具统计。"
+  def overview(_parent, args, info), do: view(:overview, args, info)
 
-  @doc "读取具备全局权限的观察者可见的反馈。"
-  def feedback(_parent, args, %{context: context}) do
-    filters = Map.put(filter(args), :category, args[:category])
+  @doc "读取同范围的反馈。"
+  def feedback(_parent, args, info), do: view(:feedback, args, info)
 
-    Observer.mcp_feedback_page(context[:actor], filters, Map.take(args, [:first, :after]))
-    |> present_result()
-  end
-
-  @doc "读取一页平台调用摘要。"
-  def page(_parent, args, %{context: context}) do
-    Observer.mcp_calls_page(context[:actor], filter(args), Map.take(args, [:first, :after]))
-    |> present_result()
-  end
+  @doc "读取同范围的一页调用摘要。"
+  def page(_parent, args, info), do: view(:page, args, info)
 
   @doc "在同一权限和筛选下读取指定调用。"
-  def read(_parent, %{call_id: call_id} = args, %{context: context}) do
-    Observer.mcp_call(context[:actor], call_id, filter(args))
+  def read(_parent, args, info), do: view(:read, args, info)
+
+  defp view(action, args, info) do
+    {scope, facts} = range_and_facts(args, info)
+    filters = args |> filter() |> Map.put(:category, args[:category])
+    opts = Map.take(args, [:first, :after, :call_id])
+
+    Observer.mcp_view(action, info.context[:actor], scope, facts, filters, opts)
     |> present_result()
   end
 
-  @doc "分页读取授予平台权限的请求可见的 MCP 发现。"
-  def findings(_parent, args, %{context: context}) do
-    with {:ok, :pass} <- Observer.mcp_insights_access(context[:actor]) do
+  @doc "按当前范围分页查询 MCP 发现。"
+  def findings(_parent, args, info) do
+    options =
       args
-      |> Map.take([:component, :detector, :include_inactive, :sort])
+      |> Map.take([:component, :detector, :include_inactive, :sort, :periods, :from, :until])
       |> finding_status_filter(args)
       |> Map.merge(finding_page(args))
-      |> Map.put(:source, "mcp")
-      |> then(&Observer.findings_list(:global, &1))
-    end
+
+    visible(:list, args, info, options)
+  end
+
+  @doc "读取同范围的 MCP 发现及原检测窗口。"
+  def finding(_parent, args, info), do: visible(:detail, args, info, args)
+
+  @doc "按同范围发现的固定窗口读取 MCP 证据。"
+  def evidence(_parent, %{finding_id: id} = args, info) do
+    options =
+      args
+      |> filter()
+      |> Map.merge(finding_page(args))
+      |> Map.merge(%{
+        finding_id: id,
+        snapshot_token: args.snapshot_token,
+        review: args[:review] == true,
+        history: args[:history] == true
+      })
+
+    visible(:evidence, args, info, options)
+  end
+
+  defp visible(action, args, info, options) do
+    {scope, facts} = range_and_facts(args, info)
+
+    Observer.visible_findings(action, scope, "mcp", info.context[:actor], facts, options)
     |> present_result()
   end
 
-  @doc "读取单项 MCP 发现及原检测窗口。"
-  def finding(_parent, %{finding_id: id}, %{context: context}) do
-    with {:ok, :pass} <- Observer.mcp_insights_access(context[:actor]) do
-      case Observer.finding_detail(:global, id) do
-        {:ok, %{source: "mcp"} = result} -> {:ok, result}
-        {:ok, _} -> {:ok, nil}
-        {:error, :finding_not_found} -> {:ok, nil}
-        error -> error
-      end
-    end
-    |> present_result()
+  defp range_and_facts(%{community: %{id: id}}, info) do
+    {{:community, id}, Passport.scope(info, :community)}
   end
 
-  @doc "按原发现的筛选窗口读取 MCP 证据。"
-  def evidence(_parent, %{finding_id: id} = args, %{context: context}) do
-    with {:ok, :pass} <- Observer.mcp_insights_access(context[:actor]) do
-      options =
-        args
-        |> filter()
-        |> Map.merge(finding_page(args))
-        |> Map.merge(%{
-          source: "mcp",
-          snapshot_token: args.snapshot_token,
-          review: args[:review] == true,
-          history: args[:history] == true
-        })
-
-      Observer.finding_evidence(:global, id, options)
-    end
-    |> present_result()
-  end
+  defp range_and_facts(_, info), do: {:global, Passport.scope(info, :global)}
 
   @doc "读取平台 MCP 检测均已有完成记录时的最近时间。"
   def latest_analysis(_source, _args, _resolution), do: Observer.mcp_findings_latest_analysis()
 
   @doc "以乐观版本和当前管理权限提交处置。"
   def update_status(_parent, args, %{context: context}) do
-    actor = context[:actor]
+    action = %{open: :reopen, resolved: :resolve, ignored: :ignore}[args.status]
 
-    with {:ok, :pass} <- Observer.mcp_insights_manage(actor) do
-      action = %{open: :reopen, resolved: :resolve, ignored: :ignore}[args.status]
-
-      Observer.mcp_finding_decide(args.finding_id, actor.user.id, action, %{
-        release: args[:release],
-        expected_version: args.expected_version
-      })
-    end
+    Observer.mcp_finding_decide(args.finding_id, context[:actor], action, %{
+      release: args[:release],
+      expected_version: args.expected_version
+    })
     |> present_result()
   end
 

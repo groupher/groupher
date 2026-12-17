@@ -35,23 +35,23 @@ CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)
 
 根据要验证的行为选择领域 skill，仅在符合触发条件时阅读相应流程。
 
-| 任务                                           | 入口                                                                                                                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 维护模块指南、版本历史、问题或想法             | [模块文档](../module-docs/SKILL.md)                                                                                                                                                          |
-| 修改前端组件、路由或共享 Core                  | [前端](../fe/SKILL.md)                                                                                                                                                                       |
-| 新增或修改后端 Context API 或 GraphQL resolver | [后端规则](../../../docs/rules/be.md)、[Context 模块布局](../../../docs/rules/be-context-module-structure.md)、[resolver 边界](../../../docs/architecture/graphql-resolver-boundary.md)      |
-| 修改 GraphQL 执行入口、身份或预算              | [GraphQL 执行入口与请求预算](../../../docs/architecture/graphql-execution.md) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)                                       |
-| 新增 GraphQL 分页字段或修改调用方选集          | [分页合同](../../../docs/architecture/pagination.md) · [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护)                                                          |
-| 核对后端改动实际执行的 SQL、事务耗时与热点性能 | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md)                                                                                                                                   |
-| 验证 A、B 两个环境的并行开发                   | [双 worktree 验收流程](../../../docs/infra/tooling/acceptance/two-worktrees.md)                                                                                                              |
-| 诊断访问、权限或资源状态问题                   | [Gate 与 Lifecycle](../gate-lifecycle/SKILL.md)                                                                                                                                              |
-| 修改可重试的 CMS 写入或其副作用                | 按需查阅 [Command 契约](../../../docs/architecture/cms-command.md)、[确认与恢复](../../../docs/architecture/cms-command-confirmation.md)、[Outbox](../../../docs/architecture/cms-outbox.md) |
-| 处理资源归属或内容发布                         | [CMS 资源](../cms-assets/SKILL.md)或[内容发布](../content-publisher/SKILL.md)                                                                                                                |
-| 导入单条内容或审核并应用 Docs 数据集           | [内容导入](../import/SKILL.md)                                                                                                                                                               |
-| 处理本地服务、浏览器登录身份或测试资源         | [Dev Hub](../dev-hub/SKILL.md)、[本地登录诊断](../dev-hub/references/local-auth.md)、[测试数据](../seed/SKILL.md)                                                                            |
-| 在克隆数据库上演练 schema 迁移及恢复           | [数据库迁移演练](../db-migration-rehearsal/SKILL.md)                                                                                                                                         |
-| 验收 Community 用户流程或回收本轮资源          | [浏览器验收](references/verify-community.md)、[资源清理](references/test-cleanup.md)                                                                                                         |
-| 验收 PR 指定版本、按要求分批提交或审查源码文档 | [PR 验收](references/pr-integration.md)、[分批提交](references/commit-split.md)、[源码文档审查](references/codedoc-audit.md)                                                                 |
+| 任务                                                               | 入口                                                                                                                                                                                         |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 维护模块指南、版本历史、问题或想法                                 | [模块文档](../module-docs/SKILL.md)                                                                                                                                                          |
+| 修改前端组件、路由或共享 Core                                      | [前端](../fe/SKILL.md)                                                                                                                                                                       |
+| 新增或修改后端 Context API 或 GraphQL resolver                     | [后端规则](../../../docs/rules/be.md)、[Context 模块布局](../../../docs/rules/be-context-module-structure.md)、[resolver 边界](../../../docs/architecture/graphql-resolver-boundary.md)      |
+| 修改 GraphQL 执行入口、身份或预算                                  | [GraphQL 执行入口与请求预算](../../../docs/architecture/graphql-execution.md) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)                                       |
+| 新增 GraphQL 分页字段或修改调用方选集                              | [分页合同](../../../docs/architecture/pagination.md) · [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护)                                                          |
+| 核对后端改动实际执行的 SQL、事务耗时与热点性能                     | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md)                                                                                                                                   |
+| 验证 A、B 两个环境的并行开发                                       | [双 worktree 验收流程](../../../docs/infra/tooling/acceptance/two-worktrees.md)                                                                                                              |
+| 设计、修改或排查任一 Context 的 Passport、准入、读取范围或状态转换 | [Gate 与 Lifecycle](../gate-lifecycle/SKILL.md)                                                                                                                                              |
+| 修改可重试的 CMS 写入或其副作用                                    | 按需查阅 [Command 契约](../../../docs/architecture/cms-command.md)、[确认与恢复](../../../docs/architecture/cms-command-confirmation.md)、[Outbox](../../../docs/architecture/cms-outbox.md) |
+| 处理资源归属或内容发布                                             | [CMS 资源](../cms-assets/SKILL.md)或[内容发布](../content-publisher/SKILL.md)                                                                                                                |
+| 导入单条内容或审核并应用 Docs 数据集                               | [内容导入](../import/SKILL.md)                                                                                                                                                               |
+| 处理本地服务、浏览器登录身份或测试资源                             | [Dev Hub](../dev-hub/SKILL.md)、[本地登录诊断](../dev-hub/references/local-auth.md)、[测试数据](../seed/SKILL.md)                                                                            |
+| 在克隆数据库上演练 schema 迁移及恢复                               | [数据库迁移演练](../db-migration-rehearsal/SKILL.md)                                                                                                                                         |
+| 验收 Community 用户流程或回收本轮资源                              | [浏览器验收](references/verify-community.md)、[资源清理](references/test-cleanup.md)                                                                                                         |
+| 验收 PR 指定版本、按要求分批提交或审查源码文档                     | [PR 验收](references/pr-integration.md)、[分批提交](references/commit-split.md)、[源码文档审查](references/codedoc-audit.md)                                                                 |
 
 ## 围绕契约设计
 

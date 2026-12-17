@@ -9,7 +9,7 @@ defmodule GroupherServer.Observer.Mcp.Query do
   alias GroupherServer.Observer
   alias Observer.Mcp.Model.Call
 
-  @dimensions ~w(tool result failure_stage failure_field error_code request_id login community_slug client transport mcp_release api_release intent)a
+  @dimensions ~w(tool result failure_stage failure_field error_code request_id login community_slug community_id client transport mcp_release api_release intent)a
 
   @doc "将公开筛选和时间边界编译为 MCP 调用查询。"
   def scoped(
@@ -25,7 +25,8 @@ defmodule GroupherServer.Observer.Mcp.Query do
     base =
       from(call in Call,
         where:
-          call.occurred_at >= ^start_at and call.occurred_at < ^end_at and
+          call.environment == ^Observer.Findings.Window.environment() and
+            call.occurred_at >= ^start_at and call.occurred_at < ^end_at and
             call.inserted_at <= ^visible_until
       )
 
@@ -47,8 +48,10 @@ defmodule GroupherServer.Observer.Mcp.Query do
   @doc "将列表位置绑定到固定的时间和筛选条件。"
   def fingerprint(filters) do
     filters
-    |> Map.take([:category, :missing_failure_field | @dimensions])
+    |> Map.take([:category, :missing_failure_field, :periods | @dimensions])
     |> Enum.reject(fn {_, value} -> is_nil(value) end)
+    |> Map.new()
+    |> Map.put(:environment, Observer.Findings.Window.environment())
     |> Enum.sort()
     |> :erlang.term_to_binary()
     |> then(&:crypto.hash(:sha256, &1))

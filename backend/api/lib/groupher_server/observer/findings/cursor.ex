@@ -13,9 +13,17 @@ defmodule GroupherServer.Observer.Findings.Cursor do
   @doc "为查询尾项生成已签名的游标。空页没有游标。"
   def encode(_, nil), do: {:ok, nil}
 
+  def encode(binding, {rank, position, time, id}) do
+    encode_payload(binding, [rank, position, DateTime.to_unix(time, :microsecond), id])
+  end
+
   def encode(binding, {position, time, id}) do
+    encode_payload(binding, [position, DateTime.to_unix(time, :microsecond), id])
+  end
+
+  defp encode_payload(binding, fields) do
     CursorCodec.encode(%{
-      cursor: Jason.encode!([position, DateTime.to_unix(time, :microsecond), id]),
+      cursor: Jason.encode!(fields),
       surface: @surface,
       order: @order,
       fingerprint: fingerprint(binding)
@@ -32,11 +40,8 @@ defmodule GroupherServer.Observer.Findings.Cursor do
              order: @order,
              fingerprint: fingerprint(binding)
            ),
-         {:ok, [n, timestamp, id]} <- Jason.decode(payload),
-         true <- is_integer(n) and is_integer(timestamp),
-         {:ok, time} <- DateTime.from_unix(timestamp, :microsecond),
-         {:ok, id} <- Ecto.UUID.cast(id) do
-      {:ok, {n, time, id}}
+         {:ok, fields} <- Jason.decode(payload) do
+      decode_position(fields)
     else
       _ -> {:error, :invalid_finding_cursor}
     end
@@ -53,6 +58,26 @@ defmodule GroupherServer.Observer.Findings.Cursor do
        finding.recurrence_until, finding.recurrence_ingested_before}
     )
   end
+
+  defp decode_position([rank, position, timestamp, id]) when is_integer(rank) and rank in 0..5 do
+    with {:ok, {position, time, id}} <- decode_position([position, timestamp, id]) do
+      {:ok, {rank, position, time, id}}
+    end
+  end
+
+  defp decode_position([n, timestamp, id]) when is_integer(n) and is_integer(timestamp) do
+    with {:ok, time} <- DateTime.from_unix(timestamp, :microsecond),
+         {:ok, id} <- cursor_id(id) do
+      {:ok, {n, time, id}}
+    else
+      _ -> {:error, :invalid_finding_cursor}
+    end
+  end
+
+  defp decode_position(_), do: {:error, :invalid_finding_cursor}
+
+  defp cursor_id(id) when is_integer(id) and id > 0, do: {:ok, id}
+  defp cursor_id(id), do: Ecto.UUID.cast(id)
 
   defp fingerprint(binding) do
     digest = :crypto.hash(:sha256, :erlang.term_to_binary(binding, [:deterministic]))

@@ -4,6 +4,8 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { communityFinding, communityFindingEvidence } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
+import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/ObserverGroups/finding'
+import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
 
 import Detail from '../Detail'
 import FilterInput from '../FilterInput'
@@ -75,15 +77,24 @@ export default function FindingDetail({ community, id, canFilterUser, search, on
       ) : !finding ? (
         <p>{t('logger.invisible')}</p>
       ) : (
-        <>
+        <div className='grid gap-6 lg:grid-cols-2'>
           <div>
             <h1 className={s.heading}>{finding.title}</h1>
             <p className={s.muted}>
-              {finding.reason} · {finding.occurrences} {t('logger.findingOccurrences')}
+              {t(categoryLabel[finding.category])} · {t(severityLabel[finding.severity])} ·{' '}
+              <FindingImpact impact={finding.impact} />
             </p>
             <p className={s.muted}>
               {t('logger.findingWindow')} · {finding.windowFrom} – {finding.windowUntil}
             </p>
+            <p className={s.muted}>
+              {t('observer.trigger')} · {finding.reason}
+            </p>
+            {suggestionLabel[finding.category] && (
+              <p className={s.muted}>
+                {t('observer.suggestion')} · {t(suggestionLabel[finding.category]!)}
+              </p>
+            )}
             <dl className={s.controls}>
               {Object.entries(metricLabels).map(
                 ([key, label]) =>
@@ -96,107 +107,112 @@ export default function FindingDetail({ community, id, canFilterUser, search, on
               )}
             </dl>
           </div>
-          <h2 className='text-base font-semibold'>{t('logger.findingEvidence')}</h2>
-          <div className={s.controls}>
-            <label>
-              {t('logger.user')}{' '}
-              <FilterInput
-                value={search.evidenceLogin ?? ''}
-                onCommit={(evidenceLogin) => onSearch({ evidenceLogin, evidenceCursor: undefined })}
-                disabled={!canFilterUser}
-              />
-            </label>
-            <label>
-              {t('logger.ticket')}{' '}
-              <FilterInput
-                uuid
-                value={search.evidenceTicket ?? ''}
-                onCommit={(evidenceTicket) =>
-                  onSearch({ evidenceTicket, evidenceCursor: undefined })
-                }
-              />
-            </label>
-          </div>
-          {deniedFilter ? (
-            <div>
-              <p>{t('logger.userDenied')}</p>
+          <div className='min-w-0 space-y-3'>
+            <h2 className='text-base font-semibold'>{t('logger.findingEvidence')}</h2>
+            <div className={s.controls}>
+              <label>
+                {t('logger.user')}{' '}
+                <FilterInput
+                  value={search.evidenceLogin ?? ''}
+                  onCommit={(evidenceLogin) =>
+                    onSearch({ evidenceLogin, evidenceCursor: undefined })
+                  }
+                  disabled={!canFilterUser}
+                />
+              </label>
+              <label>
+                {t('logger.ticket')}{' '}
+                <FilterInput
+                  uuid
+                  value={search.evidenceTicket ?? ''}
+                  onCommit={(evidenceTicket) =>
+                    onSearch({ evidenceTicket, evidenceCursor: undefined })
+                  }
+                />
+              </label>
+            </div>
+            {deniedFilter ? (
+              <div>
+                <p>{t('logger.userDenied')}</p>
+                <button
+                  type='button'
+                  onClick={() => onSearch({ evidenceLogin: undefined, evidenceCursor: undefined })}
+                >
+                  {t('logger.clearUser')}
+                </button>
+              </div>
+            ) : evidence.isError ? (
               <button
                 type='button'
-                onClick={() => onSearch({ evidenceLogin: undefined, evidenceCursor: undefined })}
+                onClick={async () => {
+                  const next = await detail.refetch()
+                  if (search.evidenceCursor) onSearch({ evidenceCursor: undefined })
+                  else if (next.data?.communityFinding?.snapshotToken === finding.snapshotToken) {
+                    await evidence.refetch()
+                  }
+                }}
               >
-                {t('logger.clearUser')}
+                {t('logger.queryError')}
               </button>
-            </div>
-          ) : evidence.isError ? (
-            <button
-              type='button'
-              onClick={async () => {
-                const next = await detail.refetch()
-                if (search.evidenceCursor) onSearch({ evidenceCursor: undefined })
-                else if (next.data?.communityFinding?.snapshotToken === finding.snapshotToken) {
-                  await evidence.refetch()
-                }
-              }}
-            >
-              {t('logger.queryError')}
-            </button>
-          ) : evidence.isPending ? (
-            <p>{t('logger.loadingDetail')}</p>
-          ) : (
-            <div>
-              {page?.evidenceExpired && (
-                <p className={s.muted}>{t('logger.findingEvidenceExpired')}</p>
-              )}
-              {!page?.entries.length && <p>{t('logger.empty')}</p>}
-              {page?.entries.map((event) => (
-                <article className={s.evidence} key={event.eventId}>
-                  <time className={s.muted} dateTime={event.occurredAt}>
-                    {event.occurredAt}
-                  </time>
-                  {event.detectedStatus && (
-                    <p className={s.muted}>
-                      {t('logger.findingDetectedStatus')} {event.detectedStatus}
-                      {event.currentStatus && (
-                        <>
-                          {' '}
-                          · {t('logger.findingCurrentStatus')} {event.currentStatus}
-                        </>
-                      )}
-                    </p>
-                  )}
-                  <Detail
-                    title={event.event}
-                    community={community}
-                    eventId={event.eventId}
-                    filter={{
-                      ...evidenceFilter,
-                      after: finding.windowFrom,
-                      before: finding.windowUntil,
-                    }}
-                  />
-                </article>
-              ))}
-              {(search.evidenceCursor || page?.hasNextPage) && (
-                <div className={s.controls}>
-                  <button
-                    type='button'
-                    disabled={!search.evidenceCursor}
-                    onClick={() => onSearch({ evidenceCursor: undefined })}
-                  >
-                    {t('logger.first')}
-                  </button>
-                  <button
-                    type='button'
-                    disabled={!page?.hasNextPage}
-                    onClick={() => onSearch({ evidenceCursor: page?.endCursor ?? undefined })}
-                  >
-                    {t('logger.next')}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </>
+            ) : evidence.isPending ? (
+              <p>{t('logger.loadingDetail')}</p>
+            ) : (
+              <div>
+                {page?.evidenceExpired && (
+                  <p className={s.muted}>{t('logger.findingEvidenceExpired')}</p>
+                )}
+                {!page?.entries.length && <p>{t('logger.empty')}</p>}
+                {page?.entries.map((event) => (
+                  <article className={s.evidence} key={event.eventId}>
+                    <time className={s.muted} dateTime={event.occurredAt}>
+                      {event.occurredAt}
+                    </time>
+                    {event.detectedStatus && (
+                      <p className={s.muted}>
+                        {t('logger.findingDetectedStatus')} {event.detectedStatus}
+                        {event.currentStatus && (
+                          <>
+                            {' '}
+                            · {t('logger.findingCurrentStatus')} {event.currentStatus}
+                          </>
+                        )}
+                      </p>
+                    )}
+                    <Detail
+                      title={event.event}
+                      community={community}
+                      eventId={event.eventId}
+                      filter={{
+                        ...evidenceFilter,
+                        after: finding.windowFrom,
+                        before: finding.windowUntil,
+                        ingestedBefore: finding.ingestedBefore,
+                      }}
+                    />
+                  </article>
+                ))}
+                {(search.evidenceCursor || page?.hasNextPage) && (
+                  <div className={s.controls}>
+                    <button
+                      type='button'
+                      disabled={!search.evidenceCursor}
+                      onClick={() => onSearch({ evidenceCursor: undefined })}
+                    >
+                      {t('logger.first')}
+                    </button>
+                    <button
+                      type='button'
+                      disabled={!page?.hasNextPage}
+                      onClick={() => onSearch({ evidenceCursor: page?.endCursor ?? undefined })}
+                    >
+                      {t('logger.next')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </section>
   )

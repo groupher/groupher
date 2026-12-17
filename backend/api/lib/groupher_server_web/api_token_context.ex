@@ -6,13 +6,13 @@ defmodule GroupherServerWeb.ApiTokenContext do
   """
   import Plug.Conn
 
-  alias GroupherServer.Auth
+  alias GroupherServer.{Auth, Observer}
   alias GroupherServerWeb.CredentialAccess
 
   def init(opts), do: opts
 
   def call(conn, _) do
-    conn = fetch_query_params(conn)
+    conn = conn |> fetch_query_params() |> observe_request()
 
     with true <- Application.get_env(:groupher_server, :community_api_enabled, true),
          {:ok, :pass} <- verify_origin(conn),
@@ -31,6 +31,41 @@ defmodule GroupherServerWeb.ApiTokenContext do
         CredentialAccess.deny(conn, :api, :invalid_secret)
         reject(conn, 401, "Invalid API token")
     end
+  end
+
+  @doc "Confirms one community only when every returned root field has a matching execution fact."
+  def assign_community(conn, %{result: %{data: data} = result, execution: %{acc: acc}})
+      when is_map(data) do
+    fields = Map.get(acc, :api_field_communities, %{})
+
+    with false <- Map.has_key?(result, :errors),
+         true <- MapSet.new(Map.keys(data)) == MapSet.new(Map.keys(fields)),
+         [id] when is_integer(id) <- fields |> Map.values() |> Enum.uniq() do
+      assign(conn, :api_request_community_id, id)
+    else
+      _ -> conn
+    end
+  end
+
+  def assign_community(conn, _blueprint), do: conn
+
+  defp observe_request(conn) do
+    started = System.monotonic_time(:millisecond)
+    at = DateTime.utc_now(:second)
+
+    register_before_send(conn, fn response ->
+      if request_id = response.assigns[:http_request_id] do
+        Observer.record_api_request(%{
+          request_id: request_id,
+          community_id: response.assigns[:api_request_community_id],
+          occurred_at: at,
+          duration_ms: min(System.monotonic_time(:millisecond) - started, 2_147_483_647),
+          status: response.status
+        })
+      end
+
+      response
+    end)
   end
 
   defp admit_operation(conn, credential) do

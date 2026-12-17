@@ -41,29 +41,41 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   require GroupherServer.CMS.ErrorCat
 
-  alias GroupherServer.{CMS, FrontDesk}
+  alias GroupherServer.{Auth, CMS, FrontDesk, Passport}
   alias GroupherServerWeb.ErrorResponse
   alias GroupherServerWeb.Middleware.CredentialFieldAudit
 
-  alias GroupherServer.Auth
   alias Auth.Actor
   alias CMS.ErrorCat, as: CmsErrorCat
+  alias Passport.Scope.{Community, Global}
 
-  @doc "Authorizes the configured action and adds a field error when access is denied."
-  def call(%{errors: errors} = resolution, _) when errors != [] do
-    resolution
+  @doc "Returns this field's Passport facts for the current actor and range, if authorized."
+  def scope(%{errors: [], context: %{actor: %Actor{user: %{id: actor_id}}}} = resolution, range) do
+    case {range, get_in(resolution.private, [__MODULE__, range])} do
+      {:community, %Community{actor_id: ^actor_id} = scope} -> scope
+      {:global, %Global{actor_id: ^actor_id} = scope} -> scope
+      _ -> nil
+    end
   end
 
-  def call(resolution, opts) when is_list(opts) do
+  def scope(_, _), do: nil
+
+  @doc "Authorizes the configured action and retains its typed facts in field-private state."
+  def call(resolution, opts) do
+    resolution = %{resolution | private: Map.delete(resolution.private, __MODULE__)}
+    authorize_field(resolution, opts)
+  end
+
+  defp authorize_field(%{errors: errors} = resolution, _) when errors != [], do: resolution
+
+  defp authorize_field(resolution, opts) when is_list(opts) do
     case Keyword.fetch(opts, :action) do
       {:ok, action} when is_binary(action) -> authorize_action(resolution, action, opts)
       _ -> missing_action(resolution)
     end
   end
 
-  def call(resolution, _) do
-    missing_action(resolution)
-  end
+  defp authorize_field(resolution, _), do: missing_action(resolution)
 
   defp authorize_action(resolution, action, opts) do
     case GroupherServer.Passport.action(action) do
@@ -85,7 +97,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
     with %Actor{} = actor <- resolution.context[:actor],
          {:ok, scope} <- GroupherServer.Passport.global_scope(actor.user),
          {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, action) do
-      resolution
+      put_in(resolution.private[__MODULE__], %{global: scope})
     else
       _ -> passport_denied(resolution)
     end
@@ -103,22 +115,9 @@ defmodule GroupherServerWeb.Middleware.Passport do
              action,
              passport_thread(resolution, opts)
            ) do
-      maybe_put_passport_scope(resolution, opts, :community, scope)
+      put_in(resolution.private[__MODULE__], %{community: scope})
     else
       _ -> passport_denied(resolution)
-    end
-  end
-
-  defp maybe_put_passport_scope(resolution, opts, scope_key, scope) do
-    if Keyword.get(opts, :pass_scope, false) do
-      arguments =
-        Map.update(resolution.arguments, :passport_scopes, %{scope_key => scope}, fn scopes ->
-          if is_map(scopes), do: Map.put(scopes, scope_key, scope), else: %{scope_key => scope}
-        end)
-
-      %{resolution | arguments: arguments}
-    else
-      resolution
     end
   end
 

@@ -1,4 +1,4 @@
-defmodule GroupherServer.Observer.Diagnostics.Workflow do
+defmodule GroupherServer.Observer.Logs.Workflow do
   @moduledoc """
   已授权的诊断读取。列表、统计、详情和读取审计共用同一社区和筛选范围。
 
@@ -7,14 +7,17 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
 
   import Ecto.Query
   alias GroupherServer.{Accounts, Observer, Repo}
-  alias Observer.Diagnostics.{Query, Store}
-  alias Observer.Diagnostics.Model.Input
+  alias Observer.Findings.{Cursor, Window}
+  alias Observer.Periods
+  alias Observer.Logs.{Query, Persist}
+  alias Observer.Logs.Model.Input
 
   @doc "读取同一社区内已授权的诊断记录。"
   def read(community_id, actor_id, action, filter) when action in [:list, :stats, :detail] do
     with {:ok, normalized} <- normalize(filter),
          {:ok, normalized} <- validate_dimensions(normalized),
-         {:ok, normalized} <- resolve_login(normalized) do
+         {:ok, normalized} <- resolve_login(normalized),
+         {:ok, periods} <- Periods.boundaries(filter[:periods]) do
       retained_after =
         DateTime.utc_now()
         |> DateTime.add(-Application.fetch_env!(:groupher_server, :logger_retention_days), :day)
@@ -30,20 +33,31 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
             e.occurred_at < ^normalized.before
         )
 
-      result = result(query, action, normalized)
-      Store.audit(community_id, actor_id, action, filter, "allowed")
-      {:ok, result}
+      query = through_ingestion(query, normalized[:ingested_before])
+      result = result(query, action, normalized, {community_id, periods})
+      outcome = if match?({:ok, _}, result), do: "allowed", else: "invalid"
+      Persist.audit(audit_community(community_id), actor_id, action, filter, outcome)
+      result
     else
       {:error, reason} ->
-        Store.audit(community_id, actor_id, action, filter, "invalid")
+        Persist.audit(audit_community(community_id), actor_id, action, filter, "invalid")
         {:error, reason}
     end
   end
 
+  defp audit_community(:global), do: nil
+  defp audit_community(id), do: id
+
   defp normalize(filter) do
-    now = DateTime.utc_now() |> DateTime.truncate(:second)
-    after_time = Map.get(filter, :after, DateTime.add(now, -7, :day))
-    before_time = Map.get(filter, :before, now)
+    now = DateTime.utc_now(:second)
+    tomorrow = DateTime.new!(Date.add(DateTime.to_date(now), 1), ~T[00:00:00])
+
+    default_before =
+      if is_map(filter[:periods]), do: filter.periods[:tomorrow] || tomorrow, else: tomorrow
+
+    default_before = if match?(%DateTime{}, default_before), do: default_before, else: tomorrow
+    after_time = filter[:after] || DateTime.add(default_before, -7, :day)
+    before_time = filter[:before] || default_before
 
     if match?(%DateTime{}, after_time) and match?(%DateTime{}, before_time) and
          DateTime.compare(after_time, before_time) == :lt and
@@ -67,7 +81,9 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
           is_nil(filter[key]) or match?({:ok, _}, Ecto.UUID.cast(filter[key]))
         end) and
         Enum.all?([:login, :http_request_id, :cursor], fn key ->
-          is_nil(filter[key]) or (is_binary(filter[key]) and byte_size(filter[key]) <= 512)
+          is_nil(filter[key]) or
+            (is_binary(filter[key]) and
+               byte_size(filter[key]) <= if(key == :cursor, do: 2048, else: 512))
         end)
 
     if valid, do: {:ok, filter}, else: {:error, :invalid_log_filter}
@@ -82,27 +98,41 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
 
   defp resolve_login(filter), do: {:ok, filter}
 
-  defp result(query, :list, filter) do
-    query = after_cursor(query, filter[:cursor])
+  defp result(query, :list, filter, {scope, periods}) do
+    binding =
+      {:logs, Window.environment(), scope, periods, Map.drop(filter, [:cursor, :retained_after])}
 
-    rows =
-      Repo.all(from(e in query, order_by: [desc: e.occurred_at, desc: e.event_id], limit: 51))
+    with {:ok, cursor} <- Cursor.decode(binding, filter[:cursor]) do
+      groups =
+        if periods, do: Periods.counts(query, Periods.rank(:occurred_at, periods)), else: []
 
-    entries = Enum.take(rows, 50)
-    last = List.last(entries)
+      rows =
+        query
+        |> after_cursor(cursor)
+        |> order_by([e], desc: e.occurred_at, desc: e.event_id)
+        |> limit(51)
+        |> Repo.all()
 
-    %{
-      retained_after: filter.retained_after,
-      entries: entries,
-      has_next_page: length(rows) > 50,
-      end_cursor: if(last, do: encode_cursor(last), else: nil)
-    }
+      {entries, rest} = Enum.split(rows, 50)
+      last = List.last(entries)
+
+      with {:ok, cursor} <- Cursor.encode(binding, last && {0, last.occurred_at, last.event_id}) do
+        {:ok,
+         %{
+           groups: groups,
+           retained_after: filter.retained_after,
+           entries: entries,
+           has_next_page: rest != [],
+           end_cursor: cursor
+         }}
+      end
+    end
   end
 
-  defp result(query, :detail, filter) do
+  defp result(query, :detail, filter, _) do
     case Repo.one(where(query, [e], e.event_id == ^filter.event_id)) do
       nil ->
-        nil
+        {:ok, nil}
 
       event ->
         inputs =
@@ -151,6 +181,7 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
               e.event_id in subquery(linked) or
               (not is_nil(e.job_id) and e.job_id == ^(event.job_id || -1))
           )
+          |> through_ingestion(filter[:ingested_before])
           |> order_by([e],
             asc: e.occurred_at,
             asc_nulls_first: e.job_id,
@@ -172,11 +203,11 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
             )
           )
 
-        event |> Map.from_struct() |> Map.merge(%{related_events: related, inputs: inputs})
+        {:ok, event |> Map.from_struct() |> Map.merge(%{related_events: related, inputs: inputs})}
     end
   end
 
-  defp result(query, :stats, filter) do
+  defp result(query, :stats, filter, _) do
     counts =
       Repo.all(
         from(e in query,
@@ -198,28 +229,21 @@ defmodule GroupherServer.Observer.Diagnostics.Workflow do
         }
       end
 
-    %{retained_after: filter.retained_after, buckets: buckets}
+    {:ok, %{retained_after: filter.retained_after, buckets: buckets}}
+  end
+
+  defp through_ingestion(query, nil), do: query
+
+  defp through_ingestion(query, %DateTime{} = cutoff) do
+    where(query, [event], event.inserted_at < ^cutoff)
   end
 
   defp input_filter(query, _field, nil), do: query
   defp input_filter(query, key, value), do: where(query, [i], field(i, ^key) == ^value)
 
-  defp encode_cursor(event) do
-    Base.url_encode64(DateTime.to_iso8601(event.occurred_at) <> "|" <> event.event_id,
-      padding: false
-    )
-  end
-
   defp after_cursor(query, nil), do: query
 
-  defp after_cursor(query, cursor) do
-    with {:ok, raw} <- Base.url_decode64(cursor, padding: false),
-         [time, id] <- String.split(raw, "|"),
-         {:ok, time, _} <- DateTime.from_iso8601(time),
-         {:ok, id} <- Ecto.UUID.cast(id) do
-      where(query, [e], e.occurred_at < ^time or (e.occurred_at == ^time and e.event_id < ^id))
-    else
-      _ -> where(query, [e], false)
-    end
+  defp after_cursor(query, {0, time, id}) do
+    where(query, [e], e.occurred_at < ^time or (e.occurred_at == ^time and e.event_id < ^id))
   end
 end

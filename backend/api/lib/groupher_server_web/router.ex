@@ -82,6 +82,7 @@ defmodule GroupherServerWeb.Router do
     forward("/", GroupherServerWeb.CredentialGraphQL,
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
+      before_send: {GroupherServerWeb.ApiTokenContext, :assign_community},
       analyze_complexity: true,
       max_complexity: Limits.max_complexity(:api)
     )

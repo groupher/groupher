@@ -27,7 +27,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :community_log_filter)
       arg(:cursor, :string)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.list/3)
     end
@@ -37,7 +37,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:filter, :community_log_filter)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.stats/3)
     end
@@ -48,7 +48,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :community_log_filter)
       arg(:event_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.detail/3)
     end
@@ -60,7 +60,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:cursor, :string)
       arg(:first, :integer)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.findings/3)
     end
@@ -70,7 +70,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:finding_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.finding/3)
     end
@@ -84,7 +84,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:cursor, :string)
       arg(:first, :integer)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.evidence/3)
     end
@@ -396,7 +396,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       pagi()
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity/3)
     end
@@ -407,7 +407,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:selection, non_null(:community_activity_selection_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity_stats/3)
     end

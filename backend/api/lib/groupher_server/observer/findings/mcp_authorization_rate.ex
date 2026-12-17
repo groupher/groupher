@@ -20,7 +20,7 @@ defmodule GroupherServer.Observer.Findings.McpAuthorizationRate do
   def version, do: 1
 
   @impl true
-  def detect(%Window{scope: :global} = window, _) do
+  def detect(%Window{} = window, _) do
     duration = DateTime.diff(window.until, window.from, :second)
     previous = %{window | from: DateTime.add(window.from, -duration, :second), until: window.from}
     baselines = McpQuery.authorization_groups(previous)
@@ -32,8 +32,6 @@ defmodule GroupherServer.Observer.Findings.McpAuthorizationRate do
 
     {:ok, candidates}
   end
-
-  def detect(_, _), do: {:error, :invalid_finding_scope}
 
   defp finding(%{total: total, occurrences: rejected} = current, %{
          total: historical_total,

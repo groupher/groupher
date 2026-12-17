@@ -421,4 +421,39 @@ defmodule GroupherServer.Observer.Findings.ReleaseReview do
   end
 
   defp retained_after, do: DateTime.add(DateTime.utc_now(:second), -@retention_days, :day)
+
+  @doc "选择原始证据、补充历史证据或待人工复核的版本快照。"
+  def evidence(%{source: "mcp", status: status} = finding, %{history: true} = options)
+      when status in ["resolved", "ignored"] do
+    if options[:review] in [nil, false] do
+      {:ok, finding}
+    else
+      {:error, :invalid_finding_filter}
+    end
+  end
+
+  def evidence(_, %{history: history}) when history not in [nil, false] do
+    {:error, :invalid_finding_filter}
+  end
+
+  def evidence(finding, options) when is_map(options) do
+    review_evidence(finding, options[:review])
+  end
+
+  defp review_evidence(finding, review) when review in [nil, false], do: {:ok, finding}
+
+  defp review_evidence(%{status: status, recurrence_at: %DateTime{}} = finding, true)
+       when status in ["resolved", "ignored"] do
+    {:ok,
+     %{
+       finding
+       | window_from: finding.recurrence_from,
+         window_until: finding.recurrence_until,
+         ingested_before: finding.recurrence_ingested_before,
+         last_seen_at: finding.recurrence_at
+     }}
+  end
+
+  defp review_evidence(_, true), do: {:error, :finding_recurrence_unverified}
+  defp review_evidence(_, _), do: {:error, :invalid_finding_filter}
 end

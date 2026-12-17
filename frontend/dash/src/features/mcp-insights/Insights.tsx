@@ -1,3 +1,6 @@
+import ApiObservations from '@dash/features/observer/ApiObservations'
+import SourceObservations from '@dash/features/observer/SourceObservations'
+import { platformLogSource } from '@dash/features/observer/sources'
 import { GATE_ACTION } from '@groupher/contracts/gate'
 import { Link } from '@tanstack/react-router'
 
@@ -24,7 +27,13 @@ export default function Insights({
   const gate = useGate()
   const allowed = gate.can(GATE_ACTION.MCP_INSIGHTS_READ)
   const canManage = gate.can(GATE_ACTION.MCP_INSIGHTS_MANAGE)
-  const view = search.view ?? 'findings'
+  const canReadLogs = gate.can(GATE_ACTION.LOGGER_PLATFORM_READ)
+  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_PLATFORM_READ)
+  const visible = insightViews.filter((item) =>
+    item === 'logs' ? canReadLogs : item === 'api' ? canReadApi : allowed,
+  )
+  const requested = search.view ?? 'findings'
+  const view = visible.includes(requested) ? requested : visible[0]
 
   return (
     <main className={s.shell}>
@@ -40,12 +49,12 @@ export default function Insights({
         <p className={`mt-5 ${s.error}`} role='alert'>
           {t('mcp_insights.permission_error')}
         </p>
-      ) : !allowed ? (
+      ) : !visible.length ? (
         <p className={`mt-5 ${s.text}`}>{t('mcp_insights.denied')}</p>
       ) : (
         <>
           <nav className={s.tabs} aria-label={t('mcp_insights.title')}>
-            {insightViews.map((item) => (
+            {visible.map((item) => (
               <Link
                 key={item}
                 to='/mcp-insights'
@@ -53,7 +62,11 @@ export default function Insights({
                 aria-current={view === item ? 'page' : undefined}
                 className={view === item ? s.activeTab : s.text}
               >
-                {t(`mcp_insights.${item}`)}
+                {item === 'api'
+                  ? 'API'
+                  : item === 'logs'
+                    ? t('logger.logs')
+                    : t(`mcp_insights.${item}`)}
               </Link>
             ))}
           </nav>
@@ -63,6 +76,14 @@ export default function Insights({
           {view === 'overview' && <Overview search={search} changeSearch={changeSearch} />}
           {view === 'traces' && <Traces search={search} changeSearch={changeSearch} />}
           {view === 'tools' && <Tools search={search} />}
+          {view === 'logs' && (
+            <SourceObservations
+              source={platformLogSource}
+              search={search.observation}
+              onSearch={(observation, replace) => changeSearch({ observation }, replace)}
+            />
+          )}
+          {view === 'api' && <ApiObservations />}
           {view === 'feedback' && <Feedback search={search} changeSearch={changeSearch} />}
         </>
       )}

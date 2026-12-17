@@ -54,6 +54,7 @@ function backendResponse(results: unknown, status = 200) {
       'x-request-id': 'phoenix-request-safe',
       'x-groupher-observer-login': 'verified-login',
       'x-groupher-observer-community': 'verified-community',
+      'x-groupher-observer-community-id': '98123',
       'x-groupher-api-release': 'api-fixture',
     },
   })
@@ -113,12 +114,14 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
   expect(invalid.request_id).toBeUndefined()
   expect(invalid.login).toBeUndefined()
   expect(invalid.community_slug).toBeUndefined()
+  expect(invalid.community_id).toBeUndefined()
   expect(success).toMatchObject({
     result: 'success',
     upstream_result: 'success',
     request_id: 'phoenix-request-safe',
     login: 'verified-login',
     community_slug: 'verified-community',
+    community_id: '98123',
     api_release: 'api-fixture',
     summary: { days: 7, dimension: 'PATH' },
   })

@@ -40,6 +40,7 @@ defmodule GroupherServer.Observer.Findings.Model.Finding do
     field(:metrics, :map)
     field(:evidence_refs, {:array, Ecto.UUID})
     field(:evidence_metadata, :map, default: %{})
+    field(:created_at, :utc_datetime)
     field(:first_seen_at, :utc_datetime)
     field(:last_seen_at, :utc_datetime)
     field(:computed_at, :utc_datetime)

@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { SubmitEvent } from 'react'
+import { type SubmitEvent, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
+import ObserverGroups from '~/unit/ObserverGroups'
+import { categoryLabel, severityLabel } from '~/unit/ObserverGroups/finding'
+import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
+import { localDay, localDayBoundary, observerPeriods } from '~/unit/ObserverGroups/periods'
 
 import FindingDetail from './FindingDetail'
 import { metric, ratio, utcTime } from './format'
@@ -30,15 +34,20 @@ export default function Findings({
   const s = useSalon()
   const { t, locale } = useTrans()
   const { accountScope } = useAccount()
+  const [today] = useState(localDay)
+  const day = search.findingDay ?? today
   const selectedStatus = search.findingStatus ?? 'OPEN'
   const variables = {
     component: search.findingTool,
     detector: search.findingDetector,
-    sort: search.findingSort ?? 'OCCURRENCES',
+    sort: search.findingSort ?? 'RECENT',
     status: selectedStatus === 'ALL' ? undefined : selectedStatus,
     includeInactive: search.history ?? selectedStatus !== 'OPEN',
     after: search.findingCursor,
     first: 30,
+    periods: observerPeriods(day),
+    from: search.findingFrom && localDayBoundary(search.findingFrom),
+    until: search.findingUntil && localDayBoundary(search.findingUntil, 1),
   } as const
 
   const query = useQuery({
@@ -71,6 +80,9 @@ export default function Findings({
       findingStatus: validated.findingStatus,
       history: validated.history,
       findingCursor: undefined,
+      findingDay: day,
+      findingFrom: validated.findingFrom,
+      findingUntil: validated.findingUntil,
     })
   }
 
@@ -126,6 +138,24 @@ export default function Findings({
             <option value='RECENT'>{t('mcp_insights.recent')}</option>
           </select>
         </label>
+        <label className={s.label}>
+          {t('observer.findingFrom')}
+          <input
+            type='date'
+            name='findingFrom'
+            className={s.input}
+            defaultValue={search.findingFrom}
+          />
+        </label>
+        <label className={s.label}>
+          {t('observer.findingUntil')}
+          <input
+            type='date'
+            name='findingUntil'
+            className={s.input}
+            defaultValue={search.findingUntil}
+          />
+        </label>
         <label className='flex min-h-8 items-center gap-2 text-sm'>
           <input name='history' type='checkbox' defaultChecked={search.history} />
           {t('mcp_insights.include_inactive')}
@@ -154,10 +184,13 @@ export default function Findings({
         </p>
       )}
       {page && page.entries.length > 0 && (
-        <ul className={s.list}>
-          {page.entries.map((entry) => {
+        <ObserverGroups
+          listClass={s.list}
+          entries={page.entries}
+          groups={page.groups}
+          periodOf={(entry) => entry.period}
+          render={(entry) => {
             const users = metric(entry.metrics, 'affected_users')
-            const category = findingCategories.find((value) => value === entry.detector)
             return (
               <li key={entry.findingId}>
                 <Link
@@ -165,6 +198,7 @@ export default function Findings({
                   search={{
                     ...search,
                     findingId: entry.findingId,
+                    findingDay: day,
                     evidenceCursor: undefined,
                     evidenceLogin: undefined,
                     evidenceCommunity: undefined,
@@ -178,7 +212,8 @@ export default function Findings({
                     <strong>{entry.title}</strong>
                     <span className={`mt-1 block ${s.text}`}>
                       {entry.component}
-                      {category && ` · ${t(`mcp_insights.${category}`)}`}
+                      {entry.category && ` · ${t(categoryLabel[entry.category])}`}
+                      {entry.severity && ` · ${t(severityLabel[entry.severity])}`}
                       {` · ${t(`mcp_insights.status_${entry.status}`)}`}
                       {entry.status !== 'OPEN' &&
                         entry.recurrenceAt &&
@@ -187,7 +222,7 @@ export default function Findings({
                     </span>
                   </span>
                   <span className={s.text}>
-                    {t('mcp_insights.occurrences')} {entry.occurrences} ·{' '}
+                    {entry.impact ? <FindingImpact impact={entry.impact} /> : entry.occurrences} ·{' '}
                     {ratio(entry.ratioPpm, locale)}
                     {users != null && ` · ${t('mcp_insights.affected_users')} ${users}`}
                     {' · '}
@@ -198,8 +233,8 @@ export default function Findings({
                 </Link>
               </li>
             )
-          })}
-        </ul>
+          }}
+        />
       )}
       {(search.findingCursor || page?.hasNextPage) && (
         <div className='flex justify-end gap-3'>
@@ -207,7 +242,7 @@ export default function Findings({
             type='button'
             className={s.button}
             disabled={!search.findingCursor}
-            onClick={() => changeSearch({ findingCursor: undefined })}
+            onClick={() => changeSearch({ findingCursor: undefined, findingDay: today })}
           >
             {t('mcp_insights.first')}
           </button>
@@ -215,7 +250,9 @@ export default function Findings({
             type='button'
             className={s.button}
             disabled={!page?.hasNextPage || !page.endCursor}
-            onClick={() => changeSearch({ findingCursor: page?.endCursor ?? undefined })}
+            onClick={() =>
+              changeSearch({ findingCursor: page?.endCursor ?? undefined, findingDay: day })
+            }
           >
             {t('mcp_insights.next')}
           </button>

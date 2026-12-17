@@ -6,7 +6,7 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
   """
 
   alias GroupherServer.{Accounts, Observer}
-  alias Observer.Findings.{Cursor, DiagnosticQuery}
+  alias Observer.Findings.{Cursor, DiagnosticQuery, Window}
 
   @doc "建立社区事件候选的稳定分组与样本标识。"
   def candidate(component, reason, title, events, metrics) do
@@ -14,7 +14,7 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
     last = Enum.max_by(events, & &1.occurred_at, DateTime).occurred_at
 
     %{
-      source: "community",
+      source: "logs",
       component: component,
       title: title,
       reason: reason,
@@ -29,9 +29,11 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
   @doc "读取相同社区、原时间窗和已授权筛选下的证据。"
   def diagnostics(scope, finding, options, keep_receipt_identity? \\ false)
 
-  def diagnostics({:community, community_id}, finding, options, keep_receipt_identity?) do
+  def diagnostics(scope, finding, options, keep_receipt_identity?) do
+    {:ok, identity} = Window.identity(scope)
+    community_id = identity.community_id || :global
     filters = Map.take(options, [:ticket_id, :login])
-    binding = {finding.finding_id, finding.window_until, finding.detector_version, filters}
+    binding = {identity, Cursor.snapshot_token(finding), filters}
 
     with {:ok, after_cursor} <- Cursor.decode(binding, Map.get(options, :cursor)),
          {:ok, limit} <- page_limit(options),
@@ -81,8 +83,6 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
       end
     end
   end
-
-  def diagnostics(_, _, _, _), do: {:error, :invalid_finding_scope}
 
   defp remove_receipt_identity(event, true), do: event
   defp remove_receipt_identity(event, false), do: Map.delete(event, :receipt_identity)

@@ -6,9 +6,8 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
   """
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Auth, Observer, Passport, Repo}
-  alias Accounts.Model.User
-  alias Auth.Actor
+  alias GroupherServer.{Observer, Repo}
+  alias Observer.Periods
   alias Observer.Mcp.{Feedback, Model.Call, Query}
   alias Helper.ORM.Pagi.CursorCodec
 
@@ -26,22 +25,40 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
     end
   end
 
+  @doc "读取字段内已授权的 MCP 视图。"
+  def view(action, actor, range, facts, filters, opts) do
+    viewer = {actor, range, facts}
+    {:ok, identity} = Observer.Findings.Window.identity(range)
+    filters = Map.put(filters, :community_id, identity.community_id)
+
+    case action do
+      :page -> page(viewer, filters, opts)
+      :read -> read(viewer, opts[:call_id], filters)
+      :overview -> overview(viewer, filters)
+      :feedback -> feedback_page(viewer, filters, opts)
+    end
+  end
+
   @doc "在平台权限下按固定窗口翻阅脱敏调用摘要。"
   def page(actor, filters, opts) do
     with {:ok, :pass} <- authorize(actor),
          {:ok, first} <- page_size(opts[:first]),
          {:ok, position, previous_window} <- decode_cursor(opts[:after], filters),
          {:ok, window} <- window(filters, previous_window),
+         {:ok, periods} <- Periods.boundaries(filters[:periods]),
          query <- Query.scoped(Map.merge(filters, window)),
+         groups =
+           if(periods, do: Periods.counts(query, Periods.rank(:occurred_at, periods)), else: []),
          rows <- query |> after_position(position) |> batch(first + 1),
          {entries, remaining} <- Enum.split(rows, first),
          {:ok, cursor} <- encode_cursor(List.last(entries), filters, window) do
       {:ok,
        Map.merge(window, %{
          entries: entries,
+         groups: groups,
          has_next_page: remaining != [],
          end_cursor: cursor,
-         latest_received_at: latest_received(window)
+         latest_received_at: latest_received(window, filters[:community_id])
        })}
     end
   end
@@ -57,7 +74,7 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
         |> group_metrics()
         |> select_merge([call], %{
           distinct_users: count(call.login, :distinct),
-          distinct_communities: count(call.community_slug, :distinct)
+          distinct_communities: count(call.community_id, :distinct)
         })
         |> Repo.one()
 
@@ -72,7 +89,10 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
       {:ok,
        Map.merge(
          window,
-         Map.merge(totals, %{tools: tools, latest_received_at: latest_received(window)})
+         Map.merge(totals, %{
+           tools: tools,
+           latest_received_at: latest_received(window, filters[:community_id])
+         })
        )}
     end
   end
@@ -151,17 +171,22 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
     end
   end
 
-  defp latest_received(window) do
+  defp latest_received(window, community_id) do
     Call
+    |> filter_community(community_id)
     |> where(
       [call],
-      call.occurred_at >= ^window.retained_after and call.inserted_at <= ^window.visible_until
+      call.environment == ^Observer.Findings.Window.environment() and
+        call.occurred_at >= ^window.retained_after and call.inserted_at <= ^window.visible_until
     )
     |> order_by([call], desc: call.inserted_at)
     |> limit(1)
     |> select([call], call.inserted_at)
     |> Repo.one()
   end
+
+  defp filter_community(query, nil), do: query
+  defp filter_community(query, id), do: where(query, [call], call.community_id == ^id)
 
   @doc "在相同平台权限和筛选下读取一条调用。"
   def read(actor, call_id, filters) do
@@ -182,7 +207,9 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
   def prune(%DateTime{} = cutoff, limit) when is_integer(limit) and limit in 1..10_000 do
     pending =
       from(call in Call,
-        where: call.occurred_at < ^cutoff,
+        where:
+          call.environment == ^Observer.Findings.Window.environment() and
+            call.occurred_at < ^cutoff,
         order_by: [asc: call.occurred_at, asc: call.call_id],
         limit: ^limit,
         select: call.call_id
@@ -199,21 +226,13 @@ defmodule GroupherServer.Observer.Mcp.Workflow do
   end
 
   @doc "用请求当前身份检查平台 MCP Insights 全局授权。"
-  def authorize(actor), do: access(actor, Passport.GateAction.mcp_insights_read())
-
-  @doc "用当前用户身份检查管理权限和读取前置权限。"
-  def authorize_manage(actor), do: access(actor, Passport.GateAction.mcp_insights_manage())
-
-  defp access(%Actor{user: %User{} = user, credential: nil} = actor, action) do
-    with {:ok, scope} <- Passport.global_scope(user),
-         {:ok, true} <- Passport.allowed?(actor, scope, action) do
-      {:ok, :pass}
-    else
-      _ -> {:error, :permission_denied}
-    end
+  def authorize({actor, range, facts}) do
+    Observer.Gate.read_access(actor, range, "mcp", facts)
   end
 
-  defp access(_, _), do: {:error, :permission_denied}
+  def authorize(actor) do
+    with {:ok, _facts} <- Observer.Gate.mcp_read_facts(actor), do: {:ok, :pass}
+  end
 
   defp batch(query, limit) do
     Repo.all(

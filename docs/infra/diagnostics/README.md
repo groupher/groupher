@@ -1,5 +1,7 @@
 # Diagnostics
 
+实施与验收见 [Observer 与 Passport V2](../../migrations/observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+
 > 状态：current
 
 领域错误由 ErrorCat 构造，HTTP 和 GraphQL 边界转换为对外响应。站点服务监控由 Status Worker 承担。修改错误协议或服务探测时，分别从对应入口验证。 [Catalog 声明与运行时 API](error-catalog.md) · [领域错误](../../architecture/error-cat.md) · [错误目录测试](../../../backend/api/test/groupher_server/error_cat_test.exs) · [Status Worker](../../../ops/status/README.md) · [探测目标定义](../../../ops/status/src/probes.ts) · [探测测试](../../../ops/status/src/status.test.ts)
@@ -7,6 +9,28 @@
 社区诊断日志和共享 Findings 由 Observer 持久化。社区 Detector 关联 Command 回执与 Ticket 投影以发现持续问题。 [Observer 与 Passport 重构计划](../../migrations/observer-passport.md) · [Findings 迁移和 SQL 取样](../../migrations/evidence/observer-d1.md)
 
 [演进记录索引](roadmap/README.md)
+
+## 范围与来源
+
+社区 Dashboard 的 `/$community/logs` 和平台 Dashboard 的 `/mcp-insights` 都从问题或选定来源进入。
+Passport 先确定可用范围，Observer Gate 再按当前部署、范围和来源约束读取。详情、证据和游标
+各自校验其所属范围。平台和社区独立从原始记录计算发现。
+
+| 来源 | 社区授权                                       | 平台授权                                                         |
+| ---- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| Logs | `logger.read`；用户检索另需 `logger.user.read` | `logger.platform.read`；用户检索另需 `logger.platform.user.read` |
+| MCP  | `mcp.community.read`                           | `mcp.insights.read`；处置、产品关联另需 `mcp.insights.manage`    |
+| API  | `api.observer.read`                            | `api.observer.platform.read`                                     |
+
+托管 MCP Worker 仅从 Phoenix 已验证的响应元数据接收社区 ID；旧调用或未知归属调用仍可用于
+平台统计。API HTTP 请求与根字段准入决定分别计数，按服务端请求 ID 关联。GraphQL 执行结束后，
+只有无错误且所有返回的根字段都确认属于同一个社区，才会为请求记录社区归属。无法确认的请求和历史
+请求只进入平台视图。字段审计写入失败不会影响请求归属。两类 API 记录都保留 30 天。
+[Webhook 投递](../../posthouse/README.md) 仍由 Posthouse 规划，目前没有真实投递可供观察。
+
+问题时间分组使用首次建档时间，旧问题缺少可靠时间时显示为未知。Events 和 Traces 按发生时间
+分组。时间边界由浏览器按本地自然日换算成 UTC 后提交，组计数对当前授权及筛选后的完整结果计算。
+严重程度和影响按检测器结果派生。工单未知影响单独显示，MCP 参数问题用调用数而非受影响用户数表示。
 
 ## HTTP 请求日志
 
@@ -30,7 +54,7 @@ Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确
 
 [批次关联写入](../../../backend/api/lib/groupher_server/cms/logs/batch_events.ex) · [Ticket 消费事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [事务回滚测试](../../../backend/api/test/groupher_server/cms/logs_test.exs)
 
-CMS 保有诊断读取的领域准入与 Command、Ticket 事件构造，Observer 管理存储、查询、审计和留存。Elixir `Logger` 承担通用输出。Ticket 待处理意图使用 `InteractionIntent / InteractionIntents`，表为 `cms.ticket_interaction_intents`。权限 action 为 `logger.read` 和 `logger.user.read`。
+CMS 构造 Command、Ticket 事件并复核业务资源。Observer Gate 校验 Logs 读取，Observer 管理存储、查询、审计和留存。Elixir `Logger` 承担通用输出。Ticket 待处理意图使用 `InteractionIntent / InteractionIntents`，表为 `cms.ticket_interaction_intents`。权限 action 为 `logger.read` 和 `logger.user.read`。
 
 见[首版本地验收记录](roadmap/logger-acceptance-20261208.md)及 [Observer 迁移和 SQL 取样](../../migrations/evidence/observer-c1.md)。
 

@@ -1,14 +1,14 @@
-defmodule GroupherServer.Observer.CredentialAccess.Store do
+defmodule GroupherServer.Observer.Access.Persist do
   @moduledoc """
   尽力记录凭据访问结果并限制客户端自报字段。
 
-      CredentialAccess -> Store -> 访问事件
+      CredentialAccess -> Persist -> 访问事件
   """
 
   require Logger
 
   alias GroupherServer.{Observer, Repo}
-  alias Observer.CredentialAccess.Model.Event
+  alias Observer.Access.Model.Event
 
   @doc "记录服务端确定的准入决策。采集失败时保留请求的原结果。"
   def record(attrs) do
@@ -16,6 +16,7 @@ defmodule GroupherServer.Observer.CredentialAccess.Store do
       Map.merge(attrs, %{
         client: compact_identifier(attrs[:client], 80),
         client_version: compact_identifier(attrs[:client_version], 40),
+        environment: Observer.Findings.Window.environment(),
         inserted_at: DateTime.utc_now(:second)
       })
 

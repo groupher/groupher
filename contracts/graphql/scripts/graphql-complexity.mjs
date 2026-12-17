@@ -18,6 +18,7 @@ import {
   typeFromAST,
 } from 'graphql'
 
+import { observerDocuments, sharedDocuments } from '../../../codegen.ts'
 import {
   DEFAULT_EFFECTIVE_PAGI_CONFIG,
   articlePagiRequest,
@@ -31,10 +32,9 @@ const read = (source) => fs.readFileSync(path.join(root, source), 'utf8')
 const backend = 'backend/api'
 const fixtures = 'contracts/graphql/fixtures'
 const schema = buildSchema(read(`${backend}/schema.graphql`))
-const codegen = read('codegen.ts').split('documents: [')[1].split('],')[0]
 const codegenPaths = [
   ...new Set(
-    [...codegen.matchAll(/'([^']+)'/g)].flatMap(([, pattern]) =>
+    [...sharedDocuments, ...observerDocuments].flatMap((pattern) =>
       fs.globSync(pattern, { cwd: root }),
     ),
   ),
@@ -123,16 +123,23 @@ async function generatedRows() {
     }
   }
 
-  const generatedPath = 'frontend/core/lib/graphql/generated/graphql.ts'
-  const code = stripTypeScriptTypes(
-    read(generatedPath).replace(/^import .*TypedDocumentNode.*\n/m, ''),
-  )
-  const generated = await import(
-    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
-  )
-  const rows = Object.values(generated)
-    .filter((document) => document.kind === Kind.DOCUMENT)
-    .flatMap((document) => operationRows(document, sources, 'generated'))
+  const rows = []
+  for (const generatedPath of [
+    'frontend/core/lib/graphql/generated/graphql.ts',
+    'frontend/core/lib/graphql/generated/observer/graphql.ts',
+  ]) {
+    const code = stripTypeScriptTypes(
+      read(generatedPath).replace(/^import .*TypedDocumentNode.*\n/m, ''),
+    )
+    const generated = await import(
+      `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+    )
+    rows.push(
+      ...Object.values(generated)
+        .filter((document) => document.kind === Kind.DOCUMENT)
+        .flatMap((document) => operationRows(document, sources, 'generated')),
+    )
+  }
   const names = new Set(rows.map(({ name }) => name))
   const missing = Object.keys(sources).filter((name) => !names.has(name))
   if (missing.length) throw new Error(`缺少必测生成操作: ${missing.join(', ')}`)

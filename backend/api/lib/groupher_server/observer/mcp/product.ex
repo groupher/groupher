@@ -11,7 +11,7 @@ defmodule GroupherServer.Observer.Mcp.Product do
   alias Auth.Actor
   alias CMS.Model.Article
   alias Observer.Findings.{Model.Finding, Window}
-  alias Observer.Mcp.{Model.ProductLink, ProductConfirmation, Workflow}
+  alias Observer.Mcp.{Model.ProductLink, ProductConfirmation}
 
   @preview_salt "mcp-finding-product-preview-v1"
   @preview_lifetime 24 * 60 * 60
@@ -113,7 +113,7 @@ defmodule GroupherServer.Observer.Mcp.Product do
 
   defp context(actor, finding_id, community_slug, product_type, target_ref)
        when is_binary(community_slug) and byte_size(community_slug) <= 128 do
-    with {:ok, :pass} <- Workflow.authorize_manage(actor),
+    with {:ok, _facts} <- Observer.Gate.management_facts(actor),
          {:ok, finding} <- finding(finding_id, false),
          {:ok, community} <- CMS.resolve_community_ref(community_slug, mode: :internal),
          {:ok, target} <- validate_target(actor, community, product_type, target_ref) do
@@ -177,7 +177,7 @@ defmodule GroupherServer.Observer.Mcp.Product do
   defp validate_target(_, _, _, _), do: {:error, :invalid_mcp_product_preview}
 
   defp confirm_in_transaction(actor, context, digest) do
-    with {:ok, :pass} <- Workflow.authorize_manage(actor),
+    with {:ok, _facts} <- Observer.Gate.management_facts(actor),
          {:ok, finding} <- finding(context.finding.finding_id, true),
          {:ok, context} <- lock_target(actor, %{context | finding: finding}),
          {:ok, ^digest} <- check_fingerprint(actor, context, digest),

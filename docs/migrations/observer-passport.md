@@ -1,5 +1,7 @@
 # Observer 与 Passport 重构计划
 
+后续规划见 [Observer 与 Passport V2](observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+
 > 2026-12-14。首版让管理员从一类问题下钻到具体调用或事件，查看发生阶段、影响范围和证据。实施、验收及生产启用的状态见[实施基线](observer-passport-baseline.md)。
 
 [并行执行计划](observer-passport-execution.md)列出 A 批分工、前置依赖、B2 到 C2 的中间库结构与逐批验收。

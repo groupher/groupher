@@ -73,10 +73,16 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
             .filter(
               (item) =>
                 item.slug !== DSB_ROUTE.LOGS ||
-                gate.can(GATE_ACTION.LOGGER_READ, {
-                  scope: 'community',
-                  community: currentCommunity,
-                }),
+                [
+                  GATE_ACTION.LOGGER_READ,
+                  GATE_ACTION.MCP_COMMUNITY_READ,
+                  GATE_ACTION.API_OBSERVER_READ,
+                ].some((action) =>
+                  gate.can(action, {
+                    scope: 'community',
+                    community: currentCommunity,
+                  }),
+                ),
             )
             .map((item) => {
               const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug

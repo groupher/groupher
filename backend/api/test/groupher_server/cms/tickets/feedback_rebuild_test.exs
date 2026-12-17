@@ -94,7 +94,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
   test "确认事务的关联写入失败后保留意图，修复后由下一次尝试消费", ctx do
     alias Jobs.TicketFeedback
-    alias Observer.Diagnostics.Model.Event
+    alias Observer.Logs.Model.Event
 
     assert {:ok, _} = FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end)
 
@@ -153,7 +153,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, _} = run.()
 
     events =
-      from(e in Observer.Diagnostics.Model.Event,
+      from(e in Observer.Logs.Model.Event,
         where: e.community_id == ^ctx.community.id and e.phase == "rebuilt"
       )
 
@@ -179,8 +179,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     refute Repo.exists?(queue)
 
     assert Repo.exists?(
-             from(e in Observer.Diagnostics.Model.Event,
-               join: i in Observer.Diagnostics.Model.Input,
+             from(e in Observer.Logs.Model.Event,
+               join: i in Observer.Logs.Model.Input,
                on: i.event_id == e.event_id,
                where:
                  e.community_id == ^c.id and e.phase == "rebuilt" and i.ticket_id == ^ctx.ticket
@@ -193,7 +193,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
              FeedbackRebuild.run(c, [dry_run: true, after: last], checkpoint)
 
     rebuilt_events =
-      from(e in Observer.Diagnostics.Model.Event,
+      from(e in Observer.Logs.Model.Event,
         where: e.community_id == ^c.id and e.phase == "rebuilt"
       )
 
@@ -363,8 +363,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
     failure =
       Repo.one!(
-        from(e in Observer.Diagnostics.Model.Event,
-          join: i in Observer.Diagnostics.Model.Input,
+        from(e in Observer.Logs.Model.Event,
+          join: i in Observer.Logs.Model.Input,
           on: i.event_id == e.event_id,
           where: i.change_id == ^id and e.phase == "failed",
           distinct: true,

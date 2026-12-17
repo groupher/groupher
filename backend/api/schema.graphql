@@ -636,7 +636,7 @@ type RootQueryType {
 
   "分页列出合法平台读取者可查看的 MCP 发现。"
   pagedMcpFindings(
-    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, first: Int, after: String
+    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
   ): McpFindings!
 
   "获取平台 MCP 发现及其用于下钻的固定窗口。"
@@ -645,6 +645,24 @@ type RootQueryType {
   "沿用发现窗口分页读取脱敏 MCP 调用证据。"
   mcpFindingEvidence(
     findingId: ID!, filter: McpFindingEvidenceFilter, snapshotToken: String!, review: Boolean, history: Boolean, first: Int, after: String
+  ): McpFindingEvidence!
+
+  communityMcpOverview(community: String!, filter: McpCallFilter): McpInsightsOverview!
+
+  pagedCommunityMcpFeedback(community: String!, filter: McpCallFilter, category: String, first: Int, after: String): McpFeedbackPage!
+
+  pagedCommunityMcpCalls(community: String!, filter: McpCallFilter, first: Int, after: String): McpCalls!
+
+  communityMcpCall(community: String!, callId: ID!, filter: McpCallFilter): McpCall
+
+  pagedCommunityMcpFindings(
+    community: String!, component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
+  ): McpFindings!
+
+  communityMcpFinding(community: String!, findingId: ID!): McpFinding
+
+  communityMcpFindingEvidence(
+    community: String!, findingId: ID!, filter: McpFindingEvidenceFilter, snapshotToken: String!, first: Int, after: String
   ): McpFindingEvidence!
 
   "用相同的窗口和规则对照两个 Worker 发版样本。"
@@ -656,6 +674,30 @@ type RootQueryType {
   previewMcpFindingProductLink(
     findingId: ID!, community: String!, productType: McpFindingProductType!, targetRef: String
   ): McpFindingProductPreview
+
+  "平台业务日志"
+  pagedPlatformLogs(filter: CommunityLogFilter, cursor: String): CommunityLogs
+
+  "平台业务日志"
+  platformLogStats(filter: CommunityLogFilter): CommunityLogStats
+
+  "平台业务日志"
+  platformLog(filter: CommunityLogFilter, eventId: ID!): CommunityLog
+
+  "平台的诊断发现"
+  pagedPlatformFindings(filter: CommunityFindingFilter, cursor: String, first: Int): CommunityFindings
+
+  "平台的诊断发现详情"
+  platformFinding(findingId: ID!): CommunityFinding
+
+  "平台发现的诊断证据"
+  platformFindingEvidence(
+    findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
+  ): CommunityFindingEvidence
+
+  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+
+  pagedCommunityApiEvents(community: String!, filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
 }
 
 type RootMutationType {
@@ -3951,7 +3993,85 @@ type CommunityAdminRequestPage {
   pageInfo: PageInfo!
 }
 
+enum FindingCategory {
+  TICKET_SYNC
+  COMMAND_CONFIRMATION
+  MCP_INPUT
+  MCP_AUTHORIZATION
+  OTHER
+}
+
+enum FindingSeverity {
+  WARNING
+  HIGH
+}
+
+enum FindingImpactUnit {
+  TICKETS
+  COMMANDS
+  CALLS
+  OCCURRENCES
+}
+
+type FindingImpact {
+  count: Int
+  unit: FindingImpactUnit!
+  unknown: Boolean!
+}
+
+input ObserverPeriods {
+  tomorrow: DateTime!
+  today: DateTime!
+  yesterday: DateTime!
+  week: DateTime!
+  month: DateTime!
+}
+
+enum ObserverPeriod {
+  TODAY
+  YESTERDAY
+  PAST_WEEK
+  PAST_MONTH
+  EARLIER
+  UNKNOWN
+}
+
+type ObserverPeriodCount {
+  period: ObserverPeriod!
+  count: Int!
+}
+
+enum ApiObservationType {
+  REQUESTS
+  DECISIONS
+}
+
+input ApiObservationFilter {
+  recordType: ApiObservationType!
+  after: DateTime!
+  before: DateTime!
+  requestId: String
+}
+
+type ApiObservation {
+  requestId: String
+  occurredAt: DateTime!
+  durationMs: Int
+  status: Int
+  action: String
+  result: String
+  reason: String
+}
+
+type ApiObservations {
+  entries: [ApiObservation!]!
+  total: Int!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
 input McpCallFilter {
+  periods: ObserverPeriods
   tool: String
   result: String
   failureStage: String
@@ -4003,6 +4123,7 @@ type McpCall {
 }
 
 type McpCalls {
+  groups: [ObserverPeriodCount!]!
   entries: [McpCall!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4032,6 +4153,11 @@ input McpFindingEvidenceFilter {
 }
 
 type McpFinding {
+  category: FindingCategory!
+  severity: FindingSeverity!
+  impact: FindingImpact!
+  createdAt: DateTime
+  period: ObserverPeriod
   snapshotToken: String!
   findingId: ID!
   source: String!
@@ -4063,6 +4189,7 @@ type McpFinding {
 }
 
 type McpFindings {
+  groups: [ObserverPeriodCount!]!
   entries: [McpFinding!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4166,6 +4293,12 @@ type McpFindingProductLink {
 }
 
 input CommunityLogFilter {
+  eventId: ID
+
+  ingestedBefore: DateTime
+
+  periods: ObserverPeriods
+
   login: String
 
   ticketId: ID
@@ -4198,6 +4331,7 @@ type CommunityLog {
   relatedEvents: [CommunityLog]
   inputs: [CommunityLogInput]
   eventId: ID!
+  communityId: ID
   occurredAt: DateTime!
   component: String!
   event: String!
@@ -4216,6 +4350,7 @@ type CommunityLog {
 }
 
 type CommunityLogs {
+  groups: [ObserverPeriodCount!]!
   retainedAfter: DateTime!
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
@@ -4244,6 +4379,9 @@ input CommunityFindingFilter {
   component: String
   includeInactive: Boolean
   sort: CommunityFindingSort
+  periods: ObserverPeriods
+  from: DateTime
+  until: DateTime
 }
 
 input CommunityFindingEvidenceFilter {
@@ -4252,6 +4390,14 @@ input CommunityFindingEvidenceFilter {
 }
 
 type CommunityFinding {
+  source: String!
+  category: FindingCategory!
+  severity: FindingSeverity!
+  impact: FindingImpact!
+  createdAt: DateTime
+  computedAt: DateTime!
+  period: ObserverPeriod
+  status: McpFindingStatus!
   findingId: ID!
   snapshotToken: String!
   component: String!
@@ -4270,6 +4416,7 @@ type CommunityFinding {
 }
 
 type CommunityFindings {
+  groups: [ObserverPeriodCount!]!
   entries: [CommunityFinding!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4301,6 +4448,12 @@ enum PassportAction {
 
   "Identifies the Gate action `analysis.web.read`."
   ANALYSIS_WEB_READ
+
+  "Identifies the Gate action `api.observer.platform.read`."
+  API_OBSERVER_PLATFORM_READ
+
+  "Identifies the Gate action `api.observer.read`."
+  API_OBSERVER_READ
 
   "Identifies the Gate action `article.author.manage`."
   ARTICLE_AUTHOR_MANAGE
@@ -4521,11 +4674,20 @@ enum PassportAction {
   "Identifies the Gate action `doc.undo_sink`."
   DOC_UNDO_SINK
 
+  "Identifies the Gate action `logger.platform.read`."
+  LOGGER_PLATFORM_READ
+
+  "Identifies the Gate action `logger.platform.user.read`."
+  LOGGER_PLATFORM_USER_READ
+
   "Identifies the Gate action `logger.read`."
   LOGGER_READ
 
   "Identifies the Gate action `logger.user.read`."
   LOGGER_USER_READ
+
+  "Identifies the Gate action `mcp.community.read`."
+  MCP_COMMUNITY_READ
 
   "Identifies the Gate action `mcp.insights.manage`."
   MCP_INSIGHTS_MANAGE

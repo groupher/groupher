@@ -80,7 +80,22 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
     assert {:ok, loaded_result} = loaded
     assert {:ok, ^loaded_result} = reused
 
-    assert length(loaded_queries) > length(reused_queries)
+    assert length(loaded_queries) == 3
+    assert length(reused_queries) == 1
+
+    if System.get_env("OBSERVER_SQL_PROFILE") == "1" do
+      profile("activity load", loaded_queries)
+      profile("activity provided", reused_queries)
+    end
+  end
+
+  defp profile(label, queries) do
+    measurements =
+      Enum.map(queries, fn {sql, native} ->
+        %{sql: sql, microseconds: System.convert_time_unit(native, :native, :microsecond)}
+      end)
+
+    IO.puts("#{label} #{Jason.encode!(measurements)}")
   end
 
   defp capture_queries(fun) do
@@ -92,8 +107,8 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
       :telemetry.attach(
         handler,
         event,
-        fn _event, _measurements, metadata, {pid, tag} ->
-          send(pid, {tag, metadata.query})
+        fn _event, measurements, metadata, {pid, tag} ->
+          send(pid, {tag, {metadata.query, measurements.total_time}})
         end,
         {self(), ref}
       )
