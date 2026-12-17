@@ -4,10 +4,11 @@ defmodule GroupherServer.Performance.OutboxTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
+  alias GroupherServer.{Jobs, Performance}
   alias CMS.Outbox
+  alias Jobs.CMSOutboxInteraction
   alias Outbox.{DedupeKey, Dispatcher, Event, ScheduleCheck}
-  alias GroupherServer.Jobs.CMSOutboxInteraction
-  alias GroupherServer.Performance.{SqlCapture, SqlCase}
+  alias Performance.{SqlCapture, SqlCase}
 
   @moduletag :performance
 

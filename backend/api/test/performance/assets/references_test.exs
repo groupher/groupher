@@ -4,7 +4,8 @@ defmodule GroupherServer.Performance.AssetReferencesTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.Performance
+  alias Performance.SqlCase
   alias CMS.Model.{ArticleAssetRef, ArticleWorkingCopy}
 
   @moduletag :performance

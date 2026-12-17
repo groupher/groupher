@@ -4,8 +4,9 @@ defmodule GroupherServer.Performance.PostViewTrackingTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Analysis.Model.MetricEvent
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.{Analysis, Performance}
+  alias Analysis.Model.MetricEvent
+  alias Performance.SqlCase
 
   @moduletag :performance
 

@@ -16,8 +16,7 @@ defmodule GroupherServer.Performance.SqlTrace do
 
   def init(opts), do: Router.init(opts)
 
-  def call(%Plug.Conn{method: "POST", request_path: path} = conn, opts)
-      when path in ["/graphql", "/graphiql"] do
+  def call(%Plug.Conn{method: "POST", request_path: "/graphql"} = conn, opts) do
     if get_req_header(conn, "x-groupher-scenario-sql") == ["1"] do
       trace(conn, opts)
     else

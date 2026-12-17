@@ -5,7 +5,8 @@ defmodule GroupherServer.Performance.PostCollectionTest do
   use GroupherServer.TestMate, async: false
 
   alias Accounts.Model.CollectFolderEntry
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.Performance
+  alias Performance.SqlCase
 
   @moduletag :performance
 

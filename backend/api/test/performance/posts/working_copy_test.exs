@@ -6,7 +6,8 @@ defmodule GroupherServer.Performance.PostWorkingCopyTest do
 
   alias Accounts.Model.User
   alias CMS.Model.{ArticlePublic, ArticleSnapshot, ArticleWorkingCopy}
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.Performance
+  alias Performance.SqlCase
   alias Test.ArticleContentFixture
 
   @moduletag :performance

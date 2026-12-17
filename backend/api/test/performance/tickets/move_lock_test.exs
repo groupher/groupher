@@ -10,9 +10,9 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
   import GroupherServer.Test.ConnSimulator, only: [simu_conn: 3]
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Performance, Repo}
   alias CMS.Model.{Article, ArticleBinding, Author, Community, TicketState}
-  alias GroupherServer.Performance.SqlCase
+  alias Performance.SqlCase
 
   @moduletag :performance
 

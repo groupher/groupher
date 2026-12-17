@@ -4,7 +4,8 @@ defmodule GroupherServer.Performance.TicketReadTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.Performance
+  alias Performance.SqlCase
 
   @moduletag :performance
 

@@ -4,11 +4,12 @@ defmodule GroupherServer.Performance.ProjectionTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
+  alias GroupherServer.{Jobs, Messaging, Performance}
   alias CMS.Model.CommandReceipt
   alias CMS.Outbox.Event
-  alias GroupherServer.Jobs.CMSOutboxInteraction
-  alias GroupherServer.Messaging.Model.Notice
-  alias GroupherServer.Performance.{SqlCapture, SqlCase}
+  alias Jobs.CMSOutboxInteraction
+  alias Messaging.Model.Notice
+  alias Performance.{SqlCapture, SqlCase}
 
   @moduletag :performance
 
