@@ -5,7 +5,7 @@
 ## 切换前回读
 
 - Cloudflare 中 `api.groupher.com` 有 DNS-only 的 A `66.241.125.79` 和 AAAA `2a09:8280:1::63:bee5:0`，控制面 TTL 为自动。重新导出两条记录的类型、目标、代理状态和 TTL，保留恢复所需的记录。当前 API 主机使用 Fly TLS，探测时证书为 Let's Encrypt 签发，有效期至 2027-02-28。
-- Edge Router 只读回读版本为 `b82892f4-a5cb-484e-b6b8-d3f33e544833`，其 `API_SITE` 仍为 `https://api.groupher.com`。Fly 当前提供服务的是 v251，独立 Fly 源站健康探针返回 200。此前 v250 因历史 Widget 迁移缺少 `account` schema 失败，合入 Observer V2 后 v251 的 `/app/bin/migrate` 已执行成功。发布前回读生产迁移版本和 `accounts.users`、Widget 表及外键，确认 v251 与实际运行状态一致，记录切换前的恢复版本。 [v250 失败日志](https://github.com/groupher/groupher/actions/runs/49980913040) · [v251 发布日志](https://github.com/groupher/groupher/actions/runs/50077894704)
+- Edge Router 最新只读回读版本为 `d51bc9ea-a72b-49a6-8fca-404e27967166`，其 `API_SITE` 仍为 `https://api.groupher.com`。Fly 当前提供服务的是 v251，独立 Fly 源站健康探针返回 200。此前 v250 因历史 Widget 迁移缺少 `account` schema 失败，合入 Observer V2 后 v251 的 `/app/bin/migrate` 已执行成功。发布前回读生产迁移版本和 `accounts.users`、Widget 表及外键，确认 v251 与实际运行状态一致，记录切换前的恢复版本。 [Edge 发布记录](https://github.com/groupher/groupher/actions/runs/50082536019) · [v250 失败日志](https://github.com/groupher/groupher/actions/runs/49980913040) · [v251 发布日志](https://github.com/groupher/groupher/actions/runs/50077894704)
 - 旧 WAF 规则集为 `43116ddf42634c38887d9a8e39ca1a25`，启用的规则 `4a89b825d544409a9f79538e9847ab2a` 精确匹配 `/api/graphql`，按 Cloudflare 节点和来源 IP 每 10 秒计 120 次，阻止 10 秒。保存规则完整配置和当前启用状态。
 - DNS、源站证书、旧 WAF 和 Worker 版本均来自 2026-12-17 的只读检查。Zone 回读返回 `Free Website`，subscription 查询返回 HTTP 403。新 IP 层由 API Worker 承担。
 

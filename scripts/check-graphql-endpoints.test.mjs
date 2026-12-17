@@ -31,6 +31,9 @@ test('只保留明确的 IDE 声明、测试及历史记录', () => {
   assert.equal(identifyOne(router, 1, ide).status, '保留')
   assert.equal(identifyOne(router, 1, 'get("/graphiql", Other, :execute)').status, '迁移')
   assert.equal(identifyOne(router, 2, 'forward("/graphiql", Absinthe.Plug)').status, '迁移')
+  const apiTest = 'infra/edge-router/src/api.test.ts'
+  assert.equal(identifyOne(apiTest, 3, "['/graphiql', false],").purpose, 'IDE 合同测试')
+  assert.equal(identifyOne(apiTest, 4, "fetch('/graphiql')").status, '迁移')
   assert.equal(identifyOne('docs/deploy/roadmap/plan.md', 2, '/graphiql').purpose, '历史记录')
   assert.equal(
     identifyOne(

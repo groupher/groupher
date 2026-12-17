@@ -34,7 +34,7 @@ function ideUse(path, source) {
   }
 
   if (path === 'infra/edge-router/src/api.test.ts') {
-    return /^\s*it\.each\(\[.*['"]\/graphiql['"]/.test(source)
+    return /^\s*\[['"]\/graphiql['"],\s*false\],\s*$/.test(source)
   }
 
   return (
