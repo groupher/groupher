@@ -269,7 +269,7 @@ describe('edge-router', () => {
   it('rejects community credentials on the product path before forwarding the session', async () => {
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
-    const response = await worker.fetch(
+    const response = await dispatch(
       new Request('https://groupher.com/graphql', {
         method: 'POST',
         headers: {
@@ -277,7 +277,6 @@ describe('edge-router', () => {
           cookie: 'groupher-auth.token=session',
         },
       }),
-      createEnv(),
     )
 
     expect(response.status).toBe(403)

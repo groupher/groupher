@@ -25,6 +25,10 @@ on:
       - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
+      source_sha:
+        description: Full SHA of the merged release commit
+        required: true
+        type: string
       confirm_public_router_release:
         description: Confirm release to the public domains, downstream Workers, and Press setting
         required: true
@@ -35,8 +39,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-edge-router-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-edge-router-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   validate:
@@ -78,7 +82,7 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     environment: press-production
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true && github.ref == 'refs/heads/dev'
     env:
       MCP_RESOURCE: ${{ vars.MCP_RESOURCE }}
       MCP_ACCESS: ${{ vars.MCP_ACCESS }}
@@ -86,6 +90,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select the reviewed release commit
+        working-directory: ${{ github.workspace }}
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$RELEASE_SHA" HEAD
+          git checkout --detach "$RELEASE_SHA"
 
       - uses: pnpm/setup@v3
         with:

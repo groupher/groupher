@@ -17,7 +17,7 @@ Loader 和 Lit 面板分别携带自己的 Shadow DOM 样式。后续 Dash 外�
 
 ## 数据与路由
 
-自家页面和 Dash 管理安装使用浏览器 `/graphql`。Widget 首屏以无凭据的 `GET /api/widget/graphql?widgetId=<public_id>` 读取外观，响应支持 ETag 重新验证。安装停用、轮换或来源不匹配时不显示入口。首次点击才下载 Lit、加载壁纸图片并通过同一路径的 POST 读取内容。Phoenix 校验安装、Origin 和公开读取范围；持久化操作 ID 映射到固定文档。有效 origin 可读取标准 GraphQL 响应及混合凭据错误。客户服务端的社区 API token 使用 `/api/graphql`。[公开入口](../../backend/api/lib/groupher_server_web/widget/public_endpoint.ex) · [操作合同](../../backend/api/lib/groupher_server_web/widget/operations.ex) · [回归测试](../../backend/api/test/groupher_server_web/widget_public_test.exs)
+自家页面和 Dash 管理安装使用浏览器 `/graphql`。Widget 首屏以无凭据的 `GET /api/widget/graphql?widgetId=<public_id>` 读取外观，响应支持 ETag 重新验证。安装停用、轮换或来源不匹配时不显示入口。首次点击才下载 Lit、加载壁纸图片并通过同一路径的 POST 读取内容。Phoenix 校验安装、Origin 和公开读取范围；持久化操作 ID 映射到固定文档。有效 origin 可读取标准 GraphQL 响应及混合凭据错误。客户服务端的社区 API token 使用 `https://api.groupher.com/graphql`。[公开入口](../../backend/api/lib/groupher_server_web/widget/public_endpoint.ex) · [操作合同](../../backend/api/lib/groupher_server_web/widget/operations.ex) · [回归测试](../../backend/api/test/groupher_server_web/widget_public_test.exs)
 
 ## 验证
 

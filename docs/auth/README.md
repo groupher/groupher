@@ -18,19 +18,19 @@ MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Dash �
 
 ## 社区集成凭据
 
-社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST /api/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
+社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST https://api.groupher.com/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
 
 API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-model.md) 模型。每枚凭据按类型隔离，可通过多条 grant 绑定多个社区。MCP 还允许仅身份摘要的零 grant 凭据。
 
-当前分支的 `/api/graphql` 入口只开放 `analysisTrendsOverview`，需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
+社区 Token 只能执行显式开放的字段。例如 `analysisTrendsOverview` 需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
 
-集成请求使用 `https://groupher.com/api/graphql`。生产环境有两层限流，各 Cloudflare 节点独立计数。WAF 按来源 IP 计数，同一出口 IP 每 10 秒超过 120 次会被拦截 10 秒。Worker 按 Bearer token 摘要近似限流，每枚 token 在单个节点的阈值为 60 次 / 60 秒。来自不同节点的请求没有共享的全球配额。
+切换后，API Worker 按客户端 IP 和 Bearer token 摘要依次限流。每个 Cloudflare 节点分别以 120 次 / 10 秒和 60 次 / 60 秒近似计数。收到 HTTP 429 时按 `Retry-After` 重试。
 
-SDK 应先检查 HTTP 状态，再解析 GraphQL 响应。Worker 限流返回 HTTP 429、GraphQL JSON 和 `Retry-After: 60`。当前 WAF 限流规则使用 Cloudflare 默认的 429 拦截响应，客户端应能处理非 JSON 响应体和缺少 `Retry-After` 的情况。对可安全重试的请求，按有效的 `Retry-After` 等待。该头缺失或无效时，采用带随机抖动的指数退避，并限制重试次数。
+调用方处理 HTTP 状态时同时读取 GraphQL `errors[].extensions.code`。字段权限失败也可能出现在 HTTP 200 的 GraphQL 错误中。Worker 返回 429 时使用对应限流层的 `Retry-After`（10 秒或 60 秒）；对于可安全重试的请求，头缺失或无效时采用带随机抖动的有界指数退避。
 
 通过两层限流后，Phoenix 检查凭据，token 过期或已撤销时返回 401。生产源站会拒绝绕过 Edge 的直连请求。[入口与发布验收](../../infra/edge-router/README.md#第三方-graphql-限流)
 
-浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。第三方通过 `/api/graphql` 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
+浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。社区 Token 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
 
 ## 定位
 

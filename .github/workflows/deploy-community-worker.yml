@@ -36,12 +36,20 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
 
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm production release after checking the GraphQL API rollout order
+        required: true
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-community-worker-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-community-worker-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   validate:
@@ -79,7 +87,7 @@ jobs:
     name: Deploy Community Worker
     needs: validate
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
 
     steps:
       - uses: actions/checkout@v7

@@ -6,9 +6,12 @@
 | --------------- | --------------------------------------------------------------------------------------------- |
 | `/graphql`      | 浏览器 Cookie、普通 Bearer、SSR 和内部服务统一执行。浏览器 Cookie mutation 须通过 BrowserCsrf |
 | `/graphiql`     | 由 Phoenix 渲染 Playground HTML，浏览器在同一主机请求 `/graphql`。POST 返回 405               |
-| `/api/graphql`  | API Token 鉴权、字段 Passport 与独立预算                                                      |
 | `/mcp/graphql`  | MCP 身份、固定操作与独立预算                                                                  |
 | `/seed/graphql` | 开发环境的本地 Seed 专用身份与 Schema                                                         |
+
+`/graphql` 先确定身份。Cookie 和匿名请求走普通 GraphQL，Cookie mutation 保留 CSRF 校验。服务 OAuth 和 SDK 用户 Bearer 独立验证，服务令牌的字段权限在 GraphQL 执行时判断。社区 Token 需要 Worker 来源证明，认证后记录 HTTP 用量，再按独立的操作限制、字段规则和复杂度预算执行。同时提供 Bearer 和 Cookie 时，只验证 Bearer。
+
+Widget 通过 `/api/widget/graphql` 校验安装及站点来源。MCP 客户端仍使用独立协议入口。 [API 域名迁移](../migrations/graphql-api-domain.md)
 
 浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。请求含批量格式时，缺少 CSRF 凭据的 mutation 会在执行任何一项之前拒绝。现有 JSON 数组与批量包装格式沿用 Absinthe 的处理，Token 和复杂度上限按单文档、单操作执行。生产流量尚待核实，因此保留对外部 Batch 消费者的发布核验项。 [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
 

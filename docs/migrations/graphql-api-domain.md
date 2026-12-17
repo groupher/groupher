@@ -1,8 +1,8 @@
 # GraphQL API 域名收口
 
-> 状态：planned
+> 状态：代码实施与验收
 >
-> 当前进度：实施基线为 `origin/dev@2ace87572`。公开 DNS 返回 `66.241.125.79`，TTL 300 秒。Fly 显示 API 域名证书已签发，独立回源 `https://groupher-api.fly.dev/health` 返回 HTTP 200。Cloudflare 控制面配置和现行 WAF 规则待回读。
+> 实施基线为 `origin/dev@2ace87572`。独立 Fly 回源 `/health` 返回 HTTP 200。旧 WAF 仍启用，DNS 与 TLS 现状已归档。生产变更等待合并和另行授权。 [生产切换与回滚手册](../deploy/runbooks/graphql-api-domain.md)
 
 ## 入口合同
 
@@ -61,14 +61,14 @@ Auth、Assets Hub、Import、Press 和 SDK 在切换前分别核对 HTTP 非 2xx
 
 ## Cloudflare 限流
 
-现有两层限流见 [Edge Router 部署说明](../../infra/edge-router/README.md#第三方-graphql-限流)。WAF 按路径 `/api/graphql` 和来源 IP 计数，每 Cloudflare 节点每 10 秒 120 次，超限后拦截 10 秒。Worker 按社区 Token 摘要计数，每节点每 60 秒 60 次。
+切换前，WAF 按路径 `/api/graphql` 和来源 IP 计数，每 Cloudflare 节点每 10 秒 120 次，超限后拦截 10 秒。Worker 按社区 Token 摘要计数，每节点每 60 秒 60 次。
 
-新入口的 IP 限流仅匹配同时具备以下条件的请求。
+[新入口的 IP 限流](../../infra/edge-router/README.md#第三方-graphql-限流)仅匹配同时具备以下条件的请求。
 
 - Host 是 `api.groupher.com`，路径精确为 `/graphql`，方法为 `POST`。
 - `Authorization` 使用 Bearer scheme，凭据以 `grp_` 开头。scheme 大小写和空格的处理与 Worker 一致。Worker 继续检查完整格式，Phoenix 验证实际凭据。
 
-默认在 API Worker 执行两层限流。社区 Token 分支先用 Cloudflare 提供的客户端 IP 检查 **120 次 / 10 秒**，再验 Token 格式。带 `grp_` 前缀但格式错误的请求也占 IP 额度，格式合格的请求再按 Token 摘要检查 **60 次 / 60 秒**。同一出口 IP 上的第三方脚本共享 IP 额度，Cookie、服务 OAuth、SDK 用户 Bearer 和匿名请求走各自的普通策略。
+默认在 API Worker 执行两层限流。社区 Token 分支先用 Cloudflare 提供的客户端 IP 检查 **120 次 / 10 秒**，再验 Token 格式。带 `grp_` 前缀但格式错误的 POST 请求也占 IP 额度，格式合格的请求再按 Token 摘要检查 **60 次 / 60 秒**。同一出口 IP 上的第三方脚本共享 IP 额度，Cookie、服务 OAuth、SDK 用户 Bearer 和匿名请求走各自的普通策略。
 
 社区 Token 的非 POST 请求返回 `405`，并公布 `Allow: POST`。Worker 拦截时返回 `429` 和相应的 `Retry-After`。缺少可信客户端 IP（Worker 承担 IP 层时），或所需限流 binding 无法使用时，社区 Token 请求返回 `503`，并记录运维事件。其余身份继续处理。
 
@@ -88,6 +88,34 @@ Cloudflare 将限流表达式中的请求头匹配列为 Enterprise with App Sec
 | 第三方 API 用量    | Phoenix 验证社区 Token 成功后、执行单操作限制等准入检查前，每个 HTTP 请求计一次，按社区和凭据 ID 归因               |
 
 第三方用量包含执行成功、字段或社区权限拒绝，以及通过认证后被拒绝的 HTTP Batch、超复杂度请求和其他 GraphQL 请求错误。一个 Batch 请求只计一次。记录相应结果供排查和分析。伪造、过期或撤销的 Token 记为认证失败，Edge `429` 记为限流，均不增加社区用量。用户会话、匿名、SDK 用户 Bearer 和服务 OAuth 也不增加社区用量。边缘计数用于限流，后端计量用于用量统计。
+
+Phoenix 向 `observer.community_api_requests` 写一条记录。记录包含凭据 ID、认证当时绑定的社区 ID 数组和服务端生成的请求 ID。一个多社区凭据仍只写一条，按社区查阅时用数组成员关系过滤，汇总时按请求去重。认证失败事件和操作准入结果继续写入凭据审计，供按请求 ID 核对。用量记录写入失败时返回 HTTP 503 和 `API_USAGE_UNAVAILABLE`，当前请求不进入 GraphQL 执行。迁移只创建新表及索引。
+
+## 本地与隔离环境证据
+
+在该 worktree 的隔离库运行 76 项 Phoenix 专项测试，覆盖 Widget 公开读写和预检、鉴权、CSRF、普通与第三方预算、拒绝与计量。计量测试每个场景断言只发出一条用量 INSERT。相同迁移在隔离测试库完成前滚、回滚和再次前滚。
+
+| 单次请求       | 实际 SQL 数 | SQL 用时 | 入口用时 |
+| -------------- | ----------: | -------: | -------: |
+| 成功读分析字段 |           9 |  3.67 ms |  9.10 ms |
+| 字段拒绝       |           4 |  2.33 ms |  3.88 ms |
+| Batch 拒绝     |           4 |  1.01 ms |  1.88 ms |
+| 超复杂度       |           3 |  0.84 ms | 33.93 ms |
+
+该样本通过 `GRAPHQL_API_USAGE_MEASURE=1` 采集，按 Repo query 遥测记录入口进程触发的 SQL，包含凭据与 grant 读取。超复杂度样本主要时间花在文档解析和计分。这里的单次用时用于定位数据库访问，生产吞吐、峰值和跨 Cloudflare 节点的实际限流以切换窗口复测为准。
+
+| 验收行为                                            | 已取得的证据                                                                            | 待复测                                                   |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 匿名、Cookie、SDK、服务 OAuth、社区 Token、身份冲突 | Phoenix HTTP 专项，覆盖 Bearer 优先、重复与歧义凭据、SDK 会话和用户委托                 | 生产真实签发凭据                                         |
+| 产品在凭据清理前拒绝社区 Token                      | Edge、共享产品代理和 Dev Gateway 专项                                                   | Community、Landing、Dash、Apply 四个独立浏览器入口       |
+| 社区隔离、字段授权、撤销、CSRF 与敏感日志           | Phoenix 入口和字段测试                                                                  | 生产真实社区及会话                                       |
+| 非 POST、HTTP Batch、复杂度与计量                   | Worker 单测和 Phoenix SQL 遥测                                                          | 生产用量和拒绝比对                                       |
+| 双层 IP/Token 限流、共享出口、绑定故障              | workerd 实测绑定阈值，单测注入缺 IP、IP binding 和 Token binding 故障，普通请求继续转发 | 生产节点近似计数、可信 IP 和 Security Events             |
+| HTTP 与 GraphQL 错误映射                            | Auth、Assets Hub、Import、Press 及 SDK 专项和签发授权夹具                               | 各服务真实生产调用                                       |
+| Widget GET、OPTIONS、POST                           | Edge、路由、loader、Widget 构建和 Phoenix 公开安装夹具                                  | 已部署安装、缓存重新验证                                 |
+| 独立 Fly 回源、MCP 路径、切换恢复                   | Fly 健康探针、路由测试、API Worker 配置 dry-run、数据库回滚                             | API Custom Domain、MCP 同 zone fetch、DNS 与应用回滚演练 |
+
+完整浏览器链路依赖当前 worktree 的 Dev Hub HTTPS 别名。首次给该 worktree 写入系统 hosts 需要操作者在终端批准。本地 Worker 发布 dry-run 只验证产物及绑定。
 
 ## 改动清单与切换顺序
 
