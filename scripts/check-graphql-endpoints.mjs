@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const repository = fileURLToPath(new URL('..', import.meta.url))
 const environmentExpression = 'GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE'
 const environmentMatch = new RegExp(environmentExpression)
-const expression = `/(graphiql|((api(/widget)?|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
+const expression = `/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
 const moduleSpecifiers =
   /(?:^\s*(?:import|export)\s+(?:[^'"]*?\bfrom\s+)?|^\s*}\s*from\s+|(?<!\.\s*)(?<![$\w])(?:import|require)\s*\(\s*)(['"])[^'"]*\1/g
 
@@ -31,10 +31,6 @@ function ideUse(path, source) {
 
   if (path === 'backend/api/lib/groupher_server_web/controller/page_html/home.html.heex') {
     return /href="https?:\/\/[^"/]+\/graphiql"/.test(source)
-  }
-
-  if (path === 'infra/edge-router/src/api.test.ts') {
-    return /^\s*it\.each\(\[.*['"]\/graphiql['"]/.test(source)
   }
 
   return (
@@ -94,14 +90,11 @@ function classify(path, line, source, target, envKeys) {
     }
   } else if (docs) {
     purpose = '文档'
-  } else if (target === '/api/graphql') {
-    purpose = fixture ? '退役断言' : '退役入口'
-    status = fixture ? '保留' : '迁移'
   } else if (path.startsWith('frontend/mock-server/') || envKeys.includes('MOCK_GRAPHQL_PATH')) {
     purpose = 'Mock'
   } else if (target === '/seed/graphql' || path.includes('/seed/')) {
     purpose = 'Seed'
-  } else if (['/api/widget/graphql', '/mcp/graphql'].includes(target)) {
+  } else if (['/api/graphql', '/api/widget/graphql', '/mcp/graphql'].includes(target)) {
     purpose = '专用凭据'
   } else if (fixture) {
     purpose = '测试'

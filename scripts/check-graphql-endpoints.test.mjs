@@ -57,7 +57,7 @@ test('区分普通执行、Mock、Seed 和专用凭据', () => {
     'Seed',
   )
   assert.equal(
-    identifyOne('packages/route-contract/src/index.ts', 1, '"/api/widget/graphql"').purpose,
+    identifyOne('packages/route-contract/src/index.ts', 1, '"/api/graphql"').purpose,
     '专用凭据',
   )
 })
@@ -100,7 +100,7 @@ test('同一行按实际入口分别记录并保留旧入口迁移诊断', () =>
       ({ target, status }) => [target, status],
     ),
     [
-      ['/api/graphql', '迁移'],
+      ['/api/graphql', '正常'],
       ['/graphiql', '迁移'],
       ['/mcp/graphql', '正常'],
     ],

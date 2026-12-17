@@ -10,6 +10,19 @@ defmodule GroupherServerWeb.ApiTokenContext do
   alias GroupherServerWeb.CredentialAccess
   alias GroupherServerWeb.GraphQL.Authorization
 
+  def init(opts), do: opts
+
+  def call(conn, _) do
+    case Authorization.credential(conn) do
+      {:community, token} ->
+        authenticate(conn, token)
+
+      _ ->
+        CredentialAccess.deny(conn, :api, :invalid_secret)
+        Authorization.reject(conn, 401, "API_TOKEN_INVALID", "Invalid API token")
+    end
+  end
+
   def authenticate(conn, raw_token) do
     occurred_at = DateTime.utc_now(:second)
     conn = conn |> fetch_query_params() |> observe_request(occurred_at)

@@ -66,6 +66,15 @@ describe('gateway/proxy', () => {
     expect(headers.get('cookie')).toBe(`${GROUPHER_AUTH_TOKEN_COOKIE}=phoenix%20token`)
   })
 
+  it('preserves API authorization and strips cookies', () => {
+    const request = new Request('https://groupher.com/api/graphql', {
+      headers: { authorization: 'Bearer api-token', cookie: 'private=yes' },
+    })
+    const headers = buildProxyHeaders(request, makeTarget({ requestHeaderPolicy: 'graphql-token' }))
+    expect(headers.get('authorization')).toBe('Bearer api-token')
+    expect(headers.has('cookie')).toBe(false)
+  })
+
   it('removes browser GraphQL cookies when the Groupher auth token is absent', () => {
     const request = new Request('https://groupher.com/graphql', {
       headers: {
