@@ -20,6 +20,7 @@ export default function useSalon() {
       br('divider'),
       fg('title'),
     ),
+    downloadIcon: 'size-4',
     previews: 'grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4',
     light: cn(PREVIEW, 'border-stone-200 bg-stone-100 text-stone-700'),
     dark: cn(PREVIEW, 'border-neutral-800 bg-neutral-900 text-neutral-300'),
