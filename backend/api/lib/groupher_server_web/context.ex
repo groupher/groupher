@@ -145,6 +145,16 @@ defmodule GroupherServerWeb.Context do
 
   defp request_actor_input(_context), do: []
 
+  @doc "验证需要独立浏览器身份的协议入口所携带的会话 Cookie。"
+  def authenticate_browser_session(conn) do
+    conn = fetch_cookies(conn)
+
+    case browser_cookie(conn.cookies) do
+      {:browser, token} -> authorize_browser_token(token)
+      nil -> {:error, :missing_browser_session}
+    end
+  end
+
   @doc """
   Return the current user context from the Groupher auth cookie or an
   external API bearer token.
