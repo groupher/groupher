@@ -16,7 +16,9 @@ export default defineConfig(({ mode }) => {
     worker: {
       name: production ? 'dash' : 'dash-dev',
       compatibilityDate: '2026-08-06',
-      compatibilityFlags: ['nodejs_compat'],
+      compatibilityFlags: production
+        ? ['nodejs_compat', 'global_fetch_strictly_public']
+        : ['nodejs_compat'],
       entrypoint: './src/server.tsx',
       workersDev: true,
       observability,
@@ -39,7 +41,7 @@ export default defineConfig(({ mode }) => {
         IMPORT_SERVICE_AUTH_SCOPES: bindings.text('docs:import:proxy'),
         SERVICE_AUTH_CLIENT_ID: bindings.text(
           production
-            ? 'dash-cloudflare-91f1107ab3'
+            ? 'dash-import-production'
             : process.env.SERVICE_AUTH_CLIENT_ID || 'dash-development',
         ),
         SERVICE_AUTH_CLIENT_SECRET: bindings.secret(),
