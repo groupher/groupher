@@ -19,7 +19,7 @@ const createEnv = () =>
     MCP_ACCESS: 'public',
     MCP_ALLOWED_IPS: '',
     PRESS: fetcher('press'),
-    API_SITE: 'https://api.groupher.com',
+    API_SITE: 'https://groupher-api.fly.dev',
     API_TOKEN_RATE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
     API_TOKEN_ORIGIN_SECRET: 'edge-test-proof',
     PRESS_PUBLIC_DISABLED: 'false',
@@ -123,7 +123,7 @@ describe('edge-router', () => {
       )
       expect(upstream).toHaveBeenCalledTimes(1)
       expect(upstream).toHaveBeenCalledWith(
-        new URL(url.replace('groupher.com/', 'api.groupher.com/')),
+        new URL(url.replace('groupher.com/', 'groupher-api.fly.dev/')),
         expect.objectContaining({ method: 'OPTIONS' }),
       )
       expect(response.status).toBe(400)
@@ -267,7 +267,7 @@ describe('edge-router', () => {
       }),
     )
     const forwarded = fetchSpy.mock.calls[0][0] as Request
-    expect(forwarded.url).toBe('https://api.groupher.com/api/graphql')
+    expect(forwarded.url).toBe('https://groupher-api.fly.dev/api/graphql')
     expect(forwarded.headers.get('authorization')).toBe('Bearer grp_' + 'a'.repeat(43))
     expect(forwarded.headers.has('cookie')).toBe(false)
   })
@@ -322,7 +322,7 @@ describe('edge-router', () => {
     )
 
     const forwarded = fetchSpy.mock.calls[0][0] as Request
-    expect(forwarded.url).toBe('https://api.groupher.com/graphql?op=viewer')
+    expect(forwarded.url).toBe('https://groupher-api.fly.dev/graphql?op=viewer')
     expect(forwarded.headers.has('authorization')).toBe(false)
     expect(forwarded.headers.get('cookie')).toBe('groupher-auth.token=token%20value')
   })

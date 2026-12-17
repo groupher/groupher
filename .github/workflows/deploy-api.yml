@@ -1,15 +1,17 @@
 name: Deploy API server to Fly.io
 on:
-  push:
-    branches:
-      - dev
-      - main
-    paths:
-      - 'backend/api/**' # only trigger when this dir changes
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm deployment and release migrations to the production Fly app
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   deploy:
     name: Deploy backend api
+    if: inputs.confirm_production_release && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-api-${{ github.ref }}
