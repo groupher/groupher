@@ -287,7 +287,7 @@ curl -i https://dash.groupher.com/home/dash/overview
 ## Press 部署
 
 生产已运行在 Cloudflare，使用 `Deploy Press Worker` workflow 的 `production` 目标。
-先部署 Press，再部署 edge-router；日常发布 `apply_migrations=false`，不执行切换回 Fly。
+日常发布仅部署 Press，`apply_migrations=false`。如果需要变更 Service Binding，在同一窗口先发布 Press，再通过独立的 `Deploy Edge Router Worker` 发布指定 SHA。
 Phoenix 领域修复需单独部署 API。Worker 资源、Secrets、独立 migration 与隔离 preview 的
 操作见 [运维工具](../../ops/press/README.md)；已执行证据见 [部署记录](../press/cloudflare-workers-deployment.md)。
 

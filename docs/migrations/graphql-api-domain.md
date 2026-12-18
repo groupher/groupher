@@ -70,7 +70,7 @@ Auth、Assets Hub、Import、Press 和 SDK 在切换前分别核对 HTTP 非 2xx
 
 默认在 API Worker 执行两层限流。社区 Token 分支先用 Cloudflare 提供的客户端 IP 检查 **120 次 / 10 秒**，再验 Token 格式。带 `grp_` 前缀但格式错误的 POST 请求也占 IP 额度，格式合格的请求再按 Token 摘要检查 **60 次 / 60 秒**。同一出口 IP 上的第三方脚本共享 IP 额度，Cookie、服务 OAuth、SDK 用户 Bearer 和匿名请求走各自的普通策略。
 
-社区 Token 的非 POST 请求返回 `405`，并公布 `Allow: POST`。Worker 拦截时返回 `429` 和相应的 `Retry-After`。缺少可信客户端 IP（Worker 承担 IP 层时），或所需限流 binding 无法使用时，社区 Token 请求返回 `503`，并记录运维事件。其余身份继续处理。
+社区 Token 的非 POST 请求返回 `405`，并公布 `Allow: POST`。Worker 拦截时返回 `429` 和相应的 `Retry-After`。缺少可信客户端 IP（Worker 承担 IP 层时），或所需限流 binding 无法使用时，社区 Token 请求返回 `503`，并记录运维事件。Worker 的 429/503 响应 `x-request-id` 与结构化日志的 `request_id` 一致，由 Worker 生成。其余身份继续处理。
 
 | 生产 zone 能力                                            | IP 限流落点  | 配置                                                                                                                                                               |
 | --------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -93,7 +93,7 @@ Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录�
 
 ## 本地与隔离环境证据
 
-在该 worktree 的隔离库运行 76 项 Phoenix 专项测试，覆盖 Widget 公开读写和预检、鉴权、CSRF、普通与第三方预算、拒绝与计量。同步 Observer V2 后，36 项凭据、MCP OAuth、Observer 范围及留存测试通过。计量测试验证每个场景先执行一条用量 INSERT，再更新同一行。相同迁移在隔离测试库完成前滚、回滚和再次前滚。
+在该 worktree 的隔离库运行 76 项 Phoenix 专项测试，覆盖 Widget 公开读写和预检、鉴权、CSRF、普通与第三方预算、拒绝与计量。同步 Observer V2 后，36 项凭据、MCP OAuth、Observer 范围及留存测试通过。计量测试验证每个场景先执行一条用量 INSERT，再更新同一行。相同迁移在隔离测试库完成前滚、回滚和再次前滚；另用带已完成及未完成记录的隔离库确认降级受 NOT NULL 约束保护，失败后记录完整保留。数据库降级的前置条件及实测结果见[生产手册](../deploy/runbooks/graphql-api-domain.md#observer-schema-恢复边界)。
 
 | 单次请求       | 实际 SQL 数 | SQL 用时 | 入口用时 |
 | -------------- | ----------: | -------: | -------: |
@@ -119,8 +119,8 @@ Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录�
 
 ## 改动清单与切换顺序
 
-1. **记录接管基线并改旧 Edge 回源。** 从 Cloudflare 回读 `api.groupher.com` 的 DNS 记录类型、目标、代理状态和 TTL，记录当前证书状态、Fly TLS 配置、Worker 与 Fly 发布版本、`API_SITE` 及旧 WAF 规则。把旧 Edge 的 `API_SITE` 指向独立 Fly 地址并部署，验证根域的旧社区 Token 请求和 Widget 仍能带着可信来源证明访问 Phoenix。API 域名接管前完成此步，否则旧请求可能被新 Worker 清理来源头后收到 `403`。两条 Edge 发布 workflow 共用 Worker 配置中的 `https://groupher-api.fly.dev`。部署后保留该独立回源，即使 API Custom Domain 回滚也继续使用。Phoenix 生产发布通过 Deploy API server to Fly.io 手动执行，合并到 dev 或 main 不触发 Fly 发布及数据库迁移。 [Edge 配置](../../infra/edge-router/cloudflare.config.ts) · [Edge 发布](../../.github/workflows/deploy-edge-router.yml) · [Press 发布](../../.github/workflows/deploy-press-worker.yml)
-2. **迁移 Widget。** 将原本按 `widgetId` 分流的请求迁到专用路径，发布使用新地址的 loader。验证一个真实安装的 GET 外观读取、OPTIONS 预检、POST 执行及可信客户端 IP。确认已部署的安装能用新路径后，才能在正式切换时退役旧路径。记录此时能同时处理普通 GraphQL、旧社区 Token 和新 Widget 路径的 Phoenix 稳定版本，供鉴权回滚使用。 [生产 Widget 路由](https://github.com/groupher/groupher/blob/2ace87572/packages/route-contract/src/index.ts#L214-L223) · [生产 Widget loader](https://github.com/groupher/groupher/blob/2ace87572/frontend/widget/src/loader/install.ts#L62-L64)
+1. **记录接管基线并改旧 Edge 回源。** 从 Cloudflare 回读 `api.groupher.com` 的 DNS 记录类型、目标、代理状态和 TTL，记录当前证书状态、Fly TLS 配置、Worker 与 Fly 发布版本、`API_SITE` 及旧 WAF 规则。把旧 Edge 的 `API_SITE` 指向独立 Fly 地址并部署，验证根域的旧社区 Token 请求和 Widget 仍能带着可信来源证明访问 Phoenix。API 域名接管前完成此步，否则旧请求可能被新 Worker 清理来源头后收到 `403`。独立 Edge 发布 workflow 使用 Worker 配置中的 `https://groupher-api.fly.dev`。部署后保留该独立回源，即使 API Custom Domain 回滚也继续使用。Phoenix 生产发布通过 Deploy API server to Fly.io 手动执行，合并到 dev 或 main 不触发 Fly 发布及数据库迁移。 [Edge 配置](../../infra/edge-router/cloudflare.config.ts) · [Edge 发布](../../.github/workflows/deploy-edge-router.yml) · [Press 发布](../../.github/workflows/deploy-press-worker.yml)
+2. **迁移 Widget。** 将原本按 `widgetId` 分流的请求迁到专用路径，发布使用新地址的 loader。验证一个真实安装的 GET 外观读取、OPTIONS 预检、POST 执行及可信客户端 IP。确认已部署的安装能用新路径后，才能在正式切换时退役旧路径。使用生产手册中的独立鉴权回滚提交，记录实际发布版本及验收结果。 [生产 Widget 路由](https://github.com/groupher/groupher/blob/2ace87572/packages/route-contract/src/index.ts#L214-L223) · [生产 Widget loader](https://github.com/groupher/groupher/blob/2ace87572/frontend/widget/src/loader/install.ts#L62-L64)
 3. **预置服务端与 API Worker。** 在 Phoenix 接入凭据分流、独立执行策略和用量统计，在 API Worker 接入路由、来源证明和限流。在各产品代理加上清理凭据前的社区 Token 拒绝逻辑。同步更新 Auth、Assets Hub、Import、Press、SDK 对非 2xx 的处理及 Dev Gateway 路由合同与测试。用候选版本验证新链路、来源证明和调用方的错误映射，并确认现有调用仍可执行。 [路由合同](../../packages/route-contract/src/index.ts) · [Edge 转发](../../infra/edge-router/src/index.ts) · [Dev Gateway](../../infra/dev-gateway/README.md)
 4. **接管 API 域名。** 先确认 `groupher.com` zone、目标 Worker 和独立 Fly 回源均可用。Custom Domain 会接管整个主机，发布前盘点 `/health`、`/graphiql` 和 MCP 上游路径。如果当前记录是 CNAME，Cloudflare 要求先移除它，再创建 Custom Domain。把两个操作安排在同一切换窗口，事先备好原记录及恢复步骤。创建后验证 DNS 与边缘证书生效，再实测同 zone Worker 的 `fetch()`、原有路径及新社区 Token 入口。 [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 5. **切换第三方入口。** 在生产验收通过后发布新地址并退役根域旧社区 Token 路由、对应 Phoenix 旧入口及旧路径 WAF 规则。更新 [Auth 接入指南](../auth/README.md) 和 [部署入口](../deploy/README.md)。[SDK 用户 Token 示例](../../backend/api/sdk/README.md) 继续使用其用户凭据。最后检查旧入口、生产限流和用量统计。
@@ -130,7 +130,7 @@ Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录�
 接管后如果同 zone 调用失败、正常身份被限流、有效社区 Token 或 Widget 因来源证明失败，或发现凭据越权，立即停止推进。每一步按已经切换的范围恢复。
 
 1. **单独处理限流故障。** 若只有新 WAF IP 规则误拦，先启用并验证 Worker IP 限流，确认 IP 层开始工作后再撤回新 WAF IP 规则。复核第三方的 IP、Token 两层限流和产品请求。发生越权时，立即关闭新社区 Token 分支。若风险来自其他身份的分流，同时停止受影响流量进入有故障的分支。
-2. **先恢复 Phoenix 鉴权。** 如果回归来自凭据优先级、Bearer 验证、CSRF 或执行策略，先恢复已记录的 Phoenix 稳定版本，再恢复相关流量。若已部署并验收过可单独停用新分流的开关，也可用该开关恢复原执行策略。验证普通 GraphQL、旧 Token 路由及来源校验，并确认 Widget 实际在用的路径可由该版本处理。
+2. **先恢复 Phoenix 鉴权。** 如果回归来自凭据优先级、Bearer 验证、CSRF 或执行策略，先恢复已记录的 Phoenix 稳定版本，再恢复相关流量。按照生产手册中的鉴权专用 SHA 恢复；新社区入口暂停，已迁移客户端切回旧入口。保留展开后的 Observer schema。验证普通 GraphQL、旧 Token 路由及来源校验，并确认 Widget 实际在用的路径可由该版本处理。
 3. **恢复原 API 入口。** 若 API 域名接管需要回滚，解除 API Worker Custom Domain，按基线恢复 API DNS 和 Fly TLS。确认域名恢复解析且证书可用，再跑一条登录 SSR 和一条服务 OAuth 业务请求。根域 Edge 继续使用已验证的独立 Fly 回源。
 4. **按依赖恢复旧第三方链路。** 如果旧入口已经退出，确认 Phoenix 的旧 Token 路由与来源校验已恢复，再恢复根域 Edge 的旧路由、来源证明注入及旧 WAF 规则。验证旧入口的有效 Token、限流和直连 Fly 的 `403` 后，再把对外接入说明恢复到旧地址。
 5. **恢复受影响的 Widget 安装。** 优先使用已验证支持新 Widget 路径的 Phoenix 稳定版本。若使用的回滚版本需要恢复旧路径，先恢复接收已发布 loader 请求的 Worker 和 Phoenix 路径及来源证明，再发布恢复旧路径的 loader。用真实安装验证外观读取、预检和执行。

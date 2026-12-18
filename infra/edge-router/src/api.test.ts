@@ -22,7 +22,10 @@ const request = (authorization: string, method = 'POST', clientIp = ip) =>
     },
   })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('API Worker', () => {
   it('limits by one client IP and distinct digests before adding the origin proof', async () => {
@@ -55,6 +58,8 @@ describe('API Worker', () => {
     const upstream = vi.fn()
     vi.stubGlobal('fetch', upstream)
     const valid = request('Bearer ' + token)
+    valid.headers.set('x-request-id', 'forged')
+    const event = vi.spyOn(console, 'info').mockImplementation(() => {})
 
     expect((await worker.fetch(request('Bearer grp_invalid'), env)).status).toBe(401)
     expect(env.API_IP_RATE_LIMITER.limit).toHaveBeenCalledTimes(1)
@@ -69,6 +74,17 @@ describe('API Worker', () => {
     const byToken = await worker.fetch(valid, env)
     expect(byToken.status).toBe(429)
     expect(byToken.headers.get('retry-after')).toBe('60')
+    const ids = [byIp, byToken].map((response) => response.headers.get('x-request-id'))
+    expect(ids).toEqual([
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ])
+    expect(new Set(ids).size).toBe(2)
+    expect(event.mock.calls.map(([message]) => JSON.parse(message))).toEqual([
+      { event: 'api_graphql_rate_limited', layer: 'ip', request_id: ids[0] },
+      { event: 'api_graphql_rate_limited', layer: 'token', request_id: ids[1] },
+    ])
+    expect(event.mock.calls.flat().join()).not.toContain(token)
     expect(upstream).not.toHaveBeenCalled()
   })
 
@@ -79,11 +95,23 @@ describe('API Worker', () => {
     const valid = request('Bearer ' + token)
     const event = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect((await worker.fetch(request('Bearer ' + token, 'POST', ''), env)).status).toBe(503)
+    const missingIp = await worker.fetch(request('Bearer ' + token, 'POST', ''), env)
     env.API_IP_RATE_LIMITER.limit.mockRejectedValueOnce(new Error(token))
-    expect((await worker.fetch(valid, env)).status).toBe(503)
+    const ipFailure = await worker.fetch(valid, env)
     env.API_TOKEN_RATE_LIMITER.limit.mockRejectedValueOnce(new Error(token))
-    expect((await worker.fetch(valid, env)).status).toBe(503)
+    const tokenFailure = await worker.fetch(valid, env)
+    const responses = [missingIp, ipFailure, tokenFailure]
+    expect(responses.map((response) => response.status)).toEqual([503, 503, 503])
+    const ids = responses.map((response) => response.headers.get('x-request-id'))
+    expect(new Set(ids).size).toBe(3)
+    ids.forEach((id) => expect(id).toMatch(/^[0-9a-f-]{36}$/))
+    expect(event.mock.calls.map(([message]) => JSON.parse(message))).toEqual(
+      ['missing_client_ip', 'ip_binding', 'token_binding'].map((reason, index) => ({
+        event: 'api_graphql_unavailable',
+        reason,
+        request_id: ids[index],
+      })),
+    )
     expect(upstream).not.toHaveBeenCalled()
     expect(event.mock.calls.flat().join()).not.toContain(token)
 

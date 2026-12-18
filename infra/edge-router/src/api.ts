@@ -27,9 +27,9 @@ const reject = (status: number, code: string, headers?: Record<string, string>) 
     { status, headers: { 'cache-control': 'no-store', ...headers } },
   )
 
-const unavailable = (reason: string) => {
-  console.error(JSON.stringify({ event: 'api_graphql_unavailable', reason }))
-  return reject(503, 'API_UNAVAILABLE')
+const unavailable = (reason: string, requestId: string) => {
+  console.error(JSON.stringify({ event: 'api_graphql_unavailable', reason, request_id: requestId }))
+  return reject(503, 'API_UNAVAILABLE', { 'x-request-id': requestId })
 }
 
 const checkLimit = async (
@@ -37,17 +37,23 @@ const checkLimit = async (
   key: string,
   period: number,
   layer: 'ip' | 'token',
+  requestId: string,
 ): Promise<Response | null> => {
   try {
     const { success } = await limiter.limit({ key })
     if (success === true) return null
     if (success === false) {
-      console.info(JSON.stringify({ event: 'api_graphql_rate_limited', layer }))
-      return reject(429, 'API_RATE_LIMITED', { 'retry-after': String(period) })
+      console.info(
+        JSON.stringify({ event: 'api_graphql_rate_limited', layer, request_id: requestId }),
+      )
+      return reject(429, 'API_RATE_LIMITED', {
+        'retry-after': String(period),
+        'x-request-id': requestId,
+      })
     }
-    return unavailable(`${layer}_binding`)
+    return unavailable(`${layer}_binding`, requestId)
   } catch {
-    return unavailable(`${layer}_binding`)
+    return unavailable(`${layer}_binding`, requestId)
   }
 }
 
@@ -61,10 +67,11 @@ const checkCommunityToken = async (request: Request, headers: Headers, env: ApiE
     return reject(405, 'API_METHOD_NOT_ALLOWED', { allow: 'POST' })
   }
 
+  const requestId = crypto.randomUUID()
   const ip = request.headers.get('cf-connecting-ip')
-  if (!ip || !isIP(ip)) return unavailable('missing_client_ip')
+  if (!ip || !isIP(ip)) return unavailable('missing_client_ip', requestId)
 
-  const ipRejection = await checkLimit(env.API_IP_RATE_LIMITER, ip, 10, 'ip')
+  const ipRejection = await checkLimit(env.API_IP_RATE_LIMITER, ip, 10, 'ip', requestId)
   if (ipRejection) return ipRejection
 
   const token = /^[Bb][Ee][Aa][Rr][Ee][Rr] +(grp_[A-Za-z0-9_-]{43})$/.exec(
@@ -77,10 +84,11 @@ const checkCommunityToken = async (request: Request, headers: Headers, env: ApiE
     await tokenDigest(token),
     60,
     'token',
+    requestId,
   )
   if (tokenRejection) return tokenRejection
 
-  if (!env.API_TOKEN_ORIGIN_SECRET) return unavailable('origin_secret')
+  if (!env.API_TOKEN_ORIGIN_SECRET) return unavailable('origin_secret', requestId)
   headers.set(API_TOKEN_ORIGIN_HEADER, env.API_TOKEN_ORIGIN_SECRET)
   headers.delete('cookie')
   return null
