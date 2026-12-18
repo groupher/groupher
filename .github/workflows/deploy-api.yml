@@ -1,5 +1,9 @@
 name: Deploy API server to Fly.io
 on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'backend/api/**'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -15,7 +19,7 @@ on:
 jobs:
   deploy:
     name: Deploy backend api
-    if: inputs.confirm_production_release && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' || (inputs.confirm_production_release && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-api-production
@@ -30,6 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Select the reviewed release commit
+        if: github.event_name == 'workflow_dispatch'
         working-directory: ${{ github.workspace }}
         env:
           RELEASE_SHA: ${{ inputs.source_sha }}

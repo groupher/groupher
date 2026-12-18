@@ -26,8 +26,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-assets-hub-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: deploy-assets-hub-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   validate:
@@ -68,7 +68,7 @@ jobs:
     name: Deploy Assets Hub Worker
     needs: validate
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
 
     steps:
       - uses: actions/checkout@v7

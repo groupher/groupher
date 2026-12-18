@@ -1,8 +1,6 @@
 # GraphQL API 域名收口
 
-> 状态：代码实施与验收
->
-> 实施基线为 `origin/dev@2ace87572`。独立 Fly 回源 `/health` 返回 HTTP 200。旧 WAF 仍启用，DNS 与 TLS 现状已归档。生产变更等待合并和另行授权。 [生产切换与回滚手册](../deploy/runbooks/graphql-api-domain.md)
+> 2026-12-18 已完成生产切换。API Worker 已接管域名，旧 `/api/graphql` 和对应 WAF 规则已退役。发布版本、验收结果及回滚步骤见[生产切换与回滚手册](../deploy/runbooks/graphql-api-domain.md)。
 
 ## 入口合同
 
@@ -22,7 +20,7 @@
 
 ## 凭据优先级与执行策略
 
-API 域名的 `/graphql` 先确定本次请求的身份，再进入对应的执行管线。现行普通 GraphQL 优先读取会话 Cookie，迁移时按下表更新 API 域名的行为。 [现行 Phoenix Context](https://github.com/groupher/groupher/blob/2ace87572/backend/api/lib/groupher_server_web/context.ex#L289-L298)
+API 域名的 `/graphql` 先确定本次请求的身份，再进入对应的执行管线。迁移前普通 GraphQL 优先读取会话 Cookie，切换后的 API 域名按下表处理。 [迁移前 Phoenix Context](https://github.com/groupher/groupher/blob/2ace87572/backend/api/lib/groupher_server_web/context.ex#L289-L298)
 
 | 请求携带的凭据                                   | 处理方式                                                                     |
 | ------------------------------------------------ | ---------------------------------------------------------------------------- |
@@ -37,7 +35,7 @@ API 域名的 `/graphql` 先确定本次请求的身份，再进入对应的执�
 
 `grp_` 前缀只用于选定社区 Token 的验证路径。服务 OAuth 和 SDK 用户 Bearer 分别满足各自的验证契约。Edge 清理外部提供的 `x-groupher-api-origin`，社区 Token 分支通过边缘限流后由 Worker 注入来源证明，Phoenix 在鉴权时验证。
 
-Community、Landing、Dash 和 Apply 的产品同源 `/graphql` 使用会话或匿名身份。各产品代理必须在清理 `Authorization` 之前识别 `Bearer grp_…` 并返回 `403`，提示调用 API 域名。即使同时携带有效会话 Cookie，也在代理处结束请求。现有 Edge 会清理 `Authorization` 并保留会话 Cookie，实施时需在这一步之前接入拒绝逻辑。 [现行 Edge 请求头处理](https://github.com/groupher/groupher/blob/2ace87572/infra/edge-router/src/headers.ts#L65-L71)
+Community、Landing、Dash 和 Apply 的产品同源 `/graphql` 使用会话或匿名身份。各产品代理必须在清理 `Authorization` 之前识别 `Bearer grp_…` 并返回 `403`，提示调用 API 域名。即使同时携带有效会话 Cookie，也在代理处结束请求。 [迁移前 Edge 请求头处理](https://github.com/groupher/groupher/blob/2ace87572/infra/edge-router/src/headers.ts#L65-L71)
 
 | 执行规则         | 普通 GraphQL                        | 社区 Token GraphQL                                                                   |
 | ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
@@ -57,7 +55,7 @@ Community、Landing、Dash 和 Apply 的产品同源 `/graphql` 使用会话或�
 | 已认证，但服务 scope 或请求权限不足 | 入口拦截返回 `403`。字段和业务权限失败沿用现有 GraphQL 错误合同 | 保留服务授权或业务权限错误，按相应合同提示或处理                                              |
 | JWKS 等验证依赖不可用               | `503` 和对应依赖错误码，如现有 `SERVICE_JWKS_UNAVAILABLE` 语义  | 按上游暂不可用处理。服务凭据和用户会话继续适用各自的有效期及撤销规则                          |
 
-Auth、Assets Hub、Import、Press 和 SDK 在切换前分别核对 HTTP 非 2xx 的响应解析和对外错误映射。保留 HTTP 状态，并在有 GraphQL 错误体时读取 `errors[].extensions.code`。逐个调用链验证 `401`、`403`、`503` 最终进入各自的认证、权限和依赖故障处理。现行 Auth 遇到非 2xx 会在解析 GraphQL 错误码前抛出异常，缺少错误码时映射为 `503`。迁移时要让这个分支也能保留上游的具体错误。 [Auth 上游响应处理](https://github.com/groupher/groupher/blob/2ace87572/backend/auth/src/auth.ts#L595-L609) · [Auth 错误映射](https://github.com/groupher/groupher/blob/2ace87572/backend/auth/src/app.ts#L170-L199) · [Phoenix JWKS 错误处理](https://github.com/groupher/groupher/blob/2ace87572/backend/api/lib/groupher_server_web/context.ex#L176-L182)
+Auth、Assets Hub、Import、Press 和 SDK 在切换前分别核对 HTTP 非 2xx 的响应解析和对外错误映射。保留 HTTP 状态，并在有 GraphQL 错误体时读取 `errors[].extensions.code`。逐个调用链验证 `401`、`403`、`503` 最终进入各自的认证、权限和依赖故障处理。迁移前 Auth 遇到非 2xx 会在解析 GraphQL 错误码前抛出异常，缺少错误码时映射为 `503`。迁移时要让这个分支也能保留上游的具体错误。 [Auth 上游响应处理](https://github.com/groupher/groupher/blob/2ace87572/backend/auth/src/auth.ts#L595-L609) · [Auth 错误映射](https://github.com/groupher/groupher/blob/2ace87572/backend/auth/src/app.ts#L170-L199) · [Phoenix JWKS 错误处理](https://github.com/groupher/groupher/blob/2ace87572/backend/api/lib/groupher_server_web/context.ex#L176-L182)
 
 ## Cloudflare 限流
 

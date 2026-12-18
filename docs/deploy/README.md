@@ -34,7 +34,7 @@ groupher-api.fly.dev                  API Worker 和 Edge Router 独立回源
 press.groupher.com                    Press 服务 origin
 ```
 
-GraphQL API、独立 Fly 回源和 Widget 专用路径为本次迁移的目标拓扑。生产切换进度见[运行手册](runbooks/graphql-api-domain.md)。
+GraphQL API、独立 Fly 回源和 Widget 专用路径已在生产生效。生产版本及回滚步骤见[运行手册](runbooks/graphql-api-domain.md)。
 
 `/:community/dashboard/*`、`/:community/dash/*`、`/apply` 和 `/apply/*` 是已经删除的旧公共
 路径，返回 `404`。Dash、Apply 不通过 `groupher.com` 的社区路径提供页面。
