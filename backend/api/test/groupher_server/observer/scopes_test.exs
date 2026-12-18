@@ -139,7 +139,6 @@ defmodule GroupherServer.Test.Observer.ScopesTest do
     {:ok, global_facts} = Passport.global_scope(platform)
     now = DateTime.utc_now(:second)
     start = DateTime.add(now, -60, :second)
-    stop = DateTime.add(now, 1, :second)
     own_id = Ecto.UUID.generate()
     mixed_id = Ecto.UUID.generate()
     unknown_id = Ecto.UUID.generate()
@@ -173,6 +172,7 @@ defmodule GroupherServer.Test.Observer.ScopesTest do
                })
     end
 
+    stop = DateTime.add(DateTime.utc_now(:second), 1, :second)
     query = %{record_type: :requests, after: start, before: stop}
     range = {:community, community.id}
     actor = %Actor{user: owner}

@@ -18,7 +18,8 @@ defmodule GroupherServerWeb.ApiTokenContext do
          {:ok, :pass} <- verify_origin(conn),
          {:ok, credential} <- Auth.verify_api_credential(raw_token),
          {:ok, :pass} <- reserve_usage(conn, credential, occurred_at) do
-      conn = assign(conn, :api_usage_reserved, true)
+      conn =
+        conn |> assign(:api_usage_reserved, true) |> assign(:api_credential_id, credential.id)
 
       if conn.method == "POST" do
         admit_operation(conn, credential)
@@ -82,6 +83,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
       if !response.assigns[:api_usage_failed] and response.assigns[:http_request_id] do
         attrs = %{
           request_id: response.assigns.http_request_id,
+          credential_id: response.assigns[:api_credential_id],
           community_id: response.assigns[:api_request_community_id],
           occurred_at: occurred_at,
           duration_ms: min(System.monotonic_time(:millisecond) - started, 2_147_483_647),

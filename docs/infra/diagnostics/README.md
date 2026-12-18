@@ -26,6 +26,11 @@ Passport 先确定可用范围，Observer Gate 再按当前部署、范围和来
 平台统计。API HTTP 请求与根字段准入决定分别计数，按服务端请求 ID 关联。GraphQL 执行结束后，
 只有无错误且所有返回的根字段都确认属于同一个社区，才会为请求记录社区归属。无法确认的请求和历史
 请求只进入平台视图。字段审计写入失败不会影响请求归属。两类 API 记录都保留 30 天。
+
+API 用量预留重放核对环境、凭据和授权集合。响应补写只更新同环境、同凭据的未完成行，
+已完成重放保留首次结果；预留缺失和范围冲突分别报告。写入失败通过
+`[:groupher, :api, :collection, :failure]` Telemetry 发出计数和脱敏原因，保留业务响应。
+回归入口为 [API Persist 测试](../../../backend/api/test/groupher_server/observer/api/persist_test.exs)。
 [Webhook 投递](../../posthouse/README.md) 仍由 Posthouse 规划，目前没有真实投递可供观察。
 
 问题时间分组使用首次建档时间，旧问题缺少可靠时间时显示为未知。Events 和 Traces 按发生时间
