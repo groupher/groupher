@@ -72,6 +72,12 @@ export const userBrowserRoot = (repoRoot = REPO_ROOT) =>
   path.join(userDataRoot(repoRoot), 'browsers')
 const root = userBrowserRoot()
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
+
+/** 截图只写入当前仓库的 .playwright，身份沿用受管 profile 的校验规则。 */
+export const userUIScreenshotPath = (run: string, alias: string, repoRoot = REPO_ROOT) => {
+  if (!NAME.test(run) || !NAME.test(alias)) throw new Error('Invalid local browser identity.')
+  return path.join(repoRoot, '.playwright', `local-test-${run}-${alias}-ui.png`)
+}
 const publicRoot = (value = 'groupher.localhost') => {
   if (!/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(value))
     throw new Error('Invalid local browser environment.')
@@ -533,6 +539,9 @@ async function worker(profile: string, headless: boolean) {
         }
 
         if (request.operation.op === 'snapshot') {
+          const screenshot = userUIScreenshotPath(user.run, user.alias)
+          await mkdir(path.dirname(screenshot), { recursive: true })
+          await page.screenshot({ path: screenshot })
           const visibleText = (await page.locator('body').innerText()).slice(0, 4_000)
           const controlSnapshots: string[] = []
           for (const role of [
@@ -557,6 +566,7 @@ async function worker(profile: string, headless: boolean) {
               url: page.url(),
               title: await page.title(),
               visibleText,
+              screenshot,
               controls: controlSnapshots.join('\n').slice(0, 4_000),
             },
           })

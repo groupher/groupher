@@ -174,6 +174,8 @@ pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
   --app dash --op assert-text --text 'Saved'
 ```
 
+`snapshot` 同时返回当前视口截图，固定保存到当前仓库的 `.playwright/local-test-<run>-<alias>-ui.png`，后续快照覆盖同一身份的截图。路径由受管身份生成，不接受自定义文件名；仍先校验用户、社区和应用范围。需要保留多次对照时，在 `.playwright/` 内复制已生成的截图。
+
 `snapshot` returns at most 4,000 characters of visible page text and 4,000 characters of accessible
 control summaries; it omits form values. `click` and `fill` require an exact accessible role/name and
 exactly one matching control. Link clicks validate the href before navigation, then every operation

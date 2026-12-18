@@ -7,6 +7,7 @@ import {
   assertUserUIPath,
   assertUserUILinkHref,
   validateUserUIOperation,
+  userUIScreenshotPath,
 } from './local-test-browser.ts'
 
 test('user UI navigation stays on the selected app origin and user community routes', () => {
@@ -337,5 +338,16 @@ test('managed browser log values match frontend dimension validators', async () 
           `${key}=${value}`,
         )
     }
+  }
+})
+
+test('受管 UI 截图只使用已校验身份和仓库固定目录', () => {
+  assert.equal(
+    userUIScreenshotPath('monitor-v3', 'owner', '/repo'),
+    '/repo/.playwright/local-test-monitor-v3-owner-ui.png',
+  )
+  for (const value of ['../outside', 'owner/x', '', 'OWNER', 'x'.repeat(41)]) {
+    assert.throws(() => userUIScreenshotPath(value, 'owner', '/repo'))
+    assert.throws(() => userUIScreenshotPath('monitor-v3', value, '/repo'))
   }
 })
