@@ -63,6 +63,7 @@ async function jsonRequest(fetcher, path, token, body) {
 export async function runGuard({
   token,
   routesOnly = false,
+  probeCommunity = 'home',
   fetcher = fetch,
   now = new Date(),
 } = {}) {
@@ -115,12 +116,13 @@ export async function runGuard({
   }
 
   if (!routesOnly) {
+    const llmsPath = `/${encodeURIComponent(probeCommunity)}/llms.txt`
     for (const [url, status, service] of [
       ['https://groupher.com/health', 200, 'edge-router'],
       ['https://auth.groupher.com/health', 200, 'auth'],
       ['https://press.groupher.com/health', 200, 'press'],
-      ['https://groupher.com/home/llms.txt', 200],
-      ['https://press.groupher.com/home/llms.txt', 404],
+      [`https://groupher.com${llmsPath}`, 200],
+      [`https://press.groupher.com${llmsPath}`, 404],
     ]) {
       try {
         const response = await fetcher(url, {
@@ -149,6 +151,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { failures, notes } = await runGuard({
     token: process.env.CLOUDFLARE_API_TOKEN,
     routesOnly: process.argv.includes('--routes-only'),
+    probeCommunity: process.env.PRESS_PROBE_COMMUNITY || 'home',
   })
   const report = [
     '# Press Free guard',
