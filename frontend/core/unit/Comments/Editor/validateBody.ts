@@ -73,7 +73,7 @@ const extractWords = (body: string): string => {
  * The editor payload can contain HTML, so text is sanitized before counting to
  * keep formatting tags out of article length metrics.
  */
-export const countWords = (body: string): number => {
+const countWords = (body: string): number => {
   const str = extractWords(body)
   if (str.length === 0) return 0
 
@@ -81,7 +81,7 @@ export const countWords = (body: string): number => {
 }
 
 /** Reports whether words count valid at the frontend shared boundary. */
-export const isWordsCountValid = (body: string, min: number, max: number): boolean => {
+export const isCommentBodyValid = (body: string): boolean => {
   const count = countWords(body)
-  return count >= min && count <= max
+  return count >= 10 && count <= 1000
 }

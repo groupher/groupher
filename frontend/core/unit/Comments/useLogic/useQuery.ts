@@ -16,7 +16,6 @@ import type { TComment, TID } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 import { StoreContext as CommentsStoreContext } from '~/stores/comments/context'
 import type { TStore as TCommentsStore } from '~/stores/comments/spec'
-import { isWordsCountValid } from '~/ui/WordsCounter/helper'
 
 import { API_MODE, EDIT_MODE } from '../constant'
 import { useCommentFeed } from '../pagination/context'
@@ -157,7 +156,6 @@ export default function useQuery(): TRet {
   }
 
   const createComment = (): void => {
-    if (!isWordsCountValid(commentsStore.commentBody, 10, 1000)) return
     commentsStore.commit({ publishing: true })
     void createAction
       .submit(commentsStore.commentBody)
@@ -171,7 +169,6 @@ export default function useQuery(): TRet {
   }
 
   const updateComment = (): void => {
-    if (!isWordsCountValid(commentsStore.updateBody, 10, 1000)) return
     if (!commentsStore.updateInnerId) return
 
     commentsStore.commit({ publishing: true })

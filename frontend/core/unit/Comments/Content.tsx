@@ -4,13 +4,12 @@
  *
  */
 
-import type { FC } from 'react'
+import { type FC, lazy, Suspense } from 'react'
 
 import { ANCHOR } from '~/const/dom'
 // import NoticeBar from '~/ui/NoticeBar'
 
 import { API_MODE } from './constant'
-import Editor from './Editor'
 // import LockedMessage from './LockedMessage'
 import HeadBar from './HeadBar'
 import List from './List'
@@ -18,6 +17,8 @@ import useSalon from './salon'
 import type { TAPIMode } from './spec'
 import { useCommentsEditState, useCommentsRootState } from './useLogic'
 import useActions from './useLogic/useActions'
+
+const Editor = lazy(() => import('./Editor'))
 
 type TProps = {
   apiMode?: TAPIMode
@@ -32,7 +33,12 @@ const CommentsContent: FC<TProps> = ({ locked: _locked = false, apiMode = API_MO
 
   return (
     <div id={ANCHOR.COMMENTS_ID} className={s.wrapper}>
-      {apiMode === API_MODE.ARTICLE && <Editor editState={editState} />}
+      {apiMode === API_MODE.ARTICLE &&
+        (editState.showUpdateEditor || editState.showReplyEditor) && (
+          <Suspense fallback={null}>
+            <Editor editState={editState} />
+          </Suspense>
+        )}
 
       {/* <br />
       <NoticeBar

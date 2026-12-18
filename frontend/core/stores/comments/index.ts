@@ -19,7 +19,6 @@ export default function createCommentsStore(init: TInit = {}): TStore {
     updateBodyVersion: null,
     replyToComment: null,
     replyBody: '{}',
-    wordsCountReady: false,
 
     publishing: false,
     publishDone: false,

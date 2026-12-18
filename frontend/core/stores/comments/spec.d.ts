@@ -19,7 +19,6 @@ export type TInit = Partial<
     | 'updateBodyVersion'
     | 'replyToComment'
     | 'replyBody'
-    | 'wordsCountReady'
     | 'publishing'
     | 'publishDone'
     | 'foldedCommentIds'
@@ -41,7 +40,6 @@ export type TStore = {
   updateBodyVersion: number | null
   replyToComment: TComment | null
   replyBody: string
-  wordsCountReady: boolean
 
   publishing: boolean
   publishDone: boolean

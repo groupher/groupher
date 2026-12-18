@@ -63,7 +63,6 @@ export const useCommentsEditState = (): TEditState => {
     submitState: {
       publishing: comments.publishing,
       publishDone: comments.publishDone,
-      isReady: comments.wordsCountReady,
     },
     updateInnerId: comments.updateInnerId,
     replyToComment: comments.replyToComment as TEditState['replyToComment'],
@@ -94,7 +93,6 @@ export const useCommentsHeadState = () => {
     submitState: {
       publishing: comments.publishing,
       publishDone: comments.publishDone,
-      isReady: comments.wordsCountReady,
     },
   }
 }
