@@ -37,7 +37,7 @@
     "esbuild": "0.28.2",
     "miniflare": "5.20261129.0-beta",
     "tsx": "^4.23.15",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "4.170.0"
   }
