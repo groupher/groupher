@@ -355,9 +355,19 @@ export class PortlessManager {
         )
           throw new Error(`Refusing to remove an alias with changed ownership: ${alias.hostname}.`)
       }
-      for (const alias of aliases) {
-        if (current.some((item) => item.hostname === alias.hostname))
-          await this.controls.run(['alias', '--remove', alias.hostname, '--tld', 'localhost'])
+      const owned = aliases.filter((alias) =>
+        current.some((item) => item.hostname === alias.hostname),
+      )
+      for (let offset = 0; offset < owned.length; offset += 4) {
+        const results = await Promise.allSettled(
+          owned
+            .slice(offset, offset + 4)
+            .map((alias) =>
+              this.controls.run(['alias', '--remove', alias.hostname, '--tld', 'localhost']),
+            ),
+        )
+        const failed = results.find((result) => result.status === 'rejected')
+        if (failed?.status === 'rejected') throw failed.reason
       }
       const remaining = await this.routes()
       if (aliases.some((alias) => remaining.some((item) => item.hostname === alias.hostname)))
@@ -406,11 +416,22 @@ export class PortlessManager {
       if (route && route.pid !== 0)
         throw new Error(`${alias.hostname} is owned by PID ${route.pid}.`)
     }
-    for (const alias of aliases) {
+    const missing = aliases.filter((alias) => {
       const route = current.find((item) => item.hostname === alias.hostname)
-      if (!route || route.port !== alias.port || route.upstream !== undefined) {
-        await this.controls.run(['alias', alias.hostname, String(alias.port), '--tld', 'localhost'])
-      }
+      return !route || route.port !== alias.port || route.upstream !== undefined
+    })
+    // Portless 自身持有路由文件锁；限制 CLI 启动并发，失败时先等待本批
+    // 全部写入者结束，再释放跨 Hub 锁。
+    for (let offset = 0; offset < missing.length; offset += 4) {
+      const results = await Promise.allSettled(
+        missing
+          .slice(offset, offset + 4)
+          .map((alias) =>
+            this.controls.run(['alias', alias.hostname, String(alias.port), '--tld', 'localhost']),
+          ),
+      )
+      const failed = results.find((result) => result.status === 'rejected')
+      if (failed?.status === 'rejected') throw failed.reason
     }
     const synced = await this.routes()
     for (const alias of aliases) {

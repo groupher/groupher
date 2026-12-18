@@ -433,7 +433,11 @@ const prepareShutdown = (): Promise<void> => {
 const finishShutdown = () => {
   if (exitScheduled) return
   exitScheduled = true
+  // 只约束HTTP连接关闭；外部别名清理可能超过5秒，不能在持登记锁时强退。
+  const closeDeadline = setTimeout(() => process.exit(1), 5_000)
+  closeDeadline.unref()
   server.close(() => {
+    clearTimeout(closeDeadline)
     void (async () => {
       try {
         if (managedIdentity)
@@ -449,7 +453,6 @@ const finishShutdown = () => {
       }
     })()
   })
-  setTimeout(() => process.exit(1), 5_000).unref()
 }
 
 const shutdown = async (signal: NodeJS.Signals) => {

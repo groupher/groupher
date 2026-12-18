@@ -416,3 +416,96 @@ test('a live recovery claimant retains exclusive recovery ownership', async () =
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('alias initialization bounds concurrent CLI work and drains writers before releasing the Hub lock', async () => {
+  const defs = Array.from({ length: 7 }, (_, index) => ({
+    ...definitions[0],
+    id: `sample-${index}`,
+    port: 5000 + index,
+    portlessUrl: `https://sample-${index}.groupher.localhost/`,
+    endpoints: [],
+  }))
+  let active = 0
+  let maximum = 0
+  let completed = 0
+  const manager = new PortlessManager(
+    defs,
+    {
+      probe: async () => true,
+      readCA: async () => 'test-ca',
+      run: async (args) => {
+        if (args[0] === 'doctor')
+          return JSON.stringify({
+            stateDir: '/test',
+            proxyTarget: 'https://127.0.0.1',
+            mode: 'HTTPS, .localhost',
+            findings: [],
+          })
+        if (args[0] === 'list') return JSON.stringify({ routes: [] })
+        if (args[0] === 'alias') {
+          active += 1
+          maximum = Math.max(maximum, active)
+          try {
+            if (args[1].includes('sample-0')) throw new Error('controlled failure')
+            await new Promise((resolve) => setTimeout(resolve, 10))
+          } finally {
+            active -= 1
+            completed += 1
+          }
+        }
+        return ''
+      },
+    },
+    lockDirectory,
+  )
+  await assert.rejects(manager.ensure(), /controlled failure/)
+  assert.equal(maximum, 3)
+  assert.equal(completed, 4)
+  assert.equal(active, 0)
+  assert.equal(existsSync(path.join(lockDirectory, 'portless.lock')), false)
+})
+
+test('alias cleanup bounds four writers and drains a failed batch before unlocking', async () => {
+  const defs = Array.from({ length: 7 }, (_, index) => ({
+    ...definitions[0],
+    id: `cleanup-${index}`,
+    port: 5100 + index,
+    portlessUrl: `https://cleanup-${index}.groupher.localhost/`,
+    endpoints: [],
+  }))
+  const routes = defs.map((definition) => ({
+    hostname: new URL(definition.portlessUrl!).hostname,
+    port: definition.port,
+    pid: 0,
+    url: definition.portlessUrl?.replace(/\/$/, ''),
+  }))
+  let active = 0
+  let maximum = 0
+  let completed = 0
+  const manager = new PortlessManager(
+    defs,
+    {
+      probe: async () => true,
+      readCA: async () => 'test-ca',
+      run: async (args) => {
+        if (args[0] === 'list') return JSON.stringify({ routes })
+        active += 1
+        maximum = Math.max(maximum, active)
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          if (args[2].includes('cleanup-0')) throw new Error('controlled removal failure')
+        } finally {
+          active -= 1
+          completed += 1
+        }
+        return ''
+      },
+    },
+    lockDirectory,
+  )
+  await assert.rejects(manager.removeOwnedAliases(), /controlled removal failure/)
+  assert.equal(maximum, 4)
+  assert.equal(completed, 4)
+  assert.equal(active, 0)
+  assert.equal(existsSync(path.join(lockDirectory, 'portless.lock')), false)
+})
