@@ -211,6 +211,7 @@ export function observeMcpCall(
   }
 
   return {
+    identity: { call_id: call.call_id, occurred_at: call.occurred_at },
     phoenix,
     recordIntent(value: unknown) {
       const checked = feedbackIntent.safeParse(value)
@@ -266,5 +267,6 @@ export type McpCallObservation = NonNullable<ReturnType<typeof observeMcpCall>>
 export interface McpInsightsOptions {
   release?: string
   feedback?: McpFeedbackOptions
+  begin?(id: string, occurredAt: string): void
   collect(calls: readonly McpCallSummary[]): void
 }

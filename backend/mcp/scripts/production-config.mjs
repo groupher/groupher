@@ -38,6 +38,10 @@ const kvId = required('MCP_OAUTH_KV_ID')
 if (!/^[0-9a-f]{32}$/.test(kvId) || kvId === '63629bc5d1124f7ba9565871beb713607') {
   throw new Error('MCP_OAUTH_KV_ID must identify a dedicated production namespace')
 }
+const diagnostic = process.env.MCP_INSIGHTS_ENDPOINT
+  ? endpoint('MCP_INSIGHTS_ENDPOINT', new URL(process.env.MCP_INSIGHTS_ENDPOINT).pathname)
+  : new URL('/internal/monitor/mcp-calls', graphql)
+const jwks = new URL('/.well-known/jwks.json', login)
 const insights = process.env.MCP_INSIGHTS_ENABLED ?? 'false'
 const feedback = process.env.MCP_INSIGHTS_FEEDBACK_ENABLED ?? 'false'
 const mcpRelease = process.env.MCP_RELEASE
@@ -65,6 +69,9 @@ const configuration = {
     PHOENIX_BROWSER_GRAPHQL: browser.href,
     PHOENIX_MCP_GRAPHQL: graphql.href,
     SERVICE_AUTH_TOKEN_ENDPOINT: token.href,
+    SERVICE_AUTH_ISSUER: login.origin,
+    SERVICE_AUTH_JWKS_URL: jwks.href,
+    MCP_INSIGHTS_ENDPOINT: diagnostic.href,
     SERVICE_AUTH_CLIENT_ID: required('SERVICE_AUTH_CLIENT_ID'),
     MCP_INSIGHTS_ENABLED: insights,
     MCP_INSIGHTS_FEEDBACK_ENABLED: feedback,

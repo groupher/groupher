@@ -332,7 +332,17 @@ async function main() {
       workers: [
         {
           name: 'mcp',
-          modules: [{ type: 'ESModule', path: 'worker.mjs', contents: result.outputFiles[0].text }],
+          modules: [
+            {
+              type: 'ESModule',
+              path: 'worker.mjs',
+              contents:
+                result.outputFiles[0].text +
+                (process.env.MCP_E2E_STARTUP_FAILURE === 'true'
+                  ? '\nthrow new Error("Controlled OAuth startup failure")'
+                  : ''),
+            },
+          ],
           compatibilityDate: '2026-11-25',
           kvNamespaces: ['OAUTH_KV'],
           durableObjects: { MCP_TOKENS: { className: 'McpTokens', useSQLite: true } },
@@ -360,15 +370,17 @@ async function main() {
       ],
     }),
   )
-  const edge = await mf.getWorker('edge')
-  const call = (path, init) => {
-    const options = { redirect: 'manual', ...init }
-    return path.startsWith('/fixture/')
-      ? mf.dispatchFetch(origin + path, options)
-      : edge.fetch(origin + path, options)
-  }
   let authProcess
+  const startup = performance.now()
   try {
+    const edge = await mf.getWorker('edge')
+    console.log(`OAuth fixture runtime ready in ${Math.round(performance.now() - startup)}ms`)
+    const call = (path, init) => {
+      const options = { redirect: 'manual', ...init }
+      return path.startsWith('/fixture/')
+        ? mf.dispatchFetch(origin + path, options)
+        : edge.fetch(origin + path, options)
+    }
     if (real) {
       authProcess = fork('../auth/src/e2e/mcp-service-auth.ts', [], {
         execArgv: ['--import', 'tsx'],
@@ -1187,6 +1199,7 @@ async function main() {
       await closed
     }
     await mf.dispose()
+    console.log(`OAuth fixture resources closed after ${Math.round(performance.now() - startup)}ms`)
   }
 }
 main().catch((error) => {

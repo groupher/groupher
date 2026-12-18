@@ -63,7 +63,9 @@ function backendResponse(results: unknown, status = 200) {
 afterEach(() => vi.restoreAllMocks())
 
 it('captures each known tool in a mixed batch, including refusal before the SDK callback', async () => {
+  const begin = vi.fn()
   const fetchBackend = vi.fn<typeof fetch>(async (_url, init) => {
+    expect(begin).toHaveBeenCalled()
     const body = JSON.parse(init?.body as string)
     if (body.variables.dimension === 'PATH') {
       return backendResponse({
@@ -81,7 +83,7 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
       message(4, 'ENTRY', 'unknown_tool'),
     ]),
     client(fetchBackend),
-    { collect, release: 'mcp-fixture' },
+    { collect, begin, release: 'mcp-fixture' },
   )
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual([
@@ -93,6 +95,7 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
     expect.objectContaining({ id: 3, result: expect.objectContaining({ isError: true }) }),
     expect.objectContaining({ id: 4, result: expect.objectContaining({ isError: true }) }),
   ])
+  expect(begin).toHaveBeenCalledTimes(3)
   expect(fetchBackend).toHaveBeenCalledTimes(2)
   expect(collect).toHaveBeenCalledOnce()
   const [invalid, success, denied] = collect.mock.calls[0][0]
@@ -502,3 +505,40 @@ it.each([
     }
   },
 )
+
+it('independent diagnostic authentication failure leaves the successful tool result and execution count intact', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fetchBackend = vi.fn<typeof fetch>(async () =>
+    backendResponse({ data: { analysisTrendPages: { status: 'ok', items: [], values: [] } } }),
+  )
+  const fetchDiagnostic = vi.fn<typeof fetch>(async () => new Response(null, { status: 400 }))
+  const delivery = createMcpInsightsDelivery({
+    tokenEndpoint: new URL('https://auth.example/token'),
+    phoenixEndpoint: new URL('https://phoenix.test/mcp/graphql'),
+    diagnosticEndpoint: new URL('https://unregistered-console.example/calls'),
+    serviceClientId: 'mcp',
+    serviceClientSecret: 'private',
+    fetchImpl: fetchDiagnostic,
+  })
+  const writes: Promise<void>[] = []
+  try {
+    const response = await executeMcpRequest(request(message(1, 'PATH')), client(fetchBackend), {
+      begin: delivery.begin,
+      collect: (calls) => {
+        writes.push(delivery.deliverCalls(calls))
+      },
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ result: { content: [{ type: 'text' }] } })
+    await Promise.all(writes)
+    expect(fetchBackend).toHaveBeenCalledTimes(1)
+    expect(fetchDiagnostic).toHaveBeenCalledTimes(1)
+    expect(delivery.health()).toMatchObject({
+      state: 'failed',
+      failed_count: 1,
+      acknowledged_count: 0,
+    })
+  } finally {
+    warn.mockRestore()
+  }
+})

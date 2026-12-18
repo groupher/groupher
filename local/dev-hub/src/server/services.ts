@@ -216,6 +216,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
       authResources: {
         [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`]: 'phoenix:mcp-graphql',
         [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/monitor/mcp-calls`]: 'phoenix:mcp-monitor',
+        'http://127.0.0.1:8795/_internal/monitor/producer-health': 'mcp:monitor-health',
         'https://api.groupher.com/auth': 'phoenix:auth-api',
         'https://api.groupher.com/assets': 'phoenix:assets-api',
         'https://api.groupher.com/import': 'phoenix:import-api',
@@ -500,6 +501,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         DB_USERNAME: 'postgres',
         DB_PASSWORD: 'postgres',
         DB_POOL_SIZE: '10',
+        MCP_PRODUCER_HEALTH_ENDPOINT: 'http://127.0.0.1:8795/_internal/monitor/producer-health',
         ASSETS_HUB_BATCH_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHubRead,
         ASSETS_HUB_DELETE_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHubRead,
         ASSETS_PUBLIC_ENDPOINT: 'https://assets.groupher.localhost',
@@ -512,8 +514,9 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         ASSETS_HUB_CAPABILITY_SECRET: 'assets-hub:capability-secret',
       },
       serviceAuth: {
-        allowedAudiences: ['assets-hub:internal-api'],
+        allowedAudiences: ['assets-hub:internal-api', 'mcp:monitor-health'],
         allowedScopes: [
+          'mcp:health:read',
           'assets:generated-batch:claim',
           'assets:generated-batch:cleanup',
           'assets:object:delete',
@@ -706,11 +709,16 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
     args: ['be.mcp.start.managed'],
     workerEnvFile: true,
     localEnvironment: {
+      editableEnvKeys: ['MCP_INSIGHTS_ENABLED', 'MCP_INSIGHTS_ENDPOINT'],
       env: {
         MCP_RESOURCE: 'https://mcp.groupher.localhost',
+        MCP_INSIGHTS_ENABLED: 'true',
+        SERVICE_AUTH_ISSUER: LOCAL_SERVICE_AUTH_ISSUER,
+        SERVICE_AUTH_JWKS_URL: `${LOCAL_SERVICE_ENDPOINTS.auth}/.well-known/jwks.json`,
         MCP_AUTH_SIGN_IN_URL: `${LOCAL_SERVICE_AUTH_ISSUER}/api/auth/signin`,
         PHOENIX_BROWSER_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphql`,
         PHOENIX_MCP_GRAPHQL: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`,
+        MCP_INSIGHTS_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/monitor/mcp-calls`,
         SERVICE_AUTH_TOKEN_ENDPOINT: `${LOCAL_SERVICE_ENDPOINTS.auth}/oauth2/token`,
         PORT: '8795',
       },

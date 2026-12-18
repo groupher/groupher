@@ -34,6 +34,7 @@ export async function executeMcpRequest(
               Boolean(insights?.feedback),
             )
             if (observation) {
+              insights?.begin?.(observation.identity.call_id, observation.identity.occurred_at)
               // A private context per message provides the association for both single and batch requests.
               requestInfo = { ...extra.requestInfo }
               calls.set(requestInfo, observation)

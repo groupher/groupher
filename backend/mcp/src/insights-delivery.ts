@@ -1,5 +1,6 @@
 import type { McpFeedbackPayload, McpFeedbackResult } from './feedback.ts'
 import type { McpCallSummary } from './insights.ts'
+import { createProducerHealth } from './producer-health.ts'
 
 const scope = 'mcp:observe'
 const maxConcurrentWrites = 8
@@ -8,6 +9,7 @@ const tokenRefreshBufferMs = 30_000
 interface Options {
   tokenEndpoint: URL
   phoenixEndpoint: URL
+  diagnosticEndpoint?: URL
   serviceClientId: string
   serviceClientSecret: string
   fetchImpl?: typeof fetch
@@ -16,11 +18,29 @@ interface Options {
 export function createMcpInsightsDelivery({
   tokenEndpoint,
   phoenixEndpoint,
+  diagnosticEndpoint,
   serviceClientId,
   serviceClientSecret,
   fetchImpl = fetch,
 }: Options) {
-  const endpoint = new URL('/internal/monitor/mcp-calls', phoenixEndpoint)
+  const health = createProducerHealth()
+  const endpoint = diagnosticEndpoint ?? new URL('/internal/monitor/mcp-calls', phoenixEndpoint)
+  const loopback =
+    endpoint.hostname === 'localhost' ||
+    endpoint.hostname.endsWith('.localhost') ||
+    endpoint.hostname === '127.0.0.1' ||
+    endpoint.hostname === '[::1]'
+  if (
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.search ||
+    endpoint.href.includes('?') ||
+    endpoint.href.includes('#') ||
+    endpoint.hash ||
+    (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && loopback))
+  ) {
+    throw new Error('Invalid MCP diagnostic endpoint')
+  }
   const feedbackEndpoint = new URL('/internal/monitor/mcp-feedbacks', phoenixEndpoint)
   const authentication = btoa(
     `${encodeURIComponent(serviceClientId)}:${encodeURIComponent(serviceClientSecret)}`,
@@ -80,12 +100,18 @@ export function createMcpInsightsDelivery({
           ) {
             cached = undefined
           }
+          responses.forEach((entry, index) => {
+            health.settle(batch[index].call_id, entry.status === 'fulfilled' && entry.value.ok)
+          })
           failures -= responses.filter(
             (entry) => entry.status === 'fulfilled' && entry.value.ok,
           ).length
         }
+      } else {
+        calls.forEach((call) => health.settle(call.call_id, false))
       }
     } catch {
+      calls.forEach((call) => health.settle(call.call_id, false))
       // Diagnostics must not disclose provider errors or invoke the tool again.
     }
     if (failures > 0)
@@ -115,5 +141,5 @@ export function createMcpInsightsDelivery({
     }
   }
 
-  return { deliverCalls, deliverFeedback }
+  return { deliverCalls, deliverFeedback, begin: health.begin, health: health.snapshot }
 }
