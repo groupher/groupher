@@ -22,7 +22,7 @@
 
 同 zone fetch、登录 SSR、服务 OAuth、MCP 或真实 Widget 失败，社区 Token 能跨权限范围操作，普通身份被边缘限流，或用量与认证结果不一致时，停止后续发布并保留探针证据。
 
-- **鉴权回归**。暂停受影响流量和新社区 Token 入口，恢复步骤 2 的 Phoenix `20039c24f64c138074b3672b0a775a33c819eedc`。若旧入口已退役，恢复 Edge `5126a15a439cac01a00c4be27cd38c6cee70a22a` 和原 WAF，并通知已迁移的客户端切回旧地址；按需回退 API Custom Domain。验证旧 Cookie/Bearer 优先级、会话 mutation 的旧 CSRF、社区权限、旧入口限流及 Widget 专用路径后恢复流量。保留 Observer API 请求及用量列，应用版本回退无需回滚数据库迁移。
+- **鉴权回归**。暂停受影响流量。若 API Custom Domain 已接管，先解除其绑定并按快照恢复 API DNS/TLS，确认新地址的社区 Token 无法通过来源校验。恢复步骤 2 的 Phoenix `20039c24f64c138074b3672b0a775a33c819eedc`。若旧入口已退役，恢复 Edge `5126a15a439cac01a00c4be27cd38c6cee70a22a` 和原 WAF，验证旧入口后通知已迁移客户端切回旧地址。验证旧 Cookie/Bearer 优先级、会话 mutation 的旧 CSRF、社区权限、旧入口限流及 Widget 专用路径后恢复流量。保留 Observer API 请求及用量列，应用版本回退无需回滚数据库迁移。
 - **API 域名接管失败**。已迁移第三方流量时，先按[迁移回滚第 4 步](../../migrations/graphql-api-domain.md#回滚顺序)恢复旧入口并发出切回通知。解除 API Worker 的 Custom Domain，按快照恢复 DNS-only A、AAAA 和自动 TTL，检查 Fly 证书和公开解析。根域 Edge 继续使用独立 Fly 地址。复跑登录 SSR、服务 OAuth、SDK 和 MCP。用有效社区 Token 验证直连的新地址返回来源校验 403、旧地址请求成功，并用旧路径日志和调用方确认流量已切回。
 - **旧入口已退役**。先恢复退役前 Phoenix `5126a15a439cac01a00c4be27cd38c6cee70a22a`，再恢复同一提交的 Edge 和原 WAF 规则。该提交保留收口后鉴权，仅用于旧入口恢复。确认旧路径可用、直连来源证明错误为 403、旧限流仍生效，再更新第三方接入通知。
 - **Widget 回滚**。优先回到支持 `/api/widget/graphql` 的稳定版本。若必须回到 Widget 切换前，协调恢复切换前 Phoenix、Edge 和 loader，强制重新验证该静态对象，用真实安装确认 GET、OPTIONS、POST。

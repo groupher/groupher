@@ -130,7 +130,7 @@ Phoenix 在操作准入前向 `observer.api_requests` 写入一条用量记录�
 接管后如果同 zone 调用失败、正常身份被限流、有效社区 Token 或 Widget 因来源证明失败，或发现凭据越权，立即停止推进。每一步按已经切换的范围恢复。
 
 1. **单独处理限流故障。** 若只有新 WAF IP 规则误拦，先启用并验证 Worker IP 限流，确认 IP 层开始工作后再撤回新 WAF IP 规则。复核第三方的 IP、Token 两层限流和产品请求。发生越权时，立即关闭新社区 Token 分支。若风险来自其他身份的分流，同时停止受影响流量进入有故障的分支。
-2. **先恢复 Phoenix 鉴权。** 如果回归来自凭据优先级、Bearer 验证、CSRF 或执行策略，先恢复已记录的 Phoenix 稳定版本，再恢复相关流量。按照生产手册中的鉴权专用 SHA 恢复；新社区入口暂停，已迁移客户端切回旧入口。保留展开后的 Observer schema。验证普通 GraphQL、旧 Token 路由及来源校验，并确认 Widget 实际在用的路径可由该版本处理。
+2. **先恢复 Phoenix 鉴权。** 如果回归来自凭据优先级、Bearer 验证、CSRF 或执行策略，先恢复已记录的 Phoenix 稳定版本，再恢复相关流量。按照生产手册中的鉴权专用 SHA 恢复。若 Custom Domain 已接管，先解除绑定并恢复 API DNS/TLS，确认新社区入口无法通过来源校验，再恢复旧鉴权及必要的旧入口和 WAF，协调已迁移客户端切回旧地址。保留展开后的 Observer schema。验证普通 GraphQL、旧 Token 路由及来源校验，并确认 Widget 实际在用的路径可由该版本处理。
 3. **恢复原 API 入口。** 若 API 域名接管需要回滚，解除 API Worker Custom Domain，按基线恢复 API DNS 和 Fly TLS。确认域名恢复解析且证书可用，再跑一条登录 SSR 和一条服务 OAuth 业务请求。根域 Edge 继续使用已验证的独立 Fly 回源。
 4. **按依赖恢复旧第三方链路。** 如果旧入口已经退出，确认 Phoenix 的旧 Token 路由与来源校验已恢复，再恢复根域 Edge 的旧路由、来源证明注入及旧 WAF 规则。验证旧入口的有效 Token、限流和直连 Fly 的 `403` 后，再把对外接入说明恢复到旧地址。
 5. **恢复受影响的 Widget 安装。** 优先使用已验证支持新 Widget 路径的 Phoenix 稳定版本。若使用的回滚版本需要恢复旧路径，先恢复接收已发布 loader 请求的 Worker 和 Phoenix 路径及来源证明，再发布恢复旧路径的 loader。用真实安装验证外观读取、预检和执行。
