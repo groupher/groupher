@@ -9,4 +9,6 @@
 - [`nested-group.md`](./nested-group.md)：递归导航与 Nested Group。
 - [CMS 展示快照](../display-snapshot/README.md)：共享展示数据的刷新合同。Doc 发布选用的内容版本见 [Article](../article/README.md)。
 
+单篇队列发布时的重复加载、事务边界和分批验收见 [Doc 发布全链路 SQL 重构](roadmap/release-queue-sql.md)。
+
 [演进记录索引](roadmap/README.md)
