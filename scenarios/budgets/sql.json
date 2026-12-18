@@ -42,6 +42,447 @@
       "triggers": ["frontend/core", "backend/api", "scenarios", "scripts", "packages"],
       "owner": "CMS",
       "source": "同一隔离库，50 条响应的多轮实测均为 40 次 SQL，本地观察线，待 PR CI 复核"
+    },
+    {
+      "check": "sql",
+      "key": "comment.upvote/duplicate",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.upvote/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.upvote/replay",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.upvote/undo",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "doc.publish/queue-release",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "attempt": "first",
+        "identity": "owner",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "doc.publish/queue-release",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "attempt": "replay",
+        "identity": "owner",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.collect/duplicate",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "collector",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.collect/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "collector",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.collect/remove",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "collector",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.collect/replay",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "collector",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.create/draft",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.edit/unpublished-revision",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.emotion/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.permanent-delete/asset-scope",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-with-trash-grant",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.permanent-delete/asset-scope",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-with-trash-grant",
+        "size": 20
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.permanent-delete/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-with-trash-grant",
+        "size": 0
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.permanent-delete/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-with-trash-grant",
+        "size": 20
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.permanent-delete/first",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-with-trash-grant",
+        "size": 20
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "同一版本从 0 到 20 条评论，监测 AlertWall 逐评论查询。",
+      "from": {
+        "identity": "owner-with-trash-grant",
+        "size": 0
+      }
+    },
+    {
+      "check": "sql",
+      "key": "post.publish/direct-first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.publish/direct-replay",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.publish/from-working-copy",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.publish/republish",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.publish/stale-snapshot",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "owner-service",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.undo-upvote/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.undo-upvote/replay",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.upvote/first",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "post.upvote/replay",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "signed-in",
+        "size": 1
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "ticket.publish/reviewed-draft",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "ticket-manager",
+        "publication": "draft"
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
+    },
+    {
+      "check": "sql",
+      "key": "ticket.unpublish/public-to-draft",
+      "mode": "report",
+      "comparison": "delta",
+      "metric": "sql-count",
+      "dimensions": {
+        "identity": "ticket-manager",
+        "publication": "published"
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api/lib", "scenarios/sql-samples.json"],
+      "owner": "CMS",
+      "source": "PR #646 完整 GraphQL 请求，按相同夹具和身份对照目标分支，新增 SQL 需说明。"
     }
   ],
   "exceptions": []

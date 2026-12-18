@@ -23,6 +23,12 @@ SQL 用当前 checkout 经 Dev Hub 核验并迁移的测试库。CI 使用每侧
 
 Bundle 使用 [共享 Vite 测量器](../../../../scripts/scenarios/bundle/measure.mjs) 汇总 Community 文章详情、Dash 文档编辑页和 Landing 静态首页。Community 与 Dash 逐文件去重后汇总客户端和 SSR 静态闭包。Landing 验证发布的预渲染 HTML 引用，再测量客户端图和 HTML，部署类型为静态资源。三个目标分别记录原始、gzip、Brotli 体积、静态依赖和异步候选，体积统一使用 KB。Dash 的身份维度标识目标页面的编辑角色，浏览器认证与实际资源加载另行验证。
 
+## 写入请求的 SQL 回归观察
+
+[SQL 策略](../../../../scenarios/budgets/sql.json)按完整 GraphQL 请求比较 Post 点赞与撤赞、收藏、表情、草稿创建、保存、发布、永久删除、评论点赞、Doc 发布和 Ticket 发布与撤回。每个已登记维度单独对照目标分支，新增一条 SQL 即报告。首次、重放、新命令重复和冲突分别按场景已有夹具采样。永久删除额外在同一提交比较 0 和 20 条评论，预期增量为零。已有线性增长也会触发这条规模规则。
+
+观察模式下，数值超限只报告，缺失基准标为不可比。查询数相同仍需检查字段、指纹、返回行数以及耗时。定位时从前端选集、FrontDesk、Gate、回执、事务写入追到响应组装和缓存更新。把点击后追加请求和异步交付单列，避免与一次 Mutation 重复计数。[Post 点赞](../../../feature/interaction/README.md)和 [Doc 发布](../../../feature/docs/roadmap/release-queue-sql.md)分别记录重构边界。
+
 ## 场景覆盖
 
 表中“已接”表示有对应执行器和断言，“本地实测”表示本轮通过实际采样。空白表示当前 Registry 未声明。先核实适用性再调整分母。
