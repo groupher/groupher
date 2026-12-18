@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || 'dev' }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/setup@v3
         with:
           install: false
