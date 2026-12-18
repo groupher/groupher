@@ -8,6 +8,7 @@ import useAccount from '~/stores/account/hooks'
 import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/MonitorGroups/finding'
 import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
 
+import { findingTitle } from '../monitor/finding-title'
 import FindingComparison from './FindingComparison'
 import FindingProductLink from './FindingProductLink'
 import FindingProductLinks from './FindingProductLinks'
@@ -159,7 +160,7 @@ export default function FindingDetail({
           <div className='grid gap-6 lg:grid-cols-2'>
             <div className='space-y-4'>
               <header className='space-y-1'>
-                <h2 className={s.title}>{finding.title}</h2>
+                <h2 className={s.title}>{findingTitle(finding, t)}</h2>
                 <p className={s.text}>
                   {finding.category && t(categoryLabel[finding.category])}
                   {finding.severity && ` · ${t(severityLabel[finding.severity])}`}

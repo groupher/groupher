@@ -625,3 +625,16 @@ it('sends a relative window and drops both cursors when overview filters change'
   })
   unmount()
 })
+
+it('rejects an unauthorized explicit source without falling back to an allowed MCP view', () => {
+  gate.mockReturnValue({
+    can: (action: string) => action === GATE_ACTION.MCP_INSIGHTS_READ,
+    loading: false,
+  })
+  request.mockClear()
+  const { unmount } = renderInsights({ view: 'api' })
+  expect(screen.getByText('monitor.sourceDenied')).toBeTruthy()
+  expect(request).not.toHaveBeenCalled()
+  expect(screen.queryByText('mcp_insights.empty_findings')).toBeNull()
+  unmount()
+})

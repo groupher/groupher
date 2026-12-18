@@ -24,7 +24,10 @@ export const DSB_ROUTE = {
   // --
   // contents
   ASSETS: 'assets',
-  LOGS: 'logs',
+  MONITORING: 'monitoring',
+  MONITORING_LOGS: 'monitoring/logs',
+  MONITORING_MCP: 'monitoring/mcp',
+  MONITORING_API: 'monitoring/api',
   TAGS: 'tags',
   POST: 'post',
   KANBAN: 'kanban',

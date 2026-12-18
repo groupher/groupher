@@ -67,9 +67,9 @@ export const mcpFindings = graphql(`
   query PlatformMcpFindings(
     $component: String
     $detector: String
-    $status: McpFindingStatus
+    $status: FindingStatus
     $includeInactive: Boolean
-    $sort: McpFindingSort
+    $sort: FindingSort
     $periods: MonitorPeriods
     $from: DateTime
     $until: DateTime
@@ -229,7 +229,7 @@ export const mcpFeedback = graphql(`
 export const updateMcpFindingStatus = graphql(`
   mutation UpdatePlatformMcpFindingStatus(
     $findingId: ID!
-    $status: McpFindingStatus!
+    $status: FindingStatus!
     $expectedVersion: Int!
     $release: String
   ) {

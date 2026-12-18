@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { useLocation } from '@tanstack/react-router'
 import { type ReactNode, useEffect } from 'react'
 
 import { GlobalProvider } from '~/app/providers'
@@ -24,6 +25,9 @@ type TProps = {
 }
 
 export default function DsbShell({ children, data }: TProps) {
+  const monitoring = useLocation({
+    select: (location) => location.pathname.split('/')[2] === 'monitoring',
+  })
   const { data: dashboard } = useSuspenseQuery(Q.dsb.slug(data.community))
   const { data: wallpaper } = useSuspenseQuery(Q.wallpaper.slug(data.community))
   useEffect(() => {
@@ -42,11 +46,21 @@ export default function DsbShell({ children, data }: TProps) {
           className='column-center min-h-full w-full justify-start'
           data-demo-mode={data.demoMode}
         >
-          <div className='container-dashboard relative w-full transition-all duration-150 ease-out'>
-            <CommunityDigest />
+          <div
+            className={
+              monitoring
+                ? 'relative w-full px-4 transition-all duration-150 ease-out lg:pr-16 lg:pl-20 xl:pr-20'
+                : 'container-dashboard relative w-full transition-all duration-150 ease-out'
+            }
+          >
+            <div className={monitoring ? 'overflow-x-auto' : undefined}>
+              <CommunityDigest />
+            </div>
 
             <div className='row mt-7 min-h-screen w-full'>
-              <div className='shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out'>
+              <div
+                className={`${monitoring ? 'hidden lg:block ' : ''}shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out`}
+              >
                 <SideMenu />
                 <PlatformInsightsLink />
               </div>

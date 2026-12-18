@@ -1,4 +1,7 @@
 export default {
+  'ui.copyFailed': '复制失败',
+  'ui.copy': '复制',
+  'ui.copied': '已复制',
   'account.providers.unknown': '未知登录方式',
   'account.registration.title': '选择用户名',
   'account.registration.provider': '完成账户创建，使用',

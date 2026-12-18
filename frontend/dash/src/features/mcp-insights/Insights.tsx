@@ -1,4 +1,4 @@
-import ApiObservations from '@dash/features/monitor/ApiObservations'
+import ApiMonitoring from '@dash/features/monitor/ApiMonitoring'
 import SourceObservations from '@dash/features/monitor/SourceObservations'
 import { platformLogSource } from '@dash/features/monitor/sources'
 import { GATE_ACTION } from '@groupher/contracts/gate'
@@ -33,12 +33,22 @@ export default function Insights({
     item === 'logs' ? canReadLogs : item === 'api' ? canReadApi : allowed,
   )
   const requested = search.view ?? 'findings'
-  const view = visible.includes(requested) ? requested : visible[0]
+  const view = requested
 
   return (
     <main className={s.shell}>
       <header className='flex items-center justify-between gap-3'>
-        <h1 className={s.heading}>{t('mcp_insights.title')}</h1>
+        <h1 className={s.heading}>
+          {t(
+            view === 'logs'
+              ? 'monitor.logs'
+              : view === 'api'
+                ? 'monitor.api'
+                : visible.length
+                  ? 'mcp_insights.title'
+                  : 'monitor.title',
+          )}
+        </h1>
         <Link className={s.link} to='/'>
           {t('mcp_insights.back_dashboard')}
         </Link>
@@ -49,8 +59,10 @@ export default function Insights({
         <p className={`mt-5 ${s.error}`} role='alert'>
           {t('mcp_insights.permission_error')}
         </p>
-      ) : !visible.length ? (
-        <p className={`mt-5 ${s.text}`}>{t('mcp_insights.denied')}</p>
+      ) : !visible.includes(view) ? (
+        <p className={`mt-5 ${s.text}`}>
+          {t(view === 'logs' || view === 'api' ? 'monitor.sourceDenied' : 'mcp_insights.denied')}
+        </p>
       ) : (
         <>
           <nav className={s.tabs} aria-label={t('mcp_insights.title')}>
@@ -58,7 +70,14 @@ export default function Insights({
               <Link
                 key={item}
                 to='/mcp-insights'
-                search={{ ...search, view: item }}
+                search={{
+                  ...search,
+                  view: item,
+                  ...(item !== view &&
+                  (item === 'logs' || item === 'api' || view === 'logs' || view === 'api')
+                    ? { observation: undefined }
+                    : {}),
+                }}
                 aria-current={view === item ? 'page' : undefined}
                 className={view === item ? s.activeTab : s.text}
               >
@@ -83,7 +102,12 @@ export default function Insights({
               onSearch={(observation, replace) => changeSearch({ observation }, replace)}
             />
           )}
-          {view === 'api' && <ApiObservations />}
+          {view === 'api' && (
+            <ApiMonitoring
+              search={search.observation}
+              onSearch={(observation, replace) => changeSearch({ observation }, replace)}
+            />
+          )}
           {view === 'feedback' && <Feedback search={search} changeSearch={changeSearch} />}
         </>
       )}

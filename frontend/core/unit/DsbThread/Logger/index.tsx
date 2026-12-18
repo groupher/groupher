@@ -144,8 +144,8 @@ export default function Logger(props: TLogProps) {
           {t('logger.httpId')}
           <FilterInput
             id='logger-http-request-id'
-            value={props.search.httpRequestId ?? ''}
-            onCommit={(httpRequestId) => state.update({ httpRequestId })}
+            value={props.search.requestId ?? ''}
+            onCommit={(requestId) => state.update({ requestId })}
           />
         </label>
         <label htmlFor='logger-operation-ref'>

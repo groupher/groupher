@@ -4,6 +4,8 @@ const unitKeys = {
   TICKETS: 'monitor.tickets',
   COMMANDS: 'monitor.commands',
   CALLS: 'monitor.calls',
+  REQUESTS: 'monitor.requests',
+  DECISIONS: 'monitor.decisions',
   OCCURRENCES: 'monitor.occurrences',
 } as const
 

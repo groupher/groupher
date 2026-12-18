@@ -1,4 +1,3 @@
-import { GATE_ACTION } from '@groupher/contracts/gate'
 import * as Icon from '@groupher/icons/site'
 import { useLocation } from '@tanstack/react-router'
 import { type FC, useState } from 'react'
@@ -33,6 +32,12 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
   const { t } = useTrans()
 
   const s = useSalon({ fold })
+  const context = { scope: 'community' as const, community: currentCommunity }
+  const visibleChildren = group.children.filter(
+    (item) => !item.action || gate.can(item.action, context),
+  )
+  if (group.actions?.length && !group.actions.some((action) => gate.can(action, context)))
+    return null
 
   return (
     <div className={s.wrapper}>
@@ -41,16 +46,20 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
           route={dsbRoutes.section({
             community: currentCommunity,
             section: group.overviewSlug,
+            search: group.resetSearch
+              ? { lang: new URLSearchParams(searchStr).get('lang') }
+              : undefined,
           })}
           navigation='router'
           className={s.folderLink}
-          preserveSearch
+          preserveSearch={!group.resetSearch}
         >
           <div className={s.iconBox}>
             {group.icon === DSB_MENU_ICON.BASIC && <Icon.Info className={s.menuIcon} />}
             {group.icon === DSB_MENU_ICON.CMS && (
               <Icon.GearFine className={cn(s.menuIcon, 'size-4 -mt-px')} />
             )}
+            {group.icon === DSB_MENU_ICON.MONITORING && <Icon.Pulse className={s.menuIcon} />}
             {group.icon === DSB_MENU_ICON.ANALYSIS && <Icon.Pulse className={s.menuIcon} />}
             {group.icon === DSB_MENU_ICON.BIND && <Icon.Link className={s.menuIcon} />}
           </div>
@@ -69,68 +78,58 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
 
       {!fold && (
         <div className={s.menu}>
-          {group.children
-            .filter(
-              (item) =>
-                item.slug !== DSB_ROUTE.LOGS ||
-                [
-                  GATE_ACTION.LOGGER_READ,
-                  GATE_ACTION.MCP_COMMUNITY_READ,
-                  GATE_ACTION.API_MONITOR_READ,
-                ].some((action) =>
-                  gate.can(action, {
-                    scope: 'community',
-                    community: currentCommunity,
-                  }),
-                ),
+          {visibleChildren.map((item) => {
+            const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
+            const submenuView =
+              THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
+            const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
+            const itemPath = submenuConfig?.entryPath ?? subPath
+            const isActive = item.exact
+              ? routeMeta?.segments.join('/') === item.slug
+              : item.slug === activeMainTab
+            const itemRoute = dsbRoutes.section({
+              community: currentCommunity,
+              section: itemPath,
+              search: item.resetSearch
+                ? { lang: new URLSearchParams(searchStr).get('lang') }
+                : undefined,
+            })
+
+            return (
+              <Link
+                key={item.slug}
+                route={itemRoute}
+                navigation='router'
+                className={cn(s.item, isActive && s.itemActive)}
+                aria-current={isActive ? 'page' : undefined}
+                preserveSearch={!item.resetSearch}
+                onClick={() => {
+                  if (submenuConfig) {
+                    dispatchMenuView({
+                      subTab: submenuConfig.entrySlug,
+                      returnTo: `${pathname}${searchStr}`,
+                      view: submenuView as TMenuView,
+                    })
+                  } else {
+                    dispatchMenuView({
+                      mainTab: item.slug,
+                      view: MENU_VIEW.MAIN,
+                    })
+                  }
+                }}
+              >
+                {isActive && (
+                  <ActiveMark
+                    scope='main'
+                    bgClassName={s.itemActiveBg}
+                    barClassName={s.itemActiveBar}
+                  />
+                )}
+
+                <span className={s.itemLabel}>{t(item.title)}</span>
+              </Link>
             )
-            .map((item) => {
-              const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
-              const submenuView =
-                THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
-              const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
-              const itemPath = submenuConfig?.entryPath ?? subPath
-              const isActive = item.slug === activeMainTab
-              const itemRoute = dsbRoutes.section({
-                community: currentCommunity,
-                section: itemPath,
-              })
-
-              return (
-                <Link
-                  key={item.slug}
-                  route={itemRoute}
-                  navigation='router'
-                  className={cn(s.item, isActive && s.itemActive)}
-                  aria-current={isActive ? 'page' : undefined}
-                  preserveSearch
-                  onClick={() => {
-                    if (submenuConfig) {
-                      dispatchMenuView({
-                        subTab: submenuConfig.entrySlug,
-                        returnTo: `${pathname}${searchStr}`,
-                        view: submenuView as TMenuView,
-                      })
-                    } else {
-                      dispatchMenuView({
-                        mainTab: item.slug,
-                        view: MENU_VIEW.MAIN,
-                      })
-                    }
-                  }}
-                >
-                  {isActive && (
-                    <ActiveMark
-                      scope='main'
-                      bgClassName={s.itemActiveBg}
-                      barClassName={s.itemActiveBar}
-                    />
-                  )}
-
-                  <span className={s.itemLabel}>{t(item.title)}</span>
-                </Link>
-              )
-            })}
+          })}
         </div>
       )}
     </div>

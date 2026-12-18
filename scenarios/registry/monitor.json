@@ -1,0 +1,66 @@
+[
+  {
+    "id": "monitor.overview",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.overview"]
+      }
+    }
+  },
+  {
+    "id": "monitor.api-record",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.api-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.finding-record",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.finding-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.permissions",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.permissions"]
+      }
+    }
+  },
+  {
+    "id": "monitor.narrow-locale",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.narrow-locale"]
+      }
+    }
+  },
+  {
+    "id": "monitor.mcp-record",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.mcp-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.platform-mcp",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.platform-mcp"]
+      }
+    }
+  },
+  {
+    "id": "monitor.source-retry",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.source-retry"]
+      }
+    }
+  }
+]

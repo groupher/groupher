@@ -38,7 +38,7 @@ export default function Detail({ title, ...variables }: TProps) {
         <div>
           <h3 className='font-medium'>{t('monitor.overview')}</h3>
           <p>
-            {event.outcome} · {t('logger.httpId')} {event.httpRequestId}
+            {event.outcome} · {t('logger.httpId')} {event.requestId}
           </p>
           <p>
             {t('logger.operation')} {event.operationRef} · {t('logger.jobId')} {event.jobId} ·{' '}

@@ -10,6 +10,8 @@ import { categoryLabel, severityLabel } from '~/unit/MonitorGroups/finding'
 import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
 import { localDay, localDayBoundary, monitorPeriods } from '~/unit/MonitorGroups/periods'
 
+import { findingTitle } from '../monitor/finding-title'
+import { staleMonitorCursor } from '../monitor/stale-cursor'
 import FindingDetail from './FindingDetail'
 import { metric, ratio, utcTime } from './format'
 import { mcpFindings } from './queries'
@@ -172,8 +174,19 @@ export default function Findings({
       {query.isPending && <p className={s.text}>{t('mcp_insights.loading')}</p>}
       {query.isError && (
         <p role='alert' className={s.error}>
-          {t('mcp_insights.load_error')}{' '}
-          <button type='button' className={s.link} onClick={() => void query.refetch()}>
+          {t(
+            staleMonitorCursor(query.error)
+              ? 'monitor.listSnapshotChanged'
+              : 'mcp_insights.load_error',
+          )}{' '}
+          <button
+            type='button'
+            className={s.link}
+            onClick={() => {
+              if (staleMonitorCursor(query.error)) changeSearch({ findingCursor: undefined })
+              else void query.refetch()
+            }}
+          >
             {t('mcp_insights.retry')}
           </button>
         </p>
@@ -209,7 +222,7 @@ export default function Findings({
                   className={s.listItem}
                 >
                   <span>
-                    <strong>{entry.title}</strong>
+                    <strong>{findingTitle(entry, t)}</strong>
                     <span className={`mt-1 block ${s.text}`}>
                       {entry.component}
                       {entry.category && ` · ${t(categoryLabel[entry.category])}`}

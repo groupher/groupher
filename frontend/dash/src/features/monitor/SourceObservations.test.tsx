@@ -1,24 +1,58 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
 import { GraphQLRequestError } from '~/graphql/client'
-import validateFindingsSearch from '~/unit/DsbThread/Logger/Findings/validateSearch'
+import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 
 import { type ObservationSearch, validateObservationSearch } from './search'
 import SourceObservations from './SourceObservations'
-import type { ObservationSource } from './sources'
+import { platformLogSource, type ObservationSource } from './sources'
 
-vi.mock('~/hooks/useTrans', () => ({
-  default: () => ({ t: (key: string) => key, locale: 'en' }),
-}))
+const clock = vi.hoisted(() => ({ now: Date.parse('2026-12-17T10:00:00.000Z'), day: '2026-12-17' }))
+vi.mock('./useMonitorClock', () => ({ default: () => clock }))
+beforeEach(() => {
+  clock.now = Date.parse('2026-12-17T10:00:00.000Z')
+  clock.day = '2026-12-17'
+})
+
+vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key, locale: 'en' }) }))
 vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'test-account' }) }))
+vi.mock('~/ui/Buttons/CopyButton', () => ({
+  default: () => (
+    <button type='button' aria-label='copy'>
+      copy
+    </button>
+  ),
+}))
+vi.mock('~/ui/Drawer', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}))
+
+beforeAll(() =>
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  ),
+)
+afterAll(() => vi.unstubAllGlobals())
 
 const findingId = '44137709-018e-4ae7-8dcb-6251a90d17ac'
 const eventId = '678645c9-59f0-436b-9d2e-dbaf187cf14b'
 const anchor = '2026-12-17T10:00:00.000Z'
 const finding = {
+  source: 'logs',
+  component: 'ticket_projection',
+  detector: 'ticket_projection_failure',
+  occurrences: 1,
+  ratioPpm: 1,
+  metrics: {},
+  period: 'TODAY',
   findingId,
   title: 'Ticket sync failed',
   reason: 'projection_failed',
@@ -28,15 +62,51 @@ const finding = {
   snapshotToken: 'snapshot',
   firstSeenAt: anchor,
   lastSeenAt: anchor,
+  createdAt: anchor,
+  computedAt: anchor,
+  windowFrom: anchor,
+  windowUntil: anchor,
+  ingestedBefore: anchor,
+  active: true,
+  status: 'OPEN',
+  evaluationStatus: 'HIT',
+  sampleCount: 1,
+  lastConfirmedAt: anchor,
+} as const
+const record = {
+  eventId,
+  communityId: null,
+  occurredAt: anchor,
+  event: 'ticket_projection.failed',
+  component: 'ticket_projection',
+  outcome: 'failed',
+  level: 'error',
+  errorCode: 'failed',
+  requestId: 'request-1',
 } as const
 
 function source(): ObservationSource {
   return {
     key: ['global', 'logs'],
+    renderFilters: () => null,
     recordsLabel: 'logger.events',
     recordIdLabel: 'monitor.eventId',
+    recordIdentity: platformLogSource.recordIdentity,
+    recordTitle: platformLogSource.recordTitle,
+    renderRecord: platformLogSource.renderRecord,
+    evidenceIdentity: platformLogSource.recordIdentity,
+    evidenceTitle: platformLogSource.recordTitle,
+    groups: vi.fn().mockResolvedValue({
+      total: 25,
+      groups: [
+        { period: 'TODAY', count: 4 },
+        { period: 'EARLIER', count: 18 },
+        { period: 'UNKNOWN', count: 3 },
+      ],
+    }),
     finding: vi.fn().mockResolvedValue(finding),
     findings: vi.fn().mockResolvedValue({
+      total: 25,
       entries: [{ ...finding, period: 'TODAY' }],
       groups: [
         { period: 'TODAY', count: 4 },
@@ -46,127 +116,142 @@ function source(): ObservationSource {
       endCursor: 'next',
     }),
     evidence: vi.fn().mockResolvedValue({
-      entries: [
-        {
-          eventId,
-          occurredAt: anchor,
-          event: 'Projection failed',
-          component: 'ticket_projection',
-          outcome: 'failed',
-          level: 'error',
-          errorCode: 'failed',
-          httpRequestId: 'request-1',
-        },
-      ],
+      entries: [record],
       evidenceExpired: false,
       hasNextPage: true,
       endCursor: 'evidence-next',
     }),
-    records: vi.fn(),
-    record: vi.fn(),
+    records: vi
+      .fn()
+      .mockResolvedValue({ entries: [record], groups: [], hasNextPage: false, endCursor: null }),
+    record: vi.fn().mockResolvedValue({ ...record, relatedEvents: [], inputs: [] }),
   }
 }
 
-test('直达发现及证据页使用 URL 中的 ID 和游标，默认展示概览', async () => {
+function Page({
+  implementation,
+  initial,
+  onSearch = vi.fn(),
+}: {
+  implementation: ObservationSource
+  initial: ObservationSearch
+  onSearch?: (value: ObservationSearch, replace?: boolean) => void
+}) {
+  const [search, setSearch] = useState(initial)
+  return (
+    <SourceObservations
+      source={implementation}
+      search={search}
+      onSearch={(value, replace) => {
+        onSearch(value, replace)
+        setSearch(value)
+      }}
+    />
+  )
+}
+
+function show(
+  implementation: ObservationSource,
+  initial: ObservationSearch,
+  onSearch?: (value: ObservationSearch, replace?: boolean) => void,
+) {
+  render(<Page implementation={implementation} initial={initial} onSearch={onSearch} />, {
+    wrapper: makeStoreWrapper({
+      queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    }),
+  })
+}
+
+test('直达Finding→证据→完整记录保持单Drawer，面板返回后保留证据和列表游标', async () => {
   const implementation = source()
   const onSearch = vi.fn()
-  const search = validateObservationSearch({
-    anchor,
-    findingId,
+  show(
+    implementation,
+    { anchor, findingId, cursor: 'page-two', evidenceCursor: 'evidence-two' },
+    onSearch,
+  )
+  let dialog = await screen.findByRole('dialog')
+  const evidence = await within(dialog).findByRole('button', { name: /ticket_projection.failed/ })
+  fireEvent.click(evidence)
+  await waitFor(() =>
+    expect(implementation.record).toHaveBeenCalledWith(eventId, expect.any(Object), {
+      accountScope: 'test-account',
+    }),
+  )
+  dialog = await screen.findByRole('dialog')
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(await within(dialog).findByText('monitor.ticketProjectionFailed')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'monitor.back' }))
+  dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText('logger.findingEvidence')).toBeTruthy()
+  expect(onSearch.mock.lastCall?.[0]).toMatchObject({
     cursor: 'page-two',
     evidenceCursor: 'evidence-two',
-  })
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <SourceObservations source={implementation} search={search} onSearch={onSearch} />
-    </QueryClientProvider>,
-  )
-
-  expect(await screen.findByText('Ticket sync failed')).toBeTruthy()
-  expect(implementation.finding).toHaveBeenCalledWith(findingId, { accountScope: 'test-account' })
-  const summary = await screen.findByText(/Projection failed ·/)
-  fireEvent.click(summary)
-  summary.parentElement?.setAttribute('open', '')
-  const panel = within(summary.parentElement!)
-  expect(panel.getByText('monitor.overview')).toBeTruthy()
-  const raw = panel.getByText('monitor.raw')
-  expect(raw.parentElement?.hasAttribute('open')).toBe(false)
-  expect(implementation.evidence).toHaveBeenCalledWith(
     findingId,
-    'snapshot',
-    { accountScope: 'test-account' },
-    'evidence-two',
-  )
-  fireEvent.click(screen.getByText('logger.findingBack'))
-  expect(onSearch).toHaveBeenCalledWith(
-    expect.objectContaining({ cursor: 'page-two', findingId: undefined, anchor }),
-  )
+    recordId: undefined,
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'monitor.close' }))
+  expect(onSearch.mock.lastCall?.[0]).toMatchObject({
+    cursor: 'page-two',
+    findingId: undefined,
+    recordId: undefined,
+  })
 })
 
-test('只展示当前页有记录的分组，翻页通过 URL 保留固定窗口', async () => {
+test('直接Record链接加载完整记录，Raw默认不显示，Escape关闭保留记录列表窗口', async () => {
+  const implementation = source()
   const onSearch = vi.fn()
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <SourceObservations source={source()} onSearch={onSearch} search={{ anchor }} />
-    </QueryClientProvider>,
-  )
-  expect(await screen.findByText('Ticket sync failed')).toBeTruthy()
-  expect(screen.getByText(/monitor.today/).textContent).toContain('4')
-  expect(screen.queryByText(/monitor.pastWeek/)).toBeNull()
-  fireEvent.click(screen.getByText('logger.next'))
-  expect(onSearch).toHaveBeenCalledWith(expect.objectContaining({ anchor, cursor: 'next' }))
+  show(implementation, { anchor, view: 'records', recordId: eventId, cursor: 'page-two' }, onSearch)
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText('monitor.ticketProjectionFailed')).toBeTruthy()
+  expect(dialog.querySelector('pre')).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'monitor.raw' }))
+  expect(dialog.querySelector('pre')?.textContent).toContain(eventId)
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(onSearch.mock.lastCall?.[0]).toMatchObject({
+    anchor,
+    view: 'records',
+    cursor: 'page-two',
+    recordId: undefined,
+  })
+})
+
+test('路由校验保留独立Finding ID与证据游标', () => {
+  expect(
+    validateObservationSearch({
+      anchor,
+      findingId,
+      cursor: 'page-two',
+      evidenceCursor: 'evidence-two',
+    }),
+  ).toMatchObject({ anchor, findingId, cursor: 'page-two', evidenceCursor: 'evidence-two' })
 })
 
 test.each([
   { code: 'invalid_finding_cursor', recovers: true },
   { code: 'finding_snapshot_stale', recovers: false },
-])('过期证据链接最多自动恢复一次 ($code)', async ({ code, recovers }) => {
+])('过期证据只自动恢复一次 ($code)', async ({ code, recovers }) => {
   const implementation = source()
+  const onSearch = vi.fn()
   vi.mocked(implementation.finding)
     .mockResolvedValueOnce(finding)
-    .mockResolvedValue({
-      ...finding,
-      snapshotToken: 'latest',
-    })
+    .mockResolvedValue({ ...finding, snapshotToken: 'latest' })
   const error = new GraphQLRequestError(new Response(), [{ message: code, extensions: { code } }])
   const evidence = vi.mocked(implementation.evidence).mockRejectedValueOnce(error)
   if (!recovers) evidence.mockRejectedValue(error)
-  const onSearch = vi.fn()
-
-  function Page() {
-    const [search, setSearch] = useState<ObservationSearch>({
-      anchor,
-      findingId,
-      cursor: 'list-two',
-      evidenceCursor: 'old-cursor',
-    })
-    return (
-      <SourceObservations
-        source={implementation}
-        search={search}
-        onSearch={(next, replace) => {
-          onSearch(next, replace)
-          setSearch(next)
-        }}
-      />
-    )
-  }
-
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <Page />
-    </QueryClientProvider>,
+  show(
+    implementation,
+    { anchor, findingId, cursor: 'list-two', evidenceCursor: 'old-cursor' },
+    onSearch,
   )
-
-  if (recovers) {
-    expect(await screen.findByText(/Projection failed ·/)).toBeTruthy()
-  } else {
+  if (recovers)
+    expect(await screen.findByRole('button', { name: /ticket_projection.failed/ })).toBeTruthy()
+  else {
     await waitFor(() => expect(evidence).toHaveBeenCalledTimes(2))
-    expect(await screen.findByRole('button', { name: 'logger.queryError' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /monitor.queryError/ })).toBeTruthy()
   }
-
   expect(onSearch).toHaveBeenCalledExactlyOnceWith(
-    { anchor, findingId, cursor: 'list-two', evidenceCursor: undefined },
+    expect.objectContaining({ anchor, findingId, cursor: 'list-two', evidenceCursor: undefined }),
     true,
   )
   expect(implementation.finding).toHaveBeenCalledTimes(2)
@@ -176,6 +261,66 @@ test.each([
   ])
 })
 
-test.each(['findings', 'events', 'mcp', 'api'])('社区 Logs URL 保留视图 %s', (view) => {
-  expect(validateFindingsSearch({ view }).view).toBe(view)
+test('EARLIER和UNKNOWN组即使初始页无成员也可直接请求，组计数不按当前页重算', async () => {
+  const implementation = source()
+  show(implementation, { anchor })
+  const earlier = await screen.findByRole('button', { name: /monitor.earlier/ })
+  expect(earlier.textContent).toContain('18')
+  fireEvent.click(earlier)
+  await waitFor(() =>
+    expect(implementation.findings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ period: 'EARLIER' }),
+      { accountScope: 'test-account' },
+      undefined,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: /monitor.unknownCreatedAt/ }))
+  await waitFor(() =>
+    expect(implementation.findings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ period: 'UNKNOWN' }),
+      { accountScope: 'test-account' },
+      undefined,
+    ),
+  )
+  expect(implementation.groups).toHaveBeenCalledTimes(1)
 })
+
+test.each(['empty', 'loading', 'error'] as const)(
+  '所选Earlier被全量groups省略时仍展示该组，只有成功空页显示0 (%s)',
+  async (state) => {
+    const implementation = source()
+    vi.mocked(implementation.groups).mockResolvedValue({
+      total: 1,
+      groups: [{ period: 'UNKNOWN', count: 1 }],
+    })
+    if (state === 'empty')
+      vi.mocked(implementation.findings).mockResolvedValue({
+        total: 0,
+        groups: [],
+        entries: [],
+        hasNextPage: false,
+        endCursor: null,
+      })
+    else if (state === 'loading')
+      vi.mocked(implementation.findings).mockImplementation(() => new Promise(() => {}))
+    else vi.mocked(implementation.findings).mockRejectedValue(new Error('offline'))
+    show(implementation, { anchor, period: 'EARLIER' })
+    expect(
+      await screen.findByRole('button', {
+        name: state === 'empty' ? /monitor.earlier.*0/ : /monitor.earlier.*—/,
+      }),
+    ).toBeTruthy()
+    if (state === 'empty') {
+      expect(await screen.findByText('monitor.emptyFindings')).toBeTruthy()
+      const heading = screen.getByRole('button', { name: /monitor.earlier.*0/ })
+      fireEvent.click(heading)
+      expect(heading.getAttribute('aria-expanded')).toBe('false')
+      expect(screen.queryByText('monitor.emptyFindings')).toBeNull()
+      fireEvent.click(heading)
+      expect(heading.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByText('monitor.emptyFindings')).toBeTruthy()
+    }
+    if (state === 'error')
+      expect(await screen.findByRole('button', { name: /monitor.queryError/ })).toBeTruthy()
+  },
+)

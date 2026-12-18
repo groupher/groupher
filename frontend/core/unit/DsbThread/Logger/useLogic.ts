@@ -43,7 +43,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     ...(search.jobId && isValidLogJobId(search.jobId) ? { jobId: Number(search.jobId) } : {}),
     ...(userAllowed && login ? { login } : {}),
     ...(search.component ? { component: search.component } : {}),
-    ...(search.httpRequestId ? { httpRequestId: search.httpRequestId } : {}),
+    ...(search.requestId ? { requestId: search.requestId } : {}),
     ...(search.eventId ? { eventId: search.eventId } : {}),
     ...(search.operationRef ? { operationRef: search.operationRef } : {}),
     ...(level ? { level } : {}),
@@ -70,7 +70,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
   const invalidFilter =
     !validIds ||
     !isValidLogText(login) ||
-    !isValidLogText(search.httpRequestId ?? '') ||
+    !isValidLogText(search.requestId ?? '') ||
     !isValidLogJobId(search.jobId ?? '') ||
     [search.after, search.before, search.selectedAfter, search.selectedBefore].some(
       (value) => value != null && !isValidLogTime(value),

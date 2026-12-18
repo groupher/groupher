@@ -10,7 +10,7 @@ export default function PlatformInsightsLink({
   className?: string
 }) {
   const gate = useGate()
-  const { t } = useTrans()
+  const { t, locale } = useTrans()
 
   if (gate.loading || gate.error) return null
   const canReadMcp = gate.can(GATE_ACTION.MCP_INSIGHTS_READ)
@@ -20,7 +20,11 @@ export default function PlatformInsightsLink({
   const view = canReadMcp ? 'findings' : canReadLogs ? 'logs' : 'api'
 
   return (
-    <Link to='/mcp-insights' search={{ view }} className={className}>
+    <Link
+      to='/mcp-insights'
+      search={{ view, lang: locale === 'zh' ? 'zh' : 'en' }}
+      className={className}
+    >
       {canReadMcp ? t('mcp_insights.title') : canReadLogs ? t('logger.logs') : 'API'}
     </Link>
   )

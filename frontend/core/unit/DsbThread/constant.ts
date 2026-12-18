@@ -1,3 +1,5 @@
+import { GATE_ACTION } from '@groupher/contracts/gate'
+
 import { ONE_LINK_GROUP, TW_CARD } from '~/const/dashboard'
 import { DSB_ALIAS_ROUTE, DSB_COVERS, DSB_ROUTE } from '~/const/route'
 import { PRESET_FIELD } from '~/const/theme_preset'
@@ -57,6 +59,7 @@ export const DSB_DOC = {
 export const DSB_MENU_ICON = {
   BASIC: 'basic',
   CMS: 'cms',
+  MONITORING: 'monitoring',
   ANALYSIS: 'analysis',
   BIND: 'bind',
 } as const
@@ -171,6 +174,52 @@ export const MENU: TDsbMenu = {
     ],
   },
 
+  MONITORING: {
+    title: 'monitor.title',
+    icon: DSB_MENU_ICON.MONITORING,
+    overviewSlug: DSB_ROUTE.MONITORING,
+    initFold: false,
+    resetSearch: true,
+    actions: [
+      GATE_ACTION.LOGGER_READ,
+      GATE_ACTION.MCP_COMMUNITY_READ,
+      GATE_ACTION.API_MONITOR_READ,
+    ],
+    children: [
+      {
+        icon: 'overview',
+        title: 'monitor.overview',
+        slug: DSB_ROUTE.MONITORING,
+        exact: true,
+        resetSearch: true,
+      },
+      {
+        icon: 'content',
+        title: 'monitor.logs',
+        slug: DSB_ROUTE.MONITORING_LOGS,
+        action: GATE_ACTION.LOGGER_READ,
+        exact: true,
+        resetSearch: true,
+      },
+      {
+        icon: 'content',
+        title: 'monitor.mcp',
+        slug: DSB_ROUTE.MONITORING_MCP,
+        action: GATE_ACTION.MCP_COMMUNITY_READ,
+        exact: true,
+        resetSearch: true,
+      },
+      {
+        icon: 'content',
+        title: 'monitor.api',
+        slug: DSB_ROUTE.MONITORING_API,
+        action: GATE_ACTION.API_MONITOR_READ,
+        exact: true,
+        resetSearch: true,
+      },
+    ],
+  },
+
   CMS: {
     title: 'dsb.menu.cms',
     icon: DSB_MENU_ICON.CMS,
@@ -181,11 +230,6 @@ export const MENU: TDsbMenu = {
         icon: 'content',
         title: 'dsb.menu.assets',
         slug: DSB_ROUTE.ASSETS,
-      },
-      {
-        icon: 'content',
-        title: 'dsb.menu.logs',
-        slug: DSB_ROUTE.LOGS,
       },
       {
         icon: 'communities',

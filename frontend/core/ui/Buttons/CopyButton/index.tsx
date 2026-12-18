@@ -1,38 +1,42 @@
-import { type FC, lazy, Suspense, useEffect, useState } from 'react'
+import { type FC, useEffect, useState } from 'react'
 
 import useClipboard from '~/hooks/useClipboard'
+import useTrans from '~/hooks/useTrans'
 
-import IconButton from '../IconButton'
 import useSalon from '../salon/copy_button'
-
-const AnimatedCopyButton = lazy(() => import('./Animate'))
+import AnimatedCopyButton from './Animate'
 
 type TProps = {
   value: string
+  label?: string
 }
 
-const CopyButton: FC<TProps> = ({ value }) => {
+const CopyButton: FC<TProps> = ({ value, label }) => {
   const s = useSalon()
-  const [, copy] = useClipboard()
-  const [done, setDone] = useState(false)
+  const { t } = useTrans()
+  const [clipboard, copy] = useClipboard()
+  const [dismissed, setDismissed] = useState<typeof clipboard | null>(null)
+  const done = clipboard.value === value && !clipboard.error && clipboard !== dismissed
 
   useEffect(() => {
     if (!done) return
-    const timer = setTimeout(() => setDone(false), 3000)
+    const timer = setTimeout(() => setDismissed(clipboard), 3000)
     return () => clearTimeout(timer)
-  }, [done])
+  }, [clipboard, done])
 
   const handleCopy = () => {
-    copy(value)
-    setDone(true)
+    void copy(value)
   }
 
   return (
     <div className={s.wrapper}>
-      <button type='button' onClick={handleCopy} className='cursor-default' aria-label='copy'>
-        <Suspense fallback={<IconButton path='article/clipboard.svg' right={5} />}>
-          <AnimatedCopyButton done={done} />
-        </Suspense>
+      <button
+        type='button'
+        onClick={handleCopy}
+        className='cursor-default'
+        aria-label={done ? t('ui.copied') : (label ?? t('ui.copy'))}
+      >
+        <AnimatedCopyButton done={done} failed={Boolean(clipboard.error)} />
       </button>
     </div>
   )

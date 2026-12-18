@@ -3,24 +3,13 @@ import { graphql } from '~/graphql/monitor-authoring'
 export const platformFindings = graphql(`
   query PagedPlatformFindings($filter: CommunityFindingFilter, $cursor: String) {
     pagedPlatformFindings(filter: $filter, cursor: $cursor) {
+      total
       groups {
         period
         count
       }
       entries {
-        findingId
-        title
-        snapshotToken
-        period
-        category
-        severity
-        impact {
-          count
-          unit
-          unknown
-        }
-        firstSeenAt
-        lastSeenAt
+        ...MonitorFindingFields
       }
       endCursor
       hasNextPage
@@ -39,7 +28,10 @@ export const platformEvidence = graphql(`
         level
         outcome
         errorCode
-        httpRequestId
+        requestId
+        detectedStatus
+        currentStatus
+        recheckedAt
       }
       endCursor
       hasNextPage
@@ -64,7 +56,7 @@ export const platformLogs = graphql(`
         level
         outcome
         errorCode
-        httpRequestId
+        requestId
       }
       endCursor
       hasNextPage
@@ -73,26 +65,33 @@ export const platformLogs = graphql(`
 `)
 
 export const communityMcpFindings = graphql(`
-  query PagedCommunityMcpFindings($community: String!, $periods: MonitorPeriods, $after: String) {
-    pagedCommunityMcpFindings(community: $community, periods: $periods, after: $after) {
+  query PagedCommunityMcpFindings(
+    $community: String!
+    $periods: MonitorPeriods
+    $period: MonitorPeriod
+    $status: FindingStatus
+    $sort: FindingSort
+    $includeInactive: Boolean
+    $component: String
+    $after: String
+  ) {
+    pagedCommunityMcpFindings(
+      community: $community
+      periods: $periods
+      period: $period
+      status: $status
+      sort: $sort
+      includeInactive: $includeInactive
+      component: $component
+      after: $after
+    ) {
+      total
       groups {
         period
         count
       }
       entries {
-        findingId
-        title
-        snapshotToken
-        period
-        category
-        severity
-        impact {
-          count
-          unit
-          unknown
-        }
-        firstSeenAt
-        lastSeenAt
+        ...MonitorMcpFindingFields
       }
       endCursor
       hasNextPage
@@ -119,6 +118,13 @@ export const communityMcpEvidence = graphql(`
         tool
         result
         failureStage
+        failureField
+        summary {
+          days
+          dimension
+          received
+          allowed
+        }
         errorCode
         requestId
       }
@@ -163,6 +169,15 @@ export const communityMcpCall = graphql(`
       errorCode
       requestId
       durationMs
+      failureField
+      upstreamResult
+      login
+      client
+      clientVersion
+      transport
+      mcpRelease
+      apiRelease
+      intent
       summary {
         days
         dimension
@@ -177,11 +192,26 @@ export const platformApiEvents = graphql(`
   query PagedPlatformApiEvents($filter: ApiObservationFilter!, $cursor: String) {
     pagedPlatformApiEvents(filter: $filter, cursor: $cursor) {
       total
+      snapshotToken
+      visibleUntil
+      retainedAfter
+      windowStart
+      windowEnd
       entries {
+        recordId
+        recordType
         requestId
         occurredAt
+        completedAt
         status
         durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+        stage
         action
         result
         reason
@@ -200,11 +230,26 @@ export const communityApiEvents = graphql(`
   ) {
     pagedCommunityApiEvents(community: $community, filter: $filter, cursor: $cursor) {
       total
+      snapshotToken
+      visibleUntil
+      retainedAfter
+      windowStart
+      windowEnd
       entries {
+        recordId
+        recordType
         requestId
         occurredAt
+        completedAt
         status
         durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+        stage
         action
         result
         reason
@@ -226,7 +271,7 @@ export const platformLog = graphql(`
       level
       outcome
       errorCode
-      httpRequestId
+      requestId
       relatedEvents {
         eventId
         occurredAt
@@ -245,19 +290,7 @@ export const platformLog = graphql(`
 export const platformFinding = graphql(`
   query PlatformLogFinding($findingId: ID!) {
     platformFinding(findingId: $findingId) {
-      findingId
-      title
-      snapshotToken
-      category
-      severity
-      impact {
-        count
-        unit
-        unknown
-      }
-      firstSeenAt
-      lastSeenAt
-      reason
+      ...MonitorFindingFields
     }
   }
 `)
@@ -265,19 +298,852 @@ export const platformFinding = graphql(`
 export const communityMcpFinding = graphql(`
   query CommunityMcpFinding($community: String!, $findingId: ID!) {
     communityMcpFinding(community: $community, findingId: $findingId) {
-      findingId
-      title
-      snapshotToken
-      category
-      severity
-      impact {
-        count
-        unit
-        unknown
+      ...MonitorMcpFindingFields
+    }
+  }
+`)
+
+export const communityApiObservation = graphql(`
+  query CommunityApiObservation(
+    $community: String!
+    $recordType: ApiObservationType!
+    $recordId: ID!
+  ) {
+    communityApiObservation(community: $community, recordType: $recordType, recordId: $recordId) {
+      record {
+        recordId
+        recordType
+        requestId
+        occurredAt
+        completedAt
+        status
+        durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+        stage
+        action
+        result
+        reason
       }
-      firstSeenAt
-      lastSeenAt
+      relatedRequest {
+        recordId
+        recordType
+        requestId
+        occurredAt
+        completedAt
+        status
+        durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+      }
+      relatedDecisions {
+        total
+        windowStart
+        windowEnd
+        visibleUntil
+        retainedAfter
+        snapshotToken
+        endCursor
+        hasNextPage
+        entries {
+          recordId
+          recordType
+          requestId
+          occurredAt
+          stage
+          action
+          result
+          reason
+        }
+      }
+    }
+  }
+`)
+
+export const platformApiObservation = graphql(`
+  query PlatformApiObservation($recordType: ApiObservationType!, $recordId: ID!) {
+    platformApiObservation(recordType: $recordType, recordId: $recordId) {
+      record {
+        recordId
+        recordType
+        requestId
+        occurredAt
+        completedAt
+        status
+        durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+        stage
+        action
+        result
+        reason
+      }
+      relatedRequest {
+        recordId
+        recordType
+        requestId
+        occurredAt
+        completedAt
+        status
+        durationMs
+        executionStatus
+        executionErrorCount
+        executionErrorClasses
+        operationType
+        rootFieldCount
+        accessComplete
+      }
+      relatedDecisions {
+        total
+        windowStart
+        windowEnd
+        visibleUntil
+        retainedAfter
+        snapshotToken
+        endCursor
+        hasNextPage
+        entries {
+          recordId
+          recordType
+          requestId
+          occurredAt
+          stage
+          action
+          result
+          reason
+        }
+      }
+    }
+  }
+`)
+
+export const communityApiStats = graphql(`
+  query CommunityApiStats(
+    $community: String!
+    $filter: ApiObservationFilter!
+    $buckets: [ApiTimeBucketInput!]
+    $slowThresholdMs: Int
+  ) {
+    communityApiStats(
+      community: $community
+      filter: $filter
+      buckets: $buckets
+      slowThresholdMs: $slowThresholdMs
+    ) {
+      total
+      p95DurationMs
+      httpSamples
+      serverErrors
+      executionSamples
+      executionFailures
+      succeeded
+      partialFailed
+      failed
+      notExecuted
+      unknown
+      durationSamples
+      slowRequests
+      serverErrorRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      executionFailureRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      slowRequestRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      authorizationRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      coverage {
+        supported
+        state
+        reportScope
+        coverageFrom
+        coveredFrom
+        coveredUntil
+        reasons
+      }
+      stages {
+        stage
+        total
+        allowed
+        denied
+        rejectionRate {
+          numerator
+          denominator
+          ratioPpm
+          state
+          reasons
+        }
+      }
+      recordType
+      slowThresholdMs
+      snapshotToken
+      windowStart
+      windowEnd
+      visibleUntil
+      retainedAfter
+      buckets {
+        windowStart
+        windowEnd
+        total
+        observedTotal
+        metrics {
+          total
+          p95DurationMs
+          httpSamples
+          serverErrors
+          executionSamples
+          executionFailures
+          succeeded
+          partialFailed
+          failed
+          notExecuted
+          unknown
+          durationSamples
+          slowRequests
+          serverErrorRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          executionFailureRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          slowRequestRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          authorizationRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          coverage {
+            supported
+            state
+            reportScope
+            coverageFrom
+            coveredFrom
+            coveredUntil
+            reasons
+          }
+          stages {
+            stage
+            total
+            allowed
+            denied
+            rejectionRate {
+              numerator
+              denominator
+              ratioPpm
+              state
+              reasons
+            }
+          }
+        }
+      }
+    }
+  }
+`)
+
+export const platformApiStats = graphql(`
+  query PlatformApiStats(
+    $filter: ApiObservationFilter!
+    $buckets: [ApiTimeBucketInput!]
+    $slowThresholdMs: Int
+  ) {
+    platformApiStats(filter: $filter, buckets: $buckets, slowThresholdMs: $slowThresholdMs) {
+      total
+      p95DurationMs
+      httpSamples
+      serverErrors
+      executionSamples
+      executionFailures
+      succeeded
+      partialFailed
+      failed
+      notExecuted
+      unknown
+      durationSamples
+      slowRequests
+      serverErrorRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      executionFailureRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      slowRequestRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      authorizationRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      coverage {
+        supported
+        state
+        reportScope
+        coverageFrom
+        coveredFrom
+        coveredUntil
+        reasons
+      }
+      stages {
+        stage
+        total
+        allowed
+        denied
+        rejectionRate {
+          numerator
+          denominator
+          ratioPpm
+          state
+          reasons
+        }
+      }
+      recordType
+      slowThresholdMs
+      snapshotToken
+      windowStart
+      windowEnd
+      visibleUntil
+      retainedAfter
+      buckets {
+        windowStart
+        windowEnd
+        total
+        observedTotal
+        metrics {
+          total
+          p95DurationMs
+          httpSamples
+          serverErrors
+          executionSamples
+          executionFailures
+          succeeded
+          partialFailed
+          failed
+          notExecuted
+          unknown
+          durationSamples
+          slowRequests
+          serverErrorRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          executionFailureRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          slowRequestRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          authorizationRate {
+            numerator
+            denominator
+            ratioPpm
+            state
+            reasons
+          }
+          coverage {
+            supported
+            state
+            reportScope
+            coverageFrom
+            coveredFrom
+            coveredUntil
+            reasons
+          }
+          stages {
+            stage
+            total
+            allowed
+            denied
+            rejectionRate {
+              numerator
+              denominator
+              ratioPpm
+              state
+              reasons
+            }
+          }
+        }
+      }
+    }
+  }
+`)
+
+export const monitorFindingFields = graphql(`
+  fragment MonitorFindingFields on CommunityFinding {
+    findingId
+    source
+    title
+    snapshotToken
+    period
+    category
+    severity
+    impact {
+      count
+      unit
+      unknown
+    }
+    createdAt
+    computedAt
+    active
+    status
+    evaluationStatus
+    sampleCount
+    lastConfirmedAt
+    firstSeenAt
+    lastSeenAt
+    windowFrom
+    windowUntil
+    ingestedBefore
+    reason
+    component
+    detector
+    occurrences
+    ratioPpm
+    metrics
+  }
+`)
+export const monitorApiObservationFields = graphql(`
+  fragment MonitorApiObservationFields on ApiObservation {
+    recordId
+    recordType
+    requestId
+    occurredAt
+    completedAt
+    status
+    durationMs
+    executionStatus
+    executionErrorCount
+    executionErrorClasses
+    operationType
+    rootFieldCount
+    accessComplete
+    stage
+    action
+    result
+    reason
+  }
+`)
+export const monitorSourceSummaryFields = graphql(`
+  fragment MonitorSourceSummaryFields on MonitorSourceSummary {
+    source
+    sourceHealth {
+      state
+      verified
+      reportScope
+      observedSince
+      lastFailureAt
       reason
     }
+    activeTotal
+    recentFindings {
+      ...MonitorFindingFields
+    }
+    detectorRuns {
+      detector
+      attemptStatus
+      attemptId
+      attemptSequence
+      ruleVersion
+      attemptVersion
+      attemptReason
+      evaluationStatus
+      sampleCount
+      attemptStartedAt
+      attemptDeadline
+      attemptFinishedAt
+      attemptFrom
+      attemptUntil
+      attemptIngestedBefore
+      completedFrom
+      completedUntil
+      completedIngestedBefore
+      succeededAt
+    }
+    runtime {
+      info
+      warning
+      error
+      succeeded
+      rejected
+      failed
+      unavailable
+      unknown
+      successSamples
+      successRatioPpm
+      total
+      windowStart
+      windowEnd
+      visibleUntil
+      p95DurationMs
+      coverage {
+        supported
+        state
+        reportScope
+        coverageFrom
+        coveredFrom
+        coveredUntil
+        reasons
+      }
+      serverErrorRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      executionFailureRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      authorizationRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+      slowRequestRate {
+        numerator
+        denominator
+        ratioPpm
+        state
+        reasons
+      }
+    }
+  }
+`)
+
+export const communityLogsSummary = graphql(`
+  query CommunityLogsSummary($community: String!, $from: DateTime!, $until: DateTime!) {
+    communityLogsSummary(community: $community, from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const communityLogsFindingGroups = graphql(`
+  query CommunityLogsFindingGroups($community: String!, $filter: CommunityFindingFilter) {
+    communityLogsFindingGroups(community: $community, filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const communityMcpSummary = graphql(`
+  query CommunityMcpSummary($community: String!, $from: DateTime!, $until: DateTime!) {
+    communityMcpSummary(community: $community, from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const communityMcpFindingGroups = graphql(`
+  query CommunityMcpFindingGroups($community: String!, $filter: CommunityFindingFilter) {
+    communityMcpFindingGroups(community: $community, filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const communityApiSummary = graphql(`
+  query CommunityApiSummary($community: String!, $from: DateTime!, $until: DateTime!) {
+    communityApiSummary(community: $community, from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const communityApiFindingGroups = graphql(`
+  query CommunityApiFindingGroups($community: String!, $filter: CommunityFindingFilter) {
+    communityApiFindingGroups(community: $community, filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const pagedCommunityApiFindings = graphql(`
+  query PagedCommunityApiFindings(
+    $community: String!
+    $filter: CommunityFindingFilter
+    $cursor: String
+  ) {
+    pagedCommunityApiFindings(community: $community, filter: $filter, cursor: $cursor) {
+      total
+      groups {
+        period
+        count
+      }
+      entries {
+        ...MonitorFindingFields
+      }
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const communityApiFinding = graphql(`
+  query CommunityApiFinding($community: String!, $findingId: ID!) {
+    communityApiFinding(community: $community, findingId: $findingId) {
+      ...MonitorFindingFields
+    }
+  }
+`)
+
+export const communityApiFindingEvidence = graphql(`
+  query CommunityApiFindingEvidence(
+    $community: String!
+    $findingId: ID!
+    $snapshotToken: String!
+    $cursor: String
+  ) {
+    communityApiFindingEvidence(
+      community: $community
+      findingId: $findingId
+      snapshotToken: $snapshotToken
+      cursor: $cursor
+    ) {
+      entries {
+        ...MonitorApiObservationFields
+        detectedAt
+        recheckedAt
+        detectedRecord {
+          ...MonitorApiObservationFields
+        }
+      }
+      evidenceExpired
+      retainedAfter
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const platformLogsSummary = graphql(`
+  query PlatformLogsSummary($from: DateTime!, $until: DateTime!) {
+    platformLogsSummary(from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const platformLogsFindingGroups = graphql(`
+  query PlatformLogsFindingGroups($filter: CommunityFindingFilter) {
+    platformLogsFindingGroups(filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const platformMcpSummary = graphql(`
+  query PlatformMcpSummary($from: DateTime!, $until: DateTime!) {
+    platformMcpSummary(from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const platformMcpFindingGroups = graphql(`
+  query PlatformMcpFindingGroups($filter: CommunityFindingFilter) {
+    platformMcpFindingGroups(filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const platformApiSummary = graphql(`
+  query PlatformApiSummary($from: DateTime!, $until: DateTime!) {
+    platformApiSummary(from: $from, until: $until) {
+      ...MonitorSourceSummaryFields
+    }
+  }
+`)
+
+export const platformApiFindingGroups = graphql(`
+  query PlatformApiFindingGroups($filter: CommunityFindingFilter) {
+    platformApiFindingGroups(filter: $filter) {
+      total
+      groups {
+        period
+        count
+      }
+    }
+  }
+`)
+
+export const pagedPlatformApiFindings = graphql(`
+  query PagedPlatformApiFindings($filter: CommunityFindingFilter, $cursor: String) {
+    pagedPlatformApiFindings(filter: $filter, cursor: $cursor) {
+      total
+      groups {
+        period
+        count
+      }
+      entries {
+        ...MonitorFindingFields
+      }
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const platformApiFinding = graphql(`
+  query PlatformApiFinding($findingId: ID!) {
+    platformApiFinding(findingId: $findingId) {
+      ...MonitorFindingFields
+    }
+  }
+`)
+
+export const platformApiFindingEvidence = graphql(`
+  query PlatformApiFindingEvidence($findingId: ID!, $snapshotToken: String!, $cursor: String) {
+    platformApiFindingEvidence(
+      findingId: $findingId
+      snapshotToken: $snapshotToken
+      cursor: $cursor
+    ) {
+      entries {
+        ...MonitorApiObservationFields
+        detectedAt
+        recheckedAt
+        detectedRecord {
+          ...MonitorApiObservationFields
+        }
+      }
+      evidenceExpired
+      retainedAfter
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const monitorMcpFindingFields = graphql(`
+  fragment MonitorMcpFindingFields on McpFinding {
+    findingId
+    source
+    title
+    snapshotToken
+    period
+    category
+    severity
+    impact {
+      count
+      unit
+      unknown
+    }
+    createdAt
+    computedAt
+    active
+    status
+    evaluationStatus
+    sampleCount
+    lastConfirmedAt
+    firstSeenAt
+    lastSeenAt
+    windowFrom
+    windowUntil
+    ingestedBefore
+    reason
+    component
+    detector
+    occurrences
+    ratioPpm
+    metrics
   }
 `)

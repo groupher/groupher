@@ -10,7 +10,7 @@ export const pagedCommunityLogs = graphql(`
         event
         level
         outcome
-        httpRequestId
+        requestId
         operationRef
         jobId
         attempt
@@ -66,7 +66,7 @@ export const communityLog = graphql(`
       event
       level
       outcome
-      httpRequestId
+      requestId
       operationRef
       jobId
       attempt
@@ -85,26 +85,9 @@ export const pagedCommunityFindings = graphql(`
   ) {
     pagedCommunityFindings(community: $community, filter: $filter, cursor: $cursor) {
       entries {
-        findingId
-        period
-        createdAt
-        category
-        severity
-        impact {
-          count
-          unit
-          unknown
-        }
-        component
-        reason
-        title
-        active
-        occurrences
-        ratioPpm
-        metrics
-        firstSeenAt
-        lastSeenAt
+        ...MonitorFindingFields
       }
+      total
       groups {
         period
         count
@@ -118,26 +101,7 @@ export const pagedCommunityFindings = graphql(`
 export const communityFinding = graphql(`
   query CommunityFinding($community: String!, $findingId: ID!) {
     communityFinding(community: $community, findingId: $findingId) {
-      findingId
-      snapshotToken
-      createdAt
-      category
-      severity
-      impact {
-        count
-        unit
-        unknown
-      }
-      component
-      reason
-      title
-      occurrences
-      metrics
-      firstSeenAt
-      lastSeenAt
-      windowFrom
-      windowUntil
-      ingestedBefore
+      ...MonitorFindingFields
     }
   }
 `)
@@ -170,7 +134,7 @@ export const communityFindingEvidence = graphql(`
         phase
         errorCode
         operationRef
-        httpRequestId
+        requestId
         jobId
         attempt
         detectedStatus
