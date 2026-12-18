@@ -212,3 +212,54 @@ test('allows an exact unnamed textbox for bounded editor input', () => {
     { op: 'fill', role: 'textbox', name: '', value: 'Queue body' },
   )
 })
+
+test('受管UI CLI仅开放具名视口与无参数历史，保留既有seed case dispatch', () => {
+  for (const preset of ['desktop', 'tablet', 'narrow'])
+    assert.deepEqual(parseUserUIOperation('viewport', { preset }), { op: 'viewport', preset })
+  for (const op of ['back', 'forward']) assert.deepEqual(parseUserUIOperation(op, {}), { op })
+  assert.throws(() => parseUserUIOperation('viewport', { preset: 'narrow', width: '900' }))
+  assert.throws(() => parseUserUIOperation('back', { path: '/other' }))
+  assert.throws(() => parseUserUIOperation('viewport', { preset: 'custom' }))
+  assert.equal(
+    parseLocalTestCommand([
+      'user',
+      'ui',
+      '--run',
+      'demo',
+      '--as',
+      'owner',
+      '--community',
+      'home',
+      '--app',
+      'dash',
+      '--op',
+      'viewport',
+      '--preset',
+      'narrow',
+    ]).options.preset,
+    'narrow',
+  )
+  assert.equal(
+    parseLocalTestCommand([
+      'case',
+      'monitor-v3',
+      '--run',
+      'demo',
+      '--as',
+      'owner',
+      '--community',
+      'home',
+    ]).command,
+    'case.monitor-v3',
+  )
+})
+
+test('主题模拟CLI仅开放两个具名模式，不接受任意媒体或脚本', () => {
+  for (const scheme of ['light', 'dark'])
+    assert.deepEqual(parseUserUIOperation('color-scheme', { scheme }), {
+      op: 'color-scheme',
+      scheme,
+    })
+  assert.throws(() => parseUserUIOperation('color-scheme', { scheme: 'system' }))
+  assert.throws(() => parseUserUIOperation('color-scheme', { scheme: 'dark', script: 'x' }))
+})

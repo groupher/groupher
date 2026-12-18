@@ -176,14 +176,18 @@ pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
 
 `snapshot` 同时返回当前视口截图，固定保存到当前仓库的 `.playwright/local-test-<run>-<alias>-ui.png`，后续快照覆盖同一身份的截图。路径由受管身份生成，不接受自定义文件名；仍先校验用户、社区和应用范围。需要保留多次对照时，在 `.playwright/` 内复制已生成的截图。
 
-`snapshot` returns at most 4,000 characters of visible page text and 4,000 characters of accessible
-control summaries; it omits form values. `click` and `fill` require an exact accessible role/name and
-exactly one matching control. Link clicks validate the href before navigation, then every operation
-checks that the resulting page stays on the selected app origin and either the selected Community
-route or `/home`. `navigate` accepts a path only; absolute URLs, query/hash values, other Communities,
-and traversal segments are rejected. `press` accepts only Enter, Tab, Escape, arrow keys, Backspace,
-Delete, Home and End. The interface has no arbitrary selector, script evaluation, cookie/storage,
-header or network inspection. It does not expose an HTTP listener.
+`snapshot` 在有打开的 dialog 时优先返回该面板，否则返回页面；最多 4,000 字符的可见页面文字、4,000 字符的可访问控件摘要，以及不包含表单值的焦点摘要。截图固定存放于当前仓库 `.playwright/`；不接受任意文件路径。`click` 和 `fill` 使用完全匹配的可访问 role/name，必须恰好匹配一个控件；name 最长 256 字符，以支持包含可信 Request ID 的记录行。
+
+导航只允许当前应用的所选社区或 `/home` 路径；Dash 另允许具名 `/mcp-insights` 管理入口，实际读取和管理仍由后端 Gate 独立鉴权。通用任意查询和 fragment 会被拒绝；Monitoring、平台 MCP 与 Logs 的已登记筛选、UUID/可信 ID、时间和游标按类型及长度校验，关联 trail 最多 8 层，重复和未知字段被拒绝。每次操作前后均核对 origin、路径与查询状态。
+
+`back` / `forward` 使用正常浏览器历史，越界时恢复原合法位置并返回错误。`viewport` 只接受固定档位 `desktop`（1440×1000）、`tablet`（768×1024）、`narrow`（390×844）。`press` 只接受既有的 Enter、Tab、Escape、方向键、删除键和 Home/End。接口不提供任意 selector、脚本、cookie、storage、header 或网络检查能力，也不创建 HTTP listener。
+
+```bash
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op viewport --preset narrow
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op back
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op forward
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op snapshot
+```
 
 Close revokes all sessions for that run's accounts, closes their browsers, removes their profiles and
 seals the run. Existing cookies then fail normal session validation. Accounts, permissions, communities,
@@ -254,3 +258,5 @@ the full backend suite was not run.
 Acceptance exposed an existing ordinary-Cookie authentication gap: JWT validity was checked without
 checking the persisted Session. Ordinary and delegated browser credentials now share the existing
 active-Session check, so closing a run immediately revokes old Cookies through normal authentication.
+
+监控页面的双语与主题验收可在受管 `user ui` 中使用合法 `?lang=en` 或 `?lang=zh` 深链，以及 `--op color-scheme --scheme light|dark`。后者仅模拟当前受管页面的 `prefers-color-scheme`，不会修改系统主题；不接受其他媒体、任意脚本或存储操作。

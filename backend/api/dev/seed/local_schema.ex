@@ -37,6 +37,13 @@ defmodule GroupherServer.Seed.LocalSchema do
   end
 
   mutation do
+    field :prepare_seed_monitor, :seed_result do
+      arg(:run, non_null(:string))
+      arg(:alias, non_null(:string))
+      arg(:community, non_null(:string))
+      resolve(&execute("case.monitor-v3", &1, &2))
+    end
+
     field :create_seed_user, :seed_result do
       arg(:run, non_null(:string))
       arg(:alias, non_null(:string))
@@ -51,8 +58,9 @@ defmodule GroupherServer.Seed.LocalSchema do
       resolve(fn args, _ ->
         app = if args[:community], do: "community", else: "token"
 
-        with {:ok, session} <- command("user.login", Map.put(strings(args), "app", app)),
-             do: {:ok, Map.take(session, [:login, :accessToken, :accessExpiresAt])}
+        with {:ok, session} <- command("user.login", Map.put(strings(args), "app", app)) do
+          {:ok, Map.take(session, [:login, :accessToken, :accessExpiresAt])}
+        end
       end)
     end
 

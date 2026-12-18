@@ -276,7 +276,7 @@ export async function probePortlessAlias(hostname: string, ca: string): Promise<
           hostname: '127.0.0.1',
           servername: hostname,
           port: 443,
-          path: '/',
+          path: '/health',
           method: 'HEAD',
           headers: { host: hostname },
           rejectUnauthorized: true,

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
+import type { ClientRequest, IncomingMessage } from 'node:http'
+import https, { type RequestOptions } from 'node:https'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -11,6 +14,7 @@ import {
   reclaimPortlessLock,
   linuxProcessIdentity,
   withPortlessLock,
+  probePortlessAlias,
 } from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
 
@@ -508,4 +512,32 @@ test('alias cleanup bounds four writers and drains a failed batch before unlocki
   assert.equal(completed, 4)
   assert.equal(active, 0)
   assert.equal(existsSync(path.join(lockDirectory, 'portless.lock')), false)
+})
+
+test('alias DNS/TLS probe uses health without entering app SSR and preserves proxy identity and CA checks', async (context) => {
+  let observed: RequestOptions | undefined
+  context.mock.method(https, 'request', ((
+    options: RequestOptions,
+    callback: (response: IncomingMessage) => void,
+  ) => {
+    observed = options
+    const request = new EventEmitter() as ClientRequest
+    request.end = (() => {
+      callback({
+        headers: { 'x-portless': '1' },
+        statusCode: 503,
+        resume() {},
+      } as unknown as IncomingMessage)
+      return request
+    }) as ClientRequest['end']
+    return request
+  }) as typeof https.request)
+  assert.equal(await probePortlessAlias('127.0.0.1', 'test-ca'), true)
+  assert.equal(observed?.path, '/health')
+  assert.equal(observed?.method, 'HEAD')
+  assert.equal(observed?.hostname, '127.0.0.1')
+  assert.equal(observed?.servername, '127.0.0.1')
+  assert.equal(observed?.ca, 'test-ca')
+  assert.equal(observed?.rejectUnauthorized, true)
+  assert.equal(observed?.timeout, 1_500)
 })
