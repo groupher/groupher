@@ -9,6 +9,10 @@ on:
       - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
+      source_sha:
+        description: Full SHA of the merged release commit (use the same SHA for prestage and attach)
+        required: true
+        type: string
       release:
         description: Prestage the Worker or attach the production Custom Domain
         required: true
@@ -27,8 +31,28 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      release_sha: ${{ steps.release.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      - name: Select the reviewed release commit
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::source_sha must be a full commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::source_sha must be in the dispatch revision's history."
+            exit 1
+          fi
+          git checkout --detach "$RELEASE_SHA" || exit 1
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -49,6 +73,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
       - uses: pnpm/setup@v3
         with:
           install: false

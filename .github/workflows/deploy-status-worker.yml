@@ -15,13 +15,20 @@ on:
       - '.github/workflows/deploy-status-worker.yml'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm Status production release and D1 migrations
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-status-worker-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-status-worker-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   validate:
@@ -43,7 +50,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -1,6 +1,6 @@
 # GraphQL API 生产切换
 
-操作窗口由维护者确认。先用 GitHub 的 **Create a merge commit** 合入 PR，保留各发布批次的 SHA。生产发布 workflow 只接受所选分支历史中的完整 SHA。合并只触发验证。按下列顺序手动发布并记录每一步的 Worker 版本、Fly 版本、验证结果和当值人。
+操作窗口由维护者确认。先用 GitHub 的 **Create a merge commit** 合入 PR，保留各发布批次的 SHA。Phoenix、Edge Router 和 API Worker 的生产发布 workflow 要求所选分支历史中的完整 SHA；其余手动发布使用调度时选定的 dev 版本并记录实际 SHA。合并只触发验证，Status Worker 的远程 D1 迁移和发布也已改为手动触发。按下列顺序手动发布并记录每一步的 Worker 版本、Fly 版本、验证结果和当值人。
 
 ## 切换前回读
 
@@ -13,10 +13,10 @@
 
 1. 先用 **Deploy Edge Router Worker** 发布独立回源提交 `b255cb9c4b58f7040871f021d846f16819d43d19`。通过根域验证普通 GraphQL、旧社区 Token、Widget 外观和预检，验证探针命中独立 Fly 源站。直连未带来源证明的社区 Token 必须失败。记录可恢复的 Edge 版本。独立 Edge 发布继承 `press-production` 环境的 `CUSTOM_DOMAIN_COMMUNITIES` 和 `PRESS_PUBLIC_DISABLED`，配置 dry-run 和正式发布共用这些值；验证已登记的社区自定义域名。
 2. 在同一个 Widget 操作窗口，用鉴权收口前的专用 Phoenix 发布提交 `20039c24f64c138074b3672b0a775a33c819eedc` 发布 Phoenix，用退役前发布提交 `5126a15a439cac01a00c4be27cd38c6cee70a22a` 发布 Edge Router，随 Phoenix 发布应用 Observer API 用量表结构变更，然后用 **Deploy Landing Worker** 发布新 loader。若已经合入后续批次，Landing 可发布该合并版本的 loader。保持安装脚本地址和 `data-widget-id` 不变。生效后检查 `/widget/v1.js` 的重新验证头，检查根域 CDN 返回的新构建，必要时清理该静态对象的缓存。从后端开始部署到新 loader 生效期间，旧 loader 的安装请求可能失败。对此预先公告操作窗口，已打开的宿主页面需要重新加载以获取新 loader。真实安装通过来源校验、GET 外观、ETag、OPTIONS 和 POST 后，记录支持新 Widget 路径的稳定 Phoenix 版本，验证旧 Cookie/Bearer 优先级、旧 CSRF、MCP 和旧社区 Token。专用 Phoenix 提交在隔离环境通过 62 项鉴权、Widget、MCP 测试，保留 Observer V2 schema。该提交的 Edge 代码已退役旧路由，禁止用于此阶段的 Edge 发布。
-3. 用退役前提交 `5126a15a439cac01a00c4be27cd38c6cee70a22a` 发布已收口鉴权的 Phoenix，保留步骤 2 的 Edge Router，进入 API 接管准备。确认 Observer API 用量字段和索引已存在。通过 **Deploy GraphQL API Worker** 的 `prestage` 模式准备 Worker，并为新 Worker 配置同一份生产 `API_TOKEN_ORIGIN_SECRET`，与 Phoenix、负责 Widget 的 Edge Router 保持一致。凭据只通过部署密钥或 Cloudflare 的密钥界面注入。发布产品及内部服务调用方（包括独立的 **Deploy Press Worker**，只发布 Press），确认 Edge Router 仍为退役前版本，逐项验证普通会话、服务 OAuth、SDK 和旧社区 Token。
-4. 在同一窗口移除快照中的冲突 DNS 记录，再使用 **Deploy GraphQL API Worker** 的 `attach` 模式绑定 `api.groupher.com`。复查 Cloudflare Custom Domain、A/AAAA 解析和证书。通过 `/health`、[Phoenix Playground](../../architecture/graphql-execution.md)、同 zone Worker fetch、登录 SSR、服务 OAuth、SDK 和 MCP discovery/业务查询确认 API 主机完整可用。用签发的社区 Token 复核成功、字段拒绝、跨社区、来源校验、两层限流及用量。接管后使用 `attach` 发布 API Worker 的后续版本。
+3. 用退役前提交 `5126a15a439cac01a00c4be27cd38c6cee70a22a` 发布已收口鉴权的 Phoenix，保留步骤 2 的 Edge Router，进入 API 接管准备。确认 Observer API 用量字段和索引已存在。通过 **Deploy GraphQL API Worker** 的 `prestage` 模式与已合入的完整 `source_sha` 准备 Worker，并为新 Worker 配置同一份生产 `API_TOKEN_ORIGIN_SECRET`，与 Phoenix、负责 Widget 的 Edge Router 保持一致。凭据只通过部署密钥或 Cloudflare 的密钥界面注入。发布产品及内部服务调用方（包括独立的 **Deploy Press Worker**，只发布 Press），确认 Edge Router 仍为退役前版本，逐项验证普通会话、服务 OAuth、SDK 和旧社区 Token。
+4. 在同一窗口移除快照中的冲突 DNS 记录，再使用 **Deploy GraphQL API Worker** 的 `attach` 模式与步骤 3 相同的 `source_sha` 绑定 `api.groupher.com`。复查 Cloudflare Custom Domain、A/AAAA 解析和证书。通过 `/health`、[Phoenix Playground](../../architecture/graphql-execution.md)、同 zone Worker fetch、登录 SSR、服务 OAuth、SDK 和 MCP discovery/业务查询确认 API 主机完整可用。用签发的社区 Token 复核成功、字段拒绝、跨社区、来源校验、两层限流及用量。接管后使用 `attach` 发布 API Worker 的后续版本。
 5. 新地址生产验收通过后，通知第三方切换到 `https://api.groupher.com/graphql`。在停用旧路径前检查 Edge 日志和 WAF Security Events，确认迁移窗口内旧路径的有效调用已经退出。随后用包含退役提交的合并版本发布 Edge Router，再发布 Phoenix，最后禁用旧 WAF 规则。用有效 Token 确认根域和 API 域名的旧路径都已经退出，重新验证新社区入口、Widget 和其他身份。
-6. 完成生产退役验收后，由维护者另行批准独立发布策略恢复 PR。恢复临时冻结的自动发布触发器，参考发布策略基线 `96f0fdd1d` 对应的七个 workflow 的原 `push` 分支和路径过滤器。Phoenix API 恢复 dev/main 的 `backend/api/**`，Community、Dash、Apply、Landing、Assets Hub、Icons 恢复 dev 的原路径过滤器；保留手动 SHA 发布和 CI 检查。Edge Router、Press 和 API Worker 继续独立手动发布。生产验收前保持冻结。
+6. 完成生产退役验收后，由维护者另行批准独立发布策略恢复 PR。恢复临时冻结的自动发布触发器，参考发布策略基线 `96f0fdd1d` 对应的八个 workflow 的原 `push` 分支和路径过滤器。Phoenix API 恢复 dev/main 的 `backend/api/**`，Community、Dash、Apply、Landing、Assets Hub、Icons、Status 恢复 dev 的原路径过滤器；保留手动 SHA 发布和 CI 检查。Edge Router、Press 和 API Worker 继续独立手动发布。生产验收前保持冻结。
 
 ## 停止条件及恢复
 

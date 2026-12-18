@@ -50,3 +50,5 @@ Cloudflare Worker，旧 Fly 应用 `groupher-status` 已删除。
 10 ms CPU 限额，可保留公开页面与 D1，把重型探测执行器迁入 Container；若选择恢复
 Gatus，则需要重新实现配置映射、运行管理和持久化存储。Cloudflare Container 的本地
 文件系统默认不持久，不能把旧 SQLite 路径直接作为长期存储。
+
+GraphQL API 域名迁移窗口内，Status Worker 的 dev push 仅执行验证。远程 D1 迁移及生产发布通过 `Deploy Status Worker` 手动 workflow 执行，须确认 `confirm_production_release`。[迁移发布手册](../../docs/deploy/runbooks/graphql-api-domain.md)记录自动发布恢复条件。
