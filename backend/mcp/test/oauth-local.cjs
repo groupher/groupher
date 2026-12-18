@@ -1,5 +1,30 @@
 const assert = require('node:assert/strict')
 const { fork } = require('node:child_process')
+const { appendFileSync } = require('node:fs')
+const phaseStarted = performance.now()
+let cancelResources
+function phase(name) {
+  if (process.env.MCP_E2E_PHASE_LOG)
+    appendFileSync(
+      process.env.MCP_E2E_PHASE_LOG,
+      JSON.stringify({
+        pid: process.pid,
+        phase: name,
+        elapsed_ms: Math.round(performance.now() - phaseStarted),
+        at: new Date().toISOString(),
+      }) + '\n',
+      { mode: 0o600 },
+    )
+}
+if (process.env.MCP_E2E_PARENT_WATCH === 'true') {
+  process.stdin.on('end', () => {
+    phase('parent_closed')
+    setTimeout(() => process.exit(1), 3000).unref()
+    Promise.resolve(cancelResources?.()).finally(() => process.exit(1))
+  })
+  process.stdin.resume()
+  process.stdin.unref?.()
+}
 const { EventEmitter, once } = require('node:events')
 const { createHash, randomBytes } = require('node:crypto')
 const { build } = require('esbuild')
@@ -57,6 +82,7 @@ async function verifyStdio(endpoint, cookie, community, login) {
 }
 
 async function main() {
+  phase('main_started')
   const { SignJWT, decodeJwt, importJWK, exportJWK, generateKeyPair, jwtVerify } =
     await import('jose')
   const { issueServiceToken } = await import('../../auth/src/service-auth.ts')
@@ -66,7 +92,11 @@ async function main() {
   const viewer = process.env.MCP_E2E_SUBJECT || 'A'.repeat(43)
   const community = process.env.MCP_E2E_COMMUNITY || 'home'
   const expectedLogin = process.env.MCP_E2E_LOGIN || 'alice'
-  const signer = await generateKeyPair('RS256', { extractable: true })
+  const signer =
+    real && process.env.MCP_E2E_SIGNER
+      ? null
+      : await generateKeyPair('RS256', { extractable: true })
+  phase('signer_ready')
   const proof = await generateKeyPair('ES256', { extractable: true })
   const phoenix = 'https://phoenix.test/mcp/graphql'
   const monitor = 'https://phoenix.test/internal/monitor/mcp-calls'
@@ -327,6 +357,7 @@ async function main() {
     write: false,
     format: 'esm',
   })
+  phase('bundles_ready')
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -372,8 +403,26 @@ async function main() {
   )
   let authProcess
   const startup = performance.now()
+  let cleanupPromise
+  const closeResources = () =>
+    (cleanupPromise ??= (async () => {
+      overviewGate?.release()
+      try {
+        await mf.dispose()
+      } finally {
+        if (authProcess?.connected) {
+          const closed = once(authProcess, 'exit')
+          authProcess.disconnect()
+          await closed
+        }
+      }
+      phase('resources_closed')
+    })())
+  cancelResources = closeResources
   try {
+    phase('runtime_starting')
     const edge = await mf.getWorker('edge')
+    phase('runtime_ready')
     console.log(`OAuth fixture runtime ready in ${Math.round(performance.now() - startup)}ms`)
     const call = (path, init) => {
       const options = { redirect: 'manual', ...init }
@@ -394,6 +443,7 @@ async function main() {
       ])
       authOrigin = `http://127.0.0.1:${port}`
       assert.equal((await fetch(authOrigin + '/.well-known/jwks.json')).status, 200)
+      phase('independent_auth_ready')
     }
     const localWorker = await call('/fixture/local-worker/.well-known/oauth-protected-resource')
     assert.equal(localWorker.status, 200)
@@ -417,6 +467,7 @@ async function main() {
     assert.ok((await client.json()).clientId)
     const app = await (await call('/fixture/register')).json()
     assert.ok(app.clientId)
+    phase('client_registered')
     const { discoverOAuthProtectedResourceMetadata, extractResourceMetadataUrl } =
       await import('@modelcontextprotocol/sdk/client/auth.js')
     const challenge = await call('/', { method: 'POST' })
@@ -476,6 +527,7 @@ async function main() {
       failStorage = false,
       failGrant = false,
     ) => {
+      phase('authorization_started')
       const verifier = randomBytes(32).toString('base64url')
       const challenge = createHash('sha256').update(verifier).digest('base64url')
       const authParams = new URLSearchParams({
@@ -1190,19 +1242,16 @@ async function main() {
       assert.ok(phoenixRequestIds.size > 0)
       console.log('Independent Auth HTTP token exchange passed')
     }
+    phase('assertions_complete')
     console.log('Worker/KV OAuth consent, PKCE, refresh, revocation and MCP tools passed')
   } finally {
-    overviewGate?.release()
-    if (authProcess?.connected) {
-      const closed = once(authProcess, 'exit')
-      authProcess.disconnect()
-      await closed
-    }
-    await mf.dispose()
+    phase('cleanup_started')
+    await closeResources()
     console.log(`OAuth fixture resources closed after ${Math.round(performance.now() - startup)}ms`)
   }
 }
 main().catch((error) => {
+  phase('failed')
   console.error(error)
   process.exitCode = 1
 })
