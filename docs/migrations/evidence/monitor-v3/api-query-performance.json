@@ -1,0 +1,364 @@
+{
+  "scope": "BE-04 受控本地 GraphQL 查询，非生产校准，未启用严格预算",
+  "base_commit": "9eb26c9e4",
+  "fixture": {
+    "total": 100000,
+    "matching": 50000,
+    "rounds": 5,
+    "pool_size": 5,
+    "transaction": "Sandbox 隔离事务，估计统计非生产代表值"
+  },
+  "before": {
+    "note": "受控隔离测试事务，统计估计不代表生产校准",
+    "rounds": [
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 434
+          },
+          {
+            "source": "global_passports",
+            "query_us": 355
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 277
+          },
+          {
+            "source": "communities",
+            "query_us": 350
+          },
+          {
+            "source": "api_requests",
+            "query_us": 641685
+          },
+          {
+            "source": "api_requests",
+            "query_us": 844
+          },
+          {
+            "source": "api_requests",
+            "query_us": 480728
+          }
+        ],
+        "elapsed_us": 1298231
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 526
+          },
+          {
+            "source": "global_passports",
+            "query_us": 154
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 190
+          },
+          {
+            "source": "communities",
+            "query_us": 358
+          },
+          {
+            "source": "api_requests",
+            "query_us": 642381
+          },
+          {
+            "source": "api_requests",
+            "query_us": 497
+          },
+          {
+            "source": "api_requests",
+            "query_us": 448160
+          }
+        ],
+        "elapsed_us": 1096228
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 10208
+          },
+          {
+            "source": "global_passports",
+            "query_us": 155
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 154
+          },
+          {
+            "source": "communities",
+            "query_us": 221
+          },
+          {
+            "source": "api_requests",
+            "query_us": 657694
+          },
+          {
+            "source": "api_requests",
+            "query_us": 7099
+          },
+          {
+            "source": "api_requests",
+            "query_us": 446205
+          }
+        ],
+        "elapsed_us": 1129040
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 504
+          },
+          {
+            "source": "global_passports",
+            "query_us": 246
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 249
+          },
+          {
+            "source": "communities",
+            "query_us": 229
+          },
+          {
+            "source": "api_requests",
+            "query_us": 575695
+          },
+          {
+            "source": "api_requests",
+            "query_us": 629
+          },
+          {
+            "source": "api_requests",
+            "query_us": 449993
+          }
+        ],
+        "elapsed_us": 1032511
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 459
+          },
+          {
+            "source": "global_passports",
+            "query_us": 202
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 786
+          },
+          {
+            "source": "communities",
+            "query_us": 332
+          },
+          {
+            "source": "api_requests",
+            "query_us": 421727
+          },
+          {
+            "source": "api_requests",
+            "query_us": 492
+          },
+          {
+            "source": "api_requests",
+            "query_us": 644591
+          }
+        ],
+        "elapsed_us": 1074393
+      }
+    ],
+    "plans": {
+      "version": "Aggregate  (cost=8.46..8.48 rows=1 width=40) (actual time=398.610..398.611 rows=1 loops=1)\n  Buffers: shared hit=50111, temp read=699 written=701\n  ->  Index Scan using api_requests_environment_community_id_occurred_at_id_index on api_requests a0  (cost=0.41..8.44 rows=1 width=2233) (actual time=0.014..30.105 rows=50000 loops=1)\n        Index Cond: (((environment)::text = 'test'::text) AND (community_id = '79'::bigint) AND (occurred_at >= '2026-11-18 10:19:58.879474'::timestamp without time zone) AND (occurred_at < '2026-12-18 10:19:58.879474'::timestamp without time zone) AND (occurred_at >= '2026-12-17 10:19:48+00'::timestamp with time zone) AND (occurred_at < '2026-12-18 10:19:49+00'::timestamp with time zone))\n        Filter: ((status IS NOT NULL) AND ((completed_at IS NULL) OR (completed_at < '2026-12-18 10:19:58.879474'::timestamp without time zone)))\n        Buffers: shared hit=50111\nPlanning Time: 0.039 ms\nExecution Time: 398.799 ms",
+      "page": "Limit  (cost=0.41..8.44 rows=1 width=2193) (actual time=0.013..0.041 rows=26 loops=1)\n  Buffers: shared hit=31\n  ->  Index Scan Backward using api_requests_environment_community_id_occurred_at_id_index on api_requests a0  (cost=0.41..8.44 rows=1 width=2193) (actual time=0.013..0.040 rows=26 loops=1)\n        Index Cond: (((environment)::text = 'test'::text) AND (community_id = '79'::bigint) AND (occurred_at >= '2026-11-18 10:19:58.879474'::timestamp without time zone) AND (occurred_at < '2026-12-18 10:19:58.879474'::timestamp without time zone) AND (occurred_at >= '2026-12-17 10:19:48+00'::timestamp with time zone) AND (occurred_at < '2026-12-18 10:19:49+00'::timestamp with time zone))\n        Filter: ((status IS NOT NULL) AND ((completed_at IS NULL) OR (completed_at < '2026-12-18 10:19:58.879474'::timestamp without time zone)))\n        Buffers: shared hit=31\nPlanning Time: 0.073 ms\nExecution Time: 0.051 ms"
+    },
+    "fixture_rows": 100000,
+    "matching_rows": 50000
+  },
+  "after": {
+    "rounds": [
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 507
+          },
+          {
+            "source": "global_passports",
+            "query_us": 689
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 584
+          },
+          {
+            "source": "communities",
+            "query_us": 375
+          },
+          {
+            "source": "api_requests",
+            "query_us": 67786
+          },
+          {
+            "source": "api_requests",
+            "query_us": 369
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54876
+          }
+        ],
+        "elapsed_us": 332060
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 415
+          },
+          {
+            "source": "global_passports",
+            "query_us": 136
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 142
+          },
+          {
+            "source": "communities",
+            "query_us": 194
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54202
+          },
+          {
+            "source": "api_requests",
+            "query_us": 416
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54728
+          }
+        ],
+        "elapsed_us": 113825
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 420
+          },
+          {
+            "source": "global_passports",
+            "query_us": 138
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 135
+          },
+          {
+            "source": "communities",
+            "query_us": 208
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54940
+          },
+          {
+            "source": "api_requests",
+            "query_us": 581
+          },
+          {
+            "source": "api_requests",
+            "query_us": 68135
+          }
+        ],
+        "elapsed_us": 132438
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 342
+          },
+          {
+            "source": "global_passports",
+            "query_us": 154
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 129
+          },
+          {
+            "source": "communities",
+            "query_us": 250
+          },
+          {
+            "source": "api_requests",
+            "query_us": 55548
+          },
+          {
+            "source": "api_requests",
+            "query_us": 3222
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54816
+          }
+        ],
+        "elapsed_us": 118604
+      },
+      {
+        "sql": [
+          {
+            "source": "communities",
+            "query_us": 327
+          },
+          {
+            "source": "global_passports",
+            "query_us": 161
+          },
+          {
+            "source": "communities_admins",
+            "query_us": 159
+          },
+          {
+            "source": "communities",
+            "query_us": 217
+          },
+          {
+            "source": "api_requests",
+            "query_us": 54370
+          },
+          {
+            "source": "api_requests",
+            "query_us": 512
+          },
+          {
+            "source": "api_requests",
+            "query_us": 216038
+          }
+        ],
+        "elapsed_us": 276896
+      }
+    ],
+    "plans": {
+      "version": "Aggregate  (cost=8.46..8.48 rows=1 width=72) (actual time=188.109..188.110 rows=1 loops=1)\n  Buffers: shared hit=50108\n  ->  Index Scan using api_requests_environment_community_id_occurred_at_id_index on api_requests a0  (cost=0.41..8.44 rows=1 width=2233) (actual time=0.017..66.218 rows=50000 loops=1)\n        Index Cond: (((environment)::text = 'test'::text) AND (community_id = '105'::bigint) AND (occurred_at >= '2026-11-18 10:22:12.099488'::timestamp without time zone) AND (occurred_at < '2026-12-18 10:22:12.099488'::timestamp without time zone) AND (occurred_at >= '2026-12-17 10:22:06+00'::timestamp with time zone) AND (occurred_at < '2026-12-18 10:22:07+00'::timestamp with time zone))\n        Filter: ((status IS NOT NULL) AND ((completed_at IS NULL) OR (completed_at < '2026-12-18 10:22:12.099488'::timestamp without time zone)))\n        Buffers: shared hit=50108\nPlanning Time: 0.061 ms\nExecution Time: 188.123 ms",
+      "page": "Limit  (cost=0.41..8.44 rows=1 width=2193) (actual time=0.015..0.046 rows=26 loops=1)\n  Buffers: shared hit=31\n  ->  Index Scan Backward using api_requests_environment_community_id_occurred_at_id_index on api_requests a0  (cost=0.41..8.44 rows=1 width=2193) (actual time=0.015..0.044 rows=26 loops=1)\n        Index Cond: (((environment)::text = 'test'::text) AND (community_id = '105'::bigint) AND (occurred_at >= '2026-11-18 10:22:12.099488'::timestamp without time zone) AND (occurred_at < '2026-12-18 10:22:12.099488'::timestamp without time zone) AND (occurred_at >= '2026-12-17 10:22:06+00'::timestamp with time zone) AND (occurred_at < '2026-12-18 10:22:07+00'::timestamp with time zone))\n        Filter: ((status IS NOT NULL) AND ((completed_at IS NULL) OR (completed_at < '2026-12-18 10:22:12.099488'::timestamp without time zone)))\n        Buffers: shared hit=31\nPlanning Time: 0.082 ms\nExecution Time: 0.058 ms"
+    },
+    "fixture_rows": 100000,
+    "matching_rows": 50000,
+    "note": "受控隔离测试事务，统计估计不代表生产校准"
+  },
+  "final_snapshot_source_sha256": "45c23b494101c9751b2f3c92d62a2502149a8ba3475019e64e8d6ccbfc1408df"
+}

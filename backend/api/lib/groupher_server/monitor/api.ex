@@ -5,7 +5,7 @@ defmodule GroupherServer.Monitor.API do
       API transport / Access -> Monitor.API.Query -> 平台或社区视图
   """
 
-  alias __MODULE__.{Persist, Query}
+  alias __MODULE__.{Persist, Workflow}
 
   @doc "在操作准入前保存已认证的 API 请求。"
   defdelegate reserve(attrs), to: Persist
@@ -20,7 +20,10 @@ defmodule GroupherServer.Monitor.API do
   defdelegate record(attrs), to: Persist
 
   @doc "读取已授权范围中的请求或准入决定。"
-  defdelegate page(range, actor, facts, opts), to: Query
+  defdelegate page(range, actor, facts, opts), to: Workflow
+
+  @doc "读取已授权的单条记录及独立可见关联。"
+  defdelegate detail(range, actor, facts, opts), to: Workflow
 
   @doc "分批清理 API transport 记录与 API 准入决定。"
   defdelegate prune(cutoff, limit), to: Persist

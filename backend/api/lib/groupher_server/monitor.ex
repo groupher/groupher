@@ -69,7 +69,10 @@ defmodule GroupherServer.Monitor do
   defdelegate record_api_request(attrs), to: __MODULE__.API, as: :record
 
   @doc "分别查询请求与准入决定。"
-  defdelegate api_events(range, actor, scope, options), to: __MODULE__.API, as: :page
+  defdelegate page_api_observations(range, actor, scope, options), to: __MODULE__.API, as: :page
+
+  @doc "直接读取已授权的 API 记录及关联。"
+  defdelegate api_observation(range, actor, scope, options), to: __MODULE__.API, as: :detail
 
   @doc "清理已超过留存期的 API 请求与准入记录。"
   defdelegate prune_api_events(cutoff, limit), to: __MODULE__.API, as: :prune

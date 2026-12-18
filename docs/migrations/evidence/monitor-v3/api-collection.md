@@ -1,26 +1,26 @@
 # BE-03 API 采集合同与证据
 
-状态：采集实现及本批验证通过。V3 查询、统计、检测及前端尚未完成，不能据此声称整体交付。
+状态：采集实现及本批验证通过。V3 统计、检测及前端尚未完成，不能据此声称整体交付。
 
 ## 数据合同与历史资格
 
 所有时间为 UTC；发生时间按服务端入口确定，完成时间仅首次完成由服务端写入。新增 migration 为 `20261218000300`，历史行不回填。
 
-| 数据库字段                                      | 领域语义与可空性                                                     | GraphQL / 前端状态                        | 资格或权限                                             |
-| ----------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
-| api_requests.id / request_id                    | 独立 UUID 主键 / 服务端可信请求 ID；请求唯一                         | BE-04 补充稳定记录 ID；现有 requestId     | 每条记录独立经过 Monitor Gate                          |
-| environment                                     | 实际部署身份，沿用原值                                               | 不对外筛选环境                            | 服务端固定，不接受调用方覆盖                           |
-| community_id                                    | 全部真实目标确认一致；未确认空                                       | 不公开凭据授权集                          | 社区只读取真实目标相符行                               |
-| credential_id / community_ids                   | 计量身份 / 凭据授权集合；不证明实际目标                              | 不返回授权集合；凭据筛选待 BE-04 受权实现 | 未完成预留仍保留计量资格                               |
-| occurred_at / completed_at                      | 开始时间 / 首次响应生成时间；历史完成时间空                          | occurredAt 已有；completedAt 待 BE-04     | 固定检测截止时必须有可靠完成时间                       |
-| status / duration_ms                            | HTTP 响应生成状态 / 整体耗时；缺失不填 0                             | status / durationMs 已有                  | 每请求最多一个耗时样本；历史有效状态可用于范围统计     |
-| execution_status                                | succeeded / partial_failed / failed / not_executed / unknown；历史空 | BE-04 暴露独立执行结果                    | 不能用 HTTP 推断，5xx 与未知排除执行失败率             |
-| execution_error_count / execution_error_classes | 实际错误数量 / 去重有界分类；异常数量未知                            | BE-04 暴露脱敏摘要                        | 无原始报文、变量和错误消息                             |
-| operation_type / root_field_count               | 服务端规范根字段分类或 mixed / unknown；实际投影根字段数             | BE-04 暴露                                | 请求始终只计一次；客户端别名、operationName 不创建分组 |
-| access_complete                                 | 本次全部根字段决定是否成功记录；历史空                               | BE-04 暴露                                | 不完整时不能报告正常准入覆盖                           |
-| credential_access_events.id / request_id        | 决定自身稳定 ID / 可授权关联的请求 ID                                | BE-04 补充决定 ID 与链接                  | 混合请求的可见决定不授予完整请求读取                   |
-| stage / response_key                            | 服务端产生的四阶段 / 根响应键 SHA-256；历史空                        | BE-04 暴露 stage；不显示客户端别名        | 未知阶段不得推断字段授权；不把认证拒绝混入字段率       |
-| action / result / reason                        | 服务端 action、allow / deny 与原因                                   | 既有字段                                  | 按每条决定自身可信社区授权                             |
+| 数据库字段                                      | 领域语义与可空性                                                     | GraphQL / 前端状态                             | 资格或权限                                             |
+| ----------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
+| api_requests.id / request_id                    | 独立 UUID 主键 / 服务端可信请求 ID；请求唯一                         | BE-04 已提供 recordId / requestId              | 每条记录独立经过 Monitor Gate                          |
+| environment                                     | 实际部署身份，沿用原值                                               | 不对外筛选环境                                 | 服务端固定，不接受调用方覆盖                           |
+| community_id                                    | 全部真实目标确认一致；未确认空                                       | 不公开凭据授权集                               | 社区只读取真实目标相符行                               |
+| credential_id / community_ids                   | 计量身份 / 凭据授权集合；不证明实际目标                              | 不返回授权集合；BE-04 已实现凭据筛选独立授权   | 未完成预留仍保留计量资格                               |
+| occurred_at / completed_at                      | 开始时间 / 首次响应生成时间；历史完成时间空                          | occurredAt 已有；completedAt 已在 BE-04 已暴露 | 固定检测截止时必须有可靠完成时间                       |
+| status / duration_ms                            | HTTP 响应生成状态 / 整体耗时；缺失不填 0                             | status / durationMs 已有                       | 每请求最多一个耗时样本；历史有效状态可用于范围统计     |
+| execution_status                                | succeeded / partial_failed / failed / not_executed / unknown；历史空 | BE-04 已暴露独立执行结果                       | 不能用 HTTP 推断，5xx 与未知排除执行失败率             |
+| execution_error_count / execution_error_classes | 实际错误数量 / 去重有界分类；异常数量未知                            | BE-04 已暴露脱敏摘要                           | 无原始报文、变量和错误消息                             |
+| operation_type / root_field_count               | 服务端规范根字段分类或 mixed / unknown；实际投影根字段数             | BE-04 已暴露                                   | 请求始终只计一次；客户端别名、operationName 不创建分组 |
+| access_complete                                 | 本次全部根字段决定是否成功记录；历史空                               | BE-04 已暴露                                   | 不完整时不能报告正常准入覆盖                           |
+| credential_access_events.id / request_id        | 决定自身稳定 ID / 可授权关联的请求 ID                                | BE-04 已提供决定 ID 与链接                     | 混合请求的可见决定不授予完整请求读取                   |
+| stage / response_key                            | 服务端产生的四阶段 / 根响应键 SHA-256；历史空                        | BE-04 已暴露 stage；不显示客户端别名           | 未知阶段不得推断字段授权；不把认证拒绝混入字段率       |
+| action / result / reason                        | 服务端 action、allow / deny 与原因                                   | 既有字段                                       | 按每条决定自身可信社区授权                             |
 
 当前生产 API 只显式开放 `query.analysis_trends_overview`。其分类来自服务端注册字段，不读取凭据授权推定操作。三种操作、多根部分失败回归使用真实 Plug、Absinthe、Passport 和数据库，测试专用 schema 明确注册三字段；没有扩大生产 API 来制造验收数据，也没有声称它是最终浏览器证据。
 

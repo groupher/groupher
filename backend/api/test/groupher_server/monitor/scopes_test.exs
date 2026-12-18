@@ -179,25 +179,25 @@ defmodule GroupherServer.Test.Monitor.ScopesTest do
     platform_actor = %Actor{user: platform}
 
     assert {:ok, %{total: 1, entries: [%{request_id: ^own_id}]}} =
-             read_profile(:community_api_requests, 2, fn ->
-               Monitor.api_events(range, actor, facts, query)
+             read_profile(:community_api_requests, 3, fn ->
+               Monitor.page_api_observations(range, actor, facts, query)
              end)
 
     assert {:ok, %{total: 3}} =
-             read_profile(:platform_api_requests, 2, fn ->
-               Monitor.api_events(:global, platform_actor, global_facts, query)
+             read_profile(:platform_api_requests, 3, fn ->
+               Monitor.page_api_observations(:global, platform_actor, global_facts, query)
              end)
 
     assert {:ok, %{total: 3, end_cursor: cursor}} =
-             Monitor.api_events(
+             Monitor.page_api_observations(
                range,
                actor,
                facts,
                %{query | record_type: :decisions} |> Map.put(:first, 1)
              )
 
-    assert {:error, :invalid_finding_cursor} =
-             Monitor.api_events(
+    assert {:error, :invalid_api_snapshot} =
+             Monitor.page_api_observations(
                :global,
                platform_actor,
                global_facts,
@@ -205,7 +205,7 @@ defmodule GroupherServer.Test.Monitor.ScopesTest do
              )
 
     assert {:ok, %{total: 5}} =
-             Monitor.api_events(:global, platform_actor, global_facts, %{
+             Monitor.page_api_observations(:global, platform_actor, global_facts, %{
                query
                | record_type: :decisions
              })

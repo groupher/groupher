@@ -695,9 +695,15 @@ type RootQueryType {
     findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
   ): CommunityFindingEvidence
 
-  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int): ApiObservations
 
-  pagedCommunityApiEvents(community: String!, filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+  pagedCommunityApiEvents(
+    community: String!, filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int
+  ): ApiObservations
+
+  platformApiObservation(recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
+
+  communityApiObservation(community: String!, recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
 }
 
 type RootMutationType {
@@ -4046,14 +4052,58 @@ enum ApiObservationType {
   DECISIONS
 }
 
+enum ApiExecutionStatus {
+  SUCCEEDED
+  PARTIAL_FAILED
+  FAILED
+  NOT_EXECUTED
+  UNKNOWN
+}
+
+enum ApiAccessStage {
+  ORIGIN_VALIDATION
+  CREDENTIAL_AUTHENTICATION
+  OPERATION_ADMISSION
+  FIELD_AUTHORIZATION
+}
+
+enum MonitorRecordOrder {
+  RECENT
+  OLDEST
+  SLOWEST
+  FASTEST
+}
+
 input ApiObservationFilter {
   recordType: ApiObservationType!
   after: DateTime!
   before: DateTime!
   requestId: String
+  credentialId: ID
+  login: String
+  sort: MonitorRecordOrder
+  status: Int
+  executionStatus: ApiExecutionStatus
+  minDurationMs: Int
+  maxDurationMs: Int
+  operationType: String
+  stage: ApiAccessStage
+  action: String
+  result: String
+  reason: String
 }
 
 type ApiObservation {
+  recordId: ID!
+  recordType: ApiObservationType!
+  completedAt: DateTime
+  executionStatus: ApiExecutionStatus
+  executionErrorCount: Int
+  executionErrorClasses: [String!]
+  operationType: String
+  rootFieldCount: Int
+  accessComplete: Boolean
+  stage: ApiAccessStage
   requestId: String
   occurredAt: DateTime!
   durationMs: Int
@@ -4068,6 +4118,17 @@ type ApiObservations {
   total: Int!
   endCursor: String
   hasNextPage: Boolean!
+  snapshotToken: String!
+  visibleUntil: DateTime!
+  retainedAfter: DateTime!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+}
+
+type ApiObservationDetail {
+  record: ApiObservation!
+  relatedRequest: ApiObservation
+  relatedDecisions: ApiObservations
 }
 
 input McpCallFilter {

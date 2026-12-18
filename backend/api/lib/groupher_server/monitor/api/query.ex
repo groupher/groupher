@@ -1,117 +1,179 @@
 defmodule GroupherServer.Monitor.API.Query do
   @moduledoc """
-  构造 API 请求和准入决定的独立读取范围与分页结果。
+  API 记录的可信范围、可见性、排序及脱敏展示。
 
-      授权范围 -> 可信归属与时间限制 -> 独立计数和分页
+      已授权范围 -> 同源已完成记录 -> 筛选、分页及单条定位
   """
-
   import Ecto.Query
-
-  alias GroupherServer.{Monitor, Repo}
+  alias GroupherServer.{Accounts, Monitor}
   alias Monitor.Access.Model.Event
   alias Monitor.API.Model.Request
-  alias Monitor.Findings.{Cursor, Snapshot, Window}
-  alias Monitor.Gate
+  alias Monitor.Findings.Window
 
-  @retention_days 30
+  @request_fields ~w(request_id occurred_at completed_at duration_ms status execution_status execution_error_count execution_error_classes operation_type root_field_count access_complete)a
+  @decision_fields ~w(request_id stage action result reason)a
 
-  @doc "对请求或决定单独分页、计数，社区范围只读取已确认归属的行。"
-  def page(range, actor, facts, %{record_type: record_type} = opts)
-      when record_type in [:requests, :decisions] do
-    with {:ok, :pass} <- Gate.read_access(actor, range, "api", facts),
-         {:ok, limit} <- Snapshot.page_limit(opts),
-         {:ok, bounds} <- bounds(opts),
-         {:ok, :pass} <- request_filter(opts[:request_id]),
-         binding = {Window.environment(), range, :api, record_type, bounds, opts[:request_id]},
-         {:ok, position} <- Cursor.decode(binding, opts[:cursor]) do
-      {query, time} = scoped(range, record_type)
-      query = restrict(query, time, bounds, opts[:request_id])
-
-      count = Repo.aggregate(query, :count)
-
-      rows =
-        query
-        |> after_position(time, position)
-        |> order_by([row], desc: field(row, ^time), desc: row.id)
-        |> limit(^(limit + 1))
-        |> Repo.all()
-
-      {entries, rest} = Enum.split(rows, limit)
-      last = List.last(entries)
-
-      with {:ok, cursor} <- Cursor.encode(binding, last && {0, Map.fetch!(last, time), last.id}) do
-        {:ok,
-         %{
-           entries: Enum.map(entries, &present(&1, time)),
-           total: count,
-           end_cursor: cursor,
-           has_next_page: rest != []
-         }}
+  @doc "固定环境与每条记录自身的真实社区；计量预留不可见。"
+  def scoped(range, type) do
+    query =
+      case type do
+        :requests -> from(r in Request, where: not is_nil(r.status))
+        :decisions -> from(r in Event, where: r.mode == :api)
       end
+
+    query = where(query, [r], r.environment == ^Window.environment())
+
+    case range do
+      :global -> query
+      {:community, id} -> where(query, [r], r.community_id == ^id)
     end
   end
 
-  defp scoped(range, :decisions) do
-    query = from(e in Event, where: e.mode == :api)
+  @doc "冻结发生时间、留存下界和请求完成可见边界。历史完成行仍保持未知完成时间。"
+  def visible(query, type, snapshot) do
+    time = time_field(type)
 
     query =
-      case range do
-        :global -> query
-        {:community, id} -> where(query, [e], e.community_id == ^id)
-      end
+      where(
+        query,
+        [r],
+        field(r, ^time) >= type(^snapshot.retained_after, :utc_datetime_usec) and
+          field(r, ^time) < type(^snapshot.visible_until, :utc_datetime_usec)
+      )
 
-    {query, :inserted_at}
-  end
-
-  defp scoped(:global, :requests) do
-    {from(r in Request, where: not is_nil(r.status)), :occurred_at}
-  end
-
-  defp scoped({:community, id}, :requests) do
-    {from(r in Request, where: r.community_id == ^id and not is_nil(r.status)), :occurred_at}
-  end
-
-  defp bounds(%{after: %DateTime{} = start, before: %DateTime{} = stop}) do
-    if DateTime.before?(start, stop) and DateTime.diff(stop, start) <= @retention_days * 86_400 do
-      {:ok, {start, stop}}
+    if type == :requests do
+      where(
+        query,
+        [r],
+        is_nil(r.completed_at) or
+          r.completed_at < type(^snapshot.visible_until, :utc_datetime_usec)
+      )
     else
-      {:error, :invalid_api_window}
+      query
     end
   end
 
-  defp bounds(_), do: {:error, :invalid_api_window}
+  @doc "同一 UTC 半开窗口用于行和完整计数。"
+  def window(query, type, filters) do
+    time = time_field(type)
+    where(query, [r], field(r, ^time) >= ^filters.after and field(r, ^time) < ^filters.before)
+  end
 
-  defp request_filter(nil), do: {:ok, :pass}
-  defp request_filter(id) when is_binary(id) and byte_size(id) <= 128, do: {:ok, :pass}
-  defp request_filter(_), do: {:error, :invalid_api_request_id}
+  @doc "用户检索经独立授权后，通过凭据拥有者筛选；不推断请求目标。"
+  def user(query, nil), do: query
 
-  defp restrict(query, time, {start, stop}, request_id) do
-    cutoff = DateTime.add(DateTime.utc_now(:second), -@retention_days, :day)
+  def user(query, user_id) do
+    credentials = from(c in Accounts.Model.Credential, where: c.user_id == ^user_id, select: c.id)
+    where(query, [r], r.credential_id in subquery(credentials))
+  end
 
-    filter =
-      where(
-        query,
-        [row],
-        row.environment == ^Window.environment() and field(row, ^time) >= ^start and
-          field(row, ^time) >= ^cutoff and field(row, ^time) < ^stop
+  @doc "定位记录前仍使用与列表完全相同的范围和可见性。"
+  def identity(query, :requests, id) when is_binary(id) and byte_size(id) in 1..128 do
+    {:ok, where(query, [r], r.request_id == ^id)}
+  end
+
+  def identity(query, :decisions, id)
+      when is_integer(id) and id in 1..9_223_372_036_854_775_807 do
+    {:ok, where(query, [r], r.id == ^id)}
+  end
+
+  def identity(query, :decisions, id) when is_binary(id) and byte_size(id) in 1..19 do
+    case Integer.parse(id) do
+      {id, ""} -> identity(query, :decisions, id)
+      _ -> {:error, :api_record_not_found}
+    end
+  end
+
+  def identity(_, _, _), do: {:error, :api_record_not_found}
+
+  @doc "按发生时间与稳定 ID 排序；耗时缺失永远排在有样本之后。"
+  def ordered(query, type, sort) do
+    time = time_field(type)
+
+    case sort do
+      :recent ->
+        order_by(query, [r], desc: field(r, ^time), desc: r.id)
+
+      :oldest ->
+        order_by(query, [r], asc: field(r, ^time), asc: r.id)
+
+      :slowest ->
+        order_by(query, [r], desc_nulls_last: r.duration_ms, desc: field(r, ^time), desc: r.id)
+
+      :fastest ->
+        order_by(query, [r], asc_nulls_last: r.duration_ms, desc: field(r, ^time), desc: r.id)
+    end
+  end
+
+  @doc "在相同排序合同下恢复位置，不使用 offset。"
+  def after_position(query, _, _, nil), do: query
+
+  def after_position(query, type, sort, {primary, at, id}) do
+    time = time_field(type)
+
+    case sort do
+      :recent ->
+        where(query, [r], field(r, ^time) < ^at or (field(r, ^time) == ^at and r.id < ^id))
+
+      :oldest ->
+        where(query, [r], field(r, ^time) > ^at or (field(r, ^time) == ^at and r.id > ^id))
+
+      sort when sort in [:slowest, :fastest] ->
+        duration_position(query, time, sort, primary, at, id)
+    end
+  end
+
+  defp duration_position(query, time, _, nil, at, id) do
+    where(
+      query,
+      [r],
+      is_nil(r.duration_ms) and (field(r, ^time) < ^at or (field(r, ^time) == ^at and r.id < ^id))
+    )
+  end
+
+  defp duration_position(query, time, sort, duration, at, id) do
+    direction =
+      if sort == :slowest do
+        dynamic([r], r.duration_ms < ^duration)
+      else
+        dynamic([r], r.duration_ms > ^duration)
+      end
+
+    position =
+      dynamic(
+        [r],
+        ^direction or is_nil(r.duration_ms) or
+          (r.duration_ms == ^duration and
+             (field(r, ^time) < ^at or (field(r, ^time) == ^at and r.id < ^id)))
       )
 
-    if request_id, do: where(filter, [r], r.request_id == ^request_id), else: filter
+    where(query, ^position)
   end
 
-  defp after_position(query, _, nil), do: query
-
-  defp after_position(query, time, {_, at, id}) do
-    where(query, [row], field(row, ^time) < ^at or (field(row, ^time) == ^at and row.id < ^id))
+  @doc "生成仅含公开位置值的内部游标数据。"
+  def position(row, type, sort) do
+    at = Map.fetch!(row, time_field(type))
+    primary = if sort in [:slowest, :fastest], do: row.duration_ms, else: DateTime.to_unix(at)
+    [primary, DateTime.to_unix(at, :microsecond), row.id]
   end
 
-  defp present(row, :occurred_at) do
-    Map.take(row, [:request_id, :occurred_at, :duration_ms, :status])
-  end
-
-  defp present(row, :inserted_at) do
+  @doc "统一两类展示字段，但保留各自稳定身份与独立语义。"
+  def present(%Request{} = row) do
     row
-    |> Map.take([:request_id, :action, :result, :reason])
-    |> Map.put(:occurred_at, row.inserted_at)
+    |> Map.take(@request_fields)
+    |> Map.merge(%{record_type: :requests, record_id: row.request_id})
   end
+
+  def present(%Event{} = row) do
+    row
+    |> Map.take(@decision_fields)
+    |> Map.merge(%{
+      record_type: :decisions,
+      record_id: Integer.to_string(row.id),
+      occurred_at: row.inserted_at
+    })
+  end
+
+  defp time_field(:requests), do: :occurred_at
+  defp time_field(:decisions), do: :inserted_at
 end

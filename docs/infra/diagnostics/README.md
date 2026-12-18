@@ -46,6 +46,10 @@ API 用量预留重放核对环境、凭据和授权集合。响应补写只更�
 [采集合同与验证](../../migrations/evidence/monitor-v3/api-collection.md) ·
 [API Persist 测试](../../../backend/api/test/groupher_server/monitor/api/persist_test.exs) ·
 [真实 GraphQL 采集测试](../../../backend/api/test/groupher_server_web/api_observation_test.exs)。
+API 记录读取走 `Monitor.page_api_observations/4` 和 `Monitor.api_observation/4`。请求与决定各自
+使用稳定身份、筛选和完整计数；详情重新约束真实范围后才关联。签名分页冻结完成可见边界，
+集合变化明确失效；身份筛选另需授权。详见 [API 读取合同与回归](../../migrations/evidence/monitor-v3/api-reading.md)。
+
 [Webhook 投递](../../posthouse/README.md) 仍由 Posthouse 规划，目前没有真实投递可供观察。
 
 问题时间分组使用首次建档时间，旧问题缺少可靠时间时显示为未知。Events 和 Traces 按发生时间
