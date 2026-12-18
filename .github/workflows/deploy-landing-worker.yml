@@ -49,7 +49,7 @@ permissions:
 
 concurrency:
   group: deploy-landing-worker-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   validate:

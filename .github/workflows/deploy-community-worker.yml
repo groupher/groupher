@@ -49,7 +49,7 @@ permissions:
 
 concurrency:
   group: deploy-community-worker-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   validate:

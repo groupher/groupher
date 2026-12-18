@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-api-production
-      cancel-in-progress: false
+      queue: max
     defaults:
       run:
         working-directory: backend/api

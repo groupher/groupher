@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: deploy-status-worker-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   validate:
