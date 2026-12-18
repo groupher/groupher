@@ -4,6 +4,14 @@
 
 客户端 reaction 进入 CMS mutation，命令在同一事务内更新事实和投影。修改计数时核对变更返回的 viewer 状态和随后列表读取的公共计数。 [Mutation 入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/interactions.ex) · [Reaction 实现](../../../backend/api/lib/groupher_server/cms/interactions/reactions.ex) · [Projection 测试](../../../backend/api/test/groupher_server/cms/interactions/projection_test.exs)
 
+## Post 点赞的请求与返回
+
+[点赞与撤赞](../../../frontend/core/query/mutation/article/schema.ts)携带文章路径和 commandId。[GraphQL 入口](../../../backend/api/lib/groupher_server_web/schema/helper/mutations.ex)通过 FrontDesk 默认详情定位文章。Receipt 确认命令，Gate 在事务内校验写入条件。提交或恢复后，[CommandResult](../../../backend/api/lib/groupher_server/cms/interactions/command_result.ex)读取公共 ArticleStats 和私人 InteractionState，两者各自携带读取时观察到的互动版本。
+
+同一 commandId 重放保留原命令的 reactionOutcome，当前赞数和本人状态可能已经变化。[前端协调](../../../frontend/core/query/mutation/article/upvote.ts)更新公共缓存和账号缓存，按确认结果写入本地回执、请求成员预览。前端回执用于缓存追平，命令幂等由服务端 Receipt 保证。
+
+[全链路 SQL 优化方案](roadmap/interaction-sql.md)记录历史采样、请求内复用、返回合同取舍与验收顺序。轻量入口和查询精简仍待实施。
+
 ## 写入、计数与最近成员
 
 点赞、撤赞、收藏和表情由 receipt command 处理。事实有变化时，同一事务更新 bitmap、计数和互动 revision，头像预览按各自的写入路径申请刷新。命令重放和无变化操作沿用原结果。ReactionInfo 提供固定互动计数和互动 revision，EmotionInfo 提供各表情计数。评论摘要和浏览量仍由各自 owner 提供。[写入与重建](../../../backend/api/lib/groupher_server/cms/interactions/projection/sync.ex) · [统计读入口](../../../backend/api/lib/groupher_server/cms/article_stats.ex)
