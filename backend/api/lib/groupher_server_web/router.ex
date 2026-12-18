@@ -66,26 +66,9 @@ defmodule GroupherServerWeb.Router do
     get("/og-info", GroupherServerWeb.Controller.OG, :index)
   end
 
-  pipeline :api_graphql do
-    plug(:accepts, ["json"])
-    plug(GroupherServerWeb.ApiTokenContext)
-  end
-
   pipeline :mcp_graphql do
     plug(:accepts, ["json"])
     plug(GroupherServerWeb.McpGraphqlContext)
-  end
-
-  scope "/api/graphql", log: false do
-    pipe_through([:graph_no_store, :api_graphql])
-
-    forward("/", GroupherServerWeb.CredentialGraphQL,
-      schema: GroupherServerWeb.Schema,
-      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
-      before_send: {GroupherServerWeb.ApiTokenContext, :assign_community},
-      analyze_complexity: true,
-      max_complexity: Limits.max_complexity(:api)
-    )
   end
 
   scope "/mcp/graphql", log: false do
@@ -114,19 +97,20 @@ defmodule GroupherServerWeb.Router do
     post("/mcp-feedbacks", GroupherServerWeb.Controller.McpObserver, :feedback)
   end
 
-  pipeline :ordinary_graphql do
+  pipeline :graphql do
     plug(:accepts, ["json"])
   end
 
-  scope "/" do
-    pipe_through([:graph_no_store, :ordinary_graphql])
+  scope "/", log: false do
+    pipe_through([:graph_no_store, :graphql])
 
-    match(:*, "/graphql", GroupherServerWeb.GraphQL.Ordinary,
+    match(:*, "/graphql", GroupherServerWeb.GraphQL.Execute,
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       token_limit: Limits.token_limit(:ordinary),
       analyze_complexity: true,
-      max_complexity: Limits.max_complexity(:ordinary)
+      max_complexity: Limits.max_complexity(:ordinary),
+      community_max_complexity: Limits.max_complexity(:api)
     )
   end
 
