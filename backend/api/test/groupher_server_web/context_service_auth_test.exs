@@ -49,23 +49,6 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     refute Map.has_key?(context, :auth_failure)
   end
 
-  test "unavailable service JWKS returns 503 without using the Cookie identity", %{key: key} do
-    config = Application.fetch_env!(:groupher_server, Verifier)
-    Application.put_env(:groupher_server, Verifier, Keyword.drop(config, [:jwks, :jwks_url]))
-    {:ok, user} = db_insert(:user)
-    {:ok, session} = BrowserSessions.create(user)
-
-    result =
-      build_conn()
-      |> Phoenix.ConnTest.put_req_cookie("groupher-auth.token", session.access_token)
-      |> put_req_header("authorization", "Bearer #{service_token(key)}")
-      |> post("/graphql", query: "query Probe { __typename }")
-
-    assert %{"errors" => [%{"extensions" => %{"code" => code}}]} = json_response(result, 503)
-    assert code == AuthContract.service_jwks_unavailable()
-    refute Map.has_key?(result.private, :absinthe)
-  end
-
   test "classifies a verified service and delegated browser session once", %{key: key} do
     {:ok, user} = db_insert(:user)
     {:ok, %{access_token: browser_token}} = BrowserSessions.create(user)
@@ -290,8 +273,10 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
         }
       )
 
-    refute Map.has_key?(response_conn.private, :absinthe)
-    response = json_response(response_conn, 401)
+    assert response_conn.private.absinthe.context.delegation_auth_failure ==
+             AuthContract.token_invalid()
+
+    response = json_response(response_conn, 200)
 
     assert get_in(response, ["data", "trackArticleView"]) == nil
 

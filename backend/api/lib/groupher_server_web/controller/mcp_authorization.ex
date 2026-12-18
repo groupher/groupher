@@ -63,7 +63,7 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
     with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, binding} <- Verifier.verify_mcp_issue(token),
-         {:ok, user} <- Context.authenticate_browser_session(conn) do
+         %{browser_session_user: user} <- conn |> fetch_cookies() |> Context.build_context() do
       RequestLogger.bind_verified_mcp(conn)
 
       case CMS.issue_mcp_credential(
