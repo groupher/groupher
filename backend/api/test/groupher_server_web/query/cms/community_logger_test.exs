@@ -1,7 +1,7 @@
 defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Observer, Passport}
+  alias GroupherServer.{CMS, Monitor, Passport}
   alias GroupherServerWeb.Schema
 
   @query """
@@ -19,7 +19,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, other} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: other.id,
         component: "command",
         event: "command.completed",

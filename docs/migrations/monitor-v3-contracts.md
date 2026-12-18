@@ -6,15 +6,15 @@
 
 BE-01 对照 [V2](observer-passport-v2.md#字段合同) 和[三来源现行入口](monitor-v3.md#当前社区接口与本轮工作)，逐字段登记数据库列、领域值、GraphQL 类型及可空性、前端选集、权限与测试样例。不同语义保留独立字段。V3 对 `active` 的定义以本页状态转换为准。
 
-| 概念             | 目标合同与约束                                                                                                                                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 记录、请求和耗时 | `occurredAt`、`requestId`、`durationMs`。确认 Logs 的 `httpRequestId` 与服务端请求 ID 同义后统一为 `requestId`；事件、调用和请求各自的主键仍独立。缺失耗时不能填 0                                                                                           |
-| 概览             | 复用 `total`、`p95DurationMs`、`windowStart`、`windowEnd`、`visibleUntil`，趋势复用 `buckets`。只在含义相同时复用 `succeeded / failed / rejected / unavailable / unknown`。事件级别不强转调用结果。P95 用有效样本直接算，不平均各日 P95                      |
-| 分页与分组       | `entries / endCursor / hasNextPage`，分组用 `period / groups / count`，全量计数用 `total`。统一筛选、时间边界和游标校验。同义的排序枚举合并，新增筛选必须参与游标绑定                                                                                        |
-| 问题身份和展示   | `findingId / source / component / detector / reason`，`title / category / severity`。共用 [Presentation](../../backend/api/lib/groupher_server_web/schema/observer/presentation.ex) 的类别、严重度、影响单位和分组定义。API 扩展公共枚举，不能用另一套严重度 |
-| 命中和影响       | `occurrences` 为命中数，`ratioPpm` 是百万分比，`impact` 沿用 `count / unit / unknown`。新增请求、准入决定单位前确认已有枚举。分母为零不计算比率，未知不伪装为零                                                                                              |
-| 问题时间与证据   | `createdAt / firstSeenAt / lastSeenAt / computedAt` 分别为建档、首末证据和计算时间。保留 `windowFrom / windowUntil / ingestedBefore / snapshotToken` 表示检测快照，不能拿页面时间范围替代                                                                    |
-| 状态             | `active` 表示尚未确认恢复，Finding 的 `status` 表示人工处置。将 Logs 当前引用的 `mcp_finding_status` 和 MCP resolver 提升为共享 Finding 类型与转换。HTTP 状态码、执行结果、准入结果分属不同记录，禁止共用处置枚举                                            |
+| 概念             | 目标合同与约束                                                                                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 记录、请求和耗时 | `occurredAt`、`requestId`、`durationMs`。确认 Logs 的 `httpRequestId` 与服务端请求 ID 同义后统一为 `requestId`；事件、调用和请求各自的主键仍独立。缺失耗时不能填 0                                                                                          |
+| 概览             | 复用 `total`、`p95DurationMs`、`windowStart`、`windowEnd`、`visibleUntil`，趋势复用 `buckets`。只在含义相同时复用 `succeeded / failed / rejected / unavailable / unknown`。事件级别不强转调用结果。P95 用有效样本直接算，不平均各日 P95                     |
+| 分页与分组       | `entries / endCursor / hasNextPage`，分组用 `period / groups / count`，全量计数用 `total`。统一筛选、时间边界和游标校验。同义的排序枚举合并，新增筛选必须参与游标绑定                                                                                       |
+| 问题身份和展示   | `findingId / source / component / detector / reason`，`title / category / severity`。共用 [Presentation](../../backend/api/lib/groupher_server_web/schema/monitor/presentation.ex) 的类别、严重度、影响单位和分组定义。API 扩展公共枚举，不能用另一套严重度 |
+| 命中和影响       | `occurrences` 为命中数，`ratioPpm` 是百万分比，`impact` 沿用 `count / unit / unknown`。新增请求、准入决定单位前确认已有枚举。分母为零不计算比率，未知不伪装为零                                                                                             |
+| 问题时间与证据   | `createdAt / firstSeenAt / lastSeenAt / computedAt` 分别为建档、首末证据和计算时间。保留 `windowFrom / windowUntil / ingestedBefore / snapshotToken` 表示检测快照，不能拿页面时间范围替代                                                                   |
+| 状态             | `active` 表示尚未确认恢复，Finding 的 `status` 表示人工处置。将 Logs 当前引用的 `mcp_finding_status` 和 MCP resolver 提升为共享 Finding 类型与转换。HTTP 状态码、执行结果、准入结果分属不同记录，禁止共用处置枚举                                           |
 
 `createdAt` 只在建档时写入，历史缺失归入“时间未知”。`active`、人工 `status` 和分组检测有效性相互独立。社区不开放人工处置。平台保留 MCP 的复发、发布复查和管理权限，不将其默认列表条件用作社区活跃总数。
 
@@ -52,7 +52,7 @@ BE-01 对照 GraphQL 根字段、Credential action 和现有合同，建立有�
 
 ### 计量和诊断写入
 
-沿用 [API.Persist](../../backend/api/lib/groupher_server/observer/api/persist.ex) 的单表身份和首次完成原则。由服务端分配可信请求 ID。核对唯一约束及环境，冲突不能把另一凭据的记录视作本次预留。补写只能更新同一请求。
+沿用 [API.Persist](../../backend/api/lib/groupher_server/monitor/api/persist.ex) 的单表身份和首次完成原则。由服务端分配可信请求 ID。核对唯一约束及环境，冲突不能把另一凭据的记录视作本次预留。补写只能更新同一请求。
 
 | 路径                            | 业务结果             | 采集验收                                                                       |
 | ------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
@@ -67,7 +67,7 @@ BE-01 对照 GraphQL 根字段、Credential action 和现有合同，建立有�
 
 ### Access 阶段
 
-[渠道拒绝](../../backend/api/lib/groupher_server_web/credential_access.ex#L22) 与根字段决定可能同时进入 [API 查询](../../backend/api/lib/groupher_server/observer/api/query.ex#L52)。`mode = api` 只隔离渠道。阶段由产生事实的服务端入口写入，BE-01 先核对 Credential、Access 与授权合同，复用稳定术语。
+[渠道拒绝](../../backend/api/lib/groupher_server_web/credential_access.ex#L22) 与根字段决定可能同时进入 [API 查询](../../backend/api/lib/groupher_server/monitor/api/query.ex#L52)。`mode = api` 只隔离渠道。阶段由产生事实的服务端入口写入，BE-01 先核对 Credential、Access 与授权合同，复用稳定术语。
 
 | 阶段       | 样例                | 首版统计资格                               |
 | ---------- | ------------------- | ------------------------------------------ |
@@ -126,7 +126,7 @@ BE-01 对照 GraphQL 根字段、Credential action 和现有合同，建立有�
 
 ### 两个检测进度
 
-优先扩展 [DetectorState](../../backend/api/lib/groupher_server/observer/findings/model/detector_state.ex)。按环境、范围、检测器隔离，沿用版本与窗口先后校验。运行状态记录最近尝试的目标窗口、实际尝试时间、结果及脱敏原因。成功进度沿用 `completed_until`、`completed_ingested_before`、`succeeded_at`，仅在发布事务提交后生效。检测器成功运行不保证每个分组都有足够样本。
+优先扩展 [DetectorState](../../backend/api/lib/groupher_server/monitor/findings/model/detector_state.ex)。按环境、范围、检测器隔离，沿用版本与窗口先后校验。运行状态记录最近尝试的目标窗口、实际尝试时间、结果及脱敏原因。成功进度沿用 `completed_until`、`completed_ingested_before`、`succeeded_at`，仅在发布事务提交后生效。检测器成功运行不保证每个分组都有足够样本。
 
 | 实际时间 | 事件               | 最近尝试的目标窗口结束 | 已成功发布窗口结束 |
 | -------- | ------------------ | ---------------------- | ------------------ |
@@ -134,7 +134,7 @@ BE-01 对照 GraphQL 根字段、Credential action 和现有合同，建立有�
 | 10:05    | 运行失败或发布回滚 | 10:05                  | 10:00              |
 | 10:10    | 重试同一窗口并成功 | 10:05                  | 10:05              |
 
-失败尝试不能随发布回滚丢失，也不能推进成功进度。幂等判断只比较已成功发布的版本、窗口和入库截止。重复成功、旧版本、较旧窗口不得覆盖新结果。同窗口推进入库截止按[现有顺序](../../backend/api/lib/groupher_server/observer/findings/workflow.ex#L74)验证。并发旧任务迟到不得覆盖较新的运行状态。数据库不可写时走独立故障出口。
+失败尝试不能随发布回滚丢失，也不能推进成功进度。幂等判断只比较已成功发布的版本、窗口和入库截止。重复成功、旧版本、较旧窗口不得覆盖新结果。同窗口推进入库截止按[现有顺序](../../backend/api/lib/groupher_server/monitor/findings/workflow.ex#L74)验证。并发旧任务迟到不得覆盖较新的运行状态。数据库不可写时走独立故障出口。
 
 ### 窗口修订与连续次数
 
@@ -178,7 +178,7 @@ BE-06A 将检测窗口、计算修订和执行尝试分开。窗口由环境、�
 
 ### MCP 人工处置与复发
 
-[开放问题发布](../../backend/api/lib/groupher_server/observer/findings/workflow.ex#L23)和[已处置问题复查](../../backend/api/lib/groupher_server/observer/findings/workflow.ex#L96)都必须消费 Lifecycle 的同一份分组判断。`review_update` 不得通过候选集合中是否存在该组自行重算 `active`。ReleaseReview 仅按既有发布版本和复发规则处理 MCP 专属信息。无法判断时保留上次可信复发证据，不推进复查覆盖边界。
+[开放问题发布](../../backend/api/lib/groupher_server/monitor/findings/workflow.ex#L23)和[已处置问题复查](../../backend/api/lib/groupher_server/monitor/findings/workflow.ex#L96)都必须消费 Lifecycle 的同一份分组判断。`review_update` 不得通过候选集合中是否存在该组自行重算 `active`。ReleaseReview 仅按既有发布版本和复发规则处理 MCP 专属信息。无法判断时保留上次可信复发证据，不推进复查覆盖边界。
 
 | 人工状态 | 检测结果           | 必验行为                             |
 | -------- | ------------------ | ------------------------------------ |
@@ -236,14 +236,14 @@ BE-06A 将检测窗口、计算修订和执行尝试分开。窗口由环境、�
 
 配合[主方案的切换顺序](monitor-v3.md#32-数据库与命名切换)。BE-02 与 BE-08 分别演练并独立留证。记录提交、环境、执行者、检查结果、差异和回退证据，禁止记录密钥值。
 
-| 对象       | 切换前                                                                                                                                                                                                   | 切换后通过标准                                                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 数据库     | 盘点 12 张基线表及实际附属对象，检查目标冲突、锁和备份恢复                                                                                                                                               | schema、约束、索引、授权与动态 SQL 均指向目标，逐表行数、关键 ID、外键和分环境数量对账                                         |
-| 环境身份   | 对照 [runtime.exs](../../backend/api/config/runtime.exs#L153) 和 [Window](../../backend/api/lib/groupher_server/observer/findings/window.ex#L51)，清点部署、CI、Dev Hub、Secrets、API、Worker 与调度任务 | 仅用 `MONITOR_ENVIRONMENT` 与 `:monitor_environment`，原实际值如 production-cn 保持不变。生产缺失或空值启动失败，不回落到 prod |
-| 问题与任务 | 记录环境、scope_key、检测器标识、版本、成功窗口、活跃身份及待重试任务                                                                                                                                    | 原问题 ID、处置、证据、检测进度延续，重跑无重复建档，旧任务无漏跑或重复计量                                                    |
-| 权限和协议 | 导出角色、持久化授权及来源矩阵，核对生成链和缓存                                                                                                                                                         | 新 action 和生成常量一致，旧值失效。社区、平台、单来源、无权、用户检索和管理分别验证                                           |
-| 请求与统计 | 分开保存历史完成、未完成和新完整样本的计量与统计基线                                                                                                                                                     | 对账用量、完成量、决定数和各指标起算时间，验证历史未知字段与过期清理                                                           |
-| 切换与回退 | 演练停写、停调度、排空和匹配版本恢复                                                                                                                                                                     | 放量前检查 API、Worker、Dash 和证据读取，失败保持停写并恢复。放量后先保护新增数据再对账恢复                                    |
+| 对象       | 切换前                                                                                                                                                                                                  | 切换后通过标准                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 数据库     | 盘点 12 张基线表及实际附属对象，检查目标冲突、锁和备份恢复                                                                                                                                              | schema、约束、索引、授权与动态 SQL 均指向目标，逐表行数、关键 ID、外键和分环境数量对账                                         |
+| 环境身份   | 对照 [runtime.exs](../../backend/api/config/runtime.exs#L153) 和 [Window](../../backend/api/lib/groupher_server/monitor/findings/window.ex#L51)，清点部署、CI、Dev Hub、Secrets、API、Worker 与调度任务 | 仅用 `MONITOR_ENVIRONMENT` 与 `:monitor_environment`，原实际值如 production-cn 保持不变。生产缺失或空值启动失败，不回落到 prod |
+| 问题与任务 | 记录环境、scope_key、检测器标识、版本、成功窗口、活跃身份及待重试任务                                                                                                                                   | 原问题 ID、处置、证据、检测进度延续，重跑无重复建档，旧任务无漏跑或重复计量                                                    |
+| 权限和协议 | 导出角色、持久化授权及来源矩阵，核对生成链和缓存                                                                                                                                                        | 新 action 和生成常量一致，旧值失效。社区、平台、单来源、无权、用户检索和管理分别验证                                           |
+| 请求与统计 | 分开保存历史完成、未完成和新完整样本的计量与统计基线                                                                                                                                                    | 对账用量、完成量、决定数和各指标起算时间，验证历史未知字段与过期清理                                                           |
+| 切换与回退 | 演练停写、停调度、排空和匹配版本恢复                                                                                                                                                                    | 放量前检查 API、Worker、Dash 和证据读取，失败保持停写并恢复。放量后先保护新增数据再对账恢复                                    |
 
 ### 两阶段演练
 

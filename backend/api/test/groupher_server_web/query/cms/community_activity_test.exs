@@ -83,7 +83,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
     assert length(loaded_queries) == 3
     assert length(reused_queries) == 1
 
-    if System.get_env("OBSERVER_SQL_PROFILE") == "1" do
+    if System.get_env("MONITOR_SQL_PROFILE") == "1" do
       profile("activity load", loaded_queries)
       profile("activity provided", reused_queries)
     end

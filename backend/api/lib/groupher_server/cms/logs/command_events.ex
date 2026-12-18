@@ -2,11 +2,11 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
   @moduledoc """
   把 Receipt 的提交、回放、回滚或待确认结果关联到当前 HTTP 请求。
 
-      Receipt Runner -> CommandEvents -> Observer
+      Receipt Runner -> CommandEvents -> Monitor
   """
 
   require Logger
-  alias GroupherServer.Observer
+  alias GroupherServer.Monitor
 
   @doc """
   按可信请求元数据记录一次命令结果。
@@ -37,7 +37,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
           outcome: outcome
         }
 
-        case Observer.record_log(attrs) do
+        case Monitor.record_log(attrs) do
           {:ok, event} -> {:ok, event}
           {:error, _reason} -> dropped()
         end

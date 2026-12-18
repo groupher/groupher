@@ -8,10 +8,10 @@ import useTrans from '~/hooks/useTrans'
 import { pagedCommunityFindings } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
-import ObserverGroups from '~/unit/ObserverGroups'
-import { categoryLabel, severityLabel } from '~/unit/ObserverGroups/finding'
-import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
-import { localDay, localDayBoundary, observerPeriods } from '~/unit/ObserverGroups/periods'
+import MonitorGroups from '~/unit/MonitorGroups'
+import { categoryLabel, severityLabel } from '~/unit/MonitorGroups/finding'
+import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
+import { localDay, localDayBoundary, monitorPeriods } from '~/unit/MonitorGroups/periods'
 
 import FindingDetail from './FindingDetail'
 import useSalon from './salon'
@@ -35,7 +35,7 @@ export default function Findings({ search, onSearch }: TFindingsProps) {
       component: search.findingComponent,
       includeInactive: search.findingHistory,
       sort: search.findingSort,
-      periods: observerPeriods(day),
+      periods: monitorPeriods(day),
       from: search.findingFrom && localDayBoundary(search.findingFrom),
       until: search.findingUntil && localDayBoundary(search.findingUntil, 1),
     },
@@ -102,7 +102,7 @@ export default function Findings({ search, onSearch }: TFindingsProps) {
           </select>
         </label>
         <label>
-          {t('observer.findingFrom')}{' '}
+          {t('monitor.findingFrom')}{' '}
           <input
             type='date'
             className={s.input}
@@ -111,7 +111,7 @@ export default function Findings({ search, onSearch }: TFindingsProps) {
           />
         </label>
         <label>
-          {t('observer.findingUntil')}{' '}
+          {t('monitor.findingUntil')}{' '}
           <input
             type='date'
             className={s.input}
@@ -135,7 +135,7 @@ export default function Findings({ search, onSearch }: TFindingsProps) {
       ) : list.isPending ? (
         <p className={s.muted}>{t('logger.findingLoading')}</p>
       ) : page?.entries.length ? (
-        <ObserverGroups
+        <MonitorGroups
           listClass={s.list}
           groups={page.groups}
           entries={page.entries}

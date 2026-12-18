@@ -21,7 +21,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
           [website, endpoint] = String.split(resource, "/", parts: 2)
           bearer = Tesla.get_header(env, "x-umami-api-key")
 
-          if website in websites and bearer == "observer-analysis-fixture" do
+          if website in websites and bearer == "monitor-analysis-fixture" do
             {:ok, %Tesla.Env{env | status: 200, body: response(endpoint)}}
           else
             {:error, :unexpected_analytics_scope}
@@ -146,7 +146,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     assert output =~ "Independent Auth HTTP token exchange passed"
     assert output =~ "Expired Phoenix credential rejected and fresh authorization succeeded"
     assert output =~ "Worker/KV OAuth consent"
-    assert output =~ "Worker Observer ingestion and authorized Phoenix trace read passed"
+    assert output =~ "Worker Monitor ingestion and authorized Phoenix trace read passed"
     assert output =~ "Phoenix feedback pending, accepted, duplicate and authorized read passed"
     assert_received {:mcp_authorization_query, duration}
     assert is_integer(duration)
@@ -164,7 +164,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
         website
       end)
 
-    Application.put_env(:groupher_server, :web_analysis, api_token: "observer-analysis-fixture")
+    Application.put_env(:groupher_server, :web_analysis, api_token: "monitor-analysis-fixture")
     Application.put_env(:tesla, :adapter, {AnalyticsAdapter, websites})
 
     on_exit(fn ->

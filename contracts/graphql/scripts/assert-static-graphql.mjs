@@ -2,10 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { observerDocuments, sharedDocuments } from '../../../codegen.ts'
+import { monitorDocuments, sharedDocuments } from '../../../codegen.ts'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const documentPaths = [...sharedDocuments, ...observerDocuments].filter((file) =>
+const documentPaths = [...sharedDocuments, ...monitorDocuments].filter((file) =>
   /\.(?:ts|tsx)$/.test(file),
 )
 const documentPathSet = new Set(documentPaths)
@@ -42,7 +42,7 @@ for (const absolutePath of [
   ...walk(path.join(repoRoot, 'frontend/core/unit')),
 ]) {
   const source = fs.readFileSync(absolutePath, 'utf8')
-  if (!/from\s+['"]~\/graphql\/(?:observer-)?authoring['"]/.test(source)) continue
+  if (!/from\s+['"]~\/graphql\/(?:monitor-)?authoring['"]/.test(source)) continue
 
   const relativePath = path.relative(repoRoot, absolutePath)
   if (!documentPathSet.has(relativePath)) {

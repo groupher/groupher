@@ -18,7 +18,7 @@ import {
   typeFromAST,
 } from 'graphql'
 
-import { observerDocuments, sharedDocuments } from '../../../codegen.ts'
+import { monitorDocuments, sharedDocuments } from '../../../codegen.ts'
 import {
   DEFAULT_EFFECTIVE_PAGI_CONFIG,
   articlePagiRequest,
@@ -34,7 +34,7 @@ const fixtures = 'contracts/graphql/fixtures'
 const schema = buildSchema(read(`${backend}/schema.graphql`))
 const codegenPaths = [
   ...new Set(
-    [...sharedDocuments, ...observerDocuments].flatMap((pattern) =>
+    [...sharedDocuments, ...monitorDocuments].flatMap((pattern) =>
       fs.globSync(pattern, { cwd: root }),
     ),
   ),
@@ -126,7 +126,7 @@ async function generatedRows() {
   const rows = []
   for (const generatedPath of [
     'frontend/core/lib/graphql/generated/graphql.ts',
-    'frontend/core/lib/graphql/generated/observer/graphql.ts',
+    'frontend/core/lib/graphql/generated/monitor/graphql.ts',
   ]) {
     const code = stripTypeScriptTypes(
       read(generatedPath).replace(/^import .*TypedDocumentNode.*\n/m, ''),

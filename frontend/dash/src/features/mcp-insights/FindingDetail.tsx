@@ -5,8 +5,8 @@ import { type SubmitEvent, useEffect, useRef } from 'react'
 import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
-import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/ObserverGroups/finding'
-import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
+import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/MonitorGroups/finding'
+import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
 
 import FindingComparison from './FindingComparison'
 import FindingProductLink from './FindingProductLink'
@@ -168,11 +168,11 @@ export default function FindingDetail({
                 </p>
               </header>
               <p className={s.text}>
-                {t('observer.trigger')} · {finding.reason}
+                {t('monitor.trigger')} · {finding.reason}
               </p>
               {finding.category && suggestionLabel[finding.category] && (
                 <p className={s.text}>
-                  {t('observer.suggestion')} · {t(suggestionLabel[finding.category]!)}
+                  {t('monitor.suggestion')} · {t(suggestionLabel[finding.category]!)}
                 </p>
               )}
               {canManage &&

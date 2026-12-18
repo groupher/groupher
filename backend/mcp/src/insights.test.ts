@@ -32,7 +32,7 @@ function request(body: object | object[]) {
       accept: 'application/json, text/event-stream',
       'content-type': 'application/json',
       'x-request-id': externalId,
-      'x-groupher-observer-login': 'client-supplied-login',
+      'x-groupher-monitor-login': 'client-supplied-login',
     },
     body: JSON.stringify(body),
   })
@@ -52,9 +52,9 @@ function backendResponse(results: unknown, status = 200) {
     status,
     headers: {
       'x-request-id': 'phoenix-request-safe',
-      'x-groupher-observer-login': 'verified-login',
-      'x-groupher-observer-community': 'verified-community',
-      'x-groupher-observer-community-id': '98123',
+      'x-groupher-monitor-login': 'verified-login',
+      'x-groupher-monitor-community': 'verified-community',
+      'x-groupher-monitor-community-id': '98123',
       'x-groupher-api-release': 'api-fixture',
     },
   })
@@ -356,10 +356,10 @@ it('delivers allowed summaries with the scoped worker service token and reports 
   expect(fetchImpl.mock.calls[0][0].href).toBe('https://auth.test/oauth2/token')
   expect(Object.fromEntries(fetchImpl.mock.calls[0][1].body)).toEqual({
     grant_type: 'client_credentials',
-    resource: 'https://phoenix.test/internal/observer/mcp-calls',
+    resource: 'https://phoenix.test/internal/monitor/mcp-calls',
     scope: 'mcp:observe',
   })
-  expect(fetchImpl.mock.calls[1][0].href).toBe('https://phoenix.test/internal/observer/mcp-calls')
+  expect(fetchImpl.mock.calls[1][0].href).toBe('https://phoenix.test/internal/monitor/mcp-calls')
   expect(fetchImpl.mock.calls[1][1].headers.Authorization).toBe('Bearer synthetic-service-token')
   expect(fetchImpl.mock.calls[1][1].redirect).toBe('manual')
   expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toEqual(first)
@@ -367,7 +367,7 @@ it('delivers allowed summaries with the scoped worker service token and reports 
   fetchImpl.mockResolvedValueOnce(new Response(null, { status: 204 }))
   await deliver([first])
   expect(fetchImpl).toHaveBeenCalledTimes(4)
-  expect(fetchImpl.mock.calls[3][0].href).toBe('https://phoenix.test/internal/observer/mcp-calls')
+  expect(fetchImpl.mock.calls[3][0].href).toBe('https://phoenix.test/internal/monitor/mcp-calls')
 })
 
 const overview = {

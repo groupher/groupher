@@ -20,8 +20,8 @@ export function createMcpInsightsDelivery({
   serviceClientSecret,
   fetchImpl = fetch,
 }: Options) {
-  const endpoint = new URL('/internal/observer/mcp-calls', phoenixEndpoint)
-  const feedbackEndpoint = new URL('/internal/observer/mcp-feedbacks', phoenixEndpoint)
+  const endpoint = new URL('/internal/monitor/mcp-calls', phoenixEndpoint)
+  const feedbackEndpoint = new URL('/internal/monitor/mcp-feedbacks', phoenixEndpoint)
   const authentication = btoa(
     `${encodeURIComponent(serviceClientId)}:${encodeURIComponent(serviceClientSecret)}`,
   )
@@ -96,7 +96,7 @@ export function createMcpInsightsDelivery({
     const token = await serviceToken()
     if (!token) return 'unavailable'
 
-    // The calls resource issues the Observer audience accepted by both ingest routes.
+    // The calls resource issues the Monitor audience accepted by both ingest routes.
     const response = await send(feedbackEndpoint, `Bearer ${token}`, JSON.stringify(payload))
     if (response.status === 401 && cached?.token === token) cached = undefined
     switch (response.status) {

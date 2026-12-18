@@ -76,7 +76,7 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
                 [
                   GATE_ACTION.LOGGER_READ,
                   GATE_ACTION.MCP_COMMUNITY_READ,
-                  GATE_ACTION.API_OBSERVER_READ,
+                  GATE_ACTION.API_MONITOR_READ,
                 ].some((action) =>
                   gate.can(action, {
                     scope: 'community',

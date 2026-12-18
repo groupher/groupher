@@ -1,7 +1,7 @@
-import ApiObservations from '@dash/features/observer/ApiObservations'
-import { validateObservationSearch } from '@dash/features/observer/search'
-import SourceObservations from '@dash/features/observer/SourceObservations'
-import { communityMcpSource } from '@dash/features/observer/sources'
+import ApiObservations from '@dash/features/monitor/ApiObservations'
+import { validateObservationSearch } from '@dash/features/monitor/search'
+import SourceObservations from '@dash/features/monitor/SourceObservations'
+import { communityMcpSource } from '@dash/features/monitor/sources'
 import { GATE_ACTION } from '@groupher/contracts/gate'
 import { createFileRoute, Link } from '@tanstack/react-router'
 
@@ -31,7 +31,7 @@ function LogsPage() {
   const gate = useGate({ community: { slug: community, ref: ref ?? '' } })
   const target = { scope: 'community' as const, community }
   const canReadMcp = gate.can(GATE_ACTION.MCP_COMMUNITY_READ, target)
-  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_READ, target)
+  const canReadApi = gate.can(GATE_ACTION.API_MONITOR_READ, target)
   const canReadLogs = gate.can(GATE_ACTION.LOGGER_READ, target)
   const view =
     search.view ?? (canReadLogs ? 'findings' : canReadMcp ? 'mcp' : canReadApi ? 'api' : 'findings')

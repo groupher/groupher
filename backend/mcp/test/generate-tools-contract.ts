@@ -7,7 +7,7 @@ import { FEEDBACK_CATEGORIES, feedbackIntent, supportsFeedback } from '../src/fe
 import { TOOL_MANIFEST } from '../src/manifest.ts'
 
 const contractPath = new URL('../../../packages/contracts/mcp-tools.contract.json', import.meta.url)
-const observerContractPath = new URL('../../api/priv/mcp-call-contract.json', import.meta.url)
+const monitorContractPath = new URL('../../api/priv/mcp-call-contract.json', import.meta.url)
 const tools = TOOL_MANIFEST.map((tool) => {
   const optionalFeedback = supportsFeedback(tool.name)
   const shape = optionalFeedback
@@ -23,7 +23,7 @@ const tools = TOOL_MANIFEST.map((tool) => {
     optionalFeedback,
   }
 })
-const observerTools = TOOL_MANIFEST.map((tool, index) => {
+const monitorTools = TOOL_MANIFEST.map((tool, index) => {
   const properties = tools[index].inputSchema.properties
   const summary = Object.fromEntries(
     (tool.summaryFields ?? []).map((field) => {
@@ -56,7 +56,7 @@ const contracts = [
     contractPath,
     { tools, feedback: { categories: FEEDBACK_CATEGORIES, intents: feedbackIntent.options } },
   ],
-  [observerContractPath, observerTools],
+  [monitorContractPath, monitorTools],
 ] as const
 
 for (const [path, data] of contracts) {

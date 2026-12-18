@@ -215,7 +215,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
       },
       authResources: {
         [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`]: 'phoenix:mcp-graphql',
-        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/observer/mcp-calls`]: 'phoenix:mcp-observer',
+        [`${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/monitor/mcp-calls`]: 'phoenix:mcp-monitor',
         'https://api.groupher.com/auth': 'phoenix:auth-api',
         'https://api.groupher.com/assets': 'phoenix:assets-api',
         'https://api.groupher.com/import': 'phoenix:import-api',
@@ -715,7 +715,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         PORT: '8795',
       },
       serviceAuth: {
-        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-observer'],
+        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-monitor'],
         allowedScopes: ['mcp:query', 'mcp:lifecycle', 'mcp:issue', 'mcp:observe'],
         clientId: 'mcp-development',
         clientRef: 'client_local_mcp',

@@ -31,7 +31,7 @@
 | 授权异常检测 | 2 条 Calls SELECT，分别读取历史与当前窗口            | 4.452、0.722        |
 | 发现证据     | 1 条 Calls SELECT，按原检测筛选分页                  | 2.668               |
 
-[内部写入及分页测试](../../../../backend/api/test/groupher_server_web/mcp_observer_test.exs) · [真实 Worker 与 Phoenix 验收](../../../../backend/api/test/groupher_server_web/mcp_oauth_e2e_test.exs) · [发现样本及平台授权](../../../../backend/api/test/groupher_server/observer/mcp_findings_test.exs)
+[内部写入及分页测试](../../../../backend/api/test/groupher_server_web/mcp_monitor_test.exs) · [真实 Worker 与 Phoenix 验收](../../../../backend/api/test/groupher_server_web/mcp_oauth_e2e_test.exs) · [发现样本及平台授权](../../../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs)
 
 E1、E2 一共 7 项定向 ExUnit 全部通过，约 6 秒；增加 SQL 观测断言后重跑 E2 的 3 项测试，约 1.4 秒。表中 E2 数据只计算 Calls 证据查询，检测状态与发现原子写入沿用共享 Findings Store，平台权限行和发现详情读取由相应入口测试覆盖。
 

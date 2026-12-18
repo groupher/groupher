@@ -106,9 +106,9 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(auth.localEnvironment?.authResources?.[target], 'phoenix:mcp-graphql')
   assert.equal(
     auth.localEnvironment?.authResources?.[
-      `http://127.0.0.1:${ports.phoenix}/internal/observer/mcp-calls`
+      `http://127.0.0.1:${ports.phoenix}/internal/monitor/mcp-calls`
     ],
-    'phoenix:mcp-observer',
+    'phoenix:mcp-monitor',
   )
   assert.equal(dash.portlessAppUrl, 'https://dash.groupher-feature-login.localhost/home/overview')
   assert.equal(

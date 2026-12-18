@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/observer-authoring'
+import { graphql } from '~/graphql/monitor-authoring'
 
 export const mcpTraces = graphql(`
   query PlatformMcpTraces($filter: McpCallFilter, $first: Int, $after: String) {
@@ -70,7 +70,7 @@ export const mcpFindings = graphql(`
     $status: McpFindingStatus
     $includeInactive: Boolean
     $sort: McpFindingSort
-    $periods: ObserverPeriods
+    $periods: MonitorPeriods
     $from: DateTime
     $until: DateTime
     $first: Int

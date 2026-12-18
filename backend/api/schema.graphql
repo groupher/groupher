@@ -636,7 +636,7 @@ type RootQueryType {
 
   "分页列出合法平台读取者可查看的 MCP 发现。"
   pagedMcpFindings(
-    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
+    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: MonitorPeriods, from: DateTime, until: DateTime, first: Int, after: String
   ): McpFindings!
 
   "获取平台 MCP 发现及其用于下钻的固定窗口。"
@@ -656,7 +656,7 @@ type RootQueryType {
   communityMcpCall(community: String!, callId: ID!, filter: McpCallFilter): McpCall
 
   pagedCommunityMcpFindings(
-    community: String!, component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
+    community: String!, component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: MonitorPeriods, from: DateTime, until: DateTime, first: Int, after: String
   ): McpFindings!
 
   communityMcpFinding(community: String!, findingId: ID!): McpFinding
@@ -4019,7 +4019,7 @@ type FindingImpact {
   unknown: Boolean!
 }
 
-input ObserverPeriods {
+input MonitorPeriods {
   tomorrow: DateTime!
   today: DateTime!
   yesterday: DateTime!
@@ -4027,7 +4027,7 @@ input ObserverPeriods {
   month: DateTime!
 }
 
-enum ObserverPeriod {
+enum MonitorPeriod {
   TODAY
   YESTERDAY
   PAST_WEEK
@@ -4036,8 +4036,8 @@ enum ObserverPeriod {
   UNKNOWN
 }
 
-type ObserverPeriodCount {
-  period: ObserverPeriod!
+type MonitorPeriodCount {
+  period: MonitorPeriod!
   count: Int!
 }
 
@@ -4071,7 +4071,7 @@ type ApiObservations {
 }
 
 input McpCallFilter {
-  periods: ObserverPeriods
+  periods: MonitorPeriods
   tool: String
   result: String
   failureStage: String
@@ -4123,7 +4123,7 @@ type McpCall {
 }
 
 type McpCalls {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   entries: [McpCall!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4157,7 +4157,7 @@ type McpFinding {
   severity: FindingSeverity!
   impact: FindingImpact!
   createdAt: DateTime
-  period: ObserverPeriod
+  period: MonitorPeriod
   snapshotToken: String!
   findingId: ID!
   source: String!
@@ -4189,7 +4189,7 @@ type McpFinding {
 }
 
 type McpFindings {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   entries: [McpFinding!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4297,7 +4297,7 @@ input CommunityLogFilter {
 
   ingestedBefore: DateTime
 
-  periods: ObserverPeriods
+  periods: MonitorPeriods
 
   login: String
 
@@ -4350,7 +4350,7 @@ type CommunityLog {
 }
 
 type CommunityLogs {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   retainedAfter: DateTime!
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
@@ -4379,7 +4379,7 @@ input CommunityFindingFilter {
   component: String
   includeInactive: Boolean
   sort: CommunityFindingSort
-  periods: ObserverPeriods
+  periods: MonitorPeriods
   from: DateTime
   until: DateTime
 }
@@ -4396,7 +4396,7 @@ type CommunityFinding {
   impact: FindingImpact!
   createdAt: DateTime
   computedAt: DateTime!
-  period: ObserverPeriod
+  period: MonitorPeriod
   status: McpFindingStatus!
   findingId: ID!
   snapshotToken: String!
@@ -4416,7 +4416,7 @@ type CommunityFinding {
 }
 
 type CommunityFindings {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   entries: [CommunityFinding!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4449,11 +4449,11 @@ enum PassportAction {
   "Identifies the Gate action `analysis.web.read`."
   ANALYSIS_WEB_READ
 
-  "Identifies the Gate action `api.observer.platform.read`."
-  API_OBSERVER_PLATFORM_READ
+  "Identifies the Gate action `api.monitor.platform.read`."
+  API_MONITOR_PLATFORM_READ
 
-  "Identifies the Gate action `api.observer.read`."
-  API_OBSERVER_READ
+  "Identifies the Gate action `api.monitor.read`."
+  API_MONITOR_READ
 
   "Identifies the Gate action `article.author.manage`."
   ARTICLE_AUTHOR_MANAGE

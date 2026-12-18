@@ -5,10 +5,10 @@ import { type SubmitEvent, useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
-import ObserverGroups from '~/unit/ObserverGroups'
-import { categoryLabel, severityLabel } from '~/unit/ObserverGroups/finding'
-import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
-import { localDay, localDayBoundary, observerPeriods } from '~/unit/ObserverGroups/periods'
+import MonitorGroups from '~/unit/MonitorGroups'
+import { categoryLabel, severityLabel } from '~/unit/MonitorGroups/finding'
+import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
+import { localDay, localDayBoundary, monitorPeriods } from '~/unit/MonitorGroups/periods'
 
 import FindingDetail from './FindingDetail'
 import { metric, ratio, utcTime } from './format'
@@ -45,7 +45,7 @@ export default function Findings({
     includeInactive: search.history ?? selectedStatus !== 'OPEN',
     after: search.findingCursor,
     first: 30,
-    periods: observerPeriods(day),
+    periods: monitorPeriods(day),
     from: search.findingFrom && localDayBoundary(search.findingFrom),
     until: search.findingUntil && localDayBoundary(search.findingUntil, 1),
   } as const
@@ -139,7 +139,7 @@ export default function Findings({
           </select>
         </label>
         <label className={s.label}>
-          {t('observer.findingFrom')}
+          {t('monitor.findingFrom')}
           <input
             type='date'
             name='findingFrom'
@@ -148,7 +148,7 @@ export default function Findings({
           />
         </label>
         <label className={s.label}>
-          {t('observer.findingUntil')}
+          {t('monitor.findingUntil')}
           <input
             type='date'
             name='findingUntil'
@@ -184,7 +184,7 @@ export default function Findings({
         </p>
       )}
       {page && page.entries.length > 0 && (
-        <ObserverGroups
+        <MonitorGroups
           listClass={s.list}
           entries={page.entries}
           groups={page.groups}

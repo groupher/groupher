@@ -7,7 +7,7 @@ import useGate from '~/hooks/useGate'
 import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
-import { localDay, observerPeriods } from '~/unit/ObserverGroups/periods'
+import { localDay, monitorPeriods } from '~/unit/MonitorGroups/periods'
 
 import { isCompleteLogId, isValidLogJobId, isValidLogTime, isValidLogText } from './filters'
 import type { TLogProps, TLogSearch } from './spec'
@@ -60,7 +60,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
         ).toISOString(),
       }
     : window
-  const periods = observerPeriods(search.eventDay ?? today)
+  const periods = monitorPeriods(search.eventDay ?? today)
   const filter = { ...dimensions, ...listWindow }
   const groupedFilter = { ...filter, periods }
   const validIds =

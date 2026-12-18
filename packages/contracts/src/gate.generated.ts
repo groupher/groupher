@@ -6,8 +6,8 @@ export const GATE_ACTION = {
   ADMIN_REMOVE: 'admin.remove',
   ADMIN_REQUEST_DECIDE: 'admin.request.decide',
   ANALYSIS_WEB_READ: 'analysis.web.read',
-  API_OBSERVER_PLATFORM_READ: 'api.observer.platform.read',
-  API_OBSERVER_READ: 'api.observer.read',
+  API_MONITOR_PLATFORM_READ: 'api.monitor.platform.read',
+  API_MONITOR_READ: 'api.monitor.read',
   ARTICLE_AUTHOR_MANAGE: 'article.author.manage',
   ARTICLE_HISTORY_READ: 'article.history.read',
   ARTICLE_HISTORY_RESTORE: 'article.history.restore',
@@ -175,14 +175,14 @@ export const GATE_PERMISSION: Record<TGateAction, TGatePermission> = {
     requires: [],
     requires_thread: {},
   },
-  'api.observer.platform.read': {
+  'api.monitor.platform.read': {
     scope: 'global',
     grantable: true,
     owner_only: false,
     requires: [],
     requires_thread: {},
   },
-  'api.observer.read': {
+  'api.monitor.read': {
     scope: 'community',
     grantable: true,
     owner_only: false,

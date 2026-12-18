@@ -2,20 +2,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { observerDocuments, sharedDocuments } from '../../../codegen.ts'
+import { monitorDocuments, sharedDocuments } from '../../../codegen.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const generated = path.join(root, 'frontend/core/lib/graphql/generated/graphql.ts')
 const sharedSource = fs.readFileSync(generated, 'utf8')
-const observerSource = fs.readFileSync(
-  path.join(path.dirname(generated), 'observer/graphql.ts'),
+const monitorSource = fs.readFileSync(
+  path.join(path.dirname(generated), 'monitor/graphql.ts'),
   'utf8',
 )
 const documentPaths = new Map([
   ...sharedDocuments.flatMap((pattern) =>
     fs.globSync(pattern, { cwd: root }).map((file) => [file, sharedSource]),
   ),
-  ...observerDocuments.map((file) => [file, observerSource]),
+  ...monitorDocuments.map((file) => [file, monitorSource]),
 ])
 
 const requiredMarkers = [
@@ -32,7 +32,7 @@ if (missing.length) {
   throw new Error(`Generated GraphQL smoke check failed; missing: ${missing.join(', ')}`)
 }
 
-const sharedObserverMarkers = new Set()
+const sharedMonitorMarkers = new Set()
 const allMissing = new Set()
 const capitalize = (name) => name.replace(/^./, (character) => character.toUpperCase())
 
@@ -63,8 +63,8 @@ for (const [relativePath, generatedSource] of documentPaths) {
   }
   for (const marker of markers) {
     if (!generatedSource.includes(marker)) allMissing.add(marker)
-    if (generatedSource === observerSource && sharedSource.includes(marker))
-      sharedObserverMarkers.add(marker)
+    if (generatedSource === monitorSource && sharedSource.includes(marker))
+      sharedMonitorMarkers.add(marker)
   }
 }
 
@@ -74,9 +74,9 @@ if (allMissing.size) {
   )
 }
 
-if (sharedObserverMarkers.size) {
+if (sharedMonitorMarkers.size) {
   throw new Error(
-    `Observer operations leaked into the shared registry:\n- ${[...sharedObserverMarkers].join('\n- ')}`,
+    `Monitor operations leaked into the shared registry:\n- ${[...sharedMonitorMarkers].join('\n- ')}`,
   )
 }
 

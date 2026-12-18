@@ -9,7 +9,7 @@ defmodule GroupherServer.Jobs.McpFindings do
     max_attempts: 3,
     unique: [period: :infinity, states: :incomplete]
 
-  alias GroupherServer.Observer
+  alias GroupherServer.Monitor
 
   @doc """
   使用同一日窗分别发布两个全局 Detector 的结果。
@@ -27,7 +27,7 @@ defmodule GroupherServer.Jobs.McpFindings do
   end
 
   defp scan_communities(after_id, filters, outcome) do
-    with {:ok, ids} <- Observer.mcp_finding_communities(after_id, 50, filters.until) do
+    with {:ok, ids} <- Monitor.mcp_finding_communities(after_id, 50, filters.until) do
       case ids do
         [] ->
           outcome
@@ -46,7 +46,7 @@ defmodule GroupherServer.Jobs.McpFindings do
 
   defp scan(scope, filters) do
     [:mcp_parameter_error, :mcp_authorization_rate]
-    |> Enum.map(&Observer.finding_scan(scope, &1, filters))
+    |> Enum.map(&Monitor.finding_scan(scope, &1, filters))
     |> first_error()
   end
 

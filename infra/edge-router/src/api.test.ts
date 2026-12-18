@@ -131,8 +131,8 @@ describe('API Worker', () => {
     ['/mcp/graphql', true],
     ['/mcp/authorization', true],
     ['/mcp/authorization/issue', true],
-    ['/internal/observer/mcp-calls', true],
-    ['/internal/observer/mcp-feedbacks', true],
+    ['/internal/monitor/mcp-calls', true],
+    ['/internal/monitor/mcp-feedbacks', true],
   ])('forwards %s with the applicable MCP correlation header', async (path, isMcp) => {
     const env = makeEnv()
     const upstream = vi.fn(async (_request: Request, _options: RequestInit) => new Response())

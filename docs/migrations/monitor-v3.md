@@ -245,17 +245,17 @@ Dash → GraphQL 字段 → Passport → Gate（环境、范围、来源）→ Q
   └── 页面 ← 来源字段映射 ← 列表 / 详情 / Evidence ←────────┴→ 授权原始记录
 ```
 
-[Logs 任务](../../backend/api/lib/groupher_server/jobs/community_findings.ex) · [MCP 任务](../../backend/api/lib/groupher_server/jobs/mcp_findings.ex) · [检测器注册](../../backend/api/lib/groupher_server/observer/findings.ex) · [Gate](../../backend/api/lib/groupher_server/observer/gate.ex) · [列表查询](../../backend/api/lib/groupher_server/observer/findings/query.ex)
+[Logs 任务](../../backend/api/lib/groupher_server/jobs/community_findings.ex) · [MCP 任务](../../backend/api/lib/groupher_server/jobs/mcp_findings.ex) · [检测器注册](../../backend/api/lib/groupher_server/monitor/findings.ex) · [Gate](../../backend/api/lib/groupher_server/monitor/gate.ex) · [列表查询](../../backend/api/lib/groupher_server/monitor/findings/query.ex)
 
 沿用 V2 的单来源授权。社区由可信社区 ID 限定，平台从允许的原始事实独立检测，不能加总社区 Findings。所有详情、证据、复制和关联都继承读取边界。缓存键区分身份、社区、来源、时间与筛选，切换社区清空选择和游标。
 
 #### 当前社区接口与本轮工作
 
-| 来源与权限                                                                                     | 已有 GraphQL 字段                                                                                                                                       | V3 需要补齐或核对                                                                                                                        |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Logs](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · `logger.read`    | `communityLogStats`、`pagedCommunityLogs`、`communityLog`、`pagedCommunityFindings`、`communityFinding`、`communityFindingEvidence`                     | 按日桶核对时间边界、留存与采样。复用 Command Pending、Ticket 投影失败。用户检索另需 `logger.user.read`                                   |
-| [MCP](../../backend/api/lib/groupher_server_web/schema/observer/mcp.ex) · `mcp.community.read` | `communityMcpOverview`、`pagedCommunityMcpCalls`、`communityMcpCall`、`pagedCommunityMcpFindings`、`communityMcpFinding`、`communityMcpFindingEvidence` | 概览可取 total，工具汇总不等于每日趋势。复用参数错误、授权异常两个检测器。核对工具筛选到具体字段的映射                                   |
-| [API](../../backend/api/lib/groupher_server_web/schema/observer/api.ex) · `api.observer.read`  | `pagedCommunityApiEvents`，当前有 total、请求 ID、记录类型、时间窗及游标                                                                                | HTTP 请求量只取 requests 的 total。补 Detector、Finding 列表、详情、证据与单条记录定位。按需补状态筛选，不能假定已有路径、方法或完整报文 |
+| 来源与权限                                                                                    | 已有 GraphQL 字段                                                                                                                                       | V3 需要补齐或核对                                                                                                                        |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Logs](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · `logger.read`   | `communityLogStats`、`pagedCommunityLogs`、`communityLog`、`pagedCommunityFindings`、`communityFinding`、`communityFindingEvidence`                     | 按日桶核对时间边界、留存与采样。复用 Command Pending、Ticket 投影失败。用户检索另需 `logger.user.read`                                   |
+| [MCP](../../backend/api/lib/groupher_server_web/schema/monitor/mcp.ex) · `mcp.community.read` | `communityMcpOverview`、`pagedCommunityMcpCalls`、`communityMcpCall`、`pagedCommunityMcpFindings`、`communityMcpFinding`、`communityMcpFindingEvidence` | 概览可取 total，工具汇总不等于每日趋势。复用参数错误、授权异常两个检测器。核对工具筛选到具体字段的映射                                   |
+| [API](../../backend/api/lib/groupher_server_web/schema/monitor/api.ex) · `api.observer.read`  | `pagedCommunityApiEvents`，当前有 total、请求 ID、记录类型、时间窗及游标                                                                                | HTTP 请求量只取 requests 的 total。补 Detector、Finding 列表、详情、证据与单条记录定位。按需补状态筛选，不能假定已有路径、方法或完整报文 |
 
 - Overview 优先复用各来源现有统计和最小 Findings 选集。分组覆盖全部时间且与筛选一致时才可求和，否则补同范围总数。检测覆盖、最近完成时间与未采集状态分开返回。缺少依据时显示未知。检查请求数和 SQL 后再决定是否增加单来源轻量摘要。
 - [Logs 筛选](../../backend/api/lib/groupher_server_web/schema/cms/logs.ex) 与 MCP 当前共享 recent、occurrences、ratio，MCP 另有 detector、status。增加严重程度筛选时同步校验枚举、查询条件、组计数、游标绑定、前端变量及测试。跨页后改条件回首页。
@@ -308,7 +308,7 @@ API（Community / Global 各自授权）
 
 Requests 和 Decisions 共用一个页面的类型选择器。详情按已授权范围查询，先查可见性再关联。凭据筛选需独立确认授权。评估现有每次翻页 count 的开销，先测真实窗口、执行计划和索引，再决定预聚合。
 
-[请求写入](../../backend/api/lib/groupher_server/observer/api.ex) · [归属判定](../../backend/api/lib/groupher_server_web/api_token_context.ex) · [现有查询](../../backend/api/lib/groupher_server/observer/api/query.ex)
+[请求写入](../../backend/api/lib/groupher_server/monitor/api.ex) · [归属判定](../../backend/api/lib/groupher_server_web/api_token_context.ex) · [现有查询](../../backend/api/lib/groupher_server/monitor/api/query.ex)
 
 ```text
 一个 HTTP 请求 ──┬─ 传输结果 1 条    → status / durationMs
@@ -347,7 +347,7 @@ Requests 和 Decisions 共用一个页面的类型选择器。详情按已授权
 任务失败 → 单独记录尝试，不推进成功窗口
 ```
 
-[现行 Workflow](../../backend/api/lib/groupher_server/observer/findings/workflow.ex#L23) 先停用已有开放问题再写入候选，空候选无法区分恢复和样本不足。BE-06A 让开放问题与[已处置 MCP 问题](../../backend/api/lib/groupher_server/observer/findings/workflow.ex#L96)共用 Lifecycle 的分组结论，保留人工处置和发布复查。同一窗口重算只修订结论，连续次数只计一次。发布与失败回写分别校验尝试身份，旧任务不能覆盖新结果。按[检测运行与恢复](monitor-v3-contracts.md#检测运行与恢复)验证两个进度、分组消失和乱序重跑。
+[现行 Workflow](../../backend/api/lib/groupher_server/monitor/findings/workflow.ex#L23) 先停用已有开放问题再写入候选，空候选无法区分恢复和样本不足。BE-06A 让开放问题与[已处置 MCP 问题](../../backend/api/lib/groupher_server/monitor/findings/workflow.ex#L96)共用 Lifecycle 的分组结论，保留人工处置和发布复查。同一窗口重算只修订结论，连续次数只计一次。发布与失败回写分别校验尝试身份，旧任务不能覆盖新结果。按[检测运行与恢复](monitor-v3-contracts.md#检测运行与恢复)验证两个进度、分组消失和乱序重跑。
 
 ```text
 100 次请求
@@ -387,12 +387,12 @@ Dash routes                      URL、授权、社区切换、返回位置
 Core                             已有 UI 与确有多个宿主使用的能力
 ```
 
-| 需求                         | 实施前先看的现有实现                                                                                                                                                                                                                                                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard 间距、标题、工具栏 | [useDsbSalon](../../frontend/core/unit/DsbThread/useDsbSalon.ts)、[AssetsHub Toolbar](../../frontend/core/unit/DsbThread/AssetsHub/Toolbar) 的 ThreadTabs、SearchBar、FilterButton 和对应 salon。复用样式模式，避免引入资产业务依赖                                                                                               |
-| 页签、搜索、筛选             | [Switcher/Tabs](../../frontend/core/ui/Switcher/Tabs)、[Input](../../frontend/core/ui/Input)、[Select](../../frontend/core/ui/Select)。日期条件先核对项目既有控件，统一触发器、焦点和清除行为                                                                                                                                     |
-| 操作、复制与详情             | [Buttons](../../frontend/core/ui/Buttons) 的 Button、IconButton、CopyButton，[Drawer](../../frontend/core/ui/Drawer)、Tooltip、项目图标。先核对受控打开、关闭和焦点恢复                                                                                                                                                           |
-| 现有业务逻辑                 | [Logger](../../frontend/core/unit/DsbThread/Logger)、[ObserverGroups](../../frontend/core/unit/ObserverGroups) 的分组、时间、FindingImpact 与翻译映射；[Dash Observer](../../frontend/dash/src/features/observer) 的来源查询、快照恢复和 RecordDetails；[平台 Insights](../../frontend/dash/src/features/mcp-insights) 的管理能力 |
+| 需求                         | 实施前先看的现有实现                                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard 间距、标题、工具栏 | [useDsbSalon](../../frontend/core/unit/DsbThread/useDsbSalon.ts)、[AssetsHub Toolbar](../../frontend/core/unit/DsbThread/AssetsHub/Toolbar) 的 ThreadTabs、SearchBar、FilterButton 和对应 salon。复用样式模式，避免引入资产业务依赖                                                                                             |
+| 页签、搜索、筛选             | [Switcher/Tabs](../../frontend/core/ui/Switcher/Tabs)、[Input](../../frontend/core/ui/Input)、[Select](../../frontend/core/ui/Select)。日期条件先核对项目既有控件，统一触发器、焦点和清除行为                                                                                                                                   |
+| 操作、复制与详情             | [Buttons](../../frontend/core/ui/Buttons) 的 Button、IconButton、CopyButton，[Drawer](../../frontend/core/ui/Drawer)、Tooltip、项目图标。先核对受控打开、关闭和焦点恢复                                                                                                                                                         |
+| 现有业务逻辑                 | [Logger](../../frontend/core/unit/DsbThread/Logger)、[ObserverGroups](../../frontend/core/unit/MonitorGroups) 的分组、时间、FindingImpact 与翻译映射；[Dash Observer](../../frontend/dash/src/features/monitor) 的来源查询、快照恢复和 RecordDetails；[平台 Insights](../../frontend/dash/src/features/mcp-insights) 的管理能力 |
 
 - 一个组件一个文件，组件自行引用对应 `useSalon()`，不下传 `s`。样式收进对应 salon，禁止 JSX 散写 class、在 constant 中放样式或复制另一套主题。现有 Observer 的裸按钮、原生筛选和内联 class 是本次要纠正的地方。
 - 先查公共 salon、主题 token 与 [utils.css](../../frontend/core/tailwind/common/utils.css)。普通组合用 cn，需要覆盖冲突类时用 cnMerge。没有合适工具类才考虑任意值。复用项目字号、色彩、圆角、图标和行高，禁止直接套通用模板。
@@ -451,10 +451,10 @@ BE-01 ─┬─ BE-02 → BE-03 → BE-04 → BE-05 → BE-06A → BE-06B → BE
 | BE-07  | 三来源摘要、筛选和分组。验证健康信息隔离、独立失败、最近三条、跨午夜分页及排序改变后的快照失效                                                                                                                       |
 | BE-08  | 从升级前基线演练最终版本完整升级及回退，覆盖 BE-02 至 BE-07。汇总权限、迁移、快照和性能证据                                                                                                                          |
 | FE-01  | 相关合同确定后即可并行制作工单投影失败、MCP 参数错误、API 部分失败三个可交互原型，按[设计评审](#fe-01-设计评审)展示实际浏览器效果并取得用户确认                                                                      |
-| FE-02  | BE-08 通过且 FE-01 设计已确认后，接入共享组件、菜单、四页路由、真实选集、生成产物和双语文案。回归[来源浏览](../../frontend/dash/src/features/observer/SourceObservations.test.tsx)及平台 MCP 管理操作                |
+| FE-02  | BE-08 通过且 FE-01 设计已确认后，接入共享组件、菜单、四页路由、真实选集、生成产物和双语文案。回归[来源浏览](../../frontend/dash/src/features/monitor/SourceObservations.test.tsx)及平台 MCP 管理操作                 |
 | FE-03  | 联合验证下表路径、视觉和交互，通过后更新现行指南，整体切换                                                                                                                                                           |
 
-后端以[范围测试](../../backend/api/test/groupher_server/observer/scopes_test.exs)、[Findings](../../backend/api/test/groupher_server/observer/findings_test.exs)、[MCP](../../backend/api/test/groupher_server/observer/mcp_findings_test.exs)为起点，覆盖两个社区、仅平台、单来源、无权限和混合根字段。按[验证指南](../infra/tooling/validation.md)记录授权前后 SQL。前端按 [Dev Hub](../architecture/dev-hub-local-environment.md) 在 home 社区从侧栏进入，按[场景指南](../infra/tooling/acceptance/scenarios.md)登记路径。运行相关 workspace 类型检查、单测、真实请求回放和浏览器检查。截图只放本地 `.playwright/`。
+后端以[范围测试](../../backend/api/test/groupher_server/monitor/scopes_test.exs)、[Findings](../../backend/api/test/groupher_server/monitor/findings_test.exs)、[MCP](../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs)为起点，覆盖两个社区、仅平台、单来源、无权限和混合根字段。按[验证指南](../infra/tooling/validation.md)记录授权前后 SQL。前端按 [Dev Hub](../architecture/dev-hub-local-environment.md) 在 home 社区从侧栏进入，按[场景指南](../infra/tooling/acceptance/scenarios.md)登记路径。运行相关 workspace 类型检查、单测、真实请求回放和浏览器检查。截图只放本地 `.playwright/`。
 
 | 必验路径                             | 通过依据                                                                             |
 | ------------------------------------ | ------------------------------------------------------------------------------------ |

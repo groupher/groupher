@@ -4,7 +4,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   import Ecto.Query
   import Plug.Conn
 
-  alias GroupherServer.{Accounts, CMS, Observer}
+  alias GroupherServer.{Accounts, CMS, Monitor}
   alias Accounts.Profiles.BrowserSessions
 
   @create """
@@ -595,7 +595,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       :telemetry.detach(tag)
     end
 
-    refute Repo.get_by(Observer.Access.Model.Event,
+    refute Repo.get_by(Monitor.Access.Model.Event,
              request_id: request_id,
              credential_id: id
            )
@@ -893,7 +893,7 @@ defmodule GroupherServerWeb.CredentialsTest do
                %{credential_id: ^credential_id, community_ids: [^community_id], status: ^status}
              ] =
                Repo.all(
-                 from(r in Observer.API.Model.Request,
+                 from(r in Monitor.API.Model.Request,
                    where: r.request_id == ^request_id and ^community_id in r.community_ids
                  )
                )
@@ -910,7 +910,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     [request_id] = get_resp_header(result, "x-request-id")
 
     assert %{credential_id: nil, community_ids: nil, status: 401} =
-             Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
+             Repo.get_by!(Monitor.API.Model.Request, request_id: request_id)
   end
 
   test "community API origin proof is required before authentication and metering",
@@ -929,7 +929,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       [id] = get_resp_header(result, "x-request-id")
 
       usage =
-        from(r in Observer.API.Model.Request,
+        from(r in Monitor.API.Model.Request,
           where: r.request_id == ^id and not is_nil(r.credential_id)
         )
 
@@ -1159,10 +1159,10 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert %{"data" => %{"a" => %{}, "b" => %{}}} = json_response(response, 200)
     assert [assigned] = get_resp_header(response, "x-request-id")
     refute assigned == injected
-    refute Repo.get_by(Observer.API.Model.Request, request_id: injected)
+    refute Repo.get_by(Monitor.API.Model.Request, request_id: injected)
 
     assert %{status: 200, duration_ms: elapsed, community_id: community_id} =
-             Repo.get_by!(Observer.API.Model.Request, request_id: assigned)
+             Repo.get_by!(Monitor.API.Model.Request, request_id: assigned)
 
     assert community_id == community.id
     assert elapsed >= 0
@@ -1208,7 +1208,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert [%{community_id: id, result: "allow"}] = request_events(response)
     assert id == community.id
     assert [request_id] = get_resp_header(response, "x-request-id")
-    assert %{community_id: nil} = Repo.get_by!(Observer.API.Model.Request, request_id: request_id)
+    assert %{community_id: nil} = Repo.get_by!(Monitor.API.Model.Request, request_id: request_id)
   end
 
   defp credential_request(route, token, body) do
@@ -1241,12 +1241,12 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       inserts =
         Enum.filter(queries, fn {query, _} ->
-          query =~ ~s(INSERT INTO "observer"."api_requests")
+          query =~ ~s(INSERT INTO "monitor"."api_requests")
         end)
 
       updates =
         Enum.filter(queries, fn {query, _} ->
-          query =~ ~s(UPDATE "observer"."api_requests")
+          query =~ ~s(UPDATE "monitor"."api_requests")
         end)
 
       assert length(inserts) == 1
@@ -1288,7 +1288,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   defp request_events(response) do
     [id] = get_resp_header(response, "x-request-id")
-    Repo.all(from(e in Observer.Access.Model.Event, where: e.request_id == ^id))
+    Repo.all(from(e in Monitor.Access.Model.Event, where: e.request_id == ^id))
   end
 
   defp issue(conn, community, mode) do
@@ -1419,7 +1419,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     events =
       GroupherServer.Repo.all(
-        from(e in Observer.Access.Model.Event,
+        from(e in Monitor.Access.Model.Event,
           where: e.credential_id in ^[api_id, mcp_id],
           order_by: [asc: e.id]
         )

@@ -17,8 +17,8 @@ const mcpUpstreamPaths = new Set([
   '/mcp/graphql',
   '/mcp/authorization',
   '/mcp/authorization/issue',
-  '/internal/observer/mcp-calls',
-  '/internal/observer/mcp-feedbacks',
+  '/internal/monitor/mcp-calls',
+  '/internal/monitor/mcp-feedbacks',
 ])
 
 const reject = (status: number, code: string, headers?: Record<string, string>) =>

@@ -150,8 +150,15 @@ config :groupher_server, :ai,
   profiles: GroupherServer.AI.Config.profiles_from_env(System.get_env()),
   review_profile_id: System.get_env("REVIEW_BOT_PROFILE_ID")
 
-if environment = System.get_env("OBSERVER_ENVIRONMENT") do
-  config :groupher_server, :observer_environment, environment
+monitor_environment = System.get_env("MONITOR_ENVIRONMENT")
+
+if config_env() == :prod and
+     (is_nil(monitor_environment) or String.trim(monitor_environment) == "") do
+  raise "MONITOR_ENVIRONMENT is required in production"
+end
+
+if is_binary(monitor_environment) and String.trim(monitor_environment) != "" do
+  config :groupher_server, :monitor_environment, monitor_environment
 end
 
 config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,

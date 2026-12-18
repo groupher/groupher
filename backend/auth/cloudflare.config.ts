@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
     ...(phoenixMcp
       ? {
           [phoenixMcp]: 'phoenix:mcp-graphql',
-          [new URL('/internal/observer/mcp-calls', phoenixMcp).href]: 'phoenix:mcp-observer',
+          [new URL('/internal/monitor/mcp-calls', phoenixMcp).href]: 'phoenix:mcp-monitor',
         }
       : {}),
   }

@@ -90,11 +90,11 @@ defmodule GroupherServerWeb.Router do
     delete("/", GroupherServerWeb.Controller.McpAuthorization, :cancel)
   end
 
-  scope "/internal/observer", log: false do
+  scope "/internal/monitor", log: false do
     pipe_through(:graph_no_store)
 
-    post("/mcp-calls", GroupherServerWeb.Controller.McpObserver, :record)
-    post("/mcp-feedbacks", GroupherServerWeb.Controller.McpObserver, :feedback)
+    post("/mcp-calls", GroupherServerWeb.Controller.McpMonitor, :record)
+    post("/mcp-feedbacks", GroupherServerWeb.Controller.McpMonitor, :feedback)
   end
 
   pipeline :graphql do

@@ -9,7 +9,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   input_object :community_log_filter do
     field(:event_id, :id)
     field(:ingested_before, :datetime)
-    field(:periods, :observer_periods)
+    field(:periods, :monitor_periods)
     field(:login, :string)
     field(:ticket_id, :id)
     @desc "诊断组件：command 或 ticket_projection。"
@@ -53,7 +53,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_logs do
-    field(:groups, non_null(list_of(non_null(:observer_period_count))))
+    field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:retained_after, non_null(:datetime))
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:has_next_page, non_null(:boolean))
@@ -82,7 +82,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:component, :string)
     field(:include_inactive, :boolean)
     field(:sort, :community_finding_sort)
-    field(:periods, :observer_periods)
+    field(:periods, :monitor_periods)
     field(:from, :datetime)
     field(:until, :datetime)
   end
@@ -99,10 +99,10 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:impact, non_null(:finding_impact))
     field(:created_at, :datetime)
     field(:computed_at, non_null(:datetime))
-    field(:period, :observer_period)
+    field(:period, :monitor_period)
 
     field(:status, non_null(:mcp_finding_status),
-      resolve: &GroupherServerWeb.Resolvers.Observer.Mcp.finding_status/3
+      resolve: &GroupherServerWeb.Resolvers.Monitor.Mcp.finding_status/3
     )
 
     field(:finding_id, non_null(:id))
@@ -123,7 +123,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_findings do
-    field(:groups, non_null(list_of(non_null(:observer_period_count))))
+    field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:entries, non_null(list_of(non_null(:community_finding))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)

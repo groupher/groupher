@@ -69,8 +69,8 @@ async function main() {
   const signer = await generateKeyPair('RS256', { extractable: true })
   const proof = await generateKeyPair('ES256', { extractable: true })
   const phoenix = 'https://phoenix.test/mcp/graphql'
-  const observer = 'https://phoenix.test/internal/observer/mcp-calls'
-  const feedbackEndpoint = new URL('/internal/observer/mcp-feedbacks', observer).href
+  const monitor = 'https://phoenix.test/internal/monitor/mcp-calls'
+  const feedbackEndpoint = new URL('/internal/monitor/mcp-feedbacks', monitor).href
   const authEnvironment = {
     SERVICE_AUTH_ISSUER: 'https://auth.test',
     SERVICE_AUTH_SIGNING_JWK: JSON.stringify({
@@ -81,7 +81,7 @@ async function main() {
     }),
     SERVICE_AUTH_RESOURCES_JSON: JSON.stringify({
       [phoenix]: 'phoenix:mcp-graphql',
-      [observer]: 'phoenix:mcp-observer',
+      [monitor]: 'phoenix:mcp-monitor',
     }),
     SERVICE_AUTH_CLIENTS_JSON: JSON.stringify([
       {
@@ -89,7 +89,7 @@ async function main() {
         clientRef: 'mcp-local',
         serviceName: 'mcp',
         status: 'active',
-        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-observer'],
+        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-monitor'],
         allowedScopes: ['mcp:query', 'mcp:lifecycle', 'mcp:issue', 'mcp:observe'],
         credentialHashes: [createHash('sha256').update('mcp-local-fixture-secret').digest('hex')],
       },
@@ -116,7 +116,7 @@ async function main() {
   let feedbackUnavailable = false
   let feedbackWrites = 0
   let overviewGate
-  let failObserverDelivery = false
+  let failMonitorDelivery = false
   const outbound = async (request) => {
     if (request.url === 'https://fixture.test/lifecycle') {
       await beforeLifecycleCheck?.()
@@ -124,7 +124,7 @@ async function main() {
     }
     if (request.url === 'https://auth.test/oauth2/token') {
       const form = await request.clone().formData()
-      if (form.get('resource') === observer) {
+      if (form.get('resource') === monitor) {
         assert.equal(form.get('scope'), 'mcp:observe')
         if (authOrigin) {
           return fetch(authOrigin + '/oauth2/token', {
@@ -161,11 +161,11 @@ async function main() {
       const reply = await issueServiceToken(request, authEnvironment)
       return Response.json(reply, { status: 'error' in reply ? reply.status : 200 })
     }
-    if (request.url === observer || request.url === feedbackEndpoint) {
+    if (request.url === monitor || request.url === feedbackEndpoint) {
       const input = await request.json()
       if (real) {
         if (
-          request.url === observer &&
+          request.url === monitor &&
           input.tool === 'community_analysis_overview' &&
           input.intent === 'compare' &&
           overviewGate
@@ -180,13 +180,13 @@ async function main() {
           },
           body: JSON.stringify(input),
         })
-        if (request.url === observer) observedCalls.emit(input.tool, input, response.status)
+        if (request.url === monitor) observedCalls.emit(input.tool, input, response.status)
         else feedbackWrites++
         return response
       }
       const token = (request.headers.get('Authorization') || '').slice(7)
       const { payload } = await jwtVerify(token, signer.publicKey, {
-        audience: 'phoenix:mcp-observer',
+        audience: 'phoenix:mcp-monitor',
         issuer: 'https://auth.test',
         subject: 'service:mcp',
       })
@@ -203,7 +203,7 @@ async function main() {
         submittedFeedback.add(input.call_id)
         return new Response(null, { status })
       }
-      const rejectDelivery = failObserverDelivery && input.tool === 'community_analysis_pages'
+      const rejectDelivery = failMonitorDelivery && input.tool === 'community_analysis_pages'
       if (!rejectDelivery && input.feedback_subject)
         feedbackSubjects.set(input.call_id, input.feedback_subject)
       observedCalls.emit(input.tool, input, rejectDelivery ? 503 : 201)
@@ -688,10 +688,10 @@ async function main() {
         communitySlug: null,
         result: 'success',
       })
-      console.log('Worker Observer ingestion and authorized Phoenix trace read passed')
+      console.log('Worker Monitor ingestion and authorized Phoenix trace read passed')
     }
     if (!real) {
-      failObserverDelivery = true
+      failMonitorDelivery = true
       const summary = once(observedCalls, 'community_analysis_pages', {
         signal: AbortSignal.timeout(3000),
       })
@@ -708,7 +708,7 @@ async function main() {
       assert.equal(call.community_slug, undefined)
       assert.equal(call.login, undefined)
       assert.equal(exchanges, previousExchanges)
-      failObserverDelivery = false
+      failMonitorDelivery = false
     }
     unavailableAuth = true
     const offline = await (
@@ -811,7 +811,7 @@ async function main() {
       })
       assert.equal(feedbackWrites, writesBefore)
       console.log(
-        'Worker Agent feedback reference, managed Observer token and duplicate validation passed',
+        'Worker Agent feedback reference, managed Monitor token and duplicate validation passed',
       )
     }
     if (real) {

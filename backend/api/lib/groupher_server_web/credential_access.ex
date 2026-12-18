@@ -1,13 +1,13 @@
 defmodule GroupherServerWeb.CredentialAccess do
   @moduledoc """
-  将 Phoenix 路由确定的准入信息传给 Observer。
+  将 Phoenix 路由确定的准入信息传给 Monitor。
 
-      API / MCP 路由 -> CredentialAccess -> Observer
+      API / MCP 路由 -> CredentialAccess -> Monitor
   """
 
   import Plug.Conn, only: [get_req_header: 2]
 
-  alias GroupherServer.Observer
+  alias GroupherServer.Monitor
 
   @doc "保存自报客户端名称、版本和可信的传输来源。"
   def metadata(conn, mode, credential) do
@@ -20,7 +20,7 @@ defmodule GroupherServerWeb.CredentialAccess do
 
   @doc "记录 GraphQL 根字段执行前的渠道拒绝。"
   def deny(conn, mode, reason, credential \\ nil, action \\ nil) do
-    Observer.record_credential_access(
+    Monitor.record_credential_access(
       Map.merge(metadata(conn, mode, credential), %{
         mode: mode,
         type: credential && credential.type,

@@ -15,7 +15,7 @@ defmodule GroupherServerWeb.McpGraphql.Observation do
 
       conn
       |> assign(:mcp_observation, true)
-      |> identifier_header("x-groupher-observer-login", login, 64)
+      |> identifier_header("x-groupher-monitor-login", login, 64)
       |> identifier_header("x-groupher-api-release", release(), 100)
     else
       conn
@@ -30,8 +30,8 @@ defmodule GroupherServerWeb.McpGraphql.Observation do
     case Enum.find(grants, &match?(%{community: %{slug: ^requested}}, &1)) do
       %{community: %{slug: slug, id: id}} when is_integer(id) ->
         conn
-        |> identifier_header("x-groupher-observer-community", slug, 128)
-        |> identifier_header("x-groupher-observer-community-id", Integer.to_string(id), 19)
+        |> identifier_header("x-groupher-monitor-community", slug, 128)
+        |> identifier_header("x-groupher-monitor-community-id", Integer.to_string(id), 19)
 
       _ ->
         conn

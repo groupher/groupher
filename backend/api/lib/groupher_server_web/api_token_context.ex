@@ -6,7 +6,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
   """
   import Plug.Conn
 
-  alias GroupherServer.{Auth, Observer}
+  alias GroupherServer.{Auth, Monitor}
   alias GroupherServerWeb.CredentialAccess
   alias GroupherServerWeb.GraphQL.Authorization
 
@@ -68,7 +68,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
   def assign_community(conn, _blueprint), do: conn
 
   defp reserve_usage(conn, credential, occurred_at) do
-    Observer.reserve_api_request(%{
+    Monitor.reserve_api_request(%{
       request_id: conn.assigns[:http_request_id],
       credential_id: credential.id,
       community_ids: Enum.map(credential.grants, & &1.community_id),
@@ -91,9 +91,9 @@ defmodule GroupherServerWeb.ApiTokenContext do
         }
 
         if response.assigns[:api_usage_reserved] do
-          Observer.complete_api_request(attrs)
+          Monitor.complete_api_request(attrs)
         else
-          Observer.record_api_request(attrs)
+          Monitor.record_api_request(attrs)
         end
       end
 

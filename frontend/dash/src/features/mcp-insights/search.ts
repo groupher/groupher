@@ -1,6 +1,6 @@
-import { validDay } from '~/unit/ObserverGroups/periods'
+import { validDay } from '~/unit/MonitorGroups/periods'
 
-import { type ObservationSearch, validateObservationSearch } from '../observer/search'
+import { type ObservationSearch, validateObservationSearch } from '../monitor/search'
 
 const traceKeys = [
   'tool',

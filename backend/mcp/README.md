@@ -77,7 +77,7 @@ pnpm --filter @groupher/mcp-server start
 | `MCP_OAUTH_KV_ID`                                     | 部署环境分配的独立 KV namespace。生成器绑定为 `OAUTH_KV`，并附带 `MCP_TOKENS` 和 `McpTokens` SQLite 类迁移。                        |
 | `MCP_PROOF_PRIVATE_JWK`、`SERVICE_AUTH_CLIENT_SECRET` | 通过 Worker secrets 注入。Auth 的 `MCP_OAUTH_PROOF_JWK` 用对应公钥，`MCP_OAUTH_PROOF_ISSUER` 用 MCP origin。                        |
 
-启用 Insights 前，在 Auth 资源表登记 Phoenix 的完整 `/internal/observer/mcp-calls` URL 和 `phoenix:mcp-observer` audience。Worker 使用当前 MCP 服务凭据取得 `mcp:observe` 服务令牌，异步提交摘要。调用结果仍通过原有 MCP 请求返回，采集失败时 Worker 只记录批次失败数。 [采集合同和证据范围](../../docs/mcp/roadmap/insights.md#在哪里记录) · [隔离环境后端验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md)
+启用 Insights 前，在 Auth 资源表登记 Phoenix 的完整 `/internal/monitor/mcp-calls` URL 和 `phoenix:mcp-monitor` audience。Worker 使用当前 MCP 服务凭据取得 `mcp:observe` 服务令牌，异步提交摘要。调用结果仍通过原有 MCP 请求返回，采集失败时 Worker 只记录批次失败数。 [采集合同和证据范围](../../docs/mcp/roadmap/insights.md#在哪里记录) · [隔离环境后端验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md)
 
 [Manifest](src/manifest.ts) 的 `resultSchema` 声明各工具的最小有效结果。固定操作返回后，[工具处理器](src/tools.ts) 先核对根字段和业务数据，再映射结果。当前身份要求有效会话和登录名，概览要求统计范围及摘要，页面和来源要求条目数组，流量要求时区及热力图单元数组。空数组表示有效的空结果。概览允许 `partial`，明确的 `unavailable` 计入分析不可用。根字段缺失、为 null 或结构不符合约定时，Worker 记录 `unknown` 和 `upstream_invalid_response`，省略 `upstream_result`，跳过反馈引用签发。新增工具需在同一 Manifest 条目中声明结果校验，并添加[托管调用回归](src/insights.test.ts)。
 

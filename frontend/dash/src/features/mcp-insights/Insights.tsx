@@ -1,6 +1,6 @@
-import ApiObservations from '@dash/features/observer/ApiObservations'
-import SourceObservations from '@dash/features/observer/SourceObservations'
-import { platformLogSource } from '@dash/features/observer/sources'
+import ApiObservations from '@dash/features/monitor/ApiObservations'
+import SourceObservations from '@dash/features/monitor/SourceObservations'
+import { platformLogSource } from '@dash/features/monitor/sources'
 import { GATE_ACTION } from '@groupher/contracts/gate'
 import { Link } from '@tanstack/react-router'
 
@@ -28,7 +28,7 @@ export default function Insights({
   const allowed = gate.can(GATE_ACTION.MCP_INSIGHTS_READ)
   const canManage = gate.can(GATE_ACTION.MCP_INSIGHTS_MANAGE)
   const canReadLogs = gate.can(GATE_ACTION.LOGGER_PLATFORM_READ)
-  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_PLATFORM_READ)
+  const canReadApi = gate.can(GATE_ACTION.API_MONITOR_PLATFORM_READ)
   const visible = insightViews.filter((item) =>
     item === 'logs' ? canReadLogs : item === 'api' ? canReadApi : allowed,
   )

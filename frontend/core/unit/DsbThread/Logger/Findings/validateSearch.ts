@@ -1,4 +1,4 @@
-import { validDay } from '~/unit/ObserverGroups/periods'
+import { validDay } from '~/unit/MonitorGroups/periods'
 
 import { isCompleteLogId, isValidLogText } from '../filters'
 import type { TFindingsSearch } from './spec'

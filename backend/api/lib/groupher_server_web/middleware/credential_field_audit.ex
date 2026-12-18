@@ -6,7 +6,7 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   """
   @behaviour Absinthe.Middleware
 
-  alias GroupherServer.{Auth, Observer}
+  alias GroupherServer.{Auth, Monitor}
   alias Auth.Actor
 
   @impl true
@@ -68,7 +68,7 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   defp record(resolution, field, result, reason) do
     context = resolution.context
 
-    Observer.record_credential_access(
+    Monitor.record_credential_access(
       Map.merge(context[:credential_access] || %{}, %{
         mode: if(context[:api_request], do: :api, else: :mcp),
         type: field.type,

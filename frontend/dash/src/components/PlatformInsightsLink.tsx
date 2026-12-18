@@ -15,7 +15,7 @@ export default function PlatformInsightsLink({
   if (gate.loading || gate.error) return null
   const canReadMcp = gate.can(GATE_ACTION.MCP_INSIGHTS_READ)
   const canReadLogs = gate.can(GATE_ACTION.LOGGER_PLATFORM_READ)
-  const canReadApi = gate.can(GATE_ACTION.API_OBSERVER_PLATFORM_READ)
+  const canReadApi = gate.can(GATE_ACTION.API_MONITOR_PLATFORM_READ)
   if (!canReadMcp && !canReadLogs && !canReadApi) return null
   const view = canReadMcp ? 'findings' : canReadLogs ? 'logs' : 'api'
 

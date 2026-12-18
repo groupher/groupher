@@ -5,8 +5,8 @@ import { type SubmitEvent, useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
-import ObserverGroups from '~/unit/ObserverGroups'
-import { localDay, observerPeriods, occurrencePeriod } from '~/unit/ObserverGroups/periods'
+import MonitorGroups from '~/unit/MonitorGroups'
+import { localDay, monitorPeriods, occurrencePeriod } from '~/unit/MonitorGroups/periods'
 
 import { utcTime } from './format'
 import { mcpTraces } from './queries'
@@ -49,7 +49,7 @@ export default function Traces({
   const { accountScope } = useAccount()
   const [today] = useState(localDay)
   const day = search.traceDay ?? today
-  const periods = observerPeriods(day)
+  const periods = monitorPeriods(day)
   const filter = { ...traceFilter(search), periods }
   const query = useQuery({
     queryKey: ['platform-mcp-traces', accountScope, filter, search.traceCursor],
@@ -173,7 +173,7 @@ export default function Traces({
         </p>
       )}
       {page && page.entries.length > 0 && (
-        <ObserverGroups
+        <MonitorGroups
           listClass={s.list}
           entries={page.entries}
           groups={page.groups}
