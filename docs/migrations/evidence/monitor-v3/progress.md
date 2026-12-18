@@ -66,5 +66,17 @@
 
 BE-02 本地演练通过，实施继续进入 BE-03。BE-01 的完整字段映射、失败回放及统计资格仍需随采集合同补齐，不能视为完成。
 本轮未交接或启动共享 Dev Hub 产品服务；独占 dev 库已恢复为原始 869 迁移基线，后续 BE-08 必须从此原始备份重新建副本 B。
-私有工具链正在任务目录下载 Node 26.15.1，已安装任务私有 pnpm 12.25.1；不会修改系统默认工具链。下载完成后核对官方 SHA-256 并启用。
+任务私有 Node 26.15.1、pnpm 12.25.1 已准备并启用，官方 Node SHA-256 校验通过；系统默认工具链未改动。后续 Node 命令先执行 `source .playwright/monitor-v3/toolchain/activate.sh`。
 FE-01 采用任务明确授权的 Agent 自主评审流程，保留三原型、截图对照和全部状态验收，未获用户亲自设计确认。
+
+命名批次提交：`0e68f8dc3`（标准提交钩子通过）。工作区在该提交后干净。完整 V3 目标仍为 active，未完成整体交付。
+两份主工作区设计文件再次只读核对未变化：主方案 SHA-256 `b16df7d151b54db1c92653e29bdc557866f9db95982a30472d5000f4070c3a58`，合同 SHA-256 `2aa1192773e1c6aa592258d8909604db9d471d07b2cbb5fa22b6f2639e293fe0`。本 worktree 只做格式化和已迁移源码链接修正，保留设计语义。
+
+## BE-03 下一入口（尚未实施）
+
+- `ApiTokenContext.assign_community` 仍在 errors 存在时跳过归属，且只比较返回 data keys；必须改为本次实际应执行的全部根字段及独立可信目标事实。
+- `CredentialFieldAudit` 当前从已匹配 grant 写根字段社区事实；需明确验证真实目标，不能把授权社区集合、参数或成功字段子集当请求归属。
+- `M.Passport.scope/2` 在 resolution.errors 非空时拒绝读取；失败路径应在目标确定时独立保留事实，不能事后调用该访问器推断。
+- Absinthe 的 `Blueprint.current_operation/1` 和 `Resolution.Projector.project/5` 可取得包含 fragment、alias 和 skip 处理的根字段集合；必须用真实 GraphQL 集成测试验证，不只测手造 map。
+- 现有完成写入修正已在 `98ab8eb15`，仍缺 completed_at、执行结果、操作分类、Access stage、覆盖健康与新的统计资格谓词。
+- 后续数据库操作串行，开发命令使用 `DB_POOL_SIZE=5`。目标测试库已全新创建并完成 882 个迁移，dev 库已恢复原始 869 迁移基线，原始备份保留给 BE-08 的独立副本 B。
