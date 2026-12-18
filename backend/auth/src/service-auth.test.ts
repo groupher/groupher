@@ -50,6 +50,44 @@ const tokenRequest = (overrides: Record<string, string> = {}) => {
 }
 
 describe('service identity issuer', () => {
+  it.each([
+    ['dash', 'import:internal-api', 'docs:import:proxy'],
+    ['assets-read-worker', 'phoenix:assets-api', 'assets:origin:read'],
+  ])('isolates %s worker credentials from other audiences', async (name, audience, scope) => {
+    const target = 'https://api.groupher.test/worker'
+    const worker = {
+      ...JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON)[0],
+      clientId: name,
+      clientRef: name,
+      serviceName: name,
+      allowedAudiences: [audience],
+      allowedScopes: [scope],
+    }
+    const config = {
+      ...environment,
+      SERVICE_AUTH_CLIENTS_JSON_WORKERS: JSON.stringify([worker]),
+      SERVICE_AUTH_RESOURCES_JSON: JSON.stringify({
+        [resource]: 'phoenix:press-api',
+        [target]: audience,
+      }),
+    }
+    const request = (url: string) => {
+      const req = tokenRequest({ resource: url, scope })
+      req.headers.set(
+        'authorization',
+        'Basic ' + Buffer.from(name + ':' + secret).toString('base64'),
+      )
+      return req
+    }
+    await expect(issueServiceToken(request(target), config)).resolves.toMatchObject({ scope })
+    await expect(issueServiceToken(request(resource), config)).resolves.toMatchObject({
+      error: 'invalid_target',
+    })
+    await expect(issueServiceToken(tokenRequest(), config)).resolves.toMatchObject({
+      scope: 'press:article:read',
+    })
+  })
+
   it('rotates the named Import client without changing other service registrations', async () => {
     const importResource = 'https://api.groupher.com/import'
     const importSecret = 'new-import-secret'
