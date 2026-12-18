@@ -302,6 +302,7 @@ Auth 只有在 `@auth/core` 的 callback response 确实签发 Session Cookie �
 | `SERVICE_AUTH_CLIENT_ID` / `SERVICE_AUTH_CLIENT_SECRET` | Auth 调 Phoenix Session API 的独立 client credential  |
 | `SERVICE_AUTH_TOKEN_ENDPOINT`                           | Service Identity client-credentials endpoint          |
 | `SERVICE_AUTH_CLIENTS_JSON`                             | Auth-owned service client registry                    |
+| `SERVICE_AUTH_CLIENTS_JSON_WORKERS`                     | Dash Import 与 Assets Read Worker 的独立注册表        |
 | `SERVICE_AUTH_RESOURCES_JSON`                           | RFC 8707 resource 到 audience 的注册映射              |
 | `SERVICE_AUTH_SIGNING_JWK`                              | Service access token 的 RS256 private signing JWK     |
 | `SERVICE_AUTH_ISSUER`                                   | Service access token issuer                           |
