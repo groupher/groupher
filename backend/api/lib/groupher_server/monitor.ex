@@ -37,6 +37,16 @@ defmodule GroupherServer.Monitor do
     to: __MODULE__.Findings,
     as: :visible
 
+  @doc "独立读取授权来源的完整问题分组。"
+  defdelegate finding_groups(scope, source, actor, facts, options),
+    to: __MODULE__.Findings.Query,
+    as: :visible_groups
+
+  @doc "独立读取来源运行指标与当前活跃问题。"
+  defdelegate source_summary(scope, source, actor, facts, options),
+    to: __MODULE__.Summary,
+    as: :read
+
   @doc "记录已执行的社区日志读取及筛选。"
   defdelegate record_log_read_audit(community_id, actor_id, action, filter, outcome),
     to: Logs,
@@ -74,8 +84,19 @@ defmodule GroupherServer.Monitor do
   @doc "直接读取已授权的 API 记录及关联。"
   defdelegate api_observation(range, actor, scope, options), to: __MODULE__.API, as: :detail
 
+  @doc "读取与记录列表同范围的 API 指标和趋势。"
+  defdelegate api_stats(range, actor, scope, options), to: __MODULE__.API, as: :stats
+
   @doc "清理已超过留存期的 API 请求与准入记录。"
   defdelegate prune_api_events(cutoff, limit), to: __MODULE__.API, as: :prune
+
+  @doc "返回 API 检测调度与领域规则共用的窗口配置。"
+  defdelegate api_finding_schedule(), to: __MODULE__.Findings.ApiRules, as: :schedule
+
+  @doc "列出 API 观测记录及未恢复问题涉及的社区，用于有界调度。"
+  defdelegate api_finding_communities(after_id, limit, now),
+    to: __MODULE__.Findings.ApiQuery,
+    as: :community_page
 
   @doc "写入托管 MCP 工具调用的白名单摘要。"
   defdelegate mcp_call_record(attrs), to: __MODULE__.Mcp, as: :record

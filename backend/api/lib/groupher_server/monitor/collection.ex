@@ -29,6 +29,22 @@ defmodule GroupherServer.Monitor.Collection do
         environment: GroupherServer.Monitor.Findings.Window.environment()
       })
 
+    metadata =
+      if (source == :api and result == :failure and is_nil(attrs[:community_id]) and
+            (is_integer(attrs[:credential_id]) or attrs[:reason] == :target_collection_failed)) or
+           (source == :logs and result == :failure and is_nil(attrs[:community_id]) and
+              attrs[:reason] == :request_metadata_missing) or
+           (source == :mcp and result == :failure and is_nil(attrs[:community_id]) and
+              attrs[:reason] in [
+                :mcp_invalid_summary,
+                :mcp_write_failed,
+                :mcp_database_unavailable
+              ]) do
+        Map.put(metadata, :unattributed_target_failure, true)
+      else
+        metadata
+      end
+
     :telemetry.execute([:groupher, :monitor, :collection], %{count: 1}, metadata)
     GenServer.cast(__MODULE__, {:event, metadata, DateTime.utc_now(:second)})
     {:ok, :reported}
@@ -36,15 +52,32 @@ defmodule GroupherServer.Monitor.Collection do
 
   @doc "读取当前节点的真实范围信号；不把平台未知归属或失败数分配给社区。"
   def snapshot(source, scope, mode \\ nil) do
-    case :ets.lookup(
-           @table,
-           {GroupherServer.Monitor.Findings.Window.environment(), source, mode, scope}
-         ) do
-      [{_, value}] -> {:ok, value}
-      [] -> {:ok, %{state: :not_observed}}
-    end
-  rescue
-    ArgumentError -> {:ok, %{state: :unavailable}}
+    environment = GroupherServer.Monitor.Findings.Window.environment()
+    GenServer.call(__MODULE__, {:snapshot, {environment, source, mode, scope}})
+  catch
+    :exit, _ -> {:ok, %{state: :unavailable}}
+  end
+
+  @impl true
+  def handle_call(:describe, _from, state) do
+    {:reply,
+     {:ok,
+      %{
+        environment: GroupherServer.Monitor.Findings.Window.environment(),
+        observed_since: state.started_at,
+        protocol_version: 1
+      }}, state}
+  end
+
+  @impl true
+  def handle_call({:snapshot, key}, _from, state) do
+    result =
+      case :ets.lookup(@table, key) do
+        [{_, value}] -> value
+        [] -> %{state: :not_observed, observed_since: state.started_at}
+      end
+
+    {:reply, {:ok, result}, state}
   end
 
   @impl true
@@ -108,6 +141,17 @@ defmodule GroupherServer.Monitor.Collection do
             updated,
             :failures,
             &Map.update(&1, metadata[:reason] || :unknown, 1, fn count -> count + 1 end)
+          )
+        else
+          updated
+        end
+
+      updated =
+        if scope == :global and metadata[:unattributed_target_failure] do
+          Map.put(
+            updated,
+            :last_unattributed_failure_at,
+            latest(previous[:last_unattributed_failure_at], at)
           )
         else
           updated

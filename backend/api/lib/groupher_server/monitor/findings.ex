@@ -25,13 +25,39 @@ defmodule GroupherServer.Monitor.Findings do
   def scan(scope, selection, options) when is_map(options) do
     with {:ok, window} <- Window.new(scope, options),
          {:ok, detector} <- detector(selection),
-         {:ok, candidates} <- detector.detect(window, options) do
-      Workflow.publish(window, detector.key(), detector.version(), candidates)
+         {:ok, attempt} <-
+           Monitor.Findings.Attempt.begin(
+             window,
+             detector.key(),
+             detector.version(),
+             options[:attempt_budget_seconds] || 120
+           ) do
+      if attempt == :stale do
+        {:ok, %{result: :stale, findings: 0}}
+      else
+        detect_and_publish(detector, window, options, attempt)
+      end
+    end
+  end
+
+  defp detect_and_publish(detector, window, options, attempt) do
+    case detector.detect(window, options) do
+      {:ok, result} ->
+        Workflow.publish(window, detector.key(), detector.version(), result, attempt)
+
+      {:error, reason} = error ->
+        Monitor.Findings.Attempt.fail(attempt, attempt_failure_reason(reason))
+        error
     end
   rescue
-    _error in [DBConnection.ConnectionError, Postgrex.Error] ->
+    _ ->
+      Monitor.Findings.Attempt.fail(attempt, "query_failed")
       {:error, :detector_query_unavailable}
   end
+
+  defp attempt_failure_reason(:api_collection_unavailable), do: "collection_unavailable"
+  defp attempt_failure_reason(:api_sample_coverage_incomplete), do: "sample_coverage_incomplete"
+  defp attempt_failure_reason(_), do: "query_failed"
 
   @doc "查询已授权范围的发现列表。"
   defdelegate list(scope, options), to: Query
@@ -162,5 +188,13 @@ defmodule GroupherServer.Monitor.Findings do
   defp detector(:mcp_parameter_error), do: {:ok, McpParameterError}
   defp detector("mcp_authorization_rate"), do: {:ok, McpAuthorizationRate}
   defp detector(:mcp_authorization_rate), do: {:ok, McpAuthorizationRate}
+  defp detector("api_server_error_rate"), do: {:ok, Monitor.Findings.ApiServerErrorRate}
+  defp detector(:api_server_error_rate), do: {:ok, Monitor.Findings.ApiServerErrorRate}
+  defp detector("api_execution_failure_rate"), do: {:ok, Monitor.Findings.ApiExecutionFailureRate}
+  defp detector(:api_execution_failure_rate), do: {:ok, Monitor.Findings.ApiExecutionFailureRate}
+  defp detector("api_authorization_rate"), do: {:ok, Monitor.Findings.ApiAuthorizationRate}
+  defp detector(:api_authorization_rate), do: {:ok, Monitor.Findings.ApiAuthorizationRate}
+  defp detector("api_slow_request"), do: {:ok, Monitor.Findings.ApiSlowRequest}
+  defp detector(:api_slow_request), do: {:ok, Monitor.Findings.ApiSlowRequest}
   defp detector(_), do: {:error, :finding_detector_unavailable}
 end

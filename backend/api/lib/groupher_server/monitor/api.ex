@@ -25,6 +25,9 @@ defmodule GroupherServer.Monitor.API do
   @doc "读取已授权的单条记录及独立可见关联。"
   defdelegate detail(range, actor, facts, opts), to: Workflow
 
+  @doc "读取同范围请求或决定的指标和趋势。"
+  defdelegate stats(range, actor, facts, opts), to: __MODULE__.Stats, as: :read
+
   @doc "分批清理 API transport 记录与 API 准入决定。"
   defdelegate prune(cutoff, limit), to: Persist
 end

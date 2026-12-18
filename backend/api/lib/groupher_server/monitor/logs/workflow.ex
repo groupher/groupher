@@ -80,7 +80,7 @@ defmodule GroupherServer.Monitor.Logs.Workflow do
         Enum.all?([:ticket_id, :operation_ref, :event_id], fn key ->
           is_nil(filter[key]) or match?({:ok, _}, Ecto.UUID.cast(filter[key]))
         end) and
-        Enum.all?([:login, :http_request_id, :cursor], fn key ->
+        Enum.all?([:login, :request_id, :cursor], fn key ->
           is_nil(filter[key]) or
             (is_binary(filter[key]) and
                byte_size(filter[key]) <= if(key == :cursor, do: 2048, else: 512))

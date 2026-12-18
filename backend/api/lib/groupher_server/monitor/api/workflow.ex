@@ -11,14 +11,13 @@ defmodule GroupherServer.Monitor.API.Workflow do
   alias Monitor.Findings.Snapshot, as: PageSize
   alias Monitor.Gate
 
-  @doc "分页、完整计数及前后集合版本复核共享全部资格条件。"
-  def page(range, actor, facts, opts) do
+  @doc "复用列表的授权、筛选与可见范围，供指标和列表共同读取。"
+  def selection(range, actor, facts, opts) do
     with {:ok, :pass} <- Gate.read_access(actor, range, "api", facts),
          {:ok, filters} <- Filter.normalize(opts),
          {:ok, :pass} <- Gate.logs_user_access(actor, range, facts, filters[:login]),
          {:ok, :pass} <- credential_access(actor, range, filters[:credential_id]),
          {:ok, user_id} <- user(filters[:login]),
-         {:ok, first} <- PageSize.page_limit(opts),
          binding = {Monitor.Findings.Window.environment(), range, filters},
          {:ok, snapshot} <- open_page(binding, opts) do
       query =
@@ -29,6 +28,15 @@ defmodule GroupherServer.Monitor.API.Workflow do
         |> Filter.restrict(filters)
         |> Query.user(user_id)
 
+      {:ok, %{query: query, filters: filters, snapshot: snapshot, binding: binding}}
+    end
+  end
+
+  @doc "分页、完整计数及前后集合版本复核共享全部资格条件。"
+  def page(range, actor, facts, opts) do
+    with {:ok, %{query: query, filters: filters, snapshot: snapshot, binding: binding}} <-
+           selection(range, actor, facts, opts),
+         {:ok, first} <- PageSize.page_limit(opts) do
       version = Snapshot.version(query)
 
       with {:ok, :pass} <- Snapshot.unchanged(snapshot.version, version.version) do

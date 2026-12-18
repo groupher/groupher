@@ -57,7 +57,12 @@ defmodule GroupherServer.Test.Monitor.ScopesTest do
       )
     end
 
-    window = %{until: now, from: DateTime.add(now, -1, :day)}
+    window = %{
+      until: now,
+      from: DateTime.add(now, -1, :day),
+      coverage: fn _, _ -> {:ok, :pass} end
+    }
+
     assert {:ok, %{findings: 1}} = Monitor.finding_scan(:global, :mcp_parameter_error, window)
 
     assert {:ok, %{findings: 0}} =

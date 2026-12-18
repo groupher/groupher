@@ -62,8 +62,10 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
     assert {:ok, %{result: :applied, findings: 0}} =
              Monitor.finding_scan(:global, :mcp_parameter_error, window(next_date, 1))
 
-    assert {:ok, %{entries: []}} = Findings.list(:global, %{source: "mcp"})
-    assert {:ok, %{active: false}} = Monitor.finding_detail(:global, finding.finding_id)
+    assert {:ok, %{entries: [%{active: true}]}} = Findings.list(:global, %{source: "mcp"})
+
+    assert {:ok, %{active: true, evaluation_status: "insufficient"}} =
+             Monitor.finding_detail(:global, finding.finding_id)
   end
 
   test "authorization anomalies require a comparable baseline and retain only authorization evidence" do
@@ -173,6 +175,35 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
 
       assert Enum.frequencies_by(entries, & &1.mcp_release) == %{"r-new" => 5}
     end
+  end
+
+  test "同窗修订撤回本次新发布复发快照，并保持人工处置历史" do
+    actor = manager()
+    now = DateTime.utc_now(:second)
+    append(DateTime.add(now, -60), now, "rejected", "parameter", 5, "revision-old")
+    assert {:ok, _} = Findings.scan(:global, :mcp_parameter_error, window(now, 1))
+    finding = Repo.get_by!(Finding, detector: "mcp_parameter_error")
+
+    assert {:ok, decided} =
+             Findings.decide(:global, finding.finding_id, actor, :resolve, %{
+               release: "revision-fixed",
+               expected_version: 0
+             })
+
+    target = DateTime.add(decided.disposition_at, 20)
+    occurred = DateTime.add(decided.disposition_at, 5)
+    append(occurred, target, "rejected", "parameter", 5, "revision-new")
+    assert {:ok, _} = Findings.scan(:global, :mcp_parameter_error, window(target, 1))
+    assert Repo.get!(Finding, finding.finding_id).recurrence_release == "revision-new"
+    append(occurred, DateTime.add(target, 1), "success", nil, 300, "revision-new")
+    revised = Map.put(window(target, 1), :ingested_before, DateTime.add(target, 1))
+    assert {:ok, _} = Findings.scan(:global, :mcp_parameter_error, revised)
+    restored = Repo.get!(Finding, finding.finding_id)
+    assert restored.recurrence_snapshot == nil
+    refute restored.active
+    assert restored.status == "resolved"
+    assert restored.status_version == 1
+    assert restored.evidence_refs == finding.evidence_refs
   end
 
   test "closed findings retain historical evidence and reopen only after review of a new release" do
@@ -763,6 +794,11 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
   end
 
   defp window(until, days) do
-    %{from: DateTime.add(until, -days, :day), until: until, ingested_before: until}
+    %{
+      from: DateTime.add(until, -days, :day),
+      until: until,
+      ingested_before: until,
+      coverage: fn _, _ -> {:ok, :pass} end
+    }
   end
 end

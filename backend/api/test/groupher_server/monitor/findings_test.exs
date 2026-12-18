@@ -34,7 +34,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     cases = [{"today", today}, {"yesterday", DateTime.add(today, -1)}, {"unknown", nil}]
     candidates = Enum.map(cases, fn {name, _} -> %{candidate() | reason: name} end)
-    assert {:ok, %{result: :applied}} = Workflow.publish(window, "fixture", 1, candidates)
+    assert {:ok, %{result: :applied}} = publish(window, "fixture", 1, candidates)
     alias Monitor.Findings.Model.Finding
 
     for {name, created_at} <- cases do
@@ -74,7 +74,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              )
 
     assert {:ok, _} =
-             Workflow.publish(
+             publish(
                %{window | until: DateTime.add(window.until, 1)},
                "fixture",
                1,
@@ -90,10 +90,10 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {:ok, newer} = Window.new(scope, %{until: @new_window})
     {:ok, next} = Window.new(scope, %{until: DateTime.add(@new_window, 300, :second)})
 
-    assert {:ok, %{result: :applied, findings: 0}} = Workflow.publish(newer, "fixture", 2, [])
-    assert {:ok, %{result: :stale}} = Workflow.publish(older, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Workflow.publish(newer, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Workflow.publish(next, "fixture", 1, [candidate()])
+    assert {:ok, %{result: :applied, findings: 0}} = publish(newer, "fixture", 2, [])
+    assert {:ok, %{result: :stale}} = publish(older, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = publish(newer, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = publish(next, "fixture", 1, [candidate()])
 
     assert {:ok, %{entries: []}} = Findings.list(scope, %{include_inactive: true})
 
@@ -109,9 +109,9 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
         ingested_before: DateTime.add(@new_window, 60, :second)
       })
 
-    assert {:ok, %{result: :applied}} = Workflow.publish(late, "fixture", 2, [candidate()])
-    assert {:ok, %{result: :stale}} = Workflow.publish(newer, "fixture", 2, [])
-    assert {:ok, %{result: :stale}} = Workflow.publish(late, "fixture", 2, [])
+    assert {:ok, %{result: :applied}} = publish(late, "fixture", 2, [candidate()])
+    assert {:ok, %{result: :stale}} = publish(newer, "fixture", 2, [])
+    assert {:ok, %{result: :stale}} = publish(late, "fixture", 2, [])
     assert Repo.reload!(state).completed_ingested_before == late.ingested_before
   end
 
@@ -141,10 +141,10 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {:ok, older} = Window.new(scope, %{until: @old_window})
     {:ok, newer} = Window.new(scope, %{until: @new_window})
 
-    assert {:ok, %{result: :applied}} = Workflow.publish(older, "fixture", 1, [candidate()])
+    assert {:ok, %{result: :applied}} = publish(older, "fixture", 1, [candidate()])
 
     assert {:error, :finding_write_unavailable} =
-             Workflow.publish(newer, "fixture", 1, [%{candidate() | reason: nil}])
+             publish(newer, "fixture", 1, [%{candidate() | reason: nil}])
 
     assert {:ok, %{entries: [%{active: true, reason: "projected"}]}} = Findings.list(scope, %{})
 
@@ -172,7 +172,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       Task.async(fn ->
         Sandbox.unboxed_run(Repo, fn ->
           Repo.transact_result(fn ->
-            result = Workflow.publish(newer, detector, 1, [])
+            result = publish(newer, detector, 1, [])
             send(owner, {:window_written, self()})
             assert_receive :release_window, 5_000
             result
@@ -186,7 +186,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       Task.async(fn ->
         Sandbox.unboxed_run(Repo, fn ->
           send(owner, :older_attempt_started)
-          Workflow.publish(older, detector, 1, [candidate()])
+          publish(older, detector, 1, [candidate()])
         end)
       end)
 
@@ -222,7 +222,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     read_pending = fn _keys, _at -> {:ok, %{key => pending}} end
 
     assert {:ok, %{result: :applied}} =
-             Findings.scan(
+             scan(
                scope,
                :command_pending,
                Map.put(window, :receipt_outcomes, read_pending)
@@ -243,7 +243,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     fail_read = fn _keys, _at -> {:error, :fixture_read_failed} end
 
     assert {:error, :fixture_read_failed} =
-             Findings.scan(
+             scan(
                scope,
                :command_pending,
                Map.put(next_window, :receipt_outcomes, fail_read)
@@ -258,7 +258,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     confirmed = fn _keys, _at -> {:ok, %{key => %{pending | state: :confirmed}}} end
 
     assert {:ok, %{result: :applied, findings: 0}} =
-             Findings.scan(
+             scan(
                scope,
                :command_pending,
                Map.put(next_window, :receipt_outcomes, confirmed)
@@ -317,7 +317,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {:ok, _} = write_command(community.id, occurred, command_id: id)
 
     assert {:ok, %{result: :applied, findings: 0}} =
-             Findings.scan(scope, :command_pending, %{
+             scan(scope, :command_pending, %{
                until: now,
                ingested_before: DateTime.add(now, 1, :second),
                receipt_outcomes: fn _, _ ->
@@ -338,7 +338,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     assert {:ok, _} = ticket_event(community.id, "failed", [], DateTime.add(now, -60, :second))
 
     assert {:ok, %{result: :applied, findings: 1}} =
-             Findings.scan(scope, :ticket_projection_failure, %{
+             scan(scope, :ticket_projection_failure, %{
                until: now,
                ingested_before: DateTime.add(DateTime.utc_now(:second), 1, :second)
              })
@@ -390,7 +390,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {:ok, _} = ticket_event(community.id, "rebuilt", [alice], DateTime.add(now, -60, :second))
 
     assert {:ok, %{result: :applied}} =
-             Findings.scan(scope, :ticket_projection_failure, %{
+             scan(scope, :ticket_projection_failure, %{
                until: now,
                ingested_before: DateTime.add(DateTime.utc_now(:second), 1, :second)
              })
@@ -444,14 +444,14 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
         evidence_refs: [old_event.event_id, recent_event.event_id]
     }
 
-    assert {:ok, %{result: :applied}} = Workflow.publish(first, "command_pending", 1, [current])
+    assert {:ok, %{result: :applied}} = publish(first, "command_pending", 1, [current])
     assert {:ok, %{entries: [%{finding_id: id}]}} = Findings.list(scope, %{})
     assert {:ok, %{evidence_expired: true, entries: [_]}} = Findings.evidence(scope, id, %{})
 
     refreshed = %{current | first_seen_at: recent, evidence_refs: [recent_event.event_id]}
 
     assert {:ok, %{result: :applied}} =
-             Workflow.publish(second, "command_pending", 1, [refreshed])
+             publish(second, "command_pending", 1, [refreshed])
 
     assert {:ok, %{first_seen_at: ^historical}} = Findings.detail(scope, id)
     assert {:ok, %{evidence_expired: false, entries: [_]}} = Findings.evidence(scope, id, %{})
@@ -511,6 +511,21 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {receipt.initiator_type, receipt.initiator_key, receipt.command_id}
   end
 
+  defp publish(window, detector, version, candidates) do
+    groups =
+      Enum.map(candidates, fn candidate ->
+        Map.take(candidate, [:source, :component, :reason])
+        |> Map.merge(%{outcome: :hit, sample_count: candidate.occurrences, candidate: candidate})
+      end)
+
+    Workflow.publish(window, detector, version, %{
+      groups: groups,
+      validity: if(groups == [], do: :insufficient, else: :valid),
+      sample_count: Enum.sum(Enum.map(groups, & &1.sample_count)),
+      policy: %{step_seconds: 300, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
+    })
+  end
+
   defp candidate do
     %{
       source: "logs",
@@ -523,5 +538,9 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       first_seen_at: @old_window,
       last_seen_at: @old_window
     }
+  end
+
+  defp scan(scope, detector, opts) do
+    Findings.scan(scope, detector, Map.put(opts, :coverage, fn _, _ -> {:ok, :pass} end))
   end
 end

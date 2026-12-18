@@ -16,7 +16,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:component, :string)
     @desc "日志级别：info、warning 或 error。"
     field(:level, :string)
-    field(:http_request_id, :string)
+    field(:request_id, :string)
     field(:operation_ref, :id)
     field(:job_id, :integer)
     field(:after, :datetime)
@@ -40,7 +40,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:event, non_null(:string))
     field(:level, non_null(:string))
     field(:outcome, non_null(:string))
-    field(:http_request_id, :string)
+    field(:request_id, :string)
     field(:operation_ref, :id)
     field(:job_id, :integer)
     field(:attempt, :integer)
@@ -72,16 +72,13 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:error, non_null(:integer))
   end
 
-  enum :community_finding_sort do
-    value(:recent)
-    value(:occurrences)
-    value(:ratio)
-  end
-
   input_object :community_finding_filter do
+    field(:period, :monitor_period)
+    field(:detector, :string)
+    field(:status, :finding_status)
     field(:component, :string)
     field(:include_inactive, :boolean)
-    field(:sort, :community_finding_sort)
+    field(:sort, :finding_sort)
     field(:periods, :monitor_periods)
     field(:from, :datetime)
     field(:until, :datetime)
@@ -101,8 +98,8 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:computed_at, non_null(:datetime))
     field(:period, :monitor_period)
 
-    field(:status, non_null(:mcp_finding_status),
-      resolve: &GroupherServerWeb.Resolvers.Monitor.Mcp.finding_status/3
+    field(:status, non_null(:finding_status),
+      resolve: &GroupherServerWeb.Resolvers.Monitor.Presentation.finding_status/3
     )
 
     field(:finding_id, non_null(:id))
@@ -112,6 +109,9 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:reason, non_null(:string))
     field(:title, non_null(:string))
     field(:active, non_null(:boolean))
+    field(:evaluation_status, :finding_evaluation_status)
+    field(:sample_count, :integer)
+    field(:last_confirmed_at, :datetime)
     field(:occurrences, non_null(:integer))
     field(:ratio_ppm, non_null(:integer))
     field(:metrics, non_null(:json))
@@ -123,6 +123,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_findings do
+    field(:total, non_null(:integer))
     field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:entries, non_null(list_of(non_null(:community_finding))))
     field(:has_next_page, non_null(:boolean))

@@ -34,6 +34,7 @@ defmodule GroupherServer.Monitor.Findings.Persist do
   def complete(state, window, version, now) do
     state
     |> Ecto.Changeset.change(
+      completed_from: window.from,
       completed_until: window.until,
       completed_ingested_before: window.ingested_before,
       succeeded_at: now,
@@ -42,13 +43,107 @@ defmodule GroupherServer.Monitor.Findings.Persist do
     |> Repo.update()
   end
 
-  @doc "先消退同一检测器的开放发现，由本轮候选重新激活。"
-  def deactivate_open(identity, now) do
-    from(f in Finding,
-      where: f.environment == ^identity.environment and f.scope_key == ^identity.scope_key,
-      where: f.detector == ^identity.detector and f.active and f.status == "open"
+  @doc "持锁读取全部组，包括已恢复组，作为窗口进入前基线。"
+  def groups(identity) do
+    Repo.all(
+      from(f in Finding,
+        where:
+          f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
+            f.detector == ^identity.detector,
+        lock: "FOR UPDATE"
+      )
     )
-    |> Repo.update_all(set: [active: false, computed_at: now])
+  end
+
+  @doc "将 Lifecycle 唯一判断应用到开放和人工处置问题。"
+  def apply_groups(window, identity, version, evaluated, findings, now) do
+    known = Map.new(findings, &{Lifecycle.group_key(&1), &1})
+
+    Enum.each(evaluated, fn {key, %{state: state, judgement: judgement}} ->
+      finding = known[key]
+      candidate = judgement[:candidate]
+
+      if candidate && state["active"] && (is_nil(finding) or finding.status == "open") do
+        {:ok, :upserted} = upsert_findings(window, identity, version, [candidate], now)
+      end
+
+      case known[key] ||
+             Repo.one(
+               from(f in Finding,
+                 where:
+                   f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
+                     f.detector == ^identity.detector and
+                     f.source == ^((candidate && candidate.source) || "") and
+                     f.component == ^((candidate && candidate.component) || "") and
+                     f.reason == ^((candidate && candidate.reason) || "")
+               )
+             ) do
+        nil ->
+          {:ok, :unchanged}
+
+        finding ->
+          changes = %{
+            active: state["active"],
+            evaluation_status: state["outcome"],
+            sample_count: state["sample_count"],
+            computed_at: now
+          }
+
+          changes =
+            if judgement.outcome != :hit and
+                 is_map(state["snapshot"]) and state["status_version"] == finding.status_version do
+              restored =
+                Map.new(state["snapshot"], fn {key, value} ->
+                  atom = String.to_existing_atom(key)
+
+                  value =
+                    if String.ends_with?(key, "_at") or
+                         key in [
+                           "window_from",
+                           "window_until",
+                           "ingested_before",
+                           "history_until",
+                           "history_ingested_before",
+                           "recurrence_from",
+                           "recurrence_until",
+                           "recurrence_ingested_before"
+                         ] do
+                      case value do
+                        nil -> nil
+                        string -> DateTime.from_iso8601(string) |> elem(1)
+                      end
+                    else
+                      value
+                    end
+
+                  {atom, value}
+                end)
+
+              Map.merge(changes, restored)
+            else
+              changes
+            end
+
+          changes =
+            cond do
+              judgement.outcome in [:hit, :recovered] ->
+                Map.put(changes, :last_confirmed_at, now)
+
+              is_nil(state["snapshot"]) ->
+                Map.put(changes, :last_confirmed_at, nil)
+
+              true ->
+                changes
+            end
+
+          case finding |> Ecto.Changeset.change(changes) |> Repo.update() do
+            {:ok, _} -> {:ok, :updated}
+            {:error, error} -> Repo.rollback(error)
+          end
+      end
+    end)
+
+    {:ok, :applied}
   end
 
   @doc "确保同一范围同一检测器的写入串行执行。"

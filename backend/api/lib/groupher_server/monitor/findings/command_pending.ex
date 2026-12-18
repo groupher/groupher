@@ -19,21 +19,85 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
   def version, do: 1
 
   @impl true
-  def detect(%Window{} = window, %{receipt_outcomes: outcomes})
-      when is_function(outcomes, 2) do
+  def detect(window, options) do
+    case evaluate(window, options) do
+      {:ok, result} -> {:ok, Monitor.Logs.Health.qualify(result, window, options)}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp evaluate(%Window{} = window, %{receipt_outcomes: outcomes})
+       when is_function(outcomes, 2) do
     observed_before = DateTime.add(window.until, -@observation_seconds, :second)
 
-    with {:ok, events} <- DiagnosticQuery.command_unknown(window, observed_before) do
+    with {:ok, sample_count} <- DiagnosticQuery.sample_count(window, "command"),
+         {:ok, events} <- DiagnosticQuery.command_unknown(window, observed_before) do
       grouped = events |> Enum.filter(&complete_identity?/1) |> Enum.group_by(&identity/1)
       keys = Map.keys(grouped)
 
       with {:ok, receipts} <- lookup(keys, window.ingested_before, outcomes) do
-        {:ok, findings(events, grouped, receipts)}
+        candidates = findings(events, grouped, receipts)
+
+        known = if candidates == [], do: DiagnosticQuery.command_baseline_refs(window), else: []
+
+        outcome =
+          cond do
+            candidates != [] ->
+              :hit
+
+            confirmed_baseline?(known, events, receipts) ->
+              :recovered
+
+            known == [] and events == [] and sample_count > 0 ->
+              :recovered
+
+            true ->
+              :insufficient
+          end
+
+        group = %{
+          source: "logs",
+          component: "command",
+          reason: "command_resolution_pending",
+          outcome: outcome,
+          sample_count: sample_count,
+          candidate: List.first(candidates)
+        }
+
+        {:ok,
+         %{
+           groups: [group],
+           validity: if(sample_count > 0, do: :valid, else: :insufficient),
+           sample_count: sample_count,
+           policy: %{
+             step_seconds: 300,
+             trigger_windows: 1,
+             recovery_windows: 1,
+             cooldown_seconds: 0
+           }
+         }}
       end
     end
   end
 
-  def detect(_, _), do: {:error, :invalid_command_detector_context}
+  defp evaluate(_, _), do: {:error, :invalid_command_detector_context}
+
+  defp confirmed_baseline?([], _, _), do: false
+
+  defp confirmed_baseline?(refs, events, receipts) do
+    by_id = Map.new(events, &{&1.event_id, &1})
+
+    Enum.all?(refs, fn ref ->
+      case by_id[ref] do
+        nil ->
+          false
+
+        event ->
+          receipt = if complete_identity?(event), do: receipts[identity(event)]
+          not is_nil(receipt) and receipt.state == :confirmed and matches_receipt?(event, receipt)
+      end
+    end)
+  end
 
   defp lookup([], _as_of, _outcomes), do: {:ok, %{}}
   defp lookup(keys, as_of, outcomes), do: outcomes.(keys, as_of)

@@ -12,6 +12,38 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
   alias Monitor.Mcp.Model.Call
   alias Monitor.Mcp.Query
 
+  @doc "受控规则测试可注入覆盖读取；实际扫描必须核验 Collector 与生产者完整窗口。"
+  def qualify(result, window, options) do
+    coverage = options[:coverage]
+
+    qualified =
+      if is_function(coverage, 2) do
+        coverage.(window, :mcp)
+      else
+        with {:ok, report} <- Monitor.SourceHealth.read(:mcp, window.scope),
+             {:ok, %{supported: true}} <- Monitor.Mcp.Health.coverage(report, window) do
+          {:ok, :pass}
+        else
+          _ -> {:error, :mcp_source_coverage_unavailable}
+        end
+      end
+
+    case qualified do
+      {:ok, :pass} ->
+        result
+
+      _ ->
+        %{
+          result
+          | validity: :unavailable,
+            groups:
+              Enum.map(result.groups, fn group ->
+                group |> Map.delete(:candidate) |> Map.put(:outcome, :unavailable)
+              end)
+        }
+    end
+  end
+
   @doc "分页列出观测窗口中有可信社区的调用和仍然活跃的社区发现。"
   def community_page(after_id, limit, now) do
     {:ok, identity} = Window.identity(:global)
@@ -97,7 +129,38 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
       })
       |> Repo.all()
 
-    Enum.map(groups, &Map.put(&1, :total, Map.fetch!(totals, &1.tool)))
+    current = Enum.map(groups, &Map.put(&1, :total, Map.fetch!(totals, &1.tool)))
+    identities = MapSet.new(current, &{&1.tool, &1.field, &1.code})
+
+    historical =
+      Repo.all(
+        from(f in Finding,
+          where:
+            f.environment == ^window.environment and f.scope_key == ^window.scope_key and
+              f.detector == "mcp_parameter_error"
+        )
+      )
+
+    missing =
+      historical
+      |> Enum.filter(&is_binary((&1.metrics || %{})["error_code"]))
+      |> Enum.reject(fn f ->
+        MapSet.member?(
+          identities,
+          {f.component, f.metrics["failure_field"], f.metrics["error_code"]}
+        )
+      end)
+      |> Enum.map(fn f ->
+        %{
+          tool: f.component,
+          field: f.metrics["failure_field"],
+          code: f.metrics["error_code"],
+          total: Map.get(totals, f.component, 0),
+          occurrences: 0
+        }
+      end)
+
+    %{groups: current ++ missing, sample_count: Enum.sum(Map.values(totals)), tool_totals: totals}
   end
 
   @doc "统计各工具已进入业务请求的终态与实际授权拒绝。"
@@ -254,9 +317,11 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
     release = finding.evidence_metadata["mcp_release"]
 
     original_release =
-      if release,
-        do: dynamic([call], fragment("? IS NOT DISTINCT FROM ?", call.mcp_release, ^release)),
-        else: dynamic(true)
+      if release do
+        dynamic([call], fragment("? IS NOT DISTINCT FROM ?", call.mcp_release, ^release))
+      else
+        dynamic(true)
+      end
 
     exclusion =
       dynamic(

@@ -13,6 +13,37 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
 
   @scan_limit 10_000
 
+  @doc "独立计数同窗组件事件，正常事件也是已实际检查的输入。"
+  def sample_count(window, component) do
+    {:ok, Repo.aggregate(events(window, component), :count)}
+  end
+
+  @doc "保留历史已确认问题的命令证据身份，恢复须逐一核对这些事实。"
+  def command_baseline_refs(window) do
+    from(f in Monitor.Findings.Model.Finding,
+      where:
+        f.environment == ^window.environment and f.scope_key == ^window.scope_key and
+          f.detector == "command_pending",
+      select: f.evidence_refs
+    )
+    |> Repo.all()
+    |> List.flatten()
+    |> Enum.uniq()
+  end
+
+  @doc "确认无历史投影问题时，正常投影事件可以形成有效零异常判断。"
+  def ticket_baseline_refs(window) do
+    from(f in Monitor.Findings.Model.Finding,
+      where:
+        f.environment == ^window.environment and f.scope_key == ^window.scope_key and
+          f.detector == "ticket_projection_failure",
+      select: f.evidence_refs
+    )
+    |> Repo.all()
+    |> List.flatten()
+    |> Enum.uniq()
+  end
+
   @doc "读取超过观察期且尚需核对回执的 Command 记录。"
   def command_unknown(%Window{} = window, observed_before) do
     window
@@ -121,7 +152,7 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
       component: e.component,
       event: e.event,
       outcome: e.outcome,
-      http_request_id: e.http_request_id,
+      request_id: e.request_id,
       operation_ref: e.operation_ref,
       receipt_identity: {e.initiator_type, e.initiator_key, e.command_id},
       job_id: e.job_id,

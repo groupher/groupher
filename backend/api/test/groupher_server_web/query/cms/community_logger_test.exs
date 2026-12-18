@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
   @query """
   query($community: String!, $filter: CommunityLogFilter) {
     pagedCommunityLogs(community: $community, filter: $filter) {
-      entries { eventId event level httpRequestId }
+      entries { eventId event level requestId }
       hasNextPage
     }
     communityLogStats(community: $community, filter: $filter) { retainedAfter buckets { day info warning error } }

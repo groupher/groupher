@@ -35,6 +35,7 @@ defmodule GroupherServerWeb.Schema do
   import_types(GroupherServerWeb.Schema.Monitor.Logs)
   import_types(GroupherServerWeb.Schema.Monitor.Api)
   import_types(GroupherServerWeb.Schema.Monitor.Presentation)
+  import_types(GroupherServerWeb.Schema.Monitor.Sources)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
   import_types(CMS.Review.Spec)
@@ -80,6 +81,7 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:monitor_mcp_queries)
     import_fields(:monitor_logs_queries)
     import_fields(:monitor_api_queries)
+    import_fields(:monitor_source_queries)
   end
 
   mutation do

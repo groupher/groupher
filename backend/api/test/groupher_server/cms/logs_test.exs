@@ -225,12 +225,12 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         event: "command.completed",
         level: "info",
         outcome: "completed",
-        http_request_id: "http-filter",
+        request_id: "http-filter",
         occurred_at: DateTime.add(DateTime.utc_now(), -60, :second)
       })
 
     assert {:ok, %{entries: [found]}} =
-             CMS.logs_read(community, owner, :list, %{http_request_id: "http-filter"}, scope)
+             CMS.logs_read(community, owner, :list, %{request_id: "http-filter"}, scope)
 
     assert found.event_id == event.event_id
   end
@@ -258,7 +258,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              )
 
     assert %{community_id: id, operation_ref: ref} =
-             Repo.get_by!(Event, http_request_id: request_id)
+             Repo.get_by!(Event, request_id: request_id)
 
     assert id == community.id
     assert is_binary(ref)
@@ -299,7 +299,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                context: %{cur_user: actor}
              )
 
-    assert %{community_id: id} = Repo.get_by!(Event, http_request_id: request_id)
+    assert %{community_id: id} = Repo.get_by!(Event, request_id: request_id)
     assert id == community.id
     Logger.reset_metadata()
   end
@@ -314,7 +314,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         community_id: community.id,
         component: "command",
         event: "command.committed",
-        http_request_id: "related-request",
+        request_id: "related-request",
         level: "info",
         outcome: "committed",
         operation_ref: ref
@@ -360,7 +360,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
           %{
             event_id: event.event_id,
             ticket_id: hd(input.ticket_ids),
-            http_request_id: event.http_request_id,
+            request_id: event.request_id,
             job_id: event.job_id,
             before: DateTime.add(DateTime.utc_now(), 1, :second)
           },

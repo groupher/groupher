@@ -52,7 +52,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert length(events) == 2
       assert Enum.sort(Enum.map(events, & &1.outcome)) == ["committed", "recovered"]
       assert Enum.uniq(Enum.map(events, & &1.operation_ref)) == [receipt.operation_ref]
-      assert length(Enum.uniq(Enum.map(events, & &1.http_request_id))) == 2
+      assert length(Enum.uniq(Enum.map(events, & &1.request_id))) == 2
     end
 
     test "a stale tab cannot save or create a receipt under the new browser account",

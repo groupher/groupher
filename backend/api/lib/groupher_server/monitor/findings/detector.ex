@@ -24,6 +24,14 @@ defmodule GroupherServer.Monitor.Findings.Detector do
 
   @callback key() :: String.t()
   @callback version() :: pos_integer()
-  @callback detect(Window.t(), map()) :: {:ok, [candidate()]} | {:error, term()}
+  @callback detect(Window.t(), map()) ::
+              {:ok,
+               %{
+                 groups: [map()],
+                 policy: map(),
+                 validity: :valid | :insufficient | :unavailable,
+                 sample_count: non_neg_integer()
+               }}
+              | {:error, term()}
   @callback evidence(Window.scope(), Finding.t(), map()) :: {:ok, map()} | {:error, term()}
 end

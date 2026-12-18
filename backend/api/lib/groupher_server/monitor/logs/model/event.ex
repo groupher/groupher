@@ -17,7 +17,7 @@ defmodule GroupherServer.Monitor.Logs.Model.Event do
     field(:event, :string)
     field(:level, :string)
     field(:outcome, :string)
-    field(:http_request_id, :string)
+    field(:request_id, :string)
     field(:initiator_type, :string)
     field(:initiator_key, :string)
     field(:command_id, Ecto.UUID)

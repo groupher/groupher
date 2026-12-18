@@ -75,18 +75,6 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
     field(:latest_received_at, :datetime)
   end
 
-  enum :mcp_finding_sort do
-    value(:recent)
-    value(:occurrences)
-    value(:ratio)
-  end
-
-  enum :mcp_finding_status do
-    value(:open)
-    value(:resolved)
-    value(:ignored)
-  end
-
   input_object :mcp_finding_evidence_filter do
     field(:login, :string)
     field(:community_slug, :string)
@@ -108,7 +96,14 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
     field(:reason, non_null(:string))
     field(:title, non_null(:string))
     field(:active, non_null(:boolean))
-    field(:status, non_null(:mcp_finding_status), resolve: &Mcp.finding_status/3)
+    field(:evaluation_status, :finding_evaluation_status)
+    field(:sample_count, :integer)
+    field(:last_confirmed_at, :datetime)
+
+    field(:status, non_null(:finding_status),
+      resolve: &GroupherServerWeb.Resolvers.Monitor.Presentation.finding_status/3
+    )
+
     field(:status_version, non_null(:integer))
     field(:disposition_at, :datetime)
     field(:disposition_release, :string)
@@ -134,6 +129,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
   end
 
   object :mcp_findings do
+    field(:total, non_null(:integer))
     field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:entries, non_null(list_of(non_null(:mcp_finding))))
     field(:has_next_page, non_null(:boolean))
@@ -277,9 +273,10 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
       arg(:component, :string)
       arg(:detector, :string)
       arg(:include_inactive, :boolean)
-      arg(:status, :mcp_finding_status)
-      arg(:sort, :mcp_finding_sort)
+      arg(:status, :finding_status)
+      arg(:sort, :finding_sort)
       arg(:periods, :monitor_periods)
+      arg(:period, :monitor_period)
       arg(:from, :datetime)
       arg(:until, :datetime)
       arg(:first, :integer)
@@ -351,9 +348,10 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
       arg(:component, :string)
       arg(:detector, :string)
       arg(:include_inactive, :boolean)
-      arg(:status, :mcp_finding_status)
-      arg(:sort, :mcp_finding_sort)
+      arg(:status, :finding_status)
+      arg(:sort, :finding_sort)
       arg(:periods, :monitor_periods)
+      arg(:period, :monitor_period)
       arg(:from, :datetime)
       arg(:until, :datetime)
       arg(:first, :integer)
@@ -407,7 +405,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
     @desc "使用当前管理权限和处置版本更新 MCP Finding。"
     field :update_mcp_finding_status, :mcp_finding do
       arg(:finding_id, non_null(:id))
-      arg(:status, non_null(:mcp_finding_status))
+      arg(:status, non_null(:finding_status))
       arg(:expected_version, non_null(:integer))
       arg(:release, :string)
       resolve(&Mcp.update_status/3)

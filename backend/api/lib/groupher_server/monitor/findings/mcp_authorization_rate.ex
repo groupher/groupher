@@ -17,20 +17,70 @@ defmodule GroupherServer.Monitor.Findings.McpAuthorizationRate do
   def key, do: "mcp_authorization_rate"
 
   @impl true
-  def version, do: 1
+  def version, do: 2
 
   @impl true
-  def detect(%Window{} = window, _) do
+  def detect(%Window{} = window, options) do
     duration = DateTime.diff(window.until, window.from, :second)
     previous = %{window | from: DateTime.add(window.from, -duration, :second), until: window.from}
     baselines = McpQuery.authorization_groups(previous)
 
-    candidates =
-      window
-      |> McpQuery.authorization_groups()
-      |> Enum.flat_map(fn {tool, current} -> finding(current, Map.get(baselines, tool)) end)
+    current = McpQuery.authorization_groups(window)
 
-    {:ok, candidates}
+    groups =
+      Enum.map(current, fn {tool, sample} ->
+        baseline = Map.get(baselines, tool)
+
+        outcome =
+          cond do
+            sample.total < @min_sample or is_nil(baseline) ->
+              :insufficient
+
+            baseline.total < @min_sample ->
+              :insufficient
+
+            threshold_met?(sample.occurrences, sample.total, baseline.occurrences, baseline.total) ->
+              :hit
+
+            McpQuery.ratio(sample.occurrences, sample.total) <= 50_000 ->
+              :recovered
+
+            true ->
+              :hold
+          end
+
+        judgement = %{
+          source: "mcp",
+          component: tool,
+          reason: "authorization_rate_increase",
+          outcome: outcome,
+          sample_count: sample.total
+        }
+
+        if outcome == :hit do
+          [candidate] = finding(sample, baseline)
+          Map.put(judgement, :candidate, candidate)
+        else
+          judgement
+        end
+      end)
+
+    validity =
+      if Enum.any?(groups, &(&1.outcome in [:hit, :recovered, :hold])) do
+        :valid
+      else
+        :insufficient
+      end
+
+    result =
+      %{
+        groups: groups,
+        validity: validity,
+        sample_count: Enum.sum(Enum.map(current, fn {_, sample} -> sample.total end)),
+        policy: %{step_seconds: 300, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
+      }
+
+    {:ok, result |> McpQuery.qualify(previous, options) |> McpQuery.qualify(window, options)}
   end
 
   defp finding(%{total: total, occurrences: rejected} = current, %{

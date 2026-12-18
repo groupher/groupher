@@ -16,29 +16,66 @@ defmodule GroupherServer.Monitor.Findings.McpParameterError do
   def key, do: "mcp_parameter_error"
 
   @impl true
-  def version, do: 1
+  def version, do: 2
 
   @impl true
-  def detect(%Window{} = window, _) do
-    findings =
-      window
-      |> McpQuery.parameter_groups()
-      |> Enum.filter(&threshold_met?(&1.occurrences, &1.total))
+  def detect(%Window{} = window, options) do
+    sample = McpQuery.parameter_groups(window)
+
+    groups =
+      sample.groups
       |> Enum.map(fn group ->
         field = group.field || "arguments"
         reason = field <> ":" <> group.code
-        title = group.tool <> " 参数错误集中"
 
-        McpQuery.candidate(group, reason, title, %{
-          "failure_stage" => "parameter",
-          "failure_field" => group.field,
-          "error_code" => group.code,
-          "minimum_calls" => @min_count,
-          "minimum_ratio_ppm" => @min_ratio
-        })
+        outcome =
+          cond do
+            group.total < @min_count -> :insufficient
+            threshold_met?(group.occurrences, group.total) -> :hit
+            McpQuery.ratio(group.occurrences, group.total) <= div(@min_ratio, 2) -> :recovered
+            true -> :hold
+          end
+
+        judgement = %{
+          source: "mcp",
+          component: group.tool,
+          reason: reason,
+          outcome: outcome,
+          sample_count: group.total
+        }
+
+        if outcome == :hit do
+          candidate =
+            McpQuery.candidate(group, reason, group.tool <> " 参数错误集中", %{
+              "failure_stage" => "parameter",
+              "failure_field" => group.field,
+              "error_code" => group.code,
+              "minimum_calls" => @min_count,
+              "minimum_ratio_ppm" => @min_ratio
+            })
+
+          Map.put(judgement, :candidate, candidate)
+        else
+          judgement
+        end
       end)
 
-    {:ok, findings}
+    validity =
+      if Enum.any?(sample.tool_totals, fn {_, total} -> total >= @min_count end) do
+        :valid
+      else
+        :insufficient
+      end
+
+    result =
+      %{
+        groups: groups,
+        validity: validity,
+        sample_count: sample.sample_count,
+        policy: %{step_seconds: 300, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
+      }
+
+    {:ok, McpQuery.qualify(result, window, options)}
   end
 
   @doc "返回足以评估参数错误阈值的最小样本数。"

@@ -62,7 +62,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
         assert is_binary(reason)
       end)
 
-    assert output =~ "diagnostic event could not be persisted reason_type=Ecto.Changeset"
+    assert output =~ "Ticket feedback log could not be persisted reason_type=Ecto.Changeset"
     refute output =~ "private-value"
   end
 

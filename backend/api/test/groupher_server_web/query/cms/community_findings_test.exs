@@ -57,6 +57,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
       Monitor.finding_scan({:community, community.id}, :command_pending, %{
         until: now,
         ingested_before: DateTime.add(now, 1, :second),
+        coverage: fn _, _ -> {:ok, :pass} end,
         receipt_outcomes: fn _, _ ->
           {:ok,
            %{

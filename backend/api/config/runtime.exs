@@ -161,6 +161,21 @@ if is_binary(monitor_environment) and String.trim(monitor_environment) != "" do
   config :groupher_server, :monitor_environment, monitor_environment
 end
 
+# 数量声明只核验当前已连接且同环境的全部 Collector；缺节点时监控返回未知。
+case System.get_env("MONITOR_COLLECTION_EXPECTED_COUNT") do
+  nil ->
+    :ok
+
+  value ->
+    case Integer.parse(value) do
+      {count, ""} when count in 1..64 ->
+        config :groupher_server, :monitor_collection_expected_count, count
+
+      _ ->
+        raise "MONITOR_COLLECTION_EXPECTED_COUNT must be an integer from 1 to 64"
+    end
+end
+
 config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,
   issuer: System.get_env("SERVICE_AUTH_ISSUER") || service_auth_origin,
   jwks_url:
@@ -423,4 +438,26 @@ if config_env() in [:prod, :seed_prod] do
   #     env: "production"
   #   },
   #   included_environments: [:prod]
+end
+
+# 仅 Dev Hub 托管的单 Worker 可以声明本机完整覆盖；生产 isolate 不作此推断。
+if endpoint = System.get_env("MCP_PRODUCER_HEALTH_ENDPOINT") do
+  uri = URI.parse(endpoint)
+
+  unless is_binary(uri.host) and is_nil(uri.userinfo) and is_nil(uri.query) and
+           is_nil(uri.fragment) and
+           uri.scheme in if(production, do: ["https"], else: ["http", "https"]) do
+    raise "MCP_PRODUCER_HEALTH_ENDPOINT must be a valid service URL"
+  end
+
+  topology =
+    if config_env() == :dev and System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" do
+      :single_managed_worker
+    else
+      :unverified
+    end
+
+  config :groupher_server, GroupherServer.Monitor.Mcp.ProducerHealth,
+    endpoint: endpoint,
+    topology: topology
 end

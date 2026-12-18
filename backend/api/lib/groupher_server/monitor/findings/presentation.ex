@@ -5,6 +5,9 @@ defmodule GroupherServer.Monitor.Findings.Presentation do
       发现指标 -> 分类和严重程度 -> 带单位的影响
   """
 
+  alias GroupherServer.Monitor
+  alias Monitor.Findings.ApiRules
+
   @doc "保留技术原因，按检测规则附上独立的产品分类和影响。"
   def describe(finding) do
     {category, impact, high?} = description(finding)
@@ -35,8 +38,29 @@ defmodule GroupherServer.Monitor.Findings.Presentation do
     {:mcp_authorization, impact(finding.occurrences, :calls), finding.ratio_ppm >= 250_000}
   end
 
+  defp description(%{detector: "api_server_error_rate"} = finding) do
+    api_description(finding, :server, :api_server, :requests)
+  end
+
+  defp description(%{detector: "api_execution_failure_rate"} = finding) do
+    api_description(finding, :execution, :api_execution, :requests)
+  end
+
+  defp description(%{detector: "api_authorization_rate"} = finding) do
+    api_description(finding, :authorization, :api_authorization, :decisions)
+  end
+
+  defp description(%{detector: "api_slow_request"} = finding) do
+    api_description(finding, :slow, :api_performance, :requests)
+  end
+
   defp description(finding) do
     {:other, impact(finding.occurrences, :occurrences), false}
+  end
+
+  defp api_description(finding, type, category, unit) do
+    {trigger, _} = ApiRules.thresholds(type)
+    {category, impact(finding.occurrences, unit), finding.ratio_ppm >= trigger * 2}
   end
 
   defp impact(count, unit, unknown? \\ false) do

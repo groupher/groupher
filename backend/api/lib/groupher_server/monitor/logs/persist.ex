@@ -18,29 +18,42 @@ defmodule GroupherServer.Monitor.Logs.Persist do
         event: "command.completed", level: "info", outcome: "committed"})
   """
   def record(attrs) do
-    with {:ok, {event, _state}} <- insert_event(attrs) do
-      {:ok, event}
-    end
+    Monitor.Logs.Health.activity(attrs)
+    result = with {:ok, {event, _state}} <- insert_event(attrs), do: {:ok, event}
+    Monitor.Logs.Health.result(result, attrs)
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      Monitor.Logs.Health.failure(attrs, :database_unavailable)
+      reraise error, __STACKTRACE__
   end
 
   @doc "在确认事务内保存事件及其输入，重投保留原快照。"
   def record_ticket_projection(%{component: "ticket_projection"} = attrs, inputs) do
-    if Repo.in_transaction?() do
-      with {:ok, {event, state}} <- insert_event(attrs) do
-        if state == :created do
-          inputs
-          |> Stream.map(
-            &Map.merge(&1, %{event_id: event.event_id, community_id: event.community_id})
-          )
-          |> Stream.chunk_every(1000)
-          |> Enum.each(&Repo.insert_all(Input, &1, on_conflict: :nothing))
-        end
+    Monitor.Logs.Health.activity(attrs)
 
-        {:ok, event}
+    result =
+      if Repo.in_transaction?() do
+        with {:ok, {event, state}} <- insert_event(attrs) do
+          if state == :created do
+            inputs
+            |> Stream.map(
+              &Map.merge(&1, %{event_id: event.event_id, community_id: event.community_id})
+            )
+            |> Stream.chunk_every(1000)
+            |> Enum.each(&Repo.insert_all(Input, &1, on_conflict: :nothing))
+          end
+
+          {:ok, event}
+        end
+      else
+        {:error, :transaction_required}
       end
-    else
-      {:error, :transaction_required}
-    end
+
+    Monitor.Logs.Health.result(result, attrs)
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      Monitor.Logs.Health.failure(attrs, :database_unavailable)
+      reraise error, __STACKTRACE__
   end
 
   defp insert_event(attrs) do
@@ -91,7 +104,7 @@ defmodule GroupherServer.Monitor.Logs.Persist do
             :login,
             :component,
             :level,
-            :http_request_id,
+            :request_id,
             :ticket_id,
             :finding_id,
             :include_inactive,

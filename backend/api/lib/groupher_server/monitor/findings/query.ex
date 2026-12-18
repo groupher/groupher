@@ -8,9 +8,36 @@ defmodule GroupherServer.Monitor.Findings.Query do
   import Ecto.Query
 
   alias GroupherServer.{Monitor, Repo}
-  alias Monitor.{Gate, Periods}
+  alias Monitor.{Gate, Periods, QueryVersion}
   alias Monitor.Logs.Model.Event
-  alias Monitor.Findings.{Cursor, Model.Finding, Presentation, Snapshot, Window}
+  alias Monitor.Findings.{Cursor, ListCursor, Model.Finding, Presentation, Snapshot, Window}
+
+  @version_fields [
+    :finding_id,
+    :source,
+    :component,
+    :detector,
+    :detector_version,
+    :reason,
+    :title,
+    :metrics,
+    :first_seen_at,
+    :last_confirmed_at,
+    :active,
+    :status,
+    :status_version,
+    :computed_at,
+    :window_from,
+    :window_until,
+    :ingested_before,
+    :last_seen_at,
+    :occurrences,
+    :ratio_ppm,
+    :evaluation_status,
+    :sample_count,
+    :recurrence_at,
+    :created_at
+  ]
 
   @sort_fields %{recent: :last_seen_at, occurrences: :occurrences, ratio: :ratio_ppm}
 
@@ -32,8 +59,15 @@ defmodule GroupherServer.Monitor.Findings.Query do
   defp list_query(base, identity, options) do
     with {:ok, limit} <- Snapshot.page_limit(options),
          {:ok, order} <- sort_order(options[:sort]),
+         options =
+           Map.put(
+             options,
+             :community_view,
+             identity.scope_key != "global" or options[:source] != "mcp"
+           ),
          {:ok, query} <- filter(base, options),
          {:ok, boundaries} <- Periods.boundaries(options[:periods]),
+         {:ok, query} <- period_filter(query, boundaries, options[:period]),
          {:ok, query} <- time_filter(query, options),
          filters =
            Map.take(options, [
@@ -41,14 +75,16 @@ defmodule GroupherServer.Monitor.Findings.Query do
              :detector,
              :include_inactive,
              :source,
+             :period,
              :status,
              :from,
              :until
            ]),
          binding = {identity, order, filters, boundaries},
-         {:ok, after_cursor} <- Cursor.decode(binding, options[:cursor]) do
+         query = exclude_future(query, boundaries),
+         {:ok, population} <- QueryVersion.read(query, @version_fields),
+         {:ok, after_cursor} <- ListCursor.decode(binding, population.version, options[:cursor]) do
       rank = if boundaries, do: Periods.rank(:created_at, boundaries)
-      query = exclude_future(query, boundaries)
       groups = if rank, do: Periods.counts(query, rank), else: []
 
       rows =
@@ -66,6 +102,9 @@ defmodule GroupherServer.Monitor.Findings.Query do
           reason: f.reason,
           title: f.title,
           active: f.active,
+          evaluation_status: f.evaluation_status,
+          sample_count: f.sample_count,
+          last_confirmed_at: f.last_confirmed_at,
           status: f.status,
           status_version: f.status_version,
           disposition_at: f.disposition_at,
@@ -95,10 +134,9 @@ defmodule GroupherServer.Monitor.Findings.Query do
       last = List.last(entries)
 
       with {:ok, cursor} <-
-             Cursor.encode(
-               binding,
-               last && cursor_position(last, order)
-             ) do
+             ListCursor.encode(binding, population.version, last && cursor_position(last, order)),
+           {:ok, current} <- QueryVersion.read(query, @version_fields),
+           true <- current.version == population.version do
         {:ok,
          %{
            entries:
@@ -115,10 +153,39 @@ defmodule GroupherServer.Monitor.Findings.Query do
                |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
                |> Map.drop([:history_until, :history_ingested_before])
              end),
+           total: population.total,
            groups: groups,
            has_next_page: length(rows) > limit,
            end_cursor: cursor
          }}
+      else
+        false -> {:error, :finding_query_snapshot_stale}
+      end
+    end
+  end
+
+  @doc "独立读取当前筛选的全量自然日分组，不依赖预览条数。"
+  def visible_groups(scope, source, actor, facts, options) do
+    with {:ok, base} <- Gate.scope(Finding, scope, source, {actor, facts}),
+         {:ok, identity} <- Window.identity(scope),
+         options =
+           options
+           |> Map.put(:source, source)
+           |> Map.put(:community_view, identity.scope_key != "global" or source != "mcp"),
+         {:ok, query} <- filter(base, options),
+         {:ok, query} <- time_filter(query, options),
+         {:ok, boundaries} <- Periods.boundaries(options[:periods]),
+         query = exclude_future(query, boundaries),
+         {:ok, before} <- QueryVersion.read(query, @version_fields) do
+      groups =
+        if boundaries, do: Periods.counts(query, Periods.rank(:created_at, boundaries)), else: []
+
+      case QueryVersion.read(query, @version_fields) do
+        {:ok, %{version: version}} when version == before.version ->
+          {:ok, %{total: before.total, groups: groups}}
+
+        {:ok, _} ->
+          {:error, :finding_query_snapshot_stale}
       end
     end
   end
@@ -259,12 +326,17 @@ defmodule GroupherServer.Monitor.Findings.Query do
     source = options[:source]
     component = options[:component]
     detector = options[:detector]
-    status = options[:status]
+
+    status =
+      case options[:status] do
+        value when value in [:open, :resolved, :ignored] -> Atom.to_string(value)
+        value -> value
+      end
 
     if is_boolean(active) and dimension?(source) and dimension?(component) and
          dimension?(detector) and status in [nil, "open", "resolved", "ignored"] and
          is_nil(options[:login]) do
-      query = visibility(query, active, status)
+      query = visibility(query, active, status, options[:community_view] == true)
       query = if source, do: where(query, [f], f.source == ^source), else: query
       query = if component, do: where(query, [f], f.component == ^component), else: query
       query = if detector, do: where(query, [f], f.detector == ^detector), else: query
@@ -273,6 +345,23 @@ defmodule GroupherServer.Monitor.Findings.Query do
       {:error, :invalid_finding_filter}
     end
   end
+
+  defp period_filter(query, _, nil), do: {:ok, query}
+
+  defp period_filter(query, boundaries, period) when not is_nil(boundaries) do
+    periods = [:today, :yesterday, :past_week, :past_month, :earlier, :unknown]
+
+    case Enum.find_index(periods, &(&1 == period)) do
+      nil ->
+        {:error, :invalid_finding_filter}
+
+      index ->
+        rank = Periods.rank(:created_at, boundaries)
+        {:ok, where(query, ^dynamic([f], ^rank == ^index))}
+    end
+  end
+
+  defp period_filter(_, _, _), do: {:error, :invalid_finding_filter}
 
   defp time_filter(query, options) do
     case {options[:from], options[:until]} do
@@ -331,9 +420,19 @@ defmodule GroupherServer.Monitor.Findings.Query do
 
   defp cursor_position(row, order), do: {position(row, order), row.last_seen_at, row.finding_id}
 
-  defp visibility(query, true, nil), do: query
+  defp visibility(query, active, status, false), do: management_visibility(query, active, status)
+  defp visibility(query, true, nil, true), do: query
+  defp visibility(query, false, nil, true), do: where(query, [f], f.active)
 
-  defp visibility(query, false, nil) do
+  defp visibility(query, false, status, true) do
+    where(query, [f], f.active and f.status == ^status)
+  end
+
+  defp visibility(query, true, status, true), do: where(query, [f], f.status == ^status)
+
+  defp management_visibility(query, true, nil), do: query
+
+  defp management_visibility(query, false, nil) do
     retained_after = DateTime.add(DateTime.utc_now(:second), -30, :day)
 
     where(
@@ -344,8 +443,11 @@ defmodule GroupherServer.Monitor.Findings.Query do
     )
   end
 
-  defp visibility(query, false, "open"), do: where(query, [f], f.status == "open" and f.active)
-  defp visibility(query, _, status), do: where(query, [f], f.status == ^status)
+  defp management_visibility(query, false, "open") do
+    where(query, [f], f.status == "open" and f.active)
+  end
+
+  defp management_visibility(query, _, status), do: where(query, [f], f.status == ^status)
 
   defp dimension?(nil), do: true
   defp dimension?(value), do: is_binary(value) and byte_size(value) in 1..128

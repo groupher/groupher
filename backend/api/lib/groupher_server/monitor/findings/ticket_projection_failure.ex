@@ -17,8 +17,16 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
   def version, do: 1
 
   @impl true
-  def detect(%Window{} = window, _options) do
-    with {:ok, {failed, recovered}} <- DiagnosticQuery.ticket_attempts(window) do
+  def detect(window, options) do
+    case evaluate(window, options) do
+      {:ok, result} -> {:ok, Monitor.Logs.Health.qualify(result, window, options)}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp evaluate(%Window{} = window, _options) do
+    with {:ok, sample_count} <- DiagnosticQuery.sample_count(window, "ticket_projection"),
+         {:ok, {failed, recovered}} <- DiagnosticQuery.ticket_attempts(window) do
       # 已消费的变更 ID 不会重新分配。发布或重建均可证明这条变更已恢复。
       pending =
         Enum.filter(failed, &(&1.change_id && not MapSet.member?(recovered, &1.change_id)))
@@ -27,7 +35,38 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
 
       case pending ++ unknown do
         [] ->
-          {:ok, []}
+          outcome =
+            cond do
+              failed != [] ->
+                :recovered
+
+              sample_count > 0 and DiagnosticQuery.ticket_baseline_refs(window) == [] ->
+                :recovered
+
+              true ->
+                :insufficient
+            end
+
+          {:ok,
+           %{
+             validity: if(sample_count > 0, do: :valid, else: :insufficient),
+             sample_count: sample_count,
+             groups: [
+               %{
+                 source: "logs",
+                 component: "ticket_projection",
+                 reason: "projection_failed",
+                 outcome: outcome,
+                 sample_count: sample_count
+               }
+             ],
+             policy: %{
+               step_seconds: 300,
+               trigger_windows: 1,
+               recovery_windows: 1,
+               cooldown_seconds: 0
+             }
+           }}
 
         impact ->
           matched = Enum.uniq_by(failed, & &1.event_id)
@@ -46,22 +85,42 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
               {event.event_id, %{"detected_status" => status}}
             end)
 
+          candidate =
+            Snapshot.candidate(
+              "ticket_projection",
+              "projection_failed",
+              "Ticket 投影持续失败",
+              matched,
+              %{
+                "failed_attempts" => length(matched),
+                "tickets" => unique_count(impact, :ticket_id),
+                "pending_changes" => unique_count(impact, :change_id),
+                "unknown_impact_attempts" => unknown_impact_count(failed)
+              }
+            )
+            |> Map.put(:evidence_metadata, metadata)
+
           {:ok,
-           [
-             Snapshot.candidate(
-               "ticket_projection",
-               "projection_failed",
-               "Ticket 投影持续失败",
-               matched,
+           %{
+             groups: [
                %{
-                 "failed_attempts" => length(matched),
-                 "tickets" => unique_count(impact, :ticket_id),
-                 "pending_changes" => unique_count(impact, :change_id),
-                 "unknown_impact_attempts" => unknown_impact_count(failed)
+                 source: "logs",
+                 component: "ticket_projection",
+                 reason: "projection_failed",
+                 outcome: :hit,
+                 sample_count: sample_count,
+                 candidate: candidate
                }
-             )
-             |> Map.put(:evidence_metadata, metadata)
-           ]}
+             ],
+             validity: if(sample_count > 0, do: :valid, else: :insufficient),
+             sample_count: sample_count,
+             policy: %{
+               step_seconds: 300,
+               trigger_windows: 1,
+               recovery_windows: 1,
+               cooldown_seconds: 0
+             }
+           }}
       end
     end
   end

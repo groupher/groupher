@@ -32,7 +32,16 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
   def findings(_parent, args, info) do
     options =
       args
-      |> Map.take([:component, :detector, :include_inactive, :sort, :periods, :from, :until])
+      |> Map.take([
+        :component,
+        :detector,
+        :include_inactive,
+        :sort,
+        :periods,
+        :period,
+        :from,
+        :until
+      ])
       |> finding_status_filter(args)
       |> Map.merge(finding_page(args))
 
@@ -157,11 +166,6 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
     {:ok, :changelog}
   end
 
-  @doc "将持久化的处置值映射到 GraphQL 枚举。"
-  def finding_status(%{status: "resolved"}, _, _), do: {:ok, :resolved}
-  def finding_status(%{status: "ignored"}, _, _), do: {:ok, :ignored}
-  def finding_status(_, _, _), do: {:ok, :open}
-
   defp finding_status_filter(options, %{status: status})
        when is_atom(status) and not is_nil(status) do
     Map.put(options, :status, Atom.to_string(status))
@@ -219,7 +223,11 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
   end
 
   defp present_result({:error, reason})
-       when reason in [:finding_snapshot_stale, :invalid_finding_cursor] do
+       when reason in [
+              :finding_snapshot_stale,
+              :finding_query_snapshot_stale,
+              :invalid_finding_cursor
+            ] do
     {:error,
      %{
        message: "Refresh the finding and its evidence.",

@@ -19,8 +19,7 @@ defmodule GroupherServer.Monitor.Logs.Query do
     base = Event |> environment_scope() |> community_scope(community_id) |> from(as: :event)
 
     base =
-      Enum.reduce([:component, :level, :http_request_id, :job_id, :event_id], base, fn key,
-                                                                                       query ->
+      Enum.reduce([:component, :level, :request_id, :job_id, :event_id], base, fn key, query ->
         case Map.get(filter, key) do
           nil -> query
           value -> where(query, [e], field(e, ^key) == ^value)

@@ -23,7 +23,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
         attrs = %{
           event_id: Ecto.UUID.generate(),
           community_id: community_id,
-          http_request_id: request_id,
+          request_id: request_id,
           initiator_type: "user",
           initiator_key: initiator_key,
           command_id: command_id,
@@ -43,6 +43,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
         end
 
       _ ->
+        Monitor.report_collection(:logs, :failure, %{reason: :request_metadata_missing})
         {:ok, :pass}
     end
   rescue

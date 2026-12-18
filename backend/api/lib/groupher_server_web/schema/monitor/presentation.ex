@@ -6,11 +6,35 @@ defmodule GroupherServerWeb.Schema.Monitor.Presentation do
   """
   use Absinthe.Schema.Notation
 
+  enum :finding_status do
+    value(:open)
+    value(:resolved)
+    value(:ignored)
+  end
+
+  enum :finding_sort do
+    value(:recent)
+    value(:occurrences)
+    value(:ratio)
+  end
+
+  enum :finding_evaluation_status do
+    value(:hit, as: "hit")
+    value(:recovered, as: "recovered")
+    value(:hold, as: "hold")
+    value(:insufficient, as: "insufficient")
+    value(:unavailable, as: "unavailable")
+  end
+
   enum :finding_category do
     value(:ticket_sync)
     value(:command_confirmation)
     value(:mcp_input)
     value(:mcp_authorization)
+    value(:api_server)
+    value(:api_execution)
+    value(:api_authorization)
+    value(:api_performance)
     value(:other)
   end
 
@@ -23,6 +47,8 @@ defmodule GroupherServerWeb.Schema.Monitor.Presentation do
     value(:tickets)
     value(:commands)
     value(:calls)
+    value(:requests)
+    value(:decisions)
     value(:occurrences)
   end
 
@@ -52,5 +78,10 @@ defmodule GroupherServerWeb.Schema.Monitor.Presentation do
   object :monitor_period_count do
     field(:period, non_null(:monitor_period))
     field(:count, non_null(:integer))
+  end
+
+  object :monitor_finding_groups do
+    field(:total, non_null(:integer))
+    field(:groups, non_null(list_of(non_null(:monitor_period_count))))
   end
 end

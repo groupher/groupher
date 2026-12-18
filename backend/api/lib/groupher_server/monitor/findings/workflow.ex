@@ -8,7 +8,7 @@ defmodule GroupherServer.Monitor.Findings.Workflow do
   alias GroupherServer.{Auth, Monitor, Repo}
   alias Auth.Actor
   alias Monitor.Gate
-  alias Monitor.Findings.{Lifecycle, Persist, Query, ReleaseReview, Window}
+  alias Monitor.Findings.{Attempt, Lifecycle, Persist, Query, ReleaseReview, Window}
 
   @review_types %{
     recurrence_at: :utc_datetime,
@@ -19,35 +19,189 @@ defmodule GroupherServer.Monitor.Findings.Workflow do
     recurrence_snapshot: :map
   }
   @cleared_review Map.new(Map.keys(@review_types), &{&1, nil})
-  @doc "只提交当前版本尚未成功计算的窗口。"
-  def publish(%Window{} = window, detector, version, candidates) do
-    now = DateTime.utc_now(:second)
+  @doc "登记后发布；失败回写独立于发布事务。"
+  def publish(window, detector, version, result) do
+    case Attempt.begin(window, detector, version) do
+      {:ok, :stale} -> {:ok, %{result: :stale, findings: 0}}
+      {:ok, attempt} -> publish(window, detector, version, result, attempt)
+      error -> error
+    end
+  end
 
-    Repo.transact_result(fn ->
-      state = Persist.lock_state(window, detector, version)
+  def publish(%Window{} = window, detector, version, result, attempt) do
+    outcome =
+      Repo.transact_result(fn ->
+        state = Persist.lock_state(window, detector, version)
+        now = DateTime.utc_now(:second)
 
-      if current_window?(state, window, version) do
-        identity = %{
-          environment: window.environment,
-          scope_key: window.scope_key,
-          detector: detector
-        }
+        if Attempt.valid?(state, attempt, window, version, now) do
+          identity = %{
+            environment: window.environment,
+            scope_key: window.scope_key,
+            detector: detector
+          }
 
-        Persist.deactivate_open(identity, now)
+          findings = Persist.groups(identity)
+          {judgements, policy} = normalize(result)
 
-        with {:ok, :upserted} <-
-               Persist.upsert_findings(window, identity, version, candidates, now),
-             {:ok, :reviewed} <- review(window, detector, candidates),
-             {:ok, _updated} <- Persist.complete(state, window, version, now) do
-          {:ok, %{result: :applied, findings: length(candidates)}}
+          closed =
+            findings
+            |> Enum.filter(&(&1.status in ["resolved", "ignored"]))
+            |> Enum.map(&review_baseline(&1, state, window, version))
+
+          proposed =
+            if result.validity != :unavailable and window.scope == :global and
+                 detector in ["mcp_parameter_error", "mcp_authorization_rate"] do
+              ReleaseReview.recurrences(closed, detector, window)
+            else
+              %{}
+            end
+
+          judgements =
+            Enum.reduce(closed, judgements, fn finding, groups ->
+              if is_map(proposed[finding.finding_id]) do
+                original =
+                  Enum.find(groups, &(Lifecycle.group_key(&1) == Lifecycle.group_key(finding))) ||
+                    %{}
+
+                judgement =
+                  Map.merge(original, %{
+                    source: finding.source,
+                    component: finding.component,
+                    reason: finding.reason,
+                    outcome: :hit,
+                    sample_count: proposed[finding.finding_id].recurrence_snapshot["occurrences"]
+                  })
+
+                [
+                  judgement
+                  | Enum.reject(
+                      groups,
+                      &(Lifecycle.group_key(&1) == Lifecycle.group_key(finding))
+                    )
+                ]
+              else
+                groups
+              end
+            end)
+
+          same_window = state.baseline_until == window.until and state.baseline_version == version
+
+          baseline =
+            if same_window do
+              state.group_baseline
+            else
+              Enum.reduce(findings, state.group_state, fn f, groups ->
+                snapshot =
+                  Map.take(
+                    f,
+                    ~w(detector_version occurrences ratio_ppm metrics evidence_refs evidence_metadata first_seen_at last_seen_at window_from window_until ingested_before last_confirmed_at history_until history_ingested_before)a ++
+                      Map.keys(@review_types)
+                  )
+                  |> Jason.encode!()
+                  |> Jason.decode!()
+
+                Map.update(
+                  groups,
+                  Lifecycle.group_key(f),
+                  %{
+                    "active" => f.active,
+                    "snapshot" => snapshot,
+                    "status_version" => f.status_version
+                  },
+                  &Map.merge(&1, %{
+                    "active" => f.active,
+                    "snapshot" => snapshot,
+                    "status_version" => f.status_version
+                  })
+                )
+              end)
+            end
+
+          baseline =
+            if state.baseline_version != version do
+              Map.new(baseline, fn {key, group} ->
+                {key, Map.drop(group, ["hits", "recoveries", "until"])}
+              end)
+            else
+              baseline
+            end
+
+          baseline =
+            Enum.reduce(judgements, baseline, fn group, acc ->
+              Map.put_new(acc, Lifecycle.group_key(group), %{
+                "active" => false,
+                "hits" => 0,
+                "recoveries" => 0
+              })
+            end)
+
+          with {:ok, calculated} <- Lifecycle.advance(baseline, judgements, window, policy),
+               {:ok, evaluated} <-
+                 Lifecycle.notifications(calculated, state.group_state, window, version, policy),
+               {:ok, :applied} <-
+                 Persist.apply_groups(window, identity, version, evaluated, findings, now),
+               {:ok, :reviewed} <- review(window, detector, evaluated, closed, proposed),
+               {:ok, state} <- Persist.complete(state, window, version, now),
+               {:ok, _} <-
+                 state
+                 |> Ecto.Changeset.change(
+                   evaluation_status: Atom.to_string(result.validity),
+                   sample_count: result.sample_count,
+                   group_state: Map.new(evaluated, fn {key, value} -> {key, value.state} end),
+                   group_baseline: baseline,
+                   baseline_until: window.until,
+                   baseline_version: version,
+                   attempt_status: "succeeded",
+                   attempt_finished_at: now,
+                   attempt_reason: nil
+                 )
+                 |> Repo.update() do
+            {:ok,
+             %{
+               result: :applied,
+               findings:
+                 Enum.count(evaluated, fn {_, v} ->
+                   v.state["active"] and v.judgement.outcome == :hit and
+                     not is_nil(v.judgement[:candidate])
+                 end)
+             }}
+          end
+        else
+          if state.attempt_id == attempt.attempt_id and state.attempt_status == "running" and
+               not DateTime.before?(now, state.attempt_deadline) do
+            {:error, :detector_attempt_expired}
+          else
+            {:ok, %{result: :stale, findings: 0}}
+          end
         end
-      else
-        {:ok, %{result: :stale, findings: 0}}
-      end
-    end)
+      end)
+
+    if match?({:error, _}, outcome), do: Attempt.fail(attempt, "publish_failed")
+    outcome
   rescue
-    _error in [DBConnection.ConnectionError, Postgrex.Error] ->
+    _ ->
+      Attempt.fail(attempt, "publish_failed")
       {:error, :finding_write_unavailable}
+  end
+
+  defp normalize(%{
+         groups: groups,
+         policy: policy,
+         validity: validity,
+         sample_count: sample_count
+       })
+       when is_list(groups) and validity in [:valid, :insufficient, :unavailable] and
+              is_integer(sample_count) and sample_count >= 0 and
+              (validity != :valid or sample_count > 0) do
+    groups =
+      if validity == :unavailable do
+        Enum.map(groups, &Map.merge(&1, %{outcome: :unavailable, candidate: nil}))
+      else
+        groups
+      end
+
+    {groups, policy}
   end
 
   @doc "在持锁事务内授权并按客户端版本执行人工处置。"
@@ -71,44 +225,45 @@ defmodule GroupherServer.Monitor.Findings.Workflow do
   def decide(:global, _, _, _, _), do: {:error, :invalid_finding_decision}
   def decide(_, _, _, _, _), do: {:error, :invalid_finding_scope}
 
-  defp current_window?(state, window, version) do
-    state.detector_version <= version and later_window?(state, window)
-  end
+  defp review_baseline(finding, state, window, version) do
+    baseline = state.group_baseline[Lifecycle.group_key(finding)] || %{}
 
-  defp later_window?(%{completed_until: nil}, _window), do: true
+    if state.baseline_until == window.until and state.baseline_version == version and
+         baseline["status_version"] == finding.status_version and is_map(baseline["snapshot"]) do
+      Enum.reduce(@review_types, finding, fn {field, type}, acc ->
+        value = baseline["snapshot"][Atom.to_string(field)]
 
-  defp later_window?(state, window) do
-    case DateTime.compare(window.until, state.completed_until) do
-      :gt ->
-        true
+        value =
+          if type == :utc_datetime and is_binary(value) do
+            DateTime.from_iso8601(value) |> elem(1)
+          else
+            value
+          end
 
-      :lt ->
-        false
-
-      :eq ->
-        DateTime.after?(
-          window.ingested_before,
-          state.completed_ingested_before || state.completed_until
-        )
+        Map.put(acc, field, value)
+      end)
+    else
+      finding
     end
   end
 
-  defp review(%{scope: :global} = window, detector, candidates)
+  defp review(%{scope: :global} = window, detector, evaluated, findings, proposed)
        when detector in ["mcp_parameter_error", "mcp_authorization_rate"] do
-    findings = Query.locked_closed_mcp(window, detector)
-    proposed = ReleaseReview.recurrences(findings, detector, window)
-    active_groups = MapSet.new(candidates, &{&1.component, &1.reason})
-
     updates =
       Enum.map(findings, fn finding ->
-        active = MapSet.member?(active_groups, {finding.component, finding.reason})
-        review_update(finding, proposed[finding.finding_id], window, active)
+        decision = evaluated[Lifecycle.group_key(finding)]
+
+        if decision && decision.judgement.outcome in [:hit, :recovered] do
+          review_update(finding, proposed[finding.finding_id], window, decision.state["active"])
+        else
+          nil
+        end
       end)
 
-    Persist.reviews(updates)
+    Persist.reviews(Enum.reject(updates, &is_nil/1))
   end
 
-  defp review(_, _, _), do: {:ok, :reviewed}
+  defp review(_, _, _, _, _), do: {:ok, :reviewed}
 
   defp review_update(finding, proposed, window, active) do
     review =

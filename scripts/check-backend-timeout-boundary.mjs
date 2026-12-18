@@ -11,6 +11,9 @@ const sourceRoot = path.join(root, 'backend/api/lib')
 // These modules own an external-client deadline, a background-job deadline, or
 // an intentionally longer maintenance/receipt transaction. Keep exceptions exact.
 export const infrastructureTimeoutOwners = new Map([
+  ['groupher_server/monitor/findings/attempt.ex', 'detector attempt lease and publish deadline owner'],
+  ['groupher_server/monitor/mcp/producer_health.ex', 'MCP producer health HTTP client'],
+  ['groupher_server/monitor/source_health.ex', 'collector topology RPC client'],
   ['groupher_server/analysis/web/config.ex', 'Umami HTTP client configuration'],
   ['groupher_server/analysis/web/provider/umami.ex', 'Umami HTTP client'],
   ['groupher_server/cms/assets/provider_deletion.ex', 'asset provider HTTP client'],

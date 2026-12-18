@@ -8,7 +8,7 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   alias GroupherServer.{Monitor, Repo}
   alias Monitor.Periods
-  alias Monitor.Mcp.{Feedback, Model.Call, Query}
+  alias Monitor.Mcp.{Feedback, Health, Model.Call, Query}
   alias Helper.ORM.Pagi.CursorCodec
 
   @retention_days 30
@@ -19,10 +19,21 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   @doc "保存 Worker 摘要，重复 call_id 保留首次提交。"
   def record(attrs) when is_map(attrs) do
-    case Repo.insert(Call.changeset(attrs), on_conflict: :nothing, conflict_target: :call_id) do
-      {:ok, _} -> {:ok, :pass}
-      {:error, reason} -> {:error, reason}
-    end
+    changeset = Call.changeset(attrs)
+    binding = Health.collection_scope(changeset)
+    Health.activity(binding)
+
+    result =
+      case Repo.insert(changeset, on_conflict: :nothing, conflict_target: :call_id) do
+        {:ok, _} -> {:ok, :pass}
+        {:error, reason} -> {:error, reason}
+      end
+
+    Health.result(result, binding)
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] ->
+      Health.database_failure(attrs)
+      reraise error, __STACKTRACE__
   end
 
   @doc "读取字段内已授权的 MCP 视图。"
@@ -96,6 +107,9 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
        )}
     end
   end
+
+  @doc "复用 Traces Overview 同口径的计数与连续 P95，不重复指标公式。"
+  def metrics(query), do: {:ok, query |> group_metrics() |> Repo.one()}
 
   defp group_metrics(query) do
     select(query, [call], %{
