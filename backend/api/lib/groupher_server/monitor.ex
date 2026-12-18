@@ -50,11 +50,17 @@ defmodule GroupherServer.Monitor do
   @doc "分别按事件与读取审计的留存截止点清理一批日志数据。"
   defdelegate prune_logs(event_cutoff, audit_cutoff, limit), to: Logs, as: :prune
 
+  @doc "通过独立出口报告脱敏采集信号，不依赖监控数据库。"
+  defdelegate report_collection(source, result, attrs), to: __MODULE__.Collection, as: :event
+
   @doc "保存可信入口的单次凭据访问决策。"
   defdelegate record_credential_access(attrs), to: __MODULE__.Access, as: :record
 
   @doc "在准入前保存已认证的 API 请求。"
   defdelegate reserve_api_request(attrs), to: __MODULE__.API, as: :reserve
+
+  @doc "在执行前绑定真实目标事实，采集失败保留业务路径。"
+  defdelegate api_request_target(attrs), to: __MODULE__.API, as: :target
 
   @doc "补齐已保存的 API 请求结果与确认的社区归属。"
   defdelegate complete_api_request(attrs), to: __MODULE__.API, as: :complete

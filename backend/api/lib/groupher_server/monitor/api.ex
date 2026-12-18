@@ -10,6 +10,9 @@ defmodule GroupherServer.Monitor.API do
   @doc "在操作准入前保存已认证的 API 请求。"
   defdelegate reserve(attrs), to: Persist
 
+  @doc "绑定执行前独立确认的单社区目标，不改变计量身份。"
+  defdelegate target(attrs), to: Persist
+
   @doc "使用可信请求 ID 补齐请求结果，保留首次完成结果。"
   defdelegate complete(attrs), to: Persist
 

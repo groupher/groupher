@@ -27,11 +27,16 @@ defmodule GroupherServerWeb.CredentialAccess do
         credential_id: credential && credential.id,
         request_id: conn.assigns[:http_request_id],
         action: action,
+        stage: stage(reason),
         result: "deny",
         reason: to_string(reason)
       })
     )
   end
+
+  defp stage(:invalid_origin), do: "origin_validation"
+  defp stage(:invalid_secret), do: "credential_authentication"
+  defp stage(_), do: "operation_admission"
 
   defp transport(:api, _), do: :http
   defp transport(:mcp, %{type: :oauth}), do: :http

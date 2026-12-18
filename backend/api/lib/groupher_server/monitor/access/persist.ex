@@ -24,8 +24,12 @@ defmodule GroupherServer.Monitor.Access.Persist do
     opts = if Repo.in_transaction?(), do: [log: false, mode: :savepoint], else: [log: false]
 
     case repo.insert(struct(Event, event), opts) do
-      {:ok, saved} -> {:ok, saved}
-      {:error, _} -> failed(attrs)
+      {:ok, saved} ->
+        Monitor.Collection.event(:access, :success, attrs)
+        {:ok, saved}
+
+      {:error, _} ->
+        failed(attrs)
     end
   rescue
     _ -> failed(attrs)
@@ -41,6 +45,8 @@ defmodule GroupherServer.Monitor.Access.Persist do
   defp compact_identifier(_, _), do: nil
 
   defp failed(attrs) do
+    Monitor.Collection.event(:access, :failure, Map.put(attrs, :reason, :access_write_failed))
+
     Logger.warning("credential access event could not be recorded",
       request_id: attrs[:request_id]
     )

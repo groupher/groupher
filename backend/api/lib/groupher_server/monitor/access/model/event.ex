@@ -17,6 +17,8 @@ defmodule GroupherServer.Monitor.Access.Model.Event do
     field(:transport, Ecto.Enum, values: [:http, :stdio])
     field(:client, :string)
     field(:client_version, :string)
+    field(:stage, :string)
+    field(:response_key, :string)
     field(:action, :string)
     field(:result, :string)
     field(:reason, :string)

@@ -34,6 +34,7 @@ defmodule GroupherServer.Application do
         GroupherServer.Repo,
         GroupherServer.CMS.Comments.SchemaGeneration.Startup,
         GroupherServer.PublicCache.Telemetry,
+        GroupherServer.Monitor.Collection,
         GroupherServer.ServiceAuth.Cache
       ] ++
         maybe_dns_cluster_worker() ++

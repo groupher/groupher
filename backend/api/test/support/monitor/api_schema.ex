@@ -1,0 +1,38 @@
+defmodule GroupherServer.Test.MonitorApiSchema do
+  @moduledoc false
+  use Absinthe.Schema
+  alias GroupherServerWeb.Middleware, as: M
+
+  query do
+    field :first, :string do
+      meta(:api, true)
+      arg(:community, non_null(:string))
+      arg(:mood, :string, default_value: "ok")
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: "analysis.web.read")
+      resolve(&GroupherServer.Test.MonitorApiResolver.run/3)
+    end
+
+    field :second, :string do
+      meta(:api, true)
+      arg(:community, non_null(:string))
+      arg(:mood, :string, default_value: "ok")
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: "analysis.web.read")
+      resolve(&GroupherServer.Test.MonitorApiResolver.run/3)
+    end
+
+    field :third, :string do
+      meta(:api, true)
+      arg(:community, non_null(:string))
+      arg(:mood, :string, default_value: "ok")
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: "analysis.web.read")
+      resolve(&GroupherServer.Test.MonitorApiResolver.run/3)
+    end
+  end
+
+  defdelegate middleware(chain, field, object), to: GroupherServerWeb.Schema
+  defdelegate context(context), to: GroupherServerWeb.Schema
+  defdelegate plugins(), to: GroupherServerWeb.Schema
+end

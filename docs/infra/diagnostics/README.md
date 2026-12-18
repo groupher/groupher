@@ -23,14 +23,29 @@ Passport 先确定可用范围，Monitor Gate 再按当前部署、范围和来�
 | API  | `api.monitor.read`                             | `api.monitor.platform.read`                                      |
 
 托管 MCP Worker 仅从 Phoenix 已验证的响应元数据接收社区 ID；旧调用或未知归属调用仍可用于
-平台统计。API HTTP 请求与根字段准入决定分别计数，按服务端请求 ID 关联。GraphQL 执行结束后，
-只有无错误且所有返回的根字段都确认属于同一个社区，才会为请求记录社区归属。无法确认的请求和历史
-请求只进入平台视图。字段审计写入失败不会影响请求归属。两类 API 记录都保留 30 天。
+平台统计。API HTTP 请求与根字段准入决定分别计数，按服务端请求 ID 关联。
+`GraphQL.ApiObservation` 在执行前投影实际根字段，处理别名、fragment 和 skip，独立解析所有
+服务端已注册 API 字段的目标。仅全部目标确认属于同一社区时绑定请求，部分失败、全部失败及
+resolver 异常仍保留此事实；混合社区、未知目标不从凭据授权集合或成功字段子集推断归属。
+字段审计失败不影响业务和归属，`access_complete=false` 单独标明决定采集缺口。
 
 API 用量预留重放核对环境、凭据和授权集合。响应补写只更新同环境、同凭据的未完成行，
-已完成重放保留首次结果；预留缺失和范围冲突分别报告。写入失败通过
-`[:groupher, :api, :collection, :failure]` Telemetry 发出计数和脱敏原因，保留业务响应。
-回归入口为 [API Persist 测试](../../../backend/api/test/groupher_server/monitor/api/persist_test.exs)。
+原子保存首次 `completed_at`、HTTP 状态、耗时、执行结果及错误摘要；重放不能覆盖结果或
+已确认目标。预留失败拒绝执行，诊断失败保留业务响应。执行结果区分成功、部分失败、全部失败、
+未执行和未知，HTTP 200 不代表 GraphQL 成功；错误只保留有界分类和数量，不保存原始变量、文档
+或错误消息。历史新增列保持空值，不以发生时间猜测完成时间。
+
+`before_send` 描述响应生成，不能证明客户端收到。异常和超时经真实错误响应回调完成；连接
+关闭可在回调之后发生，仍保留首次生成结果。进程被强杀或响应回调未运行时可能留下未完成预留，
+不得把它算作完成或成功。监控留存为 30 天，计量清理另保护未完成及当前 UTC 月内凭据用量。
+
+采集结果通过 `[:groupher, :monitor, :collection]` Telemetry 发出，`Monitor.Collection` 在独立 ETS
+保存本节点覆盖起点、活动、成功及失败。范围仅使用已经确认的社区，API/MCP 决定按 mode 隔离，
+社区不会收到平台未知归属或失败数量。节点重启会重置覆盖；这不是集群累计指标，也不能用没有活动
+推断采集正常。查询和页面健康展示尚在 V3 后续批次实施。
+[采集合同与验证](../../migrations/evidence/monitor-v3/api-collection.md) ·
+[API Persist 测试](../../../backend/api/test/groupher_server/monitor/api/persist_test.exs) ·
+[真实 GraphQL 采集测试](../../../backend/api/test/groupher_server_web/api_observation_test.exs)。
 [Webhook 投递](../../posthouse/README.md) 仍由 Posthouse 规划，目前没有真实投递可供观察。
 
 问题时间分组使用首次建档时间，旧问题缺少可靠时间时显示为未知。Events 和 Traces 按发生时间

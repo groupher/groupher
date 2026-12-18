@@ -1,7 +1,9 @@
 defmodule GroupherServer.Test.Monitor.API.PersistTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Monitor.API.{Persist, Model.Request}
+  import Ecto.Query
+  alias GroupherServer.Monitor
+  alias Monitor.API.{Persist, Model.Request}
 
   defp reservation do
     %{
@@ -72,7 +74,7 @@ defmodule GroupherServer.Test.Monitor.API.PersistTest do
 
     :telemetry.attach(
       handler,
-      [:groupher, :api, :collection, :failure],
+      [:groupher, :monitor, :collection],
       fn _, measures, metadata, _ ->
         send(owner, {:failure, measures, metadata})
       end,
@@ -82,7 +84,7 @@ defmodule GroupherServer.Test.Monitor.API.PersistTest do
     on_exit(fn -> :telemetry.detach(handler) end)
     assert {:error, :api_request_not_recorded} = Persist.complete(%{request_id: "missing"})
     assert_receive {:failure, %{count: 1}, %{reason: :api_request_not_recorded} = metadata}
-    assert Map.keys(metadata) == [:reason]
+    assert Enum.sort(Map.keys(metadata)) == [:environment, :reason, :result, :source]
   end
 
   test "无效完成结果不消耗首次完成机会，零毫秒有效" do
@@ -101,5 +103,86 @@ defmodule GroupherServer.Test.Monitor.API.PersistTest do
     assert %{status: nil, duration_ms: nil} = Repo.get_by!(Request, request_id: attrs.request_id)
     assert {:ok, :pass} = Persist.complete(complete)
     assert %{status: 200, duration_ms: 0} = Repo.get_by!(Request, request_id: attrs.request_id)
+  end
+
+  test "预留不能携带完成值，首次完成时间不可被调用方或重放覆盖" do
+    attrs =
+      Map.merge(reservation(), %{
+        status: 200,
+        duration_ms: 5,
+        completed_at: ~U[2001-01-01 00:00:00Z]
+      })
+
+    assert {:ok, :pass} = Persist.reserve(attrs)
+    assert %{status: nil, completed_at: nil} = Repo.get_by!(Request, request_id: attrs.request_id)
+    assert {:ok, :pass} = Persist.complete(attrs)
+    first = Repo.get_by!(Request, request_id: attrs.request_id)
+    assert DateTime.after?(first.completed_at, ~U[2001-01-01 00:00:00Z])
+    assert first.execution_status == nil
+    assert {:ok, :pass} = Persist.complete(%{attrs | status: 500})
+    assert Repo.get_by!(Request, request_id: attrs.request_id).completed_at == first.completed_at
+  end
+
+  test "未完成计量与当前 UTC 月内计量不随监控清理删除" do
+    now = DateTime.utc_now(:second)
+    pending = %{reservation() | occurred_at: DateTime.add(now, -60, :day)}
+    recent = reservation()
+    assert {:ok, :pass} = Persist.reserve(pending)
+    assert {:ok, :pass} = Persist.reserve(recent)
+    assert {:ok, :pass} = Persist.complete(Map.merge(recent, %{status: 200, duration_ms: 1}))
+    assert {:ok, _} = Persist.prune(DateTime.add(now, 1, :day), 100)
+    assert Repo.get_by!(Request, request_id: pending.request_id).status == nil
+    assert Repo.get_by!(Request, request_id: recent.request_id).status == 200
+  end
+
+  test "执行前绑定的真实目标不能被另一范围的完成覆盖" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, other} = mock_community(owner)
+    attrs = reservation()
+    assert {:ok, :pass} = Persist.reserve(attrs)
+    bound = Map.put(attrs, :community_id, community.id)
+    assert {:ok, :bound} = Persist.target(bound)
+    conflicting = Map.merge(attrs, %{community_id: other.id, status: 200, duration_ms: 1})
+    assert {:error, :api_request_scope_mismatch} = Persist.complete(conflicting)
+    assert %{status: nil, community_id: id} = Repo.get_by!(Request, request_id: attrs.request_id)
+    assert id == community.id
+    assert {:ok, :pass} = Persist.complete(Map.merge(bound, %{status: 200, duration_ms: 1}))
+    assert {:error, :api_request_scope_mismatch} = Persist.complete(conflicting)
+    assert Repo.get_by!(Request, request_id: attrs.request_id).community_id == community.id
+  end
+
+  test "两个独立数据库连接并发完成同一预留，只保留一套首次结果" do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      attrs = reservation()
+      assert {:ok, :pass} = Persist.reserve(attrs)
+
+      try do
+        tasks =
+          for {status, duration} <- [{200, 342}, {503, 999}] do
+            Task.async(fn ->
+              :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo, sandbox: false)
+
+              try do
+                receive do
+                  :start -> :ok
+                end
+
+                Persist.complete(Map.merge(attrs, %{status: status, duration_ms: duration}))
+              after
+                Ecto.Adapters.SQL.Sandbox.checkin(Repo)
+              end
+            end)
+          end
+
+        Enum.each(tasks, &send(&1.pid, :start))
+        assert Enum.map(tasks, &Task.await/1) == [{:ok, :pass}, {:ok, :pass}]
+        row = Repo.get_by!(Request, request_id: attrs.request_id)
+        assert {row.status, row.duration_ms} in [{200, 342}, {503, 999}]
+        assert %DateTime{} = row.completed_at
+      after
+        Repo.delete_all(from(r in Request, where: r.request_id == ^attrs.request_id))
+      end
+    end)
   end
 end

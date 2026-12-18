@@ -1249,8 +1249,14 @@ defmodule GroupherServerWeb.CredentialsTest do
           query =~ ~s(UPDATE "monitor"."api_requests")
         end)
 
+      completion_updates =
+        Enum.filter(updates, fn {query, _} -> String.contains?(query, "\"completed_at\"") end)
+
+      target_updates = updates -- completion_updates
       assert length(inserts) == 1
-      assert length(updates) == 1
+      assert length(completion_updates) == 1
+      assert length(target_updates) == if(scenario == :success, do: 1, else: 0)
+      assert updates == target_updates ++ completion_updates
       assert Enum.filter(queries, &(&1 in inserts or &1 in updates)) == inserts ++ updates
 
       if System.get_env("GRAPHQL_API_USAGE_MEASURE") == "1" do

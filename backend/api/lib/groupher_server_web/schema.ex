@@ -115,6 +115,18 @@ defmodule GroupherServerWeb.Schema do
         [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
 
     if object.identifier in [:query, :mutation] do
+      chain =
+        Enum.flat_map(chain, fn
+          {{Absinthe.Resolution, :call}, _} = resolver ->
+            [{M.CredentialFieldAudit, :record}, resolver]
+
+          {Absinthe.Resolution, _} = resolver ->
+            [{M.CredentialFieldAudit, :record}, resolver]
+
+          middleware ->
+            [middleware]
+        end)
+
       action = GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)
 
       [
@@ -151,7 +163,10 @@ defmodule GroupherServerWeb.Schema do
 
   @doc "Enables batched Dataloader resolution alongside Absinthe's default plugins."
   def plugins do
-    [Absinthe.Middleware.Dataloader | Absinthe.Plugin.defaults()]
+    [
+      GroupherServerWeb.GraphQL.ApiObservation,
+      Absinthe.Middleware.Dataloader | Absinthe.Plugin.defaults()
+    ]
   end
 
   @doc "Builds a fresh loader with Accounts and CMS sources for one GraphQL request."

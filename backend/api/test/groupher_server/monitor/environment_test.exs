@@ -1,6 +1,7 @@
 defmodule GroupherServer.Test.Monitor.EnvironmentTest do
   use ExUnit.Case, async: false
-  alias GroupherServer.Monitor.Findings.Window
+  alias GroupherServer.Monitor
+  alias Monitor.Findings.Window
 
   setup do
     keys = [:env, :monitor_environment, :observer_environment]

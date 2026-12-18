@@ -8,7 +8,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
   alias GroupherServer.{Auth, Monitor}
   alias GroupherServerWeb.CredentialAccess
-  alias GroupherServerWeb.GraphQL.Authorization
+  alias GroupherServerWeb.GraphQL.{Authorization, ApiObservation}
 
   def authenticate(conn, raw_token) do
     occurred_at = DateTime.utc_now(:second)
@@ -24,6 +24,8 @@ defmodule GroupherServerWeb.ApiTokenContext do
       if conn.method == "POST" do
         admit_operation(conn, credential)
       else
+        CredentialAccess.deny(conn, :api, :method_not_allowed, credential)
+
         conn
         |> put_resp_header("allow", "POST")
         |> Authorization.reject(
@@ -34,6 +36,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
       end
     else
       false ->
+        CredentialAccess.deny(conn, :api, :service_unavailable)
         Authorization.reject(conn, 503, "API_UNAVAILABLE", "API unavailable")
 
       {:error, :origin} ->
@@ -51,54 +54,77 @@ defmodule GroupherServerWeb.ApiTokenContext do
     end
   end
 
-  @doc "Confirms one community only when every returned root field has a matching execution fact."
-  def assign_community(conn, %{result: %{data: data} = result, execution: %{acc: acc}})
-      when is_map(data) do
-    fields = Map.get(acc, :api_field_communities, %{})
-
-    with false <- Map.has_key?(result, :errors),
-         true <- MapSet.new(Map.keys(data)) == MapSet.new(Map.keys(fields)),
-         [id] when is_integer(id) <- fields |> Map.values() |> Enum.uniq() do
-      assign(conn, :api_request_community_id, id)
-    else
-      _ -> conn
-    end
+  @doc "使用独立的全部根字段目标事实与最终执行结果补齐采集摘要。"
+  def assign_community(conn, blueprint) do
+    assign(conn, :api_observation, ApiObservation.attributes(blueprint))
   end
 
-  def assign_community(conn, _blueprint), do: conn
+  @doc "将异常的独立事实交给真实错误响应回调，不猜测或提前完成 HTTP 状态。"
+  def exception_conn(%{assigns: %{api_usage_reserved: true}} = conn) do
+    assign(
+      conn,
+      :api_observation,
+      ApiObservation.exception_attributes(conn.assigns[:http_request_id])
+    )
+  end
+
+  def exception_conn(conn), do: conn
 
   defp reserve_usage(conn, credential, occurred_at) do
-    Monitor.reserve_api_request(%{
-      request_id: conn.assigns[:http_request_id],
-      credential_id: credential.id,
-      community_ids: Enum.map(credential.grants, & &1.community_id),
-      occurred_at: occurred_at
-    })
+    result =
+      Monitor.reserve_api_request(%{
+        request_id: conn.assigns[:http_request_id],
+        credential_id: credential.id,
+        community_ids: Enum.map(credential.grants, & &1.community_id),
+        occurred_at: occurred_at
+      })
+
+    if match?({:error, _}, result) do
+      CredentialAccess.deny(conn, :api, :usage_unavailable, credential)
+    end
+
+    result
   end
 
   defp observe_request(conn, occurred_at) do
-    started = System.monotonic_time(:millisecond)
+    conn =
+      conn
+      |> assign(:api_occurred_at, occurred_at)
+      |> assign(:api_started, System.monotonic_time(:millisecond))
 
     register_before_send(conn, fn response ->
       if !response.assigns[:api_usage_failed] and response.assigns[:http_request_id] do
-        attrs = %{
-          request_id: response.assigns.http_request_id,
-          credential_id: response.assigns[:api_credential_id],
-          community_id: response.assigns[:api_request_community_id],
-          occurred_at: occurred_at,
-          duration_ms: min(System.monotonic_time(:millisecond) - started, 2_147_483_647),
-          status: response.status
-        }
+        observation =
+          response.assigns[:api_observation] ||
+            ApiObservation.response_attributes(response.assigns[:http_request_id])
 
-        if response.assigns[:api_usage_reserved] do
-          Monitor.complete_api_request(attrs)
-        else
-          Monitor.record_api_request(attrs)
-        end
+        finish(response, response.status, observation)
       end
 
+      ApiObservation.clear(response.assigns[:http_request_id])
       response
     end)
+  end
+
+  defp finish(conn, status, observation) do
+    attrs =
+      Map.merge(observation, %{
+        request_id: conn.assigns.http_request_id,
+        credential_id: conn.assigns[:api_credential_id],
+        occurred_at: conn.assigns.api_occurred_at,
+        duration_ms:
+          min(
+            max(System.monotonic_time(:millisecond) - conn.assigns.api_started, 0),
+            2_147_483_647
+          ),
+        status: status
+      })
+
+    if conn.assigns[:api_usage_reserved] do
+      Monitor.complete_api_request(attrs)
+    else
+      Monitor.record_api_request(attrs)
+    end
   end
 
   defp admit_operation(conn, credential) do
