@@ -262,7 +262,7 @@ defmodule GroupherServerWeb.WidgetPublicTest do
     end
   end
 
-  defp path(id), do: "/api/graphql?widgetId=" <> id
+  defp path(id), do: "/api/widget/graphql?widgetId=" <> id
 
   defp request_headers(origin \\ @origin) do
     build_conn()

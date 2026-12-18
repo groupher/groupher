@@ -13,11 +13,19 @@ on:
       - '.github/workflows/deploy-icons.yml'
       - 'pnpm-lock.yaml'
 
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm production release after checking the GraphQL API rollout order
+        required: true
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
-  group: icons-release-${{ github.ref }}
+  group: icons-release-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -53,7 +61,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     environment: icons-production
     steps:

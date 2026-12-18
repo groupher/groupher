@@ -25,6 +25,10 @@ on:
       - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
+      source_sha:
+        description: Full SHA of the merged release commit
+        required: true
+        type: string
       confirm_public_router_release:
         description: Confirm release to the public domains, downstream Workers, and Press setting
         required: true
@@ -35,16 +39,37 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-edge-router-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-edge-router-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   validate:
     name: Validate Edge Router
     runs-on: ubuntu-latest
+    outputs:
+      release_sha: ${{ steps.release.outputs.sha }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+
+      - name: Select the reviewed release commit
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::source_sha must be a full commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::source_sha must be in the dispatch revision's history."
+            exit 1
+          fi
+          git checkout --detach "$RELEASE_SHA" || exit 1
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@v3
         with:
@@ -78,14 +103,18 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     environment: press-production
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true && github.ref == 'refs/heads/dev'
     env:
+      CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
+      PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
       MCP_RESOURCE: ${{ vars.MCP_RESOURCE }}
       MCP_ACCESS: ${{ vars.MCP_ACCESS }}
       MCP_ALLOWED_IPS: ${{ vars.MCP_ALLOWED_IPS }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
 
       - uses: pnpm/setup@v3
         with:
@@ -111,7 +140,6 @@ jobs:
         run: pnpm --filter @groupher/edge-router run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
 
       - name: Verify public Landing assets
         run: node scripts/check-public-landing.mjs

@@ -5,6 +5,7 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
   GROUPHER_VIEWER_COOKIE,
 } from '@groupher/contracts/auth'
+import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/contracts/graphql-auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
 import { requestBody } from '@groupher/service/http'
 
@@ -32,7 +33,11 @@ const configuredGraphQLEndpoint = (): URL | Response => {
   }
 
   try {
-    return new URL('/graphql', value)
+    const endpoint = new URL(value)
+    if (endpoint.pathname !== '/graphql') {
+      throw new Error('Expected /graphql')
+    }
+    return endpoint
   } catch {
     return Response.json(
       { errors: [{ message: 'GRAPHQL_ENDPOINT is not configured correctly.' }] },
@@ -127,6 +132,10 @@ export const proxyGraphQLRequest = async (
   request: Request,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> => {
+  if (hasCommunityBearer(request.headers.get('authorization'))) {
+    return rejectProductCommunityBearer()
+  }
+
   if (request.method === 'POST') {
     const contentType = request.headers.get('content-type') || ''
     if (!contentType.startsWith('application/json')) {

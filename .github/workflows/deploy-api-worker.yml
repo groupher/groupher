@@ -1,0 +1,94 @@
+name: Deploy GraphQL API Worker
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-api-worker.yml'
+      - 'infra/edge-router/**'
+      - 'packages/contracts/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full SHA of the merged release commit (use the same SHA for prestage and attach)
+        required: true
+        type: string
+      release:
+        description: Prestage the Worker or attach the production Custom Domain
+        required: true
+        type: choice
+        options:
+          - prestage
+          - attach
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graphql-api-worker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      release_sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      - name: Select the reviewed release commit
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::source_sha must be a full commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::source_sha must be in the dispatch revision's history."
+            exit 1
+          fi
+          git checkout --detach "$RELEASE_SHA" || exit 1
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @groupher/edge-router test
+      - run: pnpm --filter @groupher/edge-router run test:worker
+      - run: pnpm --filter @groupher/edge-router run deploy:api:dry-run
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    environment: press-production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - if: inputs.release == 'prestage'
+        run: pnpm --filter @groupher/edge-router run deploy:api:prestage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: inputs.release == 'attach'
+        run: pnpm --filter @groupher/edge-router run deploy:api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

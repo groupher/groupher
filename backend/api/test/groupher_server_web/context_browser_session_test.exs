@@ -40,6 +40,38 @@ defmodule GroupherServerWeb.ContextBrowserSessionTest do
     refute Map.has_key?(bearer_context("malformed"), :cur_user)
   end
 
+  test "an SDK user Bearer selects its user independently of the Cookie session" do
+    {:ok, cookie_user} = db_insert(:user)
+    {:ok, sdk_user} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(cookie_user)
+    {:ok, sdk_token, _claims} = Helper.Guardian.jwt_encode(sdk_user)
+    query = "query CurrentUser { sessionState { isValid user { login } } }"
+
+    for {token, expected} <- [{sdk_token, sdk_user.login}, {nil, cookie_user.login}] do
+      conn =
+        build_conn()
+        |> Phoenix.ConnTest.put_req_cookie("groupher-auth.token", session.access_token)
+
+      conn = if token, do: put_req_header(conn, "authorization", "Bearer " <> token), else: conn
+
+      assert %{
+               "data" => %{
+                 "sessionState" => %{"isValid" => true, "user" => %{"login" => ^expected}}
+               }
+             } =
+               conn |> post("/graphql", query: query) |> json_response(200)
+    end
+
+    result =
+      build_conn()
+      |> Phoenix.ConnTest.put_req_cookie("groupher-auth.token", session.access_token)
+      |> put_req_header("authorization", "Bearer invalid-sdk")
+      |> put_req_header("x-groupher-test-service-auth", "enabled")
+      |> post("/graphql", query: query)
+
+    assert %{"errors" => [_]} = json_response(result, 401)
+  end
+
   defp bearer_context(token) do
     :get
     |> conn("/graphql")

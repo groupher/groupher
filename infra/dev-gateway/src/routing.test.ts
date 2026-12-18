@@ -52,7 +52,7 @@ describe('dev-gateway/routing', () => {
   it('keeps public route predicates at the dev boundary', () => {
     expect(isAuthRoute('/api/auth/callback/github')).toBe(true)
     expect(isGraphqlRoute('/graphql')).toBe(true)
-    expect(isGraphqlRoute('/api/graphql')).toBe(true)
+    expect(isGraphqlRoute('/api/graphql')).toBe(false)
     expect(isPressRoute('/home/post/1.md')).toBe(true)
     expect(isPlatformRootHost('groupher.localhost')).toBe(true)
     expect(isPlatformRootHost('docs.example.com')).toBe(false)
@@ -101,16 +101,24 @@ describe('dev-gateway/routing', () => {
     expect(graphql.targetUrl.pathname).toBe('/graphql')
     expect(graphql.requestHeaderPolicy).toBe('graphql-browser-clean')
 
-    const api = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
-    expect(api.targetType).toBe('phoenix')
-    expect(api.targetUrl.pathname).toBe('/api/graphql')
-    expect(api.requestHeaderPolicy).toBe('graphql-token')
+    const retired = resolve('/api/graphql', 'groupher.localhost', '', undefined, 'POST')
+    expect(retired.targetType).toBe('not-found')
+
+    const widget = resolve('/api/widget/graphql', 'groupher.localhost', '?widgetId=example')
+    expect(widget.targetType).toBe('phoenix')
+    expect(widget.targetUrl.pathname + widget.targetUrl.search).toBe(
+      '/api/widget/graphql?widgetId=example',
+    )
+    expect(widget.requestHeaderPolicy).toBe('widget-public')
   })
 
   it('routes surviving dedicated product hosts directly', () => {
     expect(resolve('/home/overview', 'dash.groupher.localhost').targetType).toBe('dash')
     expect(resolve('/review', 'apply.groupher.localhost').targetType).toBe('apply')
     expect(resolve('/pricing', 'landing.groupher.localhost').targetType).toBe('landing')
+    expect(resolve('/graphql', 'landing.groupher.localhost').requestHeaderPolicy).toBe(
+      'graphql-browser-clean',
+    )
     expect(resolve('/oss', 'landing.groupher.localhost').targetType).toBe('landing')
     expect(resolve('/home', 'community.groupher.localhost').targetType).toBe('community')
   })

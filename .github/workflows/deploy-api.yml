@@ -1,25 +1,42 @@
 name: Deploy API server to Fly.io
 on:
-  push:
-    branches:
-      - dev
-      - main
-    paths:
-      - 'backend/api/**' # only trigger when this dir changes
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full SHA of the merged release commit
+        required: true
+        type: string
+      confirm_production_release:
+        description: Confirm deployment and release migrations to the production Fly app
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   deploy:
     name: Deploy backend api
+    if: inputs.confirm_production_release && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     concurrency:
-      group: deploy-api-${{ github.ref }}
-      cancel-in-progress: true
+      group: deploy-api-production
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: backend/api
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select the reviewed release commit
+        working-directory: ${{ github.workspace }}
+        env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$RELEASE_SHA" HEAD
+          git checkout --detach "$RELEASE_SHA"
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1

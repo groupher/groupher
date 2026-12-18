@@ -595,7 +595,7 @@ type Mutation {
 - 认证单测：类型隔离、过期、撤销、摘要匹配、`last_used_at` 条件更新、request event。
 - 管理 API 测试：零 grant 可见/撤销、owner 跨社区可见但不可改、`canRevokeCredential`、`unmanagedGrantCount`、列表按全部 grants 聚合、`canUpdate`/`canRevoke`、过期 owner 撤销、status 分页、add/update/rotate、type 候选、跨社区分页、审计 before/after、创建失败独立事务、错误码。
 - Dash 测试：零 grant 身份卡片、owner 全部 grants、非 owner 隐藏 grant、per-grant 按钮、整卡按钮、状态服务端过滤、默认当前社区。
-- 入口集成测试：`/api/graphql` 与 `/mcp/graphql` 的多社区请求。
+- 入口集成测试：`/graphql` 与 `/mcp/graphql` 的多社区请求。
 - 迁移测试：新表约束、旧表删除、旧 token 认证失败、`down` 拒绝回滚。
 
 现有回归入口：[统一凭据测试](../../backend/api/test/groupher_server_web/credentials_test.exs)、[MCP 固定操作测试](../../backend/api/test/groupher_server_web/mcp_operation_test.exs)。

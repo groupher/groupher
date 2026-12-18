@@ -13,6 +13,8 @@ defmodule GroupherServer.Observer.API.Model.Request do
     field(:environment, :string)
     field(:request_id, :string)
     field(:community_id, :integer)
+    field(:credential_id, :integer)
+    field(:community_ids, {:array, :integer})
     field(:occurred_at, :utc_datetime)
     field(:duration_ms, :integer)
     field(:status, :integer)

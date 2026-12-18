@@ -19,8 +19,7 @@ const createEnv = () =>
     MCP_ACCESS: 'public',
     MCP_ALLOWED_IPS: '',
     PRESS: fetcher('press'),
-    API_SITE: 'https://api.groupher.com',
-    API_TOKEN_RATE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
+    API_SITE: 'https://groupher-api.fly.dev',
     API_TOKEN_ORIGIN_SECRET: 'edge-test-proof',
     PRESS_PUBLIC_DISABLED: 'false',
     CUSTOM_DOMAIN_COMMUNITIES: '{"talk.example.com":"home"}',
@@ -105,7 +104,7 @@ describe('edge-router', () => {
 
   it('rejects mixed widget credentials with the installation origin decision', async () => {
     const origin = 'https://customer.example'
-    const url = 'https://groupher.com/api/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'
+    const url = 'https://groupher.com/api/widget/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'
     const upstream = vi.fn(
       async () =>
         new Response(null, {
@@ -123,7 +122,7 @@ describe('edge-router', () => {
       )
       expect(upstream).toHaveBeenCalledTimes(1)
       expect(upstream).toHaveBeenCalledWith(
-        new URL(url.replace('groupher.com/', 'api.groupher.com/')),
+        new URL(url.replace('groupher.com/', 'groupher-api.fly.dev/')),
         expect.objectContaining({ method: 'OPTIONS' }),
       )
       expect(response.status).toBe(400)
@@ -254,51 +253,34 @@ describe('edge-router', () => {
     }
   })
 
-  it('forwards the API bearer and strips browser cookies', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
-    await dispatch(
+  it('rejects the retired community API path without forwarding', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch')
+    const response = await dispatch(
       new Request('https://groupher.com/api/graphql', {
         method: 'POST',
-        headers: {
-          authorization: 'Bearer grp_' + 'a'.repeat(43),
-          cookie: 'groupher-auth.token=test',
-        },
+        headers: { authorization: 'Bearer grp_' + 'a'.repeat(43) },
         body: '{}',
       }),
     )
-    const forwarded = fetchSpy.mock.calls[0][0] as Request
-    expect(forwarded.url).toBe('https://api.groupher.com/api/graphql')
-    expect(forwarded.headers.get('authorization')).toBe('Bearer grp_' + 'a'.repeat(43))
-    expect(forwarded.headers.has('cookie')).toBe(false)
+    expect(response.status).toBe(404)
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('counts the credential digest and stops limited requests before Phoenix', async () => {
-    const env = createEnv()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
-    const limit = vi.mocked(env.API_TOKEN_RATE_LIMITER.limit)
-    limit.mockResolvedValueOnce({ success: false })
-    const token = 'grp_' + 'a'.repeat(43)
-    const request = (authorization: string) =>
-      new Request('https://groupher.com/api/graphql', {
+  it('rejects community credentials on the product path before forwarding the session', async () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    const response = await dispatch(
+      new Request('https://groupher.com/graphql', {
         method: 'POST',
-        headers: { authorization, 'x-groupher-api-origin': 'spoofed' },
-      })
-
-    const denied = await dispatch(request('bearer   ' + token), env)
-    expect(denied.status).toBe(429)
-    expect(denied.headers.get('retry-after')).toBe('60')
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect((await dispatch(request('Basic invalid'), env)).status).toBe(401)
-    expect(limit).toHaveBeenCalledTimes(1)
-    await dispatch(request('Bearer ' + token), env)
-    await dispatch(request('Bearer grp_' + 'b'.repeat(43)), env)
-    const keys = limit.mock.calls.map(([{ key }]) => key)
-    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
-    expect(keys[1]).toBe(keys[0])
-    expect(keys[2]).not.toBe(keys[0])
-    expect((fetchSpy.mock.calls[0][0] as Request).headers.get('x-groupher-api-origin')).toBe(
-      'edge-test-proof',
+        headers: {
+          authorization: 'Bearer grp_candidate',
+          cookie: 'groupher-auth.token=session',
+        },
+      }),
     )
+
+    expect(response.status).toBe(403)
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('enforces browser GraphQL CSRF and keeps only the Groupher auth cookie', async () => {
@@ -322,7 +304,7 @@ describe('edge-router', () => {
     )
 
     const forwarded = fetchSpy.mock.calls[0][0] as Request
-    expect(forwarded.url).toBe('https://api.groupher.com/graphql?op=viewer')
+    expect(forwarded.url).toBe('https://groupher-api.fly.dev/graphql?op=viewer')
     expect(forwarded.headers.has('authorization')).toBe(false)
     expect(forwarded.headers.get('cookie')).toBe('groupher-auth.token=token%20value')
   })
@@ -376,7 +358,7 @@ describe('MCP Worker binding', () => {
     expect(response.headers.getSetCookie()).toEqual(cookies.getSetCookie())
     expect(response.headers.get('x-request-id')).toBe(forwarded.headers.get('x-request-id'))
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(env.API_TOKEN_RATE_LIMITER.limit).not.toHaveBeenCalled()
+    expect(forwarded.headers.has('x-groupher-api-origin')).toBe(false)
   })
 
   it.each([

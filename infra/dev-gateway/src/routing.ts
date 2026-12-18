@@ -10,6 +10,7 @@
  */
 
 import {
+  BROWSER_GRAPHQL_ROUTE,
   isWidgetAssetPath,
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
@@ -231,7 +232,6 @@ const publicTarget = (
 ): TGatewayTarget => {
   const resolved = resolvePublicRoute({
     hostname: routingHost,
-    search,
     pathname,
     method,
     customDomainCommunities: customDomainCommunities(),
@@ -272,6 +272,9 @@ export const resolveGatewayTarget = ({
   const refererUrl = getRefererUrl(referer)
 
   if (isLandingHost(routingHost)) {
+    if (pathname === BROWSER_GRAPHQL_ROUTE) {
+      return target('phoenix', new URL(fullPath, SITE.API), method, 'graphql-browser-clean')
+    }
     return target('landing', new URL(fullPath, SITE.LANDING), method)
   }
 

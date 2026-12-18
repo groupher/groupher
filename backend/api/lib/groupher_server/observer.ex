@@ -53,6 +53,12 @@ defmodule GroupherServer.Observer do
   @doc "保存可信入口的单次凭据访问决策。"
   defdelegate record_credential_access(attrs), to: __MODULE__.Access, as: :record
 
+  @doc "在准入前保存已认证的 API 请求。"
+  defdelegate reserve_api_request(attrs), to: __MODULE__.API, as: :reserve
+
+  @doc "补齐已保存的 API 请求结果与确认的社区归属。"
+  defdelegate complete_api_request(attrs), to: __MODULE__.API, as: :complete
+
   @doc "记录 API transport 的最终 HTTP 结果。"
   defdelegate record_api_request(attrs), to: __MODULE__.API, as: :record
 

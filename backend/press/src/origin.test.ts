@@ -60,6 +60,28 @@ describe('Phoenix Press origin client', () => {
     )
   })
 
+  it.each([
+    [401, 'SERVICE_TOKEN_INVALID', 401],
+    [403, 'SERVICE_SCOPE_FORBIDDEN', 403],
+    [503, 'SERVICE_JWKS_UNAVAILABLE', 503],
+    [200, 4031, 403],
+  ])('preserves Phoenix HTTP %i and GraphQL code %s', async (upstreamStatus, code, status) => {
+    const origin = createPhoenixOrigin(
+      'http://phoenix.test/graphql',
+      async () =>
+        Response.json(
+          { errors: [{ message: 'Denied', extensions: { code } }] },
+          { status: upstreamStatus },
+        ),
+      tokenProvider,
+    )
+    await expect(origin.siteManifest('home')).rejects.toMatchObject({
+      status,
+      upstreamStatus,
+      code: String(code),
+    })
+  })
+
   it('aliases Phoenix article identifiers into the Press response contract', async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
       const request = JSON.parse(String(init?.body)) as { query: string }

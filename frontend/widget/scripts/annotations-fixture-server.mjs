@@ -161,7 +161,7 @@ const assetServer = createServer(async (request, response) => {
 const hostServer = createServer(async (request, response) => {
   const url = new URL(request.url || '/', HOST_ORIGIN)
 
-  if (request.method === 'POST' && url.pathname === '/api/graphql') {
+  if (request.method === 'POST' && url.pathname === '/api/widget/graphql') {
     const body = await readBody(request)
     let operation = ''
     try {
@@ -223,7 +223,7 @@ const hostServer = createServer(async (request, response) => {
     return
   }
 
-  if (url.pathname === '/api/graphql') {
+  if (url.pathname === '/api/widget/graphql') {
     const widgetId = url.searchParams.get('widgetId')
     if (widgetId !== WIDGET_ID) {
       json(response, 404, { error: 'Unknown Widget' })

@@ -63,10 +63,12 @@ defmodule GroupherServer.Observer.API.Query do
     {query, :inserted_at}
   end
 
-  defp scoped(:global, :requests), do: {Request, :occurred_at}
+  defp scoped(:global, :requests) do
+    {from(r in Request, where: not is_nil(r.status)), :occurred_at}
+  end
 
   defp scoped({:community, id}, :requests) do
-    {from(r in Request, where: r.community_id == ^id), :occurred_at}
+    {from(r in Request, where: r.community_id == ^id and not is_nil(r.status)), :occurred_at}
   end
 
   defp bounds(%{after: %DateTime{} = start, before: %DateTime{} = stop}) do

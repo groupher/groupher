@@ -1,3 +1,5 @@
+import { WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
+
 import { isWidgetAssetPath } from '#widget'
 
 export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'
@@ -16,7 +18,6 @@ export type RequestHeaderPolicy =
   | 'pass-through'
   | 'graphql-browser-clean'
   | 'widget-public'
-  | 'graphql-token'
   | 'public-output'
   | 'mcp'
 
@@ -32,7 +33,6 @@ export type PublicRoute = {
 export type ResolvePublicRouteInput = {
   hostname: string
   pathname: string
-  search?: string
   method?: string
   customDomainCommunities?: Readonly<Record<string, string>>
   platformHosts?: readonly string[]
@@ -63,7 +63,6 @@ export const BROWSER_GRAPHQL_ROUTE = '/graphql'
 
 export const API_ROUTE = {
   AUTH: '/api/auth',
-  GRAPHQL: '/api/graphql',
   ARTIMENT_IMPORT: '/api/artiment/import',
   CONTENT_PUBLISH: '/api/content/publish',
   SLUGIFY: '/api/utils/slugify',
@@ -145,9 +144,9 @@ export const isLandingStaticAssetPath = (pathname: string): boolean =>
 export const isAuthRoute = (pathname: string): boolean =>
   pathname === API_ROUTE.AUTH || pathname.startsWith(`${API_ROUTE.AUTH}/`)
 
-/** Identifies the browser and API token GraphQL paths handled by Phoenix. */
+/** Identifies GraphQL execution and public Widget paths handled by Phoenix. */
 export const isGraphqlRoute = (pathname: string): boolean =>
-  pathname === BROWSER_GRAPHQL_ROUTE || pathname === API_ROUTE.GRAPHQL
+  pathname === BROWSER_GRAPHQL_ROUTE || pathname === WIDGET_GRAPHQL_ROUTE
 
 /** Identifies public Press output paths for platform-host routing. */
 export const isPressRoute = (pathname: string): boolean =>
@@ -192,7 +191,7 @@ const route = (
   ...(communitySlug ? { communitySlug } : {}),
 })
 
-const resolvePlatformRoute = (pathname: string, method: string, search: string): PublicRoute => {
+const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => {
   if (pathname === '/health' && method === 'GET') return route('health', pathname)
   if (pathname === '/health') {
     return route('not-found', pathname, 'pass-through', undefined, 'health-method')
@@ -214,12 +213,8 @@ const resolvePlatformRoute = (pathname: string, method: string, search: string):
   if (pathname === BROWSER_GRAPHQL_ROUTE) {
     return route('phoenix', pathname, 'graphql-browser-clean')
   }
-  if (pathname === API_ROUTE.GRAPHQL) {
-    return route(
-      'phoenix',
-      pathname,
-      new URLSearchParams(search).has('widgetId') ? 'widget-public' : 'graphql-token',
-    )
+  if (pathname === WIDGET_GRAPHQL_ROUTE) {
+    return route('phoenix', pathname, 'widget-public')
   }
   if (pathname === API_ROUTE.SLUGIFY) {
     return route('community', pathname, 'pass-through', undefined, 'community-tool')
@@ -280,7 +275,6 @@ export const resolvePublicRoute = ({
   hostname,
   pathname,
   method = 'GET',
-  search = '',
   customDomainCommunities = {},
   platformHosts = PRODUCTION_PLATFORM_HOSTS,
   mcpHost,
@@ -295,7 +289,7 @@ export const resolvePublicRoute = ({
   if (isReservedMcpPath(pathname)) return route('not-found', pathname)
   const normalizedPlatformHosts = platformHosts.map(normalizeHostname)
   if (normalizedPlatformHosts.includes(normalizedHost)) {
-    return resolvePlatformRoute(pathname, method.toUpperCase(), search)
+    return resolvePlatformRoute(pathname, method.toUpperCase())
   }
 
   const communitySlug = customDomainCommunities[normalizedHost]

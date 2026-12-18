@@ -31,6 +31,9 @@ test('只保留明确的 IDE 声明、测试及历史记录', () => {
   assert.equal(identifyOne(router, 1, ide).status, '保留')
   assert.equal(identifyOne(router, 1, 'get("/graphiql", Other, :execute)').status, '迁移')
   assert.equal(identifyOne(router, 2, 'forward("/graphiql", Absinthe.Plug)').status, '迁移')
+  const apiTest = 'infra/edge-router/src/api.test.ts'
+  assert.equal(identifyOne(apiTest, 3, "['/graphiql', false],").purpose, 'IDE 合同测试')
+  assert.equal(identifyOne(apiTest, 4, "fetch('/graphiql')").status, '迁移')
   assert.equal(identifyOne('docs/deploy/roadmap/plan.md', 2, '/graphiql').purpose, '历史记录')
   assert.equal(
     identifyOne(
@@ -57,7 +60,7 @@ test('区分普通执行、Mock、Seed 和专用凭据', () => {
     'Seed',
   )
   assert.equal(
-    identifyOne('packages/route-contract/src/index.ts', 1, '"/api/graphql"').purpose,
+    identifyOne('packages/route-contract/src/index.ts', 1, '"/api/widget/graphql"').purpose,
     '专用凭据',
   )
 })
@@ -100,7 +103,7 @@ test('同一行按实际入口分别记录并保留旧入口迁移诊断', () =>
       ({ target, status }) => [target, status],
     ),
     [
-      ['/api/graphql', '正常'],
+      ['/api/graphql', '迁移'],
       ['/graphiql', '迁移'],
       ['/mcp/graphql', '正常'],
     ],

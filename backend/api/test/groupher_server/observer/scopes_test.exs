@@ -1,6 +1,8 @@
 defmodule GroupherServer.Test.Observer.ScopesTest do
   use GroupherServer.TestMate, async: false
 
+  import Ecto.Query
+
   alias GroupherServer.{Auth, CMS, Observer, Passport}
   alias Auth.Actor
   alias Observer.Mcp.Model.Call
@@ -207,6 +209,37 @@ defmodule GroupherServer.Test.Observer.ScopesTest do
                query
                | record_type: :decisions
              })
+  end
+
+  test "未能补齐响应状态的请求仍按已验证的凭据和绑定社区计量" do
+    request_id = Ecto.UUID.generate()
+    community_id = 1001
+
+    assert {:ok, :pass} =
+             Observer.reserve_api_request(%{
+               request_id: request_id,
+               credential_id: 2001,
+               community_ids: [community_id, 1002],
+               occurred_at: DateTime.utc_now(:second)
+             })
+
+    assert {:error, :api_request_not_recorded} =
+             Observer.complete_api_request(%{
+               request_id: request_id,
+               community_id: community_id,
+               status: 200,
+               duration_ms: 2_147_483_648
+             })
+
+    usage =
+      from(r in Observer.API.Model.Request,
+        where:
+          r.request_id == ^request_id and not is_nil(r.credential_id) and
+            ^community_id in r.community_ids
+      )
+
+    assert Repo.aggregate(usage, :count) == 1
+    assert %{status: nil, duration_ms: nil, community_id: nil} = Repo.one!(usage)
   end
 
   defp read_profile(label, count, fun) do

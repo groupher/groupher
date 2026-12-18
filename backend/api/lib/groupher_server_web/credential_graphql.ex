@@ -1,9 +1,9 @@
 defmodule GroupherServerWeb.CredentialGraphQL do
   @moduledoc """
-  API / MCP bearer route -> CredentialGraphQL -> Absinthe.Plug -> schema
+  GraphQL bearer route -> CredentialGraphQL -> Absinthe.Plug -> schema
 
   Executes credential requests without Absinthe's debug dump of the document and variables.
-  Phoenix's route parameter log is disabled on these two routes. Request IDs and
+  Phoenix's route parameter log is disabled on these routes. Request IDs and
   audit errors still use the normal request logger.
   """
   defdelegate init(opts), to: Absinthe.Plug

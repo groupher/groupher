@@ -12,13 +12,22 @@
 import { GROUPHER_USER_AUTHORIZATION_HEADER } from '@groupher/contracts/headers'
 import { createServiceAuthClientFromEnv, type TServiceAuthClient } from '@groupher/service/auth'
 
-type TGraphQLError = { code?: unknown; extensions?: { reasonCode?: string }; message?: unknown }
+type TGraphQLError = {
+  code?: unknown
+  extensions?: { code?: unknown; reasonCode?: string }
+  message?: unknown
+}
 type TGraphQLPayload<T> = { data?: T | null; errors?: TGraphQLError[] }
 
 export class GroupherGraphQLError extends Error {
   readonly code?: string
 
-  constructor(message: string, code?: string) {
+  constructor(
+    message: string,
+    code?: string,
+    readonly status?: number,
+    readonly upstreamCode?: string | number,
+  ) {
     super(message)
     this.name = 'GroupherGraphQLError'
     this.code = code
@@ -118,15 +127,25 @@ export const requestGroupherGraphQL = async <T>(
       method: 'POST',
     },
   )
-  if (!response.ok) throw new Error(`Groupher GraphQL returned HTTP ${response.status}.`)
-  const payload = (await response.json()) as TGraphQLPayload<T>
-  const error = payload.errors
-    ?.map((item) => ({
-      code: item.extensions?.reasonCode ?? (typeof item.code === 'string' ? item.code : undefined),
-      message: formatGraphQLErrorMessage(item.message),
-    }))
-    .find((item) => item.message)
-  if (error?.message) throw new GroupherGraphQLError(error.message, error.code)
-  if (!payload.data) throw new Error('Groupher GraphQL returned no data.')
+  const payload = (await response.json().catch(() => null)) as TGraphQLPayload<T> | null
+  const errors = payload?.errors ?? []
+  const error = errors[0]
+  if (!response.ok || error) {
+    const upstreamCode = error?.extensions?.code ?? error?.code
+    const code =
+      error?.extensions?.reasonCode ?? (typeof upstreamCode === 'string' ? upstreamCode : undefined)
+    const message =
+      formatGraphQLErrorMessage(error?.message) ??
+      `Groupher GraphQL returned HTTP ${response.status}.`
+    throw new GroupherGraphQLError(
+      message,
+      code,
+      response.status,
+      typeof upstreamCode === 'string' || typeof upstreamCode === 'number'
+        ? upstreamCode
+        : undefined,
+    )
+  }
+  if (!payload?.data) throw new Error('Groupher GraphQL returned no data.')
   return payload.data
 }

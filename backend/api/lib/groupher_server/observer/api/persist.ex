@@ -13,22 +13,44 @@ defmodule GroupherServer.Observer.API.Persist do
   alias Observer.API.Model.Request
   alias Observer.Findings.Window
 
-  @doc "采集失败保留业务响应，按可信请求 ID 重放时保持首次记录。"
-  def record(attrs) do
-    opts = if Repo.in_transaction?(), do: [mode: :savepoint], else: []
+  @doc "在操作准入前写入一行已认证用量。"
+  def reserve(%{request_id: request_id} = attrs) when is_binary(request_id) do
+    insert(attrs, :api_usage_not_recorded)
+  end
 
+  def reserve(attrs), do: failed(attrs, :api_usage_not_recorded)
+
+  @doc "在响应发送前更新同一行，保留最先记录的完成结果。"
+  def complete(%{request_id: request_id} = attrs) do
+    environment = Window.environment()
+
+    request =
+      from(r in Request,
+        where: r.request_id == ^request_id and r.environment == ^environment and is_nil(r.status)
+      )
+
+    values = Map.take(attrs, [:community_id, :duration_ms, :status])
+    Repo.update_all(request, [set: Map.to_list(values)], opts())
+    {:ok, :pass}
+  rescue
+    _ -> failed(attrs, :api_request_not_recorded)
+  end
+
+  @doc "保存无需提前计量的已完成传输观测。"
+  def record(attrs), do: insert(attrs, :api_request_not_recorded)
+
+  defp insert(attrs, reason) do
     with {:ok, _} <-
            Repo.insert(struct!(Request, Map.put(attrs, :environment, Window.environment())), [
              {:on_conflict, :nothing},
-             {:conflict_target, :request_id},
-             {:log, false} | opts
+             {:conflict_target, :request_id} | opts()
            ]) do
       {:ok, :pass}
     else
-      {:error, _} -> failed(attrs)
+      {:error, _} -> failed(attrs, reason)
     end
   rescue
-    _ -> failed(attrs)
+    _ -> failed(attrs, reason)
   end
 
   @doc "对两类独立行集各执行一次有界清理。"
@@ -56,11 +78,15 @@ defmodule GroupherServer.Observer.API.Persist do
     count
   end
 
-  defp failed(attrs) do
+  defp opts do
+    if Repo.in_transaction?(), do: [log: false, mode: :savepoint], else: [log: false]
+  end
+
+  defp failed(attrs, reason) do
     Logger.warning("API request observation could not be recorded",
       request_id: attrs[:request_id]
     )
 
-    {:error, :api_request_not_recorded}
+    {:error, reason}
   end
 end

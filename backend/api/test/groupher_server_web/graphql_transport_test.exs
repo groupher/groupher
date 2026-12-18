@@ -66,6 +66,30 @@ defmodule GroupherServerWeb.GraphQLTransportTest do
     end
   end
 
+  test "invalid and ambiguous Authorization cannot fall back to a browser cookie" do
+    for authorization <- ["Bearer invalid", "Bearer first, Bearer second", "Basic invalid"] do
+      conn = browser() |> put_req_header("authorization", authorization)
+
+      assert %{"errors" => [%{"extensions" => %{"code" => _}}]} =
+               conn |> post("/graphql", @read_params) |> json_response(401)
+
+      refute_received :graphql_execution
+    end
+
+    conn = browser()
+
+    conn = %{
+      conn
+      | req_headers: [
+          {"authorization", "Bearer first"},
+          {"authorization", "Bearer second"} | conn.req_headers
+        ]
+    }
+
+    assert %{"errors" => [_]} = conn |> post("/graphql", @read_params) |> json_response(401)
+    refute_received :graphql_execution
+  end
+
   test "raw GraphQL requests use the same document for CSRF and execution" do
     assert @typename = json_response(raw_request(@read), 200)
     assert_received :graphql_execution

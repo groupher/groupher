@@ -35,6 +35,7 @@ defmodule GroupherServerWeb.Context do
 
   alias GroupherServerWeb.ServiceAuth.Verifier
   alias GroupherServerWeb.ErrorCat
+  alias GroupherServerWeb.GraphQL.Authorization
   alias Helper.Guardian
   alias Helper.Guardian.BrowserAccess
 
@@ -42,17 +43,42 @@ defmodule GroupherServerWeb.Context do
   def init(opts), do: opts
 
   @doc "Builds resolver context for the request and attaches its classified request actor."
-  def call(conn, _) do
+  def call(conn, opts) do
     conn = fetch_cookies(conn)
-    {conn, anonymous_session} = GroupherServer.CMS.view_tracker_anonymous_session_ensure(conn)
+    context = build_context(conn)
 
-    context =
-      conn
-      |> build_context()
-      |> Map.put(:http_request_id, conn.assigns[:http_request_id])
-      |> Map.put(:anonymous_session, anonymous_session)
-      |> put_request_actor(conn)
+    case Keyword.get(opts, :require_bearer, false) && bearer_failure(context) do
+      {status, code} ->
+        Authorization.reject(conn, status, code, code)
 
+      _ ->
+        {conn, anonymous_session} = GroupherServer.CMS.view_tracker_anonymous_session_ensure(conn)
+
+        context =
+          context
+          |> Map.put(:http_request_id, conn.assigns[:http_request_id])
+          |> Map.put(:anonymous_session, anonymous_session)
+          |> put_request_actor(conn)
+
+        attach_context(conn, context)
+    end
+  end
+
+  defp bearer_failure(context) do
+    jwks_unavailable = GroupherServer.Auth.contract_service_jwks_unavailable()
+
+    case context do
+      %{service_auth_failure: ^jwks_unavailable} -> {503, jwks_unavailable}
+      %{service_auth_failure: code} -> {401, code}
+      %{delegation_auth_failure: code} -> {401, code}
+      %{auth_failure: code} -> {401, code}
+      %{service_actor: _actor} -> nil
+      %{cur_user: _user} -> nil
+      _ -> {401, GroupherServer.Auth.contract_token_invalid()}
+    end
+  end
+
+  defp attach_context(conn, context) do
     case {context, get_req_header(conn, @expected_account_header)} do
       {%{cur_user: %{login: login}}, [_ | _] = expected} ->
         if expected_account?(expected, login) do
@@ -119,21 +145,44 @@ defmodule GroupherServerWeb.Context do
 
   defp request_actor_input(_context), do: []
 
+  @doc "验证需要独立浏览器身份的协议入口所携带的会话 Cookie。"
+  def authenticate_browser_session(conn) do
+    conn = fetch_cookies(conn)
+
+    case browser_cookie(conn.cookies) do
+      {:browser, token} -> authorize_browser_token(token)
+      nil -> {:error, :missing_browser_session}
+    end
+  end
+
   @doc """
   Return the current user context from the Groupher auth cookie or an
   external API bearer token.
   """
   def build_context(conn) do
-    context = maybe_put_test_service_actor(%{}, conn)
+    case Authorization.credential(conn) do
+      {:bearer, _token} = credential ->
+        case authorize_context(%{}, credential, conn) do
+          %{cur_user: _} = context ->
+            context |> maybe_put_test_service_actor(conn) |> maybe_bind_delegated_actor()
 
-    case get_token_from(conn) do
-      nil ->
-        context
+          context ->
+            maybe_bind_delegated_actor(context)
+        end
 
-      token ->
-        context
-        |> authorize_context(token, conn)
-        |> maybe_bind_delegated_actor()
+      :absent ->
+        context = maybe_put_test_service_actor(%{}, conn)
+
+        case browser_cookie(conn.cookies) do
+          nil ->
+            context
+
+          credential ->
+            context |> authorize_context(credential, conn) |> maybe_bind_delegated_actor()
+        end
+
+      _ ->
+        %{}
     end
   end
 
@@ -195,6 +244,8 @@ defmodule GroupherServerWeb.Context do
       scopes: MapSet.new([])
     }
   }
+
+  defp maybe_put_test_service_actor(%{service_actor: _} = context, _conn), do: context
 
   defp maybe_put_test_service_actor(context, conn) do
     if @allow_test_service_auth and Application.get_env(:groupher_server, :env) == :test do
@@ -286,16 +337,8 @@ defmodule GroupherServerWeb.Context do
   # Session credentials must satisfy the V1 issuer/audience/type/session claims.
   # External bearer-token contracts retain their own Guardian verification path.
   # --------------------------------------------------
-  defp get_token_from(%Plug.Conn{cookies: %{"groupher-auth.token" => token}}) do
-    {:browser, token}
-  end
-
-  defp get_token_from(%Plug.Conn{} = conn) do
-    case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> {:bearer, token}
-      _ -> nil
-    end
-  end
+  defp browser_cookie(%{"groupher-auth.token" => token}), do: {:browser, token}
+  defp browser_cookie(_cookies), do: nil
 
   defp authorize({:browser, token}) do
     authorize_browser_token(token)

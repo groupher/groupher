@@ -93,6 +93,18 @@ const failure = (error: unknown): Response => {
   ) {
     return json({ error: { code: error.code, message: error.message }, ok: false }, 409)
   }
+  if (error instanceof GroupherGraphQLError) {
+    const status =
+      error.status === 401 || error.status === 403 || error.status === 503
+        ? error.status
+        : error.code === 'SERVICE_SCOPE_FORBIDDEN' || error.upstreamCode === 4031
+          ? 403
+          : 500
+    const code =
+      error.code ??
+      (error.upstreamCode === undefined ? 'docs_import_failed' : String(error.upstreamCode))
+    return json({ error: { code, message: error.message }, ok: false }, status)
+  }
   if (error instanceof DocsImportError) {
     return json(
       {
