@@ -37,7 +37,7 @@
   └─ 同一筛选 + 选中记录 → 关闭回到请求列表
 ```
 
-更新 [菜单配置](../../frontend/core/unit/DsbThread/constant.ts)、[菜单权限](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)、路由常量、[旧入口](../../frontend/dash/src/routes/$community/logs.tsx)、站内链接、双语文案与生成路由。同步切换，不留旧 Tab 或兼容分支。至少一个来源获准才显示分组。无权直达明确拒绝，不悄悄切换来源。
+更新 [菜单配置](../../frontend/core/unit/DsbThread/constant.ts)、[菜单权限](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)、路由常量、[监控入口](../../frontend/dash/src/routes/$community/monitoring/logs.tsx)、站内链接、双语文案与生成路由。同步切换，不留旧 Tab 或兼容分支。至少一个来源获准才显示分组。无权直达明确拒绝，不悄悄切换来源。
 
 ## 2. 页面原型与状态
 

@@ -1,32 +1,34 @@
 # Monitor V3 实施记录
 
-状态：实施中，尚未通过整体验收。
+状态：全部 BE/FE 本地实现与验收完成，secondary 已恢复初始停止状态；最终提交和 Git 复核见交付报告。
+
+以下带“当前/续跑”措辞的旧章节均为历史checkpoint；以文首批次状态和文末最终记录为准。
 
 - worktree：`/Users/xieyiming/.codex/worktrees/monitor-v3/groupher`
 - 分支：`dude/monitor-v3`
 - 远端基线：`79f8b1efa5803d15d5ddcb1c329039c126101ff5`
 - 主工作区 dev 比远端领先 1 个提交，未带入。
 - 两份设计文件 SHA-256 已与主工作区一致核对。
-- 尚未交接 Dev Hub，未修改共享数据库。
+- 已使用本任务登记secondary与独占dev/test；没有接管primary或其他环境。初始运行状态恢复待最终收尾。
 
 ## 批次
 
-- [ ] BE-01 基线验证与数据合同
+- [x] BE-01 基线验证与数据合同
 - [x] BE-02 全量命名与迁移（空库、存量副本 A、身份及实际恢复验证见 naming-plan.md）
 - [x] BE-03 采集与计量（采集回放、并发、故障隔离、字段回退及静态检查通过；查询和比率在后续批次）
 - [x] BE-04 请求与决定查询（详情、独立授权、快照、十万条 SQL 对照及相关回归通过）
-- [ ] BE-05 统计趋势
-- [ ] BE-06A 生命周期
-- [ ] BE-06B 四类检测器
-- [ ] BE-07 三来源摘要
-- [ ] BE-08 综合验收
-- [ ] FE-01 三个原型及自主设计评审
-- [ ] FE-02 页面接入
-- [ ] FE-03 联合验收
+- [x] BE-05 统计趋势
+- [x] BE-06A 生命周期
+- [x] BE-06B 四类检测器
+- [x] BE-07 三来源摘要
+- [x] BE-08 后端综合验收（3560项全绿；整体验收收尾另列）
+- [x] FE-01 三个原型及自主设计评审
+- [x] FE-02 页面接入
+- [x] FE-03 联合验收
 
-## 25 条审查索引（全部待验证）
+## 25 条审查检查表（原始检查目标，实际结果见证据索引）
 
-保留原 15 条和 3 条补充意见，追加定稿审查的 3 个 P1 与 4 个 P2，共 25 条。此表用于分配验证工作，不表示用例已通过。
+保留原 15 条和 3 条补充意见，追加定稿审查的 3 个 P1 与 4 个 P2，共 25 条。此表保留原始检查目标，逐条实际结论见[25项证据索引](review-evidence-index.md)。
 
 | 编号   | 批次              | 必须能复现的检查                                                                                               |
 | ------ | ----------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -56,11 +58,11 @@
 | P2-03  | BE-02、08         | [两阶段演练](../../monitor-v3-contracts.md#两阶段演练)各有升级与回退记录，最终版从原始基线完整升级             |
 | P2-04  | FE-01、02         | [浏览器设计评审](../../monitor-v3.md#fe-01-设计评审)展示三个原型与同尺寸对照，用户确认后才推广                 |
 
-## 最后补充要求（待验证）
+## 最后补充要求
 
-- [ ] 同窗口修订恢复进入窗口前的完整分组集合，覆盖恢复反转、样本不足和分组消失。
-- [ ] 成功发布主动验证当前尝试、状态、期限、窗口、版本和成功进度。
-- [ ] API 原型使用 HTTP 200 部分失败、多根字段、三条决定、长 ID 和可展开证据。
+- [x] 同窗口修订恢复进入窗口前的完整分组集合，覆盖恢复反转、样本不足和分组消失。
+- [x] 成功发布主动验证当前尝试、状态、期限、窗口、版本和成功进度。
+- [x] API 原型使用 HTTP 200 部分失败、多根字段、三条决定、长 ID 和可展开证据。
 
 ## 当前续跑状态
 
@@ -89,3 +91,45 @@ FE-01 采用任务明确授权的 Agent 自主评审流程，保留三原型、�
 专项 19 passed；相关 Monitor / API / Credential / MCP / Passport 回归 117 passed，8.4 秒；规模专项单独 1 passed，6.8 秒（默认排除的 performance 用例已明确单独运行）。两个社区 100,000 行、匹配 50,000 行的真实 GraphQL 查询，对照 5 轮中位耗时由 1096.228 ms 降至 132.438 ms，SQL 保持 7 条，未加索引。完整计划与限制见 [SQL 证据](api-query-performance.json)。
 
 SDL 生成、GraphQL 合同、79 源文件生成检查、Core / Dash 类型检查、docs:check、Elixir style / context 与 115 字段分页复杂度检查通过。BE-03 本地提交为 `9eb26c9e4`。BE-05 将实现与该读取范围一致的指标字典、趋势、覆盖资格及失败率禁用；完整 V3 尚未交付，FE 仍未开始。
+
+## BE-05 当前续跑入口
+
+BE-04 已本地提交 `b7a5deca7`，标准钩子通过。BE-05 正在实现，尚未验收完成：新增共享 Eligibility、Measurement、Buckets、Coverage、Presentation、Stats；Workflow.selection 复用列表授权及可见范围。共享聚合、Collection 和 Persist 的 15 项回归通过，P95 过滤使用 Ecto filter(fragment(...)) 后再 type(:float)。
+
+当前统计整体查询、桶及资格展示代码刚写入，尚未编译验证，GraphQL 统计字段尚未接入；需补集成、UTC/DST、健康缺失、未完成和同口径 SQL 测量。Coverage 暂只证明本节点；生产环境完整性保护仍返回 environment_coverage_unverified，BE-07 必须完成明确拓扑与独立健康信号的核验，不能留下该占位保护后声称完整交付。Collection.snapshot 已改为 GenServer.call，确保读取前处理已有采集信号；未知目标采集失败只向资格传递不可用状态，社区不得收到平台计数。
+
+## 并发实施检查点（2026-12-18）
+
+用户已明确要求尽量并发，现由主代理整合查询与接口，三个子任务分别实施前端、API/MCP 检测及投递健康、共享生命周期与来源摘要。继续使用同一独占 worktree，所有改动仍属本次授权，尚未 push。
+
+- BE-05：共享资格、原始样本 P95、UTC/DST 连续桶、覆盖与不可用比率、GraphQL Stats 已实现；核心统计与桶 7 项通过，真实 Schema 统计专项亦通过。当前正在补真实 Plug → Stats 与 MCP 同样本 P95、完整 SQL 测量，未作最终验收。
+- BE-06A：Attempt 身份、期限、失败隔离、分组基线和同窗修订已实现；修订、并发、回滚等聚焦回归有通过记录，新增完整执行状态与最终复查用例仍待联合回归，不视为批次完成。
+- BE-06B：四类 API 规则、稳定分组、Evidence 检测快照及显式恢复已实现并有专项通过记录；共享流程与权限最终整合待验收。参数为 controlled-local-v1，不是生产校准结论。
+- BE-07：来源摘要、完整计数、独立分组、列表集合版本及共享枚举正在接入。Collector 拓扑验证与 MCP Worker 独立投递健康已写；Worker TypeScript 全套 43 项通过，真实托管 Worker 回放尚未完成。
+- FE-01：已实际查看并保存 1440×1000 AssetsHub 对照图；开始复用项目组件、Salon、受控 Drawer，正在准备三来源代表性持久化样本。前端操作首次 codegen 通过；最终代码、三原型状态矩阵和截图评审尚未完成。
+- 目标 dev 库现已升级至 004，test 已升级至 006。此前“dev 仍为原始基线”是较早检查点，已不代表当前状态。BE-08 必须从私有不可变 `pre-v3.dump` 重新恢复 B，禁止从当前 dev 复制冒充第二次独立演练。
+- 本任务使用隔离 secondary Dev Hub；primary 未交接、未改服务集合。为集中编译与迁移，secondary Phoenix 已通过公开入口暂时停止，后续必须恢复并真实浏览器验收；结束后恢复 secondary 原停止状态。
+
+整体目标保持 active；BE-01、05–08、FE-01–03 均不能标记完整交付。
+
+## 最终联合验收记录（覆盖以上历史checkpoint）
+
+最终完整后端在公开重建的空test887上执行：3560 passed、0 failures、45 baseline skipped、56 baseline excluded，1326.9秒；日志`.playwright/monitor-v3/be08-full-backend-clean-final.log`。先原样聚焦PublicCache第251行1项通过1.4秒，再运行完整suite；OAuth本轮约13秒、status0。第三轮因PublicCache全局健康失败中止的历史不抹除，详见[后端回归](backend-regression.md)。
+
+正式原生场景8/8通过，3.6分钟，报告`.playwright/monitor-v3/scenarios-native-final-2/e2e/report.json`。额外一次真实Playwright处置链58.6秒：IGNORED v3→合法recurrence Reopen→Resolve v5；处置前真实Evidence token与列表endCursor均被拒绝，UI Retry清游标回首页并显示Resolved。证据`.playwright/monitor-v3/fe-platform-disposition-evidence.json`、`.playwright/monitor-v3/fe-platform-list-real-snapshot-stale.png`。FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/展开收起截图亲检；Earlier实际0、Unknown实际1，不冒称有更早历史成员数据。正式8/8及额外真实处置链证据见 frontend.md。
+
+受管MCP aligned三phase已通过：实际unavailable原因分类；ACK1/failed、frontier、console及SummaryUnavailable；恢复后新producer total1且coverageSupported。配置按字节恢复，#16撤销后401400。详见[采集健康](source-health.md)，不把受控健康回放说成生产拓扑证明。
+
+原生冷次曾出现409，失败保留；随后实际required9项及原1500ms探针预算四轮全过，公开URL通过。没有提高timeout、关闭TLS或声称从未失败。
+
+BE01–08本地后端交付已具备完整回归证据。FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/展开收起截图亲检；Earlier实际0、Unknown实际1，不冒称有更早历史成员数据。正式8/8及额外真实处置链证据见 frontend.md。用户授权的Agent自主评审、三原型/四页截图与正式交互分开记录。
+
+已核验12个本地提交，新增后端核心`a5c0aa4c1`与OAuth harness `33ecadb01`；主代理仍按边界追加本地提交。最终HEAD/全部提交、最终Git状态、secondary恢复初始stopped与primary前后对账由root填充[交付报告](delivery.md)。不push、不PR、不合并、不删除worktree；完整目标尚未标complete。
+
+## 最终交付签核
+
+FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/展开收起截图亲检；Earlier实际0、Unknown实际1，不冒称有更早历史成员数据。正式8/8及额外真实处置链证据见 frontend.md。
+
+后端3560/0、原生8/8与真实MCP三阶段均已通过；旧失败记录保留。运行环境实际恢复见 [runtime-restoration.json](runtime-restoration.json)，7个run用户已封存、浏览器已清理，primary服务状态/URL前后完全一致。所有本地提交及最终Git状态见 [交付报告](delivery.md)与最终答复。
+
+最终交付：FE01/02/03已全部签核，Earlier0/Unknown1、长ID及折叠实际复核通过；运行恢复JSON已归档，当前15笔实现/验收提交，最终文档第16笔及Git实测见最终回复。

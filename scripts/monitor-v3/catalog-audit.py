@@ -44,8 +44,13 @@ for table in tables:
     columns = query(f"SELECT json_agg(column_name ORDER BY ordinal_position) FROM information_schema.columns "
                     f"WHERE table_schema='{schema}' AND table_name='{table}'")
     compare_columns = baseline['tables'][key]['columns'] if baseline and key in baseline['tables'] else columns
-    assert set(compare_columns).issubset(columns)
-    projected = [identifier(column) for column in compare_columns]
+    # V3 Logs request_id 是对既有 http_request_id 的明确字段改名，比较时保持原JSON键。
+    column_sources = {column: ('request_id' if schema == 'monitor' and table == 'log_events'
+                              and column == 'http_request_id' and 'request_id' in columns else column)
+                      for column in compare_columns}
+    assert set(column_sources.values()).issubset(columns)
+    projected = [identifier(column_sources[column]) + (' AS ' + identifier(column) if column_sources[column] != column else '')
+                 for column in compare_columns]
     # Historical V2 migration 20261217000100 intentionally renamed this source value.
     # Compare all original columns after reversing only that documented transformation.
     if baseline and key == 'findings' and 20261217000100 not in baseline['migrations']:
@@ -60,6 +65,8 @@ for table in tables:
     if baseline and key in baseline['tables']:
         assert summary['count'] == baseline['tables'][key]['count'], f'Row count differs: {table}'
         assert summary['fingerprint'] == baseline['tables'][key]['fingerprint'], f'Preserved columns differ: {table}'
+if baseline:
+    assert set(baseline['tables']).issubset(result['tables']), 'Baseline tables are missing from the selected schema'
 result['objects'] = query(f"SELECT json_agg(json_build_object('name',c.relname,'type',c.relkind) ORDER BY c.relname) "
                           f"FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid WHERE n.nspname='{schema}'")
 result['legacy_objects'] = query("SELECT json_agg(json_build_object('name',c.relname,'type',c.relkind)) "

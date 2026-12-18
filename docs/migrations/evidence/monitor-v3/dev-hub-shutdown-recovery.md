@@ -33,3 +33,9 @@ control-lifecycle与environment-registry两个文件13项全绿，15.75秒。新
 数据库操作锁释放后，公开`pnpm devhub up --full`在默认30秒startup预算内成功，返回repoRoot为本任务worktree、role=secondary、mode=full、apiVersion=1；instanceId为14da695e-9d3c-4715-9d51-8b2205324e2a，Hub ready。没有提高startup timeout，保留已有4并发alias创建。随后公开status验证登记与实例可读。首次重试遭遇正在进行的任务数据库drop/create互斥，按合同等待主代理释放后才重试，未改或移除数据库锁。
 
 启动日志`.playwright/monitor-v3/be07-hub-recovery-up.log`，状态日志`be07-hub-recovery-status.log`。DevHub类型检查通过；Monitor文档补齐后documentation coverage checker通过。托管服务后续seed/start由主代理接续，未据Hub ready声称所有产品服务已就绪。
+
+## 原预算与清理并发复核
+
+CLI退出预算最终保持原10秒，startup保持30秒。`removeOwnedAliases`与创建路径一致采用4并发/allSettled；任何写入失败先等待同批结束，仍持跨Hub锁，所有权预查与删除后复核保留。最新聚焦3项通过（归属保护、创建批失败drain、删除批4并发失败drain），未以提高timeout换取成功。
+
+BE08窗口实际停止的是尚未载入并发删除的新版本旧Hub：CLI报告retained后继续等待，最终run与全部22端口自动释放，总墙钟28.12秒，无强退/无遗留registry锁，其他环境登记完全未变。后续up加载并发优化后实际ready；没有为了性能验证再次停止正在用于验收的Hub。

@@ -1,6 +1,6 @@
 # Groupher 产品 MCP
 
-后续规划见 [Monitor 与 Passport V2](../migrations/observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+当前监控模块用法见 [Monitor](../monitor/README.md)。历史范围授权方案见 [Monitor 与 Passport V2](../migrations/observer-passport-v2.md)。
 
 > 状态：in-progress
 >
@@ -22,7 +22,7 @@ Groupher MCP 的目标是让 Codex 等客户端发现产品工具，并以当前
 Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册、参数校验与调用摘要采集归 TS 服务。 [跨模块重构计划](../migrations/observer-passport.md)
 
 - `accounts/` 管理 Credential、Grant 和管理审计。`auth/` 构造可信 actor，独立 `passport/` 判断 Scope 与权限上限，资源可写性由所属领域 Gate 和 Lifecycle 决定。
-- `monitor/mcp/` 管理托管调用、Traces、反馈留存和产品关联，`monitor/credential_access/` 记录凭据访问，`monitor/findings/` 管理检测、处置、版本复查和证据。Dash `/mcp-insights` 提供 Findings、Overview、Traces、Feedback 和 Tools。 [Monitor Facade](../../backend/api/lib/groupher_server/monitor.ex) · [F 批验收](../migrations/evidence/observer-passport/mcp-insights-followup.md)
+- `monitor/mcp/` 管理托管调用、Traces、反馈留存和产品关联，`monitor/access/` 记录凭据访问，`monitor/findings/` 管理检测、处置、版本复查和证据。Dash `/mcp-insights` 提供 Findings、Overview、Traces、Feedback 和 Tools。 [Monitor Facade](../../backend/api/lib/groupher_server/monitor.ex) · [F 批验收](../migrations/evidence/observer-passport/mcp-insights-followup.md)
 - 托管端启用反馈时，成功的 Overview 和 Pages 调用可返回 24 小时有效的 `callRef`，仅同一 OAuth 授权能用它提交 `missing_capability`。原业务结果和 Agent 自报反馈分别展示。平台 `mcp.insights.read` 可读，`mcp.insights.manage` 在读取权限之上增加处置和产品关联。提交产品关联时还要满足目标社区的 CMS Gate。 [反馈与版本复查](roadmap/insights.md#phase-2--解释使用困难)
 - `analysis/` 提供社区流量等业务数据。调用 `community_analysis_overview` 时，Analysis 返回流量指标，Monitor 记录工具执行结果。社区凭据管理与平台 Insights 分别鉴权。
 

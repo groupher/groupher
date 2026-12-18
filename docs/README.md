@@ -39,6 +39,8 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 
 ### 模块文档
 
+[Monitor 模块指南](monitor/README.md)说明三来源记录、Stats、Summary及检测生命周期的当前用法。
+
 模块 README 是当前用法的入口。写清作用、职责归属和架构，用真实调用展示主要链条，链接可复用的实现、消费者与代表性测试。随行为变更同步更新。较长且可独立查阅的合同使用语义文件名，如 [Gate Context](feature/gate/context.md)。小模块可由一篇 README 完整说明。
 
 | 材料       | 归属与维护方式                                                                                                                 |
