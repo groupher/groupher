@@ -1,4 +1,4 @@
-import DemoSVG from '@groupher/icons/artwork/DemoTV'
+import DemoSVG from '@groupher/icons/landing/DemoTV'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
@@ -12,7 +12,7 @@ import useSalon, { cn } from './salon'
 const HOVER_DELAY = 150
 const Panel = lazy(() => import('./Panel'))
 
-export default function HomeHeader() {
+export default function HomeHeader({ isHome = false }: { isHome?: boolean }) {
   const [activeMenu, setActiveMenu] = useState('')
   const [hasOpenedMenu, setHasOpenedMenu] = useState(false)
   const timerRef = useRef<number | null>(null)
@@ -62,7 +62,7 @@ export default function HomeHeader() {
     setActiveMenu(menu)
   }
 
-  const s = useSalon({ extend: !!activeMenu, isSticky })
+  const s = useSalon({ isHome, extend: !!activeMenu, isSticky })
 
   return (
     <header ref={headerRef} className={s.header}>
@@ -72,7 +72,12 @@ export default function HomeHeader() {
         onMouseLeave={handleMouseLeave}
         aria-hidden='true'
       >
-        <IntroLinks activeMenu={activeMenu} setActiveMenu={selectMenu} onLinkHover={cancelClose} />
+        <IntroLinks
+          isHome={isHome}
+          activeMenu={activeMenu}
+          setActiveMenu={selectMenu}
+          onLinkHover={cancelClose}
+        />
 
         {hasOpenedMenu && (
           <Suspense fallback={null}>

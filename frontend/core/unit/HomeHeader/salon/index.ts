@@ -4,11 +4,16 @@ import useTwBelt from '~/hooks/useTwBelt'
 export { cn } from '~/css'
 
 type TProps = {
+  isHome?: boolean
   extend?: boolean
   isSticky?: boolean
 }
 
-export default function useSalon({ extend = false, isSticky = false }: TProps = {}) {
+export default function useSalon({
+  isHome = false,
+  extend = false,
+  isSticky = false,
+}: TProps = {}) {
   const {
     cn,
     br,
@@ -32,19 +37,31 @@ export default function useSalon({ extend = false, isSticky = false }: TProps = 
       zIndex('header'),
       br('divider'),
     ),
-    inner: 'row-between container-landing-content h-16 max-lg:px-3 max-lg:gap-x-3',
+    inner: cn(
+      'row-between h-16',
+      isHome
+        ? 'px-4 max-lg:flex-wrap max-lg:h-auto max-lg:py-3 max-lg:gap-y-3 xl:px-0 xl:container-landing-content'
+        : 'container-landing-content max-lg:px-3 max-lg:gap-x-3',
+    ),
     brand: linkable(),
-    links: 'row-center gap-x-4 lg:ml-16 mt-px min-w-0 whitespace-nowrap overflow-x-auto',
-    linkItem: hoverLink(),
+    links: cn(
+      'row-center gap-x-4 mt-px min-w-0 whitespace-nowrap overflow-x-auto lg:ml-16',
+      isHome && 'max-lg:order-last max-lg:w-full max-lg:justify-between max-lg:gap-x-0',
+    ),
+    linkItem: cn(hoverLink(), isHome && 'max-lg:px-1! max-lg:text-sm'),
     linkItemActive: fg('title'),
-    stackLink: cn(hoverLink(), 'pl-3 hover:no-underline'),
+    stackLink: cn(hoverLink(), 'pl-3 hover:no-underline', isHome && 'max-lg:px-1! max-lg:text-sm'),
     linkActive: cn(fg('title'), bg('hoverBg')),
     //
     requestDemoLink: cn(hoverLink('text-sm'), 'pr-0!'),
     demoIcon: cn(hoverLinkIcon(), 'mt-px'),
-    arrowIcon: cn(hoverLinkIcon(), '-rotate-90 mt-px mr-0 ml-1'),
+    arrowIcon: cn(
+      hoverLinkIcon(),
+      '-rotate-90 mt-px mr-0 ml-1',
+      isHome && 'max-lg:size-3 max-lg:ml-0.5',
+    ),
     //
-    extraInfo: 'row-center min-w-40 justify-end',
+    extraInfo: cn('row-center justify-end', isHome ? 'lg:min-w-40' : 'min-w-40'),
     divider: cn(VDivider(), 'ml-3'),
     //
     panel: cn('w-32 mt-1', menu('bg')),

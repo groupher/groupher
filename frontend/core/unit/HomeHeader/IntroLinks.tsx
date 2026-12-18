@@ -9,13 +9,14 @@ import LandingBrand from './LandingBrand'
 import useSalon, { cn } from './salon'
 
 type TProps = {
+  isHome: boolean
   activeMenu: string
   setActiveMenu: (menu: string) => void
   onLinkHover?: () => void
 }
 
-const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
-  const s = useSalon()
+const IntroLinks: FC<TProps> = ({ isHome, activeMenu, setActiveMenu, onLinkHover }) => {
+  const s = useSalon({ isHome })
 
   const handleHover = (menu: string) => {
     if (onLinkHover) onLinkHover()
@@ -24,9 +25,13 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
 
   return (
     <>
-      <Link href='/' navigation='router' className={s.brand} onMouseEnter={onLinkHover}>
+      {isHome ? (
         <LandingBrand />
-      </Link>
+      ) : (
+        <Link href='/' navigation='router' className={s.brand} onMouseEnter={onLinkHover}>
+          <LandingBrand />
+        </Link>
+      )}
 
       <div className={s.links}>
         <button
