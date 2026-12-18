@@ -105,6 +105,8 @@ jobs:
     environment: press-production
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true && github.ref == 'refs/heads/dev'
     env:
+      CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
+      PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
       MCP_RESOURCE: ${{ vars.MCP_RESOURCE }}
       MCP_ACCESS: ${{ vars.MCP_ACCESS }}
       MCP_ALLOWED_IPS: ${{ vars.MCP_ALLOWED_IPS }}
@@ -138,7 +140,6 @@ jobs:
         run: pnpm --filter @groupher/edge-router run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
 
       - name: Verify public Landing assets
         run: node scripts/check-public-landing.mjs
