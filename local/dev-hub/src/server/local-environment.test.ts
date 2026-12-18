@@ -123,6 +123,7 @@ test('filters managed parent keys while retaining toolchain environment', () => 
       DEV_HUB_LOCAL_ADMIN_LOGIN_ENABLED: 'true',
       SERVICE_AUTH_CLIENT_SECRET: 'ambient-secret',
       SERVICE_AUTH_CLIENTS_JSON_IMPORT: 'ambient-import-registry',
+      SERVICE_AUTH_CLIENTS_JSON_WORKERS: 'ambient-worker-registry',
       AUTH_LOCAL_LOGIN_ENABLED: 'false',
       NODE_ENV: 'development',
     }),
@@ -202,6 +203,7 @@ test('resolved managed values are last and definition collisions fail', () => {
       PATH: '/usr/bin',
       SERVICE_AUTH_CLIENT_SECRET: 'ambient-secret',
       SERVICE_AUTH_CLIENTS_JSON_IMPORT: 'ambient-import-registry',
+      SERVICE_AUTH_CLIENTS_JSON_WORKERS: 'ambient-worker-registry',
       AUTH_LOCAL_LOGIN_ENABLED: 'false',
     },
     { env: { AUTH_LOCAL_LOGIN_ENABLED: 'true' } },
@@ -210,6 +212,7 @@ test('resolved managed values are last and definition collisions fail', () => {
   assert.equal(result.AUTH_LOCAL_LOGIN_ENABLED, 'true')
   assert.equal(result.PATH, '/usr/bin')
   assert.equal(result.SERVICE_AUTH_CLIENT_SECRET, undefined)
+  assert.equal(result.SERVICE_AUTH_CLIENTS_JSON_WORKERS, undefined)
   assert.equal(result.DEV_HUB_URL, 'http://127.0.0.1:4311')
 
   assert.throws(
