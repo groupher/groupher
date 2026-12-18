@@ -1,5 +1,34 @@
 # GraphQL API 生产切换
 
+## 2026-12-18 生产记录
+
+维护者 mydearxym 授权执行，Codex 操作。时间为 UTC。下文的切换前回读与冻结策略是历史记录。自动发布恢复后，Phoenix 按 dev/main 的 API 路径触发，Community、Dash、Apply、Landing、Assets Hub、Icons、Status 按 dev 的原路径触发。Edge Router、Press 和 API Worker 保持手动发布，API Worker 使用 `attach`。
+
+- 切换前实际运行 Fly v252，Edge 与 DNS、WAF 和下文快照一致。未登记社区自定义域名。生产库仅有 MCP 凭据，没有需要通知的存量 API 凭据或已安装 Widget。
+- [独立回源](https://github.com/groupher/groupher/actions/runs/50219541844) 使用 Edge `dfeb9949-d063-4574-9f80-8e6b26230f23`。[Widget 源站](https://github.com/groupher/groupher/actions/runs/50220098026) 为 Fly v253，[双路径 Edge](https://github.com/groupher/groupher/actions/runs/50220098840) 为 `e60231a4-f12b-46ee-90b3-64737b161c37`。[Landing](https://github.com/groupher/groupher/actions/runs/50220377695) 已交付新 loader。真实安装的来源校验、GET、OPTIONS 和 POST 通过。强 ETag 返回 304，边缘弱 ETag 原样回送时返回完整的 200。
+- [鉴权切换](https://github.com/groupher/groupher/actions/runs/50221765873) 使用 Fly v254，验收了迁移版本、字段和索引。首次创建空 Worker 时先通过受保护的 secrets 文件注入来源证明，再运行 [prestage](https://github.com/groupher/groupher/actions/runs/50221120630)。后续绑定使用同一个合并提交 `dfde6c7bb`。
+- [服务注册修复](https://github.com/groupher/groupher/pull/651) 保留 Dash 的 Import 访问，恢复 Assets 和 Import 的目标受众与权限。运行时只从密钥存储读取凭据。Press 单独发布，未运行额外迁移。
+- [接管](https://github.com/groupher/groupher/actions/runs/50224786128) 时 Cloudflare 拒绝覆盖 DNS-only 记录（100117）。比对快照后批量移除原 A 和 AAAA，绑定已上传的 Worker 并重跑 attach 成功。API Worker 为 `a7062020-d8a9-4d02-96c1-cf24aca49fa8`，已回读托管记录、公共 A/AAAA 和 TLS。旧解析缓存期间直连 Fly 的社区请求返回 403。等待本机默认解析也能成功执行社区查询后才退役。
+- 登录会话、SDK 用户 Bearer、Auth、Assets、Import 委托、Press、Playground、MCP discovery 及 MCP 授权页的会话与社区查询通过。未向第三方应用授予新权限。四个产品的同源请求带有效 Cookie 加社区 Token 均返回 403，无效 Bearer 加有效 Cookie 返回 401。
+- 边缘实测 Token 和 IP 限流均返回 429，分别提示等待 60 秒和 10 秒。会话、SSR 和 Assets 保持可用。成功、字段越权、未授权社区、Batch、复杂度 3001 的请求按请求 ID 各有一条凭据用量，Batch 执行社区为空。两次限流验证期间凭据用量从 16 增至 20，对应四次正常的有效凭据探针。
+- 停用前查验 Edge 请求和 WAF Security Events。最后观察窗口只有未认证扫描，无存量第三方调用。[退役 Edge](https://github.com/groupher/groupher/actions/runs/50225852437) 为 `5003250d-cfd1-4697-925d-aa1ecef6a01b`。
+- [退役 Phoenix](https://github.com/groupher/groupher/actions/runs/50226157644) 为 Fly v255。使用有效凭据验证根域、API 主机、Fly 的旧路径全部返回 404，新入口返回 200，直连 Fly 的新路径返回 403。旧 WAF 已禁用，保留规则用于恢复。复验通过后撤销临时凭据和会话，停用验收 Widget，分别确认 401、401、403。
+
+生产调用方版本如下。Landing 和 Assets 的发布使用 `dfde6c7bb`，另四个手动工作流使用调度时的 `5775646b0`。Assets 发布后另行注入专用服务凭据。Auth 与 Import 由本地部署工具发布。
+
+| 服务                                                                        | Cloudflare Worker 版本                 |
+| --------------------------------------------------------------------------- | -------------------------------------- |
+| [Landing](https://github.com/groupher/groupher/actions/runs/50220377695)    | `3ca88ae8-1720-4579-91c7-7b99a8da0a92` |
+| [Community](https://github.com/groupher/groupher/actions/runs/50222285825)  | `0f4f2182-fb58-4262-8fb5-1e00f0b0965f` |
+| [Dash](https://github.com/groupher/groupher/actions/runs/50222288598)       | `316ad1c4-d8ce-44fd-9eff-93745f665918` |
+| [Apply](https://github.com/groupher/groupher/actions/runs/50222286265)      | `a70e3c2d-88eb-4d61-a4cb-0db269464f0e` |
+| [Press](https://github.com/groupher/groupher/actions/runs/50222286113)      | `2098aa7c-8a77-4aea-8859-02097a91c724` |
+| [Assets-Hub](https://github.com/groupher/groupher/actions/runs/50221120658) | `1348334e-01a5-4eb2-a967-2eba1afb301c` |
+| Auth                                                                        | `af907cde-dd62-4bfa-93bf-df3e62342e54` |
+| Import                                                                      | `ca23fb80-f11a-47b3-87c2-9bb9a277aa4d` |
+
+## 切换窗口的发布策略（历史）
+
 操作窗口由维护者确认。先用 GitHub 的 **Create a merge commit** 合入 PR，保留各发布批次的 SHA。Phoenix、Edge Router 和 API Worker 的生产发布 workflow 要求所选分支历史中的完整 SHA；其余手动发布使用调度时选定的 dev 版本并记录实际 SHA。合并只触发验证，Status Worker 的远程 D1 迁移和发布也已改为手动触发。按下列顺序手动发布并记录每一步的 Worker 版本、Fly 版本、验证结果和当值人。
 
 ## 切换前回读

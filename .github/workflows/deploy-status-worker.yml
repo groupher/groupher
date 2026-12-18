@@ -27,8 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-status-worker-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: deploy-status-worker-${{ github.ref }}
+  queue: max
 
 jobs:
   validate:
@@ -50,7 +50,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

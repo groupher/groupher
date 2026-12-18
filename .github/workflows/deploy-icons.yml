@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: icons-release-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: false
+  group: icons-release-${{ github.ref }}
+  queue: max
 
 jobs:
   validate:
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || 'dev' }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -61,7 +61,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_release && github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
     runs-on: ubuntu-latest
     environment: icons-production
     steps:
