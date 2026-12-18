@@ -1,6 +1,6 @@
 defmodule GroupherServer.Observer.Logs.Persist do
   @moduledoc """
-  社区诊断事件的持久化入口。写入者提供稳定事件 ID，重投保持原记录。
+  社区日志事件的持久化入口。写入者提供稳定事件 ID，重投保持原记录。
 
       请求 / Receipt / worker -> Observer -> PostgreSQL
   """
@@ -75,7 +75,7 @@ defmodule GroupherServer.Observer.Logs.Persist do
     end
   end
 
-  @doc "保存经过裁剪的诊断读取审计。"
+  @doc "保存经过裁剪的日志读取审计。"
   def audit(community_id, actor_id, action, filter, outcome) do
     Repo.insert(
       %ReadAudit{

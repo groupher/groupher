@@ -1,24 +1,24 @@
 defmodule GroupherServer.Observer do
   @moduledoc """
-  持久化诊断事件、逐条检查输入与读取审计。
+  持久化日志事件、逐条检查输入与读取审计。
 
   调用方验证资源和操作者权限，并提供可信类型和身份完成读写。
 
-      Authorized caller -> Observer -> diagnostics or Findings
+      Authorized caller -> Observer -> Logs or Findings
   """
 
   alias __MODULE__.Logs
 
-  @doc "保存一条诊断事件。相同事件标识重投时返回原记录。"
-  defdelegate diagnostic_record(attrs), to: Logs, as: :record
+  @doc "保存一条日志事件。相同事件标识重投时返回原记录。"
+  defdelegate record_log(attrs), to: Logs, as: :record
 
   @doc "在 Ticket 确认事务内原子保存事件与逐条关联。"
   defdelegate ticket_projection_record(attrs, inputs),
     to: Logs,
     as: :record_ticket_projection
 
-  @doc "使用调用方已验证的社区权限读取诊断列表、统计或详情。"
-  defdelegate diagnostic_read(community_id, actor_id, action, filter), to: Logs, as: :read
+  @doc "使用调用方已验证的社区权限读取日志列表、统计或详情。"
+  defdelegate read_logs(community_id, actor_id, action, filter), to: Logs, as: :read
 
   @doc "检查同一社区的 Logs 授权及可选用户检索权限。"
   def community_logs_access(actor, community_id, scope, login) do
@@ -37,18 +37,18 @@ defmodule GroupherServer.Observer do
     to: __MODULE__.Findings,
     as: :visible
 
-  @doc "记录已执行的社区诊断读取及筛选。"
-  defdelegate diagnostic_read_audit(community_id, actor_id, action, filter, outcome),
+  @doc "记录已执行的社区日志读取及筛选。"
+  defdelegate record_log_read_audit(community_id, actor_id, action, filter, outcome),
     to: Logs,
     as: :audit
 
-  @doc "记录一次领域拒绝的诊断读取。"
-  defdelegate diagnostic_read_denied(community_id, actor_id, action, filter),
+  @doc "记录一次领域拒绝的日志读取。"
+  defdelegate record_denied_log_read(community_id, actor_id, action, filter),
     to: Logs,
     as: :read_denied
 
-  @doc "分别按事件与读取审计的留存截止点清理一批诊断数据。"
-  defdelegate diagnostics_prune(event_cutoff, audit_cutoff, limit), to: Logs, as: :prune
+  @doc "分别按事件与读取审计的留存截止点清理一批日志数据。"
+  defdelegate prune_logs(event_cutoff, audit_cutoff, limit), to: Logs, as: :prune
 
   @doc "保存可信入口的单次凭据访问决策。"
   defdelegate record_credential_access(attrs), to: __MODULE__.Access, as: :record

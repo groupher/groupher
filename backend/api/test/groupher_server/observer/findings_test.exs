@@ -475,7 +475,7 @@ defmodule GroupherServer.Test.Observer.FindingsTest do
       command_id: Ecto.UUID.generate()
     }
 
-    Observer.diagnostic_record(Map.merge(defaults, Map.new(attrs)))
+    Observer.record_log(Map.merge(defaults, Map.new(attrs)))
   end
 
   defp ticket_event(community, phase, inputs, occurred_at) do

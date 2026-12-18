@@ -14,11 +14,11 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       {:ok, :pass} ->
         result = finding({:community, community.id}, action, options)
         outcome = if match?({:ok, _}, result), do: "allowed", else: "invalid"
-        Observer.diagnostic_read_audit(community.id, actor_id(actor), action, options, outcome)
+        Observer.record_log_read_audit(community.id, actor_id(actor), action, options, outcome)
         result
 
       {:error, reason} ->
-        Observer.diagnostic_read_denied(community.id, actor_id(actor), action, options)
+        Observer.record_denied_log_read(community.id, actor_id(actor), action, options)
         {:error, reason}
     end
   end
@@ -47,18 +47,18 @@ defmodule GroupherServer.CMS.Logs.Workflow do
   defp visible_finding({:error, :finding_not_found}), do: {:ok, nil}
   defp visible_finding(result), do: result
 
-  @doc "授权读取社区诊断记录，并保留对外错误合同。"
+  @doc "授权读取社区日志记录，并保留对外错误合同。"
   def read(community, actor, action, filter, scope) do
     case authorize(community, actor, filter, scope) do
       {:ok, :pass} ->
-        case Observer.diagnostic_read(community.id, actor_id(actor), action, filter) do
+        case Observer.read_logs(community.id, actor_id(actor), action, filter) do
           {:error, :invalid_log_time_window} -> {:error, CMS.ErrorCat.invalid_log_time_window()}
           {:error, :invalid_log_filter} -> {:error, CMS.ErrorCat.invalid_log_filter()}
           result -> result
         end
 
       {:error, reason} ->
-        Observer.diagnostic_read_denied(community.id, actor_id(actor), action, filter)
+        Observer.record_denied_log_read(community.id, actor_id(actor), action, filter)
         {:error, reason}
     end
   end

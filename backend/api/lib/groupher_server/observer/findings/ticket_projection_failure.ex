@@ -77,5 +77,5 @@ defmodule GroupherServer.Observer.Findings.TicketProjectionFailure do
   end
 
   @impl true
-  def evidence(scope, finding, options), do: Snapshot.diagnostics(scope, finding, options)
+  def evidence(scope, finding, options), do: Snapshot.logs(scope, finding, options)
 end

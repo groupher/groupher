@@ -8,7 +8,7 @@
 
 点赞、撤赞、收藏和表情由 receipt command 处理。事实有变化时，同一事务更新 bitmap、计数和互动 revision，头像预览按各自的写入路径申请刷新。命令重放和无变化操作沿用原结果。ReactionInfo 提供固定互动计数和互动 revision，EmotionInfo 提供各表情计数。评论摘要和浏览量仍由各自 owner 提供。[写入与重建](../../../backend/api/lib/groupher_server/cms/interactions/projection/sync.ex) · [统计读入口](../../../backend/api/lib/groupher_server/cms/article_stats.ex)
 
-普通 Post 点赞和撤赞在请求社区分别写入或删除唯一点赞事实，然后在锁住计数行前读取来源绑定、作者和参与者统计标识。首次互动会先建立统计标识。计数写入返回最新赞数、版本和数据库时间；之后只写 Analysis 原始事件、一条互动 Outbox 和成功回执，再提交。有效点赞计数、本人状态和小时事件一起生效。只有实际发生变化时才登记待办，重放直接使用原回执。[点赞命令](../../../backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex) · [统计事件](../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex)
+普通 Post 点赞和撤赞在请求社区分别写入或删除唯一点赞事实，然后在锁住计数行前读取来源绑定、作者和参与者统计标识。首次互动会先建立统计标识。计数写入返回最新赞数、版本和数据库时间；之后写入 Analysis 原始事件、一条互动 Outbox 和成功回执，并在有请求与社区上下文时记录命令日志，再提交。有效点赞计数、本人状态和小时事件一起生效。只有实际发生变化时才登记待办，重放直接使用原回执。[点赞命令](../../../backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex) · [统计事件](../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex)
 
 后台分别处理两段可恢复的工作。第一段登记头像刷新并记录完成时间，释放计数行后，第二段登记受影响的 Ticket；新增点赞在同一段给点赞当时的作者加成就，撤赞只变更当前互动投影。每段的标记与工作在同一事务提交；投递重试会跳过已完成的段。即使小林在后台处理前已撤赞，作者仍获得这次有效点赞的成就；头像和 Ticket 按当前事实重算。帖子在原社区失去公开资格时，后台不向其它社区转发通知。原始待办与已经生成的任务共同决定读取时的 pending 状态。[后台处理](../../../backend/api/lib/groupher_server/cms/interactions/post_upvote_delivery.ex) · [调度与恢复](../../architecture/cms-outbox.md)
 

@@ -37,7 +37,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
           outcome: outcome
         }
 
-        case Observer.diagnostic_record(attrs) do
+        case Observer.record_log(attrs) do
           {:ok, event} -> {:ok, event}
           {:error, _reason} -> dropped()
         end
@@ -58,7 +58,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
 
   defp dropped do
     :telemetry.execute([:groupher, :logger, :dropped], %{count: 1}, %{component: :command})
-    Logger.warning("Community diagnostic command event dropped")
+    Logger.warning("Community command log dropped")
     {:ok, :dropped}
   end
 end

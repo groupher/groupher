@@ -115,12 +115,12 @@ defmodule GroupherServer.Observer.Findings.CommandPending do
   def evidence(scope, finding, options) do
     case options[:receipt_outcomes] do
       read when is_function(read, 2) ->
-        with {:ok, page} <- Snapshot.diagnostics(scope, finding, options, true) do
+        with {:ok, page} <- Snapshot.logs(scope, finding, options, true) do
           recheck(page, read)
         end
 
       _ ->
-        Snapshot.diagnostics(scope, finding, options)
+        Snapshot.logs(scope, finding, options)
     end
   end
 

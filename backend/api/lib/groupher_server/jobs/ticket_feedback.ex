@@ -41,7 +41,7 @@ defmodule GroupherServer.Jobs.TicketFeedback do
 
   defp record_failure(job) do
     result =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         event_id: Ecto.UUID.generate(),
         community_id: job.args["community_id"],
         component: "ticket_projection",
@@ -56,18 +56,18 @@ defmodule GroupherServer.Jobs.TicketFeedback do
 
     case result do
       {:ok, event} -> {:ok, event}
-      {:error, reason} -> dropped_diagnostic(reason_type(reason))
+      {:error, reason} -> dropped_log(reason_type(reason))
     end
   rescue
-    exception -> dropped_diagnostic(exception.__struct__)
+    exception -> dropped_log(exception.__struct__)
   end
 
   defp reason_type(%{__struct__: module}), do: module
   defp reason_type(_reason), do: :write_rejected
 
-  defp dropped_diagnostic(reason_type) do
+  defp dropped_log(reason_type) do
     Logger.warning(
-      "Ticket feedback diagnostic event could not be persisted reason_type=#{inspect(reason_type)}"
+      "Ticket feedback log could not be persisted reason_type=#{inspect(reason_type)}"
     )
 
     {:ok, :dropped}

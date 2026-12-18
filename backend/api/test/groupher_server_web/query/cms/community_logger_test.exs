@@ -19,7 +19,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, other} = mock_community(owner)
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: other.id,
         component: "command",
         event: "command.completed",

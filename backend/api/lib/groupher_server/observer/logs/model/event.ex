@@ -1,6 +1,6 @@
 defmodule GroupherServer.Observer.Logs.Model.Event do
   @moduledoc """
-  社区诊断事件。稳定 event_id 用于投递去重，用户与异步处理分别保留可查询的身份。
+  社区日志事件。稳定 event_id 用于投递去重，用户与异步处理分别保留可查询的身份。
 
       HTTP / Receipt / worker -> 日志写入 -> Event
   """
@@ -9,7 +9,7 @@ defmodule GroupherServer.Observer.Logs.Model.Event do
 
   @primary_key {:event_id, Ecto.UUID, autogenerate: true}
   @schema_prefix Helper.Constant.DBPrefix.observer()
-  schema "diagnostic_events" do
+  schema "log_events" do
     field(:environment, :string)
     field(:community_id, :integer)
     field(:occurred_at, :utc_datetime)
@@ -39,7 +39,7 @@ defmodule GroupherServer.Observer.Logs.Model.Event do
     |> validate_inclusion(:level, ["info", "warning", "error"])
     |> validate_number(:duration_ms, greater_than_or_equal_to: 0)
     |> validate_number(:attempt, greater_than: 0)
-    |> foreign_key_constraint(:community_id, name: :logger_events_community_id_fkey)
-    |> unique_constraint(:event_id, name: :logger_events_pkey)
+    |> foreign_key_constraint(:community_id, name: :log_events_community_id_fkey)
+    |> unique_constraint(:event_id, name: :log_events_pkey)
   end
 end

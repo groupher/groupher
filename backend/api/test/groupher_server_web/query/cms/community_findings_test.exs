@@ -41,7 +41,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
     initiator = Integer.to_string(owner.id)
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.unknown",

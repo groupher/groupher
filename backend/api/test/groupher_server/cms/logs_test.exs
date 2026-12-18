@@ -18,7 +18,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                  end)
       end)
 
-    assert output =~ "Community diagnostic command event dropped"
+    assert output =~ "Community command log dropped"
     Logger.reset_metadata()
   end
 
@@ -170,7 +170,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         handler,
         event,
         fn _, _, metadata, _ ->
-          if self() == caller and String.contains?(metadata.query, "diagnostic_events") do
+          if self() == caller and String.contains?(metadata.query, "log_events") do
             cond do
               String.starts_with?(metadata.query, "INSERT") -> send(caller, {ref, :event_write})
               String.starts_with?(metadata.query, "SELECT") -> send(caller, {ref, :event_read})
@@ -184,7 +184,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     try do
       assert {:ok, %{event_id: id}} =
                Repo.transact(fn ->
-                 Observer.diagnostic_record(%{
+                 Observer.record_log(%{
                    community_id: community.id,
                    component: "command",
                    event: "command.completed",
@@ -210,7 +210,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              CMS.logs_read(community, owner, :stats, %{component: "http"}, scope)
 
     assert {:error, %Ecto.Changeset{}} =
-             Observer.diagnostic_record(%{
+             Observer.record_log(%{
                community_id: community.id,
                component: "http",
                event: "http.completed",
@@ -219,7 +219,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              })
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -310,7 +310,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     ref = Ecto.UUID.generate()
 
     {:ok, request} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
@@ -417,7 +417,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
   test "事务外写入使用普通语句，约束错误返回 changeset" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       assert {:error, %Ecto.Changeset{}} =
-               Observer.diagnostic_record(%{
+               Observer.record_log(%{
                  community_id: -1,
                  component: "command",
                  event: "command.failed",
@@ -482,7 +482,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     for _ <- 1..51 do
       {:ok, _} =
-        Observer.diagnostic_record(%{
+        Observer.record_log(%{
           community_id: community.id,
           occurred_at: time,
           component: "command",
@@ -511,7 +511,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.diagnostic_record(%{
+      Observer.record_log(%{
         community_id: community.id,
         component: "ticket_projection",
         event: "projection.completed",
@@ -598,12 +598,12 @@ defmodule GroupherServer.Test.CMS.LogsTest do
       command_id: Ecto.UUID.generate()
     }
 
-    assert {:ok, first} = Observer.diagnostic_record(attrs)
+    assert {:ok, first} = Observer.record_log(attrs)
 
     assert {:ok, duplicate} =
              Repo.transact(fn ->
                with {:ok, event} <-
-                      Observer.diagnostic_record(Map.put(attrs, :outcome, "recovered")) do
+                      Observer.record_log(Map.put(attrs, :outcome, "recovered")) do
                  assert Repo.get(Event, event.event_id) == first
                  {:ok, event}
                end
@@ -618,7 +618,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         occurred_at: DateTime.utc_now() |> DateTime.truncate(:second)
     }
 
-    assert {:ok, retained} = Observer.diagnostic_record(current)
+    assert {:ok, retained} = Observer.record_log(current)
     audit_at = DateTime.utc_now() |> DateTime.add(-35, :day) |> DateTime.truncate(:second)
 
     audit =
@@ -635,13 +635,13 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     audit_cutoff = DateTime.utc_now() |> DateTime.add(-45, :day)
 
     assert {:ok, %{events: _count, audits: _audits}} =
-             Observer.diagnostics_prune(event_cutoff, audit_cutoff, 1000)
+             Observer.prune_logs(event_cutoff, audit_cutoff, 1000)
 
     assert is_nil(Repo.get(Event, first.event_id))
     assert Repo.get(Event, retained.event_id)
     assert Repo.get(Observer.Logs.Model.ReadAudit, audit.event_id)
 
-    assert {:ok, _} = Observer.diagnostics_prune(event_cutoff, event_cutoff, 1000)
+    assert {:ok, _} = Observer.prune_logs(event_cutoff, event_cutoff, 1000)
     refute Repo.get(Observer.Logs.Model.ReadAudit, audit.event_id)
   end
 end

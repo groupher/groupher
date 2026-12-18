@@ -27,9 +27,9 @@ defmodule GroupherServer.Observer.Findings.Snapshot do
   end
 
   @doc "读取相同社区、原时间窗和已授权筛选下的证据。"
-  def diagnostics(scope, finding, options, keep_receipt_identity? \\ false)
+  def logs(scope, finding, options, keep_receipt_identity? \\ false)
 
-  def diagnostics(scope, finding, options, keep_receipt_identity?) do
+  def logs(scope, finding, options, keep_receipt_identity?) do
     {:ok, identity} = Window.identity(scope)
     community_id = identity.community_id || :global
     filters = Map.take(options, [:ticket_id, :login])

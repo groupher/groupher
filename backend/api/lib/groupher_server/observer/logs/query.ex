@@ -1,6 +1,6 @@
 defmodule GroupherServer.Observer.Logs.Query do
   @moduledoc """
-  统计与列表共用的诊断事件筛选。调用方先完成社区和用户准入。
+  统计与列表共用的日志事件筛选。调用方先完成社区和用户准入。
 
       授权读取 -> Query -> PostgreSQL
   """
@@ -69,7 +69,7 @@ defmodule GroupherServer.Observer.Logs.Query do
     end
   end
 
-  @doc "限制同一部署内的原始诊断事件。"
+  @doc "限制同一部署内的原始日志事件。"
   def environment_scope(query) do
     where(query, [event], event.environment == ^Observer.Findings.Window.environment())
   end

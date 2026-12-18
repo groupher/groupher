@@ -295,7 +295,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   rescue
     _exception ->
       require Logger
-      Logger.warning("Ticket feedback diagnostic event could not be persisted")
+      Logger.warning("Ticket feedback log could not be persisted")
       {:ok, :dropped}
   end
 

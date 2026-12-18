@@ -1,8 +1,8 @@
 defmodule GroupherServer.Observer.Logs.Workflow do
   @moduledoc """
-  已授权的诊断读取。列表、统计、详情和读取审计共用同一社区和筛选范围。
+  已授权的日志读取。列表、统计、详情和读取审计共用同一社区和筛选范围。
 
-      Authorized query -> diagnostics query -> evidence and audit
+      Authorized query -> Logs query -> evidence and audit
   """
 
   import Ecto.Query
@@ -12,7 +12,7 @@ defmodule GroupherServer.Observer.Logs.Workflow do
   alias Observer.Logs.{Query, Persist}
   alias Observer.Logs.Model.Input
 
-  @doc "读取同一社区内已授权的诊断记录。"
+  @doc "读取同一社区内已授权的日志记录。"
   def read(community_id, actor_id, action, filter) when action in [:list, :stats, :detail] do
     with {:ok, normalized} <- normalize(filter),
          {:ok, normalized} <- validate_dimensions(normalized),

@@ -6,7 +6,7 @@
 
 领域错误由 ErrorCat 构造，HTTP 和 GraphQL 边界转换为对外响应。站点服务监控由 Status Worker 承担。修改错误协议或服务探测时，分别从对应入口验证。 [Catalog 声明与运行时 API](error-catalog.md) · [领域错误](../../architecture/error-cat.md) · [错误目录测试](../../../backend/api/test/groupher_server/error_cat_test.exs) · [Status Worker](../../../ops/status/README.md) · [探测目标定义](../../../ops/status/src/probes.ts) · [探测测试](../../../ops/status/src/status.test.ts)
 
-社区诊断日志和共享 Findings 由 Observer 持久化。社区 Detector 关联 Command 回执与 Ticket 投影以发现持续问题。 [Observer 与 Passport 重构计划](../../migrations/observer-passport.md) · [Findings 迁移和 SQL 取样](../../migrations/evidence/observer-d1.md)
+社区日志和共享 Findings 由 Observer 持久化。社区 Detector 关联 Command 回执与 Ticket 投影以发现持续问题。 [Observer 与 Passport 重构计划](../../migrations/observer-passport.md) · [Findings 迁移和 SQL 取样](../../migrations/evidence/observer-d1.md)
 
 [演进记录索引](roadmap/README.md)
 
@@ -42,6 +42,8 @@ FrontDesk 成功解析社区后绑定 `community_id`。Schema 在根字段开始
 
 ## 社区日志查询
 
+命令通过 `Observer.record_log/1` 写入，社区查询通过 `Observer.read_logs/4` 读取，保留任务调用 `Observer.prune_logs/3`。[表名迁移](../../../backend/api/priv/repo/migrations/20261218000100_rename_observer_log_tables.exs)原地重命名两个日志表、索引和约束。切换时先排空旧版 API 和 Worker，再迁移并启动新版。回退时先停止新版，在该迁移为最新版本时回滚一步，再恢复旧版，避免进程访问已改名的表。
+
 Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确筛选用户。基础读取使用 `logger.read`，按用户检索另需 `logger.user.read`。查询分别经过会话、Passport 和 FrontDesk，领域入口复核 scope 与 actor、社区的一致性。
 
 页面默认显示 Findings。选择发现后，可在原检测窗口和入库截止点内查看证据并打开真实事件详情。证据可以按用户或 Ticket 筛选，命令证据显示检测时和当前的回执状态。切换 Events 可以直接读取、统计和筛选原始日志。 [社区 Findings 验收](../../../backend/api/test/groupher_server_web/query/cms/community_findings_test.exs) · [平台 MCP Insights](../../mcp/roadmap/insights.md)
@@ -50,7 +52,7 @@ Dash 的 `/$community/logs` 页面以社区 slug 选择目标，以 login 精确
 
 [Observer 能力入口](../../../backend/api/lib/groupher_server/observer.ex) · [CMS 读取鉴权](../../../backend/api/lib/groupher_server/cms/logs/workflow.ex) · [页面](../../../frontend/core/unit/DsbThread/Logger/index.tsx) · [GraphQL 验收](../../../backend/api/test/groupher_server_web/query/cms/community_logger_test.exs)
 
-数据位于 `observer.diagnostic_events`、`observer.ticket_projection_inputs` 和 `observer.diagnostic_read_audits`。Oban 每日按 `:logger_retention_days` 与 `:logger_read_audit_retention_days` 独立计算事件与读取审计截止点，默认均为 30 天。事件删除时由外键清理关联输入，余项通过 snooze 继续。Ticket feedback 的意图写入保存 `operation_ref` 与发起人身份。Worker 将 `job_id + attempt` 传入确认事务，按社区、任务、尝试和阶段生成稳定事件 ID，同一尝试重投保留首次输入快照。删除意图前保存锁等待、发布耗时及逐条 Ticket 关联。关联写入失败会回滚投影事务，随后尽力单独保存失败事件与已领取输入。已保存的失败历史在后续成功时继续保留，rebuild 在确认前保存 `rebuilt` 事件及输入快照。详情通过 `operation_ref` 与 `job_id` 关联请求和处理阶段，在社区、用户、Ticket 和保留窗口内按时间、任务、尝试和阶段排序。
+数据位于 `observer.log_events`、`observer.ticket_projection_inputs` 和 `observer.log_read_audits`。Oban 每日按 `:logger_retention_days` 与 `:logger_read_audit_retention_days` 独立计算事件与读取审计截止点，默认均为 30 天。事件删除时由外键清理关联输入，余项通过 snooze 继续。Ticket feedback 的意图写入保存 `operation_ref` 与发起人身份。Worker 将 `job_id + attempt` 传入确认事务，按社区、任务、尝试和阶段生成稳定事件 ID，同一尝试重投保留首次输入快照。删除意图前保存锁等待、发布耗时及逐条 Ticket 关联。关联写入失败会回滚投影事务，随后尽力单独保存失败事件与已领取输入。已保存的失败历史在后续成功时继续保留，rebuild 在确认前保存 `rebuilt` 事件及输入快照。详情通过 `operation_ref` 与 `job_id` 关联请求和处理阶段，在社区、用户、Ticket 和保留窗口内按时间、任务、尝试和阶段排序。
 
 [批次关联写入](../../../backend/api/lib/groupher_server/cms/logs/batch_events.ex) · [Ticket 消费事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [事务回滚测试](../../../backend/api/test/groupher_server/cms/logs_test.exs)
 

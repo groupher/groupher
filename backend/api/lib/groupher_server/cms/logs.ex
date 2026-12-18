@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Logs do
   @moduledoc """
-  CMS Ticket 投影的诊断记录入口。
+  CMS Ticket 投影的日志记录入口。
 
       Ticket projection -> CMS batch formatting -> Observer
   """
