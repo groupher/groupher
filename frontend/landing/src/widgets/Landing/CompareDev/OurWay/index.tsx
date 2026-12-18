@@ -1,5 +1,5 @@
 import SeedSVG from '@groupher/icons/artwork/Seed'
-import TadaSVG from '@groupher/icons/artwork/Tada'
+import TadaSVG from '@groupher/icons/landing/Tada'
 
 import { COLOR } from '~/const/colors'
 import { ARTICLE_CAT } from '~/const/gtd'

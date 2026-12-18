@@ -1,5 +1,5 @@
-import IntroArrowSVG from '@groupher/icons/artwork/IntroArrow'
-import IntroSpinSVG from '@groupher/icons/artwork/IntroSpin'
+import IntroArrowSVG from '@groupher/icons/landing/IntroArrow'
+import IntroSpinSVG from '@groupher/icons/landing/IntroSpin'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 

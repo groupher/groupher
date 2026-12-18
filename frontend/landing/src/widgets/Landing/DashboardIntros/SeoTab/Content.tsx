@@ -1,4 +1,4 @@
-import SpiderSVG from '@groupher/icons/artwork/Spider'
+import SpiderSVG from '@groupher/icons/landing/Spider'
 
 import useTrans from '~/hooks/useTrans'
 

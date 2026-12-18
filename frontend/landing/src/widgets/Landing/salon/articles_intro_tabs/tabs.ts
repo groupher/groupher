@@ -1,4 +1,4 @@
-import TadaSVG from '@groupher/icons/artwork/Tada'
+import TadaSVG from '@groupher/icons/landing/Tada'
 import * as Icon from '@groupher/icons/site'
 
 import { COLOR } from '~/const/colors'

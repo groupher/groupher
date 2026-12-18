@@ -7,6 +7,7 @@
     "generated",
     "logos",
     "artwork",
+    "landing",
     "iconhub",
     "distribution"
   ],
@@ -21,6 +22,8 @@
     "./svg/site/*.svg": "./generated/svg/site/*.svg",
     "./svg/logos/*.svg": "./generated/svg/logos/*.svg",
     "./svg/artwork/*.svg": "./generated/svg/artwork/*.svg",
+    "./svg/landing/*.svg": "./generated/svg/landing/*.svg",
+    "./landing/*": "./generated/react/landing/*.tsx",
     "./artwork/*": "./generated/react/artwork/*.tsx",
     "./distribution": "./distribution/proxy.ts",
     "./iconhub": "./iconhub/index.ts",

@@ -108,8 +108,8 @@ export function iconTarget(specifier, resolved, member = 'default') {
       legacy: true,
     }
   }
-  const artwork = specifier.match(/^@groupher\/icons\/artwork\/(.+)$/)
-  if (artwork || filename.startsWith('frontend/icons/artwork/')) {
+  const artwork = specifier.match(/^@groupher\/icons\/(?:artwork|landing)\/(.+)$/)
+  if (artwork || /^frontend\/icons\/(?:artwork|landing)\//.test(filename)) {
     const source = resolved ?? filename
     return {
       classification: 'artwork',

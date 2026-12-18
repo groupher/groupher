@@ -1,4 +1,4 @@
-import CurveLineSVG from '@groupher/icons/artwork/CurveLine'
+import CurveLineSVG from '@groupher/icons/landing/CurveLine'
 import * as Icon from '@groupher/icons/site'
 
 import { COLOR } from '~/const/colors'

@@ -1,4 +1,4 @@
-import LightSVG from '@groupher/icons/artwork/Light'
+import LightSVG from '@groupher/icons/landing/Light'
 import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 

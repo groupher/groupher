@@ -4,6 +4,10 @@
  * LandingPage
  */
 
+import LandingChangelog from '@groupher/icons/landing/LandingChangelog'
+import LandingDocs from '@groupher/icons/landing/LandingDocs'
+import LandingForum from '@groupher/icons/landing/LandingForum'
+import LandingRoadmap from '@groupher/icons/landing/LandingRoadmap'
 import * as Icon from '@groupher/icons/site'
 import { useInView } from 'motion/react'
 import { lazy, Suspense, useRef } from 'react'
@@ -73,14 +77,11 @@ export default function Landing() {
               Github
             </a>
           </div> */}
-          <div className={s.iconHead}>
-            <Icon.DiscussionActive className={cn(s.icon, s.purpleFill, '-rotate-6')} />
-            <div className='inline-block -rotate-12'>
-              <Icon.Kanban className={cn(s.icon, s.blueFill, 'rotate-180')} />
-            </div>
-            <span className='mr-1 inline-block -rotate-12 text-3xl'>📝</span>
-            <Icon.Book className={cn(s.icon, s.cyanFill, 'rotate-12')} />
-            <div className={s.iconFootBar} />
+          <div className={s.iconHead} aria-hidden='true'>
+            <LandingForum className={s.icon} />
+            <LandingRoadmap className={s.icon} />
+            <LandingChangelog className={s.icon} />
+            <LandingDocs className={s.icon} />
           </div>
 
           <h1 className={s.title}>{t('landing.hero.title')}</h1>

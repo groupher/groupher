@@ -50,7 +50,7 @@ export function inventoryAssets(root, files, references) {
     ? JSON.parse(readFileSync(manifestPath, 'utf8'))
     : {}
   const authored = new Map()
-  for (const category of ['logos', 'artwork']) {
+  for (const category of ['logos', 'artwork', 'landing']) {
     const directory = `frontend/icons/${category}`
     const file = path.join(root, directory, 'catalog.json')
     if (!existsSync(file)) continue
@@ -103,13 +103,14 @@ export function inventoryAssets(root, files, references) {
     ].map((match) => match[0].replace(/\s+/g, ' '))
     if (artwork.length) addDuplicate(normalizedSvg, stableHash([metadata.viewBox, artwork]), file)
     addDuplicate(exact, hash ?? contentHash(text), file)
+    const name = author?.name ?? source?.name ?? path.basename(file).split('.')[0]
     const staticallyReferenced =
       used.has(file) ||
-      (author && usedAssets.has(`${source.classification}/${source.name}`)) ||
+      (author && usedAssets.has(`${source.classification}/${name}`)) ||
       (rawFile && usedResources.has(`${source.provider}/${source.name}`))
     assets.push({
       file,
-      name: source?.name ?? path.basename(file).split('.')[0],
+      name,
       classification: source?.classification ?? 'system',
       ...(source?.provider ? { provider: source.provider } : {}),
       contentHash: hash,

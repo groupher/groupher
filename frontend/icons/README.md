@@ -27,6 +27,16 @@
 Apply 和开发网关。脚本也同步 Landing、Dash 的品牌 PNG，加 `--check` 可校验这些产物。
 Dash 的 `/groupher.png` 也供 MCP OAuth 使用。
 
+## Landing 插图
+
+首页和 Pricing 专用 SVG 放在 [landing](landing) 中。源文件使用小写短横线，
+在 [Landing 清单](landing/catalog.json) 登记 PascalCase 组件名和源文件路径。
+首页通过 `@groupher/icons/landing/LandingForum` 一类入口使用生成的 React 组件。
+其他应用也使用的插图和旗帜继续由 [artwork](artwork) 管理。
+
+首屏的 Forum、Kanban 和 Changelog 共用 `--landing-sticker-accent`。需要随壁纸调整时，在
+`.landing-stickers` 或其父级设置这个 CSS 变量即可覆盖深浅主题的默认紫色。
+
 ## 生成与检查
 
 在仓库根目录运行下列命令。默认 Provider 由 [config.json](site/config.json) 决定。

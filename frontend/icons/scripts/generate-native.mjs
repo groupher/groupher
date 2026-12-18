@@ -35,8 +35,24 @@ function serializeJs(value) {
 }
 
 const numericSvgAttributes = new Set([
-  'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height',
-  'fill-opacity', 'opacity', 'stroke-opacity', 'stroke-width', 'stroke-miterlimit',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'x',
+  'y',
+  'x1',
+  'x2',
+  'y1',
+  'y2',
+  'width',
+  'height',
+  'fill-opacity',
+  'opacity',
+  'stroke-opacity',
+  'stroke-width',
+  'stroke-miterlimit',
 ])
 
 function reactValue(name, value) {
@@ -62,10 +78,12 @@ function reactValue(name, value) {
 }
 
 function renderElement(node, ids, root = false) {
-  const attributes = [...node.attributes].filter(({ name }) => !root || name !== 'xmlns').map(
-    ({ name, value }) =>
-      `${reactName(name)}={${reactValue(name, rewriteAttribute(name, value, ids))}}`,
-  )
+  const attributes = [...node.attributes]
+    .filter(({ name }) => !root || name !== 'xmlns')
+    .map(
+      ({ name, value }) =>
+        `${reactName(name)}={${reactValue(name, rewriteAttribute(name, value, ids))}}`,
+    )
   if (root) attributes.push('{...props}')
   const tag = [node.localName, ...attributes].join(' ')
   const children = [...node.childNodes]
@@ -113,16 +131,16 @@ function logoSymbol(svg, name) {
   return { defaults, symbol: symbol.outerHTML.replace(' xmlns="' + namespace + '"', '') }
 }
 
-async function catalogAssets(kind, categories) {
+async function catalogAssets(kind, categories = []) {
   const root = new URL(`../${kind}/`, import.meta.url)
   const { entries } = JSON.parse(await readFile(new URL('catalog.json', root), 'utf8'))
   const files = new Set(
     (
       await Promise.all(
-        categories.map(async (category) =>
-          (await readdir(new URL(category + '/', root)))
+        (categories.length ? categories : ['']).map(async (category) =>
+          (await readdir(category ? new URL(category + '/', root) : root))
             .filter((file) => file.endsWith('.svg'))
-            .map((file) => `${category}/${file}`),
+            .map((file) => (category ? `${category}/${file}` : file)),
         ),
       )
     ).flat(),
@@ -131,7 +149,11 @@ async function catalogAssets(kind, categories) {
   const results = []
   for (const entry of entries) {
     const { name, category, path, source, license, licenseFile, inherited, inline } = entry
-    if (!/^[A-Z][A-Za-z0-9]*$/.test(name) || names.has(name) || !categories.includes(category)) {
+    if (
+      !/^[A-Z][A-Za-z0-9]*$/.test(name) ||
+      names.has(name) ||
+      (categories.length > 0 && !categories.includes(category))
+    ) {
       throw new Error(`Invalid or duplicate ${kind} entry: ${name}`)
     }
     const validPath =
@@ -139,7 +161,9 @@ async function catalogAssets(kind, categories) {
         ? typeof path === 'string' &&
           path.startsWith(category + '/') &&
           /^[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(path.slice(category.length + 1))
-        : path === `${category}/${name}.svg`
+        : kind === 'landing'
+          ? typeof path === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(path)
+          : path === `${category}/${name}.svg`
     if (!validPath || !files.delete(path) || !source) {
       throw new Error(`Invalid or missing ${kind} SVG: ${path}`)
     }
@@ -215,6 +239,13 @@ export default spriteLogo(${JSON.stringify(name)}, ${JSON.stringify(logo.default
     }
     files.set(`react/artwork/${entry.export}.tsx`, reactAsset(svg, entry.name, entry.memo))
     files.set(`svg/artwork/${entry.name}.svg`, svg.outerHTML + '\n')
+  }
+  for (const { entry, svg } of await catalogAssets('landing')) {
+    if (entry.export !== entry.name) {
+      throw new Error(`Invalid landing subpath: ${entry.export}`)
+    }
+    files.set(`react/landing/${entry.name}.tsx`, reactAsset(svg, entry.name, entry.memo))
+    files.set(`svg/landing/${entry.name}.svg`, svg.outerHTML + '\n')
   }
   return files
 }

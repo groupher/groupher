@@ -1,6 +1,6 @@
 const packagePrefix = '@groupher/icons'
 const publicEntry =
-  /^@groupher\/icons\/(?:types|iconhub|site-provider|artwork\/(?:nation\/)?[A-Z][A-Za-z0-9]*|svg\/(?:site|logos)\/[A-Z][A-Za-z0-9]*\.svg\?raw|(?:site|logos)(?:\/[A-Z][A-Za-z0-9]*)?)$/
+  /^@groupher\/icons\/(?:types|iconhub|site-provider|landing\/[A-Z][A-Za-z0-9]*|artwork\/(?:nation\/)?[A-Z][A-Za-z0-9]*|svg\/(?:site|logos)\/[A-Z][A-Za-z0-9]*\.svg\?raw|(?:site|logos)(?:\/[A-Z][A-Za-z0-9]*)?)$/
 const isInternal = (file) =>
   file.startsWith('frontend/icons/') && !file.startsWith('frontend/icons/app/')
 
@@ -35,7 +35,9 @@ export function checkIconImport(file, source, resolved, target, use) {
     return undefined
   if (
     /^frontend\/widget\/src\//.test(file) &&
-    /^(?:react(?:-dom)?(?:\/|$)|@groupher\/icons\/(?:site|logos|artwork)(?:\/|$))/.test(source)
+    /^(?:react(?:-dom)?(?:\/|$)|@groupher\/icons\/(?:site|logos|artwork|landing)(?:\/|$))/.test(
+      source,
+    )
   ) {
     return 'widget-react-dependency'
   }
