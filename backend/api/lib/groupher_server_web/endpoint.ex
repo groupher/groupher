@@ -101,5 +101,9 @@ defmodule GroupherServerWeb.Endpoint do
     max_age: 600
   )
 
-  plug(GroupherServerWeb.Router)
+  if Application.compile_env(:groupher_server, :scenario_http_sql_trace, false) do
+    plug(GroupherServer.Performance.SqlTrace)
+  else
+    plug(GroupherServerWeb.Router)
+  end
 end

@@ -1,0 +1,291 @@
+name: Scenario performance
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      scheduled:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}-${{ inputs.scheduled && 'scheduled' || 'affected' }}
+  cancel-in-progress: true
+
+env:
+  SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('{0}^', github.sha) }}
+  SCENARIO_SQL_DB_PROFILE: postgres-docker-ci
+  SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sql: ${{ steps.plan.outputs.sql }}
+      bundle: ${{ steps.plan.outputs.bundle }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SCENARIO_HEAD }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - name: Start measuring runtime setup
+        run: echo "SCENARIO_NODE_SETUP_START=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - name: Record Node setup and start measuring Bun setup
+        run: |
+          now=$(date +%s%3N)
+          echo "SCENARIO_NODE_SETUP_MS=$((now - SCENARIO_NODE_SETUP_START))" >> "$GITHUB_ENV"
+          echo "SCENARIO_BUN_SETUP_START=$now" >> "$GITHUB_ENV"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
+      - name: Install the shared pnpm lockfile and record setup overhead
+        run: |
+          start=$(date +%s%3N)
+          echo "SCENARIO_BUN_SETUP_MS=$((start - SCENARIO_BUN_SETUP_START))" >> "$GITHUB_ENV"
+          pnpm install --frozen-lockfile
+          echo "SCENARIO_INSTALL_MS=$(($(date +%s%3N) - start))" >> "$GITHUB_ENV"
+      - run: bun test scripts/scenarios/*.test.mjs
+      - name: Generate the plan
+        id: plan
+        env:
+          SCHEDULED: ${{ inputs.scheduled }}
+        run: |
+          extra=()
+          if [ "$SCHEDULED" = true ]; then extra=(--full --scheduled --check sql --check bundle); fi
+          bun scripts/scenarios/compare-runtimes.mjs scenario-plan.json runtime-comparison.json --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}"
+          bun -e '
+            const plan = require("./scenario-plan.json")
+            for (const name of ["sql", "bundle"]) console.log(name + "=" + Boolean(Object.keys(plan.selected[name] ?? {}).length))
+            console.log("baseline=" + plan.baseline)
+          ' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: performance-plan-${{ github.run_attempt }}
+          path: |
+            scenario-plan.json
+            runtime-comparison.json
+          if-no-files-found: error
+
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    needs: select
+    if: needs.select.outputs.sql == 'true'
+    outputs:
+      baseline-outcome: ${{ steps.baseline.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SCENARIO_HEAD }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.select.outputs.baseline }}
+          path: .scenario-baseline
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: performance-plan-${{ github.run_attempt }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.3'
+          elixir-version: '1.20.5'
+      - uses: actions/cache@v6
+        with:
+          path: |
+            backend/api/deps
+            backend/api/_build/test
+          key: performance-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
+      - name: Start isolated PostgreSQL
+        run: |
+          docker build -t groupher-scenario-postgres -f ops/postgres/Dockerfile ops/postgres
+          docker run -d --name scenario-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres groupher-scenario-postgres
+          timeout 60 bash -c 'until docker exec scenario-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+      - name: Measure baseline when supported
+        id: baseline
+        if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != ''
+        continue-on-error: true
+        env:
+          TEST_DB_NAME: groupher_scenario_sql_baseline
+          MIX_ENV: test
+        working-directory: .scenario-baseline
+        run: |
+          pnpm install --frozen-lockfile
+          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          bun scripts/scenarios/run.mjs --check sql --plan ../scenario-plan.json --side baseline --output ../baseline-sql
+      - name: Measure candidate
+        env:
+          TEST_DB_NAME: groupher_scenario_sql_candidate
+          MIX_ENV: test
+        run: |
+          pnpm install --frozen-lockfile
+          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          bun scripts/scenarios/run.mjs --check sql --plan scenario-plan.json --output candidate-sql
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance-sql-${{ github.run_attempt }}
+          path: |
+            candidate-sql/sql/report.json
+            baseline-sql/sql/report.json
+
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: select
+    if: needs.select.outputs.bundle == 'true'
+    outputs:
+      baseline-outcome: ${{ steps.baseline.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SCENARIO_HEAD }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.select.outputs.baseline }}
+          path: .scenario-baseline
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: performance-plan-${{ github.run_attempt }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
+      - name: Build and measure baseline when supported
+        id: baseline
+        if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/scripts/scenarios/bundle/measure.mjs') != ''
+        continue-on-error: true
+        working-directory: .scenario-baseline
+        run: |
+          pnpm install --frozen-lockfile
+          bun scripts/scenarios/run.mjs --check bundle --plan ../scenario-plan.json --side baseline --output ../baseline-bundle
+      - name: Build and measure candidate
+        run: |
+          pnpm install --frozen-lockfile
+          bun scripts/scenarios/run.mjs --check bundle --plan scenario-plan.json --output candidate-bundle
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance-bundle-${{ github.run_attempt }}
+          path: |
+            candidate-bundle/bundle/report.json
+            baseline-bundle/bundle/report.json
+
+  summary:
+    name: Performance summary
+    if: always()
+    needs: [select, sql, bundle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require a successful selection
+        env:
+          SELECT_STATUS: ${{ needs.select.result }}
+        run: |
+          if [ "$SELECT_STATUS" != success ]; then
+            printf '场景选择失败或被取消（%s）\n' "$SELECT_STATUS" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SCENARIO_HEAD }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
+      - uses: actions/download-artifact@v8
+        with:
+          name: performance-plan-${{ github.run_attempt }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: performance-*-${{ github.run_attempt }}
+          path: scenario-artifacts
+      - name: Reconcile this plan and evaluate the approved target-branch policy
+        shell: bash
+        env:
+          BASELINE: ${{ needs.select.outputs.baseline }}
+          SCENARIO_SQL_BASELINE_OUTCOME: ${{ needs.sql.outputs.baseline-outcome }}
+          SCENARIO_BUNDLE_BASELINE_OUTCOME: ${{ needs.bundle.outputs.baseline-outcome }}
+        run: |
+          bun -e '
+            const plan = require("./scenario-plan.json")
+            if (plan.baseline !== process.env.BASELINE || plan.candidate !== process.env.SCENARIO_HEAD)
+              throw Error("plan revision mismatch")
+          '
+          if [[ "$SCENARIO_BASE" =~ ^0+$ ]]; then SCENARIO_BASE="$SCENARIO_HEAD^"; fi
+          approved_base="$(git rev-parse "$SCENARIO_BASE")"
+          if [ "$approved_base" != "$BASELINE" ]; then
+            printf '已批准的目标分支提交与计划不一致。\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          runner=scripts/scenarios/summary.mjs
+          provenance=bootstrap
+          if git cat-file -e "$BASELINE:scripts/scenarios/summary.mjs" 2>/dev/null; then
+            mkdir -p approved-runner
+            git archive "$BASELINE" scripts/scenarios | tar -x -C approved-runner
+            runner=approved-runner/scripts/scenarios/summary.mjs
+            provenance=target-branch
+          fi
+          printf '汇总器来源：%s\n' "$provenance" >> "$GITHUB_STEP_SUMMARY"
+          bun "$runner" --provenance "$provenance" --plan scenario-plan.json --artifacts scenario-artifacts --output performance-summary.json
+      - name: Require each selected executor to finish
+        if: always() && needs.select.result == 'success'
+        env:
+          SQL_SELECTED: ${{ needs.select.outputs.sql }}
+          BUNDLE_SELECTED: ${{ needs.select.outputs.bundle }}
+          SQL_RESULT: ${{ needs.sql.result }}
+          BUNDLE_RESULT: ${{ needs.bundle.result }}
+        run: |
+          status=0
+          for check in SQL BUNDLE; do
+            selected_var="${check}_SELECTED"
+            result_var="${check}_RESULT"
+            case "${!selected_var}:${!result_var}" in
+              true:success|false:skipped) ;;
+              *)
+                printf '%s 执行状态与计划不符（%s / %s）\n' "$check" "${!selected_var}" "${!result_var}" >> "$GITHUB_STEP_SUMMARY"
+                status=1
+                ;;
+            esac
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance-summary-${{ github.run_attempt }}
+          path: performance-summary.json

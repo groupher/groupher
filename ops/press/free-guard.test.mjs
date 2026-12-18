@@ -43,6 +43,7 @@ test('API failures still execute public probes and cannot produce a green monito
   const called = []
   const result = await runGuard({
     token: 'test',
+    probeCommunity: 'public-probe',
     fetcher: async (url) => {
       called.push(url)
       return new Response('', { status: 503 })
@@ -50,6 +51,10 @@ test('API failures still execute public probes and cannot produce a green monito
   })
   assert.equal(called.length, 6)
   assert.equal(result.failures.length, 6)
+  assert.deepEqual(called.slice(-2), [
+    'https://groupher.com/public-probe/llms.txt',
+    'https://press.groupher.com/public-probe/llms.txt',
+  ])
 })
 
 test('route-only mode never fetches content or analytics', async () => {

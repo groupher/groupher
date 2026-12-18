@@ -42,7 +42,7 @@ const Comment: FC<TProps> = (props) => {
 
   return (
     <>
-      {reviewTarget && <ReviewNotice target={reviewTarget} />}
+      {reviewTarget && <ReviewNotice target={reviewTarget} authorLogin={data.author?.login} />}
       {isFolded ? <FoldLayout {...props} /> : <DefaultLayout {...props} />}
     </>
   )

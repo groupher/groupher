@@ -92,6 +92,7 @@ export default function PostViewer({ isFullView = true }: TProps) {
       {article.thread && article.thread !== 'DOC' && article.innerId && (
         <>
           <ReviewNotice
+            authorLogin={article.author?.login}
             target={{
               type: 'ARTICLE',
               article: { community, thread: article.thread, innerId: article.innerId },

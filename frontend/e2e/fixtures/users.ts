@@ -10,7 +10,11 @@ import { hub, seed } from './seed'
 
 type Sites = { community: string; dash: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
-type Users = { community: string; open: (role: Role) => Promise<Page> }
+type Users = {
+  community: string
+  open: (role: Role) => Promise<Page>
+  grantGlobal: (role: Role, permission: string) => Promise<void>
+}
 
 export const test = base.extend<{ users: Users }, { sites: Sites }>({
   sites: [
@@ -37,6 +41,19 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
       await seed(run, 'case', 'theme-edit-permission', '--community', run)
       await use({
         community: run,
+        grantGlobal: async (role, permission) => {
+          await seed(
+            run,
+            'user',
+            'grant',
+            '--as',
+            role,
+            '--scope',
+            'global',
+            '--permissions',
+            permission,
+          )
+        },
         open: async (role) => {
           if (role === 'member') await seed(run, 'user', 'create', '--alias', role)
           const accessToken = (

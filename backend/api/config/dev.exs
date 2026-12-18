@@ -1,5 +1,11 @@
 import Config
 
+# Only the disposable full-stack Actions job compiles the SQL trace wrapper.
+config :groupher_server,
+       :scenario_http_sql_trace,
+       System.get_env("CI") == "true" and System.get_env("GITHUB_ACTIONS") == "true" and
+         System.get_env("GROUPHER_E2E_SEED") == "1"
+
 Code.require_file("linked_checkout_guard.exs", __DIR__)
 managed_database = GroupherLinkedCheckoutGuard.resolve!(Path.expand("../../..", __DIR__), :dev)
 

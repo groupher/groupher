@@ -10,6 +10,7 @@
 - When module ownership, public usage, behavior or its documentation changes, use [module-docs](.agents/skills/module-docs/SKILL.md) to maintain the current guide.
 - 项目自有文档、协作规则、skill 描述和配套操作说明统一使用简体中文。命令、路径、代码标识符和项目术语沿用原名，第三方 skill 保留上游原文。
 - Follow [docs/rules/naming.md](docs/rules/naming.md) for cross-project naming, including GraphQL operation and frontend Query names.
+- 涉及用户入口或性能预算时，按[业务场景验收指南](docs/infra/tooling/acceptance/scenarios.md)选择原生用例并登记新增场景。先报告并核对可比性，再启用严格预算。
 - Select checks and report evidence using the [validation guide](docs/infra/tooling/validation.md).
 - 后端改动验收使用 [后端 SQL 与性能 skill](.agents/skills/backend-sql-performance/SKILL.md)，核对受影响入口的实际数据库访问及耗时。
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.

@@ -30,7 +30,13 @@ const Upvote: FC<TProps> = ({
   const { handleUpvote } = useUpvote({ viewerHasUpvoted, onAction })
 
   return (
-    <button type='button' data-testid={testid} className={s.button} onClick={() => handleUpvote()}>
+    <button
+      aria-pressed={viewerHasUpvoted}
+      type='button'
+      data-testid={testid}
+      className={s.button}
+      onClick={() => handleUpvote()}
+    >
       <UpvoteBtn type={UPVOTE_LAYOUT.COMMENT} viewerHasUpvoted={viewerHasUpvoted} count={count} />
       <AnimatedCount count={count} active={viewerHasUpvoted} size='medium' />
     </button>

@@ -1,0 +1,48 @@
+{
+  "budgets": [
+    {
+      "check": "sql",
+      "key": "comment.page/author-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "author-query-growth",
+      "from": {
+        "size": 10,
+        "identity": "guest",
+        "api": "offset",
+        "configRevision": 0,
+        "authors": 5
+      },
+      "dimensions": {
+        "size": 50,
+        "identity": "guest",
+        "api": "offset",
+        "configRevision": 0,
+        "authors": 5
+      },
+      "limit": 0,
+      "triggers": ["frontend/core", "backend/api", "scenarios", "scripts", "packages"],
+      "owner": "CMS",
+      "source": "本机 PagedComments 多作者实测，10 条和 50 条各 2 次 users SELECT"
+    },
+    {
+      "check": "sql",
+      "key": "comment.page/author-scaling",
+      "mode": "report",
+      "comparison": "absolute",
+      "metric": "sql-count",
+      "dimensions": {
+        "size": 50,
+        "identity": "guest",
+        "api": "offset",
+        "configRevision": 0,
+        "authors": 5
+      },
+      "limit": 40,
+      "triggers": ["frontend/core", "backend/api", "scenarios", "scripts", "packages"],
+      "owner": "CMS",
+      "source": "同一隔离库，50 条响应的多轮实测均为 40 次 SQL，本地观察线，待 PR CI 复核"
+    }
+  ],
+  "exceptions": []
+}

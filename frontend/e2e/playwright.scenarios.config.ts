@@ -30,10 +30,11 @@ export default defineConfig({
   outputDir: path.join(repoRoot, '.playwright/scenarios/results'),
   reporter: [
     ['list'],
+    ...(process.env.SCENARIO_E2E_REPORT ? [['./reporters/scenarios.ts'] as const] : []),
     ['html', { open: 'never', outputFolder: path.join(repoRoot, '.playwright/scenarios/report') }],
   ],
   use: {
-    channel: 'chromium',
+    channel: process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1' ? 'chrome' : 'chromium',
     colorScheme: 'light',
     screenshot: 'only-on-failure',
     actionTimeout: 20_000,

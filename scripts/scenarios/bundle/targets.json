@@ -1,0 +1,49 @@
+{
+  "community.post.detail": {
+    "app": "community",
+    "identity": "guest",
+    "route": "/$community/post/$id",
+    "phase": "initial",
+    "locale": "zh-CN",
+    "modules": [
+      "frontend/community/src/routes/__root.tsx",
+      "frontend/community/src/routes/$community/route.tsx",
+      "frontend/community/src/routes/$community/post/_layout/route.tsx",
+      "frontend/community/src/routes/$community/post/$id.tsx"
+    ],
+    "dependencyGroups": {
+      "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
+      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+    }
+  },
+  "dash.doc.editor": {
+    "app": "dash",
+    "identity": "doc-editor",
+    "route": "/$community/doc/editor",
+    "phase": "initial",
+    "locale": "zh-CN",
+    "modules": [
+      "frontend/dash/src/routes/__root.tsx",
+      "frontend/dash/src/routes/$community/route.tsx",
+      "frontend/dash/src/routes/$community/doc/route.tsx",
+      "frontend/dash/src/routes/$community/doc/editor.tsx"
+    ],
+    "dependencyGroups": {
+      "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
+      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+    }
+  },
+  "landing.home": {
+    "app": "landing",
+    "identity": "guest",
+    "route": "/",
+    "phase": "initial",
+    "locale": "en",
+    "html": "index.html",
+    "modules": ["frontend/landing/src/routes/__root.tsx", "frontend/landing/src/routes/index.tsx"],
+    "dependencyGroups": {
+      "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
+      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+    }
+  }
+}

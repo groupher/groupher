@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { makePlan } from './select.mjs'
+
+const e2e = (key, source) => [key, { key, source, selection: `[fullstack] › ${source} › test` }]
+const units = {
+  e2e: new Map([
+    e2e('votes', 'community/post/votes.live.spec.ts:10'),
+    e2e('about', 'community/about.live.spec.ts:3'),
+  ]),
+  sql: new Map([
+    [
+      'comment.page/author-scaling',
+      { source: 'backend/api/test/performance/comments/page_test.exs' },
+    ],
+  ]),
+  bundle: new Map([
+    ['post-detail', { app: 'community', source: 'scripts/scenarios/bundle/targets.json' }],
+  ]),
+}
+const bundle = { targets: ['post-detail'] }
+const entries = [
+  { id: 'post.upvote', registry: 'post.json', checks: { e2e: { tests: ['votes'] }, bundle } },
+  { id: 'post.detail', registry: 'post.json', checks: { bundle } },
+  { id: 'community.about', registry: 'community.json', checks: { e2e: { tests: ['about'] } } },
+  {
+    id: 'comment.page',
+    registry: 'comment.json',
+    checks: { sql: { cases: ['author-scaling'] } },
+    triggers: ['frontend/core/query/viewer.ts'],
+  },
+]
+const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
+
+test('无触发字段也选择所属领域的原生用例', () => {
+  const plan = choose(['frontend/community/src/routes/$community/post/$id.tsx'])
+  assert.deepEqual(Object.keys(plan.selected.e2e), ['votes', 'about'])
+  assert.deepEqual(plan.selected.bundle['post-detail'].owners, ['post.upvote', 'post.detail'])
+  assert.ok(plan.selected.sql['comment.page/author-scaling'])
+})
+
+test('仅改原生测试、目标文件或预算也能选择所有受影响引用', () => {
+  assert.equal(
+    choose(['frontend/e2e/scenarios/community/post/votes.live.spec.ts']).selected.e2e.votes
+      .owners[0],
+    'post.upvote',
+  )
+  assert.equal(
+    choose(['scripts/scenarios/bundle/targets.json']).selected.bundle['post-detail'].owners.length,
+    2,
+  )
+  assert.equal(
+    choose(['backend/api/test/performance/comments/page_test.exs']).selected.sql[
+      'comment.page/author-scaling'
+    ].owners[0],
+    'comment.page',
+  )
+  for (const file of [
+    'scenarios/budgets/sql.json',
+    'scripts/check-pagination-n-plus-one.mjs',
+    'pnpm-workspace.yaml',
+  ]) {
+    assert.ok(choose([file]).selected.sql)
+    assert.ok(choose([file]).selected.bundle)
+  }
+  assert.deepEqual(choose(['scenarios/registry/comment.json']).scenarios['comment.page'].sql, [
+    'comment.page/author-scaling',
+  ])
+})
+
+test('前端字段及共享 Fragment 触发 SQL，业务无关文件明确排除', () => {
+  assert.ok(choose(['frontend/core/query/viewer.ts']).selected.sql)
+  assert.ok(choose(['frontend/core/lib/graphql/fragments.ts']).selected.sql)
+  assert.deepEqual(choose(['README.md']).selected, {})
+})
+
+test('Dash 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
+  const key = 'ticket.detail/visibility'
+  const entries = [
+    { id: 'ticket.detail', registry: 'ticket.json', checks: { sql: { cases: ['visibility'] } } },
+    { id: 'assets.reference', registry: 'assets.json', checks: { sql: { cases: ['paged'] } } },
+  ]
+  const units = {
+    sql: new Map([
+      [key, { source: 'backend/api/test/performance/tickets/read_test.exs' }],
+      [
+        'assets.reference/paged',
+        { source: 'backend/api/test/performance/assets/references_test.exs' },
+      ],
+    ]),
+  }
+  for (const file of [
+    'frontend/dash/src/routes/$community/kanban/ticket/$id.tsx',
+    'frontend/core/unit/DsbThread/Kanban/index.tsx',
+    'frontend/core/schemas/pages/ticket.ts',
+  ]) {
+    assert.deepEqual(makePlan({ entries, units, files: [file] }).scenarios['ticket.detail'].sql, [
+      key,
+    ])
+  }
+  const assetRoute = 'frontend/dash/src/routes/$community/assets.tsx'
+  assert.deepEqual(makePlan({ entries, units, files: [assetRoute] }).scenarios, {
+    'assets.reference': { sql: ['assets.reference/paged'] },
+  })
+  assert.deepEqual(
+    makePlan({ entries, units, files: ['frontend/dash/src/routes/login.tsx'] }).selected,
+    {},
+  )
+})
+
+test('Bundle 按应用选择，core 变更展开到使用者', () => {
+  const source = 'scripts/scenarios/bundle/targets.json'
+  const entries = [
+    {
+      id: 'landing.home',
+      registry: 'landing.json',
+      checks: { bundle: { targets: ['landing.home'] } },
+    },
+    { id: 'doc.edit', registry: 'doc.json', checks: { bundle: { targets: ['dash.doc.editor'] } } },
+  ]
+  const units = {
+    bundle: new Map([
+      ['landing.home', { app: 'landing', source }],
+      ['dash.doc.editor', { app: 'dash', source }],
+    ]),
+  }
+  const choose = (file) =>
+    Object.keys(makePlan({ entries, units, files: [file] }).selected.bundle ?? {})
+  assert.deepEqual(choose('frontend/landing/src/routes/index.tsx'), ['landing.home'])
+  assert.deepEqual(choose('frontend/dash/app.config.ts'), ['dash.doc.editor'])
+  assert.deepEqual(choose('frontend/core/lib/i18n/en/landing.ts'), [
+    'landing.home',
+    'dash.doc.editor',
+  ])
+  assert.deepEqual(choose('backend/api/lib/groupher_server/cms.ex'), [])
+})
+
+test('显式共享目标只测一次并且稳定回链', () => {
+  const plan = choose([], { ids: ['post.detail'], checks: ['bundle'] })
+  assert.equal(Object.keys(plan.selected.bundle).length, 1)
+  assert.deepEqual(plan.scenarios['post.upvote'].bundle, ['post-detail'])
+  assert.equal(plan.id, choose([], { ids: ['post.detail'], checks: ['bundle'] }).id)
+  assert.throws(() => choose([], { ids: ['unknown'] }), /未知业务/)
+})
+
+test('定期计划启用原生夜间用例，常规全量仍排除', () => {
+  const entry = {
+    id: 'comment.page',
+    registry: 'comment.json',
+    checks: { sql: { cases: ['deep-pagination'] } },
+  }
+  const key = 'comment.page/deep-pagination'
+  const units = { sql: new Map([[key, { key, source: 'comments_test.exs', scheduled: true }]]) }
+  const input = { entries: [entry], units, full: true }
+  assert.deepEqual(makePlan(input).selected, {})
+  assert.deepEqual(Object.keys(makePlan({ ...input, scheduled: true }).selected.sql), [key])
+})

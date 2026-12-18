@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "场景执行器报告",
+  "type": "object",
+  "required": [
+    "version",
+    "plan",
+    "commit",
+    "side",
+    "check",
+    "workflow",
+    "run",
+    "attempt",
+    "job",
+    "toolchain",
+    "lockfile",
+    "measurement",
+    "mode",
+    "durationMs",
+    "status",
+    "samples",
+    "artifact"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "plan": { "$ref": "#/$defs/hash" },
+    "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "side": { "enum": ["baseline", "candidate"] },
+    "check": { "enum": ["e2e", "sql", "bundle", "load"] },
+    "workflow": { "type": "string" },
+    "job": { "type": "string" },
+    "run": { "type": "string" },
+    "attempt": { "type": "string" },
+    "toolchain": { "type": "object" },
+    "lockfile": { "$ref": "#/$defs/hash" },
+    "measurement": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+    "mode": { "enum": ["full", "selected"] },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "status": { "type": "integer" },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "status"],
+        "properties": {
+          "key": { "type": "string" },
+          "status": { "type": "string" },
+          "dimensions": { "type": "object" },
+          "metrics": { "type": "object" }
+        }
+      }
+    },
+    "artifact": { "$ref": "#/$defs/hash" }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

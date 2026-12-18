@@ -63,6 +63,53 @@ describe('proxyGraphQLRequest', () => {
     expect(headers.has('x-edge-request-id')).toBe(false)
   })
 
+  it('relays redacted SQL trace only in the disposable Actions environment', async () => {
+    vi.stubEnv('SCENARIO_SSR_TRACE', '0')
+    const trace = JSON.stringify({ requestId: 'probe', status: 'collected', sqlCount: 12 })
+    vi.stubEnv('GRAPHQL_ENDPOINT', 'http://127.0.0.1:4001/graphql')
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        Response.json(
+          { data: { commentPage: {} } },
+          { headers: { 'x-groupher-scenario-sql': trace } },
+        ),
+      )
+    const request = () =>
+      new Request('http://community.groupher.localhost:3107/graphql', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-groupher-csrf': '1',
+          'x-groupher-scenario-trace': '1',
+          'x-groupher-scenario-sql': '1',
+        },
+        body: JSON.stringify({ query: 'query PagedComments { commentPage { entries { id } } }' }),
+      })
+    const standard = await proxyGraphQLRequest(request(), fetcher)
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).has('x-groupher-scenario-sql')).toBe(
+      false,
+    )
+    expect(standard.headers.has('x-groupher-scenario-sql')).toBe(false)
+
+    vi.stubEnv('SCENARIO_SSR_TRACE', '1')
+    vi.stubEnv('CI', 'true')
+    vi.stubEnv('GITHUB_ACTIONS', 'true')
+    vi.stubEnv('GROUPHER_E2E_SEED', '1')
+    const measured = await proxyGraphQLRequest(request(), fetcher)
+    const headers = new Headers(fetcher.mock.calls[1]?.[1]?.headers)
+    expect(headers.get('x-groupher-scenario-sql')).toBe('1')
+    expect(headers.has('x-groupher-scenario-trace')).toBe(false)
+    expect(measured.headers.get('x-groupher-scenario-sql')).toBe(trace)
+
+    vi.stubEnv('GRAPHQL_ENDPOINT', 'https://api.groupher.test/graphql')
+    const remote = await proxyGraphQLRequest(request(), fetcher)
+    expect(new Headers(fetcher.mock.calls[2]?.[1]?.headers).has('x-groupher-scenario-sql')).toBe(
+      false,
+    )
+    expect(remote.headers.has('x-groupher-scenario-sql')).toBe(false)
+  })
+
   it('forwards an anonymous viewer session without an auth cookie', async () => {
     const fetcher = vi.fn(async () =>
       Response.json(

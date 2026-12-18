@@ -1,0 +1,11 @@
+{
+  "community.post.detail.vote-roundtrip": ["post.upvote", "post.undo-upvote"],
+  "community.post.discussion": [
+    "post.publish",
+    "post.detail",
+    "comment.create",
+    "comment.reply",
+    "comment.emotion"
+  ],
+  "community.post.list.vote-roundtrip": ["post.upvote", "post.undo-upvote"]
+}

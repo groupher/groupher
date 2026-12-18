@@ -1,0 +1,58 @@
+[
+  {
+    "id": "dashboard.appearance",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.appearance.publish", "dash.appearance.denied", "dash.appearance.discard"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.docs-marker",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.docs-marker.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.info",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.info.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.kanban",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.kanban.rename"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.seo",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.seo.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.widget-installation",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.widget-installation.configure"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.initialize",
+    "checks": {
+      "sql": {
+        "cases": ["signed-in-shell"]
+      }
+    }
+  }
+]

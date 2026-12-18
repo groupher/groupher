@@ -34,10 +34,12 @@ function fixture(
     untrusted?: boolean
     verifyAliases?: boolean
     badAlias?: boolean
+    needsHostSync?: boolean
     verifyOnDemand?: boolean
   } = {},
 ) {
   let running = options.running ?? false
+  let hostsSynced = false
   let routes = [{ ...canonicalRoute, port: 3103, ...(options.owned ? { pid: 123 } : {}) }]
   const calls: string[][] = []
   const manager = new PortlessManager(
@@ -48,9 +50,10 @@ function fixture(
     {
       probe: async (ca) => running && (!ca || !options.badTLS),
       readCA: async () => 'test-ca',
-      probeAlias: async () => !options.badAlias,
+      probeAlias: async () => !options.badAlias && (!options.needsHostSync || hostsSynced),
       run: async (args) => {
         calls.push(args)
+        if (args[0] === 'hosts' && args[1] === 'sync') hostsSynced = true
         if (args[0] === 'proxy') {
           if (options.startFails) throw new Error('sudo requires a terminal')
           running = !options.badPort
@@ -85,6 +88,20 @@ test('isolated environments require each alias to pass DNS and TLS checks', asyn
     fixture({ running: true, verifyAliases: true, badAlias: true }).manager.ensure(),
     /DNS or TLS verification failed/,
   )
+})
+
+test('explicit secondary repair synchronizes registered aliases before verifying DNS', async () => {
+  const { manager, calls } = fixture({ running: true, verifyAliases: true, needsHostSync: true })
+  await assert.rejects(manager.ensure(), /DNS or TLS verification failed/)
+  assert.ok(!calls.some(([command]) => command === 'hosts'))
+  await manager.ensure(false, true)
+  const alias = calls.findIndex(([command]) => command === 'alias')
+  const sync = calls.findIndex(([command]) => command === 'hosts')
+  assert.ok(alias >= 0 && sync > alias)
+  assert.ok(!calls.some(([command]) => command === 'trust'))
+
+  const { manager: failing } = fixture({ running: true, verifyAliases: true, badAlias: true })
+  await assert.rejects(failing.ensure(false, true), /DNS or TLS verification failed/)
 })
 
 test('a missing optional alias blocks that service without blocking Hub startup', async () => {

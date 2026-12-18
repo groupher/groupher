@@ -9,6 +9,8 @@ import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/cont
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
 import { requestBody } from '@groupher/service/http'
 
+const SCENARIO_SQL_HEADER = 'x-groupher-scenario-sql'
+
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
   'content-length',
@@ -165,15 +167,27 @@ export const proxyGraphQLRequest = async (
   const targetUrl = new URL(endpoint)
   targetUrl.search = requestUrl.search
 
+  const measureSql =
+    request.method === 'POST' &&
+    process.env.SCENARIO_SSR_TRACE === '1' &&
+    process.env.CI === 'true' &&
+    process.env.GITHUB_ACTIONS === 'true' &&
+    process.env.GROUPHER_E2E_SEED === '1' &&
+    endpoint.hostname === '127.0.0.1' &&
+    request.headers.get('x-groupher-scenario-trace') === '1'
+  const outgoing = proxyHeaders(request)
+  if (measureSql) outgoing.set(SCENARIO_SQL_HEADER, '1')
   const response = await fetcher(targetUrl, {
     body: await requestBody(request),
     cache: 'no-store',
-    headers: proxyHeaders(request),
+    headers: outgoing,
     method: request.method,
   })
 
+  const received = responseHeaders(response.headers)
+  if (!measureSql) received.delete(SCENARIO_SQL_HEADER)
   return new Response(response.body, {
-    headers: responseHeaders(response.headers),
+    headers: received,
     status: response.status,
     statusText: response.statusText,
   })
