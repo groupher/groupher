@@ -33,6 +33,8 @@ description: 在 Groupher 的 Core 和各产品宿主中开发或评审组件、
 - Rich Editor 的运行时和 CSS 在编辑器入口延迟加载，Widget 中的编辑器也遵守此约定。
 - 修改 provider、依赖时间的 UI、动态导入或共享导出时，检查服务端与客户端边界、首次渲染稳定性和打包影响。
 
+公开路由或共享导入发生变化时，按[统一验收指南](../../../docs/infra/tooling/acceptance/scenarios.md)分别观察真实原始 HTML、Hydration 和生产构建目标。按 KB 报告体积，浏览器请求与静态构建产物分别取证。
+
 ## 验证
 
 - 需要本地服务或浏览器验收时，使用 [Dev Hub](../dev-hub/SKILL.md)。

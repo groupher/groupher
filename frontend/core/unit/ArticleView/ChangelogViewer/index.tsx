@@ -75,6 +75,7 @@ export default function ChangelogViewer({ isFullView = true }: TProps) {
       {article.thread === 'CHANGELOG' && article.innerId && (
         <>
           <ReviewNotice
+            authorLogin={article.author?.login}
             target={{
               type: 'ARTICLE',
               article: { community, thread: article.thread, innerId: article.innerId },

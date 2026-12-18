@@ -19,6 +19,10 @@ For retryable CMS writes, start with the [Command API and ownership](../../archi
 
 For repeatable Community browser acceptance, use the [feature map](acceptance/README.md). Its initial journey verifies reading a prepared published Post through the list, preview and detail UI; it does not establish publishing-UI or draft-editing coverage. Record the journey result, evidence and fixture cleanup separately from static checks.
 
+## 业务场景验收
+
+用 [统一场景验收](acceptance/scenarios.md) 按业务 ID 选择 E2E、SSR、SQL、Bundle 和定期 Load。涉及共享 Query、Fragment、依赖与预算时，核对计划命中、实际样本和报告来源。
+
 ## GraphQL 验收矩阵
 
 按受影响的行为选行执行。GraphQL Contract CI 的完整步骤见[工作流](../../../.github/workflows/graphql-contract.yml)。

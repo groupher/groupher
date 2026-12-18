@@ -23,7 +23,8 @@ const webpExtension = '.webp'
 const pictureMaxBytes = 500_000
 const previewMaxBytes = 50_000
 const requestedApps = process.argv.slice(2)
-const targetApps = requestedApps.length > 0 ? requestedApps : allowedApps
+const prepareSources = requestedApps.length === 0
+const targetApps = prepareSources ? allowedApps : requestedApps
 
 for (const app of targetApps) {
   if (!allowedApps.includes(app)) {
@@ -38,8 +39,6 @@ if (!existsSync(sourceDir)) {
 if (!existsSync(pictureDir)) {
   throw new Error(`Wallpaper picture directory not found: ${pictureDir}`)
 }
-
-mkdirSync(previewDir, { recursive: true })
 
 const listPictureFiles = () =>
   readdirSync(pictureDir)
@@ -266,21 +265,39 @@ ${patternEntries}
 }
 
 const pictureFiles = listPictureFiles()
-const duplicatedStems = getDuplicatedStems(pictureFiles)
-const webpPictureFiles = await Promise.all(
-  pictureFiles.map((file) => ensurePicture(file, duplicatedStems)),
-)
-removeSourceInputs(pictureFiles, webpPictureFiles)
+if (prepareSources) {
+  mkdirSync(previewDir, { recursive: true })
+  const duplicatedStems = getDuplicatedStems(pictureFiles)
+  const webpFiles = await Promise.all(
+    pictureFiles.map((file) => ensurePicture(file, duplicatedStems)),
+  )
+  removeSourceInputs(pictureFiles, webpFiles)
 
-const syncedPictureFiles = listWebpPictureFiles()
-const expectedPreviews = new Set(syncedPictureFiles)
-for (const entry of readdirSync(previewDir)) {
-  if (!expectedPreviews.has(entry)) {
-    rmSync(path.join(previewDir, entry), { recursive: true, force: true })
+  const syncedPictureFiles = listWebpPictureFiles()
+  const expectedPreviews = new Set(syncedPictureFiles)
+  for (const entry of readdirSync(previewDir)) {
+    if (!expectedPreviews.has(entry)) {
+      rmSync(path.join(previewDir, entry), { recursive: true, force: true })
+    }
+  }
+  await Promise.all(syncedPictureFiles.map(ensurePreview))
+  generateManifest(syncedPictureFiles, listPatternPngFiles())
+} else {
+  // App builds copy the canonical assets. Image encoding can vary across platforms.
+  for (const file of pictureFiles) {
+    const preview = path.join(previewDir, file)
+    if (
+      path.extname(file) !== webpExtension ||
+      statSync(path.join(pictureDir, file)).size > pictureMaxBytes ||
+      !existsSync(preview) ||
+      statSync(preview).size > previewMaxBytes
+    ) {
+      throw new Error(
+        `Wallpaper source or preview is not ready for ${file}; run pnpm sync:wallpaper`,
+      )
+    }
   }
 }
-await Promise.all(syncedPictureFiles.map(ensurePreview))
-generateManifest(syncedPictureFiles, listPatternPngFiles())
 
 for (const app of targetApps) {
   const targetRoot = path.join(repoRoot, `frontend/${app}/public/wallpaper`)

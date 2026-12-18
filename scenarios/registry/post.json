@@ -1,0 +1,159 @@
+[
+  {
+    "id": "post.create",
+    "checks": {
+      "sql": {
+        "cases": ["draft"]
+      }
+    }
+  },
+  {
+    "id": "post.edit",
+    "checks": {
+      "sql": {
+        "cases": ["unpublished-revision"]
+      }
+    }
+  },
+  {
+    "id": "post.detail",
+    "checks": {
+      "e2e": {
+        "tests": [
+          "community.post.discussion",
+          "community.post.read",
+          "community.post.no-homepage",
+          "community.post.detail.ssr",
+          "community.post.detail.ssr.subscriber",
+          "community.post.detail.ssr.unavailable"
+        ]
+      },
+      "ssr": {
+        "cases": [
+          "community.post.detail.ssr",
+          "community.post.detail.ssr.subscriber",
+          "community.post.detail.ssr.unavailable"
+        ]
+      },
+      "bundle": {
+        "targets": ["community.post.detail"]
+      },
+      "load": {
+        "cases": ["community.post.read-distributed", "community.post.read-hotspot"]
+      },
+      "sql": {
+        "cases": ["read", "deleted-status"]
+      }
+    }
+  },
+  {
+    "id": "post.page",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.no-homepage"]
+      }
+    }
+  },
+  {
+    "id": "post.preview",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.read"]
+      }
+    }
+  },
+  {
+    "id": "post.publish",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      },
+      "sql": {
+        "cases": [
+          "direct-first",
+          "direct-replay",
+          "from-working-copy",
+          "republish",
+          "stale-snapshot"
+        ]
+      }
+    }
+  },
+  {
+    "id": "post.undo-upvote",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
+      },
+      "sql": {
+        "cases": ["first", "replay"]
+      }
+    }
+  },
+  {
+    "id": "post.upvote",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
+      },
+      "bundle": {
+        "targets": ["community.post.detail"]
+      },
+      "sql": {
+        "cases": ["first", "replay"]
+      }
+    }
+  },
+  {
+    "id": "post.emotion",
+    "checks": {
+      "sql": {
+        "cases": ["first"]
+      }
+    }
+  },
+  {
+    "id": "post.trash",
+    "checks": {
+      "sql": {
+        "cases": ["first"]
+      }
+    }
+  },
+  {
+    "id": "post.restore",
+    "checks": {
+      "sql": {
+        "cases": ["first", "stale-entry"]
+      }
+    }
+  },
+  {
+    "id": "post.permanent-delete",
+    "checks": {
+      "sql": {
+        "cases": ["first", "asset-scope"]
+      }
+    }
+  },
+  {
+    "id": "post.collect",
+    "checks": {
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "remove"]
+      }
+    }
+  },
+  {
+    "id": "post.track-view",
+    "triggers": [
+      "frontend/core/query/viewTracker.ts",
+      "frontend/core/hooks/useTrackArticleView.ts"
+    ],
+    "checks": {
+      "sql": {
+        "cases": ["first", "immediate-retry", "excluded-bot"]
+      }
+    }
+  }
+]

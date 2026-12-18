@@ -17,6 +17,17 @@ defmodule GroupherServer.Repo do
 
   @dialyzer {:nowarn_function, rollback: 1}
 
+  if Mix.env() == :test do
+    @impl true
+    def prepare_query(operation, query, opts) do
+      if observer = Process.get({__MODULE__, :scenario_query_observer}) do
+        observer.(operation, query)
+      end
+
+      {query, opts}
+    end
+  end
+
   @impl true
   def init(_type, options) do
     migration_database = System.get_env("GROUPHER_MANAGED_MIGRATION_DATABASE")

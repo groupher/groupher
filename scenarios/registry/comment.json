@@ -1,0 +1,52 @@
+[
+  {
+    "id": "comment.create",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      }
+    }
+  },
+  {
+    "id": "comment.emotion",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      }
+    }
+  },
+  {
+    "id": "comment.reply",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      }
+    }
+  },
+  {
+    "id": "comment.page",
+    "triggers": ["frontend/core/query/viewer.ts"],
+    "checks": {
+      "sql": {
+        "cases": [
+          "author-scaling",
+          "offset-next-page",
+          "cursor-next-page",
+          "nested",
+          "deep-pagination"
+        ]
+      },
+      "e2e": {
+        "tests": ["community.post.comment-page"]
+      }
+    }
+  },
+  {
+    "id": "comment.upvote",
+    "checks": {
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "undo"]
+      }
+    }
+  }
+]

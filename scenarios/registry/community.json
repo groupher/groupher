@@ -1,0 +1,10 @@
+[
+  {
+    "id": "community.about",
+    "checks": {
+      "e2e": {
+        "tests": ["community.about.read"]
+      }
+    }
+  }
+]

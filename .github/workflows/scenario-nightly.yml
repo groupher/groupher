@@ -1,0 +1,23 @@
+name: Scenario nightly
+
+on:
+  schedule:
+    - cron: '35 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    uses: ./.github/workflows/e2e-scenarios.yml
+    with:
+      load_only: true
+  performance:
+    uses: ./.github/workflows/scenario-performance.yml
+    with:
+      scheduled: true
+  browser:
+    uses: ./.github/workflows/e2e-scenarios.yml
+    with:
+      ssr_only: true

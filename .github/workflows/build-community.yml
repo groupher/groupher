@@ -2,49 +2,9 @@ name: Build frontend community
 
 on:
   pull_request:
-    paths:
-      - '.github/workflows/build-community.yml'
-      - 'frontend/e2e/**'
-      - 'frontend/mock-server/**'
-      - 'packages/**'
-      - 'backend/api/schema.graphql'
-      - 'backend/api/sdk/gql/**'
-      - 'frontend/community/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
   push:
-    branches:
-      - dev
-    paths:
-      - '.github/workflows/build-community.yml'
-      - 'frontend/e2e/**'
-      - 'frontend/mock-server/**'
-      - 'packages/**'
-      - 'backend/api/schema.graphql'
-      - 'backend/api/sdk/gql/**'
-      - 'frontend/community/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+    branches: [dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -56,6 +16,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/setup@v3
         with:
@@ -65,15 +29,65 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate the scenario plan
+        id: plan
+        env:
+          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('{0}^', github.sha) }}
+          SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" > scenario-plan.json
+          bun -e '
+            const plan = require("./scenario-plan.json")
+            console.log("affected=" + Boolean(Object.values(plan.selected.bundle ?? {}).some(({ app }) => app === "community") || Object.keys(plan.selected.ssr ?? {}).length))
+          ' >> "$GITHUB_OUTPUT"
       - name: Build project
+        id: build
+        if: steps.plan.outputs.affected == 'true'
         run: pnpm run build:prod:community
 
       - name: Install Chromium for hydration checks
+        if: steps.plan.outputs.affected == 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Verify Community development SSR against GraphQL fixtures
+        id: ssr
+        if: steps.plan.outputs.affected == 'true'
         run: pnpm test:ssr:community
+      - name: Summarize Community build scope
+        if: always()
+        env:
+          AFFECTED: ${{ steps.plan.outputs.affected }}
+          BUILD_RESULT: ${{ steps.build.outcome }}
+          SSR_RESULT: ${{ steps.ssr.outcome }}
+        run: |
+          if [ ! -s scenario-plan.json ]; then
+            printf 'Community 构建计划缺失。\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          bun -e '
+            const p = require("./scenario-plan.json")
+            const { GITHUB_WORKFLOW, GITHUB_JOB, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
+              AFFECTED, BUILD_RESULT, SSR_RESULT } = process.env
+            const status = AFFECTED !== "true" ? "not-affected" :
+              [BUILD_RESULT, SSR_RESULT].every(value => value === "success") ? "passed" : "incomplete"
+            const report = { plan: p.id, baseline: p.baseline, candidate: p.candidate,
+              workflow: GITHUB_WORKFLOW, job: GITHUB_JOB, run: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT,
+              status, steps: { build: BUILD_RESULT, fixtureSsr: SSR_RESULT } }
+            require("node:fs").writeFileSync("community-build-report.json", JSON.stringify(report, null, 2))
+            console.log("Community 构建 · " + p.id + " · " + status)
+            if (status === "incomplete") process.exitCode = 1
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: community-build-plan-${{ github.run_attempt }}
+          path: |
+            scenario-plan.json
+            community-build-report.json

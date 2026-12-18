@@ -9,6 +9,7 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { observeScenarioBundle } from '../../scripts/scenarios/bundle/observe.mts'
 import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
 import { logoAssets } from '../icons/scripts/logo-assets.ts'
 import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
@@ -61,6 +62,9 @@ export default defineConfig({
     reactIcons(),
     logoAssets({ publishSprite: false }),
     observeIconBundle('community'),
+    ...(process.env.SCENARIO_BUNDLE_GRAPH
+      ? [observeScenarioBundle(process.env.SCENARIO_BUNDLE_GRAPH, repoRoot, 'community')]
+      : []),
     inlineSiteGlyphs({ publishLicense: true }),
     ...(process.env.E2E_AUTH_STACK === '1'
       ? []

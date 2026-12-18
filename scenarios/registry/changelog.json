@@ -1,0 +1,10 @@
+[
+  {
+    "id": "changelog.detail",
+    "checks": {
+      "e2e": {
+        "tests": ["community.changelog.read"]
+      }
+    }
+  }
+]

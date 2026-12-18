@@ -1,0 +1,65 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter'
+
+function businessSteps(steps: TestStep[], required: string[]) {
+  return steps.flatMap((step): { id: string; status: string; durationMs: number }[] => {
+    const children = businessSteps(step.steps, required)
+    if (step.category !== 'test.step' || !required.includes(step.title)) return children
+    return [
+      {
+        id: step.title,
+        status: step.error ? 'failed' : 'passed',
+        durationMs: step.duration,
+      },
+      ...children,
+    ]
+  })
+}
+
+export default class ScenarioReporter implements Reporter {
+  private attempts: unknown[] = []
+
+  onTestEnd(test: TestCase, result: TestResult) {
+    const key = test.annotations.find(({ type }) => type === 'e2e-key')?.description
+    const requiredSteps = test.annotations.flatMap(({ type, description }) =>
+      type === 'scenario-step' && description ? [description] : [],
+    )
+    const steps = businessSteps(result.steps, requiredSteps)
+    const evidence = Object.fromEntries(
+      result.attachments
+        .filter(
+          ({ name, body }) =>
+            body && /^(post\.(upvote|undo-upvote)|ssr\.post\.detail|comment\.page)$/.test(name),
+        )
+        .map(({ name, body }) => [name, JSON.parse(body!.toString())]),
+    )
+    this.attempts.push({
+      key,
+      attempt: result.retry,
+      status: result.status,
+      durationMs: result.duration,
+      steps,
+      requiredSteps,
+      evidence,
+    })
+  }
+
+  onEnd() {
+    const path = process.env.SCENARIO_E2E_REPORT
+    if (!path) return
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(
+      path,
+      JSON.stringify(
+        {
+          plan: process.env.SCENARIO_PLAN_ID,
+          attempts: this.attempts,
+        },
+        null,
+        2,
+      ),
+    )
+  }
+}

@@ -12,9 +12,19 @@ export async function hub(...args: string[]): Promise<string> {
 }
 
 export async function seed<T>(run: string, ...args: string[]): Promise<T> {
+  return runSeed<T>(run, args)
+}
+
+/** Sends a seed write with the selected fixture identity. */
+export async function seedAs<T>(run: string, token: string, ...args: string[]): Promise<T> {
+  return runSeed<T>(run, args, token)
+}
+
+async function runSeed<T>(run: string, args: string[], token?: string): Promise<T> {
   // Login stdout contains an access token. Never attach subprocess output to reports.
   const { stdout } = await exec('pnpm', ['--silent', 'seed', ...args, '--run', run, '--json'], {
     cwd: repoRoot,
+    ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
   }).catch((error: { stderr?: string }) => {
     const code = error.stderr?.match(/"error"\s*:\s*"([a-z][a-z0-9_]{0,80})"/)?.[1]
     throw new Error(
