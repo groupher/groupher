@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
 import { test as base, expect, type Page } from '@playwright/test'
@@ -33,7 +33,7 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
       const state: Prepared = {
         run,
         dash,
-        other: supplied ? 'monitor-v3-other' : `${run}-other`,
+        other: `monitor-${createHash('sha256').update(run).digest('hex').slice(0, 12)}-other`,
         failed: false,
         tokens: new Map(),
       }
@@ -508,5 +508,58 @@ test(
     await expect(api.getByRole('link', { name: /Active findings/ })).toBeVisible()
     await expect(retry).toHaveCount(0)
     await page.unroute('**/graphql')
+  },
+)
+
+test(
+  'expired attempts and stale successful evaluations remain explicit in GraphQL and the page',
+  { annotation: { type: 'e2e-key', description: 'dash.monitor.runtime-status' } },
+  async ({ monitor, prepared }, testInfo) => {
+    await seed(prepared.run, 'case', 'monitor-v3', '--as', 'owner', '--community', prepared.other)
+    const page = await monitor.open('owner', `/${monitor.other}/monitoring?lang=en`)
+    await expect(
+      page.getByText('Evaluation deadline expired', { exact: false }).first(),
+    ).toBeVisible()
+    await expect(page.getByText('Evaluation out of date', { exact: true }).first()).toBeVisible()
+    const [logsResponse, apiResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/graphql') &&
+          !!response.request().postData()?.includes('CommunityLogsSummary'),
+      ),
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/graphql') &&
+          !!response.request().postData()?.includes('CommunityApiSummary'),
+      ),
+      page.reload(),
+    ])
+    expect(logsResponse.status()).toBe(200)
+    expect(apiResponse.status()).toBe(200)
+    const logs = await logsResponse.json()
+    const api = await apiResponse.json()
+    expect(logs.errors).toBeUndefined()
+    expect(api.errors).toBeUndefined()
+    const summaries = {
+      data: {
+        communityLogsSummary: { detectorRuns: logs.data.communityLogsSummary.detectorRuns },
+        api: { detectorRuns: api.data.communityApiSummary.detectorRuns },
+      },
+    }
+    expect(summaries.data.communityLogsSummary.detectorRuns).toContainEqual(
+      expect.objectContaining({
+        detector: 'command_pending',
+        attemptStatus: 'succeeded',
+        evaluationStatus: 'stale',
+      }),
+    )
+    expect(summaries.data.api.detectorRuns).toContainEqual(
+      expect.objectContaining({ detector: 'api_slow_request', attemptStatus: 'expired' }),
+    )
+    await writeFile(
+      testInfo.outputPath('runtime-status.json'),
+      JSON.stringify(summaries.data, null, 2),
+    )
+    await page.screenshot({ path: testInfo.outputPath('runtime-status.png'), fullPage: true })
   },
 )

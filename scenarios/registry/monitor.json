@@ -62,5 +62,13 @@
         "tests": ["dash.monitor.source-retry"]
       }
     }
+  },
+  {
+    "id": "monitor.runtime-status",
+    "checks": {
+      "e2e": {
+        "tests": ["dash.monitor.runtime-status"]
+      }
+    }
   }
 ]

@@ -1,6 +1,7 @@
 defmodule GroupherServer.Seed.Monitor.Prepare do
   @moduledoc "为三来源原型创建有来源标记、可重入的本地受控样本。"
   import Plug.Conn
+  require Ecto.Query
   alias GroupherServer.{CMS, Monitor, Repo}
   alias GroupherServer.Seed.Run
   alias GroupherServer.Seed.MonitorApiPlug
@@ -16,12 +17,60 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
         nil -> prepare(user, community, binding, key)
         saved -> advance(saved, community)
       end
+      |> runtime_fixture(run, community)
     else
       _ -> {:error, :local_test_monitor_owner_required}
     end
   end
 
   def run(_, _), do: {:error, :invalid_local_test_command}
+
+  # 只在本run新建的隔离社区构造状态展示样本，不覆盖home或其他run。
+  defp runtime_fixture({:ok, result}, run, %{slug: slug} = community) do
+    owned_slug =
+      "monitor-#{:crypto.hash(:sha256, run) |> Base.encode16(case: :lower) |> binary_part(0, 12)}-other"
+
+    if slug == owned_slug do
+      now = DateTime.utc_now(:second)
+      {:ok, identity} = Monitor.Findings.Window.identity({:community, community.id})
+
+      for {detector, status, evaluation} <- [
+            {"command_pending", "succeeded", "valid"},
+            {"api_slow_request", "running", "valid"}
+          ] do
+        query =
+          Ecto.Query.from(s in Monitor.Findings.Model.DetectorState,
+            where:
+              s.environment == ^identity.environment and s.scope_key == ^identity.scope_key and
+                s.detector == ^detector
+          )
+
+        state =
+          Repo.one(query) ||
+            struct(
+              Monitor.Findings.Model.DetectorState,
+              Map.merge(identity, %{detector: detector})
+            )
+
+        # 高于真实规则版本，避免并发Cron替换本run展示样本；清理时随社区删除。
+        state
+        |> Ecto.Changeset.change(
+          detector_version: 999,
+          attempt_version: 999,
+          attempt_status: status,
+          evaluation_status: evaluation,
+          completed_until: DateTime.add(now, -7200),
+          succeeded_at: DateTime.add(now, -7200),
+          attempt_deadline: DateTime.add(now, -1)
+        )
+        |> Repo.insert_or_update!()
+      end
+    end
+
+    {:ok, result}
+  end
+
+  defp runtime_fixture(error, _run, _community), do: error
 
   defp prepare(user, community, binding, key) do
     now = DateTime.utc_now(:second)
