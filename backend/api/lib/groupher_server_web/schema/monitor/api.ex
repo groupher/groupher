@@ -126,6 +126,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Api do
     value(:window_not_observed)
     value(:retention_truncated)
     value(:coverage_started_late)
+    value(:health_history_truncated)
     value(:collection_failed)
     value(:attribution_unavailable)
     value(:invalid_collector_topology)

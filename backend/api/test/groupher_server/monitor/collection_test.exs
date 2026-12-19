@@ -48,6 +48,46 @@ defmodule GroupherServer.Test.Monitor.CollectionTest do
     assert unknown >= 1
   end
 
+  test "故障时间保留有界历史且截断窗口不能宣称健康" do
+    community = System.unique_integer([:positive]) + 700_000_000
+    at = DateTime.utc_now(:second)
+
+    keys = [
+      {Monitor.Findings.Window.environment(), :api, nil, :global},
+      {Monitor.Findings.Window.environment(), :api, nil, {:community, community}}
+    ]
+
+    previous = Enum.map(keys, &{&1, :ets.lookup(Collection, &1)})
+
+    on_exit(fn ->
+      :sys.replace_state(Collection, fn state ->
+        Enum.each(previous, fn {key, rows} ->
+          :ets.delete(Collection, key)
+          Enum.each(rows, &:ets.insert(Collection, &1))
+        end)
+
+        state
+      end)
+    end)
+
+    metadata = %{
+      environment: Monitor.Findings.Window.environment(),
+      source: :api,
+      result: :failure,
+      community_id: community,
+      reason: :write_failed
+    }
+
+    for second <- 1..300 do
+      GenServer.cast(Collection, {:event, metadata, DateTime.add(at, second)})
+    end
+
+    assert {:ok, snapshot} = Collection.snapshot(:api, {:community, community})
+    assert length(snapshot.failure_times) == 256
+    assert snapshot.failure_history_after == DateTime.add(at, 44)
+    assert DateTime.add(at, 300) in snapshot.failure_times
+  end
+
   test "API 与 MCP 的准入故障信号独立" do
     community = System.unique_integer([:positive]) + 800_000_000
 

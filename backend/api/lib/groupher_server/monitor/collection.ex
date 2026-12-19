@@ -125,6 +125,14 @@ defmodule GroupherServer.Monitor.Collection do
         end
 
       updated = Map.put(updated, time_key, latest(previous[time_key], at))
+
+      updated =
+        if metadata.result == :failure do
+          remember_failure(updated, :failure_times, at)
+        else
+          updated
+        end
+
       updated = Map.put(updated, :last_activity_at, latest(previous[:last_activity_at], at))
 
       updated =
@@ -148,11 +156,12 @@ defmodule GroupherServer.Monitor.Collection do
 
       updated =
         if scope == :global and metadata[:unattributed_target_failure] do
-          Map.put(
-            updated,
+          updated
+          |> Map.put(
             :last_unattributed_failure_at,
             latest(previous[:last_unattributed_failure_at], at)
           )
+          |> remember_failure(:attribution_failure_times, at)
         else
           updated
         end
@@ -161,6 +170,22 @@ defmodule GroupherServer.Monitor.Collection do
     end
 
     {:noreply, state}
+  end
+
+  # 每范围最多256个故障秒；截断前的窗口不能再声明完整健康。
+  defp remember_failure(value, field, at) do
+    times = [at | Map.get(value, field, [])] |> Enum.uniq() |> Enum.sort({:desc, DateTime})
+    {kept, dropped} = Enum.split(times, 256)
+    value = Map.put(value, field, kept)
+
+    if dropped == [] do
+      value
+    else
+      floor =
+        if field == :failure_times, do: :failure_history_after, else: :attribution_history_after
+
+      Map.put(value, floor, latest(value[floor], hd(dropped)))
+    end
   end
 
   defp latest(nil, at), do: at

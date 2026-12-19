@@ -26,7 +26,14 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
 
   defp evaluate(%Window{} = window, _options) do
     with {:ok, sample_count} <- DiagnosticQuery.sample_count(window, "ticket_projection"),
-         {:ok, {failed, recovered}} <- DiagnosticQuery.ticket_attempts(window) do
+         {:ok, {failed, recovered, missing}} <- DiagnosticQuery.ticket_attempts(window) do
+      historical_count =
+        failed
+        |> Enum.uniq_by(& &1.event_id)
+        |> Enum.count(&DateTime.before?(&1.occurred_at, window.from))
+
+      sample_count = sample_count + historical_count
+
       # 已消费的变更 ID 不会重新分配。发布或重建均可证明这条变更已恢复。
       pending =
         Enum.filter(failed, &(&1.change_id && not MapSet.member?(recovered, &1.change_id)))
@@ -37,6 +44,9 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
         [] ->
           outcome =
             cond do
+              missing != [] ->
+                :insufficient
+
               failed != [] ->
                 :recovered
 
@@ -49,6 +59,7 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
 
           {:ok,
            %{
+             authoritative: missing == [] and failed != [],
              validity: if(sample_count > 0, do: :valid, else: :insufficient),
              sample_count: sample_count,
              groups: [
@@ -107,11 +118,12 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
                  source: "logs",
                  component: "ticket_projection",
                  reason: "projection_failed",
-                 outcome: :hit,
+                 outcome: if(missing == [], do: :hit, else: :insufficient),
                  sample_count: sample_count,
-                 candidate: candidate
+                 candidate: if(missing == [], do: candidate, else: nil)
                }
              ],
+             authoritative: missing == [] and failed != [],
              validity: if(sample_count > 0, do: :valid, else: :insufficient),
              sample_count: sample_count,
              policy: %{

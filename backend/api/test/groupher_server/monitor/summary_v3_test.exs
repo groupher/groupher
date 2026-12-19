@@ -69,7 +69,76 @@ defmodule GroupherServer.Test.Monitor.SummaryV3Test do
     assert length(summary.recent_findings) == 3
     assert summary.runtime.total == before.runtime.total
     refute Map.has_key?(hd(summary.recent_findings), :evidence_refs)
+
+    for row <- summary.recent_findings do
+      assert {:ok, detail} = Monitor.Findings.detail(:global, row.finding_id)
+      assert row.snapshot_token == detail.snapshot_token
+      refute Map.has_key?(row, :recurrence_snapshot)
+      refute Map.has_key?(row, :evidence_metadata)
+    end
+
     assert Enum.any?(summary.detector_runs, &(&1.detector == "command_pending"))
+  end
+
+  test "停调度后成功结果按窗口过期，迟重试成功时间不续期" do
+    {actor, facts} = manager()
+    now = DateTime.utc_now(:second)
+
+    Repo.insert!(%DetectorState{
+      environment: Monitor.Findings.Window.environment(),
+      scope_key: "global",
+      detector: "command_pending",
+      detector_version: 1,
+      attempt_status: "succeeded",
+      completed_until: DateTime.add(now, -1000),
+      succeeded_at: now,
+      evaluation_status: "valid",
+      sample_count: 10
+    })
+
+    assert {:ok, runs} = Monitor.Findings.Runs.read(:global, "logs", {actor, facts})
+    run = Enum.find(runs, &(&1.detector == "command_pending"))
+    assert run.attempt_status == "succeeded"
+    assert run.evaluation_status == "stale"
+    assert run.succeeded_at == now
+  end
+
+  test "旧成功新鲜度独立于正在运行、失败和执行超期" do
+    {actor, facts} = manager()
+    now = DateTime.utc_now(:second)
+
+    for {status, offset} <- [{"running", 120}, {"failed", 120}, {"running", -1}] do
+      import Ecto.Query
+
+      Repo.delete_all(
+        from(s in DetectorState,
+          where:
+            s.environment == ^Monitor.Findings.Window.environment() and s.scope_key == "global" and
+              s.detector == "command_pending"
+        )
+      )
+
+      Repo.insert!(%DetectorState{
+        environment: Monitor.Findings.Window.environment(),
+        scope_key: "global",
+        detector: "command_pending",
+        detector_version: 1,
+        attempt_status: status,
+        attempt_deadline: DateTime.add(now, offset),
+        completed_until: DateTime.add(now, -1000),
+        succeeded_at: DateTime.add(now, -1000),
+        evaluation_status: "valid",
+        sample_count: 10
+      })
+
+      assert {:ok, runs} = Monitor.Findings.Runs.read(:global, "logs", {actor, facts})
+      run = Enum.find(runs, &(&1.detector == "command_pending"))
+
+      assert run.attempt_status ==
+               if(status == "running" and offset < 0, do: "expired", else: status)
+
+      assert run.evaluation_status == "stale"
+    end
   end
 
   test "运行失败保留上次成功有效性，无流量成功有独立不足状态，过期无需清理才可见" do

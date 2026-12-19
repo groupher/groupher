@@ -55,6 +55,8 @@ export default {
   'monitor.reasonWindowNotObserved': 'This window was not observed',
   'monitor.reasonRetentionTruncated': 'The window extends beyond retention',
   'monitor.reasonCoverageStartedLate': 'Collection began after this window started',
+  'monitor.reasonHealthHistoryTruncated':
+    'Collection health history is unavailable for part of this window',
   'monitor.reasonCollectionFailed': 'Collection failed',
   'monitor.reasonAttributionUnavailable': 'Community attribution is unavailable',
   'monitor.reasonInvalidCollectorTopology': 'Collector topology is invalid',
@@ -78,6 +80,8 @@ export default {
   'monitor.detectionSucceeded': 'Evaluation completed',
   'monitor.detectionFailed': 'Evaluation failed',
   'monitor.detectionNotRun': 'Not evaluated yet',
+  'monitor.detectionValid': 'Evaluation valid',
+  'monitor.detectionStale': 'Evaluation out of date',
   'monitor.detectionExpired': 'Evaluation deadline expired',
   'monitor.activityScope': 'Activity',
   'monitor.activeOnly': 'Active only',

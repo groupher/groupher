@@ -28,3 +28,21 @@ it('keeps a failed attempt and its previous success visible when collection is u
   expect(screen.queryByText(/monitor.detectionRecovered/)).toBeNull()
   view.unmount()
 })
+
+it.each([
+  ['expired', null, 'monitor.detectionExpired'],
+  ['succeeded', 'valid', 'monitor.detectionValid'],
+  ['succeeded', 'stale', 'monitor.detectionStale'],
+])('renders backend status %s / %s explicitly', (attemptStatus, evaluationStatus, label) => {
+  const view = render(
+    <ul>
+      <DetectorRunStatus
+        now={0}
+        run={{ detector: 'command_pending', attemptStatus, evaluationStatus } as never}
+      />
+    </ul>,
+  )
+  expect(screen.getByText(new RegExp(label))).toBeTruthy()
+  expect(screen.queryByText(/monitor.detectionUnknown/)).toBeNull()
+  view.unmount()
+})

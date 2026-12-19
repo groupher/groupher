@@ -111,6 +111,8 @@ defmodule GroupherServer.Monitor.SourceHealth do
      %{
        local: aggregate,
        attribution_failure_at: latest(Enum.map(reports, & &1.attribution_failure_at)),
+       attribution_failure_times: Enum.flat_map(reports, & &1.attribution_failure_times),
+       attribution_history_after: latest(Enum.map(reports, & &1.attribution_history_after)),
        report_scope: report_scope,
        verified: errors == [] and length(reports) == length(nodes),
        topology_reason: List.first(errors)
@@ -127,7 +129,9 @@ defmodule GroupherServer.Monitor.SourceHealth do
       {:ok,
        %{
          scoped: Map.put(scoped, :observed_since, started),
-         attribution_failure_at: global[:last_unattributed_failure_at]
+         attribution_failure_at: global[:last_unattributed_failure_at],
+         attribution_failure_times: global[:attribution_failure_times] || [],
+         attribution_history_after: global[:attribution_history_after]
        }}
     else
       false -> {:error, :collector_unreachable}
@@ -184,6 +188,8 @@ defmodule GroupherServer.Monitor.SourceHealth do
         observed_since: latest(Enum.map(values, & &1.observed_since)),
         last_success_at: latest(Enum.map(values, & &1[:last_success_at])),
         last_failure_at: latest(Enum.map(values, & &1[:last_failure_at])),
+        failure_times: Enum.flat_map(values, &(&1[:failure_times] || [])),
+        failure_history_after: latest(Enum.map(values, & &1[:failure_history_after])),
         last_activity_at: latest(Enum.map(values, & &1[:last_activity_at]))
       })
 

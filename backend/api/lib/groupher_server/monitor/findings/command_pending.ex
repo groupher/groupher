@@ -31,17 +31,23 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
     observed_before = DateTime.add(window.until, -@observation_seconds, :second)
 
     with {:ok, sample_count} <- DiagnosticQuery.sample_count(window, "command"),
-         {:ok, events} <- DiagnosticQuery.command_unknown(window, observed_before) do
+         {:ok, {events, known}} <- DiagnosticQuery.command_unknown(window, observed_before) do
+      missing = known -- Enum.map(events, & &1.event_id)
+
+      sample_count =
+        sample_count + Enum.count(events, &DateTime.before?(&1.occurred_at, window.from))
+
       grouped = events |> Enum.filter(&complete_identity?/1) |> Enum.group_by(&identity/1)
       keys = Map.keys(grouped)
 
       with {:ok, receipts} <- lookup(keys, window.ingested_before, outcomes) do
-        candidates = findings(events, grouped, receipts)
-
-        known = if candidates == [], do: DiagnosticQuery.command_baseline_refs(window), else: []
+        candidates = if missing == [], do: findings(events, grouped, receipts), else: []
 
         outcome =
           cond do
+            missing != [] ->
+              :insufficient
+
             candidates != [] ->
               :hit
 
@@ -66,6 +72,7 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
 
         {:ok,
          %{
+           authoritative: candidates != [] or confirmed_baseline?(known, events, receipts),
            groups: [group],
            validity: if(sample_count > 0, do: :valid, else: :insufficient),
            sample_count: sample_count,

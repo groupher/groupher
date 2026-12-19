@@ -46,28 +46,60 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
 
   @doc "读取超过观察期且尚需核对回执的 Command 记录。"
   def command_unknown(%Window{} = window, observed_before) do
-    window
-    |> events("command")
-    |> where([e], e.outcome == "unknown" and e.occurred_at <= ^observed_before)
-    |> select(
-      [e],
-      %{
-        event_id: e.event_id,
-        occurred_at: e.occurred_at,
-        initiator_type: e.initiator_type,
-        initiator_key: e.initiator_key,
-        command_id: e.command_id,
-        operation_ref: e.operation_ref
-      }
-    )
-    |> sample()
+    refs = command_baseline_refs(window)
+
+    retained = %{
+      window
+      | from:
+          DateTime.add(
+            window.until,
+            -Application.fetch_env!(:groupher_server, :logger_retention_days),
+            :day
+          )
+    }
+
+    result =
+      retained
+      |> events("command")
+      |> where([e], e.occurred_at >= ^window.from or e.event_id in ^refs)
+      |> where([e], e.outcome == "unknown" and e.occurred_at <= ^observed_before)
+      |> select(
+        [e],
+        %{
+          event_id: e.event_id,
+          occurred_at: e.occurred_at,
+          initiator_type: e.initiator_type,
+          initiator_key: e.initiator_key,
+          command_id: e.command_id,
+          operation_ref: e.operation_ref
+        }
+      )
+      |> sample()
+
+    case result do
+      {:ok, events} -> {:ok, {events, refs}}
+      error -> error
+    end
   end
 
   @doc "分别读取 Ticket 失败和恢复输入，两个方向都使用相同的社区与时间窗。"
   def ticket_attempts(%Window{} = window) do
-    failures =
+    refs = ticket_baseline_refs(window)
+
+    retained = %{
       window
+      | from:
+          DateTime.add(
+            window.until,
+            -Application.fetch_env!(:groupher_server, :logger_retention_days),
+            :day
+          )
+    }
+
+    failures =
+      retained
       |> events("ticket_projection")
+      |> where([e], e.occurred_at >= ^window.from or e.event_id in ^refs)
       |> where([e], e.phase == "failed")
       |> join(:left, [e], i in Input,
         on: i.event_id == e.event_id and i.community_id == e.community_id
@@ -80,8 +112,9 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
       })
 
     with {:ok, failed} <- sample(failures),
-         {:ok, recovered} <- recovered_changes(window, failed) do
-      {:ok, {failed, recovered}}
+         {:ok, recovered} <- recovered_changes(retained, failed) do
+      missing = refs -- Enum.map(failed, & &1.event_id)
+      {:ok, {failed, recovered, missing}}
     end
   end
 

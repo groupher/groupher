@@ -24,10 +24,18 @@ defmodule GroupherServer.Monitor.API.Coverage do
         is_nil(local[:observed_since]) or DateTime.before?(from, local[:observed_since]),
         :coverage_started_late
       )
-      |> reason(at_or_after?(local[:last_failure_at], from), :collection_failed)
       |> reason(
-        at_or_after?(unknown_at, from),
+        failure_in?(local[:failure_times], local[:last_failure_at], from, until),
+        :collection_failed
+      )
+      |> reason(at_or_after?(local[:failure_history_after], from), :health_history_truncated)
+      |> reason(
+        failure_in?(signals[:attribution_failure_times], unknown_at, from, until),
         :attribution_unavailable
+      )
+      |> reason(
+        at_or_after?(signals[:attribution_history_after], from),
+        :health_history_truncated
       )
       |> reason(not signals.verified, signals.topology_reason || :collector_topology_unverified)
 
@@ -47,6 +55,14 @@ defmodule GroupherServer.Monitor.API.Coverage do
            true -> :complete
          end
      }}
+  end
+
+  defp failure_in?(nil, last, from, until), do: failure_in?([last], nil, from, until)
+
+  defp failure_in?(times, _, from, until) do
+    Enum.any?(times, fn at ->
+      not is_nil(at) and at_or_after?(at, from) and DateTime.before?(at, until)
+    end)
   end
 
   defp reason(reasons, true, reason), do: reasons ++ [reason]

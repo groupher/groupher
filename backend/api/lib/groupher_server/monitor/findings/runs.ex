@@ -39,6 +39,10 @@ defmodule GroupherServer.Monitor.Findings.Runs do
     end
   end
 
+  # Cron间隔加上默认120秒Attempt预算；依据完成窗口，迟重试不能续期旧结果。
+  defp freshness_budget("mcp_" <> _), do: 1020
+  defp freshness_budget(_), do: 420
+
   defp detectors(source) do
     case @detectors[source] do
       nil -> {:error, :invalid_monitor_source}
@@ -92,9 +96,19 @@ defmodule GroupherServer.Monitor.Findings.Runs do
       ])
 
     status =
-      if state.attempt_status == "running" and not DateTime.before?(now, state.attempt_deadline),
-        do: "expired",
-        else: state.attempt_status
+      if state.attempt_status == "running" and not DateTime.before?(now, state.attempt_deadline) do
+        "expired"
+      else
+        state.attempt_status
+      end
+
+    fields =
+      if state.completed_until &&
+           DateTime.diff(now, state.completed_until) > freshness_budget(key) do
+        Map.put(fields, :evaluation_status, "stale")
+      else
+        fields
+      end
 
     Map.merge(fields, %{
       detector: key,

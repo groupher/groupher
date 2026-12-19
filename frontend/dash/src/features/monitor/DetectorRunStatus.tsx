@@ -13,7 +13,10 @@ const labels: Record<
   | 'monitor.detectionFailed'
   | 'monitor.detectionUnavailable'
   | 'monitor.detectionNotRun'
+  | 'monitor.detectionExpired'
 > = {
+  expired: 'monitor.detectionExpired',
+  never_run: 'monitor.detectionNotRun',
   running: 'monitor.detectionRunning',
   succeeded: 'monitor.detectionSucceeded',
   failed: 'monitor.detectionFailed',
@@ -46,6 +49,9 @@ export default function DetectorRunStatus({ run, now }: { run: TRun; now: number
   const outdated =
     run.ruleVersion != null && run.attemptVersion != null && run.ruleVersion !== run.attemptVersion
   const evaluations = {
+    valid: 'monitor.detectionValid',
+    stale: 'monitor.detectionStale',
+    expired: 'monitor.detectionExpired',
     hit: 'monitor.detectionHit',
     recovered: 'monitor.detectionRecovered',
     hold: 'monitor.detectionHold',

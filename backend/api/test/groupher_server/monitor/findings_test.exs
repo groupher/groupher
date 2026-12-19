@@ -333,6 +333,184 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              })
   end
 
+  test "历史only Ticket输入仍是实际核验样本，当前无事件不代表无样本", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+
+    input = %{
+      change_id: 301,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    assert {:ok, _} = ticket_event(community.id, "failed", [input], DateTime.add(now, -600))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -900),
+               until: DateTime.add(now, -300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    {:ok, window} =
+      Window.new(scope, %{
+        from: DateTime.add(now, -300),
+        until: now,
+        ingested_before: DateTime.add(now, 2)
+      })
+
+    assert {:ok, result} = Monitor.Findings.TicketProjectionFailure.detect(window, %{})
+    assert result.validity == :valid
+    assert result.sample_count == 1
+    assert [%{outcome: :hit, sample_count: 1}] = result.groups
+  end
+
+  test "Command旧A滑窗后B命中再确认不能丢弃A未确认回执", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    a = receipt(DateTime.add(now, -900), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+    b = receipt(DateTime.add(now, -600), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -800),
+               command_id: a.command_id,
+               initiator_key: a.initiator_key
+             )
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{
+               from: DateTime.add(now, -1000),
+               until: DateTime.add(now, -400),
+               ingested_before: DateTime.add(now, 1),
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -500),
+               command_id: b.command_id,
+               initiator_key: b.initiator_key
+             )
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{
+               from: DateTime.add(now, -600),
+               until: now,
+               ingested_before: DateTime.add(now, 2),
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{
+               from: DateTime.add(now, -600),
+               until: DateTime.add(now, 300),
+               ingested_before: DateTime.add(now, 301),
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
+    assert finding.active
+  end
+
+  test "Collector启动后的真实Job用Command权威回执触发与恢复", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    at = DateTime.add(now, -600)
+    r = receipt(at, DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, at,
+               command_id: r.command_id,
+               initiator_key: r.initiator_key
+             )
+
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+      set: [inserted_at: DateTime.add(now, -1)]
+    )
+
+    assert {:ok, _} = GroupherServer.Jobs.CommunityFindings.perform(%Oban.Job{})
+    assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
+    assert finding.active
+    r |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    receive do
+    after
+      1100 -> :ok
+    end
+
+    assert {:ok, _} = GroupherServer.Jobs.CommunityFindings.perform(%Oban.Job{})
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    refute current.active
+  end
+
+  test "Collector刚重启后的真实Job仍能确认具体Ticket失败与恢复", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+
+    input = %{
+      change_id: 201,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    assert {:ok, _} = ticket_event(community.id, "failed", [input], DateTime.add(now, -10))
+
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+      set: [inserted_at: DateTime.add(now, -1)]
+    )
+
+    assert {:ok, _} = GroupherServer.Jobs.CommunityFindings.perform(%Oban.Job{})
+    assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
+    assert finding.active
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [input], DateTime.add(now, -1))
+
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+      set: [inserted_at: DateTime.add(now, -1)]
+    )
+
+    receive do
+    after
+      1100 -> :ok
+    end
+
+    assert {:ok, _} = GroupherServer.Jobs.CommunityFindings.perform(%Oban.Job{})
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    refute current.active
+  end
+
+  test "其他工单恢复不能关闭窗口外尚未恢复的历史change", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+
+    a = %{
+      change_id: 101,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    b = %{a | change_id: 102, ticket_id: Ecto.UUID.generate()}
+    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -900),
+               until: DateTime.add(now, -300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -120))
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -60))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -300),
+               until: now,
+               ingested_before: DateTime.add(now, 2)
+             })
+
+    assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
+    assert finding.active
+  end
+
   test "独立 Ticket 失败保留未知影响证据", %{scope: scope, community: community} do
     now = DateTime.utc_now(:second)
     assert {:ok, _} = ticket_event(community.id, "failed", [], DateTime.add(now, -60, :second))

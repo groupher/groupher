@@ -77,7 +77,7 @@ defmodule GroupherServer.Monitor.Findings.McpAuthorizationRate do
         groups: groups,
         validity: validity,
         sample_count: Enum.sum(Enum.map(current, fn {_, sample} -> sample.total end)),
-        policy: %{step_seconds: 300, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
+        policy: %{step_seconds: 900, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
       }
 
     {:ok, result |> McpQuery.qualify(previous, options) |> McpQuery.qualify(window, options)}

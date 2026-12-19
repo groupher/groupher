@@ -12,7 +12,7 @@ defmodule GroupherServer.Jobs.McpFindings do
   alias GroupherServer.Monitor
 
   @doc """
-  使用同一日窗分别发布两个全局 Detector 的结果。
+  使用已闭合15分钟计算窗分别发布两个 Detector，记录留存与计算窗独立。
 
   ## Examples
 
@@ -20,8 +20,9 @@ defmodule GroupherServer.Jobs.McpFindings do
   """
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    until = DateTime.utc_now(:second)
-    filters = %{until: until, from: DateTime.add(until, -1, :day), ingested_before: until}
+    now = DateTime.utc_now(:second)
+    until = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+    filters = %{until: until, from: DateTime.add(until, -900), ingested_before: now}
 
     scan_communities(0, filters, scan(:global, filters))
   end

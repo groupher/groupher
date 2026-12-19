@@ -13,6 +13,7 @@ export const metricReasonLabels: Record<ApiMetricReason, TTransKey> = {
   WINDOW_NOT_OBSERVED: 'monitor.reasonWindowNotObserved',
   RETENTION_TRUNCATED: 'monitor.reasonRetentionTruncated',
   COVERAGE_STARTED_LATE: 'monitor.reasonCoverageStartedLate',
+  HEALTH_HISTORY_TRUNCATED: 'monitor.reasonHealthHistoryTruncated',
   COLLECTION_FAILED: 'monitor.reasonCollectionFailed',
   ATTRIBUTION_UNAVAILABLE: 'monitor.reasonAttributionUnavailable',
   INVALID_COLLECTOR_TOPOLOGY: 'monitor.reasonInvalidCollectorTopology',

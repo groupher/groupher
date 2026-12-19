@@ -72,7 +72,7 @@ defmodule GroupherServer.Monitor.Findings.McpParameterError do
         groups: groups,
         validity: validity,
         sample_count: sample.sample_count,
-        policy: %{step_seconds: 300, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
+        policy: %{step_seconds: 900, trigger_windows: 1, recovery_windows: 1, cooldown_seconds: 0}
       }
 
     {:ok, McpQuery.qualify(result, window, options)}

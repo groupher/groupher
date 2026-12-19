@@ -10,10 +10,14 @@ defmodule GroupherServer.Monitor.Logs.Health do
 
   @doc "采集覆盖未证明完整时保留真实样本数，并禁止触发或恢复。"
   def qualify(result, window, options) do
+    # 具体持久化失败及逐项权威恢复不依赖整段采集覆盖；空集合不能证明无异常。
     qualified =
       case options[:coverage] do
         check when is_function(check, 2) ->
           check.(window, :logs)
+
+        _ when is_map_key(result, :authoritative) and result.authoritative == true ->
+          {:ok, :pass}
 
         _ ->
           with {:ok, report} <- read(window.scope),
