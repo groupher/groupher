@@ -232,6 +232,7 @@ defmodule GroupherServer.Monitor.Findings.ApiQuery do
 
   defp candidate(type, key, hits, total) do
     times = Enum.map(hits, &time/1)
+    detected_at = DateTime.utc_now(:second) |> DateTime.to_iso8601()
 
     %{
       source: "api",
@@ -249,7 +250,8 @@ defmodule GroupherServer.Monitor.Findings.ApiQuery do
            %{
              "record_type" => if(type == :authorization, do: "decisions", else: "requests"),
              "record_id" => to_string(row.id),
-             "detected_record" => Query.present(row)
+             "detected_record" => Query.present(row),
+             "detected_at" => detected_at
            }}
         end),
       metrics: %{
@@ -341,9 +343,12 @@ defmodule GroupherServer.Monitor.Findings.ApiQuery do
   defp evidence_record(row, finding) do
     saved = get_in(finding.evidence_metadata, [reference(row), "detected_record"])
 
+    detected_at = get_in(finding.evidence_metadata, [reference(row), "detected_at"])
+    {:ok, detected_at, _} = DateTime.from_iso8601(detected_at)
+
     Query.present(row)
     |> Map.put(:detected_record, restore_snapshot(saved))
-    |> Map.put(:detected_at, finding.computed_at)
+    |> Map.put(:detected_at, detected_at)
     |> Map.put(:rechecked_at, DateTime.utc_now(:second))
   end
 

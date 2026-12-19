@@ -44,6 +44,10 @@ defmodule GroupherServer.Test.Monitor.ApiDetectorTest do
     assert {:ok, %{groups: [%{outcome: :hit, candidate: candidate}]}} =
              ApiQuery.detect(window, :server, opts)
 
+    assert Enum.all?(candidate.evidence_metadata, fn {_, saved} ->
+             match?({:ok, _, _}, DateTime.from_iso8601(saved["detected_at"] || ""))
+           end)
+
     assert candidate.occurrences == 8
     assert length(candidate.evidence_refs) == 8
     assert candidate.metrics["sample_count"] == 40
@@ -188,14 +192,17 @@ defmodule GroupherServer.Test.Monitor.ApiDetectorTest do
 
     persisted = %{
       finding
-      | evidence_metadata: finding.evidence_metadata |> Jason.encode!() |> Jason.decode!()
+      | computed_at: DateTime.add(now, 600),
+        evidence_metadata: finding.evidence_metadata |> Jason.encode!() |> Jason.decode!()
     }
 
     assert {:ok, %{entries: [entry | _]}} = ApiQuery.evidence(window.scope, persisted, %{})
     assert entry.detected_record.status == 503
     assert entry.detected_record.record_type == :requests
     assert %DateTime{} = entry.detected_record.occurred_at
-    assert entry.detected_at == now
+    saved_time = persisted.evidence_metadata |> Map.values() |> hd() |> Map.fetch!("detected_at")
+    assert DateTime.to_iso8601(entry.detected_at) == saved_time
+    assert DateTime.before?(entry.detected_at, persisted.computed_at)
     assert %DateTime{} = entry.rechecked_at
     assert {:ok, %{entries: []}} = ApiQuery.evidence({:community, other.id}, finding, %{})
   end
