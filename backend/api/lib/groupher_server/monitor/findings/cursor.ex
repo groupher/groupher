@@ -55,7 +55,8 @@ defmodule GroupherServer.Monitor.Findings.Cursor do
       {finding.finding_id, finding.detector_version, finding.status_version, finding.window_from,
        finding.window_until, finding.ingested_before, finding.history_until,
        finding.history_ingested_before, finding.recurrence_release, finding.recurrence_from,
-       finding.recurrence_until, finding.recurrence_ingested_before}
+       finding.recurrence_until, finding.recurrence_ingested_before,
+       Enum.sort(finding.evidence_refs), finding.recurrence_snapshot}
     )
   end
 

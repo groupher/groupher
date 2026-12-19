@@ -154,7 +154,7 @@ defmodule GroupherServer.Monitor do
   defdelegate mcp_finding_product_links(ids), to: __MODULE__.Mcp, as: :product_links
 
   @doc "查询 MCP Detector 最近成功的计算时间。"
-  defdelegate mcp_findings_latest_analysis(),
+  defdelegate mcp_findings_latest_analysis(scope),
     to: __MODULE__.Findings.McpQuery,
     as: :latest_analysis
 

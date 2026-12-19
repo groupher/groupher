@@ -18,7 +18,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
     append(current, now, "rejected", "authorization", 5)
 
     assert {:ok, %{result: :applied, findings: 1}} =
-             query_profile(:parameters, 2, fn ->
+             query_profile(:parameters, 1, fn ->
                Monitor.finding_scan(:global, :mcp_parameter_error, window(now, 1))
              end)
 
@@ -268,7 +268,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
 
     # The new release reaches the threshold by itself, even when its traffic is diluted overall.
     assert {:ok, %{findings: 0}} =
-             query_profile(:recurrence, 4, fn ->
+             query_profile(:recurrence, 3, fn ->
                Findings.scan(:global, :mcp_parameter_error, window(next_cutoff, 1))
              end)
 
@@ -293,7 +293,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
     already_verified = DateTime.add(next_cutoff, 5, :second)
 
     assert {:ok, %{findings: 0}} =
-             query_profile(:retained_recurrence, 3, fn ->
+             query_profile(:retained_recurrence, 2, fn ->
                Findings.scan(:global, :mcp_parameter_error, window(already_verified, 1))
              end)
 
@@ -460,7 +460,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
       end
 
       assert {:ok, %{findings: @size}} =
-               query_profile({:parameter_recurrence, @size}, 4, fn ->
+               query_profile({:parameter_recurrence, @size}, 3, fn ->
                  Findings.scan(:global, :mcp_parameter_error, window(cutoff, 1))
                end)
 

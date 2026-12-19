@@ -52,7 +52,7 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   @doc "在平台权限下按固定窗口翻阅脱敏调用摘要。"
   def page(actor, filters, opts) do
-    with {:ok, :pass} <- authorize(actor),
+    with {:ok, :pass} <- authorize_view(actor, filters),
          {:ok, first} <- page_size(opts[:first]),
          {:ok, position, previous_window} <- decode_cursor(opts[:after], filters),
          {:ok, window} <- window(filters, previous_window),
@@ -76,7 +76,7 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   @doc "汇总固定窗口内已采集调用，并按工具展示同口径指标。"
   def overview(actor, filters) do
-    with {:ok, :pass} <- authorize(actor),
+    with {:ok, :pass} <- authorize_view(actor, filters),
          {:ok, window} <- window(filters, %{}) do
       sample = Query.scoped(Map.merge(filters, window))
 
@@ -129,7 +129,7 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   @doc "在固定调用窗口和入库截止点读取平台反馈。"
   def feedback_page(actor, filters, opts) do
-    with {:ok, :pass} <- authorize(actor),
+    with {:ok, :pass} <- authorize_view(actor, filters),
          {:ok, first} <- page_size(opts[:first]),
          {:ok, position, previous_window} <-
            decode_cursor(opts[:after], filters, @feedback_surface),
@@ -204,7 +204,7 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
   @doc "在相同平台权限和筛选下读取一条调用。"
   def read(actor, call_id, filters) do
-    with {:ok, :pass} <- authorize(actor),
+    with {:ok, :pass} <- authorize_view(actor, filters),
          {:ok, call_id} <- public_id(call_id),
          {:ok, window} <- window(filters, %{}) do
       query =
@@ -236,6 +236,18 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
 
     with {:ok, :pass} <- Feedback.prune(quota_cutoff, limit) do
       {:ok, %{removed: removed, more?: removed == limit}}
+    end
+  end
+
+  defp authorize_view({actor, range, facts}, filters) do
+    with {:ok, :pass} <- Monitor.Gate.read_access(actor, range, "mcp", facts) do
+      Monitor.Gate.logs_user_access(actor, range, facts, filters[:login])
+    end
+  end
+
+  defp authorize_view(actor, filters) do
+    with {:ok, facts} <- Monitor.Gate.mcp_read_facts(actor) do
+      Monitor.Gate.logs_user_access(actor, :global, facts, filters[:login])
     end
   end
 

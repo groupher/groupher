@@ -77,9 +77,9 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
      )}
   end
 
-  @doc "返回两类平台 MCP 检测都已成功时，较早的成功时间。"
-  def latest_analysis do
-    with {:ok, identity} <- Window.identity(:global) do
+  @doc "返回当前已授权范围内两类 MCP 检测均成功时，较早的成功时间。"
+  def latest_analysis(scope) do
+    with {:ok, identity} <- Window.identity(scope) do
       query =
         from(state in DetectorState,
           where:
@@ -99,23 +99,20 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
   def parameter_groups(%Window{} = window) do
     scoped = Query.scoped(filters(window))
 
-    totals =
+    # 一条语句读取所有分组；分子与工具分母共享 PostgreSQL statement snapshot。
+    measured =
       scoped
-      |> group_by([call], call.tool)
-      |> select([call], {call.tool, count()})
-      |> Repo.all()
-      |> Map.new()
-
-    groups =
-      scoped
-      |> where(
-        [call],
-        call.result == "rejected" and call.failure_stage == "parameter" and
-          not is_nil(call.error_code)
-      )
-      |> group_by([call], [call.tool, call.failure_field, call.error_code])
+      |> group_by([call], [
+        call.tool,
+        call.result,
+        call.failure_stage,
+        call.failure_field,
+        call.error_code
+      ])
       |> select([call], %{
         tool: call.tool,
+        result: call.result,
+        stage: call.failure_stage,
         field: call.failure_field,
         code: call.error_code,
         occurrences: count(),
@@ -125,11 +122,23 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
         unknown_communities: filter(count(), is_nil(call.community_id)),
         first: min(call.occurred_at),
         last: max(call.occurred_at),
-        sample: fragment("min(?::text)", call.call_id)
+        sample: fragment("min(?::text)", call.call_id),
+        refs: fragment("array_agg(?::text)", call.call_id)
       })
       |> Repo.all()
 
-    current = Enum.map(groups, &Map.put(&1, :total, Map.fetch!(totals, &1.tool)))
+    totals =
+      Enum.reduce(measured, %{}, fn group, acc ->
+        Map.update(acc, group.tool, group.occurrences, &(&1 + group.occurrences))
+      end)
+
+    current =
+      measured
+      |> Enum.filter(
+        &(&1.result == "rejected" and &1.stage == "parameter" and not is_nil(&1.code))
+      )
+      |> Enum.map(&Map.put(&1, :total, Map.fetch!(totals, &1.tool)))
+
     identities = MapSet.new(current, &{&1.tool, &1.field, &1.code})
 
     historical =
@@ -213,6 +222,11 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
           max(call.occurred_at),
           call.failure_stage == "authorization" and call.result == "rejected"
         ),
+      refs:
+        filter(
+          fragment("array_agg(?::text)", call.call_id),
+          call.failure_stage == "authorization" and call.result == "rejected"
+        ),
       sample:
         filter(
           fragment("min(?::text)", call.call_id),
@@ -235,7 +249,8 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
 
     binding =
       {identity, finding.finding_id, finding.status_version, finding.detector_version, mode,
-       finding.window_from, window_end, visible_until, release, requested}
+       finding.window_from, window_end, visible_until, release, requested,
+       evidence_members(finding, mode)}
 
     retained_after = DateTime.add(DateTime.utc_now(), -30, :day)
     window_start = latest(retained_after, finding.window_from)
@@ -256,6 +271,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
         })
         |> Query.scoped()
         |> supplemental_history(finding, mode, visible_until)
+        |> snapshot_members(finding, mode)
         |> after_position(position)
         |> order_by([call], desc: call.occurred_at, desc: call.call_id)
         |> limit(^(limit + 1))
@@ -280,6 +296,22 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
       end
     end
   end
+
+  defp snapshot_members(query, _finding, :history), do: query
+
+  defp snapshot_members(query, finding, mode) do
+    refs = evidence_members(finding, mode)
+
+    where(query, [call], call.call_id in ^refs)
+  end
+
+  defp evidence_members(_finding, :history), do: []
+
+  defp evidence_members(finding, :recurrence) do
+    Enum.sort(finding.recurrence_snapshot["evidence_refs"] || [])
+  end
+
+  defp evidence_members(finding, :original), do: Enum.sort(finding.evidence_refs)
 
   defp evidence_mode(%{history: true}), do: :history
   defp evidence_mode(%{review: true}), do: :recurrence
@@ -358,7 +390,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
           "unknown_users" => group.unknown_users,
           "unknown_communities" => group.unknown_communities
         }),
-      evidence_refs: [group.sample],
+      evidence_refs: group.refs,
       first_seen_at: DateTime.truncate(group.first, :second),
       last_seen_at: DateTime.truncate(group.last, :second)
     }

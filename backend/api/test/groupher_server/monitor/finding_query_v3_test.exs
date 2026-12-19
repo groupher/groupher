@@ -12,6 +12,31 @@ defmodule GroupherServer.Test.Monitor.FindingQueryV3Test do
     %{scope: scope, identity: identity, now: now}
   end
 
+  test "列表与详情快照token一致且不泄露私有证据，成员修订废弃旧列表游标", ctx do
+    row = finding(ctx, "open")
+    finding(ctx, "open")
+    assert {:ok, page} = Query.list(ctx.scope, %{first: 1})
+    assert {:ok, all} = Query.list(ctx.scope, %{})
+    listed = Enum.find(all.entries, &(&1.finding_id == row.finding_id))
+    assert {:ok, detail} = Monitor.Findings.detail(ctx.scope, row.finding_id)
+    assert listed.snapshot_token == detail.snapshot_token
+
+    for entry <- all.entries, key <- [:evidence_refs, :evidence_metadata, :recurrence_snapshot] do
+      refute Map.has_key?(entry, key)
+    end
+
+    row |> Ecto.Changeset.change(evidence_refs: [Ecto.UUID.generate()]) |> Repo.update!()
+
+    assert {:error, :finding_query_snapshot_stale} =
+             Query.list(ctx.scope, %{first: 1, cursor: page.end_cursor})
+
+    assert {:ok, next_page} = Query.list(ctx.scope, %{})
+    revised = Enum.find(next_page.entries, &(&1.finding_id == row.finding_id))
+    refute revised.snapshot_token == listed.snapshot_token
+    assert {:ok, next_detail} = Monitor.Findings.detail(ctx.scope, row.finding_id)
+    assert revised.snapshot_token == next_detail.snapshot_token
+  end
+
   test "完整总数不截预览，人工处置不隐藏仍活跃的问题", ctx do
     for status <- ["open", "resolved", "ignored", "open"], do: finding(ctx, status)
     finding(ctx, "open", false)

@@ -36,7 +36,9 @@ defmodule GroupherServer.Monitor.Findings.Query do
     :evaluation_status,
     :sample_count,
     :recurrence_at,
-    :created_at
+    :created_at,
+    :evidence_refs,
+    :recurrence_snapshot
   ]
 
   @sort_fields %{recent: :last_seen_at, occurrences: :occurrences, ratio: :ratio_ppm}
@@ -114,6 +116,8 @@ defmodule GroupherServer.Monitor.Findings.Query do
           recurrence_from: f.recurrence_from,
           recurrence_until: f.recurrence_until,
           recurrence_ingested_before: f.recurrence_ingested_before,
+          evidence_refs: f.evidence_refs,
+          recurrence_snapshot: f.recurrence_snapshot,
           history_until: f.history_until,
           history_ingested_before: f.history_ingested_before,
           occurrences: f.occurrences,
@@ -151,7 +155,12 @@ defmodule GroupherServer.Monitor.Findings.Query do
                  end
                end)
                |> Map.put(:snapshot_token, Cursor.snapshot_token(row))
-               |> Map.drop([:history_until, :history_ingested_before])
+               |> Map.drop([
+                 :history_until,
+                 :history_ingested_before,
+                 :evidence_refs,
+                 :recurrence_snapshot
+               ])
              end),
            total: population.total,
            groups: groups,

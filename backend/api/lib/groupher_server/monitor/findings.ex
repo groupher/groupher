@@ -123,7 +123,7 @@ defmodule GroupherServer.Monitor.Findings do
     end
   end
 
-  defp evidence_access(scope, "logs", actor, facts, options) do
+  defp evidence_access(scope, source, actor, facts, options) when source in ["logs", "mcp"] do
     Gate.logs_user_access(actor, scope, facts, options[:login])
   end
 

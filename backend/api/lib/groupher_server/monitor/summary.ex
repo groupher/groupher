@@ -10,7 +10,7 @@ defmodule GroupherServer.Monitor.Summary do
   alias Findings.{Runs, Window, Model.Finding}
 
   @finding_fields Finding.__schema__(:fields) --
-                    [:evidence_refs, :evidence_metadata, :recurrence_snapshot]
+                    [:evidence_metadata]
 
   def read(range, source, actor, facts, opts) when is_map(opts) do
     with {:ok, query} <- Gate.scope(Finding, range, source, {actor, facts}),

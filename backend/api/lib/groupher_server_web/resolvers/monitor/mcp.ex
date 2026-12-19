@@ -25,6 +25,7 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
     opts = Map.take(args, [:first, :after, :call_id])
 
     Monitor.mcp_view(action, info.context[:actor], scope, facts, filters, opts)
+    |> scoped_result(scope)
     |> present_result()
   end
 
@@ -71,6 +72,7 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
     {scope, facts} = range_and_facts(args, info)
 
     Monitor.visible_findings(action, scope, "mcp", info.context[:actor], facts, options)
+    |> scoped_result(scope)
     |> present_result()
   end
 
@@ -80,8 +82,18 @@ defmodule GroupherServerWeb.Resolvers.Monitor.Mcp do
 
   defp range_and_facts(_, info), do: {:global, Passport.scope(info, :global)}
 
-  @doc "读取平台 MCP 检测均已有完成记录时的最近时间。"
-  def latest_analysis(_source, _args, _resolution), do: Monitor.mcp_findings_latest_analysis()
+  @doc "沿已授权父级范围读取 MCP 检测完成时间，缺少范围时不读取平台状态。"
+  def latest_analysis(%{monitor_scope: scope}, _args, _resolution) do
+    Monitor.mcp_findings_latest_analysis(scope)
+  end
+
+  def latest_analysis(_source, _args, _resolution), do: {:ok, nil}
+
+  defp scoped_result({:ok, value}, scope) when is_map(value) do
+    {:ok, Map.put(value, :monitor_scope, scope)}
+  end
+
+  defp scoped_result(result, _scope), do: result
 
   @doc "以乐观版本和当前管理权限提交处置。"
   def update_status(_parent, args, %{context: context}) do

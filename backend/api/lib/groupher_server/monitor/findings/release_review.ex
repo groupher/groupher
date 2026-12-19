@@ -117,6 +117,7 @@ defmodule GroupherServer.Monitor.Findings.ReleaseReview do
       unknown_users: dynamic([call], filter(count(), is_nil(call.login) and ^match)),
       unknown_communities:
         dynamic([call], filter(count(), is_nil(call.community_slug) and ^match)),
+      refs: dynamic([call], filter(fragment("array_agg(?::text)", call.call_id), ^match)),
       sample: dynamic([call], filter(fragment("min(?::text)", call.call_id), ^match)),
       last: dynamic([call], filter(max(call.occurred_at), ^match))
     }
@@ -396,7 +397,7 @@ defmodule GroupherServer.Monitor.Findings.ReleaseReview do
       recurrence_snapshot: %{
         "occurrences" => group.occurrences,
         "ratio_ppm" => McpQuery.ratio(group.occurrences, group.total),
-        "evidence_refs" => [group.sample],
+        "evidence_refs" => group.refs,
         "metrics" =>
           %{
             "tool_calls" => group.total,
