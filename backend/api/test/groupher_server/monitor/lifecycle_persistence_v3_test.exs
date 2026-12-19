@@ -388,6 +388,145 @@ defmodule GroupherServer.Test.Monitor.LifecyclePersistenceV3Test do
     end)
   end
 
+  test "取得state锁后等待Finding锁超期，整笔发布回滚" do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      detector = "finding-lock-expiry-" <> Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               Workflow.publish(
+                 window(0),
+                 detector,
+                 1,
+                 result([group(:hit, Ecto.UUID.generate())])
+               )
+
+      finding = Repo.get_by!(Finding, detector: detector)
+      {:ok, attempt} = Attempt.begin(window(300), detector, 1)
+      deadline = DateTime.add(DateTime.utc_now(:second), 2)
+      attempt = attempt |> Ecto.Changeset.change(attempt_deadline: deadline) |> Repo.update!()
+      owner = self()
+      ref = make_ref()
+
+      publisher =
+        Task.async(fn ->
+          Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+            pid =
+              Repo.one!(
+                from(s in DetectorState,
+                  where: s.id == ^attempt.id,
+                  select: fragment("pg_backend_pid()")
+                )
+              )
+
+            Process.put({Repo, :scenario_query_observer}, fn operation, query ->
+              if operation == :all and
+                   match?(%Ecto.Query{from: %{source: {"findings", _}}}, query) do
+                send(owner, {ref, :finding_lock, DateTime.utc_now(:second)})
+              end
+            end)
+
+            send(owner, {ref, :ready, pid})
+
+            try do
+              receive do
+                :publish ->
+                  Workflow.publish(window(300), detector, 1, result([group(:recovered)]), attempt)
+              end
+            after
+              Process.delete({Repo, :scenario_query_observer})
+            end
+          end)
+        end)
+
+      try do
+        assert_receive {^ref, :ready, publisher_pid}, 5000
+
+        {:ok, :released} =
+          Repo.transaction(fn ->
+            Repo.one!(
+              from(f in Finding, where: f.finding_id == ^finding.finding_id, lock: "FOR UPDATE")
+            )
+
+            holder_pid =
+              Repo.one!(
+                from(f in Finding,
+                  where: f.finding_id == ^finding.finding_id,
+                  select: fragment("pg_backend_pid()")
+                )
+              )
+
+            send(publisher.pid, :publish)
+            assert_receive {^ref, :finding_lock, lock_started}, 5000
+            assert DateTime.before?(lock_started, deadline)
+
+            wait_until(fn ->
+              Repo.one!(
+                from(s in DetectorState,
+                  where: s.id == ^attempt.id,
+                  select:
+                    fragment("?::integer = ANY(pg_blocking_pids(?))", ^holder_pid, ^publisher_pid)
+                )
+              )
+            end)
+
+            wait_until(fn -> not DateTime.before?(DateTime.utc_now(:second), deadline) end)
+            :released
+          end)
+
+        assert {:error, :detector_attempt_expired} = Task.await(publisher)
+        current = Repo.get!(DetectorState, attempt.id)
+        assert current.attempt_status == "expired"
+        assert current.completed_until == window(0).until
+        assert current.group_state == attempt.group_state
+        assert Repo.get!(Finding, finding.finding_id) == finding
+      after
+        if Process.alive?(publisher.pid), do: Task.shutdown(publisher, :brutal_kill)
+        Repo.delete_all(from(f in Finding, where: f.detector == ^detector))
+        Repo.delete_all(from(s in DetectorState, where: s.detector == ^detector))
+      end
+    end)
+  end
+
+  test "发布写入之后跨过deadline，最终成功推进拒绝并回滚全部Finding写入" do
+    detector = "final-expiry-" <> Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             Workflow.publish(window(0), detector, 1, result([group(:hit, Ecto.UUID.generate())]))
+
+    finding = Repo.get_by!(Finding, detector: detector)
+    {:ok, attempt} = Attempt.begin(window(300), detector, 1)
+    deadline = DateTime.add(DateTime.utc_now(:second), 2)
+    attempt = attempt |> Ecto.Changeset.change(attempt_deadline: deadline) |> Repo.update!()
+    id = "publish-expiry-" <> Ecto.UUID.generate()
+    owner = self()
+
+    :ok =
+      :telemetry.attach(
+        id,
+        [:groupher_server, :repo, :query],
+        fn _, _, metadata, _ ->
+          if self() == owner and metadata[:source] == "findings" and
+               String.starts_with?(metadata.query, "UPDATE") do
+            wait_until(fn -> not DateTime.before?(DateTime.utc_now(:second), deadline) end)
+          end
+        end,
+        nil
+      )
+
+    try do
+      assert {:error, :detector_attempt_expired} =
+               Workflow.publish(window(300), detector, 1, result([group(:recovered)]), attempt)
+
+      current = Repo.get!(DetectorState, attempt.id)
+      assert current.attempt_status == "expired"
+      assert current.completed_until == window(0).until
+      assert current.group_state == attempt.group_state
+      assert Repo.get!(Finding, finding.finding_id) == finding
+    after
+      :telemetry.detach(id)
+    end
+  end
+
   defp wait_until(check), do: wait_until(check, System.monotonic_time(:millisecond) + 5000)
 
   defp wait_until(check, deadline) do

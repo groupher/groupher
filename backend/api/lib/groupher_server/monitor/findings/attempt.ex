@@ -54,6 +54,24 @@ defmodule GroupherServer.Monitor.Findings.Attempt do
       not older_success?(state, window) and not published?(state, window, version)
   end
 
+  @doc "发布最后一步以数据库当前时间核验期限；失败交由外层事务回滚。"
+  def complete(state, attempt, window, version, fields) do
+    query =
+      from(s in DetectorState,
+        where:
+          s.id == ^state.id and s.attempt_id == ^attempt.attempt_id and
+            s.attempt_status == "running" and s.attempt_version == ^version and
+            s.attempt_from == ^window.from and s.attempt_until == ^window.until and
+            s.attempt_ingested_before == ^window.ingested_before and
+            s.attempt_deadline > fragment("clock_timestamp()")
+      )
+
+    case Repo.update_all(query, set: Map.to_list(fields)) do
+      {1, _} -> {:ok, :completed}
+      {0, _} -> {:error, :detector_attempt_expired}
+    end
+  end
+
   def fail(attempt, reason) do
     now = DateTime.utc_now(:second)
 

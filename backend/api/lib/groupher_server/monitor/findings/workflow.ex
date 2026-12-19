@@ -143,9 +143,8 @@ defmodule GroupherServer.Monitor.Findings.Workflow do
                  Persist.apply_groups(window, identity, version, evaluated, findings, now),
                {:ok, :reviewed} <- review(window, detector, evaluated, closed, proposed),
                {:ok, state} <- Persist.complete(state, window, version, now),
-               {:ok, _} <-
-                 state
-                 |> Ecto.Changeset.change(
+               {:ok, :completed} <-
+                 Attempt.complete(state, attempt, window, version, %{
                    evaluation_status: Atom.to_string(result.validity),
                    sample_count: result.sample_count,
                    group_state: Map.new(evaluated, fn {key, value} -> {key, value.state} end),
@@ -153,10 +152,9 @@ defmodule GroupherServer.Monitor.Findings.Workflow do
                    baseline_until: window.until,
                    baseline_version: version,
                    attempt_status: "succeeded",
-                   attempt_finished_at: now,
+                   attempt_finished_at: DateTime.utc_now(:second),
                    attempt_reason: nil
-                 )
-                 |> Repo.update() do
+                 }) do
             {:ok,
              %{
                result: :applied,
