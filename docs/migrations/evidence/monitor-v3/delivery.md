@@ -1,5 +1,7 @@
 # Groupher Monitor V3 本地交付报告
 
+> 本文保留首次交付的历史证据。后续11项Review修复与新鲜3583项完整回归已通过，最新证据和本地提交见[Review修复记录](review-fixes.md)。
+
 状态：全部BE/FE本地实现与验收通过；运行已恢复。生产部署、push、PR和合并未执行。
 
 ## 1. Worktree、分支与基线

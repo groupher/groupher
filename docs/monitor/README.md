@@ -40,3 +40,13 @@ Collection与SourceHealth在监控数据库之外保存采集健康事实，Logs
 运行时领域为Monitor，数据库prefix为monitor。共享类型使用FindingStatus、FindingSort、FindingCategory、FindingSeverity、MonitorPeriod等，不新增来源专用副本。Logs公开字段是requestId，可信内部Logger metadata仍用http_request_id；该字段只负责请求关联，不替代eventId/callId/recordId。
 
 代表性测试包括`monitor/attempt_v3_test.exs`、`lifecycle_persistence_v3_test.exs`、`detector_metadata_v3_test.exs`、`summary_v3_test.exs`、`finding_query_v3_test.exs`、`monitor/api/plug_stats_replay_test.exs`及`cms/logs_test.exs`。本地生命周期/查询/日志联合62项通过，真实Plug与生产端健康8项通过；完整后端、BE08备份副本B、FE联合场景与生产部署以总体记录为准，不能由专项通过推断完成。
+
+## 交付后 Review 修订
+
+采集故障以有界时间历史按实际查询窗口核验；超出健康历史的范围保持不可用。Logs 的具体持久化失败与逐项权威恢复可以形成判断，空集合不能证明无异常。Ticket 和 Command 的当前输入需与历史未解决证据共同核对，缺失历史不能当作恢复。
+
+Attempt 执行状态与成功结果新鲜度独立；旧完成窗口按当前调度及迟到预算呈现 stale，即使新尝试正在运行或已经失败。成功发布的最后条件更新核验数据库当前时间，超期时整笔发布回滚。API Evidence 的 detectedAt 绑定证据生成时间；MCP 的证据成员在检测时固定，成员修订使旧token及列表游标失效。列表、详情、摘要使用相同快照绑定，公开DTO不返回私有引用或快照。
+
+MCP嵌套检测时间继承父级已授权范围。按login检索在来源读取权限之外另需现有 `logger.user.read` 或 `logger.platform.user.read`，覆盖Traces、Overview、Feedback及Evidence。具体回归及本地验证结果见[Review修复记录](../migrations/evidence/monitor-v3/review-fixes.md)。
+
+MCP定时任务使用已闭合15分钟计算窗，授权率再核验前一个15分钟基线；入库截止点取本次实际执行时间，支持同窗迟到修订。30天为记录留存而非调度计算窗。Collector重启后需先获得完整窗口覆盖，在来源健康、正常调度且样本充分时，覆盖暖机加调度等待约最多30/45分钟；最低样本和比例阈值未放宽，生产流量校准仍另行进行。

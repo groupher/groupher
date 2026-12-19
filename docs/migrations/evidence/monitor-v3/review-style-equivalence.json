@@ -1,0 +1,26 @@
+{
+  "files": [
+    {
+      "path": "backend/api/lib/groupher_server/monitor/collection.ex",
+      "before_sha256": "eef85f2aa9f6b5c73954f5c123ebe07f18b6eec7b9c3929610e095240a0feee9",
+      "after_sha256": "aae662ac8bd1ea2c645574df83dd7c9803f159f499c14011788e5de96ba0092b",
+      "normalized_ast_sha256": "2e0f247ef46e0c268b52431d7afa97ac61aeb90768d8cd51940107d326cc3b44",
+      "equivalent": true
+    },
+    {
+      "path": "backend/api/lib/groupher_server/monitor/findings/runs.ex",
+      "before_sha256": "330ef996033d589f8fd1d572e5bd53a2084d68b3a53cfe6eb9db61addb1d4152",
+      "after_sha256": "706ffb789f62a31cff5d3d0ffdf6e960543898ac95c1384003075fb1dc0b2750",
+      "normalized_ast_sha256": "ebd82e466e2f53730410860de69f0aa74dcbb3b5b7ed0e73c7bdf102daf7109c",
+      "equivalent": true
+    },
+    {
+      "path": "backend/api/lib/groupher_server/monitor/findings/mcp_query.ex",
+      "before_sha256": "8ef6f39fbde7ed5fd9b2ac8f42c2474194f07758c34d35280dd9f42401c145b1",
+      "after_sha256": "a2535c27d933ca13d0f6b03ab8968e22ac6b346e1d37db3ab8406853c02d4c65",
+      "normalized_ast_sha256": "b9e9bbb6baf9739159e7ec8add97172810334ca2d3b83881fdebb277a83583f9",
+      "equivalent": true
+    }
+  ],
+  "proof": "Elixir quoted AST excluding source metadata"
+}
