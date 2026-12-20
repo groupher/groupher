@@ -48,6 +48,14 @@ For repeatable Community browser acceptance, use the [feature map](acceptance/RE
 
 Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `stage_fixed`, so inspect `git diff --cached` and `git diff --cached --check` before a commit, particularly for partially staged files. CI runs separately: see `.github/workflows/` for commands, path filters, and target matrices. For example, frontend type-check CI expands Core changes to several hosts; backend CI runs on its configured paths. Do not assume an unrelated workflow ran or that a local hook proves CI passed.
 
+## 前端 Vitest CI 分片观测
+
+[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml) 使用共享 Vitest 配置，在同一候选提交、同一 Bun/Vitest 版本和每个 job 两个 worker 的条件下，先运行全量并收集原生 JSON 与每文件的环境准备、setup、收集和测试耗时，再按最长耗时优先分配 4 片和 8 片。普通 PR 的既有验证入口继续执行。该实验只在相关观测代码变更或手动触发时运行。
+
+汇总报告记录最长 job、runner minutes、依赖安装时间、每文件状态、重复与漏采、分片和全量失败差异。受影响测试先使用 Vitest 原生 changed 分析和宿主 workspace 扩张；共享 Core、锁文件、配置、生成文件、不明路径和动态引用保守选择全量。将候选集合与全量失败核对，漏选或首次缺少数据时继续报告并补样本。真实 PR 获得可比数据并完成漏选核对后，另行决定是否启用正式筛选或调整并发数。
+
+首轮 Linux x64、4 CPU、Bun 1.5.0 / Vitest 5.1.2 观测（[运行报告](https://github.com/groupher/groupher/actions/runs/50583554116)）的全量为 385 文件、1,807 项。4 片最长 job 75s、总 4.33 runner minutes，8 片最长 57s、总 6.67 runner minutes；单 job 190s、总 3.17 runner minutes。两组均无漏采、重复或全量失败差异。该 PR 修改公共工具，因此保守筛选 385 个文件；尚需覆盖普通业务 PR 的窄范围筛选样本。4 片作为下一轮优先观测的并发数。
+
 ## Reporting
 
 Group evidence by affected behavior: record the commands or user actions, observed results, and remaining coverage gaps. For a fix, include the before and after; identify boundaries replaced by mocks. For lint or contract checks, confirm the loaded configuration, covered paths, and failure conditions, and distinguish report-only findings from enforced checks. Record the checks actually run and their results. Identify failures caused by pre-existing work or environment limits separately, and state any relevant validation not run. Do not claim full-suite or CI success from a focused check.

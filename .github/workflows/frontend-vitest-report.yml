@@ -1,0 +1,151 @@
+name: Frontend Vitest CI experiment
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/frontend-vitest-report.yml'
+      - 'scripts/ci/frontend-vitest-report*'
+      - 'scripts/ci/vitest-module-timing.mjs'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Compare affected tests against this commit (defaults to previous commit)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: frontend-vitest-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Prepare Vitest comparison cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+  baseline:
+    name: Vitest full baseline
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Collect native timing and affected-test report
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base || format('{0}^', github.sha) }}
+        run: bun scripts/ci/frontend-vitest-report.mjs baseline "$(git merge-base "$BASE" HEAD)" .playwright/vitest-report/baseline
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vitest-baseline
+          path: .playwright/vitest-report/baseline
+
+  shards:
+    name: Vitest ${{ matrix.count }} shards / ${{ matrix.index }}
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { count: 4, index: 1 }
+          - { count: 4, index: 2 }
+          - { count: 4, index: 3 }
+          - { count: 4, index: 4 }
+          - { count: 8, index: 1 }
+          - { count: 8, index: 2 }
+          - { count: 8, index: 3 }
+          - { count: 8, index: 4 }
+          - { count: 8, index: 5 }
+          - { count: 8, index: 6 }
+          - { count: 8, index: 7 }
+          - { count: 8, index: 8 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: vitest-baseline
+          path: .playwright/vitest-report/baseline
+      - name: Run planned files
+        run: bun scripts/ci/frontend-vitest-report.mjs shard .playwright/vitest-report/baseline/plan.json ${{ matrix.count }} ${{ matrix.index }} .playwright/vitest-report/shard-${{ matrix.count }}-${{ matrix.index }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vitest-shard-${{ matrix.count }}-${{ matrix.index }}
+          path: .playwright/vitest-report/shard-${{ matrix.count }}-${{ matrix.index }}
+
+  summary:
+    name: Vitest report-only comparison
+    needs: [baseline, shards]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup-bun-runtime
+      - uses: actions/download-artifact@v8
+        with:
+          name: vitest-baseline
+          path: .playwright/vitest-report/baseline
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vitest-shard-*
+          path: .playwright/shards
+      - name: Compare coverage, failures and execution costs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for folder in .playwright/shards/vitest-shard-*; do
+            mv "$folder" ".playwright/vitest-report/${folder##*/vitest-}"
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > .playwright/vitest-report/jobs.json
+          bun scripts/ci/frontend-vitest-report.mjs summary .playwright/vitest-report
+          bun -e '
+            const r = await Bun.file(".playwright/vitest-report/summary.json").json()
+            console.log("## Vitest report-only comparison")
+            console.log("")
+            console.log("| Shards | Longest job | Runner minutes | Install minutes | Missing | Duplicates | Failure differences |")
+            console.log("|---|---:|---:|---:|---:|---:|---:|")
+            for (const n of [1,4,8]) {
+              const c = r.jobCosts[n], s = r.shards[n]
+              console.log(`| ${n} | ${(c.longestJobMs/1000).toFixed(1)}s | ${c.runnerMinutes.toFixed(1)} | ${c.installMinutes.toFixed(1)} | ${s?.missing.length ?? r.fullMissing.length} | ${s?.duplicates.length ?? 0} | ${s ? s.failuresMissingFromFull.length + s.fullFailuresMissingFromShards.length : 0} |`)
+            }
+            console.log("")
+            console.log(`Affected: ${r.affectedCount}/${r.totalFiles}; missed failures: ${r.missedFailures.length}; full failures: ${r.fullFailed.length}`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: vitest-report
+          path: .playwright/vitest-report/summary.json
