@@ -131,6 +131,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_finding_evidence do
+    field(:evidence_complete, non_null(:boolean))
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:evidence_expired, non_null(:boolean))
     field(:retained_after, non_null(:datetime))

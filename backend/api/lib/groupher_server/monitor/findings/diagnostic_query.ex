@@ -20,33 +20,18 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
 
   @doc "保留历史已确认问题的命令证据身份，恢复须逐一核对这些事实。"
   def command_baseline_refs(window) do
-    from(f in Monitor.Findings.Model.Finding,
-      where:
-        f.environment == ^window.environment and f.scope_key == ^window.scope_key and
-          f.detector == "command_pending",
-      select: f.evidence_refs
-    )
-    |> Repo.all()
-    |> List.flatten()
-    |> Enum.uniq()
+    Map.keys(Monitor.Findings.LogOutstanding.read(window, "command_pending"))
   end
 
-  @doc "确认无历史投影问题时，正常投影事件可以形成有效零异常判断。"
+  @doc "当前仍需核验的Ticket身份引用。"
   def ticket_baseline_refs(window) do
-    from(f in Monitor.Findings.Model.Finding,
-      where:
-        f.environment == ^window.environment and f.scope_key == ^window.scope_key and
-          f.detector == "ticket_projection_failure",
-      select: f.evidence_refs
-    )
-    |> Repo.all()
-    |> List.flatten()
-    |> Enum.uniq()
+    Map.keys(Monitor.Findings.LogOutstanding.read(window, "ticket_projection_failure"))
   end
 
   @doc "读取超过观察期且尚需核对回执的 Command 记录。"
   def command_unknown(%Window{} = window, observed_before) do
-    refs = command_baseline_refs(window)
+    saved = Monitor.Findings.LogOutstanding.read(window, "command_pending")
+    refs = Map.keys(saved)
 
     retained = %{
       window
@@ -77,14 +62,18 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
       |> sample()
 
     case result do
-      {:ok, events} -> {:ok, {events, refs}}
-      error -> error
+      {:ok, events} ->
+        {:ok, {Monitor.Findings.LogOutstanding.supplement(events, saved), refs, saved}}
+
+      error ->
+        error
     end
   end
 
   @doc "分别读取 Ticket 失败和恢复输入，两个方向都使用相同的社区与时间窗。"
   def ticket_attempts(%Window{} = window) do
-    refs = ticket_baseline_refs(window)
+    saved = Monitor.Findings.LogOutstanding.read(window, "ticket_projection_failure")
+    refs = Map.keys(saved)
 
     retained = %{
       window
@@ -111,7 +100,8 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
         ticket_id: i.ticket_id
       })
 
-    with {:ok, failed} <- sample(failures),
+    with {:ok, raw} <- sample(failures),
+         failed = Monitor.Findings.LogOutstanding.supplement(raw, saved),
          {:ok, recovered} <- recovered_changes(retained, failed) do
       missing = refs -- Enum.map(failed, & &1.event_id)
       {:ok, {failed, recovered, missing}}
@@ -172,7 +162,7 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
     |> where([e], e.event_id in ^finding.evidence_refs)
     |> where(
       [e],
-      e.occurred_at >= ^finding.window_from and e.occurred_at < ^finding.window_until and
+      e.occurred_at < ^finding.window_until and
         e.inserted_at < ^finding.ingested_before and e.occurred_at >= ^retained_after
     )
     |> after_cursor(after_cursor)
@@ -199,7 +189,7 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
 
   @doc "检查当前快照是否有证据已经超出留存边界。"
   def evidence_expired?(community_id, finding, retained_after) do
-    DateTime.before?(finding.window_from, retained_after) and
+    DateTime.before?(finding.first_seen_at, retained_after) and
       Repo.aggregate(
         Event
         |> LogsQuery.environment_scope()
@@ -207,6 +197,24 @@ defmodule GroupherServer.Monitor.Findings.DiagnosticQuery do
         |> where([e], e.event_id in ^finding.evidence_refs and e.occurred_at >= ^retained_after),
         :count
       ) < length(finding.evidence_refs)
+  end
+
+  @doc "固定成员在当前范围、入库截止及留存内是否仍可完整读取。"
+  def evidence_complete?(community_id, finding, retained_after) do
+    outstanding = finding.evidence_metadata["outstanding"]
+
+    is_map(outstanding) and Enum.all?(outstanding, fn {_, value} -> value["state"] == "known" end) and
+      Repo.aggregate(
+        Event
+        |> LogsQuery.environment_scope()
+        |> LogsQuery.community_scope(community_id)
+        |> where(
+          [e],
+          e.event_id in ^finding.evidence_refs and e.occurred_at >= ^retained_after and
+            e.occurred_at < ^finding.window_until and e.inserted_at < ^finding.ingested_before
+        ),
+        :count
+      ) == length(finding.evidence_refs)
   end
 
   defp after_cursor(query, nil), do: query

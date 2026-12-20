@@ -21,6 +21,7 @@ defmodule GroupherServer.Monitor.Findings.Snapshot do
       occurrences: length(events),
       metrics: metrics,
       evidence_refs: events |> Enum.map(& &1.event_id) |> Enum.uniq(),
+      evidence_metadata: %{"outstanding" => Monitor.Findings.LogOutstanding.encode(events)},
       first_seen_at: first,
       last_seen_at: last
     }
@@ -76,6 +77,8 @@ defmodule GroupherServer.Monitor.Findings.Snapshot do
            entries: entries,
            has_next_page: length(rows) > limit,
            end_cursor: cursor,
+           evidence_complete:
+             DiagnosticQuery.evidence_complete?(community_id, finding, retained_after),
            evidence_expired:
              DiagnosticQuery.evidence_expired?(community_id, finding, retained_after),
            retained_after: retained_after
@@ -108,7 +111,7 @@ defmodule GroupherServer.Monitor.Findings.Snapshot do
       DiagnosticQuery.evidence_recovered(
         community_id,
         changes,
-        finding.window_from,
+        finding.first_seen_at,
         DateTime.add(now, 1, :second)
       )
 

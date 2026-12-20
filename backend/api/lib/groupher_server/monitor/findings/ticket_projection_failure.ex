@@ -50,7 +50,7 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
               failed != [] ->
                 :recovered
 
-              sample_count > 0 and DiagnosticQuery.ticket_baseline_refs(window) == [] ->
+              sample_count > 0 ->
                 :recovered
 
               true ->
@@ -109,7 +109,15 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
                 "unknown_impact_attempts" => unknown_impact_count(failed)
               }
             )
-            |> Map.put(:evidence_metadata, metadata)
+            |> Map.put(
+              :evidence_metadata,
+              Map.put(
+                metadata,
+                "outstanding",
+                Monitor.Findings.LogOutstanding.encode(pending ++ unknown, metadata)
+              )
+            )
+            |> Monitor.Findings.LogOutstanding.retain_unknown(missing)
 
           {:ok,
            %{
@@ -118,12 +126,12 @@ defmodule GroupherServer.Monitor.Findings.TicketProjectionFailure do
                  source: "logs",
                  component: "ticket_projection",
                  reason: "projection_failed",
-                 outcome: if(missing == [], do: :hit, else: :insufficient),
+                 outcome: :hit,
                  sample_count: sample_count,
-                 candidate: if(missing == [], do: candidate, else: nil)
+                 candidate: candidate
                }
              ],
-             authoritative: missing == [] and failed != [],
+             authoritative: failed != [],
              validity: if(sample_count > 0, do: :valid, else: :insufficient),
              sample_count: sample_count,
              policy: %{

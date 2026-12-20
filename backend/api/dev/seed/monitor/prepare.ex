@@ -1,7 +1,7 @@
 defmodule GroupherServer.Seed.Monitor.Prepare do
   @moduledoc "为三来源原型创建有来源标记、可重入的本地受控样本。"
   import Plug.Conn
-  require Ecto.Query
+  import Ecto.Query, only: [from: 2]
   alias GroupherServer.{CMS, Monitor, Repo}
   alias GroupherServer.Seed.Run
   alias GroupherServer.Seed.MonitorApiPlug
@@ -39,7 +39,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
             {"api_slow_request", "running", "valid"}
           ] do
         query =
-          Ecto.Query.from(s in Monitor.Findings.Model.DetectorState,
+          from(s in Monitor.Findings.Model.DetectorState,
             where:
               s.environment == ^identity.environment and s.scope_key == ^identity.scope_key and
                 s.detector == ^detector

@@ -4767,6 +4767,7 @@ type CommunityFindings {
 }
 
 type CommunityFindingEvidence {
+  evidenceComplete: Boolean!
   entries: [CommunityLog!]!
   evidenceExpired: Boolean!
   retainedAfter: DateTime!

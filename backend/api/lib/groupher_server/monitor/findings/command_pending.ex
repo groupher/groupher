@@ -31,7 +31,7 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
     observed_before = DateTime.add(window.until, -@observation_seconds, :second)
 
     with {:ok, sample_count} <- DiagnosticQuery.sample_count(window, "command"),
-         {:ok, {events, known}} <- DiagnosticQuery.command_unknown(window, observed_before) do
+         {:ok, {events, known, saved}} <- DiagnosticQuery.command_unknown(window, observed_before) do
       missing = known -- Enum.map(events, & &1.event_id)
 
       sample_count =
@@ -41,15 +41,56 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
       keys = Map.keys(grouped)
 
       with {:ok, receipts} <- lookup(keys, window.ingested_before, outcomes) do
-        candidates = if missing == [], do: findings(events, grouped, receipts), else: []
+        unresolved =
+          Enum.reject(events, fn event ->
+            receipt = if complete_identity?(event), do: receipts[identity(event)]
+            receipt && receipt.state == :confirmed && matches_receipt?(event, receipt)
+          end)
+
+        candidates = findings(events, grouped, receipts)
+
+        candidates =
+          Enum.map(candidates, fn candidate ->
+            prior_metadata =
+              Map.new(saved, fn {ref, value} -> {ref, value["detected"] || %{}} end)
+
+            candidate = %{
+              candidate
+              | evidence_metadata: Map.merge(prior_metadata, candidate.evidence_metadata)
+            }
+
+            unresolved =
+              Enum.filter(
+                unresolved,
+                &(&1.event_id in known or &1.event_id in candidate.evidence_refs)
+              )
+
+            %{
+              candidate
+              | evidence_refs:
+                  Enum.uniq(candidate.evidence_refs ++ Enum.map(unresolved, & &1.event_id)),
+                evidence_metadata:
+                  Map.put(
+                    candidate.evidence_metadata,
+                    "outstanding",
+                    Monitor.Findings.LogOutstanding.encode(
+                      unresolved,
+                      candidate.evidence_metadata
+                    )
+                  )
+            }
+          end)
+
+        candidates =
+          Enum.map(candidates, &Monitor.Findings.LogOutstanding.retain_unknown(&1, missing))
 
         outcome =
           cond do
-            missing != [] ->
-              :insufficient
-
             candidates != [] ->
               :hit
+
+            missing != [] ->
+              :insufficient
 
             confirmed_baseline?(known, events, receipts) ->
               :recovered
@@ -155,7 +196,14 @@ defmodule GroupherServer.Monitor.Findings.CommandPending do
               "result_expired_commands" => result_expired
             }
           )
-          |> Map.put(:evidence_metadata, metadata)
+          |> Map.put(
+            :evidence_metadata,
+            Map.put(
+              metadata,
+              "outstanding",
+              Monitor.Findings.LogOutstanding.encode(matched, metadata)
+            )
+          )
         ]
     end
   end

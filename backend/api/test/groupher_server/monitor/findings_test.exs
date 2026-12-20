@@ -333,6 +333,527 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              })
   end
 
+  test "round2 Logs实际迁移初始化known unknown及嵌套状态后仍能扫描新B", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+
+    a = %{
+      change_id: 701,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    b = %{a | change_id: 702, ticket_id: Ecto.UUID.generate()}
+    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -900),
+               until: DateTime.add(now, -300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "ticket_projection_failure"
+      )
+
+    [known] = finding.evidence_refs
+    missing = Ecto.UUID.generate()
+    cleared = Ecto.UUID.generate()
+
+    metadata =
+      finding.evidence_metadata
+      |> Map.delete("outstanding")
+      |> Map.put(cleared, %{"detected_status" => "no_pending_input"})
+
+    refs = [known, missing, cleared]
+    snapshot = %{"evidence_refs" => refs, "evidence_metadata" => metadata}
+
+    finding
+    |> Ecto.Changeset.change(
+      evidence_refs: refs,
+      evidence_metadata: metadata,
+      recurrence_snapshot: snapshot
+    )
+    |> Repo.update!()
+
+    state =
+      Repo.get_by!(DetectorState,
+        scope_key: "community:#{community.id}",
+        detector: "ticket_projection_failure"
+      )
+
+    groups =
+      Map.new(state.group_state, fn {key, group} ->
+        {key, Map.put(group, "snapshot", snapshot)}
+      end)
+
+    state |> Ecto.Changeset.change(group_state: groups, group_baseline: groups) |> Repo.update!()
+    module = GroupherServer.Repo.Migrations.MonitorLogOutstanding
+
+    unless Code.ensure_loaded?(module) do
+        Code.require_file(
+          Path.join(
+            File.cwd!(),
+            "priv/repo/migrations/20261219000200_monitor_log_outstanding.exs"
+          )
+        )
+    end
+
+    assert {:ok, _} =
+             Repo.transaction(fn ->
+               Ecto.Migration.Runner.run(Repo, Repo.config(), 0, module, :forward, :up, :up,
+                 log: false
+               )
+             end)
+
+    upgraded = Repo.get!(Monitor.Findings.Model.Finding, finding.finding_id)
+
+    assert [%{"change_id" => 701}] =
+             Enum.map(
+               upgraded.evidence_metadata["outstanding"][known]["records"],
+               &Map.take(&1, ["change_id"])
+             )
+
+    assert upgraded.evidence_metadata["outstanding"][missing]["state"] == "unknown"
+    refute Map.has_key?(upgraded.evidence_metadata["outstanding"], cleared)
+
+    assert upgraded.recurrence_snapshot["evidence_metadata"]["outstanding"][missing]["state"] ==
+             "unknown"
+
+    updated_state = Repo.get!(DetectorState, state.id)
+
+    assert Enum.all?(updated_state.group_baseline, fn {_, group} ->
+             group["snapshot"]["evidence_metadata"]["outstanding"][missing]["state"] == "unknown"
+           end)
+
+    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 2)}
+    assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -60)
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               opts
+               | ingested_before: DateTime.add(now, 3)
+             })
+
+    assert {:ok, %{active: true}} = Findings.detail(scope, finding.finding_id)
+  end
+
+  test "round2 Command历史A过留存后新B可触发且B确认不能关闭未知A", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -31, :day)
+    a = receipt(DateTime.add(old, -1), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+    b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, old,
+               command_id: a.command_id,
+               initiator_key: a.initiator_key
+             )
+
+    common = %{
+      receipt_outcomes: &CMS.command_receipt_outcomes/2,
+      ingested_before: DateTime.add(now, 1)
+    }
+
+    assert {:ok, _} =
+             scan(
+               scope,
+               :command_pending,
+               Map.merge(common, %{from: DateTime.add(old, -300), until: DateTime.add(old, 600)})
+             )
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "command_pending"
+      )
+
+    assert finding.active
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -600),
+               command_id: b.command_id,
+               initiator_key: b.initiator_key
+             )
+
+    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    assert {:ok, _} = scan(scope, :command_pending, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -600)
+
+    assert {:ok, %{entries: entries}} =
+             Findings.evidence(scope, finding.finding_id, %{
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -600)))
+    b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{opts | ingested_before: DateTime.add(now, 2)})
+
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.active
+  end
+
+  test "round2 Command retained A在新窗口外仍可从Finding实际下钻", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -1200)
+    a = receipt(DateTime.add(old, -1), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+    b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, old,
+               command_id: a.command_id,
+               initiator_key: a.initiator_key
+             )
+
+    common = %{
+      receipt_outcomes: &CMS.command_receipt_outcomes/2,
+      ingested_before: DateTime.add(now, 1)
+    }
+
+    assert {:ok, _} =
+             scan(
+               scope,
+               :command_pending,
+               Map.merge(common, %{from: DateTime.add(old, -300), until: DateTime.add(old, 600)})
+             )
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "command_pending"
+      )
+
+    assert finding.active
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -600),
+               command_id: b.command_id,
+               initiator_key: b.initiator_key
+             )
+
+    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    assert {:ok, _} = scan(scope, :command_pending, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -600)
+
+    assert {:ok, %{entries: entries}} =
+             Findings.evidence(scope, finding.finding_id, %{
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -600)))
+    assert Enum.any?(entries, &(&1.occurred_at == old))
+    b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{opts | ingested_before: DateTime.add(now, 2)})
+
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.active
+  end
+
+  test "round2 retained过期回执A保留原检测状态与operation_ref", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -1200)
+    a = receipt(DateTime.add(old, -1), DateTime.add(now, -1), DateTime.add(now, 86400), nil)
+    b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, old,
+               command_id: a.command_id,
+               initiator_key: a.initiator_key
+             )
+
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+      set: [inserted_at: DateTime.add(old, 1)]
+    )
+
+    common = %{
+      receipt_outcomes: &CMS.command_receipt_outcomes/2,
+      ingested_before: DateTime.add(now, 1)
+    }
+
+    assert {:ok, _} =
+             scan(
+               scope,
+               :command_pending,
+               Map.merge(common, %{
+                 from: DateTime.add(old, -300),
+                 until: DateTime.add(old, 600),
+                 ingested_before: DateTime.add(old, 601)
+               })
+             )
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "command_pending"
+      )
+
+    assert finding.active
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -600),
+               command_id: b.command_id,
+               initiator_key: b.initiator_key
+             )
+
+    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    assert {:ok, _} = scan(scope, :command_pending, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -600)
+
+    assert {:ok, %{entries: entries}} =
+             Findings.evidence(scope, finding.finding_id, %{
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -600)))
+    evidence_a = Enum.find(entries, &(&1.occurred_at == old))
+    assert evidence_a.detected_status == "unconfirmed"
+    assert evidence_a.operation_ref == a.operation_ref
+    b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{opts | ingested_before: DateTime.add(now, 2)})
+
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.active
+  end
+
+  test "round2 Command旧A回执结果过期后B确认仍不清除未知A", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -31, :day)
+    a = receipt(DateTime.add(old, -1), DateTime.add(now, -1), DateTime.add(now, 86400), nil)
+    b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
+
+    assert {:ok, _} =
+             write_command(community.id, old,
+               command_id: a.command_id,
+               initiator_key: a.initiator_key
+             )
+
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+      set: [inserted_at: DateTime.add(old, 1)]
+    )
+
+    common = %{
+      receipt_outcomes: &CMS.command_receipt_outcomes/2,
+      ingested_before: DateTime.add(now, 1)
+    }
+
+    assert {:ok, _} =
+             scan(
+               scope,
+               :command_pending,
+               Map.merge(common, %{
+                 from: DateTime.add(old, -300),
+                 until: DateTime.add(old, 600),
+                 ingested_before: DateTime.add(old, 601)
+               })
+             )
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "command_pending"
+      )
+
+    assert finding.active
+
+    assert {:ok, _} =
+             write_command(community.id, DateTime.add(now, -600),
+               command_id: b.command_id,
+               initiator_key: b.initiator_key
+             )
+
+    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    assert {:ok, _} = scan(scope, :command_pending, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -600)
+
+    assert {:ok, %{entries: entries}} =
+             Findings.evidence(scope, finding.finding_id, %{
+               receipt_outcomes: &CMS.command_receipt_outcomes/2
+             })
+
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -600)))
+    b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
+
+    assert {:ok, _} =
+             scan(scope, :command_pending, %{
+               opts
+               | until: DateTime.add(now, 300),
+                 from: DateTime.add(now, -600),
+                 ingested_before: DateTime.add(now, 302)
+             })
+
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.active
+  end
+
+  test "round2 Ticket已明确恢复A过留存不压制B且B恢复可关闭", %{scope: scope, community: community} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -31, :day)
+
+    a = %{
+      change_id: 601,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    b = %{a | change_id: 602, ticket_id: Ecto.UUID.generate()}
+    assert {:ok, _} = ticket_event(community.id, "failed", [a], old)
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(old, -300),
+               until: DateTime.add(old, 300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    finding =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "ticket_projection_failure"
+      )
+
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [a], DateTime.add(old, 301))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(old, -300),
+               until: DateTime.add(old, 600),
+               ingested_before: DateTime.add(now, 2)
+             })
+
+    assert {:ok, %{active: false}} = Findings.detail(scope, finding.finding_id)
+    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 3)}
+    assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -60)
+    assert current.active
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               opts
+               | ingested_before: DateTime.add(now, 4)
+             })
+
+    assert {:ok, %{active: false}} = Findings.detail(scope, finding.finding_id)
+  end
+
+  test "round2 过留存未恢复历史A不压制Ticket新B异常", %{community: community, scope: scope} do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -31, :day)
+
+    a = %{
+      change_id: 401,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    b = %{a | change_id: 402, ticket_id: Ecto.UUID.generate()}
+    assert {:ok, _} = ticket_event(community.id, "failed", [a], old)
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(old, -300),
+               until: DateTime.add(old, 300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    original =
+      Repo.get_by!(Monitor.Findings.Model.Finding,
+        scope_key: "community:#{community.id}",
+        detector: "ticket_projection_failure"
+      )
+
+    assert original.active
+    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -300),
+               until: now,
+               ingested_before: DateTime.add(now, 2)
+             })
+
+    assert {:ok, current} = Findings.detail(scope, original.finding_id)
+    assert current.last_seen_at == DateTime.add(now, -60)
+    assert {:ok, %{entries: entries}} = Findings.evidence(scope, original.finding_id, %{})
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -60)))
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -300),
+               until: now,
+               ingested_before: DateTime.add(now, 3)
+             })
+
+    assert {:ok, current} = Findings.detail(scope, original.finding_id)
+    assert current.active
+  end
+
+  test "round2 保留中历史A与新B实际证据跨window.from且跨社区拒绝", %{community: community, scope: scope} do
+    now = DateTime.utc_now(:second)
+
+    a = %{
+      change_id: 501,
+      ticket_id: Ecto.UUID.generate(),
+      operation_ref: Ecto.UUID.generate(),
+      initiator_key: "1"
+    }
+
+    b = %{a | change_id: 502, ticket_id: Ecto.UUID.generate()}
+    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               from: DateTime.add(now, -900),
+               until: DateTime.add(now, -300),
+               ingested_before: DateTime.add(now, 1)
+             })
+
+    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 2)}
+    assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
+    assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
+    assert {:ok, %{entries: entries}} = Findings.evidence(scope, finding.finding_id, %{})
+    assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -600)))
+
+    assert {:error, _} =
+             Findings.evidence({:community, community.id + 10_000_000}, finding.finding_id, %{})
+
+    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+
+    assert {:ok, _} =
+             scan(scope, :ticket_projection_failure, %{
+               opts
+               | ingested_before: DateTime.add(now, 3)
+             })
+
+    assert {:ok, current} = Findings.detail(scope, finding.finding_id)
+    assert current.active
+    assert {:ok, %{entries: revised}} = Findings.evidence(scope, finding.finding_id, %{})
+    assert Enum.any?(revised, &(&1.occurred_at == DateTime.add(now, -600)))
+  end
+
   test "历史only Ticket输入仍是实际核验样本，当前无事件不代表无样本", %{scope: scope, community: community} do
     now = DateTime.utc_now(:second)
 
