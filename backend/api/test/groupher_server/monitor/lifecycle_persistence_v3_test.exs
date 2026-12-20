@@ -314,7 +314,13 @@ defmodule GroupherServer.Test.Monitor.LifecyclePersistenceV3Test do
       publisher =
         Task.async(fn ->
           Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
-            %{rows: [[pid]]} = Repo.query!("SELECT pg_backend_pid()")
+            pid =
+              Repo.one!(
+                from(s in DetectorState,
+                  where: s.id == ^attempt.id,
+                  select: fragment("pg_backend_pid()")
+                )
+              )
 
             Process.put({Repo, :scenario_query_observer}, fn operation, query ->
               if operation == :all and
@@ -350,16 +356,25 @@ defmodule GroupherServer.Test.Monitor.LifecyclePersistenceV3Test do
             locked =
               Repo.one!(from(s in DetectorState, where: s.id == ^attempt.id, lock: "FOR UPDATE"))
 
-            %{rows: [[holder_pid]]} = Repo.query!("SELECT pg_backend_pid()")
+            holder_pid =
+              Repo.one!(
+                from(s in DetectorState,
+                  where: s.id == ^attempt.id,
+                  select: fragment("pg_backend_pid()")
+                )
+              )
+
             send(publisher.pid, :publish)
             assert_receive {^ref, :locking, lock_started}, 5000
 
             wait_until(fn ->
-              %{rows: [[blocked]]} =
-                Repo.query!("SELECT $1::integer = ANY(pg_blocking_pids($2))", [
-                  holder_pid,
-                  publisher_pid
-                ])
+              blocked =
+                Repo.one!(
+                  from(s in DetectorState,
+                    where: s.id == ^attempt.id,
+                    select: fragment("? = ANY(pg_blocking_pids(?))", ^holder_pid, ^publisher_pid)
+                  )
+                )
 
               blocked
             end)

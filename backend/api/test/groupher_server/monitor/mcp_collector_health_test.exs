@@ -1,6 +1,7 @@
 defmodule GroupherServer.Test.Monitor.McpCollectorHealthTest do
   use GroupherServer.TestMate, async: false
-  alias GroupherServer.Monitor
+  import Ecto.Query
+  alias GroupherServer.{CMS, Monitor}
   alias Monitor.{Collection, SourceHealth}
 
   setup do
@@ -55,7 +56,15 @@ defmodule GroupherServer.Test.Monitor.McpCollectorHealthTest do
   test "数据库真实异常独立报告当前可信范围，异常语义保持原样", ctx do
     assert_raise Postgrex.Error, fn ->
       Repo.transaction(fn ->
-        assert {:error, %Postgrex.Error{}} = Ecto.Adapters.SQL.query(Repo, "SELECT 1 / 0", [])
+        assert_raise Postgrex.Error, fn ->
+          Repo.one!(
+            from(c in CMS.Model.Community,
+              where: c.id == ^ctx.community.id,
+              select: fragment("? / ?", ^1, ^0)
+            )
+          )
+        end
+
         Monitor.mcp_call_record(attrs(ctx.community))
       end)
     end

@@ -1,9 +1,10 @@
 defmodule GroupherServer.Test.Monitor.API.ScaleEvidenceTest do
   use GroupherServer.TestMate, async: false
+  import Ecto.Query
   alias GroupherServer.{Auth, CMS, Monitor}
   alias Auth.Actor
   alias Monitor.API.Model.Request
-  alias Monitor.Findings.Model.Finding
+  alias Monitor.Findings.Model.{DetectorState, Finding}
 
   @tag :performance
   @tag timeout: 180_000
@@ -109,14 +110,18 @@ defmodule GroupherServer.Test.Monitor.API.ScaleEvidenceTest do
     assert finding.occurrences == 100_000
     assert length(finding.evidence_refs) == 100_000
     assert map_size(finding.evidence_metadata) == 100_000
-    {:ok, finding_uuid} = Ecto.UUID.dump(finding.finding_id)
 
-    assert {:ok, %{rows: [[stored_bytes, refs_bytes, metadata_bytes]]}} =
-             Ecto.Adapters.SQL.query(
-               Repo,
-               "SELECT pg_column_size(f), pg_column_size(evidence_refs), pg_column_size(evidence_metadata) FROM monitor.findings f WHERE finding_id=$1::uuid AND environment=$2",
-               [finding_uuid, environment]
-             )
+    {stored_bytes, refs_bytes, metadata_bytes} =
+      Repo.one!(
+        from(f in Finding,
+          where: f.finding_id == ^finding.finding_id and f.environment == ^environment,
+          select: {
+            fragment("pg_column_size(?)", f),
+            fragment("pg_column_size(?)", f.evidence_refs),
+            fragment("pg_column_size(?)", f.evidence_metadata)
+          }
+        )
+      )
 
     {:ok, %{entries: [listed]}} =
       Monitor.visible_findings(:list, range, "api", %Actor{user: owner}, facts, %{})
@@ -131,12 +136,15 @@ defmodule GroupherServer.Test.Monitor.API.ScaleEvidenceTest do
     assert length(page.entries) == 50
     assert page.has_next_page
 
-    assert {:ok, %{rows: [[baseline_bytes]]}} =
-             Ecto.Adapters.SQL.query(
-               Repo,
-               "SELECT pg_column_size(group_baseline) FROM monitor.detector_states WHERE environment=$1 AND scope_key=$2 AND detector='api_server_error_rate'",
-               [environment, "community:#{community.id}"]
-             )
+    baseline_bytes =
+      Repo.one!(
+        from(s in DetectorState,
+          where:
+            s.environment == ^environment and s.scope_key == ^"community:#{community.id}" and
+              s.detector == "api_server_error_rate",
+          select: fragment("pg_column_size(?)", s.group_baseline)
+        )
+      )
 
     json_bytes = byte_size(Jason.encode!(page))
 

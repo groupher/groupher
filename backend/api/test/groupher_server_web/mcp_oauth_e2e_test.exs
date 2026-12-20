@@ -133,7 +133,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     runner_started = System.monotonic_time(:millisecond)
 
     {output, status} =
-      System.cmd("node", ["--import", "tsx", "test/oauth-local.cjs"],
+      System.cmd("bun", ["test/oauth-local.cjs"],
         cd: Path.expand("../../../mcp", __DIR__),
         stderr_to_stdout: true,
         env: [
