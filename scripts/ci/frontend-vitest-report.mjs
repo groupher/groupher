@@ -155,26 +155,33 @@ function selectionPlan(base, directory) {
   if (vitest(['list', '--filesOnly', '--json', allFile]))
     throw new Error('Unable to enumerate Vitest files')
   const files = sorted(read(allFile).map(({ file }) => relativeFile(file)))
-  const gitPaths = (args) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
-  const changed = sorted([
-    ...gitPaths(['diff', '--no-renames', '--name-only', '-z', base]),
-    ...gitPaths(['ls-files', '--others', '--exclude-standard', '-z']),
-  ])
-  const nativeStatus = vitest(['list', '--changed', base, '--filesOnly', '--json', nativeFile])
+  let changed = []
   let nativeFiles = []
-  let nativeSucceeded = nativeStatus === 0
-  try {
-    nativeFiles = read(nativeFile).map(({ file }) => relativeFile(file))
-  } catch {
-    nativeSucceeded = false
+  let affected = { files, reason: 'inventory-only' }
+  if (base) {
+    const gitPaths = (args) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+    changed = sorted([
+      ...gitPaths(['diff', '--no-renames', '--name-only', '-z', base]),
+      ...gitPaths(['ls-files', '--others', '--exclude-standard', '-z']),
+    ])
+    const nativeStatus = vitest(['list', '--changed', base, '--filesOnly', '--json', nativeFile])
+    let nativeSucceeded = nativeStatus === 0
+    try {
+      nativeFiles = read(nativeFile).map(({ file }) => relativeFile(file))
+    } catch {
+      nativeSucceeded = false
+    }
+    const uncertain = changed.some((file) => {
+      const absolute = path.join(root, file)
+      if (!existsSync(absolute)) return true
+      if (!/\.[cm]?[tj]sx?$/.test(file)) return false
+      return /import\s*\(|import\.meta\.glob|require\s*\(/.test(readFileSync(absolute, 'utf8'))
+    })
+    affected = uncertain
+      ? { files, reason: 'dynamic-or-missing-input' }
+      : affectedFiles(files, nativeFiles, changed, nativeSucceeded)
   }
-  const uncertain = changed.some((file) => {
-    const absolute = path.join(root, file)
-    if (!existsSync(absolute)) return true
-    if (!/\.[cm]?[tj]sx?$/.test(file)) return false
-    return /import\s*\(|import\.meta\.glob|require\s*\(/.test(readFileSync(absolute, 'utf8'))
-  })
   const versions = {
     bun: process.versions.bun,
     vitest: read(path.join(root, 'node_modules/vitest/package.json')).version,
@@ -190,9 +197,7 @@ function selectionPlan(base, directory) {
     files,
     changed,
     nativeFiles: sorted(nativeFiles),
-    affected: uncertain
-      ? { files, reason: 'dynamic-or-missing-input' }
-      : affectedFiles(files, nativeFiles, changed, nativeSucceeded),
+    affected,
   }
   return plan
 }
@@ -297,6 +302,16 @@ function verify(directory) {
     read(path.join(directory, `shard-4-${index + 1}/result.json`)),
   )
   const report = verifyFullPlan(plan, records)
+  for (let index = 1; index <= 4; index++) {
+    const shardPlan = read(path.join(directory, `shard-4-${index}/plan.json`))
+    if (
+      shardPlan.versions.commit !== plan.versions.commit ||
+      JSON.stringify(shardPlan.files) !== JSON.stringify(plan.files) ||
+      JSON.stringify(shardPlan.partitions[4]) !== JSON.stringify(plan.partitions[4])
+    ) {
+      report.errors.push(`Shard ${index} used a different full-suite plan`)
+    }
+  }
   const results = records.flatMap((record) => record.results)
   const timingMissing = results
     .filter((result) => result.timingMissing)
@@ -456,7 +471,12 @@ function summarize(directory) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, ...args] = process.argv.slice(2)
   if (command === 'baseline') baseline(args[0], path.resolve(args[1]))
-  else if (command === 'plan') ciPlan(args[0], path.resolve(args[1]), path.resolve(args[2]))
+  else if (command === 'plan')
+    ciPlan(
+      args[0] === '--inventory-only' ? null : args[0],
+      path.resolve(args[1]),
+      path.resolve(args[2]),
+    )
   else if (command === 'shard' || command === 'ci-shard') {
     const [planFile, count, index, directory] = args
     const plan = read(planFile)

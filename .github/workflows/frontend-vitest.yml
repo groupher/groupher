@@ -18,49 +18,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  plan:
-    name: Plan full frontend Vitest suite
+  history:
+    name: Select shared Vitest timing history
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.restore.outputs.available }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - uses: pnpm/setup@v3
-        with:
-          install: false
-      - uses: ./.github/actions/setup-bun-runtime
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
       - name: Restore last successful dev timing history
+        id: restore
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p .playwright/vitest-ci/history
-          run_id=$(gh run list --workflow frontend-vitest.yml --branch dev --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          mkdir -p timing-history
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow frontend-vitest.yml --branch dev --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
           if [ -n "$run_id" ]; then
-            gh run download "$run_id" --name frontend-vitest-history --dir .playwright/vitest-ci/history || true
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name frontend-vitest-history --dir timing-history || true
           fi
-          if [ ! -s .playwright/vitest-ci/history/history.json ]; then
-            cp scripts/ci/frontend-vitest-history.json .playwright/vitest-ci/history/history.json
+          if [ -s timing-history/history.json ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Select all files and report affected candidates
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
-        run: |
-          if ! base=$(git merge-base "$BASE" HEAD); then base=$(git rev-parse HEAD^); fi
-          bun scripts/ci/frontend-vitest-report.mjs plan "$base" .playwright/vitest-ci .playwright/vitest-ci/history/history.json
       - uses: actions/upload-artifact@v7
+        if: steps.restore.outputs.available == 'true'
         with:
-          name: frontend-vitest-plan
-          path: .playwright/vitest-ci/plan.json
+          name: frontend-vitest-timing-input
+          path: timing-history/history.json
           overwrite: true
 
   shards:
     name: Frontend Vitest shard ${{ matrix.index }}/4
     runs-on: ubuntu-latest
-    needs: plan
+    needs: history
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -70,6 +60,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: ${{ matrix.index == 1 && '20' || '1' }}
       - uses: pnpm/setup@v3
         with:
           install: false
@@ -77,11 +68,32 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v8
+        if: needs.history.outputs.available == 'true'
         with:
-          name: frontend-vitest-plan
-          path: .playwright/vitest-ci
-      - name: Run assigned full-suite files
-        run: bun scripts/ci/frontend-vitest-report.mjs ci-shard .playwright/vitest-ci/plan.json 4 ${{ matrix.index }} .playwright/vitest-ci/shard-4-${{ matrix.index }}
+          name: frontend-vitest-timing-input
+          path: .playwright/vitest-ci/history
+      - name: Enumerate and run assigned full-suite files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+          INDEX: ${{ matrix.index }}
+        run: |
+          history=scripts/ci/frontend-vitest-history.json
+          if [ -s .playwright/vitest-ci/history/history.json ]; then
+            history=.playwright/vitest-ci/history/history.json
+          fi
+          base=--inventory-only
+          if [ "$INDEX" = 1 ]; then
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --depth=20 origin "$BASE" || true
+            fi
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --unshallow origin || true
+            fi
+            if resolved=$(git merge-base "$BASE" HEAD 2>/dev/null); then base="$resolved"; fi
+          fi
+          directory=".playwright/vitest-ci/shard-4-$INDEX"
+          bun scripts/ci/frontend-vitest-report.mjs plan "$base" "$directory" "$history"
+          bun scripts/ci/frontend-vitest-report.mjs ci-shard "$directory/plan.json" 4 "$INDEX" "$directory"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -91,7 +103,7 @@ jobs:
 
   verify:
     name: Frontend Vitest result
-    needs: [plan, shards]
+    needs: [history, shards]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -101,17 +113,15 @@ jobs:
       - uses: ./.github/actions/setup-bun-runtime
       - uses: actions/download-artifact@v8
         with:
-          name: frontend-vitest-plan
-          path: .playwright/vitest-ci
-      - uses: actions/download-artifact@v8
-        with:
           pattern: frontend-vitest-shard-4-*
           path: .playwright/shards
       - name: Verify full coverage and report affected selection
         run: |
+          mkdir -p .playwright/vitest-ci
           for folder in .playwright/shards/frontend-vitest-shard-*; do
             mv "$folder" ".playwright/vitest-ci/${folder##*/frontend-vitest-}"
           done
+          cp .playwright/vitest-ci/shard-4-1/plan.json .playwright/vitest-ci/plan.json
           bun scripts/ci/frontend-vitest-report.mjs verify .playwright/vitest-ci
       - name: Publish result summary
         if: always()
@@ -141,6 +151,6 @@ jobs:
       - name: Require successful full-suite jobs
         if: always()
         env:
-          PLAN_RESULT: ${{ needs.plan.result }}
+          HISTORY_RESULT: ${{ needs.history.result }}
           SHARD_RESULT: ${{ needs.shards.result }}
-        run: test "$PLAN_RESULT" = success && test "$SHARD_RESULT" = success
+        run: test "$HISTORY_RESULT" = success && test "$SHARD_RESULT" = success
