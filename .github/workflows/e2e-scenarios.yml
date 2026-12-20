@@ -110,7 +110,6 @@ jobs:
           persist-credentials: false
       - name: Measure interleaved nightly read load windows
         if: inputs.load_only
-        env:
         run: |
           export SCENARIO_LOAD_PLAN="$GITHUB_WORKSPACE/scenario-plan.json"
           mkdir -p nightly-load
