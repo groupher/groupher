@@ -1,0 +1,116 @@
+{
+  "baseline": "324725cbe9a715c6da7f32f9264b100b16ac26c7",
+  "status": "complete",
+  "monitor": {
+    "tests_passed": 162,
+    "failures": 0,
+    "seconds": 60.4,
+    "includes_performance": true,
+    "log": "r2-monitor-final.log"
+  },
+  "frontend": {
+    "test_files": 9,
+    "tests_passed": 45,
+    "failures": 0,
+    "seconds": 11.87,
+    "log": "r2-frontend-integrated-corrected.log"
+  },
+  "source_manifest_sha256": "e96c697e241318f9aabc8e509a2fa42623aa493a44d837bd8519712a9956a491",
+  "full_backend": {
+    "tests_passed": 3597,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "exunit_seconds": 910.9,
+    "wall_seconds": 960.583,
+    "pool_size": 5,
+    "max_cases": 4,
+    "erlang_schedulers": "4:4",
+    "source_unchanged": true,
+    "fresh_owned_test_database": true,
+    "log": "r2-full-backend.log"
+  },
+  "native_browser": {
+    "samples_passed": 9,
+    "failures": 0,
+    "duration_seconds": 230.501,
+    "external_preparation_seconds": 251.498,
+    "same_batch": true,
+    "workspace_drift": false,
+    "report": ".playwright/monitor-v3/r2-scenarios-final/e2e/report.json",
+    "restoration": "review-r2-runtime-restoration.json"
+  },
+  "migrations": "review-r2-migration-rehearsal.json",
+  "local_commits": [
+    {
+      "sha": "d9865cb569c40d2b7d7aa43af193f9a06c8a852c",
+      "title": "feat(be): preserve outstanding log identities and historical evidence"
+    },
+    {
+      "sha": "fc6faa3899a3e622ed15b695fec1c98d0d835160",
+      "title": "feat(be): catch up MCP windows and qualify historical evidence"
+    },
+    {
+      "sha": "6bf0c74ec938a07033455480c156efd8e40f6a27",
+      "title": "feat(be): derive API freshness from the configured Cron"
+    },
+    {
+      "sha": "971eb129b84a476b72b812a9434ecdb7cc23efc8",
+      "title": "feat(fe): show incomplete Monitor evidence"
+    }
+  ],
+  "pushed": false,
+  "static_components": {
+    "docs_check_initial_exit_code": 1,
+    "all_required_component_checks_passed": true,
+    "checks": [
+      {
+        "check": "backend-timeout-boundary",
+        "exit_code": 0,
+        "initial_exit_code": 1,
+        "final_log": "r2-static-backend-timeout-final.log"
+      },
+      {
+        "check": "cms-facade-boundary",
+        "exit_code": 0
+      },
+      {
+        "check": "dev-fixture",
+        "exit_code": 0,
+        "initial_exit_code": 1,
+        "final_log": "r2-static-dev-fixture-final.log"
+      },
+      {
+        "check": "article-binding-naming",
+        "exit_code": 0
+      },
+      {
+        "check": "resolver-boundary",
+        "exit_code": 0
+      },
+      {
+        "check": "business-return-shape",
+        "exit_code": 0
+      },
+      {
+        "check": "command-identity",
+        "exit_code": 0
+      },
+      {
+        "check": "backend-context-v2",
+        "initial_exit_code": 1,
+        "exit_code": 0,
+        "final_log": "r2-context-v2-final.log"
+      },
+      {
+        "check": "documentation-coverage",
+        "exit_code": 0,
+        "final_log": "r2-docs-coverage-final.log"
+      }
+    ]
+  },
+  "production_compile_warnings_as_errors_exit_code": 0,
+  "evidence_commit": "本次归档提交，完整5笔及最终状态见提交后r2-final-git-status.json和最终回复",
+  "all_38_validated_sources_unchanged_after_hooks": true,
+  "runtime_restored": true
+}

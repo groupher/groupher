@@ -49,4 +49,12 @@ Attempt 执行状态与成功结果新鲜度独立；旧完成窗口按当前调
 
 MCP嵌套检测时间继承父级已授权范围。按login检索在来源读取权限之外另需现有 `logger.user.read` 或 `logger.platform.user.read`，覆盖Traces、Overview、Feedback及Evidence。具体回归及本地验证结果见[Review修复记录](../migrations/evidence/monitor-v3/review-fixes.md)。
 
-MCP定时任务使用已闭合15分钟计算窗，授权率再核验前一个15分钟基线；入库截止点取本次实际执行时间，支持同窗迟到修订。30天为记录留存而非调度计算窗。Collector重启后需先获得完整窗口覆盖，在来源健康、正常调度且样本充分时，覆盖暖机加调度等待约最多30/45分钟；最低样本和比例阈值未放宽，生产流量校准仍另行进行。
+MCP定时任务使用已闭合15分钟计算窗，授权率再核验前一个15分钟基线。每次对每个范围和Detector先修订最近窗口，再按时间升序最多处理4窗；查询前读取Collector与Producer水位，pending窗口不能被新窗口越过。重启后已无法证明覆盖的旧窗口保持unavailable并允许向前追平，不能据此恢复问题。入库截止在读取水位后取下一整秒，避免已经确认的微秒级提交被过早截止排除。30天是记录留存；最低样本和比例阈值未放宽，生产流量校准仍另行进行。
+
+Logs将尚需权威核验的身份保存在私有`evidence_metadata.outstanding`，与不可变证据成员、原始记录留存分开。新失败仍能发布，旧未知身份继续保留；新失败恢复不能替旧未知身份宣告恢复。同窗修订使用进入窗口前的组基线。Evidence按固定成员读取，历史成员可以早于当前计算窗起点，但仍受社区、环境、截止和留存约束。
+
+API结果有效截止由下一新窗口的步长及迟到边界、实际Oban Cron时刻、默认Attempt预算计算；当前配置下，正常对齐的调度窗口有效至完成窗口后720秒。仅推进completed_until才能推进结果新鲜度，迟重试的succeeded_at不能续期。
+
+存量升级新增两次数据迁移，不改写历史迁移。MCP原始、复发及DetectorState嵌套快照显式记录证据成员是否完整；Evidence的`evidenceComplete`与表示留存丢失的`evidenceExpired`分别表达。旧样例不能被实时记录补造成完整历史。Logs迁移初始化尚需核验的身份；无法重建的身份明确保存unknown。升级和恢复证据见[第二轮Review修复](../migrations/evidence/monitor-v3/review-r2-fixes.md)。
+
+MCP原始与复发Evidence使用固定成员；`evidenceComplete`明确成员资格，`evidenceExpired`只描述留存，不因未过期就推断完整。存量样例通过一次性迁移标记incomplete，不实时补造历史成员；人工重开保留复发快照完整性。当前合同及升级回归见[第二轮证据资格](../migrations/evidence/monitor-v3/review-round2-mcp-evidence.md)。
