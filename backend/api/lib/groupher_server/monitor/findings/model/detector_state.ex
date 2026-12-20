@@ -32,6 +32,7 @@ defmodule GroupherServer.Monitor.Findings.Model.DetectorState do
     field(:community_id, :integer)
     field(:detector, :string)
     field(:detector_version, :integer)
+    field(:scheduler_until, :utc_datetime)
     field(:completed_from, :utc_datetime)
     field(:completed_until, :utc_datetime)
     field(:completed_ingested_before, :utc_datetime)

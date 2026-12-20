@@ -47,7 +47,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
   @doc "分页列出观测窗口中有可信社区的调用和仍然活跃的社区发现。"
   def community_page(after_id, limit, now) do
     {:ok, identity} = Window.identity(:global)
-    threshold = DateTime.add(now, -1, :day)
+    threshold = DateTime.add(now, -30, :day)
 
     calls =
       from(c in Call,
@@ -388,8 +388,24 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
     DateTime.before?(finding.window_from, retained_after)
   end
 
-  defp evidence_expired?(finding, _, retained_after) do
-    DateTime.before?(finding.last_seen_at, retained_after)
+  defp evidence_expired?(finding, mode, retained_after) do
+    if DateTime.before?(finding.window_from, retained_after) do
+      refs = evidence_members(finding, mode)
+
+      retained =
+        Query.scoped(%{
+          window_start: retained_after,
+          window_end: finding.window_until,
+          visible_until: finding.ingested_before,
+          community_id: finding.community_id
+        })
+        |> where([call], call.call_id in ^refs)
+        |> Repo.aggregate(:count)
+
+      retained < length(refs)
+    else
+      false
+    end
   end
 
   @doc "生成 MCP 来源的稳定发现候选。"

@@ -150,6 +150,194 @@ defmodule GroupherServer.Test.Monitor.McpJobCoverageReviewTest do
     refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
   end
 
+  for reason <- [:collection_failed, :attribution_unavailable, :health_history_truncated] do
+    @failure_reason reason
+    test "历史#{reason}不pin后续窗口，未知新窗口仍停住，恢复后W2命中W3保留" do
+      {:ok, owner} = db_insert(:user)
+      {:ok, community} = mock_community(owner)
+      now = DateTime.utc_now(:second)
+      w3 = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+      w1 = DateTime.add(w3, -1800)
+      w2 = DateTime.add(w1, 900)
+      started = DateTime.add(w1, -2000)
+      :sys.replace_state(Monitor.Collection, &%{&1 | started_at: started})
+      Monitor.Collection.event(:mcp, :success, %{community_id: community.id})
+      key = make_ref()
+      Process.put(key, :healthy)
+      stub_schedule_producer(started, key, DateTime.add(w1, 1), 7)
+      call(community.id, DateTime.add(w1, -100), "success", nil)
+      for _ <- 1..6, do: call(community.id, DateTime.add(w2, -100), "rejected", "parameter")
+
+      metadata = %{
+        source: :mcp,
+        result: :failure,
+        reason: :mcp_write_failed,
+        environment: Window.environment(),
+        community_id: community.id
+      }
+
+      case @failure_reason do
+        :collection_failed ->
+          GenServer.cast(Monitor.Collection, {:event, metadata, DateTime.add(w1, -10)})
+
+        :attribution_unavailable ->
+          metadata =
+            metadata |> Map.delete(:community_id) |> Map.put(:unattributed_target_failure, true)
+
+          GenServer.cast(Monitor.Collection, {:event, metadata, DateTime.add(w1, -10)})
+
+        :health_history_truncated ->
+          for n <- 1..300,
+              do:
+                GenServer.cast(Monitor.Collection, {:event, metadata, DateTime.add(w1, -450 + n)})
+      end
+
+      assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w1, 1))
+      Process.put(key, :pending)
+      assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w3, 1))
+
+      state =
+        Repo.get_by!(Monitor.Findings.Model.DetectorState,
+          community_id: community.id,
+          detector: "mcp_parameter_error"
+        )
+
+      # W1只能保持unavailable，但W2仍受生产者pending保护，不能直接推进W3。
+      assert state.completed_until == w2
+      assert state.evaluation_status == "unavailable"
+      refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+      Process.put(key, :healthy)
+      assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w3, 2))
+      finding = Repo.get_by!(Finding, community_id: community.id, detector: "mcp_parameter_error")
+      assert finding.active
+      assert finding.occurrences == 6
+
+      assert {:ok, %{entries: entries}} =
+               Monitor.Findings.evidence({:community, community.id}, finding.finding_id, %{})
+
+      assert length(entries) == 6
+
+      state =
+        Repo.get_by!(Monitor.Findings.Model.DetectorState,
+          community_id: community.id,
+          detector: "mcp_parameter_error"
+        )
+
+      assert state.completed_until == w3
+      Process.delete(key)
+    end
+  end
+
+  for delay <- [900, 26 * 3600] do
+    @discovery_delay delay
+    test "新社区零可见调用后全批6条迟到#{delay}秒，真实Job仍补算原窗" do
+      {:ok, owner} = db_insert(:user)
+      {:ok, community} = mock_community(owner)
+      now = DateTime.utc_now(:second)
+      w2 = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+      w1 = DateTime.add(w2, -@discovery_delay)
+      started = DateTime.add(w1, -2000)
+      :sys.replace_state(Monitor.Collection, &%{&1 | started_at: started})
+      key = make_ref()
+      Process.put(key, :pending)
+      stub_schedule_producer(started, key, DateTime.add(w1, -1))
+      assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w1, 1))
+
+      refute Repo.exists?(
+               from(s in Monitor.Findings.Model.DetectorState,
+                 where: s.community_id == ^community.id
+               )
+             )
+
+      for _ <- 1..6, do: call(community.id, DateTime.add(w1, -100), "rejected", "parameter")
+      Monitor.Collection.event(:mcp, :success, %{community_id: community.id})
+      Process.put(key, :healthy)
+      assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w2, 1))
+      finding = Repo.get_by!(Finding, community_id: community.id, detector: "mcp_parameter_error")
+      assert finding.active
+      assert finding.occurrences == 6
+
+      assert {:ok, %{entries: entries}} =
+               Monitor.Findings.evidence({:community, community.id}, finding.finding_id, %{})
+
+      assert length(entries) == 6
+
+      global =
+        Repo.get_by!(Finding,
+          scope_key: "global",
+          environment: Window.environment(),
+          detector: "mcp_parameter_error"
+        )
+
+      assert global.occurrences == finding.occurrences
+      assert Enum.sort(global.evidence_refs) == Enum.sort(finding.evidence_refs)
+
+      assert {:ok, %{entries: global_entries}} =
+               Monitor.Findings.evidence(:global, global.finding_id, %{})
+
+      assert Enum.sort(Enum.map(global_entries, & &1.call_id)) ==
+               Enum.sort(Enum.map(entries, & &1.call_id))
+
+      Process.delete(key)
+    end
+  end
+
+  test "已有调度游标后非Job公开scan推进，后续Job仍能继续而非永久stale" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    now = DateTime.utc_now(:second)
+    w3 = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+    w1 = DateTime.add(w3, -1800)
+    w2 = DateTime.add(w3, -900)
+    started = DateTime.add(w1, -2000)
+    :sys.replace_state(Monitor.Collection, &%{&1 | started_at: started})
+    Monitor.Collection.event(:mcp, :success, %{community_id: community.id})
+    key = make_ref()
+    Process.put(key, :healthy)
+    stub_schedule_producer(started, key, DateTime.add(w1, -1))
+    call(community.id, DateTime.add(w1, -100), "success", nil)
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w1, 1))
+
+    assert {:ok, _} =
+             Monitor.finding_scan({:community, community.id}, :mcp_parameter_error, %{
+               from: w1,
+               until: w2,
+               ingested_before: DateTime.add(w2, 1)
+             })
+
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(w3, 1))
+
+    state =
+      Repo.get_by!(Monitor.Findings.Model.DetectorState,
+        community_id: community.id,
+        detector: "mcp_parameter_error"
+      )
+
+    assert state.completed_until == w3
+    assert state.scheduler_until == w3
+    Process.delete(key)
+  end
+
+  defp stub_schedule_producer(started, key, pending_until, total \\ 6) do
+    Req.Test.stub(__MODULE__, fn conn ->
+      pending = Process.get(key) == :pending
+      observed = DateTime.utc_now()
+
+      Req.Test.json(conn, %{
+        "protocol_version" => 1,
+        "producer_id" => Ecto.UUID.generate(),
+        "state" => if(pending, do: "pending", else: "healthy"),
+        "started_at" => DateTime.to_iso8601(started),
+        "observed_at" => DateTime.to_iso8601(observed),
+        "confirmed_until" => DateTime.to_iso8601(if(pending, do: pending_until, else: observed)),
+        "pending_count" => if(pending, do: 6, else: 0),
+        "failed_count" => 0,
+        "started_count" => total,
+        "acknowledged_count" => if(pending, do: total - 6, else: total)
+      })
+    end)
+  end
+
   defp late_job(initial) do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
