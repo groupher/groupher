@@ -19,16 +19,16 @@ export default function FilterTray({
   return (
     <div className={s.wrapper}>
       <div className={s.chips}>
-        <Button
-          ghost
-          size='small'
-          ariaExpanded={open}
-          ariaControls={id}
+        <button
+          type='button'
+          className={s.toggle}
+          aria-expanded={open}
+          aria-controls={id}
           onClick={() => setOpen(!open)}
         >
           ＋ {t('monitor.filters')}
           {chips.length ? ` · ${chips.length}` : ''}
-        </Button>
+        </button>
         {chips.map((chip) => (
           <Button
             key={chip.key}

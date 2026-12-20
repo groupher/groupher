@@ -2,7 +2,6 @@ import { type ReactNode, useState } from 'react'
 
 import type { MonitorPeriod } from '~/graphql/generated/enums'
 import useTrans from '~/hooks/useTrans'
-import Button from '~/ui/Buttons/Button'
 
 import useSalon from './salon/groups'
 
@@ -44,13 +43,12 @@ export default function FindingGroups({
         const expanded = selected === group.period && !collapsed.includes(group.period)
         return (
           <section key={group.period} className={s.group}>
-            <Button
-              ghost
-              noBorder
-              width='w-full'
+            <button
+              type='button'
               className={s.heading}
-              ariaExpanded={expanded}
-              ariaControls={`monitor-group-${group.period}`}
+              aria-label={`${t(labels[group.period])} · ${group.count == null ? '—' : Intl.NumberFormat(locale).format(group.count)}`}
+              aria-expanded={expanded}
+              aria-controls={`monitor-group-${group.period}`}
               onClick={() => {
                 if (selected === group.period)
                   setCollapsed((previous) =>
@@ -72,7 +70,7 @@ export default function FindingGroups({
                   {group.count == null ? '—' : Intl.NumberFormat(locale).format(group.count)}
                 </span>
               </span>
-            </Button>
+            </button>
             {expanded && <div id={`monitor-group-${group.period}`}>{children}</div>}
           </section>
         )

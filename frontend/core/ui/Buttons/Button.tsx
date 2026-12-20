@@ -10,8 +10,6 @@ import useSalon, { cn } from './salon/button'
 
 type TProps = {
   ariaLabel?: string
-  ariaExpanded?: boolean
-  ariaControls?: string
   children?: ReactNode
   className?: string
 
@@ -43,8 +41,6 @@ type TProps = {
 
 const Button: FC<TProps> = ({
   ariaLabel = undefined,
-  ariaExpanded = undefined,
-  ariaControls = undefined,
   children = 'button',
   className = '',
 
@@ -107,8 +103,6 @@ const Button: FC<TProps> = ({
   return (
     <button
       type={type}
-      aria-expanded={ariaExpanded}
-      aria-controls={ariaControls}
       className={cn(s.wrapper, className)}
       disabled={disabled}
       aria-label={ariaLabel}

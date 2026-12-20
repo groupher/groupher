@@ -3,6 +3,8 @@ export default function useSalon() {
     wrapper: 'column w-full gap-3',
     lookup: 'flex flex-wrap items-end gap-2',
     chips: 'row-center flex-wrap gap-2',
+    toggle:
+      'row-center cursor-pointer gap-2 rounded-md px-3 py-1 text-xs text-digest hover:bg-hoverBg',
     chip: 'max-w-64',
     chipText: 'truncate text-xs text-digest',
     controls: 'flex w-full flex-wrap items-end gap-3 border-b border-divider pb-4',

@@ -1,6 +1,8 @@
-import copy from './copy'
+// 复制文案由消费命名空间持有，避免共享抽取进入 Landing 公共 chunk。
 export default {
-  ...copy,
+  'ui.copyFailed': '复制失败',
+  'ui.copy': '复制',
+  'ui.copied': '已复制',
   'pagination.return_to_pages': '返回分页列表',
   'pagination.position_reset': '此链接的分页位置已失效，已显示第一页。',
   'mentions_graph.title': '提及',
