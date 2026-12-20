@@ -1,4 +1,6 @@
+import copy from './copy'
 export default {
+  ...copy,
   'pagination.return_to_pages': 'Return to paginated list',
   'pagination.position_reset': 'This list position is unavailable. Showing the first page.',
   'mentions_graph.title': 'Mentions',

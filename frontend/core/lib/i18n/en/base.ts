@@ -1,9 +1,6 @@
 import authDialog from './auth-dialog'
 
 export default {
-  'ui.copyFailed': 'Copy failed',
-  'ui.copy': 'Copy',
-  'ui.copied': 'Copied',
   ...authDialog,
   'operation.failed_retry': 'Action failed. Please try again.',
   post: 'post',

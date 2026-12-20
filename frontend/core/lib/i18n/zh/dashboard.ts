@@ -1,7 +1,9 @@
+import copy from './copy'
 import logger from './logger'
 import mcpInsights from './mcp-insights'
 
 export default {
+  ...copy,
   ...logger,
   ...mcpInsights,
   'dsb.doc.publication.body_changes': '正文变化',

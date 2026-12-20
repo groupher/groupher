@@ -1,4 +1,6 @@
+import copy from './copy'
 export default {
+  ...copy,
   'pagination.return_to_pages': '返回分页列表',
   'pagination.position_reset': '此链接的分页位置已失效，已显示第一页。',
   'mentions_graph.title': '提及',
