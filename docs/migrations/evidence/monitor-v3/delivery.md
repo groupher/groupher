@@ -139,14 +139,14 @@
 
 | 视图       | 截图                                                                                                                                                                    |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 成熟页对照 | [AssetsHub 1440](../../../../.playwright/monitor-v3/fe-assets-baseline-1440.png)                                                                                        |
-| Logs原型   | [英文浅色1440](../../../../.playwright/monitor-v3/fe-logs-final-en-light-desktop.png)                                                                                   |
-| MCP原型    | [英文浅色1440](../../../../.playwright/monitor-v3/fe-mcp-final-en-light-1440.png)                                                                                       |
-| API原型    | [部分失败/三决定](../../../../.playwright/monitor-v3/fe-api-reviewed-desktop.png)、[最终证据长ID](../../../../.playwright/monitor-v3/fe-api-evidence-wrapped-final.png) |
-| Overview   | [中文暗色390](../../../../.playwright/monitor-v3/fe-overview-final-zh-dark-narrow.png)                                                                                  |
-| Logs       | [中文暗色390](../../../../.playwright/monitor-v3/fe-logs-final-zh-dark-narrow.png)                                                                                      |
-| MCP        | [中文暗色390](../../../../.playwright/monitor-v3/fe-mcp-reviewed-zh-dark-narrow.png)                                                                                    |
-| API        | [中文暗色390](../../../../.playwright/monitor-v3/fe-api-reviewed-zh-dark-narrow.png)                                                                                    |
+| 成熟页对照 | AssetsHub 1440（私有证据：`.playwright/monitor-v3/fe-assets-baseline-1440.png`）                                                                                        |
+| Logs原型   | 英文浅色1440（私有证据：`.playwright/monitor-v3/fe-logs-final-en-light-desktop.png`）                                                                                   |
+| MCP原型    | 英文浅色1440（私有证据：`.playwright/monitor-v3/fe-mcp-final-en-light-1440.png`）                                                                                       |
+| API原型    | 部分失败/三决定（私有证据：`.playwright/monitor-v3/fe-api-reviewed-desktop.png`）、最终证据长ID（私有证据：`.playwright/monitor-v3/fe-api-evidence-wrapped-final.png`） |
+| Overview   | 中文暗色390（私有证据：`.playwright/monitor-v3/fe-overview-final-zh-dark-narrow.png`）                                                                                  |
+| Logs       | 中文暗色390（私有证据：`.playwright/monitor-v3/fe-logs-final-zh-dark-narrow.png`）                                                                                      |
+| MCP        | 中文暗色390（私有证据：`.playwright/monitor-v3/fe-mcp-reviewed-zh-dark-narrow.png`）                                                                                    |
+| API        | 中文暗色390（私有证据：`.playwright/monitor-v3/fe-api-reviewed-zh-dark-narrow.png`）                                                                                    |
 
 这是用户明确授权的Agent自主设计评审，不表示用户亲自确认。最终Earlier0/Unknown1空态及折叠截图、API自然问题钻取、长ID改正记录见[frontend.md](frontend.md)。
 

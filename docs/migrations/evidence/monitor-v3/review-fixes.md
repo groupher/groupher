@@ -43,7 +43,7 @@ Review 来源：`codex://threads/01a28821-0618-7923-b601-5cbd9a5c1a36` 最新全
 
 原8项有效规范批为 `.playwright/monitor-v3/review-scenarios-stable/e2e/report.json`，该报告含8项成功和新增第9项取证失败，不能把整批status1说成9/9。新增状态用例最终在 `review-runtime-status-verified/e2e/report.json` 单独1/1通过，用例33.5秒、总56.4秒。失败项修复取证并重跑，已过8项未无故重复；源代码改变仅限新增case和它的独立展示夹具。细节见[浏览器记录](review-browser.md)。
 
-[真实截图](../../../../.playwright/monitor-v3/review-runtime-status.png)由Agent与主代理亲检：Logs显示执行完成但结果过期，API显示执行期限过期且旧结果过期；白名单GraphQL结果与页面一致。夹具仅写本run专属社区，以独立高版本隔离真实Cron，未暂停生产调度或修改业务期限。
+真实截图（私有证据：`.playwright/monitor-v3/review-runtime-status.png`）由Agent与主代理亲检：Logs显示执行完成但结果过期，API显示执行期限过期且旧结果过期；白名单GraphQL结果与页面一致。夹具仅写本run专属社区，以独立高版本隔离真实Cron，未暂停生产调度或修改业务期限。
 
 本地使用项目既有系统Chrome选项。独立新run通过公开CLI真实创建身份、授权、邀请、接受、社区及样本；外部准备成功路径含首次失败为354.081秒，诊断墙钟476.107秒。默认240秒自动准备路径未验收通过，不把外部准备移出计时后冒充其预算达标。缺浏览器安装、冷次alias、CSRF取证错误、Cron竞争与计划指纹漂移均保留历史；没有提高预算、放宽CSRF或增加本地URL绕过。
 
