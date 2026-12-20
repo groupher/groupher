@@ -10,11 +10,12 @@ function run(args, stdio) {
 }
 
 function diagnostics(result) {
-  return `${result.stdout}\n${result.stderr}`
-    .split('\n')
-    .filter((line) => /error TS\d+:/.test(line))
-    .map((line) => line.trim())
-    .sort()
+  const groups = []
+  for (const line of `${result.stdout}\n${result.stderr}`.split('\n')) {
+    if (/error TS\d+:/.test(line)) groups.push(line.trim())
+    else if (groups.length && /^\s+\S/.test(line)) groups[groups.length - 1] += `\n${line.trim()}`
+  }
+  return groups.sort()
 }
 
 if (process.env.TYPECHECK_PARITY !== '1') {

@@ -22,6 +22,16 @@ test('uses native and workspace affected files with conservative shared fallback
   )
   assert.deepEqual(affectedFiles(files, [], ['frontend/core/shared.ts'], true).files, files)
   assert.deepEqual(affectedFiles(files, [], ['pnpm-lock.yaml'], true).files, files)
+  for (const path of [
+    'frontend/dash/cloudflare.config.ts',
+    'frontend/dash/app.config.ts',
+    'frontend/dash/.env.example',
+    'frontend/dash/src/styles.css',
+    'frontend/dash/src/routes.gen.ts',
+    'frontend/dash/src/__generated__/operations.ts',
+  ]) {
+    assert.deepEqual(affectedFiles(files, [], [path], true).files, files)
+  }
   assert.deepEqual(affectedFiles(files, [], ['docs/readme.md'], true).files, [])
   assert.deepEqual(affectedFiles(files, [], [], false).files, files)
 })
