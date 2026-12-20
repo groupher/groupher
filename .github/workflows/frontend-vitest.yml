@@ -1,0 +1,156 @@
+name: Frontend Vitest
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: '30 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: frontend-vitest-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  history:
+    name: Select shared Vitest timing history
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.restore.outputs.available }}
+    steps:
+      - name: Restore last successful dev timing history
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p timing-history
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow frontend-vitest.yml --branch dev --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name frontend-vitest-history --dir timing-history || true
+          fi
+          if [ -s timing-history/history.json ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: steps.restore.outputs.available == 'true'
+        with:
+          name: frontend-vitest-timing-input
+          path: timing-history/history.json
+          overwrite: true
+
+  shards:
+    name: Frontend Vitest shard ${{ matrix.index }}/4
+    runs-on: ubuntu-latest
+    needs: history
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: ${{ matrix.index == 1 && '20' || '1' }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        if: needs.history.outputs.available == 'true'
+        with:
+          name: frontend-vitest-timing-input
+          path: .playwright/vitest-ci/history
+      - name: Enumerate and run assigned full-suite files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+          INDEX: ${{ matrix.index }}
+        run: |
+          history=scripts/ci/frontend-vitest-history.json
+          if [ -s .playwright/vitest-ci/history/history.json ]; then
+            history=.playwright/vitest-ci/history/history.json
+          fi
+          base=--inventory-only
+          if [ "$INDEX" = 1 ]; then
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --depth=20 origin "$BASE" || true
+            fi
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --unshallow origin || true
+            fi
+            if resolved=$(git merge-base "$BASE" HEAD 2>/dev/null); then base="$resolved"; fi
+          fi
+          directory=".playwright/vitest-ci/shard-4-$INDEX"
+          bun scripts/ci/frontend-vitest-report.mjs plan "$base" "$directory" "$history"
+          bun scripts/ci/frontend-vitest-report.mjs ci-shard "$directory/plan.json" 4 "$INDEX" "$directory"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frontend-vitest-shard-4-${{ matrix.index }}
+          path: .playwright/vitest-ci/shard-4-${{ matrix.index }}
+          overwrite: true
+
+  verify:
+    name: Frontend Vitest result
+    needs: [history, shards]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup-bun-runtime
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: frontend-vitest-shard-4-*
+          path: .playwright/shards
+      - name: Verify full coverage and report affected selection
+        run: |
+          mkdir -p .playwright/vitest-ci
+          for folder in .playwright/shards/frontend-vitest-shard-*; do
+            mv "$folder" ".playwright/vitest-ci/${folder##*/frontend-vitest-}"
+          done
+          cp .playwright/vitest-ci/shard-4-1/plan.json .playwright/vitest-ci/plan.json
+          bun scripts/ci/frontend-vitest-report.mjs verify .playwright/vitest-ci
+      - name: Publish result summary
+        if: always()
+        run: |
+          bun -e '
+            const r = await Bun.file(".playwright/vitest-ci/summary.json").json()
+            console.log("## Frontend Vitest")
+            console.log(`Full files: ${r.executedFiles}/${r.totalFiles}; tests: ${r.testCounts.passed}/${r.testCounts.total} passed; failed files: ${r.fullFailed.length}; errors: ${r.errors.length}`)
+            console.log(`Affected report: ${r.affectedCount}/${r.totalFiles} (${r.affectedReason}); missed failures: ${r.missedFailures.length}`)
+            for (const file of r.missedFailures) console.log(`- Missed failure: ${file}`)
+            for (const error of r.errors) console.log(`- ${error}`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frontend-vitest-selection-report
+          path: |
+            .playwright/vitest-ci/plan.json
+            .playwright/vitest-ci/summary.json
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-vitest-history
+          path: .playwright/vitest-ci/history.json
+          if-no-files-found: ignore
+          overwrite: true
+      - name: Require successful full-suite jobs
+        if: always()
+        env:
+          HISTORY_RESULT: ${{ needs.history.result }}
+          SHARD_RESULT: ${{ needs.shards.result }}
+        run: test "$HISTORY_RESULT" = success && test "$SHARD_RESULT" = success
