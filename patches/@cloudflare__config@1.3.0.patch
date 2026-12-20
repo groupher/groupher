@@ -1,0 +1,42 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 75a8975bf6ee1bd5a6673afac575eb82fb3b22ec..b588d8c9df86f1864f1ca2043f1ba7b7b8a1ecb8 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -4,6 +4,7 @@ import * as path from "node:path";
+ import { a as exports$1, i as WORKFLOW_JURISDICTIONS, n as defineContainer, o as triggers, r as defineWorker, s as bindings, t as defineConfig } from "./public-57hSw3eF.mjs";
+ import { AsyncLocalStorage } from "node:async_hooks";
+ import { fileURLToPath, pathToFileURL } from "node:url";
++import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+ // \0rolldown/runtime.js
+ var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
+ // src/workflow-events.ts
+@@ -1727,7 +1728,29 @@ const depsStore = new AsyncLocalStorage();
+ * @param configPath Filesystem path to the config file. Relative paths are
+ *   resolved against `process.cwd()`.
+ */
++async function loadConfigWithBun(configPath) {
++	const result = await Bun.build({ entrypoints: [configPath], target: "bun", format: "esm", packages: "external", write: false, metafile: true });
++	if (!result.success || result.outputs.length !== 1 || !result.metafile) throw new Error(`Failed to bundle Cloudflare config ${configPath}`);
++	const dependencies = new Set(Object.keys(result.metafile.inputs).map((input) => path.resolve(input)));
++	for (const input of dependencies) {
++		const source = await readFile(input, "utf8");
++		if (/\btype\s*:\s*["']cf-worker["']/.test(source) || /\bimport\s*\.\s*meta\s*\.\s*url\b/.test(source)) throw new Error(`Unsupported Bun Cloudflare config import in ${input}`);
++	}
++	const configDirectory = path.join(path.dirname(configPath), ".cloudflare");
++	await mkdir(configDirectory, { recursive: true });
++	const directory = await mkdtemp(path.join(configDirectory, "bun-config-"));
++	try {
++		const file = path.join(directory, "config.mjs");
++		await writeFile(file, await result.outputs[0].text());
++		const mod = await import(pathToFileURL(file).href);
++		if (!("default" in mod)) throw new Error(`The config file "${configPath}" does not have a default export.`);
++		return { config: mod.default, dependencies };
++	} finally {
++		await rm(directory, { recursive: true, force: true });
++	}
++}
+ async function loadConfig(configPath) {
++	if (process.versions.bun) return loadConfigWithBun(configPath);
+ 	registerConfigHooks();
+ 	const url = pathToFileURL(configPath).href;
+ 	const dependencies = /* @__PURE__ */ new Set();

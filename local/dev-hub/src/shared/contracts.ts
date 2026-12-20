@@ -13,7 +13,7 @@ export type TTechnology =
   | 'graphql'
   | 'hono'
   | 'lit'
-  | 'nodejs'
+  | 'bun'
   | 'oauth'
   | 'phoenix'
   | 'postgresql'

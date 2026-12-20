@@ -64,17 +64,17 @@ Bundle 使用 [共享 Vite 测量器](../../../../scripts/scenarios/bundle/measu
 
 ## CI 的 JavaScript 运行时
 
-验收 Workflow 使用 [Bun 版本文件](../../../../scenarios/.bun-version) 固定场景工具运行时。选择、计划验证、SQL 和 Bundle 编排、报告汇总及定期 Load 请求循环由 Bun 执行。Playwright 浏览器驱动和各应用的 Vite 生产构建仍走各自原生入口，依赖使用 pnpm 和同一份锁文件。Bundle 由同一 Node 压缩器生成 gzip、Brotli 数据，样本携带压缩器版本。
+验收 Workflow 使用 [Bun 版本文件](../../../../scenarios/.bun-version) 固定场景工具运行时。选择、计划验证、SQL 和 Bundle 编排、报告汇总及定期 Load 请求循环由 Bun 执行。Playwright 用例发现和浏览器驱动继承场景工具的 JavaScript 运行时。各应用使用 Bun 运行 Vite 生产构建，依赖使用 pnpm 和同一份锁文件。Bundle 使用固定版本的 Bun 压缩器生成 gzip、Brotli 数据，样本记录运行时与压缩库版本。切换压缩器后的首轮历史对照可能不可比，保留候选实测，后续使用同一 Bun 版本重测两侧。
 
-选择作业按 Node → Bun → Bun → Node 运行同一命令，核对完整计划摘要并留存四次执行时间。CI 另记录 Node 准备、Bun 准备和共享 pnpm 安装耗时。首轮和重复执行可用于观察进程与文件缓存变化。
+选择作业直接由固定版本的 Bun 生成计划，保留计划摘要与候选、基准版本绑定。
 
 ```bash
-bun scripts/scenarios/compare-runtimes.mjs .playwright/plan.json .playwright/runtime-comparison.json --base HEAD --full
+bun scripts/scenarios/select.mjs --base HEAD --full > .playwright/plan.json
 bun test scripts/scenarios/*.test.mjs
 bun scripts/scenarios/run.mjs comment.page --check sql --scheduled
 ```
 
-本地 Node v24.12.0 与 Bun 1.4.5 对照中，规划输出四次一致，本轮 45 项场景工具测试在两个运行时均通过。一次交错运行中 Node 两次分别为 2.760 和 1.635 秒，Bun 为 2.287 和 1.703 秒。直接使用 Bun gzip 时，同一生产图的 JS gzip 由 467.954 KB 变为 467.186 KB，CSS gzip 由 29.227 KB 变为 29.312 KB。固定压缩器后采用 Node 口径。 计划不一致时运行时对照会失败，产物列出存在差异的计划字段。
+本地 Node v24.12.0 与 Bun 1.4.5 对照中，规划输出四次一致，本轮 45 项场景工具测试在两个运行时均通过。一次交错运行中 Node 两次分别为 2.760 和 1.635 秒，Bun 为 2.287 和 1.703 秒。直接使用 Bun gzip 时，同一生产图的 JS gzip 由 467.954 KB 变为 467.186 KB，CSS gzip 由 29.227 KB 变为 29.312 KB。该轮固定压缩器后采用 Node 口径。 计划不一致时运行时对照会失败，产物列出存在差异的计划字段。
 
 ## 比较、策略和产物
 

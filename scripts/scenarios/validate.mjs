@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 
 export const root = fileURLToPath(new URL('../../', import.meta.url))
 export const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
-export const nodeRuntime = process.versions.bun ? 'node' : process.execPath
 
 function collect(suites, parents = []) {
   return suites.flatMap((suite) => [
@@ -32,7 +31,7 @@ export function discover(config = 'frontend/e2e/playwright.scenarios.config.ts')
   delete env.PLAYWRIGHT_JSON_OUTPUT_FILE
   delete env.PLAYWRIGHT_JSON_OUTPUT_NAME
   const output = execFileSync(
-    nodeRuntime,
+    process.execPath,
     [cli, 'test', '-c', config, '--list', '--reporter=json'],
     {
       cwd: root,

@@ -180,7 +180,11 @@ export function measureBundle(key, graphDir) {
       client: client.config,
       ...(server ? { server: server.config } : { html: target.html }),
       compress,
-      codec: { node: process.versions.node, zlib: process.versions.zlib },
+      codec: {
+        runtime: process.versions.bun ? 'bun' : 'node',
+        version: process.versions.bun ?? process.versions.node,
+        zlib: process.versions.zlib,
+      },
       routeModules: target.modules,
     },
     metrics,
@@ -204,6 +208,6 @@ export function measureBundle(key, graphDir) {
 }
 
 if (import.meta.main) {
-  if (process.versions.bun) throw new Error('生产 Bundle 压缩使用锁定的 Node 工具链')
+  if (!process.versions.bun) throw new Error('生产 Bundle 压缩使用锁定的 Bun 工具链')
   console.log(JSON.stringify(measureBundle(process.argv[2], process.argv[3]), null, 2))
 }

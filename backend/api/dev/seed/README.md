@@ -15,7 +15,7 @@ GitHub Actions 的全链路 job 使用同一套 `pnpm seed` 命令。job 设置 
 创建两个合成账号并取得各自的会话 token。显式授予 owner 本例需要的全局建社区、申请归档权限。创建社区后，owner 持有初始 lord 关系。最后列出本 run 的账号和当前成员关系。
 
 ```sh
-seed_run="demo-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+seed_run="demo-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 seed_slug="$seed_run"
 pnpm seed user create --run "$seed_run" --alias owner
 pnpm seed user create --run "$seed_run" --alias editor
@@ -82,7 +82,7 @@ case 在 `dev/seed/cases/` 组合原子动作，准备可复现的初始状态�
 该 case 创建 owner、editor、limited、一个新社区及已接受的管理员关系。用 editor 和 limited 在同一社区测试修改主题，前者具有 `dashboard.theme.update`，后者没有该权限。
 
 ```sh
-theme_run="theme-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+theme_run="theme-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case theme-edit-permission --run "$theme_run" --community "$theme_run" --json
 pnpm seed user list --run "$theme_run" --json
 ```
@@ -99,10 +99,10 @@ pnpm seed cleanup run --run "$theme_run" --apply --json
 准备待接受的邀请，适合测试邀请的产品界面；使用 `invitee` 登录后，在 UI 中接受。若只需要一个已经接受的管理员，换用第二条 case 命令；两种状态使用不同的 run。邀请授予 `dashboard.theme.update`，记录的邀请 key 为 `case-invitation`。待接受 case 在邀请已被决定后重跑会报告状态冲突。
 
 ```sh
-invite_run="invite-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+invite_run="invite-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case admin-invitation-pending --run "$invite_run" --community "$invite_run" --json
 
-admin_run="admin-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+admin_run="admin-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case admin-invitation-accepted --run "$admin_run" --community "$admin_run" --json
 pnpm seed cleanup run --run "$invite_run" --json
 pnpm seed cleanup run --run "$invite_run" --apply --json

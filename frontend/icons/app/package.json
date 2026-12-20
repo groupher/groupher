@@ -4,10 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:managed": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "type-check": "tsc --noEmit",
-    "lint": "oxlint src server vite.config.ts --threads=1"
+    "dev:managed": "bun x --bun --no-install vite --host 127.0.0.1",
+    "build": "bun x --bun --no-install vite build",
+    "type-check": "bun x --bun --no-install tsc --noEmit",
+    "lint": "bun x --bun --no-install oxlint src server vite.config.ts --threads=1",
+    "deploy:dry-run": "cd deploy && bun x --bun --no-install vite build --mode production && bun x --bun --no-install cf deploy --prebuilt --mode production --dry-run",
+    "deploy": "cd deploy && bun x --bun --no-install vite build --mode production && bun x --bun --no-install cf deploy --prebuilt --mode production",
+    "deploy:preview:dry-run": "cd deploy && bun x --bun --no-install vite build --mode preview && bun x --bun --no-install cf deploy --prebuilt --mode preview --dry-run"
   },
   "dependencies": {
     "@groupher/icons": "workspace:*",
@@ -15,10 +18,12 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "cf": "1.2.0",
     "typescript": "7.1.2",
     "vite": "^8.4.0"
   }

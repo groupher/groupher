@@ -11,7 +11,7 @@ import {
   digest,
   workingRevision,
 } from './select.mjs'
-import { cli, nodeRuntime, root } from './validate.mjs'
+import { cli, root } from './validate.mjs'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
@@ -54,11 +54,11 @@ function browser(plan, out, full, list) {
     args.push('--test-list', path)
   }
   if (list) {
-    const status = execute(nodeRuntime, [...args, '--list'])
+    const status = execute(process.execPath, [...args, '--list'])
     return { status, samples: [] }
   }
   const file = join(out, 'attempts.json')
-  const status = execute(nodeRuntime, args, {
+  const status = execute(process.execPath, args, {
     env: { SCENARIO_E2E_REPORT: file, SCENARIO_PLAN_ID: plan.id },
   })
   const report = existsSync(file) ? json(file) : null
@@ -136,8 +136,9 @@ function bundle(plan, out, side) {
 
   const samples = []
   let status = 0
-  // Keep the same zlib and Brotli implementation across Node and Bun orchestration.
+  // Keep the measurement codec fixed to Bun, independent of the orchestration runtime.
   const script = join(root, 'scripts/scenarios/bundle/measure.mjs')
+  const compressorRuntime = process.versions.bun ? process.execPath : 'bun'
   for (const [app, appKeys] of apps) {
     const graph = join(out, 'bundle-graph', app)
     const result = execute('pnpm', ['run', `build:prod:${app}`], {
@@ -152,7 +153,7 @@ function bundle(plan, out, side) {
       try {
         samples.push(
           JSON.parse(
-            execFileSync(nodeRuntime, [script, key, graph], {
+            execFileSync(compressorRuntime, [script, key, graph], {
               cwd: root,
               encoding: 'utf8',
               maxBuffer: 32 * 1024 * 1024,

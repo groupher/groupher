@@ -11,6 +11,10 @@
 
 ## 1. 背景与范围
 
+JavaScript 运行时使用 `scenarios/.bun-version` 锁定的 Bun，包管理使用 pnpm 12 原生二进制。
+首次或更新依赖时运行 `bun --bun run deps:install`，确保第三方生命周期脚本中的 `node` 命令由 Bun 执行。
+Dev Hub 与托管 JS 服务均使用 Bun；Cloudflare Worker 仍由 `workerd` 执行。
+
 本地开发出现过绕过 Dev Hub 另起 Vite、通过裸端口验收，以及 Dash 缺少服务 secret 的
 问题。根因是配置散落在服务定义、父进程、Make、dotenv 和 Worker bindings 中，缺少
 统一的准备与交付流程。为单个应用继续补 `.env` 不能解决这个问题。
@@ -130,11 +134,11 @@ Worker 需要的私有投影固定在 `$TMPDIR/groupher-dev-hub/<工作树标识
 `.dev.vars`/`.env.local`。B2 须为下列三类工具记录实际配置入口、支持的传递 API/参数及
 禁用旧 dotenv 的方式，真实 handler 探针通过后才算交付；不预设它们支持同一个 CLI 参数：
 
-| 工具                   | 需要覆盖的入口                                   | 交付要求                                                                                      |
-| ---------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Cloudflare Vite plugin | Dash、Community 等 SSR 开发入口                  | 配置从 Hub child env 读取并交给 `bindings.text/secret()`，不使用 public defines 传 secret     |
-| cf CLI                 | Converter、Assets Worker、Edge Router 等启动变体 | 配置从 Hub child env 读取并由 `bindings.*()` 传入；应用配置不得再读 dotenv                    |
-| Wrangler               | Import、Status、Review AI                        | Hub 在私有目录重建 `.env` 投影，以 pinned Wrangler 的 `--env-file` 加载；远端 AI 授权单独检查 |
+| 工具                   | 需要覆盖的入口                                   | 交付要求                                                                                  |
+| ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Cloudflare Vite plugin | Dash、Community 等 SSR 开发入口                  | 配置从 Hub child env 读取并交给 `bindings.text/secret()`，不使用 public defines 传 secret |
+| cf CLI                 | Converter、Assets Worker、Edge Router 等启动变体 | 配置从 Hub child env 读取并由 `bindings.*()` 传入；应用配置不得再读 dotenv                |
+| cf CLI + Vite plugin   | Import、Status、MCP、Review AI                   | 绑定从 Hub child env 读取，Worker 状态使用独立目录；远端 AI 授权单独检查                  |
 
 Secret 不通过 `--var SECRET=...` 等命令行字面量传递；没有验证过交付方式时，B2 报告
 阻塞，不能临时改写每个应用的 dotenv 作为替代。

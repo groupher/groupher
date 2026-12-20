@@ -1,4 +1,4 @@
-# Wrangler local read-worker variables. Secrets stay in .env or the local secret store.
+# Cloudflare local read-worker variables. Secrets stay in .env or the local secret store.
 ASSETS_PUBLIC_ENDPOINT=https://assets.groupher.localhost
 ENVIRONMENT=development
 PHOENIX_GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql

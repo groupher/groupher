@@ -7,11 +7,11 @@
     ".": "./index.ts"
   },
   "scripts": {
-    "type-check": "pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "test": "pnpm exec vitest --config vitest.config.mts run",
-    "lint": "pnpm exec oxlint . --threads=1",
-    "format": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json *.ts *.json *.md *.mts",
-    "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check *.ts *.json *.md *.mts",
+    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
+    "lint": "bun x --bun --no-install oxlint . --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json *.ts *.json *.md *.mts",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check *.ts *.json *.md *.mts",
     "build": "echo 'skip build'"
   },
   "dependencies": {

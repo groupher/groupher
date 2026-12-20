@@ -37,7 +37,7 @@ pnpm --filter @groupher/mcp-server start
 
 `src/http.ts` 提供第三批的无状态 Streamable HTTP handler。宿主负责验证签发给 MCP 资源的访问令牌，为每次调用提供已经绑定用户的 GraphQL 客户端。运行 `pnpm --filter @groupher/mcp-server test` 可用两个 MCP SDK 客户端复验工具发现、调用和凭据隔离。远程授权、实际托管入口和渠道治理见[远程托管路线图](../../docs/mcp/roadmap/remote-hosting.md)。
 
-令牌端点依赖 `MCP_TOKENS` 绑定和 `McpTokens` 导出类，见 [Wrangler 本地配置](wrangler.local.jsonc)。同一公开客户端的换码、刷新和撤销在同一 Durable Object 内排队。客户端使用表单中的唯一 `client_id`。工具调用和不同客户端的令牌请求可以并行。重新授权同一客户端会创建独立业务授权。换码遇到 KV 部分写入失败后，授权码可能失效，此时需重新同意。
+令牌端点依赖 `MCP_TOKENS` 绑定和 `McpTokens` 导出类，见 [Cloudflare 配置](cloudflare.config.ts)。同一公开客户端的换码、刷新和撤销在同一 Durable Object 内排队。客户端使用表单中的唯一 `client_id`。工具调用和不同客户端的令牌请求可以并行。重新授权同一客户端会创建独立业务授权。换码遇到 KV 部分写入失败后，授权码可能失效，此时需重新同意。
 
 本地 OAuth 验收使用 `@cloudflare/workers-oauth-provider` 和 Miniflare 的本地 KV。执行 `pnpm --filter @groupher/mcp-server test:oauth` 可验证 Provider 刷新、撤销和 Auth 委托交换。在 `backend/api` 执行 `mix test test/groupher_server_web/mcp_oauth_e2e_test.exs` 会使用隔离测试库和测试 runner 的临时 Phoenix 监听，串联同意、真实 Credential/Grant、委托验签，以及移除 grant 和撤销凭据后的源站行为。Codex CLI 的预注册回调与联调进度见[远程托管路线图](../../docs/mcp/roadmap/remote-hosting.md)。
 
@@ -53,7 +53,7 @@ pnpm --filter @groupher/mcp-server start
 2. 通过 Dev Hub 将本地 Phoenix 的 `MCP_GRAPHQL_ENABLED` 设为 `true` 后重启 Phoenix，再运行 `pnpm devhub start mcp`。用 `pnpm devhub url mcp` 取得客户端使用的完整资源 URL。Worker 的 KV 按 checkout 保存。Dev Hub 分别给 Worker 和 Auth 注入签名私钥与验证公钥。
 3. 用 `pnpm devhub mcp register 'Codex CLI' '<完整 loopback 回调 URI>'` 预注册客户端。该命令核对当前 Hub 归属，并通过 Worker 的本地受保护入口写入 KV。Codex 的回调 ID 算法和客户端命令见[远程托管路线图](../../docs/mcp/roadmap/remote-hosting.md#首个客户端与后续交付入口)。
 
-托管本地 Wrangler 配置启用 Insights 采集。具备 `mcp.insights.read` 的账号可以在 Dash `/mcp-insights` 查看实测调用。Findings 每 15 分钟计算一次。 [Dev Hub 链路验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md#dev-hub-整链验收)
+托管本地 Cloudflare 配置启用 Insights 采集。具备 `mcp.insights.read` 的账号可以在 Dash `/mcp-insights` 查看实测调用。Findings 每 15 分钟计算一次。 [Dev Hub 链路验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md#dev-hub-整链验收)
 
 托管本地配置同时开启 `MCP_INSIGHTS_FEEDBACK_ENABLED`。成功的 Overview 和 Pages 支持可选 `intent`（`view`、`compare`、`inspect`），并返回绑定当前 OAuth 授权的 `callRef`。Agent 可以在 24 小时内提交一次 `missing_capability`。当摘要尚未入库时，原引用可稍后重试。同一调用和类别重复提交返回已有结果，反馈调用本身不计入工具调用统计。 [F 批验收](../../docs/migrations/evidence/observer-passport/mcp-insights-followup.md)
 
@@ -63,7 +63,7 @@ pnpm --filter @groupher/mcp-server start
 
 ## 生产配置准备
 
-入口为 `src/worker.ts`，Worker 名称为 `groupher-mcp`，由 Edge Router Service Binding 调用。关闭 workers.dev 与预览地址。使用部署环境生成 Wrangler 配置，只有配置文件的绝对入口路径与生成时 checkout 有关。
+入口为 `src/worker.ts`，Worker 名称为 `groupher-mcp`，由 Edge Router Service Binding 调用。关闭 workers.dev 与预览地址。Cloudflare 配置根据部署环境验证并生成生产绑定。
 
 | 环境变量                                              | 值                                                                                                                                  |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,11 +85,10 @@ pnpm --filter @groupher/mcp-server start
 
 新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Dash 工具合同](../../packages/contracts/mcp-tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
 
-从 `backend/mcp` 运行以下命令。临时文件应存放在仓库外。生成配置时，离线验收使用专用占位域名和占位 KV ID。
+从 `backend/mcp` 运行以下命令。执行时，离线验收使用专用占位域名和占位 KV ID。
 
 ```bash
-node scripts/production-config.mjs > "$mcp_config_path"
-pnpm exec wrangler deploy --dry-run --config "$mcp_config_path" --outdir "$mcp_artifact_dir"
+pnpm run deploy:dry-run
 ```
 
 离线预注册使用与运行 Worker 相同的 Provider API 和独立本地 KV。保存已审批的公共客户端 manifest，再使用临时输出文件生成更新，成功后替换。相同名称与精确回调重复生成时保持 client ID。名称或回调冲突返回失败。登记 Codex 回调前，按[客户端接入说明](../../docs/mcp/roadmap/remote-hosting.md#首个客户端与后续交付入口)计算完整路径。

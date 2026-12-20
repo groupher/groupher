@@ -5,18 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start landing",
-    "prepare:widget": "pnpm --filter @groupher/widget run build && node scripts/sync-widget-assets.mjs",
-    "dev:managed": "pnpm run prepare:widget && pnpm --dir ../.. run sync:assets:landing && vite --config app.config.ts --host 127.0.0.1",
-    "build": "pnpm run prepare:widget && node ../icons/scripts/sync-iconhub.mjs --clean landing && pnpm --dir ../.. run sync:wallpaper:landing && vite build --config app.config.ts && node ./scripts/finalize-static-build.mjs",
-    "preview": "vite preview --config app.config.ts",
-    "deploy:worker": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt",
-    "deploy:worker:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --dry-run",
-    "generate:routes": "node ./scripts/generate-route-tree.mjs",
-    "type-check": "pnpm run generate:routes && pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "lint": "pnpm exec oxlint src --threads=1",
-    "format": "pnpm exec oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore ./src",
-    "format:check": "pnpm exec oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore --check ./src",
-    "clean": "rimraf --glob .cloudflare .output .tanstack dist out routeTree.gen.ts src/routeTree.gen.ts 'vite.config.*.timestamp-*' '*.tsbuildinfo'"
+    "prepare:widget": "pnpm --filter @groupher/widget run build && bun scripts/sync-widget-assets.mjs",
+    "dev:managed": "pnpm run prepare:widget && pnpm --dir ../.. run sync:assets:landing && bun x --bun --no-install vite --config app.config.ts --host 127.0.0.1",
+    "build": "pnpm run prepare:widget && bun ../icons/scripts/sync-iconhub.mjs --clean landing && pnpm --dir ../.. run sync:wallpaper:landing && bun x --bun --no-install vite build --config app.config.ts && bun ./scripts/finalize-static-build.mjs",
+    "preview": "bun x --bun --no-install vite preview --config app.config.ts",
+    "deploy:worker": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt",
+    "deploy:worker:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt --dry-run",
+    "generate:routes": "bun ./scripts/generate-route-tree.mjs",
+    "type-check": "pnpm run generate:routes && bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "lint": "bun x --bun --no-install oxlint src --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore ./src",
+    "format:check": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore --check ./src",
+    "clean": "bun x --bun --no-install rimraf --glob .cloudflare .output .tanstack dist out routeTree.gen.ts src/routeTree.gen.ts 'vite.config.*.timestamp-*' '*.tsbuildinfo'"
   },
   "dependencies": {
     "@groupher/frontend-core": "workspace:*",
@@ -31,7 +31,7 @@
     "react-trend": "^1.2.5"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.4",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/redact": "0.3.1",
     "@tanstack/router-generator": "1.169.0",
@@ -39,7 +39,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "cf": "1.0.0-rc.4",
+    "cf": "1.2.0",
     "rimraf": "^6.1.4",
     "vite": "^8.4.0"
   }

@@ -57,10 +57,9 @@ The local Portless hostname is `import.groupher.localhost`; the production
 hostname is `import.groupher.com`.
 
 Dev Hub supplies service credentials and the preview signing secret. Managed
-development uses the pinned Wrangler engine with the existing programmatic
-`cloudflare.config.ts`, an explicit Hub-generated environment file and private
-Worker state directory. This avoids implicit project `.env` / `.dev.vars`
-loading; deployment continues to use `cf deploy`. See
+development uses `cf dev`, the Vite plugin, and the private Worker state directory.
+Managed mode disables implicit project `.env` / `.dev.vars` loading; deployment
+uses `cf deploy`. See
 [central local configuration](../../docs/architecture/dev-hub-local-config.md).
 
 Framework fixtures must stay self-contained and deterministic. Add a separate

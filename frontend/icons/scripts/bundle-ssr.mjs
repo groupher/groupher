@@ -124,7 +124,7 @@ export async function createSsrReplay(artifacts, profile) {
     localEndpoint(bindings.SERVICE_AUTH_ISSUER, 'SERVICE_AUTH_ISSUER')
 
   const require = createRequire(
-    realpathSync(path.join(repoRoot, 'ops/status/node_modules/wrangler/package.json')),
+    realpathSync(path.join(repoRoot, 'ops/status/node_modules/miniflare/package.json')),
   )
   const { Miniflare, convertV4MiniflareOptions } = require('miniflare')
   return new Miniflare(
