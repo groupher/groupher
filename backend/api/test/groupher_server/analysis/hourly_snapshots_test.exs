@@ -154,6 +154,85 @@ defmodule GroupherServer.Test.Analysis.HourlySnapshotsTest do
     end
   end
 
+  test "旧小时分批归并到日，迟到动作与重新归档保持累计净值", ctx do
+    alias Analysis.Model.{InteractionCheckpoint, InteractionProgress}
+    now = DateTime.utc_now(:second)
+    day = now |> DateTime.shift(month: -14) |> Calendar.floor(:week)
+    next_day = Calendar.shift(day, :day, 1)
+    week_end = Calendar.shift(day, :week, 1)
+    dimensions = %{article_id: ctx.article.id, type: "upvote", emotion: "fixed"}
+
+    Repo.update_all(from(a in CMS.Model.Article, where: a.id == ^ctx.article.id),
+      set: [inserted_at: Calendar.shift(day, :day, -1)]
+    )
+
+    Repo.insert!(struct(InteractionProgress, Map.put(dimensions, :published_until, week_end)))
+
+    Repo.insert!(
+      struct(
+        InteractionCheckpoint,
+        Map.merge(dimensions, %{cutoff_at: day, total: 0, generation: 1})
+      )
+    )
+
+    for hour <- [1, 2] do
+      Repo.insert!(
+        struct(
+          InteractionHour,
+          Map.merge(dimensions, %{
+            bucket_started_at: DateTime.add(day, hour, :hour),
+            adds: 1,
+            net: 1
+          })
+        )
+      )
+    end
+
+    range = %{from: day, to: next_day, interval: :day}
+
+    assert {:ok, {%{^day => %{status: :complete, value: 2}}, []}} =
+             InteractionSnapshots.read_series(ctx.article, range, nil)
+
+    assert {:ok, {count, _}} =
+             Repo.transaction(fn -> Analysis.InteractionHistory.compact!(now, 500) end)
+
+    assert count >= 2
+
+    assert %{granularity: "day", adds: 2, net: 2, bucket_started_at: ^day} =
+             Repo.get_by!(InteractionHour, article_id: ctx.article.id)
+
+    assert {:ok, {%{^day => %{status: :complete, value: 2}}, []}} =
+             InteractionSnapshots.read_series(ctx.article, range, nil)
+
+    source = emit!(ctx, ctx.actor, :add, 0)
+    source = Repo.update!(Ecto.Changeset.change(source, occurred_at: DateTime.add(day, 3, :hour)))
+    assert {:ok, 1} = Repo.transact_result(fn -> Analysis.record_interactions([source]) end)
+
+    assert {:ok, {count, _}} =
+             Repo.transaction(fn -> Analysis.InteractionHistory.compact!(now, 500) end)
+
+    assert count >= 1
+
+    assert %{granularity: "day", adds: 3, net: 3} =
+             Repo.get_by!(InteractionHour, article_id: ctx.article.id)
+
+    assert {:ok, 0} = Repo.transact_result(fn -> Analysis.record_interactions([source]) end)
+
+    assert %{granularity: "day", net: 3} =
+             Repo.get_by!(InteractionHour, article_id: ctx.article.id)
+
+    assert {:ok, {%{^day => %{status: :partial, value: nil}}, []}} =
+             InteractionSnapshots.read_series(ctx.article, range, nil)
+
+    consume!()
+
+    assert %{total: 3} =
+             Repo.get_by!(InteractionCheckpoint, article_id: ctx.article.id, cutoff_at: week_end)
+
+    assert {:ok, {%{^day => %{status: :complete, value: 3}}, []}} =
+             InteractionSnapshots.read_series(ctx.article, range, nil)
+  end
+
   test "五年窗口保留正确期初锚点，释放已覆盖旧小时与来源已释放的动作", ctx do
     now = DateTime.utc_now(:second)
     floor = Calendar.floor(Analysis.MetricArchive.cutoff(now), :week)

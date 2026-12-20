@@ -15,6 +15,7 @@ defmodule GroupherServer.Analysis.Model.InteractionHour do
     field(:type, :string)
     field(:emotion, :string)
     field(:bucket_started_at, :utc_datetime)
+    field(:granularity, :string, default: "hour")
     field(:adds, :integer, default: 0)
     field(:removes, :integer, default: 0)
     field(:maintenance_delta, :integer, default: 0)

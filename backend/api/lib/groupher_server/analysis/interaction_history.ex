@@ -8,6 +8,7 @@ defmodule GroupherServer.Analysis.InteractionHistory do
   import Ecto.Query
   alias GroupherServer.{Analysis, CMS, Repo}
   alias Analysis.ArticleInsights.Calendar
+  alias Helper.Datetime
 
   alias Analysis.Model.{
     InteractionAction,
@@ -15,6 +16,117 @@ defmodule GroupherServer.Analysis.InteractionHistory do
     InteractionHour,
     InteractionProgress
   }
+
+  @doc "将超过小时保留期的净变化归并为 UTC 日，同一事务移除对应小时行。"
+  def compact!(now, limit) do
+    cutoff =
+      now
+      |> Datetime.shift(months: -Analysis.Config.hourly_metric_retention_months())
+      |> Calendar.floor(:day)
+
+    candidates =
+      Repo.all(
+        from(h in InteractionHour,
+          where: h.granularity == "hour" and h.bucket_started_at < ^cutoff,
+          order_by: [asc: h.bucket_started_at, asc: h.id],
+          limit: ^limit,
+          select: {h.article_id, h.type, h.emotion}
+        )
+      )
+      |> Enum.uniq()
+      |> Enum.take(25)
+      |> Enum.sort()
+
+    count =
+      Enum.reduce_while(candidates, 0, fn {article, type, emotion}, count ->
+        remaining = limit - count
+        compacted = compact_target(article, type, emotion, cutoff, now, remaining)
+        total = count + compacted
+        if total >= limit, do: {:halt, total}, else: {:cont, total}
+      end)
+
+    {count,
+     Repo.exists?(
+       from(h in InteractionHour,
+         where: h.granularity == "hour" and h.bucket_started_at < ^cutoff
+       )
+     )}
+  end
+
+  defp compact_target(article, type, emotion, cutoff, now, limit) do
+    with article when not is_nil(article) <-
+           Repo.one(
+             from(a in CMS.Model.Article,
+               where: a.id == ^article,
+               select: a.id,
+               lock: "FOR KEY SHARE SKIP LOCKED"
+             )
+           ),
+         %InteractionProgress{} <-
+           Repo.one(
+             from(p in InteractionProgress,
+               where: p.article_id == ^article and p.type == ^type and p.emotion == ^emotion,
+               lock: "FOR UPDATE SKIP LOCKED"
+             )
+           ) do
+      rows =
+        Repo.all(
+          from(h in InteractionHour,
+            where: h.article_id == ^article and h.type == ^type and h.emotion == ^emotion,
+            where: h.granularity == "hour" and h.bucket_started_at < ^cutoff,
+            order_by: [asc: h.bucket_started_at, asc: h.id],
+            limit: ^limit,
+            lock: "FOR UPDATE SKIP LOCKED"
+          )
+        )
+
+      merge_days(rows, now)
+      ids = Enum.map(rows, & &1.id)
+      {count, _} = Repo.delete_all(from(h in InteractionHour, where: h.id in ^ids))
+      count
+    else
+      nil -> 0
+    end
+  end
+
+  defp merge_days(rows, now) do
+    dimensions = [:article_id, :type, :emotion, :bucket_started_at, :granularity]
+
+    days =
+      rows
+      |> Enum.group_by(fn row ->
+        row
+        |> Map.take(dimensions)
+        |> Map.put(:granularity, "day")
+        |> Map.put(:bucket_started_at, Calendar.floor(row.bucket_started_at, :day))
+      end)
+      |> Enum.map(fn {key, hours} ->
+        Map.merge(key, %{
+          adds: Enum.sum_by(hours, & &1.adds),
+          removes: Enum.sum_by(hours, & &1.removes),
+          maintenance_delta: Enum.sum_by(hours, & &1.maintenance_delta),
+          net: Enum.sum_by(hours, & &1.net),
+          inserted_at: now,
+          updated_at: now
+        })
+      end)
+      |> Enum.sort_by(&Map.take(&1, dimensions))
+
+    conflict =
+      from(h in InteractionHour,
+        update: [
+          set: [
+            adds: h.adds + fragment("EXCLUDED.adds"),
+            removes: h.removes + fragment("EXCLUDED.removes"),
+            maintenance_delta: h.maintenance_delta + fragment("EXCLUDED.maintenance_delta"),
+            net: h.net + fragment("EXCLUDED.net"),
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    Repo.insert_all(InteractionHour, days, conflict_target: dimensions, on_conflict: conflict)
+  end
 
   @doc "保留覆盖五年窗口起点的检查点，只清理已有可靠覆盖的较旧记录。"
   def prune!(now, limit) when is_integer(limit) and limit > 0 do

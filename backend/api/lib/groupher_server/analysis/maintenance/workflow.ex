@@ -47,6 +47,9 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
 
     daily = transaction(fn -> Analysis.MetricArchive.prune!(now, limit) end)
 
+    {_compacted, compact_more?} =
+      transaction(fn -> Analysis.InteractionHistory.compact!(now, limit) end)
+
     {interaction_history, history_more?} =
       transaction(fn -> Analysis.InteractionHistory.prune!(now, limit) end)
 
@@ -56,7 +59,8 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       metric_events: metric_events,
       hourly_metrics: hourly_metrics,
       more?:
-        raw_more? or hourly_more? or history_more? or interaction_history == limit or
+        raw_more? or hourly_more? or compact_more? or history_more? or
+          interaction_history == limit or
           expired_participation == limit or
           daily == limit or Analysis.MetricArchive.expired?(now) or
           Analysis.Participation.expired?(now)

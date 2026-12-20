@@ -21,7 +21,7 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
 
   alias CMS.Model.ArticleBinding
 
-  @dimensions [:article_id, :type, :emotion, :bucket_started_at]
+  @dimensions [:article_id, :type, :emotion, :bucket_started_at, :granularity]
   @progress_dimensions [:article_id, :type, :emotion]
 
   @doc "在消费者确认事务中去重动作、更新小时指标并登记迟到修正。"
