@@ -37,6 +37,7 @@ function vitest(args, env = process.env) {
   return result.status ?? 1
 }
 
+/** Read final Vitest file statuses and native JSON fallback durations. */
 export function fileResults(report) {
   return report.testResults.map((test) => {
     const durationMs = Number.isFinite(test.endTime - test.startTime)
@@ -49,6 +50,7 @@ export function fileResults(report) {
   })
 }
 
+/** Allocate files in descending observed duration to the lightest estimated shard. */
 export function balance(files, timings, count) {
   const observed = Object.values(timings)
     .filter((ms) => Number.isFinite(ms) && ms > 0)
@@ -193,6 +195,7 @@ function baseline(base, directory) {
   return plan
 }
 
+/** Reconcile the full run, affected set and each shard group without enforcing a budget. */
 export function compare(plan, full, groups) {
   const expected = new Set(plan.files)
   const fullTimingMissing = full.results
@@ -224,6 +227,16 @@ export function compare(plan, full, groups) {
           ),
           unexpected: sorted([...counts.keys()].filter((file) => !expected.has(file))),
           failed,
+          runnerMismatch: records.filter(
+            (record) =>
+              !record.runtime ||
+              ['bun', 'platform', 'arch', 'cpuCount', 'workerCount'].some(
+                (key) => record.runtime[key] !== plan.versions[key],
+              ),
+          ).length,
+          timingMissing: records.flatMap(({ results }) =>
+            results.filter((result) => result.timingMissing).map((result) => result.file),
+          ),
           failuresMissingFromFull: failed.filter((file) => !fullFailed.includes(file)),
           fullFailuresMissingFromShards: fullFailed.filter((file) => !failed.includes(file)),
           executionMs: Math.max(...records.map((record) => record.durationMs)),
