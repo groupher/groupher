@@ -18,7 +18,7 @@
     "smoke:r2": "bun scripts/r2-smoke.ts",
     "test:unit": "bun x --bun --no-install vitest --config vitest.config.mts run",
     "test:worker": "bun x --bun --no-install vitest --config vitest.worker.config.mts run",
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "build": "bun x --bun --no-install rimraf dist && bun x --bun --no-install esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
     "start": "bun x --bun --no-install cross-env NODE_ENV=production bun dist/server.js",
     "lint": "bun x --bun --no-install oxlint src scripts index.ts --threads=1",

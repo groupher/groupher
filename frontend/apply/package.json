@@ -11,7 +11,7 @@
     "deploy": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt --mode production",
     "deploy:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production",
     "generate:routes": "bun ./scripts/generate-route-tree.mjs",
-    "type-check": "pnpm run generate:routes && bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "pnpm run generate:routes && bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "lint": "bun x --bun --no-install oxlint src --threads=1",
     "format": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore ./src",
     "format:check": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore --check ./src",

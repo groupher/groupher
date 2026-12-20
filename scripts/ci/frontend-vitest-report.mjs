@@ -83,7 +83,8 @@ export function affectedFiles(files, nativeFiles, changed, nativeSucceeded) {
     const workspace = workspacePrefixes.find((prefix) => file.startsWith(prefix))
     if (
       !workspace ||
-      /(^|\/)(package\.json|tsconfig[^/]*\.json|vite\.config\..*|vitest\.config\..*|vitest\.setup\..*|routeTree\.gen\..*|generated)(\/|$)/.test(
+      !/\.[cm]?[tj]sx?$/.test(file) ||
+      /(^|\/)([^/]+\.config\.[^/]+|vitest\.setup\.[^/]+|[^/]+\.gen\.[^/]+|__generated__|generated)(\/|$)/.test(
         file,
       )
     ) {

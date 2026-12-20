@@ -30,7 +30,7 @@
     "./site-provider": "./generated/react/site/provider.ts"
   },
   "scripts": {
-    "type-check": "bun x --bun --no-install tsc --noEmit --project tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project tsconfig.json",
     "generate": "bun scripts/generate-site.mjs",
     "check:generated": "bun scripts/generate-site.mjs --check",
     "deploy:probe:dry-run": "cd distribution/release-probe && bun x --bun --no-install vite build --mode production && bun x --bun --no-install cf deploy --prebuilt --mode production --dry-run",

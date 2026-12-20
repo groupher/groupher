@@ -10,6 +10,7 @@ on:
       - "pnpm-workspace.yaml"
       - ".github/workflows/dev-hub.yml"
   push:
+    branches: [dev, main]
     paths:
       - "local/dev-hub/**"
       - "backend/api/config/linked_checkout_guard.exs"

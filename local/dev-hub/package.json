@@ -18,7 +18,7 @@
     "test:local-users": "bun test/local-test-users.smoke.ts",
     "test:local-articles": "bun test/local-test-articles.smoke.ts",
     "lint": "bun x --bun --no-install oxlint src --threads=1",
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "format": "bun x --bun --no-install oxfmt -c ./oxfmt.json ./src ./*.json ./*.ts",
     "format:check": "bun x --bun --no-install oxfmt -c ./oxfmt.json --check ./src ./*.json ./*.ts"
   },

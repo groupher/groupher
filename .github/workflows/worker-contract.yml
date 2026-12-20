@@ -9,6 +9,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
+    branches: [dev, main]
     paths:
       - 'packages/route-contract/**'
       - 'packages/contracts/**'

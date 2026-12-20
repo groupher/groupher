@@ -13,7 +13,7 @@
     "generate:routes": "bun ./scripts/generate-route-tree.mjs",
     "baseline": "bun ../../scripts/measure-community-baseline.mjs",
     "check:contract": "pnpm run generate:routes && bun ../../scripts/check-community-contract.mjs",
-    "type-check": "pnpm run generate:routes && bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "pnpm run generate:routes && bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "lint": "bun x --bun --no-install oxlint src --threads=1",
     "format": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore ./src",
     "format:check": "bun x --bun --no-install oxfmt -c ../core/config/oxfmt.json --ignore-path ./config/oxfmtignore --check ./src",

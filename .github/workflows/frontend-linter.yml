@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
+    branches: [dev, main]
     paths:
       - 'frontend/{dash,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
       - 'frontend/**/.oxlintrc.json'
