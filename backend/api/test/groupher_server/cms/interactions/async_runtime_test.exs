@@ -51,6 +51,11 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
   }
   """
 
+  setup do
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
+    :ok
+  end
+
   test "真实 Plug GraphQL 提交后，由监督树和 Oban 自动发布并独立读回" do
     target = Application.fetch_env!(:groupher_server, :managed_database_target)
     assert String.ends_with?(target[:database], "_test")
@@ -136,7 +141,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
                     p.requested == p.applied
               ),
               :count
-            ) == 2
+            ) == 3
         end,
         System.monotonic_time(:millisecond) + 10_000
       )

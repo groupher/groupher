@@ -4,34 +4,29 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewConcurrencyTest do
   import GroupherServer.Support.Factory
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.{Model.MemberPreviewBatch, Projection}
-  alias CMS.Model.{ArticleUpvote, ArticleUserEmotion, PostEmotionInfo, PostReactionInfo}
+  alias CMS.Interactions.{Consumers, Events, MemberPreviews, Projection.AsyncStats}
+  alias CMS.Interactions.Model.{MemberPreview, ReactionStats}
+  alias CMS.Model.{ArticleUpvote, ArticleUserEmotion}
+  alias CMS.Outbox.InteractionDispatcher
 
-  test "a fact inserted before five other commits cannot displace a newer member when it projects last" do
+  test "a fact inserted before five other commits cannot displace newer members when delivered last" do
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
+
     Sandbox.unboxed_run(Repo, fn ->
       {community, article, _, author} = mock_article(:post)
-
-      users =
-        for _ <- 1..6 do
-          {:ok, user} = db_insert(:user)
-          user
-        end
-
-      [first | rest] = users
+      [first | rest] = for _ <- 1..6, do: elem(db_insert(:user), 1)
       owner = self()
 
       try do
-        # Exercise the projection protocol independently of Gate's current locks.
-        # The old transaction holds only its inserted fact rows when the five commit.
         first_write =
           Task.async(fn ->
             Sandbox.unboxed_run(Repo, fn ->
-              Repo.transact(fn ->
-                insert_facts(article, first, author)
+              Repo.transact_result(fn ->
+                facts = insert_facts(article, first, author)
                 send(owner, :first_fact_inserted)
 
                 receive do
-                  :project -> project(article, first)
+                  :project -> record(article, first, facts)
                 after
                   15_000 -> {:error, :barrier_timeout}
                 end
@@ -43,21 +38,20 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewConcurrencyTest do
 
         for actor <- rest do
           assert {:ok, _} =
-                   Repo.transact(fn ->
-                     insert_facts(article, actor, author)
-                     project(article, actor)
+                   Repo.transact_result(fn ->
+                     record(article, actor, insert_facts(article, actor, author))
                    end)
         end
 
-        old_jobs = refresh_batches(article)
+        refresh()
         send(first_write.pid, :project)
         assert {:ok, _} = Task.await(first_write, 15_000)
-        new_jobs = refresh_batches(article)
-        assert MapSet.disjoint?(MapSet.new(old_jobs), MapSet.new(new_jobs))
+        refresh()
 
-        for id <- old_jobs, do: assert({:ok, :pass} = CMS.refresh_member_preview(id))
-
-        for {schema, selector} <- [{ArticleUpvote, :upvote}, {ArticleUserEmotion, :emotion}] do
+        for {schema, type, emotion} <- [
+              {ArticleUpvote, "upvote", "fixed"},
+              {ArticleUserEmotion, "emotion", "beer"}
+            ] do
           expected =
             Repo.all(
               from(f in schema,
@@ -68,31 +62,26 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewConcurrencyTest do
               )
             )
 
-          {members, count, revision} =
-            case selector do
-              :upvote ->
-                Repo.one!(
-                  from(p in PostReactionInfo,
-                    where: p.article_id == ^article.id,
-                    select: {p.latest_upvoted_users, p.upvotes_count, p.upvote_preview_revision}
-                  )
-                )
+          preview =
+            Repo.get_by!(MemberPreview, article_id: article.id, type: type, emotion: emotion)
 
-              :emotion ->
-                Repo.one!(
-                  from(p in PostEmotionInfo,
-                    where: p.article_id == ^article.id and p.emotion == "beer",
-                    select: {p.latest_users, p.users_count, p.preview_revision}
-                  )
-                )
-            end
+          count =
+            Repo.one!(
+              from(s in ReactionStats,
+                where: s.article_id == ^article.id and s.type == ^type and s.emotion == ^emotion,
+                select: s.count
+              )
+            )
 
           assert count == 6
-          assert revision == 1
+          assert preview.revision == 1
           assert length(expected) == 5
           refute first.id in expected
-          assert Enum.map(members, & &1["id"]) == expected
+          assert preview.members == expected
         end
+
+        for role <- [:analysis, :ticket, :achievement, :notification, :search, :cache],
+            do: assert({:ok, _} = Consumers.run(role))
       after
         assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
       end
@@ -100,29 +89,38 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewConcurrencyTest do
   end
 
   defp insert_facts(article, actor, author) do
-    Repo.insert!(%ArticleUpvote{article_id: article.id, thread: :post, user_id: actor.id})
+    upvote =
+      Repo.insert!(%ArticleUpvote{article_id: article.id, thread: :post, user_id: actor.id})
 
-    Repo.insert!(%ArticleUserEmotion{
-      article_id: article.id,
-      emotion: "beer",
-      user_id: actor.id,
-      received_user_id: author.id
-    })
+    emotion =
+      Repo.insert!(%ArticleUserEmotion{
+        article_id: article.id,
+        emotion: "beer",
+        user_id: actor.id,
+        received_user_id: author.id
+      })
+
+    {upvote.id, emotion.id}
   end
 
-  defp project(article, actor) do
-    with {:ok, _} <- Projection.add_upvote(article, actor) do
-      Projection.add_emotion(article, :beer, actor)
+  defp record(article, actor, {upvote, emotion}) do
+    with {:ok, :changed} <-
+           Events.record_change(
+             article,
+             actor,
+             :upvote,
+             "fixed",
+             :add,
+             upvote,
+             Ecto.UUID.generate()
+           ) do
+      Events.record_change(article, actor, :emotion, "beer", :add, emotion, Ecto.UUID.generate())
     end
   end
 
-  defp refresh_batches(article) do
-    query = from(b in MemberPreviewBatch, where: b.article_id == ^article.id)
-    assert {2, _} = Repo.update_all(query, set: [available_at: DateTime.utc_now()])
-
-    for b <- Repo.all(query) do
-      assert {:ok, :pass} = CMS.refresh_member_preview(b.batch_id)
-      b.batch_id
-    end
+  defp refresh do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
   end
 end

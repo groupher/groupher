@@ -105,9 +105,10 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
       result = InteractionDispatcher.dispatch()
       queries = drain(ref, [])
 
-      for table <- ["interaction_todos", "interaction_consumer_progress"] do
-        assert Enum.count(queries, &(&1 =~ "INSERT INTO" and &1 =~ table)) == 1
-      end
+      assert Enum.count(queries, &(&1 =~ "INSERT INTO" and &1 =~ "interaction_todos")) == 1
+
+      assert Enum.count(queries, &(&1 =~ "INSERT INTO" and &1 =~ "interaction_consumer_progress")) ==
+               2
 
       assert Enum.count(
                queries,

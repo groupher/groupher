@@ -12,6 +12,55 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
   @lease_seconds 30
   @max_attempts 8
 
+  @doc "按绝对已发布代次批量登记独立的消费者请求。"
+  def request([], _now), do: {:ok, :registered}
+
+  def request(rows, now) do
+    update =
+      from(p in ConsumerProgress,
+        update: [
+          set: [
+            requested: fragment("GREATEST(?, EXCLUDED.requested)", p.requested),
+            oldest_pending_at:
+              fragment(
+                "CASE WHEN ? = ? AND EXCLUDED.requested > ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                p.requested,
+                p.applied,
+                p.applied,
+                p.oldest_pending_at
+              ),
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    case Repo.insert_all(ConsumerProgress, rows,
+           conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
+           on_conflict: update
+         ) do
+      {count, _} when count == length(rows) -> {:ok, :registered}
+      _ -> {:error, :interaction_progress_registration_incomplete}
+    end
+  end
+
+  @doc "预览 pending 与发布分别推进同一缓存意图的有序代次。"
+  def request_preview_cache(previews, phase, now) do
+    rows =
+      for preview <- previews, preview.status != :terminated do
+        Map.merge(Map.take(preview, [:target_type, :target_ref, :type, :emotion]), %{
+          consumer: "cache",
+          scope_ref: "preview",
+          requested: preview.requested * 2 - if(phase == :pending, do: 1, else: 0),
+          oldest_pending_at: now,
+          available_at: now,
+          inserted_at: now,
+          updated_at: now
+        })
+      end
+
+    request(rows, now)
+  end
+
   @doc "按最老未完成目标领取有限份额，捕获消费代次。"
   def claim(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
     Repo.transact_result(fn ->

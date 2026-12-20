@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   }
 
   alias CMS.Interactions.Projection.AsyncFacts
-  alias CMS.Outbox.InteractionQueue
+  alias CMS.Outbox.{InteractionProgress, InteractionQueue}
 
   @consumer "stats"
   @post_dimension {"article", "upvote", "fixed"}
@@ -511,9 +511,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     )
   end
 
-  defp register_downstreams(rows, %{target_type: "article", type: "upvote"} = dim, now) do
+  defp register_downstreams(rows, dim, now) do
+    consumers =
+      if dim.target_type == "article" and dim.type == "upvote",
+        do: ["cache", "search"],
+        else: ["cache"]
+
     attrs =
-      for consumer <- ["cache", "search"], row <- rows do
+      for consumer <- consumers, row <- rows do
         %{
           consumer: consumer,
           target_type: dim.target_type,
@@ -529,35 +534,11 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         }
       end
 
-    update =
-      from(p in ConsumerProgress,
-        update: [
-          set: [
-            requested: fragment("GREATEST(?, EXCLUDED.requested)", p.requested),
-            oldest_pending_at:
-              fragment(
-                "CASE WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
-                p.requested,
-                p.applied,
-                p.oldest_pending_at
-              ),
-            updated_at: ^now
-          ]
-        ]
-      )
-
-    {count, _} =
-      Repo.insert_all(ConsumerProgress, attrs,
-        conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
-        on_conflict: update
-      )
-
-    if count == length(attrs),
-      do: {:ok, :registered},
-      else: Repo.rollback(:publication_downstream_incomplete)
+    case InteractionProgress.request(attrs, now) do
+      {:ok, :registered} -> {:ok, :registered}
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
-
-  defp register_downstreams(_rows, _dim, _now), do: {:ok, :unneeded}
 
   defp confirm_todos(rows, now) do
     ids = Enum.flat_map(rows, &Enum.map(&1.events, fn event -> event.id end))

@@ -112,6 +112,11 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       set: [identity_erased_at: now, updated_at: now]
     )
 
+    Repo.update_all(
+      from(c in CMS.Interactions.Model.CollectCredit, where: c.beneficiary_user_ref == ^user_id),
+      set: [beneficiary_user_ref: nil, updated_at: now]
+    )
+
     Enum.reduce_while(dimensions(), {:ok, :detached}, fn key, _ ->
       case detach_dimension(user_id, key) do
         {:ok, _} -> {:cont, {:ok, :detached}}

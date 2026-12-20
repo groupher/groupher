@@ -11,6 +11,11 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
   alias CMS.Outbox.InteractionDispatcher
   alias CMS.SearchArtiments.Model.DocumentKey
 
+  setup do
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
+    :ok
+  end
+
   test "真实点赞的成就和通知各自确认，发布后的外部键及缓存意图独立收敛" do
     {_community, post, _, author} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
@@ -51,7 +56,11 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
              Repo.get_by!(ConsumerProgress, target_ref: post.id, consumer: "search")
 
     assert %{requested: 1, applied: 1} =
-             Repo.get_by!(ConsumerProgress, target_ref: post.id, consumer: "cache")
+             Repo.get_by!(ConsumerProgress,
+               target_ref: post.id,
+               consumer: "cache",
+               scope_ref: "stable"
+             )
 
     assert [%{latest_document_revision: 1, confirmed_revision: 1, deleted: false}] =
              Repo.all(from(k in DocumentKey, where: k.resource_identity == ^post.id))
@@ -134,6 +143,105 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     drain_ticket(community.id)
     assert {:ok, feedback} = CMS.Tickets.post_feedback(community, post.id)
     assert feedback.metrics.upvotes == 1
+  end
+
+  test "Ticket 对 25 个无引用来源一次集合读取并精确确认" do
+    {community, first, _, owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    articles = [first | for(_ <- 1..24, do: elem(mock_article(:post, community, owner), 1))]
+
+    for article <- articles,
+        do: assert({:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate()))
+
+    assert {:ok, 25} = InteractionDispatcher.dispatch()
+    ref = make_ref()
+    pid = self()
+    handler = {__MODULE__, ref}
+    telemetry = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        telemetry,
+        fn _, _, metadata, _ -> if self() == pid, do: send(pid, {ref, metadata.query}) end,
+        nil
+      )
+
+    try do
+      assert {:ok, [_]} = Effects.run(:ticket)
+      queries = drain(ref, [])
+      assert Enum.count(queries, &(&1 =~ "SELECT" and &1 =~ "ticket_feedback_paths")) == 1
+      assert Enum.count(queries, &(&1 =~ "SELECT" and &1 =~ "ticket_interaction_intents")) == 1
+    after
+      :telemetry.detach(handler)
+    end
+
+    ids = Enum.map(articles, & &1.id)
+
+    assert Repo.aggregate(
+             from(t in ConsumerTodo,
+               where: t.consumer == "ticket" and t.target_ref in ^ids and t.status == :done
+             ),
+             :count
+           ) == 25
+  end
+
+  test "收藏撤销先于新增消费，净成就和通知不复活" do
+    {_community, article, _, owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    assert {:ok, _} = CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, 2} = InteractionDispatcher.dispatch()
+    alias CMS.Interactions.Model.InteractionEvent
+
+    add =
+      Repo.get_by!(InteractionEvent, stable_target_ref: article.id, type: :collect, action: :add)
+
+    Repo.update_all(
+      from(t in ConsumerTodo,
+        where: t.event_id == ^add.id and t.consumer in ["achievement", "notification"]
+      ),
+      set: [available_at: DateTime.add(DateTime.utc_now(:second), 60, :second)]
+    )
+
+    assert {:ok, _} = Effects.run(:achievement)
+    assert {:ok, _} = Effects.run(:notification)
+
+    removed =
+      Repo.get_by!(InteractionEvent,
+        stable_target_ref: article.id,
+        type: :collect,
+        action: :remove
+      )
+
+    assert %{status: :done} =
+             Repo.get_by!(ConsumerTodo, event_id: removed.id, consumer: "achievement")
+
+    assert %{status: :pending} =
+             Repo.get_by!(ConsumerTodo, event_id: add.id, consumer: "achievement")
+
+    Repo.update_all(from(t in ConsumerTodo, where: t.event_id == ^add.id),
+      set: [available_at: DateTime.utc_now(:second)]
+    )
+
+    assert {:ok, _} = Effects.run(:achievement)
+    assert {:ok, _} = Effects.run(:notification)
+
+    count =
+      Repo.one(
+        from(a in Achievement, where: a.user_id == ^owner.id, select: a.articles_collects_count)
+      ) || 0
+
+    assert count == 0
+    refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
+  end
+
+  defp drain(ref, queries) do
+    receive do
+      {^ref, query} -> drain(ref, [query | queries])
+    after
+      0 -> Enum.reverse(queries)
+    end
   end
 
   defp grant_community_permissions(community, user, permissions) do

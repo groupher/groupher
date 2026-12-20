@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, PublicCache, Repo}
   alias CMS.Interactions.Model.ConsumerProgress
   alias CMS.Outbox.InteractionProgress
   alias CMS.SearchArtiments
@@ -200,10 +200,75 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   end
 
   defp cache(claim) do
-    with {:ok, _} <- CMS.Tickets.Cache.purge_post(claim.target_ref) do
+    with {:ok, parent} <- cache_parent(claim),
+         {:ok, _} <- purge_article_paths(parent, claim.target_type),
+         {:ok, _} <- purge_ticket_sources(claim, parent) do
       confirm(claim, claim.requested)
     end
   end
+
+  defp cache_parent(%{target_type: "article", target_ref: id}),
+    do: {:ok, Repo.get(CMS.Model.Article, id)}
+
+  defp cache_parent(%{target_type: "comment", target_ref: ref}) do
+    {:ok,
+     Repo.one(
+       from(c in CMS.Model.Comment,
+         join: a in CMS.Model.Article,
+         on: a.id == c.article_id,
+         where: c.id == ^String.to_integer(ref),
+         select: a
+       )
+     )}
+  end
+
+  defp purge_article_paths(nil, _type), do: {:ok, :terminated}
+
+  defp purge_article_paths(article, type) do
+    event = if type == "comment", do: :comments_content_changed, else: :article_content_changed
+
+    targets =
+      Repo.all(
+        from(b in CMS.Model.ArticleBinding,
+          join: c in CMS.Model.Community,
+          on: c.id == b.community_id,
+          where: b.article_id == ^article.id and b.inner_id > 0,
+          select: %{community: c.slug, thread: b.thread, inner_id: b.inner_id}
+        )
+      )
+
+    with {:ok, tags} <-
+           Enum.reduce_while(targets, {:ok, []}, fn target, {:ok, tags} ->
+             case PublicCache.scope_tags(event, target) do
+               {:ok, next} -> {:cont, {:ok, next ++ tags}}
+               {:error, _} = error -> {:halt, error}
+             end
+           end) do
+      tags
+      |> Enum.uniq()
+      |> Enum.chunk_every(PublicCache.max_tags_per_request())
+      |> Enum.reduce_while({:ok, :pass}, fn batch, _ ->
+        case PublicCache.purge_tags(batch) do
+          {:ok, _} = success -> {:cont, success}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp purge_ticket_sources(%{target_type: "article", type: "upvote"}, %CMS.Model.Article{
+         thread: :post,
+         id: id
+       }),
+       do: CMS.Tickets.Cache.purge_post(id)
+
+  defp purge_ticket_sources(
+         %{target_type: "comment", type: "upvote", target_ref: ref},
+         %CMS.Model.Article{}
+       ),
+       do: CMS.Tickets.Cache.purge_comment(String.to_integer(ref))
+
+  defp purge_ticket_sources(_claim, _parent), do: {:ok, :pass}
 
   defp confirm(claim, generation) do
     Repo.transact_result(fn -> InteractionProgress.confirm(claim, generation) end)

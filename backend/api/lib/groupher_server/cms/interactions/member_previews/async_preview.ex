@@ -106,6 +106,12 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
         )
 
       with {:ok, _} <- save_preview(dim, id, members),
+           {:ok, :registered} <-
+             InteractionProgress.request_preview_cache(
+               [Map.from_struct(current)],
+               :published,
+               DateTime.utc_now(:second)
+             ),
            {:ok, :confirmed} <- InteractionProgress.confirm(current, current.requested) do
         {:ok, :published}
       end

@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
+  alias CMS.Outbox.InteractionProgress
 
   @batch_size 500
   @poll_ms 200
@@ -294,10 +295,18 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
     case Repo.insert_all(ConsumerProgress, rows,
            conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
-           on_conflict: conflict
+           on_conflict: conflict,
+           returning: [:target_type, :target_ref, :type, :emotion, :requested, :status]
          ) do
-      {count, _} when count == length(rows) -> {:ok, :registered}
-      _ -> {:error, :interaction_preview_registration_incomplete}
+      {count, previews} when count == length(rows) ->
+        InteractionProgress.request_preview_cache(
+          Enum.map(previews, &Map.from_struct/1),
+          :pending,
+          now
+        )
+
+      _ ->
+        {:error, :interaction_preview_registration_incomplete}
     end
   end
 
