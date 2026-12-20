@@ -21,6 +21,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Outbox.InteractionQueue,
     as: :analysis_pending_query
 
+  @doc "供 Analysis 确认可靠来源是否仍在留存窗口中。"
+  defdelegate interaction_source_identity_query(),
+    to: GroupherServer.CMS.Outbox.InteractionQueue,
+    as: :source_identity_query
+
   @doc "执行一个登记的互动消费角色。"
   defdelegate consume_interaction(role),
     to: GroupherServer.CMS.Outbox.InteractionConsumer,

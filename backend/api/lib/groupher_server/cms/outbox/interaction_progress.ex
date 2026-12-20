@@ -12,20 +12,37 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
   @lease_seconds 30
   @max_attempts 8
 
-  @doc "按绝对已发布代次批量登记独立的消费者请求。"
+  @doc "按已发布版本登记意图，Search 的合并请求代次独立于统计版本。"
   def request([], _now), do: {:ok, :registered}
 
   def request(rows, now) do
+    rows =
+      Enum.map(rows, fn row ->
+        source_revision = row.requested
+        requested = if row.consumer == "search", do: 1, else: source_revision
+        Map.merge(row, %{requested: requested, source_revision: source_revision})
+      end)
+
     update =
       from(p in ConsumerProgress,
         update: [
           set: [
-            requested: fragment("GREATEST(?, EXCLUDED.requested)", p.requested),
+            requested:
+              fragment(
+                "CASE WHEN ? = 'search' THEN ? + CASE WHEN EXCLUDED.source_revision > ? THEN 1 ELSE 0 END ELSE GREATEST(?, EXCLUDED.requested) END",
+                p.consumer,
+                p.requested,
+                p.source_revision,
+                p.requested
+              ),
+            source_revision: fragment("GREATEST(?, EXCLUDED.source_revision)", p.source_revision),
             oldest_pending_at:
               fragment(
-                "CASE WHEN ? = ? AND EXCLUDED.requested > ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                "CASE WHEN ? = ? AND CASE WHEN ? = 'search' THEN EXCLUDED.source_revision > ? ELSE EXCLUDED.requested > ? END THEN EXCLUDED.oldest_pending_at ELSE ? END",
                 p.requested,
                 p.applied,
+                p.consumer,
+                p.source_revision,
                 p.applied,
                 p.oldest_pending_at
               ),

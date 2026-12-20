@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
   alias GroupherServer.{Analysis, CMS}
-  alias Analysis.{Aggregator, ArticleInsights, HourlySnapshots, MetricEvent}
+  alias Analysis.ArticleInsights
   alias Analysis.ArticleInsights.Calendar
   alias Analysis.Model.{ArticleDailyMetric, ArticleHourlyMetric}
 
@@ -211,101 +211,30 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
     assert second.metrics.emotion_added == %{value: 0, policy_versions: []}
   end
 
-  test "旧文章各表情采自同一版本，观测前未知", _ do
-    {_community, article, _, _} = mock_article(:blog)
-    now = DateTime.utc_now(:second)
-    from = Calendar.floor(DateTime.add(now, -2, :hour), :hour)
-    range = %{from: from, to: Calendar.shift(from, :hour, 1), interval: :hour}
-
-    Repo.insert!(%Analysis.Model.ArticleEmotionBaseline{
-      article_id: article.id,
-      article_type: :blog
-    })
-
-    for {emotion, count} <- [{"heart", 7}, {"beer", 3}] do
-      Repo.insert!(%CMS.Model.BlogEmotionInfo{
-        article_id: article.id,
-        emotion: emotion,
-        users_count: count
-      })
-    end
-
-    Repo.insert_all(
-      CMS.Model.BlogReactionInfo,
-      [
-        %{article_id: article.id, interaction_revision: 20, inserted_at: now, updated_at: now}
-      ],
-      on_conflict: {:replace, [:interaction_revision]},
-      conflict_target: {:unsafe_fragment, "(article_id) WHERE article_id IS NOT NULL"}
-    )
-
-    assert {:ok, {series, []}} =
-             HourlySnapshots.read_series(article, range, ["emotion:heart"], nil)
-
-    assert series["emotion:heart"][from].status == :unknown
-    assert {:ok, _} = Analysis.EmotionBaselines.observe!(128)
-
-    assert %{
-             totals: %{"heart" => 7, "beer" => 3},
-             interaction_revision: 20,
-             observed_at: %DateTime{}
-           } =
-             Repo.get!(Analysis.Model.ArticleEmotionBaseline, article.id)
-  end
-
-  test "同一观测版本的表情计数冲突时，返回对应的错误", ctx do
-    append!(ctx, ctx.first, :emotion_added, 1, 4, "heart")
-    assert {:ok, 1} = Aggregator.run(1)
-
-    Repo.insert!(%Analysis.Model.ArticleEmotionBaseline{
-      article_id: ctx.article.id,
-      article_type: :post,
-      observed_at: ctx.first,
-      interaction_revision: 1,
-      totals: %{"heart" => 9}
-    })
-
-    range = %{from: ctx.first, to: Calendar.shift(ctx.first, :month, 1), interval: :month}
-
-    assert {:error, :conflicting_emotion_snapshot} =
-             HourlySnapshots.read_series(ctx.article, range, ["emotion:heart"], nil)
-  end
-
-  test "新文章两条序列均从零开始，仅已登记的旧序列等待基准", ctx do
+  test "新数据的点赞与独立表情均从零开始，创建前明确未知", ctx do
     ending = Calendar.floor(DateTime.utc_now(:second), :hour)
     hour = Calendar.shift(ending, :hour, -1)
     range = %{from: hour, to: ending, interval: :hour}
-    keys = ["upvote", "emotion:heart"]
 
-    assert {:ok, {new_series, []}} = HourlySnapshots.read_series(ctx.article, range, keys, nil)
-    assert %{value: 0, status: :complete} = new_series["upvote"][hour]
-    assert %{value: 0, status: :complete} = new_series["emotion:heart"][hour]
+    assert {:ok, {up, []}} = Analysis.InteractionSnapshots.read_series(ctx.article, range, nil)
 
-    Repo.insert!(%Analysis.Model.ArticleEmotionBaseline{
-      article_id: ctx.article.id,
-      article_type: :post
-    })
+    assert {:ok, {emotion, []}} =
+             Analysis.InteractionSnapshots.read_series(ctx.article, range, nil, :emotion, "heart")
 
-    assert {:ok, {pending, []}} = HourlySnapshots.read_series(ctx.article, range, keys, nil)
-    assert %{value: 0, status: :complete} = pending["upvote"][hour]
-    assert %{value: nil, status: :unknown} = pending["emotion:heart"][hour]
-  end
+    assert %{value: 0, status: :complete} = up[hour]
+    assert %{value: 0, status: :complete} = emotion[hour]
 
-  defp append!(ctx, time, metric, revision, total, emotion) do
-    assert {:ok, :pass} =
-             MetricEvent.append(%{
-               article_id: ctx.article.id,
-               article_type: :post,
-               binding_id: ctx.binding.id,
-               community_id: ctx.community.id,
-               operation_id: Ecto.UUID.generate(),
-               occurred_at: time,
-               inserted_at: ~U[1900-01-01 00:00:00Z],
-               metric: metric,
-               emotion: emotion,
-               interaction_revision: revision,
-               total_after: total
-             })
+    Repo.update_all(from(a in CMS.Model.Article, where: a.id == ^ctx.article.id),
+      set: [inserted_at: ending]
+    )
+
+    assert {:ok, {up, []}} = Analysis.InteractionSnapshots.read_series(ctx.article, range, nil)
+
+    assert {:ok, {emotion, []}} =
+             Analysis.InteractionSnapshots.read_series(ctx.article, range, nil, :emotion, "heart")
+
+    assert %{value: nil, status: :unknown} = up[hour]
+    assert %{value: nil, status: :unknown} = emotion[hour]
   end
 
   defp emit_interaction!(ctx, actor, time, type, operation) do

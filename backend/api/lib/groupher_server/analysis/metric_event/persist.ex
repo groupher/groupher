@@ -11,8 +11,7 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
   import Ecto.Query
 
   alias GroupherServer.{Analysis, CMS, Repo}
-  alias Analysis.{Const, Model.ArticleParticipant, Model.MetricEvent}
-  alias CMS.Model.ArticleBinding
+  alias Analysis.{Const, Model.MetricEvent}
 
   @doc """
   Appends an Article action using the non-visitor `all` dimension.
@@ -32,7 +31,7 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
            GroupherServer.CMS.artiment_matcher_match_interaction(article),
          {:ok, binding} <- article_binding(article, opts),
          true <- article_type in CMS.artiment_threads_article_enums(),
-         true <- metric in Const.metrics(),
+         true <- metric in Const.raw_metrics(),
          {:ok, _article_id} <- cast_article_id(article_id) do
       append(%{
         operation_id: operation_id,
@@ -47,8 +46,6 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
         user_id: opts[:user_id],
         fact_id: opts[:fact_id],
         emotion: opts[:emotion],
-        total_after: opts[:total_after],
-        interaction_revision: opts[:interaction_revision],
         occurred_at: Keyword.get(opts, :occurred_at, DateTime.utc_now(:second))
       })
     else
@@ -58,79 +55,6 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
 
   def append_article_action(_article, _operation_id, _metric, _opts) do
     {:error, :invalid_article_metric}
-  end
-
-  @doc """
-  Reads Post metric attribution before the producer takes the Post or counter row lock.
-
-  ## Examples
-
-      {:ok, context} = Persist.prepare_post_action(post.id, community.id, actor.id, :upvote)
-  """
-  def prepare_post_action(article_id, community_id, user_id, :upvote) do
-    query =
-      from(binding in ArticleBinding,
-        join: article in assoc(binding, :article),
-        join: author in assoc(article, :author),
-        left_join: participant in ArticleParticipant,
-        on: participant.article_id == article.id and participant.user_id == ^user_id,
-        where: binding.article_id == ^article_id and binding.community_id == ^community_id,
-        select: %{
-          article_id: binding.article_id,
-          binding_id: binding.id,
-          community_id: binding.community_id,
-          author_user_id: author.user_id,
-          user_id: type(^user_id, :id),
-          participant_key: participant.id
-        }
-      )
-
-    case Repo.one(query) do
-      nil ->
-        {:error, :invalid_article_metric}
-
-      context ->
-        ensure_participant(context)
-    end
-  end
-
-  @doc """
-  Persists the write-time Post total with identities resolved in the same transaction.
-
-  ## Examples
-
-      Persist.append_post_upvote(context, :add, operation_ref, vote.id, projection)
-  """
-  def append_post_upvote(context, operation, operation_ref, fact_id, projection)
-      when operation in [:add, :remove] do
-    metric = if operation == :add, do: :upvote_added, else: :upvote_removed
-
-    append_post_action(context, %{
-      operation_id: operation_ref,
-      metric: metric,
-      fact_id: fact_id,
-      total_after: projection.upvotes_count,
-      interaction_revision: projection.interaction_revision,
-      occurred_at: projection.interaction_snapshot_at
-    })
-  end
-
-  defp ensure_participant(
-         %{participant_key: nil, article_id: article_id, user_id: user_id} = context
-       ) do
-    with {:ok, key} <- Analysis.Participation.participant_key(article_id, user_id) do
-      {:ok, %{context | participant_key: key}}
-    end
-  end
-
-  defp ensure_participant(context), do: {:ok, context}
-
-  defp append_post_action(context, event) do
-    identity =
-      Map.take(context, [:article_id, :binding_id, :community_id, :user_id, :participant_key])
-
-    attrs = defaults() |> Map.merge(identity) |> Map.merge(event) |> Map.put(:article_type, :post)
-    with {:ok, _} <- validate(attrs), do: insert_event(attrs)
   end
 
   @doc """
@@ -234,7 +158,9 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
   def reassign_binding(binding_id, community_id)
       when is_integer(binding_id) and is_integer(community_id) do
     Repo.update_all(
-      from(event in MetricEvent, where: event.binding_id == ^binding_id),
+      from(event in MetricEvent,
+        where: event.binding_id == ^binding_id and event.metric in ^Const.raw_metrics()
+      ),
       set: [community_id: community_id]
     )
 
@@ -254,7 +180,9 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
       when is_integer(source_binding_id) and is_integer(destination_binding_id) and
              is_integer(community_id) do
     Repo.update_all(
-      from(event in MetricEvent, where: event.binding_id == ^source_binding_id),
+      from(event in MetricEvent,
+        where: event.binding_id == ^source_binding_id and event.metric in ^Const.raw_metrics()
+      ),
       set: [binding_id: destination_binding_id, community_id: community_id]
     )
 
@@ -281,8 +209,6 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
       user_id: nil,
       fact_id: nil,
       emotion: nil,
-      total_after: nil,
-      interaction_revision: nil,
       actor_type: :all,
       is_authenticated: false,
       policy_version: 0,
@@ -310,8 +236,8 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
       {positive_integer?(binding_id), :invalid_binding_id},
       {cast_article_id(article_id) != :error, :invalid_article_id},
       {article_type in CMS.artiment_threads_article_enums(), :invalid_article_type},
-      {metric in Const.metrics(), :invalid_metric},
-      {valid_snapshot?(attrs), :invalid_metric_snapshot},
+      {metric in Const.raw_metrics(), :invalid_metric},
+      {Map.keys(attrs) -- MetricEvent.__schema__(:fields) == [], :invalid_metric_event},
       {valid_interaction?(attrs), :invalid_interaction_metric},
       {actor_type in Const.actor_dimensions(), :invalid_actor_type},
       {is_boolean(is_authenticated), :invalid_authentication_flag}
@@ -325,53 +251,18 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
 
   defp validate(_attrs), do: {:error, :invalid_metric_event}
 
-  defp valid_snapshot?(%{total_after: nil, interaction_revision: nil}), do: true
-
-  defp valid_snapshot?(%{
-         metric: metric,
-         total_after: total,
-         interaction_revision: revision,
-         occurred_at: occurred_at,
-         value: value
-       }) do
-    metric in [:upvote_added, :upvote_removed, :emotion_added, :emotion_removed] and
-      is_integer(total) and total >= 0 and
-      positive_integer?(revision) and match?(%DateTime{}, occurred_at) and value == 1
-  end
+  defp valid_interaction?(%{user_id: nil, fact_id: nil, emotion: nil}), do: true
 
   defp valid_interaction?(%{
-         user_id: nil,
-         fact_id: nil,
-         emotion: nil,
-         metric: metric,
-         total_after: total
+         user_id: user_id,
+         fact_id: fact_id,
+         metric: :comment_created,
+         emotion: nil
        }) do
-    metric not in [:emotion_added, :emotion_removed] or is_nil(total)
+    positive_integer?(user_id) and positive_integer?(fact_id)
   end
 
-  defp valid_interaction?(%{user_id: nil, fact_id: nil, emotion: emotion, metric: metric})
-       when metric in [:emotion_added, :emotion_removed] do
-    valid_emotion?(emotion)
-  end
-
-  defp valid_interaction?(%{user_id: user_id, fact_id: id, metric: metric, emotion: emotion}) do
-    positive_integer?(user_id) and positive_integer?(id) and
-      case metric do
-        action when action in [:upvote_added, :upvote_removed, :comment_created] ->
-          is_nil(emotion)
-
-        action when action in [:emotion_added, :emotion_removed] ->
-          valid_emotion?(emotion)
-
-        _ ->
-          false
-      end
-  end
-
-  defp valid_emotion?(emotion) do
-    emotion != "upvote" and
-      Enum.any?(CMS.list_configured_artiment_emotions(), &(Atom.to_string(&1) == emotion))
-  end
+  defp valid_interaction?(_attrs), do: false
 
   defp cast_article_id(id) when is_integer(id) and id > 0, do: {:ok, id}
   defp cast_article_id(id) when is_binary(id), do: Ecto.UUID.cast(id)

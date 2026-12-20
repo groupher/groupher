@@ -45,33 +45,53 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
     {:ok, count}
   end
 
-  @doc "运行一批已发布统计衍生的搜索或缓存更新。"
+  @doc "运行一批已发布统计衍生的搜索、缓存或 Ticket 修复工作。"
   def run(role) when role in [:search, :cache, :ticket_repair] do
     consumer = Atom.to_string(role)
 
     with {:ok, _} <- InteractionProgress.recover(consumer),
          {:ok, claims} <- InteractionProgress.claim(consumer) do
-      {:ok, Enum.map(claims, &consume(role, &1))}
+      {:ok, deliver(role, claims)}
     end
   end
 
+  defp deliver(:cache, claims) do
+    claims
+    |> Enum.group_by(&{&1.target_type, &1.target_ref})
+    |> Enum.flat_map(fn {_target, group} -> cache_group(group) end)
+  end
+
+  defp deliver(role, claims), do: Enum.map(claims, &consume(role, &1))
+
   defp consume(role, claim) do
     result =
-      try do
+      safely(fn ->
         case role do
           :search -> search(claim)
-          :cache -> cache(claim)
           :ticket_repair -> ticket_repair(claim)
         end
-      rescue
-        _error in [Postgrex.Error, DBConnection.ConnectionError] ->
-          {:error, :publication_delivery_sql_failure}
-      end
+      end)
 
+    finish(claim, result)
+  end
+
+  defp safely(fun) do
+    fun.()
+  rescue
+    _error in [Postgrex.Error, DBConnection.ConnectionError] ->
+      {:error, :publication_delivery_sql_failure}
+  end
+
+  defp finish(claim, result) do
     case result do
-      {:ok, outcome} -> outcome
-      {:error, :stale_interaction_progress} -> reconcile(claim)
-      {:error, reason} -> InteractionProgress.fail(claim, failure_code(reason))
+      {:ok, outcome} ->
+        outcome
+
+      {:error, :stale_interaction_progress} ->
+        if claim.consumer == "search", do: reconcile(claim), else: :superseded
+
+      {:error, reason} ->
+        InteractionProgress.fail(claim, failure_code(reason))
     end
   end
 
@@ -233,12 +253,26 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
     )
   end
 
-  defp cache(claim) do
-    with {:ok, parent} <- cache_parent(claim),
-         {:ok, _} <- purge_article_paths(parent, claim.target_type),
-         {:ok, _} <- purge_ticket_sources(claim, parent) do
-      confirm(claim, claim.requested)
-    end
+  defp cache_group([first | _] = claims) do
+    ticket_claim = Enum.find(claims, first, &(&1.type == "upvote"))
+
+    delivery =
+      safely(fn ->
+        with {:ok, parent} <- cache_parent(first),
+             {:ok, _} <- purge_article_paths(parent, first.target_type) do
+          purge_ticket_sources(ticket_claim, parent)
+        end
+      end)
+
+    Enum.map(claims, fn claim ->
+      result =
+        case delivery do
+          {:ok, _} -> safely(fn -> confirm(claim, claim.requested) end)
+          error -> error
+        end
+
+      finish(claim, result)
+    end)
   end
 
   defp cache_parent(%{target_type: "article", target_ref: id}),

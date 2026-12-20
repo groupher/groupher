@@ -84,6 +84,86 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
              Repo.all(from(k in DocumentKey, where: k.resource_identity == ^post.id))
   end
 
+  test "Search 周期对账代次与后来 Stats 版本相遇，不丢失最新发布" do
+    {community, post, _, _owner} = mock_article(:post)
+    {:ok, first} = db_insert(:user)
+    {:ok, later} = db_insert(:user)
+    alias CMS.SearchArtiments.{Artiment, Indexer, Query}
+    alias CMS.Outbox.InteractionProgress
+
+    assert {:ok, _} = Indexer.upsert_article(:post, post.id)
+    assert {:ok, _} = CMS.Interactions.upvote(post, first, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+    flush_publications(:search, post.id)
+
+    key = Artiment.article_key(:post, post.id, community.slug)
+
+    Repo.update_all(from(k in DocumentKey, where: k.resource_identity == ^post.id),
+      set: [updated_at: ~U[1900-01-01 00:00:00Z]]
+    )
+
+    assert {:ok, _} = Publications.enqueue_due_reconciliations()
+
+    Repo.update_all(
+      from(p in ConsumerProgress, where: p.target_ref == ^post.id and p.consumer == "search"),
+      set: [oldest_pending_at: ~U[1900-01-01 00:00:00Z]]
+    )
+
+    assert {:ok, claims} = InteractionProgress.claim("search")
+    claim = Enum.find(claims, &(&1.target_ref == post.id))
+    assert %{requested: 2, source_revision: 1} = claim
+
+    assert {:ok, _} = CMS.Interactions.upvote(post, later, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+    assert %{requested: 3, applied: 1, source_revision: 2} = Repo.get!(ConsumerProgress, claim.id)
+
+    assert {:ok, _} = CMS.SearchArtiments.platform().update_metrics([{key, %{upvotes_count: 1}}])
+
+    assert {:ok, :confirmed} =
+             Repo.transact_result(fn -> InteractionProgress.confirm(claim, claim.requested) end)
+
+    assert %{requested: 3, applied: 2} = Repo.get!(ConsumerProgress, claim.id)
+    flush_publications(:search, post.id)
+    assert %{requested: 3, applied: 3, source_revision: 2} = Repo.get!(ConsumerProgress, claim.id)
+
+    assert {:ok, query} = Query.new(%{text: post.title, scope: %{article_id: post.id}}, nil)
+
+    assert {:ok, %{entries: [%{artiment: %{upvotes_count: 2}}]}} =
+             CMS.SearchArtiments.search(query)
+  end
+
+  test "同文章独立维度的 Stats 与 Preview 缓存意图合并实际失效并逐代确认" do
+    {community, post, _, actor} = mock_article(:post)
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!(self())
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.collect(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.emotion(post, :heart, actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+
+    fixture =
+      from(p in ConsumerProgress, where: p.consumer == "cache" and p.target_ref == ^post.id)
+
+    assert Repo.aggregate(fixture, :count) == 6
+    Repo.update_all(fixture, set: [oldest_pending_at: ~U[1900-01-01 00:00:00Z]])
+    _ = captured_cache_requests([])
+    assert {:ok, _} = Publications.run(:cache)
+    requests = captured_cache_requests([])
+
+    assert {:ok, expected} =
+             GroupherServer.PublicCache.scope_tags(:article_content_changed, %{
+               community: community.slug,
+               thread: :post,
+               inner_id: post.inner_id
+             })
+
+    assert Enum.count(requests, &MapSet.subset?(MapSet.new(expected), MapSet.new(&1))) == 1
+    refute Repo.exists?(from(p in fixture, where: p.requested > p.applied))
+  end
+
   test "同一收件人的通知头像保持有界并精确去重成员" do
     {_community, post, _, author} = mock_article(:post)
 
@@ -329,6 +409,14 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert count == 0
     refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
+  end
+
+  defp captured_cache_requests(requests) do
+    receive do
+      {:interaction_cache_tags, tags} -> captured_cache_requests([tags | requests])
+    after
+      0 -> requests
+    end
   end
 
   defp flush_publications(role, target_ref) do

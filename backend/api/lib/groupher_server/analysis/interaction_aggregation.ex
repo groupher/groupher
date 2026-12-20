@@ -238,14 +238,27 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
           join: v in values(progress, %{article_id: Ecto.UUID, type: :string, emotion: :string}),
           on: p.article_id == v.article_id and p.type == v.type and p.emotion == v.emotion,
           order_by: [p.article_id, p.type, p.emotion],
-          select: p.id,
+          select: p,
           lock: "FOR UPDATE"
         )
       )
 
-    if length(locked) == length(progress),
-      do: {:ok, :locked},
-      else: {:error, :interaction_analysis_progress_missing}
+    floors =
+      Map.new(locked, &{{&1.article_id, &1.type, &1.emotion}, &1.retained_from})
+
+    cond do
+      length(locked) != length(progress) ->
+        {:error, :interaction_analysis_progress_missing}
+
+      Enum.any?(rows, fn row ->
+        floor = floors[{row.article_id, row.type, row.emotion}]
+        floor && DateTime.before?(row.occurred_at, floor)
+      end) ->
+        {:error, :interaction_action_before_retained_history}
+
+      true ->
+        {:ok, :locked}
+    end
   end
 
   defp aggregate_hours([], _now), do: {:ok, :aggregated}

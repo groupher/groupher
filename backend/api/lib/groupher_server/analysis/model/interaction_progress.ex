@@ -15,6 +15,7 @@ defmodule GroupherServer.Analysis.Model.InteractionProgress do
     field(:type, :string)
     field(:emotion, :string)
     field(:published_until, :utc_datetime)
+    field(:retained_from, :utc_datetime)
     field(:calculating_until, :utc_datetime)
     field(:dirty_from, :utc_datetime)
     field(:generation, :integer, default: 0)

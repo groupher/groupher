@@ -216,7 +216,7 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     for _ <- 1..4 do
       assert {:ok, _} = MemberPreviews.run()
 
-      for role <- [:analysis, :ticket, :achievement, :search, :cache],
+      for role <- [:analysis, :ticket_repair, :ticket, :achievement, :search, :cache],
           do: assert({:ok, _} = CMS.Interactions.Consumers.run(role))
     end
 
@@ -285,6 +285,39 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     claim = Enum.find(claims, &(&1.event_id == event_id))
     assert claim
     Repo.update!(Ecto.Changeset.change(claim, status: :failed, attempts: 8, lease_until: nil))
+  end
+
+  test "保留期清理仅释放已过覆盖版本的凭证，当前版本和仍有来源的凭证保留", ctx do
+    alias CMS.Interactions.Model.Publication
+    alias CMS.Interactions.Projection.AsyncStats
+
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([ctx.article.id])
+    assert {:ok, :scheduled} = AsyncStats.repair(ctx.article.id)
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, :scheduled} = AsyncStats.repair(ctx.article.id)
+    assert {:ok, _} = AsyncStats.run()
+
+    old = ~U[1970-01-01 00:00:01Z]
+    now = ~U[1970-01-01 00:03:00Z]
+
+    Repo.update_all(from(p in Publication, where: p.target_ref == ^ctx.article.id),
+      set: [published_at: old]
+    )
+
+    previous = Application.get_env(:groupher_server, :interaction_retention_seconds)
+    Application.put_env(:groupher_server, :interaction_retention_seconds, 60)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :interaction_retention_seconds, previous)
+    end)
+
+    assert {:ok, %{publications: count}} = CMS.prune_interaction_sources(now, 100)
+    assert count >= 1
+    assert Repo.get_by!(Publication, target_ref: ctx.article.id, revision: 1)
+    refute Repo.get_by(Publication, target_ref: ctx.article.id, revision: 2)
+    assert Repo.get_by!(Publication, target_ref: ctx.article.id, revision: 3)
   end
 
   defp react(:upvote, article, actor),

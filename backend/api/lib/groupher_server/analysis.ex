@@ -161,34 +161,6 @@ defmodule GroupherServer.Analysis do
     as: :provision_community
 
   @doc """
-  Resolves Post metric attribution before the producer takes its target row lock.
-
-  ## Examples
-
-      {:ok, context} = Analysis.metric_event_prepare_post_action(post.id, community.id, actor.id, :upvote)
-  """
-  defdelegate metric_event_prepare_post_action(article_id, community_id, user_id, action),
-    to: GroupherServer.Analysis.MetricEvent,
-    as: :prepare_post_action
-
-  @doc """
-  Appends the Post vote snapshot using its prepared attribution.
-
-  ## Examples
-
-      Analysis.metric_event_append_post_upvote(context, :add, operation_ref, vote.id, projection)
-  """
-  defdelegate metric_event_append_post_upvote(
-                context,
-                operation,
-                operation_ref,
-                fact_id,
-                projection
-              ),
-              to: GroupherServer.Analysis.MetricEvent,
-              as: :append_post_upvote
-
-  @doc """
   Delegates Analysis.MetricEvent.append_article_action/3 through the Analysis Context boundary.
 
   ## Examples

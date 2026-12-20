@@ -83,6 +83,12 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
 
     pending = CMS.interaction_analysis_pending_query(article.id, type, emotion)
 
+    retained_floor =
+      from(p in InteractionProgress,
+        where: p.article_id == ^article.id and p.type == ^type_string and p.emotion == ^emotion,
+        select: p.retained_from
+      )
+
     week_boundary = Calendar.floor(DateTime.utc_now(:second), :week)
 
     dirty =
@@ -122,17 +128,17 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
             {a.inserted_at, coalesce(anchor.total, 0), delta.bucket, delta.net,
              type(fragment("LEAST(?, ?)", subquery(pending), subquery(dirty)), :utc_datetime),
              type(fragment("date_trunc('second', statement_timestamp())"), :utc_datetime),
-             exists(subquery(uncovered)), count}
+             exists(subquery(uncovered)), subquery(retained_floor), count}
         )
       )
 
     action_rows =
-      for {_, _, _, _, _, _, _, %{bucket_started_at: %DateTime{}} = row} <- rows, do: row
+      for {_, _, _, _, _, _, _, _, %{bucket_started_at: %DateTime{}} = row} <- rows, do: row
 
     observations =
-      for {created, anchor, bucket, net, pending_from, as_of, missing, _} <- rows,
+      for {created, anchor, bucket, net, pending_from, as_of, missing, floor, _} <- rows,
           not is_nil(created),
-          do: {created, anchor, bucket, net, pending_from, as_of, missing}
+          do: {created, anchor, bucket, net, pending_from, as_of, missing, floor}
 
     case Enum.uniq(observations) do
       [] -> {:error, :interaction_statistics_target_missing}
@@ -140,7 +146,7 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
     end
   end
 
-  defp render([{created, anchor, _, _, pending, as_of, missing} | _] = rows, range) do
+  defp render([{created, anchor, _, _, pending, as_of, missing, floor} | _] = rows, range) do
     as_of = normalize_time(as_of)
     interval = Map.get(range, :interval, :hour)
 
@@ -149,7 +155,9 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
         do: Datetime.shift(as_of, months: -Analysis.Config.hourly_metric_retention_months()),
         else: Analysis.MetricArchive.cutoff(as_of)
 
-    deltas = for {_, _, %DateTime{} = bucket, net, _, _, _} <- rows, do: {bucket, net || 0}
+    cutoff = if floor && DateTime.after?(floor, cutoff), do: floor, else: cutoff
+
+    deltas = for {_, _, %DateTime{} = bucket, net, _, _, _, _} <- rows, do: {bucket, net || 0}
 
     {baseline, within} =
       Enum.split_with(deltas, fn {bucket, _} -> DateTime.before?(bucket, range.from) end)

@@ -47,7 +47,7 @@
 
 原报告中排到 p95 的那一条点赞，精确到单次请求的目标行 SQL 从 0.21 ms 变成 35.65 ms，拿到行到提交从 22.36 ms 变成 8.49 ms。其余环节合计从 67.22 ms 变成 144.71 ms。原始轮次没有完整逐条 SQL，无法事后给这 77.49 ms 指定唯一原因。同条件对照保存了逐请求跟踪和真实阻塞者，位于 `.playwright/ticket-foreground-attribution/`。[压测入口](../../../../backend/api/scripts/ticket_feedback_perf.exs)
 
-**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [小时候选快照](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex)
+**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [前序小时候选快照设计](../../analysis/roadmap/article-interaction-hourly-metrics.md)
 
 | 同一新版数据库中的诊断条件           |  点赞 p95（ms） |
 | ------------------------------------ | --------------: |

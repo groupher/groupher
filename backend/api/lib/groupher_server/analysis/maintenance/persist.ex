@@ -24,7 +24,11 @@ defmodule GroupherServer.Analysis.Maintenance.Persist do
   def delete_metric_event_batch(cutoff, limit) do
     ids =
       MetricEvent
-      |> where([event], not is_nil(event.aggregated_at) and event.occurred_at < ^cutoff)
+      |> where(
+        [event],
+        not is_nil(event.aggregated_at) and event.occurred_at < ^cutoff and
+          event.metric in ^Analysis.Const.raw_metrics()
+      )
       |> order_by([event], asc: event.occurred_at, asc: event.id)
       |> limit(^limit)
       |> select([event], event.id)

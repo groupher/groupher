@@ -129,6 +129,9 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
     end
   end
 
+  @doc "返回仍保留的可靠源身份查询，供已关闭恢复窗口的 Analysis 账本清理。"
+  def source_identity_query, do: from(e in InteractionEvent, select: %{id: e.id})
+
   @doc "返回当前尚未交接或入账的最早动作时间查询。"
   def analysis_pending_query(article_id, type, emotion) do
     from(e in InteractionEvent,

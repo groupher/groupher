@@ -58,7 +58,7 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
 
   defp lock_pending(limit) do
     from(event in MetricEvent,
-      where: is_nil(event.aggregated_at),
+      where: is_nil(event.aggregated_at) and event.metric in ^Analysis.Const.raw_metrics(),
       order_by: [asc: event.inserted_at],
       limit: ^limit,
       lock: "FOR UPDATE SKIP LOCKED"
@@ -108,7 +108,6 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
     end)
 
     Analysis.Participation.aggregate!(bound_events ++ comments)
-    Analysis.HourlySnapshots.publish!(events)
     ids = Enum.map(events, & &1.id)
 
     Repo.update_all(

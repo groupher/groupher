@@ -18,6 +18,7 @@ defmodule GroupherServer.CMS.Interactions.Model.ConsumerProgress do
     field(:emotion, :string)
     field(:scope_ref, :string)
     field(:requested, :integer, default: 0)
+    field(:source_revision, :integer, default: 0)
     field(:applied, :integer, default: 0)
     field(:oldest_pending_at, :utc_datetime)
     field(:available_at, :utc_datetime)

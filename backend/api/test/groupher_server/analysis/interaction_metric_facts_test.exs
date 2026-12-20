@@ -52,7 +52,7 @@ defmodule GroupherServer.Test.Analysis.InteractionMetricFactsTest do
 
       refute Repo.exists?(
                from(e in MetricEvent,
-                 where: e.article_id == ^article.id and not is_nil(e.total_after)
+                 where: e.article_id == ^article.id
                )
              )
 

@@ -20,7 +20,12 @@ defmodule GroupherServer.Analysis.Maintenance.Query do
   @spec metrics() :: map()
   def metrics do
     now = DateTime.utc_now(:second)
-    pending_query = from(event in MetricEvent, where: is_nil(event.aggregated_at))
+
+    pending_query =
+      from(event in MetricEvent,
+        where: is_nil(event.aggregated_at) and event.metric in ^Analysis.Const.raw_metrics()
+      )
+
     pending = Repo.aggregate(pending_query, :count)
 
     failed =
@@ -54,7 +59,9 @@ defmodule GroupherServer.Analysis.Maintenance.Query do
   def expired_metric_events?(cutoff) do
     Repo.exists?(
       from(event in MetricEvent,
-        where: not is_nil(event.aggregated_at) and event.occurred_at < ^cutoff
+        where:
+          not is_nil(event.aggregated_at) and event.occurred_at < ^cutoff and
+            event.metric in ^Analysis.Const.raw_metrics()
       )
     )
   end

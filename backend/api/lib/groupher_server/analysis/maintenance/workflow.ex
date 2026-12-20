@@ -46,7 +46,9 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       )
 
     daily = transaction(fn -> Analysis.MetricArchive.prune!(now, limit) end)
-    pruned = transaction(fn -> Analysis.HourlySnapshots.prune!(hourly_cutoff, limit) end)
+
+    {interaction_history, history_more?} =
+      transaction(fn -> Analysis.InteractionHistory.prune!(now, limit) end)
 
     expired_participation = transaction(fn -> Analysis.Participation.prune!(now, limit) end)
 
@@ -54,9 +56,10 @@ defmodule GroupherServer.Analysis.Maintenance.Workflow do
       metric_events: metric_events,
       hourly_metrics: hourly_metrics,
       more?:
-        raw_more? or hourly_more? or pruned == limit or expired_participation == limit or
+        raw_more? or hourly_more? or history_more? or interaction_history == limit or
+          expired_participation == limit or
           daily == limit or Analysis.MetricArchive.expired?(now) or
-          Analysis.HourlySnapshots.expired?(hourly_cutoff) or Analysis.Participation.expired?(now)
+          Analysis.Participation.expired?(now)
     }
   end
 
