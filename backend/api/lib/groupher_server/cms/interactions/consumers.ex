@@ -8,6 +8,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers do
 
   @doc "运行一个登记的互动下游角色。"
   def run(:analysis), do: Analysis.run()
-  def run(role) when role in [:search, :cache], do: Publications.run(role)
+  def run(role) when role in [:search, :cache, :ticket_repair], do: Publications.run(role)
   def run(role) when role in [:ticket, :achievement, :notification], do: Effects.run(role)
 end

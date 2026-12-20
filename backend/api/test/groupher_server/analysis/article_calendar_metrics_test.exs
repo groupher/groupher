@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
   alias GroupherServer.{Analysis, CMS}
   alias Analysis.{Aggregator, ArticleInsights, HourlySnapshots, MetricEvent}
   alias Analysis.ArticleInsights.Calendar
-  alias Analysis.Model.{ArticleDailyMetric, ArticleHourlyMetric, ArticleHourlySnapshot}
+  alias Analysis.Model.{ArticleDailyMetric, ArticleHourlyMetric}
 
   setup do
     {community, article, _, owner} = mock_article(:post)
@@ -77,17 +77,21 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
     jan = ctx.first
     feb = Calendar.shift(jan, :month, 1)
 
-    for {when_, metric, rev, total, emotion} <- [
-          {jan, :upvote_added, 1, 8, nil},
-          {DateTime.add(jan, 1, :hour), :emotion_added, 2, 1, "heart"},
-          {DateTime.add(jan, 2, :hour), :emotion_added, 3, 2, "heart"},
-          {DateTime.add(jan, 3, :hour), :emotion_added, 4, 1, "beer"},
-          {feb, :emotion_removed, 5, 1, "heart"}
-        ] do
-      append!(ctx, when_, metric, rev, total, emotion)
+    for _ <- 1..8 do
+      {:ok, actor} = db_insert(:user)
+      emit_interaction!(ctx, actor, jan, :upvote, :add)
     end
 
-    assert {:ok, 5} = Aggregator.run(5)
+    {:ok, heart_a} = db_insert(:user)
+    {:ok, heart_b} = db_insert(:user)
+    {:ok, beer} = db_insert(:user)
+    emit_interaction!(ctx, heart_a, DateTime.add(jan, 1, :hour), :heart, :add)
+    emit_interaction!(ctx, heart_b, DateTime.add(jan, 2, :hour), :heart, :add)
+    emit_interaction!(ctx, beer, DateTime.add(jan, 3, :hour), :beer, :add)
+    emit_interaction!(ctx, heart_a, feb, :heart, :remove)
+    consume_interactions!()
+    repair_interactions!()
+
     %{items: items} = trend(ctx, jan, Calendar.shift(jan, :year, 1), :month, "heart")
     assert length(items) == 12
 
@@ -107,8 +111,7 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
     assert beer.metrics.emotion_added.value == 1
     assert beer.metrics.emotion_at_end.value == 1
     cutoff = Calendar.shift(feb, :month, 1)
-    Analysis.Maintenance.Persist.delete_hourly_metric_batch(cutoff, 100)
-    HourlySnapshots.prune!(cutoff, 100)
+    for _ <- 1..20, do: Analysis.Maintenance.Persist.delete_hourly_metric_batch(cutoff, 100)
 
     assert Repo.aggregate(
              from(r in ArticleHourlyMetric, where: r.article_id == ^ctx.article.id),
@@ -118,24 +121,27 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
     assert Repo.exists?(from(r in ArticleDailyMetric, where: r.article_id == ^ctx.article.id))
 
     assert Repo.aggregate(
-             from(r in ArticleHourlySnapshot,
-               where: r.article_id == ^ctx.article.id and r.metric == "emotion:heart"
+             from(r in Analysis.Model.InteractionHour,
+               where:
+                 r.article_id == ^ctx.article.id and r.type == "emotion" and r.emotion == "heart"
              ),
              :count
-           ) == 2
+           ) == 3
 
     assert trend(ctx, jan, Calendar.shift(jan, :year, 1), :month, "heart").items
            |> Enum.map(&values/1) == Enum.map(items, &values/1)
 
-    # 已归档的一月又收到较高版本，窗口内后续独立末值仍取二月本身的数据。
-    append!(ctx, DateTime.add(jan, 12, :hour), :emotion_added, 6, 3, "heart")
-    assert {:ok, 1} = Aggregator.run(1)
+    # 迟到的一月有效动作增加当月及之后的累计末值，动作次数仅归入一月。
+    {:ok, late_actor} = db_insert(:user)
+    emit_interaction!(ctx, late_actor, DateTime.add(jan, 12, :hour), :heart, :add)
+    consume_interactions!()
+    repair_interactions!()
 
     %{items: [corrected, following]} =
       trend(ctx, jan, Calendar.shift(feb, :month, 1), :month, "heart")
 
     assert values(corrected) == {8, 3, 3, 0}
-    assert values(following) == {8, 1, 0, 1}
+    assert values(following) == {8, 2, 0, 1}
     Analysis.Maintenance.Persist.delete_hourly_metric_batch(cutoff, 100)
     assert [again | _] = trend(ctx, jan, feb, :month, "heart").items
     assert values(again) == values(corrected)
@@ -300,6 +306,42 @@ defmodule GroupherServer.Test.Analysis.ArticleCalendarMetricsTest do
                interaction_revision: revision,
                total_after: total
              })
+  end
+
+  defp emit_interaction!(ctx, actor, time, type, operation) do
+    target = Map.put(ctx.article, :community, ctx.community)
+    command = Ecto.UUID.generate()
+
+    result =
+      case {type, operation} do
+        {:upvote, :add} -> CMS.Interactions.upvote(target, actor, command)
+        {emotion, :add} -> CMS.Interactions.emotion(target, emotion, actor, command)
+        {emotion, :remove} -> CMS.Interactions.undo_emotion(target, emotion, actor, command)
+      end
+
+    assert {:ok, _} = result
+
+    receipt =
+      Repo.get_by!(CMS.Model.CommandReceipt,
+        initiator_key: to_string(actor.id),
+        command_id: command
+      )
+
+    Repo.update_all(
+      from(e in CMS.Interactions.Model.InteractionEvent,
+        where: e.operation_ref == ^receipt.operation_ref
+      ),
+      set: [occurred_at: time]
+    )
+  end
+
+  defp consume_interactions! do
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
+  end
+
+  defp repair_interactions! do
+    for _ <- 1..120, do: assert({:ok, _} = Analysis.repair_interactions())
   end
 
   defp trend(ctx, first, last, interval, emotion) do

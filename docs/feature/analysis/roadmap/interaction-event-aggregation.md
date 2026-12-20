@@ -2,15 +2,15 @@
 
 > 状态：planned
 
-[Interaction 主方案](../../interaction/roadmap/async-reaction-stats.md) · [Outbox 批量消费](../../../architecture/cms-outbox-batch-consumption.md) · [现行小时统计合同](article-interaction-hourly-metrics.md) · [Analysis 入口](../README.md)
+[Interaction 主方案](../../interaction/roadmap/async-reaction-stats.md) · [Outbox 批量消费](../../../architecture/cms-outbox-batch-consumption.md) · [前序小时统计合同](article-interaction-hourly-metrics.md) · [Analysis 入口](../README.md)
 
 本文负责 A0.3、A1、A6.1 和 A6.2 的统计设计。只统计全新环境中产生的业务数据。无旧事件转换、旧版本读取或双写。下文的历史修正指上线后发生的积压、迟到、归档和重试。
 
-[A0 最终决策](../../interaction/roadmap/async-reaction-stats-a0/final-decision.md) 已选定动作账本与集合交接，A1 根据 A0.4-c 日周证据及正式索引计划定稿检查点。A6 实现与逐项验收，A8 完成共同负载及完整资源验收。
+[A0 最终决策](../../interaction/roadmap/async-reaction-stats-a0/final-decision.md) 已选定动作账本与集合交接，A1 根据 A0.4-c 日周证据及正式索引计划定稿检查点。A6 已接入本地动作账本、小时净变化、周期检查点与真实 Timeline 查询，A8 正在逐项完成共同负载、故障及完整资源验收。参见 [交付进度](../../interaction/roadmap/interaction-implementation-progress.md)。
 
 ## 从操作后总量改为有效变化
 
-现行 [HourlySnapshots](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex) 依赖每次操作后的总量和最高互动版本。新写入只记录发生了什么。公开 Stats 可以跳过中间状态，历史统计必须保留每次有效动作。禁止用最新 Bitmap 反推某小时的操作次数。
+前序 [HourlySnapshots](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex) 依赖每次操作后的总量和最高互动版本。新写入只记录发生了什么。公开 Stats 可以跳过中间状态，历史统计必须保留每次有效动作。禁止用最新 Bitmap 反推某小时的操作次数。
 
 | UTC   | 事件          |     前序同步记录 | A6 后台入账       |
 | ----- | ------------- | ---------------: | ----------------- |
@@ -19,6 +19,8 @@
 | 09:20 | E2 乙点赞     |              102 | 新增 1，净变化 +1 |
 | 09:30 | E3 甲撤赞     |              101 | 撤回 1，净变化 −1 |
 | 10:00 | 09 点小时结束 | 最高版本对应 101 | 100 + 2 − 1 = 101 |
+
+本地实现的动作账本保留源事件冻结的绑定与社区。绑定移动按当前绑定归属入账；合并时在同一事务迁移已累计分项并记录源绑定重定向，积压动作仍可归入当前目标绑定。同一动作的稳定文章小时净值仅入账一次。永久删除 Article 后，Analysis 动作与小时、检查点及进度随目标清除，晚到可靠来源终止，不得重建。累积检查点修正期间，受影响末值保持 partial。
 
 此时当前点赞者中甲已退出，但该小时点赞参与者仍有甲、乙两人。甲撤赞不再增加人数。10:00 整的新动作进入下一小时，统一使用 UTC 半开区间。按有效事实变更时刻归属，不能用请求开始、任务执行或投影发布时间替代。
 

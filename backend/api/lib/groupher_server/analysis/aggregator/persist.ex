@@ -23,7 +23,7 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
   """
   @spec run_batch(pos_integer()) :: non_neg_integer()
   def run_batch(limit) when is_integer(limit) and limit > 0 do
-    lock_aggregation!()
+    {:ok, :pass} = Analysis.MetricArchive.lock_aggregation!()
     events = lock_pending(limit)
 
     try do
@@ -42,7 +42,7 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
       Repo.transact(fn -> {:ok, Persist.run_post_comment_batch(100)} end)
   """
   def run_post_comment_batch(limit) do
-    lock_aggregation!()
+    {:ok, :pass} = Analysis.MetricArchive.lock_aggregation!()
     intents = CommentEvents.lock_pending(limit)
 
     try do
@@ -54,11 +54,6 @@ defmodule GroupherServer.Analysis.Aggregator.Persist do
            Exception.format(:error, exception, __STACKTRACE__)}
         )
     end
-  end
-
-  # Shared batches may run concurrently; metric scope moves take the exclusive form.
-  defp lock_aggregation! do
-    Repo.query!("SELECT pg_advisory_xact_lock_shared(2026101110001)")
   end
 
   defp lock_pending(limit) do

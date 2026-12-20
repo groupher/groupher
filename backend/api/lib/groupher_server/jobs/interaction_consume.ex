@@ -32,6 +32,7 @@ defmodule GroupherServer.Jobs.InteractionConsume do
              "notification",
              "search",
              "cache",
+             "ticket_repair",
              "retention"
            ] do
     GroupherServer.CMS.consume_interaction(String.to_existing_atom(role))

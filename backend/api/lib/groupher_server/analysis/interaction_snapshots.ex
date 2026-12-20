@@ -8,7 +8,14 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
   import Ecto.Query
   alias GroupherServer.{Analysis, CMS, Repo}
   alias Analysis.ArticleInsights.Calendar
-  alias Analysis.Model.{ArticleHourlyMetric, InteractionCheckpoint, InteractionHour}
+
+  alias Analysis.Model.{
+    ArticleHourlyMetric,
+    InteractionCheckpoint,
+    InteractionHour,
+    InteractionProgress
+  }
+
   alias CMS.Model.Article
   alias Helper.Datetime
 
@@ -76,6 +83,16 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
 
     pending = CMS.interaction_analysis_pending_query(article.id, type, emotion)
 
+    week_boundary = Calendar.floor(DateTime.utc_now(:second), :week)
+
+    dirty =
+      from(p in InteractionProgress,
+        where:
+          p.article_id == ^article.id and p.type == ^type_string and p.emotion == ^emotion and
+            p.dirty_from < ^week_boundary,
+        select: p.dirty_from
+      )
+
     counts =
       count_query ||
         from(h in ArticleHourlyMetric,
@@ -102,7 +119,8 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
           full_join: count in subquery(counts),
           on: count.bucket_started_at == delta.bucket,
           select:
-            {a.inserted_at, coalesce(anchor.total, 0), delta.bucket, delta.net, subquery(pending),
+            {a.inserted_at, coalesce(anchor.total, 0), delta.bucket, delta.net,
+             type(fragment("LEAST(?, ?)", subquery(pending), subquery(dirty)), :utc_datetime),
              type(fragment("date_trunc('second', statement_timestamp())"), :utc_datetime),
              exists(subquery(uncovered)), count}
         )

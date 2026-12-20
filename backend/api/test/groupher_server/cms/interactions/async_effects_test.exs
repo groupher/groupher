@@ -50,8 +50,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert {:ok, _} = Effects.run(:ticket)
     assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: post.id, consumer: "ticket")
     assert {:ok, [_]} = AsyncStats.publish([post.id])
-    assert {:ok, _} = Publications.run(:search)
-    assert {:ok, _} = Publications.run(:cache)
+    flush_publications(:search, post.id)
+    flush_publications(:cache, post.id)
 
     assert %{requested: 1, applied: 1} =
              Repo.get_by!(ConsumerProgress, target_ref: post.id, consumer: "search")
@@ -67,7 +67,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
              Repo.all(from(k in DocumentKey, where: k.resource_identity == ^post.id))
 
     Repo.update_all(from(k in DocumentKey, where: k.resource_identity == ^post.id),
-      set: [updated_at: DateTime.add(DateTime.utc_now(:second), -301, :second)]
+      set: [updated_at: ~U[1900-01-01 00:00:00Z]]
     )
 
     assert {:ok, _} = Publications.enqueue_due_reconciliations()
@@ -75,7 +75,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert %{requested: 2, applied: 1} =
              Repo.get_by!(ConsumerProgress, target_ref: post.id, consumer: "search")
 
-    assert {:ok, _} = Publications.run(:search)
+    flush_publications(:search, post.id)
 
     assert %{requested: 2, applied: 2} =
              Repo.get_by!(ConsumerProgress, target_ref: post.id, consumer: "search")
@@ -127,40 +127,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
   test "Ticket 已绑定来源的点赞追加可靠反馈意图并按当前事实收敛" do
     {community, post, _, _author} = mock_article(:post)
-    {:ok, admin} = db_insert(:user)
     {:ok, actor} = db_insert(:user)
-
-    grant_community_permissions(
-      community,
-      admin,
-      ~w(ticket.create ticket.link_source ticket.read_internal ticket.update ticket.transition ticket.assign ticket.manage_case ticket.manage_visibility)
-    )
-
-    assert {:ok, ticket} =
-             CMS.Tickets.create_from_post(
-               community,
-               post.id,
-               %{title: "Async feedback", digest: "Fixture"},
-               admin,
-               Ecto.UUID.generate()
-             )
-
-    assert {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, admin)
-
-    assert {:ok, _} =
-             CMS.Tickets.publish(
-               community,
-               ticket.id,
-               "Reviewed",
-               draft.working_copy_revision,
-               draft.lifecycle_version,
-               draft.workflow_version,
-               admin,
-               Ecto.UUID.generate(),
-               draft.publication_preview
-             )
-
-    drain_ticket(community.id)
+    publish_ticket(community, post)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
     assert {:ok, count} = InteractionDispatcher.dispatch()
@@ -170,6 +138,104 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     drain_ticket(community.id)
     assert {:ok, feedback} = CMS.Tickets.post_feedback(community, post.id)
     assert feedback.metrics.upvotes == 1
+  end
+
+  test "人数不变的成员替换及维护修复推进 Stats Preview 与远端索引和 Ticket" do
+    {community, post, _, _author} = mock_article(:post)
+    {:ok, first} = db_insert(:user)
+    {:ok, next} = db_insert(:user)
+    publish_ticket(community, post)
+
+    alias CMS.Interactions.MemberPreviews
+    alias CMS.Interactions.Model.{InteractionEvent, MemberPreview, Publication}
+    alias CMS.SearchArtiments.{Artiment, Indexer, Query}
+    alias CMS.Tickets.Model.FeedbackMember
+
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!(self())
+    assert {:ok, _} = Indexer.upsert_article(:post, post.id)
+    assert {:ok, _} = CMS.Interactions.upvote(post, first, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+    assert {:ok, _} = MemberPreviews.run()
+    assert {:ok, _} = Effects.run(:ticket)
+    drain_ticket(community.id)
+    flush_publications(:search, post.id)
+    flush_publications(:cache, post.id)
+
+    assert {:ok, _} = CMS.Interactions.undo_upvote(post, first, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(post, next, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+    assert {:ok, _} = MemberPreviews.run()
+    assert {:ok, _} = Effects.run(:ticket)
+    drain_ticket(community.id)
+
+    assert %{upvotes_count: 1, interaction_revision: 2, published_viewer_has_upvoted: false} =
+             CMS.Interactions.viewer_state(post, first)
+
+    assert %{upvotes_count: 1, interaction_revision: 2, published_viewer_has_upvoted: true} =
+             CMS.Interactions.viewer_state(post, next)
+
+    assert %{revision: 2, members: [member]} =
+             Repo.get_by!(MemberPreview, article_id: post.id, type: "upvote")
+
+    assert member == next.id
+
+    source_count =
+      Repo.aggregate(from(e in InteractionEvent, where: e.article_ref == ^post.id), :count)
+
+    assert source_count == 3
+
+    assert {:ok, _} = AsyncStats.repair(post.id)
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.schedule(post.id, {"article", "upvote", "fixed"})
+    assert {:ok, _} = MemberPreviews.run()
+    flush_publications(:ticket_repair, post.id)
+    drain_ticket(community.id)
+
+    assert %{upvotes_count: 1, interaction_revision: 3} = CMS.Interactions.public_state(post)
+    assert %{event_refs: []} = Repo.get_by!(Publication, target_ref: post.id, revision: 3)
+
+    assert Repo.aggregate(from(e in InteractionEvent, where: e.article_ref == ^post.id), :count) ==
+             source_count
+
+    assert [%{user_id: user}] =
+             Repo.all(
+               from(m in FeedbackMember,
+                 where: m.community_id == ^community.id and m.scope == ^("post:" <> post.id)
+               )
+             )
+
+    assert user == next.id
+    assert {:ok, feedback} = CMS.Tickets.post_feedback(community, post.id)
+    assert feedback.metrics.upvotes == 1
+
+    flush_publications(:search, post.id)
+    flush_publications(:cache, post.id)
+    assert_receive {:interaction_cache_tags, tags}
+    assert tags != []
+
+    key = Artiment.article_key(:post, post.id, community.slug)
+    assert {:ok, query} = Query.new(%{text: post.title, scope: %{article_id: post.id}}, nil)
+
+    assert {:ok, %{entries: [%{artiment: %{upvotes_count: 1}}]}} =
+             CMS.SearchArtiments.search(query)
+
+    # A late unversioned external response can arrive after the latest write.
+    assert {:ok, _} = CMS.SearchArtiments.platform().update_metrics([{key, %{upvotes_count: 0}}])
+
+    assert {:ok, %{entries: [%{artiment: %{upvotes_count: 0}}]}} =
+             CMS.SearchArtiments.search(query)
+
+    Repo.update_all(from(k in DocumentKey, where: k.resource_identity == ^post.id),
+      set: [updated_at: ~U[1900-01-01 00:00:00Z]]
+    )
+
+    assert {:ok, _} = Publications.enqueue_due_reconciliations()
+    flush_publications(:search, post.id)
+
+    assert {:ok, %{entries: [%{artiment: %{upvotes_count: 1}}]}} =
+             CMS.SearchArtiments.search(query)
   end
 
   test "Ticket 对 25 个无引用来源一次集合读取并精确确认" do
@@ -265,12 +331,64 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
   end
 
+  defp flush_publications(role, target_ref) do
+    for _ <- 1..8 do
+      assert {:ok, _} = Publications.run(role)
+    end
+
+    consumer = Atom.to_string(role)
+
+    refute Repo.exists?(
+             from(p in ConsumerProgress,
+               where:
+                 p.target_ref == ^target_ref and p.consumer == ^consumer and
+                   p.requested > p.applied
+             )
+           )
+  end
+
   defp drain(ref, queries) do
     receive do
       {^ref, query} -> drain(ref, [query | queries])
     after
       0 -> Enum.reverse(queries)
     end
+  end
+
+  defp publish_ticket(community, post) do
+    {:ok, admin} = db_insert(:user)
+
+    grant_community_permissions(
+      community,
+      admin,
+      ~w(ticket.create ticket.link_source ticket.read_internal ticket.update ticket.transition ticket.assign ticket.manage_case ticket.manage_visibility)
+    )
+
+    assert {:ok, ticket} =
+             CMS.Tickets.create_from_post(
+               community,
+               post.id,
+               %{title: "Async feedback", digest: "Fixture"},
+               admin,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, admin)
+
+    assert {:ok, _} =
+             CMS.Tickets.publish(
+               community,
+               ticket.id,
+               "Reviewed",
+               draft.working_copy_revision,
+               draft.lifecycle_version,
+               draft.workflow_version,
+               admin,
+               Ecto.UUID.generate(),
+               draft.publication_preview
+             )
+
+    drain_ticket(community.id)
   end
 
   defp grant_community_permissions(community, user, permissions) do

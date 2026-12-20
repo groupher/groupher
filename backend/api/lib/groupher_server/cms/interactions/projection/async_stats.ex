@@ -518,7 +518,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         else: ["cache"]
 
     attrs =
-      for consumer <- consumers, row <- rows do
+      for row <- rows,
+          consumer <- repair_consumers(consumers, row, dim) do
         %{
           consumer: consumer,
           target_type: dim.target_type,
@@ -539,6 +540,12 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       {:error, reason} -> Repo.rollback(reason)
     end
   end
+
+  defp repair_consumers(consumers, %{rebuild: true}, %{type: type})
+       when type in ["upvote", "emotion"],
+       do: ["ticket_repair" | consumers]
+
+  defp repair_consumers(consumers, _row, _dim), do: consumers
 
   defp confirm_todos(rows, now) do
     ids = Enum.flat_map(rows, &Enum.map(&1.events, fn event -> event.id end))

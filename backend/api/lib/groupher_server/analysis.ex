@@ -231,6 +231,17 @@ defmodule GroupherServer.Analysis do
     as: :reassign_binding
 
   @doc """
+  Locks Analysis binding attribution before a binding move or merge.
+
+  ## Examples
+
+      Analysis.lock_metric_binding_changes()
+  """
+  defdelegate lock_metric_binding_changes(),
+    to: GroupherServer.Analysis.MetricArchive,
+    as: :lock_binding_changes!
+
+  @doc """
   Merges Analysis facts into an existing destination ArticleBinding.
 
   ## Examples

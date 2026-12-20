@@ -1,6 +1,6 @@
 # 文章互动的小时统计
 
-> 状态：两批均已接入本地实现。下文给出权限、统计覆盖期、调用方式及分批验收。生产启用需要迁移、旧写入进程排空与对账。既有动作次数语义见 [Article Insights V1](../article-insights.md)。
+> 状态：历史方案。本文保留前序操作后总量的设计和原验收。新数据互动动作、小时净变化与检查点采用 [Analysis 互动事件聚合](interaction-event-aggregation.md)，公开权限、时间范围及统计语义按现行入口核对。既有动作次数语义见 [Article Insights V1](../article-insights.md)。
 
 本文适用于 Article Insights 支持的 Article（Post、Blog、Changelog、Doc），下例以 Post 为例。作者打开一篇文章的趋势图，应该能同时回答「10 点时这篇帖子有多少赞」和「9 点到 10 点发生了多少次点赞」。CMS 在用户操作成功时已经算出最新赞数。Analysis 复用这个结果，以**小时**作为最小的统计单位。一次操作仍有自己的发生时间，图表接口读取已经聚合的结果。
 

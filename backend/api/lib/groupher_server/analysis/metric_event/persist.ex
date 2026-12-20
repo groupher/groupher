@@ -259,6 +259,11 @@ defmodule GroupherServer.Analysis.MetricEvent.Persist do
     )
 
     with {:ok, _} <-
+           Analysis.InteractionAggregation.merge_binding_redirect(
+             source_binding_id,
+             destination_binding_id
+           ),
+         {:ok, _} <-
            Analysis.MetricArchive.merge_binding!(
              source_binding_id,
              destination_binding_id,

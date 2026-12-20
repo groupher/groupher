@@ -19,6 +19,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
              :notification,
              :search,
              :cache,
+             :ticket_repair,
              :retention
            ] do
     previous = Repo.put_dynamic_repo(GroupherServer.InteractionRepo)

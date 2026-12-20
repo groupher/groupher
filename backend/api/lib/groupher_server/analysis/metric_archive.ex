@@ -21,6 +21,18 @@ defmodule GroupherServer.Analysis.MetricArchive do
     :emotion
   ]
 
+  @doc "共享动作聚合锁，确保绑定合并的分项转移与新入账处于同一串行边界。"
+  def lock_aggregation! do
+    Repo.query!("SELECT pg_advisory_xact_lock_shared(2026101110001)")
+    {:ok, :pass}
+  end
+
+  @doc "绑定写事务在更新绑定行前锁定动作归属范围。"
+  def lock_binding_changes! do
+    Repo.query!("SELECT pg_advisory_xact_lock(2026101110001)")
+    {:ok, :pass}
+  end
+
   @doc "小时和日表共用的唯一维度。"
   def dimensions, do: @dimensions
 

@@ -41,7 +41,11 @@ config :groupher_server, GroupherServer.Repo,
   database: System.get_env("TEST_DB_NAME") || "groupher_server_test",
   hostname: "localhost",
   port: String.to_integer(System.get_env("TEST_DB_PORT") || "5432"),
-  pool_size: if(System.get_env("INTERACTION_A8") == "1", do: 2, else: 20),
+  pool_size:
+    if(System.get_env("INTERACTION_A8") == "1",
+      do: String.to_integer(System.get_env("INTERACTION_A8_TEST_POOL_SIZE", "2")),
+      else: 20
+    ),
   # 设置查询超时时间为 60 秒
   timeout: 60_000,
   # 设置从连接池获取连接的超时时间为 10 秒

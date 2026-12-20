@@ -6,7 +6,7 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Analysis, Repo}
+  alias GroupherServer.{Analysis, CMS, Repo}
   alias Analysis.ArticleInsights.Calendar
   alias Analysis.Model.{InteractionCheckpoint, InteractionHour, InteractionProgress}
 
@@ -35,18 +35,30 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
     retry_before = DateTime.add(DateTime.utc_now(:second), -5, :second)
 
     from(p in InteractionProgress,
+      join: a in CMS.Model.Article,
+      on: a.id == p.article_id,
       where: is_nil(p.failure_reason) or p.updated_at <= ^retry_before,
-      where:
-        (not is_nil(p.dirty_from) and p.dirty_from < ^boundary) or is_nil(p.published_until) or
-          p.published_until < ^boundary
+      where: (not is_nil(p.dirty_from) and p.dirty_from < ^boundary) or is_nil(p.published_until)
     )
   end
 
   defp repair_target(id) do
     Repo.transact_result(fn ->
-      case Repo.one(from(p in InteractionProgress, where: p.id == ^id, lock: "FOR UPDATE")) do
+      with article_id when not is_nil(article_id) <-
+             Repo.one(from(p in InteractionProgress, where: p.id == ^id, select: p.article_id)),
+           article_id when not is_nil(article_id) <-
+             Repo.one(
+               from(a in CMS.Model.Article,
+                 where: a.id == ^article_id,
+                 select: a.id,
+                 lock: "FOR KEY SHARE"
+               )
+             ),
+           %InteractionProgress{} = progress <-
+             Repo.one(from(p in InteractionProgress, where: p.id == ^id, lock: "FOR UPDATE")) do
+        advance(progress)
+      else
         nil -> {:ok, :deleted}
-        progress -> advance(progress)
       end
     end)
   end

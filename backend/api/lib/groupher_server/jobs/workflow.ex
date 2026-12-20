@@ -41,7 +41,16 @@ defmodule GroupherServer.Jobs.Workflow do
     do: Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
 
   def interaction_consume(role)
-      when role in [:analysis, :ticket, :achievement, :notification, :search, :cache, :retention] do
+      when role in [
+             :analysis,
+             :ticket,
+             :achievement,
+             :notification,
+             :search,
+             :cache,
+             :ticket_repair,
+             :retention
+           ] do
     Oban.insert(
       Jobs.InteractionConsume.new(%{role: Atom.to_string(role)}, queue: :interaction_effects)
     )

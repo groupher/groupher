@@ -59,7 +59,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
       end
     end
 
-    for role <- [:search, :cache] do
+    for role <- [:search, :cache, :ticket_repair] do
       if publication_pending?(Atom.to_string(role)) do
         schedule_consumer(role)
       end

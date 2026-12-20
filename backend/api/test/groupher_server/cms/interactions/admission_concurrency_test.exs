@@ -566,6 +566,117 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end)
   end
 
+  test "检查点计算持锁期间迟到动作与今天前台写入仍提交，旧检查点随后修正" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, post, _, owner} = mock_article(:post)
+      cleanup_sites([community])
+      {:ok, actor} = db_insert(:user)
+
+      week =
+        GroupherServer.Analysis.ArticleInsights.Calendar.floor(DateTime.utc_now(:second), :week)
+
+      old = DateTime.add(week, -3, :hour)
+      Repo.update_all(from(a in Article, where: a.id == ^post.id), set: [inserted_at: old])
+      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+      source = vote_event(post, actor)
+
+      source =
+        Repo.update!(Ecto.Changeset.change(source, occurred_at: DateTime.add(old, 1, :hour)))
+
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+
+      assert {:ok, 1} =
+               Repo.transact_result(fn ->
+                 GroupherServer.Analysis.record_interactions([source])
+               end)
+
+      alias GroupherServer.Analysis.Model.{InteractionCheckpoint, InteractionHour}
+      parent = self()
+
+      checkpoint =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            assert {:ok, _} = GroupherServer.Analysis.repair_interactions()
+
+            assert %{total: 1} =
+                     Repo.get_by!(InteractionCheckpoint, article_id: post.id, cutoff_at: week)
+
+            send(parent, {:checkpoint_locked, self(), backend_pid()})
+
+            receive do
+              :release -> {:ok, :published}
+            after
+              10_000 -> {:error, :test_barrier_timeout}
+            end
+          end)
+        end)
+
+      assert_receive {:checkpoint_locked, pid, holder_db}, 3_000
+
+      consumer =
+        try do
+          writer =
+            connection(fn ->
+              assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
+              assert {:ok, _} = CMS.Interactions.upvote(post, owner, Ecto.UUID.generate())
+
+              Repo.update_all(
+                from(e in InteractionEvent,
+                  where: e.article_ref == ^post.id and e.action == :remove
+                ),
+                set: [occurred_at: DateTime.add(old, 2, :hour)]
+              )
+
+              assert {:ok, _} = InteractionDispatcher.dispatch()
+              {:ok, :written}
+            end)
+
+          assert {:ok, {:ok, :written}} = Task.yield(writer, 3_000)
+
+          consumer =
+            connection(fn ->
+              send(parent, {:checkpoint_consumer, backend_pid()})
+              CMS.Interactions.Consumers.run(:analysis)
+            end)
+
+          assert_receive {:checkpoint_consumer, waiter_db}, 2_000
+
+          assert eventually(fn ->
+                   Enum.any?(activity([waiter_db]), fn {_, _, _, blockers} ->
+                     holder_db in blockers
+                   end)
+                 end)
+
+          consumer
+        after
+          send(pid, :release)
+        end
+
+      assert {:ok, :published} = Task.await(checkpoint, 10_000)
+      assert {:ok, _} = Task.await(consumer, 10_000)
+      assert {:ok, _} = GroupherServer.Analysis.repair_interactions()
+
+      assert %{total: 0} =
+               Repo.get_by!(InteractionCheckpoint, article_id: post.id, cutoff_at: week)
+
+      assert 1 ==
+               Repo.one!(
+                 from(h in InteractionHour,
+                   where: h.article_id == ^post.id and h.bucket_started_at >= ^week,
+                   select: type(sum(h.net), :integer)
+                 )
+               )
+
+      assert 3 ==
+               Repo.aggregate(
+                 from(a in GroupherServer.Analysis.Model.InteractionAction,
+                   where: a.article_id == ^post.id
+                 ),
+                 :count
+               )
+    end)
+  end
+
   for order <- [:detach_first, :analysis_first] do
     test "账号身份脱离与 Analysis 实际入账双连接交错 #{order}" do
       Sandbox.unboxed_run(Repo, fn ->

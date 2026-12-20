@@ -13,6 +13,7 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
     ArticleHourlyMetric,
     ArticleParticipant,
     InteractionAction,
+    InteractionBindingRedirect,
     InteractionCheckpoint,
     InteractionHour,
     InteractionProgress
@@ -27,15 +28,16 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
   def record(events) when is_list(events) and length(events) <= 500 do
     now = DateTime.utc_now(:second)
     events = Enum.sort_by(events, & &1.id)
+    {:ok, :pass} = Analysis.MetricArchive.lock_aggregation!()
     participants = participants(events)
-    bindings = binding_ids(events)
+    bindings = current_bindings(events)
     rows = Enum.map(events, &action(&1, participants, now))
 
     with {:ok, inserted} <- insert_actions(rows),
          fresh = Enum.filter(rows, &MapSet.member?(inserted, &1.event_id)),
          {:ok, :locked} <- lock_progress(fresh, now),
          {:ok, :aggregated} <- aggregate_hours(fresh, now),
-         bound = Enum.filter(fresh, &MapSet.member?(bindings, &1.binding_ref)),
+         bound = binding_metrics(fresh, bindings),
          {:ok, :aggregated} <- aggregate_binding_metrics(bound, now),
          {:ok, _} <- aggregate_participation(bound, events),
          {:ok, _} <- invalidate_checkpoints(fresh, now) do
@@ -85,9 +87,68 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
     end
   end
 
-  defp binding_ids(events) do
-    ids = events |> Enum.map(& &1.binding_ref) |> Enum.reject(&is_nil/1) |> Enum.uniq()
-    Repo.all(from(b in ArticleBinding, where: b.id in ^ids, select: b.id)) |> MapSet.new()
+  @doc "在合并事务内将来源绑定与已有重定向归并到仍存在的目标。"
+  def merge_binding_redirect(source, destination) do
+    article_id =
+      Repo.one!(from(b in ArticleBinding, where: b.id == ^destination, select: b.article_id))
+
+    Repo.update_all(
+      from(r in InteractionBindingRedirect, where: r.destination_binding_ref == ^source),
+      set: [destination_binding_ref: destination]
+    )
+
+    Repo.insert_all(
+      InteractionBindingRedirect,
+      [
+        %{
+          source_binding_ref: source,
+          destination_binding_ref: destination,
+          article_id: article_id
+        }
+      ],
+      conflict_target: [:source_binding_ref],
+      on_conflict: {:replace, [:destination_binding_ref]}
+    )
+
+    {:ok, :pass}
+  end
+
+  defp current_bindings(events) do
+    ids =
+      events
+      |> Enum.map(& &1.binding_ref)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.map(&%{source_ref: &1})
+
+    case ids do
+      [] ->
+        %{}
+
+      ids ->
+        Repo.all(
+          from(v in values(ids, %{source_ref: :integer}),
+            left_join: r in InteractionBindingRedirect,
+            on: r.source_binding_ref == v.source_ref,
+            join: b in ArticleBinding,
+            on: b.id == coalesce(r.destination_binding_ref, v.source_ref),
+            select: {v.source_ref, {b.id, b.community_id}}
+          )
+        )
+        |> Map.new()
+    end
+  end
+
+  defp binding_metrics(rows, bindings) do
+    Enum.flat_map(rows, fn row ->
+      case Map.get(bindings, row.binding_ref) do
+        {binding_ref, community_ref} ->
+          [%{row | binding_ref: binding_ref, community_ref: community_ref}]
+
+        nil ->
+          []
+      end
+    end)
   end
 
   defp action(event, participants, now) do

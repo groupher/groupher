@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   end
 
   @doc "运行一批已发布统计衍生的搜索或缓存更新。"
-  def run(role) when role in [:search, :cache] do
+  def run(role) when role in [:search, :cache, :ticket_repair] do
     consumer = Atom.to_string(role)
 
     with {:ok, _} <- InteractionProgress.recover(consumer),
@@ -61,6 +61,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
         case role do
           :search -> search(claim)
           :cache -> cache(claim)
+          :ticket_repair -> ticket_repair(claim)
         end
       rescue
         _error in [Postgrex.Error, DBConnection.ConnectionError] ->
@@ -197,6 +198,39 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
         )
       end
     end)
+  end
+
+  defp ticket_repair(claim) do
+    Repo.transact_result(fn ->
+      with {:ok, current} <- InteractionProgress.lock(claim),
+           {:ok, _} <- refresh_ticket_source(current),
+           {:ok, :confirmed} <- InteractionProgress.confirm(claim, current.requested) do
+        {:ok, :delivered}
+      end
+    end)
+  end
+
+  defp refresh_ticket_source(%{target_type: "article", target_ref: ref}) do
+    case Repo.get(CMS.Model.Article, ref) do
+      %CMS.Model.Article{thread: :post} = post -> enqueue_ticket_repair(post)
+      _ -> {:ok, :pass}
+    end
+  end
+
+  defp refresh_ticket_source(%{target_type: "comment", target_ref: ref}) do
+    case Repo.get(CMS.Model.Comment, String.to_integer(ref)) do
+      %CMS.Model.Comment{} = comment -> enqueue_ticket_repair(comment)
+      nil -> {:ok, :pass}
+    end
+  end
+
+  defp enqueue_ticket_repair(source) do
+    CMS.Tickets.InteractionIntents.source_changed(
+      source,
+      nil,
+      Ecto.UUID.generate(),
+      {:frozen, nil}
+    )
   end
 
   defp cache(claim) do
