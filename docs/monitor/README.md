@@ -58,3 +58,9 @@ API结果有效截止由下一新窗口的步长及迟到边界、实际Oban Cro
 存量升级新增两次数据迁移，不改写历史迁移。MCP原始、复发及DetectorState嵌套快照显式记录证据成员是否完整；Evidence的`evidenceComplete`与表示留存丢失的`evidenceExpired`分别表达。旧样例不能被实时记录补造成完整历史。Logs迁移初始化尚需核验的身份；无法重建的身份明确保存unknown。升级和恢复证据见[第二轮Review修复](../migrations/evidence/monitor-v3/review-r2-fixes.md)。
 
 MCP原始与复发Evidence使用固定成员；`evidenceComplete`明确成员资格，`evidenceExpired`只描述留存，不因未过期就推断完整。存量样例通过一次性迁移标记incomplete，不实时补造历史成员；人工重开保留复发快照完整性。当前合同及升级回归见[第二轮证据资格](../migrations/evidence/monitor-v3/review-round2-mcp-evidence.md)。
+
+## 第三轮调度与留存修订
+
+MCP的`scheduler_until`是独立派生调度游标，completed/attempt继续保存实际执行事实。初始化按30天内实际首个Call定位，随后与当前公开扫描的真实进度同步；每次先修订最近窗，再按升序最多4窗。历史明确失败、未知归属或截断导致的不可补证窗保持unavailable但允许向后推进；当前pending或未验证前沿不能被当作已完成。游标CAS保护旧任务，递归不越过latest。
+
+一次迁移按每个历史until/cutoff分别求bound再max：已知截止普通ceil，未知截止严格下一闭窗，旧NULL及人工快照不改。不在运行时猜测旧格式。Logs跨不足窗口持续依据生命周期inactive排除已恢复身份。MCP部分留存丢失通过evidenceExpired表达，evidenceComplete保留原成员资格；first_seen较老本身不代表当前快照缺失。真实链路与升级恢复见[第三轮修复](../migrations/evidence/monitor-v3/review-r3-fixes.md)。

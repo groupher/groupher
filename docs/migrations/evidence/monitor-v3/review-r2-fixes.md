@@ -1,5 +1,7 @@
 # Monitor V3 第二轮 Review 修复
 
+后续第三轮核验发现新的连续状态与升级边界，当前最终结论见[第三轮修复](review-r3-fixes.md)；本文件保留第二轮阶段性证据。
+
 状态：5项修复、先红后绿、升级恢复与完整联合回归均已通过，按5笔本地提交归档，不push。本文只记录本轮新证据，不以第一轮已通过结果代替本轮验收。
 
 Review来源：`codex://threads/01a28821-0618-7923-b601-5cbd9a5c1a36`。基线`324725cbe9a715c6da7f32f9264b100b16ac26c7`，沿用`dude/monitor-v3`及已授权的独立worktree。用户要求每项先复现再修复，串联真实Repo、Job、Lifecycle、Evidence，覆盖跨窗口、跨留存和存量升级；分批本地提交，不push。
