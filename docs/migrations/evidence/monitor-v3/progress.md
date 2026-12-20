@@ -145,3 +145,7 @@ FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/
 ## 第三轮5项Review修复
 
 基线c736180f4，聚焦历史采集失败后的推进、首批全部迟到、真实Observer调度升级、Logs连续窗口及部分证据留存。成熟Monitor172/0、追加升级5/0、最终完整后端3610/0、FE45/0及同批原生9/9通过；原始备份实际Job发现并修复旧NULL cutoff，重新升级890、恢复869指纹及空890全库通过。运行已恢复stopped、primary/env不变，分3笔本地提交且不push。当前结论见[第三轮修复](review-r3-fixes.md)，旧轮记录保留历史，不替代本轮验证。
+
+## 第四轮复审：乱序投递与已确认历史窗口
+
+两个P1已先红后绿修复。新社区首次乱序按可见Call、可信Producer前沿及留存边界初始化；Collector事实、当前Producer状态和指定窗口资格分开，当前pending/failed提示保留。18条新后端业务回归、最终含权限专项19/19、Monitor联合189/189（含performance）、Worker健康协议17/17及类型检查通过；空库完整后端3628 passed、0 failures、45 skipped、56 excluded，650.818秒。全程不变更共享运行环境、23端口无监听、registry/env字节保持初始。本地分批提交，不push，见[第四轮验收](review-r4-fixes.md)。

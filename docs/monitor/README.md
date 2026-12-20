@@ -61,6 +61,14 @@ MCP原始与复发Evidence使用固定成员；`evidenceComplete`明确成员资
 
 ## 第三轮调度与留存修订
 
-MCP的`scheduler_until`是独立派生调度游标，completed/attempt继续保存实际执行事实。初始化按30天内实际首个Call定位，随后与当前公开扫描的真实进度同步；每次先修订最近窗，再按升序最多4窗。历史明确失败、未知归属或截断导致的不可补证窗保持unavailable但允许向后推进；当前pending或未验证前沿不能被当作已完成。游标CAS保护旧任务，递归不越过latest。
+MCP的`scheduler_until`是独立派生调度游标，completed/attempt继续保存实际执行事实。初始化在30天留存边界内取实际首个Call与可信投递前沿所在半开窗中较早的起点，随后与当前公开扫描的真实进度同步；每次先修订最近窗，再按升序最多4窗。历史明确失败、未知归属或截断导致的不可补证窗保持unavailable但允许向后推进；当前pending或未验证前沿不能被当作已完成。游标CAS保护旧任务，递归不越过latest。
 
 一次迁移按每个历史until/cutoff分别求bound再max：已知截止普通ceil，未知截止严格下一闭窗，旧NULL及人工快照不改。不在运行时猜测旧格式。Logs跨不足窗口持续依据生命周期inactive排除已恢复身份。MCP部分留存丢失通过evidenceExpired表达，evidenceComplete保留原成员资格；first_seen较老本身不代表当前快照缺失。真实链路与升级恢复见[第三轮修复](../migrations/evidence/monitor-v3/review-r3-fixes.md)。
+
+## 第四轮乱序投递与历史窗口资格
+
+社区首次被较晚Call发现时，更早的Call可能仍在途。新范围的调度起点同时参考最早可见Call、已核验Producer前沿与30天留存边界；前沿所在的UTC 15分钟半开窗仍需等待确认，不能固定回退一窗或让晚到数据永久落在游标之后。初始化取得的SourceHealth复用于首窗，后续每窗仍在样本读取前核验；每范围每Detector每Job最多4窗，CAS与Attempt发布保护保持原合同。
+
+Collector自身覆盖、Producer当前状态与窗口资格分别判断。`SourceHealth.local`保留Collector事实，`producer.state`保留pending/failed；`Mcp.ProducerHealth.qualify`按`coverage_from <= from`且`confirmed_until >= until`核验指定窗口。已确认的旧窗可在新请求仍pending或失败时计算，前沿落在窗内或之前则不可判断健康、恢复或盲跳。授权率的当前与基线窗分别核验；拓扑未验证、采集失败、未知归属、健康历史截断、留存截断等保护保持有效。
+
+来源摘要仍显示当前pending/failed为unavailable及原原因；这与完整旧窗的runtime coverage可用并不矛盾。Worker不新增投递重试，Phoenix不把pending/failed全局改为healthy。两端共用实际Worker报告夹具，真实Job覆盖乱序、连续Cron、Lifecycle及Evidence；见[第四轮复审验收](../migrations/evidence/monitor-v3/review-r4-fixes.md)。
