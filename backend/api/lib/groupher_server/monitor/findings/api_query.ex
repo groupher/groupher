@@ -333,7 +333,7 @@ defmodule GroupherServer.Monitor.Findings.ApiQuery do
            entries: Enum.map(entries, &evidence_record(&1, finding)),
            has_next_page: rest != [],
            end_cursor: cursor,
-           evidence_expired: expired or DateTime.before?(finding.first_seen_at, retained),
+           evidence_expired: expired,
            retained_after: retained
          }}
       end
