@@ -21,8 +21,16 @@ defmodule GroupherServer.Jobs.ApiFindings do
   该回调实际扫描四条API规则；只有全部范围检测完成才返回成功结果。
   """
   @impl Oban.Worker
-  def perform(%Oban.Job{}) do
-    now = DateTime.utc_now(:second)
+  def perform(%Oban.Job{}), do: perform_at(DateTime.utc_now(:second))
+
+  @doc """
+  按指定 UTC 调度时刻执行同一生产检测路径。
+
+  ## Examples
+
+      GroupherServer.Jobs.ApiFindings.perform_at(DateTime.utc_now(:second))
+  """
+  def perform_at(%DateTime{} = now) do
     {:ok, schedule} = Monitor.api_finding_schedule()
     step = schedule.step_seconds
 

@@ -9,7 +9,10 @@ defmodule GroupherServer.Monitor.Findings.Attempt do
   alias Monitor.Findings.{Persist, Window}
   alias Monitor.Findings.Model.DetectorState
 
-  def begin(%Window{} = window, detector, version, budget \\ 120) do
+  @default_budget_seconds 120
+  def default_budget_seconds, do: @default_budget_seconds
+
+  def begin(%Window{} = window, detector, version, budget \\ @default_budget_seconds) do
     Repo.transact_result(fn ->
       state = Persist.lock_state(window, detector, version)
 

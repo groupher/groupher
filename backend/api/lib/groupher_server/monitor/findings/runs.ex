@@ -20,7 +20,10 @@ defmodule GroupherServer.Monitor.Findings.Runs do
     ]
   }
 
-  def read(range, source, {actor, facts}) do
+  def read(range, source, access), do: read_at(range, source, access, DateTime.utc_now(:second))
+
+  @doc "在指定 UTC 时刻读取授权范围内的执行状态。"
+  def read_at(range, source, {actor, facts}, %DateTime{} = now) do
     with {:ok, :pass} <- Gate.read_access(actor, range, source, facts),
          {:ok, identity} <- Window.identity(range),
          {:ok, keys} <- detectors(source) do
@@ -34,14 +37,19 @@ defmodule GroupherServer.Monitor.Findings.Runs do
         )
 
       by_key = Map.new(rows, &{&1.detector, &1})
-      now = DateTime.utc_now(:second)
       {:ok, Enum.map(keys, &present(&1, by_key[&1], now))}
     end
   end
 
-  # Cron间隔加上默认120秒Attempt预算；依据完成窗口，迟重试不能续期旧结果。
-  defp freshness_budget("mcp_" <> _), do: 1020
-  defp freshness_budget(_), do: 420
+  # 截止只由已完成窗口确定，迟重试不能续期旧结果。
+  defp stale?("api_" <> _, until, now) do
+    DateTime.after?(now, Monitor.Findings.ApiRules.fresh_until(until))
+  end
+
+  defp stale?(key, until, now) do
+    cadence = if String.starts_with?(key, "mcp_"), do: 900, else: 300
+    DateTime.diff(now, until) > cadence + Monitor.Findings.Attempt.default_budget_seconds()
+  end
 
   defp detectors(source) do
     case @detectors[source] do
@@ -104,7 +112,7 @@ defmodule GroupherServer.Monitor.Findings.Runs do
 
     fields =
       if state.completed_until &&
-           DateTime.diff(now, state.completed_until) > freshness_budget(key) do
+           stale?(key, state.completed_until, now) do
         Map.put(fields, :evaluation_status, "stale")
       else
         fields

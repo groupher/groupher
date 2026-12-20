@@ -30,7 +30,7 @@ defmodule GroupherServer.Monitor.Findings do
              window,
              detector.key(),
              detector.version(),
-             options[:attempt_budget_seconds] || 120
+             options[:attempt_budget_seconds] || Monitor.Findings.Attempt.default_budget_seconds()
            ) do
       if attempt == :stale do
         {:ok, %{result: :stale, findings: 0}}

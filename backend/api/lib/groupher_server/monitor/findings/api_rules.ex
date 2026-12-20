@@ -28,6 +28,28 @@ defmodule GroupherServer.Monitor.Findings.ApiRules do
      }}
   end
 
+  @doc "按下一新窗口的迟到边界、实际 Cron tick 和 Attempt 预算计算有效截止。"
+  def fresh_until(%DateTime{} = completed_until) do
+    {:ok, schedule} = schedule()
+    eligible = DateTime.add(completed_until, schedule.step_seconds + schedule.lateness_seconds)
+    plugins = Application.fetch_env!(:groupher_server, Oban) |> Keyword.fetch!(:plugins)
+    {Oban.Plugins.Cron, options} = Enum.find(plugins, &match?({Oban.Plugins.Cron, _}, &1))
+
+    {expression, _worker} =
+      options
+      |> Keyword.fetch!(:crontab)
+      |> Enum.find(fn entry ->
+        elem(entry, 1) == GroupherServer.Jobs.ApiFindings
+      end)
+
+    cron = Crontab.CronExpression.Parser.parse!(expression)
+    {:ok, tick} = Crontab.Scheduler.get_next_run_date(cron, DateTime.to_naive(eligible))
+
+    tick
+    |> DateTime.from_naive!("Etc/UTC")
+    |> DateTime.add(GroupherServer.Monitor.Findings.Attempt.default_budget_seconds())
+  end
+
   def policy, do: @policy
   def operations, do: @operations
   def minimum_sample, do: 30
