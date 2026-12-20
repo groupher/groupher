@@ -19,8 +19,16 @@ defmodule GroupherServer.Jobs.McpFindings do
       perform(%Oban.Job{})
   """
   @impl Oban.Worker
-  def perform(%Oban.Job{}) do
-    now = DateTime.utc_now(:second)
+  def perform(%Oban.Job{}), do: perform_at(DateTime.utc_now(:second))
+
+  @doc """
+  按指定 UTC 时刻调度真实覆盖与有界补算路径。
+
+  ## Examples
+
+      GroupherServer.Jobs.McpFindings.perform_at(DateTime.utc_now(:second))
+  """
+  def perform_at(%DateTime{} = now) do
     until = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
     filters = %{until: until, from: DateTime.add(until, -900), ingested_before: now}
 
@@ -47,7 +55,7 @@ defmodule GroupherServer.Jobs.McpFindings do
 
   defp scan(scope, filters) do
     [:mcp_parameter_error, :mcp_authorization_rate]
-    |> Enum.map(&Monitor.finding_scan(scope, &1, filters))
+    |> Enum.map(&Monitor.mcp_finding_scan(scope, &1, filters.until, filters.ingested_before))
     |> first_error()
   end
 

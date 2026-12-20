@@ -397,6 +397,7 @@ defmodule GroupherServer.Monitor.Findings.ReleaseReview do
       recurrence_snapshot: %{
         "occurrences" => group.occurrences,
         "ratio_ppm" => McpQuery.ratio(group.occurrences, group.total),
+        "evidence_completeness" => "complete",
         "evidence_refs" => group.refs,
         "metrics" =>
           %{

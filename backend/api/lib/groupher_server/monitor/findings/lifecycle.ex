@@ -147,7 +147,10 @@ defmodule GroupherServer.Monitor.Findings.Lifecycle do
       ratio_ppm: snapshot["ratio_ppm"],
       metrics: Map.merge(finding.metrics, snapshot["metrics"]),
       evidence_refs: snapshot["evidence_refs"],
-      evidence_metadata: %{"mcp_release" => finding.recurrence_release},
+      evidence_metadata: %{
+        "mcp_release" => finding.recurrence_release,
+        "evidence_completeness" => snapshot["evidence_completeness"]
+      },
       last_seen_at: finding.recurrence_at,
       window_from: finding.recurrence_from,
       window_until: finding.recurrence_until,

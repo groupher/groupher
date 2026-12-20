@@ -117,6 +117,17 @@ defmodule GroupherServer.Monitor do
     to: __MODULE__.Findings.McpQuery,
     as: :community_page
 
+  @doc """
+  按可信生产者水位补算 MCP 最近窗口，并有界推进至已闭合窗口。
+
+  ## Examples
+
+      Monitor.mcp_finding_scan(:global, :mcp_parameter_error, ~U[2026-12-19 10:00:00Z], ~U[2026-12-19 10:00:01Z])
+  """
+  defdelegate mcp_finding_scan(scope, detector, latest, now),
+    to: __MODULE__.Findings.McpScheduler,
+    as: :scan
+
   @doc "分批清理过期 MCP 调用。"
   defdelegate mcp_calls_prune(cutoff, limit), to: __MODULE__.Mcp, as: :prune
 

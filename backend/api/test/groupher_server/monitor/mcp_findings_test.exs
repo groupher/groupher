@@ -331,7 +331,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
                expected_version: 1
              })
 
-    assert {:ok, %{entries: reopened}} = Findings.evidence(:global, id, %{})
+    assert {:ok, %{entries: reopened, evidence_complete: true}} = Findings.evidence(:global, id, %{})
     assert Enum.frequencies_by(reopened, & &1.mcp_release) == %{"r-next" => 5}
 
     assert [

@@ -145,6 +145,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Mcp do
     field(:entries, non_null(list_of(non_null(:mcp_call))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)
+    field(:evidence_complete, non_null(:boolean))
     field(:evidence_expired, non_null(:boolean))
     field(:retained_after, non_null(:datetime))
   end

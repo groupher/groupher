@@ -83,6 +83,8 @@ defmodule GroupherServer.Test.Monitor.McpReviewRegressionTest do
     assert {:ok, before} =
              Monitor.Findings.McpParameterError.evidence({:community, community.id}, finding, %{})
 
+    assert before.evidence_complete
+
     late = insert_call(community.id, now, "community_analysis_pages")
 
     assert {:ok, after_page} =

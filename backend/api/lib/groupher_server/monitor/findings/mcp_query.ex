@@ -65,7 +65,15 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
         select: f.community_id
       )
 
-    ids = union(calls, ^active)
+    scheduled =
+      from(s in DetectorState,
+        where:
+          s.environment == ^identity.environment and s.community_id > ^after_id and
+            s.detector in ["mcp_parameter_error", "mcp_authorization_rate"],
+        select: s.community_id
+      )
+
+    ids = calls |> union(^active) |> union(^scheduled)
 
     {:ok,
      Repo.all(
@@ -250,7 +258,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
     binding =
       {identity, finding.finding_id, finding.status_version, finding.detector_version, mode,
        finding.window_from, window_end, visible_until, release, requested,
-       evidence_members(finding, mode)}
+       evidence_members(finding, mode), evidence_complete?(finding, mode)}
 
     retained_after = DateTime.add(DateTime.utc_now(), -30, :day)
     window_start = latest(retained_after, finding.window_from)
@@ -291,10 +299,21 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
            has_next_page: rest != [],
            end_cursor: cursor,
            evidence_expired: evidence_expired?(finding, mode, retained_after),
+           evidence_complete: evidence_complete?(finding, mode),
            retained_after: retained_after
          }}
       end
     end
+  end
+
+  defp evidence_complete?(_finding, :history), do: false
+
+  defp evidence_complete?(finding, :recurrence) do
+    finding.recurrence_snapshot["evidence_completeness"] == "complete"
+  end
+
+  defp evidence_complete?(finding, :original) do
+    finding.evidence_metadata["evidence_completeness"] == "complete"
   end
 
   defp snapshot_members(query, _finding, :history), do: query
@@ -308,7 +327,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
   defp evidence_members(_finding, :history), do: []
 
   defp evidence_members(finding, :recurrence) do
-    Enum.sort(finding.recurrence_snapshot["evidence_refs"] || [])
+    Enum.sort(finding.recurrence_snapshot["evidence_refs"])
   end
 
   defp evidence_members(finding, :original), do: Enum.sort(finding.evidence_refs)
@@ -390,6 +409,7 @@ defmodule GroupherServer.Monitor.Findings.McpQuery do
           "unknown_users" => group.unknown_users,
           "unknown_communities" => group.unknown_communities
         }),
+      evidence_metadata: %{"evidence_completeness" => "complete"},
       evidence_refs: group.refs,
       first_seen_at: DateTime.truncate(group.first, :second),
       last_seen_at: DateTime.truncate(group.last, :second)

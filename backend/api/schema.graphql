@@ -4547,6 +4547,7 @@ type McpFindingEvidence {
   entries: [McpCall!]!
   hasNextPage: Boolean!
   endCursor: String
+  evidenceComplete: Boolean!
   evidenceExpired: Boolean!
   retainedAfter: DateTime!
 }

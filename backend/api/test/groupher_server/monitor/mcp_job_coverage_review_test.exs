@@ -97,6 +97,198 @@ defmodule GroupherServer.Test.Monitor.McpJobCoverageReviewTest do
     end
   end
 
+  for state <- [:healthy, :pending] do
+    @initial_state state
+    test "后续真实Job补算原不足窗口再推进，初始水位#{state}" do
+      late_job(@initial_state)
+    end
+  end
+
+  test "无Finding且调用滑出一天发现窗的社区仍由原State有界追平" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    now = DateTime.utc_now(:second)
+    latest = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+    stop = DateTime.add(latest, -26 * 3600)
+    started = DateTime.add(stop, -2000)
+    :sys.replace_state(Monitor.Collection, &%{&1 | started_at: started})
+    Monitor.Collection.event(:mcp, :success, %{community_id: community.id})
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      observed = DateTime.utc_now()
+
+      Req.Test.json(conn, %{
+        "protocol_version" => 1,
+        "producer_id" => Ecto.UUID.generate(),
+        "state" => "healthy",
+        "started_at" => DateTime.to_iso8601(started),
+        "observed_at" => DateTime.to_iso8601(observed),
+        "confirmed_until" => DateTime.to_iso8601(observed),
+        "pending_count" => 0,
+        "failed_count" => 0,
+        "started_count" => 4,
+        "acknowledged_count" => 4
+      })
+    end)
+
+    for _ <- 1..4, do: call(community.id, DateTime.add(stop, -100), "rejected", "parameter")
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(stop, 1))
+    refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+    # 真实当前Cron不能从最近一天的Calls或Findings找到此社区。
+    assert {:ok, _} =
+             profile_job("four_window_catchup", fn ->
+               GroupherServer.Jobs.McpFindings.perform(%Oban.Job{})
+             end)
+
+    state =
+      Repo.get_by!(Monitor.Findings.Model.DetectorState,
+        community_id: community.id,
+        detector: "mcp_parameter_error"
+      )
+
+    assert state.completed_until == DateTime.add(stop, 2700)
+    refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+  end
+
+  defp late_job(initial) do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    now = DateTime.utc_now(:second)
+    stop = DateTime.from_unix!(div(DateTime.to_unix(now), 900) * 900)
+    started = DateTime.add(stop, -2000)
+    :sys.replace_state(Monitor.Collection, &%{&1 | started_at: started})
+    Monitor.Collection.event(:mcp, :success, %{community_id: community.id})
+    key = make_ref()
+    Process.put(key, initial)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      pending = Process.get(key) != :healthy
+      observed = DateTime.utc_now()
+
+      Req.Test.json(conn, %{
+        "protocol_version" => 1,
+        "producer_id" => Ecto.UUID.generate(),
+        "state" => if(pending, do: "pending", else: "healthy"),
+        "started_at" => DateTime.to_iso8601(started),
+        "observed_at" => DateTime.to_iso8601(observed),
+        "confirmed_until" =>
+          DateTime.to_iso8601(if(pending, do: DateTime.add(stop, -1), else: observed)),
+        "pending_count" => if(pending, do: 1, else: 0),
+        "failed_count" => 0,
+        "started_count" => 6,
+        "acknowledged_count" => if(pending, do: 5, else: 6)
+      })
+    end)
+
+    for _ <- 1..4, do: call(community.id, DateTime.add(stop, -100), "rejected", "parameter")
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(stop, 1))
+    refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+    for _ <- 1..2, do: call(community.id, DateTime.add(stop, -100), "rejected", "parameter")
+    # 下一次Cron已跨到新闭窗；生产者仍pending时不得越过旧窗。
+    Process.put(key, :pending)
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(stop, 901))
+
+    state =
+      Repo.get_by!(Monitor.Findings.Model.DetectorState,
+        community_id: community.id,
+        detector: "mcp_parameter_error"
+      )
+
+    assert state.completed_until == stop
+    Process.put(key, :healthy)
+
+    assert {:ok, _} =
+             profile_job("original_window_revision_#{initial}", fn ->
+               GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(stop, 902))
+             end)
+
+    finding = Repo.get_by!(Finding, community_id: community.id, detector: "mcp_parameter_error")
+    assert finding.occurrences == 6
+    assert length(finding.evidence_refs) == 6
+
+    assert {:ok, %{entries: evidence}} =
+             Monitor.Findings.evidence({:community, community.id}, finding.finding_id, %{})
+
+    assert length(evidence) == 6
+    # Collector重启已无法证明旧窗时，明确unavailable而不永久阻塞后续窗。
+    :sys.replace_state(Monitor.Collection, &%{&1 | started_at: DateTime.add(stop, 1)})
+    assert {:ok, _} = GroupherServer.Jobs.McpFindings.perform_at(DateTime.add(stop, 1802))
+
+    resumed =
+      Repo.get_by!(Monitor.Findings.Model.DetectorState,
+        community_id: community.id,
+        detector: "mcp_parameter_error"
+      )
+
+    assert resumed.completed_until == DateTime.add(stop, 1800)
+    assert Repo.get!(Finding, finding.finding_id).active
+    Process.delete(key)
+  end
+
+  defp profile_job(label, run) do
+    id = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        id,
+        Repo.config()[:telemetry_prefix] ++ [:query],
+        &__MODULE__.capture_job_query/4,
+        {self(), id}
+      )
+
+    try do
+      {elapsed, result} = :timer.tc(run)
+      samples = job_samples(id, [])
+
+      IO.puts(
+        "R2_MCP_JOB_SQL " <>
+          Jason.encode!(%{
+            scenario: label,
+            job_total_us: elapsed,
+            sql_count: length(samples),
+            sql_query_us: Enum.sum(Enum.map(samples, & &1.query_us)),
+            sql_total_us: Enum.sum(Enum.map(samples, & &1.total_us)),
+            sql_queue_us: Enum.sum(Enum.map(samples, & &1.queue_us)),
+            operations: Enum.frequencies_by(samples, & &1.operation)
+          })
+      )
+
+      result
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  def capture_job_query(_, timing, metadata, {owner, id}) when self() == owner do
+    query = to_string(metadata.query) |> String.trim_leading()
+    operation = query |> String.split(~r/\s+/, parts: 2) |> hd() |> String.upcase()
+
+    to_us = fn key ->
+      System.convert_time_unit(Map.get(timing, key) || 0, :native, :microsecond)
+    end
+
+    send(
+      owner,
+      {id,
+       %{
+         operation: operation,
+         query_us: to_us.(:query_time),
+         total_us: to_us.(:total_time),
+         queue_us: to_us.(:queue_time)
+       }}
+    )
+  end
+
+  def capture_job_query(_, _, _, _), do: :ok
+
+  defp job_samples(id, acc) do
+    receive do
+      {^id, sample} -> job_samples(id, [sample | acc])
+    after
+      0 -> acc
+    end
+  end
+
   defp call(community, at, result, stage) do
     at = DateTime.from_unix!(DateTime.to_unix(at, :microsecond), :microsecond)
 
