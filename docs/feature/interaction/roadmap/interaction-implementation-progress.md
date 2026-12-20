@@ -1,0 +1,18 @@
+# Interaction 异步链路施工进度
+
+> 状态：planned
+
+[正式施工合同](async-reaction-stats.md) · [A0 最终决策](async-reaction-stats-a0/final-decision.md)
+
+施工 checkout 为 `dude/interaction-async-a0`，A0 归档 `eba8c8536`，施工方案 `52c1ed40d`。全部阶段顺序实施，当前正式链路仍处于开发中。
+
+## A1 数据与约束
+
+- 正式模型由 CMS.Interactions 持有单份可靠事件、逐事件待办、合并目标进度、统计发布 fence、Stats、Preview 与发布覆盖凭证。事件历史身份与可擦除身份独立，投影 FK 与保留删除下界的 fence 独立。
+- Analysis 模型新增动作账本、规范目标小时净变化、检查点及修正进度。现有参与身份及业务指标表在 A6 接入；首版计算选周检查点作为初值（五年密集序列 261 个周点对 1825 个日点，日点范围读取扫描更短）。每次修正最多 168 小时，不把该基线当作正式长期容量验收。A6 实测范围读取与修复，A8 复核完整成本。
+- 测试库 `groupher_groupher_d6af7f10_d6af7f107ce11860_test` 仅增加新表，原实验数据未清除。已应用 migration `20261220000100`、`20261220000200`。
+- `async_model_test.exs` 2/2 通过，包含事件去重、精确待办唯一键、未发布状态、零值发布与独立凭证保留，实际 Repo telemetry 断言三类 INSERT。首轮读取整行触发 Postgrex 不支持直接解码 roaringbitmap64，改用现有标量读取约定后通过。
+- `mix compile --warnings-as-errors`、`mix lint.context`、`pnpm docs:check` 通过。文档检查发现冻结诊断使用 PostgreSQL `pg_locks.relation` 被命名 gate 误报，精确识别该数据库字段，保留实验源码。
+- 空库通过 Dev Hub 新建本 checkout 的 dev 目标，迁移验证进行中；未启动或切换共享运行时。
+
+下一步接入 A2 Post 命令，保持 Gate、Lifecycle、Fact 和 Receipt，移除 Post 前台同步 Stats、Analysis 及逐事件投递，真实入口及读取按 A4.3 验收。
