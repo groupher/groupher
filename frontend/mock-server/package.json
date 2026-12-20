@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start mock-server",
-    "dev:managed": "node ./src/index.js",
-    "start": "node ./src/index.js"
+    "dev:managed": "bun ./src/index.js",
+    "start": "bun ./src/index.js"
   },
   "dependencies": {
     "@graphql-tools/mock": "^10.1.5",

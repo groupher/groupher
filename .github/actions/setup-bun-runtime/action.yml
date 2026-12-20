@@ -1,0 +1,26 @@
+name: Setup Groupher Bun runtime
+description: Install the pinned Bun runtime and prepare the shared pnpm store cache
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: scenarios/.bun-version
+    - name: Configure JavaScript executable resolution
+      id: runtime
+      shell: bash
+      run: |
+        bin="$RUNNER_TEMP/groupher-bun-bin"
+        mkdir -p "$bin"
+        # Third-party package shebangs can still refer to the node executable.
+        ln -sf "$(command -v bun)" "$bin/node"
+        echo "$bin" >> "$GITHUB_PATH"
+        if command -v pnpm >/dev/null; then
+          echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+        fi
+    - uses: actions/cache@v6
+      if: steps.runtime.outputs.store != ''
+      with:
+        path: ${{ steps.runtime.outputs.store }}
+        key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-pnpm-

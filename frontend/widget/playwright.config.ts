@@ -18,7 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'node scripts/annotations-fixture-server.mjs',
+    command: 'bun scripts/annotations-fixture-server.mjs',
     url: 'http://127.0.0.1:43171/health',
     reuseExistingServer: true,
     timeout: 20_000,

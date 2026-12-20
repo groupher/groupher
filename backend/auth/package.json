@@ -5,17 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start auth",
-    "dev:managed": "tsx watch src/dev-server.ts",
-    "test": "pnpm exec vitest --root ../.. --config frontend/core/vitest.config.mts run backend/auth",
-    "type-check": "pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "build": "rimraf dist && esbuild src/server.ts --bundle --platform=node --format=esm --external:@auth/core --external:'@auth/core/*' --external:@hono/node-server --external:dotenv --external:hono --external:'hono/*' --outfile=dist/server.js",
-    "deploy:worker": "cf deploy",
-    "deploy:worker:dry-run": "cf deploy --dry-run",
-    "start": "cross-env NODE_ENV=production node dist/server.js",
-    "lint": "pnpm exec oxlint . --threads=1",
-    "format": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json src *.ts *.json",
-    "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.ts *.json",
-    "clean": "rimraf dist"
+    "dev:managed": "bun --watch src/dev-server.ts",
+    "test": "bun x --bun --no-install vitest --root ../.. --config frontend/core/vitest.config.mts run backend/auth",
+    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "build": "bun x --bun --no-install rimraf dist && bun x --bun --no-install esbuild src/server.ts --bundle --platform=node --format=esm --external:@auth/core --external:'@auth/core/*' --external:@hono/node-server --external:dotenv --external:hono --external:'hono/*' --outfile=dist/server.js",
+    "deploy:worker": "bun x --bun --no-install cf deploy",
+    "deploy:worker:dry-run": "bun x --bun --no-install cf deploy --dry-run",
+    "start": "bun x --bun --no-install cross-env NODE_ENV=production bun dist/server.js",
+    "lint": "bun x --bun --no-install oxlint . --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json src *.ts *.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.ts *.json",
+    "clean": "bun x --bun --no-install rimraf dist"
   },
   "dependencies": {
     "@auth/core": "0.41.3",
@@ -28,9 +28,9 @@
     "jose": "^6.2.19"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.4",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@types/node": "^26.6.11",
-    "cf": "1.0.0-rc.4",
+    "cf": "1.2.0",
     "cross-env": "^10.1.0",
     "esbuild": "^0.28.2",
     "rimraf": "^6.1.4",

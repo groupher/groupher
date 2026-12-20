@@ -325,10 +325,13 @@ smoke；不能同时配置同 hostname 的 Worker Route 与 Custom Domain。
 
 ### CLI 与 Vite 插件版本验证和回滚
 
-当前分支的候选组合精确锁定 `cf@1.0.0-rc.4` 和
-`@cloudflare/vite-plugin@2.0.0-rc.4`。两项版本及其平台 binding 被列入
-`minimumReleaseAgeExclude`，只放行这一组经验证的发布候选版本。合并前必须通过全套 Worker
-构建、测试和各项目部署 dry-run。
+当前分支的候选组合精确锁定 `cf@1.2.0` 和
+`@cloudflare/vite-plugin@2.2.0`，锁文件解析到 `@cloudflare/config@1.3.0`。
+CLI 与 Vite 插件采用精确版本，依赖需通过现有供应链校验。合并前需验收全套 Worker
+构建、测试和各项目部署 dry-run。Cloudflare 上游 TS 配置加载依赖 Node.js 的 `registerHooks`。仓库采用固定版本的
+[`@cloudflare/config` Bun 加载补丁](../../patches/@cloudflare__config@1.3.0.patch)，
+Bun 下编译 TS 配置及本地依赖、以独立临时模块重新加载并返回依赖列表，随后沿用 Cloudflare schema 校验。
+当前配置禁止不支持的 `cf-worker` 导入属性及依赖 `import.meta.url` 的配置；升级配置包时应重新验证构建、配置重载和部署。
 
 此前的生产构建链使用 `cf@1.0.0-beta.31` 和
 `@cloudflare/vite-plugin@2.0.0-beta.v.16`。当时 `cf` 要求插件跟随同编号的 beta 版本，
@@ -338,7 +341,7 @@ smoke；不能同时配置同 hostname 的 Worker Route 与 Custom Domain。
 声明运行时全局类型，`.cloudflare/types/index.d.ts` 只需要配置中的绑定类型。
 
 如果发布候选版本未能通过验收，回滚时将 `cf`、Vite 插件、相关平台 binding 和锁文件整体恢复到
-上一组已验证版本，然后执行 frozen install、全部 Wrangler dry-run 和 Service Binding smoke。
+上一组已验证版本，然后执行 frozen install、全部 cf dry-run 和 Service Binding smoke。
 若新版已经部署，再将 Cloudflare deployment 切回上一已验证 Worker version。不得只回退 CLI
 而继续读取新的 TypeScript 配置。
 

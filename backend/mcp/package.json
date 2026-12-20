@@ -15,16 +15,17 @@
     ".": "./dist/index.js"
   },
   "scripts": {
-    "dev:managed": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port \"$PORT\" --host \"mcp.${DEV_HUB_PUBLIC_ROOT:-groupher.localhost}\" --upstream-protocol https --env-file \"$DEV_HUB_WORKER_ENV_FILE\" --persist-to \"$DEV_HUB_WORKER_STATE_DIR\"",
-    "build": "tsc --project ./tsconfig.json",
-    "start": "tsx src/index.ts",
-    "type-check": "tsc --noEmit --project ./tsconfig.json",
-    "test:oauth": "node --import tsx test/oauth-local.cjs",
-    "test:codex": "node test/cli-local.mjs",
-    "generate:tools": "tsx test/generate-tools-contract.ts",
-    "test": "tsx test/generate-tools-contract.ts --check && vitest --config ./vitest.config.mts run",
-    "format": "oxfmt -c ../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
-    "format:check": "oxfmt -c ../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json"
+    "dev:managed": "bun x --bun --no-install cf dev --mode development",
+    "build": "bun x --bun --no-install tsc --project ./tsconfig.json",
+    "start": "bun src/index.ts",
+    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "test:oauth": "bun test/oauth-local.cjs",
+    "test:codex": "bun test/cli-local.mjs",
+    "generate:tools": "bun test/generate-tools-contract.ts",
+    "test": "bun test/generate-tools-contract.ts --check && bun x --bun --no-install vitest --config ./vitest.config.mts run",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json",
+    "deploy:dry-run": "bun x --bun --no-install cf deploy --mode production --dry-run"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.2",
@@ -33,12 +34,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
     "@types/node": "^26.6.11",
+    "cf": "1.2.0",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261129.0-beta",
+    "miniflare": "5.20261216.0",
     "tsx": "^4.23.15",
     "typescript": "7.1.2",
-    "vitest": "^5.1.2",
-    "wrangler": "4.170.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

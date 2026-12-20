@@ -54,11 +54,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -69,7 +65,7 @@ jobs:
       - name: Test isolated database operations
         env:
           GROUPHER_DB_PROVISION_INTEGRATION: '1'
-        run: pnpm --filter @groupher/local-dev-hub exec node --import tsx --test src/server/database-create.test.ts src/server/database-read-only.test.ts
+        run: pnpm --filter @groupher/local-dev-hub exec bun test --timeout 120000 src/server/database-create.test.ts src/server/database-read-only.test.ts
 
       - name: Type-check Dev Hub
         run: pnpm --filter @groupher/local-dev-hub run type-check

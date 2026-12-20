@@ -77,7 +77,7 @@ export const observerDocuments = [
 
 const clientPreset = {
   preset: 'client',
-  config: { scalars: { DateTime: 'string' } },
+  config: { scalars: { DateTime: 'string' }, useTypeImports: true },
   presetConfig: { fragmentMasking: false },
 }
 
