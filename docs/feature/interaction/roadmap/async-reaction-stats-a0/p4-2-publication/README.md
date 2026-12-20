@@ -1,5 +1,8 @@
 # P4.2 发布链路候选：C1 与精确覆盖观测
 
+> 状态：historical
+
+
 状态：隔离候选，未进行正式性能验收。保留 [P4.2 修正版](../p4-2-revision/README.md) 的冻结结论和全部证据。C2 只有[详细设计](C2-multi-target-stats-design.md)。
 
 ## 目的和版本

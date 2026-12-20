@@ -6,6 +6,8 @@
 
 适用主方案 A0.4、A3、A4 及后续订阅者。只接入明确登记的事件。发布内容、资源等其他领域继续使用各自的投递合同。新 Interaction 事件只有一个派发入口，没有逐事件旧 Worker 和批量 Worker 双投。
 
+A0 选型收官，见[最终决策](../feature/interaction/roadmap/async-reaction-stats-a0/final-decision.md)。正式 A3 采用实际源领取、Stats Todo、集合 Preview generation UPSERT 与源确认同事务，最老合格 Todo 公平领取。候选参数为初值，完整共同负载仍待 A8。
+
 ## 为什么让 Worker 运行时组批
 
 [现行 Dispatcher](../../backend/api/lib/groupher_server/cms/outbox/dispatcher.ex) 一次领取 100 条，满批立即再取，空闲等待 250 ms。`Oban.insert_all` 后校验 Job 数等于事件数。增大领取数量仍会执行同样多次 Worker。

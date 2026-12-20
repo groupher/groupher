@@ -1,5 +1,8 @@
 # P4.2 C2 Stats 四目标集合发布定向验证
 
+> 状态：historical
+
+
 状态：隔离候选，定向正确性与有限待办对照通过。**建议提交 Distributed 正式验证申请供 Review，尚未取得持续负载与可见性验收。** 本轮正式性能窗口新增 0，Preview 无实现变更。原 [P4.2 修正版](../p4-2-revision/README.md) 的性能结论保持，C1 与既有观测冻结版本见 [上一轮报告](../p4-2-publication/README.md)。设计基于 [C2 设计评审](../p4-2-publication/C2-multi-target-stats-design.md)。
 
 ## 1. 版本边界

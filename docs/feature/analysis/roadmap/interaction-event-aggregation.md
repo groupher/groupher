@@ -6,6 +6,8 @@
 
 本文负责 A0.3、A1、A6.1 和 A6.2 的统计设计。只统计全新环境中产生的业务数据。无旧事件转换、旧版本读取或双写。下文的历史修正指上线后发生的积压、迟到、归档和重试。
 
+[A0 最终决策](../../interaction/roadmap/async-reaction-stats-a0/final-decision.md) 已选定动作账本与集合交接，A1 根据 A0.4-c 日周证据及正式索引计划定稿检查点。A6 实现与逐项验收，A8 完成共同负载及完整资源验收。
+
 ## 从操作后总量改为有效变化
 
 现行 [HourlySnapshots](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex) 依赖每次操作后的总量和最高互动版本。新写入只记录发生了什么。公开 Stats 可以跳过中间状态，历史统计必须保留每次有效动作。禁止用最新 Bitmap 反推某小时的操作次数。
