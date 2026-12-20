@@ -27,6 +27,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     send(self(), :dispatch)
     send(self(), :ticket_recover)
     Process.send_after(self(), :search_reconcile, 30_000)
+    Process.send_after(self(), :retention, 60_000)
     {:ok, nil}
   end
 
@@ -83,6 +84,13 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   def handle_info(:search_reconcile, state) do
     CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
     Process.send_after(self(), :search_reconcile, 30_000)
+    {:noreply, state}
+  end
+
+  @impl true
+  def handle_info(:retention, state) do
+    if CMS.Outbox.InteractionRetention.enabled?(), do: schedule_consumer(:retention)
+    Process.send_after(self(), :retention, 60_000)
     {:noreply, state}
   end
 
@@ -150,7 +158,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     {todos, supported} = subscriptions(events, now)
 
     with {:ok, :registered} <- register_todos(todos),
-         {:ok, :registered} <- register_previews(supported, now) do
+         {:ok, :registered} <- register_targets(supported, now) do
       terminate_dispatched_stats(events, now)
       {:ok, :registered}
     end
@@ -252,33 +260,35 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     end
   end
 
-  defp register_previews([], _now), do: {:ok, :registered}
+  defp register_targets([], _now), do: {:ok, :registered}
 
-  defp register_previews(events, now) do
+  defp register_targets(events, now) do
     rows =
       events
       |> Enum.group_by(
         &{Atom.to_string(&1.target_type), &1.stable_target_ref, Atom.to_string(&1.type),
          &1.emotion}
       )
-      |> Enum.sort_by(&elem(&1, 0))
-      |> Enum.map(fn {{target_type, target_ref, type, emotion}, grouped} ->
+      |> Enum.flat_map(fn {{target_type, target_ref, type, emotion}, grouped} ->
         oldest = Enum.min_by(grouped, & &1.occurred_at, DateTime).occurred_at
 
-        %{
-          consumer: @preview_consumer,
-          target_type: target_type,
-          target_ref: target_ref,
-          type: type,
-          emotion: emotion,
-          scope_ref: "stable",
-          requested: 1,
-          oldest_pending_at: oldest,
-          available_at: now,
-          inserted_at: now,
-          updated_at: now
-        }
+        for consumer <- [@preview_consumer, "stats"] do
+          %{
+            consumer: consumer,
+            target_type: target_type,
+            target_ref: target_ref,
+            type: type,
+            emotion: emotion,
+            scope_ref: "stable",
+            requested: 1,
+            oldest_pending_at: oldest,
+            available_at: now,
+            inserted_at: now,
+            updated_at: now
+          }
+        end
       end)
+      |> Enum.sort_by(&{&1.consumer, &1.target_type, &1.target_ref, &1.type, &1.emotion})
 
     conflict =
       from(p in ConsumerProgress,
@@ -294,7 +304,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
               ),
             oldest_pending_at:
               fragment(
-                "CASE WHEN ? = 'terminated' THEN NULL WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                "CASE WHEN ? = 'terminated' THEN NULL WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE LEAST(?, EXCLUDED.oldest_pending_at) END",
                 p.status,
                 p.requested,
                 p.applied,
@@ -308,9 +318,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     case Repo.insert_all(ConsumerProgress, rows,
            conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
            on_conflict: conflict,
-           returning: [:target_type, :target_ref, :type, :emotion, :requested, :status]
+           returning: [:consumer, :target_type, :target_ref, :type, :emotion, :requested, :status]
          ) do
-      {count, previews} when count == length(rows) ->
+      {count, targets} when count == length(rows) ->
+        previews = Enum.filter(targets, &(&1.consumer == @preview_consumer))
+
         InteractionProgress.request_preview_cache(
           Enum.map(previews, &Map.from_struct/1),
           :pending,
@@ -318,7 +330,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
         )
 
       _ ->
-        {:error, :interaction_preview_registration_incomplete}
+        {:error, :interaction_target_registration_incomplete}
     end
   end
 

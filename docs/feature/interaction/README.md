@@ -16,9 +16,9 @@
 
 ## 后台发布与维护
 
-Dispatcher 集合领取可靠来源、原子登记目标待办和 Preview 请求代次。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。举报保留独立的私有审核合同。
+Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。举报保留独立的私有审核合同。
 
-管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置留存期限后仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
+管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 
 [重投审计](../../../backend/api/lib/groupher_server/cms/outbox/interaction_recovery.ex) · [留存清理](../../../backend/api/lib/groupher_server/cms/outbox/interaction_retention.ex)
 

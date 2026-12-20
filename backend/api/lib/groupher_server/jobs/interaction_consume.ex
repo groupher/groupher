@@ -25,7 +25,15 @@ defmodule GroupherServer.Jobs.InteractionConsume do
     do: GroupherServer.CMS.consume_interaction(:preview)
 
   def perform(%Oban.Job{args: %{"role" => role}})
-      when role in ["analysis", "ticket", "achievement", "notification", "search", "cache"] do
+      when role in [
+             "analysis",
+             "ticket",
+             "achievement",
+             "notification",
+             "search",
+             "cache",
+             "retention"
+           ] do
     GroupherServer.CMS.consume_interaction(String.to_existing_atom(role))
   end
 end

@@ -11,6 +11,12 @@ defmodule GroupherServer.CMS.Outbox.InteractionRetention do
   alias CMS.Model.CommandReceipt
   alias CMS.Tickets.Model.InteractionIntent
 
+  @doc "只有配置有效恢复窗口后才安排自动清理。"
+  def enabled? do
+    seconds = Application.get_env(:groupher_server, :interaction_retention_seconds)
+    is_integer(seconds) and seconds > 0
+  end
+
   @doc "未配置留存期限时保持全部可靠载荷。"
   def prune(now, limit \\ 100) when is_integer(limit) and limit in 1..500 do
     case Application.get_env(:groupher_server, :interaction_retention_seconds) do

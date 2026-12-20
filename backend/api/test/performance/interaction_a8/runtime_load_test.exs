@@ -20,7 +20,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
   @endpoint GroupherServerWeb.Endpoint
   @moduletag :performance
-  @moduletag timeout: 1_200_000
+  @moduletag timeout: 4_500_000
   @moduletag skip: System.get_env("INTERACTION_A8") != "1"
   @foreground GroupherServer.InteractionA8Repo
 
@@ -166,6 +166,45 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     File.write!(output, Jason.encode!(report, pretty: true))
 
+    case System.get_env("INTERACTION_A8_DOWNTIME_SECONDS") do
+      nil ->
+        run_windows(
+          report,
+          concurrency,
+          pairs,
+          seconds,
+          targets,
+          first,
+          paths,
+          mixed,
+          actors,
+          output,
+          counters
+        )
+
+      value ->
+        assert mixed?
+        downtime_seconds = String.to_integer(value)
+        assert downtime_seconds in [5, 3_600]
+        run_dispatcher_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output)
+    end
+  after
+    Repo.put_dynamic_repo(Repo)
+  end
+
+  defp run_windows(
+         report,
+         concurrency,
+         pairs,
+         seconds,
+         targets,
+         first,
+         paths,
+         mixed,
+         actors,
+         output,
+         counters
+       ) do
     report =
       Enum.reduce_while(
         for(
@@ -181,7 +220,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           resources_before = resource_snapshot(counters)
 
           result =
-            if mixed? do
+            if mixed do
               specs = if mode == :hotspot, do: mixed.hotspot, else: mixed.distributed
               mixed_window(specs, mixed, Enum.take(actors, lanes), seconds)
             else
@@ -218,8 +257,120 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
              &(&1.errors == 0 and &1.reader_errors == 0 and &1.drain_complete and
                  &1.mismatches == 0)
            )
-  after
-    Repo.put_dynamic_repo(Repo)
+  end
+
+  defp run_dispatcher_downtime(report, mixed, actors, seconds, output) do
+    assert :ok = stop_supervised(InteractionDispatcher)
+    assert :ok = Oban.pause_queue(queue: :interaction_dispatch)
+    Process.sleep(1_000)
+
+    started = System.monotonic_time(:millisecond)
+    deadline = started + seconds * 1_000
+    specs = mixed.distributed
+    existing = mixed_existing(specs)
+
+    writers =
+      for {actor, lane} <- Enum.with_index(actors) do
+        Task.async(fn ->
+          Repo.put_dynamic_repo(@foreground)
+
+          states =
+            Map.new(existing, fn {spec, users} -> {spec, MapSet.member?(users, actor.id)} end)
+
+          mixed_operations(
+            deadline,
+            specs,
+            actor,
+            mixed.folders[actor.id],
+            states,
+            lane,
+            [],
+            1_000
+          )
+        end)
+      end
+
+    observer =
+      Task.async(fn ->
+        Repo.put_dynamic_repo(@foreground)
+        downtime_samples(deadline, started, report, output, [])
+      end)
+
+    rows = Enum.flat_map(writers, &Task.await(&1, seconds * 1_000 + 30_000))
+    samples = Task.await(observer, 70_000)
+    stopped_ms = System.monotonic_time(:millisecond) - started
+    before = pending_roles()
+    confirmed = Enum.count(rows, & &1.ok)
+    assert before["source"] == confirmed
+
+    assert :ok = Oban.resume_queue(queue: :interaction_dispatch)
+    start_supervised!(InteractionDispatcher)
+    recovery_started = System.monotonic_time(:millisecond)
+
+    probe =
+      Task.async(fn ->
+        Repo.put_dynamic_repo(@foreground)
+        sentinel_until(recovery_started + 10_000, mixed.sentinel, [])
+      end)
+
+    within_budget = await_drain(recovery_started + 30_000)
+    recovered = within_budget or await_drain(recovery_started + 600_000)
+    visibility = Task.await(probe, 30_000)
+    recovered = recovered and await_drain(recovery_started + 600_000)
+    recovery_ms = System.monotonic_time(:millisecond) - recovery_started
+    mismatches = Enum.reject(specs, &matched_dimension?/1)
+
+    {:ok, feedback} = CMS.Tickets.post_feedback(mixed.ticket.community, mixed.ticket.article.id)
+
+    factual_votes =
+      Repo.aggregate(
+        from(f in ArticleUpvote, where: f.article_id == ^mixed.ticket.article.id),
+        :count
+      )
+
+    discrepancy_count =
+      length(mismatches) + if(feedback.metrics.upvotes == factual_votes, do: 0, else: 1)
+
+    result =
+      Map.merge(report, %{
+        workload: "mixed_dispatcher_downtime",
+        stopped_ms: stopped_ms,
+        duration_seconds: seconds,
+        lanes: length(actors),
+        lane_interval_ms: 1_000,
+        confirmed: confirmed,
+        errors: length(rows) - confirmed,
+        before_restart: before,
+        samples: samples,
+        within_recovery_budget: within_budget,
+        recovered: recovered,
+        recovery_ms: recovery_ms,
+        after_recovery: pending_roles(),
+        mismatches: discrepancy_count,
+        visibility_samples: visibility
+      })
+
+    File.write!(output, Jason.encode!(result, pretty: true))
+    assert result.errors == 0 and result.recovered and result.mismatches == 0
+    assert result.within_recovery_budget
+  end
+
+  defp downtime_samples(deadline, started, report, output, samples) do
+    now = System.monotonic_time(:millisecond)
+    sample = %{elapsed_ms: now - started, roles: pending_roles()}
+    samples = [sample | samples]
+
+    File.write!(
+      output,
+      Jason.encode!(Map.put(report, :downtime_samples, Enum.reverse(samples)), pretty: true)
+    )
+
+    if now < deadline do
+      Process.sleep(min(60_000, deadline - now))
+      downtime_samples(deadline, started, report, output, samples)
+    else
+      Enum.reverse(samples)
+    end
   end
 
   defp fixtures(0) do
@@ -567,25 +718,28 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     }
   end
 
+  defp mixed_existing(specs) do
+    Map.new(specs, fn spec ->
+      dim =
+        CMS.Interactions.Projection.AsyncFacts.dimension(
+          spec.target_type,
+          spec.type,
+          spec.emotion
+        )
+
+      users =
+        Repo.all(
+          from(f in dim.fact, where: field(f, ^dim.field) == ^spec.target_id, select: f.user_id)
+        )
+
+      {spec, MapSet.new(users)}
+    end)
+  end
+
   defp mixed_window(specs, mixed, actors, seconds) do
     folders = mixed.folders
 
-    existing =
-      Map.new(specs, fn spec ->
-        dim =
-          CMS.Interactions.Projection.AsyncFacts.dimension(
-            spec.target_type,
-            spec.type,
-            spec.emotion
-          )
-
-        users =
-          Repo.all(
-            from(f in dim.fact, where: field(f, ^dim.field) == ^spec.target_id, select: f.user_id)
-          )
-
-        {spec, MapSet.new(users)}
-      end)
+    existing = mixed_existing(specs)
 
     deadline = System.monotonic_time(:millisecond) + seconds * 1_000
 
@@ -787,7 +941,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
-  defp mixed_operations(deadline, specs, actor, folder, states, index, rows) do
+  defp mixed_operations(deadline, specs, actor, folder, states, index, rows, interval \\ 0) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -814,7 +968,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         error: if(ok, do: nil, else: Map.get(result, "errors"))
       }
 
-      mixed_operations(deadline, specs, actor, folder, states, index + 1, [row | rows])
+      if interval > 0, do: Process.sleep(interval)
+      mixed_operations(deadline, specs, actor, folder, states, index + 1, [row | rows], interval)
     end
   end
 

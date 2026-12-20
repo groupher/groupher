@@ -498,6 +498,273 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end
   end
 
+  test "重建发布持锁时另一发布等待，前台撤赞与再赞仍可提交并最终对账" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, post, _, owner} = mock_article(:post)
+      cleanup_sites([community])
+      {:ok, actor} = db_insert(:user)
+      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, _} = AsyncStats.publish([post.id])
+      assert {:ok, :scheduled} = AsyncStats.repair(post.id)
+      parent = self()
+
+      older =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            assert {:ok, [%{revision: 2}]} = AsyncStats.publish([post.id])
+            send(parent, {:rebuild_locked, self(), backend_pid()})
+
+            receive do
+              :release -> {:ok, :published}
+            after
+              10_000 -> {:error, :test_barrier_timeout}
+            end
+          end)
+        end)
+
+      assert_receive {:rebuild_locked, pid, holder_db}, 2_000
+
+      newer =
+        connection(fn ->
+          send(parent, {:newer, backend_pid()})
+          AsyncStats.publish([post.id])
+        end)
+
+      try do
+        assert_receive {:newer, waiter_db}, 2_000
+
+        assert eventually(fn ->
+                 Enum.any?(activity([waiter_db]), fn {_, _, _, blockers} ->
+                   holder_db in blockers
+                 end)
+               end)
+
+        writer =
+          connection(fn ->
+            with {:ok, _} <- CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate()),
+                 do: CMS.Interactions.upvote(post, owner, Ecto.UUID.generate())
+          end)
+
+        assert {:ok, {:ok, _}} = Task.yield(writer, 3_000)
+      after
+        send(pid, :release)
+      end
+
+      assert {:ok, :published} = Task.await(older)
+      assert {:ok, []} = Task.await(newer)
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, [%{revision: 3}]} = AsyncStats.publish([post.id])
+
+      assert %{upvotes_count: 1, viewer_has_upvoted: false} =
+               CMS.Interactions.viewer_state(post, actor)
+
+      assert %{upvotes_count: 1, viewer_has_upvoted: true} =
+               CMS.Interactions.viewer_state(post, owner)
+
+      assert {:ok, []} = AsyncStats.publish([post.id])
+    end)
+  end
+
+  for order <- [:detach_first, :analysis_first] do
+    test "账号身份脱离与 Analysis 实际入账双连接交错 #{order}" do
+      Sandbox.unboxed_run(Repo, fn ->
+        {community, post, _, _owner} = mock_article(:post)
+        cleanup_sites([community])
+        {:ok, actor} = db_insert(:user)
+        assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+        assert {:ok, _} = InteractionDispatcher.dispatch()
+        event = vote_event(post, actor)
+        parent = self()
+        detach = fn -> GroupherServer.Analysis.Participation.detach_account(actor.id) end
+        analyze = fn -> CMS.Interactions.Consumers.run(:analysis) end
+
+        {lock, first, second} =
+          case unquote(order) do
+            :detach_first -> {"FOR UPDATE", detach, analyze}
+            :analysis_first -> {"FOR KEY SHARE", analyze, detach}
+          end
+
+        holder =
+          connection(fn ->
+            Repo.transact_result(fn ->
+              user = from(u in Accounts.Model.User, where: u.id == ^actor.id)
+
+              query =
+                if lock == "FOR UPDATE",
+                  do: from(u in user, lock: "FOR UPDATE"),
+                  else: from(u in user, lock: "FOR KEY SHARE")
+
+              Repo.one!(query)
+              send(parent, {:identity_locked, self(), backend_pid()})
+
+              receive do
+                :release -> first.()
+              after
+                10_000 -> {:error, :test_barrier_timeout}
+              end
+            end)
+          end)
+
+        assert_receive {:identity_locked, pid, holder_db}, 2_000
+
+        waiter =
+          connection(fn ->
+            send(parent, {:identity_waiter, backend_pid()})
+            second.()
+          end)
+
+        try do
+          assert_receive {:identity_waiter, waiter_db}, 2_000
+
+          assert eventually(fn ->
+                   Enum.any?(activity([waiter_db]), fn {_, _, _, blockers} ->
+                     holder_db in blockers
+                   end)
+                 end)
+        after
+          send(pid, :release)
+        end
+
+        assert {:ok, _} = Task.await(holder, 10_000)
+        assert {:ok, _} = Task.await(waiter, 10_000)
+        action = Repo.get!(GroupherServer.Analysis.Model.InteractionAction, event.id)
+
+        participant =
+          Repo.get!(GroupherServer.Analysis.Model.ArticleParticipant, action.participant_key)
+
+        assert participant.user_id == nil
+        assert participant.listing_ref == nil
+        assert participant.detached_at
+        assert Repo.get!(InteractionEvent, event.id).identity_ref == nil
+
+        assert %{status: :done} =
+                 Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "analysis")
+
+        refute voted?(post, actor)
+      end)
+    end
+  end
+
+  test "留存清理与管理员定向重投双连接并行不丢失可靠来源" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, post, _, _owner} = mock_article(:post)
+      cleanup_sites([community])
+      {:ok, actor} = db_insert(:user)
+      {:ok, root} = db_insert(:user)
+      alias GroupherServer.Passport.Model.GlobalPassport
+
+      Repo.insert!(
+        GlobalPassport.changeset(%GlobalPassport{}, %{user_id: root.id, is_root: true})
+      )
+
+      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      event = vote_event(post, actor)
+      todo = Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+
+      Repo.update!(
+        Ecto.Changeset.change(todo,
+          status: :failed,
+          generation: 1,
+          attempts: 8,
+          failure_reason: "fixture"
+        )
+      )
+
+      old = ~U[1970-01-01 00:00:01Z]
+      now = ~U[1970-01-01 00:03:00Z]
+
+      Repo.update_all(from(e in InteractionEvent, where: e.id == ^event.id),
+        set: [inserted_at: old]
+      )
+
+      Repo.update_all(
+        from(r in CMS.Model.CommandReceipt, where: r.operation_ref == ^event.operation_ref),
+        set: [identity_expires_at: old, expires_at: old]
+      )
+
+      :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
+      assert {:ok, _} = AsyncStats.publish([post.id])
+
+      for _ <- 1..4 do
+        assert {:ok, _} = MemberPreviews.run()
+
+        for role <- [:analysis, :ticket, :achievement, :search, :cache],
+            do: assert({:ok, _} = CMS.Interactions.Consumers.run(role))
+      end
+
+      refute Repo.exists?(
+               from(p in ConsumerProgress,
+                 where:
+                   p.target_ref == ^post.id and
+                     (p.requested > p.applied or p.status in [:claimed, :failed])
+               )
+             )
+
+      refute Repo.exists?(
+               from(t in ConsumerTodo,
+                 where:
+                   t.event_id == ^event.id and t.id != ^todo.id and
+                     t.status not in [:done, :terminated]
+               )
+             )
+
+      Repo.update_all(
+        from(t in ConsumerTodo, where: t.event_id == ^event.id and t.id != ^todo.id),
+        set: [completed_at: old]
+      )
+
+      previous = Application.get_env(:groupher_server, :interaction_retention_seconds)
+      Application.put_env(:groupher_server, :interaction_retention_seconds, 60)
+      parent = self()
+
+      try do
+        retry =
+          connection(fn ->
+            Repo.transact_result(fn ->
+              assert {:ok, %{outcome: :requeued}} =
+                       CMS.retry_interaction_work(
+                         :todo,
+                         todo.id,
+                         1,
+                         root,
+                         "Parallel retention probe"
+                       )
+
+              send(parent, {:retried, self()})
+
+              receive do
+                :release -> {:ok, :done}
+              after
+                10_000 -> {:error, :test_barrier_timeout}
+              end
+            end)
+          end)
+
+        assert_receive {:retried, pid}, 2_000
+
+        try do
+          cleanup = connection(fn -> CMS.prune_interaction_sources(now, 100) end)
+          assert {:ok, {:ok, %{events: 0}}} = Task.yield(cleanup, 3_000)
+        after
+          send(pid, :release)
+        end
+
+        assert {:ok, :done} = Task.await(retry)
+        assert Repo.get!(InteractionEvent, event.id)
+        assert %{status: :pending} = Repo.get!(ConsumerTodo, todo.id)
+        assert {:ok, %{events: 0}} = CMS.prune_interaction_sources(now, 100)
+      after
+        Application.put_env(:groupher_server, :interaction_retention_seconds, previous)
+        # Restore fixture wall-clock metadata so later runs cannot age it accidentally.
+        Repo.update_all(from(e in InteractionEvent, where: e.id == ^event.id),
+          set: [inserted_at: DateTime.utc_now(:second)]
+        )
+      end
+    end)
+  end
+
   defp cleanup_sites(communities) do
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->

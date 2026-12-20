@@ -43,6 +43,16 @@ mcp_enabled =
 
 config :groupher_server, :mcp_graphql_enabled, mcp_enabled
 
+if value = System.get_env("INTERACTION_RETENTION_SECONDS") do
+  case Integer.parse(value) do
+    {seconds, ""} when seconds > 0 ->
+      config :groupher_server, :interaction_retention_seconds, seconds
+
+    _ ->
+      raise "INTERACTION_RETENTION_SECONDS must be a positive integer"
+  end
+end
+
 mcp_limit =
   case Integer.parse(System.get_env("MCP_REQUESTS_PER_MINUTE", "60")) do
     {limit, ""} when limit in 1..2_147_483_647 -> limit

@@ -13,32 +13,39 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
   @max_attempts 8
   @lease_seconds 30
 
-  @doc "按实际合格待办的最老 identity 选择不同目标，避免热点占满扫描份额。"
+  @doc "由派发维护的目标进度领取公平份额，逐目标只探测最早合格待办。"
   def targets(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
     now = DateTime.utc_now(:second)
 
     oldest =
       from(t in ConsumerTodo,
-        left_join: p in ConsumerProgress,
-        on:
-          p.consumer == t.consumer and p.target_type == t.target_type and
-            p.target_ref == t.target_ref and p.type == t.type and p.emotion == t.emotion and
-            p.scope_ref == t.scope_ref,
-        where: t.consumer == ^consumer and t.status == :pending and t.available_at <= ^now,
-        where: is_nil(p.id) or (p.status == :pending and p.available_at <= ^now),
-        distinct: [t.target_type, t.target_ref, t.type, t.emotion, t.scope_ref],
-        order_by: [
-          asc: t.target_type,
-          asc: t.target_ref,
-          asc: t.type,
-          asc: t.emotion,
-          asc: t.scope_ref,
-          asc: t.id
-        ],
+        where:
+          t.consumer == ^consumer and t.target_type == parent_as(:progress).target_type and
+            t.target_ref == parent_as(:progress).target_ref and
+            t.type == parent_as(:progress).type and
+            t.emotion == parent_as(:progress).emotion and
+            t.scope_ref == parent_as(:progress).scope_ref,
+        where: t.status == :pending and t.available_at <= ^now,
+        order_by: t.id,
+        limit: 1,
         select: map(t, [:id, :target_type, :target_ref, :type, :emotion, :scope_ref])
       )
 
-    candidates = Repo.all(from(t in subquery(oldest), order_by: [asc: t.id], limit: ^limit))
+    candidates =
+      Repo.all(
+        from(p in ConsumerProgress,
+          as: :progress,
+          inner_lateral_join: t in subquery(oldest),
+          on: true,
+          where:
+            p.consumer == ^consumer and p.status == :pending and p.requested > p.applied and
+              p.available_at <= ^now,
+          order_by: [asc: p.oldest_pending_at, asc: p.id],
+          limit: ^limit,
+          select: t
+        )
+      )
+
     {:ok, candidates}
   end
 

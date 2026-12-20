@@ -41,7 +41,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
           "interaction_publication_fences",
           "interaction_todos"
         ] do
-      assert Enum.count(queries, &(String.starts_with?(&1, "UPDATE ") and &1 =~ table)) == 1
+      assert Enum.count(queries, &String.starts_with?(&1, ~s(UPDATE "cms"."#{table}"))) == 1
     end
 
     assert 8 ==
@@ -64,6 +64,94 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
 
     assert %{latest_revision: 3, repair_required: false} =
              Repo.get_by!(PublicationFence, target_ref: post.id)
+  end
+
+  @tag timeout: 120_000
+  test "100 个 Stats 目标其中一项发布损坏不阻塞其余 99 项" do
+    {community, first, _, owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    articles = [first | for(_ <- 1..99, do: elem(mock_article(:post, community, owner), 1))]
+    ids = Enum.map(articles, & &1.id)
+    bad = Enum.at(ids, 49)
+
+    for article <- articles,
+        do: assert({:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate()))
+
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 100
+    suffix = System.unique_integer([:positive])
+    function = "test_stats_failure_#{suffix}"
+    trigger = "test_stats_failure_trigger_#{suffix}"
+
+    Repo.query!(
+      "CREATE FUNCTION cms.#{function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.article_id = '#{bad}'::uuid THEN RETURN NULL; END IF; RETURN NEW; END; $$"
+    )
+
+    Repo.query!(
+      "CREATE TRIGGER #{trigger} BEFORE INSERT OR UPDATE ON cms.interaction_reaction_stats FOR EACH ROW EXECUTE FUNCTION cms.#{function}()"
+    )
+
+    try do
+      for _ <- 1..6, do: assert({:ok, _} = AsyncStats.run())
+
+      assert Repo.aggregate(
+               from(s in ReactionStats,
+                 where: s.article_id in ^ids and s.type == "upvote" and s.count == 1
+               ),
+               :count
+             ) == 99
+
+      assert %{status: :pending} = Repo.get_by!(ConsumerTodo, target_ref: bad, consumer: "stats")
+
+      progress =
+        Repo.get_by!(CMS.Interactions.Model.ConsumerProgress, target_ref: bad, consumer: "stats")
+
+      assert progress.attempts >= 1
+    after
+      Repo.query!("DROP TRIGGER #{trigger} ON cms.interaction_reaction_stats")
+      Repo.query!("DROP FUNCTION cms.#{function}()")
+    end
+
+    Repo.update_all(
+      from(p in CMS.Interactions.Model.ConsumerProgress,
+        where: p.target_ref == ^bad and p.consumer == "stats"
+      ),
+      set: [available_at: DateTime.utc_now(:second)]
+    )
+
+    assert {:ok, _} = AsyncStats.run()
+    assert %{count: 1} = stats(bad, actor.id)
+    assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: bad, consumer: "stats")
+  end
+
+  test "Stats 版本 120 丢失时拒绝伪零并在修复后推进至 121" do
+    {_community, post, _, owner} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(post, owner, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+
+    Repo.update_all(
+      from(f in PublicationFence, where: f.target_ref == ^post.id and f.type == "upvote"),
+      set: [latest_revision: 120]
+    )
+
+    Repo.update_all(
+      from(s in ReactionStats, where: s.article_id == ^post.id and s.type == "upvote"),
+      set: [revision: 120]
+    )
+
+    assert %{upvotes_count: 1, interaction_revision: 120} = CMS.Interactions.public_state(post)
+
+    Repo.delete_all(
+      from(s in ReactionStats, where: s.article_id == ^post.id and s.type == "upvote")
+    )
+
+    assert {:error, _} = CMS.Interactions.public_state(post)
+    assert {:error, _} = CMS.Interactions.viewer_state(post, owner)
+
+    assert {:ok, :scheduled} = AsyncStats.repair(post.id)
+    assert {:ok, _} = AsyncStats.run()
+    assert %{upvotes_count: 1, interaction_revision: 121} = CMS.Interactions.public_state(post)
   end
 
   test "真实 GraphQL 命令立即确认私人状态，独立公开发布后刷新" do

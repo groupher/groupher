@@ -18,7 +18,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
              :achievement,
              :notification,
              :search,
-             :cache
+             :cache,
+             :retention
            ] do
     previous = Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
 
@@ -29,6 +30,9 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
 
         :preview ->
           MemberPreviews.run()
+
+        :retention ->
+          CMS.Outbox.InteractionRetention.prune(DateTime.utc_now(:second), 500)
 
         downstream ->
           Consumers.run(downstream)

@@ -550,7 +550,7 @@ G0-dev 是 G0-sql 的祖先，两者差异涉及 51 个文件，含 GraphQL、�
 
 1. A1 从现有 CMS.Interactions、Command Receipt、Outbox 和 Analysis 模型定位正式归属，按[冻结合同](async-reaction-stats-a0/03-contracts.md)及[最终决策](async-reaction-stats-a0/final-decision.md)设计 Ecto schema/migration。先创建空库验证 FK、唯一键、type、身份和 UTC 时间、并发首建、Todo 部分索引、范围索引、删除 fence、独立 revision 与零值排名。Analysis 检查点先比较日/周：日查询扫描较短，周点数量较少；依据 A0.4-c 五年样本与正式空库索引计划选择并登记理由，保留迟到 dirty 范围修复。提交 schema、约束清单、实际迁移与 SQL/计划报告。
 2. A2 从现有 Post upvote/undo 的命令入口接入同事务 Fact、Receipt、可靠 event；保持 Gate/Lifecycle 准入、同关系锁、真实 CHANGED/UNCHANGED、重放和恢复。对拒绝、并发、回滚、提交后断连分别验证事件和 Receipt，核对前台不写统计、Preview、Analysis，无逐事件 consumer Job。
-3. A3.1 由 CMS.Outbox 的 Dispatcher 实际领取源事件、集合写 Stats Todo 和 Preview generation、确认源事件，数量或到期唤醒加独立补扫。A3.2 完成进度、最老合格目标公平领取、有界工作、generation、失败隔离、退避、重投和过期领取恢复。用模拟订阅者执行 F01～F04、F13～F15、F18，保存正常、空扫、回滚、稀疏、积压及失败 SQL，不以手工追平代替自动恢复。
+3. A3.1 由 CMS.Outbox 的 Dispatcher 实际领取源事件、集合写 Stats Todo、Stats 目标就绪代次和 Preview generation、确认源事件，数量或到期唤醒加独立补扫。A3.2 完成进度、最老合格目标公平领取、有界工作、generation、失败隔离、退避、重投和过期领取恢复。用模拟订阅者执行 F01～F04、F13～F15、F18，保存正常、空扫、回滚、稀疏、积压及失败 SQL，不以手工追平代替自动恢复。
 4. A4.1 由 Interaction Projection 正式发布 C2 集合 Stats，progress→fence 锁序，锁后读 Fact，原子 Bitmap/Count/revision/凭证/确切 Todo 确认，失败有限二分、单目标失败登记、修复和删除失效。A4.2 MemberPreview 独立 requested/applied 与缓存，刷新期间的新 generation、未改变头像、无新增流量均结清。交付真实 GraphQL 最小读取及并发、修复、删除、失败 SQL。
 5. A4.3 启动真实 Plug GraphQL 前台 Post 命令、后台 Dispatcher、Stats、Preview 与结果查询。按 A0 同口径记录热点、分散、读探针、积压、真实覆盖与自动追平，准确列未接入的消费者和缺测。强制正确性、权限、原子性、幂等、恢复和实际 SQL 合格，严重退化及无界查询立即修复；完整性能目标的普通差距登记 A8。
 

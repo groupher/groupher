@@ -555,8 +555,40 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   defp confirm_progress(progress, now) do
     ids = Enum.map(progress, & &1.id)
 
+    # The target row is locked by publication and dispatch. A later dispatcher
+    # either contributes before this check or increments requested after commit.
     {count, returned} =
-      Repo.update_all(from(p in ConsumerProgress, where: p.id in ^ids, select: p.id),
+      Repo.update_all(
+        from(p in ConsumerProgress,
+          where: p.id in ^ids,
+          select: p.id,
+          update: [
+            set: [
+              applied:
+                fragment(
+                  "CASE WHEN EXISTS (SELECT 1 FROM cms.interaction_todos t WHERE t.consumer = ? AND t.target_type = ? AND t.target_ref = ? AND t.type = ? AND t.emotion = ? AND t.scope_ref = ? AND t.status IN ('pending','claimed','failed')) THEN ? ELSE ? END",
+                  p.consumer,
+                  p.target_type,
+                  p.target_ref,
+                  p.type,
+                  p.emotion,
+                  p.scope_ref,
+                  p.applied,
+                  p.requested
+                ),
+              oldest_pending_at:
+                fragment(
+                  "(SELECT e.occurred_at FROM cms.interaction_todos t JOIN cms.interaction_events e ON e.id = t.event_id WHERE t.consumer = ? AND t.target_type = ? AND t.target_ref = ? AND t.type = ? AND t.emotion = ? AND t.scope_ref = ? AND t.status IN ('pending','claimed','failed') ORDER BY t.id LIMIT 1)",
+                  p.consumer,
+                  p.target_type,
+                  p.target_ref,
+                  p.type,
+                  p.emotion,
+                  p.scope_ref
+                )
+            ]
+          ]
+        ),
         set: [attempts: 0, failure_reason: nil, updated_at: now],
         inc: [claim_generation: 1]
       )
@@ -614,8 +646,12 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       set: [status: :terminated, completed_at: now, updated_at: now]
     )
 
-    Repo.update_all(from(p in ConsumerProgress, where: p.id == ^progress.id),
-      set: [status: :terminated, updated_at: now]
+    Repo.update_all(
+      from(p in ConsumerProgress,
+        where: p.id == ^progress.id,
+        update: [set: [applied: p.requested]]
+      ),
+      set: [status: :terminated, oldest_pending_at: nil, updated_at: now]
     )
 
     {:ok, :terminated}
