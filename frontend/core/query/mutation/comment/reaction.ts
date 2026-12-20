@@ -121,35 +121,26 @@ export const commentUpvoteOperation = {
       mergePublishedReaction(comment, result),
     )
     if (context.accountScope) {
+      const viewerState = {
+        ...commentViewerStateFromResult(result),
+        viewerHasUpvoted: result.viewerHasUpvoted ?? nextViewerState,
+      }
       patchCommentViewerState(
         context.queryClient,
         context.accountScope,
         target.articleKey,
         target.commentInnerId,
-        (state) => ({
-          ...state,
-          ...commentViewerStateFromResult(result),
-          viewerHasUpvoted:
-            typeof result.viewerHasUpvoted === 'boolean'
-              ? result.viewerHasUpvoted
-              : nextViewerState,
-        }),
+        (state) => ({ ...state, ...viewerState }),
       )
-    }
-    if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
-      writeCommentReactionReceipt({
-        commandId: context.commandId,
-        accountScope: context.accountScope,
-        articleKey: target.articleKey,
-        commentRef: target.commentInnerId,
-        viewerState: {
-          ...commentViewerStateFromResult(result),
-          viewerHasUpvoted:
-            typeof result.viewerHasUpvoted === 'boolean'
-              ? result.viewerHasUpvoted
-              : nextViewerState,
-        },
-      })
+      if (result.reactionOutcome !== 'UNCHANGED') {
+        writeCommentReactionReceipt({
+          commandId: context.commandId,
+          accountScope: context.accountScope,
+          articleKey: target.articleKey,
+          commentRef: target.commentInnerId,
+          viewerState,
+        })
+      }
     }
   },
 }
@@ -239,38 +230,27 @@ export const commentEmotionOperation = {
       const confirmed = (result.emotions || []).find(
         (emotion) => emotion.type === target.emotionName,
       )
+      const viewerState = commentViewerStateFromResult(result)
+      viewerState.emotionFlags = {
+        ...viewerState.emotionFlags,
+        [target.emotionName]: confirmed?.viewerHasReacted ?? nextViewerState,
+      }
       patchCommentViewerState(
         context.queryClient,
         context.accountScope,
         target.articleKey,
         target.commentInnerId,
-        (state) => ({
-          ...state,
-          ...commentViewerStateFromResult(result),
-          emotionFlags: {
-            ...commentViewerStateFromResult(result).emotionFlags,
-            [target.emotionName]:
-              typeof confirmed?.viewerHasReacted === 'boolean'
-                ? confirmed.viewerHasReacted
-                : nextViewerState,
-          },
-        }),
+        (state) => ({ ...state, ...viewerState }),
       )
-    }
-    if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
-      writeCommentReactionReceipt({
-        commandId: context.commandId,
-        accountScope: context.accountScope,
-        articleKey: target.articleKey,
-        commentRef: target.commentInnerId,
-        viewerState: {
-          ...commentViewerStateFromResult(result),
-          emotionFlags: {
-            ...commentViewerStateFromResult(result).emotionFlags,
-            [target.emotionName]: nextViewerState,
-          },
-        },
-      })
+      if (result.reactionOutcome !== 'UNCHANGED') {
+        writeCommentReactionReceipt({
+          commandId: context.commandId,
+          accountScope: context.accountScope,
+          articleKey: target.articleKey,
+          commentRef: target.commentInnerId,
+          viewerState,
+        })
+      }
     }
   },
 }

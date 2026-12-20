@@ -43,7 +43,11 @@ export const writeCommentReactionReceipt = (confirmation: TCommentReactionConfir
   const { accountScope, articleKey, commentRef } = confirmation
   const existing = readCommentReactionReceipt(accountScope, articleKey, commentRef)
   if ((existing?.viewerState.observedAt || 0) > (confirmation.viewerState.observedAt || 0)) return
-  const confirmedAt = Math.max(Date.now(), (existing?.confirmedAt || 0) + 1)
+  const confirmedAt = Math.max(
+    Date.now(),
+    confirmation.viewerState.observedAt || 0,
+    (existing?.confirmedAt || 0) + 1,
+  )
   const receipt: TCommentReactionReceipt = {
     schemaVersion: RECEIPT_VERSION,
     commandId: confirmation.commandId,

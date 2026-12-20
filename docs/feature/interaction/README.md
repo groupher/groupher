@@ -10,13 +10,17 @@
 
 ## 读取与命令恢复
 
-公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回已发布的本人关系和公开点赞数同版组合。前端按账号维护命令回执与当前意图，公共统计缓存保存服务器已发布结果。成员预览使用独立 revision、pending 与只读 Gate 接口，成员资料按已发布用户 ID 读取。
+公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共统计缓存保存服务器已发布结果。成员预览使用独立 revision、pending 与只读 Gate 接口，成员资料按已发布用户 ID 读取。
 
 [CommandResult](../../../backend/api/lib/groupher_server/cms/interactions/command_result.ex) · [ArticleStats](../../../backend/api/lib/groupher_server/cms/article_stats.ex) · [互动读取](../../../backend/api/lib/groupher_server/cms/interactions/projection/query.ex) · [前端回执](../../../frontend/core/query/mutation/articleReceipt.ts) · [成员查询](../../../frontend/core/query/memberPreview.ts)
 
 ## 后台发布与维护
 
 Dispatcher 集合领取可靠来源、原子登记目标待办和 Preview 请求代次。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。举报保留独立的私有审核合同。
+
+管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置留存期限后仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
+
+[重投审计](../../../backend/api/lib/groupher_server/cms/outbox/interaction_recovery.ex) · [留存清理](../../../backend/api/lib/groupher_server/cms/outbox/interaction_retention.ex)
 
 [批量派发](../../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) · [Stats](../../../backend/api/lib/groupher_server/cms/interactions/projection/async_stats.ex) · [Preview](../../../backend/api/lib/groupher_server/cms/interactions/member_previews/async_preview.ex) · [维护入口](../../../backend/api/lib/groupher_server/cms/interactions/maintenance.ex) · [Outbox 合同](../../architecture/cms-outbox-batch-consumption.md)
 

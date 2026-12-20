@@ -7,6 +7,9 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
   alias ErrorCat.Error
 
   alias Accounts.Model.Achievement
+  alias CMS.Interactions.Model.{ReactionStats, InteractionEvent, Publication}
+  alias CMS.Interactions.Projection.AsyncStats
+  alias CMS.Outbox.InteractionDispatcher
 
   alias CMS.Model.{
     ArticleCollect,
@@ -14,8 +17,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     ArticleLifecycle,
     ArticleUpvote,
     ArticleUserEmotion,
-    CommunityLifecycle,
-    PostReactionInfo
+    CommunityLifecycle
   }
 
   test "article_state maps one already-read private state without IO" do
@@ -35,6 +37,10 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
              published_upvotes_count: 0,
              published_viewer_has_upvoted: false,
              viewer_has_collected: true,
+             collect_revision: 0,
+             published_collects_count: 0,
+             published_viewer_has_collected: false,
+             emotion_states: [],
              viewer_emotion: :beer
            }
   end
@@ -43,15 +49,17 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     {_community, post, _attrs, user} = mock_article(:post)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+    publish(post)
     assert 1 == upvotes_count(post.id)
 
     assert {:ok, _} = CMS.Interactions.undo_upvote(post, user, Ecto.UUID.generate())
+    publish(post)
     assert 0 == upvotes_count(post.id)
   end
 
-  test "Post 首赞建行，撤赞后再点赞只执行一次计数写入，并返回配对的小时事件" do
+  test "Post 每次有效变化只登记一份可靠源，前台无同步统计 SQL" do
     {_community, post, _, actor} = mock_article(:post)
-    refute Repo.exists?(from(r in PostReactionInfo, where: r.article_id == ^post.id))
+    refute Repo.exists?(from(s in ReactionStats, where: s.article_id == ^post.id))
 
     for {action, revision, total, member?} <- [
           {:add, 1, 1, true},
@@ -68,53 +76,40 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
 
       assert {:ok, _} = result
 
+      assert Enum.count(
+               statements,
+               &String.starts_with?(&1, ~s(INSERT INTO "cms"."interaction_events"))
+             ) == 1
+
+      refute Enum.any?(
+               statements,
+               &(String.contains?(&1, [
+                   "interaction_reaction_stats",
+                   "analysis_metric_events",
+                   "outbox_events"
+                 ]) and String.starts_with?(&1, ["INSERT", "UPDATE", "DELETE"]))
+             )
+
+      assert CMS.Interactions.viewer_state(post, actor).viewer_has_upvoted == member?
+      publish(post)
+
       info =
         Repo.one!(
-          from(r in PostReactionInfo,
-            where: r.article_id == ^post.id,
-            select: map(r, [:upvotes_count, :interaction_revision, :interaction_snapshot_at])
+          from(s in ReactionStats,
+            where: s.article_id == ^post.id and s.type == "upvote",
+            select: map(s, [:count, :revision, :published_at])
           )
         )
 
-      assert info.upvotes_count == total
-      assert info.interaction_revision == revision
-      assert CMS.Interactions.viewer_state(post, actor).viewer_has_upvoted == member?
-      assert %DateTime{} = info.interaction_snapshot_at
+      assert info.count == total
+      assert info.revision == revision
+      assert %DateTime{} = info.published_at
 
-      event =
-        Repo.get_by!(GroupherServer.Analysis.Model.MetricEvent,
-          article_id: post.id,
-          interaction_revision: revision
-        )
+      assert %{event_refs: [event_id]} =
+               Repo.get_by!(Publication, target_ref: post.id, revision: revision)
 
-      assert {event.total_after, event.occurred_at} == {total, info.interaction_snapshot_at}
-
-      writes =
-        Enum.filter(statements, fn sql ->
-          String.contains?(sql, ~s("post_reaction_infos")) and
-            String.starts_with?(sql, ["INSERT", "UPDATE"])
-        end)
-
-      assert length(writes) == if(revision == 1, do: 2, else: 1)
-
-      if action == :add do
-        assert hd(writes) =~ "ON CONFLICT"
-      end
-
-      after_count =
-        statements
-        |> Enum.drop_while(&(&1 != List.last(writes)))
-        |> tl()
-        |> Enum.filter(&String.starts_with?(&1, ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH"]))
-
-      assert [metric, intent, receipt] = after_count
-      assert String.starts_with?(metric, ~s(INSERT INTO "cms"."analysis_metric_events"))
-      assert String.starts_with?(intent, ~s(INSERT INTO "cms"."outbox_events"))
-      assert String.starts_with?(receipt, ~s(UPDATE "cms"."command_receipts"))
-
-      refute Enum.any?(statements, fn sql ->
-               String.contains?(sql, ~s("post_reaction_infos")) and sql =~ "FOR UPDATE"
-             end)
+      assert %{action: ^action, article_ref: id} = Repo.get!(InteractionEvent, event_id)
+      assert id == post.id
     end
   end
 
@@ -204,6 +199,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
              )
            )
 
+    publish(post)
     assert 1 == upvotes_count(post.id)
   end
 
@@ -230,6 +226,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     baseline = Repo.get_by!(Achievement, user_id: user.id)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+    publish(post)
     assert 1 == upvotes_count(post.id)
 
     assert 1 ==
@@ -240,43 +237,53 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     assert baseline.reputation == unchanged.reputation
   end
 
-  test "projection update failure rolls the fact and achievement back" do
-    {_community, post, _attrs, user} = mock_article(:post, preload: [author: :user])
+  test "统计发布失败不会回滚已确认 Fact，重建后收敛" do
+    {_community, post, _, user} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
     suffix = System.unique_integer([:positive])
     function_name = "test_block_projection_#{suffix}"
     trigger_name = "test_block_projection_trigger_#{suffix}"
 
-    Repo.query!("""
-    CREATE FUNCTION cms.#{function_name}() RETURNS trigger
-    LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END; $$
-    """)
+    Repo.query!(
+      "CREATE FUNCTION cms.#{function_name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END; $$"
+    )
 
-    Repo.query!("""
-    CREATE TRIGGER #{trigger_name}
-    BEFORE UPDATE ON cms.post_reaction_infos
-    FOR EACH ROW EXECUTE FUNCTION cms.#{function_name}()
-    """)
+    Repo.query!(
+      "CREATE TRIGGER #{trigger_name} BEFORE INSERT OR UPDATE ON cms.interaction_reaction_stats FOR EACH ROW EXECUTE FUNCTION cms.#{function_name}()"
+    )
 
     try do
-      assert {:error,
-              %Error{
-                namespace: {:cms, :interaction},
-                reason: :projection_not_updated,
-                code: 4912
-              }} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+      assert {:error, :interaction_publication_identity_mismatch} = AsyncStats.publish([post.id])
+      assert Repo.exists?(from(row in ArticleUpvote, where: row.article_id == ^post.id))
+      assert is_nil(upvotes_count(post.id))
     after
-      Repo.query!("DROP TRIGGER #{trigger_name} ON cms.post_reaction_infos")
+      Repo.query!("DROP TRIGGER #{trigger_name} ON cms.interaction_reaction_stats")
       Repo.query!("DROP FUNCTION cms.#{function_name}()")
     end
 
-    refute Repo.exists?(from(row in ArticleUpvote, where: row.article_id == ^post.id))
-    assert is_nil(upvotes_count(post.id))
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.repair(post.id)
+
+    Repo.update_all(
+      from(p in CMS.Interactions.Model.ConsumerProgress,
+        where: p.target_ref == ^post.id and p.consumer == "stats"
+      ),
+      set: [available_at: DateTime.utc_now(:second)]
+    )
+
+    assert {:ok, _} = AsyncStats.run()
+    assert 1 == upvotes_count(post.id)
   end
 
   test "viewer_state returns projection counts rather than main-record counts" do
     {_community, post, _attrs, user} = mock_article(:post)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+
+    assert %{upvotes_count: 0, viewer_has_upvoted: true} =
+             CMS.Interactions.viewer_state(post, user)
+
+    publish(post)
     hydrated = CMS.Interactions.viewer_state(post, user)
 
     assert hydrated.upvotes_count == 1
@@ -295,6 +302,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
       |> Enum.map(&Task.await(&1, 5_000))
 
     assert Enum.all?(results, &match?({:ok, _}, &1))
+    publish(post)
     assert 2 == upvotes_count(post.id)
   end
 
@@ -311,6 +319,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
       |> Enum.map(&Task.await(&1, 5_000))
 
     assert Enum.all?(results, &match?({:ok, _}, &1))
+    publish(post)
     assert 0 == upvotes_count(post.id)
 
     assert 0 ==
@@ -323,6 +332,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
 
     assert {:ok, _} = CMS.Interactions.upvote(first, user, Ecto.UUID.generate())
 
+    publish(first)
     by_id = CMS.Interactions.viewer_states([first, second], user)
 
     assert by_id[{:post, first.id}].upvotes_count == 1
@@ -341,7 +351,9 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     {_community, absent, _attrs, _third_user} = mock_article(:post)
 
     assert {:ok, _} = CMS.Interactions.upvote(positive, user, Ecto.UUID.generate())
-    assert {:ok, _} = Repo.insert(%PostReactionInfo{article_id: zero.id})
+    publish(positive)
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.repair(zero.id)
+    assert {:ok, _} = AsyncStats.run()
 
     {:ok, ordered_query} =
       from(post in Article,
@@ -383,12 +395,18 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     assert select_count <= 3
   end
 
+  defp publish(post) do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([post.id])
+  end
+
   defp upvotes_count(article_id) do
-    from(info in PostReactionInfo,
-      where: info.article_id == ^article_id,
-      select: info.upvotes_count
+    Repo.one(
+      from(s in ReactionStats,
+        where: s.article_id == ^article_id and s.type == "upvote",
+        select: s.count
+      )
     )
-    |> Repo.one()
   end
 
   defp capture_queries(fun) do

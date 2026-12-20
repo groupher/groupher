@@ -5,10 +5,11 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, Analysis, CMS, Repo}
-  alias Analysis.Model.MetricEvent
+  alias GroupherServer.{Accounts, CMS, Repo}
   alias CMS.Articles.{BindingPersist, MutationLock}
-  alias CMS.Interactions.{MemberPreviews, Model.MemberPreviewBatch}
+  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers.Effects}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent, ReactionStats}
+  alias CMS.Outbox.InteractionDispatcher
 
   alias CMS.Model.{
     Article,
@@ -17,9 +18,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     ArticleWorkingCopy,
     Comment,
     CommentUpvote,
-    ArticlePublic,
-    CommentReactionInfo,
-    DocReactionInfo
+    ArticlePublic
   }
 
   @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
@@ -145,7 +144,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
         fn holder -> assert_vote_commits(holder, post, voter) end
       )
 
-      assert vote_event(post, voter).community_id == community.id
+      assert vote_event(post, voter).community_ref == community.id
     end)
   end
 
@@ -233,7 +232,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
         fn holder ->
           assert_vote_commits(holder, Map.put(public, :community, a), voter)
           event = vote_event(post, voter)
-          assert {event.community_id, event.binding_id} == {a.id, a_binding.id}
+          assert {event.community_ref, event.binding_ref} == {a.id, a_binding.id}
         end
       )
     end)
@@ -247,6 +246,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       {:ok, voter} = db_insert(:user)
       post = Repo.get!(Article, public.id)
       assert {:ok, _binding} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+      b_binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: b.id)
       owner_pid = self()
       target = Map.put(public, :community, b)
 
@@ -277,42 +277,31 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       assert {:ok, :done} = Task.await(remover)
       assert voted?(public, voter)
       event = vote_event(post, voter)
-      assert event.community_id == b.id
-      assert is_nil(event.binding_id)
+      assert event.community_ref == b.id
+      assert event.binding_ref == b_binding.id
     end)
   end
 
-  test "an author achievement lock neither holds the Post counter nor lets the same event credit twice" do
+  test "账号非键锁等待成就消费时不会阻塞前台表情外键" do
     Sandbox.unboxed_run(Repo, fn ->
       {community, post, _, owner} = mock_article(:post)
       cleanup_sites([community])
       {:ok, voter} = db_insert(:user)
       {:ok, next_voter} = db_insert(:user)
-
-      credits =
-        from(a in Accounts.Model.Achievement,
-          where: a.user_id == ^owner.id,
-          select: a.articles_upvotes_count
-        )
-
-      before_count = Repo.one(credits) || 0
       assert {:ok, _} = CMS.Interactions.upvote(post, voter, Ecto.UUID.generate())
-
-      event =
-        Repo.get_by!(CMS.Outbox.Event,
-          resource_id: post.id,
-          event: "interaction.post_upvote_added"
-        )
-
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      event = vote_event(post, voter)
+      todo = Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "achievement")
       parent = self()
 
       holder =
         connection(fn ->
-          Repo.transact(fn ->
-            assert {:ok, :acquired} =
-                     Helper.ORM.AdvisoryLock.acquire!("achievement:user:#{owner.id}")
+          Repo.transact_result(fn ->
+            Repo.one!(
+              from(u in Accounts.Model.User, where: u.id == ^owner.id, lock: "FOR NO KEY UPDATE")
+            )
 
-            send(parent, {:achievement_locked, self(), backend_pid()})
+            send(parent, {:locked, self(), backend_pid()})
 
             receive do
               :release -> {:ok, :done}
@@ -322,56 +311,51 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
           end)
         end)
 
-      assert_receive {:achievement_locked, pid, holder_db}, 2_000
+      assert_receive {:locked, pid, holder_db}, 2_000
 
-      project = fn ->
+      projector =
         connection(fn ->
           send(parent, {:projector, backend_pid()})
-          CMS.Interactions.PostUpvoteDelivery.project(event)
+          Effects.run(:achievement)
         end)
+
+      try do
+        assert_receive {:projector, first_db}, 2_000
+
+        assert eventually(fn ->
+                 Enum.any?(activity([first_db]), fn {_, _, _, blockers} ->
+                   holder_db in blockers
+                 end)
+               end)
+
+        emotion =
+          connection(fn ->
+            CMS.Interactions.emotion(post, :heart, next_voter, Ecto.UUID.generate())
+          end)
+
+        assert {:ok, {:ok, _}} = Task.yield(emotion, 2_000)
+        assert %{status: :claimed} = Repo.get!(ConsumerTodo, todo.id)
+      after
+        send(pid, :release)
       end
 
-      first = project.()
-
-      {second, first_db} =
-        try do
-          assert_receive {:projector, first_db}, 2_000
-
-          assert eventually(fn ->
-                   Enum.any?(activity([first_db]), fn {_, _, _, blockers} ->
-                     holder_db in blockers
-                   end)
-                 end)
-
-          pending = Repo.get!(CMS.Outbox.Event, event.id)
-          assert pending.preview_requested_at
-          assert is_nil(pending.projections_applied_at)
-          assert_vote_commits(first_db, post, next_voter)
-          second = project.()
-          assert_receive {:projector, second_db}, 2_000
-
-          assert eventually(fn ->
-                   Enum.any?(activity([second_db]), fn {_, _, _, blockers} ->
-                     first_db in blockers
-                   end)
-                 end)
-
-          {second, first_db}
-        after
-          send(pid, :release)
-        end
-
-      assert first_db != holder_db
       assert {:ok, :done} = Task.await(holder)
-      assert {:ok, :applied} = Task.await(first)
-      assert {:ok, :already_applied} = Task.await(second)
-      assert Repo.one(credits) == before_count + 1
-      assert Repo.get!(CMS.Outbox.Event, event.id).projections_applied_at
+      assert {:ok, _} = Task.await(projector)
+      assert {:ok, _} = Effects.run(:achievement)
+      assert %{status: :done} = Repo.get!(ConsumerTodo, todo.id)
+
+      assert %{articles_upvotes_count: 1} =
+               Repo.get_by!(Accounts.Model.Achievement, user_id: owner.id)
     end)
   end
 
   defp vote_event(post, voter) do
-    Repo.get_by!(MetricEvent, article_id: post.id, user_id: voter.id, metric: :upvote_added)
+    Repo.get_by!(InteractionEvent,
+      article_ref: post.id,
+      identity_ref: voter.id,
+      type: :upvote,
+      action: :add
+    )
   end
 
   test "a draft save admits an independent vote and only one editor advances the expected revision" do
@@ -435,22 +419,26 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
 
         assert {:ok, _} = CMS.Interactions.upvote(target, author, Ecto.UUID.generate())
 
-        {key, schema} =
+        {key, target_kind} =
           if unquote(target_type) == :article,
-            do: {:article_id, DocReactionInfo},
-            else: {:comment_id, CommentReactionInfo}
+            do: {:article_id, "article"},
+            else: {:comment_id, "comment"}
+
+        assert {:ok, _} = InteractionDispatcher.dispatch()
+        assert {:ok, _} = AsyncStats.run()
+        assert {:ok, _} = MemberPreviews.run()
 
         pending =
-          from(b in MemberPreviewBatch, where: field(b, ^key) == ^target.id and b.type == :upvote)
-
-        batch = Repo.one!(pending)
-        Repo.update_all(pending, set: [available_at: DateTime.utc_now()])
-        assert {:ok, :pass} = MemberPreviews.refresh(batch.batch_id)
+          from(p in ConsumerProgress,
+            where:
+              p.consumer == "preview" and p.target_type == ^target_kind and
+                p.target_ref == ^to_string(target.id) and p.requested > p.applied
+          )
 
         counts =
-          from(p in schema,
-            where: field(p, ^key) == ^target.id,
-            select: {p.upvotes_count, p.interaction_revision}
+          from(p in ReactionStats,
+            where: field(p, ^key) == ^target.id and p.type == "upvote",
+            select: {p.count, p.revision}
           )
 
         assert {1, revision} = Repo.one!(counts)

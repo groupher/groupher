@@ -115,7 +115,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     identities = from(u in User, where: u.id in ^users, order_by: u.id, select: u.id)
 
     if role in [:achievement, :notification] do
-      Repo.all(from(u in identities, lock: "FOR UPDATE"))
+      Repo.all(from(u in identities, lock: "FOR NO KEY UPDATE"))
     else
       Repo.all(from(u in identities, lock: "FOR KEY SHARE"))
     end

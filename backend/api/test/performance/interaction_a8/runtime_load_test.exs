@@ -33,6 +33,43 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   """
 
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
+    diagnostic_handler = {__MODULE__, :sql_metrics}
+    counters = :counters.new(8, [:write_concurrency])
+
+    :ok =
+      :telemetry.attach_many(
+        diagnostic_handler,
+        [
+          [:groupher_server, :interaction_a8_foreground, :query],
+          [:groupher_server, :interaction_a8_background, :query]
+        ],
+        fn [_app, pool, :query], measurements, metadata, counters ->
+          offset = if pool == :interaction_a8_foreground, do: 0, else: 4
+          :counters.add(counters, offset + 1, 1)
+
+          for {field, index} <- [query_time: 2, queue_time: 3, decode_time: 4] do
+            :counters.add(
+              counters,
+              offset + index,
+              System.convert_time_unit(Map.get(measurements, field, 0), :native, :microsecond)
+            )
+          end
+
+          case metadata do
+            %{result: {:error, %Postgrex.Error{postgres: postgres}}} ->
+              IO.puts(
+                "A8 SQL error #{inspect(Map.take(postgres, [:code, :detail, :message]))} query=#{metadata.query}"
+              )
+
+            _ ->
+              :ok
+          end
+        end,
+        counters
+      )
+
+    on_exit(fn -> :telemetry.detach(diagnostic_handler) end)
+
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
     root = Path.expand("../../../../..", __DIR__)
     target = verified_dev_target(root)
@@ -48,8 +85,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       Application.put_env(:groupher_server, :managed_database_target, previous_target)
     end)
 
+    background_pool = String.to_integer(System.get_env("INTERACTION_A8_BACKGROUND_POOL", "2"))
+    assert background_pool in [2, 4]
     start_repo(@foreground, target, 12)
-    start_repo(GroupherServer.InteractionRepo, target, 2)
+    start_repo(GroupherServer.InteractionRepo, target, background_pool)
     Repo.put_dynamic_repo(@foreground)
     fixture_count = Repo.aggregate(from(a in Article, where: a.thread == :post), :count)
     assert fixture_count in [0, 64]
@@ -115,7 +154,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     report = %{
       database: target[:database],
       foreground_pool: 12,
-      background_pool: 2,
+      background_pool: background_pool,
       duration_seconds: seconds,
       pairs: pairs,
       workload: if(mixed?, do: "mixed", else: "post_upvote"),
@@ -139,6 +178,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         fn {lanes, pair, mode}, report ->
           selected = if mode == :hotspot, do: [first], else: targets
 
+          resources_before = resource_snapshot(counters)
+
           result =
             if mixed? do
               specs = if mode == :hotspot, do: mixed.hotspot, else: mixed.distributed
@@ -147,7 +188,16 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               window(selected, paths, Enum.take(actors, lanes), seconds)
             end
 
-          result = Map.merge(result, %{lanes: lanes, pair: pair, mode: mode})
+          resources_after = resource_snapshot(counters)
+
+          result =
+            Map.merge(result, %{
+              lanes: lanes,
+              pair: pair,
+              mode: mode,
+              resources: resource_delta(resources_before, resources_after)
+            })
+
           report = Map.update!(report, :windows, &(&1 ++ [result]))
           File.write!(output, Jason.encode!(report, pretty: true))
           IO.puts("A8 window #{lanes}/#{pair}/#{mode}: #{inspect(result, limit: 30)}")
@@ -224,7 +274,13 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
            name: name,
            pool: DBConnection.ConnectionPool,
            pool_size: pool_size,
-           telemetry_prefix: [:groupher_server, :interaction_a8]
+           telemetry_prefix: [
+             :groupher_server,
+             if(name == @foreground,
+               do: :interaction_a8_foreground,
+               else: :interaction_a8_background
+             )
+           ]
          )},
         id: name
       )
@@ -884,6 +940,85 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     published = Repo.one(from(s in ReactionStats, where: ^selected, select: s.count)) || 0
     preview = Repo.one(from(s in MemberPreview, where: ^selected, select: s.members)) || []
     count == published and members == preview
+  end
+
+  defp resource_snapshot(counters) do
+    [database] =
+      Repo.query!("""
+      SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_inserted, tup_updated,
+             tup_deleted, deadlocks, temp_bytes, blk_read_time::bigint, blk_write_time::bigint
+      FROM pg_stat_database WHERE datname = current_database()
+      """).rows
+
+    database_keys = [
+      :commits,
+      :rollbacks,
+      :blocks_read,
+      :blocks_hit,
+      :inserted,
+      :updated,
+      :deleted,
+      :deadlocks,
+      :temp_bytes,
+      :block_read_ms,
+      :block_write_ms
+    ]
+
+    [[bytes]] =
+      Repo.query!("""
+      SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'cms' AND c.relkind = 'r' AND c.relname LIKE 'interaction_%'
+      """).rows
+
+    sql =
+      Map.new([foreground: 0, background: 4], fn {pool, offset} ->
+        {pool,
+         Map.new([count: 1, query_us: 2, queue_us: 3, decode_us: 4], fn {key, index} ->
+           {key, :counters.get(counters, offset + index)}
+         end)}
+      end)
+
+    statement_metrics =
+      case Repo.query!("SELECT to_regclass('pg_stat_statements')::text").rows do
+        [[nil]] ->
+          nil
+
+        [[_]] ->
+          case Repo.query(
+                 "SELECT COALESCE(sum(wal_bytes),0)::bigint, COALESCE(sum(total_exec_time),0)::bigint FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
+               ) do
+            {:ok, %{rows: [[wal, execution_ms]]}} -> %{wal_bytes: wal, execution_ms: execution_ms}
+            {:error, _} -> nil
+          end
+      end
+
+    %{
+      sql: sql,
+      database: Map.new(Enum.zip(database_keys, database)),
+      storage_bytes: bytes,
+      statement_metrics: statement_metrics
+    }
+  end
+
+  defp resource_delta(before, after_snapshot) do
+    difference = fn left, right ->
+      Map.new(right, fn {key, value} -> {key, value - Map.fetch!(left, key)} end)
+    end
+
+    %{
+      sql:
+        Map.new(after_snapshot.sql, fn {key, value} ->
+          {key, difference.(before.sql[key], value)}
+        end),
+      database: difference.(before.database, after_snapshot.database),
+      storage_bytes: after_snapshot.storage_bytes - before.storage_bytes,
+      statement_metrics:
+        if(before.statement_metrics && after_snapshot.statement_metrics,
+          do: difference.(before.statement_metrics, after_snapshot.statement_metrics),
+          else: nil
+        )
+    }
   end
 
   defp pending_roles do

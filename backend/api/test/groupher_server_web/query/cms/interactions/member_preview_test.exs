@@ -1,9 +1,8 @@
 defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
   use GroupherServer.TestMate, async: false
 
-  import Ecto.Query
   alias GroupherServer.CMS
-  alias CMS.Interactions.Model.MemberPreviewBatch
+  alias CMS.Interactions.MemberPreviews
 
   @query """
   query ReactionMemberPreview($path: ArticlePathInput!, $comment: ID, $type: ReactionMemberPreviewType!, $emotion: EmotionType) {
@@ -58,15 +57,7 @@ defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
 
     GroupherServer.Test.PostUpvoteFixture.project!(article)
 
-    batches =
-      from(b in MemberPreviewBatch,
-        where: b.article_id == ^article.id or b.comment_id == ^comment.id
-      )
-
-    Repo.update_all(batches, set: [available_at: DateTime.utc_now()])
-
-    for batch <- Repo.all(batches),
-        do: assert({:ok, :pass} = CMS.refresh_member_preview(batch.batch_id))
+    assert {:ok, _} = MemberPreviews.run()
 
     ready = %{
       "previewRevision" => 1,
@@ -132,8 +123,8 @@ defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
 
   @doc false
   def count_list_preview(_event, _measurements, %{query: query}, counter) do
-    if String.contains?(query, ~s(FROM "cms"."post_reaction_infos")) and
-         String.contains?(query, "member_preview_batches") do
+    if String.contains?(query, "interaction_member_previews") and
+         String.contains?(query, "interaction_consumer_progress") do
       :counters.add(counter, 1, 1)
     end
   end

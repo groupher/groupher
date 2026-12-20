@@ -210,6 +210,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.emotion(post, :beer, user, Ecto.UUID.generate())
 
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
+
     assert %{
              upvotes_count: 1,
              viewer_has_upvoted: true,
@@ -231,6 +233,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
       |> Map.put(:community, community)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
 
     assert %{upvotes_count: 1, viewer_has_upvoted: false} =
              CMS.Interactions.viewer_state(post, nil)
@@ -289,6 +293,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.upvote(comment, user, Ecto.UUID.generate())
 
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
     post_key = {:post, post.id}
     comment_key = {:comment, comment.id}
 

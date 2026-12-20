@@ -4,10 +4,10 @@ defmodule GroupherServer.Test.PostUpvoteFixture do
   import ExUnit.Assertions
   alias GroupherServer.CMS
   alias CMS.Interactions.{Consumers, Projection.AsyncStats}
-  alias CMS.Model.{Article, Community}
+  alias CMS.Model.Community
   alias CMS.Outbox.InteractionDispatcher
 
-  def project!(%Article{}), do: publish!()
+  def project!(%{id: _, thread: _}), do: publish!()
   def project!(%Community{}), do: publish!()
 
   defp publish! do

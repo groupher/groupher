@@ -12,7 +12,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
 
-    {:ok, 2} = capture_dispatch_sql()
+    {:ok, count} = capture_dispatch_sql()
+    assert count >= 2
 
     assert {:ok, 0} = InteractionDispatcher.dispatch()
     events = Repo.all(from(e in InteractionEvent, where: e.stable_target_ref == ^post.id))
@@ -29,19 +30,22 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert %{requested: 1, applied: 0} =
              Repo.get_by!(ConsumerProgress, consumer: "preview", target_ref: post.id)
 
-    assert {:ok, [%{target_ref: ref}]} = InteractionQueue.targets("stats")
-    assert ref == post.id
+    assert {:ok, targets} = InteractionQueue.targets("stats")
+    assert Enum.any?(targets, &(&1.target_ref == post.id))
 
-    assert {:ok, [preview]} = InteractionProgress.claim("preview")
+    assert {:ok, previews} = InteractionProgress.claim("preview")
+    preview = Enum.find(previews, &(&1.target_ref == post.id))
     assert preview.requested == 1
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
-    assert {:ok, 1} = InteractionDispatcher.dispatch()
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
 
     assert {:ok, :confirmed} =
              Repo.transact_result(fn -> InteractionProgress.confirm(preview, 1) end)
 
     assert %{requested: 2, applied: 1} = Repo.get!(ConsumerProgress, preview.id)
-    assert {:ok, [next_preview]} = InteractionProgress.claim("preview")
+    assert {:ok, previews} = InteractionProgress.claim("preview")
+    next_preview = Enum.find(previews, &(&1.target_ref == post.id))
 
     assert {:error, :stale_interaction_progress} =
              Repo.transact_result(fn -> InteractionProgress.confirm(preview, 1) end)

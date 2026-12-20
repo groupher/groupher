@@ -195,4 +195,23 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
       {:ok, count}
     end)
   end
+
+  @doc "按失败代次重新开放一个合并消费者，后续领取使用新令牌。"
+  def retry_failed(id, expected_generation) do
+    now = DateTime.utc_now(:second)
+
+    query =
+      from(p in ConsumerProgress,
+        where:
+          p.id == ^id and p.status == :failed and p.failure_generation == ^expected_generation
+      )
+
+    case Repo.update_all(query,
+           set: [status: :pending, available_at: now, lease_until: nil, updated_at: now],
+           inc: [claim_generation: 1]
+         ) do
+      {1, _} -> {:ok, :retried}
+      _ -> {:error, :stale_interaction_claim}
+    end
+  end
 end

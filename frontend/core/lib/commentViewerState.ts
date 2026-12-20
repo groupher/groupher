@@ -58,10 +58,18 @@ export const gatherCommentViewerIds = (comments: { entries: readonly TComment[] 
   return ids
 }
 
+let latestCommentObservation = 0
+
+/** Orders private Comment observations independently of wall-clock ties. */
+export const nextCommentObservation = (): number => {
+  latestCommentObservation = Math.max(Date.now(), latestCommentObservation + 1)
+  return latestCommentObservation
+}
+
 /** Builds one private confirmation from a complete Comment mutation or reconcile read. */
 export const commentViewerStateFromResult = (
   comment: TComment,
-  observedAt = Date.now(),
+  observedAt = nextCommentObservation(),
 ): TCommentViewerState => {
   const emotionFlags: TCommentViewerState['emotionFlags'] = {}
   const emotionPairs: NonNullable<TCommentViewerState['emotionPairs']> = {}

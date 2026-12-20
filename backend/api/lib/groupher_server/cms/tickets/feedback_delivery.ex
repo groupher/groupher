@@ -1,6 +1,8 @@
 defmodule GroupherServer.CMS.Tickets.FeedbackDelivery do
   @moduledoc """
   Ticket 反馈异步交接的运行入口，使用任务配置指定的数据库并负责失败记录。
+
+      TicketFeedback job -> InteractionIntents.consume -> confirmation or failure
   """
 
   require Logger

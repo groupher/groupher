@@ -293,6 +293,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       upvotes_count: value(state, :upvotes_count, 0),
       interaction_revision: value(state, :interaction_revision, 0),
       collects_count: value(state, :collects_count, 0),
+      collect_revision: value(state, :collect_revision, 0),
+      published_viewer_has_collected: value(state, :published_viewer_has_collected, false),
       latest_upvoted_users:
         Enum.map(value(state, :latest_upvoted_users, []), &Embeds.User.normalize/1),
       upvote_preview_revision: value(state, :upvote_preview_revision, 0),
@@ -328,6 +330,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
 
       Map.merge(default, %{
         count: value(values, :"#{emotion}_count", 0),
+        stats_revision: value(values, :"#{emotion}_stats_revision", 0),
         latest_users:
           Enum.map(value(values, :"latest_#{emotion}_users", []), &Embeds.User.normalize/1),
         preview_revision: value(values, :"#{emotion}_preview_revision", 0),
@@ -365,6 +368,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
          published_viewer_has_upvoted: upvote.published_viewer_has_reacted,
          is_article_author_upvoted: Map.get(upvote, :article_author_has_upvoted, false),
          collects_count: value(collect, :count, 0),
+         collect_revision: value(collect, :revision, 0),
+         published_viewer_has_collected: value(collect, :published_viewer_has_reacted, false),
          latest_collected_users: value(collect, :members, []),
          collect_preview_revision: value(collect, :preview_revision, 0),
          collect_preview_pending: value(collect, :preview_pending, false),
@@ -391,6 +396,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
 
       values = %{
         :"#{emotion}_count" => row.count,
+        :"#{emotion}_stats_revision" => row.revision,
         :"latest_#{emotion}_users" => row.members,
         :"#{emotion}_preview_revision" => row.preview_revision,
         :"#{emotion}_preview_pending" => row.preview_pending,

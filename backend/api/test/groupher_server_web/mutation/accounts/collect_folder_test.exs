@@ -101,7 +101,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert folder["lastUpdated"] != nil
 
       assert folder["meta"] == @meta |> Map.merge(%{"hasPost" => true, "postCount" => 1})
-      assert payload["articleStats"]["collectsCount"] == 1
+      assert payload["articleStats"]["collectsCount"] == 0
       assert payload["interactionState"]["viewerHasCollected"]
 
       {:ok, article_collect} =
@@ -133,7 +133,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert folder["lastUpdated"] != nil
 
       assert folder["meta"] == @meta |> Map.merge(%{"hasBlog" => true, "blogCount" => 1})
-      assert payload["articleStats"]["collectsCount"] == 1
+      assert payload["articleStats"]["collectsCount"] == 0
       assert payload["interactionState"]["viewerHasCollected"]
 
       {:ok, article_collect} =
@@ -180,7 +180,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert first["commandId"] == command_id
       assert replay["commandId"] == command_id
       assert replay["folder"]["totalCount"] == 1
-      assert replay["articleStats"]["collectsCount"] == 1
+      assert replay["articleStats"]["collectsCount"] == 0
 
       assert replay["articleStats"]["interactionRevision"] ==
                first["articleStats"]["interactionRevision"]

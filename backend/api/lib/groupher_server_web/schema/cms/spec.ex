@@ -3583,8 +3583,20 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:published_viewer_has_upvoted, non_null(:boolean))
     @desc "Whether the viewer has saved the article to a collection."
     field(:viewer_has_collected, non_null(:boolean))
+    field(:collect_revision, non_null(:integer))
+    field(:published_collects_count, non_null(:integer))
+    field(:published_viewer_has_collected, non_null(:boolean))
+    field(:emotion_states, non_null(list_of(non_null(:viewer_article_emotion_state))))
     @desc "Viewer's current emotion reaction, when present."
     field(:viewer_emotion, :emotion_type)
+  end
+
+  object :viewer_article_emotion_state do
+    field(:type, non_null(:article_emotion))
+    field(:revision, non_null(:integer))
+    field(:published_count, non_null(:integer))
+    field(:viewer_has_reacted, non_null(:boolean))
+    field(:published_viewer_has_reacted, non_null(:boolean))
   end
 
   object :viewer_comment_emotion_state do

@@ -69,6 +69,14 @@ export type TArticleStats = {
   snapshotAt: string
 }
 
+export type TArticleEmotionState = {
+  type: ArticleEmotion
+  revision: number
+  publishedCount: number
+  viewerHasReacted: boolean
+  publishedViewerHasReacted: boolean
+}
+
 export type TArticleViewerState = {
   articleKey: string
   viewerHasViewed?: boolean
@@ -78,6 +86,10 @@ export type TArticleViewerState = {
   interactionRevision?: number
   publishedUpvotesCount?: number
   publishedViewerHasUpvoted?: boolean
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleEmotionState[]
   observedAt?: number
 }
 
@@ -212,6 +224,10 @@ export type TComment = {
   reactionOutcome?: ReactionOutcome
   viewerHasUpvoted?: boolean
   publishedViewerHasUpvoted?: boolean
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleEmotionState[]
   isArticleAuthor?: boolean
   emotions?: TEmotion[]
   meta?: {

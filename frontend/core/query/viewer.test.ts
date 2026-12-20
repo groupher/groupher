@@ -168,4 +168,67 @@ describe('viewer query factories', () => {
     ).toBe(false)
     expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(123)
   })
+
+  it('merges collection and each emotion published pair independently of the current Fact', () => {
+    const client = new QueryClient()
+    const key = viewerQueryKeys.articleInteractionStates('alice', ['home:POST:42'])
+    const base = {
+      articleKey: 'home:POST:42',
+      community: 'home',
+      thread: THREAD.POST,
+      innerId: '42',
+      interactionRevision: 2,
+      publishedUpvotesCount: 4,
+      publishedViewerHasUpvoted: false,
+      viewerHasUpvoted: true,
+      viewerHasCollected: false,
+      observedAt: 1,
+      collectRevision: 5,
+      publishedCollectsCount: 8,
+      publishedViewerHasCollected: true,
+      emotionStates: [
+        {
+          type: 'HEART' as const,
+          revision: 4,
+          publishedCount: 5,
+          viewerHasReacted: true,
+          publishedViewerHasReacted: true,
+        },
+        {
+          type: 'BEER' as const,
+          revision: 2,
+          publishedCount: 3,
+          viewerHasReacted: false,
+          publishedViewerHasReacted: false,
+        },
+      ],
+    }
+    client.setQueryData(key, { [base.articleKey]: base })
+    cacheArticleInteractionState(client, 'alice', {
+      ...base,
+      observedAt: 2,
+      viewerHasCollected: true,
+      collectRevision: 4,
+      publishedCollectsCount: 7,
+      emotionStates: [
+        { ...base.emotionStates[0], revision: 3, publishedCount: 4, viewerHasReacted: false },
+        {
+          ...base.emotionStates[1],
+          revision: 3,
+          publishedCount: 4,
+          viewerHasReacted: true,
+          publishedViewerHasReacted: true,
+        },
+      ],
+    })
+    expect(client.getQueryData<Record<string, typeof base>>(key)?.[base.articleKey]).toMatchObject({
+      viewerHasCollected: true,
+      collectRevision: 5,
+      publishedCollectsCount: 8,
+      emotionStates: [
+        { type: 'HEART', revision: 4, publishedCount: 5, viewerHasReacted: false },
+        { type: 'BEER', revision: 3, publishedCount: 4, viewerHasReacted: true },
+      ],
+    })
+  })
 })

@@ -9516,8 +9516,24 @@ type ArticleInteractionState {
   "Whether the viewer has saved the article to a collection."
   viewerHasCollected: Boolean!
 
+  collectRevision: Int!
+
+  publishedCollectsCount: Int!
+
+  publishedViewerHasCollected: Boolean!
+
+  emotionStates: [ViewerArticleEmotionState!]!
+
   "Viewer's current emotion reaction, when present."
   viewerEmotion: EmotionType
+}
+
+type ViewerArticleEmotionState {
+  type: ArticleEmotion!
+  revision: Int!
+  publishedCount: Int!
+  viewerHasReacted: Boolean!
+  publishedViewerHasReacted: Boolean!
 }
 
 type ViewerCommentEmotionState {

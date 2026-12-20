@@ -7,7 +7,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ScopeTest do
   alias CMS.Interactions
   alias CMS.Articles.Const, as: ArticlesConst
   alias CMS.Interactions.Const
-  alias CMS.Model.{Article, PostReactionInfo, Comment}
+  alias CMS.Model.{Article, Comment}
+  alias CMS.Interactions.Model.ReactionStats
   alias ErrorCat.Error
 
   test "keeps the complete order vocabulary in one owner" do
@@ -23,7 +24,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ScopeTest do
 
     assert {:ok, query} = Interactions.scope(base, thread: :post, order: :upvotes)
     assert query.from.source == {"articles", Article}
-    assert [%Ecto.Query.JoinExpr{source: {_source, PostReactionInfo}}] = query.joins
+    assert [%Ecto.Query.JoinExpr{source: {_source, ReactionStats}}] = query.joins
     assert length(query.order_bys) == 1
   end
 
@@ -35,7 +36,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ScopeTest do
 
     [order] = query.order_bys
     rendered = Macro.to_string(order.expr)
-    assert rendered =~ "upvotes_count"
+    assert rendered =~ "count"
     refute rendered =~ "inserted_at"
   end
 

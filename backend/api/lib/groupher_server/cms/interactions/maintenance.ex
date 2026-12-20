@@ -151,6 +151,11 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
     )
 
     Repo.update_all(
+      from(r in CMS.Interactions.Model.ConsumerRetry, where: r.actor_ref == ^user_id),
+      set: [actor_ref: nil]
+    )
+
+    Repo.update_all(
       from(c in CMS.Interactions.Model.CollectCredit, where: c.beneficiary_user_ref == ^user_id),
       set: [beneficiary_user_ref: nil, updated_at: now]
     )

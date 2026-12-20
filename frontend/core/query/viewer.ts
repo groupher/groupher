@@ -13,7 +13,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 
 import { graphql } from '~/graphql/authoring'
 import { browserGraphQLRequest } from '~/graphql/client'
-import type { TCommentViewerStates } from '~/lib/commentViewerState'
+import { nextCommentObservation, type TCommentViewerStates } from '~/lib/commentViewerState'
 import type { ArticlePathInput } from '~/lib/graphql/generated/graphql'
 import { sessionState } from '~/schemas/pages/user'
 import type { TArticleViewerState, TCommentsState, TThread } from '~/spec'
@@ -47,6 +47,16 @@ const articleInteractionStates = graphql(`
       publishedUpvotesCount
       publishedViewerHasUpvoted
       viewerHasCollected
+      collectRevision
+      publishedCollectsCount
+      publishedViewerHasCollected
+      emotionStates {
+        type
+        revision
+        publishedCount
+        viewerHasReacted
+        publishedViewerHasReacted
+      }
       viewerEmotion
     }
   }
@@ -220,6 +230,10 @@ export type TArticleInteractionState = {
   viewerHasUpvoted: boolean
   viewerHasCollected: boolean
   viewerEmotion?: TArticleViewerState['viewerEmotion']
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleViewerState['emotionStates']
 }
 
 let lastInteractionObservation = 0
@@ -237,8 +251,24 @@ const mergeInteractionState = (
   const newerPrivate = existing.observedAt > incoming.observedAt ? existing : incoming
   const newerPair =
     existing.interactionRevision >= incoming.interactionRevision ? existing : incoming
+  const newerCollect =
+    (existing.collectRevision ?? -1) >= (incoming.collectRevision ?? -1) ? existing : incoming
+  const emotionStates = newerPrivate.emotionStates?.map((emotion) => {
+    const prior = existing.emotionStates?.find((state) => state.type === emotion.type)
+    const next = incoming.emotionStates?.find((state) => state.type === emotion.type)
+    const pair = prior && (!next || prior.revision >= next.revision) ? prior : next
+    return pair ? { ...pair, viewerHasReacted: emotion.viewerHasReacted } : emotion
+  })
   return {
     ...newerPrivate,
+    ...(newerCollect.collectRevision === undefined
+      ? {}
+      : {
+          collectRevision: newerCollect.collectRevision,
+          publishedCollectsCount: newerCollect.publishedCollectsCount,
+          publishedViewerHasCollected: newerCollect.publishedViewerHasCollected,
+        }),
+    ...(emotionStates ? { emotionStates } : {}),
     interactionRevision: newerPair.interactionRevision,
     publishedUpvotesCount: newerPair.publishedUpvotesCount,
     publishedViewerHasUpvoted: newerPair.publishedViewerHasUpvoted,
@@ -322,7 +352,7 @@ const fetchCommentViewerStates = async (
   accountScope: string,
   signal?: AbortSignal,
 ): Promise<TCommentViewerStates> => {
-  const observedAt = Date.now()
+  const observedAt = nextCommentObservation()
   const normalizedIds = [...new Set(commentInnerIds.map(String))].sort()
   const responses = await Promise.all(
     chunk(normalizedIds, viewerBatchSize).map((ids) =>

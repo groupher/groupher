@@ -56,6 +56,23 @@ defmodule GroupherServer.CMS.Interactions.Projection do
           interaction.viewer_has_upvoted || false
         ),
       viewer_has_collected: interaction.viewer_has_collected || false,
+      collect_revision: Map.get(interaction, :collect_revision, 0),
+      published_collects_count: Map.get(interaction, :collects_count, 0),
+      published_viewer_has_collected:
+        Map.get(interaction, :published_viewer_has_collected, false),
+      emotion_states:
+        interaction
+        |> Map.get(:emotions, [])
+        |> Enum.reject(&(&1.emotion in [:upvote, :collect]))
+        |> Enum.map(fn emotion ->
+          %{
+            type: emotion.emotion,
+            revision: Map.get(emotion, :stats_revision, 0),
+            published_count: emotion.count,
+            viewer_has_reacted: emotion.viewer_has_reacted,
+            published_viewer_has_reacted: Map.get(emotion, :published_viewer_has_reacted, false)
+          }
+        end),
       viewer_emotion: interaction.viewer_emotion
     }
   end

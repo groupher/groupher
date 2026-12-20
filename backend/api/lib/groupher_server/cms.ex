@@ -792,6 +792,16 @@ defmodule GroupherServer.CMS do
     GroupherServer.CMS.Outbox.diagnose_failures(actor, limit)
   end
 
+  @doc "按配置的恢复窗口清理已经完成交付的互动载荷。"
+  defdelegate prune_interaction_sources(now, limit),
+    to: GroupherServer.CMS.Outbox.InteractionRetention,
+    as: :prune
+
+  @doc "经当前系统管理员授权，定向重新开放失败的互动待办或合并进度。"
+  defdelegate retry_interaction_work(kind, id, expected_generation, actor, reason),
+    to: GroupherServer.CMS.Outbox.InteractionRecovery,
+    as: :retry
+
   @doc "Retries one dead Outbox event after checking the current system-root Passport."
   @spec retry_outbox_event(
           Ecto.UUID.t(),

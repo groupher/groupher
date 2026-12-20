@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
 import { CONFIRMED_COMMENT_RECEIPT_MAX_REFS } from '~/constant/cache'
 import { browserGraphQLRequest } from '~/graphql/client'
+import { nextCommentObservation } from '~/lib/commentViewerState'
 import { toPagiGraphQLInput, pagiConfigKey } from '~/lib/pagination/params'
 import type { TComment, TEffectivePagiConfig, TPagiRequest, TThread } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
@@ -106,7 +107,7 @@ const reconcile = (
     queryKey: commentKeys.reconcile(community, thread, innerId, normalizedRefs, accountScope),
     structuralSharing: preserveCommentProjection,
     queryFn: async ({ signal }) => {
-      const observedAt = Date.now()
+      const observedAt = nextCommentObservation()
       const response = await browserGraphQLRequest(
         commentsSchema.reconcileComments,
         {
