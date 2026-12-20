@@ -149,3 +149,7 @@ FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/
 ## 第四轮复审：乱序投递与已确认历史窗口
 
 两个P1已先红后绿修复。新社区首次乱序按可见Call、可信Producer前沿及留存边界初始化；Collector事实、当前Producer状态和指定窗口资格分开，当前pending/failed提示保留。18条新后端业务回归、最终含权限专项19/19、Monitor联合189/189（含performance）、Worker健康协议17/17及类型检查通过；空库完整后端3628 passed、0 failures、45 skipped、56 excluded，650.818秒。全程不变更共享运行环境、23端口无监听、registry/env字节保持初始。本地分批提交，不push，见[第四轮验收](review-r4-fixes.md)。
+
+## 第五轮复审：首次未知初始化与共享协议合同
+
+1个P1与1个P2完成。首次无State且健康不可验证时不发布检测和进度，恢复后真实Job重新初始化；Worker报告8例直接消费，只统一平移时间，动态构造器分开。最终基线29例26通过/3业务失败；修复后Monitor联合201/201（含performance）、Worker17/17及类型/静态检查通过。首轮全量一条CMS Assets超时，新库单项8.9秒通过，再以相同seed660780空库全量3639通过/0失败、45 skipped/56 excluded、639.204秒；首次失败保留，未改Assets代码或预算。环境与配置未变，23端口无监听。分批本地提交，不push，见[第五轮验收](review-r5-fixes.md)。

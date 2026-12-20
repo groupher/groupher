@@ -62,3 +62,5 @@ Monitor联合套件（全Monitor目录与MCP HTTP专项）189/189、76.9秒，�
 按共同投递前沿合同提交两项修复与回归，再归档当前指南和验收证据。每批检查明确路径、cached name-only/stat/check与完整patch，标准hooks执行。最终SHA及干净Git状态在全部提交后写入私有`r4-final-git-status.json`并在交付回复报告；不push。
 
 代码提交：`2f31bc1a850d83a769f3a90270dc969882477312`（`feat(be): preserve MCP delivery frontiers across windows`），标准hooks通过；全部6个已提交源文件与待验清单逐一SHA256相同。当前指南及验收材料由本次第2笔提交归档。
+
+第五轮复核更正：本轮Phoenix动态helper实际覆盖了共享模板的全部字段，原文“两端直接消费同一夹具”的验证力度表述过强。Worker生成验证及本轮业务测试结果仍对应当时版本；真正的Phoenix逐份直接消费合同验证由[第五轮修复](review-r5-fixes.md)补齐，不把历史证据冒称新版验证。

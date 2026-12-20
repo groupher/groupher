@@ -72,3 +72,9 @@ MCP的`scheduler_until`是独立派生调度游标，completed/attempt继续保�
 Collector自身覆盖、Producer当前状态与窗口资格分别判断。`SourceHealth.local`保留Collector事实，`producer.state`保留pending/failed；`Mcp.ProducerHealth.qualify`按`coverage_from <= from`且`confirmed_until >= until`核验指定窗口。已确认的旧窗可在新请求仍pending或失败时计算，前沿落在窗内或之前则不可判断健康、恢复或盲跳。授权率的当前与基线窗分别核验；拓扑未验证、采集失败、未知归属、健康历史截断、留存截断等保护保持有效。
 
 来源摘要仍显示当前pending/failed为unavailable及原原因；这与完整旧窗的runtime coverage可用并不矛盾。Worker不新增投递重试，Phoenix不把pending/failed全局改为healthy。两端共用实际Worker报告夹具，真实Job覆盖乱序、连续Cron、Lifecycle及Evidence；见[第四轮复审验收](../migrations/evidence/monitor-v3/review-r4-fixes.md)。
+
+## 第五轮首次资格未知的初始化保护
+
+没有历史DetectorState的新范围，在首次Collector或Producer资格不可验证时，不执行检测发布，也不写Scheduler、Attempt或Completed进度。Job返回source_unavailable，当前健康仍由SourceHealth和Summary真实表达；健康恢复后重新根据可见Call、可信前沿与留存初始化。已有进度继续沿用原CAS/Attempt及四窗上限，不回拨事实，不增加投递重试或迁移。
+
+Worker/Phoenix共享合同测试逐份消费state与offset对应的报告，三个时间字段统一平移，状态、协议、身份与计数全部保留；自由构造的额外状态变化使用独立helper。见[第五轮验收](../migrations/evidence/monitor-v3/review-r5-fixes.md)。
