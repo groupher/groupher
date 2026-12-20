@@ -8,6 +8,7 @@ export function staleMonitorCursor(error: unknown) {
       [
         'api_snapshot_changed',
         'invalid_api_cursor',
+        'invalid_api_snapshot',
         'finding_snapshot_stale',
         'finding_query_snapshot_stale',
         'invalid_finding_cursor',

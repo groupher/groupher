@@ -118,7 +118,9 @@ const callsFilter = ({
 }: Window) => ({
   periods,
   windowStart: day ? localDayBoundary(day) : undefined,
-  windowEnd: day ? localDayBoundary(day, 1) : anchor,
+  windowEnd: day
+    ? new Date(Math.min(Date.parse(localDayBoundary(day, 1)), Date.parse(anchor))).toISOString()
+    : anchor,
   visibleUntil: anchor,
   windowDays: day ? undefined : 30,
   requestId,

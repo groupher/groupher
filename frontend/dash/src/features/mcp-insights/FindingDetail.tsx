@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { type SubmitEvent, useEffect, useRef } from 'react'
+import { type SubmitEvent, useEffect, useRef, useState } from 'react'
 
 import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
@@ -84,6 +84,7 @@ export default function FindingDetail({
     enabled: !!accountScope && !!snapshotToken && !detail.isFetching,
   })
   const evidence = samples.isSuccess ? samples.data.mcpFindingEvidence : undefined
+  const [replacement, setReplacement] = useState<{ id: string; token: string }>()
   const recovery = useRef<string | null>(null)
   const stale =
     samples.error instanceof GraphQLRequestError &&
@@ -101,8 +102,20 @@ export default function FindingDetail({
 
     recovery.current = findingId
     if (search.evidenceCursor) changeSearch({ evidenceCursor: undefined }, true)
-    void refreshFinding()
-  }, [stale, samples.isSuccess, findingId, search.evidenceCursor, changeSearch, refreshFinding])
+    void refreshFinding().then(({ data }) => {
+      const nextToken = data?.mcpFinding?.snapshotToken
+      if (nextToken && nextToken !== snapshotToken)
+        setReplacement({ id: findingId, token: nextToken })
+    })
+  }, [
+    snapshotToken,
+    stale,
+    samples.isSuccess,
+    findingId,
+    search.evidenceCursor,
+    changeSearch,
+    refreshFinding,
+  ])
 
   function traceSearch(callId?: string) {
     if (!finding || !evidence) return search
@@ -330,6 +343,14 @@ export default function FindingDetail({
                   </button>
                 </p>
               )}
+              {replacement?.id === findingId &&
+                replacement.token === snapshotToken &&
+                samples.isSuccess &&
+                !samples.isFetching && (
+                  <p role='status' className={s.text}>
+                    {t('monitor.evidenceSnapshotChanged')}
+                  </p>
+                )}
               {!history && evidence?.evidenceComplete === false && (
                 <p className={s.text}>{t('monitor.evidenceIncomplete')}</p>
               )}

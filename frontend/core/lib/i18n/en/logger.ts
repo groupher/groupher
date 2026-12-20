@@ -1,4 +1,6 @@
 export default {
+  'monitor.evidenceSnapshotChanged':
+    'Evidence changed. Showing the first page of the latest snapshot.',
   'monitor.queryError': 'Monitoring results are unavailable.',
   'monitor.emptyRecords': 'No matching records',
   'monitor.emptyFindings': 'No findings match these filters.',

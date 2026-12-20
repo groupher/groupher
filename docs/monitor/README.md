@@ -23,7 +23,7 @@ Monitor 将业务日志、托管 MCP 调用、API 请求及准入决定保留为
 
 API记录用`Monitor.page_api_observations(range, actor, facts, opts)`，opts包含`record_type: :requests | :decisions`和UTC `after/before`。用`api_observation`按record_type/record_id读取详情；关联请求与决定分别鉴权，拥有决定的读取权不会自动取得其他社区请求。
 
-`Monitor.api_stats(range, actor, facts, opts)`与记录共享筛选和快照资格，支持显式时间桶，返回分子、分母、ratio_ppm、指标state及reasons。server_error_rate是HTTP 5xx占已知HTTP状态样本；execution_failure_rate只使用资格明确的执行样本；slow_request_rate按有耗时样本和阈值计算；authorization_rate只使用API根字段allow/deny，渠道拒绝分别列出。未知、缺失、未完成或采集覆盖不可靠不填成零。P95使用相同资格和窗口，桶也独立核验覆盖。实例与SQL证据见 [API指标](../migrations/evidence/monitor-v3/api-metrics.md)和[真实Plug回放](../migrations/evidence/monitor-v3/plug-stats-replay.md)。
+`Monitor.api_stats(range, actor, facts, opts)`与记录共享筛选和快照资格，支持显式时间桶，返回分子、分母、ratio_ppm、指标state及reasons。server_error_rate是HTTP 5xx占已知HTTP状态样本；execution_failure_rate只使用资格明确的执行样本；slow_request_rate按有耗时样本和阈值计算；authorization_rate只使用API根字段allow/deny，渠道拒绝分别列出。未知、缺失、未完成或采集覆盖不可靠不填成零。P95使用相同资格和窗口，桶也独立核验覆盖。未完成/准入不完整的样本资格查询使用同一request_id、credential_id和已授权用户选集，选集之外的在途请求不能压制当前指标。实例与SQL证据见 [API指标](../migrations/evidence/monitor-v3/api-metrics.md)和[真实Plug回放](../migrations/evidence/monitor-v3/plug-stats-replay.md)。
 
 `Monitor.source_summary(range, source, actor, facts, opts)`使用`source: "logs" | "mcp" | "api"`和UTC `from/until`。`active_total`及最多三条`recent_findings`表示当前问题；runtime表示所选运行窗口；detector_runs表示最近尝试和最近成功窗口；source_health表示采集资格。运行窗口不裁剪当前活跃问题。问题分组与分页各自读取，total覆盖完整同一选集，分页位置和集合版本绑定。
 
@@ -45,7 +45,9 @@ Collection与SourceHealth在监控数据库之外保存采集健康事实，Logs
 
 采集故障以有界时间历史按实际查询窗口核验；超出健康历史的范围保持不可用。Logs 的具体持久化失败与逐项权威恢复可以形成判断，空集合不能证明无异常。Ticket 和 Command 的当前输入需与历史未解决证据共同核对，缺失历史不能当作恢复。
 
-Attempt 执行状态与成功结果新鲜度独立；旧完成窗口按当前调度及迟到预算呈现 stale，即使新尝试正在运行或已经失败。成功发布的最后条件更新核验数据库当前时间，超期时整笔发布回滚。API Evidence 的 detectedAt 绑定证据生成时间；MCP 的证据成员在检测时固定，成员修订使旧token及列表游标失效。列表、详情、摘要使用相同快照绑定，公开DTO不返回私有引用或快照。
+Attempt 执行状态与成功结果新鲜度独立；旧完成窗口按当前调度及迟到预算呈现 stale，即使新尝试正在运行或已经失败。成功发布的最后条件更新核验数据库当前时间，超期时整笔发布回滚。API Evidence 的 detectedAt 绑定证据生成时间；MCP 的证据成员在检测时固定，成员修订使旧token及列表游标失效。列表、详情、摘要使用相同快照绑定，公开DTO不返回私有引用或快照。Evidence自动切换到新快照并成功读回后，社区和平台MCP视图都明确提示已回到最新快照第一页；与留存过期提示分开。API快照失效的Retry清空分页位置，网络错误仍原页重试。
+
+浏览器自然日的每个日期边界独立构造，支持午夜跳时；当天MCP记录的结束时间限制在固定可见锚点，历史日期保留完整半开窗口。
 
 MCP嵌套检测时间继承父级已授权范围。按login检索在来源读取权限之外另需现有 `logger.user.read` 或 `logger.platform.user.read`，覆盖Traces、Overview、Feedback及Evidence。具体回归及本地验证结果见[Review修复记录](../migrations/evidence/monitor-v3/review-fixes.md)。
 

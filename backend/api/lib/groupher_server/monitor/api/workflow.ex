@@ -28,7 +28,8 @@ defmodule GroupherServer.Monitor.API.Workflow do
         |> Filter.restrict(filters)
         |> Query.user(user_id)
 
-      {:ok, %{query: query, filters: filters, snapshot: snapshot, binding: binding}}
+      {:ok,
+       %{query: query, filters: filters, snapshot: snapshot, binding: binding, user_id: user_id}}
     end
   end
 

@@ -227,6 +227,7 @@ it('refreshes a stale snapshot and uses the new evidence bounds for list and sin
     })
   const { unmount } = renderInsights({ findingId })
   const trace = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  expect(await screen.findByText('monitor.evidenceSnapshotChanged')).toBeTruthy()
   const list = screen.getByRole('link', { name: 'mcp_insights.open_traces' })
   for (const link of [trace, list]) {
     expect(JSON.parse(link.dataset.search ?? '{}')).toMatchObject({

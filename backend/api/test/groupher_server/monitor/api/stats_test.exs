@@ -185,6 +185,148 @@ defmodule GroupherServer.Test.Monitor.API.StatsTest do
     assert :window_not_observed in future.metrics.coverage.reasons
   end
 
+  test "身份筛选的完整请求与决定不被选集之外的在途或不完整行阻塞", ctx do
+    {:ok, %{credential: credential}} =
+      CMS.create_credential(
+        ctx.actor.user,
+        %{
+          mode: :api,
+          name: "filtered-stats",
+          expires_at: DateTime.add(ctx.now, 3600),
+          grants: [%{community: ctx.community.slug, permissions: %{"analysis.web.read" => true}}]
+        },
+        ["analysis.web.read"]
+      )
+
+    request_id = Ecto.UUID.generate()
+
+    attrs = %{
+      request_id: request_id,
+      credential_id: credential.id,
+      community_ids: [ctx.community.id],
+      occurred_at: ctx.now
+    }
+
+    assert {:ok, :pass} = Monitor.reserve_api_request(attrs)
+
+    assert {:ok, :pass} =
+             Monitor.complete_api_request(
+               Map.merge(attrs, %{
+                 community_id: ctx.community.id,
+                 status: 200,
+                 duration_ms: 342,
+                 execution_status: "succeeded",
+                 root_field_count: 1,
+                 access_complete: true
+               })
+             )
+
+    assert {:ok, _} =
+             Monitor.record_credential_access(%{
+               request_id: request_id,
+               community_id: ctx.community.id,
+               credential_id: credential.id,
+               mode: :api,
+               type: :manual,
+               transport: :http,
+               stage: "field_authorization",
+               result: "allow",
+               action: "analysis.web.read",
+               reason: "controlled"
+             })
+
+    Repo.insert!(%Request{
+      request_id: Ecto.UUID.generate(),
+      environment: Monitor.Findings.Window.environment(),
+      community_id: ctx.community.id,
+      occurred_at: ctx.now,
+      credential_id: 9001
+    })
+
+    record(ctx, %{access_complete: false})
+
+    observer = make_ref()
+    owner = self()
+
+    :ok =
+      :telemetry.attach(
+        observer,
+        Repo.config()[:telemetry_prefix] ++ [:query],
+        fn _, measurements, metadata, _ ->
+          if self() == owner, do: send(owner, {observer, measurements.query_time, metadata.query})
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(observer) end)
+
+    for identity <- [
+          %{request_id: request_id},
+          %{credential_id: credential.id},
+          %{login: ctx.actor.user.login}
+        ] do
+      for type <- [:requests, :decisions] do
+        {elapsed, result} = :timer.tc(fn -> read(ctx, Map.put(identity, :record_type, type)) end)
+        assert {:ok, stats} = result
+        samples = query_samples(observer, [])
+
+        IO.puts(
+          "API_FILTER_STATS identity=#{inspect(Map.keys(identity))} type=#{type} queries=#{length(samples)} total_us=#{elapsed} db_us=#{System.convert_time_unit(Enum.sum(Enum.map(samples, &elem(&1, 0))), :native, :microsecond)}"
+        )
+
+        for {_, sql} <- samples,
+            String.starts_with?(sql, "SELECT count(*) FILTER") and
+              String.contains?(sql, "completed_at") do
+          IO.puts("API_FILTER_GAP_SQL " <> sql)
+        end
+
+        assert stats.total == 1
+
+        if type == :requests do
+          assert stats.server_error_rate.state == :available
+          assert stats.execution_failure_rate.ratio_ppm == 0
+          assert stats.p95_duration_ms == 342.0
+        else
+          assert stats.authorization_rate.state == :available
+          assert stats.authorization_rate.ratio_ppm == 0
+        end
+      end
+    end
+
+    assert {:ok, global} =
+             Monitor.api_stats(
+               :global,
+               ctx.platform,
+               ctx.global,
+               Map.put(ctx.opts, :request_id, request_id)
+             )
+
+    assert global.server_error_rate.state == :available
+
+    assert {:ok, bucketed} =
+             read(ctx, %{
+               request_id: request_id,
+               buckets: [
+                 %{window_start: ctx.now, window_end: DateTime.add(ctx.now, 30)},
+                 %{window_start: DateTime.add(ctx.now, 30), window_end: ctx.opts.before}
+               ]
+             })
+
+    assert [bucket, _] = bucketed.buckets
+    refute :incomplete_requests in bucket.metrics.server_error_rate.reasons
+
+    assert {:ok, unfiltered} = read(ctx)
+    assert :incomplete_requests in unfiltered.execution_failure_rate.reasons
+  end
+
+  defp query_samples(ref, samples) do
+    receive do
+      {^ref, elapsed, sql} -> query_samples(ref, [{elapsed, sql} | samples])
+    after
+      0 -> Enum.reverse(samples)
+    end
+  end
+
   defp read(ctx, extra \\ %{}) do
     Monitor.api_stats(ctx.range, ctx.actor, ctx.facts, Map.merge(ctx.opts, extra))
   end

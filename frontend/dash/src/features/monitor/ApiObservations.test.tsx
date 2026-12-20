@@ -35,7 +35,7 @@ beforeAll(() =>
 )
 afterAll(() => vi.unstubAllGlobals())
 
-it.each(['api_snapshot_changed', 'invalid_api_cursor'])(
+it.each(['api_snapshot_changed', 'invalid_api_cursor', 'invalid_api_snapshot'])(
   'returns an expired API page to the first page (%s)',
   async (code) => {
     vi.mocked(browserGraphQLRequest).mockImplementation(async (document) => {

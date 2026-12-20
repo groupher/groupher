@@ -21,3 +21,11 @@ test.each([
     ),
   ).toBe(true)
 })
+
+test('午夜跳时的自然日只包含 23 小时，不延伸到次日 01:00', () => {
+  vi.stubEnv('TZ', 'America/Santiago')
+  const window = apiDayWindow('2026-09-06')
+  expect(window.after).toBe('2026-09-06T04:00:00.000Z')
+  expect(window.before).toBe('2026-09-07T03:00:00.000Z')
+  expect(window.buckets).toHaveLength(23)
+})

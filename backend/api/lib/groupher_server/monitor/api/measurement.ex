@@ -126,7 +126,7 @@ defmodule GroupherServer.Monitor.API.Measurement do
   end
 
   @doc "窗口截止时未完成或准入不完整的行按相同桶聚合，不逐桶发起查询。"
-  def gaps(range, filters, snapshot, buckets \\ []) do
+  def gaps(range, filters, snapshot, buckets \\ [], user_id \\ nil) do
     query =
       from(r in Monitor.API.Model.Request,
         where: r.environment == ^Monitor.Findings.Window.environment(),
@@ -141,7 +141,11 @@ defmodule GroupherServer.Monitor.API.Measurement do
         {:community, id} -> where(query, [r], r.community_id == ^id)
       end
 
-    query = Monitor.API.Query.window(query, :requests, filters)
+    query =
+      query
+      |> Monitor.API.Query.window(:requests, filters)
+      |> Monitor.API.Filter.restrict(Map.take(filters, [:request_id, :credential_id]))
+      |> Monitor.API.Query.user(user_id)
 
     if buckets == [] do
       {:ok, %{total: Repo.one(gap_metrics(query, snapshot)), buckets: %{}}}

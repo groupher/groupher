@@ -1,4 +1,5 @@
 export default {
+  'monitor.evidenceSnapshotChanged': '证据已更新，现显示最新快照的第一页。',
   'monitor.queryError': '监控数据暂时不可用',
   'monitor.emptyRecords': '没有匹配的记录',
   'monitor.emptyFindings': '没有符合筛选条件的问题',

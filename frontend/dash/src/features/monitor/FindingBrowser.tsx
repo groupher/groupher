@@ -95,6 +95,7 @@ export default function FindingBrowser<TEntry extends { occurredAt: string }>({
     enabled: !finding.isFetching,
     retry: (attempt, error) => !staleEvidence(error) && attempt < 3,
   })
+  const [replacement, setReplacement] = useState<{ id: string; token: string }>()
   const recovery = useRef<string | undefined>(undefined)
   const evidenceList = useRef<HTMLUListElement>(null)
   const { refetch: refreshFinding } = finding
@@ -110,6 +111,8 @@ export default function FindingBrowser<TEntry extends { occurredAt: string }>({
       return
     recovery.current = search.findingId
     void refreshFinding().then(({ data }) => {
+      if (data?.snapshotToken && data.snapshotToken !== token)
+        setReplacement({ id: search.findingId!, token: data.snapshotToken })
       if (!search.evidenceCursor && data?.snapshotToken === token)
         void refreshEvidence({ cancelRefetch: false })
     })
@@ -266,6 +269,10 @@ export default function FindingBrowser<TEntry extends { occurredAt: string }>({
                   {t('monitor.queryError')} · {t('monitor.retry')}
                 </Button>
               )}
+              {replacement?.id === search.findingId &&
+                replacement.token === token &&
+                evidence.isSuccess &&
+                !evidence.isFetching && <p role='status'>{t('monitor.evidenceSnapshotChanged')}</p>}
               {evidence.data?.evidenceComplete === false && (
                 <p>{t('monitor.evidenceIncomplete')}</p>
               )}

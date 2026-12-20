@@ -18,7 +18,14 @@ defmodule GroupherServer.Monitor.API.Stats do
          {:ok, signals} <- signals(selection.filters.record_type, range),
          version = Snapshot.version(selection.query),
          {:ok, :pass} <- Snapshot.unchanged(selection.snapshot.version, version.version),
-         {:ok, gaps} <- Measurement.gaps(range, selection.filters, selection.snapshot, buckets),
+         {:ok, gaps} <-
+           Measurement.gaps(
+             range,
+             selection.filters,
+             selection.snapshot,
+             buckets,
+             selection.user_id
+           ),
          {:ok, coverage} <-
            Coverage.assess(
              signals,

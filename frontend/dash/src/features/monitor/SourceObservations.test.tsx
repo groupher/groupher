@@ -3,12 +3,17 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
-import { GraphQLRequestError } from '~/graphql/client'
+import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 
 import { type ObservationSearch, validateObservationSearch } from './search'
 import SourceObservations from './SourceObservations'
-import { platformLogSource, type ObservationSource } from './sources'
+import { communityMcpSource, platformLogSource, type ObservationSource } from './sources'
+
+vi.mock('~/graphql/client', async (original) => ({
+  ...(await original<typeof import('~/graphql/client')>()),
+  browserGraphQLRequest: vi.fn(),
+}))
 
 const clock = vi.hoisted(() => ({ now: Date.parse('2026-12-17T10:00:00.000Z'), day: '2026-12-17' }))
 vi.mock('./useMonitorClock', () => ({ default: () => clock }))
@@ -338,4 +343,52 @@ test('历史MCP样例未过期也明确提示证据成员不完整', async () =>
   const dialog = await screen.findByRole('dialog')
   expect(await within(dialog).findByText('monitor.evidenceIncomplete')).toBeTruthy()
   expect(within(dialog).queryByText('logger.findingEvidenceExpired')).toBeNull()
+})
+
+test.each(['2026-12-17', '2026-12-16'])(
+  '社区 MCP 日期 %s 使用稳定且不晚于可见锚点的结束时间',
+  async (day) => {
+    vi.mocked(browserGraphQLRequest).mockResolvedValue({ pagedCommunityMcpCalls: null } as never)
+    const implementation = communityMcpSource('home')
+    await implementation.records(
+      { anchor, periods: { tomorrow: '', today: '', yesterday: '', week: '', month: '' }, day },
+      { accountScope: 'account' },
+      'next-page',
+    )
+    const [, variables] = vi.mocked(browserGraphQLRequest).mock.lastCall!
+    const end = new Date(`${day}T00:00:00`)
+    end.setDate(end.getDate() + 1)
+    expect(variables).toMatchObject({
+      after: 'next-page',
+      filter: {
+        visibleUntil: anchor,
+        windowEnd: new Date(Math.min(end.getTime(), Date.parse(anchor))).toISOString(),
+      },
+    })
+  },
+)
+
+test('成功换用新证据快照后提示，同时保留 Finding 和列表上下文', async () => {
+  const implementation = source()
+  vi.mocked(implementation.finding)
+    .mockResolvedValueOnce(finding)
+    .mockResolvedValue({ ...finding, snapshotToken: 'snapshot-new' })
+  vi.mocked(implementation.evidence)
+    .mockRejectedValueOnce(
+      new GraphQLRequestError(new Response(), [{ extensions: { code: 'finding_snapshot_stale' } }]),
+    )
+    .mockResolvedValue({
+      entries: [record],
+      evidenceExpired: false,
+      hasNextPage: false,
+      endCursor: null,
+    })
+  show(implementation, { anchor, findingId, cursor: 'list-page', evidenceCursor: 'old-evidence' })
+  expect(await screen.findByText('monitor.evidenceSnapshotChanged')).toBeTruthy()
+  expect(implementation.evidence).toHaveBeenLastCalledWith(
+    findingId,
+    'snapshot-new',
+    expect.anything(),
+    undefined,
+  )
 })

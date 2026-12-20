@@ -16,8 +16,8 @@ export function validDay(value: unknown) {
 
 /** 使用浏览器时区将自然日零点和天数偏移转换成 UTC。 */
 export function localDayBoundary(day: string, offset = 0) {
-  const value = new Date(`${day}T00:00:00`)
-  value.setDate(value.getDate() + offset)
+  const [year, month, date] = day.split('-').map(Number)
+  const value = new Date(year, month - 1, date + offset)
   return value.toISOString()
 }
 
