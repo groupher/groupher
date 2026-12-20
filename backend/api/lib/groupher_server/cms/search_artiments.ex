@@ -38,6 +38,22 @@ defmodule GroupherServer.CMS.SearchArtiments do
   @spec update_metrics([{String.t(), map()}]) :: T.done()
   def update_metrics(updates) when is_list(updates), do: platform().update_metrics(updates)
 
+  @doc "执行外部指标刷新并等待支持异步任务的提供方确认。"
+  def update_metrics_confirmed(updates) do
+    case platform() do
+      __MODULE__.Algolia -> __MODULE__.Algolia.update_metrics(updates, wait_for_task: true)
+      adapter -> adapter.update_metrics(updates)
+    end
+  end
+
+  @doc "执行外部删除并等待支持异步任务的提供方确认。"
+  def delete_confirmed(refs) do
+    case platform() do
+      __MODULE__.Algolia -> __MODULE__.Algolia.delete(refs, wait_for_task: true)
+      adapter -> adapter.delete(refs)
+    end
+  end
+
   @doc "Runs `platform` through the public `SearchArtiments` boundary."
   @spec platform() :: module()
   def platform, do: Config.platform()

@@ -192,6 +192,26 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
     end
   end
 
+  @doc "构造当前 Post 互动指标的有效文档键及内容，供可靠发布记录使用。"
+  def interaction_metric_projection(article_id) do
+    case metrics_targets(:post, article_id) do
+      {:ok, targets} ->
+        with {:ok, counts} <- CMS.ArticleStats.search_counts(:post, article_id) do
+          {:ok,
+           Enum.map(targets, fn {slug, published_at} ->
+             {Artiment.article_key(:post, article_id, slug),
+              Map.put(counts, :updated_at, published_at)}
+           end)}
+        end
+
+      {:error, :not_found} ->
+        {:ok, []}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
   @doc "Rebuilds all public Article projections with bounded database batches."
   @spec reindex_articles() :: T.done()
   def reindex_articles do

@@ -27,7 +27,7 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   alias GroupherServer.{Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Model.Embeds
-  alias Messaging.Model.Notice
+  alias Messaging.Model.{Notice, NoticeActor}
   alias Helper.{Datetime, ORM}
 
   @notify_actions Messaging.Config.notify_actions() -- [:article_published]
@@ -92,6 +92,20 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     end
   end
 
+  defp merge_notification(%Notice{type: :upvote, thread: :post, comment_id: nil} = notice, actor) do
+    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
+    {:ok, inserted} = record_actor(locked, actor)
+
+    preview =
+      [actor | normalize_embed_users(locked.from_users)]
+      |> Enum.uniq_by(&Embeds.User.uniq_key/1)
+      |> Enum.take(5)
+
+    ORM.update_embed(locked, :from_users, preview, %{
+      from_users_count: locked.from_users_count + inserted
+    })
+  end
+
   defp merge_notification(notify, from_user) do
     from_users =
       [from_user | normalize_embed_users(notify.from_users)]
@@ -103,11 +117,40 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   defp create_notification(attrs, from_user) do
     attrs = attrs |> Map.merge(%{from_users_count: 1}) |> normalize_type_attr()
 
-    %Notice{}
-    |> Ecto.Changeset.change(attrs)
-    |> Ecto.Changeset.put_embed(:from_users, normalize_embed_users([from_user]))
-    |> Ecto.Changeset.unique_constraint(:user_id, name: :notices_unread_group_uniq_idx)
-    |> Repo.insert(mode: :savepoint)
+    result =
+      %Notice{}
+      |> Ecto.Changeset.change(attrs)
+      |> Ecto.Changeset.put_embed(:from_users, normalize_embed_users([from_user]))
+      |> Ecto.Changeset.unique_constraint(:user_id, name: :notices_unread_group_uniq_idx)
+      |> Repo.insert(mode: :savepoint)
+
+    case result do
+      {:ok, %Notice{type: :upvote, thread: :post, comment_id: nil} = notice} ->
+        with {:ok, _} <- record_actor(notice, from_user) do
+          {:ok, notice}
+        end
+
+      other ->
+        other
+    end
+  end
+
+  defp record_actor(notice, actor) do
+    now = DateTime.utc_now(:second)
+
+    {count, _} =
+      Repo.insert_all(
+        NoticeActor,
+        [
+          %{
+            notice_id: notice.id,
+            user_id: actor.user_id || actor.id,
+            inserted_at: now,
+            updated_at: now
+          }
+        ], on_conflict: :nothing)
+
+    {:ok, count}
   end
 
   defp create_or_merge_notification(attrs, from_user) do

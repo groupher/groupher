@@ -325,6 +325,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     update_existing(previous, now)
     advance_fences(rows, now)
     register_publications(rows, now)
+    register_downstreams(rows, now)
     confirm_todos(rows, now)
     {:ok, :published}
   end
@@ -465,6 +466,52 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       Enum.map(returned, &{&1.target_ref, &1.revision}),
       count
     )
+  end
+
+  defp register_downstreams(rows, now) do
+    attrs =
+      for consumer <- ["cache", "search"], row <- rows do
+        %{
+          consumer: consumer,
+          target_type: "article",
+          target_ref: row.article_id,
+          type: "upvote",
+          emotion: "fixed",
+          scope_ref: "stable",
+          requested: row.revision,
+          oldest_pending_at: now,
+          available_at: now,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
+
+    update =
+      from(p in ConsumerProgress,
+        update: [
+          set: [
+            requested: fragment("GREATEST(?, EXCLUDED.requested)", p.requested),
+            oldest_pending_at:
+              fragment(
+                "CASE WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                p.requested,
+                p.applied,
+                p.oldest_pending_at
+              ),
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    {count, _} =
+      Repo.insert_all(ConsumerProgress, attrs,
+        conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
+        on_conflict: update
+      )
+
+    if count == length(attrs),
+      do: {:ok, :registered},
+      else: Repo.rollback(:publication_downstream_incomplete)
   end
 
   defp confirm_todos(rows, now) do

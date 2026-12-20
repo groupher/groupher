@@ -71,7 +71,12 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
       {Oban,
        repo: Repo,
        get_dynamic_repo: fn -> GroupherServer.InteractionRepo end,
-       queues: [interaction_dispatch: 1, interaction_stats: 2, interaction_preview: 1],
+       queues: [
+         interaction_dispatch: 1,
+         interaction_stats: 2,
+         interaction_preview: 1,
+         interaction_effects: 2
+       ],
        plugins: [],
        testing: :disabled,
        log: false}
@@ -118,7 +123,20 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
                   p.consumer == "preview" and p.target_ref == ^article.id and
                     p.requested == p.applied
               )
-            )
+            ) and
+            not Repo.exists?(
+              from(t in ConsumerTodo,
+                where: t.target_ref == ^article.id and t.status not in [:done, :terminated]
+              )
+            ) and
+            Repo.aggregate(
+              from(p in ConsumerProgress,
+                where:
+                  p.target_ref == ^article.id and p.consumer in ["search", "cache"] and
+                    p.requested == p.applied
+              ),
+              :count
+            ) == 2
         end,
         System.monotonic_time(:millisecond) + 10_000
       )

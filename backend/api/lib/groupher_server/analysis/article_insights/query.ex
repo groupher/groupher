@@ -73,27 +73,44 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
 
     with {:ok, query} <-
            action_query(action_metrics, article, type, actors, auth, emotion, range, opts) do
-      case snapshot_metrics do
-        [] ->
-          {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+      snapshots(article, type, range, snapshot_metrics, emotion, query)
+    end
+  end
 
-        requested ->
-          keys =
-            Enum.map(requested, fn
-              :upvotes_at_end -> "upvote"
-              :emotion_at_end -> "emotion:" <> emotion
-            end)
-
-          with {:ok, {series, rows}} <-
-                 Analysis.HourlySnapshots.read_series(article, range, keys, query) do
-            points =
-              Map.new(Enum.zip(requested, keys), fn {metric, key} ->
-                {metric, Map.fetch!(series, key)}
-              end)
-
-            {:ok, {points, rows}}
-          end
+  defp snapshots(article, :post, range, requested, emotion, query) do
+    if :upvotes_at_end in requested do
+      with {:ok, {upvotes, rows}} <-
+             Analysis.InteractionSnapshots.read_series(article, range, query),
+           {:ok, {rest, _}} <-
+             snapshots_legacy(article, range, requested -- [:upvotes_at_end], emotion, nil) do
+        {:ok, {Map.put(rest, :upvotes_at_end, upvotes), rows}}
       end
+    else
+      snapshots_legacy(article, range, requested, emotion, query)
+    end
+  end
+
+  defp snapshots(article, _type, range, requested, emotion, query),
+    do: snapshots_legacy(article, range, requested, emotion, query)
+
+  defp snapshots_legacy(_article, _range, [], _emotion, query),
+    do: {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+
+  defp snapshots_legacy(article, range, requested, emotion, query) do
+    keys =
+      Enum.map(requested, fn
+        :upvotes_at_end -> "upvote"
+        :emotion_at_end -> "emotion:" <> emotion
+      end)
+
+    with {:ok, {series, rows}} <-
+           Analysis.HourlySnapshots.read_series(article, range, keys, query) do
+      points =
+        Map.new(Enum.zip(requested, keys), fn {metric, key} ->
+          {metric, Map.fetch!(series, key)}
+        end)
+
+      {:ok, {points, rows}}
     end
   end
 

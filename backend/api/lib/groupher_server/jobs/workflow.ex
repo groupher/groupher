@@ -34,6 +34,13 @@ defmodule GroupherServer.Jobs.Workflow do
   def interaction_consume(:preview),
     do: Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
 
+  def interaction_consume(role)
+      when role in [:analysis, :ticket, :achievement, :notification, :search, :cache] do
+    Oban.insert(
+      Jobs.InteractionConsume.new(%{role: Atom.to_string(role)}, queue: :interaction_effects)
+    )
+  end
+
   @doc "登记互动源事件派发任务。"
   def interaction_dispatch, do: Oban.insert(Jobs.InteractionDispatch.new(%{}))
 

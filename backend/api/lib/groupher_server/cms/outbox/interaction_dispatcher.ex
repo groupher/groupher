@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   require Logger
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Jobs, Repo}
+  alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Interactions.{MemberPreviews.AsyncPreview, Projection.AsyncStats}
 
@@ -24,6 +24,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   def init(nil) do
     Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
     send(self(), :dispatch)
+    Process.send_after(self(), :search_reconcile, 30_000)
     {:ok, nil}
   end
 
@@ -48,8 +49,41 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
       schedule_consumer(:preview)
     end
 
+    for role <- [:analysis, :ticket, :achievement, :notification] do
+      if CMS.Outbox.InteractionQueue.pending?(Atom.to_string(role)) or
+           (role == :analysis and Analysis.interaction_repair_pending?()) do
+        schedule_consumer(role)
+      end
+    end
+
+    for role <- [:search, :cache] do
+      if publication_pending?(Atom.to_string(role)) do
+        schedule_consumer(role)
+      end
+    end
+
     Process.send_after(self(), :dispatch, @poll_ms)
     {:noreply, state}
+  end
+
+  @impl true
+  def handle_info(:search_reconcile, state) do
+    CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
+    Process.send_after(self(), :search_reconcile, 30_000)
+    {:noreply, state}
+  end
+
+  defp publication_pending?(consumer) do
+    now = DateTime.utc_now(:second)
+
+    Repo.exists?(
+      from(p in ConsumerProgress,
+        where:
+          p.consumer == ^consumer and
+            ((p.status == :pending and p.requested > p.applied and p.available_at <= ^now) or
+               (p.status == :claimed and p.lease_until <= ^now))
+      )
+    )
   end
 
   defp schedule_consumer(role) do

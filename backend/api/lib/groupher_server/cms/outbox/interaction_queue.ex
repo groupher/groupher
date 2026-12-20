@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
 
   @max_attempts 8
   @lease_seconds 30
@@ -71,6 +71,82 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
         {:error, :interaction_claim_incomplete}
       end
     end)
+  end
+
+  @doc "后续事务内按实际领取 identity 和 generation 集合锁定待办。"
+  def lock_batch(claims) when length(claims) in 1..500 do
+    now = DateTime.utc_now(:second)
+    identities = Enum.map(claims, &Map.take(&1, [:id, :generation]))
+
+    rows =
+      Repo.all(
+        from(t in ConsumerTodo,
+          join: v in values(identities, %{id: :integer, generation: :integer}),
+          on: t.id == v.id and t.generation == v.generation,
+          where: t.status == :claimed and t.lease_until > ^now,
+          order_by: t.id,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    if length(rows) == length(claims) do
+      {:ok, rows}
+    else
+      {:error, :stale_interaction_claim}
+    end
+  end
+
+  @doc "确认实际处理成功的逐事件集合，无需逐事件发送 SQL。"
+  def confirm_batch([], _status), do: {:ok, 0}
+
+  def confirm_batch(claims, status)
+      when status in [:done, :terminated] and length(claims) <= 500 do
+    now = DateTime.utc_now(:second)
+    identities = Enum.map(claims, &Map.take(&1, [:id, :generation]))
+
+    {count, returned} =
+      Repo.update_all(
+        from(t in ConsumerTodo,
+          join: v in values(identities, %{id: :integer, generation: :integer}),
+          on: t.id == v.id and t.generation == v.generation,
+          where: t.status == :claimed and t.lease_until > ^now,
+          select: t.id
+        ),
+        set: [status: status, completed_at: now, lease_until: nil, updated_at: now]
+      )
+
+    if count == length(claims) and Enum.sort(returned) == Enum.sort(Enum.map(claims, & &1.id)) do
+      {:ok, count}
+    else
+      {:error, :stale_interaction_claim}
+    end
+  end
+
+  @doc "返回当前尚未交接或入账的最早动作时间查询。"
+  def analysis_pending_query(article_id, type, emotion) do
+    from(e in InteractionEvent,
+      left_join: t in ConsumerTodo,
+      on: t.event_id == e.id and t.consumer == "analysis",
+      where:
+        e.target_type == :article and e.stable_target_ref == ^article_id and e.type == ^type and
+          e.emotion == ^emotion,
+      where: e.wakeup_pending or is_nil(t.id) or t.status in [:pending, :claimed, :failed],
+      select: min(e.occurred_at)
+    )
+  end
+
+  @doc "判断消费者是否有到期待办或需要恢复的领取。"
+  def pending?(consumer) do
+    now = DateTime.utc_now(:second)
+
+    Repo.exists?(
+      from(t in ConsumerTodo,
+        where:
+          t.consumer == ^consumer and
+            ((t.status == :pending and t.available_at <= ^now) or
+               (t.status == :claimed and t.lease_until <= ^now))
+      )
+    )
   end
 
   @doc "锁定一次有效领取，领域效果与后续确认应在同一事务内完成。"
