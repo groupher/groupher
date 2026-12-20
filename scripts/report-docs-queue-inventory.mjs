@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // Report candidate references for the Docs queue cutover. Matches are evidence
 // for review, not proof that the referenced code belongs to Docs.

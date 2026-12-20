@@ -30,10 +30,7 @@ jobs:
           repository: 'groupher/groupher'
           path: './'
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '26'
+      - uses: ./.github/actions/setup-bun-runtime
 
       - uses: pnpm/setup@v3
         with:

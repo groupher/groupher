@@ -26,7 +26,7 @@ test('measure public Post reads against the scheduled isolated API', () => {
   if (process.env.SCENARIO_LOAD_PHASE !== 'measure') throw new Error('Unknown Load phase')
 
   execFileSync(
-    process.env.SCENARIO_JS_RUNTIME ?? 'node',
+    process.execPath,
     [
       'scripts/scenarios/run.mjs',
       '--plan',

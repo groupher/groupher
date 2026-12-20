@@ -74,11 +74,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -119,11 +115,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -142,7 +134,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Verify public Landing assets
-        run: node scripts/check-public-landing.mjs
+        run: bun scripts/check-public-landing.mjs
         env:
           PUBLIC_LANDING_ATTEMPTS: '24'
           PUBLIC_LANDING_RETRY_MS: '5000'

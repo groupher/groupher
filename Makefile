@@ -276,7 +276,7 @@ status.validate:
 	pnpm --filter @groupher/status run deploy:dry-run
 
 status.deploy: status.validate
-	pnpm --filter @groupher/status exec wrangler d1 migrations apply groupher-status --remote
+	pnpm --filter @groupher/status run db:migrate:remote
 	pnpm --filter @groupher/status run deploy
 
 be.status:

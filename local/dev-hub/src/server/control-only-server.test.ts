@@ -39,7 +39,7 @@ test('a reserved control-only child serves its identity and shuts down without t
     )
     child = spawn(
       process.execPath,
-      ['--import', 'tsx', script, root, registry, run.instanceId, String(port)],
+      [script, root, registry, run.instanceId, String(port)],
       { cwd: process.cwd(), stdio: ['ignore', 'ignore', 'pipe'] },
     )
     let stderr = ''
@@ -89,7 +89,7 @@ test('a reserved control-only child serves its identity and shuts down without t
       200,
     )
     await exited
-    assert.equal(await readRegisteredRun(registry, identity), null)
+    assert.equal(await readRegisteredRun(registry, identity), null, stderr)
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit')

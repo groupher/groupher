@@ -55,7 +55,7 @@ GitHub 的 Actions 失败通知取决于接收者 notification/watch 设置；�
 自动升级/付款逻辑。配置代码已提供不代表定时任务已生效；部署记录须保留实际 run 链接。
 
 ```sh
-node --test ops/press/free-guard.test.mjs
+bun test --timeout 120000 ops/press/free-guard.test.mjs
 node ops/press/free-guard.mjs
 # 每次修改 zone/route（包括重新部署 router/auth）后必须执行：
 node ops/press/free-guard.mjs --routes-only

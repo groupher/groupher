@@ -80,9 +80,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -121,9 +119,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -158,9 +154,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install deps
         run: pnpm install --frozen-lockfile

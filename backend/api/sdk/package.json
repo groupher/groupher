@@ -21,12 +21,12 @@
     }
   },
   "scripts": {
-    "build": "tsc --project ./tsconfig.json",
+    "build": "bun x --bun --no-install tsc --project ./tsconfig.json",
     "prepack": "pnpm run build",
-    "type-check": "tsc --noEmit --project ./tsconfig.json",
-    "test": "vitest --config ./vitest.config.mts run",
-    "format": "oxfmt -c ../../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
-    "format:check": "oxfmt -c ../../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json"
+    "type-check": "bun ../../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "test": "bun x --bun --no-install vitest --config ./vitest.config.mts run",
+    "format": "bun x --bun --no-install oxfmt -c ../../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
