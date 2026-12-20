@@ -30,14 +30,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
         :preview ->
           AsyncPreview.run()
 
-        :analysis ->
-          Consumers.Analysis.run()
-
-        publication when publication in [:search, :cache] ->
-          Consumers.Publications.run(publication)
-
-        effect ->
-          Consumers.Effects.run(effect)
+        downstream ->
+          Consumers.run(downstream)
       end
     after
       Repo.put_dynamic_repo(previous)
