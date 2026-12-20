@@ -7,7 +7,7 @@ import useGate from '~/hooks/useGate'
 import { communityLogStats, pagedCommunityLogs } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
-import { localDay, observerPeriods } from '~/unit/ObserverGroups/periods'
+import { localDay, monitorPeriods } from '~/unit/MonitorGroups/periods'
 
 import { isCompleteLogId, isValidLogJobId, isValidLogTime, isValidLogText } from './filters'
 import type { TLogProps, TLogSearch } from './spec'
@@ -43,7 +43,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
     ...(search.jobId && isValidLogJobId(search.jobId) ? { jobId: Number(search.jobId) } : {}),
     ...(userAllowed && login ? { login } : {}),
     ...(search.component ? { component: search.component } : {}),
-    ...(search.httpRequestId ? { httpRequestId: search.httpRequestId } : {}),
+    ...(search.requestId ? { requestId: search.requestId } : {}),
     ...(search.eventId ? { eventId: search.eventId } : {}),
     ...(search.operationRef ? { operationRef: search.operationRef } : {}),
     ...(level ? { level } : {}),
@@ -60,7 +60,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
         ).toISOString(),
       }
     : window
-  const periods = observerPeriods(search.eventDay ?? today)
+  const periods = monitorPeriods(search.eventDay ?? today)
   const filter = { ...dimensions, ...listWindow }
   const groupedFilter = { ...filter, periods }
   const validIds =
@@ -70,7 +70,7 @@ export default function useLogic({ search, onSearch }: TLogProps) {
   const invalidFilter =
     !validIds ||
     !isValidLogText(login) ||
-    !isValidLogText(search.httpRequestId ?? '') ||
+    !isValidLogText(search.requestId ?? '') ||
     !isValidLogJobId(search.jobId ?? '') ||
     [search.after, search.before, search.selectedAfter, search.selectedBefore].some(
       (value) => value != null && !isValidLogTime(value),

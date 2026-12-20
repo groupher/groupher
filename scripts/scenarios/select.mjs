@@ -59,6 +59,12 @@ const domains = {
     'frontend/core/query/mutation/article',
   ],
   'dashboard.json': ['frontend/dash', 'frontend/core/unit/DsbThread'],
+  'monitor.json': [
+    'frontend/dash/src/routes/$community/monitoring',
+    'frontend/dash/src/features/monitor',
+    'backend/api/lib/groupher_server/monitor',
+    'backend/mcp',
+  ],
   'community.json': ['frontend/community'],
   'ticket.json': [
     'frontend/community/src/routes/$community/ticket',

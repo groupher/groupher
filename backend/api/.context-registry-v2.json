@@ -12,7 +12,7 @@
     "jobs": { "mode": "strict" },
     "link_metadata": { "mode": "strict" },
     "messaging": { "mode": "strict" },
-    "observer": { "mode": "strict" },
+    "monitor": { "mode": "strict" },
     "passport": { "mode": "strict" },
     "pagi": { "mode": "strict" },
     "public_cache": { "mode": "strict" },

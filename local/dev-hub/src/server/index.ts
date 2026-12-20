@@ -433,10 +433,10 @@ const prepareShutdown = (): Promise<void> => {
 const finishShutdown = () => {
   if (exitScheduled) return
   exitScheduled = true
+  // 只约束HTTP连接关闭；登记和Portless别名清理必须在退出前完整结束。
   const closeDeadline = setTimeout(() => process.exit(1), 5_000)
   closeDeadline.unref()
   server.close(() => {
-    // HTTP 监听已关闭后，允许运行登记和 Portless alias 清理完整结束。
     clearTimeout(closeDeadline)
     void (async () => {
       try {

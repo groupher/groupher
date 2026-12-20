@@ -9,9 +9,10 @@ import useStaticWallpaper from '~/stores/staticWallpaper/hooks'
 type TProps = {
   isKanbanBoard: boolean
   containerMetric: TContainerMetric | null
+  isMonitoringRoute?: boolean
 }
 
-export default function useSalon({ containerMetric, isKanbanBoard }: TProps) {
+export default function useSalon({ containerMetric, isKanbanBoard, isMonitoringRoute }: TProps) {
   const { cn, rainbow, container, containerWrapper, vividDark, page } = useTwBelt()
 
   const { topbarBg } = useTopbar()
@@ -41,7 +42,7 @@ export default function useSalon({ containerMetric, isKanbanBoard }: TProps) {
     body: cn('relative z-10 w-full', isKanbanBoard && 'grow'),
     inner: cn(
       'column-align-both w-full',
-      container(),
+      isMonitoringRoute ? 'px-0 lg:container-dashboard' : container(),
       containerMetric && container(containerMetric),
     ),
     footer: 'relative z-10 w-full',

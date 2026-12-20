@@ -302,6 +302,7 @@ config :groupher_server, Oban,
        {"* * * * *", GroupherServer.Jobs.MemberPreviewRecovery},
        {"@daily", GroupherServer.Jobs.CommunityLoggerRetention},
        {"*/5 * * * *", GroupherServer.Jobs.CommunityFindings},
+       {"*/5 * * * *", GroupherServer.Jobs.ApiFindings},
        {"@daily", GroupherServer.Jobs.McpCallRetention},
        {"*/15 * * * *", GroupherServer.Jobs.McpFindings},
        {"* * * * *", GroupherServer.Jobs.CMSOutboxScheduleCheck}

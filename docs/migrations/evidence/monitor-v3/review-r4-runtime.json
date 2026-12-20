@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-12-20T05:52:24.713844+00:00",
+  "worktree": "/Users/xieyiming/.codex/worktrees/monitor-v3/groupher",
+  "owned_runtime_stayed_stopped": true,
+  "registry_bytes_unchanged": true,
+  "other_runs_unchanged": true,
+  "environment_registrations_unchanged": true,
+  "config_env_file_set_and_bytes_unchanged": true,
+  "owned_ports_checked": [
+    4321, 12159, 12160, 12161, 12162, 12163, 12164, 12165, 12166, 12167, 12168, 12169, 12170, 12171,
+    12172, 12173, 12174, 12175, 12176, 12177, 12178, 12179, 12180
+  ],
+  "owned_ports_listening": [],
+  "test_database": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test",
+  "fresh_database_public_commands": [
+    "pnpm devhub db drop --target test",
+    "pnpm devhub db create --target test",
+    "DB_POOL_SIZE=2 ERL_FLAGS='+S 4:4' pnpm devhub db migrate --target test"
+  ],
+  "application_services_started": false,
+  "pushed": false
+}

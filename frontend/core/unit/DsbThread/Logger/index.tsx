@@ -1,6 +1,6 @@
 import useTrans from '~/hooks/useTrans'
-import ObserverGroups from '~/unit/ObserverGroups'
-import { occurrencePeriod } from '~/unit/ObserverGroups/periods'
+import MonitorGroups from '~/unit/MonitorGroups'
+import { occurrencePeriod } from '~/unit/MonitorGroups/periods'
 
 import Detail from './Detail'
 import FilterInput from './FilterInput'
@@ -72,7 +72,7 @@ export default function Logger(props: TLogProps) {
       )}
       <div className={s.filters}>
         <label>
-          {t('observer.eventId')}{' '}
+          {t('monitor.eventId')}{' '}
           <FilterInput
             uuid
             value={props.search.eventId ?? ''}
@@ -144,8 +144,8 @@ export default function Logger(props: TLogProps) {
           {t('logger.httpId')}
           <FilterInput
             id='logger-http-request-id'
-            value={props.search.httpRequestId ?? ''}
-            onCommit={(httpRequestId) => state.update({ httpRequestId })}
+            value={props.search.requestId ?? ''}
+            onCommit={(requestId) => state.update({ requestId })}
           />
         </label>
         <label htmlFor='logger-operation-ref'>
@@ -246,7 +246,7 @@ export default function Logger(props: TLogProps) {
       ) : entries.length === 0 ? (
         <p>{t('logger.empty')}</p>
       ) : (
-        <ObserverGroups
+        <MonitorGroups
           listClass='space-y-3 py-2'
           entries={entries}
           groups={state.list.data?.pagedCommunityLogs?.groups}

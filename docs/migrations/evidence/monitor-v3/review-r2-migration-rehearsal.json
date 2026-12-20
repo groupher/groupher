@@ -1,0 +1,126 @@
+{
+  "database": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test",
+  "baseline_migrations": 869,
+  "prior_migrations": 887,
+  "final_migrations": 889,
+  "steps": [
+    {
+      "step": "upgrade-before-resume-audit",
+      "seconds": 12.175,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-prior",
+      "seconds": 8.491,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-prior-audit",
+      "seconds": 13.133,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-final",
+      "seconds": 7.677,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-after-audit",
+      "seconds": 11.897,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-readback",
+      "seconds": 8.53,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-drop",
+      "seconds": 9.327,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-create",
+      "seconds": 8.075,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-restore",
+      "seconds": 2.491,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-audit",
+      "seconds": 14.436,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-drop",
+      "seconds": 10.898,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-create",
+      "seconds": 11.574,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-migrate",
+      "seconds": 26.459,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-audit",
+      "seconds": 10.887,
+      "exit_code": 0
+    }
+  ],
+  "restored_schema_and_fingerprints": true,
+  "other_environment_registry_unchanged": true,
+  "dump_sha256": "609e6a8c3ae464df354a8907c8959f1fbdaef5e68e49ca2cbe3b643a86e659b8",
+  "initial_restore_steps": [
+    {
+      "step": "upgrade-drop",
+      "seconds": 13.316,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-create",
+      "seconds": 11.099,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-restore",
+      "seconds": 2.67,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-before-audit",
+      "seconds": 13.248,
+      "exit_code": 0
+    }
+  ],
+  "guard_rejections": [
+    {
+      "step": "initial public drop",
+      "reason": "脚本错误继承PGPASSWORD，公开安全门拒绝，未执行DROP"
+    },
+    {
+      "step": "first prior-version migrate",
+      "reason": "相同覆盖被Mix安全门在迁移前拒绝；核对仍为869后移除覆盖并原地续跑"
+    }
+  ],
+  "actual_readback": {
+    "findings": 4,
+    "logs": 2,
+    "mcp": 2,
+    "mcp_calls": 82,
+    "detector_states": 6,
+    "evidence_query_passed": true
+  },
+  "empty_final": {
+    "migrations": 889,
+    "monitor_tables": 12,
+    "all_monitor_rows_zero": true
+  }
+}

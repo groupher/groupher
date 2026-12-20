@@ -9,14 +9,14 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   input_object :community_log_filter do
     field(:event_id, :id)
     field(:ingested_before, :datetime)
-    field(:periods, :observer_periods)
+    field(:periods, :monitor_periods)
     field(:login, :string)
     field(:ticket_id, :id)
     @desc "诊断组件：command 或 ticket_projection。"
     field(:component, :string)
     @desc "日志级别：info、warning 或 error。"
     field(:level, :string)
-    field(:http_request_id, :string)
+    field(:request_id, :string)
     field(:operation_ref, :id)
     field(:job_id, :integer)
     field(:after, :datetime)
@@ -40,7 +40,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:event, non_null(:string))
     field(:level, non_null(:string))
     field(:outcome, non_null(:string))
-    field(:http_request_id, :string)
+    field(:request_id, :string)
     field(:operation_ref, :id)
     field(:job_id, :integer)
     field(:attempt, :integer)
@@ -53,7 +53,7 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_logs do
-    field(:groups, non_null(list_of(non_null(:observer_period_count))))
+    field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:retained_after, non_null(:datetime))
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:has_next_page, non_null(:boolean))
@@ -72,17 +72,14 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:error, non_null(:integer))
   end
 
-  enum :community_finding_sort do
-    value(:recent)
-    value(:occurrences)
-    value(:ratio)
-  end
-
   input_object :community_finding_filter do
+    field(:period, :monitor_period)
+    field(:detector, :string)
+    field(:status, :finding_status)
     field(:component, :string)
     field(:include_inactive, :boolean)
-    field(:sort, :community_finding_sort)
-    field(:periods, :observer_periods)
+    field(:sort, :finding_sort)
+    field(:periods, :monitor_periods)
     field(:from, :datetime)
     field(:until, :datetime)
   end
@@ -99,10 +96,10 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:impact, non_null(:finding_impact))
     field(:created_at, :datetime)
     field(:computed_at, non_null(:datetime))
-    field(:period, :observer_period)
+    field(:period, :monitor_period)
 
-    field(:status, non_null(:mcp_finding_status),
-      resolve: &GroupherServerWeb.Resolvers.Observer.Mcp.finding_status/3
+    field(:status, non_null(:finding_status),
+      resolve: &GroupherServerWeb.Resolvers.Monitor.Presentation.finding_status/3
     )
 
     field(:finding_id, non_null(:id))
@@ -112,6 +109,9 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
     field(:reason, non_null(:string))
     field(:title, non_null(:string))
     field(:active, non_null(:boolean))
+    field(:evaluation_status, :finding_evaluation_status)
+    field(:sample_count, :integer)
+    field(:last_confirmed_at, :datetime)
     field(:occurrences, non_null(:integer))
     field(:ratio_ppm, non_null(:integer))
     field(:metrics, non_null(:json))
@@ -123,13 +123,15 @@ defmodule GroupherServerWeb.Schema.CMS.Logs do
   end
 
   object :community_findings do
-    field(:groups, non_null(list_of(non_null(:observer_period_count))))
+    field(:total, non_null(:integer))
+    field(:groups, non_null(list_of(non_null(:monitor_period_count))))
     field(:entries, non_null(list_of(non_null(:community_finding))))
     field(:has_next_page, non_null(:boolean))
     field(:end_cursor, :string)
   end
 
   object :community_finding_evidence do
+    field(:evidence_complete, non_null(:boolean))
     field(:entries, non_null(list_of(non_null(:community_log))))
     field(:evidence_expired, non_null(:boolean))
     field(:retained_after, non_null(:datetime))

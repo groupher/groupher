@@ -1,0 +1,41 @@
+  1) test [cms assets] keeps replacement planning bounded for 101 draft refs (GroupherServer.Test.CMS.AssetsTest)
+     test/groupher_server/cms/assets_test.exs:778
+     ** (ExUnit.TimeoutError) test timed out after 60000ms. You can change the timeout:
+
+       1. per test by setting "@tag timeout: x" (accepts :infinity)
+       2. per test module by setting "@moduletag timeout: x" (accepts :infinity)
+       3. globally via "ExUnit.start(timeout: x)" configuration
+       4. by running "mix test --timeout x" which sets timeout
+       5. or by running "mix test --trace" which sets timeout to infinity
+          (useful when using IEx.pry/0)
+
+     where "x" is the timeout given as integer in milliseconds (defaults to 60_000).
+
+     code: capture_queries(fn ->
+     stacktrace:
+       :prim_inet.recv0/3
+       (postgrex 0.23.0) lib/postgrex/protocol.ex:3419: Postgrex.Protocol.msg_recv/4
+       (postgrex 0.23.0) lib/postgrex/protocol.ex:2403: Postgrex.Protocol.recv_bind/3
+       (postgrex 0.23.0) lib/postgrex/protocol.ex:2383: Postgrex.Protocol.rebind_execute/4
+       (ecto_sql 3.15.0) lib/ecto/adapters/sql/sandbox.ex:410: Ecto.Adapters.SQL.Sandbox.Connection.proxy/3
+       (db_connection 2.10.3) lib/db_connection/holder.ex:393: DBConnection.Holder.holder_apply/4
+       (db_connection 2.10.3) lib/db_connection.ex:1571: DBConnection.run_execute/5
+       (db_connection 2.10.3) lib/db_connection.ex:1619: DBConnection.run_with_retries/5
+       (db_connection 2.10.3) lib/db_connection.ex:878: DBConnection.execute/4
+       (ecto_sql 3.15.0) lib/ecto/adapters/postgres/connection.ex:155: Ecto.Adapters.Postgres.Connection.execute/4
+       (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1068: Ecto.Adapters.SQL.execute!/5
+       (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1024: Ecto.Adapters.SQL.execute/6
+       (ecto 3.15.0) lib/ecto/repo/queryable.ex:245: Ecto.Repo.Queryable.execute/4
+       (ecto 3.15.0) lib/ecto/repo/queryable.ex:19: Ecto.Repo.Queryable.all/3
+       (groupher_server 2.1.10) lib/groupher_server/cms/assets/query.ex:359: GroupherServer.CMS.Assets.Query.collect_usage_batches/4
+       (groupher_server 2.1.10) lib/groupher_server/cms/assets/replacement_plan.ex:75: GroupherServer.CMS.Assets.ReplacementPlan.create/3
+       test/groupher_server/cms/assets_test.exs:2854: GroupherServer.Test.CMS.AssetsTest.capture_queries/1
+       test/groupher_server/cms/assets_test.exs:828: (test)
+       (ex_unit 1.20.5) lib/ex_unit/runner.ex:533: ExUnit.Runner.exec_test/2
+       (stdlib 8.1.1) timer.erl:599: :timer.tc/2
+
+
+Finished in 1116.6 seconds (42.4s async, 1074.1s sync)
+
+Result: 3638/3639 passed, 45 skipped, 56 excluded
+Failed: 1 test

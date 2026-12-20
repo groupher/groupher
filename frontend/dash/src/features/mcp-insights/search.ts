@@ -1,6 +1,6 @@
-import { validDay } from '~/unit/ObserverGroups/periods'
+import { validDay } from '~/unit/MonitorGroups/periods'
 
-import { type ObservationSearch, validateObservationSearch } from '../observer/search'
+import { type ObservationSearch, validateObservationSearch } from '../monitor/search'
 
 const traceKeys = [
   'tool',
@@ -40,6 +40,7 @@ type TraceFilter = Partial<Record<TraceKey, string>> &
   Window & { missingFailureField?: boolean; windowDays?: number }
 
 export type InsightSearch = TraceFilter & {
+  lang?: 'en' | 'zh'
   observation?: ObservationSearch
   view?: (typeof insightViews)[number]
   callId?: string
@@ -92,8 +93,12 @@ const uuid = (input: unknown) => {
 /** 校验当前平台页面在 URL 中使用的视图、筛选、窗口和分页位置。 */
 export function validateInsightSearch(input: Record<string, unknown>): InsightSearch {
   return {
+    lang: input.lang === 'en' || input.lang === 'zh' ? input.lang : undefined,
     ...Object.fromEntries(traceKeys.map((key) => [key, clean(input[key])])),
-    observation: validateObservationSearch(input.observation),
+    observation: validateObservationSearch(
+      input.observation,
+      input.view === 'api' ? 'api' : undefined,
+    ),
     view: insightViews.find((value) => value === input.view) ?? 'findings',
     callId: uuid(input.callId),
     traceCursor: clean(input.traceCursor, 2048),

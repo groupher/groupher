@@ -17,3 +17,18 @@ describe('Dash 语言切换的权限标签', () => {
     expect(zh['passport.logger.user.read']).toBe('按用户查询社区日志')
   })
 })
+
+it('复制控件文案只随 Community 和 Dash 加载，不进入 Landing 首屏', async () => {
+  for (const locale of [LOCALE.EN, LOCALE.ZH]) {
+    for (const metric of [METRIC.DASHBOARD, METRIC.COMMUNITY]) {
+      const messages = await loadLocaleFile(locale, getI18nNamespacesByMetric(metric))
+      expect(messages['ui.copy']).toBeTruthy()
+      expect(messages['ui.copied']).toBeTruthy()
+      expect(messages['ui.copyFailed']).toBeTruthy()
+    }
+    const landing = await loadLocaleFile(locale, getI18nNamespacesByMetric(METRIC.LANDING))
+    expect(landing).not.toHaveProperty('ui.copy')
+    expect(landing).not.toHaveProperty('ui.copied')
+    expect(landing).not.toHaveProperty('ui.copyFailed')
+  }
+})

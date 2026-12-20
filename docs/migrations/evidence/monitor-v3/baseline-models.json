@@ -1,0 +1,209 @@
+[
+  {
+    "file": "backend/api/lib/groupher_server/observer/access/model/event.ex",
+    "table": "credential_access_events",
+    "fields": [
+      ["environment", ":string)"],
+      ["credential_id", ":integer)"],
+      ["grant_id", ":integer)"],
+      ["community_id", ":integer)"],
+      ["mode", "Ecto.Enum, values: [:api, :mcp])"],
+      ["type", "Ecto.Enum, values: [:manual, :oauth])"],
+      ["transport", "Ecto.Enum, values: [:http, :stdio])"],
+      ["client", ":string)"],
+      ["client_version", ":string)"],
+      ["action", ":string)"],
+      ["result", ":string)"],
+      ["reason", ":string)"],
+      ["request_id", ":string)"],
+      ["inserted_at", ":utc_datetime)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/api/model/request.ex",
+    "table": "api_requests",
+    "fields": [
+      ["environment", ":string)"],
+      ["request_id", ":string)"],
+      ["community_id", ":integer)"],
+      ["credential_id", ":integer)"],
+      ["community_ids", "{:array, :integer})"],
+      ["occurred_at", ":utc_datetime)"],
+      ["duration_ms", ":integer)"],
+      ["status", ":integer)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/findings/model/detector_state.ex",
+    "table": "detector_states",
+    "fields": [
+      ["environment", ":string)"],
+      ["scope_key", ":string)"],
+      ["community_id", ":integer)"],
+      ["detector", ":string)"],
+      ["detector_version", ":integer)"],
+      ["completed_until", ":utc_datetime)"],
+      ["completed_ingested_before", ":utc_datetime)"],
+      ["succeeded_at", ":utc_datetime)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/findings/model/disposition.ex",
+    "table": "finding_dispositions",
+    "fields": [
+      ["finding_id", "Ecto.UUID, primary_key: true)"],
+      ["status_version", ":integer, primary_key: true)"],
+      ["status", ":string)"],
+      ["actor_id", ":integer)"],
+      ["release", ":string)"],
+      ["occurred_at", ":utc_datetime)"],
+      ["evidence_snapshot", ":map)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/findings/model/finding.ex",
+    "table": "findings",
+    "fields": [
+      ["environment", ":string)"],
+      ["scope_key", ":string)"],
+      ["community_id", ":integer)"],
+      ["source", ":string)"],
+      ["component", ":string)"],
+      ["detector", ":string)"],
+      ["detector_version", ":integer)"],
+      ["reason", ":string)"],
+      ["title", ":string)"],
+      ["active", ":boolean, default: true)"],
+      ["status", ":string, default: \"open\")"],
+      ["status_version", ":integer, default: 0)"],
+      ["disposition_at", ":utc_datetime)"],
+      ["disposition_release", ":string)"],
+      ["recurrence_at", ":utc_datetime)"],
+      ["recurrence_release", ":string)"],
+      ["recurrence_from", ":utc_datetime)"],
+      ["recurrence_until", ":utc_datetime)"],
+      ["recurrence_ingested_before", ":utc_datetime)"],
+      ["recurrence_snapshot", ":map)"],
+      ["history_until", ":utc_datetime)"],
+      ["history_ingested_before", ":utc_datetime)"],
+      ["occurrences", ":integer)"],
+      ["ratio_ppm", ":integer, default: 0)"],
+      ["metrics", ":map)"],
+      ["evidence_refs", "{:array, Ecto.UUID})"],
+      ["evidence_metadata", ":map, default: %{})"],
+      ["created_at", ":utc_datetime)"],
+      ["first_seen_at", ":utc_datetime)"],
+      ["last_seen_at", ":utc_datetime)"],
+      ["computed_at", ":utc_datetime)"],
+      ["window_from", ":utc_datetime)"],
+      ["window_until", ":utc_datetime)"],
+      ["ingested_before", ":utc_datetime)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/logs/model/event.ex",
+    "table": "log_events",
+    "fields": [
+      ["environment", ":string)"],
+      ["community_id", ":integer)"],
+      ["occurred_at", ":utc_datetime)"],
+      ["component", ":string)"],
+      ["event", ":string)"],
+      ["level", ":string)"],
+      ["outcome", ":string)"],
+      ["http_request_id", ":string)"],
+      ["initiator_type", ":string)"],
+      ["initiator_key", ":string)"],
+      ["command_id", "Ecto.UUID)"],
+      ["operation_ref", "Ecto.UUID)"],
+      ["job_id", ":integer)"],
+      ["attempt", ":integer)"],
+      ["phase", ":string)"],
+      ["duration_ms", ":integer)"],
+      ["error_code", ":string)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/logs/model/input.ex",
+    "table": "ticket_projection_inputs",
+    "fields": [
+      ["event_id", "Ecto.UUID)"],
+      ["community_id", ":integer)"],
+      ["change_id", ":integer)"],
+      ["ticket_id", "Ecto.UUID)"],
+      ["operation_ref", "Ecto.UUID)"],
+      ["initiator_key", ":string)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/logs/model/read_audit.ex",
+    "table": "log_read_audits",
+    "fields": [
+      ["environment", ":string)"],
+      ["community_id", ":integer)"],
+      ["actor_id", ":integer)"],
+      ["action", ":string)"],
+      ["outcome", ":string)"],
+      ["filter", ":map, default: %{})"],
+      ["occurred_at", ":utc_datetime)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/mcp/model/call.ex",
+    "table": "mcp_calls",
+    "fields": [
+      ["environment", ":string)"],
+      ["request_id", ":string)"],
+      ["tool", ":string)"],
+      ["occurred_at", ":utc_datetime_usec)"],
+      ["duration_ms", ":integer)"],
+      ["result", ":string)"],
+      ["failure_stage", ":string)"],
+      ["failure_field", ":string)"],
+      ["error_code", ":string)"],
+      ["upstream_result", ":string)"],
+      ["login", ":string)"],
+      ["community_slug", ":string)"],
+      ["community_id", ":integer)"],
+      ["client", ":string)"],
+      ["client_version", ":string)"],
+      ["transport", ":string)"],
+      ["summary", ":map)"],
+      ["mcp_release", ":string)"],
+      ["api_release", ":string)"],
+      ["intent", ":string)"],
+      ["feedback_subject", ":string, redact: true)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/mcp/model/feedback.ex",
+    "table": "mcp_feedbacks",
+    "fields": [
+      ["call_id", ":binary_id, primary_key: true)"],
+      ["category", ":string, primary_key: true)"],
+      ["inserted_at", ":utc_datetime_usec)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/mcp/model/feedback_quota.ex",
+    "table": "mcp_feedback_quotas",
+    "fields": [
+      ["environment", ":string, primary_key: true)"],
+      ["subject", ":string, primary_key: true)"],
+      ["window_start", ":utc_datetime)"],
+      ["used", ":integer)"]
+    ]
+  },
+  {
+    "file": "backend/api/lib/groupher_server/observer/mcp/model/product_link.ex",
+    "table": "mcp_product_links",
+    "fields": [
+      ["finding_id", "Ecto.UUID)"],
+      ["community_id", ":integer)"],
+      ["community_slug", ":string)"],
+      ["target_ref", "Ecto.UUID)"],
+      ["target_inner_id", ":integer)"],
+      ["product_type", "Ecto.Enum, values: [:feedback_post, :roadmap, :changelog])"]
+    ]
+  }
+]

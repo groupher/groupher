@@ -1,6 +1,6 @@
 # Groupher 产品 MCP
 
-后续规划见 [Observer 与 Passport V2](../migrations/observer-passport-v2.md)，涵盖范围授权、问题分组和证据浏览。
+当前监控模块用法见 [Monitor](../monitor/README.md)。历史范围授权方案见 [Monitor 与 Passport V2](../migrations/observer-passport-v2.md)。
 
 > 状态：in-progress
 >
@@ -22,9 +22,9 @@ Groupher MCP 的目标是让 Codex 等客户端发现产品工具，并以当前
 Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册、参数校验与调用摘要采集归 TS 服务。 [跨模块重构计划](../migrations/observer-passport.md)
 
 - `accounts/` 管理 Credential、Grant 和管理审计。`auth/` 构造可信 actor，独立 `passport/` 判断 Scope 与权限上限，资源可写性由所属领域 Gate 和 Lifecycle 决定。
-- `observer/mcp/` 管理托管调用、Traces、反馈留存和产品关联，`observer/credential_access/` 记录凭据访问，`observer/findings/` 管理检测、处置、版本复查和证据。Dash `/mcp-insights` 提供 Findings、Overview、Traces、Feedback 和 Tools。 [Observer Facade](../../backend/api/lib/groupher_server/observer.ex) · [F 批验收](../migrations/evidence/observer-passport/mcp-insights-followup.md)
+- `monitor/mcp/` 管理托管调用、Traces、反馈留存和产品关联，`monitor/access/` 记录凭据访问，`monitor/findings/` 管理检测、处置、版本复查和证据。Dash `/mcp-insights` 提供 Findings、Overview、Traces、Feedback 和 Tools。 [Monitor Facade](../../backend/api/lib/groupher_server/monitor.ex) · [F 批验收](../migrations/evidence/observer-passport/mcp-insights-followup.md)
 - 托管端启用反馈时，成功的 Overview 和 Pages 调用可返回 24 小时有效的 `callRef`，仅同一 OAuth 授权能用它提交 `missing_capability`。原业务结果和 Agent 自报反馈分别展示。平台 `mcp.insights.read` 可读，`mcp.insights.manage` 在读取权限之上增加处置和产品关联。提交产品关联时还要满足目标社区的 CMS Gate。 [反馈与版本复查](roadmap/insights.md#phase-2--解释使用困难)
-- `analysis/` 提供社区流量等业务数据。调用 `community_analysis_overview` 时，Analysis 返回流量指标，Observer 记录工具执行结果。社区凭据管理与平台 Insights 分别鉴权。
+- `analysis/` 提供社区流量等业务数据。调用 `community_analysis_overview` 时，Analysis 返回流量指标，Monitor 记录工具执行结果。社区凭据管理与平台 Insights 分别鉴权。
 
 ## 接入设计
 
@@ -43,14 +43,14 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 
 网页、开放 API 和 MCP 各走独立的 Phoenix pipeline，共用 GraphQL schema。开放 API 与 MCP 统一使用 Credential/Grant。凭据标识用户，Grant 携带社区能力上限，Passport 同时校验目标社区和用户当前权限。 [现有路由](../../backend/api/lib/groupher_server_web/router.ex) · [API token 准入](../../backend/api/lib/groupher_server_web/api_token_context.ex) · [MCP 入口边界](../migrations/community-api-tokens.md#mcp-入口的现行边界)
 
-| 入口                                      | 职责                                                                                                                                                                                                      |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TS 服务的 `/`                             | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出五个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
-| Phoenix 的 `/mcp/graphql`                 | 供 MCP 服务执行正式 GraphQL 操作。本地接受专用 MCP 凭据，远程验证绑定凭据的 `mcp:query` 委托，由同一份授权设置 cur_user 与受限 actor。校验完整的固定查询投影及变量，再进入共享 schema、Passport 和 Gate。 |
-| Phoenix 的 `/mcp/authorization`           | 以 `mcp:lifecycle` 只读检查 OAuth 业务授权。                                                                                                                                                              |
-| Phoenix 的 `/mcp/authorization/issue`     | 以 `mcp:issue` 和同用户浏览器会话签发 OAuth 业务授权。                                                                                                                                                    |
-| Phoenix 的 `/api/graphql`                 | 验证直接 API 的 token 与来源，使用 API 自己的字段开放标记、授权记录及入口策略。                                                                                                                           |
-| Phoenix 的 `/internal/observer/mcp-calls` | 以独立的 `mcp:observe` 服务令牌接收白名单调用摘要，重投按调用 ID 去重。                                                                                                                                   |
+| 入口                                     | 职责                                                                                                                                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TS 服务的 `/`                            | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出五个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
+| Phoenix 的 `/mcp/graphql`                | 供 MCP 服务执行正式 GraphQL 操作。本地接受专用 MCP 凭据，远程验证绑定凭据的 `mcp:query` 委托，由同一份授权设置 cur_user 与受限 actor。校验完整的固定查询投影及变量，再进入共享 schema、Passport 和 Gate。 |
+| Phoenix 的 `/mcp/authorization`          | 以 `mcp:lifecycle` 只读检查 OAuth 业务授权。                                                                                                                                                              |
+| Phoenix 的 `/mcp/authorization/issue`    | 以 `mcp:issue` 和同用户浏览器会话签发 OAuth 业务授权。                                                                                                                                                    |
+| Phoenix 的 `/api/graphql`                | 验证直接 API 的 token 与来源，使用 API 自己的字段开放标记、授权记录及入口策略。                                                                                                                           |
+| Phoenix 的 `/internal/monitor/mcp-calls` | 以独立的 `mcp:observe` 服务令牌接收白名单调用摘要，重投按调用 ID 去重。                                                                                                                                   |
 
 MCP 与 API 复用 Passport action。每条渠道独立声明开放的字段和对应 action，社区分别勾选 MCP 授权与 API token 可用的能力。社区能力调用同时满足渠道开放、凭据有效且社区匹配、该授权勾选了所需能力、用户当前拥有对应 Passport 权限。Gate 继续按实际资源执行范围和生命周期检查。第二批以已有的 `analysis.web.read` 验证权限交集；管理员邀请默认拒绝。工具映射、身份摘要和撤销规则见[MCP 授权与字段准入合同](authorization.md)。撤销 MCP 授权只影响该份授权。远程只读工具使用绑定 MCP 凭据的专用委托，Publisher 写入委托另行验收；渠道身份必须来自可验证凭据，客户端自报的来源头不能作为授权依据。
 
@@ -83,13 +83,13 @@ codex mcp add groupher --url https://mcp.groupher.com --oauth-client-id '<client
 参数校验拒绝只参与平台观察。平台处置历史、发布复查及 CMS 产品关联由平台管理权限控制。
 [范围与来源](../infra/diagnostics/README.md#范围与来源)
 
-具备全局 `mcp.insights.read` 的用户可进入 Dash 的 `/mcp-insights`。例如 Pages 在参数校验时拒绝 `REFERRER`，托管 Worker 仍为这条工具调用提交脱敏摘要。参数错误检测器按工具、字段和错误码汇总，管理员通过 Findings 的证据打开对应 Trace。Trace 保留原检测时间窗和入库截止点；未到达 Phoenix 时，后端请求 ID 和未确认的身份字段留空。 [HTTP 采集](../../backend/mcp/src/http.ts) · [检测与证据](../../backend/api/test/groupher_server/observer/mcp_findings_test.exs)
+具备全局 `mcp.insights.read` 的用户可进入 Dash 的 `/mcp-insights`。例如 Pages 在参数校验时拒绝 `REFERRER`，托管 Worker 仍为这条工具调用提交脱敏摘要。参数错误检测器按工具、字段和错误码汇总，管理员通过 Findings 的证据打开对应 Trace。Trace 保留原检测时间窗和入库截止点；未到达 Phoenix 时，后端请求 ID 和未确认的身份字段留空。 [HTTP 采集](../../backend/mcp/src/http.ts) · [检测与证据](../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs)
 
-读取 `mcpFinding` 后，将返回的 `snapshotToken` 传给 `mcpFindingEvidence`。若两次请求之间发生检测写回或人工处置，Dash 收到 `finding_snapshot_stale` 后清除分页并刷新一次。Trace 链接使用证据页返回的窗口、截止点与实际发布版本。 [证据查询](../../backend/api/lib/groupher_server/observer/findings/mcp_query.ex) · [页面](../../frontend/dash/src/features/mcp-insights/FindingDetail.tsx)
+读取 `mcpFinding` 后，将返回的 `snapshotToken` 传给 `mcpFindingEvidence`。若两次请求之间发生检测写回或人工处置，Dash 收到 `finding_snapshot_stale` 后清除分页并刷新一次。Trace 链接使用证据页返回的窗口、截止点与实际发布版本。 [证据查询](../../backend/api/lib/groupher_server/monitor/findings/mcp_query.ex) · [页面](../../frontend/dash/src/features/mcp-insights/FindingDetail.tsx)
 
-Feedback 页按调用窗口和工具汇总反馈率，使用同一入库截止点统计重复提交去重后的反馈调用数与已签发反馈引用的成功调用数。有效期内仍可反馈，新反馈在后续快照可见。原窗口可以继续翻阅。 [反馈聚合测试](../../backend/api/test/groupher_server_web/mcp_observer_test.exs)
+Feedback 页按调用窗口和工具汇总反馈率，使用同一入库截止点统计重复提交去重后的反馈调用数与已签发反馈引用的成功调用数。有效期内仍可反馈，新反馈在后续快照可见。原窗口可以继续翻阅。 [反馈聚合测试](../../backend/api/test/groupher_server_web/mcp_monitor_test.exs)
 
-生产采集开关 `MCP_INSIGHTS_ENABLED` 默认为关闭。启用时，Worker 通过独立 audience `phoenix:mcp-observer` 和 scope `mcp:observe` 提交摘要。采集失败保留原工具结果。 [Worker 部署配置](../../backend/mcp/README.md#生产配置准备) · [隔离环境端到端测试](../../backend/api/test/groupher_server_web/mcp_oauth_e2e_test.exs)
+生产采集开关 `MCP_INSIGHTS_ENABLED` 默认为关闭。启用时，Worker 通过独立 audience `phoenix:mcp-monitor` 和 scope `mcp:observe` 提交摘要。采集失败保留原工具结果。 [Worker 部署配置](../../backend/mcp/README.md#生产配置准备) · [隔离环境端到端测试](../../backend/api/test/groupher_server_web/mcp_oauth_e2e_test.exs)
 
 ## 本地运行
 
@@ -115,7 +115,7 @@ pnpm --filter @groupher/frontend-core type-check
 pnpm --filter @groupher/frontend-dash type-check
 ```
 
-Insights 定向检查在 `backend/api` 运行 `mix test test/groupher_server_web/mcp_observer_test.exs test/groupher_server_web/mcp_oauth_e2e_test.exs test/groupher_server/observer/mcp_findings_test.exs`，覆盖内部采集准入、真实 OAuth 到 Trace、平台权限及固定检测样本。 [验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
+Insights 定向检查在 `backend/api` 运行 `mix test test/groupher_server_web/mcp_monitor_test.exs test/groupher_server_web/mcp_oauth_e2e_test.exs test/groupher_server/monitor/mcp_findings_test.exs`，覆盖内部采集准入、真实 OAuth 到 Trace、平台权限及固定检测样本。 [验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
 
 ## 限流与允许、拒绝名单
 

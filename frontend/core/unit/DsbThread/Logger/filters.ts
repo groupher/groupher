@@ -1,4 +1,4 @@
-import { validDay } from '../../ObserverGroups/periods'
+import { validDay } from '../../MonitorGroups/periods'
 import { LOG_SEARCH_KEYS, type TLogSearch } from './spec'
 
 /** 与服务端 byte_size 合同一致，文本最多 512 个 UTF-8 字节。 */

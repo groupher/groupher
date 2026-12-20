@@ -1,0 +1,100 @@
+{
+  "status": "complete",
+  "source_manifest": {
+    "baseline": "85080f4002bfa0b1045dec9064e0d40a4e03b5a8",
+    "files": {
+      "backend/api/lib/groupher_server/monitor/findings/mcp_scheduler.ex": "a934763f85b782d6ddea1c037e3761d8ab5bebe7459c0989b312fe05c115e22e",
+      "backend/api/test/groupher_server/monitor/mcp_frontier_round4_test.exs": "ce38b8792e544cf82415def4750f5435a5a7be56fc026c8802fe7803d18fa2eb"
+    }
+  },
+  "baseline_red": {
+    "passed": 26,
+    "failed": 3,
+    "total": 29,
+    "seconds": 3.5
+  },
+  "focused_first_green": {
+    "passed": 29,
+    "failed": 0,
+    "seconds": 4.0
+  },
+  "monitor_integrated": {
+    "passed": 201,
+    "failed": 0,
+    "seconds": 72.4,
+    "includes_performance": true
+  },
+  "worker": {
+    "passed": 17,
+    "files": 4,
+    "seconds": 1.7,
+    "typecheck_exit_code": 0
+  },
+  "static": {
+    "style": 0,
+    "context": 0,
+    "compile_warnings_as_errors": 0,
+    "docs_check": 0
+  },
+  "raw_logs": {
+    "r5-baseline-red.log": "47c3c4c3d3a9f65ad4268a4d50fb0fbef2f838a7f9a7bf83f3220e54bb936023",
+    "r5-final-baseline-red.log": "311075206c0cc26c6858650dcaa6165ff2540c915321cc45f9e5a4f9d01971d2",
+    "r5-focused-green.log": "db89b9eb657bcee63cc805414fa7b65c8444fbd012d94e29ecf806099679d94a",
+    "r5-monitor.log": "104fb36cd5182d85e7d8aa526938db168fe9873c606e5f20a60773986c06f803",
+    "r5-worker.log": "1116add28fc15bf27e45b557dbd7a816f785f18549f7eaa23ef071ec7579b595",
+    "r5-worker-typecheck.log": "15870e76ad14b4ed52ebb71ebe8e9d691e15ad585cdc38e239bb80fbf2980068",
+    "r5-style-final.log": "37cf348690a0864630537b8f0bc4014cca78a04bd70f0486959166f9eda5aa8b",
+    "r5-context-final.log": "2b1cf7683b6955419bbfbec49594fbabb8431ba102a73698de9c81c3f8484cbf",
+    "r5-compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "r5-docs.log": "febf802f73991f3235576cc9aebf23514f40e06dc45b56f316278a749c7b5f79",
+    "r5-full-backend.log": "1c4e67021b22d718ecd85cb4d9336710bf3b7b92b035b2c07d0400676b42880e",
+    "r5-assets-fresh-focus.log": "c911bc6e305cc20666c87734a00aeddbcc30d2f3c42be20c6ccbd0c94e7912c6",
+    "r5-full-retry.log": "21e4fb3a0247be6476dd19d7a82e23d575922a7e4fcbd7b44ab9a8a844a7e490"
+  },
+  "pushed": false,
+  "full_first": {
+    "baseline": "85080f4002bfa0b1045dec9064e0d40a4e03b5a8",
+    "source_manifest": "r5-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "elapsed_seconds": 1123.664,
+    "exit_code": 2,
+    "source_unchanged": true,
+    "passed": 3638,
+    "failures": 1,
+    "skipped": 45,
+    "excluded": 56,
+    "total": 3740,
+    "exunit_seconds": 1116.6,
+    "seed": 660780
+  },
+  "triage": "review-r5-triage.json",
+  "full_backend": {
+    "baseline": "85080f4002bfa0b1045dec9064e0d40a4e03b5a8",
+    "source_manifest": "r5-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "seed": 660780,
+    "elapsed_seconds": 639.204,
+    "exit_code": 0,
+    "source_unchanged": true,
+    "passed": 3639,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "total": 3740,
+    "exunit_seconds": 632.4,
+    "skip_exclude_unchanged": true
+  },
+  "local_code_commits": [
+    {
+      "sha": "aca735b6612cf926fb7e539548f61093a9bc29fb",
+      "title": "feat(be): defer unverified MCP initialization"
+    }
+  ],
+  "all_2_committed_sources_match_validated_versions": true,
+  "runtime_verification": "review-r5-runtime.json",
+  "evidence_commit": "本次第2笔归档提交，最终完整SHA和干净Git状态见提交后r5-final-git-status.json及交付回复"
+}

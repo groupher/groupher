@@ -2,7 +2,7 @@
 
 > Global 和 Community 授权成功后，现有 `M.Passport` 默认保留本字段的 typed Scope。Article 按专项逐 Action 接入。
 
-独立的 `GroupherServer.Passport` 持有生成的 action、Scope 合同和 `passport.global_passports`。CMS 持有社区与文章成员事实，Gate 通过联合查询装配 Scope，Passport 校验操作者、action 依赖和凭据上限。迁移与逐批验收见 [Observer 与 Passport 重构计划](../migrations/observer-passport.md)。
+独立的 `GroupherServer.Passport` 持有生成的 action、Scope 合同和 `passport.global_passports`。CMS 持有社区与文章成员事实，Gate 通过联合查询装配 Scope，Passport 校验操作者、action 依赖和凭据上限。迁移与逐批验收见 [Monitor 与 Passport 重构计划](../migrations/observer-passport.md)。
 
 Passport 持久化与 Action 合同见
 

@@ -1,13 +1,13 @@
 defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Observer, Passport}
+  alias GroupherServer.{CMS, Monitor, Passport}
   alias GroupherServerWeb.Schema
 
   @query """
   query($community: String!, $filter: CommunityLogFilter) {
     pagedCommunityLogs(community: $community, filter: $filter) {
-      entries { eventId event level httpRequestId }
+      entries { eventId event level requestId }
       hasNextPage
     }
     communityLogStats(community: $community, filter: $filter) { retainedAfter buckets { day info warning error } }
@@ -19,7 +19,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, other} = mock_community(owner)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: other.id,
         component: "command",
         event: "command.completed",

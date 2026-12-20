@@ -31,10 +31,11 @@ defmodule GroupherServerWeb.Schema do
   import_types(CMS.Credentials)
   import_types(CMS.Spec)
   import_types(CMS.Logs)
-  import_types(GroupherServerWeb.Schema.Observer.Mcp)
-  import_types(GroupherServerWeb.Schema.Observer.Logs)
-  import_types(GroupherServerWeb.Schema.Observer.Api)
-  import_types(GroupherServerWeb.Schema.Observer.Presentation)
+  import_types(GroupherServerWeb.Schema.Monitor.Mcp)
+  import_types(GroupherServerWeb.Schema.Monitor.Logs)
+  import_types(GroupherServerWeb.Schema.Monitor.Api)
+  import_types(GroupherServerWeb.Schema.Monitor.Presentation)
+  import_types(GroupherServerWeb.Schema.Monitor.Sources)
   import_types(CMS.Admin.Spec)
   import_types(CMS.CoAuthor.Spec)
   import_types(CMS.Review.Spec)
@@ -77,16 +78,17 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:cms_import_queries)
     import_fields(:alert_wall_queries)
     import_fields(:review_bot_queries)
-    import_fields(:observer_mcp_queries)
-    import_fields(:observer_logs_queries)
-    import_fields(:observer_api_queries)
+    import_fields(:monitor_mcp_queries)
+    import_fields(:monitor_logs_queries)
+    import_fields(:monitor_api_queries)
+    import_fields(:monitor_source_queries)
   end
 
   mutation do
     # account
     import_fields(:widget_management_mutations)
     import_fields(:credential_mutations)
-    import_fields(:observer_mcp_mutations)
+    import_fields(:monitor_mcp_mutations)
     import_fields(:account_mutations)
     # cms
     import_fields(:cms_mutation_community)
@@ -115,6 +117,18 @@ defmodule GroupherServerWeb.Schema do
         [M.GQLResultFmt, M.ChangesetErrors, M.GeneralError]
 
     if object.identifier in [:query, :mutation] do
+      chain =
+        Enum.flat_map(chain, fn
+          {{Absinthe.Resolution, :call}, _} = resolver ->
+            [{M.CredentialFieldAudit, :record}, resolver]
+
+          {Absinthe.Resolution, _} = resolver ->
+            [{M.CredentialFieldAudit, :record}, resolver]
+
+          middleware ->
+            [middleware]
+        end)
+
       action = GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)
 
       [
@@ -151,7 +165,10 @@ defmodule GroupherServerWeb.Schema do
 
   @doc "Enables batched Dataloader resolution alongside Absinthe's default plugins."
   def plugins do
-    [Absinthe.Middleware.Dataloader | Absinthe.Plugin.defaults()]
+    [
+      GroupherServerWeb.GraphQL.ApiObservation,
+      Absinthe.Middleware.Dataloader | Absinthe.Plugin.defaults()
+    ]
   end
 
   @doc "Builds a fresh loader with Accounts and CMS sources for one GraphQL request."

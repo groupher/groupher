@@ -7,8 +7,8 @@ export default defineConfig(({ mode }) => {
   const name = local ? 'groupher-mcp-local' : 'groupher-mcp'
   const production = local ? undefined : productionBindings()
   const localVars = {
-    MCP_INSIGHTS_ENABLED: 'true',
-    MCP_INSIGHTS_FEEDBACK_ENABLED: 'true',
+    MCP_INSIGHTS_ENABLED: process.env.MCP_INSIGHTS_ENABLED ?? 'true',
+    MCP_INSIGHTS_FEEDBACK_ENABLED: process.env.MCP_INSIGHTS_FEEDBACK_ENABLED ?? 'true',
     ...Object.fromEntries(
       [
         'MCP_RESOURCE',
@@ -17,6 +17,9 @@ export default defineConfig(({ mode }) => {
         'PHOENIX_MCP_GRAPHQL',
         'SERVICE_AUTH_TOKEN_ENDPOINT',
         'SERVICE_AUTH_CLIENT_ID',
+        'SERVICE_AUTH_ISSUER',
+        'SERVICE_AUTH_JWKS_URL',
+        'MCP_INSIGHTS_ENDPOINT',
       ].map((key) => [key, process.env[key] || '']),
     ),
   }

@@ -21,7 +21,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
           [website, endpoint] = String.split(resource, "/", parts: 2)
           bearer = Tesla.get_header(env, "x-umami-api-key")
 
-          if website in websites and bearer == "observer-analysis-fixture" do
+          if website in websites and bearer == "monitor-analysis-fixture" do
             {:ok, %Tesla.Env{env | status: 200, body: response(endpoint)}}
           else
             {:error, :unexpected_analytics_scope}
@@ -68,6 +68,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
 
   @tag timeout: 60_000
   test "a local OAuth client consents, calls Phoenix and loses access after revocation" do
+    fixture_started = System.monotonic_time(:millisecond)
     {:ok, user} = db_insert(:user)
     Repo.insert!(%GlobalPassport{user_id: user.id, permissions: %{"mcp.insights.read" => true}})
     {:ok, community} = mock_community(user)
@@ -77,7 +78,9 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     {:ok, second} = db_insert(:user)
     {:ok, _} = mock_community(second)
     {:ok, second_session} = BrowserSessions.create(second)
+    signer_started = System.monotonic_time(:millisecond)
     key = JOSE.JWK.generate_key({:rsa, 2048})
+    signer_ms = System.monotonic_time(:millisecond) - signer_started
     {_, private_key} = JOSE.JWK.to_map(key)
     {_, public_key} = key |> JOSE.JWK.to_public() |> JOSE.JWK.to_map()
     previous = Application.get_env(:groupher_server, Verifier)
@@ -121,11 +124,21 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
 
     on_exit(fn -> :telemetry.detach(telemetry_id) end)
 
+    phase_log = Path.join(System.tmp_dir!(), "groupher-mcp-oauth-#{Ecto.UUID.generate()}.jsonl")
+
+    IO.puts(
+      "MCP_OAUTH_RUNNER setup_ms=#{System.monotonic_time(:millisecond) - fixture_started} signer_ms=#{signer_ms} phase_log=#{phase_log}"
+    )
+
+    runner_started = System.monotonic_time(:millisecond)
+
     {output, status} =
-      System.cmd("pnpm", ["test:oauth"],
+      System.cmd("bun", ["test/oauth-local.cjs"],
         cd: Path.expand("../../../mcp", __DIR__),
         stderr_to_stdout: true,
         env: [
+          {"MCP_E2E_PARENT_WATCH", "true"},
+          {"MCP_E2E_PHASE_LOG", phase_log},
           {"MCP_E2E_PHOENIX", "http://127.0.0.1:#{port}"},
           {"MCP_E2E_FEEDBACK", "true"},
           {"MCP_E2E_FIXTURE_KEY", fixture_key},
@@ -142,11 +155,15 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
         ]
       )
 
+    IO.puts(
+      "MCP_OAUTH_RUNNER completed_ms=#{System.monotonic_time(:millisecond) - runner_started} status=#{status}"
+    )
+
     assert status == 0, output
     assert output =~ "Independent Auth HTTP token exchange passed"
     assert output =~ "Expired Phoenix credential rejected and fresh authorization succeeded"
     assert output =~ "Worker/KV OAuth consent"
-    assert output =~ "Worker Observer ingestion and authorized Phoenix trace read passed"
+    assert output =~ "Worker Monitor ingestion and authorized Phoenix trace read passed"
     assert output =~ "Phoenix feedback pending, accepted, duplicate and authorized read passed"
     assert_received {:mcp_authorization_query, duration}
     assert is_integer(duration)
@@ -164,7 +181,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
         website
       end)
 
-    Application.put_env(:groupher_server, :web_analysis, api_token: "observer-analysis-fixture")
+    Application.put_env(:groupher_server, :web_analysis, api_token: "monitor-analysis-fixture")
     Application.put_env(:tesla, :adapter, {AnalyticsAdapter, websites})
 
     on_exit(fn ->

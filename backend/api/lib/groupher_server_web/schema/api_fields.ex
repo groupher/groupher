@@ -32,6 +32,11 @@ defmodule GroupherServerWeb.Schema.ApiFields do
     end
   end
 
+  @doc "读取已投影根字段的服务端准入声明，不使用客户端操作名。"
+  def field_action(root, field, schema) do
+    action!(root, field, expanded_middleware(field, schema))
+  end
+
   @doc "Lists the grants used by the explicitly open query and mutation fields."
   def grant_options(schema) do
     for root <- [:query, :mutation],

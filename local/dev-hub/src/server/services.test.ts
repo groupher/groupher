@@ -612,3 +612,18 @@ test('Vite-based Workers receive managed persistence without unsupported cf dev 
     assert.match(viteConfig, /path: process\.env\.DEV_HUB_WORKER_STATE_DIR/)
   }
 })
+
+test('MCP diagnostic endpoint is editable independently of the protected business endpoint', () => {
+  const mcp = SERVICE_DEFINITIONS.find((definition) => definition.id === 'mcp')
+  assert.ok(mcp?.localEnvironment?.editableEnvKeys?.includes('MCP_INSIGHTS_ENDPOINT'))
+  assert.ok(mcp?.localEnvironment?.editableEnvKeys?.includes('MCP_INSIGHTS_ENABLED'))
+  assert.equal(mcp?.localEnvironment?.env?.MCP_INSIGHTS_ENABLED, 'true')
+  assert.equal(
+    mcp?.localEnvironment?.env?.MCP_INSIGHTS_ENDPOINT,
+    `${LOCAL_SERVICE_ENDPOINTS.phoenix}/internal/monitor/mcp-calls`,
+  )
+  assert.equal(
+    mcp?.localEnvironment?.env?.PHOENIX_MCP_GRAPHQL,
+    `${LOCAL_SERVICE_ENDPOINTS.phoenix}/mcp/graphql`,
+  )
+})

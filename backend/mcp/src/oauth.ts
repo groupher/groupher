@@ -59,6 +59,7 @@ interface OAuthOptions<Env> {
   lifecycle: (env: Env, consent: Consent, requestId?: string) => Promise<boolean>
   insights?: {
     release?: string
+    begin?(id: string, occurredAt: string): void
     deliverCalls(calls: readonly McpCallSummary[]): Promise<void>
     feedback?: {
       bind: ReturnType<typeof createFeedbackReferences>
@@ -132,6 +133,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
           graphql,
           insights && {
             release: insights.release,
+            begin: insights.begin,
             collect: (calls) => context.waitUntil(insights.deliverCalls(calls)),
             feedback: insights.feedback?.bind(
               context.props,

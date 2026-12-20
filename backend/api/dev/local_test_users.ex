@@ -80,6 +80,7 @@ defmodule GroupherServer.LocalTestUsers do
               "article.record",
               "comment.prepare",
               "comment.record",
+              "case.monitor-v3",
               "case.theme-edit-permission",
               "case.admin-invitation-pending",
               "case.admin-invitation-accepted"
@@ -93,11 +94,13 @@ defmodule GroupherServer.LocalTestUsers do
 
   defp require_open_run(_, _), do: {:ok, :pass}
 
-  defp dispatch("sdk.prepare", run, input),
-    do: GroupherServer.Seed.GraphQLOperations.prepare(run, input)
+  defp dispatch("sdk.prepare", run, input) do
+    GroupherServer.Seed.GraphQLOperations.prepare(run, input)
+  end
 
-  defp dispatch("sdk.result", run, input),
-    do: GroupherServer.Seed.GraphQLOperations.result(run, input)
+  defp dispatch("sdk.result", run, input) do
+    GroupherServer.Seed.GraphQLOperations.result(run, input)
+  end
 
   defp dispatch("user.create", run, input), do: GroupherServer.Seed.User.Create.run(run, input)
 
@@ -121,11 +124,13 @@ defmodule GroupherServer.LocalTestUsers do
     end
   end
 
-  defp dispatch("community.create", run, input),
-    do: GroupherServer.Seed.Community.Create.run(run, input)
+  defp dispatch("community.create", run, input) do
+    GroupherServer.Seed.Community.Create.run(run, input)
+  end
 
-  defp dispatch("community.request-destroy", run, input),
-    do: GroupherServer.Seed.Community.RequestDestroy.run(run, input)
+  defp dispatch("community.request-destroy", run, input) do
+    GroupherServer.Seed.Community.RequestDestroy.run(run, input)
+  end
 
   defp dispatch("article.prepare", run, input), do: Articles.prepare_client(run, input)
   defp dispatch("article.begin", run, input), do: Articles.begin_dispatch(run, input)
@@ -141,14 +146,21 @@ defmodule GroupherServer.LocalTestUsers do
 
   defp dispatch("user.grant", run, input), do: Grants.configure(run, input)
 
-  defp dispatch("case.theme-edit-permission", run, input),
-    do: GroupherServer.Seed.Cases.ThemeEditPermission.run(run, input)
+  defp dispatch("case.monitor-v3", run, input) do
+    GroupherServer.Seed.Monitor.Prepare.run(run, input)
+  end
 
-  defp dispatch("case.admin-invitation-pending", run, input),
-    do: GroupherServer.Seed.Cases.AdminInvitation.run(run, input, :pending)
+  defp dispatch("case.theme-edit-permission", run, input) do
+    GroupherServer.Seed.Cases.ThemeEditPermission.run(run, input)
+  end
 
-  defp dispatch("case.admin-invitation-accepted", run, input),
-    do: GroupherServer.Seed.Cases.AdminInvitation.run(run, input, :accepted)
+  defp dispatch("case.admin-invitation-pending", run, input) do
+    GroupherServer.Seed.Cases.AdminInvitation.run(run, input, :pending)
+  end
+
+  defp dispatch("case.admin-invitation-accepted", run, input) do
+    GroupherServer.Seed.Cases.AdminInvitation.run(run, input, :accepted)
+  end
 
   defp dispatch("user.check", run, %{"alias" => name, "community" => slug} = input) do
     with {:ok, user, binding} <- Run.user(run, name),
@@ -274,8 +286,9 @@ defmodule GroupherServer.LocalTestUsers do
     end
   end
 
-  defp target(user, slug, input) when not is_map_key(input, "app"),
-    do: Communities.require_admin(user, slug)
+  defp target(user, slug, input) when not is_map_key(input, "app") do
+    Communities.require_admin(user, slug)
+  end
 
   defp target(user, slug, %{"app" => "dash"}), do: Communities.require_admin(user, slug)
   defp target(_, _, _), do: {:error, :invalid_local_test_app}

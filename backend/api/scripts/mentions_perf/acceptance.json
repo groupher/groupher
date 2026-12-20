@@ -46,7 +46,7 @@
     "requests_per_worker": 20,
     "held_revision_ms": 10,
     "paced_writer_interval_ms": 500,
-    "observer_interval_ms": 20,
+    "monitor_interval_ms": 20,
     "status": "2026-11-06 user-selected candidate diagnostic load; not target traffic or production capacity acceptance"
   }
 }

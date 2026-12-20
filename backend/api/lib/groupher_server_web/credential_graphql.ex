@@ -10,20 +10,29 @@ defmodule GroupherServerWeb.CredentialGraphQL do
 
   def call(conn, opts) do
     previous = Logger.get_process_level(self())
+    if previous in [nil, :all, :debug], do: Logger.put_process_level(self(), :info)
 
-    if previous in [nil, :all, :debug] do
-      Logger.put_process_level(self(), :info)
-
-      try do
-        Absinthe.Plug.call(conn, opts)
-      after
-        case previous do
-          nil -> Logger.delete_process_level(self())
-          level -> Logger.put_process_level(self(), level)
-        end
-      end
-    else
+    try do
       Absinthe.Plug.call(conn, opts)
+    rescue
+      error ->
+        conn = GroupherServerWeb.ApiTokenContext.exception_conn(conn)
+        Plug.Conn.WrapperError.reraise(conn, :error, error, __STACKTRACE__)
+    catch
+      type, reason ->
+        conn = GroupherServerWeb.ApiTokenContext.exception_conn(conn)
+
+        Plug.Conn.WrapperError.reraise(%Plug.Conn.WrapperError{
+          conn: conn,
+          kind: type,
+          reason: reason,
+          stack: __STACKTRACE__
+        })
+    after
+      case previous do
+        nil -> Logger.delete_process_level(self())
+        level -> Logger.put_process_level(self(), level)
+      end
     end
   end
 end

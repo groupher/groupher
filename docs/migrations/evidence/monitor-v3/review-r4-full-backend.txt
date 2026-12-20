@@ -1,0 +1,8 @@
+基线: 10e0442a6f7f6be0866d7088b828ff203b001732
+命令: ERL_FLAGS='+S 4:4' MIX_ENV=test mix run --no-start ../../.playwright/monitor-v3/test-with-pool.exs --max-cases 4
+从 backend/api 执行；先通过公开 Dev Hub drop/create/migrate 重建隔离 test 库。
+完整日志 SHA256: d35e3e1d88ab3f9259bc27b23a71c22503ca9eabb1bf81f82601b2e7b7178038
+
+Finished in 644.4 seconds (38.5s async, 605.9s sync)
+
+Result: 3628 passed, 45 skipped, 56 excluded

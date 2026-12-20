@@ -1,6 +1,6 @@
 ---
 name: gate-lifecycle
-description: 审计、设计、实现或修复 Groupher 各后端 Context（含 CMS、Observer）的 Gate 准入与资源 Lifecycle 的变更。涉及 GraphQL Passport 字段准入、授权、读取范围、类型化 Gate 上下文、生命周期状态、状态转换、阻断条件或它们的职责边界时使用。
+description: 审计、设计、实现或修复 Groupher 各后端 Context（含 CMS、Monitor）的 Gate 准入与资源 Lifecycle 的变更。涉及 GraphQL Passport 字段准入、授权、读取范围、类型化 Gate 上下文、生命周期状态、状态转换、阻断条件或它们的职责边界时使用。
 ---
 
 # Gate 与 Lifecycle
@@ -12,7 +12,7 @@ description: 审计、设计、实现或修复 Groupher 各后端 Context（含 
 1. 从真实调用方追到资源所属 Context 的公开 Facade，对照[跨 Context 职责一致性](../../../docs/rules/be-context-module-structure.md#跨-context-职责一致性)检查 Gate、Lifecycle、Workflow、Query 与 Persist 的边界。仅有查询需求时不用新建生命周期模块。
 2. 分别验证同一目标换执行者、同一执行者换目标状态。检查列表、统计、详情与证据在分页或聚合前应用相同的授权范围。涉及写入时分别覆盖权限拒绝、非法转换和并发冲突。
 3. 涉及 GraphQL 时，查[字段内 Passport Scope](../../../docs/architecture/passport-request-scope.md)和实际中间件。验证 actor 与目标绑定、兄弟字段隔离、拒绝路径和权限查询次数。
-4. Observer 任务先核对[日志](../../../docs/infra/diagnostics/README.md)和 [MCP](../../../docs/mcp/README.md)。区分检测范围与用户权限，验证社区、全局和归属未知的记录。默认保留字段私有 Scope、Observer.Gate 和 Findings.Lifecycle 是 [V2 目标](../../../docs/migrations/observer-passport-v2.md)，使用前先确认实现进度。
+4. Monitor 任务先核对[日志](../../../docs/infra/diagnostics/README.md)和 [MCP](../../../docs/mcp/README.md)。区分检测范围与用户权限，验证社区、全局和归属未知的记录。默认保留字段私有 Scope、Monitor.Gate 和 Findings.Lifecycle 是 [V2 目标](../../../docs/migrations/observer-passport-v2.md)，使用前先确认实现进度。
 
 下文针对 CMS 的 Context 构造器、资源类型、测试与命令仅用于对应的 CMS 任务。其他 Context 按自己的入口验证，不依赖 CMS 内部实现。
 

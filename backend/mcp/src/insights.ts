@@ -178,12 +178,12 @@ export function observeMcpCall(
     responded(response) {
       responded = true
       call.request_id = boundedIdentifier(response.headers.get('x-request-id'), 128)
-      call.login = boundedIdentifier(response.headers.get('x-groupher-observer-login'), 64)
+      call.login = boundedIdentifier(response.headers.get('x-groupher-monitor-login'), 64)
       call.community_slug = boundedIdentifier(
-        response.headers.get('x-groupher-observer-community'),
+        response.headers.get('x-groupher-monitor-community'),
         128,
       )
-      const communityId = response.headers.get('x-groupher-observer-community-id')
+      const communityId = response.headers.get('x-groupher-monitor-community-id')
       if (call.community_slug && communityId && /^[1-9][0-9]{0,18}$/.test(communityId)) {
         call.community_id = communityId
       }
@@ -211,6 +211,7 @@ export function observeMcpCall(
   }
 
   return {
+    identity: { call_id: call.call_id, occurred_at: call.occurred_at },
     phoenix,
     recordIntent(value: unknown) {
       const checked = feedbackIntent.safeParse(value)
@@ -266,5 +267,6 @@ export type McpCallObservation = NonNullable<ReturnType<typeof observeMcpCall>>
 export interface McpInsightsOptions {
   release?: string
   feedback?: McpFeedbackOptions
+  begin?(id: string, occurredAt: string): void
   collect(calls: readonly McpCallSummary[]): void
 }

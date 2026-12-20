@@ -1,3 +1,5 @@
+import type { TGateAction } from '@groupher/contracts/gate'
+
 import type { TColorName, TConstValues, TDsbPath, TTransKey } from '~/spec'
 import type { TDsbFieldMap } from '~/spec'
 
@@ -6,7 +8,7 @@ import type { TDsbMenuIcon } from './SideMenu/icons'
 
 export { TNameAlias } from '~/spec'
 
-type TMenuGroupName = 'BASIC' | 'ANALYSIS' | 'CMS' | 'INTEGRATE'
+type TMenuGroupName = 'BASIC' | 'MONITORING' | 'ANALYSIS' | 'CMS' | 'INTEGRATE'
 
 export type TDsbMenuGroup = {
   title: TTransKey
@@ -14,6 +16,8 @@ export type TDsbMenuGroup = {
   overviewSlug: string
   initFold: boolean
   children: TDsbMenuItem[]
+  actions?: readonly TGateAction[]
+  resetSearch?: boolean
 }
 
 type TDsbMenuItem = {
@@ -21,6 +25,9 @@ type TDsbMenuItem = {
   slug: TDsbPath
   icon: TDsbMenuIcon
   alias?: string
+  action?: TGateAction
+  exact?: boolean
+  resetSearch?: boolean
 }
 
 export type TDsbMenu = {
