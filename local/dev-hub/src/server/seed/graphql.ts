@@ -98,6 +98,9 @@ export function localSeedRequest(phoenix: URL, secret: string, run: string, body
     case 'home.prepare':
       return request('prepare_seed_home', {})
     case 'user.grant':
+      if (input.role === 'lord' && input.community && !input.scope && !input.permissions && !input.by && !input.pending)
+        return request('grant_seed_community_lord', { run, alias: input.alias, community: input.community })
+      if (input.role) throw new Error('Lord bootstrap cannot mix grant scopes or permissions.')
       if (input.scope !== 'global')
         throw new Error('Use seed admin commands for community memberships.')
       return request('grant_seed_global_permissions', {

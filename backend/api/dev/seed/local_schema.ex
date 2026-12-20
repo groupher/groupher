@@ -68,6 +68,16 @@ defmodule GroupherServer.Seed.LocalSchema do
       resolve(fn _, _ -> command("home.prepare", %{"run" => "home"}) end)
     end
 
+    field :grant_seed_community_lord, :seed_result do
+      arg(:run, non_null(:string))
+      arg(:alias, non_null(:string))
+      arg(:community, non_null(:string))
+
+      resolve(fn args, _ ->
+        command("user.grant", Map.put(strings(args), "role", "lord"))
+      end)
+    end
+
     field :grant_seed_global_permissions, :seed_result do
       arg(:run, non_null(:string))
       arg(:alias, non_null(:string))

@@ -42,18 +42,7 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
         if (!supplied) {
           for (const alias of ['owner', 'only-mcp', 'no-access', 'platform-api-only'])
             await seed(run, 'user', 'create', '--alias', alias)
-          await hub(
-            'user',
-            'grant',
-            '--run',
-            run,
-            '--as',
-            'owner',
-            '--community',
-            'home',
-            '--role',
-            'lord',
-          )
+          await seed(run, 'user', 'grant', '--as', 'owner', '--community', 'home', '--role', 'lord')
           await seed(
             run,
             'user',
