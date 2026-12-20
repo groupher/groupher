@@ -27,7 +27,7 @@ type TOpen = {
   community: string
   login: string
   headless: boolean
-  app: 'dash' | 'community'
+  app: 'workspace' | 'community'
   publicRoot?: string
 }
 export const USER_UI_ROLES = [
@@ -465,7 +465,7 @@ const validPlatformField = (key: string, value: unknown, view: unknown): boolean
 }
 
 const validScopedSearch = (url: URL, community: string, app: TOpen['app']): boolean => {
-  if (app !== 'dash') return false
+  if (app !== 'workspace') return false
   const allEntries = Array.from(url.searchParams)
   if (allEntries.some(([key, value]) => key === 'lang' && !['en', 'zh'].includes(value)))
     return false
@@ -500,7 +500,7 @@ export const assertUserUIPath = (
     /[\\#\u0000-\u001f]/.test(pathname)
   )
     throw new Error('UI navigation requires a bounded local app path.')
-  const origin = `https://${app}.${publicRoot(root)}`
+  const origin = `https://${app === 'workspace' ? 'ws' : app}.${publicRoot(root)}`
   const target = new URL(pathname, origin)
   const rawPath = pathname.split('?')[0]
   let segments: string[]
@@ -513,7 +513,7 @@ export const assertUserUIPath = (
     throw new Error('UI navigation path is invalid.')
   }
   if (segments.at(-1) === '') segments.pop()
-  const platform = app === 'dash' && rawPath === '/mcp-insights'
+  const platform = app === 'workspace' && rawPath === '/mcp-insights'
   if (
     segments.some(
       (segment) =>
@@ -544,7 +544,7 @@ export const assertUserUILinkHref = (
   root = 'groupher.localhost',
 ): string => {
   if (!href || href.length > 8192) throw new Error('UI links require a bounded local href.')
-  const origin = `https://${app}.${publicRoot(root)}`
+  const origin = `https://${app === 'workspace' ? 'ws' : app}.${publicRoot(root)}`
   const target = new URL(href, origin)
   if (target.origin !== origin || target.hash || target.username || target.password)
     throw new Error('UI links are limited to an allowed local app route.')
@@ -561,7 +561,7 @@ export const assertUserUIPageLocation = (
   const current = new URL(pageUrl)
   if (
     pageUrl.length > 8192 ||
-    current.origin !== `https://${app}.${publicRoot(root)}` ||
+    current.origin !== `https://${app === 'workspace' ? 'ws' : app}.${publicRoot(root)}` ||
     current.hash
   )
     throw new Error('User browser is outside its allowed application route.')
@@ -756,7 +756,8 @@ async function worker(profile: string, headless: boolean) {
         path.join(root, user.run, user.alias) !== profile
       )
         throw new Error('Browser identity does not match the owned profile.')
-      if (!['dash', 'community'].includes(user.app)) throw new Error('Invalid local application.')
+      if (!['workspace', 'community'].includes(user.app))
+        throw new Error('Invalid local application.')
       if (request.action === 'ui') {
         if (!request.operation) throw new Error('User UI operation is missing.')
         validateUserUIOperation(request.operation)
@@ -930,8 +931,8 @@ async function worker(profile: string, headless: boolean) {
         throw new Error('Unsupported user UI operation.')
       }
       const domain = publicRoot(user.publicRoot)
-      const url = `https://${user.app}.${domain}/${encodeURIComponent(user.community)}/${user.app === 'dash' ? 'overview' : 'post'}`
-      await page.goto(`https://${user.app}.${domain}/health`, {
+      const url = `https://${user.app === 'workspace' ? 'ws' : user.app}.${domain}/${encodeURIComponent(user.community)}/${user.app === 'workspace' ? 'overview' : 'post'}`
+      await page.goto(`https://${user.app === 'workspace' ? 'ws' : user.app}.${domain}/health`, {
         waitUntil: 'domcontentloaded',
       })
       const status = await page.evaluate(async (user) => {
@@ -961,7 +962,7 @@ async function worker(profile: string, headless: boolean) {
       await page.evaluate(verifyLocalTestViewer, user.login)
       const text = await page.locator('body').innerText()
       if (/Sign in required|Sign in to continue|Internal Server Error/.test(text))
-        throw new Error('Dash did not render the authenticated community page.')
+        throw new Error('Workspace did not render the authenticated community page.')
       const screenshots = path.join(REPO_ROOT, '.playwright')
       await mkdir(screenshots, { recursive: true })
       const screenshot = path.join(screenshots, `local-test-${user.run}-${user.alias}.png`)

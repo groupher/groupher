@@ -33,6 +33,12 @@ export default defineConfig({
   envDir: process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' ? false : undefined,
   base: process.env.NODE_ENV === 'production' ? 'https://community.groupher.com/' : '/',
   define: {
+    'process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL': JSON.stringify(
+      process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL ||
+        (isDevelopment
+          ? `https://ws.${localRoot || 'groupher.localhost'}`
+          : 'https://ws.groupher.com'),
+    ),
     'process.env.NEXT_PUBLIC_AUTH_ENDPOINT': JSON.stringify(process.env.NEXT_PUBLIC_AUTH_ENDPOINT),
   },
   publicDir: path.join(communityRoot, 'public'),

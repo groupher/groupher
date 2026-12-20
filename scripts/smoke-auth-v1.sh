@@ -6,7 +6,7 @@ set -euo pipefail
 : "${AUTH_SMOKE_PHOENIX_ENDPOINT:?Set AUTH_SMOKE_PHOENIX_ENDPOINT to the Phoenix GraphQL URL}"
 : "${AUTH_SMOKE_TOKEN:?Set AUTH_SMOKE_TOKEN to a disposable V1 browser access token}"
 
-approved_origin="${AUTH_SMOKE_APPROVED_ORIGIN:-https://dash.groupher.com}"
+approved_origin="${AUTH_SMOKE_APPROVED_ORIGIN:-https://ws.groupher.com}"
 unapproved_origin="${AUTH_SMOKE_UNAPPROVED_ORIGIN:-https://landing.groupher.com}"
 smoke_dir="$(mktemp -d)"
 trap 'rm -rf "$smoke_dir"' EXIT

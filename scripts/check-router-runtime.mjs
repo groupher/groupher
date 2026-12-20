@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const REQUIRED_VERSION = '1.170.44'
+const REQUIRED_VERSION = '1.170.46'
 const packages = [
   ['frontend/core/package.json', ['peerDependencies', 'devDependencies']],
   ['frontend/landing/package.json', ['dependencies']],
   ['frontend/community/package.json', ['dependencies']],
-  ['frontend/dash/package.json', ['dependencies']],
+  ['frontend/workspace/package.json', ['dependencies']],
   ['frontend/apply/package.json', ['dependencies']],
   ['frontend/inspire-me/package.json', ['dependencies']],
 ]

@@ -1,15 +1,15 @@
 'use client'
 
-import useDsbTab from '~/hooks/useDsbTab'
 import useTrans from '~/hooks/useTrans'
-import { dsbRoutes, Link as PlatformLink } from '~/platform'
+import { dsbRoutes, Link as PlatformLink, parseDsbPathname } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 
-import { MENU_VIEW } from '../constant'
-import { dispatchMenuView, type TMenuView } from './events'
 import DsbMenuIcon from './icons'
+import { menuViewForPath, settingsTargetForView } from './navigation'
 import useSalon, { cn } from './salon/collapsed'
 import type { TSubMenuItem } from './spec'
+import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
+import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 
 type TProps = {
   activeSlug: string | null
@@ -18,7 +18,6 @@ type TProps = {
   defaultSlug: string
   items: readonly TSubMenuItem[]
   onExpand: () => void
-  view: Exclude<TMenuView, `${MENU_VIEW.MAIN}`>
 }
 
 export default function Collapsed({
@@ -28,14 +27,17 @@ export default function Collapsed({
   defaultSlug,
   items,
   onExpand,
-  view,
 }: TProps) {
   const { slug: community } = useCommunity()
-  const { subTab } = useDsbTab()
   const { t } = useTrans()
   const currentCommunity = community
   const s = useSalon()
-  const activeSlug = activeSlugProp ?? subTab ?? defaultSlug
+  const { canAccess } = useWorkspaceMenuAccess()
+  const { pathname, searchStr } = useConfirmedWorkspaceLocation()
+  const subTab = parseDsbPathname(pathname)?.segments[1]
+  const sectionSettings = settingsTargetForView(menuViewForPath(pathname))
+  const search = new URLSearchParams(searchStr)
+  const activeSlug = activeSlugProp ?? (subTab === 'ticket' ? defaultSlug : subTab) ?? defaultSlug
 
   return (
     <div className={cn(s.wrapper, className)}>
@@ -50,36 +52,47 @@ export default function Collapsed({
         </button>
 
         <div className={s.group}>
-          {items.map((item) => {
-            const isActive = item.slug === activeSlug
-            const title = t(item.title)
-            const section = item.path ? `${baseRoute}/${item.path}` : baseRoute
-            const target = dsbRoutes.section({
-              community: currentCommunity,
-              section,
-            })
+          {items
+            .filter((item) => canAccess(`${baseRoute}/${item.path}`))
+            .map((item) => {
+              const isActive = item.slug === activeSlug
+              const title = t(item.title)
+              const section = item.path ? `${baseRoute}/${item.path}` : baseRoute
+              const target = dsbRoutes.section({
+                community: currentCommunity,
+                section,
+              })
 
-            return (
-              <PlatformLink
-                key={item.slug}
-                route={target}
-                navigation='router'
-                className={cn(s.item, isActive && s.itemActive)}
-                title={title}
-                aria-label={title}
-                aria-current={isActive ? 'page' : undefined}
-                preserveSearch
-                onClick={() => {
-                  dispatchMenuView({
-                    subTab: item.slug,
-                    view,
-                  })
-                }}
-              >
-                <DsbMenuIcon type={item.icon} className={s.icon} />
-              </PlatformLink>
-            )
-          })}
+              return (
+                <PlatformLink
+                  key={item.slug}
+                  route={target}
+                  navigation='router'
+                  className={cn(s.item, isActive && s.itemActive)}
+                  title={title}
+                  aria-label={title}
+                  aria-current={isActive ? 'page' : undefined}
+                  preserveSearch
+                >
+                  <DsbMenuIcon type={item.icon} className={s.icon} />
+                </PlatformLink>
+              )
+            })}
+          {sectionSettings && canAccess(sectionSettings) && (
+            <PlatformLink
+              route={dsbRoutes.section({
+                community,
+                section: sectionSettings,
+                search: { lang: search.get('lang'), mode: search.get('mode') },
+              })}
+              navigation='router'
+              className={s.item}
+              aria-label={t('dsb.settings.channel_settings')}
+              title={t('dsb.settings.channel_settings')}
+            >
+              <DsbMenuIcon type='layout' className={s.icon} />
+            </PlatformLink>
+          )}
         </div>
       </div>
     </div>

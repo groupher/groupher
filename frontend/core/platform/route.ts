@@ -17,7 +17,7 @@ import URL_PARAM from '~/const/url_param'
 
 import type { TCommunityRouteTarget, TRouteSearch, TRouteTarget, TDsbRouteTarget } from './types'
 
-export const DSB_SEARCH_KEYS = ['mode', 'other', ...Object.values(URL_PARAM)] as const
+export const DSB_SEARCH_KEYS = ['lang', 'mode', 'other', ...Object.values(URL_PARAM)] as const
 
 const DSB_ROUTE_SEARCH_KEYS: { [section: string]: readonly string[] } = {
   [`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.CONTENT}`]: ['tab'],
@@ -222,44 +222,32 @@ export const DSB_ROUTES = {
   tags: createSection(DSB_ROUTE.TAGS),
   post: createSection(DSB_ROUTE.POST),
   postLayout: createSection(`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.LAYOUT}`),
-  postAnalysis: createSection(`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.ANALYSIS}`),
   postContent: createSection(`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.CONTENT}`),
-  postBehavior: createSection(`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.BEHAVIOR}`),
   postTrash: createSection(`${DSB_ROUTE.POST}/${DSB_POST_ROUTE.TRASH}`),
   kanban: createSection(DSB_ROUTE.KANBAN),
   kanbanLayout: createSection(`${DSB_ROUTE.KANBAN}/${DSB_KANBAN_ROUTE.LAYOUT}`),
-  kanbanAnalysis: createSection(`${DSB_ROUTE.KANBAN}/${DSB_KANBAN_ROUTE.ANALYSIS}`),
   kanbanContent: createSection(`${DSB_ROUTE.KANBAN}/${DSB_KANBAN_ROUTE.CONTENT}`),
-  kanbanBehavior: createSection(`${DSB_ROUTE.KANBAN}/${DSB_KANBAN_ROUTE.BEHAVIOR}`),
   changelog: createSection(DSB_ROUTE.CHANGELOG),
   changelogLayout: createSection(`${DSB_ROUTE.CHANGELOG}/${DSB_CHANGELOG_ROUTE.LAYOUT}`),
-  changelogAnalysis: createSection(`${DSB_ROUTE.CHANGELOG}/${DSB_CHANGELOG_ROUTE.ANALYSIS}`),
   changelogContent: createSection(`${DSB_ROUTE.CHANGELOG}/${DSB_CHANGELOG_ROUTE.CONTENT}`),
-  changelogBehavior: createSection(`${DSB_ROUTE.CHANGELOG}/${DSB_CHANGELOG_ROUTE.BEHAVIOR}`),
   communities: createSection(DSB_ROUTE.COMMUNITIES),
   widgets: createSection(DSB_ROUTE.WIDGETS),
   doc: createSection(DSB_ROUTE.DOC),
-  docAnalysis: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.ANALYSIS}`),
   docLayout: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.LAYOUT}`),
   docCover: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.COVER}`),
   docEditor: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.EDITOR}`),
   docFaq: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.FAQ}`),
-  docGitSync: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.GIT_SYNC}`),
-  docDomain: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.DOMAIN}`),
   docImport: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.IMPORT}`),
-  docBackup: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.BACKUP}`),
-  docLayoutCover: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_LAYOUT_ROUTE.COVER}`),
-  docLayoutFaq: createSection(`${DSB_ROUTE.DOC}/${DSB_DOC_LAYOUT_ROUTE.FAQ}`),
+  docLayoutCover: createSection(
+    `${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.LAYOUT}/${DSB_DOC_LAYOUT_ROUTE.COVER}`,
+  ),
+  docLayoutFaq: createSection(
+    `${DSB_ROUTE.DOC}/${DSB_DOC_ROUTE.LAYOUT}/${DSB_DOC_LAYOUT_ROUTE.FAQ}`,
+  ),
   thirdPart: createSection(DSB_ROUTE['THIRD-PART']),
   thirdPartAnalytics: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.ANALYTICS}`),
-  thirdPartWebhooks: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.WEBHOOKS}`),
-  thirdPartBots: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.BOTS}`),
-  thirdPartEmail: createSection(`${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.EMAIL}`),
   thirdPartApiTokens: createSection(
     `${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.API_TOKENS}`,
-  ),
-  thirdPartContentSync: createSection(
-    `${DSB_ROUTE['THIRD-PART']}/${DSB_THIRD_PART_ROUTE.CONTENT_SYNC}`,
   ),
   admins: createSection(DSB_ROUTE.ADMINS),
   broadcast: createSection(DSB_ROUTE.BROADCAST),

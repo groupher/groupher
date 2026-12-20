@@ -238,7 +238,7 @@ export default {
   report: 'report',
   'common.view_detail': 'View details',
   'groupher.feedback': 'feedback',
-  dashboard: 'Dashboard',
+  workspace: 'Workspace',
   more: 'more',
   'dsb.header.fixed_links.more': 'More',
   'tags.fold.expand': 'More..',

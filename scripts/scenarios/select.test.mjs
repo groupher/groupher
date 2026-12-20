@@ -75,7 +75,7 @@ test('前端字段及共享 Fragment 触发 SQL，业务无关文件明确排除
   assert.deepEqual(choose(['README.md']).selected, {})
 })
 
-test('Dash 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
+test('Workspace 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
   const key = 'ticket.detail/visibility'
   const entries = [
     { id: 'ticket.detail', registry: 'ticket.json', checks: { sql: { cases: ['visibility'] } } },
@@ -91,7 +91,7 @@ test('Dash 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
     ]),
   }
   for (const file of [
-    'frontend/dash/src/routes/$community/kanban/ticket/$id.tsx',
+    'frontend/workspace/src/routes/$community/kanban/ticket/$id.tsx',
     'frontend/core/unit/DsbThread/Kanban/index.tsx',
     'frontend/core/schemas/pages/ticket.ts',
   ]) {
@@ -99,12 +99,12 @@ test('Dash 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
       key,
     ])
   }
-  const assetRoute = 'frontend/dash/src/routes/$community/assets.tsx'
+  const assetRoute = 'frontend/workspace/src/routes/$community/assets.tsx'
   assert.deepEqual(makePlan({ entries, units, files: [assetRoute] }).scenarios, {
     'assets.reference': { sql: ['assets.reference/paged'] },
   })
   assert.deepEqual(
-    makePlan({ entries, units, files: ['frontend/dash/src/routes/login.tsx'] }).selected,
+    makePlan({ entries, units, files: ['frontend/workspace/src/routes/login.tsx'] }).selected,
     {},
   )
 })
@@ -122,13 +122,13 @@ test('Bundle 按应用选择，core 变更展开到使用者', () => {
   const units = {
     bundle: new Map([
       ['landing.home', { app: 'landing', source }],
-      ['dash.doc.editor', { app: 'dash', source }],
+      ['dash.doc.editor', { app: 'workspace', source }],
     ]),
   }
   const choose = (file) =>
     Object.keys(makePlan({ entries, units, files: [file] }).selected.bundle ?? {})
   assert.deepEqual(choose('frontend/landing/src/routes/index.tsx'), ['landing.home'])
-  assert.deepEqual(choose('frontend/dash/app.config.ts'), ['dash.doc.editor'])
+  assert.deepEqual(choose('frontend/workspace/app.config.ts'), ['dash.doc.editor'])
   assert.deepEqual(choose('frontend/core/lib/i18n/en/landing.ts'), [
     'landing.home',
     'dash.doc.editor',
@@ -163,11 +163,11 @@ test('Monitor 领域与无关文件均能生成计划，并覆盖 MCP Worker 变
     registry: 'monitor.json',
     checks: { e2e: { tests: ['monitor'] } },
   }
-  const units = { e2e: new Map([e2e('monitor', 'dash/monitor.live.spec.ts:10')]) }
+  const units = { e2e: new Map([e2e('monitor', 'workspace/monitor.live.spec.ts:10')]) }
   const choose = (file) => makePlan({ entries: [entry], units, files: [file] })
   for (const file of [
-    'frontend/dash/src/routes/$community/monitoring/mcp.tsx',
-    'frontend/dash/src/features/monitor/SourceHealthStatus.tsx',
+    'frontend/workspace/src/routes/$community/monitoring/mcp.tsx',
+    'frontend/workspace/src/features/monitor/SourceHealthStatus.tsx',
     'backend/api/lib/groupher_server/monitor/findings.ex',
     'backend/mcp/src/producer-health.ts',
   ]) {

@@ -16,7 +16,7 @@ const copy = {
     examples:
       'Analytics include traffic trends, popular pages, visitor sources and activity by time of day.',
     control:
-      'On the next page, check the app name and review the requested permissions before approving. You can revoke access later in Dashboard → MCP.',
+      'On the next page, check the app name and review the requested permissions before approving. You can revoke access later in Workspace Settings → Integrations → MCP.',
     action: 'Continue with {provider}',
     unavailable: 'Sign-in is temporarily unavailable. Reload this page to try again.',
   },
@@ -26,7 +26,7 @@ const copy = {
     next: '登录后，你可以选择仅共享账号基本信息，或允许只读访问你所管理的一个社区的分析数据。',
     examples: '分析数据包括流量趋势、热门页面、访客来源和活跃时段。',
     control:
-      '请在下一页核对客户端名称和权限，再确认授权。你可以随时在 Dashboard 的 MCP 页面撤销连接。',
+      '请在下一页核对客户端名称和权限，再确认授权。你可以随时在 Workspace 设置的集成 MCP 页面撤销连接。',
     action: '使用 {provider} 登录',
     unavailable: '暂时无法登录，请刷新页面重试。',
   },

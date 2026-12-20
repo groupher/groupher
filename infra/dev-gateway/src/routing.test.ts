@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  getDashUrl,
+  getWorkspaceUrl,
   isApplyHost,
   isApplyRoute,
   isAuthRoute,
-  isDashHost,
-  isDashRoute,
+  isWorkspaceHost,
+  isWorkspaceRoute,
   isGraphqlRoute,
   isLandingHost,
   isLandingStaticRoute,
@@ -43,10 +43,14 @@ describe('dev-gateway/routing', () => {
 
   it('recognizes only surviving product subdomains', () => {
     expect(isLandingHost('landing.groupher.localhost')).toBe(true)
-    expect(isDashHost('dash.groupher.localhost')).toBe(true)
+    expect(isWorkspaceHost('ws.groupher.localhost')).toBe(true)
+    expect(isWorkspaceHost('workspace.groupher.localhost')).toBe(true)
+    expect(isWorkspaceHost('dash.groupher.localhost')).toBe(false)
+    expect(isWorkspaceHost('workspace.unrelated.example')).toBe(false)
+    expect(isWorkspaceHost('ws.groupher.com.evil.example')).toBe(false)
     expect(isApplyHost('apply.groupher.localhost')).toBe(true)
     expect(isLandingHost('retired.groupher.localhost')).toBe(false)
-    expect(isDashHost('community.groupher.localhost')).toBe(false)
+    expect(isWorkspaceHost('community.groupher.localhost')).toBe(false)
   })
 
   it('keeps public route predicates at the dev boundary', () => {
@@ -69,7 +73,9 @@ describe('dev-gateway/routing', () => {
     ).toBe('phoenix')
     expect(isPlatformRootHost('groupher-other.localhost')).toBe(false)
     expect(isPlatformRootHost('groupher.localhost')).toBe(false)
-    expect(isDashHost('dash.groupher.localhost')).toBe(false)
+    expect(isWorkspaceHost('ws.groupher.localhost')).toBe(false)
+    expect(isWorkspaceHost('ws.groupher-feature.localhost')).toBe(true)
+    expect(isWorkspaceHost('workspace.groupher-feature.localhost')).toBe(true)
     vi.stubEnv('NODE_ENV', 'production')
     expect(isPlatformRootHost('groupher-feature.localhost')).toBe(false)
   })
@@ -79,12 +85,12 @@ describe('dev-gateway/routing', () => {
     expect(isLandingStaticRoute('/dashboard/assets/app.js')).toBe(false)
   })
 
-  it('preserves Dash paths and search on its dedicated host', () => {
-    expect(isDashRoute('/home/overview', 'dash.groupher.com')).toBe(true)
+  it('preserves Workspace paths and search on its dedicated host', () => {
+    expect(isWorkspaceRoute('/home/overview', 'ws.groupher.com')).toBe(true)
     expect(isApplyRoute('/review/app_1', 'apply.groupher.com')).toBe(true)
 
-    const url = getDashUrl('/home/overview', 'dash.groupher.com', '?tab=a')
-    expect(url.origin).toBe(new URL(SITE.DASH).origin)
+    const url = getWorkspaceUrl('/home/overview', 'ws.groupher.com', '?tab=a')
+    expect(url.origin).toBe(new URL(SITE.WORKSPACE).origin)
     expect(url.pathname).toBe('/home/overview')
     expect(url.search).toBe('?tab=a')
   })
@@ -113,7 +119,7 @@ describe('dev-gateway/routing', () => {
   })
 
   it('routes surviving dedicated product hosts directly', () => {
-    expect(resolve('/home/overview', 'dash.groupher.localhost').targetType).toBe('dash')
+    expect(resolve('/home/overview', 'ws.groupher.localhost').targetType).toBe('workspace')
     expect(resolve('/review', 'apply.groupher.localhost').targetType).toBe('apply')
     expect(resolve('/pricing', 'landing.groupher.localhost').targetType).toBe('landing')
     expect(resolve('/graphql', 'landing.groupher.localhost').requestHeaderPolicy).toBe(
@@ -139,9 +145,9 @@ describe('dev-gateway/routing', () => {
         '',
         undefined,
         'GET',
-        'https://dash.groupher.localhost/home/overview',
+        'https://ws.groupher.localhost/home/overview',
       ).targetType,
-    ).toBe('dash')
+    ).toBe('workspace')
 
     expect(
       resolve(

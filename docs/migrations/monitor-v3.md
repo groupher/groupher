@@ -1,24 +1,24 @@
-# Monitor V3 · Dashboard 运行监控
+# Monitor V3 · Workspace 运行监控
 
 > 设计与实施计划，基线 `dev@27025a975`。以下图示是验收依据，数值为示例。现行行为见 [Diagnostics](../infra/diagnostics/README.md)，权限、检测和快照基础见 [V2](observer-passport-v2.md) 与 [本地验收记录](evidence/observer-passport-v2/local.md)。
 
-> 配套[实施合同与验收](monitor-v3-contracts.md)定义数据归属、指标、检测状态、证据和迁移检查。两份文档均为目标设计，未代表已经上线或通过验收。
+> 配套[实施合同与验收](monitor-v3-contracts.md)定义数据归属、指标、检测状态、证据和迁移检查。Monitor V3 已通过 PR #659 合入 dev；Workspace 继承现有运行监控业务及独立权限。示意图保留原设计语义，真实页面及部署验收见实施记录。
 
 ## 1. 入口与使用路径
 
-管理员想知道“哪里有问题”时打开 Overview，已知来源或编号时从侧栏直达。确认采用 Dashboard 独立一级分组，移出 Contents。Overview 按来源摘要展示，各自读取和失败。保留来源自己的排序、计数和游标，不做跨来源问题流。
+管理员想知道“哪里有问题”时打开 Overview，已知来源或编号时从侧栏直达。确认采用 Workspace 独立一级分组，独立于 CMS。Overview 按来源摘要展示，各自读取和失败。保留来源自己的排序、计数和游标，不做跨来源问题流。
 
 ```text
-社区 Dashboard                            平台管理员（独立入口）
-├─ Workspace                              /mcp-insights
-├─ Contents   （移出 Logs）               ├─ MCP 概览 / 工具 / 反馈
+社区 Workspace                            平台管理员（独立入口）
+├─ Home                                   /mcp-insights
+├─ CMS                                    ├─ MCP 概览 / 工具 / 反馈
 ├─ Analytics                              ├─ MCP Findings / Traces
 ├─ Monitoring                             │    └─ 处置 / 发布复查 / 产品关联
 │  ├─ Overview                            ├─ 平台 Logs
 │  ├─ Logs     → Findings | Events        └─ 平台 API
 │  ├─ MCP      → Findings | Traces
 │  └─ API      → Findings | Requests
-└─ Integrations
+└─ Settings
 
 从 Overview 点问题 → 对应来源 Findings + 详情 → 证据 → 单条记录
 从侧栏直接排查      → 对应来源的记录页签 → 精确 ID → 同一记录详情
@@ -37,7 +37,7 @@
   └─ 同一筛选 + 选中记录 → 关闭回到请求列表
 ```
 
-更新 [菜单配置](../../frontend/core/unit/DsbThread/constant.ts)、[菜单权限](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)、路由常量、[监控入口](../../frontend/dash/src/routes/$community/monitoring/logs.tsx)、站内链接、双语文案与生成路由。同步切换，不留旧 Tab 或兼容分支。至少一个来源获准才显示分组。无权直达明确拒绝，不悄悄切换来源。
+更新 [菜单配置](../../frontend/core/unit/DsbThread/constant.ts)、[菜单权限](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)、路由常量、[监控入口](../../frontend/workspace/src/routes/$community/monitoring/logs.tsx)、站内链接、双语文案与生成路由。同步切换，不留旧 Tab 或兼容分支。至少一个来源获准才显示分组。无权直达明确拒绝，不悄悄切换来源。
 
 ## 2. 页面原型与状态
 
@@ -387,12 +387,12 @@ Dash routes                      URL、授权、社区切换、返回位置
 Core                             已有 UI 与确有多个宿主使用的能力
 ```
 
-| 需求                         | 实施前先看的现有实现                                                                                                                                                                                                                                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard 间距、标题、工具栏 | [useDsbSalon](../../frontend/core/unit/DsbThread/useDsbSalon.ts)、[AssetsHub Toolbar](../../frontend/core/unit/DsbThread/AssetsHub/Toolbar) 的 ThreadTabs、SearchBar、FilterButton 和对应 salon。复用样式模式，避免引入资产业务依赖                                                                                             |
-| 页签、搜索、筛选             | [Switcher/Tabs](../../frontend/core/ui/Switcher/Tabs)、[Input](../../frontend/core/ui/Input)、[Select](../../frontend/core/ui/Select)。日期条件先核对项目既有控件，统一触发器、焦点和清除行为                                                                                                                                   |
-| 操作、复制与详情             | [Buttons](../../frontend/core/ui/Buttons) 的 Button、IconButton、CopyButton，[Drawer](../../frontend/core/ui/Drawer)、Tooltip、项目图标。先核对受控打开、关闭和焦点恢复                                                                                                                                                         |
-| 现有业务逻辑                 | [Logger](../../frontend/core/unit/DsbThread/Logger)、[ObserverGroups](../../frontend/core/unit/MonitorGroups) 的分组、时间、FindingImpact 与翻译映射；[Dash Observer](../../frontend/dash/src/features/monitor) 的来源查询、快照恢复和 RecordDetails；[平台 Insights](../../frontend/dash/src/features/mcp-insights) 的管理能力 |
+| 需求                         | 实施前先看的现有实现                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard 间距、标题、工具栏 | [useDsbSalon](../../frontend/core/unit/DsbThread/useDsbSalon.ts)、[AssetsHub Toolbar](../../frontend/core/unit/DsbThread/AssetsHub/Toolbar) 的 ThreadTabs、SearchBar、FilterButton 和对应 salon。复用样式模式，避免引入资产业务依赖                                                                                                       |
+| 页签、搜索、筛选             | [Switcher/Tabs](../../frontend/core/ui/Switcher/Tabs)、[Input](../../frontend/core/ui/Input)、[Select](../../frontend/core/ui/Select)。日期条件先核对项目既有控件，统一触发器、焦点和清除行为                                                                                                                                             |
+| 操作、复制与详情             | [Buttons](../../frontend/core/ui/Buttons) 的 Button、IconButton、CopyButton，[Drawer](../../frontend/core/ui/Drawer)、Tooltip、项目图标。先核对受控打开、关闭和焦点恢复                                                                                                                                                                   |
+| 现有业务逻辑                 | [Logger](../../frontend/core/unit/DsbThread/Logger)、[ObserverGroups](../../frontend/core/unit/MonitorGroups) 的分组、时间、FindingImpact 与翻译映射；[Dash Observer](../../frontend/workspace/src/features/monitor) 的来源查询、快照恢复和 RecordDetails；[平台 Insights](../../frontend/workspace/src/features/mcp-insights) 的管理能力 |
 
 - 一个组件一个文件，组件自行引用对应 `useSalon()`，不下传 `s`。样式收进对应 salon，禁止 JSX 散写 class、在 constant 中放样式或复制另一套主题。现有 Observer 的裸按钮、原生筛选和内联 class 是本次要纠正的地方。
 - 先查公共 salon、主题 token 与 [utils.css](../../frontend/core/tailwind/common/utils.css)。普通组合用 cn，需要覆盖冲突类时用 cnMerge。没有合适工具类才考虑任意值。复用项目字号、色彩、圆角、图标和行高，禁止直接套通用模板。
@@ -451,7 +451,7 @@ BE-01 ─┬─ BE-02 → BE-03 → BE-04 → BE-05 → BE-06A → BE-06B → BE
 | BE-07  | 三来源摘要、筛选和分组。验证健康信息隔离、独立失败、最近三条、跨午夜分页及排序改变后的快照失效                                                                                                                       |
 | BE-08  | 从升级前基线演练最终版本完整升级及回退，覆盖 BE-02 至 BE-07。汇总权限、迁移、快照和性能证据                                                                                                                          |
 | FE-01  | 相关合同确定后即可并行制作工单投影失败、MCP 参数错误、API 部分失败三个可交互原型，按[设计评审](#fe-01-设计评审)展示实际浏览器效果并取得用户确认                                                                      |
-| FE-02  | BE-08 通过且 FE-01 设计已确认后，接入共享组件、菜单、四页路由、真实选集、生成产物和双语文案。回归[来源浏览](../../frontend/dash/src/features/monitor/SourceObservations.test.tsx)及平台 MCP 管理操作                 |
+| FE-02  | BE-08 通过且 FE-01 设计已确认后，接入共享组件、菜单、四页路由、真实选集、生成产物和双语文案。回归[来源浏览](../../frontend/workspace/src/features/monitor/SourceObservations.test.tsx)及平台 MCP 管理操作            |
 | FE-03  | 联合验证下表路径、视觉和交互，通过后更新现行指南，整体切换                                                                                                                                                           |
 
 后端以[范围测试](../../backend/api/test/groupher_server/monitor/scopes_test.exs)、[Findings](../../backend/api/test/groupher_server/monitor/findings_test.exs)、[MCP](../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs)为起点，覆盖两个社区、仅平台、单来源、无权限和混合根字段。按[验证指南](../infra/tooling/validation.md)记录授权前后 SQL。前端按 [Dev Hub](../architecture/dev-hub-local-environment.md) 在 home 社区从侧栏进入，按[场景指南](../infra/tooling/acceptance/scenarios.md)登记路径。运行相关 workspace 类型检查、单测、真实请求回放和浏览器检查。截图只放本地 `.playwright/`。

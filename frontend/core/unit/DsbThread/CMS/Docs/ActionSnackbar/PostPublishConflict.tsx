@@ -6,6 +6,7 @@ import type { DocsMergeField, DocsMergeSide } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
@@ -18,6 +19,7 @@ const PostPublishConflict: FC = () => {
   const { t } = useTrans()
   const s = useSalon()
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const { docDraftInfo, publishView, reloadDocDraft, reloadSideTree, revisionReloadKey } =
     useDocsEditor()
   const [fields, setFields] = useState<DocsMergeField[]>([])
@@ -34,8 +36,8 @@ const PostPublishConflict: FC = () => {
         workingCopyId: string
         defaultRevision: number
       } | null
-    }>(S.docsPostPublishConflict, { community, articleId: docDraftInfo.id }),
-    enabled: !!docDraftInfo.id,
+    }>(S.docsPostPublishConflict, { community, articleId: docDraftInfo.id }, { accountScope }),
+    enabled: !!accountScope && !!docDraftInfo.id,
   })
   const conflict = query.data?.docsPostPublishConflict
   useEffect(() => {

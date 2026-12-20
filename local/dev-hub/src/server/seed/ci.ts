@@ -1,4 +1,9 @@
-export const scenarioPorts = { auth: 3104, phoenix: 4001, community: 3107, dash: 3103 } as const
+export const scenarioPorts = {
+  auth: 3104,
+  phoenix: 4001,
+  community: 3107,
+  workspace: 3103,
+} as const
 
 /** GitHub-hosted scenario jobs own a loopback API and a database named for the run. */
 export function ciSeedDatabase(env: NodeJS.ProcessEnv = process.env) {

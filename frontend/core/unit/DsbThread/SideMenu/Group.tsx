@@ -1,30 +1,25 @@
 import * as Icon from '@groupher/icons/site'
-import { useLocation } from '@tanstack/react-router'
 import { type FC, useState } from 'react'
 
-import { DSB_ROUTE } from '~/const/route'
-import useGate from '~/hooks/useGate'
 import useTrans from '~/hooks/useTrans'
 import { dsbRoutes, Link, parseDsbPathname } from '~/platform'
-import type { TDsbPath } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 
-import { DSB_MENU_ICON, MENU_VIEW } from '../constant'
+import { DSB_MENU_ICON } from '../constant'
 import type { TDsbMenuGroup } from '../spec'
 import ActiveMark from './ActiveMark'
-import { dispatchMenuView, type TMenuView } from './events'
+import { activeMenuItem, resolveMenuTarget } from './navigation'
 import useSalon, { cn } from './salon/group'
-import { THREAD_MENU_CONFIG, THREAD_MENU_ROUTE_VIEW } from './ThreadMenu/registry'
+import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
+import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 
 type TProps = {
-  activeMainTab: TDsbPath
   group: TDsbMenuGroup
 }
 
-const Group: FC<TProps> = ({ activeMainTab, group }) => {
-  const { slug: community, ref } = useCommunity()
-  const gate = useGate({ community: { slug: community, ref: ref ?? '' } })
-  const { pathname, searchStr } = useLocation()
+const Group: FC<TProps> = ({ group }) => {
+  const { slug: community } = useCommunity()
+  const { pathname, searchStr } = useConfirmedWorkspaceLocation()
   const routeMeta = parseDsbPathname(pathname)
   const currentCommunity = routeMeta?.community ?? community
   const [foldState, setFoldState] = useState<boolean | null>(null)
@@ -32,12 +27,15 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
   const { t } = useTrans()
 
   const s = useSalon({ fold })
-  const context = { scope: 'community' as const, community: currentCommunity }
-  const visibleChildren = group.children.filter(
-    (item) => !item.action || gate.can(item.action, context),
-  )
-  if (group.actions?.length && !group.actions.some((action) => gate.can(action, context)))
-    return null
+  const { canAccess } = useWorkspaceMenuAccess()
+  const visibleChildren = group.children.flatMap((item) => {
+    const itemPath = resolveMenuTarget(item.slug, canAccess)
+    return itemPath ? [{ item, itemPath }] : []
+  })
+  if (!visibleChildren.length) return null
+  const overviewPath = canAccess(group.overviewSlug)
+    ? group.overviewSlug
+    : visibleChildren[0].itemPath
 
   return (
     <div className={s.wrapper}>
@@ -45,14 +43,15 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
         <Link
           route={dsbRoutes.section({
             community: currentCommunity,
-            section: group.overviewSlug,
-            search: group.resetSearch
-              ? { lang: new URLSearchParams(searchStr).get('lang') }
-              : undefined,
+            section: overviewPath,
+            search: {
+              lang: new URLSearchParams(searchStr).get('lang'),
+              mode: new URLSearchParams(searchStr).get('mode'),
+            },
           })}
           navigation='router'
           className={s.folderLink}
-          preserveSearch={!group.resetSearch}
+          preserveSearch={false}
         >
           <div className={s.iconBox}>
             {group.icon === DSB_MENU_ICON.BASIC && <Icon.Info className={s.menuIcon} />}
@@ -78,21 +77,15 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
 
       {!fold && (
         <div className={s.menu}>
-          {visibleChildren.map((item) => {
-            const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
-            const submenuView =
-              THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
-            const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
-            const itemPath = submenuConfig?.entryPath ?? subPath
-            const isActive = item.exact
-              ? routeMeta?.segments.join('/') === item.slug
-              : item.slug === activeMainTab
+          {visibleChildren.map(({ item, itemPath }) => {
+            const isActive = activeMenuItem(pathname, item.slug, item.exact)
             const itemRoute = dsbRoutes.section({
               community: currentCommunity,
               section: itemPath,
-              search: item.resetSearch
-                ? { lang: new URLSearchParams(searchStr).get('lang') }
-                : undefined,
+              search: {
+                lang: new URLSearchParams(searchStr).get('lang'),
+                mode: new URLSearchParams(searchStr).get('mode'),
+              },
             })
 
             return (
@@ -102,21 +95,7 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
                 navigation='router'
                 className={cn(s.item, isActive && s.itemActive)}
                 aria-current={isActive ? 'page' : undefined}
-                preserveSearch={!item.resetSearch}
-                onClick={() => {
-                  if (submenuConfig) {
-                    dispatchMenuView({
-                      subTab: submenuConfig.entrySlug,
-                      returnTo: `${pathname}${searchStr}`,
-                      view: submenuView as TMenuView,
-                    })
-                  } else {
-                    dispatchMenuView({
-                      mainTab: item.slug,
-                      view: MENU_VIEW.MAIN,
-                    })
-                  }
-                }}
+                preserveSearch={false}
               >
                 {isActive && (
                   <ActiveMark

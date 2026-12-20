@@ -160,14 +160,21 @@ const mapWithConcurrency = async <TInput, TOutput>(
   return results
 }
 
+/** 框架内容根及 Worker 分步读取共同使用的 Markdown 路径筛选。 */
+export const isDocumentWithinRoot = (sourcePath: string, root: string): boolean =>
+  (root === '.' || !root || sourcePath.startsWith(`${root}/`)) &&
+  MARKDOWN.test(sourcePath) &&
+  !sourcePath.startsWith('/') &&
+  !/^[a-z]:/i.test(sourcePath) &&
+  !sourcePath.includes('\\') &&
+  !sourcePath.split('/').some((part) => part === '..' || part === '.' || !part)
+
 const readDocuments = async <TDocument>(
   workspace: TSourceWorkspace,
   root: string,
   project: (document: TDocumentMetadata, source: string) => TDocument,
 ): Promise<Map<string, TDocument>> => {
-  const files = workspace.files.filter(
-    (file) => (!root || file.path.startsWith(`${root}/`)) && MARKDOWN.test(file.path),
-  )
+  const files = workspace.files.filter((file) => isDocumentWithinRoot(file.path, root))
   const entries = await mapWithConcurrency(files, DOCUMENT_READ_CONCURRENCY, async (file) => {
     const source = await workspace.readText(file.path)
     const document = parseDocument(file.path, source, root, file.sizeBytes)

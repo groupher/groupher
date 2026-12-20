@@ -43,7 +43,7 @@ const getCoreServicePositions = (
   const appRowHeight = Math.max(
     heightById.get('landing') || 0,
     heightById.get('community') || 0,
-    heightById.get('dash') || 0,
+    heightById.get('workspace') || 0,
   )
   const appRowY = CORE_TOP_ROW_Y + topRowHeight + CORE_TOP_TO_APP_GAP
   const backendRowY = appRowY + appRowHeight + CORE_APP_TO_BACKEND_GAP
@@ -54,7 +54,7 @@ const getCoreServicePositions = (
     auth: { x: CORE_COLUMN_X.right, y: CORE_TOP_ROW_Y },
     landing: { x: CORE_COLUMN_X.left, y: appRowY },
     community: { x: CORE_COLUMN_X.center, y: appRowY },
-    dash: { x: CORE_COLUMN_X.right, y: appRowY },
+    workspace: { x: CORE_COLUMN_X.right, y: appRowY },
     press: { x: CORE_COLUMN_X.farLeft, y: backendRowY },
     'assets-hub': { x: CORE_COLUMN_X.left, y: backendRowY },
     phoenix: { x: CORE_COLUMN_X.center, y: backendRowY },
@@ -110,10 +110,10 @@ export async function layoutServiceFlow(
   }
 
   const communityPosition = positions.community
-  const dashPosition = positions.dash
-  if (communityPosition && dashPosition && communityPosition.x > dashPosition.x) {
-    positions.community = { ...communityPosition, x: dashPosition.x }
-    positions.dash = { ...dashPosition, x: communityPosition.x }
+  const workspacePosition = positions.workspace
+  if (communityPosition && workspacePosition && communityPosition.x > workspacePosition.x) {
+    positions.community = { ...communityPosition, x: workspacePosition.x }
+    positions.workspace = { ...workspacePosition, x: communityPosition.x }
   }
 
   const targetIds = new Set(graphRelations.map((relation) => relation.target))

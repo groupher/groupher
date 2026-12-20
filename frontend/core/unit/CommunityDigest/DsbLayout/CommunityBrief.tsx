@@ -3,7 +3,6 @@ import * as Logo from '@groupher/icons/logos'
 import * as Icon from '@groupher/icons/site'
 
 import { BRAND_LAYOUT } from '~/const/layout'
-import { APPLY } from '~/const/route'
 import { THREAD_PATH } from '~/const/thread'
 import { assetSrc } from '~/helper'
 import useLayout from '~/hooks/useLayout'
@@ -17,6 +16,7 @@ import ImgFallback from '~/ui/ImgFallback'
 import Tooltip from '~/ui/Tooltip'
 
 import useSalon, { cn } from '../salon/dashboard_layout/community_brief'
+import { workspaceApplyHref, workspaceCommunityHref } from './public-links'
 
 export default function CommunityBrief() {
   const s = useSalon()
@@ -42,7 +42,11 @@ export default function CommunityBrief() {
               </Link>
             )}
 
-            <Link navigation='document' className={cn(s.panelItem, s.outside)} href={`/${slug}`}>
+            <Link
+              navigation='document'
+              className={cn(s.panelItem, s.outside)}
+              href={workspaceCommunityHref(`/${slug}`)}
+            >
               <Logo.GitHubCompact className={s.icon} />
               <div>{t('dsb.community_brief.github')}</div>
               <div className='grow' />
@@ -50,7 +54,11 @@ export default function CommunityBrief() {
             </Link>
 
             <div className={s.divider} />
-            <Link navigation='document' className={cn(s.panelItem, s.outside)} href={APPLY}>
+            <Link
+              navigation='document'
+              className={cn(s.panelItem, s.outside)}
+              href={workspaceApplyHref()}
+            >
               <Icon.PlusCircle className={s.icon} />
               <div>{t('dsb.community_brief.new_community')}</div>
               <div className='grow' />
@@ -92,7 +100,7 @@ export default function CommunityBrief() {
                   key={item.slug}
                   navigation='document'
                   className={s.panelItem}
-                  href={`/${slug}/${item.slug}`}
+                  href={workspaceCommunityHref(`/${slug}/${item.slug}`)}
                 >
                   {item.slug === THREAD_PATH.POST && <Icon.Discussion className={s.icon} />}
                   {item.slug === THREAD_PATH.KANBAN && <Icon.Kanban className={s.icon} />}
@@ -107,7 +115,7 @@ export default function CommunityBrief() {
             <Link
               navigation='document'
               className={s.panelItem}
-              href={`/${slug}/${THREAD_PATH.ABOUT}`}
+              href={workspaceCommunityHref(`/${slug}/${THREAD_PATH.ABOUT}`)}
             >
               <Icon.Info className={s.icon} />
               <div>{t('dsb.community_brief.about')}</div>

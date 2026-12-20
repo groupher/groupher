@@ -16,6 +16,8 @@
 - [`runbooks/mentions-graph-cutover.md`](./runbooks/mentions-graph-cutover.md)：MentionsGraph 空库切换已执行；第 6 节的同步关系版本发布尚未执行。
 - [`runbooks/production-seed-acceptance.md`](./runbooks/production-seed-acceptance.md)：生产空库完整 migration、固定 seed 与 Map / Review / Article / Ticket 真实链路验收。
 
+> Workspace 域名和 Worker 为本次代码迁移的发布目标，实际生产配置与 DNS 切换待按[切换手册](../migrations/dash-to-workspace/cutover.md)执行。
+
 ## 公共入口
 
 Groupher 的公共站点保持 path-first URL；独立产品使用独立子域名：
@@ -28,7 +30,8 @@ groupher.com/:community/...           Community / Press
 groupher.com/graphql                  同源浏览器 GraphQL facade
 api.groupher.com/graphql              服务端及社区 Token GraphQL API
 groupher.com/api/widget/graphql       Widget 公开读取
-dash.groupher.com                     Dash
+ws.groupher.com                       Workspace（规范入口）
+workspace.groupher.com                Workspace（长名称页面入口）
 apply.groupher.com                    Apply
 groupher-api.fly.dev                  API Worker 和 Edge Router 独立回源
 press.groupher.com                    Press 服务 origin
@@ -37,14 +40,14 @@ press.groupher.com                    Press 服务 origin
 GraphQL API、独立 Fly 回源和 Widget 专用路径已在生产生效。生产版本及回滚步骤见[运行手册](runbooks/graphql-api-domain.md)。
 
 `/:community/dashboard/*`、`/:community/dash/*`、`/apply` 和 `/apply/*` 是已经删除的旧公共
-路径，返回 `404`。Dash、Apply 不通过 `groupher.com` 的社区路径提供页面。
+路径，返回 `404`。Workspace、Apply 不通过 `groupher.com` 的社区路径提供页面。
 
-Dash 的页面、`/api/artiment/*`、`/api/docs/import/*`、`/api/revalidate/community` 和
-框架资产全部属于 `dash.groupher.com`。`groupher.com` 不代理这些路径；根域上的旧
+Workspace 的页面、`/api/artiment/*`、`/api/docs/import/*`、`/api/revalidate/community` 和
+框架资产全部属于 `ws.groupher.com`。`groupher.com` 不代理这些路径；根域上的旧
 Dashboard API/资产返回 `404`。
 
 `/api/utils/slugify` 是例外：平台根域上的该路径属于 Community，用于后续用户内容创建；
-Dash 独立域名保留自己的同名实现。
+Workspace 独立域名保留自己的同名实现。
 
 `.md`、Feed、`llms.txt` 和 community sitemap 仍使用
 `groupher.com/:community/...` 这一公共 URL。`press.groupher.com` 只作为 Phoenix 调用 Press 的稳定 origin，不建立第二套 canonical 内容地址。
@@ -94,9 +97,9 @@ Cloudflare Workers
   community
     direct domain: community.groupher.com
     consumed by edge-router Service Binding
-  dash
+  workspace
     prod route:
-      dash.groupher.com/*
+      ws.groupher.com/*
   apply
     prod custom domain:
       apply.groupher.com/*
@@ -173,7 +176,7 @@ local development
 
 ### 主题偏好 Cookie
 
-Dash、Community 和 Landing 共享主题偏好时，构建环境应配置公开变量
+Workspace、Community 和 Landing 共享主题偏好时，构建环境应配置公开变量
 `VITE_THEME_COOKIE_DOMAIN`：
 
 ```text
@@ -268,20 +271,20 @@ curl -i https://www.groupher.com/home/post
 
 health 端点应从 Cloudflare 返回 `service: "edge-router"`。
 
-构建并部署 TanStack Start Dash Worker：
+构建并部署 TanStack Start Workspace Worker：
 
 ```bash
-pnpm --filter @groupher/frontend-dash run deploy
+pnpm --filter @groupher/frontend-workspace run deploy
 ```
 
-部署完成后只验证 Dash 的独立产品域名：
+部署完成后只验证 Workspace 的独立产品域名：
 
 ```bash
-curl -i https://dash.groupher.com/health
-curl -i https://dash.groupher.com/home/dash/overview
+curl -i https://ws.groupher.com/health
+curl -i https://ws.groupher.com/home/overview
 ```
 
-`groupher.com/health/dash` 和 `groupher.com/:community/dash/*` 保持 `404`，不属于 Dash 的
+`groupher.com/health/dash` 和 `groupher.com/:community/dash/*` 保持 `404`，不属于 Workspace 的
 发布 smoke。
 
 ## Press 部署

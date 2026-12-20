@@ -3,7 +3,11 @@ import { test } from 'node:test'
 
 import { affectedFiles, balance, compare, verifyFullPlan } from './frontend-vitest-report.mjs'
 
-const files = ['frontend/dash/a.test.ts', 'frontend/community/b.test.ts', 'frontend/core/c.test.ts']
+const files = [
+  'frontend/workspace/a.test.ts',
+  'frontend/community/b.test.ts',
+  'frontend/core/c.test.ts',
+]
 
 test('allocates slow files first and covers every file once', () => {
   const { shards, fallbackMs } = balance(files, { [files[0]]: 10, [files[1]]: 4 }, 2)
@@ -17,18 +21,18 @@ test('allocates slow files first and covers every file once', () => {
 
 test('uses native and workspace affected files with conservative shared fallback', () => {
   assert.deepEqual(
-    affectedFiles(files, [files[2]], ['frontend/dash/scoped.ts'], true).files,
+    affectedFiles(files, [files[2]], ['frontend/workspace/scoped.ts'], true).files,
     [files[2], files[0]].sort(),
   )
   assert.deepEqual(affectedFiles(files, [], ['frontend/core/shared.ts'], true).files, files)
   assert.deepEqual(affectedFiles(files, [], ['pnpm-lock.yaml'], true).files, files)
   for (const path of [
-    'frontend/dash/cloudflare.config.ts',
-    'frontend/dash/app.config.ts',
-    'frontend/dash/.env.example',
-    'frontend/dash/src/styles.css',
-    'frontend/dash/src/routes.gen.ts',
-    'frontend/dash/src/__generated__/operations.ts',
+    'frontend/workspace/cloudflare.config.ts',
+    'frontend/workspace/app.config.ts',
+    'frontend/workspace/.env.example',
+    'frontend/workspace/src/styles.css',
+    'frontend/workspace/src/routes.gen.ts',
+    'frontend/workspace/src/__generated__/operations.ts',
   ]) {
     assert.deepEqual(affectedFiles(files, [], [path], true).files, files)
   }

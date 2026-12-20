@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createSourceWorkspace } from '../../../platforms/github/repo/workspace/sourceWorkspace'
 import type { TSourceFile, TSourceWorkspace } from '../contracts'
-import { loadDocuments, toDocumentTreeMetadata } from './documentFile'
+import { isDocumentWithinRoot, loadDocuments, toDocumentTreeMetadata } from './documentFile'
 import { analyzeFumadocs } from './frameworks/fumadocs'
 import { analyzeSourceTree, analyzeSourceWorkspace, detectFramework } from './index'
 import { parseStaticConfig } from './staticConfig'
@@ -113,6 +113,49 @@ describe('Docs framework analyzer', () => {
 
     expect(analysis.tree.navigation).toHaveLength(2)
     expect(JSON.stringify(analysis.tree.navigation)).toContain('Getting Started')
+  })
+
+  it('uses the canonical repository root for root-level VitePress and worker document selection', async () => {
+    const workspace = createSourceWorkspace(
+      'c'.repeat(40),
+      new Map([
+        [
+          '.vitepress/config.ts',
+          "export default { themeConfig: { sidebar: [{ text: 'Guide', link: '/docs/guide' }] } }",
+        ],
+        ['docs/guide.md', '# Guide\n\nA real document.'],
+        ['README.md', '# Project'],
+        ['package.json', '{}'],
+      ]),
+    )
+
+    const planned = await analyzeSourceTree(workspace, new Map())
+    expect(planned.source.root).toBe('.')
+    const workerFiles = workspace.files.filter((file) =>
+      isDocumentWithinRoot(file.path, planned.source.root),
+    )
+    expect(workerFiles.map((file) => file.path).sort()).toEqual(['README.md', 'docs/guide.md'])
+
+    const analysis = await analyzeSourceWorkspace(workspace)
+    expect(analysis.tree.source.root).toBe('.')
+    expect(analysis.documents).toHaveLength(2)
+    expect(analysis.documents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sourceRef: 'docs/guide.md', route: '/docs/guide' }),
+      ]),
+    )
+    const parsed = await loadDocuments(workspace, planned.source.root)
+    const supplied = new Map(
+      Array.from(parsed, ([sourcePath, document]) => [
+        sourcePath,
+        toDocumentTreeMetadata(document),
+      ]),
+    )
+    await expect(analyzeSourceTree(workspace, supplied)).resolves.toEqual(analysis.tree)
+    expect(isDocumentWithinRoot('../guide.md', '.')).toBe(false)
+    expect(isDocumentWithinRoot('/guide.md', '.')).toBe(false)
+    expect(isDocumentWithinRoot('docs/guide.md', 'docs')).toBe(true)
+    expect(isDocumentWithinRoot('README.md', 'docs')).toBe(false)
   })
 
   it('supports the VitePress root sidebar array form', async () => {

@@ -51,11 +51,11 @@ dev.dev:
 dev.app:
 	@bash local/dev-hub/scripts/install-app.sh
 
-fe.dev.dash:
-	pnpm devhub start dash
+fe.dev.workspace:
+	pnpm devhub start workspace
 
-fe.dev.dash.managed:
-	pnpm run dev:dash:managed
+fe.dev.workspace.managed:
+	pnpm run dev:workspace:managed
 
 fe.dev.apply:
 	pnpm devhub start apply
@@ -81,8 +81,8 @@ fe.dev.vgpu-poc:
 fe.dev.vgpu-poc.managed:
 	pnpm --filter @groupher/frontend-core run poc:vgpu:dev:managed
 
-fe.build.dash:
-	pnpm run build:prod:dash
+fe.build.workspace:
+	pnpm run build:prod:workspace
 
 fe.build.apply:
 	pnpm run build:prod:apply

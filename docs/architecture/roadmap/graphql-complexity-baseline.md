@@ -54,7 +54,7 @@ Kanban 单列和三列都触发三次状态分页，17 次 SQL 的观测与执�
 
 ## 计分迁移结果
 
-同一操作集在 Batch E 后回放全部成功。验收新增 Assets Hub 的四个真实操作后，首次交付严格回放通过 432 个场景，其中普通入口 425、API 2、MCP 5。普通入口最高为 `TicketKanbanInternal` 的 26,821 分和 298 Token，缺省、显式 20 和 Dash SSR 输入三种场景相同。Dash SSR 和浏览器的首屏三列请求均使用共享的 `defaultSize: 20`。后续列分页使用单列 Ticket 查询。API/MCP 最高分仍为 40/16，IDE 两种 Introspection 分别为 181/179。[Dash SSR 查询](../../../frontend/dash/src/query/queries.ts) · [Kanban 浏览器调用](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [分页默认](../../../packages/contracts/fixtures/pagination-default-v1.json)
+同一操作集在 Batch E 后回放全部成功。验收新增 Assets Hub 的四个真实操作后，首次交付严格回放通过 432 个场景，其中普通入口 425、API 2、MCP 5。普通入口最高为 `TicketKanbanInternal` 的 26,821 分和 298 Token，缺省、显式 20 和 Dash SSR 输入三种场景相同。Dash SSR 和浏览器的首屏三列请求均使用共享的 `defaultSize: 20`。后续列分页使用单列 Ticket 查询。API/MCP 最高分仍为 40/16，IDE 两种 Introspection 分别为 181/179。[Dash SSR 查询](../../../frontend/workspace/src/query/queries.ts) · [Kanban 浏览器调用](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [分页默认](../../../packages/contracts/fixtures/pagination-default-v1.json)
 
 离线对照在独立的 Mix 进程内只把通用回调的缺省大小从 20 改为平台硬上限 100，保留 Ticket 与 AlertWall 的静态策略。原生分析器在相同样本上给出的结果如下。
 
@@ -88,7 +88,7 @@ Kanban 单列和三列都触发三次状态分页，17 次 SQL 的观测与执�
 
 正式调用分别核对评论分页配置、Ticket Case 列表、看板首屏与列续页，以及 Ticket 搜索。评论和看板首屏取固定平台默认大小，Case 列表显式用 20，Ticket 搜索缺省由 Ticket 查询提供 20。SDK 的具名操作未包含上述四个文档。真实请求 100 条的 `TicketAssigneeCandidates` 和 `TicketTimelinePage` 分别以 401、1,501 分通过。100 条的大选集仍可由 GraphQL 参数表达，仓库外调用及部署覆盖值继续作为发布待验项。 [评论构造](../../../frontend/core/query/commentPage.ts) · [Ticket 浏览器查询](../../../frontend/core/query/ticket.ts) · [看板续页](../../../frontend/core/hooks/useKanbanTickets/index.ts) · [时间线](../../../frontend/core/unit/KanbanThread/Timeline/useTimelinePage.ts)
 
-Dash 与 Community 看板的首屏请求以及回放使用同一个 Offset 构造函数，Community 文章继续使用共同的 Offset/Cursor 构造。新增大小 17、revision 7 的调用方合同测试和回放样本，另覆盖 Community 文章 Cursor 的真实变量形状。 [分页变量构造](../../../frontend/core/lib/pagination/params.ts) · [Dash 测试](../../../frontend/dash/src/query/queries.test.ts) · [Community 测试](../../../frontend/community/src/query/queries.test.ts)
+Dash 与 Community 看板的首屏请求以及回放使用同一个 Offset 构造函数，Community 文章继续使用共同的 Offset/Cursor 构造。新增大小 17、revision 7 的调用方合同测试和回放样本，另覆盖 Community 文章 Cursor 的真实变量形状。 [分页变量构造](../../../frontend/core/lib/pagination/params.ts) · [Dash 测试](../../../frontend/workspace/src/query/queries.test.ts) · [Community 测试](../../../frontend/community/src/query/queries.test.ts)
 
 | 入口 | 通过 | 原生预期拒绝 | 意外失败 / 缺失 | 通过峰值（分数 / 最高 Token） | 拒绝峰值（分数 / 最高 Token） |
 | ---- | ---: | -----------: | --------------: | ----------------------------: | ----------------------------: |

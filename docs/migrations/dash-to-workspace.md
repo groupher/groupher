@@ -1,10 +1,10 @@
 # Dash 原地升级为 Workspace
 
-> 状态：迁移提案，2026-12-19。代码基线为 `27025a975`。下文区分当前实现、目标设计和待核对项，尚未调整应用、路由或部署。
+> 状态：仓库内已实施。初始提案基线为 `27025a975`，正式实施基线为 `5996cf69de69fd2d0a3c3b75bf81c2c7ed933447`（Monitor V3 合入）。本文保留提案中的基线与目标对照。现有模块使用方式见 [Workspace 模块指南](../workspace/README.md)，真实验收与剩余外部事项见 [执行记录](dash-to-workspace/progress.md)。
 
 **执行入口**：[P0 路由与数据清单](dash-to-workspace/inventory.md) · [导航和准入合同](dash-to-workspace/navigation-and-access.md) · [发布切换手册](dash-to-workspace/cutover.md)。
 
-**范围**：全新环境切换，不处理历史数据、本地草稿、旧会话、偏好和旧导入预览，不建设兼容入口。本轮保护的是新环境内正在进行的编辑。已完成静态盘点，运行时权限、性能基线和外部部署待验证。
+**范围**：全新环境切换，不处理历史数据、本地草稿、旧会话、偏好和旧导入预览，不建设兼容入口。本轮保护的是新环境内正在进行的编辑。生产部署和 DNS 切换由独立上线操作执行。
 
 ## 1. 产品边界和迁移原则
 
@@ -26,13 +26,13 @@ Community 供用户参与、反馈和了解进展。Workspace 供团队处理消
          └─ PendingSaveNotice + Outlet → 已有业务布局 → 页面
 ```
 
-| 现有入口                                                                                                                                                                                                             | 保留与扩展                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [社区父路由](../../frontend/dash/src/routes/$community/route.tsx) · [DsbShell](../../frontend/dash/src/components/DsbShell.tsx)                                                                                      | 保留 SSR、社区切换、Provider、左右布局和全局保存提示。Settings 切换不重建社区 Shell                                                   |
-| [MENU 与 MENU_VIEW](../../frontend/core/unit/DsbThread/constant.ts) · [菜单类型](../../frontend/core/unit/DsbThread/spec.d.ts)                                                                                       | 当前 BASIC、CMS、ANALYSIS、INTEGRATE 四组由前端配置驱动。扩展同一份配置，描述主菜单与 Settings 的分组、顺序、目标、默认折叠和可见条件 |
-| [SideMenu](../../frontend/core/unit/DsbThread/SideMenu/index.tsx) · [Group](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)                                                                                   | 复用 Sticky、切换动画、折叠、乐观选中和返回记录。当前遍历全部 MENU 键，改为先选视图和有权访问的分组，再调用现有 Group 渲染            |
-| [ThreadMenu 注册表](../../frontend/core/unit/DsbThread/SideMenu/ThreadMenu/registry.ts)                                                                                                                              | 保留 DOC、POST、KANBAN、CHANGELOG 四个独立视图及其入口配置。新增 SETTINGS 视图，复用分组渲染，避免误用栏目专属折叠栏                  |
-| [配置封面](../../frontend/dash/src/routes/$community/workplace.tsx) · [栏目封面](../../frontend/dash/src/routes/$community/cms.tsx) · [布局示例](../../frontend/dash/src/components/layouts/admins.ClientLayout.tsx) | 封面卡片和面包屑也包含独立链接。与侧栏一并调整标题、所属分组、权限与跳转目标，避免只改菜单文字                                        |
+| 现有入口                                                                                                                                                                                                                           | 保留与扩展                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [社区父路由](../../frontend/workspace/src/routes/$community/route.tsx) · [DsbShell](../../frontend/workspace/src/components/WorkspaceShell.tsx)                                                                                    | 保留 SSR、社区切换、Provider、左右布局和全局保存提示。Settings 切换不重建社区 Shell                                                   |
+| [MENU 与 MENU_VIEW](../../frontend/core/unit/DsbThread/constant.ts) · [菜单类型](../../frontend/core/unit/DsbThread/spec.d.ts)                                                                                                     | 当前 BASIC、CMS、ANALYSIS、INTEGRATE 四组由前端配置驱动。扩展同一份配置，描述主菜单与 Settings 的分组、顺序、目标、默认折叠和可见条件 |
+| [SideMenu](../../frontend/core/unit/DsbThread/SideMenu/index.tsx) · [Group](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)                                                                                                 | 复用 Sticky、切换动画、折叠、乐观选中和返回记录。当前遍历全部 MENU 键，改为先选视图和有权访问的分组，再调用现有 Group 渲染            |
+| [ThreadMenu 注册表](../../frontend/core/unit/DsbThread/SideMenu/ThreadMenu/registry.ts)                                                                                                                                            | 保留 DOC、POST、KANBAN、CHANGELOG 四个独立视图及其入口配置。新增 SETTINGS 视图，复用分组渲染，避免误用栏目专属折叠栏                  |
+| [配置封面](../../frontend/workspace/src/routes/$community/settings.tsx) · [栏目封面](../../frontend/workspace/src/routes/$community/cms.tsx) · [布局示例](../../frontend/workspace/src/components/layouts/admins.ClientLayout.tsx) | 封面卡片和面包屑也包含独立链接。与侧栏一并调整标题、所属分组、权限与跳转目标，避免只改菜单文字                                        |
 
 ## 3. 菜单归属
 
@@ -80,7 +80,7 @@ Community 供用户参与、反馈和了解进展。Workspace 供团队处理消
 
 | 路径                                                                                                       | 目标视图与选中位置                                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`（社区根路径）                                                                                          | 替换[固定跳转](../../frontend/dash/src/routes/$community/index.tsx)，按权限依次选择 Home、首个可访问业务页、Settings，否则拒绝                                             |
+| `/`（社区根路径）                                                                                          | 替换[固定跳转](../../frontend/workspace/src/routes/$community/index.tsx)，按权限依次选择 Home、首个可访问业务页、Settings，否则拒绝                                        |
 | `/workplace`                                                                                               | 原封面直接改为 `/settings`，移除原路径。更新标题、说明、卡片与返回动作                                                                                                     |
 | `/cms`、`/analysis`、`/trend`                                                                              | MAIN，分别选中 CMS 或 Analytics                                                                                                                                            |
 | `/integrations`、`/domain/*`、`/third-part/*`、`/widgets/*`                                                | SETTINGS / 集成，保留原封面和子页                                                                                                                                          |
@@ -149,7 +149,7 @@ P0 已完成静态盘点。进入 P1 前，按[清单中的验证项](dash-to-wo
 
 ### 可复用场景与待补覆盖
 
-[Dashboard 场景](../../scenarios/registry/dashboard.json) 已有 dashboard.initialize 的 signed-in-shell SQL 样本，以及 appearance、info、seo、docs-marker、kanban、widget-installation 的 E2E。按实际目标选择。用 `pnpm scenario:run dashboard.initialize --check sql` 核对初始化，用 `pnpm scenario:run doc.edit --check bundle` 复用编辑器构建测量。它们不能替代下列新增场景。
+[Dashboard 场景](../../scenarios/registry/dashboard.json) 已有 workspace.initialize 的 signed-in-shell SQL 样本，以及 appearance、info、seo、docs-marker、kanban、widget-installation 的 E2E。按实际目标选择。用 `pnpm scenario:run workspace.initialize --check sql` 核对初始化，用 `pnpm scenario:run doc.edit --check bundle` 复用编辑器构建测量。它们不能替代下列新增场景。
 
 | 入口                              | 行为验证                             | 性能证据                                     |
 | --------------------------------- | ------------------------------------ | -------------------------------------------- |

@@ -9,7 +9,7 @@ const config = 'frontend/core/vitest.config.mts'
 const workspacePrefixes = [
   'frontend/apply/',
   'frontend/community/',
-  'frontend/dash/',
+  'frontend/workspace/',
   'frontend/inspire-me/',
   'frontend/landing/',
   'frontend/widget/',

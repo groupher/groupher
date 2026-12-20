@@ -18,7 +18,7 @@
 
 - **Elixir 依赖源码。** `mix.lock` 兼容时，优先用文件系统克隆或复制已有依赖源码，让目标副本独立持有。只有准备操作不会修改目录时才可共享 `MIX_DEPS_PATH`。目录的持有方仍在使用时，不得对其运行 `deps.get`、`deps.update` 或 `deps.compile`。用 `mix deps` 检查依赖。在目标工作副本自己的路径或 Hub 已支持的配置中提供运行时依赖，不要为了传环境变量而在 Hub 外重新启动服务。
 - **Elixir 构建。** 选取兼容且没有写入的缓存，为目标工作副本准备独立的 `_build`，保留权限和时间戳。优先使用文件系统的克隆或复制能力。避免用符号链接让两个活跃的工作副本共享可写的 `_build`。针对目标源码正常运行增量 `mix compile`，让 Mix 重新编译已过期的应用模块和编译期配置。即使锁文件和源码一致，复制到另一个项目路径的 `_build` 仍可能触发应用全量编译；编译日志证实前，只能算复用了依赖缓存。不要为了获得热缓存反复复制或重建临时副本。源码或 `elixirc_paths` 发生变化时应正常编译，不要用 `--no-compile` 或手动复制 BEAM 文件掩盖变化。在承诺热启动前，记录已有构建适用于 `dev` 还是 `test`。
-- **pnpm。** 使用目标工作副本自己的 workspace 链接，验证 `@groupher/contracts` 和 Core 实际加载目标代码。指向来源 worktree 的 `node_modules` 符号链接可能把 workspace 包解析回来源副本，导致验收失效。检查包链接本身的实际路径，例如 `frontend/dash/node_modules/@groupher/frontend-core` 和 `@groupher/contracts`，不能只检查依赖目录是否存在。对注入到目标目录的包，还需通过代码改动验证实际加载的版本。目标链接缺失时，用 `pnpm install --offline --frozen-lockfile` 复用 pnpm store；这是显式的依赖准备步骤，可能运行包的生命周期脚本。若离线缺包，先报告缺失的依赖，获得授权后再联网安装。不要反复启动 Vite 来逐个排查缺失的包链接。
+- **pnpm。** 使用目标工作副本自己的 workspace 链接，验证 `@groupher/contracts` 和 Core 实际加载目标代码。指向来源 worktree 的 `node_modules` 符号链接可能把 workspace 包解析回来源副本，导致验收失效。检查包链接本身的实际路径，例如 `frontend/workspace/node_modules/@groupher/frontend-core` 和 `@groupher/contracts`，不能只检查依赖目录是否存在。对注入到目标目录的包，还需通过代码改动验证实际加载的版本。目标链接缺失时，用 `pnpm install --offline --frozen-lockfile` 复用 pnpm store；这是显式的依赖准备步骤，可能运行包的生命周期脚本。若离线缺包，先报告缺失的依赖，获得授权后再联网安装。不要反复启动 Vite 来逐个排查缺失的包链接。
 - 如果目标 workspace 已配置 `verifyDepsBeforeRun: warn`，应保留该设置。若旧工作副本缺少它，先将审阅过的配置作为工具改动叠加并记录，再执行 pnpm 脚本。查询状态或日志时不能意外触发依赖安装。
 
 验收 schema 需要隔离数据副本时，按[数据库迁移演练](../../db-migration-rehearsal/SKILL.md)操作。不要仅为了让工作副本启动就在共享开发库上执行迁移。

@@ -1269,7 +1269,7 @@ type-check/build/dry-run 也不能替代队列执行验收。使用隔离 Worker
 
 Dev Hub 负责启动依赖服务、管理 local env 并提供 Portless URL；下面的文章和资产操作是
 应用端到端验收，不是 Dev Hub 的功能。在专用本地测试数据
-中，通过 `pnpm devhub start dash` 启动依赖链；浏览器使用 Hub 返回的 Portless HTTPS
+中，通过 `pnpm devhub start workspace` 启动依赖链；浏览器使用 Hub 返回的 Portless HTTPS
 URL 和 `/home/xx` 社区。通过现有本地登录与显式授权准备测试身份，不自动提升权限。
 
 执行并记录：文章创建并发布、资产替换步骤恢复。管理员申请批准属于 Admin 浏览器流程，

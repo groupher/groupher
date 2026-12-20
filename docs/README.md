@@ -8,7 +8,7 @@
 
 应用专题从下列 README 进入。宿主运行命令和未单设专题的服务见[仓库子应用清单](../README.md#子应用)。
 
-- [`auth/`](./auth)、[`dash/`](./dash)、[`community/`](./community)、[`apply/`](./apply)
+- [`auth/`](./auth)、[`workspace/`](./workspace)、[`community/`](./community)、[`apply/`](./apply)
 - [`assets-hub/`](./assets-hub)、[`import/`](./import)、
   [`converter/`](./converter)
 - [`gateway/`](./gateway)、[`press/`](./press)、[`umami/`](./umami)、[`widget/`](./widget)

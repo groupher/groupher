@@ -37,7 +37,7 @@ describe('frontend-only status probes', () => {
 
 describe('current status', () => {
   const row = (state: StatusRow['state'], streak: number): StatusRow => ({
-    id: 'dash',
+    id: 'workspace',
     state,
     streak,
     response_ms: 40,
@@ -66,9 +66,9 @@ describe('current status', () => {
 
   it('shows unknown when monitoring stops', () => {
     const payload = statusPayload(
-      new Map([['dash', row('up', 2)]]),
+      new Map([['workspace', row('up', 2)]]),
       new Date('2026-10-27T00:08:00.000Z'),
     )
-    expect(payload.services.find((service) => service.id === 'dash')?.state).toBe('unknown')
+    expect(payload.services.find((service) => service.id === 'workspace')?.state).toBe('unknown')
   })
 })

@@ -193,6 +193,19 @@ const APPLY_DOC_IMPORT = `
   }
 `
 
+const stageVariables = (community: string, jobRef: string, items: TDocImportStageItem[]) => ({
+  community,
+  items: items.map((item) =>
+    'bodyBag' in item
+      ? {
+          ...item,
+          bodyBag: { ...item.bodyBag, thumbnail: JSON.stringify(item.bodyBag.thumbnail ?? null) },
+        }
+      : item,
+  ),
+  jobRef,
+})
+
 /** Measures the exact GraphQL request envelope used by the batch-size guard. */
 export const stageDocImportRequestBytes = (
   community: string,
@@ -202,7 +215,7 @@ export const stageDocImportRequestBytes = (
   Buffer.byteLength(
     JSON.stringify({
       query: STAGE_DOC_IMPORT_BODIES,
-      variables: { community, items, jobRef },
+      variables: stageVariables(community, jobRef, items),
     }),
     'utf8',
   )
@@ -216,7 +229,7 @@ export const stageDocImportBodies = async (
 ): Promise<string> => {
   const data = await requestGroupherGraphQL<{
     stageDocImportBodies: { status: string }
-  }>(STAGE_DOC_IMPORT_BODIES, { community, items, jobRef }, options)
+  }>(STAGE_DOC_IMPORT_BODIES, stageVariables(community, jobRef, items), options)
   return data.stageDocImportBodies.status
 }
 

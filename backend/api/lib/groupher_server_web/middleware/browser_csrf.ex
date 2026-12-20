@@ -14,13 +14,13 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
   @production_hosts MapSet.new([
                       "groupher.com",
-                      "dash.groupher.com",
+                      "ws.groupher.com",
                       "apply.groupher.com"
                     ])
   @development_hosts MapSet.new([
                        "groupher.localhost",
                        "community.groupher.localhost",
-                       "dash.groupher.localhost",
+                       "ws.groupher.localhost",
                        "apply.groupher.localhost",
                        "landing.groupher.localhost",
                        "mcp.groupher.localhost"
@@ -28,7 +28,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
   @development_http_ports %{
     "groupher.localhost" => MapSet.new([nil, 80]),
     "community.groupher.localhost" => MapSet.new([nil, 80, 3107]),
-    "dash.groupher.localhost" => MapSet.new([nil, 80, 3103])
+    "ws.groupher.localhost" => MapSet.new([nil, 80, 3103])
   }
 
   @doc "在执行前拒绝缺少 POST 或 CSRF 凭据的浏览器 mutation。"
@@ -118,6 +118,10 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
   defp csrf_header?(conn), do: get_req_header(conn, "x-groupher-csrf") == ["1"]
 
+  @doc "验证 GraphQL 浏览器跨域入口，仅允许当前应用的规范主机。"
+  def cors_origin?(_conn, "https://community.groupher.com"), do: true
+  def cors_origin?(_conn, origin), do: allowed_origin?([origin])
+
   defp allowed_origin?([origin]) do
     with {:ok, uri} <- URI.new(origin),
          true <- uri.scheme in ["http", "https"],
@@ -132,7 +136,8 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
   defp allowed_origin?(_), do: false
 
   defp no_path_or_query?(uri) do
-    uri.path in [nil, "/"] and is_nil(uri.query) and is_nil(uri.fragment)
+    uri.path in [nil, "/"] and is_nil(uri.query) and is_nil(uri.fragment) and
+      is_nil(uri.userinfo)
   end
 
   defp host_allowed?(%URI{scheme: "https", port: port, host: host}) when port in [nil, 443] do
@@ -167,11 +172,11 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
     root = System.get_env("DEV_HUB_PUBLIC_ROOT", "")
 
     System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" and
-      Regex.match?(~r/\Agroupher-[a-z0-9]+(?:-[a-z0-9]+)*\.localhost\z/, root) and
+      Regex.match?(~r/\Agroupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost\z/, root) and
       host in [
         root,
         "community.#{root}",
-        "dash.#{root}",
+        "ws.#{root}",
         "apply.#{root}",
         "landing.#{root}",
         "mcp.#{root}"

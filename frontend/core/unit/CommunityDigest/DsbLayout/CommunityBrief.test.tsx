@@ -38,7 +38,7 @@ it.each([undefined, null, '', '   '])(
     ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'dsb.community_brief.github' })).toHaveAttribute(
       'href',
-      '/dev',
+      'https://example.test/dev',
     )
   },
 )
@@ -47,6 +47,14 @@ it('links to the configured homepage', () => {
   state.homepage = ' https://example.com '
   render(<CommunityBrief />)
 
+  expect(screen.getByRole('link', { name: 'dsb.community_brief.new_community' })).toHaveAttribute(
+    'href',
+    'https://apply.example.test/apply',
+  )
+  expect(screen.getByRole('link', { name: 'dsb.community_brief.about' })).toHaveAttribute(
+    'href',
+    'https://example.test/dev/about',
+  )
   expect(screen.getByRole('link', { name: 'dsb.community_brief.back_home' })).toHaveAttribute(
     'href',
     'https://example.com',

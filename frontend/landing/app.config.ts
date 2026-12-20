@@ -103,6 +103,10 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' ? '/landing/' : isPreview ? '/' : '/__landing_dev/',
   publicDir: path.join(landingRoot, 'public'),
   define: {
+    'process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL': JSON.stringify(
+      process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL ||
+        (command === 'build' ? 'https://ws.groupher.com' : `https://ws.${localRoot}`),
+    ),
     'import.meta.env.VITE_GROUPHER_WIDGET_ID': JSON.stringify(
       process.env.VITE_GROUPHER_WIDGET_ID ?? '',
     ),

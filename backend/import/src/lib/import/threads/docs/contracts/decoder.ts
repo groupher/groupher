@@ -41,6 +41,21 @@ export const string = (value: unknown, path: string, maxLength = 2_048): string 
   return value
 }
 
+/** 仓库根目录统一使用 "."，其余内容根必须为规范的仓库相对路径。 */
+export const repositoryRoot = (value: unknown, path: string): string => {
+  const root = string(value, path, 1_024)
+  if (root === '.') return root
+  if (
+    root.startsWith('/') ||
+    root.includes('\\') ||
+    /^[a-z]:/i.test(root) ||
+    root.split('/').some((part) => !part || part === '.' || part === '..')
+  ) {
+    throw new ContractError(path, 'expected a normalized repository-relative root')
+  }
+  return root
+}
+
 /** Decodes a bounded string or an absent optional value. */
 export const optionalString = (
   value: unknown,

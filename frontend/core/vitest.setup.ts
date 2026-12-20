@@ -28,6 +28,6 @@ vi.mock('~/config', () => {
     ASSETS_HUB_READ_ENDPOINT: 'https://assets.example.test',
     PAGE_SIZE: { D: 20 },
     SITE_URL: 'https://example.test',
-    DASH_SITE_URL: 'https://dash.example.test',
+    WORKSPACE_SITE_URL: 'https://ws.example.test',
   }
 })

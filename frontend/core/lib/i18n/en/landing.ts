@@ -122,7 +122,7 @@ export default {
   'landing.hero.cta.start': 'Create a Community',
   'landing.hero.cta.demo': 'Live Demo',
   'landing.hero.demo.official': 'Official Community',
-  'landing.hero.demo.dashboard': 'Dashboard',
+  'landing.hero.demo.dashboard': 'Workspace',
   'landing.faq.0.title': 'Is Groupher free?',
   'landing.faq.0.body':
     'Yes. It is free within a certain quota, while some advanced features are paid.',
@@ -137,7 +137,7 @@ export default {
     'Yes. The project is adapted for mobile screens, but there is no native app yet.',
   'landing.faq.4.title': 'Does it support content moderation?',
   'landing.faq.4.body':
-    'Yes. You can enable review-before-publish in the dashboard, and AI moderation can filter illegal content automatically.',
+    'Yes. You can enable review-before-publish in Workspace, and AI moderation can filter illegal content automatically.',
   'landing.faq.5.title': 'Is it accessible overseas?',
   'landing.faq.5.body':
     'Yes, but the current server is located in mainland China. Internationalization work is still in progress.',
@@ -271,7 +271,7 @@ export default {
     'Build on the open-source frontend and backend, or extend Groupher through its API.',
   'landing.battery.details.intro': 'A few more tools built into every community',
   'landing.battery.details.label': 'Extras',
-  'landing.dashboard.title': 'A Complete Admin Dashboard',
+  'landing.dashboard.title': 'A Complete Team Workspace',
   'landing.dashboard.desc':
     'Powerful customization and management controls for your brand and content workflows.',
   'landing.dashboard.appearance.title': 'Layout & style',

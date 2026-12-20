@@ -87,3 +87,30 @@ test('community bootstrap exposes layout preferences and Admins have their own d
   assert.equal(schema.getType('Community').getFields().admins, undefined)
   assert.equal(schema.getType('Category').getFields().communities, undefined)
 })
+
+test('Workspace mock admission grants authenticated fixture only the home community membership', async () => {
+  const admission = await graphql({
+    schema,
+    source: `query WorkspaceAdmission {
+      community(slug: "home", incViews: false) { ref }
+      currentGlobalPassport { isRoot permissions }
+      sessionState { isValid user { login } }
+    }`,
+  })
+  assert.equal(admission.errors, undefined)
+  assert.equal(admission.data.sessionState.isValid, true)
+  assert.equal(admission.data.currentGlobalPassport.isRoot, false)
+  const source = `query CurrentCommunityGateFacts($communityRef: String!) {
+    currentCommunityAdmin(communityRef: $communityRef) { isLord permissions }
+  }`
+  const home = await graphql({
+    schema,
+    source,
+    variableValues: { communityRef: admission.data.community.ref },
+  })
+  assert.equal(home.errors, undefined)
+  assert.equal(home.data.currentCommunityAdmin.isLord, true)
+  const other = await graphql({ schema, source, variableValues: { communityRef: 'cm_mock_other' } })
+  assert.equal(other.errors, undefined)
+  assert.equal(other.data.currentCommunityAdmin, null)
+})

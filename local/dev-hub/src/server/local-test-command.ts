@@ -137,7 +137,7 @@ export const runCheckedUserUI = async (
     run: string
     alias: string
     community: string
-    app: 'dash' | 'community'
+    app: 'workspace' | 'community'
     operation: TUserUIOperation
     publicRoot?: string
   },
@@ -273,11 +273,11 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
   if (area === 'user' && ['grant', 'open', 'ui', 'login'].includes(action) && !options.as)
     throw new Error('--as is required.')
   if (['open', 'ui'].includes(action) && !options.community)
-    throw new Error('--community is required for Dash.')
+    throw new Error('--community is required for Workspace.')
   if (['open', 'ui'].includes(action) && !options.app && action === 'ui')
     throw new Error('--app is required for user ui.')
-  if (options.app && !['dash', 'community'].includes(String(options.app)))
-    throw new Error('--app must be dash or community.')
+  if (options.app && !['workspace', 'community'].includes(String(options.app)))
+    throw new Error('--app must be workspace or community.')
   if (action === 'ui') {
     if (typeof options.op !== 'string') throw new Error('--op is required for user ui.')
     if (options.role && !UI_ROLES.includes(options.role as (typeof UI_ROLES)[number]))
@@ -408,7 +408,7 @@ export const localFixtureEndpoint = (services: Array<{ id: string; localUrl?: st
 /** Read the exact sibling domain assigned by the current Hub to Auth and the app. */
 export const localPublicRoot = (
   services: Array<{ id: string; url?: string | null }>,
-  app: 'dash' | 'community',
+  app: 'workspace' | 'community',
 ) => {
   const authUrl = services.find((service) => service.id === 'auth')?.url
   const appUrl = services.find((service) => service.id === app)?.url
@@ -422,7 +422,7 @@ export const localPublicRoot = (
     auth.port ||
     appOrigin.port ||
     !/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(root) ||
-    appOrigin.hostname !== `${app}.${root}`
+    appOrigin.hostname !== `${app === 'workspace' ? 'ws' : app}.${root}`
   )
     throw new Error('Browser URLs do not belong to one local environment.')
   return root
@@ -448,7 +448,7 @@ export const runLocalTestCommand = async (
     await cleanUserBrowsers(String(options.run))
     return { cleaned: true }
   }
-  const app = options.app === 'community' ? 'community' : 'dash'
+  const app = options.app === 'community' ? 'community' : 'workspace'
   const required =
     command === 'home.prepare'
       ? ciSeed

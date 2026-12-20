@@ -11,6 +11,7 @@ import { demoTagGroupsQueryKey, readDemoTagGroups } from '~/unit/DsbThread/Tags/
 import useTagsEditor from '~/unit/DsbThread/Tags/store/hooks'
 import TagsEditorProvider from '~/unit/DsbThread/Tags/store/provider'
 
+import useTags from '.'
 import useUtils from './useUtils'
 
 const mocks = vi.hoisted(() => ({
@@ -107,4 +108,23 @@ describe('useUtils Demo adapter', () => {
 
     expect(result.current.hasSortingChanges).toBe(true)
   })
+})
+
+it('keeps the pending tag group projection stable across renders', () => {
+  mocks.browserGraphQLRequest.mockImplementation(() => new Promise(() => {}))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const initialData = { ...FIELDS } as TDsb
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <DsbShellProvider community='home' demoMode={false} initialData={initialData}>
+        <TagsEditorProvider>{children}</TagsEditorProvider>
+      </DsbShellProvider>
+    </QueryClientProvider>
+  )
+  const { result, rerender } = renderHook(() => useTags(), { wrapper })
+  const pending = result.current.tagGroups
+  expect(result.current.loading).toBe(true)
+  expect(pending).toEqual([])
+  rerender()
+  expect(result.current.tagGroups).toBe(pending)
 })

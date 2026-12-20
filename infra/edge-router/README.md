@@ -13,7 +13,7 @@ groupher.com/*, www.groupher.com/*
        -> Phoenix API / Press HTTPS origin
 ```
 
-Dash、Apply、Assets Hub 和 Inspire Me 使用各自的 Worker 或服务入口；Edge Router 只在
+Workspace、Apply、Assets Hub 和 Inspire Me 使用各自的 Worker 或服务入口；Edge Router 只在
 明确的公开路径和绑定范围内转发，不复制各应用的业务路由。
 
 ## 第三方 GraphQL 限流

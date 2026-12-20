@@ -22,7 +22,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: initial.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     count_sessions = fn ->
@@ -100,7 +100,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, flow} = OauthLinks.start(user, attrs)
@@ -188,7 +188,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -239,7 +239,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: old_session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:error, :recent_authentication_required} = OauthLinks.start(user, attrs)
@@ -262,7 +262,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -297,7 +297,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -350,7 +350,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
           browser_session_ref: browser.browser_session_ref,
           code_verifier: "log-secret-verifier",
           nonce: "log-secret-nonce",
-          return_to: "https://dash.groupher.localhost/"
+          return_to: "https://ws.groupher.localhost/"
         }
 
         assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -411,7 +411,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -438,7 +438,7 @@ defmodule GroupherServer.Test.Accounts.OauthLinks do
       browser_session_ref: session.browser_session_ref,
       code_verifier: "verifier",
       nonce: "nonce",
-      return_to: "https://dash.groupher.localhost/"
+      return_to: "https://ws.groupher.localhost/"
     }
 
     assert {:ok, _} = OauthLinks.start(user, attrs)

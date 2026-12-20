@@ -3,15 +3,15 @@
 import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'
-import { Link } from '~/platform'
+import { dsbRoutes, Link } from '~/platform'
 import type { TDsbCoversConfig } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 import { Portal } from '~/unit/DsbThread'
+import { resolveMenuTarget } from '~/unit/DsbThread/SideMenu/navigation'
+import useConfirmedWorkspaceLocation from '~/unit/DsbThread/SideMenu/useConfirmedWorkspaceLocation'
+import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess'
 
 import useSalon, { cn } from './salon'
-
-const joinPath = (...parts: string[]) =>
-  '/' + parts.flatMap((p) => (p ? [p.replace(/^\/+|\/+$/g, '')] : [])).join('/')
 
 type Props = {
   config: TDsbCoversConfig
@@ -21,15 +21,25 @@ export default function DsbCovers({ config }: Props) {
   const s = useSalon()
   const { t } = useTrans()
   const { slug } = useCommunity()
-
-  const buildHref = (seg: string) => joinPath(slug, seg)
+  const { searchStr } = useConfirmedWorkspaceLocation()
+  const search = new URLSearchParams(searchStr)
+  const { canAccess } = useWorkspaceMenuAccess()
+  const groups = config.items
+    .map((group) => ({
+      ...group,
+      items: group.items.flatMap((item) => {
+        const target = resolveMenuTarget(item.seg, canAccess)
+        return target ? [{ ...item, seg: target }] : []
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
 
   return (
     <div className={s.wrapper}>
       <Portal title={config.title} desc={config.desc} withDivider />
 
       <div className={s.groups}>
-        {config.items.map((group) => (
+        {groups.map((group) => (
           <section key={group.groupTitle} className={s.group}>
             <div className={s.groupHeader}>
               <h4 className={s.groupTitle}>{group.groupTitle}</h4>
@@ -43,7 +53,11 @@ export default function DsbCovers({ config }: Props) {
                   <Link
                     key={`${group.groupTitle}:${it.seg}`}
                     className={s.block}
-                    href={buildHref(it.seg)}
+                    route={dsbRoutes.section({
+                      community: slug,
+                      section: it.seg,
+                      search: { lang: search.get('lang'), mode: search.get('mode') },
+                    })}
                     navigation='router'
                   >
                     <button

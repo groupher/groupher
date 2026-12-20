@@ -41,7 +41,7 @@ E1、E2 一共 7 项定向 ExUnit 全部通过，约 6 秒；增加 SQL 观测�
 
 - `/mcp-insights` 在平台入口显示，入口和直接访问均依据 `mcp.insights.read`。页面默认打开 Findings，可切换到 Traces。列表按工具、类别和是否包含历史筛选；排序、筛选和分页位置保存在 URL。
 - Finding 证据与 Traces 共用检测器的 UTC 半开窗口、原始入库截止时间、命中条件和公开 `callId`。链接保留截止时间的小数精度。匿名和仅具备社区权限的账号无法访问平台数据。
-- Traces 的最近采集时间来自固定截止时间内已入库的保留数据，应用筛选后查不到记录时保留最近采集时间。据此区分尚未采集和筛选为空。 [Dash 定向测试](../../../../frontend/dash/src/features/mcp-insights/Insights.test.tsx) · [路由](../../../../frontend/dash/src/routes/mcp-insights.tsx)
+- Traces 的最近采集时间来自固定截止时间内已入库的保留数据，应用筛选后查不到记录时保留最近采集时间。据此区分尚未采集和筛选为空。 [Dash 定向测试](../../../../frontend/workspace/src/features/mcp-insights/Insights.test.tsx) · [路由](../../../../frontend/workspace/src/routes/mcp-insights.tsx)
 - 增加分类筛选和无匹配但仍有采集记录的断言后，E1/E2 及真实 OAuth 链路 7 项测试重新通过，耗时 9.1 秒。Traces 列表仍为 3 条 SQL，复测权限、窗口列表、最近采集查询分别为 0.610、1.051、0.502 毫秒。
 - 实际 Phoenix SDL 重新生成后，Dash 类型检查、6 项页面定向测试和 GraphQL 源码与生成物合同均通过。定向测试覆盖全局权限预检查、默认 Findings、类别筛选、证据链接与两个空状态。
 

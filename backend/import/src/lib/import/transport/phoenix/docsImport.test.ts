@@ -10,6 +10,9 @@ import {
   cancelDocImport,
   previewDocImportTarget,
   startDocImport,
+  stageDocImportBodies,
+  stageDocImportRequestBytes,
+  type TDocImportStageItem,
   type TSourceInfo,
 } from './docsImport'
 
@@ -72,6 +75,47 @@ describe('Docs import GraphQL Json variables', () => {
       await expect(result).rejects.toMatchObject({ message, code: reasonCode })
     },
   )
+
+  it('encodes the staged BodyBag thumbnail as a Json scalar and measures the actual request', async () => {
+    const thumbnail = {
+      version: 1 as const,
+      blocks: [{ type: 'paragraph' as const, text: 'A "quoted" title.' }],
+    }
+    const items: TDocImportStageItem[] = [
+      {
+        externalRef: 'docs/guide.md',
+        bodyBag: {
+          bodyHash: 'hash',
+          digest: 'A guide',
+          html: '<p>A guide</p>',
+          json: '[]',
+          markdown: 'A guide',
+          plainText: 'A guide',
+          schemaVersion: 1,
+          toc: [],
+          thumbnail,
+        },
+      },
+      { externalRef: 'docs/large.md', skipped: { code: 'content_too_large' } },
+      {
+        externalRef: 'docs/empty.md',
+        failed: { code: 'empty_document', stage: 'conversion', message: 'Empty' },
+      },
+    ]
+    let sent = ''
+    await stageDocImportBodies('home', 'job-1', items, {
+      serviceSubject: 'service:import',
+      graphqlEndpoint: 'https://example.test/graphql',
+      fetchImpl: async (_input, init) => {
+        sent = String(init?.body)
+        return Response.json({ data: { stageDocImportBodies: { status: 'READY' } } })
+      },
+    })
+    const request = JSON.parse(sent)
+    expect(request.variables.items[0].bodyBag.thumbnail).toBe(JSON.stringify(thumbnail))
+    expect(request.variables.items.slice(1)).toEqual(items.slice(1))
+    expect(stageDocImportRequestBytes('home', 'job-1', items)).toBe(Buffer.byteLength(sent, 'utf8'))
+  })
 
   it('encodes SourceTree objects as the backend Json scalar string input', async () => {
     const requests: Array<Record<string, unknown>> = []

@@ -2,7 +2,7 @@
 
 [迁移总览](../dash-to-workspace.md) · [入口清单](inventory.md)
 
-目标为全新环境。无历史数据迁移、兼容身份或旧地址跳转。回退单位是一次完整发布的应用和基础设施配置，不包含数据操作。下列步骤尚未执行。
+目标为全新环境。无历史数据迁移、兼容身份或旧地址跳转。回退单位是一次完整发布的应用和基础设施配置，不包含数据操作。仓库内实施与本地验收见 [执行记录](progress.md)，生产外部切换步骤待执行。
 
 ## 1. 主机名与完整 URL
 
@@ -32,19 +32,19 @@
 
 ## 2. 同一切换批次中的依赖清单
 
-| 环节           | 改动和验收                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 应用与构建     | [子应用包](../../../frontend/dash/package.json) 改为 `@groupher/frontend-workspace`，目录改为 `frontend/workspace`。同步根脚本、锁文件、过滤器、图标与壁纸同步、清理命令、类型检查和构建产物路径。原生路由树从新目录生成                                                                                                                                                                                  |
-| URL 生产与消费 | [Core 地址配置](../../../frontend/core/config/values.ts) 的 DASH_SITE_URL 和 DASH_SITE 等应用地址改用 Workspace 命名。核对 dsbRoutes、路径解析器、跨站 Link、社区管理按钮、邮件链接、登录回跳和绝对资源地址。站内链接始终生成规范主机名                                                                                                                                                                   |
-| Dev Hub        | [服务登记](../../../local/dev-hub/src/server/services.ts) 的 id、root、端点表、依赖链、启动策略、环境键、服务身份、健康检查、打开地址及 portless 注册同步迁移。服务 ID 用 workspace，主机短名用 ws，长名称在本地网关指向同一服务。只启动一个进程。核对服务列表、日志、重启、状态与故障恢复                                                                                                                |
-| 开发入口       | [Makefile](../../../Makefile) 和 [pnpm 脚本](../../../package.json) 同步改为 `fe.dev.workspace`、`dev:workspace`，统一转交 Hub。Hub 内部调用 `fe.dev.workspace.managed`。验收用 `pnpm devhub start workspace` 和 `pnpm devhub url workspace`，更新本地环境指南和相关 skill                                                                                                                                |
-| 路由与发布     | [应用配置](../../../frontend/dash/app.config.ts) 同步生产 base、动态本地域根、allowedHosts、HMR。[Cloudflare 配置](../../../frontend/dash/cloudflare.config.ts) 与 Gateway 同步 Worker 名称、绑定、路由优先级、两个域名的 DNS 和证书。检查静态资源、SSR、深链和同源导入代理                                                                                                                               |
-| 认证与服务身份 | 同步 Auth 回跳白名单、Phoenix Origin、CORS、CSRF、Assets Hub、会话 Cookie 范围和 OAuth 测试。只信任实际需要的来源，不用泛域放宽权限。将 Dev Hub 的 dash-development、dev-hub-local-dash 与导入所用 service:dash 身份按签发端和校验端成对迁移，核对内部导入权限及部署密钥                                                                                                                                  |
-| CI 与运维      | [构建](../../../.github/workflows/build-dash.yml)、[部署](../../../.github/workflows/deploy-dash-worker.yml) 的文件名、路径触发器、并发组、包过滤器、必需检查名和环境配置同步更新。[E2E](../../../.github/workflows/e2e-scenarios.yml) 的 E2E_DASH_URL 改为 E2E_WORKSPACE_URL，更新场景清单、测试夹具、认证冒烟及[状态探针](../../../ops/status/src/probes.ts)。检查规范地址 /health 与长名称导航两条链路 |
+| 环节           | 改动和验收                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 应用与构建     | [子应用包](../../../frontend/workspace/package.json) 改为 `@groupher/frontend-workspace`，目录改为 `frontend/workspace`。同步根脚本、锁文件、过滤器、图标与壁纸同步、清理命令、类型检查和构建产物路径。原生路由树从新目录生成                                                                                                                                                                                       |
+| URL 生产与消费 | [Core 地址配置](../../../frontend/core/config/values.ts) 的 DASH_SITE_URL 和 DASH_SITE 等应用地址改用 Workspace 命名。核对 dsbRoutes、路径解析器、跨站 Link、社区管理按钮、邮件链接、登录回跳和绝对资源地址。站内链接始终生成规范主机名                                                                                                                                                                             |
+| Dev Hub        | [服务登记](../../../local/dev-hub/src/server/services.ts) 的 id、root、端点表、依赖链、启动策略、环境键、服务身份、健康检查、打开地址及 portless 注册同步迁移。服务 ID 用 workspace，主机短名用 ws，长名称在本地网关指向同一服务。只启动一个进程。核对服务列表、日志、重启、状态与故障恢复                                                                                                                          |
+| 开发入口       | [Makefile](../../../Makefile) 和 [pnpm 脚本](../../../package.json) 同步改为 `fe.dev.workspace`、`dev:workspace`，统一转交 Hub。Hub 内部调用 `fe.dev.workspace.managed`。验收用 `pnpm devhub start workspace` 和 `pnpm devhub url workspace`，更新本地环境指南和相关 skill                                                                                                                                          |
+| 路由与发布     | [应用配置](../../../frontend/workspace/app.config.ts) 同步生产 base、动态本地域根、allowedHosts、HMR。[Cloudflare 配置](../../../frontend/workspace/cloudflare.config.ts) 与 Gateway 同步 Worker 名称、绑定、路由优先级、两个域名的 DNS 和证书。检查静态资源、SSR、深链和同源导入代理                                                                                                                               |
+| 认证与服务身份 | 同步 Auth 回跳白名单、Phoenix Origin、CORS、CSRF、Assets Hub、会话 Cookie 范围和 OAuth 测试。只信任实际需要的来源，不用泛域放宽权限。将 Dev Hub 的 dash-development、dev-hub-local-dash 与导入所用 service:dash 身份按签发端和校验端成对迁移，核对内部导入权限及部署密钥                                                                                                                                            |
+| CI 与运维      | [构建](../../../.github/workflows/build-workspace.yml)、[部署](../../../.github/workflows/deploy-workspace-worker.yml) 的文件名、路径触发器、并发组、包过滤器、必需检查名和环境配置同步更新。[E2E](../../../.github/workflows/e2e-scenarios.yml) 的 E2E_DASH_URL 改为 E2E_WORKSPACE_URL，更新场景清单、测试夹具、认证冒烟及[状态探针](../../../ops/status/src/probes.ts)。检查规范地址 /health 与长名称导航两条链路 |
 
 ## 3. 发布工作包
 
-**生产**优先由 Workspace Worker 的[请求入口](../../../frontend/dash/src/server.tsx)在渲染和认证前执行长名称规则，短名称提供应用服务。P4-E 核实 Cloudflare 主机路由、静态资源与 Worker 执行顺序。若请求提前被平台接管，改由 Cloudflare 路由规则统一处理并记录选型。生产只保留一个规范化执行主体。当前 [Edge Router 测试](../../../infra/edge-router/src/index.test.ts) 对 Dash 主机断言 404，不能默认改由它承载应用。新域名、静态资源和认证跳转均需核对真实 Worker 路由。
+**生产**优先由 Workspace Worker 的[请求入口](../../../frontend/workspace/src/server.tsx)在渲染和认证前执行长名称规则，短名称提供应用服务。P4-E 核实 Cloudflare 主机路由、静态资源与 Worker 执行顺序。若请求提前被平台接管，改由 Cloudflare 路由规则统一处理并记录选型。生产只保留一个规范化执行主体。Worker 启用 runWorkerFirst 与 WORKSPACE_ASSETS binding，确保长域名先经过拒绝/规范化判断；短域名按既有资源路径读取静态资源。当前 [Edge Router 测试](../../../infra/edge-router/src/index.test.ts) 对 Dash 主机断言 404，不能默认改由它承载应用。新域名、静态资源和认证跳转均需核对真实 Worker 路由。
 
 **本地**由 Dev Hub 管理单个 workspace 服务的生命周期，[Dev Gateway](../../../infra/dev-gateway/src/routing.ts) 负责本地主机匹配、等价的长名称规则、代理和 HMR。校验自定义根与默认根、应用地址与健康地址。隔离 E2E 使用自己的测试监听，不改变共享 Hub。
 
@@ -66,6 +66,8 @@
 按[长名称请求矩阵](#长名称请求矩阵)逐项核对。页面导航应保留目标地址，服务端函数与预加载数据请求应被拒绝且无业务副作用，脚本、样式和动态加载的资源只从短名称提供。将脱敏后的请求与响应结果关联到构建版本，供 P4-F 复测。
 
 ## 4. 切换与回退
+
+首次切换前 GitHub repository variable `WORKSPACE_PRODUCTION_ENABLED` 保持未设置（或 `false`）。Workspace、Phoenix、Assets Hub、Community、Landing 与 Status 的自动 push 发布仅在该变量为 `true` 时执行；PR 和 push 的构建、检查及 Worker dry-run 保持可用。首次发布使用各自既有的显式 workflow_dispatch 确认入口，在同一批次协调服务身份、域名与消费者。确认线上双域及真实业务链路全部通过后才将变量设为 `true` 恢复自动发布。回退期间先停用此变量。仓库变更本身不会修改 GitHub 变量或执行生产发布。
 
 1. **准备**：P0 登记仓库外的 DNS、证书、Worker、凭据、CI 环境变量和分支保护责任人。预检两域的解析和证书、构建与部署 dry-run，记录外部配置及已有的发布版本。
 2. **切换**：P4 以同一发布批次更新服务身份与准入、路由、应用、链接生成端和探针，撤下旧域名及旧服务登记。禁止出现应用已改名而 Dev Hub、Auth 或 CI 仍依赖 dash 的交付状态。

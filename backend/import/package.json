@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start import",
-    "dev:managed": "bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port 8001",
+    "dev:managed": "bun x --bun --no-install cf dev --mode development",
     "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
     "test:worker": "bun ./scripts/worker-smoke.mjs",
     "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",

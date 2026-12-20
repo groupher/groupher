@@ -310,8 +310,8 @@ function paginationBoundaries(generated) {
 // 复用 SSR 查询选项所调用的纯构造函数，并覆盖非平台默认值和 Cursor 模式。
 function ssrRows(generated) {
   const community = 'frontend/community/src/server/community.ts'
-  const dash = 'frontend/dash/src/server/community.ts'
-  const dashCms = 'frontend/dash/src/server/cms.ts'
+  const dash = 'frontend/workspace/src/server/community.ts'
+  const dashCms = 'frontend/workspace/src/server/cms.ts'
   const filter = { community: 'home' }
   const configs = {
     'route-inputs': DEFAULT_EFFECTIVE_PAGI_CONFIG,

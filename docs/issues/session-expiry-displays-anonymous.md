@@ -1,6 +1,6 @@
 # Auth Refresh Issue
 
-当前入口见 [Auth](../auth/README.md) 与[浏览器会话合同](../auth/browser-session.md)。
+本文记录 Dash 阶段认证恢复问题及修复证据；当前团队端应用见 [Workspace](../workspace/README.md)。当前入口见 [Auth](../auth/README.md) 与[浏览器会话合同](../auth/browser-session.md)。
 
 ## 当前结论
 

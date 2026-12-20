@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  dsbRoutes,
   isActiveCommunityRoute,
   isActiveDsbRoute,
   parseDsbPathname,
@@ -44,7 +45,7 @@ describe('platform route search', () => {
       preserveSearch: true,
     })
     expect(next.startsWith('/acme/post/content')).toBe(true)
-    const nextSearch = new URL(next, 'https://dash.groupher.localhost').searchParams
+    const nextSearch = new URL(next, 'https://ws.groupher.localhost').searchParams
 
     expect(nextSearch.get('page')).toBe('6')
     expect(nextSearch.get('tab')).toBe('published')
@@ -52,6 +53,30 @@ describe('platform route search', () => {
     expect(nextSearch.get('mode')).toBe('dark')
     expect(nextSearch.get('other')).toBe('keep')
     expect(nextSearch.get('unexpected')).toBeNull()
+  })
+
+  it('only carries shell search into Settings', () => {
+    const current = new URLSearchParams('lang=zh&mode=live&docId=123&page=2')
+    const target = dsbRoutes.section({
+      community: 'acme',
+      section: 'settings',
+      search: {
+        lang: current.get('lang'),
+        mode: current.get('mode'),
+      },
+    })
+    expect(resolveDsbRoute(target, { currentSearch: current })).toBe(
+      '/acme/settings?lang=zh&mode=live',
+    )
+  })
+
+  it('creates canonical Docs layout paths', () => {
+    expect(resolveDsbRoute(dsbRoutes.docLayoutCover({ community: 'acme' }), {})).toBe(
+      '/acme/doc/layout/cover',
+    )
+    expect(resolveDsbRoute(dsbRoutes.docLayoutFaq({ community: 'acme' }), {})).toBe(
+      '/acme/doc/layout/faq',
+    )
   })
 
   it('keeps doc editor and import allowlist keys, drops unknown keys', () => {
@@ -99,7 +124,7 @@ describe('platform route search', () => {
       },
     )
     expect(next.startsWith('/acme/custom')).toBe(true)
-    const nextSearch = new URL(next, 'https://dash.groupher.localhost').searchParams
+    const nextSearch = new URL(next, 'https://ws.groupher.localhost').searchParams
 
     expect(nextSearch.get('page')).toBeNull()
     expect(nextSearch.get('scope')).toBe('members')

@@ -6,7 +6,7 @@
 
 ## 授权数据获取与消费
 
-当前[社区父路由](../../../frontend/dash/src/routes/$community/route.tsx#L19)在 beforeLoad 固定跳转，loader 调用 loadCommunity 并缓存 Community、Dashboard 和 Wallpaper。[useGate](../../../frontend/core/hooks/useGate/index.ts#L98) 在客户端依赖账号和浏览器查询，无法直接供 SSR 或路由加载前使用。
+当前[社区父路由](../../../frontend/workspace/src/routes/$community/route.tsx#L19)在 beforeLoad 固定跳转，loader 调用 loadCommunity 并缓存 Community、Dashboard 和 Wallpaper。[useGate](../../../frontend/core/hooks/useGate/index.ts#L98) 在客户端依赖账号和浏览器查询，无法直接供 SSR 或路由加载前使用。
 
 P0 先核实从社区 slug 取得 ref 的最小查询、现有 [Passport 查询](../../../frontend/core/schemas/pages/passport.ts)能否在服务端按当前会话调用，以及各页真实的读取条件。未确认前不假设需要新增 GraphQL 字段或 Workspace 角色。P1-A 按以下顺序接入。
 
@@ -32,7 +32,7 @@ P0 先核实从社区 slug 取得 ref 的最小查询、现有 [Passport 查询]
 
 ## 默认入口与授权
 
-[站点根](../../../frontend/dash/src/routes/index.tsx) 先确定社区。[社区父路由](../../../frontend/dash/src/routes/$community/route.tsx) 的 beforeLoad 与[社区 index](../../../frontend/dash/src/routes/$community/index.tsx) 也写死了 overview。三处统一调用入口选择逻辑，避免先跳到无权页再纠正。区分根路径、聚合入口、显式深链和返回操作。
+[站点根](../../../frontend/workspace/src/routes/index.tsx) 先确定社区。[社区父路由](../../../frontend/workspace/src/routes/$community/route.tsx) 的 beforeLoad 与[社区 index](../../../frontend/workspace/src/routes/$community/index.tsx) 也写死了 overview。三处统一调用入口选择逻辑，避免先跳到无权页再纠正。区分根路径、聚合入口、显式深链和返回操作。
 
 1. 等待身份和当前社区授权结果。未登录进入认证，加载中不渲染管理菜单。失败显示可重试错误，禁止当作空权限。
 2. 依次选择可访问的 Home、菜单顺序中的首个已开放业务页、有可用子项的 Settings。都不可用时显示无权状态。仅有设置权限时，在设置内不显示会跳回自身的返回按钮。
@@ -56,7 +56,7 @@ P0 先核实从社区 slug 取得 ref 的最小查询、现有 [Passport 查询]
 
 ### 部分授权验收
 
-P0 核实下列组合的真实读取条件。若某项无法独立授权，记录依赖动作和最接近的有效组合，按真实权限注明预期。P1-E 在浏览器覆盖已接入的入口，P2 逐页归位时复测侧栏、[CMS 封面](../../../frontend/dash/src/routes/$community/cms.tsx)、Settings 封面、快捷入口和直接访问。
+P0 核实下列组合的真实读取条件。若某项无法独立授权，记录依赖动作和最接近的有效组合，按真实权限注明预期。P1-E 在浏览器覆盖已接入的入口，P2 逐页归位时复测侧栏、[CMS 封面](../../../frontend/workspace/src/routes/$community/cms.tsx)、Settings 封面、快捷入口和直接访问。
 
 | 验收身份           | CMS                | Settings         | 社区根路径与关键断言                                                                                                                  |
 | ------------------ | ------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,15 +100,15 @@ TanStack 文件路由负责 URL、参数、loader 和页面生命周期。现有
 | 切换社区、账号或 demo/live         | 清空两类来源，按新上下文重新解析                             | 旧请求返回不可恢复旧高亮或数据               |
 | 来源失权                           | 丢弃该来源，返回时重新选择可访问目标                         | 当前页也失权时立即停止展示受限内容并拒绝访问 |
 
-[查询参数](../../../frontend/dash/src/utils/route-search.ts) 中 lang、mode 按 Shell 规则保留。docId 只回 Doc 编辑页，Logs 使用自己的筛选校验器，Ticket 的 id 属于路径。进入设置只传目标允许的参数，不直接沿用 Group 的 preserveSearch。从记录、解析到实际跳转均保留来源的合法路径、查询和片段，分页、筛选、临时选中只保证现有 URL 或 Store 能恢复的部分，不新增通用状态存储。
+[查询参数](../../../frontend/workspace/src/utils/route-search.ts) 中 lang、mode 按 Shell 规则保留。docId 只回 Doc 编辑页，Logs 使用自己的筛选校验器，Ticket 的 id 属于路径。进入设置只传目标允许的参数，不直接沿用 Group 的 preserveSearch。从记录、解析到实际跳转均保留来源的合法路径、查询和片段，分页、筛选、临时选中只保证现有 URL 或 Store 能恢复的部分，不新增通用状态存储。
 
 ## 当前编辑的离开保护
 
-仅验证新环境内的操作。复用[返回钩子](../../../frontend/core/unit/DsbThread/SideMenu/beforeBack.ts)、[Wallpaper 路由](../../../frontend/dash/src/routes/$community/appearance/wallpaper.tsx) 的 blocker 和各编辑器自己的确认机制。统一出口检查顺序，避免一次导航弹出两次确认。
+仅验证新环境内的操作。复用[返回钩子](../../../frontend/core/unit/DsbThread/SideMenu/beforeBack.ts)、[Wallpaper 路由](../../../frontend/workspace/src/routes/$community/appearance/wallpaper.tsx) 的 blocker 和各编辑器自己的确认机制。统一出口检查顺序，避免一次导航弹出两次确认。
 
 - 设置、栏目返回、普通链接、浏览器后退均验证允许、取消和保存失败。取消时原表单、URL、侧栏及返回记录不变。保存失败保留重试入口，不能仅凭 PendingSaveNotice 放行。
 - 刷新或关闭按页面现有 beforeunload 能力验收。分别覆盖 Wallpaper、Doc 正文、发布队列抽屉和全局配置保存。无编辑状态不阻挡。
-- 先补[菜单事件](../../../frontend/core/unit/DsbThread/SideMenu/events.test.ts)和[返回钩子](../../../frontend/core/unit/DsbThread/SideMenu/beforeBack.test.ts)测试，再验证真实路由、直接刷新、权限撤回和连续点击。失败记录预期与实际 URL、选中项、返回地址和请求列表。
+- 先补[菜单事件](../../../frontend/core/unit/DsbThread/SideMenu/navigation.test.ts)和[返回钩子](../../../frontend/core/unit/DsbThread/SideMenu/beforeBack.test.ts)测试，再验证真实路由、直接刷新、权限撤回和连续点击。失败记录预期与实际 URL、选中项、返回地址和请求列表。
 
 ## 导航验收路径
 

@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
-import { dsbRoutes, Link as PlatformLink } from '~/platform'
 import { invalidateExact } from '~/query/invalidation/executor'
+import { viewerQueryKeys } from '~/query/key'
 import useAccount from '~/stores/account/hooks'
 
+import CommunityReviewLinks from './CommunityReviewLinks'
 import ItemReports from './ItemReports'
 import { alertItems, resolveAlertItem } from './schema'
 
@@ -23,42 +24,59 @@ export default function AlertWall({ community }: { community?: string }) {
   const scope = community
     ? { type: 'COMMUNITY' as const, community }
     : { type: 'PLATFORM' as const }
-  const queryKey = ['alert-wall', accountScope || 'anonymous', community || 'platform', page]
+  const queryKey = viewerQueryKeys.alertWall(
+    accountScope || 'anonymous',
+    community || 'platform',
+    page,
+  )
   const items = useQuery({
     queryKey,
-    queryFn: async () => {
-      const response = await browserGraphQLRequest(alertItems, {
-        scope,
-        pagi: { offset: { page, size: 50 } },
-      })
+    queryFn: async ({ signal }) => {
+      const response = await browserGraphQLRequest(
+        alertItems,
+        {
+          scope,
+          pagi: { offset: { page, size: 50 } },
+        },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return response.alertItems
     },
+    enabled: !!accountScope,
   })
   const history = useQuery({
-    queryKey: [
-      'alert-wall-history',
+    queryKey: viewerQueryKeys.alertWall(
       accountScope || 'anonymous',
       community || 'platform',
       historyPage,
-    ],
-    queryFn: async () => {
-      const response = await browserGraphQLRequest(alertItems, {
-        scope,
-        filter: { closed: true },
-        pagi: { offset: { page: historyPage, size: 50 } },
-      })
+      true,
+    ),
+    queryFn: async ({ signal }) => {
+      const response = await browserGraphQLRequest(
+        alertItems,
+        {
+          scope,
+          filter: { closed: true },
+          pagi: { offset: { page: historyPage, size: 50 } },
+        },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return response.alertItems
     },
-    enabled: historyOpen,
+    enabled: historyOpen && !!accountScope,
   })
   const resolve = useMutation({
     mutationFn: ({ id, version }: { id: string; version: number }) =>
-      browserGraphQLRequest(resolveAlertItem, {
-        id,
-        resolution: 'reviewed',
-        expectedVersion: version,
-        commandId: (commandId.current ??= crypto.randomUUID()),
-      }),
+      browserGraphQLRequest(
+        resolveAlertItem,
+        {
+          id,
+          resolution: 'reviewed',
+          expectedVersion: version,
+          commandId: (commandId.current ??= crypto.randomUUID()),
+        },
+        { accountScope: accountScope ?? undefined },
+      ),
     onSuccess: async () => {
       commandId.current = null
       await invalidateExact(client, [{ queryKey }])
@@ -69,26 +87,7 @@ export default function AlertWall({ community }: { community?: string }) {
     <section className='mx-auto max-w-5xl px-5 py-8'>
       <header className='mb-5 flex items-center justify-between gap-3'>
         <h1 className='text-xl font-semibold'>{t('alert_wall.title')}</h1>
-        <nav className='flex gap-4 text-sm'>
-          {community && (
-            <PlatformLink
-              className='underline'
-              route={dsbRoutes.section({ community, section: 'review-queue', search: {} })}
-              navigation='router'
-            >
-              {t('cms_review.pending_title')}
-            </PlatformLink>
-          )}
-          {community && (
-            <PlatformLink
-              className='underline'
-              route={dsbRoutes.section({ community, section: 'review-bot', search: {} })}
-              navigation='router'
-            >
-              {t('review_bot.settings')}
-            </PlatformLink>
-          )}
-        </nav>
+        {community && <CommunityReviewLinks community={community} />}
       </header>
       {items.isPending ? (
         <p className='text-digest text-sm'>{t('alert_wall.loading')}</p>

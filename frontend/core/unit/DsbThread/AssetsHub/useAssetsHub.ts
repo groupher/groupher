@@ -7,6 +7,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import usePagiPosition from '~/hooks/usePagiPosition'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/assets'
@@ -45,6 +46,7 @@ const EMPTY_REFS_STATE: TReferencesState = {
 /** Exposes assets hub state and actions through the shared React hook boundary. */
 export default function useAssetsHub(initialData?: TPagedAssets | null): TAssetsHubLogic {
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const [status, setStatus] = useState<string>(ASSETS_HUB_UPLOAD_STATUS.IDLE)
   const [busy, setBusy] = useState(false)
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
@@ -81,21 +83,29 @@ export default function useAssetsHub(initialData?: TPagedAssets | null): TAssets
     isFetching: loading,
     refetch: reload,
   } = useQuery(
-    graphqlQueryOptions<{ pagedCommunityAssets: TPagedAssets }>(S.pagedCommunityAssets, {
-      community,
-      filter: assetFilter,
-      pagi: position.input,
-    }),
+    graphqlQueryOptions<{ pagedCommunityAssets: TPagedAssets }>(
+      S.pagedCommunityAssets,
+      {
+        community,
+        filter: assetFilter,
+        pagi: position.input,
+      },
+      { accountScope },
+    ),
   )
   const {
     data: statsData,
     error: statsError,
     refetch: reloadStats,
   } = useQuery(
-    graphqlQueryOptions<{ communityAssetStats: TAssetStats }>(S.communityAssetStats, {
-      community,
-      filter: assetFilter,
-    }),
+    graphqlQueryOptions<{ communityAssetStats: TAssetStats }>(
+      S.communityAssetStats,
+      {
+        community,
+        filter: assetFilter,
+      },
+      { accountScope },
+    ),
   )
 
   const assets = useMemo(

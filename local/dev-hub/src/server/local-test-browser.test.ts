@@ -13,16 +13,16 @@ import {
 
 test('user UI navigation stays on the selected app origin and user community routes', () => {
   assert.equal(
-    assertUserUIPath('/demo-one/docs/page-1', 'demo-one', 'dash'),
-    'https://dash.groupher.localhost/demo-one/docs/page-1',
+    assertUserUIPath('/demo-one/docs/page-1', 'demo-one', 'workspace'),
+    'https://ws.groupher.localhost/demo-one/docs/page-1',
   )
   assert.equal(
     assertUserUIPath('/home/post', 'demo-one', 'community'),
     'https://community.groupher.localhost/home/post',
   )
   assert.equal(
-    assertUserUIPath('/demo-one/', 'demo-one', 'dash'),
-    'https://dash.groupher.localhost/demo-one/',
+    assertUserUIPath('/demo-one/', 'demo-one', 'workspace'),
+    'https://ws.groupher.localhost/demo-one/',
   )
 
   for (const path of [
@@ -35,7 +35,7 @@ test('user UI navigation stays on the selected app origin and user community rou
     '/demo-one\\docs',
     '/demo-one/%2f%2fevil',
   ])
-    assert.throws(() => assertUserUIPath(path, 'demo-one', 'dash'))
+    assert.throws(() => assertUserUIPath(path, 'demo-one', 'workspace'))
 })
 
 test('user UI link actions reject external or out-of-scope destinations', () => {
@@ -57,7 +57,11 @@ test('user UI link actions reject external or out-of-scope destinations', () => 
 
 test('user UI page location remains on allowed app routes after each interaction', () => {
   assert.doesNotThrow(() =>
-    assertUserUIPageLocation('https://dash.groupher.localhost/demo-one/docs', 'demo-one', 'dash'),
+    assertUserUIPageLocation(
+      'https://ws.groupher.localhost/demo-one/docs',
+      'demo-one',
+      'workspace',
+    ),
   )
   assert.doesNotThrow(() =>
     assertUserUIPageLocation(
@@ -69,26 +73,26 @@ test('user UI page location remains on allowed app routes after each interaction
   for (const url of [
     'https://evil.example/demo-one/docs',
     'https://community.groupher.localhost/other-community/post',
-    'https://dash.groupher.localhost/demo-one/docs?secret=1',
+    'https://ws.groupher.localhost/demo-one/docs?secret=1',
   ])
-    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
+    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'workspace'))
 })
 
 test('secondary browser actions remain within their own sibling domain', () => {
   const root = 'groupher-feature.localhost'
   assert.equal(
-    assertUserUIPath('/home/overview', 'demo-one', 'dash', root),
-    'https://dash.groupher-feature.localhost/home/overview',
+    assertUserUIPath('/home/overview', 'demo-one', 'workspace', root),
+    'https://ws.groupher-feature.localhost/home/overview',
   )
   assert.throws(() =>
     assertUserUIPageLocation(
-      'https://dash.groupher.localhost/home/overview',
+      'https://ws.groupher.localhost/home/overview',
       'demo-one',
-      'dash',
+      'workspace',
       root,
     ),
   )
-  assert.throws(() => assertUserUIPath('/home/overview', 'demo-one', 'dash', 'evil.example'))
+  assert.throws(() => assertUserUIPath('/home/overview', 'demo-one', 'workspace', 'evil.example'))
 })
 
 test('worker UI operations accept only accessible locator operations and the key allowlist', () => {
@@ -225,18 +229,18 @@ test('an interrupted ephemeral owner is reaped only after it exits', async (t) =
 test('monitor log filters stay within the selected current community route', () => {
   assert.doesNotThrow(() =>
     assertUserUIPageLocation(
-      'https://dash.groupher.localhost/demo-one/monitoring/logs?login=alice&anchor=2026-12-01T00%3A00%3A00Z',
+      'https://ws.groupher.localhost/demo-one/monitoring/logs?login=alice&anchor=2026-12-01T00%3A00%3A00Z',
       'demo-one',
-      'dash',
+      'workspace',
     ),
   )
   for (const url of [
-    'https://dash.groupher.localhost/demo-one/monitoring/logs?redirect=https://example.com',
-    'https://dash.groupher.localhost/other/monitoring/logs?login=alice',
-    'https://dash.groupher.localhost/demo-one/docs?login=alice',
-    'https://dash.groupher.localhost/demo-one/logs?login=alice',
+    'https://ws.groupher.localhost/demo-one/monitoring/logs?redirect=https://example.com',
+    'https://ws.groupher.localhost/other/monitoring/logs?login=alice',
+    'https://ws.groupher.localhost/demo-one/docs?login=alice',
+    'https://ws.groupher.localhost/demo-one/logs?login=alice',
   ])
-    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
+    assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'workspace'))
 })
 
 test('monitor log guard rejects wrong apps, oversized, duplicate and obsolete fields', () => {
@@ -269,24 +273,24 @@ test('monitor log guard rejects wrong apps, oversized, duplicate and obsolete fi
     assert.throws(
       () =>
         assertUserUIPageLocation(
-          'https://dash.groupher.localhost/demo-one/monitoring/logs?' + query,
+          'https://ws.groupher.localhost/demo-one/monitoring/logs?' + query,
           'demo-one',
-          'dash',
+          'workspace',
         ),
       query,
     )
   assert.doesNotThrow(() =>
     assertUserUIPageLocation(
-      'https://dash.groupher.localhost/demo-one/monitoring/logs?requestId=server-trace-42&level=warning&component=command',
+      'https://ws.groupher.localhost/demo-one/monitoring/logs?requestId=server-trace-42&level=warning&component=command',
       'demo-one',
-      'dash',
+      'workspace',
     ),
   )
 })
 
 test('managed monitor fields match the current frontend search contract', () => {
   const contract = readFileSync(
-    new URL('../../../../frontend/dash/src/features/monitor/search.ts', import.meta.url),
+    new URL('../../../../frontend/workspace/src/features/monitor/search.ts', import.meta.url),
     'utf8',
   )
   const guard = readFileSync(new URL('./local-test-browser.ts', import.meta.url), 'utf8')
@@ -335,14 +339,17 @@ test('managed monitor values enforce current typed dimensions and bounds', () =>
     ['logs', 'status', 200, false],
   ]
   for (const [source, key, value, accepted] of cases) {
-    const location = `https://dash.groupher.localhost/demo-one/monitoring/${source}?${new URLSearchParams({ [key]: JSON.stringify(value) })}`
+    const location = `https://ws.groupher.localhost/demo-one/monitoring/${source}?${new URLSearchParams({ [key]: JSON.stringify(value) })}`
     if (accepted)
       assert.doesNotThrow(
-        () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+        () => assertUserUIPageLocation(location, 'demo-one', 'workspace'),
         `${key}=${value}`,
       )
     else
-      assert.throws(() => assertUserUIPageLocation(location, 'demo-one', 'dash'), `${key}=${value}`)
+      assert.throws(
+        () => assertUserUIPageLocation(location, 'demo-one', 'workspace'),
+        `${key}=${value}`,
+      )
   }
 })
 
@@ -358,7 +365,7 @@ test('受管 UI 截图只使用已校验身份和仓库固定目录', () => {
 })
 
 test('受管monitor URL支持有界真实ID/快照/关联导航，拒绝重复和非合同字段', () => {
-  const base = 'https://dash.groupher.localhost/demo-one/monitoring/api'
+  const base = 'https://ws.groupher.localhost/demo-one/monitoring/api'
   const id = 'GPI_' + 'a'.repeat(118)
   const query = new URLSearchParams({
     view: 'records',
@@ -371,12 +378,15 @@ test('受管monitor URL支持有界真实ID/快照/关联导航，拒绝重复�
     anchor: '2026-12-18T01:00:00.000Z',
     history: 'false',
   })
-  assert.doesNotThrow(() => assertUserUIPageLocation(base + '?' + query, 'demo-one', 'dash'))
+  assert.doesNotThrow(() => assertUserUIPageLocation(base + '?' + query, 'demo-one', 'workspace'))
   assert.equal(
-    assertUserUIPath('/demo-one/monitoring/api?' + query, 'demo-one', 'dash'),
+    assertUserUIPath('/demo-one/monitoring/api?' + query, 'demo-one', 'workspace'),
     base + '?' + query,
   )
-  assert.equal(assertUserUILinkHref(base + '?' + query, 'demo-one', 'dash'), base + '?' + query)
+  assert.equal(
+    assertUserUILinkHref(base + '?' + query, 'demo-one', 'workspace'),
+    base + '?' + query,
+  )
   for (const bad of [
     'recordId=x&recordId=y',
     'script=alert(1)',
@@ -392,39 +402,51 @@ test('受管monitor URL支持有界真实ID/快照/关联导航，拒绝重复�
     'recordTrail=' +
       encodeURIComponent(JSON.stringify([{ id: '71', type: 'DECISIONS', cookie: 'x' }])),
   ])
-    assert.throws(() => assertUserUIPageLocation(base + '?' + bad, 'demo-one', 'dash'), bad)
+    assert.throws(() => assertUserUIPageLocation(base + '?' + bad, 'demo-one', 'workspace'), bad)
   assert.throws(() =>
     assertUserUIPageLocation(
       base.replace('demo-one', 'other') + '?view=records',
       'demo-one',
-      'dash',
+      'workspace',
     ),
   )
   assert.throws(() =>
-    assertUserUIPageLocation(base.replace('api', 'logs') + '?recordId=' + id, 'demo-one', 'dash'),
+    assertUserUIPageLocation(
+      base.replace('api', 'logs') + '?recordId=' + id,
+      'demo-one',
+      'workspace',
+    ),
   )
 })
 
 test('平台管理只允许具名MCP路由和查询状态，不接受外部origin或任意字段', () => {
   const location =
-    'https://dash.groupher.localhost/mcp-insights?view=api&observation=' +
+    'https://ws.groupher.localhost/mcp-insights?view=api&observation=' +
     encodeURIComponent(JSON.stringify({ view: 'records', recordType: 'DECISIONS', recordId: '71' }))
-  assert.doesNotThrow(() => assertUserUIPageLocation(location, 'home', 'dash'))
+  assert.doesNotThrow(() => assertUserUIPageLocation(location, 'home', 'workspace'))
   assert.throws(() =>
-    assertUserUIPageLocation(location.replace('dash.groupher', 'other.groupher'), 'home', 'dash'),
+    assertUserUIPageLocation(
+      location.replace('ws.groupher', 'other.groupher'),
+      'home',
+      'workspace',
+    ),
   )
   assert.throws(() =>
-    assertUserUIPageLocation(location + '&redirect=https%3A%2F%2Fevil.example', 'home', 'dash'),
+    assertUserUIPageLocation(
+      location + '&redirect=https%3A%2F%2Fevil.example',
+      'home',
+      'workspace',
+    ),
   )
   assert.throws(() =>
-    assertUserUIPageLocation(location.replace('mcp-insights', 'admin'), 'home', 'dash'),
+    assertUserUIPageLocation(location.replace('mcp-insights', 'admin'), 'home', 'workspace'),
   )
   assert.throws(() => assertUserUIPageLocation(location, 'home', 'community'))
   assert.throws(() =>
     assertUserUILinkHref(
-      'https://user:secret@dash.groupher.localhost/home/overview',
+      'https://user:secret@ws.groupher.localhost/home/overview',
       'home',
-      'dash',
+      'workspace',
     ),
   )
 })
@@ -432,10 +454,10 @@ test('平台管理只允许具名MCP路由和查询状态，不接受外部origi
 test('历史导航越界后恢复原合法页面，正常历史保留完整受控URL', async () => {
   for (const rejected of [
     'https://evil.example/home/overview',
-    'https://dash.groupher.localhost/other/monitoring',
+    'https://ws.groupher.localhost/other/monitoring',
   ]) {
     let current =
-      'https://dash.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
+      'https://ws.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
     const before = current
     let restored = false
     const page = {
@@ -448,21 +470,21 @@ test('历史导航越界后恢复原合法页面，正常历史保留完整受�
         restored = true
       },
     }
-    await assert.rejects(navigateUserUIHistory(page, 'back', 'home', 'dash'))
+    await assert.rejects(navigateUserUIHistory(page, 'back', 'home', 'workspace'))
     assert.equal(current, before)
     assert.equal(restored, true)
   }
   let current =
-    'https://dash.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
+    'https://ws.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
   const page = {
     url: () => current,
     goBack: async () => {
-      current = 'https://dash.groupher.localhost/home/monitoring/api'
+      current = 'https://ws.groupher.localhost/home/monitoring/api'
     },
     goForward: async () => null,
   }
-  assert.deepEqual(await navigateUserUIHistory(page, 'back', 'home', 'dash'), {
-    url: 'https://dash.groupher.localhost/home/monitoring/api',
+  assert.deepEqual(await navigateUserUIHistory(page, 'back', 'home', 'workspace'), {
+    url: 'https://ws.groupher.localhost/home/monitoring/api',
     moved: true,
   })
 })
@@ -480,10 +502,10 @@ test('视口只允许固定档位，长记录行可用有界accessible name操�
 })
 
 test('监控语言仅接受en/zh，主题模拟仅接受light/dark', () => {
-  assert.doesNotThrow(() => assertUserUIPath('/home/monitoring/api?lang=zh', 'home', 'dash'))
-  assert.doesNotThrow(() => assertUserUIPath('/mcp-insights?view=api&lang=en', 'home', 'dash'))
+  assert.doesNotThrow(() => assertUserUIPath('/home/monitoring/api?lang=zh', 'home', 'workspace'))
+  assert.doesNotThrow(() => assertUserUIPath('/mcp-insights?view=api&lang=en', 'home', 'workspace'))
   for (const query of ['lang=fr', 'lang=zh&lang=en'])
-    assert.throws(() => assertUserUIPath(`/home/monitoring?${query}`, 'home', 'dash'))
+    assert.throws(() => assertUserUIPath(`/home/monitoring?${query}`, 'home', 'workspace'))
   for (const scheme of ['light', 'dark'] as const)
     assert.doesNotThrow(() => validateUserUIOperation({ op: 'color-scheme', scheme }))
   assert.throws(() => validateUserUIOperation({ op: 'color-scheme', scheme: 'system' } as never))
@@ -494,11 +516,13 @@ test('API详情类型独立于列表类型，其他来源不能携带它', () =>
     assertUserUIPath(
       '/home/monitoring/api?recordType=REQUESTS&detailRecordType=DECISIONS&recordId=%22203%22&status=200',
       'home',
-      'dash',
+      'workspace',
     ),
   )
   assert.throws(() =>
-    assertUserUIPath('/home/monitoring/logs?detailRecordType=DECISIONS', 'home', 'dash'),
+    assertUserUIPath('/home/monitoring/logs?detailRecordType=DECISIONS', 'home', 'workspace'),
   )
-  assert.throws(() => assertUserUIPath('/home/monitoring/api?detailRecordType=BAD', 'home', 'dash'))
+  assert.throws(() =>
+    assertUserUIPath('/home/monitoring/api?detailRecordType=BAD', 'home', 'workspace'),
+  )
 })

@@ -55,13 +55,17 @@ export default function useTrashedPosts(
   const queryRoot = [...viewerQueryKeys.all, accountScope, 'article-trash', community, thread]
   const query = useQuery({
     queryKey: [...queryRoot, position.input],
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       (
-        await browserGraphQLRequest<TTrashedPostsData>(S.trashedPosts, {
-          community,
-          thread,
-          pagi: position.input,
-        })
+        await browserGraphQLRequest<TTrashedPostsData>(
+          S.trashedPosts,
+          {
+            community,
+            thread,
+            pagi: position.input,
+          },
+          { signal, accountScope: accountScope ?? undefined },
+        )
       ).trashedArticles,
     initialData: scope === seedScope && page === 1 ? (initialData ?? undefined) : undefined,
     select: normalizePage,
@@ -85,7 +89,10 @@ export default function useTrashedPosts(
 
       try {
         const data = await executeCommand({
-          request: (variables) => browserGraphQLRequest(S.restoreTrashedPost, variables),
+          request: (variables) =>
+            browserGraphQLRequest(S.restoreTrashedPost, variables, {
+              accountScope: accountScope ?? undefined,
+            }),
           variables: {
             community,
             id,
@@ -114,7 +121,10 @@ export default function useTrashedPosts(
 
       try {
         const data = await executeCommand({
-          request: (variables) => browserGraphQLRequest(S.permanentlyDeleteTrashedPost, variables),
+          request: (variables) =>
+            browserGraphQLRequest(S.permanentlyDeleteTrashedPost, variables, {
+              accountScope: accountScope ?? undefined,
+            }),
           variables: { community, id, thread },
         })
 

@@ -23,7 +23,7 @@ test('derives a sibling domain, independent service ports and the owned database
   const result = isolatedServiceDefinitions(SERVICE_DEFINITIONS, 'feature-login', ports, database)
   const auth = result.find((service) => service.id === 'auth')!
   const phoenix = result.find((service) => service.id === 'phoenix')!
-  const dash = result.find((service) => service.id === 'dash')!
+  const workspace = result.find((service) => service.id === 'workspace')!
   const gateway = result.find((service) => service.id === 'dev-gateway')!
   const community = result.find((service) => service.id === 'community')!
   const press = result.find((service) => service.id === 'press')!
@@ -66,7 +66,7 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(assetsEnvironment.ASSETS_R2_ENDPOINT, '')
   assert.equal(assetsEnvironment.ASSETS_R2_ACCESS_KEY_ID, undefined)
   for (const service of result.filter((item) =>
-    ['dev-gateway', 'auth', 'phoenix', 'community', 'landing', 'dash', 'assets-hub'].includes(
+    ['dev-gateway', 'auth', 'phoenix', 'community', 'landing', 'workspace', 'assets-hub'].includes(
       item.id,
     ),
   )) {
@@ -90,6 +90,29 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(phoenix.localEnvironment?.env?.PORT, String(ports.phoenix))
   assert.equal(status.localEnvironment?.env?.PORT, String(ports.status))
   assert.equal(status.workerStateDir, true)
+  const importer = result.find((service) => service.id === 'import')!
+  const converter = result.find((service) => service.id === 'converter')!
+  assert.ok(ISOLATED_CORE_SERVICE_IDS.has('import'))
+  assert.ok(ISOLATED_CORE_SERVICE_IDS.has('converter'))
+  assert.equal(importer.localEnvironment?.env?.PORT, String(ports.import))
+  assert.equal(converter.localEnvironment?.env?.PORT, String(ports.converter))
+  assert.equal(
+    importer.localEnvironment?.env?.DOCUMENT_CONVERTER_APP_ENDPOINT,
+    `http://127.0.0.1:${ports.converter}`,
+  )
+  assert.equal(
+    importer.localEnvironment?.env?.PHOENIX_GRAPHQL_ENDPOINT,
+    `http://127.0.0.1:${ports.phoenix}/graphql`,
+  )
+  assert.equal(
+    importer.localEnvironment?.env?.SERVICE_AUTH_TOKEN_ENDPOINT,
+    `http://127.0.0.1:${ports.auth}/oauth2/token`,
+  )
+  assert.equal(
+    workspace.localEnvironment?.env?.IMPORT_APP_ENDPOINT,
+    `http://127.0.0.1:${ports.import}`,
+  )
+  assert.equal(importer.workerStateDir, true)
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('status'))
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('landing'))
   assert.equal(gateway.localEnvironment?.env?.LANDING_SITE, `http://127.0.0.1:${ports.landing}`)
@@ -110,7 +133,15 @@ test('derives a sibling domain, independent service ports and the owned database
     ],
     'phoenix:mcp-monitor',
   )
-  assert.equal(dash.portlessAppUrl, 'https://dash.groupher-feature-login.localhost/home/overview')
+  assert.equal(
+    workspace.portlessAppUrl,
+    'https://ws.groupher-feature-login.localhost/home/overview',
+  )
+  assert.equal(
+    workspace.endpoints?.[0]?.portlessAppUrl,
+    'https://workspace.groupher-feature-login.localhost/home/overview',
+  )
+  assert.equal(workspace.endpoints?.[0]?.port, workspace.port)
   assert.equal(
     SERVICE_DEFINITIONS.find((service) => service.id === 'auth')?.localEnvironment?.env
       ?.AUTH_COOKIE_DOMAIN,

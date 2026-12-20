@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.mutate }))
 vi.mock('~/query/mutation/optimistic/execute', () => ({
   executeCommand: ({

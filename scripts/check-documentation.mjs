@@ -285,7 +285,7 @@ export const findExportedCallableDocumentationIssues = (source, options) => {
 
 const checkExportedCallables = () => {
   const sourceRoots = [
-    ...['core', 'community', 'dash', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
+    ...['core', 'community', 'workspace', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
       (app) => path.join(root, 'frontend', app),
     ),
     ...backendApps.map((app) => path.join(root, 'backend', app)),
@@ -728,7 +728,7 @@ const documentationAppDirectories = [
   'auth',
   'community',
   'import',
-  'dash',
+  'workspace',
   'converter',
   'gateway',
   'posthouse',

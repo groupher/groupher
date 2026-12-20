@@ -82,8 +82,7 @@ defmodule GroupherServerWeb.Endpoint do
       "http://localhost:3000",
       "http://localhost:3001",
       "http://localhost:3002",
-      ~r{^https://([a-z0-9-]+\.)?groupher\.localhost$},
-      ~r{\Ahttps://(?:[a-z0-9-]+\.)*groupher\.com\z}
+      {GroupherServerWeb.Middleware.BrowserCsrf, :cors_origin?, []}
     ],
     # origins: "*",
     allow_headers: [

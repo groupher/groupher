@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dash proxy / Phoenix import job
+ *   Workspace proxy / Phoenix import job
  *     -> Import module
  *     -> canonical source tree / apply batch
  *     -> Phoenix persistence boundary
@@ -87,7 +87,7 @@ export const analyzeVitePress = async (
     workspace.files.some((file) => file.path.startsWith(`${baseRoot}/en/`)) &&
     !workspace.files.some((file) => /^docs\/(guide|reference)\//.test(file.path))
       ? `${baseRoot}/en`
-      : baseRoot
+      : baseRoot || '.'
   const documents = await loadTreeDocuments(workspace, root, suppliedDocuments)
   const navigation: TSourceNode[] = []
 

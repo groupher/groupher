@@ -10,7 +10,7 @@ Groupher Dev Hub 是 Groupher monorepo 的本地开发控制台。它把分散�
 
 ## 为什么需要 Dev Hub
 
-Groupher 不是单进程项目。日常开发可能同时涉及 Community、Dash、Landing、Dev Gateway、Phoenix、文档转换器以及本地研究工具。只靠多个终端手动管理会带来几个反复出现的问题：
+Groupher 不是单进程项目。日常开发可能同时涉及 Community、Workspace、Landing、Dev Gateway、Phoenix、文档转换器以及本地研究工具。只靠多个终端手动管理会带来几个反复出现的问题：
 
 - 每个服务的目录、启动命令、端口和环境变量都不同。
 - 很难快速判断端口对应的是 Dev Hub 管理的进程，还是外部已经启动的进程。
@@ -24,10 +24,10 @@ Groupher 不是单进程项目。日常开发可能同时涉及 Community、Dash
 
 ```bash
 pnpm devhub status
-pnpm devhub doctor --service dash --json
-pnpm devhub start dash
-pnpm devhub logs dash
-pnpm devhub url dash
+pnpm devhub doctor --service workspace --json
+pnpm devhub start workspace
+pnpm devhub logs workspace
+pnpm devhub url workspace
 ```
 
 `doctor --service <id>` 在环境报告中增加该服务的必需和可选启动依赖及其当前状态；
@@ -145,7 +145,7 @@ flowchart LR
 
   UI <-- "REST + SSE" --> Server
   Server --> Manager["ServiceManager"]
-  Manager --> Processes["受管进程组<br/>Community / Dash / Phoenix / …"]
+  Manager --> Processes["受管进程组<br/>Community / Workspace / Phoenix / …"]
   Server --> Git["GitMonitor"]
   Server --> Config["ServiceConfigReader"]
   Server --> Metrics["MetricsStore + ProcessMetricsMonitor"]
@@ -184,7 +184,7 @@ flowchart LR
 | 服务        | 默认端口 | 角色                  | 主要技术                              |
 | ----------- | -------: | --------------------- | ------------------------------------- |
 | Community   |   `3007` | 社区前台              | TanStack Start、React、TypeScript     |
-| Dash        |   `3005` | 社区管理后台          | TanStack Start、React、TypeScript     |
+| Workspace   |   `3005` | 社区管理后台          | TanStack Start、React、TypeScript     |
 | Landing     |   `3002` | 官网与营销页面        | TanStack Start、React、TypeScript     |
 | Dev Gateway |   `3003` | 本地域名与路由入口    | Hono、Node.js、TypeScript             |
 | Inspire Me  |   `3010` | 本地反馈研究库        | TanStack Start、React、TypeScript     |
@@ -223,7 +223,7 @@ startPolicy: {
 }
 ```
 
-当前 `main` 和 `dashboard` 默认使用 `chain`，强依赖是 `gateway`、`auth` 和 `phoenix`，弱依赖是 `converter`。因此点击主 `Start` 会启动默认链路，菜单里显示 `Start chain (default)`；需要隔离调试时，可以从小三角菜单选择 `Start only this service`；需要把 converter 一起拉起时，选择 `Start all related`。
+当前 `community` 和 `workspace` 默认使用 `chain`，Workspace 的必需依赖是 `dev-gateway`、`auth`、`phoenix` 和 `assets-hub`，可选依赖是 `import` 和 `converter`。因此点击主 `Start` 会启动默认链路，菜单里显示 `Start chain (default)`；需要隔离调试时，可以从小三角菜单选择 `Start only this service`；需要把 converter 一起拉起时，选择 `Start all related`。
 
 ### 进程接管、重启与日志
 

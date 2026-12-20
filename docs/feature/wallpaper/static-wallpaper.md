@@ -32,20 +32,20 @@
 
 Wallpaper 明确拆成两种运行形态：
 
-- **创作态**：仅 Dash Wallpaper 编辑页使用 WebGPU 实时渲染。
+- **创作态**：仅 Workspace Wallpaper 编辑页使用 WebGPU 实时渲染。
 - **发布态**：其他所有路由和子应用只使用上传完成的 light/dark 静态图片。
 
 WebGPU 实时运行时只允许出现在以下 Dashboard 页面：
 
 ```text
-https://dash.groupher.localhost/home/appearance/wallpaper
+https://ws.groupher.localhost/home/appearance/wallpaper
 ```
 
 TanStack file route 模式是 `/$community/appearance/wallpaper`；上面的具体 URL 中
 `$community = home`，因此实际 pathname 是 `/home/appearance/wallpaper`。这里的 `home` 是
 community slug，不是额外的固定路由前缀。
 
-Dash 其他路由、Community、Landing、Apply 以及其他子应用不再用 Wallpaper recipe 驱动全屏背景，
+Workspace 其他路由、Community、Landing、Apply 以及其他子应用不再用 Wallpaper recipe 驱动全屏背景，
 不为 Wallpaper 构造 `TBgRenderSpec`，不为 Wallpaper 挂载 Canvas，也不加载 Wallpaper 的
 WebGPU、WebGL、vgpu 或 WGSL runtime。CoverEditor/DocCovers 等独立能力若自身使用 `BgRenderer`，
 不属于本次 Wallpaper 边界。
@@ -57,7 +57,7 @@ WebGPU、WebGL、vgpu 或 WGSL runtime。CoverEditor/DocCovers 等独立能力�
 ## 2. 目标链路
 
 ```text
-Dash Wallpaper Editor
+Workspace Wallpaper Editor
   -> light/dark 完整创作配置
   -> WebGPU 实时预览
   -> Save
@@ -69,7 +69,7 @@ Dash Wallpaper Editor
   -> 一次 mutation 发布配置和静态资产引用
   -> Community Snapshot 暴露静态图片 URL
   -> StaticWallpaper 按当前主题显示对应图片
-  -> Dash 其他路由 / Community / Landing / Apply / 其他子应用
+  -> Workspace 其他路由 / Community / Landing / Apply / 其他子应用
 ```
 
 这条链路中只有 Editor 和保存时的导出步骤接触 GPU renderer。`StaticWallpaper` 是普通运行时
@@ -149,7 +149,7 @@ Wallpaper 契约。
 Editor、renderer、shader 和 export runtime 应保持 route-local lazy boundary。普通路由的静态
 import graph 不应到达这些模块。
 
-当前实现由 Dash `DsbShell` 根据 TanStack route match 设置 `WallpaperRuntimeProvider`：
+当前实现由 Workspace `DsbShell` 根据 TanStack route match 设置 `WallpaperRuntimeProvider`：
 
 ```text
 route id = /$community/appearance/wallpaper
@@ -283,7 +283,7 @@ type TStaticWallpaper = {
 边界要求：
 
 - 只有 Dashboard Wallpaper 编辑页需要 authoring config 和 static artifact refs 来编辑与发布。
-- Dash 其他路由与其他子应用的背景消费只读取 static artifact refs/URL；现有共享查询若同时携带
+- Workspace 其他路由与其他子应用的背景消费只读取 static artifact refs/URL；现有共享查询若同时携带
   authoring 字段，不得把它们交给 renderer。
 - Community Snapshot 只需向普通消费者暴露 `TStaticWallpaper`。
 - 子应用不需要理解 gradient、pattern、texture、effect 或 shader 参数。
@@ -374,7 +374,7 @@ Content surface 不重复绘制半透明颜色或 blur。
 
 推荐行为：
 
-- Dash SSR 当前固定输出 `PUBLIC_THEME_SEED = { theme: light, themeMode: system }`，服务端并不
+- Workspace SSR 当前固定输出 `PUBLIC_THEME_SEED = { theme: light, themeMode: system }`，服务端并不
   读取 cookie 决定最终主题；浏览器的 `ThemeStoreProvider` 会在创建 store 时以 pre-paint 写入的
   `data-theme` 覆盖该 seed 的 resolved theme，因此这不会把 hydration 锁在 light。
 - `<head>` 中现有 `prePaintThemeDetectScript()` 在首屏绘制前先读取 `themeMode` cookie；合法值
@@ -397,13 +397,13 @@ Content surface 不重复绘制半透明颜色或 blur。
 
 完成迁移后应满足：
 
-| 入口                  | Wallpaper runtime                                |
-| --------------------- | ------------------------------------------------ |
-| Dash Wallpaper Editor | WebGPU 实时预览 + 懒加载 WebGPU export           |
-| Dash 其他路由         | `StaticWallpaper`                                |
-| Community             | `StaticWallpaper`                                |
-| Landing 产品营销演示  | Landing 自有静态图片，不接入 community Wallpaper |
-| Apply / 其他子应用    | `StaticWallpaper`                                |
+| 入口                       | Wallpaper runtime                                |
+| -------------------------- | ------------------------------------------------ |
+| Workspace Wallpaper Editor | WebGPU 实时预览 + 懒加载 WebGPU export           |
+| Workspace 其他路由         | `StaticWallpaper`                                |
+| Community                  | `StaticWallpaper`                                |
+| Landing 产品营销演示       | Landing 自有静态图片，不接入 community Wallpaper |
+| Apply / 其他子应用         | `StaticWallpaper`                                |
 
 Landing 仍然存在共享 Shell Wallpaper 消费点，实际链路是：
 
@@ -445,7 +445,7 @@ Wallpaper 边界回归；仍需确认它没有引入 Wallpaper Editor 的 previe
 4. 新增共享 `StaticWallpaper`，替换 `GlobalLayout` 和 `StaticLayout` 的动态 renderer。
 5. 将 Landing 的 `DesktopDevice` 和 `WallpaperCard` 改为 Landing 自有静态演示资产，不接入
    community `StaticWallpaper`。
-6. 在 Dash Shell 根据 Wallpaper route match 写入 `editor/static` runtime mode；由共享
+6. 在 Workspace Shell 根据 Wallpaper route match 写入 `editor/static` runtime mode；由共享
    `GlobalLayout/Wallpaper` 内部切换，并对 Editor renderer 建立 lazy boundary。
 7. [已完成] 为 Editor renderer 增加 `gpu-ready` / failure 生命周期；静态层在首帧后淡出，
    GPU 初始化失败或 context 丢失时保持可见并在恢复后重新接管。
@@ -468,7 +468,7 @@ Wallpaper 边界回归；仍需确认它没有引入 Wallpaper Editor 的 previe
 - Wallpaper Editor 调整参数时，所有编辑器内预览目标实时更新。
 - Save 一次解析并发布完整 light/dark 静态结果，需要合成的 branch 才生成派生图片。
 - 任一导出或上传失败时 touched 不清除，线上仍使用上一版图片。
-- Dash 普通路由和所有子应用的背景渲染只请求/使用静态 Wallpaper 图片；查询层 static-only
+- Workspace 普通路由和所有子应用的背景渲染只请求/使用静态 Wallpaper 图片；查询层 static-only
   精简作为后续优化。
 - 普通路由中不存在 Wallpaper Canvas、GPU device 初始化或 preview subscription。
 - Community Snapshot 不向普通消费者暴露 authoring recipe。

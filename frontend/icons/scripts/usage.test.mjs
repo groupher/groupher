@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { scanModule } from './scan-usage.mjs'
 import { captureSnapshot, reportMetadata, stableHash } from './snapshot.mjs'
 
-const file = 'frontend/dash/src/settings.tsx'
+const file = 'frontend/workspace/src/settings.tsx'
 
 test('audits static Gallery members in JSX, conditional expressions and finite configuration', () => {
   const result = scanModule(
@@ -130,7 +130,7 @@ test('follows static import aliases and reports linked Salon risks, fixed IconHu
       ({
         '~/icons/CloseLight': 'frontend/core/icons/CloseLight.tsx',
         '~/ui/IconHub': 'frontend/core/ui/IconHub/index.tsx',
-        './salon': 'frontend/dash/src/salon.ts',
+        './salon': 'frontend/workspace/src/salon.ts',
       })[specifier],
     read: () =>
       "export default () => ({close: 'bg-current size-4 rotate-180 group-hover:text-title'})",
@@ -146,7 +146,7 @@ test('follows static import aliases and reports linked Salon risks, fixed IconHu
     'size',
   ])
   assert.equal(close.useTitle, 'Close')
-  assert.equal(close.styleSources[0].file, 'frontend/dash/src/salon.ts')
+  assert.equal(close.styleSources[0].file, 'frontend/workspace/src/salon.ts')
   const hub = result.references.find(({ use }) => use === 'iconhub-jsx')
   assert.equal(hub.classification, 'system')
   assert.equal(hub.provider, 'phosphor')
@@ -177,13 +177,13 @@ test('follows static barrels and direct resource paths, rejects package bypasses
   const result = scanModule(file, source, {
     resolve: (_file, specifier) =>
       specifier === './barrel'
-        ? 'frontend/dash/src/barrel.ts'
+        ? 'frontend/workspace/src/barrel.ts'
         : specifier === '~/icons/Arrow'
           ? 'frontend/core/icons/Arrow.tsx'
           : undefined,
     modules: new Map([
       [
-        'frontend/dash/src/barrel.ts',
+        'frontend/workspace/src/barrel.ts',
         {
           exports: new Map([['Aliased', { moduleName: '~/icons/Arrow', member: 'default' }]]),
           stars: [],
@@ -221,7 +221,7 @@ test('snapshot and report fingerprints distinguish changes, deletions, inputs an
   git('add', '.')
   git('commit', '-m', 'fixture')
 
-  const conditions = { cache: 'cold', host: 'dash', compression: { brotli: 6 } }
+  const conditions = { cache: 'cold', host: 'workspace', compression: { brotli: 6 } }
   const metadata = (snapshot, options) =>
     reportMetadata(snapshot, { toolVersion: 'test', conditions, ...options })
   const initial = captureSnapshot(root)
@@ -294,9 +294,9 @@ test('allows gallery-owned dynamic preview and observer injection in host build 
   for (const tool of ['bundle-build-plugin', 'logo-assets']) {
     const plugin = `import { icons } from '../icons/scripts/${tool}'`
     const context = { resolve: () => `frontend/icons/scripts/${tool}.ts` }
-    assert.deepEqual(scanModule('frontend/dash/app.config.ts', plugin, context).violations, [])
+    assert.deepEqual(scanModule('frontend/workspace/app.config.ts', plugin, context).violations, [])
     assert.equal(
-      scanModule('frontend/dash/src/index.ts', plugin, context).violations[0].rule,
+      scanModule('frontend/workspace/src/index.ts', plugin, context).violations[0].rule,
       'private-icon-entry',
     )
   }

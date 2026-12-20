@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: mocks.useQuery,
   useQueryClient: () => mocks.queryClient,
@@ -105,7 +106,7 @@ describe('<TicketActionsModal />', () => {
 
     render(<TicketActionsModal post={post} show onClose={vi.fn()} />)
 
-    expect(mocks.postLinksInternal).toHaveBeenCalledWith('home', 'post-uuid')
+    expect(mocks.postLinksInternal).toHaveBeenCalledWith('home', 'post-uuid', 'user:owner')
     expect(screen.getByText('ticket.management.already_linked')).toBeInTheDocument()
     expect(screen.getByText(/Held linked ticket/)).toHaveTextContent('ticket.management.draft')
   })

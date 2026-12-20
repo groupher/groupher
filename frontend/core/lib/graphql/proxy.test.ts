@@ -13,7 +13,7 @@ describe('proxyGraphQLRequest', () => {
 
   it('rejects community credentials before proxying even when a browser session is present', async () => {
     const fetcher = vi.fn()
-    const request = new Request('https://dash.groupher.com/graphql', {
+    const request = new Request('https://ws.groupher.com/graphql', {
       method: 'POST',
       headers: {
         authorization: 'Bearer another, bearer  grp_candidate',

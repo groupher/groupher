@@ -513,7 +513,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
     simu_conn(:guest)
     |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
     |> put_req_header("x-groupher-csrf", "1")
-    |> put_req_header("origin", "https://dash.groupher.com")
+    |> put_req_header("origin", "https://ws.groupher.com")
     |> put_req_header("content-type", "application/json")
   end
 

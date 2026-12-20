@@ -20,7 +20,7 @@ export function checkIconImport(file, source, resolved, target, use) {
     /^(?:frontend\/icons\/scripts\/(?:logo-assets|bundle-build-plugin|site-build))\.ts$/.test(
       resolved ?? '',
     ) &&
-    /^frontend\/(?:apply|community|dash|landing|widget|inspire-me)\/(?:app|vite)\.config\.ts$/.test(
+    /^frontend\/(?:apply|community|workspace|landing|widget|inspire-me)\/(?:app|vite)\.config\.ts$/.test(
       file,
     )
   ) {
@@ -28,7 +28,7 @@ export function checkIconImport(file, source, resolved, target, use) {
   }
   if (
     resolved === 'frontend/icons/scripts/react-icons-vite.mjs' &&
-    /^frontend\/(?:apply|community|dash|landing|inspire-me|widget)\/(?:app|vite)\.config\.ts$|^frontend\/core\/vitest\.config\.mts$/.test(
+    /^frontend\/(?:apply|community|workspace|landing|inspire-me|widget)\/(?:app|vite)\.config\.ts$|^frontend\/core\/vitest\.config\.mts$/.test(
       file,
     )
   )
@@ -42,7 +42,7 @@ export function checkIconImport(file, source, resolved, target, use) {
     return 'widget-react-dependency'
   }
   if (source === '@groupher/icons/distribution') {
-    return /^frontend\/(?:apply|community|dash)\/src\/server\.tsx$/.test(file) && use === 'import'
+    return /^frontend\/(?:apply|community|workspace)\/src\/server\.tsx$/.test(file) && use === 'import'
       ? undefined
       : 'private-icon-entry'
   }

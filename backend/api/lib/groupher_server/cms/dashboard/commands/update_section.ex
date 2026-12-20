@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
   end
 
   defp check_update(actor, key, community) do
-    action = if key == :rss, do: :dashboard_rss_update, else: :update
+    action = if key == :rss, do: :dashboard_rss_update, else: :dashboard_update
     CMS.Gate.check_in_transaction(actor, action, community)
   end
 

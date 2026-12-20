@@ -11,7 +11,7 @@ It is development infrastructure only. Production public routing belongs to
 
 - Landing
 - Community
-- Dash
+- Workspace
 - Apply
 - Auth, Phoenix, and Press
 

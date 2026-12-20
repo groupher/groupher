@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dash proxy / Phoenix import job
+ *   Workspace proxy / Phoenix import job
  *     -> Import module
  *     -> canonical source tree / apply batch
  *     -> Phoenix persistence boundary

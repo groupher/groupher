@@ -854,7 +854,7 @@ button {
   .terminal-panel,
   .metrics-drawer-popup,
   .config-drawer-popup
-)[data-service-id='dash'] {
+)[data-service-id='workspace'] {
   --service-monogram-background: oklch(38.1% 0.176 304.987);
   --service-monogram-foreground: #fbf4ff;
 }

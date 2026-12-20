@@ -48,22 +48,47 @@ export const ticketQueryKeys = {
     visibility: 'public' | 'internal',
     size: number,
     filter: TTicketFilter = {},
-  ) => [...ticketQueryKeys.all, 'kanban', visibility, community, size, filter] as const,
+    accountScope?: string | null,
+  ) =>
+    [
+      ...ticketQueryKeys.all,
+      'kanban',
+      visibility,
+      community,
+      size,
+      filter,
+      ...(visibility === 'internal' ? [accountScope ?? 'anonymous'] : []),
+    ] as const,
   page: (
     community: string,
     status: TTicketStatus,
     pagi: TPagiGraphQLInput,
     visibility: 'public' | 'internal',
     filter: TTicketFilter,
-  ) => [...ticketQueryKeys.all, 'page', visibility, community, status, pagi, filter] as const,
-  internalPage: (community: string, filter: TTicketFilter, pagi: TPagiGraphQLInput) =>
-    [...ticketQueryKeys.all, 'internal-page', community, filter, pagi] as const,
+    accountScope?: string | null,
+  ) =>
+    [
+      ...ticketQueryKeys.all,
+      'page',
+      visibility,
+      community,
+      status,
+      pagi,
+      filter,
+      ...(visibility === 'internal' ? [accountScope ?? 'anonymous'] : []),
+    ] as const,
+  internalPage: (
+    community: string,
+    filter: TTicketFilter,
+    pagi: TPagiGraphQLInput,
+    accountScope: string | null,
+  ) => [...ticketQueryKeys.all, 'internal-page', community, filter, pagi, accountScope] as const,
   detail: (community: string, innerId: string | number) =>
     [...ticketQueryKeys.all, 'detail', community, String(innerId)] as const,
-  internalDetail: (community: string, id: string) =>
-    [...ticketQueryKeys.all, 'internal-detail', community, id] as const,
-  postLinksInternal: (community: string, postId: string) =>
-    [...ticketQueryKeys.all, 'post-links-internal', community, postId] as const,
+  internalDetail: (community: string, id: string, accountScope: string | null) =>
+    [...ticketQueryKeys.all, 'internal-detail', community, id, accountScope] as const,
+  postLinksInternal: (community: string, postId: string, accountScope: string | null) =>
+    [...ticketQueryKeys.all, 'post-links-internal', community, postId, accountScope] as const,
   postProgress: (community: string, postInnerIds: readonly number[]) =>
     [
       ...ticketQueryKeys.all,
@@ -71,7 +96,7 @@ export const ticketQueryKeys = {
       community,
       [...postInnerIds].sort((a, b) => a - b),
     ] as const,
-  searchInternal: (community: string, query: string, type: string) =>
+  searchInternal: (community: string, query: string, type: string, accountScope: string | null) =>
     [
       ...ticketQueryKeys.all,
       'search',
@@ -79,10 +104,12 @@ export const ticketQueryKeys = {
       community,
       type,
       query.trim().toLowerCase(),
+      accountScope,
     ] as const,
-  assigneeCandidates: (community: string) =>
-    [...ticketQueryKeys.all, 'assignee-candidates', community] as const,
-  tagGroups: (community: string) => [...ticketQueryKeys.all, 'tag-groups', community] as const,
+  assigneeCandidates: (community: string, accountScope: string | null) =>
+    [...ticketQueryKeys.all, 'assignee-candidates', community, accountScope] as const,
+  tagGroups: (community: string, accountScope: string | null) =>
+    [...ticketQueryKeys.all, 'tag-groups', community, accountScope] as const,
 }
 
 const kanban = (
@@ -90,6 +117,7 @@ const kanban = (
   pagi: TPagiGraphQLInput,
   internal = false,
   filter: TTicketFilter = {},
+  accountScope?: string | null,
 ) =>
   queryOptions({
     queryKey: ticketQueryKeys.kanban(
@@ -97,13 +125,14 @@ const kanban = (
       internal ? 'internal' : 'public',
       pagi.offset?.size || 20,
       filter,
+      accountScope,
     ),
     queryFn: async ({ signal }) => {
       if (internal) {
         const data = await browserGraphQLRequest(
           ticketKanbanInternal,
           { community, pagi, filter },
-          { signal },
+          { signal, accountScope: accountScope ?? undefined },
         )
         return data.ticketKanbanInternal
       }
@@ -118,7 +147,7 @@ const kanban = (
         ),
         state.dataUpdateCount,
       ),
-    enabled: !!community,
+    enabled: !!community && (!internal || !!accountScope),
     ...(internal ? {} : { meta: { hydration: 'public' as const } }),
   })
 
@@ -128,6 +157,7 @@ const page = (
   pagi: TPagiGraphQLInput,
   internal = false,
   filters: TTicketFilter = {},
+  accountScope?: string | null,
 ) =>
   queryOptions({
     queryKey: ticketQueryKeys.page(
@@ -136,6 +166,7 @@ const page = (
       pagi,
       internal ? 'internal' : 'public',
       filters,
+      accountScope,
     ),
     queryFn: async ({ signal }) => {
       if (internal) {
@@ -146,7 +177,7 @@ const page = (
             filter: { ...filters, status },
             pagi,
           },
-          { signal },
+          { signal, accountScope: accountScope ?? undefined },
         )
         return data.ticketPageInternal
       }
@@ -165,7 +196,7 @@ const page = (
         ),
         state.dataUpdateCount,
       ),
-    enabled: !!community,
+    enabled: !!community && (!internal || !!accountScope),
     ...(internal ? {} : { meta: { hydration: 'public' as const } }),
   })
 
@@ -193,34 +224,51 @@ const detail = (community: string, innerId: string | number) =>
     meta: { hydration: 'public' as const },
   })
 
-const internalDetail = (community: string, id: string) =>
+const internalDetail = (community: string, id: string, accountScope: string | null) =>
   queryOptions({
-    queryKey: ticketQueryKeys.internalDetail(community, id),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketInternal, { community, id })
+    queryKey: ticketQueryKeys.internalDetail(community, id, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketInternal,
+        { community, id },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return data.ticketInternal
     },
-    enabled: !!community && !!id,
+    enabled: !!accountScope && !!community && !!id,
   })
 
-const postLinksInternal = (community: string, postId: string) =>
+const postLinksInternal = (community: string, postId: string, accountScope: string | null) =>
   queryOptions({
-    queryKey: ticketQueryKeys.postLinksInternal(community, postId),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(postTicketLinksInternal, { community, postId })
+    queryKey: ticketQueryKeys.postLinksInternal(community, postId, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        postTicketLinksInternal,
+        { community, postId },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return data.postTicketLinksInternal
     },
-    enabled: !!community && !!postId,
+    enabled: !!accountScope && !!community && !!postId,
   })
 
-const internalPage = (community: string, filter: TTicketFilter, pagi: TPagiGraphQLInput) =>
+const internalPage = (
+  community: string,
+  filter: TTicketFilter,
+  pagi: TPagiGraphQLInput,
+  accountScope: string | null,
+) =>
   queryOptions({
-    queryKey: ticketQueryKeys.internalPage(community, filter, pagi),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketPageInternal, { community, filter, pagi })
+    queryKey: ticketQueryKeys.internalPage(community, filter, pagi, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketPageInternal,
+        { community, filter, pagi },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return data.ticketPageInternal
     },
-    enabled: !!community,
+    enabled: !!accountScope && !!community,
   })
 
 const postProgress = (community: string, postInnerIds: readonly number[]) => {
@@ -244,39 +292,52 @@ const postProgress = (community: string, postInnerIds: readonly number[]) => {
 const searchInternal = (
   community: string,
   query: string,
-  type: 'USER' | 'WORKER' | 'CASE' = 'USER',
+  type: 'USER' | 'WORKER' | 'CASE',
+  accountScope: string | null,
 ) =>
   queryOptions({
-    queryKey: ticketQueryKeys.searchInternal(community, query, type),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketSearch, { community, query, type })
+    queryKey: ticketQueryKeys.searchInternal(community, query, type, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketSearch,
+        { community, query, type },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return data.ticketSearch
     },
-    enabled: !!community && query.trim().length > 0,
+    enabled: !!accountScope && !!community && query.trim().length > 0,
   })
 
-const assigneeCandidates = (communityRef: string) =>
+const assigneeCandidates = (communityRef: string, accountScope: string | null) =>
   queryOptions({
-    queryKey: ticketQueryKeys.assigneeCandidates(communityRef),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketAssigneeCandidates, {
-        communityRef,
-        pagi: toPagiGraphQLInput({ api: 'offset', page: 1, size: 100 }),
-      })
+    queryKey: ticketQueryKeys.assigneeCandidates(communityRef, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketAssigneeCandidates,
+        {
+          communityRef,
+          pagi: toPagiGraphQLInput({ api: 'offset', page: 1, size: 100 }),
+        },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return (data.pagedCommunityAdminMembers?.entries || []).map(({ user }) => user)
     },
-    enabled: !!communityRef,
+    enabled: !!accountScope && !!communityRef,
     staleTime: 60_000,
   })
 
-const tagGroups = (community: string) =>
+const tagGroups = (community: string, accountScope: string | null) =>
   queryOptions({
-    queryKey: ticketQueryKeys.tagGroups(community),
-    queryFn: async () => {
-      const data = await browserGraphQLRequest(ticketTagGroups, { community, thread: 'POST' })
+    queryKey: ticketQueryKeys.tagGroups(community, accountScope),
+    queryFn: async ({ signal }) => {
+      const data = await browserGraphQLRequest(
+        ticketTagGroups,
+        { community, thread: 'POST' },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return data.communityTagGroups || []
     },
-    enabled: !!community,
+    enabled: !!accountScope && !!community,
     staleTime: 60_000,
   })
 

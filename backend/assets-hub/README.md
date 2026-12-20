@@ -8,7 +8,7 @@ metadata, permissions, references, quotas, billing, and lifecycle state.
 ## Position in the system
 
 ```text
-Dashboard -> Phoenix CMS.Assets -> signed capability
+Workspace -> Phoenix CMS.Assets -> signed capability
     |                                   |
     +---------------- upload ---------->|
                                         v

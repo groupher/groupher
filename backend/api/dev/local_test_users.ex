@@ -290,6 +290,6 @@ defmodule GroupherServer.LocalTestUsers do
     Communities.require_admin(user, slug)
   end
 
-  defp target(user, slug, %{"app" => "dash"}), do: Communities.require_admin(user, slug)
+  defp target(user, slug, %{"app" => "workspace"}), do: Communities.require_admin(user, slug)
   defp target(_, _, _), do: {:error, :invalid_local_test_app}
 end

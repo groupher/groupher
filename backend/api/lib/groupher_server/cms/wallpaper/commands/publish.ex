@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.Wallpaper.Commands.Publish do
     end)
 
     gate(fn prepared ->
-      with {:ok, canonical} <- CMS.Gate.check_in_transaction(actor, :update, community) do
+      with {:ok, canonical} <- CMS.Gate.check_in_transaction(actor, :dashboard_update, community) do
         {:ok, {canonical, prepared}}
       end
     end)

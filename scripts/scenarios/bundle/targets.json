@@ -13,24 +13,24 @@
     ],
     "dependencyGroups": {
       "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
-      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+      "dash": "(?:^frontend/workspace/|^frontend/core/unit/DsbThread/)"
     }
   },
   "dash.doc.editor": {
-    "app": "dash",
+    "app": "workspace",
     "identity": "doc-editor",
     "route": "/$community/doc/editor",
     "phase": "initial",
     "locale": "zh-CN",
     "modules": [
-      "frontend/dash/src/routes/__root.tsx",
-      "frontend/dash/src/routes/$community/route.tsx",
-      "frontend/dash/src/routes/$community/doc/route.tsx",
-      "frontend/dash/src/routes/$community/doc/editor.tsx"
+      "frontend/workspace/src/routes/__root.tsx",
+      "frontend/workspace/src/routes/$community/route.tsx",
+      "frontend/workspace/src/routes/$community/doc/route.tsx",
+      "frontend/workspace/src/routes/$community/doc/editor.tsx"
     ],
     "dependencyGroups": {
       "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
-      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+      "dash": "(?:^frontend/workspace/|^frontend/core/unit/DsbThread/)"
     }
   },
   "landing.home": {
@@ -43,7 +43,7 @@
     "modules": ["frontend/landing/src/routes/__root.tsx", "frontend/landing/src/routes/index.tsx"],
     "dependencyGroups": {
       "editor": "(?:@groupher/rich-editor|/RichEditor/|/platejs/|/@platejs/)",
-      "dash": "(?:^frontend/dash/|^frontend/core/unit/DsbThread/)"
+      "dash": "(?:^frontend/workspace/|^frontend/core/unit/DsbThread/)"
     }
   }
 }

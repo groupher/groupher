@@ -17,7 +17,15 @@ const mockedUseGate = vi.mocked(useGate)
 
 describe('ReviewerShell', () => {
   it('requires login before rendering review tools', () => {
-    mockedUseGate.mockReturnValue({ can: vi.fn(), isLogin: false, loading: false, error: null })
+    mockedUseGate.mockReturnValue({
+      can: vi.fn(),
+      isLogin: false,
+      loading: false,
+      error: null,
+      isRoot: false,
+      isLord: false,
+      isMember: false,
+    })
     render(<ReviewerShell />)
     expect(screen.getByText('login required')).toBeTruthy()
   })
@@ -28,6 +36,9 @@ describe('ReviewerShell', () => {
       isLogin: true,
       loading: false,
       error: null,
+      isRoot: false,
+      isLord: false,
+      isMember: false,
     })
     render(<ReviewerShell />)
     expect(screen.getByText('Review access required')).toBeTruthy()
@@ -39,6 +50,9 @@ describe('ReviewerShell', () => {
       isLogin: true,
       loading: false,
       error: null,
+      isRoot: false,
+      isLord: false,
+      isMember: false,
     })
     render(<ReviewerShell />)
     expect(screen.getByText('review queue')).toBeTruthy()
