@@ -22,11 +22,12 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
         )
       )
 
-    cursor =
+    {cursor, initial_report} =
       if state && state.scheduler_until do
-        state.scheduler_until
+        {state.scheduler_until, nil}
       else
-        initial_window(state, identity, latest, now)
+        report = Monitor.SourceHealth.read(:mcp, scope)
+        {initial_window(state, identity, latest, now, report), report}
       end
 
     cursor = sync_progress(state, cursor)
@@ -42,12 +43,13 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
         now,
         @max_windows,
         state && state.scheduler_until,
-        state && state.completed_ingested_before
+        state && state.completed_ingested_before,
+        initial_report
       )
     end
   end
 
-  defp initial_window(state, identity, latest, now) do
+  defp initial_window(state, identity, latest, now, report) do
     retained = DateTime.add(now, -30, :day)
 
     query =
@@ -69,6 +71,20 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
       case Repo.one(query) do
         nil -> latest
         at -> DateTime.from_unix!((div(DateTime.to_unix(at), 900) + 1) * 900)
+      end
+
+    # 可见样本可能先于更早在途批次入库。可信前沿所在半开窗仍必须等待。
+    # 用真实水位而不是固定回退一窗；留存以外的未确认历史不阻塞当前追平。
+    first =
+      case report do
+        {:ok,
+         %{verified: true, producer: %{verified: true, covered_until: %DateTime{} = frontier}}} ->
+          pending = DateTime.from_unix!((div(DateTime.to_unix(frontier), 900) + 1) * 900)
+          retained_window = DateTime.from_unix!((div(DateTime.to_unix(retained), 900) + 1) * 900)
+          Enum.max([Enum.min([first, pending], DateTime), retained_window], DateTime)
+
+        _ ->
+          first
       end
 
     sync_progress(state, first)
@@ -120,7 +136,7 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
 
   defp save_cursor(_, _, _, _, _), do: false
 
-  defp scan_window(_scope, _detector, _until, _latest, _now, 0, _cursor, _cutoff) do
+  defp scan_window(_scope, _detector, _until, _latest, _now, 0, _cursor, _cutoff, _report) do
     {:ok, :bounded}
   end
 
@@ -132,10 +148,11 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
          now,
          windows_remaining,
          expected_cursor,
-         previous_cutoff
+         previous_cutoff,
+         initial_report
        ) do
     # 必须在样本查询前取得证明；查询后的ACK不能追认此前读取已完整。
-    report = Monitor.SourceHealth.read(:mcp, scope)
+    report = initial_report || Monitor.SourceHealth.read(:mcp, scope)
     # 同秒立即重试也必须是新修订，不能被秒精度旧cutoff判作已发布。
     next_revision = if previous_cutoff, do: DateTime.add(previous_cutoff, 1)
 
@@ -211,7 +228,8 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
         now,
         windows_remaining - 1,
         until,
-        window.ingested_before
+        window.ingested_before,
+        nil
       )
     else
       result

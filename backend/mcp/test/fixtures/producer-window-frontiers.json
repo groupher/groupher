@@ -1,0 +1,138 @@
+[
+  {
+    "state": "pending",
+    "offset": -901,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T09:44:59.000Z",
+      "state": "pending",
+      "pending_count": 6,
+      "failed_count": 0,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "pending",
+    "offset": -1,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T09:59:59.000Z",
+      "state": "pending",
+      "pending_count": 6,
+      "failed_count": 0,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "pending",
+    "offset": 0,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T10:00:00.000Z",
+      "state": "pending",
+      "pending_count": 6,
+      "failed_count": 0,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "pending",
+    "offset": 4,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T10:00:04.000Z",
+      "state": "pending",
+      "pending_count": 6,
+      "failed_count": 0,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "failed",
+    "offset": -901,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T09:44:59.000Z",
+      "state": "failed",
+      "pending_count": 0,
+      "failed_count": 6,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "failed",
+    "offset": -1,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T09:59:59.000Z",
+      "state": "failed",
+      "pending_count": 0,
+      "failed_count": 6,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "failed",
+    "offset": 0,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T10:00:00.000Z",
+      "state": "failed",
+      "pending_count": 0,
+      "failed_count": 6,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  },
+  {
+    "state": "failed",
+    "offset": 4,
+    "until": "2026-01-01T10:00:00.000Z",
+    "report": {
+      "protocol_version": 1,
+      "producer_id": "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+      "started_at": "2026-01-01T09:00:00.000Z",
+      "observed_at": "2026-01-01T10:30:00.000Z",
+      "confirmed_until": "2026-01-01T10:00:04.000Z",
+      "state": "failed",
+      "pending_count": 0,
+      "failed_count": 6,
+      "started_count": 7,
+      "acknowledged_count": 1
+    }
+  }
+]

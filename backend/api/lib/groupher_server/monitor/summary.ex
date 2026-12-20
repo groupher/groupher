@@ -63,9 +63,19 @@ defmodule GroupherServer.Monitor.Summary do
       report.topology_reason ||
         if(unattributed, do: :attribution_unavailable, else: if(failed, do: :collection_failed))
 
+    producer_unavailable =
+      case report[:producer] do
+        %{state: "healthy"} -> false
+        nil -> false
+        _ -> true
+      end
+
     %{
       state:
-        if(not report.verified or failed or unattributed, do: :unavailable, else: local.state),
+        if(not report.verified or failed or unattributed or producer_unavailable,
+          do: :unavailable,
+          else: local.state
+        ),
       verified: report.verified,
       report_scope: report.report_scope,
       observed_since: local[:observed_since],

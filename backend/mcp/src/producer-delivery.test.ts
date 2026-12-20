@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { expect, it, vi } from 'vitest'
 
 import { createMcpInsightsDelivery } from './insights-delivery.ts'
@@ -88,5 +90,127 @@ it('rejects credential-bearing, queried, fragmented and insecure remote diagnost
         serviceClientSecret: 'private',
       }),
     ).toThrow('Invalid MCP diagnostic endpoint')
+  }
+})
+
+// 同一份真实Worker报告也由Phoenix的Job回归读取；只平移时间，不注入coverage。
+const frontierFixtures = JSON.parse(
+  readFileSync(new URL('../test/fixtures/producer-window-frontiers.json', import.meta.url), 'utf8'),
+) as Array<{
+  state: 'pending' | 'failed'
+  offset: number
+  until: string
+  report: import('./producer-health.ts').ProducerHealthReport
+}>
+
+for (const fixture of frontierFixtures) {
+  it(`exports the shared window contract for ${fixture.state} at end ${fixture.offset}s`, async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      vi.setSystemTime(new Date(fixture.report.started_at))
+      let accepted = true
+      const fetchImpl = vi.fn<typeof fetch>(async (url) =>
+        String(url).endsWith('/token')
+          ? Response.json({ access_token: 'service', expires_in: 86400, scope: 'mcp:observe' })
+          : new Response(null, { status: accepted ? 204 : 503 }),
+      )
+      const delivery = createMcpInsightsDelivery({
+        tokenEndpoint: new URL('https://auth.example/token'),
+        phoenixEndpoint: new URL('https://api.example/mcp/graphql'),
+        serviceClientId: 'mcp',
+        serviceClientSecret: 'private',
+        fetchImpl,
+      })
+      const first = {
+        call_id: 'acknowledged',
+        occurred_at: fixture.report.started_at,
+      } as McpCallSummary
+      delivery.begin(first.call_id, first.occurred_at)
+      await delivery.deliverCalls([first])
+      vi.setSystemTime(new Date(fixture.report.confirmed_until))
+      const calls = Array.from(
+        { length: 6 },
+        (_, index) =>
+          ({
+            call_id: `in-flight-${index}`,
+            occurred_at: new Date(
+              Date.parse(fixture.report.confirmed_until) + (index === 0 ? 0 : 1000),
+            ).toISOString(),
+          }) as McpCallSummary,
+      )
+      for (const call of calls) {
+        vi.setSystemTime(new Date(call.occurred_at))
+        delivery.begin(call.call_id, call.occurred_at)
+      }
+      if (fixture.state === 'failed') {
+        accepted = false
+        await delivery.deliverCalls(calls)
+      }
+      vi.setSystemTime(new Date(fixture.report.observed_at))
+      const report = delivery.health()
+      expect({ ...report, producer_id: fixture.report.producer_id }).toEqual(fixture.report)
+      expect(report.state).toBe(fixture.state)
+      expect(Date.parse(report.confirmed_until) - Date.parse(fixture.until)).toBe(
+        fixture.offset * 1000,
+      )
+      // 不增加投递重试；当前pending不曾发送，failed只尝试一次。
+      expect(fetchImpl).toHaveBeenCalledTimes(fixture.state === 'failed' ? 8 : 2)
+    } finally {
+      warn.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+}
+
+it('keeps the older in-flight group in the frontier when a newer normal call is delivered first', async () => {
+  vi.useFakeTimers()
+  try {
+    const old = Date.parse('2026-01-01T09:44:00Z')
+    vi.setSystemTime(old - 60_000)
+    const delivery = createMcpInsightsDelivery({
+      tokenEndpoint: new URL('https://auth.example/token'),
+      phoenixEndpoint: new URL('https://api.example/mcp/graphql'),
+      serviceClientId: 'mcp',
+      serviceClientSecret: 'private',
+      fetchImpl: vi.fn<typeof fetch>(async (url) =>
+        String(url).endsWith('/token')
+          ? Response.json({ access_token: 'service', expires_in: 86400, scope: 'mcp:observe' })
+          : new Response(null, { status: 204 }),
+      ),
+    })
+    delivery.health()
+    vi.setSystemTime(old)
+    const delayed = Array.from(
+      { length: 6 },
+      (_, index) =>
+        ({
+          call_id: `delayed-${index}`,
+          occurred_at: new Date(old).toISOString(),
+        }) as McpCallSummary,
+    )
+    for (const call of delayed) delivery.begin(call.call_id, call.occurred_at)
+    vi.setSystemTime(Date.parse('2026-01-01T10:29:00Z'))
+    const newer = {
+      call_id: 'newer',
+      occurred_at: new Date(Date.now()).toISOString(),
+    } as McpCallSummary
+    delivery.begin(newer.call_id, newer.occurred_at)
+    await delivery.deliverCalls([newer])
+    expect(delivery.health()).toMatchObject({
+      state: 'pending',
+      pending_count: 6,
+      acknowledged_count: 1,
+      confirmed_until: new Date(old).toISOString(),
+    })
+    await delivery.deliverCalls(delayed)
+    expect(delivery.health()).toMatchObject({
+      state: 'healthy',
+      pending_count: 0,
+      acknowledged_count: 7,
+      confirmed_until: new Date(Date.now()).toISOString(),
+    })
+  } finally {
+    vi.useRealTimers()
   }
 })

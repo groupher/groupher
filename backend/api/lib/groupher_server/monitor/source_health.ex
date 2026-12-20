@@ -38,17 +38,10 @@ defmodule GroupherServer.Monitor.SourceHealth do
   defp qualify_producer({:ok, report}, :mcp) do
     {:ok, producer} = Monitor.Mcp.ProducerHealth.read()
 
-    local =
-      if producer.state == "healthy" do
-        report.local
-      else
-        Map.put(report.local, :state, :unavailable)
-      end
-
+    # Collector事实与Producer当前状态分别保留；历史窗口由前沿单独核验。
     {:ok,
      Map.merge(report, %{
        producer: producer,
-       local: local,
        verified: report.verified and producer.verified,
        topology_reason: report.topology_reason || producer.reason
      })}
