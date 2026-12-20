@@ -35,10 +35,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
       results =
         selected
-        |> Enum.chunk_by(&AsyncFacts.key/1)
-        |> Enum.flat_map(fn group ->
-          dimension = group |> hd() |> AsyncFacts.key()
-
+        |> Enum.group_by(&AsyncFacts.key/1)
+        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.flat_map(fn {dimension, group} ->
           group
           |> Enum.map(& &1.target_ref)
           |> Enum.chunk_every(4)
