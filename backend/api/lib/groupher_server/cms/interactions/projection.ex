@@ -48,6 +48,13 @@ defmodule GroupherServer.CMS.Interactions.Projection do
       inner_id: article_inner_id(article),
       interaction_revision: interaction.interaction_revision || 0,
       viewer_has_upvoted: interaction.viewer_has_upvoted || false,
+      published_upvotes_count: Map.get(interaction, :upvotes_count, 0),
+      published_viewer_has_upvoted:
+        Map.get(
+          interaction,
+          :published_viewer_has_upvoted,
+          interaction.viewer_has_upvoted || false
+        ),
       viewer_has_collected: interaction.viewer_has_collected || false,
       viewer_emotion: interaction.viewer_emotion
     }

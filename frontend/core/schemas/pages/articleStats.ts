@@ -34,6 +34,8 @@ export const articleInteractionStateFields = graphql(`
     innerId
     interactionRevision
     viewerHasUpvoted
+    publishedUpvotesCount
+    publishedViewerHasUpvoted
     viewerHasCollected
     viewerEmotion
   }

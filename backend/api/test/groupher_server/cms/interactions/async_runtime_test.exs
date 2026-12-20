@@ -29,7 +29,15 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
     upvotePost(article: $article, commandId: $commandId) {
       commandId reactionOutcome previewRequested
       articleStats { upvotesCount interactionRevision }
-      interactionState { viewerHasUpvoted interactionRevision }
+      interactionState { viewerHasUpvoted interactionRevision publishedUpvotesCount publishedViewerHasUpvoted }
+    }
+  }
+  """
+
+  @private_state """
+  query PrivateState($paths: [ArticlePathInput!]!) {
+    articleInteractionStates(paths: $paths) {
+      interactionRevision viewerHasUpvoted publishedUpvotesCount publishedViewerHasUpvoted
     }
   }
   """
@@ -85,7 +93,11 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
                    "reactionOutcome" => "CHANGED",
                    "previewRequested" => true,
                    "articleStats" => %{"upvotesCount" => 0},
-                   "interactionState" => %{"viewerHasUpvoted" => true}
+                   "interactionState" => %{
+                     "viewerHasUpvoted" => true,
+                     "publishedUpvotesCount" => 0,
+                     "publishedViewerHasUpvoted" => false
+                   }
                  }
                }
              } = response
@@ -137,6 +149,28 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncRuntimeTest do
              } = preview
 
       assert login == actor.login
+
+      private_conn =
+        post(simu_conn(:user, actor), "/graphql", %{
+          query: @private_state,
+          variables: %{paths: [path]}
+        })
+
+      assert Plug.Conn.get_resp_header(private_conn, "cache-control") == ["no-store"]
+
+      assert %{
+               "data" => %{
+                 "articleInteractionStates" => [
+                   %{
+                     "interactionRevision" => 1,
+                     "viewerHasUpvoted" => true,
+                     "publishedUpvotesCount" => 1,
+                     "publishedViewerHasUpvoted" => true
+                   }
+                 ]
+               }
+             } = json_response(private_conn, 200)
+
       assert {:ok, stats} = CMS.ArticleStats.for_article(article, community)
       assert stats.upvotes_count == 1
     end)

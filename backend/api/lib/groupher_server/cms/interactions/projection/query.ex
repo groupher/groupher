@@ -326,7 +326,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       collect_preview_pending: value(state, :collect_preview_pending, false),
       emotions: emotions(state, :article),
       viewer_has_upvoted: value(state, :viewer_has_upvoted, false),
-      published_viewer_has_upvoted: value(state, :published_viewer_has_upvoted, false),
+      published_viewer_has_upvoted:
+        Map.get(state, :published_viewer_has_upvoted, value(state, :viewer_has_upvoted, false)),
       viewer_has_collected: value(state, :viewer_has_collected, false),
       viewer_emotion: viewer_emotion(state, :article)
     })

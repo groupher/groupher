@@ -3575,6 +3575,10 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:interaction_revision, non_null(:integer))
     @desc "Whether the viewer has upvoted the article."
     field(:viewer_has_upvoted, non_null(:boolean))
+    @desc "Published upvote count paired with this interaction revision."
+    field(:published_upvotes_count, non_null(:integer))
+    @desc "Whether the published upvote Bitmap includes the current viewer."
+    field(:published_viewer_has_upvoted, non_null(:boolean))
     @desc "Whether the viewer has saved the article to a collection."
     field(:viewer_has_collected, non_null(:boolean))
     @desc "Viewer's current emotion reaction, when present."

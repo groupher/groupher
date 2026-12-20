@@ -152,6 +152,9 @@ describe('useArticleStates', () => {
       thread: THREAD.POST,
       innerId: '42',
       interactionRevision: 0,
+      publishedUpvotesCount: 3,
+      publishedViewerHasUpvoted: false,
+      observedAt: 0,
       viewerHasUpvoted: false,
       viewerHasCollected: false,
       viewerEmotion: null,
@@ -176,6 +179,9 @@ describe('useArticleStates', () => {
         accountScope,
         entityKey: key,
         commandId: 'confirmed-after-mount',
+        publishedUpvotesCount: 0,
+        publishedViewerHasUpvoted: false,
+        observedAt: 1,
         interactionRevision: 2,
         viewerHasUpvoted: true,
       })
@@ -196,7 +202,12 @@ describe('useArticleStates', () => {
         [key]: { articleKey: key, viewerHasViewed: true },
       })
       queryClient.setQueryData(interactionKey, {
-        [key]: { ...interactionState, interactionRevision: 2, viewerHasUpvoted: true },
+        [key]: {
+          ...interactionState,
+          observedAt: 2,
+          interactionRevision: 2,
+          viewerHasUpvoted: true,
+        },
       })
     })
 

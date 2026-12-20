@@ -40,10 +40,8 @@ export default function useOptimisticToggle<TTarget, TResult>(
   )
 
   const currentState = target ? operation.read(context, target) : null
-  const visibleState =
-    pendingState?.scope === currentToggleScope && isCurrent(pendingState.attempt)
-      ? pendingState.state
-      : currentState
+  const isPending = pendingState?.scope === currentToggleScope && isCurrent(pendingState.attempt)
+  const visibleState = isPending ? pendingState.state : currentState
   const selectedStateRef = useRef<boolean | null>(currentState)
 
   useEffect(() => {
@@ -98,6 +96,7 @@ export default function useOptimisticToggle<TTarget, TResult>(
 
   return {
     currentState,
+    isPending,
     visibleState,
     error,
     toggle,

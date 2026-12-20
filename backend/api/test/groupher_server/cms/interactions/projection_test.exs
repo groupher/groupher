@@ -32,6 +32,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
              inner_id: 42,
              interaction_revision: 0,
              viewer_has_upvoted: false,
+             published_upvotes_count: 0,
+             published_viewer_has_upvoted: false,
              viewer_has_collected: true,
              viewer_emotion: :beer
            }

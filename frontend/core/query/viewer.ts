@@ -44,6 +44,8 @@ const articleInteractionStates = graphql(`
       innerId
       interactionRevision
       viewerHasUpvoted
+      publishedUpvotesCount
+      publishedViewerHasUpvoted
       viewerHasCollected
       viewerEmotion
     }
@@ -208,16 +210,42 @@ export type TArticleInteractionState = {
   thread: string
   innerId: string
   interactionRevision: number
+  publishedUpvotesCount: number
+  publishedViewerHasUpvoted: boolean
+  observedAt: number
   viewerHasUpvoted: boolean
   viewerHasCollected: boolean
   viewerEmotion?: TArticleViewerState['viewerEmotion']
 }
 
+let lastInteractionObservation = 0
+
+/** Orders requests and confirmations within the current browser independently of public revisions. */
+export const nextArticleInteractionObservation = (): number => {
+  lastInteractionObservation = Math.max(Date.now(), lastInteractionObservation + 1)
+  return lastInteractionObservation
+}
+
+const mergeInteractionState = (
+  existing: TArticleInteractionState,
+  incoming: TArticleInteractionState,
+): TArticleInteractionState => {
+  const newerPrivate = existing.observedAt > incoming.observedAt ? existing : incoming
+  const newerPair =
+    existing.interactionRevision >= incoming.interactionRevision ? existing : incoming
+  return {
+    ...newerPrivate,
+    interactionRevision: newerPair.interactionRevision,
+    publishedUpvotesCount: newerPair.publishedUpvotesCount,
+    publishedViewerHasUpvoted: newerPair.publishedViewerHasUpvoted,
+  }
+}
+
 /**
  * Patches committed private Interaction state without allowing revision regression.
  *
- * Equal-revision field disagreement retains the current value and marks the query stale because it
- * violates the owner revision contract; missing batches are never created as mutation side effects.
+ * Equal-revision public pair disagreement marks the query stale. Newer private observations
+ * update independently; missing batches are never created as mutation side effects.
  */
 export const cacheArticleInteractionState = (
   queryClient: QueryClient,
@@ -237,16 +265,11 @@ export const cacheArticleInteractionState = (
       (current) => {
         if (!current?.[state.articleKey]) return current
         const existing = current[state.articleKey]
-        if (existing.interactionRevision > state.interactionRevision) return current
-        if (existing.interactionRevision === state.interactionRevision) {
-          const same =
-            existing.viewerHasUpvoted === state.viewerHasUpvoted &&
-            existing.viewerHasCollected === state.viewerHasCollected &&
-            existing.viewerEmotion === state.viewerEmotion
-          conflict = !same
-          return current
-        }
-        return { ...current, [state.articleKey]: state }
+        conflict =
+          existing.interactionRevision === state.interactionRevision &&
+          (existing.publishedUpvotesCount !== state.publishedUpvotesCount ||
+            existing.publishedViewerHasUpvoted !== state.publishedViewerHasUpvoted)
+        return { ...current, [state.articleKey]: mergeInteractionState(existing, state) }
       },
       { updatedAt },
     )
@@ -261,6 +284,7 @@ const fetchArticleInteractionStates = async (
   signal?: AbortSignal,
 ): Promise<Record<string, TArticleInteractionState>> => {
   const normalized = normalizeArticlePaths(articles)
+  const observedAt = nextArticleInteractionObservation()
   const responses = await Promise.all(
     chunk(normalized, viewerBatchSize).map((batch) =>
       browserGraphQLRequest(articleInteractionStates, { paths: batch }, { signal }),
@@ -275,6 +299,7 @@ const fetchArticleInteractionStates = async (
           {
             ...article,
             articleKey: key,
+            observedAt,
             innerId: String(article.innerId),
             interactionRevision: article.interactionRevision,
             viewerHasUpvoted: article.viewerHasUpvoted,
@@ -345,6 +370,16 @@ const articleInteractionStateOptions = (
     ),
     queryFn: ({ signal }) => fetchArticleInteractionStates(normalized, signal),
     enabled: !!accountScope && normalized.length > 0,
+    structuralSharing: (previous, incoming) => {
+      const old = previous as Record<string, TArticleInteractionState> | undefined
+      const current = incoming as Record<string, TArticleInteractionState>
+      return Object.fromEntries(
+        Object.entries(current).map(([key, state]) => [
+          key,
+          old?.[key] ? mergeInteractionState(old[key], state) : state,
+        ]),
+      )
+    },
     staleTime: 0,
     gcTime: 30_000,
   })

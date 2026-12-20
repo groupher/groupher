@@ -9504,6 +9504,12 @@ type ArticleInteractionState {
   "Whether the viewer has upvoted the article."
   viewerHasUpvoted: Boolean!
 
+  "Published upvote count paired with this interaction revision."
+  publishedUpvotesCount: Int!
+
+  "Whether the published upvote Bitmap includes the current viewer."
+  publishedViewerHasUpvoted: Boolean!
+
   "Whether the viewer has saved the article to a collection."
   viewerHasCollected: Boolean!
 

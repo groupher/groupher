@@ -76,6 +76,9 @@ export type TArticleViewerState = {
   viewerHasCollected?: boolean
   viewerEmotion?: EmotionType | null
   interactionRevision?: number
+  publishedUpvotesCount?: number
+  publishedViewerHasUpvoted?: boolean
+  observedAt?: number
 }
 
 type TBaseArticle = {

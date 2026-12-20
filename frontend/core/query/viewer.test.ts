@@ -134,6 +134,9 @@ describe('viewer query factories', () => {
       thread: THREAD.POST,
       innerId: '42',
       interactionRevision: 2,
+      publishedUpvotesCount: 100,
+      publishedViewerHasUpvoted: false,
+      observedAt: 1,
       viewerHasUpvoted: false,
       viewerHasCollected: false,
       viewerEmotion: null,
@@ -142,16 +145,27 @@ describe('viewer query factories', () => {
 
     cacheArticleInteractionState(queryClient, 'alice', {
       ...current,
-      interactionRevision: 3,
+      interactionRevision: 2,
+      observedAt: 2,
       viewerHasUpvoted: true,
     })
 
     expect(
       queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42'],
     ).toMatchObject({
-      interactionRevision: 3,
+      interactionRevision: 2,
       viewerHasUpvoted: true,
     })
+    cacheArticleInteractionState(queryClient, 'alice', { ...current, observedAt: 1 })
+    expect(
+      queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42']
+        .viewerHasUpvoted,
+    ).toBe(true)
+    cacheArticleInteractionState(queryClient, 'alice', { ...current, observedAt: 3 })
+    expect(
+      queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42']
+        .viewerHasUpvoted,
+    ).toBe(false)
     expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(123)
   })
 })

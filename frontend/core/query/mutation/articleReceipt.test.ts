@@ -1,5 +1,4 @@
 import { CONFIRMED_WRITE_RECEIPT_TTL_MS } from '~/constant/cache'
-import type { TArticleStats } from '~/spec'
 
 import {
   clearArticleUpvoteReceipt,
@@ -7,96 +6,89 @@ import {
   readArticleUpvoteReceipt,
   writeArticleUpvoteReceipt,
 } from './articleReceipt'
+import { displayArticleUpvotes } from './upvoteDisplay'
 
-describe('article upvote receipts', () => {
-  beforeEach(() => window.sessionStorage.clear())
+const confirmation = {
+  accountScope: 'acct-a',
+  entityKey: 'home:POST:42',
+  commandId: 'op-1',
+  viewerHasUpvoted: true,
+  interactionRevision: 20,
+  publishedUpvotesCount: 100,
+  publishedViewerHasUpvoted: false,
+  observedAt: 10,
+}
 
-  it('keeps the latest confirmed projection for one account/entity slot', () => {
+describe('Article upvote confirmation', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('retains the latest private observation at the same public revision', () => {
+    writeArticleUpvoteReceipt(confirmation)
     writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-1',
-      viewerHasUpvoted: true,
-      interactionRevision: 42,
-    })
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
+      ...confirmation,
       commandId: 'op-2',
       viewerHasUpvoted: false,
-      interactionRevision: 43,
+      observedAt: 11,
     })
-
+    writeArticleUpvoteReceipt({ ...confirmation, commandId: 'late', observedAt: 9 })
     expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')).toMatchObject({
+      schemaVersion: 6,
       commandId: 'op-2',
-      schemaVersion: 5,
-      interactionRevision: 43,
+      interactionRevision: 20,
+      observedAt: 11,
       viewerState: { viewerHasUpvoted: false },
     })
     expect(readArticleUpvoteReceipt('acct-b', 'home:POST:42')).toBeNull()
   })
 
-  it('removes a receipt explicitly after private reconciliation', () => {
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-1',
-      viewerHasUpvoted: true,
-    })
-
+  it('clears a session confirmation explicitly and retains its configured TTL', () => {
+    writeArticleUpvoteReceipt(confirmation)
+    const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')!
+    expect(receipt.expiresAt - receipt.confirmedAt).toBe(CONFIRMED_WRITE_RECEIPT_TTL_MS)
     clearArticleUpvoteReceipt('acct-a', 'home:POST:42')
-
     expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')).toBeNull()
   })
 
-  it('outlives the configured public CDN stale window', () => {
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-ttl',
+  it('keeps the newer public pair and accepts a fresh private read across devices', () => {
+    writeArticleUpvoteReceipt(confirmation)
+    const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')
+    const late = {
+      articleKey: 'home:POST:42',
+      observedAt: 9,
+      interactionRevision: 21,
+      publishedUpvotesCount: 103,
+      publishedViewerHasUpvoted: false,
+      viewerHasUpvoted: false,
+    }
+    expect(overlayArticleUpvoteReceiptOnViewerState(late, receipt)).toMatchObject({
+      interactionRevision: 21,
+      publishedUpvotesCount: 103,
       viewerHasUpvoted: true,
     })
-
-    const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')
-    expect((receipt?.expiresAt || 0) - (receipt?.confirmedAt || 0)).toBe(
-      CONFIRMED_WRITE_RECEIPT_TTL_MS,
-    )
-  })
-
-  it('does not let an unversioned late response replace a versioned receipt', () => {
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-new',
-      viewerHasUpvoted: true,
-      interactionRevision: 42,
-    })
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-legacy',
-      viewerHasUpvoted: false,
-    })
-
-    expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')?.commandId).toBe('op-new')
-  })
-
-  it('preserves an explicit null viewer emotion from a confirmed projection', () => {
-    writeArticleUpvoteReceipt({
-      accountScope: 'acct-a',
-      entityKey: 'home:POST:42',
-      commandId: 'op-clear',
-      viewerHasUpvoted: false,
-      viewerEmotion: null,
-    })
-    const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')
     expect(
-      receipt &&
-        overlayArticleUpvoteReceiptOnViewerState(
-          { interactionRevision: 0 } as TArticleStats,
-          { articleKey: 'home:POST:42', viewerEmotion: 'HEART' },
-          receipt,
-        ),
-    ).toMatchObject({ viewerEmotion: null })
+      overlayArticleUpvoteReceiptOnViewerState({ ...late, observedAt: 11 }, receipt)
+        .viewerHasUpvoted,
+    ).toBe(false)
+  })
+
+  it('calculates the six coherent public/private display combinations without altering public counts', () => {
+    const pairs = [
+      [100, false, false, 100],
+      [100, false, true, 101],
+      [103, false, true, 104],
+      [104, true, true, 104],
+      [104, true, false, 103],
+      [103, false, false, 103],
+    ] as const
+    for (const [count, included, active, expected] of pairs) {
+      expect(
+        displayArticleUpvotes(null, {
+          articleKey: 'home:POST:42',
+          publishedUpvotesCount: count,
+          publishedViewerHasUpvoted: included,
+          viewerHasUpvoted: active,
+        }),
+      ).toBe(expected)
+    }
   })
 })

@@ -39,3 +39,10 @@
 - `async_publication_test.exs` 2/2 通过（2.2s）。四目标首次及增量发布、精确待办确认、缺行修复通过；满批实测各一次 Stats 集合 UPDATE、fence UPDATE、实际 Todo UPDATE。真实 Plug GraphQL 操作在公共计数仍为 0 时返回本人已赞，发布后重放命令返回当前公共计数 1。
 - `async_runtime_test.exs` 1/1 通过（1.8s）：同 checkout 的隔离 test 库真实 Plug 确认，独立 Supervisor/Oban 启动后无人工调用发布入口，停止写入自动结清，匿名 GraphQL 成员预览及公共计数读回正确。新创建的测试夹具及尚未接入的消费者待办保留在隔离 test 库，原实验数据未清理。
 - 此处是功能阶段的有限样本，完整读写共同负载、资源竞争、时效和普通性能差距仍由 A8 执行；A6 消费者尚未接入。
+
+## A5 GraphQL 与前端私人状态合同
+
+- A4 本地提交 `b98f62df4`。`ArticleInteractionState` 新增 `publishedUpvotesCount`、`publishedViewerHasUpvoted`，和该次读取的 revision 同版；`viewerHasUpvoted` 是实际 Fact。查询、Mutation fragment、生成类型和 GraphQL schema 已更新。跨设备重新读取仍为当前数据库状态，私有响应明确 no-store。
+- Core 公开缓存不再以乐观操作增减公共计数；个人显示用同版公共 count + active − included。私人的请求/确认观察序号独立于公共 revision，旧响应只保留更新的公共配对，确认回执按账号与路径保护并在之后的私有观察后清除；同一规范文章操作串行。各 Post 点赞布局与固定头部使用同一计算。
+- 六个前端测试文件 60/60 通过，覆盖六步计数合并、同公共版本私人状态变化、迟到请求、重放、跨账号、失败回滚与缓存。Core 类型检查及 GraphQL 生成产物检查通过。后端真实自动发布与 schema 私人读回测试 2/2 通过（2.6s），新账号会话可从合法私有读取获得已发布 count/included；响应为 no-store。
+- 本批未切换共享运行时，浏览器实际产品联机验收留到整套入口闭合与 A8，私有缓存和 GraphQL 真实输入已有阶段测试。
