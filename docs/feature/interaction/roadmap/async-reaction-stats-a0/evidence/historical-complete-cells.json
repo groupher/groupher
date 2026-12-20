@@ -1,0 +1,69 @@
+{
+  "scope": "only complete three-repeat original-endpoint cells, fixed supply12000; not candidate metrics",
+  "rows": [
+    {
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 4,
+      "throughput_median": 140.96666666666667,
+      "p95_median_ms": 71.656,
+      "p99_median_ms": 317.516
+    },
+    {
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 4,
+      "throughput_median": 162.96666666666667,
+      "p95_median_ms": 53.927,
+      "p99_median_ms": 358.905
+    },
+    {
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 12,
+      "throughput_median": 194.1,
+      "p95_median_ms": 171.328,
+      "p99_median_ms": 417.976
+    },
+    {
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 12,
+      "throughput_median": 253.56666666666666,
+      "p95_median_ms": 143.977,
+      "p99_median_ms": 370.152
+    },
+    {
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 24,
+      "throughput_median": 194.73333333333332,
+      "p95_median_ms": 376.184,
+      "p99_median_ms": 598.403
+    },
+    {
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 24,
+      "throughput_median": 243.73333333333332,
+      "p95_median_ms": 300.212,
+      "p99_median_ms": 525.992
+    },
+    {
+      "group": "g0-dev",
+      "case": "distributed",
+      "concurrency": 4,
+      "throughput_median": 182.2,
+      "p95_median_ms": 44.047,
+      "p99_median_ms": 202.508
+    },
+    {
+      "group": "g0-sql",
+      "case": "distributed",
+      "concurrency": 4,
+      "throughput_median": 245.2,
+      "p95_median_ms": 32.056,
+      "p99_median_ms": 136.668
+    }
+  ]
+}

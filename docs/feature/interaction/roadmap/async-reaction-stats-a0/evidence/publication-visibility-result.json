@@ -1,0 +1,72 @@
+{
+  "status": "test_passed",
+  "seed": 744871,
+  "seconds": 29.9,
+  "summaries": {
+    "stats": {
+      "count": 12,
+      "p50_upper_ms": 455.094,
+      "p95_upper_ms": 703.65,
+      "p99_upper_ms": 703.65
+    },
+    "preview": {
+      "count": 12,
+      "p50_upper_ms": 934.306,
+      "p95_upper_ms": 1154.595,
+      "p99_upper_ms": 1154.595
+    }
+  },
+  "receipts": 12,
+  "source_events": 12,
+  "final_fact_counts": [
+    4,
+    4,
+    4
+  ],
+  "pending_sources": 0,
+  "pending_todos": 0,
+  "failures": {
+    "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+    "failure_count": 0,
+    "consumers": [
+      {
+        "failed": false,
+        "targets": 3,
+        "consumer": "preview",
+        "attempts": 0,
+        "reason_code": null,
+        "total_failures": 0
+      },
+      {
+        "failed": false,
+        "targets": 3,
+        "consumer": "stats",
+        "attempts": 0,
+        "reason_code": null,
+        "total_failures": 0
+      }
+    ],
+    "failed_targets": 0
+  },
+  "scope": "真实 GraphQL + 实际 Oban/Scanner + 普通前台 Repo 独立读回隔离 Stats/Preview；不是 A5 公共查询/UI 验收",
+  "timing": "commit 位于请求开始与响应返回之间；首次可见读回结束-请求开始是延迟上界；此前未见读的开始-响应返回是下界；不使用事务内 published_at 假装 commit 时间",
+  "limits": "12个低频样本，3个新目标各4人；百分位为观测上界样本分位，不能外推高压或百万积压",
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1.json",
+      "sha256": "a17b640ed0a2e3ca526619eb618d0c217c4a0bf3d2146e4f8d6e002e8330cad7"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1.log",
+      "sha256": "a2782a94fb18638bb403af4f4c1e8200ed35b70b99a7a38d688119c8a623b7fe"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1-sources.json",
+      "sha256": "ec6ecf4c05fc2623e239e947147cb9771402eb88e5bae01d948a7af50f3e1aa6"
+    }
+  ],
+  "sample_max_upper_ms": {
+    "stats": 703.65,
+    "preview": 1154.595
+  }
+}

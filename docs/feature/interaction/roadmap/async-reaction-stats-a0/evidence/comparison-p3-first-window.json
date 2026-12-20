@@ -1,0 +1,143 @@
+{
+  "status": "one_valid_window_not_paired_conclusion",
+  "group": "g0-dev",
+  "formal_window_completed": 1,
+  "formal_total": 162,
+  "row": {
+    "started_count": 5011,
+    "native_event_acknowledgements": {
+      "statuses": {
+        "done": 5011
+      },
+      "all_acknowledged": true,
+      "changed_commands": 5011,
+      "confirmed_events": 5011
+    },
+    "final_backlog": {
+      "source_events": 0,
+      "preview_targets": 0,
+      "pending_units": 0
+    },
+    "concurrency": 4,
+    "warmup_requests": 64,
+    "outcome_matrix": {
+      "command.committed/CHANGED/1": 5011
+    },
+    "time_unknown": 4,
+    "successful_count": 5007,
+    "stats_validation": {
+      "status": "passed",
+      "targets": [
+        {
+          "target": "eb8675db-27d3-46d3-81f6-974f6c2b4a02",
+          "expected": 5075,
+          "observed": {
+            "count": 5075,
+            "cardinality": 5075
+          },
+          "consistent": true
+        }
+      ],
+      "applicable": true
+    },
+    "completed_count": 5007,
+    "background_observed_us": 37584910,
+    "diagnostic": false,
+    "ordinary_read_probes": [],
+    "failed_count": 0,
+    "confirmed_changed_in_window": 5007,
+    "window_start_us": -576460719320739,
+    "drain_ms": 30032.259,
+    "in_flight": 4,
+    "window_end_us": -576460689320739,
+    "requested_count": 16000,
+    "unresolved_count": 0,
+    "drain_successful_per_second": 166.8539153181917,
+    "client_exit_count": 0,
+    "domain_failure_count_delta": null,
+    "job_schema": "public",
+    "background_validation": {
+      "status": "passed"
+    },
+    "mode": "hotspot",
+    "successful_requests_per_second": 166.9,
+    "background_mode": "continuous",
+    "ordinary_read_rate_hz": null,
+    "window_start_utc": "2026-12-19T08:39:14.712318Z",
+    "fixture_profile": "prior_state",
+    "window_ms": 30000,
+    "completed_after_window": 4,
+    "background_drain_us": 37584910,
+    "requests_per_second": 166.9,
+    "pool_exhausted_before_deadline": false,
+    "harness_drain_ms": 30350.764,
+    "load_mode": "sustained",
+    "jobs_validation": {
+      "status": "passed"
+    },
+    "changes_per_second": 166.9,
+    "drain_requests_per_second": 166.8539153181917,
+    "initial_backlog": {
+      "source_events": 0,
+      "preview_targets": 0,
+      "pending_units": 0
+    },
+    "admitted_count": 5011,
+    "not_started_count": 10989,
+    "runtime_profile": "p3-ordinary-pools-consumer-progress",
+    "background_observation_limit_ms": 60000,
+    "foreground_validation": {
+      "status": "passed"
+    },
+    "aggregate_cost": null,
+    "sent_distinct_article_targets": 1,
+    "end_backlog": {
+      "source_events": 2391,
+      "preview_targets": 1,
+      "pending_units": 2392
+    },
+    "not_started_after_checkout_count": 0,
+    "experiment_group": "g0-dev",
+    "distinct_article_targets": 1,
+    "client_timeout_count": 0,
+    "latency_all_sent_including_drain": {
+      "total_us": {
+        "count": 5011,
+        "p50_ms": 16.36,
+        "p95_ms": 70.047,
+        "p99_ms": 139.224
+      },
+      "elapsed_us": {
+        "count": 5011,
+        "p50_ms": 15.919,
+        "p95_ms": 68.028,
+        "p99_ms": 136.396
+      },
+      "checkout_us": {
+        "count": 5011,
+        "p50_ms": 0.029,
+        "p95_ms": 0.115,
+        "p99_ms": 0.268
+      },
+      "connection_setup_us": {
+        "count": 5011,
+        "p50_ms": 0.348,
+        "p95_ms": 1.025,
+        "p99_ms": 4.239
+      }
+    },
+    "scope": "report-only baseline; not an architecture acceptance decision",
+    "acceptance_status": "not_evaluated",
+    "source_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "tool_sha256": "eeeb1667cd296b1f9889783a0d805d94978c097ac1a7a2e7512f18e3d9d48b8d",
+    "background": "original Dispatcher Interaction Preview continuously active"
+  },
+  "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c4-r1/summary.json",
+  "summary_sha256": "ebecb1ec8dd012ff62756e906c8be8fd938517e952ec2242247dc7a38e3a297d",
+  "raw_manifest": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c4-r1/manifest.json",
+  "manifest_sha256": "fcabc801c56e63a8e78509f78bde67efe312b4f6e284c97214313c6d2dda3058",
+  "notes": [
+    "正常 ExUnit 只证明窗口核验通过，不代表架构预算通过",
+    "原版来源与 Preview 共同积压的追平37.584910s；不是异步G4收益或延迟结论"
+  ]
+}

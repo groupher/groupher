@@ -1,0 +1,31 @@
+{
+  "checks": [
+    "F15: seed61033 3passed7.4s",
+    "G4正常: seed114474 1passed8.1s",
+    "G2预热结清: seed190876 1passed8.7s",
+    "故意0ms负面诊断完整保存，预期0/1passed",
+    "Python AST passed",
+    "Documentation coverage passed",
+    "git diff --check passed"
+  ],
+  "runtime_state": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1"
+    ],
+    "supply": 16000,
+    "negative_results": [],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g0-sql-hotspot-c4-r1",
+    "started_at": "2026-12-19T08:40:35.626825+00:00"
+  },
+  "frozen_sources_match": true,
+  "next": [
+    "继续正式三轮六组矩阵；不修改冻结采样源码",
+    "完成其余A0原型、全量清单与合同和持续预算",
+    "任务全部完成后才通知指定review会话"
+  ],
+  "no_A1": true,
+  "no_push_or_PR": true
+}

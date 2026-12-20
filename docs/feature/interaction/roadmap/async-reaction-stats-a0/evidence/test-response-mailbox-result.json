@@ -1,0 +1,63 @@
+{
+  "scope": "仅 Plug Test 适配器，不启动应用、不连接数据库，不将此测试耗时当成架构性能",
+  "rows": [
+    {
+      "mode": "retained",
+      "samples": [
+        {
+          "requests": 1,
+          "mailbox_messages": 2
+        },
+        {
+          "requests": 100,
+          "mailbox_messages": 101
+        },
+        {
+          "requests": 1000,
+          "mailbox_messages": 1001
+        }
+      ]
+    },
+    {
+      "mode": "consumed",
+      "samples": [
+        {
+          "requests": 1,
+          "mailbox_messages": 1
+        },
+        {
+          "requests": 100,
+          "mailbox_messages": 1
+        },
+        {
+          "requests": 1000,
+          "mailbox_messages": 1
+        }
+      ]
+    }
+  ],
+  "note": "Plug.Test.sent_resp/1 会重新发送响应消息，不能用于回收。仅接收当前连接 ref 的响应；保留 sent 标记供下次 conn 自动清理。",
+  "artifact": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/test-response-probe-r1.json",
+    "sha256": "bb17a081bc027606a5864cd6539b3604d051718744617e3c51cc8f17dbd9f22c"
+  },
+  "sources": [
+    {
+      "path": "scripts/experiments/interaction-a0/test-response-probe.exs",
+      "sha256": "31e3749881814ef04b8d09ccf37a06142885c78777a92452b9f0fcc158e955ac"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/test-response.exs",
+      "sha256": "34bb874d33c093c278385c63932ff642f8c46c5b282b190d175e302783030667"
+    },
+    {
+      "path": "backend/api/deps/plug/lib/plug/test.ex",
+      "sha256": "8818d6084aefb5c42b2b32ccbcb73caa68e6b9927705d7d650df01322301153f"
+    },
+    {
+      "path": "backend/api/deps/plug/lib/plug/adapters/test/conn.ex",
+      "sha256": "167932b15ae39e9c42dd417e061de1cabe2565f3a6efbdaff00b9c3cfcf7cbe9"
+    }
+  ],
+  "interpretation": "复现工具消息积累，不单独证明r2吞吐下降的全部原因；当前helper与纯复现源文件经过format，语义未变，补测快照独立保存。"
+}

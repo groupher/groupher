@@ -1,0 +1,204 @@
+{
+  "duration_us": 300827278,
+  "totals": {
+    "failed": 0,
+    "changed": 133395,
+    "attempted": 133395
+  },
+  "confirmed_in_window": 133371,
+  "changes_per_second": 444.57,
+  "blocks": [
+    {
+      "block": 0,
+      "samples": 100,
+      "slope_units_per_second": 0.39690972446141376,
+      "mean_pending": 123.97
+    },
+    {
+      "block": 1,
+      "samples": 99,
+      "slope_units_per_second": -0.21069514187082158,
+      "mean_pending": 112.68686868686869
+    },
+    {
+      "block": 2,
+      "samples": 100,
+      "slope_units_per_second": 0.15315227086912603,
+      "mean_pending": 112.0
+    }
+  ],
+  "persistent_growth_detected": false,
+  "drain_observed_us": 1824,
+  "drain_completed_us": 1824,
+  "final_pending": {
+    "stats": 0,
+    "source": 0,
+    "preview": 0,
+    "pending_units": 0,
+    "oldest_upper_ms": 0
+  },
+  "baseline_ledger": {
+    "sources": 64,
+    "receipts": 64
+  },
+  "final_ledger": {
+    "sources": 133459,
+    "receipts": 133459
+  },
+  "final_facts": 11,
+  "final_stats": {
+    "count": 11,
+    "cardinality": 11
+  },
+  "domain_failures": {
+    "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+    "failure_count": 0,
+    "consumers": [
+      {
+        "failed": false,
+        "targets": 1,
+        "attempts": 0,
+        "consumer": "preview",
+        "reason_code": null,
+        "total_failures": 0
+      },
+      {
+        "failed": false,
+        "targets": 1,
+        "attempts": 0,
+        "consumer": "stats",
+        "reason_code": null,
+        "total_failures": 0
+      }
+    ],
+    "failed_targets": 0
+  },
+  "oban_jobs_with_errors": 0,
+  "status": "corrected_sample_passed",
+  "seed": 4804,
+  "test_seconds": 312.7,
+  "samples": 299,
+  "max_pending_units": 383,
+  "max_oldest_upper_ms": 919,
+  "foreground_blocks": [
+    {
+      "block": 0,
+      "requests_started": 44439,
+      "started_per_second": 444.39,
+      "p95_request_ms": 153.166
+    },
+    {
+      "block": 1,
+      "requests_started": 43508,
+      "started_per_second": 435.08,
+      "p95_request_ms": 164.517
+    },
+    {
+      "block": 2,
+      "requests_started": 45448,
+      "started_per_second": 454.48,
+      "p95_request_ms": 147.618
+    }
+  ],
+  "foreground_block_origin": "first actual request start; 100-second bins",
+  "mailbox_counts": [
+    1
+  ],
+  "exact_readback": {
+    "scope": "after the input and autonomous drain; every live Fact is in Bitmap and equal cardinality excludes extras",
+    "stats": {
+      "count": 11,
+      "revision": 1062,
+      "cardinality": 11
+    },
+    "target": "d67e7903-3874-42cf-84a3-9943c8f07cd2",
+    "facts": [
+      {
+        "user_id": 16071,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16078,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16089,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16086,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16082,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16070,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16073,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16072,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16077,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16080,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16083,
+        "present_in_bitmap": true
+      }
+    ],
+    "exact_set_match": true
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3.json",
+      "sha256": "9acffa657682ef19a260efdd8a6c8f629e6486ed1d937eafd3e5d020151cda45"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3.log",
+      "sha256": "1e90e656094e56593b6f76a13de2e65413d1eed10cb480ac3706e328c00d902a"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3.json.attempts.ndjson",
+      "sha256": "03f0a2918b9b783395196b3326cb010a07caee9155d1da390a9aa4d87b77a6d1"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3.json.readback.json",
+      "sha256": "0949afd368d0ad42e14721a7617a7778b45440611b567236c1da21dc4cc4bd35"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3-readback.log",
+      "sha256": "bebb793152be35bbf1c0f55d80b7dedcc86fe7d943497b4529b3c4ac747c4aab"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3-method.json",
+      "sha256": "f6cc106c0ec136a2687f71312bb99f311b7f258675beba5ad00dadd2fd289e5a"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3-sources.json",
+      "sha256": "0a4d82c853d421763e330d907bd41e3b30129360d7559d81e45bfda724d9c313"
+    },
+    {
+      "path": ".playwright/interaction-a0/sustainable-r3-controller.json",
+      "sha256": "cf52c3a6c092aaff68cac80aef0e76dadcda657feff0642b6aeced3cad43f231"
+    }
+  ],
+  "previous": "sustainable-result.json retains r2; its throughput and falling trend are excluded from architecture capacity evidence",
+  "limitations": [
+    "真实G4 GraphQL加撤，24个独立串行账号，无预建大量用户；活跃Fact集合至多24。不是唯一用户持续增长的大Bitmap负载或全消费者吞吐",
+    "每秒依次读取来源、待办和Preview，不是假装跨模型一致快照；pending_units是不同阶段工作单位，不是唯一事件数",
+    "执行前固定：三个连续100s段斜率全为正且末段均值高于首段，标记持续增长；保留全部原始点供复核，不外推无限时长",
+    "单轮修正样本未复现先前下降，不把跨轮差值全部归因于消息回收；不是独立唯一用户持续增长或全业务容量。"
+  ]
+}

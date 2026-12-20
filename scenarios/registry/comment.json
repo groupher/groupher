@@ -12,6 +12,9 @@
     "checks": {
       "e2e": {
         "tests": ["community.post.discussion"]
+      },
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "undo"]
       }
     }
   },

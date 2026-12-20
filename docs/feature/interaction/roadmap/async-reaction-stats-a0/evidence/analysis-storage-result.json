@@ -1,0 +1,128 @@
+{
+  "status": "test_passed",
+  "seed": 443251,
+  "seconds": 6.7,
+  "input_aggregate_hours": 43800,
+  "weekly_checkpoints": 261,
+  "archived_hours": 43632,
+  "hot_hours_remaining": 168,
+  "phases": [
+    {
+      "phase": "weekly_checkpoints",
+      "elapsed_us": 576076,
+      "sql_count": 2871,
+      "matched_cpu_us": 110000,
+      "cpu_quantization_bound_us": 220000,
+      "before_total_bytes": 5808128,
+      "after_total_bytes": 5873664,
+      "wal_shared_cluster_delta": 11373
+    },
+    {
+      "phase": "reads_before",
+      "elapsed_us": 81947,
+      "sql_count": 108,
+      "matched_cpu_us": 10000,
+      "cpu_quantization_bound_us": 220000,
+      "before_total_bytes": 5873664,
+      "after_total_bytes": 5873664,
+      "wal_shared_cluster_delta": 155300
+    },
+    {
+      "phase": "archive_move",
+      "elapsed_us": 852939,
+      "sql_count": 314,
+      "matched_cpu_us": 370000,
+      "cpu_quantization_bound_us": 220000,
+      "before_total_bytes": 5873664,
+      "after_total_bytes": 11624448,
+      "wal_shared_cluster_delta": 15427817
+    },
+    {
+      "phase": "reads_after",
+      "elapsed_us": 101483,
+      "sql_count": 108,
+      "matched_cpu_us": 10000,
+      "cpu_quantization_bound_us": 220000,
+      "before_total_bytes": 11624448,
+      "after_total_bytes": 11624448,
+      "wal_shared_cluster_delta": 0
+    }
+  ],
+  "archive_relations_before": [
+    {
+      "table": "a0_analysis_archived_hours",
+      "heap_bytes": 0,
+      "table_bytes": 0,
+      "index_bytes": 16384,
+      "total_bytes": 16384,
+      "toast_bytes": 0
+    },
+    {
+      "table": "a0_analysis_checkpoints",
+      "heap_bytes": 24576,
+      "table_bytes": 49152,
+      "index_bytes": 32768,
+      "total_bytes": 81920,
+      "toast_bytes": 0
+    },
+    {
+      "table": "a0_analysis_hours",
+      "heap_bytes": 3358720,
+      "table_bytes": 3383296,
+      "index_bytes": 2392064,
+      "total_bytes": 5775360,
+      "toast_bytes": 0
+    }
+  ],
+  "archive_relations_after": [
+    {
+      "table": "a0_analysis_archived_hours",
+      "heap_bytes": 3350528,
+      "table_bytes": 3375104,
+      "index_bytes": 2392064,
+      "total_bytes": 5767168,
+      "toast_bytes": 0
+    },
+    {
+      "table": "a0_analysis_checkpoints",
+      "heap_bytes": 24576,
+      "table_bytes": 49152,
+      "index_bytes": 32768,
+      "total_bytes": 81920,
+      "toast_bytes": 0
+    },
+    {
+      "table": "a0_analysis_hours",
+      "heap_bytes": 3358720,
+      "table_bytes": 3383296,
+      "index_bytes": 2392064,
+      "total_bytes": 5775360,
+      "toast_bytes": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1.json",
+      "sha256": "ddb1b41b807a22ec3241561e15ca696a194c1a22ecd03611d3be9fc7df34e971"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1.log",
+      "sha256": "b36bbb9c41ac2981f10218bc6f211d9c91af6287a5d5cf5abfb47f0226cc0bc8"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1-sources.json",
+      "sha256": "93aa095f249c58e344d9823fe69308eca738821deb47477fbe17030a715aca34"
+    }
+  ],
+  "limitations": [
+    "物理分配含索引/TOAST/空闲与死空间；无VACUUM FULL或压缩",
+    "CPU按本测试库稳定backend采样，含采集器CPU；每PID10ms分辨率",
+    "SQL不含前后快照探针；query/queue时长是SQL和，不是连接持有时长",
+    "集群WAL含其他服务，不能归因本实验；未采集的连接占用为null",
+    "固定单序列的5×365天密集小时格；不是按目标预建空桶的建议或五年原事件数据量",
+    "CPU只含本库稳定client backend，未包含autovacuum/background writer；0值受量化影响",
+    "共享WAL还受统计刷新延迟影响，0不表示无WAL",
+    "一次移动实验，不构成日/周策略速度排名或最终长期容量预测"
+  ],
+  "connection_occupancy_us": null
+}

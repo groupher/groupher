@@ -1,0 +1,71 @@
+{
+  "status": "passed_small_real_sql_and_retention_audit",
+  "seed": 496839,
+  "tests_passed": 1,
+  "valid_changes": 8,
+  "target_count": 8,
+  "foreground_sql": 272,
+  "core_total_sql": 625,
+  "consumer_progress_sql": {
+    "INSERT": 16,
+    "SELECT": 16,
+    "UPDATE": 16
+  },
+  "consumer_progress": {
+    "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+    "consumers": [
+      {
+        "failed": false,
+        "targets": 8,
+        "attempts": 0,
+        "consumer": "stats",
+        "reason_code": null,
+        "total_failures": 0
+      },
+      {
+        "failed": false,
+        "targets": 8,
+        "attempts": 0,
+        "consumer": "preview",
+        "reason_code": null,
+        "total_failures": 0
+      }
+    ],
+    "failure_count": 0,
+    "failed_targets": 0
+  },
+  "cleanup_deleted": {
+    "sources": 8,
+    "jobs": 5,
+    "todos": 8,
+    "receipts": 8
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "backend/api/test/performance/interaction_a0/full_cost_test.exs": "ba9693fe243175abb5e8390c69b602942483fbcddcd17052775e7a9d88ba7874"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/full-cost-g4-guard-cold-small-r2/manifest.json",
+      "sha256": "35c444f707f6dce9a5f0342fa761d6140e2efae40498eed1846a2c6e0d486f81"
+    },
+    {
+      "path": ".playwright/interaction-a0/full-cost-g4-guard-cold-small-r2/result.json",
+      "sha256": "03f95d7d3ad91401d73d804e4389c3f1f20f3ba28005e3e1440e8ad619de1582"
+    },
+    {
+      "path": ".playwright/interaction-a0/full-cost-g4-guard-cold-small-r2/runner.log",
+      "sha256": "20f1c86cc1d7b462c8430ee29501cf511c38125463aaf33eaa2a345ea3da8426"
+    }
+  ],
+  "limits": [
+    "A small finite correctness and query-count audit; not a throughput window or strategy comparison.",
+    "Timers and actual wakeup counts vary between small runs; total SQL differences cannot be attributed only to this feature.",
+    "Earlier 1000-change cost profile predates this failure fence; do not combine it with current formal acceptance."
+  ]
+}

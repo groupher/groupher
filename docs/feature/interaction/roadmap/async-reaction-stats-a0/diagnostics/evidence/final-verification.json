@@ -1,0 +1,19 @@
+{
+  "verified_at": "2026-12-20T05:12:05.603920+00:00",
+  "windows": 18,
+  "negative_windows": 5,
+  "timeline_requests": 480,
+  "timeline_groups": 14,
+  "connection_overlap_requests": 69,
+  "missing_query_time": 0,
+  "incomplete_connection_samples": 0,
+  "freeze_verified_both_checkouts": true,
+  "budget_unchanged": true,
+  "summary_command": "python3 scripts/experiments/interaction-a0/diagnostics/summarize-paired.py --require-complete",
+  "timeline_command": "python3 scripts/experiments/interaction-a0/diagnostics/analyze-timeline.py",
+  "regressions": [
+    "合成连接区间重叠和边界裁剪、SQL时间缺失",
+    "合成后台超时失败、无后台、短观察时间未知",
+    "18窗唯一标签和冻结数据核对、480请求连接区间边界"
+  ]
+}

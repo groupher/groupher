@@ -1,0 +1,31 @@
+{
+  "status": "invalid_comparison",
+  "reason": [
+    "SQL telemetry received zero events; numeric zeros are unavailable measurements",
+    "claim uses primary key and filters over a million old or other-target rows for a 500-row batch",
+    "own BEAM interrupted; exit 0 and zero tests do not prove completion"
+  ],
+  "first_cohort_catchup_us": 178648194,
+  "first_cohort_consumed": 721051,
+  "first_cohort_calculations": 1446,
+  "query_count": null,
+  "query_us": null,
+  "queue_us": null,
+  "raw_file": ".playwright/interaction-a0/analysis-load-r1.json.ndjson",
+  "raw_sha256": "d74cf74f6588c0badb09c1dbf44a8ce1fd079710d10dff3e6227ee5484830a50",
+  "plan_file": ".playwright/interaction-a0/analysis-load-r1-mid-backlog-plan.json",
+  "plan_sha256": "7678d4ec99965f9858c8eed1a4d2ef822775384e3a26f09ad80d12008023f891",
+  "sources": {
+    "scripts/experiments/interaction-a0/stats.exs": "243c8c6fcad610dd1843b09879d220ba19646ff4abd68f95d25c91287eaa7c03",
+    "scripts/experiments/interaction-a0/stats-cost.exs": "6766d949c33e1d195b48a2fd881b6264653af8070081d7ca18e6a05e41eaa9ff",
+    "scripts/experiments/interaction-a0/analysis.exs": "9b829fc9215bcebca142e8e6c47a58427fdee818b0c301cc74113b55eaf84d24",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "714c20576547f03bcc07e68880d95c9c8eb5a322f2275d5c5baec7adf28e6854",
+    "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+    "backend/api/test/performance/interaction_a0/stats_cost_test.exs": "4c895aa1bd3710b29989a0cf655c9dd093baf81a78b9cd8e71bfa4bb33f222ff",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "ef319c393a75628d9bd3cf1b52695f91c5809346640077fff9bddf79626c9d95",
+    "backend/api/test/performance/interaction_a0/analysis_archive_test.exs": "a19033d3241d0a6f93a46c5fa631c81de869e7237e542e706b2571519fe022c0",
+    "backend/api/test/performance/interaction_a0/analysis_load_test.exs": "4ff7c64cde36aa3645ef8f400596d3283ea290e099c7a8cdd332ff43c5525c5d"
+  },
+  "recorded_at": "2026-12-19T05:09:07.051536+00:00"
+}

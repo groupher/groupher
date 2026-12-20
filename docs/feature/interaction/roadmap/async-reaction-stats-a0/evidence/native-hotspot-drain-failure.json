@@ -1,0 +1,147 @@
+{
+  "scope": "failed native full-background diagnostic, not valid formal performance result; post-exit database snapshot",
+  "group": "g0-dev",
+  "request_supply": 36000,
+  "sent": 8935,
+  "http_success": 8935,
+  "latency_all_sent": {
+    "total_us": {
+      "p50_ms": 53.528,
+      "p95_ms": 250.386,
+      "p99_ms": 441.364
+    },
+    "elapsed_us": {
+      "p50_ms": 38.7,
+      "p95_ms": 207.848,
+      "p99_ms": 422.915
+    },
+    "checkout_us": {
+      "p50_ms": 11.532,
+      "p95_ms": 39.747,
+      "p99_ms": 136.207
+    }
+  },
+  "foreground_evidence_sha256": "a8ade81d019f4e7f0de12edc36f0553f70f9fb77675f749479f907237d9b66ce",
+  "raw_folder": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/diagnostic-p2-g0-dev-hotspot-c24-r1",
+  "failure": "background did not drain within 60 seconds; secondary teardown pool count error",
+  "post_exit_database": {
+    "events": [
+      {
+        "event": "interaction.post_upvote_added",
+        "status": "completed",
+        "n": 4772
+      },
+      {
+        "event": "article.first_published_notification",
+        "status": "pending",
+        "n": 1
+      },
+      {
+        "event": "cms.artiment_review",
+        "status": "pending",
+        "n": 2
+      },
+      {
+        "event": "community.presentation_changed",
+        "status": "pending",
+        "n": 2
+      },
+      {
+        "event": "interaction.post_upvote_added",
+        "status": "pending",
+        "n": 4223
+      },
+      {
+        "event": "community.analysis_provision",
+        "status": "pending",
+        "n": 1
+      },
+      {
+        "event": "article.projections",
+        "status": "pending",
+        "n": 1
+      },
+      {
+        "event": "interaction.post_upvote_added",
+        "status": "failed",
+        "n": 5
+      },
+      {
+        "event": "interaction.post_upvote_removed",
+        "status": "completed",
+        "n": 1
+      },
+      {
+        "event": "article.published",
+        "status": "pending",
+        "n": 1
+      }
+    ],
+    "jobs": [
+      {
+        "worker": "GroupherServer.Jobs.CMSOutboxInteraction",
+        "state": "retryable",
+        "n": 5,
+        "max_attempt": 1
+      },
+      {
+        "worker": "GroupherServer.Jobs.CMSOutboxInteraction",
+        "state": "completed",
+        "n": 4773,
+        "max_attempt": 1
+      },
+      {
+        "worker": "GroupherServer.Jobs.MemberPreview",
+        "state": "completed",
+        "n": 92,
+        "max_attempt": 1
+      },
+      {
+        "worker": "GroupherServer.Jobs.CMSOutboxInteraction",
+        "state": "available",
+        "n": 4223,
+        "max_attempt": 0
+      }
+    ],
+    "retry_error": [
+      {
+        "at": "2026-12-19T04:30:57.281098Z",
+        "error": "** (Oban.PerformError) GroupherServer.Jobs.CMSOutboxInteraction failed with {:error, %ArgumentError{message: \"expected to return {:ok, _} or {:error, _}, got: nil\"}}",
+        "attempt": 1
+      }
+    ],
+    "upvotes": 8999
+  },
+  "error_timing_caveat": {
+    "first_and_last_error_utc": "2026-12-19T04:30:57Z",
+    "window_start_utc": "2026-12-19T04:29:24.312723Z",
+    "window_ms": 30000,
+    "drain_budget_ms": 60000,
+    "interpretation": "All five exception timestamps follow the drain deadline and overlap teardown. Do not attribute these exceptions to the active load without further evidence. The missed drain deadline remains observed."
+  },
+  "post_exit_exact_command_reconciliation": {
+    "sent": 8935,
+    "receipts": 8935,
+    "changed_receipts": 8935,
+    "exact_live_facts": 8935,
+    "exact_reliable_events": 8935,
+    "events_completed": 4707,
+    "events_pending": 4223,
+    "events_failed_after_deadline": 5
+  },
+  "reconciliation_query_sha256": "cae1e728f49f608dd62f4284d7817180efaa8efff5d0eaf288e9d332b6ae7d2d",
+  "foreground_deadline_bounds": {
+    "scope": "foreground changes only, all sent commands independently reconciled; does not resolve failed background drain",
+    "guard": "sent request_started_us < deadline; rejected reconstructed request_start >= deadline",
+    "deadline_lower_us": -576460663570261,
+    "deadline_upper_us": -576460663470494,
+    "deadline_uncertainty_us": 99767,
+    "confirmed_changes_lower": 8916,
+    "confirmed_changes_upper": 8917,
+    "changes_per_second_lower": 297.2,
+    "changes_per_second_upper": 297.23333333333335,
+    "rejected_after_checkout": 5,
+    "method": "L=max(sent.request_started_us)+1; U=min(rejected.started_us+checkout_us+connection_setup_us); count finished_us<L and finished_us<U respectively; divide by fixed 30s",
+    "test_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186"
+  }
+}

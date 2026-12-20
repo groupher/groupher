@@ -1,0 +1,42 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "evidence_level": "源码核对；无这些路径的持锁实测；不把公共作者标识误当本人状态",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server_web/middleware/achievement_proof.ex",
+      "sha256": "c709fa46921f7a7e9a32b76a9366b847e9a381d05c56be63a91a6dc176532363"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "sha256": "5c5413ea489499db9cbc009d8924cfbad7ec8b84fe62665438facc0b01b9eb24"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/persist.ex",
+      "sha256": "44b721884b8a6f8ea8684ee8ce3b1b7890d3eeb7e15a46f83e3c5870c5f62d09"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/author_relation_state.ex",
+      "sha256": "d7735ce9a17cef3a3edda2c482858fac4d72f3a0f64967faa5f807495775b562"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/interaction_response.ex",
+      "sha256": "56e0c0cd40eaa4f730f6329c20e61c499cff04192f833b42a2b4cf6ec29924c3"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_reads.ex",
+      "sha256": "eb00f638319a9b1befbdeaa1dd79a2cce61804a1b6c3d786df7725c116f5c1ee"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/source_feedback.ex",
+      "sha256": "e2e3d82a72d7ecc1b0fc4d69e990fc287bbe821165aca808316e72b39158a462"
+    }
+  ],
+  "findings": [
+    "Comment 作者点赞标识读取公开 CommentReactionInfo Bitmap，不是当前查看者私人状态；归公共发布版本",
+    "Comment API 经 InteractionResponse 合并 viewer_states、作者标识和 solution；私人与公共查询合同必须分别迁移",
+    "Achievement run/downgrade 在调用事务持每用户 advisory 锁，apply_in_transaction 不自行取该锁；跨目标写同一作者不得仅靠目标级 Stats 锁保证串行",
+    "Ticket FeedbackReads repeatable-read 只保证数据库快照一致，不保证不同异步模型在业务时间上同步",
+    "Ticket public metrics 与去重参与人数、membership_revision 是独立确认单位；pending/failed 参与人数返回 null 而非零",
+    "AchievementProof 的缺行零值是账户成就 DTO 规则，不能复制为已发布 ReactionStats 丢行返回零规则"
+  ]
+}

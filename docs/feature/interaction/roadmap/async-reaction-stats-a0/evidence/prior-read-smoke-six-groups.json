@@ -1,0 +1,91 @@
+{
+  "scope": "finite 8 requests per group with ordinary-read probe, not formal performance windows",
+  "rows": [
+    {
+      "experiment_group": "g0-dev",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": null,
+      "background_mode": "not_started",
+      "read_samples": 15,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-smoke-g0-dev.ndjson",
+      "sha256": "10f1471195157dde1d02fde2269e129100b98da7bf36c2fb313600772febbf83"
+    },
+    {
+      "experiment_group": "g0-sql",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": null,
+      "background_mode": "not_started",
+      "read_samples": 15,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-sql/groupher/.playwright/interaction-a0/prior-read-smoke-g0-sql.ndjson",
+      "sha256": "cea4b8345a8367433ccb3b647502637a87060f297012ac61426bfd37a85ac03c"
+    },
+    {
+      "experiment_group": "g1",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": null,
+      "background_mode": "not_started",
+      "read_samples": 14,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-smoke-g1.ndjson",
+      "sha256": "41bb0a3dac3ea8c593e8201474f892e7d102011b65a721ae304d8d940ac3ccb1"
+    },
+    {
+      "experiment_group": "g2",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "background_mode": "paused_then_controlled_drain",
+      "read_samples": 14,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-smoke-g2.ndjson",
+      "sha256": "96ad0a7e5d8689fe29a1ef5ef2335ca9d27a91cbf1cb3adce4cd20c514f11b73"
+    },
+    {
+      "experiment_group": "g3",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "background_mode": "continuous",
+      "read_samples": 12,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-smoke-g3.ndjson",
+      "sha256": "ab578f5e445137a7be168c41fa4672aab64a5adec8806cba055b866da34fbb34"
+    },
+    {
+      "experiment_group": "g4",
+      "fixture_profile": "prior_state",
+      "confirmed_changed_total": null,
+      "unresolved_count": 0,
+      "final_backlog": {
+        "source_events": 0,
+        "stats_todos": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "background_mode": "continuous",
+      "read_samples": 16,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-smoke-g4.ndjson",
+      "sha256": "7fc19f58559a35c33fa6762f5a533b45b0f83966ee30ec49ff81976c6109b7e0"
+    }
+  ],
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "2075ecf9107cde6f74b2e043e3e78ac9ed793cfc5666622cca250dd501d281ba",
+    "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "08930309995b1157d96a07929657777a5980d12e89ec8e63c461227fb26b956d",
+    "scripts/experiments/interaction-a0/run-comparison.py": "845cf2b22e645ce6ac6b3c0e63ef43de6b4f2e86b57e8b32fef472316e7c063f"
+  },
+  "validity": "superseded: SQL checkout had notifier connection-limit errors despite ExUnit pass; no normal-background evidence"
+}

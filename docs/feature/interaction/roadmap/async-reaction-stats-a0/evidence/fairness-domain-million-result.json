@@ -1,0 +1,154 @@
+{
+  "status": "negative_result_with_successful_supplementary_recovery",
+  "original_test_seed": 338346,
+  "original_test_result": "0/1 passed, 385.4 seconds; ready drain timeout; not a passed pair",
+  "rotation": {
+    "run": "03b4a24c-50aa-431b-8c16-efdf4bd6e0ff",
+    "backlog_events": 1000000,
+    "synthetic_hot_appended": 13200,
+    "total_source_events": 1013203,
+    "first_visible_observation_us": 746239,
+    "stop_input_drain_us": 105242828,
+    "background_sql_count": 158128,
+    "background_query_us": 182311662,
+    "background_modified_rows": 3080998,
+    "dispatch_lanes": [
+      0,
+      1
+    ],
+    "status": "cohort_acknowledgement_assertions_passed_inside_failed_pair",
+    "cold": [
+      {
+        "article_id": "962ca176-5de9-4ffc-857b-58882b86fd60",
+        "preview_ms_since_first_cold_request": 1108.924
+      },
+      {
+        "article_id": "bf1e4870-358a-4818-9e92-8cb6da9ee166",
+        "preview_ms_since_first_cold_request": 1165.0720000000001
+      }
+    ]
+  },
+  "ready": {
+    "run": "9fd2d95b-2e3b-41b9-b503-d93d64c8ef6e",
+    "backlog_events": 1000000,
+    "total_source_events": 1017803,
+    "status": "failed_to_drain_within_180_second_observation_bound",
+    "pending_after_teardown": {
+      "stats": 1000,
+      "dispatch": 20301,
+      "preview": 1
+    },
+    "services_after_teardown": {
+      "dispatch": {
+        "services": 1997,
+        "acknowledged_units": 997502
+      },
+      "stats": {
+        "services": 1995,
+        "acknowledged_units": 996502
+      },
+      "preview": {
+        "services": 1156,
+        "acknowledged_units": null
+      }
+    },
+    "cold_before_restart": [
+      {
+        "article_id": "40a8346a-20eb-4ce5-b94f-e7c26da81520",
+        "source_occurred_at": "2026-12-19T06:37:06.364744+00:00",
+        "preview_published_at": "2026-12-19T06:37:08.126242Z",
+        "preview_ms_since_source_timestamp": 1761.498,
+        "stats_count_before_restart": 1,
+        "members_before_restart": 1
+      },
+      {
+        "article_id": "85e9b34f-c91b-4b39-b0c2-cc5f8ba13a8b",
+        "source_occurred_at": "2026-12-19T06:37:06.431778+00:00",
+        "preview_published_at": "2026-12-19T06:37:09.355219Z",
+        "preview_ms_since_source_timestamp": 2923.441,
+        "stats_count_before_restart": 1,
+        "members_before_restart": 1
+      }
+    ],
+    "background_sql_count": null,
+    "background_query_us": null,
+    "missing_reason": "Original test collector was released after timeout before serializing a complete ready-cohort measurement."
+  },
+  "supplementary_recovery": {
+    "run": "9fd2d95b-2e3b-41b9-b503-d93d64c8ef6e",
+    "source_events": 1017803,
+    "pending_before": {
+      "stats": 1000,
+      "dispatch": 20301,
+      "preview": 1
+    },
+    "recovery_us": 7587092,
+    "pending_after": {
+      "stats": 0,
+      "dispatch": 0,
+      "preview": 0
+    },
+    "new_input_events": 0,
+    "seed": 282762,
+    "tests_passed": 1,
+    "cleanup": {
+      "events": 1017803,
+      "todos": 1017803
+    }
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/fairness.exs": "dfc8cf71dce6ccbf6223c2f974542debeceea4f621b180a453190162c2a7bf94",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "193a3d761cb13a2f67a71d6e378d7769bbe5b55d2af78f5b83938b13cef6b7e5",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/fairness_test.exs": "b60e9ccab06b77a06e5524ac12400040204196ce040329bc5cb4ecdf317bc0ea",
+    "scripts/experiments/interaction-a0/run-fairness.py": "b71f8627a7fc9e600d260f1fd36199b2b6db57c70acca79c8723e7ac17a1cc4e"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/fairness-million-r1-state.json",
+      "sha256": "663be270bad2a52c40b7d269a75dab2417992b7f1f5b1b91be555cd4c731e9b2"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-million-r1.log",
+      "sha256": "186beacb204feb808eb1825b09ea31b7dc92414d28497ef3ecb689408c03806a"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-million-r1.json.ndjson",
+      "sha256": "dfb80600d4d5a257f9288504b6b86c29c508176b5f60579fc346b527a6ec7faf"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-million-r1-own-state.json",
+      "sha256": "a4d756eb7289af73a1a62894675febd17649690c12551b4e8f18b41a93fd336c"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json.before.json",
+      "sha256": "498bd283f34d8ac99a5d5aacd939be474a84203decb679662f167c8985d575fb"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json",
+      "sha256": "bdd841b801b45bc4928df58dcda62e0100369c3c63ce67c7fa744b05e5334662"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json.cleanup.json",
+      "sha256": "48646b46faeca92c4fcb144c91e0c115cf7e808c88509a61606cdeb13dd5c163"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.log",
+      "sha256": "5fde4fb9af95ebdbd6e958cdc8811521b1ff795860911118a8717b3ec3a68246"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-recovery-and-analysis-backoff-sources.json",
+      "sha256": "e51d666868db2fc37e163a99b4110a099a823155ca0290183ec0380baedb7cd8"
+    }
+  ],
+  "interpretation": [
+    "Real cold GraphQL events reached correct Stats and complete DTO Preview while million hot backlog remained.",
+    "Ready candidate exceeded the fixed observation bound; supplementary restart does not turn that original failure into a pass.",
+    "One ordered pair and earlier-cohort dead tuples prevent attributing the entire timing difference to the ready table.",
+    "Source stress fixtures repeat one active Fact, so source counts do not represent distinct effective interactions.",
+    "Stored preview timestamps precede transaction commit; exact UTC visible-observation instant was not stored. This is not a strict request-to-visibility budget proof.",
+    "Only first cohort complete cost telemetry survived; missing second-cohort metrics remain null.",
+    "No extra million fixture was generated for recovery; existing committed remainder was reused."
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-12-19T14:08:10.169650+00:00",
+  "active_matrix_refused": true,
+  "exit_code": 1,
+  "tested_script_sha256": "fbc49be473f212fb81d0af32a4029cc7b92a0f67277f59f8bc0ae6fcfbc8be20",
+  "database_actions": 0,
+  "shell_blocks_syntax_checked": 3,
+  "embedded_python_syntax": "passed",
+  "sustainable_sources_matched": 11,
+  "graphql_documents_matched": 2,
+  "local_links": "passed",
+  "diff_check_exit": 0,
+  "positive_completed_matrix_check": "passed",
+  "positive_checked_at": "2026-12-19T17:51:13.376264+00:00",
+  "positive_database_actions": 0
+}

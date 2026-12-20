@@ -1,0 +1,40 @@
+{
+  "status": "verified_consumer_progress_fix_and_sampling",
+  "checks": [
+    "Basic guard: 12 real functional tests passed, seed 407866",
+    "Cumulative metrics: 3 focused real tests passed, seed 941367",
+    "SQL/retention: 8 cold requests passed, seed 496839",
+    "P3 report integration: 8-request burst passed, seed 453427",
+    "pnpm run docs:check passed; final documentation edits rechecked",
+    "Formatting, experiment Python AST and git diff --check passed"
+  ],
+  "current_sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/run-comparison.py": "c959748fdc9eee108eb8ce4e197afeea39e9eb0b8126d53b5f91f9be6367ae79",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "3eee5ba3cbf8b25021632c3218b4c3236ec2ddd33513870516f966dfb8ebc8d1",
+    "backend/api/test/performance/interaction_a0/full_cost_test.exs": "ba9693fe243175abb5e8390c69b602942483fbcddcd17052775e7a9d88ba7874"
+  },
+  "remaining": [
+    "Online cleanup/requeue lock-order race",
+    "Remaining A0 inventory and contract closure",
+    "Formal repeated matrix and sustained-load acceptance",
+    "Remaining Analysis physical storage evidence"
+  ],
+  "goal_complete": false,
+  "review_notification_sent": false,
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/docs-after-consumer-progress-r1.log",
+      "sha256": "78fb91dc7a62a50984516efe94e5c2d6ccbf5bec032df87e3348dfbc7b3db7c9"
+    },
+    {
+      "path": ".playwright/interaction-a0/consumer-progress-final-controls-sources.json",
+      "sha256": "ba0782ff42232d53046bdf556c505d3cd8b65c56884c5b0e34011abc88908fbc"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "scope": "five common-endpoint correctness smoke paths, not throughput ranking or six-group completion",
+  "files": {
+    "scripts/experiments/interaction-a0/boundary.exs": "bad6643f13a95c380e8cdbc1fe3ca2f9fc8a554f2419a5d92bc5bf2e2d9980d0",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "ad7ffbbf004bce1c85fc87022404e7aa0af67476c8dd3b46343f0ee763c49d38",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "aba2d201c197ece7563aaef8a4632855c7f4484ff1ffb303d34c7203e6c3bf6c"
+  },
+  "rows": [
+    {
+      "background_drain_us": null,
+      "confirmed_changed_in_window": 8,
+      "background_mode": "not_started",
+      "end_backlog": null,
+      "requested_count": 8,
+      "final_backlog": null,
+      "started_count": 8,
+      "mode": "hotspot",
+      "initial_backlog": null,
+      "experiment_group": "g0-dev",
+      "unresolved_count": 0
+    },
+    {
+      "background_drain_us": null,
+      "requested_count": 8,
+      "end_backlog": null,
+      "started_count": 8,
+      "final_backlog": null,
+      "experiment_group": "g1",
+      "mode": "hotspot",
+      "initial_backlog": null,
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "background_mode": "not_started"
+    },
+    {
+      "end_backlog": {
+        "source_events": 8,
+        "pending_units": 8
+      },
+      "requested_count": 8,
+      "started_count": 8,
+      "experiment_group": "g2",
+      "initial_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 116839,
+      "mode": "hotspot",
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "background_mode": "paused_then_controlled_drain",
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      }
+    },
+    {
+      "background_drain_us": 223557,
+      "background_mode": "continuous",
+      "end_backlog": {
+        "source_events": 8,
+        "pending_units": 8
+      },
+      "requested_count": 8,
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "started_count": 8,
+      "mode": "hotspot",
+      "initial_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "experiment_group": "g3"
+    },
+    {
+      "end_backlog": {
+        "source_events": 8,
+        "stats_todos": 0,
+        "preview_targets": 0,
+        "pending_units": 8
+      },
+      "requested_count": 8,
+      "started_count": 8,
+      "experiment_group": "g4",
+      "initial_backlog": {
+        "source_events": 0,
+        "stats_todos": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 869007,
+      "mode": "hotspot",
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "background_mode": "continuous",
+      "final_backlog": {
+        "source_events": 0,
+        "stats_todos": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      }
+    }
+  ]
+}

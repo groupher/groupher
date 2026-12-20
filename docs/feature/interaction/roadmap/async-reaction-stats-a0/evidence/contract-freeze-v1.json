@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "status": "frozen_target_contract_for_a0_decision",
+  "frozen_at": "2026-12-19T12:16:32.035630+00:00",
+  "baseline_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "document": {
+    "path": "03-contracts.md",
+    "sha256": "27b6a6b4070e7353ed619df13ace0a7964739c55a4fe000cbd320d91028d35a7"
+  },
+  "inventory": {
+    "path": "02-entry-inventory.md",
+    "sha256": "6a595933d8cc9733b54d82538a5b294d8ac014c2c92e77a5f552d8aeb5f1e1ed"
+  },
+  "coverage": [
+    "真实主键类型/Fact唯一性与并发",
+    "Receipt24h结果/30d身份与恢复先于过载",
+    "唯一事件字段/非空去重核心/擦除身份",
+    "具体类型动作订阅及逐事件/合并确认",
+    "Stats部分唯一FK/非空基数/独立凭证与锁序",
+    "Preview捕获G/内容版本与无新输入结清",
+    "Search文档版本/完整删除键账本/物理删除对账与Gate边界",
+    "清理/重投代次及永久删除/注销覆盖",
+    "历史Binding归属与当前授权",
+    "Analysis迟到修正/168小时有界段/有限退避/长期粒度",
+    "前端账号写序号/同版本人补偿/公共缓存"
+  ],
+  "choices": {
+    "discovery": "indexed target rotation; ready table rejected as added structure/current million failure risk, not statistical universal winner",
+    "stats_runtime_cap": 500,
+    "preview_window_ms": 500,
+    "analysis_checkpoint_hours": 168,
+    "production_parameters_proven_acceptable": false,
+    "automatic_gc_without_consumer_recovery_policy": "disabled"
+  },
+  "evidence": [
+    {
+      "file": "entry-candidate-classification.json",
+      "sha256": "38ae5bbdcd37a66ec9644f54874f025939cdf0d2f7bab7fc74150f9e50686998"
+    },
+    {
+      "file": "physical-model-types.json",
+      "sha256": "15b25280f3808d97b802dc23ac9c6e608439ffce11db4053c22944fc52ddf67c"
+    },
+    {
+      "file": "interaction-catalog-v2.json",
+      "sha256": "e67f493ce01fe547c8899f794cbbb9973fc8ef2cee8ac3e5f49b1a0aa31c2116"
+    },
+    {
+      "file": "entry-structural-review.json",
+      "sha256": "28c35497e9dbcc60306d60a15e485d3de0f2e47b470deed3b9497b8916b482f6"
+    },
+    {
+      "file": "entry-review-jobs-maintenance.json",
+      "sha256": "b50bcc626aeb069d0f26dbe52533c499e970abd6a8cf4bbcede8a0d86dadf23e"
+    },
+    {
+      "file": "entry-review-cache-delete-keys.json",
+      "sha256": "46f25f4323b44f128cd0f2b61329d13d620f3acc80aa70260958ae17b1e2f496"
+    },
+    {
+      "file": "entry-review-report-order-metadata.json",
+      "sha256": "4b093247aaf63dff6b8c528d68295371ba1c5f630828eb88e9253a378dd08858"
+    },
+    {
+      "file": "contract-identity-types.json",
+      "sha256": "f01ce54eaf00885508882d0d6f0323e47f8cec21577c9c65c23dd4001cf5404e"
+    },
+    {
+      "file": "stats-cost-result.json",
+      "sha256": "6796298868312e00493a2a1e5625af8c6f6057d11256388a33eea1f1680c866a"
+    },
+    {
+      "file": "physical-fact-concurrency-result.json",
+      "sha256": "bb38a0a66dc960594370cea4b85de1c370c21976437aacde2b3c642212039c2a"
+    },
+    {
+      "file": "real-publication-lock.json",
+      "sha256": "ff0529ab657b1443c36c56867e8fa4c5488bb1aa39b43b08ac2999c227de6952"
+    },
+    {
+      "file": "fairness-domain-million-result.json",
+      "sha256": "d84375b920eccc499db51a089e82b06f7e43d7a7c3e0da11bb088af01428f725"
+    },
+    {
+      "file": "domain-recovery-result.json",
+      "sha256": "d9612d868d57b8c670a0ec4af1fec69dba689b46449435f5bbbc3c99f1b30e3f"
+    },
+    {
+      "file": "domain-hundred-result.json",
+      "sha256": "9077a879870ac10f9152668163bb7055387c4752d69f67fbf4f82c130e531825"
+    },
+    {
+      "file": "retirement-result.json",
+      "sha256": "2beb4b5edabcf1daff91d0801a0e4d082e04c5ae6fc2b29340106b06f0793ab0"
+    },
+    {
+      "file": "analysis-real-source-cutoff-result.json",
+      "sha256": "5e45049ad9b00971d2105c17a94701376fa18d1439497d0ebc9e6ff3e06eddcd"
+    },
+    {
+      "file": "analysis-backoff-result.json",
+      "sha256": "7beaa7b86a99fda6f26543c10c4266104dd5068744c025bc265bc9d48650642d"
+    },
+    {
+      "file": "analysis-storage-result.json",
+      "sha256": "f7cd37afab2709d5a4f8955b704b3e6237206d692c46a9d03780ef11678b8530"
+    },
+    {
+      "file": "whole-cost-progress-result.json",
+      "sha256": "f9ae7c459d6a66904a5ec807641653c21a1d3aa37d634240546beee2156beb2e"
+    },
+    {
+      "file": "outage-recovery-result.json",
+      "sha256": "c9e33fe817dd1e2eddee5f1e404d98d5d106c37ff7c46e1901dd5b4d76b56c5a"
+    },
+    {
+      "file": "frontend-contract-consumers.json",
+      "sha256": "c3bec71670f7f32bbb421575196a337778436645977db098c3c5c0241513a4ec"
+    }
+  ],
+  "limits": [
+    "目标DDL和全部payload并未在生产实现，精简原型只验证已注明子集。",
+    "Comment真实异步完整链路、外部Search、账号注销及A5～A7按fault-matrix后续验收。",
+    "不宣称全局最优批量/检查点，不把单轮差异都归因于一个变量。",
+    "物理删除后远端瞬时永不复建未证明；合同承诺公开即时撤权和可靠对账最终清理。",
+    "性能负面结果与尚未结束的矩阵在05分列，不以合同冻结充当A1批准。"
+  ]
+}

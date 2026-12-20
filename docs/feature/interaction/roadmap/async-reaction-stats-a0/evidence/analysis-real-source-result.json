@@ -1,0 +1,235 @@
+{
+  "status": "three_tests_passed",
+  "seed": 813290,
+  "seconds": 8.5,
+  "source_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r1-sources.json",
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r1.log",
+      "sha256": "77ca241f620fd10b603f91c55925e981993eaaa4401f330d24e817a654352be3"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r1.continuous-repair.json",
+      "sha256": "4c2e3d649dc8428d5e386287230ac6bab2d8f17ab9bbf3029d9084743e1f482c"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r1.content-conflict.json",
+      "sha256": "674e12fce1457d701c4e5c056b273886c46abb6d6320025779a40cca29562605"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r1.add-remove.json",
+      "sha256": "f0c746864d2476b43048b6327dbc7a44b4b6e9be13deb3faf6096d337c8da999"
+    }
+  ],
+  "observations": {
+    "analysis-source-r1.continuous-repair.json": {
+      "writes": [
+        {
+          "round": 1,
+          "requests": [
+            {
+              "started_us": -576460737102367,
+              "committed_response_us": -576460737044695
+            },
+            {
+              "started_us": -576460737102334,
+              "committed_response_us": -576460737045116
+            },
+            {
+              "started_us": -576460737102323,
+              "committed_response_us": -576460737051381
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "requests": [
+            {
+              "started_us": -576460737036816,
+              "committed_response_us": -576460737010702
+            },
+            {
+              "started_us": -576460737036785,
+              "committed_response_us": -576460737011587
+            },
+            {
+              "started_us": -576460737036774,
+              "committed_response_us": -576460737012464
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "requests": [
+            {
+              "started_us": -576460737008522,
+              "committed_response_us": -576460736986223
+            },
+            {
+              "started_us": -576460737008489,
+              "committed_response_us": -576460736985100
+            },
+            {
+              "started_us": -576460737008476,
+              "committed_response_us": -576460736983760
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "requests": [
+            {
+              "started_us": -576460736981499,
+              "committed_response_us": -576460736937069
+            },
+            {
+              "started_us": -576460736981463,
+              "committed_response_us": -576460736938188
+            },
+            {
+              "started_us": -576460736981451,
+              "committed_response_us": -576460736939083
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "requests": [
+            {
+              "started_us": -576460736934884,
+              "committed_response_us": -576460736915718
+            },
+            {
+              "started_us": -576460736934851,
+              "committed_response_us": -576460736910930
+            },
+            {
+              "started_us": -576460736934841,
+              "committed_response_us": -576460736915305
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "requests": [
+            {
+              "started_us": -576460736908542,
+              "committed_response_us": -576460736891363
+            },
+            {
+              "started_us": -576460736908507,
+              "committed_response_us": -576460736892587
+            },
+            {
+              "started_us": -576460736908496,
+              "committed_response_us": -576460736892850
+            }
+          ]
+        }
+      ],
+      "repairs": [
+        {
+          "round": 1,
+          "snapshot": {
+            "count": 3,
+            "revision": 1,
+            "cardinality": 3
+          },
+          "started_us": -576460737103918,
+          "finished_us": -576460737037168
+        },
+        {
+          "round": 2,
+          "snapshot": {
+            "count": 0,
+            "revision": 2,
+            "cardinality": 0
+          },
+          "started_us": -576460737037167,
+          "finished_us": -576460737008887
+        },
+        {
+          "round": 3,
+          "snapshot": {
+            "count": 3,
+            "revision": 3,
+            "cardinality": 3
+          },
+          "started_us": -576460737008886,
+          "finished_us": -576460736981874
+        },
+        {
+          "round": 4,
+          "snapshot": {
+            "count": 0,
+            "revision": 4,
+            "cardinality": 0
+          },
+          "started_us": -576460736981874,
+          "finished_us": -576460736935268
+        },
+        {
+          "round": 5,
+          "snapshot": {
+            "count": 3,
+            "revision": 5,
+            "cardinality": 3
+          },
+          "started_us": -576460736935268,
+          "finished_us": -576460736908948
+        },
+        {
+          "round": 6,
+          "snapshot": {
+            "count": 0,
+            "revision": 6,
+            "cardinality": 0
+          },
+          "started_us": -576460736908948,
+          "finished_us": -576460736889487
+        }
+      ],
+      "effective_events": 18,
+      "rebuilds": 6,
+      "final_facts": 0,
+      "final_stats": {
+        "count": 0,
+        "revision": 7,
+        "cardinality": 0
+      }
+    },
+    "analysis-source-r1.content-conflict.json": {
+      "conflict": "event_conflict",
+      "source_pending": 1,
+      "note": "直接污染 Analysis 入账内容为故障注入；正常源载荷没有被更改",
+      "public_value": null
+    },
+    "analysis-source-r1.add-remove.json": {
+      "stats": {
+        "count": 0,
+        "revision": 1,
+        "cardinality": 0
+      },
+      "analysis": {
+        "net": 0,
+        "adds": 1,
+        "removes": 1
+      },
+      "preview": {
+        "members": [],
+        "requested": 1,
+        "applied": 1
+      },
+      "source_events": 2,
+      "note": "Achievement/Notification 不在 G4，本测试不声称这些效果已交付"
+    }
+  },
+  "limitations": [
+    "源为真实 GraphQL 写入的隔离 G4 事件，不是正式产品 Outbox",
+    "AnalysisTarget 映射由实验固定，不是通用订阅实现",
+    "内容冲突保留未交接状态；尚无自动重投的完整 Analysis 失败调度",
+    "Achievement 与 Notification 未接入，不把 F04 全效果标为通过",
+    "Analysis 实验迁移版本小于已存在实验版本，日志有迁移顺序 warning；全部仅在隔离 test 库，无生产应用迁移或回滚"
+  ],
+  "matrix_boundary_pause": true
+}

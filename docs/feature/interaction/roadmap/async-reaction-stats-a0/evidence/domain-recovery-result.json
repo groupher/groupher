@@ -1,0 +1,115 @@
+{
+  "status": "passed_domain_recovery_cases",
+  "seed": 372041,
+  "tests_passed": 2,
+  "elapsed_seconds": 26.5,
+  "preview_append": {
+    "sources": 2,
+    "foreground_us": 43521,
+    "blocked_dispatcher_backend": 23711,
+    "preview_backend": 23709,
+    "final_preview": {
+      "revision": 1,
+      "members": [
+        {
+          "avatar": "https://example.com/avatar/15.png",
+          "id": 1005,
+          "login": "r69794e82f6d14c9ea",
+          "nickname": "Guser13_733672890",
+          "user_id": 1005
+        },
+        {
+          "avatar": "https://example.com/avatar/9.png",
+          "id": 1004,
+          "login": "r545899625a6c4b1ab",
+          "nickname": "Huser7_274572063",
+          "user_id": 1004
+        }
+      ],
+      "requested": 2,
+      "applied": 2
+    },
+    "publication_events": [
+      {
+        "revision": 1,
+        "changed": true,
+        "generation": 1
+      },
+      {
+        "revision": 1,
+        "changed": false,
+        "generation": 2
+      }
+    ],
+    "final_stats": 2,
+    "final_flush_us": 538785,
+    "new_business_input_after_second_command": 0
+  },
+  "stats_crash_before_retry": {
+    "stats": null,
+    "publication_events": 0,
+    "job": {
+      "id": 49,
+      "attempt": 1
+    },
+    "pending_stats": 1,
+    "committed_sources": 1
+  },
+  "stats_crash_recovered": {
+    "job_id": 49,
+    "preview": {
+      "revision": 1,
+      "members": [
+        {
+          "avatar": "https://example.com/avatar/46.png",
+          "id": 1007,
+          "login": "r994a057f35424c51a",
+          "nickname": "Uuser44_609160211",
+          "user_id": 1007
+        }
+      ],
+      "requested": 1,
+      "applied": 1
+    },
+    "publication_events": 1,
+    "final_stats": 1,
+    "committed_sources": 1,
+    "recovered_us": 17914070,
+    "final_attempt": 2,
+    "new_business_input": 0
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "193a3d761cb13a2f67a71d6e378d7769bbe5b55d2af78f5b83938b13cef6b7e5",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/domain_recovery_test.exs": "036fc0ace13ff195663a39c6649c1d5c4502dd03296d34ad0f7e1dedecf71dbd"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1-sources.json",
+      "sha256": "dfd2e2f720d0d6524b7c036212d406358d734922328be844dfe43299f909952b"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1.log",
+      "sha256": "fcd32b0fa67ac87a9f11fc094e864fc907ab76633eb93fedeb0e4159a94af10c"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1.preview-append.json",
+      "sha256": "fb84d68a079150afbe3b68abe2018c647c158aa09457f35bec8d51344ed46e63"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1.stats-crash-before-retry.json",
+      "sha256": "b05c80f59470e393f794199b472b16651563447bf41240a65dd32ace82e7636e"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1.stats-crash-recovered.json",
+      "sha256": "2cec81dbaccc9bfd0240855067c0641e5dce7197ba991c55a689104e2564b644"
+    }
+  ],
+  "limits": [
+    "Real GraphQL and actual Dispatcher/Stats/DTO Preview, not a simulated effects consumer.",
+    "Scanner paused to capture rollback and then restarted; Oban stayed running and automatically retried the same job, with no manual job retry and no new business input.",
+    "17914ms recovery includes actual Oban retry scheduling; not normal publication latency or a strict recovery budget pass.",
+    "One controlled case per injection; not lease-expiry coverage or full fault acceptance."
+  ]
+}

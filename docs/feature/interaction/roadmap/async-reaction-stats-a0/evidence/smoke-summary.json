@@ -1,0 +1,77 @@
+{
+  "purpose": "G0-dev small-sample correctness smoke, not performance comparison",
+  "tests": 9,
+  "failures": 0,
+  "elapsed_seconds": 11.7,
+  "rows": [
+    {
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "distributed",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    },
+    {
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "withdrawal",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    },
+    {
+      "mode": "counter_lock_probe"
+    },
+    {
+      "confirmed_changed_in_window": 0,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "replay",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    },
+    {
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "hotspot",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    },
+    {
+      "confirmed_changed_in_window": 0,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "duplicate",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    },
+    {
+      "confirmed_changed_in_window": 8,
+      "unresolved_count": 0,
+      "window_ms": 3000,
+      "mode": "cold_contention",
+      "started_count": 8,
+      "successful_count": 8,
+      "load_mode": "finite_burst",
+      "concurrency": 4,
+      "requested_count": 8
+    }
+  ]
+}

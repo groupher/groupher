@@ -1,0 +1,228 @@
+{
+  "status": "verified_prototype_pair",
+  "rows": [
+    {
+      "strategy": "rotation",
+      "run": "150e5fb1-8b62-432c-b4b0-a92eb92f0166",
+      "backlog_events": 1000,
+      "synthetic_hot_appended": 11900,
+      "total_source_events": 12903,
+      "first_visible_observation_us": 158136,
+      "stop_input_drain_us": 64039,
+      "background_sql_count": 8719,
+      "background_query_us": 4470220,
+      "background_modified_rows": 40930,
+      "dispatch_lanes": [
+        0,
+        1
+      ],
+      "fixture_cleanup": {
+        "events": 12903,
+        "todos": 12903
+      },
+      "batches": {
+        "dispatch": {
+          "services": 90,
+          "units_sum": 12903,
+          "units_p50": 100,
+          "units_p95": 300,
+          "units_min": 1,
+          "units_max": 500,
+          "preview_units_meaning": null
+        },
+        "stats": {
+          "services": 75,
+          "units_sum": 12903,
+          "units_p50": 100,
+          "units_p95": 500,
+          "units_min": 1,
+          "units_max": 500,
+          "preview_units_meaning": null
+        },
+        "preview": {
+          "services": 73,
+          "units_sum": null,
+          "units_p50": null,
+          "units_p95": null,
+          "units_min": null,
+          "units_max": null,
+          "preview_units_meaning": "captured generation; not additive event count"
+        }
+      },
+      "cold": [
+        {
+          "article_id": "748a8735-850d-4b83-b56e-a34389614e86",
+          "stats_service_finished_after_first_cold_request_ms": 328.835,
+          "preview_timestamp_after_first_cold_request_ms": 326.259,
+          "dto_members": 1
+        },
+        {
+          "article_id": "831616b8-de45-4ef1-9b76-9b63ce3715c3",
+          "stats_service_finished_after_first_cold_request_ms": 357.315,
+          "preview_timestamp_after_first_cold_request_ms": 364.791,
+          "dto_members": 1
+        }
+      ],
+      "ordinary_baseline": {
+        "n": 5,
+        "p50_us": 9846,
+        "p95_us": 19753
+      },
+      "ordinary_during_input": {
+        "n": 19,
+        "p50_us": 7611,
+        "p95_us": 82218
+      },
+      "next_target_plan_nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 4,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Index Only Scan",
+          "Index Name": "a0_fair_dispatch_pending",
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Rows Removed by Filter": 0,
+          "Heap Fetches": 1,
+          "Shared Hit Blocks": 4,
+          "Shared Read Blocks": 0
+        }
+      ]
+    },
+    {
+      "strategy": "ready",
+      "run": "1a35f4d0-b18c-4504-aced-131f8639e275",
+      "backlog_events": 1000,
+      "synthetic_hot_appended": 12300,
+      "total_source_events": 13303,
+      "first_visible_observation_us": 127932,
+      "stop_input_drain_us": 52274,
+      "background_sql_count": 10163,
+      "background_query_us": 4490497,
+      "background_modified_rows": 42720,
+      "dispatch_lanes": [
+        0,
+        1
+      ],
+      "fixture_cleanup": {
+        "events": 13303,
+        "todos": 13303
+      },
+      "batches": {
+        "dispatch": {
+          "services": 96,
+          "units_sum": 13303,
+          "units_p50": 100,
+          "units_p95": 300,
+          "units_min": 1,
+          "units_max": 500,
+          "preview_units_meaning": null
+        },
+        "stats": {
+          "services": 83,
+          "units_sum": 13303,
+          "units_p50": 100,
+          "units_p95": 300,
+          "units_min": 1,
+          "units_max": 500,
+          "preview_units_meaning": null
+        },
+        "preview": {
+          "services": 76,
+          "units_sum": null,
+          "units_p50": null,
+          "units_p95": null,
+          "units_min": null,
+          "units_max": null,
+          "preview_units_meaning": "captured generation; not additive event count"
+        }
+      },
+      "cold": [
+        {
+          "article_id": "a8d65160-792c-4aca-bc27-d44bdaf7a5a3",
+          "stats_service_finished_after_first_cold_request_ms": 133.306,
+          "preview_timestamp_after_first_cold_request_ms": 149.63000000000002,
+          "dto_members": 1
+        },
+        {
+          "article_id": "c1413098-9455-474e-ad78-fab0fbbd91f3",
+          "stats_service_finished_after_first_cold_request_ms": 180.874,
+          "preview_timestamp_after_first_cold_request_ms": 184.715,
+          "dto_members": 1
+        }
+      ],
+      "ordinary_baseline": {
+        "n": 5,
+        "p50_us": 5779,
+        "p95_us": 6725
+      },
+      "ordinary_during_input": {
+        "n": 19,
+        "p50_us": 7346,
+        "p95_us": 104453
+      },
+      "next_target_plan_nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 7,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Sort",
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 7,
+          "Shared Read Blocks": 0
+        },
+        {
+          "Node Type": "Index Only Scan",
+          "Index Name": "a0_fair_dispatch_pending",
+          "Actual Rows": 2,
+          "Actual Loops": 1,
+          "Heap Fetches": 2,
+          "Shared Hit Blocks": 7,
+          "Shared Read Blocks": 0
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "scripts/experiments/interaction-a0/fairness.exs": "dfc8cf71dce6ccbf6223c2f974542debeceea4f621b180a453190162c2a7bf94",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "193a3d761cb13a2f67a71d6e378d7769bbe5b55d2af78f5b83938b13cef6b7e5",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/fairness_test.exs": "b60e9ccab06b77a06e5524ac12400040204196ce040329bc5cb4ecdf317bc0ea",
+    "scripts/experiments/interaction-a0/run-fairness.py": "b71f8627a7fc9e600d260f1fd36199b2b6db57c70acca79c8723e7ac17a1cc4e"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/fairness-small-r2.json",
+      "sha256": "f1fb242515439dd73e64b0c412ccb64729ee2eedad0dcf098f8205b4857410bc"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-small-r2-state.json",
+      "sha256": "aa03550e9bd37d1d10b142ed19f0f8b191eeb1da395772070a04cf82129a7a71"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-small-r2.log",
+      "sha256": "8a622a91a7d5aa5fd18a26eccde33dac985ca7df9228196f2b1e3e4cf5def747"
+    }
+  ],
+  "limitations": [
+    "one ordered pair; no strategy winner claimed",
+    "queue stress hot repetitions are not distinct valid interactions",
+    "candidate published model read-back; unrelated native article for ordinary GraphQL read",
+    "stage cursor serializes two Dispatcher workers; no parallel throughput claim",
+    "SQL excludes preparation and cleanup; WAL CPU exact connection occupancy unmeasured",
+    "Stored publication timestamps and service-finish times precede outer transaction commit; not exact visibility latency.",
+    "Visible-observation duration starts after scanner setup; no UTC observation instant was stored, so it is not an exact cold-request-to-visibility budget check.",
+    "Five ordinary baseline reads include first-query warm-up; do not classify ordinary-read budget from this pair.",
+    "Background SQL includes instrumentation writes and database probes; not total cost per effective interaction."
+  ]
+}

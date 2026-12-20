@@ -1,0 +1,27 @@
+
+20:34:46.264 [info] Migrations already up
+Running ExUnit with seed: 445308, max_cases: 16
+Excluding tags: [:later]
+Including tags: [:performance]
+
+
+
+  1) test fixed lanes and independent automatic consumers (InteractionA0.P42Test)
+     test/performance/interaction_a0/p4_2/sustained_test.exs:67
+     ** (exit) exited in: GenServer.call(#PID<0.991.0>, :metrics, 5000)
+         ** (EXIT) time out
+     code: observe_window(f, scanner, counters, stop, sampled, session, started, deadline, preflight)
+     stacktrace:
+       (elixir 1.20.5) lib/gen_server.ex:1183: GenServer.call/3
+       test/performance/interaction_a0/p4_2/sustained_test.exs:435: InteractionA0.P42Test.snapshot/2
+       test/performance/interaction_a0/p4_2/sustained_test.exs:370: anonymous fn/3 in InteractionA0.P42Test.observe_loop/10
+       /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/p4-2/cost.exs:15: InteractionA0.P42.Cost.probe/1
+       test/performance/interaction_a0/p4_2/sustained_test.exs:369: InteractionA0.P42Test.observe_loop/10
+       test/performance/interaction_a0/p4_2/sustained_test.exs:181: (test)
+
+
+Finished in 93.3 seconds (0.00s async, 93.3s sync)
+
+Result: 0/1 passed
+Failed: 1 test
+]2;ExUnit - 1 tests, 1 failures in 93.3 seconds 

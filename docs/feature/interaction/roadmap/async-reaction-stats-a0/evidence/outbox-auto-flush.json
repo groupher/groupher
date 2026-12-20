@@ -1,0 +1,7 @@
+{
+  "max_age_ms": 200,
+  "poll_ms": 25,
+  "flush_ms": 270,
+  "injected": "scanner kill followed by supervisor restart",
+  "effects": 1
+}

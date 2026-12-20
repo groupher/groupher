@@ -1,0 +1,1838 @@
+{
+  "scope": "expanded from actual compiled concrete model sources; literal candidates, not call-graph proof; experiment scripts excluded",
+  "tables": [
+    "article_collects",
+    "article_upvotes",
+    "articles_users_emotions",
+    "blog_emotion_infos",
+    "blog_reaction_infos",
+    "changelog_emotion_infos",
+    "changelog_reaction_infos",
+    "comment_emotion_infos",
+    "comment_reaction_infos",
+    "comments_upvotes",
+    "comments_users_emotions",
+    "doc_emotion_infos",
+    "doc_reaction_infos",
+    "post_emotion_infos",
+    "post_reaction_infos"
+  ],
+  "pattern": "article_collects|article_upvotes|articles_users_emotions|blog_emotion_infos|blog_reaction_infos|changelog_emotion_infos|changelog_reaction_infos|comment_emotion_infos|comment_reaction_infos|comments_upvotes|comments_users_emotions|doc_emotion_infos|doc_reaction_infos|post_emotion_infos|post_reaction_infos",
+  "rows": [
+    {
+      "path": "backend/api/priv/repo/migrations/20261203110000_create_member_preview_batches.exs",
+      "line": 69,
+      "text": "article_upvotes: [:article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261203110000_create_member_preview_batches.exs",
+      "line": 70,
+      "text": "article_collects: [:article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261203110000_create_member_preview_batches.exs",
+      "line": 71,
+      "text": "articles_users_emotions: [:article_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261203110000_create_member_preview_batches.exs",
+      "line": 72,
+      "text": "comments_upvotes: [:comment_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261203110000_create_member_preview_batches.exs",
+      "line": 73,
+      "text": "comments_users_emotions: [:comment_id, :emotion]"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210501070920_add_thread_to_article_upvote.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 12,
+      "text": "execute(\"ALTER TABLE public.article_upvotes SET SCHEMA cms\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 14,
+      "text": "execute(\"ALTER TABLE public.articles_users_emotions SET SCHEMA cms\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 16,
+      "text": "execute(\"ALTER TABLE public.article_collects SET SCHEMA cms\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 29,
+      "text": "execute(\"ALTER TABLE cms.article_upvotes SET SCHEMA public\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 31,
+      "text": "execute(\"ALTER TABLE cms.articles_users_emotions SET SCHEMA public\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402084619_more_articles_to_cms_prefix.exs",
+      "line": 33,
+      "text": "execute(\"ALTER TABLE cms.article_collects SET SCHEMA public\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 11,
+      "text": "@authorities ~w(article_upvotes article_collects articles_users_emotions abuse_reports pinned_articles)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 13,
+      "text": "post_reaction_infos blog_reaction_infos changelog_reaction_infos doc_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 14,
+      "text": "post_emotion_infos blog_emotion_infos changelog_emotion_infos doc_emotion_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 27,
+      "text": "Enum.each(~w(article_upvotes article_collects articles_users_emotions), fn table ->"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 42,
+      "text": "~w(post_reaction_infos blog_reaction_infos changelog_reaction_infos doc_reaction_infos),"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930300000_drop_runtime_physical_article_refs.exs",
+      "line": 51,
+      "text": "~w(post_emotion_infos blog_emotion_infos changelog_emotion_infos doc_emotion_infos),"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315130354_add_blog_refs.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315130354_add_blog_refs.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315130354_add_blog_refs.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315130354_add_blog_refs.exs",
+      "line": 41,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :blog_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 8,
+      "text": ":post_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 9,
+      "text": ":blog_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 10,
+      "text": ":changelog_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 11,
+      "text": ":doc_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 14,
+      "text": ":post_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 15,
+      "text": ":blog_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 16,
+      "text": ":changelog_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 17,
+      "text": ":doc_emotion_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 22,
+      "text": "unique_index(:article_upvotes, [:user_id, :article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 25,
+      "text": "name: :article_upvotes_user_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 30,
+      "text": "unique_index(:article_collects, [:user_id, :article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 33,
+      "text": "name: :article_collects_user_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 38,
+      "text": "unique_index(:articles_users_emotions, [:user_id, :article_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 41,
+      "text": "name: :articles_users_emotions_user_article_emotion_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 86,
+      "text": "index(:articles_users_emotions, [:user_id, :article_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 88,
+      "text": "name: :articles_users_emotions_user_article_emotion_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 93,
+      "text": "index(:article_collects, [:user_id, :article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 95,
+      "text": "name: :article_collects_user_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 100,
+      "text": "index(:article_upvotes, [:user_id, :article_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930170000_add_stable_article_runtime_uniqueness.exs",
+      "line": 102,
+      "text": "name: :article_upvotes_user_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210614010611_create_comment_upvotes_if_not_exsit.exs",
+      "line": 5,
+      "text": "create_if_not_exists table(:comments_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210614010611_create_comment_upvotes_if_not_exsit.exs",
+      "line": 13,
+      "text": "create_if_not_exists(unique_index(:comments_upvotes, [:user_id, :comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306063950_drop_radar_moudule.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306063950_drop_radar_moudule.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306063950_drop_radar_moudule.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 7,
+      "text": "drop_if_exists(table(:comments_users_emotions, prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 8,
+      "text": "drop_if_exists(table(:articles_users_emotions, prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 10,
+      "text": "create table(:comments_users_emotions, prefix: \"cms\") do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 24,
+      "text": "unique_index(:comments_users_emotions, [:comment_id, :user_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 26,
+      "text": "name: :comments_users_emotions_comment_id_user_id_emotion_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 31,
+      "text": "index(:comments_users_emotions, [:comment_id, :emotion, :updated_at],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 33,
+      "text": "name: :comments_users_emotions_comment_id_emotion_updated_at_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 37,
+      "text": "create(index(:comments_users_emotions, [:user_id], prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 38,
+      "text": "create(index(:comments_users_emotions, [:recived_user_id], prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 40,
+      "text": "create table(:articles_users_emotions, prefix: \"cms\") do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 58,
+      "text": "ALTER TABLE cms.articles_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 59,
+      "text": "ADD CONSTRAINT articles_users_emotions_exactly_one_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 71,
+      "text": "ON cms.articles_users_emotions (user_id, #{thread}_id, emotion)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 77,
+      "text": "ON cms.articles_users_emotions (#{thread}_id, emotion, updated_at)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 82,
+      "text": "create(index(:articles_users_emotions, [:user_id], prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329000000_narrow_user_emotions_tables.exs",
+      "line": 83,
+      "text": "create(index(:articles_users_emotions, [:recived_user_id], prefix: \"cms\"))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210625101144_add_works_to_other_join_tables.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210625101144_add_works_to_other_join_tables.exs",
+      "line": 13,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210625101144_add_works_to_other_join_tables.exs",
+      "line": 25,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210413234215_create_comments_users_emotions.exs",
+      "line": 5,
+      "text": "create table(:articles_comments_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210413234215_create_comments_users_emotions.exs",
+      "line": 24,
+      "text": "create(index(:articles_comments_users_emotions, [:article_comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210413234215_create_comments_users_emotions.exs",
+      "line": 25,
+      "text": "create(index(:articles_comments_users_emotions, [:user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210413234215_create_comments_users_emotions.exs",
+      "line": 26,
+      "text": "create(index(:articles_comments_users_emotions, [:recived_user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626022430_add_radar_id_to_others.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626022430_add_radar_id_to_others.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626022430_add_radar_id_to_others.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 8,
+      "text": "dedupe_article_collects(:blog_id)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 9,
+      "text": "dedupe_article_collects(:changelog_id)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 10,
+      "text": "dedupe_article_collects(:doc_id)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 57,
+      "text": "index(:article_collects, [:thread], prefix: @prefix, name: :article_collects_thread_index)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 61,
+      "text": "unique_index(:article_collects, [:user_id, :blog_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 63,
+      "text": "name: :article_collects_user_id_blog_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 68,
+      "text": "unique_index(:article_collects, [:user_id, :changelog_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 70,
+      "text": "name: :article_collects_user_id_changelog_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 75,
+      "text": "unique_index(:article_collects, [:user_id, :doc_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 77,
+      "text": "name: :article_collects_user_id_doc_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 122,
+      "text": ":article_upvotes,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 123,
+      "text": ":article_upvotes_exactly_one_article_ref_check,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 128,
+      "text": ":article_upvotes,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 129,
+      "text": ":article_upvotes_thread_matches_article_ref_check,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 134,
+      "text": ":article_collects,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 135,
+      "text": ":article_collects_exactly_one_article_ref_check,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 140,
+      "text": ":article_collects,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 141,
+      "text": ":article_collects_thread_matches_article_ref_check,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 152,
+      "text": ":articles_users_emotions,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 153,
+      "text": ":articles_users_emotions_exactly_one_article_ref_check,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 209,
+      "text": "index(:article_collects, [:thread], prefix: @prefix, name: :article_collects_thread_index)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 213,
+      "text": "unique_index(:article_collects, [:user_id, :blog_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 215,
+      "text": "name: :article_collects_user_id_blog_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 220,
+      "text": "unique_index(:article_collects, [:user_id, :changelog_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 222,
+      "text": "name: :article_collects_user_id_changelog_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 227,
+      "text": "unique_index(:article_collects, [:user_id, :doc_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 229,
+      "text": "name: :article_collects_user_id_doc_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 265,
+      "text": ":article_upvotes,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 266,
+      "text": ":article_upvotes_exactly_one_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 270,
+      "text": ":article_upvotes,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 271,
+      "text": ":article_upvotes_thread_matches_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 275,
+      "text": ":article_collects,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 276,
+      "text": ":article_collects_exactly_one_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 280,
+      "text": ":article_collects,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 281,
+      "text": ":article_collects_thread_matches_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 290,
+      "text": ":articles_users_emotions,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 291,
+      "text": ":articles_users_emotions_exactly_one_article_ref_check"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 355,
+      "text": "defp dedupe_article_collects(column) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 357,
+      "text": "DELETE FROM #{@prefix}.article_collects"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329100000_add_polymorphic_article_constraints_and_indexes.exs",
+      "line": 366,
+      "text": "FROM #{@prefix}.article_collects"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 12,
+      "text": "AND table_name = 'comments_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 15,
+      "text": "ALTER TABLE cms.comments_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 29,
+      "text": "AND table_name = 'articles_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 32,
+      "text": "ALTER TABLE cms.articles_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 47,
+      "text": "WHERE c.conname = 'comments_users_emotions_recived_user_id_fkey'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 49,
+      "text": "AND t.relname = 'comments_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 51,
+      "text": "ALTER TABLE cms.comments_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 52,
+      "text": "RENAME CONSTRAINT comments_users_emotions_recived_user_id_fkey"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 53,
+      "text": "TO comments_users_emotions_received_user_id_fkey;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 67,
+      "text": "WHERE c.conname = 'articles_users_emotions_recived_user_id_fkey'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 69,
+      "text": "AND t.relname = 'articles_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 71,
+      "text": "ALTER TABLE cms.articles_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 72,
+      "text": "RENAME CONSTRAINT articles_users_emotions_recived_user_id_fkey"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 73,
+      "text": "TO articles_users_emotions_received_user_id_fkey;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 80,
+      "text": "ALTER INDEX IF EXISTS cms.comments_users_emotions_recived_user_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 81,
+      "text": "RENAME TO comments_users_emotions_received_user_id_index;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 85,
+      "text": "ALTER INDEX IF EXISTS cms.articles_users_emotions_recived_user_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 86,
+      "text": "RENAME TO articles_users_emotions_received_user_id_index;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 98,
+      "text": "AND table_name = 'comments_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 101,
+      "text": "ALTER TABLE cms.comments_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 115,
+      "text": "AND table_name = 'articles_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 118,
+      "text": "ALTER TABLE cms.articles_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 133,
+      "text": "WHERE c.conname = 'comments_users_emotions_received_user_id_fkey'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 135,
+      "text": "AND t.relname = 'comments_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 137,
+      "text": "ALTER TABLE cms.comments_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 138,
+      "text": "RENAME CONSTRAINT comments_users_emotions_received_user_id_fkey"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 139,
+      "text": "TO comments_users_emotions_recived_user_id_fkey;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 153,
+      "text": "WHERE c.conname = 'articles_users_emotions_received_user_id_fkey'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 155,
+      "text": "AND t.relname = 'articles_users_emotions'"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 157,
+      "text": "ALTER TABLE cms.articles_users_emotions"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 158,
+      "text": "RENAME CONSTRAINT articles_users_emotions_received_user_id_fkey"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 159,
+      "text": "TO articles_users_emotions_recived_user_id_fkey;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 166,
+      "text": "ALTER INDEX IF EXISTS cms.comments_users_emotions_received_user_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 167,
+      "text": "RENAME TO comments_users_emotions_recived_user_id_index;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 171,
+      "text": "ALTER INDEX IF EXISTS cms.articles_users_emotions_received_user_id_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260329120000_rename_received_user_id_in_user_emotions.exs",
+      "line": 172,
+      "text": "RENAME TO articles_users_emotions_recived_user_id_index;"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230307054747_drop_repo_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230307054747_drop_repo_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230307054747_drop_repo_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613143500_rename_article_comment_to_comment.exs",
+      "line": 8,
+      "text": "# drop(unique_index(:comments_upvotes, [:user_id, :article_comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613143500_rename_article_comment_to_comment.exs",
+      "line": 10,
+      "text": "# alter table(:comments_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613143500_rename_article_comment_to_comment.exs",
+      "line": 15,
+      "text": "# create(unique_index(:comments_upvotes, [:user_id, :comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306083242_drop_drink_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306083242_drop_drink_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306083242_drop_drink_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210507063145_add_popcorn_emotion_to_comment.exs",
+      "line": 5,
+      "text": "alter table(:articles_comments_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210510020858_create_article_user_emotion.exs",
+      "line": 5,
+      "text": "create table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240401132225_add_prefix_to_community_comment.exs",
+      "line": 7,
+      "text": "execute(\"ALTER TABLE comments_users_emotions SET SCHEMA cms\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240401132225_add_prefix_to_community_comment.exs",
+      "line": 9,
+      "text": "execute(\"ALTER TABLE comments_upvotes SET SCHEMA cms\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240401132225_add_prefix_to_community_comment.exs",
+      "line": 25,
+      "text": "execute(\"ALTER TABLE cms.comments_users_emotions SET SCHEMA public\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240401132225_add_prefix_to_community_comment.exs",
+      "line": 27,
+      "text": "execute(\"ALTER TABLE cms.comments_upvotes SET SCHEMA public\")"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210607023900_add_blog_reactions.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210607023900_add_blog_reactions.exs",
+      "line": 13,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210607023900_add_blog_reactions.exs",
+      "line": 25,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 15,
+      "text": ":article_upvotes,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 16,
+      "text": ":article_collects,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 17,
+      "text": ":articles_users_emotions,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 21,
+      "text": ":post_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 22,
+      "text": ":blog_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 23,
+      "text": ":changelog_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 24,
+      "text": ":doc_reaction_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 25,
+      "text": ":post_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 26,
+      "text": ":blog_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 27,
+      "text": ":changelog_emotion_infos,"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 28,
+      "text": ":doc_emotion_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 46,
+      "text": "unique_index(:article_upvotes, [:user_id, :article_id, :branch_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 49,
+      "text": "name: :article_upvotes_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 54,
+      "text": "unique_index(:article_collects, [:user_id, :article_id, :branch_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 57,
+      "text": "name: :article_collects_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 62,
+      "text": "unique_index(:articles_users_emotions, [:user_id, :article_id, :branch_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 65,
+      "text": "name: :articles_users_emotions_user_stable_article_emotion_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 72,
+      "text": "{:article_upvotes, :article_upvotes_exactly_one_article_ref_check},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 73,
+      "text": "{:article_upvotes, :article_upvotes_thread_matches_article_ref_check},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 74,
+      "text": "{:article_collects, :article_collects_exactly_one_article_ref_check},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 75,
+      "text": "{:article_collects, :article_collects_thread_matches_article_ref_check},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 76,
+      "text": "{:articles_users_emotions, :articles_users_emotions_exactly_one_article_ref_check},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 107,
+      "text": "index(:articles_users_emotions, [:user_id, :article_id, :branch_id, :emotion],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 109,
+      "text": "name: :articles_users_emotions_user_stable_article_emotion_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 114,
+      "text": "index(:article_collects, [:user_id, :article_id, :branch_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 116,
+      "text": "name: :article_collects_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 121,
+      "text": "index(:article_upvotes, [:user_id, :article_id, :branch_id],"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930160000_add_stable_article_runtime_identity.exs",
+      "line": 123,
+      "text": "name: :article_upvotes_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210503080631_add_collect_folder_to_article_collect_record.exs",
+      "line": 5,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626082257_add_meetup_to_others.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626082257_add_meetup_to_others.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626082257_add_meetup_to_others.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260424120000_backfill_legacy_uppercase_thread_values.exs",
+      "line": 7,
+      "text": "{@cms_prefix, :article_collects},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260424120000_backfill_legacy_uppercase_thread_values.exs",
+      "line": 9,
+      "text": "{@cms_prefix, :article_upvotes},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260424120000_backfill_legacy_uppercase_thread_values.exs",
+      "line": 17,
+      "text": "@thread_match_tables ~w(comments article_upvotes article_collects)a"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626054903_add_guide_id_to_others.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626054903_add_guide_id_to_others.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626054903_add_guide_id_to_others.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626101620_add_drink_to_others.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626101620_add_drink_to_others.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210626101620_add_drink_to_others.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210408020142_create_upvotes_for_article_comments.exs",
+      "line": 5,
+      "text": "create table(:articles_comments_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210408020142_create_upvotes_for_article_comments.exs",
+      "line": 15,
+      "text": "create(unique_index(:articles_comments_upvotes, [:user_id, :article_comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210614000006_missong_popcorn_emotion.exs",
+      "line": 5,
+      "text": "alter table(:comments_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 5,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :meetup_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 6,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :drink_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 7,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :blog_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 8,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :works_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 9,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :radar_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20211007062947_add_missing_uniq_index_for_aritlce_upvotes.exs",
+      "line": 10,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :guide_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260813163000_create_artiment_reaction_projections.exs",
+      "line": 5,
+      "text": "{:post_reaction_infos, :posts, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260813163000_create_artiment_reaction_projections.exs",
+      "line": 6,
+      "text": "{:blog_reaction_infos, :blogs, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260813163000_create_artiment_reaction_projections.exs",
+      "line": 7,
+      "text": "{:changelog_reaction_infos, :changelogs, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260813163000_create_artiment_reaction_projections.exs",
+      "line": 8,
+      "text": "{:doc_reaction_infos, :docs, :doc_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260813163000_create_artiment_reaction_projections.exs",
+      "line": 11,
+      "text": "@comment_target {:comment_reaction_infos, :comments, :comment_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260915100000_create_view_tracker.exs",
+      "line": 5,
+      "text": "post_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260915100000_create_view_tracker.exs",
+      "line": 6,
+      "text": "blog_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260915100000_create_view_tracker.exs",
+      "line": 7,
+      "text": "changelog_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260915100000_create_view_tracker.exs",
+      "line": 8,
+      "text": "doc_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260915100000_create_view_tracker.exs",
+      "line": 9,
+      "text": "comment_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230313071653_add_changelog_ref_ids.exs",
+      "line": 13,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230313071653_add_changelog_ref_ids.exs",
+      "line": 17,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230313071653_add_changelog_ref_ids.exs",
+      "line": 29,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260414120000_normalize_thread_values_to_lowercase.exs",
+      "line": 7,
+      "text": "{@cms_prefix, :article_collects},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260414120000_normalize_thread_values_to_lowercase.exs",
+      "line": 9,
+      "text": "{@cms_prefix, :article_upvotes},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260414120000_normalize_thread_values_to_lowercase.exs",
+      "line": 17,
+      "text": "@thread_match_tables ~w(comments article_upvotes article_collects)a"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261112210000_retire_docs_legacy_models.exs",
+      "line": 8,
+      "text": "@facts ~w(article_collects article_upvotes articles_users_emotions)"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261112210000_retire_docs_legacy_models.exs",
+      "line": 61,
+      "text": "for table <- ~w(article_collects article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261112210000_retire_docs_legacy_models.exs",
+      "line": 70,
+      "text": "\"CREATE UNIQUE INDEX articles_users_emotions_user_stable_article_emotion_index ON cms.articles_users_emotions(user_id, article_id, emotion) WHERE article_id IS NOT NULL\""
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261112210000_retire_docs_legacy_models.exs",
+      "line": 74,
+      "text": "\"CREATE INDEX articles_users_emotions_article_id_index ON cms.articles_users_emotions(article_id)\""
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210516144011_add_repo_support_in_emotion.exs",
+      "line": 5,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613151943_re_create_comemnt_user_emotions.exs",
+      "line": 5,
+      "text": "create table(:comments_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613151943_re_create_comemnt_user_emotions.exs",
+      "line": 22,
+      "text": "create(index(:comments_users_emotions, [:comment_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613151943_re_create_comemnt_user_emotions.exs",
+      "line": 23,
+      "text": "create(index(:comments_users_emotions, [:user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210613151943_re_create_comemnt_user_emotions.exs",
+      "line": 24,
+      "text": "create(index(:comments_users_emotions, [:recived_user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814130000_add_reaction_projection_counts.exs",
+      "line": 5,
+      "text": "{:post_reaction_infos, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814130000_add_reaction_projection_counts.exs",
+      "line": 6,
+      "text": "{:blog_reaction_infos, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814130000_add_reaction_projection_counts.exs",
+      "line": 7,
+      "text": "{:changelog_reaction_infos, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814130000_add_reaction_projection_counts.exs",
+      "line": 8,
+      "text": "{:doc_reaction_infos, :doc_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814130000_add_reaction_projection_counts.exs",
+      "line": 11,
+      "text": "@comment_target {:comment_reaction_infos, :comment_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230305094659_drop_job_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230305094659_drop_job_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230305094659_drop_job_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 5,
+      "text": "create table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 16,
+      "text": "create(index(:article_collects, [:user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 17,
+      "text": "create(index(:article_collects, [:post_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 18,
+      "text": "create(index(:article_collects, [:job_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 19,
+      "text": "create(index(:article_collects, [:repo_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 21,
+      "text": "create(unique_index(:article_collects, [:user_id, :post_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 22,
+      "text": "create(unique_index(:article_collects, [:user_id, :job_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430070102_create_collect_for_article.exs",
+      "line": 23,
+      "text": "create(unique_index(:article_collects, [:user_id, :repo_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230314070638_clean_up_article_upvotes.exs",
+      "line": 5,
+      "text": "drop_if_exists(unique_index(:article_upvotes, [:user_id, :meetup_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230314070638_clean_up_article_upvotes.exs",
+      "line": 7,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :changelog_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814160000_cut_over_legacy_interaction_counts.exs",
+      "line": 5,
+      "text": "{:posts, :post_reaction_infos, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814160000_cut_over_legacy_interaction_counts.exs",
+      "line": 6,
+      "text": "{:blogs, :blog_reaction_infos, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814160000_cut_over_legacy_interaction_counts.exs",
+      "line": 7,
+      "text": "{:changelogs, :changelog_reaction_infos, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814160000_cut_over_legacy_interaction_counts.exs",
+      "line": 8,
+      "text": "{:docs, :doc_reaction_infos, :doc_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814160000_cut_over_legacy_interaction_counts.exs",
+      "line": 49,
+      "text": "FROM cms.comment_reaction_infos projection"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306073305_drop_guide_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306073305_drop_guide_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306073305_drop_guide_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306080443_drop_meetup_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306080443_drop_meetup_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306080443_drop_meetup_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814170000_add_nulls_last_reaction_indexes.exs",
+      "line": 5,
+      "text": "{\"post_reaction_infos\", \"post_id\", [\"upvotes_count\", \"collects_count\"]},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814170000_add_nulls_last_reaction_indexes.exs",
+      "line": 6,
+      "text": "{\"blog_reaction_infos\", \"blog_id\", [\"upvotes_count\", \"collects_count\"]},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814170000_add_nulls_last_reaction_indexes.exs",
+      "line": 7,
+      "text": "{\"changelog_reaction_infos\", \"changelog_id\", [\"upvotes_count\", \"collects_count\"]},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814170000_add_nulls_last_reaction_indexes.exs",
+      "line": 8,
+      "text": "{\"doc_reaction_infos\", \"doc_id\", [\"upvotes_count\", \"collects_count\"]},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814170000_add_nulls_last_reaction_indexes.exs",
+      "line": 9,
+      "text": "{\"comment_reaction_infos\", \"comment_id\", [\"upvotes_count\"]}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315123812_remove_old_blog_thread.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315123812_remove_old_blog_thread.exs",
+      "line": 13,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315123812_remove_old_blog_thread.exs",
+      "line": 33,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315123812_remove_old_blog_thread.exs",
+      "line": 50,
+      "text": "drop_if_exists(unique_index(:article_upvotes, [:user_id, :blog_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261022160000_drop_legacy_content_reports.exs",
+      "line": 7,
+      "text": "post_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261022160000_drop_legacy_content_reports.exs",
+      "line": 8,
+      "text": "blog_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261022160000_drop_legacy_content_reports.exs",
+      "line": 9,
+      "text": "changelog_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261022160000_drop_legacy_content_reports.exs",
+      "line": 10,
+      "text": "doc_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20261022160000_drop_legacy_content_reports.exs",
+      "line": 11,
+      "text": "comment_reaction_infos"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306084753_drop_works_module.exs",
+      "line": 5,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306084753_drop_works_module.exs",
+      "line": 9,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230306084753_drop_works_module.exs",
+      "line": 13,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260919130000_create_article_stats.exs",
+      "line": 5,
+      "text": "{:post, :posts, :post_reaction_infos, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260919130000_create_article_stats.exs",
+      "line": 6,
+      "text": "{:blog, :blogs, :blog_reaction_infos, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260919130000_create_article_stats.exs",
+      "line": 7,
+      "text": "{:changelog, :changelogs, :changelog_reaction_infos, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260919130000_create_article_stats.exs",
+      "line": 8,
+      "text": "{:doc, :docs, :doc_reaction_infos, :doc_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 24,
+      "text": "\"article_upvotes\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 34,
+      "text": "\"article_collects\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 44,
+      "text": "\"articles_users_emotions\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 52,
+      "text": "\"comment_reaction_infos\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 54,
+      "text": "\"comments_upvotes\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 62,
+      "text": "\"comment_emotion_infos\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260814150000_backfill_reaction_projection_counts.exs",
+      "line": 64,
+      "text": "\"comments_users_emotions\","
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402123224_clean_up_unsed_tables.exs",
+      "line": 6,
+      "text": "drop(table(:articles_comments_users_emotions))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20240402123224_clean_up_unsed_tables.exs",
+      "line": 8,
+      "text": "drop(table(:articles_comments_upvotes))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 5,
+      "text": "create table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 15,
+      "text": "create(index(:article_upvotes, [:user_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 16,
+      "text": "create(index(:article_upvotes, [:post_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 17,
+      "text": "create(index(:article_upvotes, [:job_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 18,
+      "text": "create(index(:article_upvotes, [:repo_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 20,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :post_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 21,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :job_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20210430021726_create_common_article_upvote.exs",
+      "line": 22,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :repo_id]))"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 8,
+      "text": "{:post_reaction_infos, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 9,
+      "text": "{:blog_reaction_infos, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 10,
+      "text": "{:changelog_reaction_infos, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 11,
+      "text": "{:doc_reaction_infos, :doc_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 12,
+      "text": "{:post_emotion_infos, :post_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 13,
+      "text": "{:blog_emotion_infos, :blog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 14,
+      "text": "{:changelog_emotion_infos, :changelog_id},"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260930180000_relax_legacy_projection_targets.exs",
+      "line": 15,
+      "text": "{:doc_emotion_infos, :doc_id}"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20260908140000_add_interaction_revisions.exs",
+      "line": 16,
+      "text": "alter table(:comment_reaction_infos, prefix: \"cms\") do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315030131_add_doc_refs.exs",
+      "line": 20,
+      "text": "alter table(:article_collects) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315030131_add_doc_refs.exs",
+      "line": 24,
+      "text": "alter table(:article_upvotes) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315030131_add_doc_refs.exs",
+      "line": 36,
+      "text": "alter table(:articles_users_emotions) do"
+    },
+    {
+      "path": "backend/api/priv/repo/migrations/20230315030131_add_doc_refs.exs",
+      "line": 48,
+      "text": "create(unique_index(:article_upvotes, [:user_id, :doc_id]))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/articles.ex",
+      "line": 27,
+      "text": "@article_upvotes_range Config.article_upvotes_range()"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/articles.ex",
+      "line": 88,
+      "text": "article_upvotes_range = Keyword.get(opts, :upvotes_range, @article_upvotes_range)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/articles.ex",
+      "line": 118,
+      "text": "{:ok, article} = seed_upvotes(article, article_upvotes_range)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/articles.ex",
+      "line": 180,
+      "text": "seed_upvotes(article, @article_upvotes_range)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/full_community.ex",
+      "line": 41,
+      "text": "@article_upvotes_range Config.article_upvotes_range()"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/full_community.ex",
+      "line": 148,
+      "text": "article_upvotes_range = Keyword.get(opts, :article_upvotes_range, @article_upvotes_range)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/full_community.ex",
+      "line": 156,
+      "text": "upvotes_range: article_upvotes_range,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/config.ex",
+      "line": 25,
+      "text": "@article_upvotes_range {10, 20}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/config.ex",
+      "line": 51,
+      "text": "def article_upvotes_range, do: @article_upvotes_range"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/blog_emotion_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> BlogEmotionInfo -> cms.blog_emotion_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/blog_emotion_info.ex",
+      "line": 11,
+      "text": "table: \"blog_emotion_infos\""
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 32,
+      "text": "schema \"article_collects\" do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 53,
+      "text": "name: :article_collects_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 31,
+      "text": "schema \"comments_upvotes\" do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 46,
+      "text": "name: :comments_upvotes_user_id_comment_id_index"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/changelog_emotion_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> ChangelogEmotionInfo -> cms.changelog_emotion_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/changelog_emotion_info.ex",
+      "line": 11,
+      "text": "table: \"changelog_emotion_infos\""
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_user_emotion.ex",
+      "line": 30,
+      "text": "schema \"articles_users_emotions\" do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_user_emotion.ex",
+      "line": 50,
+      "text": "name: :articles_users_emotions_user_stable_article_emotion_index"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_reaction_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> CommentReactionInfo -> cms.comment_reaction_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_reaction_info.ex",
+      "line": 11,
+      "text": "table: \"comment_reaction_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/blog_reaction_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> BlogReactionInfo -> cms.blog_reaction_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/blog_reaction_info.ex",
+      "line": 11,
+      "text": "table: \"blog_reaction_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/doc_emotion_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> DocEmotionInfo -> cms.doc_emotion_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/doc_emotion_info.ex",
+      "line": 11,
+      "text": "table: \"doc_emotion_infos\""
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_user_emotion.ex",
+      "line": 32,
+      "text": "schema \"comments_users_emotions\" do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment.ex",
+      "line": 126,
+      "text": "has_many(:upvotes, {\"comments_upvotes\", CommentUpvote})"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/post_reaction_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> PostReactionInfo -> cms.post_reaction_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/post_reaction_info.ex",
+      "line": 11,
+      "text": "table: \"post_reaction_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/changelog_reaction_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> ChangelogReactionInfo -> cms.changelog_reaction_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/changelog_reaction_info.ex",
+      "line": 11,
+      "text": "table: \"changelog_reaction_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/post_emotion_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> PostEmotionInfo -> cms.post_emotion_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/post_emotion_info.ex",
+      "line": 11,
+      "text": "table: \"post_emotion_infos\""
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/constraints.ex",
+      "line": 18,
+      "text": "name: :comments_users_emotions_comment_id_user_id_emotion_index"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_emotion_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> CommentEmotionInfo -> cms.comment_emotion_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_emotion_info.ex",
+      "line": 11,
+      "text": "table: \"comment_emotion_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 48,
+      "text": "schema \"article_upvotes\" do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 68,
+      "text": "name: :article_upvotes_user_stable_article_index"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/doc_reaction_info.ex",
+      "line": 7,
+      "text": "CMS.Interactions.Projection -> DocReactionInfo -> cms.doc_reaction_infos"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/doc_reaction_info.ex",
+      "line": 11,
+      "text": "table: \"doc_reaction_infos\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/schema_generation.ex",
+      "line": 16,
+      "text": "@tables ~w(articles article_bindings article_stats comments comment_review_blocks pinned_comments communities article_history_owners trashed_doc_articles doc_tree_nodes doc_publish_release_articles post_reaction_infos blog_reaction_infos changelog_reaction_infos doc_reaction_infos comment_reaction_infos post_emotion_infos blog_emotion_infos changelog_emotion_infos doc_emotion_infos comment_emotion_infos)"
+    }
+  ]
+}

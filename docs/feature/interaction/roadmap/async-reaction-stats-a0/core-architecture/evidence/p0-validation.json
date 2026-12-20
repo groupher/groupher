@@ -1,0 +1,57 @@
+{
+  "status": "passed",
+  "formal_windows": 12,
+  "contract_sha256": "f531b9fe584e8f495e738e90e1881e53f91af8d67578b2ba642c63356b7527b8",
+  "checks": {
+    "A": {
+      "mixed-20261220-02": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-p0-a-mixed-20261220-02/report.ndjson",
+        "sha256": "a2c418ca49682e01ff42295364dc0093172596e6cfdb5b571ce4001241d16b95",
+        "success": 32,
+        "drain_s": 1.180701
+      },
+      "dist-20261220-01": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-p0-a-dist-20261220-01/report.ndjson",
+        "sha256": "db8b99e0b0dfa77e3db10359d8de0a0528ed4c014ee3c3191b63aad958687515",
+        "success": 128,
+        "drain_s": 0.723604
+      },
+      "worker-20261220-01": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-p0-a-worker-20261220-01/report.ndjson",
+        "sha256": "275d4a79a21a1046a7afee55222bdcc642f02a737a0d2128395d0c9b96cabc02",
+        "success": 16,
+        "drain_s": 0.999769
+      },
+      "contract": {
+        "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-p0-a-contract-20261220-02/runner.log",
+        "sql_evidence": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-p0-a-contract-20261220-02/contract.ndjson",
+        "sha256": "09099bbbdbbad62a58297963b6245f0968a729bc8885fccdd467644b43b55bf4"
+      }
+    },
+    "S": {
+      "mixed-20261220-01": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-p0-s-mixed-20261220-01/report.ndjson",
+        "sha256": "b70609840bf63a6639aeaa6cafa672bb09d19f38cdd82d02e02c736a7813ead0",
+        "success": 32,
+        "drain_s": 0.526538
+      },
+      "dist-20261220-01": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-p0-s-dist-20261220-01/report.ndjson",
+        "sha256": "4dffc5788de3583276f16c0eabe45bb63268d5c268cf7c7579cd9ab3a84baaa1",
+        "success": 128,
+        "drain_s": 1.591712
+      },
+      "worker-20261220-01": {
+        "report": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-p0-s-worker-20261220-01/report.ndjson",
+        "sha256": "fb96e30d35a8e0b34bc0ad2a34692b07c2cba138f01a52752845ff1f06edccce",
+        "success": 16,
+        "drain_s": 0.959949
+      },
+      "contract": {
+        "log": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-p0-s-contract-20261220-02/runner.log",
+        "sql_evidence": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-p0-s-contract-20261220-02/contract.ndjson",
+        "sha256": "85f955314011fc546422f220df86c1d788011e54337da4fdbff70df8dede912a"
+      }
+    }
+  }
+}

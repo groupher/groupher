@@ -1,0 +1,84 @@
+{
+  "status": "passed_small_continuous_input",
+  "baseline_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "seed": 575197,
+  "tests_passed": 1,
+  "precheck_tests_passed": 6,
+  "scope": "隔离 Analysis 原型；每策略一万条历史事件；今天输入持续到历史查询完整；非真实 Interaction 来源，非生产一小时流量，非策略选型结论。",
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.json",
+      "sha256": "dc33ffbca188dcdd78c51bf0574dd185225ca0e55ecd34dc55688abc02802644"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.json.ndjson",
+      "sha256": "c0e46e4214c15686ad2202fe845572a73ad9f46b085b79b4ee71feac56d65b65"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.log",
+      "sha256": "d0caef268620eb389acf6a26f322e6460b8aba0dc0ca0a93eff3a01bf03479eb"
+    }
+  ],
+  "sources": {
+    "scripts/experiments/interaction-a0/stats.exs": "243c8c6fcad610dd1843b09879d220ba19646ff4abd68f95d25c91287eaa7c03",
+    "scripts/experiments/interaction-a0/stats-cost.exs": "6766d949c33e1d195b48a2fd881b6264653af8070081d7ca18e6a05e41eaa9ff",
+    "scripts/experiments/interaction-a0/analysis.exs": "d69fcbb7866842103cd1707e485be133b680ccec3b93b2f9a60ec5f5df5e9c40",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "298b233e5d6ddd580122ac5230d6b9da7cd88ca97895d7c50361a1b5a9e46b3f",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/stats_cost_test.exs": "4c895aa1bd3710b29989a0cf655c9dd093baf81a78b9cd8e71bfa4bb33f222ff",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "ef319c393a75628d9bd3cf1b52695f91c5809346640077fff9bddf79626c9d95",
+    "backend/api/test/performance/interaction_a0/analysis_archive_test.exs": "a19033d3241d0a6f93a46c5fa631c81de869e7237e542e706b2571519fe022c0",
+    "backend/api/test/performance/interaction_a0/analysis_load_test.exs": "1ecf46f7dd4bb7ead5bd07bdedcb9cb710d3dada3d0bc103a872214cf476ae99"
+  },
+  "rows": [
+    {
+      "strategy": "immediate",
+      "backlog_events": 10000,
+      "historical_net": 6000,
+      "today_input": {
+        "events": 63,
+        "elapsed_us": 645577,
+        "requested_spacing_ms": 5,
+        "stop_reason": "historical_catchup"
+      },
+      "catchup_us": 642669,
+      "post_input_drain_us": 68033,
+      "final_yesterday": 6001,
+      "final_total": 6114,
+      "query_count": 1873,
+      "query_us": 1788949,
+      "queue_us": 9198,
+      "consumed": 10114,
+      "calculations": 27,
+      "discarded": 0
+    },
+    {
+      "strategy": "merged",
+      "backlog_events": 10000,
+      "historical_net": 6000,
+      "today_input": {
+        "events": 46,
+        "elapsed_us": 585186,
+        "requested_spacing_ms": 5,
+        "stop_reason": "historical_catchup"
+      },
+      "catchup_us": 584371,
+      "post_input_drain_us": 54541,
+      "final_yesterday": 6001,
+      "final_total": 6097,
+      "query_count": 1682,
+      "query_us": 1822464,
+      "queue_us": 9055,
+      "consumed": 10097,
+      "calculations": 13,
+      "discarded": 0
+    }
+  ],
+  "limitations": [
+    "顺序单轮，今天事件数因恢复耗时不同而不同，不能据此宣称策略性能胜负。",
+    "5ms 是写入后等待间隔，并非保证200事件每秒；实际输入量与耗时见逐样本。",
+    "本轮没有 generation 冲突，不能作为自动退避分支的实测。",
+    "数据库 CPU、精确连接占用及生产保留期清理未测量。"
+  ]
+}

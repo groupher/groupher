@@ -1,0 +1,140 @@
+{
+  "scope": "一小时逻辑传输积压，不实际等待一小时；73个真实GraphQL/Fact/Receipt来源加合成调度夹具，重复add载荷仅用于派发/确认压力，不冒充72万次有效业务变化。源发生时间在隔离夹具内回拨；未修改生产时钟或协议。",
+  "missing": [
+    "precise commit-to-visible publication samples",
+    "attributable WAL",
+    "whole-server CPU"
+  ],
+  "after": {
+    "sources": 720000,
+    "undispatched": 80000,
+    "todos": 640000,
+    "undone": 500,
+    "previews": 0
+  },
+  "pools": {
+    "background": 2,
+    "foreground": 20
+  },
+  "dispatcher": "current G4 default FIFO, domain ConsumerProgress enabled",
+  "before": {
+    "sources": 720000,
+    "undispatched": 720000,
+    "todos": 0,
+    "undone": 0,
+    "previews": 0
+  },
+  "logical_outage_seconds": 3600,
+  "fixture_events_per_second": 200,
+  "source_events": 720000,
+  "hot_events": 712800,
+  "ordinary_events": 7200,
+  "hot_targets": 1,
+  "ordinary_targets": 72,
+  "real_graphql_changes": 73,
+  "synthetic_transport_events": 719927,
+  "baseline_p95_us": 98301,
+  "recovery_p95_us": 41250,
+  "ordinary_read_p95_ratio": 0.4196295052949614,
+  "catchup_completed": false,
+  "catchup_budget_passed": false,
+  "catchup_us": null,
+  "observed_us": 120033911,
+  "recovery_sql": {
+    "scope": "恢复启动至停止scanner；包含定时观察与普通读取，排除夹具和最终完整性检查",
+    "foreground_repo": 12971,
+    "background_repo": 76585
+  },
+  "domain_failures": {
+    "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+    "consumers": [
+      {
+        "failed": false,
+        "targets": 73,
+        "consumer": "preview",
+        "attempts": 0,
+        "reason_code": null,
+        "total_failures": 0
+      },
+      {
+        "failed": false,
+        "targets": 73,
+        "consumer": "stats",
+        "attempts": 0,
+        "reason_code": null,
+        "total_failures": 0
+      }
+    ],
+    "failure_count": 0,
+    "failed_targets": 0
+  },
+  "thresholds": {
+    "catchup_us_max": 120000000,
+    "ordinary_read_p95_ratio_max": 2.0
+  },
+  "new_source_input_during_recovery": 0,
+  "status": "negative_observation_recorded",
+  "seed": 70277,
+  "test_seconds": 160.9,
+  "baseline_read_samples": 100,
+  "recovery_read_samples": 1853,
+  "consistent_targets": 73,
+  "checked_targets": 73,
+  "oban_retry_count": null,
+  "oban_job_error_count": null,
+  "prior_attempt": {
+    "label": "outage-r1",
+    "status": "compile_failed_before_fixture",
+    "reason": "user helper missing; repaired and no-start compile check passed before r2"
+  },
+  "interpretation": [
+    "当前G4默认FIFO/50ms补扫/单角色唯一Job/后台池2，未在120秒内结清；原预算保持失败。",
+    "基线100读、恢复1853读，p95比率仅为该样本观察。基线抖动明显且未单独声明读预热，不外推稳定改善。",
+    "after计数在观察结束及停scanner后读取；已执行Job仍可完成，不能把后验计数冒充精确120秒水位或互动吞吐。",
+    "73个真实变化与719927个合成传输来源分列；不能按72万次有效变化算成本。",
+    "领域失败计数为0；Oban重试/错误未单独采集，保持null。",
+    "即使73目标Fact/Bitmap一致，也不等于全部事件待办已结清。"
+  ],
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/outage-r2.json",
+      "sha256": "7d733fcb0152404aa7adb8ff25f293ddedbef53b652843474de6c4190e1c9a2e"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2.json.before.json",
+      "sha256": "4b41444b1283eebd2c40394dcab5c48428b3862c38313f378784b30a8112e269"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2.log",
+      "sha256": "ade8e03318f66a802cd5686165b08ec856ade111dcf82c6dab8f82c528404afa"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2-sources.json",
+      "sha256": "26d9685cfa78e92a78827a42eb06e6a554d0182bf7bbf62f21901d5410f62c88"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2-controller.json",
+      "sha256": "aa94686fc5c123b283380ac51d6c89625f8c89f6d8f8afb08f531ff7af2cd83a"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2-before-reset.log",
+      "sha256": "433147f206d924160c265490ddee3b732567e65b773e1ddfb613ed43949bbb01"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r2-after-reset.log",
+      "sha256": "09398faaed426abe3efaaca99ff2c1cb885e28ac63bd4cecaeb4d7938d10711f"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r1.log",
+      "sha256": "9c74262abeed7ef238c75e037077b397aa9a506f85e54458b27145662e6dd435"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r1-sources.json",
+      "sha256": "9c8892e80ea54b250b0260905cfc0d8a86a425c6f0cbb120df97e83549c6ff57"
+    },
+    {
+      "path": ".playwright/interaction-a0/outage-r1-controller.json",
+      "sha256": "55c978f8b095e7611005b2e9bb59ab8594c304e8f740c8381185a0e28b0e7232"
+    }
+  ]
+}
