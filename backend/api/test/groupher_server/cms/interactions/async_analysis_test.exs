@@ -59,6 +59,41 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
              Repo.all(from(h in InteractionHour, where: h.article_id == ^post.id))
   end
 
+  test "账号在消费前脱离仍保留匿名历史，旧任务不能重建可识别成员" do
+    {_community, post, _, _owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, 3} = InteractionDispatcher.dispatch()
+
+    assert {:ok, :pass} = Analysis.Participation.detach_account(actor.id)
+    assert {:ok, :pass} = Analysis.Participation.detach_account(actor.id)
+    assert {:ok, _} = Consumer.run()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.AsyncPreview.run()
+
+    participant = Repo.get_by!(Analysis.Model.ArticleParticipant, article_id: post.id)
+    assert is_nil(participant.user_id)
+    assert is_nil(participant.listing_ref)
+    assert participant.detached_at
+    assert participant.counted
+
+    actions = Repo.all(from(a in InteractionAction, where: a.article_id == ^post.id))
+    assert length(actions) == 3
+    assert Enum.all?(actions, &(&1.participant_key == participant.id))
+
+    assert %{upvotes_count: 0, viewer_has_upvoted: false} =
+             CMS.Interactions.viewer_state(post, actor)
+
+    events =
+      Repo.all(
+        from(e in CMS.Interactions.Model.InteractionEvent, where: e.article_ref == ^post.id)
+      )
+
+    assert Enum.all?(events, &(is_nil(&1.identity_ref) and &1.participant_ref == participant.id))
+  end
+
   test "迟到动作使旧周检查点失效并在无新输入时分段重建" do
     {_community, post, _, actor} = mock_article(:post)
     old = DateTime.utc_now(:second) |> DateTime.add(-20, :day)

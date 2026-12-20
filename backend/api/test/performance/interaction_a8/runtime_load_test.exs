@@ -8,7 +8,6 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   alias GroupherServer.{CMS, Repo}
 
   alias CMS.Interactions.Model.{
-    ConsumerProgress,
     ConsumerTodo,
     InteractionEvent,
     Publication,
@@ -52,7 +51,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     start_repo(@foreground, target, 12)
     start_repo(GroupherServer.InteractionRepo, target, 2)
     Repo.put_dynamic_repo(@foreground)
-    fixture_count = Repo.aggregate(Article, :count)
+    fixture_count = Repo.aggregate(from(a in Article, where: a.thread == :post), :count)
     assert fixture_count in [0, 64]
     previous_sources = Repo.aggregate(InteractionEvent, :count)
     resume? = System.get_env("INTERACTION_A8_RESUME") == "1"
@@ -72,6 +71,12 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
          %{community: community.slug, thread: "POST", innerId: to_string(binding.inner_id)}}
       end)
 
+    mixed? = System.get_env("INTERACTION_A8_MIXED") == "1"
+    previous_env = Application.get_env(:groupher_server, :env)
+
+    if mixed?, do: Application.put_env(:groupher_server, :env, :dev)
+    on_exit(fn -> Application.put_env(:groupher_server, :env, previous_env) end)
+
     start_supervised!(
       {Oban,
        repo: Repo,
@@ -80,7 +85,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
          interaction_dispatch: 1,
          interaction_stats: 2,
          interaction_preview: 1,
-         interaction_effects: 2
+         interaction_effects: 2,
+         ticket_feedback: 1
        ],
        plugins: [],
        testing: :disabled,
@@ -88,6 +94,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     )
 
     start_supervised!(InteractionDispatcher)
+
+    mixed = if mixed?, do: mixed_fixtures(community, targets, actors), else: nil
     recovery_started = System.monotonic_time(:millisecond)
     initial_pending = pending_count()
     recovery_complete = await_drain(recovery_started + 30_000)
@@ -110,6 +118,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       background_pool: 2,
       duration_seconds: seconds,
       pairs: pairs,
+      workload: if(mixed?, do: "mixed", else: "post_upvote"),
       prior_source_count: previous_sources,
       prior_pending: initial_pending,
       recovery_ms: recovery_ms,
@@ -129,15 +138,24 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         report,
         fn {lanes, pair, mode}, report ->
           selected = if mode == :hotspot, do: [first], else: targets
-          result = window(selected, paths, Enum.take(actors, lanes), seconds)
+
+          result =
+            if mixed? do
+              specs = if mode == :hotspot, do: mixed.hotspot, else: mixed.distributed
+              mixed_window(specs, mixed, Enum.take(actors, lanes), seconds)
+            else
+              window(selected, paths, Enum.take(actors, lanes), seconds)
+            end
+
           result = Map.merge(result, %{lanes: lanes, pair: pair, mode: mode})
           report = Map.update!(report, :windows, &(&1 ++ [result]))
           File.write!(output, Jason.encode!(report, pretty: true))
           IO.puts("A8 window #{lanes}/#{pair}/#{mode}: #{inspect(result, limit: 30)}")
 
-          if result.drain_complete and result.errors == 0 and result.mismatches == 0,
-            do: {:cont, report},
-            else: {:halt, report}
+          if result.drain_complete and result.errors == 0 and result.reader_errors == 0 and
+               result.mismatches == 0,
+             do: {:cont, report},
+             else: {:halt, report}
         end
       )
 
@@ -147,7 +165,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     assert Enum.all?(
              report.windows,
-             &(&1.errors == 0 and &1.drain_complete and &1.mismatches == 0)
+             &(&1.errors == 0 and &1.reader_errors == 0 and &1.drain_complete and
+                 &1.mismatches == 0)
            )
   after
     Repo.put_dynamic_repo(Repo)
@@ -348,6 +367,525 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
+  defp mixed_fixtures(community, posts, actors) do
+    alias GroupherServer.Accounts
+    alias Accounts.Model.CollectFolder
+    alias CMS.Model.Comment
+    alias CMS.Tickets.Model.FeedbackPath
+
+    owner = Repo.one!(from(u in User, where: u.id not in ^Enum.map(actors, & &1.id)))
+
+    others =
+      for thread <- [:blog, :changelog, :doc] do
+        case Repo.one(from(a in Article, where: a.thread == ^thread, limit: 1)) do
+          nil -> elem(mock_article(thread, community, owner), 1)
+          article -> article
+        end
+      end
+
+    articles = Enum.take(posts, 8) ++ others
+
+    folders =
+      Map.new(actors, fn actor ->
+        folder =
+          Repo.get_by(CollectFolder, user_id: actor.id, title: "A8 mixed interactions") ||
+            elem(
+              Accounts.create_collect_folder(
+                %{title: "A8 mixed interactions", private: true},
+                actor
+              ),
+              1
+            )
+
+        {actor.id, folder.id}
+      end)
+
+    post = hd(posts)
+
+    unless Repo.exists?(from(p in FeedbackPath, where: p.post_id == ^post.id)) do
+      permissions =
+        ~w(ticket.create ticket.link_source ticket.read_internal ticket.update ticket.transition ticket.assign ticket.manage_case ticket.manage_visibility)
+
+      {:ok, _} =
+        GroupherServer.Test.PassportFixture.grant_community(
+          owner,
+          community.slug,
+          Map.new(permissions, &{&1, true})
+        )
+
+      {:ok, ticket} =
+        CMS.Tickets.create_from_post(
+          community,
+          post.id,
+          %{title: "A8 source feedback", digest: "Mixed load"},
+          owner,
+          Ecto.UUID.generate()
+        )
+
+      {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, owner)
+
+      {:ok, _} =
+        CMS.Tickets.publish(
+          community,
+          ticket.id,
+          "Reviewed",
+          draft.working_copy_revision,
+          draft.lifecycle_version,
+          draft.workflow_version,
+          owner,
+          Ecto.UUID.generate(),
+          draft.publication_preview
+        )
+    end
+
+    specs =
+      Enum.flat_map(articles, fn article ->
+        binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
+
+        path = %{
+          community: community.slug,
+          thread: article.thread |> Atom.to_string() |> String.upcase(),
+          innerId: to_string(binding.inner_id)
+        }
+
+        comment =
+          Repo.one(
+            from(c in Comment, where: c.article_id == ^article.id, order_by: c.id, limit: 1)
+          )
+
+        comment =
+          comment ||
+            elem(
+              CMS.Comments.create_comment(
+                community,
+                article.thread,
+                binding.inner_id,
+                mock_comment(),
+                owner,
+                Ecto.UUID.generate()
+              ),
+              1
+            )
+
+        base = %{
+          path: path,
+          article_id: article.id,
+          target_id: article.id,
+          target_type: "article",
+          thread: article.thread
+        }
+
+        comment_base =
+          %{base | target_id: comment.id, target_type: "comment"}
+          |> Map.put(:comment_inner_id, to_string(comment.inner_id))
+
+        specs = [
+          Map.merge(base, %{type: "upvote", emotion: "fixed"}),
+          Map.merge(base, %{type: "emotion", emotion: "heart"}),
+          Map.merge(comment_base, %{type: "upvote", emotion: "fixed"}),
+          Map.merge(comment_base, %{type: "emotion", emotion: "heart"})
+        ]
+
+        if article.thread in [:post, :blog, :changelog, :doc],
+          do: [Map.merge(base, %{type: "collect", emotion: "fixed"}) | specs],
+          else: specs
+      end)
+
+    sentinel = Enum.at(posts, 8)
+
+    sentinel_binding =
+      Repo.get_by!(ArticleBinding, article_id: sentinel.id, community_id: community.id)
+
+    sentinel_path = %{
+      community: community.slug,
+      thread: "POST",
+      innerId: to_string(sentinel_binding.inner_id)
+    }
+
+    %{
+      distributed: specs,
+      hotspot: Enum.filter(specs, &(&1.article_id == post.id)),
+      folders: folders,
+      sentinel: %{article: sentinel, actor: owner, path: sentinel_path},
+      ticket: %{article: post, community: community}
+    }
+  end
+
+  defp mixed_window(specs, mixed, actors, seconds) do
+    folders = mixed.folders
+
+    existing =
+      Map.new(specs, fn spec ->
+        dim =
+          CMS.Interactions.Projection.AsyncFacts.dimension(
+            spec.target_type,
+            spec.type,
+            spec.emotion
+          )
+
+        users =
+          Repo.all(
+            from(f in dim.fact, where: field(f, ^dim.field) == ^spec.target_id, select: f.user_id)
+          )
+
+        {spec, MapSet.new(users)}
+      end)
+
+    deadline = System.monotonic_time(:millisecond) + seconds * 1_000
+
+    reader =
+      Task.async(fn ->
+        Repo.put_dynamic_repo(@foreground)
+        mixed_probes(deadline, specs, hd(actors), 0, [])
+      end)
+
+    sentinel =
+      Task.async(fn ->
+        Repo.put_dynamic_repo(@foreground)
+        sentinel_until(deadline, mixed.sentinel, [])
+      end)
+
+    started = System.monotonic_time(:millisecond)
+
+    tasks =
+      for {actor, lane} <- Enum.with_index(actors) do
+        Task.async(fn ->
+          Repo.put_dynamic_repo(@foreground)
+
+          states =
+            Map.new(existing, fn {spec, users} -> {spec, MapSet.member?(users, actor.id)} end)
+
+          mixed_operations(deadline, specs, actor, folders[actor.id], states, lane, [])
+        end)
+      end
+
+    rows = Enum.flat_map(tasks, &Task.await(&1, 90_000 + seconds * 1_000))
+    probes = Task.await(reader, 90_000 + seconds * 1_000)
+    visibility = Task.await(sentinel, 90_000 + seconds * 1_000)
+    elapsed = System.monotonic_time(:millisecond) - started
+    drain_started = System.monotonic_time(:millisecond)
+    drained = await_drain(drain_started + 30_000)
+    drain_ms = System.monotonic_time(:millisecond) - drain_started
+    mismatches = Enum.reject(specs, &matched_dimension?/1)
+    ticket = mixed.ticket
+    {:ok, feedback} = CMS.Tickets.post_feedback(ticket.community, ticket.article.id)
+
+    factual_votes =
+      Repo.aggregate(from(f in ArticleUpvote, where: f.article_id == ^ticket.article.id), :count)
+
+    ticket_mismatch = feedback.metrics.upvotes != factual_votes
+    successful = Enum.filter(rows, & &1.ok)
+
+    %{
+      attempts: length(rows),
+      confirmed: length(successful),
+      errors: length(rows) - length(successful),
+      elapsed_ms: elapsed,
+      throughput: length(successful) * 1_000 / max(elapsed, 1),
+      request_latency_us: percentiles(Enum.map(rows, & &1.latency)),
+      reader_latency_us: percentiles(Enum.map(probes, & &1.latency)),
+      reader_errors: Enum.count(probes, &(not &1.ok)),
+      drain_ms: drain_ms,
+      drain_complete: drained,
+      mismatches: length(mismatches) + if(ticket_mismatch, do: 1, else: 0),
+      ticket_feedback: %{facts: factual_votes, published: feedback.metrics.upvotes},
+      visibility_samples: visibility,
+      mismatch_dimensions:
+        Enum.map(mismatches, &Map.take(&1, [:target_type, :type, :emotion, :thread])),
+      pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
+      pending_samples: Enum.map(probes, &Map.take(&1, [:at, :pending, :roles])),
+      source_count: Repo.aggregate(InteractionEvent, :count),
+      publication_count: Repo.aggregate(Publication, :count),
+      operation_counts: Enum.frequencies_by(successful, & &1.operation),
+      error_examples: rows |> Enum.reject(& &1.ok) |> Enum.take(3)
+    }
+  end
+
+  defp sentinel_until(deadline, sentinel, rows) do
+    now = System.monotonic_time(:millisecond)
+
+    if now >= deadline do
+      rows
+    else
+      facts = from(f in ArticleUpvote, where: f.article_id == ^sentinel.article.id)
+      active? = Repo.exists?(from(f in facts, where: f.user_id == ^sentinel.actor.id))
+      expected_count = Repo.aggregate(facts, :count) + if(active?, do: -1, else: 1)
+      command = if active?, do: "undoUpvotePost", else: "upvotePost"
+
+      query =
+        "mutation Sample($article: ArticlePathInput!, $commandId: ID!) { #{command}(article: $article, commandId: $commandId) { reactionOutcome } }"
+
+      started = System.monotonic_time(:microsecond)
+
+      result =
+        post(simu_conn(:user, sentinel.actor), "/graphql", %{
+          query: query,
+          variables: %{article: sentinel.path, commandId: Ecto.UUID.generate()}
+        })
+        |> json_response(200)
+
+      finished = System.monotonic_time(:microsecond)
+      ok = get_in(result, ["data", command, "reactionOutcome"]) == "CHANGED"
+
+      sample = %{
+        ok: ok,
+        action: command,
+        request_us: finished - started,
+        stats_lower_us: 0,
+        stats_upper_us: nil,
+        preview_lower_us: 0,
+        preview_upper_us: nil,
+        probe_errors: 0
+      }
+
+      sample =
+        if ok,
+          do: observe_sentinel(sentinel, expected_count, not active?, finished, sample),
+          else: sample
+
+      Process.sleep(400)
+
+      if sample.stats_upper_us && sample.preview_upper_us,
+        do: sentinel_until(deadline, sentinel, [sample | rows]),
+        else: [sample | rows]
+    end
+  end
+
+  defp observe_sentinel(sentinel, expected_count, present?, finished, sample) do
+    start = System.monotonic_time(:microsecond)
+
+    if start - finished >= 5_000_000 do
+      sample
+    else
+      stats_query =
+        "query Stats($community: String!, $ids: [ID!]!) { articleStats(community: $community, thread: POST, innerIds: $ids) { upvotesCount } }"
+
+      stats =
+        post(simu_conn(:guest), "/graphql", %{
+          query: stats_query,
+          variables: %{community: sentinel.path.community, ids: [sentinel.path.innerId]}
+        })
+        |> json_response(200)
+
+      stats_end = System.monotonic_time(:microsecond)
+      count = get_in(stats, ["data", "articleStats", Access.at(0), "upvotesCount"])
+
+      sample =
+        observe_value(
+          sample,
+          :stats,
+          count == expected_count,
+          not is_nil(count),
+          start - finished,
+          stats_end - finished
+        )
+
+      preview_start = System.monotonic_time(:microsecond)
+
+      preview_query =
+        "query Preview($article: ArticlePathInput!) { reactionMemberPreview(article: $article, type: UPVOTE) { previewPending latestUsers { login } } }"
+
+      preview =
+        post(simu_conn(:guest), "/graphql", %{
+          query: preview_query,
+          variables: %{article: sentinel.path}
+        })
+        |> json_response(200)
+
+      preview_end = System.monotonic_time(:microsecond)
+      users = get_in(preview, ["data", "reactionMemberPreview", "latestUsers"])
+
+      visible =
+        is_list(users) && Enum.any?(users, &(&1["login"] == sentinel.actor.login)) == present?
+
+      sample =
+        observe_value(
+          sample,
+          :preview,
+          visible,
+          is_list(users),
+          preview_start - finished,
+          preview_end - finished
+        )
+
+      if sample.stats_upper_us && sample.preview_upper_us do
+        sample
+      else
+        Process.sleep(100)
+        observe_sentinel(sentinel, expected_count, present?, finished, sample)
+      end
+    end
+  end
+
+  defp observe_value(sample, kind, hit?, valid?, lower, upper) do
+    {lower_key, upper_key} =
+      if kind == :stats,
+        do: {:stats_lower_us, :stats_upper_us},
+        else: {:preview_lower_us, :preview_upper_us}
+
+    cond do
+      not valid? -> Map.update!(sample, :probe_errors, &(&1 + 1))
+      sample[upper_key] -> sample
+      hit? -> Map.put(sample, upper_key, upper)
+      true -> Map.put(sample, lower_key, lower)
+    end
+  end
+
+  defp mixed_operations(deadline, specs, actor, folder, states, index, rows) do
+    if System.monotonic_time(:millisecond) >= deadline do
+      rows
+    else
+      spec = Enum.at(specs, rem(index, length(specs)))
+      current = Map.fetch!(states, spec)
+      {operation, query, variables} = mixed_command(spec, not current, folder)
+      start = System.monotonic_time(:microsecond)
+
+      result =
+        post(simu_conn(:user, actor), "/graphql", %{
+          query: query,
+          variables: Map.put(variables, :commandId, Ecto.UUID.generate())
+        })
+        |> json_response(200)
+
+      latency = System.monotonic_time(:microsecond) - start
+      ok = not Map.has_key?(result, "errors") and not is_nil(get_in(result, ["data", operation]))
+      states = if ok, do: Map.put(states, spec, not current), else: states
+
+      row = %{
+        operation: operation,
+        ok: ok,
+        latency: latency,
+        error: if(ok, do: nil, else: Map.get(result, "errors"))
+      }
+
+      mixed_operations(deadline, specs, actor, folder, states, index + 1, [row | rows])
+    end
+  end
+
+  defp mixed_command(%{type: "collect"} = spec, add?, folder) do
+    operation = if add?, do: "addToCollect", else: "removeFromCollect"
+
+    query =
+      "mutation Collect($article: ArticlePathInput!, $folder: ID!, $commandId: ID!) { #{operation}(article: $article, folderId: $folder, commandId: $commandId) { articleStats { collectsCount interactionRevision } interactionState { viewerHasCollected } } }"
+
+    {operation, query, %{article: spec.path, folder: to_string(folder)}}
+  end
+
+  defp mixed_command(spec, add?, _folder) do
+    target =
+      if spec.target_type == "comment",
+        do: "Comment",
+        else: spec.thread |> Atom.to_string() |> String.capitalize()
+
+    prefix =
+      case {spec.type, add?} do
+        {"upvote", true} -> "upvote"
+        {"upvote", false} -> "undoUpvote"
+        {"emotion", true} -> "emotionTo"
+        {"emotion", false} -> "undoEmotionTo"
+      end
+
+    operation = prefix <> target
+
+    {arg, arg_type, variables, fields} =
+      if spec.target_type == "comment" do
+        {"comment", "CommentPathInput",
+         %{comment: %{article: spec.path, innerId: spec.comment_inner_id}},
+         "reactionOutcome upvoteRevision emotionStatsRevision upvotesCount viewerHasUpvoted emotions { type count viewerHasReacted }"}
+      else
+        {"article", "ArticlePathInput", %{article: spec.path},
+         "reactionOutcome articleStats { upvotesCount collectsCount emotionCounts { type count } interactionRevision } interactionState { viewerHasUpvoted viewerEmotion }"}
+      end
+
+    emotion_arg = if spec.type == "emotion", do: ", emotion: HEART", else: ""
+
+    query =
+      "mutation Change($#{arg}: #{arg_type}!, $commandId: ID!) { #{operation}(#{arg}: $#{arg}, commandId: $commandId#{emotion_arg}) { #{fields} } }"
+
+    {operation, query, variables}
+  end
+
+  defp mixed_probes(deadline, specs, actor, index, rows) do
+    if System.monotonic_time(:millisecond) >= deadline do
+      rows
+    else
+      spec = Enum.at(specs, rem(index, length(specs)))
+
+      private =
+        if spec.target_type == "comment" do
+          {"query Read($article: ArticlePathInput!, $ids: [ID!]!) { commentViewerStates(article: $article, commentInnerIds: $ids) { viewerHasUpvoted publishedUpvotesCount publishedViewerHasUpvoted emotions { type viewerHasReacted publishedCount publishedViewerHasReacted } } }",
+           %{article: spec.path, ids: [spec.comment_inner_id]}}
+        else
+          {@private, %{paths: [spec.path]}}
+        end
+
+      preview =
+        {"query Preview($article: ArticlePathInput!, $comment: ID, $type: ReactionMemberPreviewType!, $emotion: EmotionType) { reactionMemberPreview(article: $article, commentInnerId: $comment, type: $type, emotion: $emotion) { previewRevision previewPending latestUsers { login } } }",
+         %{
+           article: spec.path,
+           comment: Map.get(spec, :comment_inner_id),
+           type: String.upcase(spec.type),
+           emotion: if(spec.type == "emotion", do: "HEART", else: nil)
+         }}
+
+      public =
+        {"query Public($community: String!, $thread: Thread!, $ids: [ID!]!) { articleStats(community: $community, thread: $thread, innerIds: $ids) { upvotesCount collectsCount interactionRevision emotionCounts { type count } } }",
+         %{community: spec.path.community, thread: spec.path.thread, ids: [spec.path.innerId]}}
+
+      start = System.monotonic_time(:microsecond)
+
+      ok =
+        Enum.all?([private, preview, public], fn {query, variables} ->
+          conn =
+            if query == elem(private, 0), do: simu_conn(:user, actor), else: simu_conn(:guest)
+
+          result =
+            post(conn, "/graphql", %{query: query, variables: variables}) |> json_response(200)
+
+          not Map.has_key?(result, "errors")
+        end)
+
+      latency = System.monotonic_time(:microsecond) - start
+      roles = pending_roles()
+      Process.sleep(250)
+
+      mixed_probes(deadline, specs, actor, index + 1, [
+        %{
+          at: System.system_time(:millisecond),
+          pending: Enum.sum(Map.values(roles)),
+          roles: roles,
+          latency: latency,
+          ok: ok
+        }
+        | rows
+      ])
+    end
+  end
+
+  defp matched_dimension?(spec) do
+    alias CMS.Interactions.Projection.AsyncFacts
+    alias CMS.Interactions.Model.MemberPreview
+    dim = AsyncFacts.dimension(spec.target_type, spec.type, spec.emotion)
+    facts = from(f in dim.fact, where: field(f, ^dim.field) == ^spec.target_id)
+    count = Repo.aggregate(facts, :count)
+
+    members =
+      Repo.all(
+        from(f in facts, order_by: [desc: f.inserted_at, desc: f.id], limit: 5, select: f.user_id)
+      )
+
+    selected =
+      dynamic(
+        [s],
+        field(s, ^dim.field) == ^spec.target_id and s.type == ^spec.type and
+          s.emotion == ^spec.emotion
+      )
+
+    published = Repo.one(from(s in ReactionStats, where: ^selected, select: s.count)) || 0
+    preview = Repo.one(from(s in MemberPreview, where: ^selected, select: s.members)) || []
+    count == published and members == preview
+  end
+
   defp pending_roles do
     result =
       Repo.query!("""
@@ -355,6 +893,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         SELECT 'source' AS role, COUNT(*) AS amount FROM cms.interaction_events WHERE wakeup_pending
         UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_todos WHERE status NOT IN ('done','terminated') GROUP BY consumer
         UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_consumer_progress WHERE status <> 'terminated' AND requested > applied GROUP BY consumer
+        UNION ALL SELECT 'ticket_feedback', COUNT(*) FROM cms.ticket_interaction_intents
       ) pending GROUP BY role
       """)
 

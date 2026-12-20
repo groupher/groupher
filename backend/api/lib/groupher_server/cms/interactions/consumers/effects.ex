@@ -15,15 +15,17 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   @doc "运行有界副作用批次，坏目标不阻断其他效果。"
   def run(role) when role in [:ticket, :achievement, :notification] do
     consumer = Atom.to_string(role)
+    batch_size = if role == :ticket, do: 500, else: 100
 
     with {:ok, _} <- InteractionQueue.recover(consumer),
-         {:ok, claims} <- InteractionQueue.claim(consumer, 100) do
+         {:ok, claims} <- InteractionQueue.claim(consumer, batch_size) do
       work = group(role, claims)
       {:ok, Enum.map(work, &consume(role, &1))}
     end
   end
 
-  defp group(:ticket, claims), do: Enum.chunk_every(claims, 100)
+  defp group(:ticket, []), do: []
+  defp group(:ticket, claims), do: [claims]
 
   defp group(:achievement, claims) do
     ids = Enum.map(claims, & &1.event_id)

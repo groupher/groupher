@@ -49,6 +49,11 @@ defmodule GroupherServer.Analysis do
     to: GroupherServer.Analysis.InteractionAggregation,
     as: :record
 
+  @doc "身份脱离时取得独立于账号身份的单篇历史参与标识。"
+  defdelegate interaction_participant_key(article_id, user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :participant_key
+
   @doc """
   Groups a public source's effective interactions by account for authorized directory readers.
 

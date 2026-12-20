@@ -113,7 +113,8 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
              change.source_id,
              change.identity_ref,
              Enum.uniq(tickets),
-             change.operation_ref
+             change.operation_ref,
+             {:frozen, change.identity_ref}
            ) do
         {:ok, _} = result -> {:cont, result}
         {:error, _} = error -> {:halt, error}
@@ -322,7 +323,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       user_id: user_id,
       ticket_ids: Enum.uniq(ticket_ids),
       operation_ref: operation_ref,
-      initiator_key: initiator || initiator_key(operation_ref),
+      initiator_key: initiator_key(initiator, operation_ref),
       failed: false
     }
 
@@ -331,6 +332,10 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       {:ok, :pass}
     end
   end
+
+  defp initiator_key({:frozen, nil}, _operation_ref), do: nil
+  defp initiator_key({:frozen, id}, _operation_ref), do: Integer.to_string(id)
+  defp initiator_key(initiator, operation_ref), do: initiator || initiator_key(operation_ref)
 
   defp initiator_key(nil), do: nil
 
@@ -354,6 +359,30 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       )
 
     if result.rows == [[change]], do: Jobs.ticket_feedback(community, change), else: {:ok, :pass}
+  end
+
+  @doc "为没有活跃任务的持久唤醒重新登记有限工作。"
+  def recover_wakeups do
+    result =
+      Repo.query!("""
+      SELECT w.community_id, w.change_id
+      FROM cms.ticket_feedback_wakeups w
+      JOIN cms.ticket_interaction_intents i ON i.id = w.change_id
+      WHERE NOT i.failed AND NOT EXISTS (
+        SELECT 1 FROM public.oban_jobs j
+        WHERE j.queue = 'ticket_feedback'
+          AND j.state IN ('available', 'scheduled', 'executing', 'retryable')
+          AND j.args->>'change_id' = w.change_id::text
+      )
+      ORDER BY w.change_id LIMIT 100
+      """)
+
+    Enum.reduce_while(result.rows, {:ok, 0}, fn [community, change], {:ok, count} ->
+      case Jobs.ticket_feedback(community, change) do
+        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc "Consumes committed changes for one source and re-arms concurrent writes."

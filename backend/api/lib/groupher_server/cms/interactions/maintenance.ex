@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       Lifecycle transaction -> Interaction fences / current projections
   """
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Analysis, CMS, Repo}
 
   alias CMS.Interactions.{
     Config,
@@ -85,6 +85,44 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       )
     )
 
+    with {:ok, _} <- preserve_participation(user_id),
+         do: erase_identity(user_id)
+  end
+
+  defp preserve_participation(user_id) do
+    articles =
+      Repo.all(
+        from(e in InteractionEvent,
+          join: article in CMS.Model.Article,
+          on: article.id == e.article_ref,
+          where:
+            e.identity_ref == ^user_id and e.target_type == :article and
+              e.type in [:upvote, :emotion] and e.action == :add,
+          distinct: true,
+          order_by: e.article_ref,
+          select: e.article_ref
+        )
+      )
+
+    Enum.reduce_while(articles, {:ok, :preserved}, fn article, _ ->
+      case Analysis.interaction_participant_key(article, user_id) do
+        {:ok, key} ->
+          Repo.update_all(
+            from(e in InteractionEvent,
+              where: e.article_ref == ^article and e.identity_ref == ^user_id
+            ),
+            set: [participant_ref: key]
+          )
+
+          {:cont, {:ok, :preserved}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  defp erase_identity(user_id) do
     now = DateTime.utc_now(:second)
 
     Repo.update_all(

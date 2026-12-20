@@ -25,6 +25,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   def init(nil) do
     Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
     send(self(), :dispatch)
+    send(self(), :ticket_recover)
     Process.send_after(self(), :search_reconcile, 30_000)
     {:ok, nil}
   end
@@ -64,6 +65,17 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     end
 
     Process.send_after(self(), :dispatch, @poll_ms)
+    {:noreply, state}
+  end
+
+  @impl true
+  def handle_info(:ticket_recover, state) do
+    case CMS.Tickets.InteractionIntents.recover_wakeups() do
+      {:ok, _} -> :pass
+      {:error, reason} -> Logger.error("Ticket feedback recovery failed: #{inspect(reason)}")
+    end
+
+    Process.send_after(self(), :ticket_recover, 5_000)
     {:noreply, state}
   end
 

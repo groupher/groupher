@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Interactions.Model.InteractionEvent do
   @schema_prefix DBPrefix.cms()
   @primary_key {:id, Ecto.UUID, autogenerate: true}
   @required ~w(operation_ref suboperation_ref target_type stable_target_ref article_thread type emotion action fact_ref rule_version occurred_at payload_version available_at)a
-  @optional ~w(article_ref binding_ref community_ref identity_ref author_user_ref identity_erased_at wakeup_pending)a
+  @optional ~w(article_ref binding_ref community_ref identity_ref author_user_ref participant_ref identity_erased_at wakeup_pending)a
 
   schema "interaction_events" do
     field(:operation_ref, Ecto.UUID)
@@ -28,6 +28,7 @@ defmodule GroupherServer.CMS.Interactions.Model.InteractionEvent do
     field(:fact_ref, :string)
     field(:identity_ref, :integer)
     field(:author_user_ref, :integer)
+    field(:participant_ref, Ecto.UUID)
     field(:rule_version, :integer)
     field(:identity_erased_at, :utc_datetime)
     field(:occurred_at, :utc_datetime)

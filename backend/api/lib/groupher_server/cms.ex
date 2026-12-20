@@ -1021,6 +1021,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
 
+  @doc "执行 Ticket 反馈任务及其可靠失败处理。"
+  defdelegate deliver_ticket_feedback(job),
+    to: GroupherServer.CMS.Tickets.FeedbackDelivery,
+    as: :deliver
+
   @doc "Marks a feedback projection unavailable after the last job attempt."
   defdelegate mark_ticket_feedback_failed(change_id),
     to: GroupherServer.CMS.Tickets.InteractionIntents,

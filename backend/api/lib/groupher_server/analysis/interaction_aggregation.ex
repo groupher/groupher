@@ -105,7 +105,8 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
       emotion: event.emotion,
       action: Atom.to_string(event.action),
       fact_ref: event.fact_ref,
-      participant_key: Map.get(participants, {event.article_ref, event.identity_ref}),
+      participant_key:
+        event.participant_ref || Map.get(participants, {event.article_ref, event.identity_ref}),
       rule_version: event.rule_version,
       occurred_at: event.occurred_at,
       aggregated_at: now,
