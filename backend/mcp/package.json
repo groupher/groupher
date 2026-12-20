@@ -18,7 +18,7 @@
     "dev:managed": "bun x --bun --no-install cf dev --mode development",
     "build": "bun x --bun --no-install tsc --project ./tsconfig.json",
     "start": "bun src/index.ts",
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "test:oauth": "bun test/oauth-local.cjs",
     "test:codex": "bun test/cli-local.mjs",
     "generate:tools": "bun test/generate-tools-contract.ts",

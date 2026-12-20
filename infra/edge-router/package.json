@@ -9,7 +9,7 @@
     "dev:managed": "bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port 8788",
     "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
     "test:worker": "bun x --bun --no-install vitest --config vitest.worker.config.mts run",
-    "type-check": "pnpm run types && pnpm --workspace-root exec bun x --bun --no-install tsc --noEmit --project infra/edge-router/tsconfig.json",
+    "type-check": "pnpm run types && pnpm --workspace-root exec bun scripts/ci/typecheck.mjs --project infra/edge-router/tsconfig.json",
     "types": "bun x --bun --no-install cf workers types --mode production --no-include-runtime",
     "deploy": "bun x --bun --no-install cf deploy --mode production",
     "deploy:api:dry-run": "cd api-worker && bun x --bun --no-install vite build --mode api-production && bun x --bun --no-install cf deploy --prebuilt --dry-run --mode api-production",

@@ -9,7 +9,7 @@
     "./http": "./http/index.ts"
   },
   "scripts": {
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "lint": "bun x --bun --no-install oxlint auth health http --threads=1",
     "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json auth health http *.json *.md",
     "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check auth health http *.json *.md",

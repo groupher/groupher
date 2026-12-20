@@ -7,7 +7,7 @@
     "generate:data": "bun scripts/generate-feedback-data.mjs",
     "dev": "pnpm --dir ../.. devhub start inspire-me",
     "dev:managed": "pnpm run generate:data && bun x --bun --no-install vite --config app.config.ts --host 127.0.0.1",
-    "type-check": "pnpm run generate:data && pnpm run generate:routes && bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "pnpm run generate:data && pnpm run generate:routes && bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "build": "pnpm run generate:data && pnpm run generate:routes && bun x --bun --no-install vite build --config app.config.ts",
     "start": "bun x --bun --no-install cf dev",
     "generate:routes": "bun ./scripts/generate-route-tree.mjs",

@@ -7,7 +7,7 @@
     "dev": "pnpm --dir ../.. devhub start review-ai-worker",
     "dev:managed": "bun x --bun --no-install cf dev --mode development",
     "types": "bun x --bun --no-install cf workers types --mode production --no-include-runtime",
-    "type-check": "pnpm run types && bun x --bun --no-install tsc --noEmit",
+    "type-check": "pnpm run types && bun ../../scripts/ci/typecheck.mjs --project tsconfig.json",
     "test": "bun x --bun --no-install vitest run",
     "deploy:dry-run": "bun x --bun --no-install cf deploy --mode production --dry-run"
   },

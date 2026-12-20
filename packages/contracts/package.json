@@ -25,7 +25,7 @@
     "./widget": "./src/widget.ts"
   },
   "scripts": {
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "generate:auth": "bun scripts/generate-auth-contract.mjs",
     "generate:auth:check": "bun scripts/generate-auth-contract.mjs --check",
     "generate:content-publish": "bun scripts/generate-content-publish-contract.mjs",

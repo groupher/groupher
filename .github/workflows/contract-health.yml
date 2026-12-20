@@ -8,6 +8,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:
+    branches: [dev, main]
     paths:
       - 'contracts/services/health/**'
       - 'docs/infra/contracts/**'

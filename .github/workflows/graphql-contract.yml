@@ -19,6 +19,7 @@ on:
       - 'pnpm-lock.yaml'
       - '.github/workflows/**'
   push:
+    branches: [dev, main]
     paths:
       - 'backend/**'
       - 'frontend/**'

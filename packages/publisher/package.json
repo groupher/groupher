@@ -7,7 +7,7 @@
     ".": "./index.ts"
   },
   "scripts": {
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
     "lint": "bun x --bun --no-install oxlint . --threads=1",
     "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json *.ts *.json *.md *.mts",

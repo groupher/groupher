@@ -8,7 +8,7 @@
     "dev:managed": "bun x --bun --no-install cf dev --mode development",
     "deploy": "bun x --bun --no-install cf deploy --mode production",
     "deploy:dry-run": "bun x --bun --no-install cf deploy --dry-run --mode production",
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "test:worker": "bun x --bun --no-install vitest --config vitest.worker.config.mts run",
     "test:worker:smoke": "bun ./scripts/worker-smoke.mjs"
   },

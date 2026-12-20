@@ -6,7 +6,7 @@
   "scripts": {
     "dev:managed": "bun x --bun --no-install vite --host 127.0.0.1",
     "build": "bun x --bun --no-install vite build",
-    "type-check": "bun x --bun --no-install tsc --noEmit",
+    "type-check": "bun ../../../scripts/ci/typecheck.mjs --project tsconfig.json",
     "lint": "bun x --bun --no-install oxlint src server vite.config.ts --threads=1",
     "deploy:dry-run": "cd deploy && bun x --bun --no-install vite build --mode production && bun x --bun --no-install cf deploy --prebuilt --mode production --dry-run",
     "deploy": "cd deploy && bun x --bun --no-install vite build --mode production && bun x --bun --no-install cf deploy --prebuilt --mode production",

@@ -22,7 +22,7 @@
   },
   "scripts": {
     "graphql:codegen": "cd ../.. && pnpm run graphql:codegen:generate",
-    "type-check": "bun x --bun --no-install tsc --noEmit --project ./tsconfig.app.json",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.app.json",
     "lint": "bun x --bun --no-install oxlint . --threads=1",
     "format": "bun x --bun --no-install oxfmt -c ./config/oxfmt.json .",
     "format:check": "bun x --bun --no-install oxfmt -c ./config/oxfmt.json --check .",

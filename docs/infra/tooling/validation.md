@@ -48,6 +48,12 @@ For repeatable Community browser acceptance, use the [feature map](acceptance/RE
 
 Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `stage_fixed`, so inspect `git diff --cached` and `git diff --cached --check` before a commit, particularly for partially staged files. CI runs separately: see `.github/workflows/` for commands, path filters, and target matrices. For example, frontend type-check CI expands Core changes to several hosts; backend CI runs on its configured paths. Do not assume an unrelated workflow ran or that a local hook proves CI passed.
 
+## TypeScript 类型检查
+
+各 workspace 的 `type-check` 使用 Bun 1.5.0 的 `bun check`，运行整项目检查，并保留路由树、Worker 类型等已有生成步骤。TypeScript 继续提供编译产物和工具所需的编译器接口。`TYPECHECK_PARITY=1` 可以在同一入口依次运行原生 TypeScript 与 Bun，核对诊断位置、错误编号、消息及成功状态。 [Typecheck parity](../../../.github/workflows/typecheck-parity.yml) 在检查器实现及依赖版本变更的 PR 上检查所有 workspace，也支持手动触发。
+
+验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；普通 PR 仍使用原有的路径过滤和检查名称。
+
 ## 前端 Vitest CI
 
 [Frontend Vitest](../../../.github/workflows/frontend-vitest.yml) 对 PR、dev/main push、merge queue 与夜间运行执行共享 Vitest 配置下的全量测试。四片共享最近一次成功的 dev 运行的文件历史耗时，首次或产物过期时使用仓库保存的实测基线；各分片并行枚举当前提交的完整测试文件，不等待独立的依赖安装和计划作业。按耗时从大到小分配到预计耗时最短的 4 片，新文件采用历史中位耗时。每个 job 两个 worker。汇总核对四份计划一致且所有计划文件恰好执行一次，任何原生测试失败或漏采、重复均令正式 CI 失败。

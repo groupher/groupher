@@ -8,7 +8,7 @@
     "dev:managed": "bun --watch src/server.ts",
     "dev:worker": "bun x --bun --no-install cf dev --mode development",
     "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
-    "type-check": "pnpm run types && bun x --bun --no-install tsc --noEmit --project ./tsconfig.json",
+    "type-check": "pnpm run types && bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "build": "bun x --bun --no-install cf build --mode production",
     "build:node": "bun x --bun --no-install rimraf dist && bun x --bun --no-install esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
     "deploy": "bun x --bun --no-install cf deploy --mode production",
