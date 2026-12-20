@@ -30,3 +30,12 @@
 - `InteractionQueue` 按实际最老合格目标选择，逐事件有界领取、代次、租约、确认、过期恢复、失败有限退避和定向重投；`InteractionProgress` 保存并保护合并请求中的新增代次。
 - `async_dispatch_test.exs` 1/1 通过（1.0s），真实 Post 有效操作的两条源事件产生 8 条消费者工作，单次 Preview 集合推进；连续空派发无新增。实际 SQL 断言每批一条 Todo INSERT、一条 Preview UPSERT、一条源确认 UPDATE。模拟领取验证旧代次拒绝、后续 generation 保留、过期重领和单项失败后其他工作继续。
 - Stats / Preview 正式发布 worker 与真实自动调度闭环在 A4 接入。其他消费者的实际消费与完整故障负载分别留 A6/A8。
+
+## A4 核心统计、预览与实际 GraphQL 闭环
+
+- A3 本地提交 `f12759129`。A4 Stats 采用 C2 四目标事务、最老合格 Todo 选择、progress→fence 锁序、锁后 Fact 集合读取、同一 Bitmap 表达式计算 Count、独立版本及实际 Todo 确认。重建使用数据库 Bitmap 聚合；整批失败有限二分，单目标失败保留退避与代次，删除下界阻断复活。
+- Preview 单独领取代次并按当前 Fact 读取最近五位成员；列表相同仍确认其 generation。补扫唤醒唯一 Stats/Preview Oban 任务，执行时使用独立两连接 Repo。
+- Post 公共计数/头像读取新表，本人即时状态查询 Fact，已发布本人命中另行计算。缺失已发布 Stats 的读取提示待修复；公开 GraphQL 与后续前端版本合同仍在 A5 继续。
+- `async_publication_test.exs` 2/2 通过（2.2s）。四目标首次及增量发布、精确待办确认、缺行修复通过；满批实测各一次 Stats 集合 UPDATE、fence UPDATE、实际 Todo UPDATE。真实 Plug GraphQL 操作在公共计数仍为 0 时返回本人已赞，发布后重放命令返回当前公共计数 1。
+- `async_runtime_test.exs` 1/1 通过（1.8s）：同 checkout 的隔离 test 库真实 Plug 确认，独立 Supervisor/Oban 启动后无人工调用发布入口，停止写入自动结清，匿名 GraphQL 成员预览及公共计数读回正确。新创建的测试夹具及尚未接入的消费者待办保留在隔离 test 库，原实验数据未清理。
+- 此处是功能阶段的有限样本，完整读写共同负载、资源竞争、时效和普通性能差距仍由 A8 执行；A6 消费者尚未接入。

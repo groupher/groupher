@@ -16,6 +16,11 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "执行一个登记的互动消费角色。"
+  defdelegate consume_interaction(role),
+    to: GroupherServer.CMS.Outbox.InteractionConsumer,
+    as: :run
+
   @doc "后台运行一次可靠互动源事件批量派发。"
   defdelegate dispatch_interaction_events(),
     to: GroupherServer.CMS.Outbox.InteractionDispatcher,

@@ -27,6 +27,13 @@ defmodule GroupherServer.Jobs.Workflow do
 
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
+  @doc "按固定队列唤醒互动消费者。"
+  def interaction_consume(:stats),
+    do: Oban.insert(Jobs.InteractionConsume.new(%{role: "stats"}, queue: :interaction_stats))
+
+  def interaction_consume(:preview),
+    do: Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
+
   @doc "登记互动源事件派发任务。"
   def interaction_dispatch, do: Oban.insert(Jobs.InteractionDispatch.new(%{}))
 

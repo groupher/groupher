@@ -52,16 +52,23 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert %{requested: 2, applied: 2, oldest_pending_at: nil} =
              Repo.get!(ConsumerProgress, preview.id)
 
-    assert {:ok, [first]} = InteractionQueue.claim("analysis", 1)
+    consumer = "analysis_fixture_#{post.id}"
+
+    Repo.update_all(
+      from(t in ConsumerTodo, where: t.target_ref == ^post.id and t.consumer == "analysis"),
+      set: [consumer: consumer]
+    )
+
+    assert {:ok, [first]} = InteractionQueue.claim(consumer, 1)
     assert {:ok, :confirmed} = Repo.transact_result(fn -> InteractionQueue.confirm(first) end)
-    assert {:ok, [expired]} = InteractionQueue.claim("analysis", 1)
+    assert {:ok, [expired]} = InteractionQueue.claim(consumer, 1)
 
     Repo.update_all(from(t in ConsumerTodo, where: t.id == ^expired.id),
       set: [lease_until: DateTime.add(DateTime.utc_now(:second), -1, :second)]
     )
 
-    assert {:ok, 1} = InteractionQueue.recover("analysis")
-    assert {:ok, [renewed]} = InteractionQueue.claim("analysis", 1)
+    assert {:ok, 1} = InteractionQueue.recover(consumer)
+    assert {:ok, [renewed]} = InteractionQueue.claim(consumer, 1)
     assert renewed.id == expired.id and renewed.generation > expired.generation
 
     assert {:error, :stale_interaction_claim} =
@@ -72,7 +79,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert %{attempts: 1, failure_reason: "induced_failure", status: :pending} =
              Repo.get!(ConsumerTodo, renewed.id)
 
-    assert {:ok, [other]} = InteractionQueue.claim("analysis", 1)
+    assert {:ok, [other]} = InteractionQueue.claim(consumer, 1)
     refute other.id == renewed.id
     assert {:ok, :confirmed} = Repo.transact_result(fn -> InteractionQueue.confirm(other) end)
   end

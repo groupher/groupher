@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
 
   alias CMS.Model.Embeds
   alias CMS.Interactions.Model.MemberPreviewBatch
+  alias CMS.Interactions.Projection.AsyncRead
 
   @article_threads Config.article_threads()
   @supported_threads [:comment | @article_threads]
@@ -39,9 +40,11 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
          state when is_map(state) <-
            info
            |> viewer_rows(type, [target_id], viewer, opts)
-           |> Map.get(target_id) do
+           |> Map.get(target_id),
+         false <- Map.get(state, :stats_pending_repair, false) do
       build(state, type, opts)
     else
+      true -> {:error, ErrorCat.projection_not_updated()}
       {:error, _reason} = error -> error
       _ -> {:error, ErrorCat.unsupported_artiment()}
     end
@@ -66,14 +69,25 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
         end,
         &elem(&1, 1)
       )
-      |> Enum.reduce(%{}, fn {{type, _identity}, entries}, acc ->
+      |> Enum.reduce_while(%{}, fn {{type, _identity}, entries}, acc ->
         ids = Enum.map(entries, & &1.id)
         {:ok, info} = entries |> hd() |> Matcher.match_interaction()
         rows = viewer_rows(info, type, ids, viewer, opts)
 
-        Enum.reduce(entries, acc, fn artiment, states ->
-          Map.put(states, {type, artiment.id}, build(Map.fetch!(rows, artiment.id), type, opts))
-        end)
+        if Enum.any?(rows, fn {_id, state} -> Map.get(state, :stats_pending_repair, false) end) do
+          {:halt, {:error, ErrorCat.projection_not_updated()}}
+        else
+          states =
+            Enum.reduce(entries, acc, fn artiment, states ->
+              Map.put(
+                states,
+                {type, artiment.id},
+                build(Map.fetch!(rows, artiment.id), type, opts)
+              )
+            end)
+
+          {:cont, states}
+        end
       end)
     end
   end
@@ -162,12 +176,32 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
   def public_states(artiments, opts \\ []), do: viewer_states(artiments, nil, opts)
 
   @doc "批量读取文章列表的点赞头像、版本和待刷新状态。"
+  def article_upvote_previews(:post, ids) when is_list(ids) do
+    rows = AsyncRead.states(ids, nil)
+
+    {:ok,
+     Map.new(ids, fn id ->
+       {id,
+        Map.take(
+          Map.get(rows, id, %{
+            latest_upvoted_users: [],
+            upvote_preview_revision: 0,
+            upvote_preview_pending: false
+          }),
+          [
+            :latest_upvoted_users,
+            :upvote_preview_revision,
+            :upvote_preview_pending
+          ]
+        )}
+     end)}
+  end
+
   def article_upvote_previews(thread, ids) when thread in @article_threads and is_list(ids) do
     with {:ok, info} <- Matcher.match_interaction(thread) do
       rows =
         info
         |> fixed_preview_query(ids)
-        |> include_post_upvote_intent(info)
         |> Repo.all()
         |> Map.new(&{&1.target_id, &1})
 
@@ -292,6 +326,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       collect_preview_pending: value(state, :collect_preview_pending, false),
       emotions: emotions(state, :article),
       viewer_has_upvoted: value(state, :viewer_has_upvoted, false),
+      published_viewer_has_upvoted: value(state, :published_viewer_has_upvoted, false),
       viewer_has_collected: value(state, :viewer_has_collected, false),
       viewer_emotion: viewer_emotion(state, :article)
     })
@@ -324,6 +359,22 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     end)
   end
 
+  defp fixed_counts_for(%{artiment: :post} = info, target_ids) do
+    collection =
+      Repo.all(
+        from(r in info.reaction_info_model,
+          where: r.article_id in ^target_ids,
+          select: {r.article_id, r.collects_count}
+        )
+      )
+      |> Map.new()
+
+    AsyncRead.counts(target_ids)
+    |> Map.new(fn {id, row} ->
+      {id, Map.put(row, :collects_count, Map.get(collection, id, 0))}
+    end)
+  end
+
   defp fixed_counts_for(info, target_ids) do
     target_ids = Enum.uniq(target_ids)
 
@@ -353,6 +404,23 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     end
   end
 
+  defp fixed_stats_by_target(%{artiment: :post} = info, target_ids, user) do
+    user_id = if match?(%User{}, user), do: user.id
+
+    collection =
+      from(r in info.reaction_info_model,
+        as: :fixed_info,
+        where: r.article_id in ^target_ids,
+        select: %{target_id: r.article_id}
+      )
+      |> maybe_select_collection_stats(info, user_id)
+      |> Repo.all()
+      |> Map.new(&{&1.target_id, &1})
+
+    AsyncRead.states(target_ids, user)
+    |> Map.new(fn {id, row} -> {id, Map.merge(Map.get(collection, id, %{}), row)} end)
+  end
+
   defp fixed_stats_by_target(info, target_ids, user) do
     user_id = if match?(%User{}, user), do: user.id
 
@@ -362,7 +430,6 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       upvotes_count: row.upvotes_count,
       interaction_revision: row.interaction_revision
     })
-    |> include_post_upvote_intent(info)
     |> select_fixed_viewer_state(user_id)
     |> maybe_select_collection_stats(info, user_id)
     |> Repo.all()
@@ -387,22 +454,6 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       }
     )
   end
-
-  defp include_post_upvote_intent(query, %{artiment: :post}) do
-    intents =
-      from(e in CMS.Interactions.Effects.pending_post_upvotes(),
-        where:
-          is_nil(e.preview_requested_at) and
-            e.resource_id == type(parent_as(:fixed_info).article_id, :string),
-        select: 1
-      )
-
-    select_merge(query, [_row, batch], %{
-      upvote_preview_pending: not is_nil(batch.batch_id) or exists(subquery(intents))
-    })
-  end
-
-  defp include_post_upvote_intent(query, _info), do: query
 
   defp emotion_stats_by_target(
          %{emotion_info_model: schema, foreign_key: target_id_field},

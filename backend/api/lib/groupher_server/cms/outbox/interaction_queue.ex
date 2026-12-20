@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.Model.ConsumerTodo
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo}
 
   @max_attempts 8
   @lease_seconds 30
@@ -19,7 +19,13 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
 
     oldest =
       from(t in ConsumerTodo,
+        left_join: p in ConsumerProgress,
+        on:
+          p.consumer == t.consumer and p.target_type == t.target_type and
+            p.target_ref == t.target_ref and p.type == t.type and p.emotion == t.emotion and
+            p.scope_ref == t.scope_ref,
         where: t.consumer == ^consumer and t.status == :pending and t.available_at <= ^now,
+        where: is_nil(p.id) or (p.status == :pending and p.available_at <= ^now),
         distinct: [t.target_type, t.target_ref, t.type, t.emotion, t.scope_ref],
         order_by: [
           asc: t.target_type,

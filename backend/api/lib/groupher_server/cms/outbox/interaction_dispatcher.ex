@@ -11,6 +11,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   alias GroupherServer.{CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
+  alias CMS.Interactions.{MemberPreviews.AsyncPreview, Projection.AsyncStats}
 
   @batch_size 500
   @poll_ms 200
@@ -39,8 +40,27 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
       end
     end
 
+    if AsyncStats.pending?() do
+      schedule_consumer(:stats)
+    end
+
+    if AsyncPreview.pending?() do
+      schedule_consumer(:preview)
+    end
+
     Process.send_after(self(), :dispatch, @poll_ms)
     {:noreply, state}
+  end
+
+  defp schedule_consumer(role) do
+    case Jobs.interaction_consume(role) do
+      {:ok, _} ->
+        {:ok, :scheduled}
+
+      {:error, reason} ->
+        Logger.error("Interaction consumer wakeup failed: #{inspect(reason)}")
+        {:error, reason}
+    end
   end
 
   @doc "执行 Oban 唤醒，使用独立互动连接池。"

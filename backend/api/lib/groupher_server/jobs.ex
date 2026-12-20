@@ -8,6 +8,9 @@ defmodule GroupherServer.Jobs do
       Context caller -> Jobs -> Oban job -> owning Context Facade
   """
 
+  @doc "唤醒独立互动消费角色。"
+  defdelegate interaction_consume(role), to: GroupherServer.Jobs.Workflow
+
   @doc "登记唯一的互动源事件批量唤醒。"
   defdelegate interaction_dispatch(), to: GroupherServer.Jobs.Workflow
 
