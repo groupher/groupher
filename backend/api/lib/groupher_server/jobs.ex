@@ -8,6 +8,9 @@ defmodule GroupherServer.Jobs do
       Context caller -> Jobs -> Oban job -> owning Context Facade
   """
 
+  @doc "登记唯一的互动源事件批量唤醒。"
+  defdelegate interaction_dispatch(), to: GroupherServer.Jobs.Workflow
+
   @doc """
   在资料写入事务中登记一个公开用户摘要投影任务。
 

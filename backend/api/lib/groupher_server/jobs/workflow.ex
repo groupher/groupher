@@ -27,6 +27,9 @@ defmodule GroupherServer.Jobs.Workflow do
 
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
+  @doc "登记互动源事件派发任务。"
+  def interaction_dispatch, do: Oban.insert(Jobs.InteractionDispatch.new(%{}))
+
   @doc """
   按用户 ID 登记可独立重试的资料投影任务。
 

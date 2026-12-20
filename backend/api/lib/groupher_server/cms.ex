@@ -16,6 +16,11 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "后台运行一次可靠互动源事件批量派发。"
+  defdelegate dispatch_interaction_events(),
+    to: GroupherServer.CMS.Outbox.InteractionDispatcher,
+    as: :run_background
+
   @doc """
   Builds the public interaction fact query for an article or an individual comment.
 

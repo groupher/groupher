@@ -1,0 +1,227 @@
+defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
+  @moduledoc """
+  批量交接 Interaction 源事件及持久消费者工作。源确认和全部待办在同一事务内提交。
+
+      InteractionEvent -> Dispatcher -> ConsumerTodo / ConsumerProgress
+  """
+
+  use GenServer
+  require Logger
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, Jobs, Repo}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
+
+  @batch_size 500
+  @poll_ms 200
+  @preview_consumer "preview"
+
+  @doc false
+  def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+
+  @impl true
+  def init(nil) do
+    Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
+    send(self(), :dispatch)
+    {:ok, nil}
+  end
+
+  @impl true
+  def handle_info(:dispatch, state) do
+    now = DateTime.utc_now(:second)
+
+    if Repo.exists?(
+         from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now)
+       ) do
+      case Jobs.interaction_dispatch() do
+        {:ok, _} -> {:ok, :scheduled}
+        {:error, reason} -> Logger.error("Interaction batch wakeup failed: #{inspect(reason)}")
+      end
+    end
+
+    Process.send_after(self(), :dispatch, @poll_ms)
+    {:noreply, state}
+  end
+
+  @doc "执行 Oban 唤醒，使用独立互动连接池。"
+  def run_background do
+    previous = Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
+
+    try do
+      dispatch()
+    after
+      Repo.put_dynamic_repo(previous)
+    end
+  end
+
+  @doc "领取有界源事件集合并原子登记全部订阅者。"
+  def dispatch do
+    Repo.transact_result(fn ->
+      now = DateTime.utc_now(:second)
+
+      events =
+        Repo.all(
+          from(e in InteractionEvent,
+            where: e.wakeup_pending and e.available_at <= ^now,
+            order_by: [asc: e.available_at, asc: e.id],
+            limit: @batch_size,
+            lock: "FOR UPDATE SKIP LOCKED"
+          )
+        )
+
+      with {:ok, :registered} <- register_events(events, now) do
+        acknowledge(events)
+      end
+    end)
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] -> {:error, error}
+  end
+
+  defp register_events([], _now), do: {:ok, :registered}
+
+  defp register_events(events, now) do
+    {todos, supported} = subscriptions(events, now)
+
+    with {:ok, :registered} <- register_todos(todos),
+         {:ok, :registered} <- register_previews(supported, now) do
+      {:ok, :registered}
+    end
+  end
+
+  defp subscriptions(events, now) do
+    Enum.reduce(events, {[], []}, fn event, {rows, supported} ->
+      case consumers(event) do
+        {:ok, consumers} ->
+          {Enum.map(consumers, &todo(event, &1, now)) ++ rows, [event | supported]}
+
+        {:error, _reason} ->
+          failed =
+            Map.merge(todo(event, "dispatch_failure", now), %{
+              status: :failed,
+              attempts: 1,
+              generation: 1,
+              failure_reason: "unsupported_interaction_source"
+            })
+
+          {[failed | rows], supported}
+      end
+    end)
+  end
+
+  defp consumers(%InteractionEvent{
+         target_type: :article,
+         article_thread: "post",
+         type: :upvote,
+         action: :add
+       }) do
+    {:ok, ["stats", "analysis", "ticket", "achievement", "notification"]}
+  end
+
+  defp consumers(%InteractionEvent{
+         target_type: :article,
+         article_thread: "post",
+         type: :upvote,
+         action: :remove
+       }) do
+    {:ok, ["stats", "analysis", "ticket"]}
+  end
+
+  defp consumers(event), do: {:error, {:unsupported_interaction_source, event.id}}
+
+  defp todo(event, consumer, now) do
+    %{
+      event_id: event.id,
+      consumer: consumer,
+      subitem_ref: "event",
+      partition: 0,
+      target_type: Atom.to_string(event.target_type),
+      target_ref: event.stable_target_ref,
+      type: Atom.to_string(event.type),
+      emotion: event.emotion,
+      scope_ref: "stable",
+      available_at: now,
+      inserted_at: now,
+      updated_at: now
+    }
+  end
+
+  defp register_todos(rows) do
+    ordered =
+      Enum.sort_by(
+        rows,
+        &{&1.consumer, &1.partition, &1.target_ref, &1.type, &1.emotion, &1.event_id}
+      )
+
+    case Repo.insert_all(ConsumerTodo, ordered) do
+      {count, _} when count == length(rows) -> {:ok, :registered}
+      _ -> {:error, :interaction_todo_registration_incomplete}
+    end
+  end
+
+  defp register_previews([], _now), do: {:ok, :registered}
+
+  defp register_previews(events, now) do
+    rows =
+      events
+      |> Enum.group_by(
+        &{Atom.to_string(&1.target_type), &1.stable_target_ref, Atom.to_string(&1.type),
+         &1.emotion}
+      )
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(fn {{target_type, target_ref, type, emotion}, grouped} ->
+        oldest = Enum.min_by(grouped, & &1.occurred_at, DateTime).occurred_at
+
+        %{
+          consumer: @preview_consumer,
+          target_type: target_type,
+          target_ref: target_ref,
+          type: type,
+          emotion: emotion,
+          scope_ref: "stable",
+          requested: 1,
+          oldest_pending_at: oldest,
+          available_at: now,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
+
+    conflict =
+      from(p in ConsumerProgress,
+        update: [
+          set: [
+            requested: p.requested + 1,
+            oldest_pending_at:
+              fragment(
+                "CASE WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                p.requested,
+                p.applied,
+                p.oldest_pending_at
+              ),
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    case Repo.insert_all(ConsumerProgress, rows,
+           conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
+           on_conflict: conflict
+         ) do
+      {count, _} when count == length(rows) -> {:ok, :registered}
+      _ -> {:error, :interaction_preview_registration_incomplete}
+    end
+  end
+
+  defp acknowledge([]), do: {:ok, 0}
+
+  defp acknowledge(events) do
+    ids = Enum.map(events, & &1.id)
+
+    case Repo.update_all(from(e in InteractionEvent, where: e.id in ^ids and e.wakeup_pending),
+           set: [wakeup_pending: false]
+         ) do
+      {count, _} when count == length(ids) -> {:ok, count}
+      _ -> {:error, :interaction_source_confirmation_incomplete}
+    end
+  end
+end

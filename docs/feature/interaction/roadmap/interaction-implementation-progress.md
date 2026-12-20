@@ -23,3 +23,10 @@
 - 认领新命令后检查本节点保护状态；重放先于保护检查，新请求拒绝后可在解除保护时用原 commandId 重试。持续积压保护的监控与正式错误展示留后续阶段。
 - `async_post_command_test.exs` 4/4 通过（1.6s），含有效加撤、同 ID 重放、重复关系无变化、错误绑定、写入保护及外层事务回滚重试。真实 telemetry 断言有效操作一次源事件 INSERT，前台无旧统计、Analysis、逐事件 Outbox 写入。
 - GraphQL 公开统计/私人状态与后台结果读取在 A4/A5 接入；同用户高并发和所有入口统一验收随核心闭环和 A7 复测。
+
+## A3 可靠派发、领取与恢复
+
+- A2 本地提交 `9fe063de`。独立 `InteractionDispatcher` 以持久 pending 为依据，批量源锁、逐事件 Todo、目标集合 Preview generation UPSERT、源确认同事务提交；未知来源单独保留失败 Todo。后台使用本 checkout 同一数据库的独立两连接 Repo，Oban 唯一派发 job，200ms 补扫作为实验初值。
+- `InteractionQueue` 按实际最老合格目标选择，逐事件有界领取、代次、租约、确认、过期恢复、失败有限退避和定向重投；`InteractionProgress` 保存并保护合并请求中的新增代次。
+- `async_dispatch_test.exs` 1/1 通过（1.0s），真实 Post 有效操作的两条源事件产生 8 条消费者工作，单次 Preview 集合推进；连续空派发无新增。实际 SQL 断言每批一条 Todo INSERT、一条 Preview UPSERT、一条源确认 UPDATE。模拟领取验证旧代次拒绝、后续 generation 保留、过期重领和单项失败后其他工作继续。
+- Stats / Preview 正式发布 worker 与真实自动调度闭环在 A4 接入。其他消费者的实际消费与完整故障负载分别留 A6/A8。

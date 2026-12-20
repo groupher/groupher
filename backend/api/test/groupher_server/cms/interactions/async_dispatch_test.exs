@@ -1,0 +1,123 @@
+defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
+
+  test "源事件可靠交接，Preview 每目标集合推进，迟到领取失效" do
+    {_community, post, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
+
+    {:ok, 2} = capture_dispatch_sql()
+
+    assert {:ok, 0} = InteractionDispatcher.dispatch()
+    events = Repo.all(from(e in InteractionEvent, where: e.stable_target_ref == ^post.id))
+    assert length(events) == 2 and Enum.all?(events, &(not &1.wakeup_pending))
+
+    assert 2 ==
+             Repo.aggregate(
+               from(t in ConsumerTodo, where: t.target_ref == ^post.id and t.consumer == "stats"),
+               :count
+             )
+
+    assert 8 == Repo.aggregate(from(t in ConsumerTodo, where: t.target_ref == ^post.id), :count)
+
+    assert %{requested: 1, applied: 0} =
+             Repo.get_by!(ConsumerProgress, consumer: "preview", target_ref: post.id)
+
+    assert {:ok, [%{target_ref: ref}]} = InteractionQueue.targets("stats")
+    assert ref == post.id
+
+    assert {:ok, [preview]} = InteractionProgress.claim("preview")
+    assert preview.requested == 1
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, 1} = InteractionDispatcher.dispatch()
+
+    assert {:ok, :confirmed} =
+             Repo.transact_result(fn -> InteractionProgress.confirm(preview, 1) end)
+
+    assert %{requested: 2, applied: 1} = Repo.get!(ConsumerProgress, preview.id)
+    assert {:ok, [next_preview]} = InteractionProgress.claim("preview")
+
+    assert {:error, :stale_interaction_progress} =
+             Repo.transact_result(fn -> InteractionProgress.confirm(preview, 1) end)
+
+    assert {:ok, :confirmed} =
+             Repo.transact_result(fn -> InteractionProgress.confirm(next_preview, 2) end)
+
+    assert %{requested: 2, applied: 2, oldest_pending_at: nil} =
+             Repo.get!(ConsumerProgress, preview.id)
+
+    assert {:ok, [first]} = InteractionQueue.claim("analysis", 1)
+    assert {:ok, :confirmed} = Repo.transact_result(fn -> InteractionQueue.confirm(first) end)
+    assert {:ok, [expired]} = InteractionQueue.claim("analysis", 1)
+
+    Repo.update_all(from(t in ConsumerTodo, where: t.id == ^expired.id),
+      set: [lease_until: DateTime.add(DateTime.utc_now(:second), -1, :second)]
+    )
+
+    assert {:ok, 1} = InteractionQueue.recover("analysis")
+    assert {:ok, [renewed]} = InteractionQueue.claim("analysis", 1)
+    assert renewed.id == expired.id and renewed.generation > expired.generation
+
+    assert {:error, :stale_interaction_claim} =
+             Repo.transact_result(fn -> InteractionQueue.confirm(expired) end)
+
+    assert {:ok, :pending} = InteractionQueue.fail(renewed, :induced_failure)
+
+    assert %{attempts: 1, failure_reason: "induced_failure", status: :pending} =
+             Repo.get!(ConsumerTodo, renewed.id)
+
+    assert {:ok, [other]} = InteractionQueue.claim("analysis", 1)
+    refute other.id == renewed.id
+    assert {:ok, :confirmed} = Repo.transact_result(fn -> InteractionQueue.confirm(other) end)
+  end
+
+  defp capture_dispatch_sql do
+    ref = make_ref()
+    handler = {__MODULE__, ref}
+    event = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        event,
+        fn _, _, metadata, {pid, reference} ->
+          if self() == pid do
+            send(pid, {reference, metadata.query})
+          end
+        end,
+        {self(), ref}
+      )
+
+    try do
+      result = InteractionDispatcher.dispatch()
+      queries = drain(ref, [])
+
+      for table <- ["interaction_todos", "interaction_consumer_progress"] do
+        assert Enum.count(queries, &(&1 =~ "INSERT INTO" and &1 =~ table)) == 1
+      end
+
+      assert Enum.count(
+               queries,
+               &(String.starts_with?(&1, "UPDATE ") and &1 =~ "interaction_events")
+             ) == 1
+
+      result
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  defp drain(ref, queries) do
+    receive do
+      {^ref, query} -> drain(ref, [query | queries])
+    after
+      0 -> Enum.reverse(queries)
+    end
+  end
+end
