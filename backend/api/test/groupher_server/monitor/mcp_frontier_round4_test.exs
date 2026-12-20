@@ -126,6 +126,118 @@ defmodule GroupherServer.Test.Monitor.McpFrontierRound4Test do
     end
   end
 
+  for fault <- ["timeout", "unverified", "collector"] do
+    @fault fault
+    @delay 3600
+    test "P1-01 初次可见W2不能越过仍在途的W1，首次不可验证#{fault}恢复" do
+      {:ok, owner} = db_insert(:user)
+      {:ok, community} = mock_community(owner)
+      {:ok, other} = mock_community(owner)
+      latest = closed_now()
+      w1 = DateTime.add(latest, -@delay)
+      started = DateTime.add(w1, -1800)
+      collector(started, community.id)
+      key = make_ref()
+
+      Process.put(
+        key,
+        {if(@fault == "collector", do: "pending", else: @fault), DateTime.add(w1, -100)}
+      )
+
+      nodes = Application.fetch_env(:groupher_server, :monitor_collection_expected_nodes)
+
+      if @fault == "collector" do
+        Application.put_env(:groupher_server, :monitor_collection_expected_nodes, [
+          :missing@localhost
+        ])
+
+        on_exit(fn ->
+          case nodes do
+            {:ok, value} ->
+              Application.put_env(:groupher_server, :monitor_collection_expected_nodes, value)
+
+            :error ->
+              Application.delete_env(:groupher_server, :monitor_collection_expected_nodes)
+          end
+        end)
+      end
+
+      stub_report(started, key)
+      refute Repo.exists?(from(s in DetectorState, where: s.community_id == ^community.id))
+      refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+      refute Repo.exists?(from(c in Call, where: c.community_id == ^community.id))
+      call(community.id, DateTime.add(latest, -10), "success", nil)
+
+      assert {:ok, _} =
+               profile_job("initial_out_of_order_#{@delay}", fn ->
+                 McpFindings.perform_at(DateTime.add(latest, 1))
+               end)
+
+      unknown_states =
+        Repo.all(from(s in DetectorState, where: s.environment == ^Window.environment()))
+
+      case nodes do
+        {:ok, value} ->
+          Application.put_env(:groupher_server, :monitor_collection_expected_nodes, value)
+
+        :error ->
+          Application.delete_env(:groupher_server, :monitor_collection_expected_nodes)
+      end
+
+      refute Repo.exists?(from(f in Finding, where: f.community_id == ^community.id))
+
+      calls =
+        for _ <- 1..6, do: call(community.id, DateTime.add(w1, -100), "rejected", "parameter")
+
+      Process.put(key, {"healthy", nil})
+
+      assert {:ok, _} =
+               profile_job("confirmed_catchup_#{@delay}", fn ->
+                 McpFindings.perform_at(DateTime.add(latest, 2))
+               end)
+
+      assert DateTime.diff(state(community.id).completed_until, w1) <= 2700
+      assert {:ok, _} = McpFindings.perform_at(DateTime.add(latest, 3))
+      refs = Enum.sort(Enum.map(calls, & &1.call_id))
+
+      for scope <- [:global, {:community, community.id}] do
+        scope_key = if scope == :global, do: "global", else: "community:#{community.id}"
+
+        finding =
+          Repo.get_by(Finding,
+            environment: Window.environment(),
+            scope_key: scope_key,
+            detector: "mcp_parameter_error"
+          )
+
+        assert finding, "正常Cron追平后必须存在原W1 Finding"
+        assert finding.active
+        assert finding.window_from == DateTime.add(w1, -900)
+        assert finding.window_until == w1
+        assert finding.occurrences == 6
+        assert Enum.sort(finding.evidence_refs) == refs
+
+        assert {:ok, %{entries: entries}} =
+                 Monitor.Findings.evidence(scope, finding.finding_id, %{})
+
+        assert Enum.sort(Enum.map(entries, & &1.call_id)) == refs
+
+        assert {:error, _} =
+                 Monitor.Findings.evidence({:community, other.id}, finding.finding_id, %{})
+      end
+
+      assert state(community.id).scheduler_until == latest
+      assert {:ok, _} = McpFindings.perform_at(DateTime.add(latest, 4))
+      assert state(community.id).scheduler_until == latest
+
+      assert Repo.get_by!(Finding, community_id: community.id, detector: "mcp_parameter_error").occurrences ==
+               6
+
+      assert unknown_states == []
+      Process.delete(key)
+    end
+  end
+
   for status <- ["pending", "failed"], offset <- [-901, -1, 0, 4] do
     @status status
     @offset offset
@@ -337,8 +449,43 @@ defmodule GroupherServer.Test.Monitor.McpFrontierRound4Test do
                      |> File.read!()
                      |> Jason.decode!()
 
-  # 与Worker begin/settle/snapshot协议相同：当前pending/failed不等于前沿之前未确认。
-  # observed_at保留真实读取时间；只平移被测事件时间，仍经ProducerHealth.validate校验。
+  for fixture <- @frontier_fixtures do
+    @fixture fixture
+    test "共享Worker报告原样保留字段 #{@fixture["state"]} #{@fixture["offset"]}" do
+      original = @fixture["report"]
+      {:ok, observed, _} = DateTime.from_iso8601(original["observed_at"])
+      shift = DateTime.diff(DateTime.utc_now(:millisecond), observed, :millisecond)
+
+      report =
+        Enum.reduce(["started_at", "observed_at", "confirmed_until"], original, fn key, acc ->
+          {:ok, at, _} = DateTime.from_iso8601(original[key])
+          Map.put(acc, key, DateTime.to_iso8601(DateTime.add(at, shift, :millisecond)))
+        end)
+
+      assert Map.drop(report, ["started_at", "observed_at", "confirmed_until"]) ==
+               Map.drop(original, ["started_at", "observed_at", "confirmed_until"])
+
+      {:ok, stop, _} = DateTime.from_iso8601(@fixture["until"])
+      stop = DateTime.add(stop, shift, :millisecond)
+      :sys.replace_state(Monitor.Collection, &%{&1 | started_at: DateTime.add(stop, -7200)})
+      Monitor.Collection.event(:mcp, :success, %{})
+      Req.Test.stub(__MODULE__, &Req.Test.json(&1, report))
+      assert {:ok, signals} = Monitor.SourceHealth.read(:mcp, :global)
+      assert signals.producer.verified
+
+      {:ok, window} =
+        Window.new(:global, %{
+          from: DateTime.add(stop, -900),
+          until: stop,
+          ingested_before: DateTime.utc_now(:second)
+        })
+
+      assert {:ok, proof} = Monitor.Mcp.Health.coverage(signals, window)
+      assert proof.supported == @fixture["offset"] >= 0
+    end
+  end
+
+  # 自由构造额外状态变化；上方共享合同测试逐份保留Worker报告原字段。
   defp stub_report(started, key) do
     Req.Test.stub(__MODULE__, fn conn ->
       {status, frontier} = Process.get(key)
@@ -346,24 +493,25 @@ defmodule GroupherServer.Test.Monitor.McpFrontierRound4Test do
       pending = if status == "pending", do: 6, else: 0
       failed = if status == "failed", do: 6, else: 0
 
-      template =
-        Enum.find(@frontier_fixtures, &(&1["state"] == status))["report"] || %{}
-
-      Req.Test.json(
-        conn,
-        Map.merge(template, %{
-          "protocol_version" => 1,
-          "producer_id" => "a4b9a873-83e0-4f5c-a730-f794df90cd29",
-          "state" => status,
-          "started_at" => DateTime.to_iso8601(started),
-          "observed_at" => DateTime.to_iso8601(observed),
-          "confirmed_until" => DateTime.to_iso8601(frontier || observed),
-          "pending_count" => pending,
-          "failed_count" => failed,
-          "started_count" => 7,
-          "acknowledged_count" => 7 - pending - failed
-        })
-      )
+      if status == "timeout" do
+        Req.Test.transport_error(conn, :timeout)
+      else
+        Req.Test.json(
+          conn,
+          %{
+            "protocol_version" => 1,
+            "producer_id" => "a4b9a873-83e0-4f5c-a730-f794df90cd29",
+            "state" => status,
+            "started_at" => DateTime.to_iso8601(started),
+            "observed_at" => DateTime.to_iso8601(observed),
+            "confirmed_until" => DateTime.to_iso8601(frontier || observed),
+            "pending_count" => pending,
+            "failed_count" => failed,
+            "started_count" => 7,
+            "acknowledged_count" => 7 - pending - failed
+          }
+        )
+      end
     end)
   end
 

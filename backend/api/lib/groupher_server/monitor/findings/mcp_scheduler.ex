@@ -32,20 +32,27 @@ defmodule GroupherServer.Monitor.Findings.McpScheduler do
 
     cursor = sync_progress(state, cursor)
 
-    if DateTime.after?(cursor, latest) do
-      {:ok, :pending_window}
-    else
-      scan_window(
-        scope,
-        detector,
-        cursor,
-        latest,
-        now,
-        @max_windows,
-        state && state.scheduler_until,
-        state && state.completed_ingested_before,
-        initial_report
-      )
+    cond do
+      is_nil(state) and not match?({:ok, %{verified: true}}, initial_report) ->
+        # 首次资格未知时不发布猜测窗口，否则Attempt/Completed也会固化错误下界。
+        # 当前健康仍由SourceHealth和Summary表达；恢复后重新确定真实起点。
+        {:ok, :source_unavailable}
+
+      DateTime.after?(cursor, latest) ->
+        {:ok, :pending_window}
+
+      true ->
+        scan_window(
+          scope,
+          detector,
+          cursor,
+          latest,
+          now,
+          @max_windows,
+          state && state.scheduler_until,
+          state && state.completed_ingested_before,
+          initial_report
+        )
     end
   end
 
