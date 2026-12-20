@@ -10,13 +10,13 @@
 
 ## 读取与命令恢复
 
-公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共统计缓存保存服务器已发布结果。成员预览使用独立 revision、pending 与只读 Gate 接口，成员资料按已发布用户 ID 读取。
+公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共 Query 缓存保存服务器已发布结果并按版本合并；Stats、带互动数据的评论分页和互动排序的 HTTP 响应使用 no-store，避免无代次比较能力的共享缓存接受迟到回填。稳定内容请求仍沿原缓存头合同。成员预览使用独立 revision、pending 与只读 Gate 接口，成员资料按已发布用户 ID 读取。
 
 [CommandResult](../../../backend/api/lib/groupher_server/cms/interactions/command_result.ex) · [ArticleStats](../../../backend/api/lib/groupher_server/cms/article_stats.ex) · [互动读取](../../../backend/api/lib/groupher_server/cms/interactions/projection/query.ex) · [前端回执](../../../frontend/core/query/mutation/articleReceipt.ts) · [成员查询](../../../frontend/core/query/memberPreview.ts)
 
 ## 后台发布与维护
 
-Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。举报保留独立的私有审核合同。
+Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。Stats 重建额外登记独立 Ticket 来源修复代次，修复消费完整来源而无需生成用户动作。举报保留独立的私有审核合同。
 
 管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 

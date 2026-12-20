@@ -30,3 +30,11 @@ export const setPublicCacheHeaders = (tags: readonly string[]): void => {
   const merged = mergeCacheTags(getResponseHeader('cache-tag'), tags)
   setResponseHeader('cache-tag', merged.join(', '))
 }
+
+/** Keeps published but volatile response fields out of HTTP caches that cannot compare generations. */
+export const setVolatilePublicCacheHeaders = (tags: readonly string[]): void => {
+  if (!String(getResponseHeader('cache-control') ?? '').includes('no-store')) {
+    setResponseHeader('cache-control', 'no-store')
+  }
+  setPublicCacheHeaders(tags)
+}

@@ -156,3 +156,36 @@
 
 - [修正后百万待办与真实执行计划](fairness-million-ready-targets.json)
 - [停止派发 5 秒的启动验证](dispatcher-downtime-5s-smoke.json)，仅验证真实停启及采样工具；一小时正式窗口另计。
+
+## 正式故障矩阵进展
+
+以下条目按主方案 F01～F24 的实际执行范围记录。定向用例通过和外部服务/完整负载验收是不同证据。
+
+| 编号 | 已执行的正式代码证据                                                         | 当前结论及剩余边界                              |
+| ---- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
+| F01  | 两后台发布连接真实等待、重建锁内前台仍提交                                   | 定向通过，最终版本和当前 Fact 对账              |
+| F02  | Stats 目标事务锁、Preview 过期领取和迟到代次拒绝                             | 定向通过，Stats 使用事务锁而非跨事务租约        |
+| F03  | 100 个真实目标、1 项插入触发器故障、其余 99 项发布后恢复坏项                 | 定向通过                                        |
+| F04  | 先赞后撤再消费，动作账本、成就、Stats、Preview                               | 定向通过                                        |
+| F05  | 已入账及未派发 Article 源在永久删除后终止，Article 和 Comment 的可见投影清除 | 本地正确性通过，生产外部服务清理待实测          |
+| F06  | 身份脱离后已失败通知精确重投与终止                                           | 局部通过，完整永久账号注销 owner 缺失           |
+| F07  | 前端同版本旧响应合并与确认回执                                               | 单元通过，跨设备真实浏览器待测                  |
+| F08  | 前端切号、迟到请求与按账号私人状态                                           | 单元通过，真实浏览器待测                        |
+| F09  | 多周检查点失效、分批补入迟到动作和年度历史对账                               | 定向通过，Analysis 自身一小时独立停消费尚未完成 |
+| F10  | 动作已确认但历史检查点未修正时末值 partial，修复为 complete                  | 定向通过                                        |
+| F11  | 无代次比较能力的 Stats/评论 HTTP 关闭共享缓存；本地假搜索迟到写后自动对账    | 本地通过，真实 CDN/索引服务验收待做             |
+| F12  | 在线重建持锁时前台撤赞与再赞，后续精确发布                                   | 双连接定向通过                                  |
+| F13  | 同分区 1,000,100 合成热点 Todo 和实际普通目标，真实领取与发布、EXPLAIN       | 领取 6.181ms、发布 422.587ms，定向通过          |
+| F14  | 实际监督树停止和恢复，5 秒 smoke                                             | 一小时实际窗口正在运行                          |
+| F15  | 双连接留存清理与精确重投并行                                                 | 定向通过                                        |
+| F16  | 检查点与迟到事件/当前前台写入                                                | 双连接持锁、迟到与今天写入、检查点纠正均通过    |
+| F17  | 待办含已撤关系，账号脱离后匿名入账、Fact 与成员清除                          | 局部通过，完整注销流程待接入                    |
+| F18  | Preview 领取旧代次后新增请求，过期恢复与旧领取拒绝                           | 定向通过                                        |
+| F19  | 合并前后分别消费，合并源重定向、移动绑定当前归属与冻结动作单次入账           | 定向通过                                        |
+| F20  | 已确认 commandId 在写保护期间恢复、新写拒绝及原子回滚；前端断网恢复          | 定向通过，实际网络故障与压力同窗待做            |
+| F21  | Stats 版本 120 缺行拒伪零，修复推进 121                                      | 定向通过                                        |
+| F22  | 双连接身份脱离与 Analysis 入账两种先后次序                                   | 身份脱离合同通过，完整永久注销 owner 待接入     |
+| F23  | 私人版本落后公共版本，完整组合与会话防旧响应                                 | 前端单元通过，真实跨设备待测                    |
+| F24  | 人数不变成员替换、Stats/Preview 修复、Ticket 来源重计、假远端旧写后周期纠正  | 本地定向通过，真实远端提供方待测                |
+
+相关用例入口：[后台发布](../../../../../backend/api/test/groupher_server/cms/interactions/async_publication_test.exs)、[真实并发](../../../../../backend/api/test/groupher_server/cms/interactions/admission_concurrency_test.exs)、[Analysis](../../../../../backend/api/test/groupher_server/cms/interactions/async_analysis_test.exs)、[下游](../../../../../backend/api/test/groupher_server/cms/interactions/async_effects_test.exs)、[恢复清理](../../../../../backend/api/test/groupher_server/cms/interactions/recovery_safety_test.exs)、[前端合并](../../../../../frontend/core/query/viewer.test.ts)、[HTTP 缓存](../../../../../frontend/community/src/server/cache-headers.test.ts)。
