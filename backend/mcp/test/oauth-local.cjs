@@ -59,7 +59,7 @@ async function verifyStdio(endpoint, cookie, community, login) {
   const client = new Client({ name: 'local-stdio', version: '1' })
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: ['--import', 'tsx', 'src/index.ts'],
+    args: ['src/index.ts'],
     env: { GROUPHER_ENDPOINT: endpoint, GROUPHER_MCP_TOKEN: token },
   })
   try {
@@ -432,7 +432,7 @@ async function main() {
     }
     if (real) {
       authProcess = fork('../auth/src/e2e/mcp-service-auth.ts', [], {
-        execArgv: ['--import', 'tsx'],
+        execArgv: [],
         env: { ...process.env, ...authEnvironment },
       })
       const [{ port }] = await Promise.race([

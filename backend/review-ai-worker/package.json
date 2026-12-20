@@ -5,19 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start review-ai-worker",
-    "dev:managed": "wrangler dev --port 8794 --env-file \"$DEV_HUB_WORKER_ENV_FILE\" --persist-to \"$DEV_HUB_WORKER_STATE_DIR\"",
-    "types": "wrangler types --include-runtime false",
-    "type-check": "tsc --noEmit",
-    "test": "vitest run",
-    "deploy:dry-run": "wrangler deploy --dry-run"
+    "dev:managed": "bun x --bun --no-install cf dev --mode development",
+    "types": "bun x --bun --no-install cf workers types --mode production --no-include-runtime",
+    "type-check": "pnpm run types && bun ../../scripts/ci/typecheck.mjs --project tsconfig.json",
+    "test": "bun x --bun --no-install vitest run",
+    "deploy:dry-run": "bun x --bun --no-install cf deploy --mode production --dry-run"
   },
   "dependencies": {
     "@groupher/contracts": "workspace:*"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
     "@cloudflare/workers-types": "^5.20261129.1",
+    "cf": "1.2.0",
     "typescript": "7.1.2",
-    "vitest": "^5.1.2",
-    "wrangler": "4.170.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

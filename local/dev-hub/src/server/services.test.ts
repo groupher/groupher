@@ -29,7 +29,7 @@ test('frontend and Phoenix stacks match their runtime boundaries', () => {
   assert.equal(community?.portlessAppUrl, 'https://community.groupher.localhost/home/post')
 
   const gateway = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dev-gateway')
-  assert.deepEqual(gateway?.technologies, ['hono', 'nodejs', 'typescript', 'routing'])
+  assert.deepEqual(gateway?.technologies, ['hono', 'bun', 'typescript', 'routing'])
   assert.equal(gateway?.config?.type, 'env-files')
 
   const auth = SERVICE_DEFINITIONS.find((definition) => definition.id === 'auth')
@@ -333,19 +333,14 @@ test('converter and import use matching local and Cloudflare project identities'
     const manifest = JSON.parse(readFileSync(`${REPO_ROOT}/backend/${id}/package.json`, 'utf8'))
     assert.equal(manifest.name, `@groupher/${id}`)
     if (id === 'converter') {
-      assert.equal(manifest.scripts['dev:managed'], 'cf dev --mode development')
+      assert.equal(manifest.scripts['dev:managed'], 'bun x --bun --no-install cf dev --mode development')
     } else {
-      assert.equal(service?.workerEnvFile, true)
-      assert.match(
+      assert.equal(service?.workerStateDir, true)
+      assert.equal(
         manifest.scripts['dev:managed'],
-        /^wrangler dev --experimental-new-config --env development --local /,
+        `bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
       )
-      assert.ok(manifest.scripts['dev:managed'].includes(`--port ${port}`))
-      assert.ok(manifest.scripts['dev:managed'].includes('--env-file "$DEV_HUB_WORKER_ENV_FILE"'))
-      assert.ok(
-        manifest.scripts['dev:managed'].includes('--persist-to "$DEV_HUB_WORKER_STATE_DIR"'),
-      )
-      assert.equal(manifest.scripts.deploy, 'cf deploy --mode production')
+      assert.equal(manifest.scripts.deploy, 'bun x --bun --no-install cf deploy --mode production')
     }
     assert.equal(manifest.scripts['dev:node'], undefined)
   }
@@ -484,7 +479,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'fe.dev.vgpu-poc': 'core-vgpu-poc',
   }
 
-  assert.match(scripts.devhub || '', /^pnpm --filter @groupher\/local-dev-hub exec tsx /)
+  assert.match(scripts.devhub || '', /^pnpm --filter @groupher\/local-dev-hub exec bun /)
   for (const [script, serviceId] of Object.entries(publicScripts)) {
     assert.equal(scripts[script], `pnpm devhub start ${serviceId}`, script)
   }
@@ -603,13 +598,14 @@ test('Auth development identity grants the current OAuth flow scopes', () => {
 
 test('Vite-based Workers receive managed persistence without unsupported cf dev options', () => {
   for (const [directory, script, port] of [
+    ['backend/import', 'dev:managed', 8001],
     ['backend/assets-hub', 'dev:read-worker:managed', 8787],
     ['infra/edge-router', 'dev:managed', 8788],
   ] as const) {
     const manifest = JSON.parse(readFileSync(`${REPO_ROOT}/${directory}/package.json`, 'utf8'))
     assert.equal(
       manifest.scripts[script],
-      `cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
+      `bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
     )
     const viteConfig = readFileSync(`${REPO_ROOT}/${directory}/vite.config.ts`, 'utf8')
     assert.match(viteConfig, /persistState:/)

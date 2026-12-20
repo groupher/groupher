@@ -35,8 +35,8 @@ require_macos_build_tools() {
   command -v xcode-select >/dev/null 2>&1 || fail 'xcode-select is unavailable.'
   xcode-select -p >/dev/null 2>&1 ||
     fail 'install Xcode Command Line Tools first with: xcode-select --install'
-  command -v node >/dev/null 2>&1 ||
-    fail 'install the current Node.js LTS release before running make dev.app.'
+  command -v bun >/dev/null 2>&1 ||
+    fail 'install Bun 1.5.0 before running make dev.app.'
 }
 
 install_rust_if_needed() {

@@ -75,6 +75,6 @@ Collector自身覆盖、Producer当前状态与窗口资格分别判断。`Sourc
 
 ## 第五轮首次资格未知的初始化保护
 
-没有历史DetectorState的新范围，在首次Collector或Producer资格不可验证时，不执行检测发布，也不写Scheduler、Attempt或Completed进度。Job返回source_unavailable，当前健康仍由SourceHealth和Summary真实表达；健康恢复后重新根据可见Call、可信前沿与留存初始化。已有进度继续沿用原CAS/Attempt及四窗上限，不回拨事实，不增加投递重试或迁移。
+没有历史DetectorState的新范围，在首次Collector或Producer资格不可验证时，不执行检测发布，也不写Scheduler、Attempt或Completed进度。单个Scheduler扫描返回source_unavailable，Oban Job汇总仍可成功结束，当前健康仍由SourceHealth和Summary真实表达；健康恢复后重新根据可见Call、可信前沿与留存初始化。已有进度继续沿用原CAS/Attempt及四窗上限，不回拨事实，不增加投递重试或迁移。
 
 Worker/Phoenix共享合同测试逐份消费state与offset对应的报告，三个时间字段统一平移，状态、协议、身份与计数全部保留；自由构造的额外状态变化使用独立helper。见[第五轮验收](../migrations/evidence/monitor-v3/review-r5-fixes.md)。

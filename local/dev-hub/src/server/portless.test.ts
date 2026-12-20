@@ -286,7 +286,7 @@ test('a process killed inside the lock does not prevent the next setup', async (
     ].join(';')
     const child = spawnSync(
       process.execPath,
-      ['--import', 'tsx', '--input-type=module', '-e', script],
+      ['--input-type=module', '-e', script],
       { timeout: 15000 },
     )
     assert.equal(child.signal, 'SIGKILL', child.stderr?.toString())

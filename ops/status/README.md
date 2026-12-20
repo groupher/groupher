@@ -31,12 +31,12 @@ Gatus 的历史结果。
 pnpm --filter @groupher/status run type-check
 pnpm --filter @groupher/status run test
 pnpm --filter @groupher/status run deploy:dry-run
-pnpm --filter @groupher/status exec wrangler d1 migrations apply groupher-status --remote
+pnpm --filter @groupher/status run db:migrate:remote
 pnpm --filter @groupher/status run deploy
 ```
 
 生产 D1 数据库为 `groupher-status`，binding 名为 `DB`。Worker 名为 `status`；
-`wrangler.jsonc` 配置一个 `*/2 * * * *` Cron Trigger。部署前应确认六个目标 Worker
+`cloudflare.config.ts` 配置一个 `*/2 * * * *` Cron Trigger。部署前应确认六个目标 Worker
 均已存在。临时验证地址为 `https://status.groupher.workers.dev`，正式入口为
 `https://status.groupher.com`。
 

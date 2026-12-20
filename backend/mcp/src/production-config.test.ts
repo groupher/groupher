@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { expect, it } from 'vitest'
 
@@ -14,11 +14,18 @@ const environment = {
   MCP_OAUTH_KV_ID: '1234567890abcdef1234567890abcdef',
 }
 const generate = (extra: Record<string, string> = {}) =>
-  execFileSync(process.execPath, [script], {
-    env: { ...environment, ...extra },
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  execFileSync(
+    process.execPath,
+    [
+      '--eval',
+      `import { productionBindings } from ${JSON.stringify(pathToFileURL(script).href)}; console.log(JSON.stringify(productionBindings()))`,
+    ],
+    {
+      env: { ...environment, ...extra },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
 
 it('emits independent health verification and default diagnostic target for production Workers', () => {
   const config = JSON.parse(generate())

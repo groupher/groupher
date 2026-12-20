@@ -5,16 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start dev-gateway",
-    "dev:managed": "tsx watch src/server.ts",
-    "ci": "cross-env NODE_ENV=ci tsx src/server.ts",
-    "test": "pnpm exec vitest --root ../.. --config frontend/core/vitest.config.mts run infra/dev-gateway",
-    "type-check": "pnpm --workspace-root exec tsc --noEmit --project infra/dev-gateway/tsconfig.json",
-    "build": "rimraf dist && esbuild src/server.ts --bundle --platform=node --format=esm --external:@hono/node-server --external:dotenv --external:hono --external:'hono/*' --outfile=dist/server.js && esbuild src/app.ts --bundle --platform=node --format=esm --external:dotenv --external:hono --external:'hono/*' --outfile=dist/app.js && cp -R public dist/public",
-    "start": "cross-env NODE_ENV=production node dist/server.js",
-    "lint": "pnpm exec oxlint . --threads=1",
-    "format": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json src *.js *.json",
-    "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.js *.json",
-    "clean": "rimraf dist"
+    "dev:managed": "bun --watch src/server.ts",
+    "ci": "bun x --bun --no-install cross-env NODE_ENV=ci bun src/server.ts",
+    "test": "bun x --bun --no-install vitest --root ../.. --config frontend/core/vitest.config.mts run infra/dev-gateway",
+    "type-check": "pnpm --workspace-root exec bun scripts/ci/typecheck.mjs --project infra/dev-gateway/tsconfig.json",
+    "build": "bun x --bun --no-install rimraf dist && bun x --bun --no-install esbuild src/server.ts --bundle --platform=node --format=esm --external:@hono/node-server --external:dotenv --external:hono --external:'hono/*' --outfile=dist/server.js && bun x --bun --no-install esbuild src/app.ts --bundle --platform=node --format=esm --external:dotenv --external:hono --external:'hono/*' --outfile=dist/app.js && cp -R public dist/public",
+    "start": "bun x --bun --no-install cross-env NODE_ENV=production bun dist/server.js",
+    "lint": "bun x --bun --no-install oxlint . --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json src *.js *.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.js *.json",
+    "clean": "bun x --bun --no-install rimraf dist"
   },
   "dependencies": {
     "@groupher/contracts": "workspace:*",

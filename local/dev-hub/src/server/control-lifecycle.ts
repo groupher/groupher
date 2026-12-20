@@ -195,8 +195,6 @@ export async function upControlOnly(
       child = spawn(
         process.execPath,
         [
-          '--import',
-          'tsx',
           options.entryPath ||
             fileURLToPath(
               new URL(
