@@ -116,6 +116,22 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     if mixed?, do: Application.put_env(:groupher_server, :env, :dev)
     on_exit(fn -> Application.put_env(:groupher_server, :env, previous_env) end)
 
+    recovery_only? = System.get_env("INTERACTION_A8_RECOVER_ONLY") == "1"
+    previous_roles = pending_roles()
+
+    recovery_analysis_ids =
+      if recovery_only?,
+        do:
+          Repo.all(
+            from(e in InteractionEvent,
+              where: e.wakeup_pending and e.target_type == :article,
+              select: e.id
+            )
+          ),
+        else: []
+
+    recovery_started = System.monotonic_time(:millisecond)
+
     start_supervised!(
       {Oban,
        repo: Repo,
@@ -135,11 +151,13 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     start_supervised!(InteractionDispatcher)
 
     mixed = if mixed?, do: mixed_fixtures(community, targets, actors), else: nil
-    recovery_started = System.monotonic_time(:millisecond)
-    initial_pending = pending_count()
+    initial_pending = previous_roles |> Map.values() |> Enum.sum()
     recovery_complete = await_drain(recovery_started + 30_000)
+
+    eventually_recovered =
+      recovery_complete or (recovery_only? and await_drain(recovery_started + 600_000))
+
     recovery_ms = System.monotonic_time(:millisecond) - recovery_started
-    assert recovery_complete
 
     seconds = String.to_integer(System.get_env("INTERACTION_A8_SECONDS", "30"))
     pairs = String.to_integer(System.get_env("INTERACTION_A8_PAIRS", "3"))
@@ -160,15 +178,30 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       workload: if(mixed?, do: "mixed", else: "post_upvote"),
       prior_source_count: previous_sources,
       prior_pending: initial_pending,
+      prior_pending_roles: previous_roles,
       recovery_ms: recovery_ms,
       windows: []
     }
 
     File.write!(output, Jason.encode!(report, pretty: true))
 
-    case {System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),
+    case {recovery_only?, System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),
           System.get_env("INTERACTION_A8_ANALYSIS_DOWNTIME_SECONDS")} do
-      {nil, nil} ->
+      {true, nil, nil} ->
+        assert mixed?
+
+        recovery_report(
+          report,
+          mixed,
+          output,
+          recovery_complete,
+          eventually_recovered,
+          recovery_analysis_ids
+        )
+
+      {false, nil, nil} ->
+        assert recovery_complete
+
         run_windows(
           report,
           concurrency,
@@ -183,13 +216,15 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           counters
         )
 
-      {value, nil} ->
+      {false, value, nil} ->
+        assert recovery_complete
         assert mixed?
         downtime_seconds = String.to_integer(value)
         assert downtime_seconds in [5, 3_600]
         run_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output, :dispatcher)
 
-      {nil, value} ->
+      {false, nil, value} ->
+        assert recovery_complete
         assert mixed?
         downtime_seconds = String.to_integer(value)
         assert downtime_seconds in [5, 3_600]
@@ -197,6 +232,32 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   after
     Repo.put_dynamic_repo(Repo)
+  end
+
+  defp recovery_report(report, mixed, output, within_budget, recovered, analysis_ids) do
+    mismatches = Enum.reject(mixed.distributed, &matched_dimension?/1)
+    {:ok, feedback} = CMS.Tickets.post_feedback(mixed.ticket.community, mixed.ticket.article.id)
+
+    votes =
+      Repo.aggregate(
+        from(f in ArticleUpvote, where: f.article_id == ^mixed.ticket.article.id),
+        :count
+      )
+
+    result =
+      Map.merge(report, %{
+        workload: "mixed_restart_recovery",
+        within_recovery_budget: within_budget and report.recovery_ms <= 30_000,
+        recovered: recovered,
+        after_recovery: pending_roles(),
+        mismatches: length(mismatches) + if(feedback.metrics.upvotes == votes, do: 0, else: 1),
+        analysis_sources: length(analysis_ids),
+        analysis_missing: missing_analysis(analysis_ids)
+      })
+
+    File.write!(output, Jason.encode!(result, pretty: true))
+    assert result.recovered and result.mismatches == 0 and result.analysis_missing == 0
+    assert result.within_recovery_budget
   end
 
   defp run_windows(
