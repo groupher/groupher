@@ -166,8 +166,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     File.write!(output, Jason.encode!(report, pretty: true))
 
-    case System.get_env("INTERACTION_A8_DOWNTIME_SECONDS") do
-      nil ->
+    case {System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),
+          System.get_env("INTERACTION_A8_ANALYSIS_DOWNTIME_SECONDS")} do
+      {nil, nil} ->
         run_windows(
           report,
           concurrency,
@@ -182,11 +183,17 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           counters
         )
 
-      value ->
+      {value, nil} ->
         assert mixed?
         downtime_seconds = String.to_integer(value)
         assert downtime_seconds in [5, 3_600]
-        run_dispatcher_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output)
+        run_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output, :dispatcher)
+
+      {nil, value} ->
+        assert mixed?
+        downtime_seconds = String.to_integer(value)
+        assert downtime_seconds in [5, 3_600]
+        run_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output, :analysis)
     end
   after
     Repo.put_dynamic_repo(Repo)
@@ -259,12 +266,15 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
            )
   end
 
-  defp run_dispatcher_downtime(report, mixed, actors, seconds, output) do
-    assert :ok = stop_supervised(InteractionDispatcher)
-    assert :ok = Oban.pause_queue(queue: :interaction_dispatch)
+  defp run_downtime(report, mixed, actors, seconds, output, role) do
+    queue = if role == :dispatcher, do: :interaction_dispatch, else: :interaction_effects
+    if role == :dispatcher, do: assert(:ok = stop_supervised(InteractionDispatcher))
+    assert :ok = Oban.pause_queue(queue: queue)
     Process.sleep(1_000)
 
+    history = if role == :analysis, do: history_fixture(mixed, actors), else: nil
     started = System.monotonic_time(:millisecond)
+    started_at = DateTime.utc_now(:second)
     deadline = started + seconds * 1_000
     specs = mixed.distributed
     existing = mixed_existing(specs)
@@ -301,11 +311,41 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     stopped_ms = System.monotonic_time(:millisecond) - started
     before = pending_roles()
     confirmed = Enum.count(rows, & &1.ok)
-    assert before["source"] == confirmed
 
-    assert :ok = Oban.resume_queue(queue: :interaction_dispatch)
-    start_supervised!(InteractionDispatcher)
+    analysis_ids =
+      if role == :analysis do
+        actor_ids = Enum.map(actors, & &1.id)
+
+        ids =
+          Repo.all(
+            from(e in InteractionEvent,
+              where: e.target_type == :article and e.inserted_at >= ^started_at,
+              where: e.identity_ref in ^actor_ids,
+              select: e.id
+            )
+          )
+
+        assert ids != []
+        assert missing_analysis(ids) == length(ids)
+        ids
+      else
+        assert before["source"] == confirmed
+        []
+      end
+
+    before_history = if history, do: history_snapshot(history), else: nil
+    assert :ok = Oban.resume_queue(queue: queue)
+    if role == :dispatcher, do: start_supervised!(InteractionDispatcher)
     recovery_started = System.monotonic_time(:millisecond)
+
+    late_history =
+      if history do
+        Task.async(fn ->
+          Repo.put_dynamic_repo(@foreground)
+          Process.sleep(1_000)
+          historical_vote(history.article, history.older_actor, history.earliest)
+        end)
+      end
 
     probe =
       Task.async(fn ->
@@ -316,7 +356,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     within_budget = await_drain(recovery_started + 30_000)
     recovered = within_budget or await_drain(recovery_started + 600_000)
     visibility = Task.await(probe, 30_000)
+    older_event_id = if late_history, do: Task.await(late_history, 30_000), else: nil
     recovered = recovered and await_drain(recovery_started + 600_000)
+    history_result = if history, do: await_history(history, recovery_started + 600_000), else: nil
     recovery_ms = System.monotonic_time(:millisecond) - recovery_started
     mismatches = Enum.reject(specs, &matched_dimension?/1)
 
@@ -333,7 +375,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     result =
       Map.merge(report, %{
-        workload: "mixed_dispatcher_downtime",
+        workload: "mixed_#{role}_downtime",
+        paused_queue: queue,
+        analysis_pending_before_restart: length(analysis_ids),
+        analysis_missing_after_recovery: missing_analysis(analysis_ids),
+        history_before_restart: before_history,
+        history_after_recovery: history_result,
+        history_older_source_confirmed:
+          if(older_event_id, do: missing_analysis([older_event_id]) == 0, else: nil),
         stopped_ms: stopped_ms,
         duration_seconds: seconds,
         lanes: length(actors),
@@ -342,7 +391,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         errors: length(rows) - confirmed,
         before_restart: before,
         samples: samples,
-        within_recovery_budget: within_budget,
+        within_recovery_budget: within_budget and recovery_ms <= 30_000,
         recovered: recovered,
         recovery_ms: recovery_ms,
         after_recovery: pending_roles(),
@@ -352,7 +401,92 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     File.write!(output, Jason.encode!(result, pretty: true))
     assert result.errors == 0 and result.recovered and result.mismatches == 0
+    assert result.analysis_missing_after_recovery == 0
+
+    if history do
+      assert result.history_before_restart.status == :partial
+      assert result.history_after_recovery.status == :complete
+      assert result.history_after_recovery.value == 2
+      assert result.history_older_source_confirmed
+    end
+
     assert result.within_recovery_budget
+  end
+
+  defp history_fixture(mixed, actors) do
+    owner = mixed.sentinel.actor
+    excluded = [owner.id | Enum.map(actors, & &1.id)]
+
+    [actor, older_actor] =
+      Repo.all(from(u in User, where: u.id not in ^excluded, order_by: u.id, limit: 2))
+
+    {_, article, _, _} = mock_article(:doc, mixed.ticket.community, owner)
+    calendar = GroupherServer.Analysis.ArticleInsights.Calendar
+    end_at = calendar.floor(DateTime.utc_now(:second), :hour)
+    earliest = DateTime.add(end_at, -9, :day)
+    earlier = DateTime.add(end_at, -2, :day)
+
+    Repo.update_all(from(a in Article, where: a.id == ^article.id),
+      set: [inserted_at: DateTime.add(earliest, -1, :day)]
+    )
+
+    historical_vote(article, actor, earlier)
+    %{article: article, older_actor: older_actor, earliest: earliest, end_at: end_at}
+  end
+
+  defp historical_vote(article, actor, occurred_at) do
+    command = Ecto.UUID.generate()
+
+    {:ok, source} =
+      Repo.transact_result(fn ->
+        with {:ok, _} <- CMS.Interactions.upvote(article, actor, command) do
+          receipt =
+            Repo.get_by!(CMS.Model.CommandReceipt,
+              command_id: command,
+              initiator_key: to_string(actor.id)
+            )
+
+          source = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
+          Repo.update(Ecto.Changeset.change(source, occurred_at: occurred_at))
+        end
+      end)
+
+    source.id
+  end
+
+  defp history_snapshot(history) do
+    start = DateTime.add(history.end_at, -1, :hour)
+
+    {:ok, {points, []}} =
+      GroupherServer.Analysis.InteractionSnapshots.read_series(
+        history.article,
+        %{from: start, to: history.end_at, interval: :hour},
+        nil
+      )
+
+    Map.fetch!(points, start)
+  end
+
+  defp await_history(history, deadline) do
+    snapshot = history_snapshot(history)
+
+    if snapshot.status == :complete or System.monotonic_time(:millisecond) >= deadline do
+      snapshot
+    else
+      Process.sleep(200)
+      await_history(history, deadline)
+    end
+  end
+
+  defp missing_analysis(ids) do
+    Repo.aggregate(
+      from(e in InteractionEvent,
+        left_join: a in GroupherServer.Analysis.Model.InteractionAction,
+        on: a.event_id == e.id,
+        where: e.id in ^ids and is_nil(a.aggregated_at)
+      ),
+      :count
+    )
   end
 
   defp downtime_samples(deadline, started, report, output, samples) do
