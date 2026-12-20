@@ -1,0 +1,146 @@
+name: Frontend Vitest
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: '30 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: frontend-vitest-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan full frontend Vitest suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Restore last successful dev timing history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .playwright/vitest-ci/history
+          run_id=$(gh run list --workflow frontend-vitest.yml --branch dev --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name frontend-vitest-history --dir .playwright/vitest-ci/history || true
+          fi
+          if [ ! -s .playwright/vitest-ci/history/history.json ]; then
+            cp scripts/ci/frontend-vitest-history.json .playwright/vitest-ci/history/history.json
+          fi
+      - name: Select all files and report affected candidates
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+        run: |
+          if ! base=$(git merge-base "$BASE" HEAD); then base=$(git rev-parse HEAD^); fi
+          bun scripts/ci/frontend-vitest-report.mjs plan "$base" .playwright/vitest-ci .playwright/vitest-ci/history/history.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-vitest-plan
+          path: .playwright/vitest-ci/plan.json
+          overwrite: true
+
+  shards:
+    name: Frontend Vitest shard ${{ matrix.index }}/4
+    runs-on: ubuntu-latest
+    needs: plan
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-vitest-plan
+          path: .playwright/vitest-ci
+      - name: Run assigned full-suite files
+        run: bun scripts/ci/frontend-vitest-report.mjs ci-shard .playwright/vitest-ci/plan.json 4 ${{ matrix.index }} .playwright/vitest-ci/shard-4-${{ matrix.index }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frontend-vitest-shard-4-${{ matrix.index }}
+          path: .playwright/vitest-ci/shard-4-${{ matrix.index }}
+          overwrite: true
+
+  verify:
+    name: Frontend Vitest result
+    needs: [plan, shards]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup-bun-runtime
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-vitest-plan
+          path: .playwright/vitest-ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: frontend-vitest-shard-4-*
+          path: .playwright/shards
+      - name: Verify full coverage and report affected selection
+        run: |
+          for folder in .playwright/shards/frontend-vitest-shard-*; do
+            mv "$folder" ".playwright/vitest-ci/${folder##*/frontend-vitest-}"
+          done
+          bun scripts/ci/frontend-vitest-report.mjs verify .playwright/vitest-ci
+      - name: Publish result summary
+        if: always()
+        run: |
+          bun -e '
+            const r = await Bun.file(".playwright/vitest-ci/summary.json").json()
+            console.log("## Frontend Vitest")
+            console.log(`Full files: ${r.executedFiles}/${r.totalFiles}; tests: ${r.testCounts.passed}/${r.testCounts.total} passed; failed files: ${r.fullFailed.length}; errors: ${r.errors.length}`)
+            console.log(`Affected report: ${r.affectedCount}/${r.totalFiles} (${r.affectedReason}); missed failures: ${r.missedFailures.length}`)
+            for (const file of r.missedFailures) console.log(`- Missed failure: ${file}`)
+            for (const error of r.errors) console.log(`- ${error}`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frontend-vitest-selection-report
+          path: |
+            .playwright/vitest-ci/plan.json
+            .playwright/vitest-ci/summary.json
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-vitest-history
+          path: .playwright/vitest-ci/history.json
+          if-no-files-found: ignore
+          overwrite: true
+      - name: Require successful full-suite jobs
+        if: always()
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          SHARD_RESULT: ${{ needs.shards.result }}
+        run: test "$PLAN_RESULT" = success && test "$SHARD_RESULT" = success

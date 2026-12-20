@@ -48,13 +48,13 @@ For repeatable Community browser acceptance, use the [feature map](acceptance/RE
 
 Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `stage_fixed`, so inspect `git diff --cached` and `git diff --cached --check` before a commit, particularly for partially staged files. CI runs separately: see `.github/workflows/` for commands, path filters, and target matrices. For example, frontend type-check CI expands Core changes to several hosts; backend CI runs on its configured paths. Do not assume an unrelated workflow ran or that a local hook proves CI passed.
 
-## 前端 Vitest CI 分片观测
+## 前端 Vitest CI
 
-[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml) 使用共享 Vitest 配置，在同一候选提交、同一 Bun/Vitest 版本和每个 job 两个 worker 的条件下，先运行全量并收集原生 JSON 与每文件的环境准备、setup、收集和测试耗时，再按最长耗时优先分配 4 片和 8 片。普通 PR 的既有验证入口继续执行。该实验只在相关观测代码变更或手动触发时运行。
+[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml) 对 PR、dev/main push、merge queue 与夜间运行执行共享 Vitest 配置下的全量测试。计划作业枚举当前提交的测试文件，从最近一次成功的 dev 运行恢复文件历史耗时，首次或产物过期时使用仓库保存的实测基线。按耗时从大到小分配到预计耗时最短的 4 片，新文件采用历史中位耗时。每个 job 两个 worker。汇总检查所有计划文件恰好执行一次，任何原生测试失败或漏采、重复均令正式 CI 失败。
 
-汇总报告记录最长 job、runner minutes、依赖安装时间、每文件状态、重复与漏采、分片和全量失败差异。受影响测试先使用 Vitest 原生 changed 分析和宿主 workspace 扩张；共享 Core、锁文件、配置、生成文件、不明路径和动态引用保守选择全量。将候选集合与全量失败核对，漏选或首次缺少数据时继续报告并补样本。真实 PR 获得可比数据并完成漏选核对后，另行决定是否启用正式筛选或调整并发数。
+PR 同时采集 Vitest 原生 changed 结果，由宿主 workspace 扩张。共享 Core、锁文件、配置、生成文件、不明路径和动态引用保守选择全量。报告将候选集合与四片全量失败核对，记录候选文件、漏选的失败及估计耗时。筛选结果目前仅用于报告；真实业务 PR 的窄范围选择仍需核对，验收通过后另行启用。每次成功且采集完整的 dev 运行发布供下一次使用的历史耗时。
 
-首轮 Linux x64、4 CPU、Bun 1.5.0 / Vitest 5.1.2 观测（[运行报告](https://github.com/groupher/groupher/actions/runs/50583554116)）的全量为 385 文件、1,807 项。4 片最长 job 75s、总 4.33 runner minutes，8 片最长 57s、总 6.67 runner minutes；单 job 190s、总 3.17 runner minutes。两组均无漏采、重复或全量失败差异。该 PR 修改公共工具，因此保守筛选 385 个文件；尚需覆盖普通业务 PR 的窄范围筛选样本。4 片作为下一轮优先观测的并发数。
+[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml) 保留手动触发的 1/4/8 片对照。两轮 Linux x64、4 CPU、Bun 1.5.0 / Vitest 5.1.2 观测（[第一轮](https://github.com/groupher/groupher/actions/runs/50583554116)、[第二轮](https://github.com/groupher/groupher/actions/runs/50584370566)）的全量为 385 文件、1,807 项。4 片最长 job 平均 74.5s、总 4.35 runner minutes，8 片平均 59s、总 6.80 runner minutes；单 job 平均 193.5s、总 3.23 runner minutes。两组均无漏采、重复或全量失败差异，正式 CI 采用 4 片。
 
 ## Reporting
 

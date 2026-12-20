@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { affectedFiles, balance, compare } from './frontend-vitest-report.mjs'
+import { affectedFiles, balance, compare, verifyFullPlan } from './frontend-vitest-report.mjs'
 
 const files = ['frontend/dash/a.test.ts', 'frontend/community/b.test.ts', 'frontend/core/c.test.ts']
 
@@ -42,4 +42,29 @@ test('reports missing and repeated shard files and affected failure misses', () 
   assert.deepEqual(result.shards[4].duplicates, [files[0]])
   assert.deepEqual(result.shards[4].missing, [files[1], files[2]])
   assert.deepEqual(result.shards[4].fullFailuresMissingFromShards, [files[1]])
+})
+
+test('requires each of the four assigned shards to succeed and only reports selection misses', () => {
+  const fullFiles = [...files, 'frontend/widget/d.test.ts']
+  const plan = {
+    files: fullFiles,
+    affected: { files: [files[0]], reason: 'report-only' },
+    timings: {},
+    partitions: { 4: balance(fullFiles, {}, 4) },
+  }
+  const records = plan.partitions[4].shards.map((shard) => ({
+    status: 0,
+    results: shard.files.map((file) => ({ file, status: 'passed' })),
+  }))
+  assert.deepEqual(verifyFullPlan(plan, records).errors, [])
+  records[1].results[0].status = 'failed'
+  records[1].status = 1
+  const failed = verifyFullPlan(plan, records)
+  assert.deepEqual(
+    failed.missedFailures,
+    records[1].results.map((item) => item.file),
+  )
+  assert.ok(failed.errors.some((error) => error.includes('exited with status')))
+  records[1].results = []
+  assert.ok(verifyFullPlan(plan, records).errors.some((error) => error.includes('omitted')))
 })

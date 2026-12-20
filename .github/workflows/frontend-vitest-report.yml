@@ -1,11 +1,6 @@
 name: Frontend Vitest CI experiment
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/frontend-vitest-report.yml'
-      - 'scripts/ci/frontend-vitest-report*'
-      - 'scripts/ci/vitest-module-timing.mjs'
   workflow_dispatch:
     inputs:
       base:
