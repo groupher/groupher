@@ -1,6 +1,6 @@
 # Monitor V3 与 Bun dev 集成验收
 
-状态：代码、单元/合同/构建通过，原生场景验收进行中。
+状态：集成、构建/类型/合同/相关回归及9个原生场景通过，隔离环境已恢复停止；本地提交，不push。
 
 Monitor已验收版本695d9120f，集成目标为本次fetch固定的origin/dev 7a67c7ab1，共同基线79f8b1ef。当前dude/monitor-v3，沿用已登记secondary，不切换分支或worktree，不push、不开PR、不部署。
 
@@ -26,4 +26,18 @@ Bun1.5.0与scenarios/.bun-version一致，pnpm12.25.1。目标自己的_build/de
 
 ## 原生验收与运行环境
 
-仅启动本checkout登记的secondary，主环境及其他环境不切换。验收前保存registry、env文件集合及字节SHA，结束后清理本轮run、浏览器与临时授权，恢复初始停止状态。9个Monitor原生场景在固定合并版本上执行，结果另记。共享配置和生产数据不改。
+仅启动本checkout登记的secondary，主环境及其他环境不切换。验收前保存registry、env文件集合及字节SHA，结束后清理本轮run、浏览器与临时授权，恢复初始停止状态。9个Monitor原生场景在固定合并版本b78a6dabf上执行，9/9通过，159377毫秒；外部新run准备140104毫秒单列，不宣称默认240秒worker准备路径通过。共享配置和生产数据不改。
+
+## 最终证据与交付
+
+合并提交b78a6dabf0f7ffa6738bc43f8cb4f2ee744eb663，包含已验收Monitor与固定dev 7a67c7ab1；标准hooks全部通过。原生9/9在干净工作区上执行，结束时计划与源指纹一致。已实际查看MCP参数记录、平台Evidence、单来源网络abort/Retry及expired/stale运行状态四张截图，私有路径为integration-browser/screenshots。
+
+本轮新run通过公开preview/apply清理样本、browsers-clean关闭浏览器、cleanup close封存4个测试用户、devhub down停止owned环境。23个端口无监听；registry字节、所有其他运行/环境登记及env文件集合/字节SHA均与启动前相同。[环境核对](integration-runtime.json)与[结构化验证](integration-validation.json)包含实测结果、原始日志SHA及已验源清单。
+
+完整原生报告保留私有integration-scenarios-final/e2e/report.json；prepare.log、scenarios.log、cleanup.log及当前截图均在integration-browser目录。没有启动或切换共享primary环境。
+
+差异检查：本轮源码与文档git diff --check通过。上游原样引入的3个pnpm vendor patch文件包含补丁语法要求的上下文空格/tab，直接整棵diff检查会告警；已逐一确认与合入dev字节完全相同，检查仅排除这3个patch文件，不修改补丁及锁文件hash，不扩大whitespace忽略规则。
+
+不新增历史数据兼容；用户已明确本轮不需要此项，之前多做的隔离备份复验不作为交付条件，也不继续投入。生产容量、100/1000社区调度基准仍未执行；Vite既有chunk大小和混合动态导入告警保留，不提高阈值或冒称严格预算通过。
+
+当前证据作为本地第2笔归档提交，最终Git状态和两笔完整SHA保留于提交后integration-final-git-status.json与交付回复。不push、不创建PR、不部署。

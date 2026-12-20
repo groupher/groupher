@@ -153,3 +153,7 @@ FE-01/02/03 已完成授权的 Agent 自主设计评审、最终长ID/空分组/
 ## 第五轮复审：首次未知初始化与共享协议合同
 
 1个P1与1个P2完成。首次无State且健康不可验证时不发布检测和进度，恢复后真实Job重新初始化；Worker报告8例直接消费，只统一平移时间，动态构造器分开。最终基线29例26通过/3业务失败；修复后Monitor联合201/201（含performance）、Worker17/17及类型/静态检查通过。首轮全量一条CMS Assets超时，新库单项8.9秒通过，再以相同seed660780空库全量3639通过/0失败、45 skipped/56 excluded、639.204秒；首次失败保留，未改Assets代码或预算。环境与配置未变，23端口无监听。分批本地提交，不push，见[第五轮验收](review-r5-fixes.md)。
+
+## 最新dev集成验收
+
+695d9120f与本次fetch的dev 7a67c7ab1已集成为b78a6dabf。Bun1.5/cf下修复配置入口/Monitor bindings及UTC测试夹具交集；MCP60、Dev Hub249（4跳过）、后端相关211（2性能排除）、类型/GraphQL/Bun门禁、Dash/Community构建、MCP隔离OAuth及原生9/9通过。新run140秒准备、原生159秒，已清理样本/浏览器、封存账号及恢复owned停止，registry/env字节不变、23端口无监听。用户明确不需要历史数据兼容，本轮未新增；重复备份演练不作为本轮交付条件。见[集成验收](integration-dev.md)。不push。
