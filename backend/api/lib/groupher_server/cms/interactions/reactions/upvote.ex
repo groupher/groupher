@@ -5,8 +5,8 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
       CMS.Interactions
         -> Gate canonical Artiment
         -> authoritative upvote row changed/unchanged
-        -> Projection in the same transaction
-        -> post-commit events and search metrics
+        -> Post InteractionEvent in the same transaction
+        -> other Article/Comment projection effects until A7
   """
 
   use GroupherServer.CommandPipeline,
@@ -14,12 +14,12 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Analysis, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
 
   alias Accounts.Model.User
   alias CMS.Artiment.Matcher
   alias CMS.{Gate, Interactions}
-  alias Interactions.{Config, Effects, ErrorCat, Persist, Projection}
+  alias Interactions.{Config, Effects, ErrorCat, Events, Persist, Projection}
   alias CMS.Interactions.Reactions.UpvoteConfirmation, as: Confirmation
   alias CMS.Model.{Article, ArticleUpvote, Comment, CommentUpvote, Community}
 
@@ -110,10 +110,12 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
   end
 
   defp change_upvote(post, %Ecto.Query{} = eligible, actor, operation, operation_ref) do
-    case change_fact(post, eligible, actor, operation) do
-      {:ok, nil} -> {:ok, {post, :unchanged}}
-      {:ok, fact_id} -> record_post_upvote(post, actor, operation, fact_id, operation_ref)
-      {:error, _reason} = error -> error
+    with {:ok, :admitted} <- Events.admit_write() do
+      case change_fact(post, eligible, actor, operation) do
+        {:ok, nil} -> {:ok, {post, :unchanged}}
+        {:ok, fact_id} -> record_post_upvote(post, actor, operation, fact_id, operation_ref)
+        {:error, _reason} = error -> error
+      end
     end
   end
 
@@ -133,38 +135,9 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
   end
 
   defp record_post_upvote(post, actor, operation, fact_id, operation_ref) do
-    with {:ok, context} <-
-           Analysis.metric_event_prepare_post_action(
-             post.id,
-             post.community.id,
-             actor.id,
-             :upvote
-           ),
-         {:ok, projection} <- project_post_upvote(post, actor, operation),
-         {:ok, _} <-
-           Analysis.metric_event_append_post_upvote(
-             context,
-             operation,
-             operation_ref,
-             fact_id,
-             projection
-           ),
-         {:ok, _} <-
-           Effects.post_upvote_changed(
-             post,
-             actor,
-             context.author_user_id,
-             operation,
-             operation_ref
-           ) do
+    with {:ok, _event_id} <- Events.post_upvote(post, actor, operation, fact_id, operation_ref) do
       {:ok, {post, :changed}}
     end
-  end
-
-  defp project_post_upvote(post, actor, :add), do: Projection.add_post_upvote(post.id, actor.id)
-
-  defp project_post_upvote(post, actor, :remove) do
-    Projection.remove_post_upvote(post.id, actor.id)
   end
 
   defp confirmation(canonical, operation, change) do

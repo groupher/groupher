@@ -13,6 +13,13 @@
 - 测试库 `groupher_groupher_d6af7f10_d6af7f107ce11860_test` 仅增加新表，原实验数据未清除。已应用 migration `20261220000100`、`20261220000200`。
 - `async_model_test.exs` 2/2 通过，包含事件去重、精确待办唯一键、未发布状态、零值发布与独立凭证保留，实际 Repo telemetry 断言三类 INSERT。首轮读取整行触发 Postgrex 不支持直接解码 roaringbitmap64，改用现有标量读取约定后通过。
 - `mix compile --warnings-as-errors`、`mix lint.context`、`pnpm docs:check` 通过。文档检查发现冻结诊断使用 PostgreSQL `pg_locks.relation` 被命名 gate 误报，精确识别该数据库字段，保留实验源码。
-- 空库通过 Dev Hub 新建本 checkout 的 dev 目标，迁移验证进行中；未启动或切换共享运行时。
+- 空库通过 Dev Hub 新建本 checkout 的 dev 目标 `groupher_groupher_d6af7f10_d6af7f107ce11860_dev`，`db migrate --target dev` 全量迁移成功，两条新 migration 均为 up；未启动或切换共享运行时。A1 本地提交 `d627f04f`。
 
 下一步接入 A2 Post 命令，保持 Gate、Lifecycle、Fact 和 Receipt，移除 Post 前台同步 Stats、Analysis 及逐事件投递，真实入口及读取按 A4.3 验收。
+
+## A2 Post 命令
+
+- Post 的现有 Gate eligible query、物理 Fact INSERT/DELETE 和 Command Receipt 保持。有效变化以一条集合 `INSERT ... SELECT` 写 InteractionEvent，冻结 binding、作者及实际 Fact 身份。Post 同步 Projection、Analysis 写入和旧逐事件 Outbox 登记退出前台。
+- 认领新命令后检查本节点保护状态；重放先于保护检查，新请求拒绝后可在解除保护时用原 commandId 重试。持续积压保护的监控与正式错误展示留后续阶段。
+- `async_post_command_test.exs` 4/4 通过（1.6s），含有效加撤、同 ID 重放、重复关系无变化、错误绑定、写入保护及外层事务回滚重试。真实 telemetry 断言有效操作一次源事件 INSERT，前台无旧统计、Analysis、逐事件 Outbox 写入。
+- GraphQL 公开统计/私人状态与后台结果读取在 A4/A5 接入；同用户高并发和所有入口统一验收随核心闭环和 A7 复测。
