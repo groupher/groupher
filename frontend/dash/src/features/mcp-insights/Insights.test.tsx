@@ -171,6 +171,7 @@ it('opens actual evidence using the finding window, cutoff and evidence filters'
           ],
           hasNextPage: false,
           evidenceExpired: false,
+          evidenceComplete: false,
           retainedAfter: windowFrom,
         },
       }
@@ -193,6 +194,7 @@ it('opens actual evidence using the finding window, cutoff and evidence filters'
     errorCode: 'invalid_enum',
     result: 'rejected',
   })
+  expect(await screen.findByText('monitor.evidenceIncomplete')).toBeTruthy()
   unmount()
 })
 

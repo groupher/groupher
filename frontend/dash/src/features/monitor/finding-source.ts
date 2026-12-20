@@ -28,6 +28,7 @@ export type TEvidencePage<TEntry> = {
   endCursor: string | null
   hasNextPage: boolean
   evidenceExpired: boolean
+  evidenceComplete?: boolean
   retainedAfter?: string
 }
 export type TFindingSource<TEntry extends { occurredAt: string }> = {

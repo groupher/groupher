@@ -324,3 +324,18 @@ test.each(['empty', 'loading', 'error'] as const)(
       expect(await screen.findByRole('button', { name: /monitor.queryError/ })).toBeTruthy()
   },
 )
+
+test('历史MCP样例未过期也明确提示证据成员不完整', async () => {
+  const implementation = source()
+  vi.mocked(implementation.evidence).mockResolvedValue({
+    entries: [record],
+    evidenceExpired: false,
+    evidenceComplete: false,
+    hasNextPage: false,
+    endCursor: null,
+  } as never)
+  show(implementation, { anchor, findingId })
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText('monitor.evidenceIncomplete')).toBeTruthy()
+  expect(within(dialog).queryByText('logger.findingEvidenceExpired')).toBeNull()
+})

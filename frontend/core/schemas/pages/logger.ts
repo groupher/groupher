@@ -121,6 +121,7 @@ export const communityFindingEvidence = graphql(`
       filter: $filter
       cursor: $cursor
     ) {
+      evidenceComplete
       evidenceExpired
       hasNextPage
       endCursor

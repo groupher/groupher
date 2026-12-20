@@ -35,6 +35,7 @@ export const platformEvidence = graphql(`
       }
       endCursor
       hasNextPage
+      evidenceComplete
       evidenceExpired
     }
   }
@@ -130,6 +131,7 @@ export const communityMcpEvidence = graphql(`
       }
       endCursor
       hasNextPage
+      evidenceComplete
       evidenceExpired
     }
   }

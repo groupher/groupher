@@ -355,6 +355,7 @@ export const mcpEvidence = graphql(`
       }
       hasNextPage
       endCursor
+      evidenceComplete
       evidenceExpired
       retainedAfter
       windowStart

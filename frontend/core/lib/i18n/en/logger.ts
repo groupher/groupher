@@ -82,6 +82,8 @@ export default {
   'monitor.detectionNotRun': 'Not evaluated yet',
   'monitor.detectionValid': 'Evaluation valid',
   'monitor.detectionStale': 'Evaluation out of date',
+  'monitor.evidenceIncomplete':
+    'Historical evidence membership is incomplete. Only retained samples are shown.',
   'monitor.detectionExpired': 'Evaluation deadline expired',
   'monitor.activityScope': 'Activity',
   'monitor.activeOnly': 'Active only',

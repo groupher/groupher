@@ -330,6 +330,9 @@ export default function FindingDetail({
                   </button>
                 </p>
               )}
+              {!history && evidence?.evidenceComplete === false && (
+                <p className={s.text}>{t('monitor.evidenceIncomplete')}</p>
+              )}
               {evidence?.evidenceExpired && (
                 <p className={s.text}>{t('mcp_insights.evidence_expired')}</p>
               )}

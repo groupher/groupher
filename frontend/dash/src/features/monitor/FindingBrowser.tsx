@@ -266,6 +266,9 @@ export default function FindingBrowser<TEntry extends { occurredAt: string }>({
                   {t('monitor.queryError')} · {t('monitor.retry')}
                 </Button>
               )}
+              {evidence.data?.evidenceComplete === false && (
+                <p>{t('monitor.evidenceIncomplete')}</p>
+              )}
               {evidence.data?.evidenceExpired && <p>{t('logger.findingEvidenceExpired')}</p>}
               <ul className={s.list} ref={evidenceList}>
                 {evidence.data?.entries.map((entry) => (

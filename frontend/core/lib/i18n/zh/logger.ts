@@ -81,6 +81,7 @@ export default {
   'monitor.detectionNotRun': '尚未检测',
   'monitor.detectionValid': '检测结果有效',
   'monitor.detectionStale': '检测结果已过时',
+  'monitor.evidenceIncomplete': '历史证据成员不完整，仅展示留存的样例。',
   'monitor.detectionExpired': '检测尝试已过期',
   'monitor.activityScope': '活跃范围',
   'monitor.activeOnly': '仅活跃问题',
