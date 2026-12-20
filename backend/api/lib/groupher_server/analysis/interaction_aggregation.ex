@@ -274,7 +274,8 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
 
     metrics =
       for row <- rows,
-          row.binding_ref && row.participant_key && row.action == "add",
+          row.binding_ref && row.participant_key && row.action == "add" &&
+            row.type in ["upvote", "emotion"],
           do: %{
             article_id: row.article_id,
             binding_id: row.binding_ref,
@@ -294,6 +295,8 @@ defmodule GroupherServer.Analysis.InteractionAggregation do
   defp metric("upvote", "remove"), do: :upvote_removed
   defp metric("emotion", "add"), do: :emotion_added
   defp metric("emotion", "remove"), do: :emotion_removed
+  defp metric("collect", "add"), do: :collect_added
+  defp metric("collect", "remove"), do: :collect_removed
 
   defp fact_id(ref) do
     case String.split(ref, "/", parts: 2) do

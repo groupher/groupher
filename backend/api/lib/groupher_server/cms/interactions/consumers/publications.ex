@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   alias CMS.Interactions.Model.ConsumerProgress
   alias CMS.Outbox.InteractionProgress
   alias CMS.SearchArtiments
-  alias SearchArtiments.{Config, Indexer, Model.DocumentKey}
+  alias SearchArtiments.{Config, Indexer, Model.DocumentKey, Model.DeletionDelivery}
 
   @doc "定期重放有确认记录的远端文档期望，修复迟到的无条件外部写入。"
   def enqueue_due_reconciliations do
@@ -37,7 +37,10 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
       Repo.update_all(
         from(p in ConsumerProgress,
           where: p.id in ^ids and p.status == :pending and p.requested == p.applied
-        ), inc: [requested: 1], set: [oldest_pending_at: now, updated_at: now])
+        ),
+        inc: [requested: 1],
+        set: [oldest_pending_at: now, updated_at: now]
+      )
 
     {:ok, count}
   end
@@ -173,10 +176,27 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
       )
 
     if count == length(versions) do
+      confirm_deletions(keys)
       {:ok, count}
     else
       {:error, :stale_interaction_progress}
     end
+  end
+
+  defp confirm_deletions(keys) do
+    Enum.each(keys, fn key ->
+      if key.deleted do
+        Repo.update_all(
+          from(d in DeletionDelivery,
+            where:
+              d.provider == ^key.provider and d.index_name == ^key.index_name and
+                d.document_key == ^key.document_key and
+                d.delete_revision <= ^key.latest_document_revision and d.state != :confirmed
+          ),
+          set: [state: :confirmed, updated_at: DateTime.utc_now(:second)]
+        )
+      end
+    end)
   end
 
   defp cache(claim) do

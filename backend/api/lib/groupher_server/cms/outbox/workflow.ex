@@ -15,7 +15,6 @@ defmodule GroupherServer.CMS.Outbox.Workflow do
     Asset,
     Comment,
     Community,
-    Interaction,
     MentionNotification,
     Press,
     Ticket,
@@ -31,7 +30,6 @@ defmodule GroupherServer.CMS.Outbox.Workflow do
   def perform(:asset, job), do: Asset.perform(job)
   def perform(:comment, job), do: Comment.perform(job)
   def perform(:community, job), do: Community.perform(job)
-  def perform(:interaction, job), do: Interaction.perform(job)
   def perform(:press, job), do: Press.perform(job)
   def perform(:ticket, job), do: Ticket.perform(job)
   def perform(:artiment_review, job), do: ArtimentReview.perform(job)

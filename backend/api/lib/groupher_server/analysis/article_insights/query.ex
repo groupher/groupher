@@ -77,41 +77,31 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
     end
   end
 
-  defp snapshots(article, :post, range, requested, emotion, query) do
-    if :upvotes_at_end in requested do
-      with {:ok, {upvotes, rows}} <-
-             Analysis.InteractionSnapshots.read_series(article, range, query),
-           {:ok, {rest, _}} <-
-             snapshots_legacy(article, range, requested -- [:upvotes_at_end], emotion, nil) do
-        {:ok, {Map.put(rest, :upvotes_at_end, upvotes), rows}}
-      end
-    else
-      snapshots_legacy(article, range, requested, emotion, query)
-    end
-  end
-
-  defp snapshots(article, _type, range, requested, emotion, query),
-    do: snapshots_legacy(article, range, requested, emotion, query)
-
-  defp snapshots_legacy(_article, _range, [], _emotion, query),
+  defp snapshots(_article, _type, _range, [], _emotion, query),
     do: {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
 
-  defp snapshots_legacy(article, range, requested, emotion, query) do
-    keys =
-      Enum.map(requested, fn
-        :upvotes_at_end -> "upvote"
-        :emotion_at_end -> "emotion:" <> emotion
-      end)
+  defp snapshots(article, _thread, range, requested, emotion, query) do
+    Enum.reduce_while(requested, {:ok, {%{}, nil}}, fn metric, {:ok, {series, rows}} ->
+      {type, dimension} =
+        case metric do
+          :upvotes_at_end -> {:upvote, "fixed"}
+          :emotion_at_end -> {:emotion, emotion}
+        end
 
-    with {:ok, {series, rows}} <-
-           Analysis.HourlySnapshots.read_series(article, range, keys, query) do
-      points =
-        Map.new(Enum.zip(requested, keys), fn {metric, key} ->
-          {metric, Map.fetch!(series, key)}
-        end)
+      case Analysis.InteractionSnapshots.read_series(
+             article,
+             range,
+             if(is_nil(rows), do: query),
+             type,
+             dimension
+           ) do
+        {:ok, {points, action_rows}} ->
+          {:cont, {:ok, {Map.put(series, metric, points), rows || action_rows}}}
 
-      {:ok, {points, rows}}
-    end
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
   end
 
   defp action_query([], _, _, _, _, _, _, _), do: {:ok, nil}

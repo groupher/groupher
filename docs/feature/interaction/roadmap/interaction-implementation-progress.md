@@ -54,3 +54,11 @@
 - Stats 发布同事务登记下游 Search/Cache 合并工作；搜索先记录实际计划文档键及版本，Algolia 确认等待平台任务完成，迟到确认重新登记修复，定期重放已确认的期望键。缓存按已发布 generation 执行对应 Ticket 缓存失效。三张新增 migration 已在本 checkout 隔离 test 库应用。永久删除键集合仍需 A7 接入，外部旧回填及真实远端时效待 A8 验收。
 - `async_analysis_test` 与 `async_effects_test` 合计 5/5 通过，迟到周检查点、重复动作、规范小时净值、真实绑定 Ticket、成就通知、有限头像集合与独立搜索/缓存工作均通过；新增周期搜索重放用例 3/3 通过。自动 Plug GraphQL + 独立 Oban 的六角色闭环 1/1 通过（5.2s）。搜索测试使用配置的本地同步 fake，未联系生产提供方。原始数据库的并发测试时出现连接数不足日志，串行运行已完成，未变更共享服务配置。
 - 后续 A7 按入口清单覆盖非 Post 点赞、Article/Comment 表情、收藏，以及维护、删除和注销，退役同步链路。
+
+## A7 规范关系与入口切换（施工中）
+
+- Post、Blog、Changelog、Doc 和 Comment 点赞撤赞、Article/Comment 表情以及 Article 收藏有效关系，统一由原 Gate/Receipt 命令写 Fact 与 InteractionEvent；文件夹关联操作继续沿原账户合同。按关系维度派发 Stats、Preview 与合法消费者，Comment 动作不进入父文章 Analysis。各维度集合发布及本人当前 Fact 走同一正式实现。
+- ArticleStats、列表排序、Ticket 来源计数、Comment 作者点赞标识、会员预览和 Analysis 趋势读取切换正式模型。私人 Article 点赞同版对仍用 upvote revision，公开合计 revision 由各 Stats 版本求和；Comment 公开互动 revision 同时纳入表情版本。成员头像按发布的用户 ID 读取当前资料。
+- 已接入评论 tombstone/文章销毁的发布终止及删除键冻结、独立 Stats/Preview 修复登记和身份脱离 helper。旧互动逐事件 Outbox worker、同步普通投影以及旧 Preview job/恢复已移除，举报保留既有私有审核计数合同。物理账号注销入口仍需遵守当前账户生命周期缺失及 ALWAYS 删除保护，不能当作已交付的完整注销命令。
+- 已运行 `async_dimensions`、`async_post_command`、`async_publication`、`async_dispatch`、`async_runtime`，第一轮 7 个、扩展后 11 个用例全部通过（包括四种 Article、Comment 删除后未派发事件不复活、独立 Preview、真实 GraphQL 自动消费）。后续修订仍需复测。A0 原始实验不重跑。
+- 尚未闭合旧断言和原生 SQL 场景迁移、跨绑定动作归属、删除和身份脱离的完整对账、缓存旧回填、正式持续负载及 F01～F24 全矩阵；这些不能计入已验收范围。

@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   @moduledoc """
-  批量发布 Post 点赞统计，锁定目标进度与独立版本后读取当前 Fact。
+  按规范互动维度批量发布统计和实际待办覆盖，锁后读取 Fact。
 
       Stats Todo -> progress / fence -> Fact -> Bitmap + Count + revision -> 精确确认
   """
@@ -17,31 +17,39 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     ReactionStats
   }
 
-  alias CMS.Model.{Article, ArticleUpvote}
+  alias CMS.Interactions.Projection.AsyncFacts
   alias CMS.Outbox.InteractionQueue
 
   @consumer "stats"
-  @target_types %{target_ref: :string}
-  @changes %{
-    article_id: Ecto.UUID,
-    revision: :integer,
-    active: {:array, :integer},
-    removed: {:array, :integer},
-    rebuild: :boolean
-  }
-  @versions %{target_ref: :string, revision: :integer}
+  @post_dimension {"article", "upvote", "fixed"}
 
-  @doc "领取最多二十五个目标，按原领取顺序分为有界发布事务。"
+  @doc "选最老合格待办，保留修复份额，以同维度最多四目标事务发布。"
   def run do
     with {:ok, candidates} <- InteractionQueue.targets(@consumer) do
-      ids = Enum.map(candidates, & &1.target_ref)
-      selected = Enum.uniq(ids ++ repairs()) |> Enum.take(25)
-      results = selected |> Enum.chunk_every(4) |> Enum.flat_map(&consume/1)
+      repairs = repairs()
+
+      selected =
+        (Enum.take(repairs, 4) ++ candidates ++ repairs)
+        |> Enum.uniq_by(&{AsyncFacts.key(&1), &1.target_ref})
+        |> Enum.take(25)
+
+      results =
+        selected
+        |> Enum.chunk_by(&AsyncFacts.key/1)
+        |> Enum.flat_map(fn group ->
+          dimension = group |> hd() |> AsyncFacts.key()
+
+          group
+          |> Enum.map(& &1.target_ref)
+          |> Enum.chunk_every(4)
+          |> Enum.flat_map(&consume(&1, dimension))
+        end)
+
       {:ok, results}
     end
   end
 
-  @doc "检查具备消费资格的待办或持久修复标记。"
+  @doc "检查是否存在具备消费资格的工作。"
   def pending? do
     case InteractionQueue.targets(@consumer, 1) do
       {:ok, [_ | _]} -> true
@@ -49,12 +57,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     end
   end
 
-  @doc "登记独立修复版本，使后台在没有新互动时也能重建。"
-  def repair(article_id) do
+  @doc "登记目标维度的独立修复标记。"
+  def repair(id, key \\ @post_dimension) do
+    dim = dimension(key)
+
     Repo.transact_result(fn ->
       now = DateTime.utc_now(:second)
-      [_] = lock_progress([article_id], now)
-      [fence] = lock_fences([article_id], now)
+      [_] = lock_progress([id], dim, now)
+      [fence] = lock_fences([id], dim, now)
 
       if fence.deleted do
         {:error, :deleted_target}
@@ -76,63 +86,25 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         left_join: p in ConsumerProgress,
         on:
           p.consumer == ^@consumer and p.target_type == f.target_type and
-            p.target_ref == f.target_ref and p.type == f.type and p.emotion == f.emotion,
-        where:
-          f.repair_required and not f.deleted and f.target_type == "article" and
-            f.type == "upvote" and f.emotion == "fixed",
+            p.target_ref == f.target_ref and p.type == f.type and p.emotion == f.emotion and
+            p.scope_ref == "stable",
+        where: f.repair_required and not f.deleted,
         where: is_nil(p.id) or (p.status == :pending and p.available_at <= ^now),
         order_by: f.id,
         limit: 25,
-        select: f.target_ref
+        select: map(f, [:target_ref, :target_type, :type, :emotion])
       )
     )
   end
 
-  @doc "对一个至四个 Post 执行集合发布；失败则有限拆分。"
-  def consume([id]) do
-    generation = current_generation(id)
+  @doc "同一维度的正常或修复发布，共用版本凭证与短事务。"
+  def publish(ids, key \\ @post_dimension) when length(ids) in 1..4 do
+    dim = dimension(key)
 
-    case publish([id]) do
-      {:ok, rows} ->
-        rows
-
-      {:error, reason} ->
-        case register_failure(id, reason, generation) do
-          {:ok, status} -> [%{target_ref: id, status: status}]
-          {:error, _} = error -> [error]
-        end
-    end
-  end
-
-  def consume(ids) when length(ids) in 2..4 do
-    case publish(ids) do
-      {:ok, rows} -> rows
-      {:error, reason} -> isolate(ids, reason)
-    end
-  end
-
-  defp current_generation(id) do
-    Repo.one(
-      from(p in ConsumerProgress,
-        where:
-          p.consumer == ^@consumer and p.target_type == "article" and p.target_ref == ^id and
-            p.type == "upvote" and p.emotion == "fixed" and p.scope_ref == "stable",
-        select: {p.claim_generation, p.failure_generation}
-      )
-    ) || {0, 0}
-  end
-
-  defp isolate(ids, _reason) do
-    {left, right} = Enum.split(ids, div(length(ids), 2))
-    consume(left) ++ consume(right)
-  end
-
-  @doc "正常集合与修复共用目标版本锁。"
-  def publish(ids) when length(ids) in 1..4 do
     Repo.transact_result(fn ->
       now = DateTime.utc_now(:second)
       ids = Enum.sort(Enum.uniq(ids))
-      progress = lock_progress(ids, now)
+      progress = lock_progress(ids, dim, now)
 
       eligible =
         Enum.filter(
@@ -140,8 +112,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
           &(&1.status == :pending and DateTime.compare(&1.available_at, now) != :gt)
         )
 
-      active_ids = Enum.map(eligible, & &1.target_ref)
-      rows = publish_locked(active_ids, now)
+      rows = publish_locked(Enum.map(eligible, & &1.target_ref), dim, now)
       confirm_progress(eligible, now)
       {:ok, rows}
     end)
@@ -149,15 +120,59 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     error in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, error}
   end
 
-  defp lock_progress(ids, now) do
+  defp dimension({target_type, type, emotion}),
+    do: AsyncFacts.dimension(target_type, type, emotion)
+
+  defp consume([id], key) do
+    dim = dimension(key)
+    generation = current_generation(id, dim)
+
+    case publish([id], key) do
+      {:ok, rows} ->
+        rows
+
+      {:error, reason} ->
+        case register_failure(id, dim, reason, generation) do
+          {:ok, status} -> [%{target_ref: id, status: status}]
+          {:error, _} = error -> [error]
+        end
+    end
+  end
+
+  defp consume(ids, key) do
+    case publish(ids, key) do
+      {:ok, rows} ->
+        rows
+
+      {:error, _reason} ->
+        {left, right} = Enum.split(ids, div(length(ids), 2))
+        consume(left, key) ++ consume(right, key)
+    end
+  end
+
+  defp current_generation(id, dim) do
+    Repo.one(
+      from(p in progress_query([id], dim), select: {p.claim_generation, p.failure_generation})
+    ) || {0, 0}
+  end
+
+  defp progress_query(ids, dim) do
+    from(p in ConsumerProgress,
+      where:
+        p.consumer == ^@consumer and p.target_type == ^dim.target_type and p.target_ref in ^ids and
+          p.type == ^dim.type and p.emotion == ^dim.emotion and p.scope_ref == "stable"
+    )
+  end
+
+  defp lock_progress(ids, dim, now) do
     rows =
       Enum.map(ids, fn id ->
         %{
           consumer: @consumer,
-          target_type: "article",
+          target_type: dim.target_type,
           target_ref: id,
-          type: "upvote",
-          emotion: "fixed",
+          type: dim.type,
+          emotion: dim.emotion,
           scope_ref: "stable",
           available_at: now,
           inserted_at: now,
@@ -168,29 +183,29 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     Repo.insert_all(ConsumerProgress, rows, on_conflict: :nothing)
 
     progress =
-      Repo.all(
-        from(p in ConsumerProgress,
-          where:
-            p.consumer == ^@consumer and p.target_type == "article" and p.target_ref in ^ids and
-              p.type == "upvote" and p.emotion == "fixed" and p.scope_ref == "stable",
-          order_by: p.target_ref,
-          lock: "FOR UPDATE"
-        )
-      )
+      Repo.all(from(p in progress_query(ids, dim), order_by: p.target_ref, lock: "FOR UPDATE"))
 
     verify(ids, Enum.map(progress, & &1.target_ref))
     progress
   end
 
-  defp lock_fences(ids, now) do
+  defp fence_query(ids, dim) do
+    from(f in PublicationFence,
+      where:
+        f.target_type == ^dim.target_type and f.target_ref in ^ids and f.type == ^dim.type and
+          f.emotion == ^dim.emotion
+    )
+  end
+
+  defp lock_fences(ids, dim, now) do
     rows =
       Enum.map(
         ids,
         &%{
-          target_type: "article",
+          target_type: dim.target_type,
           target_ref: &1,
-          type: "upvote",
-          emotion: "fixed",
+          type: dim.type,
+          emotion: dim.emotion,
           inserted_at: now,
           updated_at: now
         }
@@ -199,39 +214,39 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     Repo.insert_all(PublicationFence, rows, on_conflict: :nothing)
 
     fences =
-      Repo.all(
-        from(f in PublicationFence,
-          where:
-            f.target_type == "article" and f.target_ref in ^ids and f.type == "upvote" and
-              f.emotion == "fixed",
-          order_by: f.target_ref,
-          lock: "FOR UPDATE"
-        )
-      )
+      Repo.all(from(f in fence_query(ids, dim), order_by: f.target_ref, lock: "FOR UPDATE"))
 
     verify(ids, Enum.map(fences, & &1.target_ref))
     fences
   end
 
-  defp publish_locked([], _now), do: []
+  defp publish_locked([], _dim, _now), do: []
 
-  defp publish_locked(ids, now) do
-    fences = lock_fences(ids, now)
-    articles = Repo.all(from(a in Article, where: a.id in ^ids, select: a.id))
+  defp publish_locked(ids, dim, now) do
+    fences = lock_fences(ids, dim, now)
+    physical = Enum.map(ids, &AsyncFacts.id(dim, &1))
+    target_schema = AsyncFacts.live_query(dim)
 
-    if Enum.any?(fences, &(&1.deleted or &1.target_ref not in articles)) do
+    targets =
+      Repo.all(from(t in target_schema, where: t.id in ^physical, select: t.id))
+      |> Enum.map(&to_string/1)
+
+    if Enum.any?(fences, &(&1.deleted or &1.target_ref not in targets)) do
       Repo.rollback(:deleted_target)
     end
 
     existing =
       Repo.all(
         from(s in ReactionStats,
-          where: s.article_id in ^ids and s.type == "upvote" and s.emotion == "fixed",
-          select: s.article_id
+          where:
+            field(s, ^dim.field) in ^physical and s.type == ^dim.type and
+              s.emotion == ^dim.emotion,
+          select: field(s, ^dim.field)
         )
       )
+      |> Enum.map(&to_string/1)
 
-    selected = select_todos(ids, now)
+    selected = select_todos(ids, dim, now)
     grouped = Enum.group_by(selected, & &1.target_ref)
 
     rows =
@@ -246,7 +261,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         if events != [] or rebuild do
           [
             %{
-              article_id: fence.target_ref,
+              target_ref: fence.target_ref,
+              target_id: AsyncFacts.id(dim, fence.target_ref),
               revision: fence.latest_revision + 1,
               rebuild: rebuild,
               events: events,
@@ -258,19 +274,28 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         end
       end)
 
-    apply_publications(rows, existing, now)
+    apply_publications(rows, existing, dim, now)
     rows
   end
 
-  defp select_todos(ids, now) do
+  defp todo_query(ids, dim) do
+    from(t in ConsumerTodo,
+      where:
+        t.consumer == ^@consumer and t.target_type == ^dim.target_type and t.target_ref in ^ids and
+          t.type == ^dim.type and t.emotion == ^dim.emotion and t.scope_ref == "stable"
+    )
+  end
+
+  defp select_todos(ids, dim, now) do
     targets = Enum.map(ids, &%{target_ref: &1})
 
     per_target =
       from(t in ConsumerTodo,
         where:
-          t.consumer == ^@consumer and t.target_type == "article" and
-            t.target_ref == parent_as(:target).target_ref and t.type == "upvote" and
-            t.emotion == "fixed" and t.status == :pending and t.available_at <= ^now,
+          t.consumer == ^@consumer and t.target_type == ^dim.target_type and
+            t.target_ref == parent_as(:target).target_ref and t.type == ^dim.type and
+            t.emotion == ^dim.emotion and t.scope_ref == "stable" and t.status == :pending and
+            t.available_at <= ^now,
         order_by: t.id,
         limit: 500,
         select: %{id: t.id, event_id: t.event_id},
@@ -278,7 +303,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       )
 
     Repo.all(
-      from(v in values(targets, @target_types),
+      from(v in values(targets, %{target_ref: :string}),
         as: :target,
         inner_lateral_join: t in subquery(per_target),
         on: true,
@@ -289,18 +314,18 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     )
   end
 
-  defp apply_publications([], _existing, _now), do: {:ok, :empty}
+  defp apply_publications([], _existing, _dim, _now), do: {:ok, :empty}
 
-  defp apply_publications(rows, existing, now) do
-    sources = Enum.map(rows, &Map.take(&1, [:article_id, :actors]))
+  defp apply_publications(rows, existing, dim, now) do
+    sources = Enum.map(rows, &Map.take(&1, [:target_id, :actors]))
 
     facts =
       Repo.all(
-        from(f in ArticleUpvote,
-          join: v in values(sources, %{article_id: Ecto.UUID, actors: {:array, :integer}}),
-          on: f.article_id == v.article_id,
+        from(f in dim.fact,
+          join: v in values(sources, %{target_id: dim.id_type, actors: {:array, :integer}}),
+          on: field(f, ^dim.field) == v.target_id,
           where: f.user_id in v.actors,
-          select: {f.article_id, f.user_id}
+          select: {field(f, ^dim.field), f.user_id}
         )
       )
 
@@ -308,10 +333,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
     changes =
       Enum.map(rows, fn row ->
-        users = Map.get(active, row.article_id, [])
+        users = Map.get(active, row.target_id, [])
 
         %{
-          article_id: row.article_id,
+          target_id: row.target_id,
           revision: row.revision,
           active: users,
           removed: row.actors -- users,
@@ -319,36 +344,45 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         }
       end)
 
-    new = Enum.reject(changes, &(&1.article_id in existing))
-    previous = Enum.filter(changes, &(&1.article_id in existing))
-    insert_missing(new, now)
-    update_existing(previous, now)
-    advance_fences(rows, now)
-    register_publications(rows, now)
-    register_downstreams(rows, now)
+    new = Enum.reject(changes, &(to_string(&1.target_id) in existing))
+    previous = Enum.filter(changes, &(to_string(&1.target_id) in existing))
+    insert_missing(new, dim, now)
+    update_existing(previous, dim, now)
+    advance_fences(rows, dim, now)
+    register_publications(rows, dim, now)
+    register_downstreams(rows, dim, now)
     confirm_todos(rows, now)
     {:ok, :published}
   end
 
-  defp rebuilt(changes) do
-    ids = changes |> Enum.filter(& &1.rebuild) |> Enum.map(& &1.article_id)
+  defp change_types(dim),
+    do: %{
+      target_id: dim.id_type,
+      revision: :integer,
+      active: {:array, :integer},
+      removed: {:array, :integer},
+      rebuild: :boolean
+    }
 
-    from(f in ArticleUpvote,
-      where: f.article_id in ^ids,
-      group_by: f.article_id,
-      select: %{article_id: f.article_id, bitmap: fragment("rb64_build_agg(?)", f.user_id)}
+  defp rebuilt(changes, dim) do
+    ids = changes |> Enum.filter(& &1.rebuild) |> Enum.map(& &1.target_id)
+
+    from(f in dim.fact,
+      where: field(f, ^dim.field) in ^ids,
+      group_by: field(f, ^dim.field),
+      select: %{target_id: field(f, ^dim.field), bitmap: fragment("rb64_build_agg(?)", f.user_id)}
     )
   end
 
-  defp insert_missing([], _now), do: {:ok, :empty}
+  defp insert_missing([], _dim, _now), do: {:ok, :empty}
 
-  defp insert_missing(changes, now) do
+  defp insert_missing(changes, dim, now) do
     computed =
-      from(v in values(changes, @changes),
-        left_join: b in subquery(rebuilt(changes)),
-        on: v.article_id == b.article_id,
+      from(v in values(changes, change_types(dim)),
+        left_join: b in subquery(rebuilt(changes, dim)),
+        on: v.target_id == b.target_id,
         select: %{
-          article_id: v.article_id,
+          target_id: v.target_id,
           revision: v.revision,
           bitmap:
             fragment(
@@ -360,13 +394,12 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         }
       )
 
-    source =
+    base =
       from(v in subquery(computed),
         select: %{
-          article_id: v.article_id,
-          target_type: "article",
-          type: "upvote",
-          emotion: "fixed",
+          target_type: type(^dim.target_type, :string),
+          type: type(^dim.type, :string),
+          emotion: type(^dim.emotion, :string),
           user_ids: v.bitmap,
           count: fragment("rb64_cardinality(?)", v.bitmap),
           revision: v.revision,
@@ -374,20 +407,30 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         }
       )
 
-    {count, returned} = Repo.insert_all(ReactionStats, source, returning: [:article_id])
-    verify(Enum.map(changes, & &1.article_id), Enum.map(returned, & &1.article_id), count)
+    source =
+      if dim.target_type == "article",
+        do: from(v in base, select_merge: %{article_id: v.target_id}),
+        else: from(v in base, select_merge: %{comment_id: v.target_id})
+
+    {count, returned} = Repo.insert_all(ReactionStats, source, returning: [dim.field])
+
+    verify(
+      Enum.map(changes, & &1.target_id),
+      Enum.map(returned, &Map.fetch!(&1, dim.field)),
+      count
+    )
   end
 
-  defp update_existing([], _now), do: {:ok, :empty}
+  defp update_existing([], _dim, _now), do: {:ok, :empty}
 
-  defp update_existing(changes, now) do
+  defp update_existing(changes, dim, now) do
     computed =
       from(s in ReactionStats,
-        join: v in values(changes, @changes),
-        on: s.article_id == v.article_id,
-        left_join: b in subquery(rebuilt(changes)),
-        on: s.article_id == b.article_id,
-        where: s.type == "upvote" and s.emotion == "fixed",
+        join: v in values(changes, change_types(dim)),
+        on: field(s, ^dim.field) == v.target_id,
+        left_join: b in subquery(rebuilt(changes, dim)),
+        on: field(s, ^dim.field) == b.target_id,
+        where: s.type == ^dim.type and s.emotion == ^dim.emotion,
         select: %{
           id: s.id,
           revision: v.revision,
@@ -416,25 +459,25 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
               published_at: ^now
             ]
           ],
-          select: s.article_id
+          select: field(s, ^dim.field)
         ),
         []
       )
 
-    verify(Enum.map(changes, & &1.article_id), returned, count)
+    verify(Enum.map(changes, & &1.target_id), returned, count)
   end
 
-  defp advance_fences(rows, now) do
-    versions = Enum.map(rows, &%{target_ref: &1.article_id, revision: &1.revision})
+  defp advance_fences(rows, dim, now) do
+    versions = Enum.map(rows, &Map.take(&1, [:target_ref, :revision]))
 
     {count, returned} =
       Repo.update_all(
         from(f in PublicationFence,
-          join: v in values(versions, @versions),
+          join: v in values(versions, %{target_ref: :string, revision: :integer}),
           on: f.target_ref == v.target_ref,
           where:
-            f.target_type == "article" and f.type == "upvote" and f.emotion == "fixed" and
-              not f.deleted and f.latest_revision == v.revision - 1,
+            f.target_type == ^dim.target_type and f.type == ^dim.type and
+              f.emotion == ^dim.emotion and not f.deleted and f.latest_revision == v.revision - 1,
           update: [set: [latest_revision: v.revision, repair_required: false, updated_at: ^now]],
           select: f.target_ref
         ),
@@ -444,14 +487,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     verify(Enum.map(versions, & &1.target_ref), returned, count)
   end
 
-  defp register_publications(rows, now) do
+  defp register_publications(rows, dim, now) do
     publications =
       Enum.map(rows, fn row ->
         %{
-          target_type: "article",
-          target_ref: row.article_id,
-          type: "upvote",
-          emotion: "fixed",
+          target_type: dim.target_type,
+          target_ref: row.target_ref,
+          type: dim.type,
+          emotion: dim.emotion,
           revision: row.revision,
           event_refs: Enum.map(row.events, & &1.event_id),
           published_at: now
@@ -468,15 +511,15 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     )
   end
 
-  defp register_downstreams(rows, now) do
+  defp register_downstreams(rows, %{target_type: "article", type: "upvote"} = dim, now) do
     attrs =
       for consumer <- ["cache", "search"], row <- rows do
         %{
           consumer: consumer,
-          target_type: "article",
-          target_ref: row.article_id,
-          type: "upvote",
-          emotion: "fixed",
+          target_type: dim.target_type,
+          target_ref: row.target_ref,
+          type: dim.type,
+          emotion: dim.emotion,
           scope_ref: "stable",
           requested: row.revision,
           oldest_pending_at: now,
@@ -514,6 +557,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       else: Repo.rollback(:publication_downstream_incomplete)
   end
 
+  defp register_downstreams(_rows, _dim, _now), do: {:ok, :unneeded}
+
   defp confirm_todos(rows, now) do
     ids = Enum.flat_map(rows, &Enum.map(&1.events, fn event -> event.id end))
 
@@ -538,10 +583,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     verify(ids, returned, count)
   end
 
-  defp register_failure(id, reason, generation) do
+  defp register_failure(id, dim, reason, generation) do
     Repo.transact_result(fn ->
       now = DateTime.utc_now(:second)
-      [progress] = lock_progress([id], now)
+      [progress] = lock_progress([id], dim, now)
 
       if {progress.claim_generation, progress.failure_generation} != generation do
         Repo.rollback(:stale_interaction_progress)
@@ -549,7 +594,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
       case reason do
         :deleted_target ->
-          terminate(id, progress, now)
+          terminate(id, dim, progress, now)
 
         _ ->
           attempts = progress.attempts + 1
@@ -572,8 +617,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     end)
   end
 
-  defp terminate(id, progress, now) do
-    [fence] = lock_fences([id], now)
+  defp terminate(id, dim, progress, now) do
+    [fence] = lock_fences([id], dim, now)
 
     Repo.update_all(from(f in PublicationFence, where: f.id == ^fence.id),
       set: [
@@ -584,12 +629,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       ]
     )
 
-    Repo.update_all(
-      from(t in ConsumerTodo,
-        where:
-          t.consumer == ^@consumer and t.target_type == "article" and t.target_ref == ^id and
-            t.type == "upvote" and t.emotion == "fixed" and t.status == :pending
-      ),
+    Repo.update_all(from(t in todo_query([id], dim), where: t.status == :pending),
       set: [status: :terminated, completed_at: now, updated_at: now]
     )
 

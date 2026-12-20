@@ -16,17 +16,35 @@ defmodule GroupherServer.Analysis do
   alias __MODULE__.Contribution
   alias __MODULE__.ArticleInsights
 
-  @doc "检查完成周的累计修正工作。"
+  @doc """
+  检查完成周的累计修正工作。
+
+  ## Examples
+
+      Analysis.interaction_repair_pending?()
+  """
   defdelegate interaction_repair_pending?(),
     to: GroupherServer.Analysis.InteractionCheckpoints,
     as: :pending?
 
-  @doc "推进有界的互动累计检查点修正。"
+  @doc """
+  推进有界的互动累计检查点修正。
+
+  ## Examples
+
+      Analysis.repair_interactions()
+  """
   defdelegate repair_interactions(),
     to: GroupherServer.Analysis.InteractionCheckpoints,
     as: :repair
 
-  @doc "在可靠互动消费者事务中登记动作并聚合。"
+  @doc """
+  在可靠互动消费者事务中登记动作并聚合。
+
+  ## Examples
+
+      Analysis.record_interactions(events)
+  """
   defdelegate record_interactions(events),
     to: GroupherServer.Analysis.InteractionAggregation,
     as: :record

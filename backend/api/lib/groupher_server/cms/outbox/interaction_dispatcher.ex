@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
-  alias CMS.Interactions.{MemberPreviews.AsyncPreview, Projection.AsyncStats}
+  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
 
   @batch_size 500
   @poll_ms 200
@@ -45,7 +45,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
       schedule_consumer(:stats)
     end
 
-    if AsyncPreview.pending?() do
+    if MemberPreviews.pending?() do
       schedule_consumer(:preview)
     end
 
@@ -138,8 +138,27 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
     with {:ok, :registered} <- register_todos(todos),
          {:ok, :registered} <- register_previews(supported, now) do
+      terminate_dispatched_stats(events, now)
       {:ok, :registered}
     end
+  end
+
+  defp terminate_dispatched_stats(events, now) do
+    ids = Enum.map(events, & &1.id)
+
+    Repo.update_all(
+      from(t in ConsumerTodo,
+        join: p in ConsumerProgress,
+        on:
+          p.consumer == t.consumer and p.target_type == t.target_type and
+            p.target_ref == t.target_ref and p.type == t.type and p.emotion == t.emotion and
+            p.scope_ref == t.scope_ref,
+        where:
+          t.event_id in ^ids and t.consumer == "stats" and t.status == :pending and
+            p.status == :terminated
+      ),
+      set: [status: :terminated, completed_at: now, updated_at: now]
+    )
   end
 
   defp subscriptions(events, now) do
@@ -164,20 +183,28 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   defp consumers(%InteractionEvent{
          target_type: :article,
-         article_thread: "post",
          type: :upvote,
-         action: :add
+         action: action,
+         article_thread: thread
        }) do
-    {:ok, ["stats", "analysis", "ticket", "achievement", "notification"]}
+    roles = ["stats", "analysis"]
+    roles = if thread == "post", do: ["ticket" | roles], else: roles
+    roles = if action == :add, do: ["achievement", "notification" | roles], else: roles
+    {:ok, roles}
   end
 
-  defp consumers(%InteractionEvent{
-         target_type: :article,
-         article_thread: "post",
-         type: :upvote,
-         action: :remove
-       }) do
-    {:ok, ["stats", "analysis", "ticket"]}
+  defp consumers(%InteractionEvent{target_type: :article, type: :emotion, article_thread: thread}) do
+    roles = ["stats", "analysis"]
+    {:ok, if(thread == "post", do: ["ticket" | roles], else: roles)}
+  end
+
+  defp consumers(%InteractionEvent{target_type: :article, type: :collect}) do
+    {:ok, ["stats", "analysis", "achievement", "notification"]}
+  end
+
+  defp consumers(%InteractionEvent{target_type: :comment, type: type, action: action})
+       when type in [:upvote, :emotion] do
+    {:ok, if(action == :add, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 
   defp consumers(event), do: {:error, {:unsupported_interaction_source, event.id}}
@@ -245,9 +272,17 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
         update: [
           set: [
             requested: p.requested + 1,
+            applied:
+              fragment(
+                "CASE WHEN ? = 'terminated' THEN ? + 1 ELSE ? END",
+                p.status,
+                p.requested,
+                p.applied
+              ),
             oldest_pending_at:
               fragment(
-                "CASE WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                "CASE WHEN ? = 'terminated' THEN NULL WHEN ? = ? THEN EXCLUDED.oldest_pending_at ELSE ? END",
+                p.status,
                 p.requested,
                 p.applied,
                 p.oldest_pending_at

@@ -1,6 +1,6 @@
 defmodule GroupherServer.Analysis.InteractionSnapshots do
   @moduledoc """
-  从最近有效检查点与 UTC 小时净变化计算 Post 点赞末值，未完整入账时返回 partial。
+  从最近有效检查点与 UTC 小时净变化计算 互动关系末值，未完整入账时返回 partial。
 
       Period checkpoint + bounded hour delta + pending coverage -> authorized trend
   """
@@ -13,7 +13,8 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
   alias Helper.Datetime
 
   @doc "在同一数据库视图读累计趋势与可选的绑定动作。"
-  def read_series(article, range, count_query) do
+  def read_series(article, range, count_query, type \\ :upvote, emotion \\ "fixed") do
+    type_string = Atom.to_string(type)
     first = range.from
     last = range.to
     lower = DateTime.add(first, -168, :hour)
@@ -23,7 +24,7 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
     anchors =
       from(c in InteractionCheckpoint,
         where:
-          c.article_id == ^article.id and c.type == "upvote" and c.emotion == "fixed" and
+          c.article_id == ^article.id and c.type == ^type_string and c.emotion == ^emotion and
             c.cutoff_at <= ^first,
         order_by: [desc: c.cutoff_at],
         limit: 1
@@ -33,7 +34,7 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
 
     hours =
       from(h in InteractionHour,
-        where: h.article_id == ^article.id and h.type == "upvote" and h.emotion == "fixed"
+        where: h.article_id == ^article.id and h.type == ^type_string and h.emotion == ^emotion
       )
 
     uncovered =
@@ -73,7 +74,7 @@ defmodule GroupherServer.Analysis.InteractionSnapshots do
         select: %{bucket: b.bucket, net: type(sum(b.net), :integer)}
       )
 
-    pending = CMS.interaction_analysis_pending_query(article.id, :upvote, "fixed")
+    pending = CMS.interaction_analysis_pending_query(article.id, type, emotion)
 
     counts =
       count_query ||

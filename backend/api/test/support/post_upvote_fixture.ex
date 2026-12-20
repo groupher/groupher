@@ -1,29 +1,42 @@
 defmodule GroupherServer.Test.PostUpvoteFixture do
-  @moduledoc "Runs the projection stage of this fixture's committed Post vote events."
-  import Ecto.Query
+  @moduledoc "Runs the actual reliable publication and Ticket handoff for fixture interactions."
+
   import ExUnit.Assertions
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.{Effects, PostUpvoteDelivery}
-  alias CMS.Model.{Article, ArticleBinding, Community}
+  alias GroupherServer.CMS
+  alias CMS.Interactions.{Consumers, Projection.AsyncStats}
+  alias CMS.Model.{Article, Community}
+  alias CMS.Outbox.InteractionDispatcher
 
-  def project!(%Article{id: id}) do
-    Effects.pending_post_upvotes()
-    |> where([e], e.resource_id == ^id)
-    |> project_events!()
+  def project!(%Article{}), do: publish!()
+  def project!(%Community{}), do: publish!()
+
+  defp publish! do
+    dispatch!()
+    publish_stats!()
+    assert {:ok, _} = Consumers.run(:ticket)
+    assert {:ok, _} = Consumers.run(:achievement)
+    :ok
   end
 
-  def project!(%Community{id: id}) do
-    posts =
-      from(b in ArticleBinding, where: b.community_id == ^id, select: type(b.article_id, :string))
-
-    Effects.pending_post_upvotes()
-    |> where([e], e.resource_id in subquery(posts))
-    |> project_events!()
+  defp dispatch! do
+    case InteractionDispatcher.dispatch() do
+      {:ok, 0} -> :ok
+      {:ok, _} -> dispatch!()
+      error -> flunk(inspect(error))
+    end
   end
 
-  defp project_events!(query) do
-    for event <- Repo.all(query) do
-      assert {:ok, _} = PostUpvoteDelivery.project(event)
+  defp publish_stats! do
+    case AsyncStats.run() do
+      {:ok, []} ->
+        :ok
+
+      {:ok, rows} ->
+        assert Enum.all?(rows, &match?(%{revision: _}, &1))
+        publish_stats!()
+
+      error ->
+        flunk(inspect(error))
     end
   end
 end

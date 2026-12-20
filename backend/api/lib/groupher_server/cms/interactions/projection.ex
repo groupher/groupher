@@ -71,8 +71,8 @@ defmodule GroupherServer.CMS.Interactions.Projection do
     end
   end
 
-  @doc "Repairs fixed and emotion counters from their owner bitmaps."
-  defdelegate rebuild_counts(article), to: Sync
+  @doc "登记各关系从当前 Fact 修复。"
+  defdelegate rebuild_counts(article), to: CMS.Interactions.Maintenance
 
   @doc "Returns public Interaction presentation state for one Artiment."
   defdelegate public_state(artiment, opts \\ []), to: Query
@@ -90,78 +90,6 @@ defmodule GroupherServer.CMS.Interactions.Projection do
   """
   @spec counts([struct()]) :: map() | {:error, term()}
   defdelegate counts(artiments), to: Query
-
-  @doc """
-  Applies a changed upvote fact to derived read state.
-
-  ## Examples
-
-      Projection.add_upvote(article, actor)
-
-  """
-  @spec add_upvote(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_upvote(artiment, actor), to: Sync
-
-  @doc "Updates a Post counter and returns its write-time snapshot."
-  defdelegate add_post_upvote(article_id, user_id), to: Sync
-
-  @doc "Updates a Post counter for a committed undo and returns its write-time snapshot."
-  defdelegate remove_post_upvote(article_id, user_id), to: Sync
-
-  @doc """
-  Removes a changed upvote fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_upvote(article, actor)
-
-  """
-  @spec remove_upvote(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_upvote(artiment, actor), to: Sync
-
-  @doc """
-  Applies a changed collect fact to derived read state.
-
-  ## Examples
-
-      Projection.add_collect(article, actor)
-
-  """
-  @spec add_collect(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_collect(article, actor), to: Sync
-
-  @doc """
-  Removes a changed collect fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_collect(article, actor)
-
-  """
-  @spec remove_collect(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_collect(article, actor), to: Sync
-
-  @doc """
-  Applies a changed emotion fact to derived read state.
-
-  ## Examples
-
-      Projection.add_emotion(article, :heart, actor)
-
-  """
-  @spec add_emotion(struct(), atom(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_emotion(artiment, emotion, actor), to: Sync
-
-  @doc """
-  Removes a changed emotion fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_emotion(article, :heart, actor)
-
-  """
-  @spec remove_emotion(struct(), atom(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_emotion(artiment, emotion, actor), to: Sync
 
   @doc """
   Applies a changed report fact to derived read state.

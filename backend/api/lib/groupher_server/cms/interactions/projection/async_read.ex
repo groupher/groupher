@@ -117,6 +117,102 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
     })
   end
 
+  @doc "按稳定维度批量读取公开投影和当前本人事实。"
+  def dimension_states(target_type, type, emotion, ids, viewer) do
+    dimension_rows(target_type, type, [emotion], ids, viewer)
+    |> Map.new(&{&1.target_id, &1})
+  end
+
+  @doc "同一目标类别的表情维度集合在一次查询中读取。"
+  def emotion_states(target_type, emotions, ids, viewer) do
+    dimension_rows(target_type, "emotion", emotions, ids, viewer)
+  end
+
+  defp dimension_rows(_target_type, _type, _emotions, [], _viewer), do: []
+  defp dimension_rows(_target_type, _type, [], _ids, _viewer), do: []
+
+  defp dimension_rows(target_type, type, emotions, ids, viewer) do
+    dim = CMS.Interactions.Projection.AsyncFacts.dimension(target_type, type, nil)
+    dimensions = Enum.map(emotions, &%{emotion: &1})
+
+    pending =
+      from(e in InteractionEvent,
+        where:
+          e.target_type == ^String.to_existing_atom(target_type) and
+            e.type == ^String.to_existing_atom(type) and
+            e.emotion == parent_as(:dimension).emotion and
+            e.stable_target_ref == type(parent_as(:target).id, :string) and e.wakeup_pending,
+        select: 1
+      )
+
+    query =
+      from(a in dim.target_schema,
+        as: :target,
+        where: a.id in ^ids,
+        cross_join: d in values(dimensions, %{emotion: :string}),
+        as: :dimension,
+        left_join: s in ReactionStats,
+        as: :stats,
+        on: field(s, ^dim.field) == a.id and s.type == ^type and s.emotion == d.emotion,
+        left_join: preview in MemberPreview,
+        on:
+          field(preview, ^dim.field) == a.id and preview.type == ^type and
+            preview.emotion == d.emotion,
+        left_join: progress in ConsumerProgress,
+        on:
+          progress.target_type == ^target_type and progress.target_ref == type(a.id, :string) and
+            progress.consumer == "preview" and progress.type == ^type and
+            progress.emotion == d.emotion and progress.scope_ref == "stable",
+        left_join: fence in PublicationFence,
+        on:
+          fence.target_type == ^target_type and fence.target_ref == type(a.id, :string) and
+            fence.type == ^type and fence.emotion == d.emotion,
+        select: %{
+          target_id: a.id,
+          emotion: d.emotion,
+          count: coalesce(s.count, 0),
+          revision: coalesce(s.revision, 0),
+          stats_pending_repair:
+            not is_nil(fence.id) and not fence.deleted and
+              (fence.repair_required or (fence.latest_revision > 0 and is_nil(s.id))),
+          members: coalesce(preview.members, type(^[], {:array, :integer})),
+          preview_revision: coalesce(preview.revision, 0),
+          preview_pending:
+            (not is_nil(progress.id) and progress.requested > progress.applied) or
+              exists(subquery(pending))
+        }
+      )
+
+    rows = query |> dimension_private(dim, viewer) |> Repo.all()
+    people = rows |> Enum.flat_map(& &1.members) |> Enum.uniq() |> users()
+
+    Enum.map(rows, fn row ->
+      members = row.members |> Enum.map(&Map.get(people, &1)) |> Enum.reject(&is_nil/1)
+      %{row | members: members}
+    end)
+  end
+
+  defp dimension_private(query, _dim, nil),
+    do: select_merge(query, %{viewer_has_reacted: false, published_viewer_has_reacted: false})
+
+  defp dimension_private(query, dim, %User{id: id}) do
+    fact =
+      from(f in dim.fact,
+        where: field(f, ^dim.field) == parent_as(:target).id and f.user_id == ^id,
+        select: 1
+      )
+
+    fact =
+      if dim.type == "emotion",
+        do: from(f in fact, where: f.emotion == parent_as(:dimension).emotion),
+        else: fact
+
+    select_merge(query, [stats: s], %{
+      viewer_has_reacted: exists(subquery(fact)),
+      published_viewer_has_reacted: RoaringBitmap.contains(s.user_ids, ^id)
+    })
+  end
+
   defp users([]), do: %{}
 
   defp users(ids) do

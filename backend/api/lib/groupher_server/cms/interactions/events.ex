@@ -6,11 +6,38 @@ defmodule GroupherServer.CMS.Interactions.Events do
   """
 
   import Ecto.Query
-
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Interactions.{ErrorCat, Model.InteractionEvent}
-  alias CMS.Model.{Article, ArticleBinding, Community}
+  alias CMS.Model.{Article, ArticleBinding, Comment, Community}
+
+  @doc "Ticket 读取检查源交接和失败，使用实际来源身份。"
+  def pending_ticket_changes do
+    from(e in InteractionEvent,
+      left_join: t in CMS.Interactions.Model.ConsumerTodo,
+      on: t.event_id == e.id and t.consumer == "ticket",
+      left_join: source in CMS.Tickets.Model.InteractionSource,
+      on: e.target_type == :comment and type(source.comment_id, :string) == e.stable_target_ref,
+      where:
+        e.type in [:upvote, :emotion] and
+          (e.target_type == :comment or e.article_thread == "post"),
+      where: e.wakeup_pending or t.status in [:pending, :claimed, :failed],
+      select: %{
+        resource_id:
+          fragment(
+            "CASE WHEN ? = 'comment' THEN ?::text ELSE ? END",
+            e.target_type,
+            source.id,
+            e.stable_target_ref
+          ),
+        status:
+          type(
+            fragment("CASE WHEN ? = 'failed' THEN 'failed' ELSE 'pending' END", t.status),
+            :string
+          )
+      }
+    )
+  end
 
   @doc "在认领新命令后、变更 Fact 前检查本节点写入保护。"
   def admit_write do
@@ -21,41 +48,119 @@ defmodule GroupherServer.CMS.Interactions.Events do
     end
   end
 
-  @doc "登记一次 Post 点赞或撤赞的有效事实变化。"
-  def post_upvote(
-        %Article{id: article_id, community: %Community{id: community_id}, thread: :post},
-        %User{id: actor_id},
-        action,
-        fact_id,
-        operation_ref
-      )
+  @doc "仅有效 Fact 变化登记事件，原始无变化保持原命令结果。"
+  def record_change(_target, _actor, _type, _emotion, _action, nil, _operation_ref),
+    do: {:ok, :unchanged}
+
+  def record_change(target, %User{id: actor_id}, type, emotion, action, fact_id, operation_ref)
       when action in [:add, :remove] and is_integer(fact_id) do
+    with {:ok, source, target_type, thread} <- source(target, type),
+         {:ok, _id} <-
+           insert_event(
+             source,
+             target_type,
+             to_string(target.id),
+             thread,
+             actor_id,
+             type,
+             emotion,
+             action,
+             fact_id,
+             operation_ref
+           ) do
+      {:ok, :changed}
+    end
+  end
+
+  defp source(%Article{id: id, thread: thread, community: %Community{id: community_id}}, _type) do
+    query =
+      from(a in Article,
+        join: author in assoc(a, :author),
+        join: binding in ArticleBinding,
+        on: binding.article_id == a.id,
+        where: a.id == ^id and binding.community_id == ^community_id,
+        select: %{
+          article_ref: a.id,
+          binding_ref: binding.id,
+          community_ref: binding.community_id,
+          author_user_ref: author.user_id
+        }
+      )
+
+    {:ok, query, "article", Atom.to_string(thread)}
+  end
+
+  defp source(%Article{id: id, thread: thread}, :collect) do
+    query =
+      from(a in Article,
+        join: author in assoc(a, :author),
+        where: a.id == ^id,
+        select: %{
+          article_ref: a.id,
+          binding_ref: type(^nil, :integer),
+          community_ref: type(^nil, :integer),
+          author_user_ref: author.user_id
+        }
+      )
+
+    {:ok, query, "article", Atom.to_string(thread)}
+  end
+
+  defp source(%Comment{id: id, article_id: article_id, thread: thread} = comment, _type) do
+    with {:ok, community} <- CMS.Comments.RequestCommunity.resolve(comment) do
+      query =
+        from(c in Comment,
+          join: binding in ArticleBinding,
+          on: binding.article_id == c.article_id,
+          where:
+            c.id == ^id and c.article_id == ^article_id and binding.community_id == ^community.id,
+          select: %{
+            article_ref: c.article_id,
+            binding_ref: binding.id,
+            community_ref: binding.community_id,
+            author_user_ref: c.author_id
+          }
+        )
+
+      {:ok, query, "comment", Atom.to_string(thread)}
+    end
+  end
+
+  defp source(_target, _type), do: {:error, :interaction_event_binding_missing}
+
+  defp insert_event(
+         source,
+         target_type,
+         target_ref,
+         thread,
+         actor_id,
+         type,
+         emotion,
+         action,
+         fact_id,
+         operation_ref
+       ) do
     occurred_at = DateTime.utc_now(:second)
     event_id = Ecto.UUID.generate()
-    fact_ref = "article_upvote/#{fact_id}"
-    suboperation_ref = "article/#{article_id}/upvote/fixed/#{action}/#{fact_ref}"
+    type = Atom.to_string(type)
+    action = Atom.to_string(action)
+    fact_ref = "#{target_type}_#{type}/#{fact_id}"
+    suboperation_ref = "#{target_type}/#{target_ref}/#{type}/#{emotion}/#{action}/#{fact_ref}"
 
-    source =
-      from(binding in ArticleBinding,
-        join: article in assoc(binding, :article),
-        join: author in assoc(article, :author),
-        where: binding.article_id == ^article_id and binding.community_id == ^community_id,
-        select: %{
+    query =
+      from(s in source,
+        select_merge: %{
           id: type(^event_id, Ecto.UUID),
           operation_ref: type(^operation_ref, Ecto.UUID),
           suboperation_ref: type(^suboperation_ref, :string),
-          target_type: "article",
-          stable_target_ref: type(^article_id, :string),
-          article_thread: "post",
-          article_ref: article.id,
-          binding_ref: binding.id,
-          community_ref: binding.community_id,
-          type: "upvote",
-          emotion: "fixed",
-          action: type(^Atom.to_string(action), :string),
+          target_type: type(^target_type, :string),
+          stable_target_ref: type(^target_ref, :string),
+          article_thread: type(^thread, :string),
+          type: type(^type, :string),
+          emotion: type(^emotion, :string),
+          action: type(^action, :string),
           fact_ref: type(^fact_ref, :string),
           identity_ref: type(^actor_id, :integer),
-          author_user_ref: author.user_id,
           rule_version: 1,
           occurred_at: type(^occurred_at, :utc_datetime),
           payload_version: 1,
@@ -66,7 +171,7 @@ defmodule GroupherServer.CMS.Interactions.Events do
         }
       )
 
-    case Repo.insert_all(InteractionEvent, source) do
+    case Repo.insert_all(InteractionEvent, query) do
       {1, _} -> {:ok, event_id}
       {0, _} -> {:error, :interaction_event_binding_missing}
     end

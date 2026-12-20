@@ -161,6 +161,7 @@ defmodule GroupherServer.Analysis.Participation.Persist do
   def detach_account(user_id) when is_integer(user_id) do
     Repo.transact(fn ->
       identities = from(p in ArticleParticipant, where: p.user_id == ^user_id)
+      {:ok, :detached} = CMS.detach_interaction_identity(user_id)
 
       Repo.update_all(from(e in MetricEvent, where: e.user_id == ^user_id),
         set: [user_id: nil, fact_id: nil]

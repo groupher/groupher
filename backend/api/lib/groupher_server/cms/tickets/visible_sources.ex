@@ -9,13 +9,14 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Gate.Context.Scope
 
+  alias CMS.Interactions.Model.ReactionStats
+
   alias CMS.Model.{
     ArticleBinding,
     Article,
     ArticlePublic,
     ArticleStats,
     Comment,
-    CommentReactionInfo,
     TicketState
   }
 
@@ -118,8 +119,8 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
       on: k.comment_id == c.id,
       join: a in subquery(parent),
       on: a.article_id == c.article_id,
-      left_join: cr in CommentReactionInfo,
-      on: cr.comment_id == c.id,
+      left_join: cr in ReactionStats,
+      on: cr.comment_id == c.id and cr.type == "upvote" and cr.emotion == "fixed",
       where: s.type == :comment,
       select: %{
         ticket_id: s.ticket_id,
@@ -134,7 +135,7 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
         title: a.title,
         parent_slug: a.parent_slug,
         snapshot_id: a.snapshot_id,
-        upvotes_count: coalesce(cr.upvotes_count, 0),
+        upvotes_count: coalesce(cr.count, 0),
         comments_count: c.replies_count,
         views: 0
       }
@@ -163,21 +164,13 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
     context = if thread == :doc, do: Scope.Doc.public(), else: Scope.Article.public(thread)
     scope = CMS.Gate.scope(Article, nil, :read, context)
 
-    reaction =
-      case thread do
-        :post -> CMS.Model.PostReactionInfo
-        :blog -> CMS.Model.BlogReactionInfo
-        :changelog -> CMS.Model.ChangelogReactionInfo
-        :doc -> CMS.Model.DocReactionInfo
-      end
-
     from([a, gate_article_binding: b] in scope,
       join: p in ArticlePublic,
       on: p.article_id == a.id,
       left_join: stats in ArticleStats,
       on: stats.article_id == a.id,
-      left_join: r in ^reaction,
-      on: r.article_id == a.id,
+      left_join: r in ReactionStats,
+      on: r.article_id == a.id and r.type == "upvote" and r.emotion == "fixed",
       where: b.community_id == ^community.id,
       select: %{
         article_id: a.id,
@@ -186,7 +179,7 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
         title: p.title,
         parent_slug: p.slug,
         snapshot_id: p.snapshot_id,
-        upvotes_count: coalesce(r.upvotes_count, 0),
+        upvotes_count: coalesce(r.count, 0),
         comments_count: coalesce(stats.comments_count, 0),
         views: coalesce(stats.views, 0)
       }

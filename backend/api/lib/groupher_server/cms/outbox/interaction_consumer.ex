@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
   """
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.{MemberPreviews.AsyncPreview, Projection.AsyncStats, Consumers}
+  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers}
 
   @doc "运行登记的后台统计或预览角色。"
   def run(role)
@@ -28,7 +28,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
           AsyncStats.run()
 
         :preview ->
-          AsyncPreview.run()
+          MemberPreviews.run()
 
         downstream ->
           Consumers.run(downstream)

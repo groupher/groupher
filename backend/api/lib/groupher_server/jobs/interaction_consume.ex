@@ -10,6 +10,13 @@ defmodule GroupherServer.Jobs.InteractionConsume do
     max_attempts: 8,
     unique: [period: 60, fields: [:worker, :queue, :args], keys: [:role], states: :incomplete]
 
+  @doc """
+  消费已登记角色的有界待办。
+
+  ## Examples
+
+      InteractionConsume.perform(%Oban.Job{args: %{"role" => "stats"}})
+  """
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"role" => "stats"}}),
     do: GroupherServer.CMS.consume_interaction(:stats)

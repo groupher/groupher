@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
         -> Gate canonical Artiment
         -> allowed emotion
         -> emotion fact changed/unchanged
-        -> Interaction State in the same transaction
+        -> InteractionEvent in the same transaction
   """
 
   use GroupherServer.CommandPipeline,
@@ -21,7 +21,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
   alias CMS.Articles.Bindings
   alias CMS.Communities.Enable
   alias CMS.Gate
-  alias CMS.Interactions.{Config, Effects, ErrorCat, Persist, Projection}
+  alias CMS.Interactions.{Config, ErrorCat, Events, Persist}
   alias CMS.Interactions.Reactions.EmotionConfirmation, as: Confirmation
   alias CMS.Model.{ArticleUserEmotion, Author, Comment, CommentUserEmotion}
 
@@ -105,16 +105,18 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
 
   defp change_emotion(canonical, info, emotion, actor, operation, operation_ref) do
     with {:ok, _thread_key} <- allow_emotion(canonical, info, emotion),
+         {:ok, :admitted} <- Events.admit_write(),
          {:ok, fact_id} <- change_fact(canonical, info, emotion, actor, operation),
-         change = if(is_nil(fact_id), do: :unchanged, else: :changed),
-         {:ok, projection} <- sync_state(canonical, emotion, actor, operation, change),
-         {:ok, _} <-
-           record_metric(canonical, operation, projection, operation_ref,
-             user_id: actor.id,
-             fact_id: fact_id,
-             emotion: Atom.to_string(emotion)
-           ),
-         {:ok, _} <- enqueue_effect(canonical, actor, operation, emotion, operation_ref, change) do
+         {:ok, change} <-
+           Events.record_change(
+             canonical,
+             actor,
+             :emotion,
+             Atom.to_string(emotion),
+             operation,
+             fact_id,
+             operation_ref
+           ) do
       {:ok, {canonical, change}}
     end
   end
@@ -130,14 +132,6 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
          "outcome" => Atom.to_string(change)
        }
      }}
-  end
-
-  defp enqueue_effect(_canonical, _actor, _operation, _emotion, _operation_ref, :unchanged) do
-    {:ok, :pass}
-  end
-
-  defp enqueue_effect(canonical, actor, operation, emotion, operation_ref, :changed) do
-    Effects.emotion_changed(canonical, actor, operation, emotion, operation_ref)
   end
 
   defp interaction_resource_type(%Comment{}), do: "comment"
@@ -162,36 +156,6 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
       {:error, reason} ->
         {:error, reason}
     end
-  end
-
-  defp sync_state(_canonical, _emotion, _actor, _operation, :unchanged), do: {:ok, :pass}
-
-  defp sync_state(canonical, emotion, actor, :add, :changed) do
-    Projection.add_emotion(canonical, emotion, actor)
-  end
-
-  defp sync_state(canonical, emotion, actor, :remove, :changed) do
-    Projection.remove_emotion(canonical, emotion, actor)
-  end
-
-  defp record_metric(%Comment{}, _, _, _, _), do: {:ok, :pass}
-  defp record_metric(_, _, :pass, _, _), do: {:ok, :pass}
-
-  defp record_metric(article, operation, projection, operation_ref, fact) do
-    metric = if operation == :add, do: :emotion_added, else: :emotion_removed
-
-    snapshot = [
-      total_after: projection.users_count,
-      interaction_revision: projection.interaction_revision,
-      occurred_at: projection.interaction_snapshot_at
-    ]
-
-    GroupherServer.Analysis.metric_event_append_article_action(
-      article,
-      operation_ref,
-      metric,
-      fact ++ snapshot
-    )
   end
 
   defp present_reaction(%Confirmation{data: data}, input, command_id) do

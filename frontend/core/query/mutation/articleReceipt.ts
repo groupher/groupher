@@ -1,4 +1,8 @@
-/** Keeps the latest confirmed private upvote state until a newer private read arrives. */
+/**
+ * Keeps the latest confirmed private upvote state until a newer private read arrives.
+ *
+ * Confirmed command -> account-scoped receipt -> private state reconciliation
+ */
 import { CONFIRMED_WRITE_RECEIPT_TTL_MS } from '~/constant/cache'
 import type { TArticleViewerState } from '~/spec'
 

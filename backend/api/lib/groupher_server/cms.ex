@@ -42,25 +42,10 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Insights.InteractionFacts,
     as: :facts
 
-  @doc "Schedules initial reaction member previews from effective facts at cutover."
-  defdelegate generate_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :generate
-
-  @doc "Publishes the current top five users for one due reaction preview batch."
-  defdelegate refresh_member_preview(batch_id),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :refresh
-
-  @doc "Replaces abandoned terminal reaction preview jobs."
-  defdelegate recover_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :recover
-
-  @doc "Refreshes reaction previews currently displaying a changed user profile."
-  defdelegate refresh_member_preview_profile(user),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :profile_changed
+  @doc "清除账号脱离时的互动 Fact 与可擦除源身份。"
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.CMS.Interactions,
+    as: :detach_identity
 
   @doc """
   按社区授权读取日志列表、统计或详情。

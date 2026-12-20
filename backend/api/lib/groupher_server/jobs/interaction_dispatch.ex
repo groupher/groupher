@@ -10,6 +10,13 @@ defmodule GroupherServer.Jobs.InteractionDispatch do
     max_attempts: 8,
     unique: [period: 60, fields: [:worker, :queue], states: :incomplete]
 
+  @doc """
+  派发已提交的可靠来源。
+
+  ## Examples
+
+      InteractionDispatch.perform(%Oban.Job{})
+  """
   @impl Oban.Worker
   def perform(_job), do: GroupherServer.CMS.dispatch_interaction_events()
 end

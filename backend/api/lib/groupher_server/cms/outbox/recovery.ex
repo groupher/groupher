@@ -132,26 +132,6 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     CMS.Review.Requests.validate_recovery_event(event)
   end
 
-  defp validate_effect(
-         %Event{event: type} = event,
-         _operation_ref,
-         _initiator
-       )
-       when type in ["interaction.post_upvote_added", "interaction.post_upvote_removed"] do
-    CMS.Interactions.Effects.validate_post_upvote(event)
-  end
-
-  defp validate_effect(%Event{event: type} = event, _operation_ref, _initiator)
-       when type in [
-              "interaction.upvote_changed",
-              "interaction.collect_changed",
-              "interaction.emotion_changed"
-            ] do
-    with {:ok, _context} <- CMS.Interactions.Effects.delivery_context(event) do
-      {:ok, :pass}
-    end
-  end
-
   defp validate_effect(_event, _operation_ref, _initiator), do: {:ok, :pass}
 
   defp validate_recovery_owner(target, _event, operation_ref, %{

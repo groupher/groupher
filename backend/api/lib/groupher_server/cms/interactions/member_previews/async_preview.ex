@@ -1,17 +1,53 @@
 defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
   @moduledoc """
-  独立刷新 Post 点赞成员预览，确认实际捕获的请求代次。
+  独立刷新互动成员预览，确认实际捕获的请求代次。
 
       Preview progress -> current Fact top five -> MemberPreview -> generation confirmation
   """
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{Article, ArticleUpvote}
+  alias CMS.Interactions.Projection.AsyncFacts
   alias CMS.Interactions.Model.{ConsumerProgress, MemberPreview}
   alias CMS.Outbox.InteractionProgress
 
   @consumer "preview"
+
+  @doc "登记明确的目标维度修复；不附带用户行为。"
+  def schedule(target_ref, {target_type, type, emotion}) do
+    now = DateTime.utc_now(:second)
+
+    row = %{
+      consumer: @consumer,
+      target_type: target_type,
+      target_ref: target_ref,
+      type: type,
+      emotion: emotion,
+      scope_ref: "stable",
+      requested: 1,
+      oldest_pending_at: now,
+      available_at: now,
+      inserted_at: now,
+      updated_at: now
+    }
+
+    conflict =
+      from(p in ConsumerProgress,
+        where: p.status != :terminated,
+        update: [
+          inc: [requested: 1],
+          set: [oldest_pending_at: coalesce(p.oldest_pending_at, ^now), updated_at: ^now]
+        ]
+      )
+
+    case Repo.insert_all(ConsumerProgress, [row],
+           conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
+           on_conflict: conflict
+         ) do
+      {1, _} -> {:ok, :scheduled}
+      _ -> {:error, :deleted_target}
+    end
+  end
 
   @doc "判断是否存在合格目标或到期租约。"
   def pending? do
@@ -54,26 +90,22 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
     end
   end
 
-  defp publish(
-         %ConsumerProgress{
-           target_type: "article",
-           type: "upvote",
-           emotion: "fixed",
-           target_ref: id
-         } = current
-       ) do
-    if Repo.exists?(from(a in Article, where: a.id == ^id)) do
+  defp publish(%ConsumerProgress{} = current) do
+    dim = AsyncFacts.dimension(current.target_type, current.type, current.emotion)
+    id = AsyncFacts.id(dim, current.target_ref)
+
+    if Repo.exists?(from(a in AsyncFacts.live_query(dim), where: a.id == ^id)) do
       members =
         Repo.all(
-          from(f in ArticleUpvote,
-            where: f.article_id == ^id,
+          from(f in dim.fact,
+            where: field(f, ^dim.field) == ^id,
             order_by: [desc: f.inserted_at, desc: f.id],
             limit: 5,
             select: f.user_id
           )
         )
 
-      with {:ok, _} <- save_preview(id, members),
+      with {:ok, _} <- save_preview(dim, id, members),
            {:ok, :confirmed} <- InteractionProgress.confirm(current, current.requested) do
         {:ok, :published}
       end
@@ -82,22 +114,21 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
     end
   end
 
-  defp publish(_current), do: {:error, :unsupported_preview_target}
-
-  defp save_preview(id, members) do
+  defp save_preview(dim, id, members) do
     now = DateTime.utc_now(:second)
+    keys = [{dim.field, id}, type: dim.type, emotion: dim.emotion]
 
-    case Repo.get_by(MemberPreview, article_id: id, type: "upvote", emotion: "fixed") do
+    case Repo.get_by(MemberPreview, keys) do
       nil ->
-        Repo.insert(%MemberPreview{
-          article_id: id,
-          target_type: "article",
-          type: "upvote",
-          emotion: "fixed",
-          members: members,
-          revision: 1,
-          updated_at: now
-        })
+        attrs =
+          Map.merge(Map.new(keys), %{
+            target_type: dim.target_type,
+            members: members,
+            revision: 1,
+            updated_at: now
+          })
+
+        Repo.insert(struct(MemberPreview, attrs))
 
       %MemberPreview{members: ^members} = row ->
         {:ok, row}

@@ -8,10 +8,22 @@ defmodule GroupherServer.Jobs do
       Context caller -> Jobs -> Oban job -> owning Context Facade
   """
 
-  @doc "唤醒独立互动消费角色。"
+  @doc """
+  唤醒独立互动消费角色。
+
+  ## Examples
+
+      Jobs.interaction_consume(:stats)
+  """
   defdelegate interaction_consume(role), to: GroupherServer.Jobs.Workflow
 
-  @doc "登记唯一的互动源事件批量唤醒。"
+  @doc """
+  登记唯一的互动源事件批量唤醒。
+
+  ## Examples
+
+      Jobs.interaction_dispatch()
+  """
   defdelegate interaction_dispatch(), to: GroupherServer.Jobs.Workflow
 
   @doc """
@@ -31,25 +43,6 @@ defmodule GroupherServer.Jobs do
       Jobs.report_threshold(42)
   """
   defdelegate report_threshold(report_id), to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Adds the scheduled preview job to the same transaction as its pending batch.
-
-  ## Examples
-
-      Jobs.schedule_member_preview(multi, batch_id, available_at)
-  """
-  defdelegate schedule_member_preview(multi, batch_id, available_at),
-    to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Resolves the job table used by the reaction preview recovery scanner.
-
-  ## Examples
-
-      Jobs.member_preview_job_prefix()
-  """
-  defdelegate member_preview_job_prefix(), to: GroupherServer.Jobs.Workflow
 
   @doc """
   Schedules reconciliation for a committed Ticket feedback change.

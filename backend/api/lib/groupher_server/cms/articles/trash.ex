@@ -235,6 +235,9 @@ defmodule GroupherServer.CMS.Articles.Trash do
         fn canonical ->
           action_id = item.trash_action_id
 
+          comment_ids =
+            Repo.all(from(c in Comment, where: c.article_id == ^canonical.id, select: c.id))
+
           with {:ok, :pass} <-
                  unlink_ticket_sources_before_delete(
                    canonical,
@@ -244,6 +247,8 @@ defmodule GroupherServer.CMS.Articles.Trash do
                  ),
                {:ok, lifecycle} <- Lifecycle.lock(canonical),
                {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
+               {:ok, :terminated} <- CMS.Interactions.terminate("article", [canonical.id]),
+               {:ok, :terminated} <- CMS.Interactions.terminate("comment", comment_ids),
                {:ok, _event} <-
                  activity(canonical, :permanently_deleted, actor, item.trash_action,
                    source: activity_source(opts),
@@ -289,6 +294,8 @@ defmodule GroupherServer.CMS.Articles.Trash do
            ),
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
          {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
+         {:ok, :terminated} <- CMS.Interactions.terminate("article", [canonical.id]),
+         {:ok, :terminated} <- CMS.Interactions.terminate("comment", comment_ids),
          {:ok, :pass} <-
            AlertWall.mark_target_deleted_in_transaction(
              :article,
@@ -309,6 +316,11 @@ defmodule GroupherServer.CMS.Articles.Trash do
            }),
          {:ok, :pass} <-
            CMS.Articles.RetainedHistory.ensure_unprotected(canonical, item.community_id),
+         {:ok, :registered} <-
+           CMS.SearchArtiments.Indexer.register_permanent_deletion(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref)
+           ),
          {:ok, _references} <- CMS.Articles.PermanentArticle.prepare_delete(canonical),
          {:ok, _history} <-
            CMS.Articles.RetainedHistory.remove_workspace(canonical, item.community_id),
@@ -316,7 +328,6 @@ defmodule GroupherServer.CMS.Articles.Trash do
            CMS.Articles.PermanentVersions.purge_in_transaction(canonical, item.community_id),
          {:ok, _deleted_article} <- Repo.delete(canonical),
          {:ok, _} <- delete_empty_action(action_id) do
-      _ = CMS.SearchArtiments.Indexer.enqueue_delete(canonical)
       {:ok, %{done: true, article_id: canonical.id}}
     end
   end

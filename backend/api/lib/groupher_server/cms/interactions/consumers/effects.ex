@@ -6,9 +6,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.{Events, Gate, Model.Article}
+  alias CMS.{Events, Gate, Model.Article, Model.Comment}
   alias CMS.Interactions.Model.InteractionEvent
   alias CMS.Outbox.InteractionQueue
 
@@ -30,7 +30,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
       Repo.all(from(e in InteractionEvent, where: e.id in ^ids))
       |> Map.new(&{&1.id, &1.identity_ref})
 
-    claims |> Enum.group_by(&{&1.target_ref, Map.get(events, &1.event_id)}) |> Map.values()
+    claims
+    |> Enum.group_by(&{&1.target_type, &1.target_ref, Map.get(events, &1.event_id)})
+    |> Map.values()
   end
 
   defp group(_role, claims), do: Enum.map(claims, &[&1])
@@ -91,39 +93,103 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp deliver(:ticket, event) do
-    case Repo.get(Article, event.article_ref) do
+    target =
+      case event.target_type do
+        :article -> Repo.get(Article, event.article_ref)
+        :comment -> Repo.get(Comment, String.to_integer(event.stable_target_ref))
+      end
+
+    case target do
       nil ->
         {:ok, :terminated}
 
-      article ->
+      resource ->
         CMS.Tickets.InteractionIntents.source_changed(
-          article,
+          resource,
           event.identity_ref,
           event.operation_ref
         )
     end
   end
 
-  defp deliver(:achievement, %InteractionEvent{action: :add, author_user_ref: recipient})
-       when is_integer(recipient) do
+  defp deliver(:achievement, %InteractionEvent{
+         type: type,
+         action: action,
+         author_user_ref: recipient
+       })
+       when is_integer(recipient) and type in [:upvote, :collect] do
     case Repo.get(User, recipient) do
-      nil -> {:ok, :terminated}
-      author -> Accounts.achievements_achieve(author, :inc, :upvote)
+      nil ->
+        {:ok, :terminated}
+
+      author ->
+        Accounts.achievements_achieve(author, if(action == :add, do: :inc, else: :dec), type)
     end
   end
 
   defp deliver(:achievement, _event), do: {:ok, :terminated}
 
-  defp deliver(
-         :notification,
-         %InteractionEvent{action: :add, target_type: :article, article_thread: "post"} = event
-       ) do
-    with {:ok, context} <- notification_context(event) do
-      notify(context, event)
+  defp deliver(:notification, %InteractionEvent{type: :collect} = event)
+       when is_integer(event.identity_ref) and is_integer(event.author_user_ref) do
+    with %User{} = actor <- Repo.get(User, event.identity_ref),
+         %User{} <- Repo.get(User, event.author_user_ref),
+         %Article{} = article <- Repo.get(Article, event.article_ref) do
+      attrs = %{
+        type: :collect,
+        thread: article.thread,
+        article_id: article.id,
+        user_id: event.author_user_ref,
+        delivery_key: "interaction:#{event.id}:notification"
+      }
+
+      if event.action == :add do
+        case Repo.get(CMS.Model.ArticlePublic, article.id) do
+          nil -> {:ok, :terminated}
+          public -> Messaging.send_notice(Map.put(attrs, :title, public.title), actor)
+        end
+      else
+        Messaging.revoke_notice(attrs, actor)
+      end
+    else
+      _ -> {:ok, :terminated}
+    end
+  end
+
+  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :article} = event) do
+    with {:ok, context} <- notification_context(event), do: notify(context, event)
+  end
+
+  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :comment} = event) do
+    with {:ok, {article, actor}} <- notification_context(event),
+         %Comment{} = comment <- Repo.get(Comment, String.to_integer(event.stable_target_ref)),
+         {:ok, _} <- comment_notice(event, article, comment, actor) do
+      Events.emit(:subscribe_community, %{target: article.community, user: actor})
+    else
+      {:ok, :unavailable} -> {:ok, :terminated}
+      nil -> {:ok, :terminated}
+      {:error, _} = error -> error
     end
   end
 
   defp deliver(:notification, _event), do: {:ok, :terminated}
+
+  defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor),
+    do: {:ok, :subscribed}
+
+  defp comment_notice(event, article, comment, actor) do
+    Messaging.send_notice(
+      %{
+        type: :upvote,
+        thread: article.thread,
+        article_id: article.id,
+        title: article.title,
+        user_id: event.author_user_ref,
+        comment_id: comment.id,
+        delivery_key: "interaction:#{event.id}:notification"
+      },
+      actor
+    )
+  end
 
   defp notification_context(event)
        when is_nil(event.identity_ref) or is_nil(event.author_user_ref) or
@@ -131,7 +197,14 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
        do: {:ok, :unavailable}
 
   defp notification_context(event) do
-    scope = Gate.scope(Article, nil, :read, CMS.Gate.Context.Scope.Article.public(:post))
+    thread = String.to_existing_atom(event.article_thread)
+
+    context =
+      if thread == :doc,
+        do: CMS.Gate.Context.Scope.Doc.public(),
+        else: CMS.Gate.Context.Scope.Article.public(thread)
+
+    scope = Gate.scope(Article, nil, :read, context)
 
     query =
       from(
@@ -176,7 +249,17 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp notify({post, actor}, event) do
     with {:ok, _} <-
-           Events.Notify.post_upvote(post, actor, "interaction:#{event.id}:notification"),
+           Messaging.send_notice(
+             %{
+               type: :upvote,
+               thread: post.thread,
+               article_id: post.id,
+               title: post.title,
+               user_id: event.author_user_ref,
+               delivery_key: "interaction:#{event.id}:notification"
+             },
+             actor
+           ),
          {:ok, _} <- Events.emit(:subscribe_community, %{target: post.community, user: actor}) do
       {:ok, :delivered}
     else

@@ -77,6 +77,37 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     {:ok, :pass}
   end
 
+  defp revoke_notice(%Notice{type: type} = notice, from_user) when type in [:upvote, :collect] do
+    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
+
+    {count, _} =
+      Repo.delete_all(
+        from(a in NoticeActor, where: a.notice_id == ^locked.id and a.user_id == ^from_user.id)
+      )
+
+    if count > 0 do
+      members =
+        Repo.all(
+          from(a in NoticeActor,
+            join: u in User,
+            on: u.id == a.user_id,
+            where: a.notice_id == ^locked.id,
+            order_by: [desc: a.id],
+            limit: 5,
+            select: u
+          )
+        )
+
+      if locked.from_users_count == 1 do
+        ORM.delete(locked)
+      else
+        ORM.update_embed(locked, :from_users, normalize_embed_users(members), %{
+          from_users_count: locked.from_users_count - 1
+        })
+      end
+    end
+  end
+
   defp revoke_notice(notify, from_user) do
     case length(notify.from_users) == 1 do
       true ->
@@ -92,7 +123,7 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     end
   end
 
-  defp merge_notification(%Notice{type: :upvote, thread: :post, comment_id: nil} = notice, actor) do
+  defp merge_notification(%Notice{type: type} = notice, actor) when type in [:upvote, :collect] do
     locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
     {:ok, inserted} = record_actor(locked, actor)
 
@@ -125,7 +156,7 @@ defmodule GroupherServer.Messaging.Notices.Persist do
       |> Repo.insert(mode: :savepoint)
 
     case result do
-      {:ok, %Notice{type: :upvote, thread: :post, comment_id: nil} = notice} ->
+      {:ok, %Notice{type: type} = notice} when type in [:upvote, :collect] ->
         with {:ok, _} <- record_actor(notice, from_user) do
           {:ok, notice}
         end
@@ -148,7 +179,9 @@ defmodule GroupherServer.Messaging.Notices.Persist do
             inserted_at: now,
             updated_at: now
           }
-        ], on_conflict: :nothing)
+        ],
+        on_conflict: :nothing
+      )
 
     {:ok, count}
   end
@@ -208,6 +241,17 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     |> order_by([n], desc: n.inserted_at, desc: n.id)
     |> limit(1)
     |> Repo.one()
+    |> done_result()
+  end
+
+  defp do_find_existing(queryable, %{type: type, user_id: user_id, from_user: from_user}, :all)
+       when type in [:upvote, :collect] do
+    from(n in queryable,
+      join: a in NoticeActor,
+      on: a.notice_id == n.id,
+      where: n.user_id == ^user_id and n.type == ^type and a.user_id == ^from_user.id
+    )
+    |> Repo.all()
     |> done_result()
   end
 
