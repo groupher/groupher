@@ -32,7 +32,12 @@ defmodule GroupherServer.Monitor.Findings.LogOutstanding do
         )
       )
       |> Enum.reduce(%{}, fn f, acc ->
-        merge(acc, f.evidence_metadata, f.evaluation_status == "recovered")
+        inactive =
+          state &&
+            get_in(state.group_state, [Monitor.Findings.Lifecycle.group_key(f), "active"]) ==
+              false
+
+        merge(acc, f.evidence_metadata, inactive || f.evaluation_status == "recovered")
       end)
     end
   end
