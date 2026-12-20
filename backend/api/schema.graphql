@@ -9463,6 +9463,9 @@ type EmotionStat {
   "Whether the viewer added this reaction."
   viewerHasReacted: Boolean
 
+  "Whether the same published counter includes the viewer."
+  publishedViewerHasReacted: Boolean
+
   "Revision of the persisted emotion preview."
   previewRevision: Int
 
@@ -9523,6 +9526,10 @@ type ViewerCommentEmotionState {
 
   "Whether the viewer added this emotion."
   viewerHasReacted: Boolean
+
+  publishedCount: Int
+
+  publishedViewerHasReacted: Boolean
 }
 
 type ViewerCommentState {
@@ -9531,6 +9538,10 @@ type ViewerCommentState {
 
   "Whether the viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
+
+  publishedUpvotesCount: Int
+
+  publishedViewerHasUpvoted: Boolean
 
   "Viewer reaction flags by emotion."
   emotions: [ViewerCommentEmotionState!]!
@@ -9581,6 +9592,10 @@ type CommentReply {
   "Revision of the comment's interaction state."
   commentInteractionRevision: Int
 
+  upvoteRevision: Int
+
+  emotionStatsRevision: Int
+
   "ID of the write command associated with this result, when available."
   commandId: ID
 
@@ -9622,6 +9637,8 @@ type CommentReply {
 
   "Whether the current viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
+
+  publishedViewerHasUpvoted: Boolean
 
   "Comment this reply directly addresses."
   replyToComment: Comment
@@ -9686,6 +9703,10 @@ type Comment {
   "Revision of the comment's interaction state."
   commentInteractionRevision: Int
 
+  upvoteRevision: Int
+
+  emotionStatsRevision: Int
+
   "ID of the write command associated with this result, when available."
   commandId: ID
 
@@ -9727,6 +9748,8 @@ type Comment {
 
   "Whether the current viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
+
+  publishedViewerHasUpvoted: Boolean
 
   "Comment this reply directly addresses."
   replyToComment: Comment

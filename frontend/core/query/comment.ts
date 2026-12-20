@@ -16,6 +16,7 @@ export type TCommentReconcileResult = {
     innerId: number
   }
   comments: Record<string, TComment | null>
+  observedAt: number
 }
 
 /** The same public request contract is used by SSR, finite and infinite consumers. */
@@ -96,31 +97,34 @@ const reconcile = (
   thread: TThread,
   innerId: string | number,
   commentRefs: readonly string[],
+  accountScope: string,
 ) => {
   const normalizedRefs = [...new Set(commentRefs.map(String))]
     .sort()
     .slice(0, CONFIRMED_COMMENT_RECEIPT_MAX_REFS)
   return queryOptions({
-    queryKey: commentKeys.reconcile(community, thread, innerId, normalizedRefs),
+    queryKey: commentKeys.reconcile(community, thread, innerId, normalizedRefs, accountScope),
     structuralSharing: preserveCommentProjection,
     queryFn: async ({ signal }) => {
+      const observedAt = Date.now()
       const response = await browserGraphQLRequest(
         commentsSchema.reconcileComments,
         {
           article: { community, thread, innerId: String(innerId) },
           commentInnerIds: normalizedRefs,
         },
-        { signal },
+        { signal, accountScope },
       )
       const payload = response.commentReconcileStates
       return {
+        observedAt,
         article: payload.article,
         comments: Object.fromEntries(
           payload.entries.map((entry) => [String(entry.commentInnerId), entry.comment]),
         ),
       } as unknown as TCommentReconcileResult
     },
-    enabled: normalizedRefs.length > 0,
+    enabled: Boolean(accountScope) && normalizedRefs.length > 0,
     staleTime: 0,
     gcTime: 30_000,
   })

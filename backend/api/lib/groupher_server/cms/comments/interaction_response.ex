@@ -10,7 +10,6 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
 
   alias GroupherServer.{CMS, Repo}
 
-  alias CMS.Comments.AuthorRelationState
   alias CMS.Model.PostSolution
 
   @doc """
@@ -46,13 +45,12 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
       |> Enum.uniq_by(& &1.id)
 
     with states when is_map(states) <- CMS.Interactions.viewer_states(all_comments, viewer, opts) do
-      author_upvoted_ids = author_upvoted_ids(all_comments, opts)
       solution_ids = solution_ids(all_comments)
 
       hydrated_by_id =
         Map.new(all_comments, fn comment ->
           state = Map.fetch!(states, {:comment, comment.id})
-          {comment.id, merge(comment, state, author_upvoted_ids, solution_ids)}
+          {comment.id, merge(comment, state, solution_ids)}
         end)
 
       top_level_by_id = Map.new(comments, &{&1.id, &1})
@@ -68,7 +66,6 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
                merge(
                  top_level,
                  Map.fetch!(states, {:comment, id}),
-                 author_upvoted_ids,
                  solution_ids
                )}
           end
@@ -85,14 +82,17 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
     end
   end
 
-  defp merge(comment, state, author_upvoted_ids, solution_ids) do
+  defp merge(comment, state, solution_ids) do
     comment
     |> Map.put(:upvotes_count, state.upvotes_count)
     |> Map.put(:comment_interaction_revision, state.interaction_revision)
+    |> Map.put(:upvote_revision, state.upvote_revision)
+    |> Map.put(:emotion_stats_revision, state.emotion_stats_revision)
     |> Map.put(:viewer_has_upvoted, state.viewer_has_upvoted)
+    |> Map.put(:published_viewer_has_upvoted, state.published_viewer_has_upvoted)
     |> Map.put(:is_solution, MapSet.member?(solution_ids, comment.id))
     |> Map.put(:emotions, emotion_map(state.emotions))
-    |> Map.put(:meta, comment_meta(comment, state, author_upvoted_ids))
+    |> Map.put(:meta, comment_meta(comment, state))
   end
 
   defp solution_ids([]), do: MapSet.new()
@@ -107,13 +107,13 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
     |> MapSet.new()
   end
 
-  defp comment_meta(comment, state, author_upvoted_ids) do
+  defp comment_meta(comment, state) do
     meta =
       (comment.meta || %{})
       |> Map.merge(
         Map.take(state, [:latest_upvoted_users, :upvote_preview_revision, :upvote_preview_pending])
       )
-      |> Map.put(:is_article_author_upvoted, MapSet.member?(author_upvoted_ids, comment.id))
+      |> Map.put(:is_article_author_upvoted, state.is_article_author_upvoted)
 
     meta
   end
@@ -126,17 +126,11 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
       |> Map.put(:"#{emotion.emotion}_preview_revision", emotion.preview_revision)
       |> Map.put(:"#{emotion.emotion}_preview_pending", emotion.preview_pending)
       |> Map.put(:"viewer_has_#{emotion.emotion}ed", emotion.viewer_has_reacted)
+      |> Map.put(
+        :"published_viewer_has_#{emotion.emotion}ed",
+        emotion.published_viewer_has_reacted
+      )
     end)
-  end
-
-  defp author_upvoted_ids(comments, opts) do
-    case Keyword.get(opts, :article_author_id) do
-      author_id when is_integer(author_id) ->
-        AuthorRelationState.upvoted_ids(Enum.map(comments, & &1.id), author_id)
-
-      _ ->
-        AuthorRelationState.upvoted_ids(comments)
-    end
   end
 
   defp embedded_replies(%{replies: replies}) when is_list(replies), do: replies

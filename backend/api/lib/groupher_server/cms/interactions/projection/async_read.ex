@@ -183,7 +183,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
         }
       )
 
-    rows = query |> dimension_private(dim, viewer) |> Repo.all()
+    rows = query |> comment_author_state(dim) |> dimension_private(dim, viewer) |> Repo.all()
     people = rows |> Enum.flat_map(& &1.members) |> Enum.uniq() |> users()
 
     Enum.map(rows, fn row ->
@@ -191,6 +191,20 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
       %{row | members: members}
     end)
   end
+
+  defp comment_author_state(query, %{target_type: "comment", type: "upvote"}) do
+    from([target: comment, stats: stats] in query,
+      join: article in CMS.Model.Article,
+      on: article.id == comment.article_id,
+      join: author in CMS.Model.Author,
+      on: author.id == article.author_id,
+      select_merge: %{
+        article_author_has_upvoted: RoaringBitmap.contains(stats.user_ids, author.user_id)
+      }
+    )
+  end
+
+  defp comment_author_state(query, _dim), do: query
 
   defp dimension_private(query, _dim, nil),
     do: select_merge(query, %{viewer_has_reacted: false, published_viewer_has_reacted: false})

@@ -62,6 +62,8 @@ export const CommentFields = graphql(`
     floor
     upvotesCount
     commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
     isArticleAuthor
     viewerHasUpvoted
     repliesCount
@@ -119,6 +121,8 @@ export const CommentPublicFields = graphql(`
     floor
     upvotesCount
     commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
     isArticleAuthor
     repliesCount
     repliesRevision
@@ -159,6 +163,8 @@ export const CommentPublicReplyFields = graphql(`
     floor
     upvotesCount
     commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
     isArticleAuthor
     repliesCount
     repliesRevision

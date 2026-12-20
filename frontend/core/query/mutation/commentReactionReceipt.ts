@@ -2,7 +2,8 @@ import {
   CONFIRMED_COMMENT_RECEIPT_MAX_REFS,
   CONFIRMED_WRITE_RECEIPT_TTL_MS,
 } from '~/constant/cache'
-import type { TComment, TEmotion } from '~/spec'
+import { mergeCommentViewerState, type TCommentViewerState } from '~/lib/commentViewerState'
+import type { TComment } from '~/spec'
 
 import {
   clearSessionReceipts,
@@ -12,85 +13,46 @@ import {
   writeSessionReceipt,
 } from '../sessionReceiptStorage'
 
-const RECEIPT_VERSION = 4
+const RECEIPT_VERSION = 5
 const storagePrefix = 'groupher:comment-reaction-receipt:'
 
-type TCommentReactionProjection = {
-  upvotesCount: number
-  emotions: Array<Pick<TEmotion, 'type' | 'count' | 'latestUsers'>>
-  commentInteractionRevision?: number
-}
-
-type TCommentViewerState = {
-  viewerHasUpvoted: boolean
-  viewerEmotion?: string | null
-}
-
 export type TCommentReactionReceipt = {
-  schemaVersion: 4
+  schemaVersion: 5
   commandId: string
   accountScope: string
   articleKey: string
   commentRef: string
-  publicProjection: TCommentReactionProjection
   viewerState: TCommentViewerState
   confirmedAt: number
   expiresAt: number
 }
 
-type TCommentReactionConfirmation = {
-  commandId: string
-  accountScope: string
-  articleKey: string
-  commentRef: string
-  upvotesCount: number
-  emotions: TCommentReactionProjection['emotions']
-  viewerHasUpvoted: boolean
-  viewerEmotion?: string | null
-  commentInteractionRevision?: number
-}
+type TCommentReactionConfirmation = Pick<
+  TCommentReactionReceipt,
+  'commandId' | 'accountScope' | 'articleKey' | 'commentRef' | 'viewerState'
+>
 
 const storageKey = (accountScope: string, articleKey: string, commentRef: string): string =>
   `${storagePrefix}${accountScope}:${articleKey}:${commentRef}`
 
 const validReceipt = (receipt: TCommentReactionReceipt): boolean =>
-  Boolean(
-    receipt.accountScope &&
-    receipt.articleKey &&
-    receipt.commentRef &&
-    receipt.publicProjection &&
-    receipt.viewerState,
-  )
+  Boolean(receipt.accountScope && receipt.articleKey && receipt.commentRef && receipt.viewerState)
 
-/** Stores the latest complete reaction projection for one account and Comment. */
+/** Stores the latest account-scoped private Fact and its paired published observations. */
 export const writeCommentReactionReceipt = (confirmation: TCommentReactionConfirmation): void => {
-  const { accountScope, articleKey, commentRef, commentInteractionRevision } = confirmation
+  const { accountScope, articleKey, commentRef } = confirmation
   const existing = readCommentReactionReceipt(accountScope, articleKey, commentRef)
-  const existingRevision = existing?.publicProjection.commentInteractionRevision
-  if (
-    existing &&
-    typeof existingRevision === 'number' &&
-    (typeof commentInteractionRevision !== 'number' ||
-      existingRevision > commentInteractionRevision)
-  ) {
-    return
-  }
-
-  const confirmedAt = Math.max(Date.now(), existing?.confirmedAt || 0)
+  if ((existing?.viewerState.observedAt || 0) > (confirmation.viewerState.observedAt || 0)) return
+  const confirmedAt = Math.max(Date.now(), (existing?.confirmedAt || 0) + 1)
   const receipt: TCommentReactionReceipt = {
     schemaVersion: RECEIPT_VERSION,
     commandId: confirmation.commandId,
     accountScope,
     articleKey,
     commentRef,
-    publicProjection: {
-      upvotesCount: confirmation.upvotesCount,
-      emotions: confirmation.emotions,
-      commentInteractionRevision,
-    },
     viewerState: {
-      viewerHasUpvoted: confirmation.viewerHasUpvoted,
-      viewerEmotion: confirmation.viewerEmotion,
+      ...confirmation.viewerState,
+      observedAt: confirmation.viewerState.observedAt || confirmedAt,
     },
     confirmedAt,
     expiresAt: confirmedAt + CONFIRMED_WRITE_RECEIPT_TTL_MS,
@@ -145,35 +107,18 @@ export const readCommentReactionReceipts = (
   ).map(({ receipt }) => receipt)
 }
 
-/** Applies a confirmed public reaction projection and viewer relation to a Comment. */
+/** Applies the private confirmed state only while rendering a Comment. */
 export const overlayCommentReactionReceipt = (
   comment: TComment,
   receipt: TCommentReactionReceipt,
-): TComment => {
-  const projection = receipt.publicProjection
-  const viewer = receipt.viewerState
-  const emotions = projection.emotions.map((emotion) => ({
-    ...emotion,
-    viewerHasReacted:
-      typeof viewer.viewerEmotion === 'string' && viewer.viewerEmotion === emotion.type,
-  })) as TComment['emotions']
-  return {
-    ...comment,
-    upvotesCount: projection.upvotesCount,
-    emotions,
-    viewerHasUpvoted: viewer.viewerHasUpvoted,
-    ...(typeof projection.commentInteractionRevision === 'number'
-      ? { commentInteractionRevision: projection.commentInteractionRevision }
-      : {}),
-  }
-}
+): TComment => mergeCommentViewerState(comment, { [String(comment.innerId)]: receipt.viewerState })
 
 /** Clears every Comment reaction confirmation owned by one account. */
 export const clearCommentReactionReceipts = (accountScope: string | null): void => {
   if (accountScope) clearSessionReceipts(`${storagePrefix}${accountScope}:`)
 }
 
-/** Removes one Comment reaction slot after its public revision catches up. */
+/** Removes one Comment reaction slot after its private read catches up. */
 export const clearCommentReactionReceipt = (
   accountScope: string | null,
   articleKey: string,

@@ -4,21 +4,33 @@ type TCommentEmotionType = Exclude<TEmotionRawType, 'UPVOTE'>
 
 export type TCommentViewerState = {
   viewerHasUpvoted?: boolean
+  observedAt?: number
+  publishedUpvotesCount?: number
+  publishedViewerHasUpvoted?: boolean
+  emotionPairs?: Partial<Record<TCommentEmotionType, { count: number; included: boolean }>>
   emotionFlags: Partial<Record<TCommentEmotionType, boolean>>
 }
 
 export type TCommentViewerStates = Record<string, TCommentViewerState>
 
 const stripComment = (comment: TComment): TComment => {
-  const { viewerHasUpvoted: _viewerHasUpvoted, ...publicComment } = comment
+  const {
+    viewerHasUpvoted: _viewerHasUpvoted,
+    publishedViewerHasUpvoted: _published,
+    ...publicComment
+  } = comment
   const emotions = (comment.emotions || []).map((emotion) => {
-    const { viewerHasReacted: _viewerHasReacted, ...publicEmotion } = emotion
+    const {
+      viewerHasReacted: _viewerHasReacted,
+      publishedViewerHasReacted: _published,
+      ...publicEmotion
+    } = emotion
     return publicEmotion
   })
 
   return {
     ...publicComment,
-    emotions,
+    emotions: emotions.filter((emotion) => (emotion.count || 0) > 0),
     replies: comment.replies?.map(stripComment) || [],
     replyToComment: comment.replyToComment ? stripComment(comment.replyToComment) : null,
   } as TComment
@@ -46,21 +58,75 @@ export const gatherCommentViewerIds = (comments: { entries: readonly TComment[] 
   return ids
 }
 
-/** Overlays viewer flags without allowing private query data to replace public aggregates. */
+/** Builds one private confirmation from a complete Comment mutation or reconcile read. */
+export const commentViewerStateFromResult = (
+  comment: TComment,
+  observedAt = Date.now(),
+): TCommentViewerState => {
+  const emotionFlags: TCommentViewerState['emotionFlags'] = {}
+  const emotionPairs: NonNullable<TCommentViewerState['emotionPairs']> = {}
+  for (const emotion of comment.emotions || []) {
+    if (!emotion.type || emotion.type === 'UPVOTE') continue
+    emotionFlags[emotion.type] = Boolean(emotion.viewerHasReacted)
+    if (typeof emotion.count === 'number' && typeof emotion.publishedViewerHasReacted === 'boolean')
+      emotionPairs[emotion.type] = {
+        count: emotion.count,
+        included: emotion.publishedViewerHasReacted,
+      }
+  }
+  return {
+    viewerHasUpvoted: comment.viewerHasUpvoted,
+    publishedUpvotesCount: comment.upvotesCount,
+    publishedViewerHasUpvoted: comment.publishedViewerHasUpvoted,
+    emotionFlags,
+    emotionPairs,
+    observedAt,
+  }
+}
+
+/** Displays the coherent published relation/count pair plus the current private Fact. */
 export const mergeCommentViewerState = (
   comment: TComment,
   states: TCommentViewerStates,
 ): TComment => {
   const state = states[String(comment.innerId)]
   const emotions = (comment.emotions || []).map((emotion) => {
-    const viewerHasReacted = state?.emotionFlags[emotion.type as TCommentEmotionType]
-    return typeof viewerHasReacted === 'boolean' ? { ...emotion, viewerHasReacted } : emotion
+    const type = emotion.type as TCommentEmotionType
+    const flag = state?.emotionFlags[type]
+    const pair = state?.emotionPairs?.[type]
+    if (typeof flag !== 'boolean') return emotion
+    return {
+      ...emotion,
+      viewerHasReacted: flag,
+      ...(pair ? { count: Math.max(0, pair.count + Number(flag) - Number(pair.included)) } : {}),
+    }
   })
-
+  for (const [type, flag] of Object.entries(state?.emotionFlags || {})) {
+    if (!flag || emotions.some((emotion) => emotion.type === type)) continue
+    const pair = state?.emotionPairs?.[type as TCommentEmotionType]
+    emotions.push({
+      type: type as TCommentEmotionType,
+      viewerHasReacted: true,
+      count: pair ? Math.max(0, pair.count + 1 - Number(pair.included)) : 0,
+    })
+  }
+  const viewerHasUpvoted = state?.viewerHasUpvoted
+  const paired =
+    typeof state?.publishedUpvotesCount === 'number' &&
+    typeof state.publishedViewerHasUpvoted === 'boolean' &&
+    typeof viewerHasUpvoted === 'boolean'
   return {
     ...comment,
-    ...(typeof state?.viewerHasUpvoted === 'boolean'
-      ? { viewerHasUpvoted: state.viewerHasUpvoted }
+    ...(typeof viewerHasUpvoted === 'boolean' ? { viewerHasUpvoted } : {}),
+    ...(paired
+      ? {
+          upvotesCount: Math.max(
+            0,
+            state.publishedUpvotesCount! +
+              Number(viewerHasUpvoted) -
+              Number(state.publishedViewerHasUpvoted),
+          ),
+        }
       : {}),
     emotions,
     replies: comment.replies?.map((reply) => mergeCommentViewerState(reply, states)) || [],

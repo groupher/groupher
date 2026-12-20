@@ -339,15 +339,34 @@ export const patchCommentViewerChanges = (
   return prepareOptimisticCache(() => {
     const changes: TOptimisticChange[] = []
     const prefix = viewerQueryKeys.commentStatePrefix(context.accountScope!, target.articleKey)
-    for (const { queryKey } of queryClient.getQueryCache().findAll({ queryKey: prefix })) {
-      const previous = queryClient.getQueryData<TCommentViewerStates>(queryKey)
-      const current = previous?.[target.commentInnerId]
+    const keys = queryClient
+      .getQueryCache()
+      .findAll({ queryKey: prefix })
+      .map(({ queryKey }) => queryKey)
+    if (keys.length === 0)
+      keys.push(
+        viewerQueryKeys.commentStates(context.accountScope!, target.articleKey, [
+          target.commentInnerId,
+        ]),
+      )
+    for (const queryKey of keys) {
+      const previous = queryClient.getQueryData<TCommentViewerStates>(queryKey) || {}
+      const current = previous[target.commentInnerId] || {
+        viewerHasUpvoted: Boolean(target.comment.viewerHasUpvoted),
+        emotionFlags: Object.fromEntries(
+          (target.comment.emotions || []).flatMap((emotion) =>
+            emotion.type && emotion.type !== 'UPVOTE'
+              ? [[emotion.type, Boolean(emotion.viewerHasReacted)]]
+              : [],
+          ),
+        ),
+      }
       const emotionName = typeof value === 'object' ? value.name.toUpperCase() : ''
       const before =
         field === 'viewerHasUpvoted'
           ? current?.viewerHasUpvoted
           : current?.emotionFlags[emotionName as keyof typeof current.emotionFlags]
-      if (!previous || !current || typeof before !== 'boolean') continue
+      const previousFlag = before ?? false
       const enabled = typeof value === 'object' ? value.enabled : value
       const nextState =
         field === 'viewerHasUpvoted'
@@ -368,7 +387,7 @@ export const patchCommentViewerChanges = (
         queryKey,
         entityKey: `${target.articleKey}:${target.commentInnerId}:${field === 'emotionFlags' ? emotionName : ''}`,
         field: field === 'emotionFlags' ? `${field}:${emotionName}` : field,
-        before,
+        before: previousFlag,
         optimistic: enabled,
         commandId: context.commandId,
         rollback: 'restore-if-owned-and-value-matches',
@@ -388,8 +407,11 @@ export const patchCommentViewerChanges = (
               ...currentStates,
               [target.commentInnerId]:
                 field === 'viewerHasUpvoted'
-                  ? { ...state, viewerHasUpvoted: before }
-                  : { ...state, emotionFlags: { ...state.emotionFlags, [emotionName]: before } },
+                  ? { ...state, viewerHasUpvoted: previousFlag }
+                  : {
+                      ...state,
+                      emotionFlags: { ...state.emotionFlags, [emotionName]: previousFlag },
+                    },
             }
           })
         },
@@ -575,7 +597,11 @@ export const updateCommentEmotion = (
   const emotions = comment.emotions || []
   const exists = emotions.some((emotion) => emotion.type === emotionType)
   const nextEmotions = emotions.map((emotion) => {
-    const { viewerHasReacted: _viewerHasReacted, ...publicEmotion } = emotion
+    const {
+      viewerHasReacted: _viewerHasReacted,
+      publishedViewerHasReacted: _published,
+      ...publicEmotion
+    } = emotion
     return emotion.type === emotionType
       ? {
           ...publicEmotion,
@@ -603,10 +629,16 @@ export type TCommentMutationResult = TComment
 
 /** Removes viewer flags before storing the public emotion projection. */
 export const publicEmotions = (comment: TComment): TComment['emotions'] =>
-  (comment.emotions || []).map((emotion) => {
-    const { viewerHasReacted: _viewerHasReacted, ...publicEmotion } = emotion
-    return publicEmotion
-  }) as TComment['emotions']
+  (comment.emotions || [])
+    .map((emotion) => {
+      const {
+        viewerHasReacted: _viewerHasReacted,
+        publishedViewerHasReacted: _published,
+        ...publicEmotion
+      } = emotion
+      return publicEmotion
+    })
+    .filter((emotion) => (emotion.count || 0) > 0) as TComment['emotions']
 
 /** Resolves the public and viewer query identities for one Comment reaction. */
 const commentReactionQueryKeys = (
@@ -638,24 +670,18 @@ export const commentReactionAuthorityTargets = (
 ): readonly TAuthorityTarget[] =>
   commentReactionQueryKeys(context, target).map((queryKey) => ({ queryKey }))
 
-/** Combines public reaction and viewer relation changes into one optimistic plan. */
+/** Applies only the account-scoped optimistic Fact flag. */
 export const makeCommentReactionPlan = (
   context: TOperationContext,
   target: TCommentTarget,
-  publicField: Exclude<keyof TComment, 'innerId'>,
-  publicUpdater: (comment: TComment) => TComment,
   viewerField: 'viewerHasUpvoted' | 'emotionFlags',
   viewerValue: boolean | { name: TEmotionType; enabled: boolean },
-): TOptimisticPlan => {
-  const changes = patchCommentChanges(
+): TOptimisticPlan => ({
+  changes: patchCommentViewerChanges(
     context.queryClient,
     target,
-    publicField,
-    publicUpdater,
+    viewerField,
+    viewerValue,
     context,
-  )
-  changes.push(
-    ...patchCommentViewerChanges(context.queryClient, target, viewerField, viewerValue, context),
-  )
-  return { changes }
-}
+  ),
+})

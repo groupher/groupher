@@ -99,6 +99,29 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert Repo.aggregate(from(a in NoticeActor, where: a.notice_id == ^notice.id), :count) == 7
   end
 
+  test "同一成员多次点赞合并通知并确认所有对应待办" do
+    {_community, post, _, author} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, 3} = InteractionDispatcher.dispatch()
+    assert {:ok, outcomes} = Effects.run(:notification)
+    assert Enum.count(outcomes, &(&1 == :delivered)) == 1
+    notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
+    assert notice.from_users_count == 1
+
+    assert 2 ==
+             Repo.aggregate(
+               from(t in ConsumerTodo,
+                 where:
+                   t.target_ref == ^post.id and t.consumer == "notification" and t.status == :done
+               ),
+               :count
+             )
+  end
+
   test "Ticket 已绑定来源的点赞追加可靠反馈意图并按当前事实收敛" do
     {community, post, _, _author} = mock_article(:post)
     {:ok, admin} = db_insert(:user)

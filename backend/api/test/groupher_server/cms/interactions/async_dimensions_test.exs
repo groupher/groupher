@@ -135,4 +135,53 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDimensionsTest do
     assert %{upvotes_count: 0, viewer_has_upvoted: false} =
              CMS.Interactions.viewer_state(comment, actor)
   end
+
+  test "私人评论查询在公开发布前返回当前 Fact 与已发布同版数据" do
+    {community, article, _, author} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+
+    {:ok, comment} =
+      CMS.Comments.create_comment(
+        community,
+        :post,
+        article.inner_id,
+        mock_comment(),
+        author,
+        Ecto.UUID.generate()
+      )
+
+    assert {:ok, _} = CMS.Interactions.upvote(comment, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.emotion(comment, :heart, actor, Ecto.UUID.generate())
+
+    doc = """
+    query Private($article: ArticlePathInput!, $commentInnerIds: [ID!]!) {
+      commentViewerStates(article: $article, commentInnerIds: $commentInnerIds) {
+        innerId viewerHasUpvoted publishedUpvotesCount publishedViewerHasUpvoted
+        emotions { type viewerHasReacted publishedCount publishedViewerHasReacted }
+      }
+    }
+    """
+
+    variables = %{
+      article: %{community: community.slug, thread: "POST", innerId: article.inner_id},
+      commentInnerIds: [comment.inner_id]
+    }
+
+    data = gq_query(simu_conn(:user, actor), doc, variables)
+
+    assert [
+             %{
+               "viewerHasUpvoted" => true,
+               "publishedUpvotesCount" => 0,
+               "publishedViewerHasUpvoted" => false,
+               "emotions" => emotions
+             }
+           ] = data
+
+    assert %{
+             "viewerHasReacted" => true,
+             "publishedCount" => 0,
+             "publishedViewerHasReacted" => false
+           } = Enum.find(emotions, &(&1["type"] == "HEART"))
+  end
 end

@@ -3544,6 +3544,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:count, :integer)
     @desc "Whether the viewer added this reaction."
     field(:viewer_has_reacted, :boolean)
+    @desc "Whether the same published counter includes the viewer."
+    field(:published_viewer_has_reacted, :boolean)
     @desc "Revision of the persisted emotion preview."
     field(:preview_revision, :integer)
     @desc "Whether this emotion has a scheduled preview refresh."
@@ -3590,6 +3592,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:type, non_null(:emotion_type))
     @desc "Whether the viewer added this emotion."
     field(:viewer_has_reacted, :boolean)
+    field(:published_count, :integer)
+    field(:published_viewer_has_reacted, :boolean)
   end
 
   object :viewer_comment_state do
@@ -3597,6 +3601,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:inner_id, non_null(:id))
     @desc "Whether the viewer has upvoted the comment."
     field(:viewer_has_upvoted, :boolean)
+    field(:published_upvotes_count, :integer)
+    field(:published_viewer_has_upvoted, :boolean)
     @desc "Viewer reaction flags by emotion."
     field(:emotions, non_null(list_of(non_null(:viewer_comment_emotion_state))))
   end

@@ -39,7 +39,23 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     |> Map.values()
   end
 
-  defp group(_role, claims), do: Enum.map(claims, &[&1])
+  defp group(:notification, claims) do
+    ids = Enum.map(claims, & &1.event_id)
+    events = Repo.all(from(e in InteractionEvent, where: e.id in ^ids)) |> Map.new(&{&1.id, &1})
+
+    claims
+    |> Enum.group_by(fn claim ->
+      case Map.get(events, claim.event_id) do
+        %InteractionEvent{type: type, action: :add} = event when type in [:upvote, :emotion] ->
+          {event.target_type, event.stable_target_ref, event.type, event.identity_ref,
+           event.author_user_ref, event.binding_ref, event.community_ref}
+
+        _ ->
+          {:individual, claim.id}
+      end
+    end)
+    |> Map.values()
+  end
 
   defp consume(role, claims) do
     result =
@@ -133,18 +149,22 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
         |> Enum.reject(&is_nil(&1.author_user_ref))
         |> Enum.frequencies_by(& &1.author_user_ref)
 
-      Enum.reduce_while(recipients, {:ok, :pass}, fn {recipient, count}, _ ->
-        case Repo.get(User, recipient) do
-          nil ->
-            {:cont, {:ok, :pass}}
+      Enum.reduce_while(
+        recipients,
+        {:ok, if(map_size(recipients) == 0, do: :terminated, else: :pass)},
+        fn {recipient, count}, _ ->
+          case Repo.get(User, recipient) do
+            nil ->
+              {:cont, {:ok, :pass}}
 
-          author ->
-            case Accounts.achievements_credit_upvotes_in_transaction(author, count) do
-              {:ok, _} = result -> {:cont, result}
-              {:error, _} = error -> {:halt, error}
-            end
+            author ->
+              case Accounts.achievements_credit_upvotes_in_transaction(author, count) do
+                {:ok, _} = result -> {:cont, result}
+                {:error, _} = error -> {:halt, error}
+              end
+          end
         end
-      end)
+      )
     else
       {:error, :interaction_achievement_group_mismatch}
     end

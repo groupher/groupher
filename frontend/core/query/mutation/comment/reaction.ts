@@ -1,5 +1,5 @@
 import { browserGraphQLRequest } from '~/graphql/client'
-import type { TCommentViewerStates } from '~/lib/commentViewerState'
+import { commentViewerStateFromResult, type TCommentViewerStates } from '~/lib/commentViewerState'
 import type { TEmotionRawType, TEmotionType } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
 
@@ -16,10 +16,40 @@ import {
   patchCommentViewerState,
   publicEmotions,
   selectCommentFromCache,
-  updateCommentEmotion,
   type TCommentMutationResult,
   type TCommentTarget,
 } from './cache'
+
+const mergePublishedReaction = (
+  comment: TCommentTarget['comment'],
+  result: TCommentMutationResult,
+) => {
+  const newerUpvote =
+    typeof result.upvoteRevision === 'number'
+      ? result.upvoteRevision >= (comment.upvoteRevision ?? -1)
+      : (result.commentInteractionRevision ?? 0) >= (comment.commentInteractionRevision ?? 0)
+  const newerEmotion =
+    typeof result.emotionStatsRevision === 'number'
+      ? result.emotionStatsRevision >= (comment.emotionStatsRevision ?? -1)
+      : (result.commentInteractionRevision ?? 0) >= (comment.commentInteractionRevision ?? 0)
+  return {
+    ...comment,
+    ...(newerUpvote
+      ? {
+          upvotesCount: result.upvotesCount,
+          upvoteRevision: result.upvoteRevision,
+          ...(result.meta ? { meta: result.meta } : {}),
+        }
+      : {}),
+    ...(newerEmotion
+      ? { emotions: publicEmotions(result), emotionStatsRevision: result.emotionStatsRevision }
+      : {}),
+    commentInteractionRevision: Math.max(
+      comment.commentInteractionRevision ?? 0,
+      result.commentInteractionRevision ?? 0,
+    ),
+  }
+}
 
 export const commentUpvoteOperation = {
   name: 'comment.upvote',
@@ -38,23 +68,14 @@ export const commentUpvoteOperation = {
       }
     }
     return Boolean(
+      target.comment.viewerHasUpvoted ??
       selectCommentFromCache(context.queryClient, target.scope, target.comment).viewerHasUpvoted,
     )
   },
   queriesToCancel: commentReactionCancelTargets,
   authorityTargets: commentReactionAuthorityTargets,
   prepare: (context: TOperationContext, target: TCommentTarget, next: boolean) =>
-    makeCommentReactionPlan(
-      context,
-      target,
-      'upvotesCount',
-      (comment) => ({
-        ...comment,
-        upvotesCount: Math.max(0, (comment.upvotesCount || 0) + (next ? 1 : -1)),
-      }),
-      'viewerHasUpvoted',
-      next,
-    ),
+    makeCommentReactionPlan(context, target, 'viewerHasUpvoted', next),
   execute: async (
     _context: TOperationContext,
     target: TCommentTarget,
@@ -96,14 +117,9 @@ export const commentUpvoteOperation = {
         commandId: context.commandId,
         commentInnerId: target.commentInnerId,
       })
-    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
-      ...comment,
-      meta: result.meta,
-      upvotesCount: result.upvotesCount,
-      ...(typeof result.commentInteractionRevision === 'number'
-        ? { commentInteractionRevision: result.commentInteractionRevision }
-        : {}),
-    }))
+    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) =>
+      mergePublishedReaction(comment, result),
+    )
     if (context.accountScope) {
       patchCommentViewerState(
         context.queryClient,
@@ -112,6 +128,7 @@ export const commentUpvoteOperation = {
         target.commentInnerId,
         (state) => ({
           ...state,
+          ...commentViewerStateFromResult(result),
           viewerHasUpvoted:
             typeof result.viewerHasUpvoted === 'boolean'
               ? result.viewerHasUpvoted
@@ -125,15 +142,13 @@ export const commentUpvoteOperation = {
         accountScope: context.accountScope,
         articleKey: target.articleKey,
         commentRef: target.commentInnerId,
-        upvotesCount: result.upvotesCount || 0,
-        emotions: publicEmotions(result) || [],
-        viewerHasUpvoted:
-          typeof result.viewerHasUpvoted === 'boolean' ? result.viewerHasUpvoted : nextViewerState,
-        viewerEmotion: (result.emotions || []).find((emotion) => emotion.viewerHasReacted)?.type,
-        commentInteractionRevision:
-          typeof result.commentInteractionRevision === 'number'
-            ? result.commentInteractionRevision
-            : undefined,
+        viewerState: {
+          ...commentViewerStateFromResult(result),
+          viewerHasUpvoted:
+            typeof result.viewerHasUpvoted === 'boolean'
+              ? result.viewerHasUpvoted
+              : nextViewerState,
+        },
       })
     }
   },
@@ -160,20 +175,18 @@ export const commentEmotionOperation = {
       }
     }
     const comment = selectCommentFromCache(context.queryClient, target.scope, target.comment)
-    const emotion = (comment.emotions || []).find((item) => item.type === target.emotionName)
+    const emotion =
+      (target.comment.emotions || []).find((item) => item.type === target.emotionName) ||
+      (comment.emotions || []).find((item) => item.type === target.emotionName)
     return Boolean(emotion?.viewerHasReacted)
   },
   queriesToCancel: commentReactionCancelTargets,
   authorityTargets: commentReactionAuthorityTargets,
   prepare: (context: TOperationContext, target: TCommentEmotionTarget, next: boolean) =>
-    makeCommentReactionPlan(
-      context,
-      target,
-      'emotions',
-      (comment) => updateCommentEmotion(comment, target.emotionName, next),
-      'emotionFlags',
-      { name: target.emotionName, enabled: next },
-    ),
+    makeCommentReactionPlan(context, target, 'emotionFlags', {
+      name: target.emotionName,
+      enabled: next,
+    }),
   execute: async (
     _context: TOperationContext,
     target: TCommentEmotionTarget,
@@ -219,13 +232,9 @@ export const commentEmotionOperation = {
         commandId: context.commandId,
         commentInnerId: target.commentInnerId,
       })
-    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
-      ...comment,
-      emotions: publicEmotions(result),
-      ...(typeof result.commentInteractionRevision === 'number'
-        ? { commentInteractionRevision: result.commentInteractionRevision }
-        : {}),
-    }))
+    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) =>
+      mergePublishedReaction(comment, result),
+    )
     if (context.accountScope) {
       const confirmed = (result.emotions || []).find(
         (emotion) => emotion.type === target.emotionName,
@@ -237,8 +246,9 @@ export const commentEmotionOperation = {
         target.commentInnerId,
         (state) => ({
           ...state,
+          ...commentViewerStateFromResult(result),
           emotionFlags: {
-            ...state.emotionFlags,
+            ...commentViewerStateFromResult(result).emotionFlags,
             [target.emotionName]:
               typeof confirmed?.viewerHasReacted === 'boolean'
                 ? confirmed.viewerHasReacted
@@ -253,14 +263,13 @@ export const commentEmotionOperation = {
         accountScope: context.accountScope,
         articleKey: target.articleKey,
         commentRef: target.commentInnerId,
-        upvotesCount: result.upvotesCount || target.comment.upvotesCount || 0,
-        emotions: publicEmotions(result) || [],
-        viewerHasUpvoted: Boolean(result.viewerHasUpvoted ?? target.comment.viewerHasUpvoted),
-        viewerEmotion: (result.emotions || []).find((emotion) => emotion.viewerHasReacted)?.type,
-        commentInteractionRevision:
-          typeof result.commentInteractionRevision === 'number'
-            ? result.commentInteractionRevision
-            : undefined,
+        viewerState: {
+          ...commentViewerStateFromResult(result),
+          emotionFlags: {
+            ...commentViewerStateFromResult(result).emotionFlags,
+            [target.emotionName]: nextViewerState,
+          },
+        },
       })
     }
   },

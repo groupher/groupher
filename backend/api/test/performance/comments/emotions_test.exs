@@ -97,7 +97,7 @@ defmodule GroupherServer.Performance.CommentEmotionsTest do
     if count == 0 do
       assert is_nil(emotion)
     else
-      assert emotion["count"] == 1
+      assert emotion["count"] == 0
       assert emotion["viewerHasReacted"]
     end
 
@@ -109,6 +109,10 @@ defmodule GroupherServer.Performance.CommentEmotionsTest do
              ),
              :count
            ) == count
+
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
 
     guest =
       gq_query(simu_conn(:guest), SqlCase.document("OneComment"), %{

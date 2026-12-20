@@ -271,6 +271,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     DefaultViewerState.comment()
     |> Map.merge(%{
       upvotes_count: value(state, :upvotes_count, 0),
+      upvote_revision: value(state, :interaction_revision, 0),
+      emotion_stats_revision: get_in(state, [:emotions, :revision_total]) || 0,
+      is_article_author_upvoted: value(state, :is_article_author_upvoted, false),
       interaction_revision:
         value(state, :interaction_revision, 0) +
           (get_in(state, [:emotions, :revision_total]) || 0),
@@ -279,7 +282,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       upvote_preview_revision: value(state, :upvote_preview_revision, 0),
       upvote_preview_pending: value(state, :upvote_preview_pending, false),
       emotions: emotions(state, :comment),
-      viewer_has_upvoted: value(state, :viewer_has_upvoted, false)
+      viewer_has_upvoted: value(state, :viewer_has_upvoted, false),
+      published_viewer_has_upvoted: value(state, :published_viewer_has_upvoted, false)
     })
   end
 
@@ -328,7 +332,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
           Enum.map(value(values, :"latest_#{emotion}_users", []), &Embeds.User.normalize/1),
         preview_revision: value(values, :"#{emotion}_preview_revision", 0),
         preview_pending: value(values, :"#{emotion}_preview_pending", false),
-        viewer_has_reacted: value(values, :"viewer_has_#{emotion}ed", false)
+        viewer_has_reacted: value(values, :"viewer_has_#{emotion}ed", false),
+        published_viewer_has_reacted: value(values, :"published_viewer_has_#{emotion}ed", false)
       })
     end)
   end
@@ -358,6 +363,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
          upvote_preview_pending: upvote.preview_pending,
          viewer_has_upvoted: upvote.viewer_has_reacted,
          published_viewer_has_upvoted: upvote.published_viewer_has_reacted,
+         is_article_author_upvoted: Map.get(upvote, :article_author_has_upvoted, false),
          collects_count: value(collect, :count, 0),
          latest_collected_users: value(collect, :members, []),
          collect_preview_revision: value(collect, :preview_revision, 0),
@@ -389,6 +395,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
         :"#{emotion}_preview_revision" => row.preview_revision,
         :"#{emotion}_preview_pending" => row.preview_pending,
         :"viewer_has_#{emotion}ed" => row.viewer_has_reacted,
+        :"published_viewer_has_#{emotion}ed" => row.published_viewer_has_reacted,
         revision_total: row.revision,
         stats_pending_repair: row.stats_pending_repair
       }

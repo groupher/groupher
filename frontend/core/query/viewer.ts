@@ -58,9 +58,13 @@ const commentViewerStates = graphql(`
     commentViewerStates(article: $article, commentInnerIds: $commentInnerIds) {
       innerId
       viewerHasUpvoted
+      publishedUpvotesCount
+      publishedViewerHasUpvoted
       emotions {
         type
         viewerHasReacted
+        publishedCount
+        publishedViewerHasReacted
       }
     }
   }
@@ -315,8 +319,10 @@ const fetchArticleInteractionStates = async (
 const fetchCommentViewerStates = async (
   article: ArticlePathInput,
   commentInnerIds: readonly string[],
+  accountScope: string,
   signal?: AbortSignal,
 ): Promise<TCommentViewerStates> => {
+  const observedAt = Date.now()
   const normalizedIds = [...new Set(commentInnerIds.map(String))].sort()
   const responses = await Promise.all(
     chunk(normalizedIds, viewerBatchSize).map((ids) =>
@@ -326,7 +332,7 @@ const fetchCommentViewerStates = async (
           article,
           commentInnerIds: ids,
         },
-        { signal },
+        { signal, accountScope },
       ),
     ),
   )
@@ -334,13 +340,26 @@ const fetchCommentViewerStates = async (
   for (const data of responses) {
     for (const comment of data.commentViewerStates) {
       const emotionFlags: TCommentViewerStates[string]['emotionFlags'] = {}
+      const emotionPairs: NonNullable<TCommentViewerStates[string]['emotionPairs']> = {}
       for (const emotion of comment.emotions) {
         if (emotion.type !== 'UPVOTE') {
           emotionFlags[emotion.type] = emotion.viewerHasReacted ?? false
+          if (
+            typeof emotion.publishedCount === 'number' &&
+            typeof emotion.publishedViewerHasReacted === 'boolean'
+          )
+            emotionPairs[emotion.type] = {
+              count: emotion.publishedCount,
+              included: emotion.publishedViewerHasReacted,
+            }
         }
       }
       states[String(comment.innerId)] = {
         emotionFlags,
+        emotionPairs,
+        observedAt,
+        publishedUpvotesCount: comment.publishedUpvotesCount ?? undefined,
+        publishedViewerHasUpvoted: comment.publishedViewerHasUpvoted ?? undefined,
         viewerHasUpvoted: comment.viewerHasUpvoted ?? undefined,
       }
     }
@@ -400,8 +419,20 @@ const commentStates = (
   return queryOptions({
     queryKey: viewerQueryKeys.commentStates(accountScope, articleKeyValue, normalizedIds),
     queryFn: ({ signal }) =>
-      accountScope ? fetchCommentViewerStates(normalizedArticle, normalizedIds, signal) : {},
+      accountScope
+        ? fetchCommentViewerStates(normalizedArticle, normalizedIds, accountScope, signal)
+        : {},
     enabled: !!accountScope && normalizedIds.length > 0,
+    structuralSharing: (previous, incoming) => {
+      const old = previous as TCommentViewerStates | undefined
+      const next = incoming as TCommentViewerStates
+      return Object.fromEntries(
+        Object.entries(next).map(([id, state]) => [
+          id,
+          (old?.[id]?.observedAt || 0) > (state.observedAt || 0) ? old![id] : state,
+        ]),
+      )
+    },
     staleTime: 30_000,
   })
 }

@@ -206,9 +206,12 @@ export type TComment = {
   replyToComment?: TComment | null
   upvotesCount?: number
   commentInteractionRevision?: number
+  upvoteRevision?: number
+  emotionStatsRevision?: number
   previewRequested?: boolean
   reactionOutcome?: ReactionOutcome
   viewerHasUpvoted?: boolean
+  publishedViewerHasUpvoted?: boolean
   isArticleAuthor?: boolean
   emotions?: TEmotion[]
   meta?: {

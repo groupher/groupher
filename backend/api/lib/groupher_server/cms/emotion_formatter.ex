@@ -24,8 +24,7 @@ defmodule GroupherServer.CMS.EmotionFormatter do
         }
       ]
 
-  Zero-count emotions are filtered out, so the API only returns the sparse
-  set of active reactions instead of every supported reaction type.
+  Public zero-count emotions are omitted; a current private reaction is visible before publication.
 
   Business position:
 
@@ -43,7 +42,7 @@ defmodule GroupherServer.CMS.EmotionFormatter do
   @doc """
   Transforms internal emotion embeds into a sparse API-facing array.
 
-  Zero-count emotions are filtered out and the result is sorted by count
+  Public zero-count emotions are omitted and the result is sorted by count
   descending, then by emotion name.
 
   ## Examples
@@ -65,21 +64,28 @@ defmodule GroupherServer.CMS.EmotionFormatter do
     |> Enum.reduce([], fn emotion, acc ->
       count = Map.get(emotions, :"#{emotion}_count", 0) || 0
 
-      if count > 0 do
-        latest_users = Map.get(emotions, :"latest_#{emotion}_users", [])
-        viewer_has_reacted = Map.get(emotions, :"viewer_has_#{emotion}ed", false)
+      viewer_has_reacted = Map.get(emotions, :"viewer_has_#{emotion}ed", false) || false
 
-        acc ++
-          [
-            %{
-              type: emotion,
-              count: count,
-              viewer_has_reacted: viewer_has_reacted,
-              latest_users: latest_users,
-              preview_revision: Map.get(emotions, :"#{emotion}_preview_revision", 0),
-              preview_pending: Map.get(emotions, :"#{emotion}_preview_pending", false)
-            }
-          ]
+      if count > 0 or viewer_has_reacted do
+        latest_users = Map.get(emotions, :"latest_#{emotion}_users", [])
+
+        stat = %{
+          type: emotion,
+          count: count,
+          viewer_has_reacted: viewer_has_reacted,
+          latest_users: latest_users,
+          preview_revision: Map.get(emotions, :"#{emotion}_preview_revision", 0),
+          preview_pending: Map.get(emotions, :"#{emotion}_preview_pending", false)
+        }
+
+        key = :"published_viewer_has_#{emotion}ed"
+
+        stat =
+          if Map.has_key?(emotions, key),
+            do: Map.put(stat, :published_viewer_has_reacted, Map.get(emotions, key)),
+            else: stat
+
+        [stat | acc]
       else
         acc
       end
