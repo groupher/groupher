@@ -2,6 +2,8 @@
 
 > 状态：current
 
+团队与公开社区的分工见 [Workspace 产品职责](../product/workspace.md)。
+
 Workspace 编辑 Docs 或 Article WorkingCopy 时，服务端 publisher 将内容、预期 revision 和身份交给可信发布入口。修改共享编辑流程要核对传入的 revision 和 Phoenix 返回的结果。[Workspace POST 路由](../../frontend/workspace/src/routes/api/content/publish.ts) · [Core 共享处理函数](../../frontend/core/lib/server/content-publisher.ts) · [发布请求测试](../../frontend/workspace/src/server/content-publisher.test.ts) · [跨服务合同](../architecture/content-publisher.md)
 
 本目录记录 Workspace 当前的路由和状态管理。历史框架迁移统一归入 `migrations/`。

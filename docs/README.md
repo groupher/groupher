@@ -2,6 +2,12 @@
 
 > 状态：current
 
+## 产品理念与设计
+
+先读[产品总览](product/README.md)。评估方向看[愿景](product/vision.md)、[定位](product/positioning.md)和[取舍原则](product/principles.md)。设计面向成员的体验看 [Community](product/community.md)，设计团队工作看 [Workspace](product/workspace.md)。跨模块术语查[核心概念](product/concepts.md)。
+
+## 如何查当前行为
+
 从应用或功能的 README 查当前用法，从模块的 roadmap/ 查演进依据。[全局路线图](roadmap.md) 汇总跨模块待办。未确定归属的[问题](issues/README.md)和[想法](ideas/README.md)可独立记录。
 
 ## 应用
@@ -33,9 +39,13 @@ Lifecycle、Interaction、Post、Docs、Wallpaper、Reporting 和 Search。
 - [`deploy/`](./deploy)：部署拓扑、发布、切流、回滚和生产验收。
 - [`migrations/`](./migrations)：跨应用或跨框架的阶段性迁移记录。
 
-新增文档应优先进入所属应用或 Feature，不再按前端/后端或完成状态划分目录。
+新增产品决策进入 `product/`，实现文档优先进入所属应用或 Feature，不再按前端/后端或完成状态划分目录。
 
 ## 文档角色与命名
+
+### 产品文档
+
+`product/` 保存跨模块、长期有效的产品决策。记录服务对象、使用场景、取舍和未决问题，标明方向、待验证假设或提案。保留原始讨论和迁移记录的地址，双向链接到承接结论的专题。当前行为、实施进度与发布证据由所属模块维护。产品方向改变时同步更新对应专题，避免将导航占位或工作树实现写成已发布功能。
 
 ### 模块文档
 

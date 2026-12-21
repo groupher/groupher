@@ -15,6 +15,12 @@
 - 后端改动验收使用 [后端 SQL 与性能 skill](.agents/skills/backend-sql-performance/SKILL.md)，核对受影响入口的实际数据库访问及耗时。
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.
 
+## 产品设计与决策
+
+- 讨论定位、功能取舍、用户体验、信息架构或新业务能力前，先读[产品总览](docs/product/README.md)和对应专题。常规实现问题直接查所属模块。
+- 产品方向按已确认的决策判断。说明当前行为前核对分支、工作树、模块合同和实际实现，区分待验证假设、提案、本地实施、已合入和生产可用。不要从旧目录名、文案、迁移草案或占位菜单推断产品定位或交付情况。
+- 产品原则或跨模块体验发生变化时，同步维护产品专题，保留原始讨论及其与现行合同的双向链接。
+
 ## Scope and Delivery
 
 - Unless the user explicitly requests backward compatibility, implement only the current target contract. Do not add or retain compatibility logic for old data, interfaces or behavior, including legacy branches, adapters, aliases or fallback paths. Do not treat backward compatibility as an implicit requirement in proposals, implementation or acceptance criteria.

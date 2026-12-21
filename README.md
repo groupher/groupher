@@ -2,16 +2,15 @@
 
 # Groupher
 
-Groupher 是一套面向产品团队的用户社区与内容运营平台，帮助 SaaS 公司、开源项目和
-开发者工具建立自己的品牌社区，把用户反馈、产品文档、更新日志和客户沟通放在同一个
-产品空间中持续运营。
+Groupher 帮助 SaaS 公司、开发者工具和开源项目建立自己的公开产品社区。成员在这里展示作品、分享经验、互相帮助，团队则能从真实讨论中发现问题，跟进工作并公开产品进展。
 
 ## 项目介绍
 
-很多团队的反馈散落在邮件、工单、聊天群和表格里，文档与版本更新又分布在不同系统，导致
-用户无法看到产品进展，团队也难以判断哪些问题最值得优先解决。Groupher 提供一个可配置、
-可持续维护的社区入口：用户可以浏览内容、提交建议、评论、互动和追踪进展；产品、支持和
-运营团队则可以在后台管理文章、Docs、Changelog、社区成员、权限、审核、导入和数据分析。
+一位成员分享了部署方法，另一位补充了旧版本下的限制。后来者可以在 Community 找到这段讨论，向原作者追问，或补充自己的做法。即使团队没有创建工单，这段交流也能持续帮助新人。
+
+发现共性问题后，团队可以在 Workspace 将帖子和评论关联到 Ticket，跟踪处理进度，维护官方文档和更新日志，再回到原讨论说明结果。团队也能管理社区品牌、成员权限、内容审核和数据分析。
+
+[产品总览](docs/product/README.md) · [愿景](docs/product/vision.md) · [Community](docs/product/community.md) · [Workspace](docs/product/workspace.md) · [核心概念](docs/product/concepts.md)
 
 ## 适用客户
 
@@ -22,7 +21,7 @@ Groupher 是一套面向产品团队的用户社区与内容运营平台，帮�
 
 ## 核心能力
 
-Groupher 由公开 Community、内容管理 Dashboard、社区申请 Apply、统一认证 Auth 以及
+Groupher 由公开 Community、团队工作空间 Workspace、社区申请 Apply、统一认证 Auth 以及
 内容发布、导入、媒体和格式转换服务组成。平台支持文章、Docs、Changelog、评论、互动、
 成员与通知等完整内容链路，并通过 GraphQL API、Markdown、Feed 和 sitemap 服务网页与
 其他系统消费。

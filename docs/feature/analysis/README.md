@@ -2,7 +2,9 @@
 
 > 状态：in-progress
 
-Article Insights 从业务指标事件聚合文章趋势，Dashboard 的 Web Trends 从 Umami 读取站点访问统计。修改统计口径时先确定指标来源。 [Article 指标](../../../backend/api/lib/groupher_server/analysis/article_insights.ex) · [查询入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/analysis.ex) · [指标测试](../../../backend/api/test/groupher_server/analysis/article_insights_test.exs)
+指标能够支持哪些判断，见[产品验证](../../product/validation.md)。
+
+Article Insights 从业务指标事件聚合文章趋势，Workspace 的 Web Trends 从 Umami 读取站点访问统计。修改统计口径时先确定指标来源。 [Article 指标](../../../backend/api/lib/groupher_server/analysis/article_insights.ex) · [查询入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/analysis.ex) · [指标测试](../../../backend/api/test/groupher_server/analysis/article_insights_test.exs)
 
 Article Insights 已实现；Umami Web Analysis 仍有部署与后续阶段未完成。
 
@@ -13,4 +15,4 @@ Article Insights 已实现；Umami Web Analysis 仍有部署与后续阶段未�
 - [文章互动的小时统计](roadmap/article-interaction-hourly-metrics.md)包含已接入 GraphQL 的小时至年报表、公开累计人数、时段去重人数和按单篇授权的互动名单。点赞、撤赞与表情在 CMS 事务内记录操作后总量，Analysis 在后台保存每个有变化小时的最终值。
 - 顶层 Post 评论以 CMS 的 `comment.post_created` 待办作为统计输入。Analysis 分批消费，在同一事务更新小时和参与身份结果并确认待办。评论在 A 发生后即使立即解绑，也按事件记录的 A、绑定 ID 和 UTC 小时保存，公开查询继续校验当前的绑定权限。[消费路径](../../../backend/api/lib/groupher_server/analysis/aggregator/comment_events.ex) · [解绑与重放测试](../../../backend/api/test/groupher_server/analysis/comment_metric_identity_test.exs)
 - 文章页目前返回首次参与累计人数。已确认的展示口径改为当前仍有有效互动的去重人数，Ticket 只汇总当前可见来源。差距、责任归属和验收见 [Analysis 重构建议](roadmap/analysis-context-refactor.md)。
-- [Dashboard Web Trends](../../umami/README.md)：已部分实现的 Umami provider 适配与 Dashboard Web Trends。
+- [Workspace Web Trends](../../umami/README.md)：已部分实现的 Umami provider 适配与 Workspace Web Trends。

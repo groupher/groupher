@@ -2,6 +2,8 @@
 
 > 状态：current
 
+产品场景见[成员互动与答案采纳](../../product/concepts.md)。
+
 客户端 reaction 进入 CMS mutation，命令在同一事务内更新事实和投影。修改计数时核对变更返回的 viewer 状态和随后列表读取的公共计数。 [Mutation 入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/interactions.ex) · [Reaction 实现](../../../backend/api/lib/groupher_server/cms/interactions/reactions.ex) · [Projection 测试](../../../backend/api/test/groupher_server/cms/interactions/projection_test.exs)
 
 ## Post 点赞的请求与返回
