@@ -11,7 +11,7 @@ P0 用例位于 [GraphQL SQL 用例](../../../../backend/api/test/performance/gr
 1. 从前端真实 operation、fragment 和消费场景找到对应已有 Registry ID。
 2. 准备具代表性的多作者、关联资源、已授权目标和真实业务数据。在测量窗口之外完成 fixture、异步投影及预热。
 3. 在原生 ExUnit case 中调用 SqlCase.request，断言响应及实际规模，使用 SqlCase.publish 输出。
-4. 在 [样本矩阵](../../../../scenarios/sql-samples.json) 中登记两个尺寸、identity、fixture 版本及 scalePath。P0 采用 fixture 标识 n-plus-one-v1；规模路径只允许此次 case 声明的变量。非规模参数按实际值生成同组随机密钥的 HMAC 证明，报告仅保留证明，不能用于跨版本参数值对照。比较时还核对文档、字段、用例定义及其他维度。
+4. 在 [样本矩阵](../../../../scenarios/sql-samples.json) 中登记两个尺寸、identity、fixture 版本及 scalePath。P0 采用 fixture 标识 n-plus-one-v1；规模路径只允许此次 case 声明的变量。非规模参数按实际值生成同组随机密钥的 HMAC 证明，报告仅保留证明，不能用于跨版本参数值对照。两侧必须各自提供有效的 operation、文档、字段路径及用例定义，再核对相等性及其他维度。
 5. 登记 Registry 和实际 selection、fragment、后端读取入口的触发路径。复用 [SQL 预算](../../../../scenarios/budgets/sql.json) 的 scaling report 规则，先实测再确定观察线。
 
 ## 执行和阅读
@@ -34,7 +34,7 @@ SQL 指纹继续使用原采集器的 SHA-256 形状标识，归一化空白、�
 
 - bounded：单次执行、次数下降或单次形状切换。
 - repeated：同一指纹在两侧均有固定的重复执行次数，可继续核对固定开销。
-- growth-review：有重复增长，尚不足以推断逐对象查询。条件触发的 SELECT 1→10 以及读写类型未确认的 WITH 1→20 均应复核；采集器只记录 WITH 前缀，无法据此确认 CTE 是否只读。
+- growth-review：有重复增长，或多个指纹共同造成未由声明批处理解释的 SQL 净增长，尚不足以推断逐对象查询。条件触发的 SELECT 1→10 以及读写类型未确认的 WITH 1→20 均应复核；采集器只记录 WITH 前缀，无法据此确认 CTE 是否只读。
 - suspected-n-plus-one：SELECT 执行增量达到目标规模增量，绑定多样性不足以提供高置信度判断。
 - high-confidence-n-plus-one：SELECT 执行增量与不同绑定组合增量均达到目标规模增量。
 - expected-batch：只有场景报告预算中的 expectedBatches 规则明确说明 source、verb、fingerprint、batchSize、fixedExecutions 和 reason，且两次执行数符合该批量拆分公式时使用。P0 没有登记这类豁免。现有私人状态接口上限为 100，1/20 都在同一批内。

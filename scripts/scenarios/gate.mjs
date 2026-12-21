@@ -70,11 +70,26 @@ export function comparable(base, candidate, baseline, report) {
   )
 }
 
+function hasScalingEvidence(sample) {
+  const nonempty = (value) => typeof value === 'string' && value.trim().length > 0
+  const fieldPath = /^(?:[_A-Za-z][_0-9A-Za-z]*\.)*(?:\.\.\.)?[_A-Za-z][_0-9A-Za-z]*$/
+  return (
+    [sample.operation, sample.document, sample.caseDefinition].every(nonempty) &&
+    Array.isArray(sample.fields) &&
+    sample.fields.length > 0 &&
+    [...sample.fields].every(
+      (field) => typeof field === 'string' && field.trim() === field && fieldPath.test(field),
+    )
+  )
+}
+
 /** 比较声明的规模变量及同组非规模输入证明，保留其余条件。 */
 export function scalingComparable(small, large, report) {
   const a = small.scaling
   const b = large.scaling
   if (
+    !hasScalingEvidence(small) ||
+    !hasScalingEvidence(large) ||
     !a ||
     !b ||
     !small.dimensions.fixture ||

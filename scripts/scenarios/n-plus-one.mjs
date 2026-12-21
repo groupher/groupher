@@ -135,6 +135,12 @@ export function detectNPlusOne(report, key, from, to, expectedBatches = []) {
     ...group,
     possibleShapeChange: group.increases > 0 && group.decreases > 0,
   }))
+  // 多个单次指纹也可能共同增加 SQL，先扣除已声明且实际匹配的批处理增量。
+  const sql = [small.metrics['sql-count'], large.metrics['sql-count']]
+  const expectedGrowth = fingerprints
+    .filter((row) => row.classification === 'expected-batch')
+    .reduce((sum, row) => sum + row.delta, 0)
+  const unexplainedGrowth = sql[1] - sql[0] - expectedGrowth
   const classifications = [
     'high-confidence-n-plus-one',
     'suspected-n-plus-one',
@@ -147,11 +153,14 @@ export function detectNPlusOne(report, key, from, to, expectedBatches = []) {
     ...result,
     operation: small.operation,
     identity: small.dimensions.identity,
-    sql: [small.metrics['sql-count'], large.metrics['sql-count']],
+    sql,
     selects: [small.metrics['select-count'], large.metrics['select-count']],
     classification:
-      classifications.find((status) => fingerprints.some((row) => row.classification === status)) ??
-      'bounded',
+      classifications.find(
+        (status) =>
+          (status === 'growth-review' && unexplainedGrowth > 0) ||
+          fingerprints.some((row) => row.classification === status),
+      ) ?? 'bounded',
     sources,
     fingerprints,
   }
