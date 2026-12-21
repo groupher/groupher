@@ -443,7 +443,7 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     {:ok, reviewer} = db_insert(:user)
     {:ok, reporter} = db_insert(:user)
     reviewer = grant_global_permissions(reviewer, %{"review.platform.read" => true})
-    attrs = item_attrs(nil, [], "resolved report only")
+    attrs = Map.put(item_attrs(nil, [], "resolved report only"), :target_id, Ecto.UUID.generate())
 
     assert {:ok, {:ok, item}} =
              Repo.transaction(fn -> AlertWall.add_in_transaction(attrs, Ecto.UUID.generate()) end)
@@ -451,17 +451,26 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     assert {:ok, {:ok, report}} =
              Repo.transaction(fn ->
                AlertWall.submit_report_in_transaction(
-                 Map.put(report_attrs(reporter.id), :item_id, item.id),
+                 Map.put(report_attrs(reporter.id), :target_id, item.target_id),
                  Ecto.UUID.generate()
                )
              end)
+
+    assert report.item_id == item.id
+
+    assert {:ok, %{entries: active}} =
+             AlertWall.page_items(%{type: :platform}, %{has_reports: true}, reviewer)
+
+    assert Enum.any?(active, &(&1.id == item.id))
 
     report
     |> UserReport.changeset(%{resolved_at: DateTime.utc_now(:second), resolution: "reviewed"})
     |> Repo.update!()
 
-    assert {:ok, %{entries: []}} =
+    assert {:ok, %{entries: active}} =
              AlertWall.page_items(%{type: :platform}, %{has_reports: true}, reviewer)
+
+    refute Enum.any?(active, &(&1.id == item.id))
   end
 
   test "closed Wall items remain available in the review history" do
@@ -471,7 +480,7 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
     assert {:ok, {:ok, item}} =
              Repo.transaction(fn ->
                AlertWall.add_in_transaction(
-                 item_attrs(nil, [], "earlier report"),
+                 Map.put(item_attrs(nil, [], "earlier report"), :target_id, Ecto.UUID.generate()),
                  Ecto.UUID.generate()
                )
              end)
@@ -481,13 +490,13 @@ defmodule GroupherServer.Test.AlertWall.PersistTest do
                AlertWall.supersede_in_transaction(item.id, Ecto.UUID.generate(), :cms)
              end)
 
-    assert {:ok, %{entries: []}} = AlertWall.page_items(%{type: :platform}, nil, reviewer)
+    assert {:ok, %{entries: open}} = AlertWall.page_items(%{type: :platform}, nil, reviewer)
+    refute Enum.any?(open, &(&1.id == item.id))
 
-    assert {:ok, %{entries: [historical]}} =
+    assert {:ok, %{entries: history}} =
              AlertWall.page_items(%{type: :platform}, %{closed: true}, reviewer)
 
-    assert historical.id == item.id
-    assert historical.status == :superseded
+    assert %{status: :superseded} = Enum.find(history, &(&1.id == item.id))
   end
 
   test "account target deletion supersedes open account-owned items" do
