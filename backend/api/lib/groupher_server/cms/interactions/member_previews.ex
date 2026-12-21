@@ -1,24 +1,17 @@
 defmodule GroupherServer.CMS.Interactions.MemberPreviews do
   @moduledoc """
-  Schedules and publishes bounded member lists from committed reaction facts.
+  独立成员预览发布入口，持久化代次并从当前 Fact 读取有界成员。
 
-      reaction writer or Oban job -> MemberPreviews -> pending or published preview
+      ConsumerProgress -> MemberPreviews -> current Fact / MemberPreview
   """
+  alias __MODULE__.AsyncPreview
 
-  alias __MODULE__.{Generation, Workflow}
+  @doc "登记目标维度修复。"
+  defdelegate schedule(target_ref, key), to: AsyncPreview
 
-  @doc "Requests a refresh in the reaction writer's transaction."
-  defdelegate request(info, target_id, reaction), to: Workflow
+  @doc "读取可消费任务的存在性。"
+  defdelegate pending?(), to: AsyncPreview
 
-  @doc "Publishes a due generation if its batch still owns this list."
-  defdelegate refresh(batch_id), to: Workflow
-
-  @doc "Restarts due batches whose jobs can no longer run."
-  defdelegate recover(), to: Workflow
-
-  @doc "Refreshes persisted lists that display a changed account."
-  defdelegate profile_changed(user), to: Workflow
-
-  @doc "Checks persisted lists against facts and queues generation for changed lists."
-  defdelegate generate(), to: Generation, as: :run
+  @doc "执行有界消费及租约恢复。"
+  defdelegate run(), to: AsyncPreview
 end

@@ -26,10 +26,10 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
 
     assert recipients == Enum.sort([f.author.id, f.recipient.id])
     assert length(notice_ids) == 2
-    assert Repo.aggregate(Dedup, :count) == 2
-    assert Repo.all(from(n in Notice, select: n.user_id, order_by: n.user_id)) == recipients
+    assert Repo.aggregate(deliveries(f.event), :count) == 2
+    assert Repo.all(from(n in notices(f), select: n.user_id, order_by: n.user_id)) == recipients
 
-    for notice <- Repo.all(Notice) do
+    for notice <- Repo.all(notices(f)) do
       assert notice.type == :article_published
       assert notice.title == "Frozen public title"
       assert notice.article_id == f.event.resource_id
@@ -56,12 +56,12 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
              Messaging.mark_messages_read(:notification, [recipient_notice.id], f.recipient)
 
     Repo.delete!(author_notice)
-    before = facts()
+    before = facts(f)
 
     assert {:ok, %{outcome: :already_delivered, notice_ids: []}} =
              CMS.Articles.Effects.Publish.deliver_first_publish_notification(f.event)
 
-    assert facts() == before
+    assert facts(f) == before
     assert Repo.get!(Notice, recipient_notice.id).read
     refute Repo.get(Notice, author_notice.id)
 
@@ -79,8 +79,10 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
              CMS.Articles.Effects.Publish.deliver_first_publish_notification(next)
 
     assert length(ids) == 2
-    assert Repo.aggregate(Notice, :count) == 4
-    assert Repo.aggregate(Dedup, :count) == 4
+    assert Repo.aggregate(notices(f), :count) == 4
+
+    assert Repo.aggregate(deliveries(f.event), :count) + Repo.aggregate(deliveries(next), :count) ==
+             4
   end
 
   test "a missing later recipient rolls earlier claims, notices and mailbox work back", f do
@@ -91,12 +93,12 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
       | data: Map.put(f.event.data, "notify_user_ids", [f.author.id, missing_id])
     }
 
-    before = facts()
+    before = facts(f)
 
     assert {:error, :first_publication_recipient_not_found} =
              CMS.Articles.Effects.Publish.deliver_first_publish_notification(broken)
 
-    assert facts() == before
+    assert facts(f) == before
   end
 
   @tag capture_log: true
@@ -109,9 +111,9 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
       OR COALESCE((mailbox->>'unread_notifications_count')::integer, 0) = 0) NOT VALID
     """)
 
-    before = facts()
+    before = facts(f)
     assert {:error, _} = CMS.Articles.Effects.Publish.deliver_first_publish_notification(f.event)
-    assert facts() == before
+    assert facts(f) == before
   end
 
   test "malformed or unsupported source events fail without claiming a recipient", f do
@@ -127,24 +129,24 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
       f.event.data
     ]
 
-    before = facts()
+    before = facts(f)
 
     for invalid <- variants do
       assert {:error, :invalid_first_publication_notice} =
                CMS.Articles.Effects.Publish.deliver_first_publish_notification(invalid)
     end
 
-    assert facts() == before
+    assert facts(f) == before
   end
 
   test "an intentionally empty captured recipient set succeeds without adding rows", f do
     empty = %{f.event | data: Map.put(f.event.data, "notify_user_ids", [])}
-    before = facts()
+    before = facts(f)
 
     assert {:ok, %{outcome: :delivered, recipient_ids: [], notice_ids: []}} =
              CMS.Articles.Effects.Publish.deliver_first_publish_notification(empty)
 
-    assert facts() == before
+    assert facts(f) == before
   end
 
   test "ordinary activity retains its grouping rule after first-publication index changes", f do
@@ -159,12 +161,12 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     assert {:ok, first} = Messaging.send_notice(attrs, f.author)
     assert {:ok, repeated} = Messaging.send_notice(attrs, f.author)
     assert repeated.id == first.id
-    assert Repo.aggregate(Notice, :count) == 1
+    assert Repo.aggregate(notices(f), :count) == 1
     assert Repo.get!(Notice, first.id).type == :upvote
   end
 
   test "ordinary SendNotice cannot bypass event delivery identity for a first publication", f do
-    before = facts()
+    before = facts(f)
 
     assert {:error, %{reason: :invalid_notice_args}} =
              Messaging.send_notice(
@@ -178,7 +180,7 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
                f.author
              )
 
-    assert facts() == before
+    assert facts(f) == before
   end
 
   test "ordinary activities require an actor while system request expiry still allows none", f do
@@ -242,9 +244,18 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     }
   end
 
-  defp facts do
-    Map.new([Notice, Dedup, User], fn schema ->
-      {schema, Repo.all(schema) |> Map.new(&{&1.id, &1})}
-    end)
+  defp notices(f) do
+    from(n in Notice, where: n.article_id == ^f.event.resource_id)
+  end
+
+  defp deliveries(event) do
+    prefix = "article-first-publication:#{event.id}:%"
+    from(d in Dedup, where: like(d.delivery_key, ^prefix))
+  end
+
+  defp facts(f) do
+    users = from(u in User, where: u.id in ^[f.author.id, f.recipient.id])
+    queries = [{Notice, notices(f)}, {Dedup, deliveries(f.event)}, {User, users}]
+    Map.new(queries, fn {schema, query} -> {schema, Repo.all(query) |> Map.new(&{&1.id, &1})} end)
   end
 end

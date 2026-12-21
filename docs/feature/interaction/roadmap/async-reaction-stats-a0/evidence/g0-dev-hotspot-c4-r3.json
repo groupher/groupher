@@ -1,0 +1,103 @@
+{
+  "manifest": {
+    "started_at": "2026-12-18T16:03:11.830008+00:00",
+    "sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+    "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+    "args": {
+      "case": "hotspot",
+      "concurrency": 4,
+      "requests": 12000,
+      "window_ms": 30000,
+      "label": "g0-dev-hotspot-c4-r3"
+    },
+    "background": "paused: test application excludes Oban and Dispatcher",
+    "test_sha256": "41ebac43c0f6cfcacd96d2f060b0ca27b350890ac93cb5ba271516ee151e7408",
+    "environment": {
+      "INTERACTION_LOAD_FORMAL": "1",
+      "INTERACTION_LOAD_CASES": "hotspot",
+      "INTERACTION_LOAD_MODE": "sustained",
+      "INTERACTION_LOAD_CONCURRENCY": "4",
+      "INTERACTION_LOAD_REQUESTS": "12000",
+      "INTERACTION_LOAD_WINDOW_MS": "30000",
+      "INTERACTION_LOAD_WARMUP_REQUESTS": "64",
+      "INTERACTION_LOAD_DISTRIBUTED_TARGETS": "64",
+      "INTERACTION_LOAD_TEST_TIMEOUT_MS": "1800000",
+      "SCENARIO_GRAPHQL_DIR": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/graphql",
+      "INTERACTION_LOAD_REPORT": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r3/report.ndjson"
+    },
+    "finished_at": "2026-12-18T16:06:56.139587+00:00",
+    "exit_code": 0
+  },
+  "rows": [
+    {
+      "client_exit_count": 0,
+      "drain_requests_per_second": 159.35850234879493,
+      "time_unknown": 4,
+      "window_start_us": -576460595417110,
+      "distinct_article_targets": 1,
+      "drain_ms": 30120.765,
+      "in_flight": 4,
+      "successful_count": 4796,
+      "window_start_utc": "2026-12-18T16:05:50.763150Z",
+      "diagnostic": false,
+      "drain_successful_per_second": 159.35850234879493,
+      "concurrency": 4,
+      "window_ms": 30000,
+      "client_timeout_count": 0,
+      "unresolved_count": 0,
+      "window_end_us": -576460565417110,
+      "completed_after_window": 4,
+      "not_started_after_checkout_count": 0,
+      "completed_count": 4796,
+      "failed_count": 0,
+      "changes_per_second": 159.86666666666667,
+      "warmup_requests": 64,
+      "mode": "hotspot",
+      "harness_drain_ms": 30378.801,
+      "pool_exhausted_before_deadline": false,
+      "admitted_count": 4800,
+      "started_count": 4800,
+      "requested_count": 12000,
+      "load_mode": "sustained",
+      "not_started_count": 7200,
+      "successful_requests_per_second": 159.86666666666667,
+      "confirmed_changed_in_window": 4796,
+      "requests_per_second": 159.86666666666667,
+      "sent_distinct_article_targets": 1,
+      "outcome_matrix": {
+        "command.committed/CHANGED/1": 4800
+      },
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 4800,
+          "p50_ms": 15.776,
+          "p95_ms": 59.908,
+          "p99_ms": 249.941
+        },
+        "elapsed_us": {
+          "count": 4800,
+          "p50_ms": 15.21,
+          "p95_ms": 57.109,
+          "p99_ms": 248.954
+        },
+        "checkout_us": {
+          "count": 4800,
+          "p50_ms": 0.085,
+          "p95_ms": 0.237,
+          "p99_ms": 0.386
+        },
+        "connection_setup_us": {
+          "count": 4800,
+          "p50_ms": 0.405,
+          "p95_ms": 1.047,
+          "p99_ms": 2.675
+        }
+      },
+      "scope": "report-only baseline; not an architecture acceptance decision",
+      "source_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+      "tool_sha256": "41ebac43c0f6cfcacd96d2f060b0ca27b350890ac93cb5ba271516ee151e7408",
+      "background": "paused: test application excludes Oban and Dispatcher"
+    }
+  ]
+}

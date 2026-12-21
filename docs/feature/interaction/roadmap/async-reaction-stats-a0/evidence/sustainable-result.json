@@ -1,0 +1,232 @@
+{
+  "status": "test_passed",
+  "seed": 228425,
+  "test_seconds": 311.8,
+  "input_duration_us": 300634589,
+  "totals": {
+    "failed": 0,
+    "changed": 82768,
+    "attempted": 82768
+  },
+  "confirmed_in_window": 82744,
+  "changes_per_second": 275.81333333333333,
+  "blocks": [
+    {
+      "block": 0,
+      "samples": 100,
+      "slope_units_per_second": -0.3660736054682255,
+      "mean_pending": 93.38
+    },
+    {
+      "block": 1,
+      "samples": 99,
+      "slope_units_per_second": 0.10478777884901833,
+      "mean_pending": 78.72727272727273
+    },
+    {
+      "block": 2,
+      "samples": 100,
+      "slope_units_per_second": -0.1930109690674156,
+      "mean_pending": 73.1
+    }
+  ],
+  "foreground_blocks": [
+    {
+      "block": 0,
+      "requests_started": 34423,
+      "started_per_second": 344.23,
+      "p95_request_ms": 187.205
+    },
+    {
+      "block": 1,
+      "requests_started": 26126,
+      "started_per_second": 261.26,
+      "p95_request_ms": 260.339
+    },
+    {
+      "block": 2,
+      "requests_started": 22219,
+      "started_per_second": 222.19,
+      "p95_request_ms": 289.76
+    }
+  ],
+  "persistent_growth_detected": false,
+  "samples": 299,
+  "max_pending_units": 347,
+  "oldest_pending_upper_ms_max": 839,
+  "drain_completed_us": 211050,
+  "baseline_ledger": {
+    "sources": 64,
+    "receipts": 64
+  },
+  "final_ledger": {
+    "sources": 82832,
+    "receipts": 82832
+  },
+  "final_stats": {
+    "count": 16,
+    "cardinality": 16
+  },
+  "readback": {
+    "scope": "after the input and autonomous drain; every live Fact is in Bitmap and equal cardinality excludes extras",
+    "stats": {
+      "count": 16,
+      "revision": 991,
+      "cardinality": 16
+    },
+    "target": "ea869c8c-7f77-475d-a44d-f97da926a231",
+    "facts": [
+      {
+        "user_id": 16089,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16075,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16084,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16074,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16077,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16078,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16072,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16076,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16088,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16073,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16070,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16090,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16083,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16069,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16087,
+        "present_in_bitmap": true
+      },
+      {
+        "user_id": 16071,
+        "present_in_bitmap": true
+      }
+    ],
+    "exact_set_match": true
+  },
+  "domain_failures": {
+    "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+    "failure_count": 0,
+    "consumers": [
+      {
+        "failed": false,
+        "targets": 1,
+        "attempts": 0,
+        "consumer": "preview",
+        "reason_code": null,
+        "total_failures": 0
+      },
+      {
+        "failed": false,
+        "targets": 1,
+        "attempts": 0,
+        "consumer": "stats",
+        "reason_code": null,
+        "total_failures": 0
+      }
+    ],
+    "failed_targets": 0
+  },
+  "oban_jobs_with_errors": 0,
+  "scope": "真实G4 GraphQL加撤，24个独立串行账号，无预建大量用户；活跃Fact集合至多24。不是唯一用户持续增长的大Bitmap负载或全消费者吞吐",
+  "sampling": "每秒依次读取来源、待办和Preview，不是假装跨模型一致快照；pending_units是不同阶段工作单位，不是唯一事件数",
+  "trend_rule": "执行前固定：三个连续100s段斜率全为正且末段均值高于首段，标记持续增长；保留全部原始点供复核，不外推无限时长",
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2.json",
+      "sha256": "448d331cfd032a59ef2521a46968c3773e0cf25b68bc54f0a4d790427b5bcdda"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2.log",
+      "sha256": "a9e30acce793212ca34250892f4eb119c7d11cead1ec6a67a2be9e96388af5fb"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2-method.json",
+      "sha256": "5a120a398f6902be93d1e8b7cce908f4ad6c98981edc68b057ac78680e5b485c"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2-sources.json",
+      "sha256": "fad2d2d7f031f9f9334f39a9c75f67697f8358e5978f820ddb6b8cad9c5ba3a7"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2.json.attempts.ndjson",
+      "sha256": "4c5629297a2dd476f07f842054d86225a42b404891e3085a22ce6188e0956b05"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2.json.readback.json",
+      "sha256": "2883e42942cea719678620c8564ce7338c64ebc985d3474e19a42c4b78e387c1"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2-readback.log",
+      "sha256": "8a95f21131aac2fc6df0430f1ce29d4bbaac65597fe4cc1d4fae4a51dee255b3"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r2-readback-source.exs",
+      "sha256": "90ee62f6e02d1cd011dc564e24449b5c36f3740069607c8b20973e7c2370935e"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r1-invalid.json",
+      "sha256": "31a27dbb69fd91e8231d223d4b6e6029c10f180cc20a3a03a99871727ccf8b90"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r1.log",
+      "sha256": "aff849e84aedeca10dab47e1419db6947f3be1cc719bc29c5866e442ff565ef3"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r1-sources.json",
+      "sha256": "d7627ec775c5291796d1aea9c569b00bcf1e508003dcef6b8e8e00764f5daa44"
+    }
+  ],
+  "limitations": [
+    "单轮300s，24个固定账号/单热点，不能外推唯一用户增长/大Bitmap、其他业务消费者或无限时长",
+    "没有在本轮测普通查询对照，另由正式hot_read窗口验收",
+    "前台分段速率与延迟有波动，未做单因素因果归因",
+    "r1编译失败，未产生压力数据，明确排除"
+  ],
+  "validity_update": {
+    "updated_at": "2026-12-19T10:42:57.354858+00:00",
+    "status": "observations_retained_throughput_not_architecture_evidence",
+    "reason": "长期请求进程未回收Plug Test响应消息；纯适配器独立复现随请求次数线性积累。不能单凭此认定下降全部由工具造成。r3仅修正响应回收，其他数值方法预算不变，串行补测。",
+    "probe": "test-response-mailbox-result.json",
+    "replacement": "sustainable-corrected-result.json"
+  }
+}

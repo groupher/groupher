@@ -1,0 +1,84 @@
+{
+  "status": "passed_with_retained_initial_test_failure",
+  "records": [
+    {
+      "label": "d12-correctness-r1",
+      "status": "passed",
+      "tests": 7,
+      "seed": 363144,
+      "duration_seconds": 24.5,
+      "manifest": ".playwright/interaction-a0/diagnostics/d12-correctness-r1/manifest.json",
+      "manifest_sha256": "8aeb78999f6d003fa360c601e69819598ffc1c198ca4b76177bde296eea16eee",
+      "runner_log": ".playwright/interaction-a0/diagnostics/d12-correctness-r1/runner.log",
+      "runner_log_sha256": "d6e59bd451da513ce4bde4f23162145c611933c4ab5209674e725a3db7f010f6",
+      "raw": ".playwright/interaction-a0/diagnostics/d12-correctness-r1/branches.ndjson",
+      "raw_sha256": "dec89d50f402b33755273c197763621003cf1cee59b26c7bbf7f9607c438f0aa",
+      "verified_sources": {
+        "scripts/experiments/interaction-a0/diagnostics/paths.exs": "2747949d0307e2bdd9cf8473e9a70550d4f6393b28dfaedd5c6b0499d571bbe3",
+        "scripts/experiments/interaction-a0/diagnostics/boundary.exs": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced",
+        "scripts/experiments/interaction-a0/diagnostics/article-stats-sql.exs": "c4803434496a6f6a35cce00711290eb7ce40bc7468e5ecd11854d00923d0c1c0",
+        "scripts/experiments/interaction-a0/diagnostics/projection-sql.exs": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142",
+        "backend/api/test/performance/interaction_a0/diagnostics/correctness_test.exs": "8ee67060ae664ddf17a78539b38ac74b9096df32ef228a221c668e22a19cb73f"
+      }
+    },
+    {
+      "label": "d12-read-contract-g1-r1",
+      "status": "passed",
+      "tests": 3,
+      "seed": 94647,
+      "duration_seconds": 21.6,
+      "manifest": ".playwright/interaction-a0/diagnostics/d12-read-contract-g1-r1/manifest.json",
+      "manifest_sha256": "8dc3ee1aeb9a743900fa1bbc46df8ffe2f08e9c10e6b4d36fad38cc172b86872",
+      "runner_log": ".playwright/interaction-a0/diagnostics/d12-read-contract-g1-r1/runner.log",
+      "runner_log_sha256": "b4103e6582886d946ced876c65e5505a24eeafb85292e57dac81d6e37d7dc011",
+      "raw": ".playwright/interaction-a0/diagnostics/d12-read-contract-g1-r1/read-contract.ndjson",
+      "raw_sha256": "8d2b1a4b76615f3f61360beb84623b22784fbd20397ac068182f5abf360d809f",
+      "verified_sources": {
+        "scripts/experiments/interaction-a0/diagnostics/paths.exs": "2747949d0307e2bdd9cf8473e9a70550d4f6393b28dfaedd5c6b0499d571bbe3",
+        "scripts/experiments/interaction-a0/diagnostics/article-stats-sql.exs": "c4803434496a6f6a35cce00711290eb7ce40bc7468e5ecd11854d00923d0c1c0",
+        "scripts/experiments/interaction-a0/diagnostics/boundary.exs": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced",
+        "scripts/experiments/interaction-a0/diagnostics/projection-sql.exs": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142",
+        "backend/api/test/performance/interaction_a0/diagnostics/read_contract_test.exs": "a15b741debcd6c1e7026f230263106688dcd102510c0a020296a0eb5fff98361"
+      }
+    },
+    {
+      "label": "d12-candidate-isolation-r1",
+      "status": "failed",
+      "tests": 2,
+      "failures": 1,
+      "seed": 612098,
+      "duration_seconds": 13.0,
+      "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+      "command": "MIX_ENV=test TEST_REF_ISOLATED=1 D12_GROUP=g1 D12_CAPTURE_PLANS=0 SCENARIO_GRAPHQL_DIR=\"$PWD/../../.playwright/interaction-a0/graphql\" mix test test/performance/interaction_a0/diagnostics/candidate_isolation_test.exs --include performance",
+      "cwd": "backend/api",
+      "runner_log": ".playwright/interaction-a0/diagnostics/d12-candidate-isolation-r1/runner.log",
+      "runner_log_sha256": "a312399db14be301cc96da58675005e9bd6ab35fb4ccd27ee5a53600ce83c2f4",
+      "test_source": ".playwright/interaction-a0/diagnostics/d12-candidate-isolation-r1/candidate_isolation_test.exs",
+      "test_sha256": "e75b070cf7016e424fc8f3f432f2040f6f0d2120f8eebf23c021d3997ef6ae1e",
+      "note": "4635 retryable conflict: initial supplemental assertion expected immediate success; retained original failure"
+    },
+    {
+      "label": "d12-candidate-isolation-r2",
+      "status": "passed",
+      "tests": 2,
+      "failures": 0,
+      "seed": 651664,
+      "duration_seconds": 12.6,
+      "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+      "command": "MIX_ENV=test TEST_REF_ISOLATED=1 D12_GROUP=g1 D12_CAPTURE_PLANS=0 SCENARIO_GRAPHQL_DIR=\"$PWD/../../.playwright/interaction-a0/graphql\" mix test test/performance/interaction_a0/diagnostics/candidate_isolation_test.exs --include performance",
+      "cwd": "backend/api",
+      "runner_log": ".playwright/interaction-a0/diagnostics/d12-candidate-isolation-r2/runner.log",
+      "runner_log_sha256": "4d2438ca18e761c498355d83722df3fcf3e2a98b30ddfcc70313abd5f1c8ef9c",
+      "test_source": ".playwright/interaction-a0/diagnostics/d12-candidate-isolation-r2/candidate_isolation_test.exs",
+      "test_sha256": "5a8ee76864e1d1b6279e30cb4cfb96adc041a115067cb2c24de4f5e7dc9c59a0",
+      "note": "retry same command on 4635; assert no claim remained and exactly one Receipt after success"
+    }
+  ],
+  "coverage": [
+    "冷首次无ReactionInfo、非零公开字段、收藏/表情映射",
+    "C/D 首写撤销及立即读回、旧Receipt重放与当前Fact分离",
+    "连续相反操作、并行同用户操作及停写后重放校验、每命令唯一Receipt",
+    "其他用户与社区隔离、只读社区拒绝、原Gate生命周期及回滚校验"
+  ],
+  "limit": "当前状态按响应查询的快照解释；并发过程中查询后仍可能有新写入。G1无可靠交付，不构成完整业务候选。"
+}

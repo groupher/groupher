@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.Interactions.Scope do
 
       Article Query queryable
         -> Interactions.Scope
-        -> ReactionInfo LEFT JOIN when required
+        -> ReactionStats LEFT JOIN when required
         -> composed Ecto query
   """
 
@@ -86,23 +86,25 @@ defmodule GroupherServer.CMS.Interactions.Scope do
     {:ok, query}
   end
 
-  defp compile_order(query, info, :upvotes) do
-    {:ok, order_by_count(query, info, :upvotes_count)}
+  defp compile_order(query, _info, :upvotes) do
+    {:ok, order_by_count(query, "upvote")}
   end
 
-  defp compile_order(query, info, :collects) do
-    {:ok, order_by_count(query, info, :collects_count)}
+  defp compile_order(query, _info, :collects) do
+    {:ok, order_by_count(query, "collect")}
   end
 
-  defp order_by_count(query, info, count_field) do
+  defp order_by_count(query, type) do
     query
     |> exclude(:order_by)
     |> then(fn query ->
       from(article in query,
-        left_join: stats in ^info.reaction_info_model,
-        on: stats.article_id == article.id,
+        left_join: stats in CMS.Interactions.Model.ReactionStats,
+        on:
+          stats.article_id == article.id and stats.target_type == "article" and
+            stats.type == ^type and stats.emotion == "fixed",
         order_by: [
-          desc: coalesce(field(stats, ^count_field), 0),
+          desc: coalesce(stats.count, 0),
           asc: article.id
         ]
       )

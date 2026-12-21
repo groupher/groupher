@@ -31,6 +31,43 @@ defmodule GroupherServer.Performance.SqlCaptureTest do
     refute Jason.encode!(evidence) =~ "SELECT u0"
   end
 
+  test "counts distinct bindings only within a SQL shape and never publishes binding values" do
+    {:ok, first} = db_insert(:user)
+    {:ok, second} = db_insert(:user)
+
+    {_, evidence} =
+      SqlCapture.capture("bindings", "FixtureRead", fn ->
+        Repo.get_by!(User, login: first.login)
+        Repo.get_by!(User, login: first.login)
+        Repo.get_by!(User, login: second.login)
+        Repo.all(from(u in User, where: u.id in ^[first.id, second.id]))
+        Repo.all(from(u in User, where: u.id in ^[second.id]))
+
+        :telemetry.execute(
+          [:groupher_server, :repo, :query],
+          %{query_time: 0},
+          %{query: "SELECT 1", source: "synthetic", result: {:ok, %{num_rows: 1}}}
+        )
+
+        {:ok, :read}
+      end)
+
+    assert evidence.status == "collected"
+    assert Enum.any?(evidence.repeatedQueries, &(&1.count == 3 and &1.distinctBindings == 2))
+    batch_reads = Enum.filter(evidence.repeatedQueries, &(&1.source == "users" and &1.count != 3))
+    assert Enum.sum_by(batch_reads, & &1.count) == 2
+
+    assert Enum.any?(
+             evidence.repeatedQueries,
+             &(&1.source == "synthetic" and is_nil(&1.distinctBindings) and
+                 &1.fingerprint == SqlCapture.digest("SELECT ?"))
+           )
+
+    assert Enum.all?(evidence.queries, &(not Map.has_key?(&1, :binding)))
+    refute Jason.encode!(evidence) =~ first.login
+    refute Jason.encode!(evidence) =~ second.login
+  end
+
   test "includes Ecto parallel preloads and a Dataloader batch" do
     {community, post, _, user} = mock_article(:post)
     id = article_inner_id(post, community)

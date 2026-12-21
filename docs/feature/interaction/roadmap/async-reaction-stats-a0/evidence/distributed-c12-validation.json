@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-12-19T14:23:01.707677+00:00",
+  "completed_windows": 90,
+  "required_windows": 162,
+  "distributed_c12_three_rounds": true,
+  "frozen_hashes_matched": 23,
+  "local_links": "passed",
+  "diff_check_exit": 0,
+  "negative_results_preserved": true,
+  "matrix_complete": false,
+  "review_notified": false
+}

@@ -5,8 +5,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
       CMS.Interactions
         -> Gate canonical Artiment
         -> authoritative upvote row changed/unchanged
-        -> Projection in the same transaction
-        -> post-commit events and search metrics
+        -> InteractionEvent in the same transaction
   """
 
   use GroupherServer.CommandPipeline,
@@ -14,12 +13,12 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Analysis, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
 
   alias Accounts.Model.User
   alias CMS.Artiment.Matcher
   alias CMS.{Gate, Interactions}
-  alias Interactions.{Config, Effects, ErrorCat, Persist, Projection}
+  alias Interactions.{Config, ErrorCat, Events, Persist}
   alias CMS.Interactions.Reactions.UpvoteConfirmation, as: Confirmation
   alias CMS.Model.{Article, ArticleUpvote, Comment, CommentUpvote, Community}
 
@@ -109,62 +108,21 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
     end
   end
 
-  defp change_upvote(post, %Ecto.Query{} = eligible, actor, operation, operation_ref) do
-    case change_fact(post, eligible, actor, operation) do
-      {:ok, nil} -> {:ok, {post, :unchanged}}
-      {:ok, fact_id} -> record_post_upvote(post, actor, operation, fact_id, operation_ref)
-      {:error, _reason} = error -> error
-    end
-  end
-
   defp change_upvote(canonical, info, actor, operation, operation_ref) do
-    with {:ok, fact_id} <- change_fact(canonical, info, actor, operation),
-         change = if(is_nil(fact_id), do: :unchanged, else: :changed),
-         {:ok, projection} <- sync_state(canonical, actor, operation, change),
-         {:ok, _} <-
-           record_metric(canonical, operation, projection, operation_ref,
-             user_id: actor.id,
-             fact_id: fact_id
-           ),
-         {:ok, _} <- maybe_achieve(canonical, actor, operation, change),
-         {:ok, _} <- enqueue_effect(canonical, operation, actor, operation_ref, change) do
-      {:ok, {canonical, change}}
-    end
-  end
-
-  defp record_post_upvote(post, actor, operation, fact_id, operation_ref) do
-    with {:ok, context} <-
-           Analysis.metric_event_prepare_post_action(
-             post.id,
-             post.community.id,
-             actor.id,
-             :upvote
-           ),
-         {:ok, projection} <- project_post_upvote(post, actor, operation),
-         {:ok, _} <-
-           Analysis.metric_event_append_post_upvote(
-             context,
-             operation,
-             operation_ref,
-             fact_id,
-             projection
-           ),
-         {:ok, _} <-
-           Effects.post_upvote_changed(
-             post,
+    with {:ok, :admitted} <- Events.admit_write(),
+         {:ok, fact_id} <- change_fact(canonical, info, actor, operation),
+         {:ok, change} <-
+           Events.record_change(
+             canonical,
              actor,
-             context.author_user_id,
+             :upvote,
+             "fixed",
              operation,
+             fact_id,
              operation_ref
            ) do
-      {:ok, {post, :changed}}
+      {:ok, {canonical, change}}
     end
-  end
-
-  defp project_post_upvote(post, actor, :add), do: Projection.add_post_upvote(post.id, actor.id)
-
-  defp project_post_upvote(post, actor, :remove) do
-    Projection.remove_post_upvote(post.id, actor.id)
   end
 
   defp confirmation(canonical, operation, change) do
@@ -179,70 +137,8 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
      }}
   end
 
-  defp sync_state(_canonical, _actor, _operation, :unchanged), do: {:ok, :pass}
-
-  defp sync_state(canonical, actor, :add, :changed), do: Projection.add_upvote(canonical, actor)
-
-  defp sync_state(canonical, actor, :remove, :changed) do
-    Projection.remove_upvote(canonical, actor)
-  end
-
-  defp record_metric(%Comment{}, _, _, _, _), do: {:ok, :pass}
-  defp record_metric(_, _, :pass, _, _), do: {:ok, :pass}
-
-  defp record_metric(article, operation, projection, operation_ref, fact) do
-    metric = if operation == :add, do: :upvote_added, else: :upvote_removed
-
-    snapshot = [
-      total_after: projection.upvotes_count,
-      interaction_revision: projection.interaction_revision,
-      occurred_at: projection.interaction_snapshot_at
-    ]
-
-    GroupherServer.Analysis.metric_event_append_article_action(
-      article,
-      operation_ref,
-      metric,
-      fact ++ snapshot
-    )
-  end
-
-  defp maybe_achieve(%Comment{}, _actor, _operation, _change), do: {:ok, :pass}
-  defp maybe_achieve(_article, _actor, _operation, :unchanged), do: {:ok, :pass}
-  defp maybe_achieve(_article, _actor, :remove, :changed), do: {:ok, :pass}
-
-  defp maybe_achieve(article, _actor, :add, :changed) do
-    case Accounts.achievements_achieve(author_user(article), :inc, :upvote) do
-      {:ok, _achievement} -> {:ok, :pass}
-      {:error, _reason} = error -> error
-    end
-  end
-
-  defp enqueue_effect(_canonical, _operation, _actor, _operation_ref, :unchanged) do
-    {:ok, :pass}
-  end
-
-  defp enqueue_effect(canonical, operation, actor, operation_ref, :changed) do
-    Effects.upvote_changed(canonical, actor, operation, operation_ref)
-  end
-
   defp interaction_resource_type(%Comment{}), do: "comment"
   defp interaction_resource_type(_article), do: "article"
-
-  defp author_user(%{author: %{user_id: user_id}}), do: %User{id: user_id}
-
-  defp author_user(%Article{id: article_id}) do
-    user_id =
-      Repo.one!(
-        from(article in Article,
-          join: author in assoc(article, :author),
-          where: article.id == ^article_id,
-          select: author.user_id
-        )
-      )
-
-    %User{id: user_id}
-  end
 
   defp present_reaction(%Confirmation{data: data}, input, command_id) do
     outcome = if data["outcome"] == "unchanged", do: :unchanged, else: :changed

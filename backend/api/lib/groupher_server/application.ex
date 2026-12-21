@@ -89,8 +89,16 @@ defmodule GroupherServer.Application do
       []
     else
       [
+        Supervisor.child_spec(
+          {GroupherServer.Repo,
+           name: GroupherServer.InteractionRepo,
+           pool_size: 2,
+           telemetry_prefix: [:groupher_server, :interaction_repo]},
+          id: GroupherServer.InteractionRepo
+        ),
         {Oban, Application.fetch_env!(:groupher_server, Oban)},
-        GroupherServer.CMS.Outbox.Dispatcher
+        GroupherServer.CMS.Outbox.Dispatcher,
+        GroupherServer.CMS.Outbox.InteractionDispatcher
       ]
     end
   end

@@ -1,0 +1,69 @@
+{
+  "completed": 11,
+  "remaining": 151,
+  "observations": [
+    {
+      "window": "p3-g0-dev-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 169.503,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g0-sql-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 194.065,
+      "test_observation_status": "negative_background_result"
+    },
+    {
+      "window": "p3-g1-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 155.386,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g2-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 163.986,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g3-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 136.718,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g4-hotspot-c4-r1",
+      "wrapper_wall_seconds_approx": 158.229,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g4-hotspot-c4-r2",
+      "wrapper_wall_seconds_approx": 163.62,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g3-hotspot-c4-r2",
+      "wrapper_wall_seconds_approx": 151.032,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g2-hotspot-c4-r2",
+      "wrapper_wall_seconds_approx": 159.815,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g1-hotspot-c4-r2",
+      "wrapper_wall_seconds_approx": 123.592,
+      "test_observation_status": "no_observation_failure_recorded"
+    },
+    {
+      "window": "p3-g0-sql-hotspot-c4-r2",
+      "wrapper_wall_seconds_approx": 199.05,
+      "test_observation_status": "negative_background_result"
+    }
+  ],
+  "mean_window_seconds_approx": 161.36327272727272,
+  "median_window_seconds_approx": 159.815,
+  "matrix_eta_hours_if_current_mean_holds": 6.768292828282828,
+  "limitations": [
+    "filesystem directory birth time approximates wrapper start; final manifest has actual finish",
+    "only hotspot c4 sampled so far; distributed/c12/c24/hot_read may differ",
+    "excludes boundary pauses, additional required non-matrix experiments, failures needing repair or invalid-window repeats"
+  ]
+}

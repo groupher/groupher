@@ -47,7 +47,7 @@
 
 原报告中排到 p95 的那一条点赞，精确到单次请求的目标行 SQL 从 0.21 ms 变成 35.65 ms，拿到行到提交从 22.36 ms 变成 8.49 ms。其余环节合计从 67.22 ms 变成 144.71 ms。原始轮次没有完整逐条 SQL，无法事后给这 77.49 ms 指定唯一原因。同条件对照保存了逐请求跟踪和真实阻塞者，位于 `.playwright/ticket-foreground-attribution/`。[压测入口](../../../../backend/api/scripts/ticket_feedback_perf.exs)
 
-**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [小时候选快照](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex)
+**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [前序小时候选快照设计](../../analysis/roadmap/article-interaction-hourly-metrics.md)
 
 | 同一新版数据库中的诊断条件           |  点赞 p95（ms） |
 | ------------------------------------ | --------------: |
@@ -189,7 +189,7 @@
 
 小林在 A 给 P 点赞成功后，同一个事务内保存点赞、更新赞数、写入带有本次总数及版本的原始统计事件、留下一条后台待办、完成命令回执，然后提交。后台用这条待办刷新头像、通知 Ticket 更新、给作者记成就，并继续处理通知、订阅、搜索及缓存。小时聚合继续消费原始统计事件。统计身份和 A 的绑定信息在更新赞数之前准备好。在已有计数行的独立探针里，之前参与过该帖的账号在改赞数前执行 5 条数据库语句，首次参与需先查建统计身份，共 7 条。两条路径在改完赞数后都只执行三条写入。[互动写入合同](../../interaction/README.md) · [Outbox 调度与发布顺序](../../../architecture/cms-outbox.md)
 
-后台中断后，数据库会保留已经提交的进度。领取待办和放入 Oban 队列在同一事务完成。头像刷新请求单独提交，通知 Ticket 更新、给作者加成就与记录这两步已完成在另一个事务一起提交。后面发送通知失败时可以单独重试。重复提交同一条点赞命令、后台并发领取以及后台已加成就后重试都有回归用例。[投递实现](../../../../backend/api/lib/groupher_server/cms/interactions/post_upvote_delivery.ex) · [调度验收](../../../../backend/api/test/groupher_server/cms/outbox_dispatcher_test.exs)
+后台中断后，数据库会保留已经提交的进度。领取待办和放入 Oban 队列在同一事务完成。头像刷新请求单独提交，通知 Ticket 更新、给作者加成就与记录这两步已完成在另一个事务一起提交。后面发送通知失败时可以单独重试。重复提交同一条点赞命令、后台并发领取以及后台已加成就后重试都有回归用例。[历史投递审计](../../interaction/roadmap/async-reaction-stats-a0/02-entry-inventory.md) · [调度验收](../../../../backend/api/test/groupher_server/cms/outbox_dispatcher_test.exs)
 
 按上节的 10,000 赞、20 张 Ticket、每秒 20 次、每轮 60 秒的配置重新做四轮。新旧两版都开启真实的 Oban 互动消费者、头像和 Ticket worker，并在流量期间运行小时聚合。搜索和 CDN 使用测试服务响应。每轮发送各 400 次点赞、撤赞、评论。下表按点赞命令入口统计，持锁区间取赞数更新返回至事务提交返回，包含提交往返。
 
@@ -396,7 +396,7 @@ Post 接入时，互动身份从 Interactions 已有的点赞成员及分表情�
 
 worker 通过普通快照读业务事实，只锁投影行；修改时固定按社区、来源、Ticket、账号的键序取得同类行锁，绝不在持投影锁时回取领域写锁。对比来源原因变化，更新受影响的 Ticket 成员；看板端对同一来源的变化只应用一次。每批合并人数差值后一次写摘要。成员或原因无变化时跳过相应更新。应用差值、登记任务完成、发布作用域版本必须原子提交；并行批次用行锁或版本条件确认旧值，冲突重读。全量去重用于初始化、独立核对及修复。
 
-**读取和两次刷新。** 事实事务提交后，每次新读取先过 Gate，再检查作用域内待处理任务（含旧路径）。存在任务即遮住受影响人员信息；多人列表、头像、计数、旧页游标都受此约束。已经隐藏的 Ticket 或来源直接从公开结果移除。摘要和成员页面首版禁用共享响应缓存，SSR 也走相同检查。当前客户端提交互动后，立即重取该社区已打开的 Ticket 查询。worker 发布完成后通过 Outbox 清除对应服务端缓存。其他访客已打开的页面在下次活跃轮询时读取新版本。社区级看板读与现有 `ticket_list_tag(community)` 同组，关联详情同时用 `ticket_detail_tag`；新增前端看板、按来源和成员分页 query key。前台 READY 查询每 10 秒重取，PENDING 时按 1 至 4 秒退避；后台标签页暂停轮询，重新聚焦时立即刷新。离开页面后取消该观察者的请求。[评论 Outbox](../../../../backend/api/lib/groupher_server/cms/comments/effects.ex) · [互动 Outbox](../../../../backend/api/lib/groupher_server/cms/interactions/effects.ex) · [Ticket 缓存效果](../../../../backend/api/lib/groupher_server/cms/tickets/effects/cache.ex)
+**读取和两次刷新。** 事实事务提交后，每次新读取先过 Gate，再检查作用域内待处理任务（含旧路径）。存在任务即遮住受影响人员信息；多人列表、头像、计数、旧页游标都受此约束。已经隐藏的 Ticket 或来源直接从公开结果移除。摘要和成员页面首版禁用共享响应缓存，SSR 也走相同检查。当前客户端提交互动后，立即重取该社区已打开的 Ticket 查询。worker 发布完成后通过 Outbox 清除对应服务端缓存。其他访客已打开的页面在下次活跃轮询时读取新版本。社区级看板读与现有 `ticket_list_tag(community)` 同组，关联详情同时用 `ticket_detail_tag`；新增前端看板、按来源和成员分页 query key。前台 READY 查询每 10 秒重取，PENDING 时按 1 至 4 秒退避；后台标签页暂停轮询，重新聚焦时立即刷新。离开页面后取消该观察者的请求。[评论 Outbox](../../../../backend/api/lib/groupher_server/cms/comments/effects.ex) · [互动 Outbox](../../../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) · [Ticket 缓存效果](../../../../backend/api/lib/groupher_server/cms/tickets/effects/cache.ex)
 
 ## 5. GraphQL 与前端合同
 

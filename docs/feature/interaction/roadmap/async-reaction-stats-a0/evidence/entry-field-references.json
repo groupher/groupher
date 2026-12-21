@@ -1,0 +1,2287 @@
+{
+  "scope": "literal candidate references; not a complete call graph or audited entry list",
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "pattern": "ArticleUpvote|CommentUpvote|ArticleUserEmotion|CommentUserEmotion|ArticleCollect|upvotes_count|upvoted_user_ids|upvotesCount|collects_count|collectsCount|emotion_counts|emotionCounts",
+  "rows": [
+    {
+      "path": "backend/api/test/support/test_fakes/search_artiments.ex",
+      "line": 34,
+      "text": "{:upvotes_count, value}, acc -> %{acc | upvotes_count: value}"
+    },
+    {
+      "path": "frontend/community/src/routes/$community/ticket/-$id.test.tsx",
+      "line": 26,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/community/src/routes/$community/ticket/-$id.test.tsx",
+      "line": 53,
+      "text": "expect(result.stats).toEqual({ upvotesCount: 205, commentsCount: 410, views: 615 })"
+    },
+    {
+      "path": "backend/api/lib/helper/t.ex",
+      "line": 49,
+      "text": "upvotes_count: integer(),"
+    },
+    {
+      "path": "backend/api/lib/helper/orm_atom.ex",
+      "line": 46,
+      "text": "iex> ORMAtom.dec(article, :upvotes_count)"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 12,
+      "text": "upvotesCount: 4,"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 18,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 31,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 37,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 50,
+      "text": "upvotesCount: 4,"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.test.ts",
+      "line": 52,
+      "text": "replies: [{ bodyHtml: 'new reply', upvotesCount: 3, commentInteractionRevision: 8 }],"
+    },
+    {
+      "path": "frontend/core/query/revisionGuard.ts",
+      "line": 43,
+      "text": "'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/query/articleStatsNormalize.ts",
+      "line": 29,
+      "text": "upvotesCount: stats.upvotesCount,"
+    },
+    {
+      "path": "frontend/core/query/articleStatsNormalize.ts",
+      "line": 31,
+      "text": "collectsCount: stats.collectsCount,"
+    },
+    {
+      "path": "frontend/core/query/articleStatsNormalize.ts",
+      "line": 36,
+      "text": "emotionCounts: stats.emotionCounts.map((emotion) => ({"
+    },
+    {
+      "path": "frontend/core/spec/article.d.ts",
+      "line": 61,
+      "text": "upvotesCount: number"
+    },
+    {
+      "path": "frontend/core/spec/article.d.ts",
+      "line": 63,
+      "text": "collectsCount: number"
+    },
+    {
+      "path": "frontend/core/spec/article.d.ts",
+      "line": 68,
+      "text": "emotionCounts: Array<{ type: ArticleEmotion; count: number }>"
+    },
+    {
+      "path": "frontend/core/spec/article.d.ts",
+      "line": 93,
+      "text": "upvotesCount?: never"
+    },
+    {
+      "path": "frontend/core/spec/article.d.ts",
+      "line": 204,
+      "text": "upvotesCount?: number"
+    },
+    {
+      "path": "frontend/core/spec/ticket.d.ts",
+      "line": 158,
+      "text": "upvotesCount: number"
+    },
+    {
+      "path": "frontend/core/schemas/pages/ticket.ts",
+      "line": 13,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/schemas/pages/ticket.ts",
+      "line": 209,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/schemas/pages/ticketFeedback.ts",
+      "line": 37,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/schemas/pages/articleStats.ts",
+      "line": 10,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/schemas/pages/articleStats.ts",
+      "line": 12,
+      "text": "collectsCount"
+    },
+    {
+      "path": "frontend/core/schemas/pages/articleStats.ts",
+      "line": 22,
+      "text": "emotionCounts {"
+    },
+    {
+      "path": "frontend/core/query/viewTracker.test.ts",
+      "line": 20,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/query/viewTracker.test.ts",
+      "line": 22,
+      "text": "collectsCount: 1,"
+    },
+    {
+      "path": "frontend/core/query/viewTracker.test.ts",
+      "line": 27,
+      "text": "emotionCounts: [{ type: 'HEART', count: 2 }],"
+    },
+    {
+      "path": "frontend/core/schemas/feature.schema.test.ts",
+      "line": 151,
+      "text": "'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/query/articleStats.test.ts",
+      "line": 31,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/articleStats.test.ts",
+      "line": 33,
+      "text": "collectsCount: 5,"
+    },
+    {
+      "path": "frontend/core/query/articleStats.test.ts",
+      "line": 38,
+      "text": "emotionCounts: [{ type: 'HEART', count: 2 }],"
+    },
+    {
+      "path": "frontend/core/query/memberPreview.ts",
+      "line": 150,
+      "text": "const count = stats?.emotionCounts.find((item) => item.type === preview.emotion)?.count"
+    },
+    {
+      "path": "frontend/core/query/memberPreview.test.tsx",
+      "line": 121,
+      "text": "{ emotionCounts: [{ type: 'HEART', count: 1 }] } as TArticleStats,"
+    },
+    {
+      "path": "frontend/core/query/articleStats.ts",
+      "line": 35,
+      "text": "const INTERACTION_FIELDS = ['upvotesCount', 'collectsCount', 'emotionCounts'] as const"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 9,
+      "text": "import useCommentUpvote from './useCommentUpvote'"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 35,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 39,
+      "text": "describe('useCommentUpvote', () => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 57,
+      "text": "const { result } = renderHook(() => useCommentUpvote(comment), { wrapper })"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 67,
+      "text": "upvoteComment: { ...comment, upvotesCount: 4, viewerHasUpvoted: true },"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 73,
+      "text": "undoUpvoteComment: { ...comment, upvotesCount: 3, viewerHasUpvoted: false },"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 81,
+      "text": "expect(list?.entries[0].upvotesCount).toBe(3)"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 97,
+      "text": "upvotesCount: 4,"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.test.tsx",
+      "line": 115,
+      "text": "const { result, unmount } = renderHook(() => useCommentUpvote(comment), { wrapper })"
+    },
+    {
+      "path": "frontend/core/stores/account/provider.tsx",
+      "line": 22,
+      "text": "import { clearArticleUpvoteReceipts } from '~/query/mutation/articleReceipt'"
+    },
+    {
+      "path": "frontend/core/stores/account/provider.tsx",
+      "line": 92,
+      "text": "clearArticleUpvoteReceipts(accountScope)"
+    },
+    {
+      "path": "frontend/core/stores/account/provider.tsx",
+      "line": 129,
+      "text": "clearArticleUpvoteReceipts(previous)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 26,
+      "text": "type TArticleCollectTarget = { article: TArticle; folderId: string }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 28,
+      "text": "type TArticleCollectResult = TArticleInteractionResult & { folder: TCollectFolder }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 30,
+      "text": "const requestArticleCollect = async ("
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 32,
+      "text": "target: TArticleCollectTarget,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 34,
+      "text": "): Promise<TArticleCollectResult> => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 52,
+      "text": "return result as unknown as TArticleCollectResult"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 59,
+      "text": "entityKey: (target: TArticleCollectTarget) => articlePathKey(articlePathOf(target.article)),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 60,
+      "text": "queueKey: (target: TArticleCollectTarget) =>"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 68,
+      "text": "execute: requestArticleCollect,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 84,
+      "text": "} satisfies TOptimisticOperation<TArticleCollectTarget, boolean, TArticleCollectResult>"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 87,
+      "text": "export const setArticleCollected = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "line": 94,
+      "text": "): Promise<TArticleCollectResult> =>"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 25,
+      "text": "isArticleUpvoteReceiptNewer,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 26,
+      "text": "readArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 27,
+      "text": "writeArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 85,
+      "text": "const before = target.upvotesCount"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 94,
+      "text": "sameArticle(stats, path) ? { ...stats, upvotesCount: optimistic } : stats,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 98,
+      "text": "? { ...current, upvotesCount: optimistic }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 105,
+      "text": "field: 'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 118,
+      "text": "stats.upvotesCount === optimistic &&"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 120,
+      "text": "? { ...stats, upvotesCount: before }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 126,
+      "text": "current.upvotesCount === optimistic &&"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 128,
+      "text": "? { ...current, upvotesCount: before }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 226,
+      "text": "const receipt = readArticleUpvoteReceipt(context.accountScope, articleKey)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 228,
+      "text": "if (receipt && isArticleUpvoteReceiptNewer(stats, receipt))"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "line": 306,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.ts",
+      "line": 19,
+      "text": "upvotesCount: number"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.ts",
+      "line": 46,
+      "text": "upvotesCount: number"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.ts",
+      "line": 87,
+      "text": "upvotesCount: confirmation.upvotesCount,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.ts",
+      "line": 162,
+      "text": "upvotesCount: projection.upvotesCount,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 14,
+      "text": "ArticleUpvoteBaseline,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 221,
+      "text": "from(b in ArticleUpvoteBaseline,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 234,
+      "text": "from(b in ArticleUpvoteBaseline,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 241,
+      "text": "total_after: coalesce(reaction.upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 248,
+      "text": "Repo.insert_all(ArticleUpvoteBaseline, observations,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/hourly_snapshots.ex",
+      "line": 326,
+      "text": "from(b in ArticleUpvoteBaseline,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 19,
+      "text": "upvotesCount: 4,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 29,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 46,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 56,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 67,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 79,
+      "text": "upvotesCount: 4,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 89,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.test.ts",
+      "line": 106,
+      "text": "upvotesCount: index,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/metric_event/persist.ex",
+      "line": 112,
+      "text": "total_after: projection.upvotes_count,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 9,
+      "text": "import { articleCollectOperation, setArticleCollected } from './article/collect'"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 12,
+      "text": "clearArticleUpvoteReceipts,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 13,
+      "text": "readArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 14,
+      "text": "writeArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 36,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 38,
+      "text": "collectsCount: 0,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 43,
+      "text": "emotionCounts: [],"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 57,
+      "text": "upvotesCount: viewerHasUpvoted ? 4 : 3,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 92,
+      "text": "const executeArticleUpvote = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 106,
+      "text": "const queueArticleUpvoteToggle = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 121,
+      "text": "clearArticleUpvoteReceipts('alice')"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 122,
+      "text": "clearArticleUpvoteReceipts('bob')"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 131,
+      "text": "await executeArticleUpvote(client, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 145,
+      "text": "await expect(executeArticleUpvote(client, article, true)).rejects.toThrow('still offline')"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 149,
+      "text": "await expect(executeArticleUpvote(setupClient(), article, true)).rejects.toBe(denied)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 152,
+      "text": "await executeArticleUpvote(client, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 162,
+      "text": "await executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 164,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 165,
+      "text": "expect(readArticleUpvoteReceipt('alice', 'home:POST:42')?.viewerState.viewerHasUpvoted).toBe("
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 181,
+      "text": "await executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 189,
+      "text": "expect(readArticleUpvoteReceipt('alice', 'home:POST:42')?.interactionRevision).toBe(20)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 227,
+      "text": "upvotePost: reactionResult(true, { upvotesCount: 9, interactionRevision: 12 }),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 230,
+      "text": "await executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 232,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(9)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 280,
+      "text": "await expect(executeArticleUpvote(queryClient, article, true)).rejects.toBe(requestError)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 287,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 300,
+      "text": "const currentStats = { ...stats, upvotesCount: 20 }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 304,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 312,
+      "text": "upvotePost: reactionResult(true, { upvotesCount: 21, interactionRevision: 44 }),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 315,
+      "text": "await executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 317,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(21)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 318,
+      "text": "expect(readArticleUpvoteReceipt('alice', 'home:POST:42')?.interactionRevision).toBe(44)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 334,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 383,
+      "text": "const pending = executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 386,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 400,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 406,
+      "text": "const otherStats = { ...stats, innerId: '7', upvotesCount: 8 }"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 423,
+      "text": "expect(batch?.find(({ innerId }) => innerId === '42')?.upvotesCount).toBe(4)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 424,
+      "text": "expect(batch?.find(({ innerId }) => innerId === '7')?.upvotesCount).toBe(8)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 443,
+      "text": "const pending = executeArticleUpvote(queryClient, article, true)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 446,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 466,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 503,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(2)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 523,
+      "text": "await expect(executeArticleUpvote(queryClient, docArticle, true)).resolves.toBeDefined()"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 526,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBeUndefined()"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 539,
+      "text": "const first = queueArticleUpvoteToggle(queryClient, article)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 540,
+      "text": "const second = queueArticleUpvoteToggle(queryClient, article)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 544,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 559,
+      "text": "const first = queueArticleUpvoteToggle(queryClient, article)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 560,
+      "text": "const second = queueArticleUpvoteToggle(queryClient, article)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 561,
+      "text": "const third = queueArticleUpvoteToggle(queryClient, article)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 565,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 576,
+      "text": "queueArticleUpvoteToggle(queryClient, article, 'alice'),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 577,
+      "text": "queueArticleUpvoteToggle(queryClient, article, 'bob'),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 587,
+      "text": "...reactionResult(true, { collectsCount: 1, interactionRevision: 1 }),"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 597,
+      "text": "const result = await setArticleCollected("
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 607,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.collectsCount).toBe(1)"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 620,
+      "text": "emotionCounts: [{ type: 'HEART', count: 1 }],"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.test.ts",
+      "line": 632,
+      "text": "expect(queryClient.getQueryData<typeof stats>(statsKey)?.emotionCounts).toEqual(["
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.ts",
+      "line": 12,
+      "text": "export default function useCommentUpvote(comment: TComment) {"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentUpvote.ts",
+      "line": 19,
+      "text": "count: visibleComment.upvotesCount || 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/participation/query.ex",
+      "line": 11,
+      "text": "alias CMS.Model.{Article, ArticleUpvote, ArticleUserEmotion, Comment}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/participation/query.ex",
+      "line": 294,
+      "text": "from(v in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/participation/query.ex",
+      "line": 302,
+      "text": "from(e in ArticleUserEmotion,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/upvotes.ex",
+      "line": 12,
+      "text": "alias CMS.Model.{Article, ArticleBinding, ArticleUpvote, Community}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/upvotes.ex",
+      "line": 33,
+      "text": "from(upvote in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/upvotes.ex",
+      "line": 60,
+      "text": "for: ArticleUpvote,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 33,
+      "text": "export type TArticleUpvoteReceipt = {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 44,
+      "text": "type TArticleUpvoteConfirmation = {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 57,
+      "text": "const validReceipt = (receipt: TArticleUpvoteReceipt): boolean =>"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 61,
+      "text": "export const readArticleUpvoteReceipt = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 64,
+      "text": "): TArticleUpvoteReceipt | null => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 69,
+      "text": "(receipt: TArticleUpvoteReceipt) =>"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 77,
+      "text": "export const writeArticleUpvoteReceipt = (confirmation: TArticleUpvoteConfirmation): void => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 79,
+      "text": "const existing = readArticleUpvoteReceipt(accountScope, entityKey)"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 90,
+      "text": "const receipt: TArticleUpvoteReceipt = {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 110,
+      "text": "export const clearArticleUpvoteReceipt = (accountScope: string | null, entityKey: string): void => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 115,
+      "text": "export const clearArticleUpvoteReceipts = (accountScope: string | null): void => {"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 120,
+      "text": "export const isArticleUpvoteReceiptNewer = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 122,
+      "text": "receipt: TArticleUpvoteReceipt | null,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 133,
+      "text": "export const overlayArticleUpvoteReceiptOnViewerState = ("
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 136,
+      "text": "receipt: TArticleUpvoteReceipt | null,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.ts",
+      "line": 138,
+      "text": "return isArticleUpvoteReceiptNewer(stats, receipt)"
+    },
+    {
+      "path": "frontend/core/query/mutation/useArticleUpvote.ts",
+      "line": 8,
+      "text": "import { isArticleUpvoteReceiptNewer, readArticleUpvoteReceipt } from './articleReceipt'"
+    },
+    {
+      "path": "frontend/core/query/mutation/useArticleUpvote.ts",
+      "line": 12,
+      "text": "export default function useArticleUpvote("
+    },
+    {
+      "path": "frontend/core/query/mutation/useArticleUpvote.ts",
+      "line": 22,
+      "text": "const receipt = readArticleUpvoteReceipt(accountScope, entityKey)"
+    },
+    {
+      "path": "frontend/core/query/mutation/useArticleUpvote.ts",
+      "line": 24,
+      "text": "const receiptIsNewer = isArticleUpvoteReceiptNewer(canonicalStats, receipt)"
+    },
+    {
+      "path": "frontend/core/query/mutation/useArticleUpvote.ts",
+      "line": 27,
+      "text": "count: canonicalStats?.upvotesCount ?? 0,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 5,
+      "text": "clearArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 6,
+      "text": "overlayArticleUpvoteReceiptOnViewerState,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 7,
+      "text": "readArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 8,
+      "text": "writeArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 15,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 22,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 30,
+      "text": "expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')).toMatchObject({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 36,
+      "text": "expect(readArticleUpvoteReceipt('acct-b', 'home:POST:42')).toBeNull()"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 40,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 47,
+      "text": "clearArticleUpvoteReceipt('acct-a', 'home:POST:42')"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 49,
+      "text": "expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')).toBeNull()"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 53,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 60,
+      "text": "const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 67,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 74,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 81,
+      "text": "expect(readArticleUpvoteReceipt('acct-a', 'home:POST:42')?.commandId).toBe('op-new')"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 85,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 92,
+      "text": "const receipt = readArticleUpvoteReceipt('acct-a', 'home:POST:42')"
+    },
+    {
+      "path": "frontend/core/query/mutation/articleReceipt.test.ts",
+      "line": 95,
+      "text": "overlayArticleUpvoteReceiptOnViewerState("
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/cache.ts",
+      "line": 170,
+      "text": "upvotesCount: 0,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/cache.ts",
+      "line": 304,
+      "text": "field === 'upvotesCount' || field === 'emotions'"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "line": 50,
+      "text": "'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "line": 53,
+      "text": "upvotesCount: Math.max(0, (comment.upvotesCount || 0) + (next ? 1 : -1)),"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "line": 102,
+      "text": "upvotesCount: result.upvotesCount,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "line": 128,
+      "text": "upvotesCount: result.upvotesCount || 0,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "line": 256,
+      "text": "upvotesCount: result.upvotesCount || target.comment.upvotesCount || 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/model/article_upvote_baseline.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.Analysis.Model.ArticleUpvoteBaseline do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/model/achievement.ex",
+      "line": 28,
+      "text": "@optional_fields ~w(articles_upvotes_count articles_collects_count contents_watched_count followers_count reputation)a"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/model/achievement.ex",
+      "line": 34,
+      "text": "field(:articles_upvotes_count, :integer, default: 0)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/model/achievement.ex",
+      "line": 35,
+      "text": "field(:articles_collects_count, :integer, default: 0)"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 34,
+      "text": "replies: [{ innerId: '2', upvotesCount: 1, replies: [] }],"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 46,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 48,
+      "text": "collectsCount: 1,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 53,
+      "text": "emotionCounts: [],"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 113,
+      "text": "patchCommentEverywhere(queryClient, scope, '2', (comment) => ({ ...comment, upvotesCount: 2 }))"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 116,
+      "text": "expect(data?.entries[0].replies[0].upvotesCount).toBe(2)"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 167,
+      "text": "entries: [{ ...root, upvotesCount: 10 }],"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 172,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 175,
+      "text": "expect(queryClient.getQueryData<{ entries: TComment[] }>(key)?.entries[0].upvotesCount).toBe(2)"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment.test.ts",
+      "line": 177,
+      "text": "queryClient.getQueryData<{ entries: TComment[] }>(otherArticleKey)?.entries[0].upvotesCount,"
+    },
+    {
+      "path": "frontend/core/query/mutation/article.ts",
+      "line": 2,
+      "text": "export { articleCollectOperation, setArticleCollected } from './article/collect'"
+    },
+    {
+      "path": "frontend/core/query/mutation/useCommentEmotion.test.tsx",
+      "line": 36,
+      "text": "upvotesCount: 3,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "line": 93,
+      "text": "articles_collects_count: max(achievement.articles_collects_count - count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "line": 121,
+      "text": "articles_upvotes_count: achievement.articles_upvotes_count + 1,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "line": 129,
+      "text": "articles_upvotes_count: max(achievement.articles_upvotes_count - 1, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "line": 137,
+      "text": "articles_collects_count: achievement.articles_collects_count + 1,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/achievements/commands/achieve.ex",
+      "line": 145,
+      "text": "articles_collects_count: max(achievement.articles_collects_count - 1, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms.ex",
+      "line": 417,
+      "text": "@doc \"Builds an ArticleCollect changeset for an Accounts-owned embedded collection.\""
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms.ex",
+      "line": 420,
+      "text": "GroupherServer.CMS.Model.ArticleCollect.changeset(article_collect, attrs)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms.ex",
+      "line": 752,
+      "text": "@spec emotion_counts(map() | nil, :article | :comment | nil) :: [map()]"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms.ex",
+      "line": 753,
+      "text": "defdelegate emotion_counts(emotions, type), to: EmotionFormatter, as: :counts"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 8,
+      "text": "readArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 9,
+      "text": "writeArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 29,
+      "text": "upvotesCount: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 31,
+      "text": "collectsCount: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 36,
+      "text": "emotionCounts: [],"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 175,
+      "text": "writeArticleUpvoteReceipt({"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/index.test.tsx",
+      "line": 205,
+      "text": "expect(readArticleUpvoteReceipt(accountScope, key)).toBeNull()"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 27,
+      "text": "clearArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 28,
+      "text": "overlayArticleUpvoteReceiptOnViewerState,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 29,
+      "text": "readArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 30,
+      "text": "type TArticleUpvoteReceipt,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 87,
+      "text": "receipt: TArticleUpvoteReceipt | null"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 100,
+      "text": "viewerState: overlayArticleUpvoteReceiptOnViewerState(stats, viewerState, receipt),"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 148,
+      "text": "const receipts = new Map<string, TArticleUpvoteReceipt>()"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 152,
+      "text": "const receipt = readArticleUpvoteReceipt(accountScope, key)"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleStates/shared.ts",
+      "line": 174,
+      "text": "clearArticleUpvoteReceipt(accountScope, key)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/helper/fields.ex",
+      "line": 609,
+      "text": "field(:upvotes_count, :integer)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/account/spec.ex",
+      "line": 364,
+      "text": "field(:articles_upvotes_count, :integer)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/account/spec.ex",
+      "line": 367,
+      "text": "field(:articles_collects_count, :integer)"
+    },
+    {
+      "path": "frontend/core/lib/commentViewerState.test.ts",
+      "line": 23,
+      "text": "upvotesCount: 5,"
+    },
+    {
+      "path": "frontend/core/lib/commentViewerState.test.ts",
+      "line": 68,
+      "text": "upvotesCount: 12,"
+    },
+    {
+      "path": "frontend/core/lib/commentViewerState.test.ts",
+      "line": 77,
+      "text": "expect(result.upvotesCount).toBe(12)"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleState/index.test.tsx",
+      "line": 24,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleState/index.test.tsx",
+      "line": 26,
+      "text": "collectsCount: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleState/index.test.tsx",
+      "line": 31,
+      "text": "emotionCounts: [],"
+    },
+    {
+      "path": "frontend/core/hooks/useArticleState/index.test.tsx",
+      "line": 72,
+      "text": "stats: { views: 3, upvotesCount: 2 },"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/MinimalLayout/index.tsx",
+      "line": 6,
+      "text": "import useArticleUpvote from '~/query/mutation/useArticleUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/MinimalLayout/index.tsx",
+      "line": 24,
+      "text": "const { count, isUpvoted, error, toggle } = useArticleUpvote(article, stats, viewerState)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 347,
+      "text": "field(:upvotes_count, non_null(:integer))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 351,
+      "text": "field(:collects_count, non_null(:integer))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 361,
+      "text": "field(:emotion_counts, non_null(list_of(non_null(:article_emotion_count))))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 457,
+      "text": "field(:upvotes_count, non_null(:integer))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 478,
+      "text": "field(:upvotes_count, :integer)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 2454,
+      "text": "field(:upvotes_count, :integer)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 3901,
+      "text": "field(:upvotes_count, non_null(:integer))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/schema/cms/spec.ex",
+      "line": 3934,
+      "text": "field(:upvotes_count, non_null(:integer))"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/PHLayout/index.tsx",
+      "line": 7,
+      "text": "import useArticleUpvote from '~/query/mutation/useArticleUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/PHLayout/index.tsx",
+      "line": 26,
+      "text": "const { count, isUpvoted, error, toggle } = useArticleUpvote(article, stats, viewerState)"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/CoverLayout/Footer.tsx",
+      "line": 26,
+      "text": "count={stats?.upvotesCount}"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/QuoraLayout/Footer.tsx",
+      "line": 4,
+      "text": "import useArticleUpvote from '~/query/mutation/useArticleUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/PostItem/QuoraLayout/Footer.tsx",
+      "line": 24,
+      "text": "const { count, isUpvoted, error, toggle } = useArticleUpvote(article, stats, viewerState)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/pagination.ex",
+      "line": 256,
+      "text": "{[:upvotes_count, :binding_id], [:desc_nulls_last, :desc], [:article_reaction]}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/article_lite.ex",
+      "line": 47,
+      "text": ":upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/article_lite.ex",
+      "line": 68,
+      "text": "upvotes_count: ["
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/article_lite.ex",
+      "line": 113,
+      "text": "def upvotes_field(_opts), do: dynamic([article_reaction: r], coalesce(r.upvotes_count, 0))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/article_lite.ex",
+      "line": 292,
+      "text": ":upvotes_count, query ->"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/article_lite.ex",
+      "line": 294,
+      "text": "upvotes_count: coalesce(r.upvotes_count, 0)"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/ArticleCard/Footer.tsx",
+      "line": 5,
+      "text": "import useArticleUpvote from '~/query/mutation/useArticleUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/PostThread/ArticleCard/Footer.tsx",
+      "line": 25,
+      "text": "const { count, isUpvoted, error, toggle } = useArticleUpvote(article, stats, viewerState)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/projection/article.ex",
+      "line": 57,
+      "text": "upvotes_count: counts.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/algolia.ex",
+      "line": 143,
+      "text": "\"desc(upvotesCount)\","
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/algolia.ex",
+      "line": 380,
+      "text": "{:upvotes_count, value}, acc ->"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/algolia.ex",
+      "line": 381,
+      "text": "Map.put(acc, \"upvotesCount\", value)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/artiment.ex",
+      "line": 49,
+      "text": "upvotes_count: non_neg_integer(),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/artiment.ex",
+      "line": 67,
+      "text": ":upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/artiment.ex",
+      "line": 131,
+      "text": "\"upvotesCount\" => artiment.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/artiment.ex",
+      "line": 168,
+      "text": "upvotes_count: attrs[\"upvotesCount\"] || 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/middleware/achievement_proof.ex",
+      "line": 27,
+      "text": "articles_upvotes_count: 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server_web/middleware/achievement_proof.ex",
+      "line": 28,
+      "text": "articles_collects_count: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 41,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 85,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 95,
+      "text": "upvotesCount: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 113,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 118,
+      "text": "upvotesCount: 0,"
+    },
+    {
+      "path": "frontend/core/hooks/useKanbanTickets/index.test.tsx",
+      "line": 161,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 138,
+      "text": "defp member_list(%{collects_count: _} = state, :collect, nil) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 219,
+      "text": "emotion_counts ="
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 227,
+      "text": "Map.put(values, :emotion_counts, emotion_counts)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 268,
+      "text": "upvotes_count: value(state, :upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 282,
+      "text": "upvotes_count: value(state, :upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 284,
+      "text": "collects_count: value(state, :collects_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 338,
+      "text": "upvotes_count: info_row.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 345,
+      "text": "select_merge(query, [info_row], %{collects_count: info_row.collects_count})"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 362,
+      "text": "upvotes_count: row.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 478,
+      "text": "viewer_has_upvoted: RoaringBitmap.contains(info.upvoted_user_ids, ^user_id)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+      "line": 500,
+      "text": "collects_count: info.collects_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 30,
+      "text": "@upvote_snapshot_fields [:id, :upvotes_count, :interaction_revision, :interaction_snapshot_at]"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 248,
+      "text": "upvoted_user_ids: RoaringBitmap.add(nil, v.user_id),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 249,
+      "text": "upvotes_count: 1,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 259,
+      "text": "inc: [upvotes_count: 1, interaction_revision: 1],"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 261,
+      "text": "upvoted_user_ids: RoaringBitmap.add(r.upvoted_user_ids, ^user_id),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 289,
+      "text": "where: r.article_id == ^article_id and r.upvotes_count > 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 291,
+      "text": "inc: [upvotes_count: -1, interaction_revision: 1],"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 293,
+      "text": "upvoted_user_ids: RoaringBitmap.remove(r.upvoted_user_ids, ^user_id),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 382,
+      "text": "upvotes_count: RoaringBitmap.cardinality(r.upvoted_user_ids),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 383,
+      "text": "collects_count: RoaringBitmap.cardinality(r.collected_user_ids),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 526,
+      "text": "spec.count_field == :upvotes_count and spec.schema != CommentReactionInfo ->"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 567,
+      "text": "defp bitmap_field(:upvote), do: :upvoted_user_ids"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 569,
+      "text": "defp count_field(:upvote), do: :upvotes_count"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "line": 570,
+      "text": "defp count_field(:collect), do: :collects_count"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/default_viewer_state.ex",
+      "line": 26,
+      "text": "upvotes_count: 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/default_viewer_state.ex",
+      "line": 27,
+      "text": "collects_count: 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/default_viewer_state.ex",
+      "line": 47,
+      "text": "upvotes_count: 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 19,
+      "text": "alias CMS.Model.ArticleCollect"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 23,
+      "text": "Finds the canonical ArticleCollect fact for an Article and account."
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 32,
+      "text": "@spec find_collect(struct(), User.t()) :: {:ok, ArticleCollect.t()} | {:error, term()}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 38,
+      "text": "|> then(&ORM.find_by(ArticleCollect, &1))"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 43,
+      "text": "Adds an Accounts collect-folder projection to an ArticleCollect row."
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 53,
+      "text": "@spec attach_collect_folder(ArticleCollect.t(), CollectFolder.t()) ::"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 54,
+      "text": "{:ok, ArticleCollect.t()} | {:error, term()}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 55,
+      "text": "def attach_collect_folder(%ArticleCollect{} = collect, %CollectFolder{} = folder) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 61,
+      "text": "Removes an Accounts collect-folder projection from an ArticleCollect row."
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 65,
+      "text": "remove the ArticleCollect fact in the same transaction."
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 71,
+      "text": "@spec detach_collect_folder(ArticleCollect.t(), CollectFolder.t()) ::"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 72,
+      "text": "{:ok, ArticleCollect.t() | :pass} | {:error, term()}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 73,
+      "text": "def detach_collect_folder(%ArticleCollect{} = collect, %CollectFolder{} = folder) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 88,
+      "text": "CMS.Model.ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+      "line": 107,
+      "text": "Persist.insert_fact_id(ArticleUpvote, attrs, [:article_id, :user_id], \"upvote\")"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/scope.ex",
+      "line": 90,
+      "text": "{:ok, order_by_count(query, info, :upvotes_count)}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/scope.ex",
+      "line": 94,
+      "text": "{:ok, order_by_count(query, info, :collects_count)}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/visible_sources.ex",
+      "line": 85,
+      "text": "upvotes_count: a.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/visible_sources.ex",
+      "line": 137,
+      "text": "upvotes_count: coalesce(cr.upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/visible_sources.ex",
+      "line": 155,
+      "text": "upvotes_count: 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/visible_sources.ex",
+      "line": 189,
+      "text": "upvotes_count: coalesce(r.upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+      "line": 26,
+      "text": "alias CMS.Model.{ArticleUserEmotion, Author, Comment, CommentUserEmotion}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+      "line": 236,
+      "text": "CommentUserEmotion,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+      "line": 250,
+      "text": "from(row in CommentUserEmotion,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+      "line": 270,
+      "text": "Persist.insert_fact_id(ArticleUserEmotion, attrs, conflict_target, \"emotion\")"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+      "line": 277,
+      "text": "from(row in ArticleUserEmotion,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/collect_change.ex",
+      "line": 19,
+      "text": "alias CMS.Model.{ArticleCollect, Author}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/collect_change.ex",
+      "line": 108,
+      "text": "ArticleCollect,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/collect_change.ex",
+      "line": 119,
+      "text": "from(collect in ArticleCollect,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/collect.ex",
+      "line": 21,
+      "text": "alias CMS.Model.ArticleCollect"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/collect.ex",
+      "line": 137,
+      "text": "Interactions.ReactionUsers.load(ArticleCollect, article, pagi)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 24,
+      "text": "alias CMS.Model.{Article, ArticleUpvote, Comment, CommentUpvote, Community}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 197,
+      "text": "total_after: projection.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 274,
+      "text": "Interactions.ReactionUsers.load(ArticleUpvote, article, pagi)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 283,
+      "text": "CommentUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 292,
+      "text": "from(upvote in CommentUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 314,
+      "text": "ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 328,
+      "text": "from(v in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 345,
+      "text": "ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 356,
+      "text": "from(upvote in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/reactions/upvote.ex",
+      "line": 369,
+      "text": "left_join: vote in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 163,
+      "text": "upvotes_count: coalesce(reaction.upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 355,
+      "text": "emotion_counts:"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 374,
+      "text": "upvotes_count: coalesce(reaction.upvotes_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 375,
+      "text": "collects_count: coalesce(reaction.collects_count, 0),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 382,
+      "text": "emotion_counts: fragment(\"COALESCE(?, '[]'::jsonb)\", emotions.emotion_counts)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 403,
+      "text": "upvotes_count: snapshot.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 405,
+      "text": "collects_count: snapshot.collects_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 410,
+      "text": "emotion_counts: normalize_emotion_counts(snapshot.emotion_counts),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 415,
+      "text": "defp normalize_emotion_counts(counts) when is_list(counts) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/article_stats.ex",
+      "line": 426,
+      "text": "defp normalize_emotion_counts(_counts), do: []"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/member_previews/projection.ex",
+      "line": 108,
+      "text": "def facts(:article_id, :upvote), do: Model.ArticleUpvote"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/member_previews/projection.ex",
+      "line": 109,
+      "text": "def facts(:article_id, :collect), do: Model.ArticleCollect"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/member_previews/projection.ex",
+      "line": 110,
+      "text": "def facts(:article_id, :emotion), do: Model.ArticleUserEmotion"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/member_previews/projection.ex",
+      "line": 111,
+      "text": "def facts(:comment_id, :upvote), do: Model.CommentUpvote"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/member_previews/projection.ex",
+      "line": 112,
+      "text": "def facts(:comment_id, :emotion), do: Model.CommentUserEmotion"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/KanbanItem/TicketCard.tsx",
+      "line": 27,
+      "text": "{ key: 'upvotesCount', label: 'ticket.stats.upvotes', Icon: Icon.ArrowFatUp },"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/Feedback/Summary.tsx",
+      "line": 17,
+      "text": "<span>{t('ticket.stats.upvotes', { count: summary.upvotesCount })}</span>"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/Feedback/Directory.tsx",
+      "line": 122,
+      "text": "{t('ticket.stats.upvotes', { count: row.upvotesCount ?? '—' })}"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/Feedback/Panel.test.tsx",
+      "line": 88,
+      "text": "upvotesCount: 2,"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/Feedback/Panel.test.tsx",
+      "line": 100,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "frontend/core/unit/KanbanThread/Feedback/Panel.test.tsx",
+      "line": 245,
+      "text": "upvotesCount: 1,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/source_feedback.ex",
+      "line": 148,
+      "text": "metrics: %{upvotes: row.upvotes_count, comments: row.comments_count, views: row.views},"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/source_feedback.ex",
+      "line": 259,
+      "text": "upvotes: stats.upvotes_count || 0,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_reads.ex",
+      "line": 64,
+      "text": "upvotes_count: s.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_reads.ex",
+      "line": 98,
+      "text": "upvotes_count: type(sum(p.upvotes_count), :integer),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_reads.ex",
+      "line": 106,
+      "text": "zero = %{source_count: 0, upvotes_count: 0, comments_count: 0, views: 0}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_directory.ex",
+      "line": 275,
+      "text": "upvotes_count: p.upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.ArticleCollect do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 11,
+      "text": "-> ArticleCollect schema/changeset"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 31,
+      "text": "@type t :: %ArticleCollect{}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "line": 42,
+      "text": "def changeset(%ArticleCollect{} = article_collect, attrs) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 51,
+      "text": "field(:collects_count, :integer, default: 0)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 72,
+      "text": "field(:upvoted_user_ids, Model.Interaction.RoaringBitmap)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 73,
+      "text": "field(:upvotes_count, :integer, default: 0)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_user_emotion.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.ArticleUserEmotion do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_user_emotion.ex",
+      "line": 11,
+      "text": "-> ArticleUserEmotion schema/changeset"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.CommentUpvote do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 11,
+      "text": "-> CommentUpvote schema/changeset"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 30,
+      "text": "@type t :: %CommentUpvote{}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "line": 39,
+      "text": "def changeset(%CommentUpvote{} = comment_upvote, attrs) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_user_emotion.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.CommentUserEmotion do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_user_emotion.ex",
+      "line": 10,
+      "text": "-> CommentUserEmotion schema/changeset"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/interaction_response.ex",
+      "line": 90,
+      "text": "|> Map.put(:upvotes_count, state.upvotes_count)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment.ex",
+      "line": 31,
+      "text": "CommentUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment.ex",
+      "line": 102,
+      "text": "field(:upvotes_count, :integer, default: 0, virtual: true)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment.ex",
+      "line": 126,
+      "text": "has_many(:upvotes, {\"comments_upvotes\", CommentUpvote})"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article.ex",
+      "line": 41,
+      "text": ":upvotes_count,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article.ex",
+      "line": 58,
+      "text": "upvotes_count: ["
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.ArticleUpvote do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 11,
+      "text": "-> ArticleUpvote schema/changeset"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 47,
+      "text": "@type t :: %ArticleUpvote{}"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "line": 58,
+      "text": "def changeset(%ArticleUpvote{} = article_upvote, attrs) do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/embeds/article_meta.ex",
+      "line": 27,
+      "text": "@optional_fields ~w(thread is_edited is_comment_locked comments_participant_user_ids upvoted_user_ids is_sunk can_undo_sink last_active_at next_floor next_comment_inner_id)a"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/embeds/article_meta.ex",
+      "line": 37,
+      "text": "upvoted_user_ids: [],"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/embeds/article_meta.ex",
+      "line": 52,
+      "text": "field(:upvoted_user_ids, {:array, :integer}, default: [])"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/author_relation_state.ex",
+      "line": 54,
+      "text": "where: RoaringBitmap.contains(info.upvoted_user_ids, ^article_author_id),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/author_relation_state.ex",
+      "line": 72,
+      "text": "where: RoaringBitmap.contains(info.upvoted_user_ids, author.user_id),"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 17,
+      "text": "ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 18,
+      "text": "ArticleUserEmotion,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 21,
+      "text": "CommentUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 22,
+      "text": "CommentUserEmotion"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 29,
+      "text": "from(v in ArticleUpvote,"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 53,
+      "text": "reactions(ArticleUpvote, ArticleUserEmotion, :article_id, target, authors)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+      "line": 68,
+      "text": "reactions(CommentUpvote, CommentUserEmotion, :comment_id, target, authors)"
+    },
+    {
+      "path": "frontend/core/unit/Comments/schema.ts",
+      "line": 178,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/schema.ts",
+      "line": 201,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/schema.ts",
+      "line": 225,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/schema.ts",
+      "line": 249,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/Comment/Footer.tsx",
+      "line": 7,
+      "text": "import useCommentUpvote from '~/query/mutation/useCommentUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/Comments/Comment/Footer.tsx",
+      "line": 34,
+      "text": "} = useCommentUpvote(data)"
+    },
+    {
+      "path": "frontend/core/unit/Comments/fragments.ts",
+      "line": 63,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/fragments.ts",
+      "line": 120,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/Comments/fragments.ts",
+      "line": 160,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/ChangelogViewer/FixedHeader.tsx",
+      "line": 33,
+      "text": "count={stats?.upvotesCount}"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/ArticleFooter/Members/index.tsx",
+      "line": 18,
+      "text": "<span className='pretty-num'>({stats?.upvotesCount ?? 0})</span>"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/logic.ts",
+      "line": 48,
+      "text": "//     const { id, viewerHasUpvoted, views, upvotesCount } = article"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/logic.ts",
+      "line": 53,
+      "text": "//       upvotesCount,"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/PostViewer/FixedHeader.tsx",
+      "line": 33,
+      "text": "count={stats?.upvotesCount}"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/PostViewer/ArticleInfo.tsx",
+      "line": 4,
+      "text": "import useArticleUpvote from '~/query/mutation/useArticleUpvote'"
+    },
+    {
+      "path": "frontend/core/unit/ArticleView/PostViewer/ArticleInfo.tsx",
+      "line": 20,
+      "text": "const { count, isUpvoted, error, toggle } = useArticleUpvote(article, stats, viewerState)"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/Kanban/tests/TicketWorkbench.test.tsx",
+      "line": 129,
+      "text": "upvotesCount: 0,"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Table/salon/index.ts",
+      "line": 9,
+      "text": "'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Changelogs/index.tsx",
+      "line": 45,
+      "text": "accessorFn: (row) => row.stats?.upvotesCount ?? 0,"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Changelogs/index.tsx",
+      "line": 46,
+      "text": "id: 'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Posts/index.tsx",
+      "line": 38,
+      "text": "accessorFn: (row) => row.stats?.upvotesCount ?? 0,"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Posts/index.tsx",
+      "line": 39,
+      "text": "id: 'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/schema/content.ts",
+      "line": 24,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Trash/useColumns.tsx",
+      "line": 38,
+      "text": "id: 'upvotesCount',"
+    },
+    {
+      "path": "frontend/core/unit/DsbThread/CMS/Trash/useColumns.tsx",
+      "line": 39,
+      "text": "accessorFn: (item) => item.stats?.upvotesCount ?? 0,"
+    }
+  ]
+}

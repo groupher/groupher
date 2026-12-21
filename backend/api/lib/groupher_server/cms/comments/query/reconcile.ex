@@ -21,8 +21,7 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
   alias CMS.Comments.ErrorCat, as: CommentErrorCat
   alias CMS.Comments.InteractionResponse
   alias CMS.Articles.Bindings
-  alias CMS.FrontDesk
-  alias CMS.{ArticlePath, EmotionFormatter}
+  alias CMS.{FrontDesk, ArticlePath}
   alias CMS.Model.Comment
   alias Helper.{ORM, T}
 
@@ -102,6 +101,8 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
          %{
            inner_id: comment.inner_id,
            viewer_has_upvoted: comment.viewer_has_upvoted,
+           published_upvotes_count: comment.upvotes_count,
+           published_viewer_has_upvoted: Map.get(comment, :published_viewer_has_upvoted, false),
            emotions: viewer_emotions(comment)
          }
        end)}
@@ -187,10 +188,14 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
   end
 
   defp viewer_emotions(comment) do
-    comment
-    |> EmotionFormatter.format(:comment)
-    |> Enum.map(fn emotion ->
-      %{type: emotion.type, viewer_has_reacted: emotion.viewer_has_reacted}
+    Enum.map(CMS.Interactions.Config.comment_emotions(), fn emotion ->
+      %{
+        type: emotion,
+        viewer_has_reacted: Map.get(comment.emotions, :"viewer_has_#{emotion}ed", false),
+        published_count: Map.get(comment.emotions, :"#{emotion}_count", 0),
+        published_viewer_has_reacted:
+          Map.get(comment.emotions, :"published_viewer_has_#{emotion}ed", false)
+      }
     end)
   end
 

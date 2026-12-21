@@ -292,7 +292,7 @@ defmodule GroupherServer.Test.Accounts.Oauth do
                Accounts.Profiles.unlink_oauth_identity(user_login, linuxdo_binding.public_ref)
 
       assert Repo.all(from(job in pending, select: job.args["projection"], order_by: job.id)) ==
-               ["ticket_feedback", "member_preview"]
+               ["ticket_feedback"]
 
       assert length(remaining) == 1
       assert hd(remaining).can_unlink == false

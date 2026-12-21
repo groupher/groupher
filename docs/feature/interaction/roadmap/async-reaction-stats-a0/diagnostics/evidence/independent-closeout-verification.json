@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-20T05:30:55.343402+00:00",
+  "status": "passed",
+  "windows": [
+    {
+      "label": "d12-v2-a-sql-distributed-c24-r1",
+      "requests": 4865,
+      "changed": 4847,
+      "raw_sha256": "70b50b10a48e34e91a54cd34a6e79aa654b2a005e73bd4f44ad7e70e96f0f4d0",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-b-legacy-distributed-c24-r1",
+      "requests": 6559,
+      "changed": 6541,
+      "raw_sha256": "012ca92620d05cad46b51bb7510793173be62eaeac26a9d0c8b5b995b08d89d9",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-c-inherited-distributed-c24-r1",
+      "requests": 10867,
+      "changed": 10847,
+      "raw_sha256": "7daf787fcf3ca1084dd4f0d8c844bb80444a103fc44cb368e9ad09970a6e2c7c",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-d-fused-distributed-c24-r1",
+      "requests": 12575,
+      "changed": 12555,
+      "raw_sha256": "3d4732e22a9f874808f166e7b8ed4cbe09f14569e760a0e4f79b09aa2143c3de",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-a-query-distributed-c24-r1",
+      "requests": 8357,
+      "changed": 8333,
+      "raw_sha256": "a3964e82bcab64a4a2ad51f543d3893dd552b5543d1ef03813760cd97b955ca7",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-e-query-distributed-c24-r1",
+      "requests": 12905,
+      "changed": 12882,
+      "raw_sha256": "fcbe61537d36661d40b16e837f2fc8bb5f9a15bf6de4d1640d0552b742320a01",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-e-query-distributed-c24-r2",
+      "requests": 16216,
+      "changed": 16194,
+      "raw_sha256": "904532a202a0af4048c7701a6364ea5b9e91dc5cf8bf87eb01f4d2d601834dd5",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-a-query-distributed-c24-r2",
+      "requests": 11721,
+      "changed": 11704,
+      "raw_sha256": "9b3b21f0deb82196ef4a1836469882e90aeae4772ab119908cb889d2ba0dc0c8",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-d-fused-distributed-c24-r2",
+      "requests": 12616,
+      "changed": 12599,
+      "raw_sha256": "92961a3a8f2faeb968b73ef5cf0e7c9787dbe92f964339ac4bf66ffffff5af10",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-c-inherited-distributed-c24-r2",
+      "requests": 10798,
+      "changed": 10779,
+      "raw_sha256": "71710f4dec65d356759714c97e752029c87f88f73ac608dbf5b61502187e61c4",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-b-legacy-distributed-c24-r2",
+      "requests": 5065,
+      "changed": 5045,
+      "raw_sha256": "d361c025ae5b592934cdcae8225c11b2dea6d3a634f76c3fe56a1daafb397611",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-a-sql-distributed-c24-r2",
+      "requests": 7623,
+      "changed": 7607,
+      "raw_sha256": "60cb2396fc8aad4b796cc31a457036aa4355dd58a16e790b5e1a835e76bc6df9",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-c-inherited-distributed-c24-r3",
+      "requests": 10032,
+      "changed": 10012,
+      "raw_sha256": "4272dbda38ebd786cbe418560da5dde2bf6f1e3d9fad85229fa089a52ff0d614",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-d-fused-distributed-c24-r3",
+      "requests": 13467,
+      "changed": 13447,
+      "raw_sha256": "5a91c4e1bd9b6dfbb3b0869226ff97edac6c6025cf577b649442ef32b4c7722e",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-a-query-distributed-c24-r3",
+      "requests": 9636,
+      "changed": 9612,
+      "raw_sha256": "581408b84a0437cc8208f6f31b040056f1173b5d1bc71bf7cb7820869dd913c6",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-e-query-distributed-c24-r3",
+      "requests": 17216,
+      "changed": 17192,
+      "raw_sha256": "f0492d90bedcd7d5f14ebcf8f4f034391c1b8fca69198477c2abb6fba56aba88",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-a-sql-distributed-c24-r3",
+      "requests": 14001,
+      "changed": 13985,
+      "raw_sha256": "8b3457e5f0b13b56d01821f6df37959c4d6822621cfaa9c239741690b687d3b0",
+      "raw_throughput_and_latency_recomputed": true
+    },
+    {
+      "label": "d12-v2-b-legacy-distributed-c24-r3",
+      "requests": 13195,
+      "changed": 13175,
+      "raw_sha256": "74fd372a2ca16bf78ff7d566009c220d9a8ddbe4ff3d8704e92321990ad64af2",
+      "raw_throughput_and_latency_recomputed": true
+    }
+  ],
+  "old_matrix_files_verified": 486,
+  "old_artifacts_verified": 89,
+  "original_reports_and_starting_files_unchanged": true,
+  "both_runtime_freezes_match": true,
+  "correctness_logs_and_raw_hashes_match": true,
+  "no_new_experiment": true
+}

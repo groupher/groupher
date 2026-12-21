@@ -25,6 +25,15 @@ defmodule GroupherServer.Accounts.Achievements do
   def achieve(%User{} = user, operation, key), do: Commands.Achieve.run(user, operation, key)
 
   @doc """
+  在消费者事务中批量增加冻结作者的点赞奖励。
+
+  ## Examples
+
+      Accounts.Achievements.credit_upvotes_in_transaction(user, 3)
+  """
+  defdelegate credit_upvotes_in_transaction(user, count), to: Commands.Achieve
+
+  @doc """
   Ensures the achievement projection exists during account registration.
 
   ## Examples

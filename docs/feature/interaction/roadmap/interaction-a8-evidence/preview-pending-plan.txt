@@ -1,0 +1,16 @@
+Result  (cost=1409.96..1409.97 rows=1 width=1) (actual time=1.011..1.012 rows=1 loops=1)
+  Buffers: shared hit=7 read=10
+  InitPlan 2 (returns $1)
+    ->  Index Scan using interaction_events_available_at_id_index on interaction_events e  (cost=10.65..1409.96 rows=1 width=0) (actual time=1.010..1.010 rows=0 loops=1)
+          Filter: ((target_type = 'article'::text) AND (type = 'upvote'::text) AND (emotion = 'fixed'::text) AND (stable_target_ref = $0))
+          Buffers: shared hit=7 read=10
+          InitPlan 1 (returns $0)
+            ->  Limit  (cost=10.38..10.39 rows=1 width=40) (never executed)
+                  ->  Sort  (cost=10.36..10.84 rows=192 width=40) (never executed)
+                        Sort Key: articles.inserted_at, ((articles.id)::text)
+                        ->  Seq Scan on articles  (cost=0.00..6.36 rows=192 width=40) (never executed)
+                              Filter: ((thread)::text = 'post'::text)
+Planning:
+  Buffers: shared hit=289 read=25
+Planning Time: 5.608 ms
+Execution Time: 1.038 ms

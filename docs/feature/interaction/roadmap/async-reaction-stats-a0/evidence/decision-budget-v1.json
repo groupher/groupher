@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "frozen_at": "2026-12-19T02:34:56.461420+00:00",
+  "scope": "local A0 decision criteria, not product SLA; candidate formal windows have not started",
+  "reference": "same common endpoint and request profile G0-dev/G0-sql paired controls; historical-complete-cells.json is prior baseline evidence, not interchangeable raw metrics",
+  "validity": {
+    "window_ms_min": 30000,
+    "warmup_requests": 64,
+    "paired_repeats_min": 3,
+    "unresolved_max": 0,
+    "supply_exhausted_allowed": false,
+    "same_fixture_supply_within_pair": true,
+    "same_request_documents": true,
+    "same_experiment_source_within_G1_G4": true
+  },
+  "correctness": {
+    "missing_committed_events_max": 0,
+    "duplicate_effects_max": 0,
+    "foreground_stats_dml_max": 0,
+    "foreground_stats_row_locks_max": 0,
+    "foreground_analysis_dml_max": 0,
+    "bitmap_count_mismatches_max": 0,
+    "unattributed_replay_outcomes_max": 0
+  },
+  "normal_load": {
+    "rejections_max": 0,
+    "errors_max": 0,
+    "timeouts_max": 0,
+    "hotspot_c24_g4_median_throughput_ratio_g0sql_min": 1.2,
+    "hotspot_c24_g4_median_throughput_ratio_g0dev_min": 1.3,
+    "hotspot_c24_all_three_pairs_ratio_g0sql_min": 1.1,
+    "hotspot_c24_p95_ratio_each_control_max": 0.85,
+    "hotspot_c24_p99_ratio_each_control_max": 1.0,
+    "distributed_throughput_ratio_g0sql_min": 0.95,
+    "distributed_p95_ratio_g0sql_max": 1.1,
+    "ordinary_read_p95_ratio_each_control_max": 1.1,
+    "ordinary_read_p99_ratio_each_control_max": 1.2
+  },
+  "publication": {
+    "stats_commit_to_visible_p95_ms_max": 1000,
+    "stats_commit_to_visible_p99_ms_max": 2000,
+    "preview_commit_to_visible_p95_ms_max": 1500,
+    "preview_commit_to_visible_p99_ms_max": 3000,
+    "sparse_final_flush_ms_max": 3000,
+    "ordinary_target_under_million_hot_backlog_first_publish_ms_max": 3000,
+    "normal_oldest_pending_ms_max": 5000,
+    "normal_stop_input_auto_drain_ms_max": 10000
+  },
+  "recovery": {
+    "outage_seconds_logical": 3600,
+    "fixture_events_per_second": 200,
+    "hot_fraction": 0.99,
+    "auto_catchup_seconds_max": 120,
+    "ordinary_read_p95_ratio_during_recovery_max": 2.0
+  },
+  "sustainability": {
+    "minimum_extended_run_seconds": 300,
+    "positive_persistent_backlog_growth_allowed": false,
+    "single_30s_window_sufficient": false
+  },
+  "cost": {
+    "g4_sql_per_change_ratio_to_full_g0sql_max": 1.25,
+    "g4_matched_backend_cpu_per_change_ratio_to_full_g0sql_max": 1.25,
+    "cold_single_event_cost_comparison_required": true,
+    "cleanup_and_pending_retention_accounting_required": true,
+    "shared_cluster_wal_is_attributable": false,
+    "missing_metrics_are_zero": false,
+    "missing_full_cost_reference_blocks_cost_pass": true
+  },
+  "decision": {
+    "requires_all_applicable_correctness_and_fault_checks": true,
+    "g1_not_release_candidate": true,
+    "g4_not_all_business_consumers": true,
+    "no_A1_if_stable_gain_or_auto_catchup_or_cost_reasonableness_unproven": true,
+    "changes_after_candidate_measurement_require_new_version_and_new_all_group_run": true
+  }
+}

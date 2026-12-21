@@ -20,4 +20,5 @@ defmodule GroupherServer.CMS.Interactions.ErrorCat do
   error(:interaction_target_invalid, code: 4914, retryable: true)
   error(:interaction_actor_not_found, code: 4915, retryable: true)
   error(:interaction_actor_invalid, code: 4916, retryable: true)
+  error(:interaction_write_overloaded, code: 4917, retryable: true)
 end

@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
 
   alias GroupherServer.{CMS}
 
-  alias CMS.Artiment.Matcher
+  alias CMS.Interactions.Model.ReactionStats
 
   alias CMS.Model.{
     ArticleBindingTag,
@@ -110,7 +110,7 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
   end
 
   @doc false
-  def upvotes_field(_opts), do: dynamic([article_reaction: r], coalesce(r.upvotes_count, 0))
+  def upvotes_field(_opts), do: dynamic([article_reaction: r], coalesce(r.count, 0))
 
   @doc "Converts the JSON tag aggregate into loaded CommunityTag schemas."
   @spec community_tags([map()] | nil, struct()) :: [CommunityTag.t()]
@@ -211,13 +211,11 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
     end
   end
 
-  defp maybe_join_reaction(query, %Order{bindings: bindings}, thread) do
+  defp maybe_join_reaction(query, %Order{bindings: bindings}, _thread) do
     if :article_reaction in bindings do
-      {:ok, info} = Matcher.match_interaction(thread)
-
-      join(query, :left, [article: article], r in ^info.reaction_info_model,
+      join(query, :left, [article: article], r in ReactionStats,
         as: :article_reaction,
-        on: r.article_id == article.id
+        on: r.article_id == article.id and r.type == "upvote" and r.emotion == "fixed"
       )
     else
       query
@@ -291,7 +289,7 @@ defmodule GroupherServer.CMS.Articles.ArticleLite do
 
       :upvotes_count, query ->
         select_merge(query, [article_reaction: r], %{
-          upvotes_count: coalesce(r.upvotes_count, 0)
+          upvotes_count: coalesce(r.count, 0)
         })
 
       :comments_count, query ->

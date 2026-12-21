@@ -1,0 +1,13 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "seed": 655114,
+  "tests_passed": 4,
+  "failures": 0,
+  "elapsed_seconds": 9.8,
+  "scope": "real GraphQL G0/G1/G2 boundary smoke; not performance or G3/G4 acceptance",
+  "expected_warning": "injected rollback reason is formatted as unstructured GraphQL error",
+  "files": {
+    "scripts/experiments/interaction-a0/boundary.exs": "0fdcdb97742f2c8dd9fa0c7140f23afc466be7bbd7c148d1cb102167b22b5057",
+    "backend/api/test/performance/interaction_a0/boundary_test.exs": "067ae054c1a63ef1a1765294a5703f6290e42db1ac8e1401755304a37c586571"
+  }
+}

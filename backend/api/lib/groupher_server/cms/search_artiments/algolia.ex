@@ -54,24 +54,31 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
 
   @impl true
   @doc "Deletes search objects from the configured Algolia index; an empty list is a no-op."
-  def delete([]), do: {:ok, :pass}
+  def delete(refs), do: delete(refs, [])
 
-  def delete(refs) when is_list(refs) do
+  @doc "执行删除，可等待平台任务完成。"
+  def delete([], _opts), do: {:ok, :pass}
+
+  def delete(refs, opts) when is_list(refs) do
     requests =
       Enum.map(refs, fn ref ->
         %{"action" => "deleteObject", "body" => %{"objectID" => ref}}
       end)
 
     admin_request(:post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
-      expected_object_ids: length(requests)
+      expected_object_ids: length(requests),
+      wait_for_task: Keyword.get(opts, :wait_for_task, false)
     )
   end
 
   @impl true
   @doc "Partially updates ranking fields on existing Algolia objects without creating missing objects."
-  def update_metrics([]), do: {:ok, :pass}
+  def update_metrics(updates), do: update_metrics(updates, [])
 
-  def update_metrics(updates) when is_list(updates) do
+  @doc "更新指标，可等待平台任务完成。"
+  def update_metrics([], _opts), do: {:ok, :pass}
+
+  def update_metrics(updates, opts) when is_list(updates) do
     requests =
       Enum.map(updates, fn {ref, metrics} ->
         %{
@@ -81,7 +88,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
       end)
 
     admin_request(:post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
-      expected_object_ids: length(requests)
+      expected_object_ids: length(requests),
+      wait_for_task: Keyword.get(opts, :wait_for_task, false)
     )
   end
 

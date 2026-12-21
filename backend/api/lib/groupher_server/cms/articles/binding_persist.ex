@@ -55,6 +55,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
        when thread in @ordinary_threads do
     with {:ok, :pass} <-
            MutationLock.admit([article.id], [source_community_id, destination.id], :binding_write),
+         {:ok, :pass} <- Analysis.lock_metric_binding_changes(),
          %Article{} = article <- lock_article(article),
          {:ok, binding} <- source_binding(article.id, source_community_id),
          {:ok, :pass} <- ensure_no_ticket_link(thread, article.id, source_community_id),
@@ -161,6 +162,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
   defp unmirror_in_transaction(%Article{thread: thread} = article, %Community{} = community)
        when thread in @ordinary_threads do
     with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
+         {:ok, :pass} <- Analysis.lock_metric_binding_changes(),
          %Article{} = locked_article <- lock_article(article),
          %ArticleBinding{} = binding <- lock_binding(locked_article.id, community.id),
          {:ok, :pass} <- ensure_no_ticket_link(thread, locked_article.id, community.id),

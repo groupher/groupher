@@ -609,6 +609,8 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       field(:upvotes_count, :integer)
       @desc "Revision of the comment's interaction state."
       field(:comment_interaction_revision, :integer)
+      field(:upvote_revision, :integer)
+      field(:emotion_stats_revision, :integer)
 
       @desc "ID of the write command associated with this result, when available."
       field(:command_id, :id,
@@ -651,6 +653,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       field(:thread, :thread)
       @desc "Whether the current viewer has upvoted the comment."
       field(:viewer_has_upvoted, :boolean)
+      field(:published_viewer_has_upvoted, :boolean)
 
       @desc "Comment this reply directly addresses."
       field(:reply_to_comment, :comment,

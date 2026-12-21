@@ -1,0 +1,8 @@
+{
+  "source_commit": "b5735d3480f34c03f8edbb059f00a01a2c96c2e1",
+  "copies": {
+    "backend/api/lib/groupher_server/cms/article_stats.ex": "e53ca8ff1a1274057df0fb174dcc6927e8ef4ce5ff75183e6a39a54457d9a6fc",
+    "backend/api/lib/groupher_server/cms/interactions/projection/query.ex": "8dda0f53e334484f1f0aec9f938bc787cdec3139f965e009585595ed210f3ac0"
+  },
+  "changes": "ArticleStats仅命名空间更换；Projection抽取article_command_state；新增Fact同快照版本；Boundary只更换present调用，Gate/Receipt/Fact保持一致"
+}

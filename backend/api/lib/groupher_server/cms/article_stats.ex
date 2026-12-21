@@ -1,10 +1,10 @@
 defmodule GroupherServer.CMS.ArticleStats do
   @moduledoc """
   Combines comment and view statistics with the persisted interaction owners.
-  Public snapshots read ArticleStats, ReactionInfo and EmotionInfo in one query.
+  Public snapshots read ArticleStats and ReactionStats in one query.
   Each writer advances its own revision and snapshot time.
 
-      ArticleStats + ReactionInfo + EmotionInfo -> public ArticleStats snapshot
+      ArticleStats + ReactionStats -> public ArticleStats snapshot
   """
 
   import Ecto.Query
@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.ArticleStats do
   alias CMS.Articles.{Bindings, Pagination}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.FrontDesk
+  alias CMS.Interactions.Model.ReactionStats
 
   alias CMS.Model.{
     Article,
@@ -32,14 +33,16 @@ defmodule GroupherServer.CMS.ArticleStats do
 
   This is the shared post-commit read contract used by owning command result
   builders. It preserves the revision and snapshot observed by ArticleStats and
-  never synthesizes a missing projection row.
+  never synthesizes a missing projection row. Cache misses preserve the stored
+  participant snapshots so command responses do not enqueue profile refresh jobs.
   """
   @spec for_article(struct(), Community.t()) :: {:ok, map()} | {:error, term()}
   def for_article(article, %Community{} = community) when is_struct(article) do
     with {:ok, %{community: community, inner_id: inner_id}} when is_integer(inner_id) <-
            Bindings.get(article, community),
          {:ok, %{artiment: thread}} <- Matcher.match_interaction(article),
-         stats when is_map(stats) <- for_public_articles(thread, [article], community.slug),
+         stats when is_map(stats) <-
+           for_public_articles(thread, [article], community.slug, mode: :cached_only),
          {:ok, article_stats} <- Map.fetch(stats, {thread, article.id}) do
       {:ok,
        Map.merge(article_stats, %{
@@ -152,15 +155,24 @@ defmodule GroupherServer.CMS.ArticleStats do
 
   @doc "Reads the persisted count fields needed by search, without profile refresh."
   def search_counts(thread, article_id) when thread in @article_threads do
-    {:ok, owner} = Matcher.match_interaction(thread)
-
     case Repo.one(
            from(stats in ArticleStats,
-             left_join: reaction in ^owner.reaction_info_model,
-             on: reaction.article_id == stats.article_id,
+             left_join: upvote in CMS.Interactions.Model.ReactionStats,
+             on:
+               upvote.article_id == stats.article_id and upvote.type == "upvote" and
+                 upvote.emotion == "fixed",
+             left_join: fence in CMS.Interactions.Model.PublicationFence,
+             on:
+               fence.target_type == "article" and
+                 fence.target_ref == type(stats.article_id, :string) and fence.type == "upvote" and
+                 fence.emotion == "fixed",
              where: stats.thread == ^thread and stats.article_id == ^article_id,
+             where:
+               is_nil(fence.id) or
+                 (not fence.repair_required and
+                    (fence.latest_revision == 0 or not is_nil(upvote.id))),
              select: %{
-               upvotes_count: coalesce(reaction.upvotes_count, 0),
+               upvotes_count: coalesce(upvote.count, 0),
                comments_count: stats.comments_count
              }
            )
@@ -197,10 +209,15 @@ defmodule GroupherServer.CMS.ArticleStats do
   @doc "Returns projection rows keyed by `{thread, article_id}`."
   @spec for_articles(atom(), [struct()]) :: map()
   def for_articles(thread, articles) when thread in @article_threads and is_list(articles) do
+    for_articles(thread, articles, [])
+  end
+
+  defp for_articles(thread, articles, opts)
+       when thread in @article_threads and is_list(articles) do
     ids = Enum.map(articles, & &1.id)
 
     thread
-    |> load_snapshots(ids)
+    |> load_snapshots(ids, opts)
     |> Map.new(fn {article_id, stats} -> {{thread, article_id}, stats} end)
   end
 
@@ -222,8 +239,12 @@ defmodule GroupherServer.CMS.ArticleStats do
           %{optional({atom(), integer()}) => map()} | {:error, term()}
   def for_public_articles(thread, articles, community_ref \\ nil)
       when is_atom(thread) and is_list(articles) do
+    for_public_articles(thread, articles, community_ref, [])
+  end
+
+  defp for_public_articles(thread, articles, community_ref, opts) do
     articles = preload_stats_communities(articles, community_ref)
-    stats_by_article_id = for_articles(thread, articles)
+    stats_by_article_id = for_articles(thread, articles, opts)
 
     with {:ok, _} <- ensure_stats_rows(articles, stats_by_article_id, thread) do
       Map.new(articles, fn article ->
@@ -332,51 +353,82 @@ defmodule GroupherServer.CMS.ArticleStats do
     articles
   end
 
-  defp load_snapshots(_thread, []), do: %{}
+  defp load_snapshots(thread, article_ids, opts \\ [])
 
-  defp load_snapshots(thread, article_ids) do
+  defp load_snapshots(_thread, [], _opts), do: %{}
+
+  defp load_snapshots(thread, article_ids, opts) do
     thread
     |> snapshot_query(article_ids)
     |> Repo.all()
     |> Enum.map(&normalize/1)
-    |> CMS.ShadowSync.refresh_articles()
+    |> CMS.ShadowSync.refresh_articles(opts)
     |> Map.new(&{&1.article_id, &1})
   end
 
   defp snapshot_query(thread, article_ids) do
-    {:ok, owner} = Matcher.match_interaction(thread)
-
     emotion_rows =
-      from(emotion in owner.emotion_info_model,
-        where: emotion.article_id in ^article_ids and emotion.users_count > 0,
-        group_by: emotion.article_id,
+      from(e in ReactionStats,
+        where: e.article_id in ^article_ids and e.type == "emotion",
+        group_by: e.article_id,
         select: %{
-          article_id: emotion.article_id,
+          article_id: e.article_id,
           emotion_counts:
             fragment(
               "jsonb_agg(jsonb_build_object('type', ?, 'count', ?) ORDER BY ? DESC, ? ASC)",
-              emotion.emotion,
-              emotion.users_count,
-              emotion.users_count,
-              emotion.emotion
-            )
+              e.emotion,
+              e.count,
+              e.count,
+              e.emotion
+            ),
+          published_at: max(e.published_at),
+          revision: type(sum(e.revision), :integer)
         }
       )
 
+    repair =
+      from(f in CMS.Interactions.Model.PublicationFence,
+        left_join: r in ReactionStats,
+        on:
+          r.article_id == parent_as(:article_stats).article_id and r.type == f.type and
+            r.emotion == f.emotion,
+        where:
+          f.target_type == "article" and
+            f.target_ref == type(parent_as(:article_stats).article_id, :string) and
+            (f.repair_required or (f.latest_revision > 0 and is_nil(r.id))),
+        select: 1
+      )
+
     from(stats in ArticleStats,
+      as: :article_stats,
       where: stats.thread == ^thread and stats.article_id in ^article_ids,
-      left_join: reaction in ^owner.reaction_info_model,
-      on: reaction.article_id == stats.article_id,
+      where: not exists(subquery(repair)),
+      left_join: upvote in ReactionStats,
+      on:
+        upvote.article_id == stats.article_id and upvote.type == "upvote" and
+          upvote.emotion == "fixed",
+      left_join: collect in ReactionStats,
+      on:
+        collect.article_id == stats.article_id and collect.type == "collect" and
+          collect.emotion == "fixed",
       left_join: emotions in subquery(emotion_rows),
       on: emotions.article_id == stats.article_id,
       select: %{
         stats: stats,
-        upvotes_count: coalesce(reaction.upvotes_count, 0),
-        collects_count: coalesce(reaction.collects_count, 0),
-        interaction_revision: coalesce(reaction.interaction_revision, 0),
+        upvotes_count: coalesce(upvote.count, 0),
+        collects_count: coalesce(collect.count, 0),
+        interaction_revision:
+          coalesce(upvote.revision, 0) + coalesce(collect.revision, 0) +
+            coalesce(emotions.revision, 0),
         snapshot_at:
           type(
-            fragment("greatest(?, ?)", stats.snapshot_at, reaction.interaction_snapshot_at),
+            fragment(
+              "greatest(?, ?, ?, ?)",
+              stats.snapshot_at,
+              upvote.published_at,
+              collect.published_at,
+              emotions.published_at
+            ),
             :utc_datetime
           ),
         emotion_counts: fragment("COALESCE(?, '[]'::jsonb)", emotions.emotion_counts)

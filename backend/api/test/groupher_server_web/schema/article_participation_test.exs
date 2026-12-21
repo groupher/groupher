@@ -211,7 +211,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
                })
              end)
 
-    assert {:ok, _, false} = Analysis.Aggregator.drain()
+    publish_history!(f)
 
     assert %{"totalCount" => 1, "historicalCount" => 2, "entries" => [%{"login" => login}]} =
              members(
@@ -231,8 +231,9 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
   end
 
   test "detaching a single account preserves one person in A, B and the article", f do
-    assert {:ok, _, false} = Analysis.Aggregator.drain()
-    assert {:ok, _} = Analysis.Participation.detach_account(f.lin.id)
+    publish_history!(f)
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(f.lin.id)
+    publish_history!(f)
 
     for {path, scope} <- [{f.a_path, "ARTICLE"}, {f.a_path, "BINDING"}, {f.b_path, "BINDING"}] do
       assert %{"total" => 1} = counts(f.owner, path, scope)
@@ -333,6 +334,12 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
         do: assert({:ok, _} = CMS.Interactions.emotion(f.post, :heart, user, uuid()))
 
     assert {:ok, _} = CMS.Interactions.emotion(f.b_post, :beer, f.zhou, uuid())
+    publish_history!(f)
+  end
+
+  defp publish_history!(f) do
+    GroupherServer.Test.PostUpvoteFixture.project!(f.post)
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
     assert {:ok, _, false} = Analysis.Aggregator.drain()
   end
 

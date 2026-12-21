@@ -72,7 +72,12 @@ defmodule GroupherServer.CMS.CommandPipelineAdapter do
   @doc "Maps transient database contention to pending and returns other transaction errors unchanged."
   @impl true
   def normalize_transaction_error(%Postgrex.Error{postgres: %{code: code}} = reason)
-      when code in [:lock_not_available, :query_canceled] do
+      when code in [
+             :lock_not_available,
+             :query_canceled,
+             :deadlock_detected,
+             :serialization_failure
+           ] do
     normalize_pending(reason)
   end
 

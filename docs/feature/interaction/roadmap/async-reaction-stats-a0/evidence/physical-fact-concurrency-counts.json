@@ -1,0 +1,16 @@
+{
+  "expected_events": 104,
+  "actual_events": 104,
+  "sequential_changes": 40,
+  "overlapping_commands": 40,
+  "overlapping_changes": 23,
+  "admission_retries": 9,
+  "independent_actors": 40,
+  "final_bitmap_count": 40,
+  "seed": 552998,
+  "focused_passed": 1,
+  "elapsed_seconds": 11.7,
+  "test_sha256": "6f4b157311a6e039beb4fe29d5fe090e6a1fd4f2055dd241f6d5045080872e6b",
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/boundary-races-focused.log",
+  "scope": "real physical Fact, original GraphQL Gate/Receipt, G2 controlled post-input drain; no production concurrency guarantee or throughput result"
+}

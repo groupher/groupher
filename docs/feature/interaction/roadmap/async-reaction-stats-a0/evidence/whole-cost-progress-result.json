@@ -1,0 +1,527 @@
+{
+  "status": "completed_cost_observations",
+  "rows": [
+    {
+      "group": "g4",
+      "case": "hotspot",
+      "status": "complete",
+      "complete_in_measured_scope": true,
+      "valid_changes": 1000,
+      "target_count": 1,
+      "frontend_us": 4712673,
+      "request_p50_us": 10871,
+      "request_p95_us": 50013,
+      "request_p99_us": 128726,
+      "background_drain_us": 778675,
+      "background_observation": {
+        "preview_pending": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failure_count": 0,
+          "failed_targets": 0
+        },
+        "source_events": 1000,
+        "source_pending": 0,
+        "todos": 1000,
+        "todos_pending": 0
+      },
+      "phases": {
+        "foreground_plus_background": {
+          "sql_count": 35265,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 1265,
+            "GroupherServer.Repo": 34000
+          },
+          "query_us_known_sum": 13311822,
+          "query_time_samples": 35265,
+          "queue_us_known_sum": 1064403,
+          "queue_time_samples": 26516,
+          "modified_rows_known_sum": 9244,
+          "modified_row_samples": 6392,
+          "cpu_observed_us": 3870000,
+          "cpu_quantization_bounds_us": {
+            "upper": 4100000,
+            "lower": 3640000
+          },
+          "cpu_coverage": {
+            "start_pids": 23,
+            "end_pids": 23,
+            "matched_pids": 23
+          },
+          "wal_shared_cluster_delta_bytes": 5904998
+        },
+        "receipt_compaction": {
+          "sql_count": 2,
+          "sql_by_repo": {
+            "GroupherServer.Repo": 2
+          },
+          "query_us_known_sum": 48672,
+          "query_time_samples": 2,
+          "queue_us_known_sum": 24796,
+          "queue_time_samples": 2,
+          "modified_rows_known_sum": 1000,
+          "modified_row_samples": 2,
+          "cpu_observed_us": 60000,
+          "cpu_quantization_bounds_us": {
+            "upper": 280000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 222101
+        },
+        "eligible_retention_delete": {
+          "sql_count": 15,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 14,
+            "GroupherServer.Repo": 1
+          },
+          "query_us_known_sum": 41538,
+          "query_time_samples": 15,
+          "queue_us_known_sum": 883,
+          "queue_time_samples": 9,
+          "modified_rows_known_sum": 3040,
+          "modified_row_samples": 6,
+          "cpu_observed_us": 60000,
+          "cpu_quantization_bounds_us": {
+            "upper": 280000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 58090
+        }
+      },
+      "observed_sql_count": 35282,
+      "completed_cost_sql_per_change": 35.282,
+      "observed_cpu_us": 3990000,
+      "completed_cost_cpu_us_per_change": 3990.0,
+      "storage": {
+        "database_bytes_before": 31591771,
+        "database_bytes_after": 35704155,
+        "database_delta_bytes": 4112384,
+        "namespace_relation_delta_bytes": {
+          "cms": 1654784,
+          "a0_boundary_jobs": 106496,
+          "public": 1122304,
+          "observer": 835584,
+          "accounts": 393216
+        },
+        "scope": "this isolated database physical size; table totals include indexes and TOAST, dead tuples and free space; not live payload or steady-state retention size"
+      },
+      "cleanup_deleted": {
+        "sources": 1000,
+        "jobs": 40,
+        "todos": 1000,
+        "receipts": 1000
+      },
+      "log_deadlock_code_mentions": 0,
+      "log_exunit_result": [
+        "Result: 1 passed"
+      ],
+      "artifacts": [
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/manifest.json",
+          "sha256": "4f6f19d6a630dd3f8358bd315a6b89dbbda4006f2c3a0feba24e615af45eca21"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/result.json",
+          "sha256": "b2ab8706390532e0817d577cb9e7ed91ed7b6cda32ee51180c62d889b8aa29a1"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/runner.log",
+          "sha256": "47814707c33d589bf98f6d1aab535ced5b6dd78f37a3102c8ecfa2cc6b76928f"
+        }
+      ],
+      "limitations": [
+        "Search platform and queue use test fakes, no remote provider cost",
+        "no linked Ticket fixture",
+        "test environment suppresses optional enqueue paths",
+        "finite total-work test, not sustainable throughput",
+        "G4 includes only Stats and Preview; retained publication intents have no downstream delivery in this prototype",
+        "timeout cost is an incomplete-work observation, never completed total cost"
+      ]
+    },
+    {
+      "group": "g4",
+      "case": "distributed",
+      "status": "complete",
+      "complete_in_measured_scope": true,
+      "valid_changes": 1000,
+      "target_count": 1000,
+      "frontend_us": 5021061,
+      "request_p50_us": 12840,
+      "request_p95_us": 40189,
+      "request_p99_us": 216577,
+      "background_drain_us": 1373223,
+      "background_observation": {
+        "preview_pending": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1000,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1000,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failure_count": 0,
+          "failed_targets": 0
+        },
+        "source_events": 1000,
+        "source_pending": 0,
+        "todos": 1000,
+        "todos_pending": 0
+      },
+      "phases": {
+        "foreground_plus_background": {
+          "sql_count": 63008,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 29008,
+            "GroupherServer.Repo": 34000
+          },
+          "query_us_known_sum": 20511236,
+          "query_time_samples": 63008,
+          "queue_us_known_sum": 1820832,
+          "queue_time_samples": 28938,
+          "modified_rows_known_sum": 22300,
+          "modified_row_samples": 20430,
+          "cpu_observed_us": 5630000,
+          "cpu_quantization_bounds_us": {
+            "upper": 5860000,
+            "lower": 5400000
+          },
+          "cpu_coverage": {
+            "start_pids": 23,
+            "end_pids": 23,
+            "matched_pids": 23
+          },
+          "wal_shared_cluster_delta_bytes": 9448119
+        },
+        "receipt_compaction": {
+          "sql_count": 2,
+          "sql_by_repo": {
+            "GroupherServer.Repo": 2
+          },
+          "query_us_known_sum": 111334,
+          "query_time_samples": 2,
+          "queue_us_known_sum": 7774,
+          "queue_time_samples": 2,
+          "modified_rows_known_sum": 1000,
+          "modified_row_samples": 2,
+          "cpu_observed_us": 50000,
+          "cpu_quantization_bounds_us": {
+            "upper": 270000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 34
+        },
+        "eligible_retention_delete": {
+          "sql_count": 15,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 14,
+            "GroupherServer.Repo": 1
+          },
+          "query_us_known_sum": 199462,
+          "query_time_samples": 15,
+          "queue_us_known_sum": 6838,
+          "queue_time_samples": 9,
+          "modified_rows_known_sum": 3100,
+          "modified_row_samples": 6,
+          "cpu_observed_us": 40000,
+          "cpu_quantization_bounds_us": {
+            "upper": 260000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 128304
+        }
+      },
+      "observed_sql_count": 63025,
+      "completed_cost_sql_per_change": 63.025,
+      "observed_cpu_us": 5720000,
+      "completed_cost_cpu_us_per_change": 5720.0,
+      "storage": {
+        "database_bytes_before": 63393115,
+        "database_bytes_after": 68332891,
+        "database_delta_bytes": 4939776,
+        "namespace_relation_delta_bytes": {
+          "cms": 1294336,
+          "a0_boundary_jobs": 147456,
+          "public": 2285568,
+          "observer": 868352,
+          "accounts": 344064
+        },
+        "scope": "this isolated database physical size; table totals include indexes and TOAST, dead tuples and free space; not live payload or steady-state retention size"
+      },
+      "cleanup_deleted": {
+        "sources": 1000,
+        "jobs": 100,
+        "todos": 1000,
+        "receipts": 1000
+      },
+      "log_deadlock_code_mentions": 0,
+      "log_exunit_result": [
+        "Result: 1 passed"
+      ],
+      "artifacts": [
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/manifest.json",
+          "sha256": "729bebc3cb3edf1e1731188d141b5be0093b7b357ec5c9f4045d02e92f0193f1"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/result.json",
+          "sha256": "4c56496b0bd09b62ee54a18fe9124ba6f3bdd7ddfb53d5965dc4e377641c5e9b"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/runner.log",
+          "sha256": "ff66dcd2b85478f2b25ec99e66da4730695b6f65b52418ae4f10b5dc7d1ad18a"
+        }
+      ],
+      "limitations": [
+        "Search platform and queue use test fakes, no remote provider cost",
+        "no linked Ticket fixture",
+        "test environment suppresses optional enqueue paths",
+        "finite total-work test, not sustainable throughput",
+        "G4 includes only Stats and Preview; retained publication intents have no downstream delivery in this prototype",
+        "timeout cost is an incomplete-work observation, never completed total cost"
+      ]
+    },
+    {
+      "group": "g4",
+      "case": "mixed",
+      "status": "complete",
+      "complete_in_measured_scope": true,
+      "valid_changes": 1000,
+      "target_count": 101,
+      "frontend_us": 4689869,
+      "request_p50_us": 11248,
+      "request_p95_us": 40276,
+      "request_p99_us": 186506,
+      "background_drain_us": 876375,
+      "background_observation": {
+        "preview_pending": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 101,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 101,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failure_count": 0,
+          "failed_targets": 0
+        },
+        "source_events": 1000,
+        "source_pending": 0,
+        "todos": 1000,
+        "todos_pending": 0
+      },
+      "phases": {
+        "foreground_plus_background": {
+          "sql_count": 38006,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 4006,
+            "GroupherServer.Repo": 34000
+          },
+          "query_us_known_sum": 13525226,
+          "query_time_samples": 38006,
+          "queue_us_known_sum": 755428,
+          "queue_time_samples": 26749,
+          "modified_rows_known_sum": 10547,
+          "modified_row_samples": 7790,
+          "cpu_observed_us": 3840000,
+          "cpu_quantization_bounds_us": {
+            "upper": 4070000,
+            "lower": 3610000
+          },
+          "cpu_coverage": {
+            "start_pids": 23,
+            "end_pids": 23,
+            "matched_pids": 23
+          },
+          "wal_shared_cluster_delta_bytes": 6848669
+        },
+        "receipt_compaction": {
+          "sql_count": 2,
+          "sql_by_repo": {
+            "GroupherServer.Repo": 2
+          },
+          "query_us_known_sum": 44667,
+          "query_time_samples": 2,
+          "queue_us_known_sum": 19020,
+          "queue_time_samples": 2,
+          "modified_rows_known_sum": 1000,
+          "modified_row_samples": 2,
+          "cpu_observed_us": 50000,
+          "cpu_quantization_bounds_us": {
+            "upper": 270000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 0
+        },
+        "eligible_retention_delete": {
+          "sql_count": 15,
+          "sql_by_repo": {
+            "InteractionA0.BackgroundRepo": 14,
+            "GroupherServer.Repo": 1
+          },
+          "query_us_known_sum": 183807,
+          "query_time_samples": 15,
+          "queue_us_known_sum": 824,
+          "queue_time_samples": 9,
+          "modified_rows_known_sum": 3045,
+          "modified_row_samples": 6,
+          "cpu_observed_us": 40000,
+          "cpu_quantization_bounds_us": {
+            "upper": 260000,
+            "lower": 0
+          },
+          "cpu_coverage": {
+            "start_pids": 22,
+            "end_pids": 22,
+            "matched_pids": 22
+          },
+          "wal_shared_cluster_delta_bytes": 120428
+        }
+      },
+      "observed_sql_count": 38023,
+      "completed_cost_sql_per_change": 38.023,
+      "observed_cpu_us": 3930000,
+      "completed_cost_cpu_us_per_change": 3930.0,
+      "storage": {
+        "database_bytes_before": 36162907,
+        "database_bytes_after": 40398171,
+        "database_delta_bytes": 4235264,
+        "namespace_relation_delta_bytes": {
+          "cms": 1736704,
+          "a0_boundary_jobs": 106496,
+          "public": 1048576,
+          "observer": 966656,
+          "accounts": 376832
+        },
+        "scope": "this isolated database physical size; table totals include indexes and TOAST, dead tuples and free space; not live payload or steady-state retention size"
+      },
+      "cleanup_deleted": {
+        "sources": 1000,
+        "jobs": 45,
+        "todos": 1000,
+        "receipts": 1000
+      },
+      "log_deadlock_code_mentions": 0,
+      "log_exunit_result": [
+        "Result: 1 passed"
+      ],
+      "artifacts": [
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/manifest.json",
+          "sha256": "0849a9747324e37e0d8b4c8eedd75301f1cb96502bbb081be5e812a1d4246304"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/result.json",
+          "sha256": "70046e009f07854b94050e64be6d0b8054aa33faa29162cec3cf105ae46a531e"
+        },
+        {
+          "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/runner.log",
+          "sha256": "1aea22eeba1ec96ac696b3778e12a7024856aa8ca0b8f6032c54b55b2b6ca8ad"
+        }
+      ],
+      "limitations": [
+        "Search platform and queue use test fakes, no remote provider cost",
+        "no linked Ticket fixture",
+        "test environment suppresses optional enqueue paths",
+        "finite total-work test, not sustainable throughput",
+        "G4 includes only Stats and Preview; retained publication intents have no downstream delivery in this prototype",
+        "timeout cost is an incomplete-work observation, never completed total cost"
+      ]
+    }
+  ],
+  "sources": {
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "scripts/experiments/interaction-a0/run-full-cost.py": "0655f3d83de71eda560eca1661c43d230bbd66b697b38fae7a1a6e474b2a237f",
+    "scripts/experiments/interaction-a0/run-progress-cost.py": "f12f6ef539487a77d86b12ab74a49b6e4e934f37b33be8ddb4b09005144b252f",
+    "scripts/experiments/interaction-a0/summarize-full-cost.py": "80b5ad0d553c2b6961c610d47a54083b5ca386128086130bc962eaf3fa17ad12",
+    "backend/api/test/performance/interaction_a0/full_cost_test.exs": "ba9693fe243175abb5e8390c69b602942483fbcddcd17052775e7a9d88ba7874"
+  },
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-r1-state.json",
+      "sha256": "0db51b32d95707243683ad79fa45a870472024d255eb4a04ecbc594b2d59876a"
+    }
+  ],
+  "limitations": [
+    "每种形态只有一轮；仅在包含两组时构成单轮成本对照，未作为三组正式吞吐矩阵或策略胜负结论。",
+    "G4 只有 Dispatcher/Stats/Preview，未覆盖完整 Notification/Achievement/Analysis/Ticket，不能把全部成本差归因于统计锁。",
+    "Receipt 真实保留期入口和有界实验 GC 已计入；未确认的发布事件保留，不伪造生产清理完整。",
+    "WAL 是共享集群滞后统计，不能归因到本次有效互动。",
+    "CPU 是隔离测试库稳定匹配 backend 的10ms精度采样，零观测不等于零成本；缺失进程与全局 CPU 不在范围。",
+    "物理字节包含索引、TOAST、死元组及空闲页，删除后未执行 VACUUM FULL，不等于最终稳定存储量。",
+    "后台超限样本仅提供实际观察成本与持久状态；完成后每次成本为空，不补零、不与完成样本算收益比。"
+  ]
+}

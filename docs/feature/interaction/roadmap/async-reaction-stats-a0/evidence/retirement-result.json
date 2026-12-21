@@ -1,0 +1,67 @@
+{
+  "status": "partial_f15_verified",
+  "seed": 61033,
+  "tests_passed": 3,
+  "seconds": 7.4,
+  "scope": "真实 GraphQL Fact 与隔离 G4 dispatcher、Stats/Preview；在线行锁与定向重投。未覆盖其他消费者交接及正式恢复期。",
+  "observations": {
+    "retirement-r1.cleanup-first.json": {
+      "cleaner_backend": 14715,
+      "requeue_backend": 14716,
+      "foreground_us": 35182,
+      "retained_new_source": 1,
+      "final_stats": 2,
+      "final_generation": {
+        "preview": 2,
+        "stats": 3
+      }
+    },
+    "retirement-r1.failed-pending.json": {
+      "retired": 2,
+      "before": {
+        "preview": 1,
+        "stats": 1
+      },
+      "after_recovery": {
+        "preview": 2,
+        "stats": 3
+      }
+    },
+    "retirement-r1.requeue-first.json": {
+      "current": {
+        "preview": 1,
+        "stats": 2
+      },
+      "captured": {
+        "preview": 1,
+        "stats": 1
+      },
+      "stale_cleanup": "rejected"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.cleanup-first.json",
+      "sha256": "028ba2992ee5f30a977cf776744e999b853427cee971647de3c1b50a325965cb"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.failed-pending.json",
+      "sha256": "0cbacaaf22d2b1050ad9aaee250b06ca3466bc7f554c6858e86ffdc8bdd666d2"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.log",
+      "sha256": "ea9008d69c8ac6b8d248aa4f88176c87df68eb0b7816e839437411570d01315a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.requeue-first.json",
+      "sha256": "39094a382bb27086b346c75245b9d81ab213e8d58d11eded7242e61aa470248d"
+    }
+  ],
+  "source_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1-sources.json",
+  "limitations": [
+    "不是全消费者载荷清理许可",
+    "保留 ConsumerProgress 与发布凭证，重投不重建旧源事件",
+    "时间窗口由测试仅调整自有事件时间模拟",
+    "并发互斥由 pg_blocking_pids 验证，不以 sleep 推断"
+  ]
+}

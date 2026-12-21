@@ -51,6 +51,7 @@ defmodule GroupherServer.Performance.PostVotesTest do
   defp with_vote do
     fixture = fixture()
     issue(fixture, "UpvotePost", "upvotePost")
+    publish()
     put_in(fixture.variables.commandId, Ecto.UUID.generate())
   end
 
@@ -61,11 +62,15 @@ defmodule GroupherServer.Performance.PostVotesTest do
   end
 
   defp measure(fixture, operation, field, key, expected) do
+    public_before =
+      CMS.Interactions.counts([fixture.post])[{:post, fixture.post.id}].upvotes_count
+
     {data, sample} = SqlCase.request(fixture.conn, operation, fixture.variables)
     assert sample.status == "collected", inspect(Map.take(sample, [:status, :unattributed]))
     result = data[field]
     assert result["interactionState"]["viewerHasUpvoted"] == (expected == 1)
-    assert result["articleStats"]["upvotesCount"] == expected
+    assert result["articleStats"]["upvotesCount"] == public_before
+    publish()
 
     {:ok, post} =
       read_article(
@@ -76,5 +81,11 @@ defmodule GroupherServer.Performance.PostVotesTest do
 
     assert CMS.Interactions.counts([post])[{:post, post.id}].upvotes_count == expected
     SqlCase.publish(key, sample, %{identity: "signed-in", size: 1})
+  end
+
+  defp publish do
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
   end
 end

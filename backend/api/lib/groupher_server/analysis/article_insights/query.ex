@@ -73,28 +73,36 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
 
     with {:ok, query} <-
            action_query(action_metrics, article, type, actors, auth, emotion, range, opts) do
-      case snapshot_metrics do
-        [] ->
-          {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
-
-        requested ->
-          keys =
-            Enum.map(requested, fn
-              :upvotes_at_end -> "upvote"
-              :emotion_at_end -> "emotion:" <> emotion
-            end)
-
-          with {:ok, {series, rows}} <-
-                 Analysis.HourlySnapshots.read_series(article, range, keys, query) do
-            points =
-              Map.new(Enum.zip(requested, keys), fn {metric, key} ->
-                {metric, Map.fetch!(series, key)}
-              end)
-
-            {:ok, {points, rows}}
-          end
-      end
+      snapshots(article, type, range, snapshot_metrics, emotion, query)
     end
+  end
+
+  defp snapshots(_article, _type, _range, [], _emotion, query) do
+    {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+  end
+
+  defp snapshots(article, _thread, range, requested, emotion, query) do
+    Enum.reduce_while(requested, {:ok, {%{}, nil}}, fn metric, {:ok, {series, rows}} ->
+      {type, dimension} =
+        case metric do
+          :upvotes_at_end -> {:upvote, "fixed"}
+          :emotion_at_end -> {:emotion, emotion}
+        end
+
+      case Analysis.InteractionSnapshots.read_series(
+             article,
+             range,
+             if(is_nil(rows), do: query),
+             type,
+             dimension
+           ) do
+        {:ok, {points, action_rows}} ->
+          {:cont, {:ok, {Map.put(series, metric, points), rows || action_rows}}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
   end
 
   defp action_query([], _, _, _, _, _, _, _), do: {:ok, nil}

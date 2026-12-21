@@ -1,0 +1,101 @@
+{
+  "scope": "SDK .gql与生成投影的共享宏/Bitmap类型补充；不是新增业务写入口",
+  "pattern": "upvotesCount|collectsCount|emotionCounts|viewerHasUpvoted|viewerHasCollected|viewerHasReacted|users_count|latest_users|upvoted_user_ids|collected_user_ids|defmodule",
+  "rows": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/roaring_bitmap.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.Interaction.RoaringBitmap do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/emotion_info.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.Interaction.EmotionInfo do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/emotion_info.ex",
+      "line": 62,
+      "text": "field(:users_count, :integer, default: 0)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/emotion_info.ex",
+      "line": 64,
+      "text": "field(:latest_users, {:array, :map}, default: [])"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 1,
+      "text": "defmodule GroupherServer.CMS.Model.Interaction.ReactionInfo do"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 50,
+      "text": "field(:collected_user_ids, GroupherServer.CMS.Model.Interaction.RoaringBitmap)"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "line": 72,
+      "text": "field(:upvoted_user_ids, Model.Interaction.RoaringBitmap)"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 30,
+      "text": "viewerHasReacted"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 40,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 43,
+      "text": "viewerHasUpvoted"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 64,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 66,
+      "text": "collectsCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "line": 76,
+      "text": "emotionCounts {"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 20,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 22,
+      "text": "collectsCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 32,
+      "text": "emotionCounts {"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 63,
+      "text": "viewerHasReacted"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 73,
+      "text": "upvotesCount"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "line": 76,
+      "text": "viewerHasUpvoted"
+    }
+  ]
+}

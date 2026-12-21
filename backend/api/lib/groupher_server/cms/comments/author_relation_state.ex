@@ -14,8 +14,9 @@ defmodule GroupherServer.CMS.Comments.AuthorRelationState do
 
   alias GroupherServer.{CMS, Repo}
 
-  alias CMS.Model.{Article, Author, Comment, CommentReactionInfo}
+  alias CMS.Model.{Article, Author, Comment}
   alias CMS.Model.Interaction.RoaringBitmap
+  alias CMS.Interactions.Model.ReactionStats
 
   @doc """
   Returns Comment ids upvoted by each Comment's parent Article author.
@@ -49,9 +50,10 @@ defmodule GroupherServer.CMS.Comments.AuthorRelationState do
 
   def upvoted_ids(comment_ids, article_author_id)
       when is_list(comment_ids) and is_integer(article_author_id) do
-    from(info in CommentReactionInfo,
+    from(info in ReactionStats,
+      where: info.type == "upvote" and info.emotion == "fixed",
       where: info.comment_id in ^Enum.uniq(comment_ids),
-      where: RoaringBitmap.contains(info.upvoted_user_ids, ^article_author_id),
+      where: RoaringBitmap.contains(info.user_ids, ^article_author_id),
       select: info.comment_id
     )
     |> Repo.all()
@@ -66,10 +68,10 @@ defmodule GroupherServer.CMS.Comments.AuthorRelationState do
       on: comment.article_id == article.id,
       join: author in Author,
       on: author.id == article.author_id,
-      join: info in CommentReactionInfo,
-      on: info.comment_id == comment.id,
+      join: info in ReactionStats,
+      on: info.comment_id == comment.id and info.type == "upvote" and info.emotion == "fixed",
       where: comment.id in ^comment_ids,
-      where: RoaringBitmap.contains(info.upvoted_user_ids, author.user_id),
+      where: RoaringBitmap.contains(info.user_ids, author.user_id),
       select: comment.id
     )
     |> Repo.all()

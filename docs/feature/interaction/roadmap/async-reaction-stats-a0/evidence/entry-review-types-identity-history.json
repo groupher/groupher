@@ -1,0 +1,47 @@
+[
+  {
+    "file": "backend/api/lib/groupher_server/cms/artiment/matcher.ex",
+    "sha256": "b1d1f9c6307fb59378fcf918f3ba1dccc2143499304f23719813817f6782c7be",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/interactions/reactions/emotion.ex",
+    "sha256": "35c9a24c97044e2c8e87f6893035a89f82866070aa797e986cecb73211f56dc2",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/interactions/reactions/collect_change.ex",
+    "sha256": "c09eadc1e8b97626669f2952e3959ca33105eb0a0fc620ae05c50cb8daca9810",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/interactions/projection/query.ex",
+    "sha256": "3ab52502849e97f687a8b5218e409b0f96aba05842d4565b60f6e52db7e131c0",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/article_stats.ex",
+    "sha256": "a0286f1caf671397e4319f0ccc1cb733675dcdfb5e6c17ae05902e8b87537cf9",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/insights/interaction_facts.ex",
+    "sha256": "e259253ee5a6751bc28cf70c1084921c712c274ab20879f144b4b339d9d0330f",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/articles/binding_persist.ex",
+    "sha256": "4d169580956d8b748fb650bf37f1bdafabc5939ded8772a993179cf013f71a95",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/analysis/participation/persist.ex",
+    "sha256": "1f43841fe8eed840c82874af42c237a71e337b72b095f0f2bb11ff9108df69f5",
+    "evidence": "source inspection; lock duration unmeasured"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/analysis/metric_event/persist.ex",
+    "sha256": "cf8ed89372b3c46114d581cef067de8bde17d919ad2044ce9b78ec9a409a62ff",
+    "evidence": "source inspection; lock duration unmeasured"
+  }
+]

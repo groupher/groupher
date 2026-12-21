@@ -17,6 +17,50 @@ defmodule GroupherServer.Analysis do
   alias __MODULE__.ArticleInsights
 
   @doc """
+  检查完成周的累计修正工作。
+
+  ## Examples
+
+      Analysis.interaction_repair_pending?()
+  """
+  defdelegate interaction_repair_pending?(),
+    to: GroupherServer.Analysis.InteractionCheckpoints,
+    as: :pending?
+
+  @doc """
+  推进有界的互动累计检查点修正。
+
+  ## Examples
+
+      Analysis.repair_interactions()
+  """
+  defdelegate repair_interactions(),
+    to: GroupherServer.Analysis.InteractionCheckpoints,
+    as: :repair
+
+  @doc """
+  在可靠互动消费者事务中登记动作并聚合。
+
+  ## Examples
+
+      Analysis.record_interactions(events)
+  """
+  defdelegate record_interactions(events),
+    to: GroupherServer.Analysis.InteractionAggregation,
+    as: :record
+
+  @doc """
+  身份脱离时取得独立于账号身份的单篇历史参与标识。
+
+  ## Examples
+
+      Analysis.interaction_participant_key(article.id, user.id)
+  """
+  defdelegate interaction_participant_key(article_id, user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :participant_key
+
+  @doc """
   Groups a public source's effective interactions by account for authorized directory readers.
 
   ## Examples
@@ -117,34 +161,6 @@ defmodule GroupherServer.Analysis do
     as: :provision_community
 
   @doc """
-  Resolves Post metric attribution before the producer takes its target row lock.
-
-  ## Examples
-
-      {:ok, context} = Analysis.metric_event_prepare_post_action(post.id, community.id, actor.id, :upvote)
-  """
-  defdelegate metric_event_prepare_post_action(article_id, community_id, user_id, action),
-    to: GroupherServer.Analysis.MetricEvent,
-    as: :prepare_post_action
-
-  @doc """
-  Appends the Post vote snapshot using its prepared attribution.
-
-  ## Examples
-
-      Analysis.metric_event_append_post_upvote(context, :add, operation_ref, vote.id, projection)
-  """
-  defdelegate metric_event_append_post_upvote(
-                context,
-                operation,
-                operation_ref,
-                fact_id,
-                projection
-              ),
-              to: GroupherServer.Analysis.MetricEvent,
-              as: :append_post_upvote
-
-  @doc """
   Delegates Analysis.MetricEvent.append_article_action/3 through the Analysis Context boundary.
 
   ## Examples
@@ -185,6 +201,17 @@ defmodule GroupherServer.Analysis do
   defdelegate metric_event_reassign_binding(binding_id, community_id),
     to: GroupherServer.Analysis.MetricEvent,
     as: :reassign_binding
+
+  @doc """
+  Locks Analysis binding attribution before a binding move or merge.
+
+  ## Examples
+
+      Analysis.lock_metric_binding_changes()
+  """
+  defdelegate lock_metric_binding_changes(),
+    to: GroupherServer.Analysis.MetricArchive,
+    as: :lock_binding_changes!
 
   @doc """
   Merges Analysis facts into an existing destination ArticleBinding.
@@ -400,6 +427,17 @@ defmodule GroupherServer.Analysis do
   defdelegate web_traffic_trends(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trend_traffic
+
+  @doc """
+  在调用方事务中解除互动历史的可识别账号关联。
+
+  ## Examples
+
+      Analysis.detach_interaction_identity(user.id)
+  """
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :detach_account
 
   @doc """
   Returns period participation counts at an authorized article path.

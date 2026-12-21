@@ -46,7 +46,7 @@ defmodule GroupherServer.Accounts.Mailbox.Projection do
       User
       |> where([u], u.id in ^user_ids)
       |> order_by([u], asc: u.id)
-      |> lock("FOR UPDATE")
+      |> lock("FOR NO KEY UPDATE")
       |> Repo.all()
 
     found_user_ids = MapSet.new(users, & &1.id)

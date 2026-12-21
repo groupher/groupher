@@ -59,7 +59,8 @@ defmodule GroupherServer.Performance.SqlCapture do
       unattributed: unknown,
       windowNative: [window.started, window.started + elapsed],
       elapsedUs: micros(elapsed),
-      queries: queries
+      queries: Enum.map(queries, &Map.delete(&1, :binding)),
+      repeatedQueries: repeated_queries(queries)
     }
   end
 
@@ -68,6 +69,7 @@ defmodule GroupherServer.Performance.SqlCapture do
       "sql-count" => Enum.count(queries, &(&1.verb in @statements)),
       "author-query-growth" =>
         Enum.count(queries, &(&1.source == "users" and &1.verb == "SELECT")),
+      "select-count" => Enum.count(queries, &(&1.verb == "SELECT")),
       "transactions" => Enum.count(queries, &(&1.verb in @transactions)),
       "query-us" => Enum.sum_by(queries, & &1.queryUs),
       "queue-us" => Enum.sum_by(queries, & &1.queueUs),
@@ -83,6 +85,25 @@ defmodule GroupherServer.Performance.SqlCapture do
       %{source: source, fingerprint: fingerprint, count: count}
     end)
     |> Enum.sort_by(&{&1.source, &1.fingerprint})
+  end
+
+  defp repeated_queries(queries) do
+    queries
+    |> Enum.filter(&(&1.verb in @statements))
+    |> Enum.group_by(&{&1.source, &1.verb, &1.fingerprint})
+    |> Enum.map(fn {{source, verb, fingerprint}, rows} ->
+      bindings = Enum.map(rows, & &1.binding)
+
+      %{
+        source: source,
+        verb: verb,
+        fingerprint: fingerprint,
+        count: length(rows),
+        distinctBindings: if(nil in bindings, do: nil, else: length(Enum.uniq(bindings))),
+        queryUs: Enum.sum_by(rows, & &1.queryUs)
+      }
+    end)
+    |> Enum.sort_by(&{&1.source, &1.verb, &1.fingerprint})
   end
 
   def record(_event, times, meta, {table, owner}) do
@@ -129,6 +150,7 @@ defmodule GroupherServer.Performance.SqlCapture do
 
     %{
       fingerprint: digest(normalized),
+      binding: binding_digest(Map.get(meta, :params)),
       origin: if(owner?, do: "request", else: "child"),
       source: meta.source,
       verb: sql |> String.split(" ", parts: 2) |> hd() |> String.upcase(),
@@ -139,6 +161,9 @@ defmodule GroupherServer.Performance.SqlCapture do
       error: match?({:error, _}, meta.result)
     }
   end
+
+  defp binding_digest(params) when is_list(params), do: digest(:erlang.term_to_binary(params))
+  defp binding_digest(_params), do: nil
 
   defp result_rows({:ok, %{num_rows: rows}}), do: rows
   defp result_rows(_result), do: nil

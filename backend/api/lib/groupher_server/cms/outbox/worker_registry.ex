@@ -20,7 +20,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
     GroupherServer.Jobs.CMSOutboxComment,
     GroupherServer.Jobs.CMSOutboxCommunity,
     GroupherServer.Jobs.CMSOutboxDocs,
-    GroupherServer.Jobs.CMSOutboxInteraction,
     GroupherServer.Jobs.CMSOutboxPress,
     GroupherServer.Jobs.CMSOutboxSearch,
     GroupherServer.Jobs.CMSOutboxTicket
@@ -100,16 +99,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         when type in [
                "ticket.notification",
                "ticket.cache_invalidation"
-             ] ->
-          true
-
-        {type, "GroupherServer.Jobs.CMSOutboxInteraction"}
-        when type in [
-               "interaction.upvote_changed",
-               "interaction.post_upvote_added",
-               "interaction.post_upvote_removed",
-               "interaction.collect_changed",
-               "interaction.emotion_changed"
              ] ->
           true
 

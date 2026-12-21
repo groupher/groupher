@@ -28,14 +28,54 @@ defmodule GroupherServer.Jobs.Workflow do
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
   @doc """
+  按固定队列唤醒互动消费者。
+
+  ## Examples
+
+      Jobs.Workflow.interaction_consume(:preview)
+  """
+  def interaction_consume(:stats) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "stats"}, queue: :interaction_stats))
+  end
+
+  def interaction_consume(:preview) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
+  end
+
+  def interaction_consume(role)
+      when role in [
+             :analysis,
+             :ticket,
+             :achievement,
+             :notification,
+             :search,
+             :cache,
+             :ticket_repair,
+             :retention
+           ] do
+    Oban.insert(
+      Jobs.InteractionConsume.new(%{role: Atom.to_string(role)}, queue: :interaction_effects)
+    )
+  end
+
+  @doc """
+  登记互动源事件派发任务。
+
+  ## Examples
+
+      Jobs.Workflow.interaction_dispatch()
+  """
+  def interaction_dispatch, do: Oban.insert(Jobs.InteractionDispatch.new(%{}))
+
+  @doc """
   按用户 ID 登记可独立重试的资料投影任务。
 
   ## Examples
 
-      Jobs.Workflow.refresh_profile_projection(user.id, :member_preview)
+      Jobs.Workflow.refresh_profile_projection(user.id, :ticket_feedback)
   """
   def refresh_profile_projection(user_id, projection)
-      when is_integer(user_id) and projection in [:ticket_feedback, :member_preview] do
+      when is_integer(user_id) and projection == :ticket_feedback do
     args = %{user_id: user_id, projection: Atom.to_string(projection)}
     prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
 
@@ -81,38 +121,6 @@ defmodule GroupherServer.Jobs.Workflow do
       GroupherServer.Repo.insert(job, prefix: prefix)
     else
       Oban.insert(job)
-    end
-  end
-
-  @doc """
-  Adds a durable scheduled job, including in test/seed environments without queue consumers.
-
-  ## Examples
-
-      Workflow.schedule_member_preview(multi, batch_id, available_at)
-  """
-  def schedule_member_preview(multi, batch_id, available_at) do
-    changeset = Jobs.MemberPreview.new(%{batch_id: batch_id}, scheduled_at: available_at)
-
-    if Config.skip_enqueue?() do
-      Ecto.Multi.insert(multi, :job, changeset, prefix: member_preview_job_prefix())
-    else
-      Oban.insert(multi, :job, changeset)
-    end
-  end
-
-  @doc """
-  Resolves the configured schema for the preview recovery scanner.
-
-  ## Examples
-
-      Workflow.member_preview_job_prefix()
-  """
-  def member_preview_job_prefix do
-    if Config.skip_enqueue?() do
-      Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
-    else
-      Oban.config().prefix
     end
   end
 
@@ -464,9 +472,6 @@ defmodule GroupherServer.Jobs.Workflow do
 
       GroupherServer.Jobs.CMSOutboxDocs ->
         {:ok, GroupherServer.Jobs.CMSOutboxDocs.new(args)}
-
-      GroupherServer.Jobs.CMSOutboxInteraction ->
-        {:ok, GroupherServer.Jobs.CMSOutboxInteraction.new(args)}
 
       GroupherServer.Jobs.CMSOutboxPress ->
         {:ok, GroupherServer.Jobs.CMSOutboxPress.new(args)}

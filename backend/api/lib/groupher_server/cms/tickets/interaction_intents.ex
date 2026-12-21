@@ -28,6 +28,102 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
     end
   end
 
+  @doc "在消费者事务中集合定位实际引用范围，并按当前来源和账号合并变化。"
+  def source_changes(events) do
+    comment_ids =
+      for event <- events,
+          event.target_type == :comment,
+          do: String.to_integer(event.stable_target_ref)
+
+    comment_keys =
+      if comment_ids == [],
+        do: %{},
+        else:
+          Repo.all(
+            from(s in InteractionSource,
+              where: s.comment_id in ^comment_ids,
+              select: {s.comment_id, s.id}
+            )
+          )
+          |> Map.new()
+
+    changes =
+      Enum.flat_map(events, fn event ->
+        key =
+          if event.target_type == :article,
+            do: event.article_ref,
+            else: Map.get(comment_keys, String.to_integer(event.stable_target_ref))
+
+        if key do
+          [
+            %{
+              source_id: key,
+              identity_ref: event.identity_ref,
+              operation_ref: event.operation_ref
+            }
+          ]
+        else
+          []
+        end
+      end)
+
+    ids = changes |> Enum.map(& &1.source_id) |> Enum.uniq()
+
+    if ids == [] do
+      {:ok, :pass}
+    else
+      published =
+        Repo.all(
+          from(p in FeedbackPath,
+            where: p.post_id in ^ids,
+            select: {p.post_id, p.community_id, p.ticket_id}
+          )
+        )
+
+      pending =
+        Repo.all(
+          from(c in InteractionIntent,
+            where: c.post_id in ^ids and is_nil(c.user_id),
+            select: {c.post_id, c.community_id, c.ticket_ids}
+          )
+        )
+        |> Enum.flat_map(fn {id, community, tickets} ->
+          Enum.map(tickets, &{id, community, &1})
+        end)
+
+      scopes = Enum.group_by(published ++ pending, fn {id, _community, _ticket} -> id end)
+
+      changes
+      |> Enum.uniq_by(&{&1.source_id, &1.identity_ref})
+      |> Enum.sort_by(&{&1.source_id, &1.identity_ref})
+      |> Enum.reduce_while({:ok, :pass}, fn change, _ ->
+        case enqueue_scopes(change, Map.get(scopes, change.source_id, [])) do
+          {:ok, _} = result -> {:cont, result}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp enqueue_scopes(change, scopes) do
+    scopes
+    |> Enum.group_by(fn {_, community, _} -> community end, &elem(&1, 2))
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.reduce_while({:ok, :pass}, fn {community, tickets}, _ ->
+      case enqueue(
+             community,
+             change.source_id,
+             change.identity_ref,
+             Enum.uniq(tickets),
+             change.operation_ref,
+             {:frozen, change.identity_ref}
+           ) do
+        {:ok, _} = result -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
   defp enqueue_source(id, user_id, operation_ref, initiator \\ nil) do
     published =
       from(p in FeedbackPath,
@@ -229,7 +325,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       user_id: user_id,
       ticket_ids: Enum.uniq(ticket_ids),
       operation_ref: operation_ref,
-      initiator_key: initiator || initiator_key(operation_ref),
+      initiator_key: initiator_key(initiator, operation_ref),
       failed: false
     }
 
@@ -238,6 +334,10 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       {:ok, :pass}
     end
   end
+
+  defp initiator_key({:frozen, nil}, _operation_ref), do: nil
+  defp initiator_key({:frozen, id}, _operation_ref), do: Integer.to_string(id)
+  defp initiator_key(initiator, operation_ref), do: initiator || initiator_key(operation_ref)
 
   defp initiator_key(nil), do: nil
 
@@ -261,6 +361,39 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       )
 
     if result.rows == [[change]], do: Jobs.ticket_feedback(community, change), else: {:ok, :pass}
+  end
+
+  @doc "为没有活跃任务的持久唤醒重新登记有限工作。"
+  def recover_wakeups do
+    active =
+      from(j in Oban.Job,
+        where:
+          j.queue == "ticket_feedback" and
+            j.state in ["available", "scheduled", "executing", "retryable"],
+        where:
+          fragment("?->>'change_id'", j.args) == fragment("?::text", parent_as(:wakeup).change_id)
+      )
+
+    rows =
+      Repo.all(
+        from(w in "ticket_feedback_wakeups",
+          prefix: "cms",
+          as: :wakeup,
+          join: i in InteractionIntent,
+          on: i.id == w.change_id,
+          where: not i.failed and not exists(active),
+          order_by: w.change_id,
+          limit: 100,
+          select: {type(w.community_id, :integer), type(w.change_id, :integer)}
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, 0}, fn {community, change}, {:ok, count} ->
+      case Jobs.ticket_feedback(community, change) do
+        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc "Consumes committed changes for one source and re-arms concurrent writes."

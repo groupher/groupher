@@ -1,0 +1,24 @@
+{
+  "runtime_profile": "p3-ordinary-pools-consumer-progress",
+  "status": "profile_ready",
+  "batch_completion_claim": false,
+  "scope": "仅核验正式采样前提，不代表A0.4-a/b完成或架构验收通过",
+  "proofs": [
+    {
+      "file": "decision-budget-v1.json",
+      "sha256": "efdb29345b56cb80872ea8437e8e1df5c13e97da79e47d52ee4d66000e88f1c7"
+    },
+    {
+      "file": "sampling-retention-result.json",
+      "sha256": "d9f5e6053d7b2cb418635b51941ed5df5cc58214f7e7278ce393bfde5de53a61"
+    },
+    {
+      "file": "consumer-progress-result.json",
+      "sha256": "3f793c8b5a9826e2ec7036269c8fb6345e6d65b72d639d84cc968d97427beee2"
+    },
+    {
+      "file": "retirement-result.json",
+      "sha256": "2beb4b5edabcf1daff91d0801a0e4d082e04c5ae6fc2b29340106b06f0793ab0"
+    }
+  ]
+}

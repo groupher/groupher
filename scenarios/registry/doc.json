@@ -22,5 +22,19 @@
         "cases": ["queue-release"]
       }
     }
+  },
+  {
+    "id": "doc.page",
+    "checks": {
+      "sql": {
+        "cases": ["selection-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/schemas/pages/doc.ts",
+      "frontend/core/schemas/pages/article.fragments.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   }
 ]

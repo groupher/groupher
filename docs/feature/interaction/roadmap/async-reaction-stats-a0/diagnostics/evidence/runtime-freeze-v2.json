@@ -1,0 +1,20 @@
+{
+  "frozen_at": "2026-12-20T03:23:18.014443+00:00",
+  "files": {
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/diagnostics/paths.exs": "2747949d0307e2bdd9cf8473e9a70550d4f6393b28dfaedd5c6b0499d571bbe3",
+    "scripts/experiments/interaction-a0/diagnostics/boundary.exs": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced",
+    "scripts/experiments/interaction-a0/diagnostics/article-stats-sql.exs": "c4803434496a6f6a35cce00711290eb7ce40bc7468e5ecd11854d00923d0c1c0",
+    "scripts/experiments/interaction-a0/diagnostics/projection-sql.exs": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142",
+    "scripts/experiments/interaction-a0/diagnostics/state.exs": "c3183e0d3ca7fe5975aaba1b6ca9f5fe71248a674fe96e156df47ec4eec88643",
+    "scripts/experiments/interaction-a0/diagnostics/bulk-readback.exs": "f2497788dc8b8f12f656a679bc79f34faddf396d7da4bd012ac038adf137dc06",
+    "backend/api/test/performance/interaction_a0/diagnostics/bulk_comparison_load_test.exs": "d9d7c152a49df06a5c4fc45d495bb0b01bddc9d3241700ce1382930449d552ab"
+  },
+  "scope": "D1/D2 paired runtime; common logical fixture, bulk readback outside input; checkout scope is an explicit variable",
+  "decision_budget_v1_sha256": "efdb29345b56cb80872ea8437e8e1df5c13e97da79e47d52ee4d66000e88f1c7"
+}

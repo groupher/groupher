@@ -51,8 +51,17 @@
     "checks": {
       "e2e": {
         "tests": ["community.post.no-homepage"]
+      },
+      "sql": {
+        "cases": ["selection-scaling"]
       }
-    }
+    },
+    "triggers": [
+      "frontend/core/schemas/pages/post.ts",
+      "frontend/core/schemas/pages/article.fragments.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   },
   {
     "id": "post.preview",
@@ -155,5 +164,18 @@
         "cases": ["first", "immediate-retry", "excluded-bot"]
       }
     }
+  },
+  {
+    "id": "article.interaction-states",
+    "checks": {
+      "sql": {
+        "cases": ["batch-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   }
 ]

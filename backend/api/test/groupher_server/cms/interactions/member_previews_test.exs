@@ -2,140 +2,127 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Jobs, PublicCache, Repo, Test}
-  alias Test.PostUpvoteFixture
-  alias CMS.Interactions.{MemberPreviews, Model.MemberPreviewBatch}
-  alias CMS.Model.{ArticleBinding, PostReactionInfo}
-  alias PublicCache.Model.Invalidation
+  alias GroupherServer.{Accounts, CMS, PublicCache, Repo}
 
-  test "twenty effective writes share a fixed job/deadline, and neither replays nor unchanged writes open a batch" do
+  alias CMS.Interactions.{
+    MemberPreviews,
+    Model.ConsumerProgress,
+    Model.InteractionEvent,
+    Model.MemberPreview,
+    Projection.AsyncStats
+  }
+
+  alias CMS.Interactions.Consumers.Publications
+  alias CMS.Model.ArticleBinding
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress}
+
+  setup do
+    :ok = GroupherServer.Test.InteractionCacheFixture.configure!(self())
+    :ok
+  end
+
+  test "二十次有效变化合并请求代次，重放和同值操作不新增请求" do
     {_community, article, _, actor} = mock_article(:post)
     first = Ecto.UUID.generate()
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, first)
-    PostUpvoteFixture.project!(article)
-    batch = Repo.get_by!(MemberPreviewBatch, article_id: article.id, type: :upvote)
-    job = Repo.get!(Oban.Job, batch.job_id)
-    assert job.scheduled_at == batch.available_at
-    assert job.state == "scheduled"
-
-    # Model the scheduler invoking a job ahead of its deadline, independent of CI speed.
-    Repo.update!(
-      Ecto.Changeset.change(batch, available_at: DateTime.add(DateTime.utc_now(), 10, :second))
-    )
-
-    assert {:snooze, 1} = Jobs.MemberPreview.perform(job)
-    Repo.update!(Ecto.Changeset.change(Repo.reload!(batch), available_at: batch.available_at))
 
     for n <- 2..20 do
       outcome =
-        if rem(n, 2) == 0 do
-          CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
-        else
-          CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-        end
+        if rem(n, 2) == 0,
+          do: CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate()),
+          else: CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
 
       assert {:ok, %{reaction_outcome: :changed}} = outcome
     end
 
-    PostUpvoteFixture.project!(article)
-    assert Repo.reload!(batch) == batch
-    due(batch)
-    assert {:ok, :pass} = Jobs.MemberPreview.perform(job)
-    assert preview(article.id).upvote_preview_revision == 0
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 20
+    assert %{requested: 1, applied: 0} = progress("article", article.id)
+    assert {:ok, _} = MemberPreviews.run()
+    assert %{requested: 1, applied: 1} = progress("article", article.id)
+    assert %{members: [], revision: 1} = preview(:article_id, article.id)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, first)
 
     assert {:ok, %{reaction_outcome: :unchanged}} =
              CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
 
-    refute Repo.get_by(MemberPreviewBatch, article_id: article.id)
-    assert length(invalidations(batch, article.id)) == 2
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert %{requested: 1, applied: 1} = progress("article", article.id)
   end
 
-  test "Lifeline rescues the current execution and discarded, cancelled, completed or missing jobs are replaced" do
-    {_, article, _, user} = mock_article(:post)
-    assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())
-    PostUpvoteFixture.project!(article)
-    first = Repo.get_by!(MemberPreviewBatch, article_id: article.id, type: :upvote)
-    due(first)
-    conf = Oban.Config.new(repo: Repo)
-    query = from(j in Oban.Job, where: j.id == ^first.job_id)
-    expired = DateTime.add(DateTime.utc_now(), -181, :second)
-    Repo.update_all(query, set: [state: "executing", attempt: 1, attempted_at: expired])
-    assert {:ok, :pass} = MemberPreviews.recover()
-    assert Repo.reload!(first).job_id == first.job_id
+  test "集合发布八个同维度目标且各自保留已发布代次" do
+    {community, first, _, actor} = mock_article(:post)
+    articles = [first | for(_ <- 1..7, do: elem(mock_article(:post, community, actor), 1))]
 
-    {_, opts} =
-      Enum.find(Application.fetch_env!(:groupher_server, Oban)[:plugins], fn
-        {Oban.Plugins.Lifeline, _} -> true
-        _ -> false
-      end)
+    for article <- articles do
+      assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    end
 
-    assert opts[:rescue_after] == :timer.minutes(3)
-    assert {:ok, [%{state: "available"}]} = Oban.Engines.Basic.rescue_jobs(conf, query, opts)
-    assert {:ok, :pass} = MemberPreviews.recover()
-    assert Repo.reload!(first).batch_id == first.batch_id
-    Repo.update_all(query, set: [state: "executing", attempt: 8])
-    assert {:ok, [%{state: "discarded"}]} = Oban.Engines.Basic.rescue_jobs(conf, query, opts)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = MemberPreviews.run()
 
-    final =
-      Enum.reduce(["discarded", "cancelled", "completed", "missing"], first, fn state, batch ->
-        job = Repo.get!(Oban.Job, batch.job_id)
+    for article <- articles do
+      assert %{requested: 1, applied: 1} = progress("article", article.id)
+      assert %{members: [id], revision: 1} = preview(:article_id, article.id)
+      assert id == actor.id
+      assert {:ok, _} = MemberPreviews.schedule(article.id, {"article", "upvote", "fixed"})
+    end
 
-        case state do
-          "discarded" -> assert job.state == "discarded"
-          "missing" -> Repo.delete!(job)
-          _ -> Repo.update_all(from(j in Oban.Job, where: j.id == ^job.id), set: [state: state])
-        end
+    assert {:ok, _} = MemberPreviews.run()
 
-        assert {:ok, :pass} = MemberPreviews.recover()
-        current = Repo.reload!(first)
-        refute current.batch_id == batch.batch_id
-        refute current.job_id == batch.job_id
-        assert {:ok, :pass} = Jobs.MemberPreview.perform(job)
-        assert Repo.reload!(first).batch_id == current.batch_id
-        current
-      end)
-
-    assert {:ok, :pass} = Jobs.MemberPreview.perform(Repo.get!(Oban.Job, final.job_id))
-    refute Repo.get(MemberPreviewBatch, first.id)
-    projection = preview(article.id)
-    assert projection.upvote_preview_revision == 1
-    assert Enum.map(projection.latest_upvoted_users, & &1["id"]) == [user.id]
+    for article <- articles do
+      assert %{requested: 2, applied: 2} = progress("article", article.id)
+      assert %{revision: 1} = preview(:article_id, article.id)
+    end
   end
 
-  test "profile edits move only the preview revision and preserve membership order" do
+  test "失去旧任务后租约恢复，迟到领取不能覆盖新代次" do
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-    PostUpvoteFixture.project!(article)
-    flush(:article_id, article.id)
-    before = preview(article.id)
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    claim = Enum.find(claims, &(&1.target_ref == to_string(article.id)))
+
+    Repo.update!(
+      Ecto.Changeset.change(claim,
+        lease_until: DateTime.add(DateTime.utc_now(:second), -1, :second)
+      )
+    )
+
+    assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 2
+    assert {:ok, _} = MemberPreviews.run()
+    assert {:error, _} = Repo.transact_result(fn -> InteractionProgress.lock(claim) end)
+
+    assert %{requested: 2, applied: 2, claim_generation: generation} =
+             progress("article", article.id)
+
+    assert generation > claim.claim_generation
+    assert %{members: [id], revision: 1} = preview(:article_id, article.id)
+    assert id == actor.id
+  end
+
+  test "资料修改后读取当前用户资料，成员顺序和统计代次独立保持" do
+    {_, article, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    publish()
+    before = CMS.Interactions.public_state(article)
 
     assert {:ok, updated} =
              Accounts.Profiles.update_profile(actor, %{nickname: "Updated preview profile"})
 
-    refute Repo.get_by(MemberPreviewBatch, article_id: article.id)
-    actor_id = actor.id
-
-    job =
-      Repo.one!(
-        from(job in Oban.Job,
-          where: job.worker == "GroupherServer.Jobs.ProfileProjection",
-          where: job.args["user_id"] == ^actor_id,
-          where: job.args["projection"] == "member_preview"
-        )
-      )
-
-    assert {:ok, _} = Jobs.ProfileProjection.perform(job)
-    flush(:article_id, article.id)
-    after_edit = preview(article.id)
+    after_edit = CMS.Interactions.public_state(article)
     assert after_edit.interaction_revision == before.interaction_revision
-    assert after_edit.upvote_preview_revision == before.upvote_preview_revision + 1
+    assert after_edit.upvote_preview_revision == before.upvote_preview_revision
     assert [member] = after_edit.latest_upvoted_users
-    assert member["id"] == actor.id
-    assert member["nickname"] == updated.nickname
+    assert member.id == actor.id
+    assert member.nickname == updated.nickname
   end
 
-  test "removing the target deletes pending work and a late worker succeeds" do
+  test "删除目标终止已领取预览，不允许迟到任务重新发布" do
     {community, article, _, actor} = mock_article(:post)
 
     {:ok, comment} =
@@ -149,26 +136,21 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
       )
 
     assert {:ok, _} = CMS.Interactions.upvote(comment, actor, Ecto.UUID.generate())
-    batch = Repo.get_by!(MemberPreviewBatch, comment_id: comment.id)
-    Repo.delete!(Repo.get!(CMS.Model.Comment, comment.id))
-    refute Repo.get(MemberPreviewBatch, batch.id)
-    assert {:ok, :pass} = Jobs.MemberPreview.perform(Repo.get!(Oban.Job, batch.job_id))
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    claim = Enum.find(claims, &(&1.target_ref == to_string(comment.id)))
+    assert {:ok, _} = CMS.Comments.delete_comment(comment, actor, Ecto.UUID.generate())
+    assert {:error, _} = Repo.transact_result(fn -> InteractionProgress.lock(claim) end)
+    assert %{status: :terminated} = progress("comment", comment.id)
+    refute preview(:comment_id, comment.id)
   end
 
-  test "shared Doc and child Comment each invalidate all binding-specific paths on both transitions" do
+  test "共享 Doc 和评论的 pending 与发布均覆盖各绑定缓存范围" do
     {community, doc, _, actor} = mock_article(:doc)
     {:ok, mirror} = mock_community(actor)
     original = Repo.get_by!(ArticleBinding, article_id: doc.id)
     mirrored = GroupherServer.Test.DocsPublicReadFixture.publish_peer(doc, mirror)
-    {:ok, hidden} = mock_community(actor)
-
-    Repo.insert!(
-      ArticleBinding.changeset(%ArticleBinding{}, %{
-        article_id: doc.id,
-        community_id: hidden.id,
-        inner_id: doc.inner_id + 21
-      })
-    )
 
     {:ok, comment} =
       CMS.Comments.create_comment(
@@ -180,130 +162,121 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
         Ecto.UUID.generate()
       )
 
-    for {subject, target, event} <- [
-          {doc, :article_id, :article_content_changed},
-          {comment, :comment_id, :comments_content_changed}
+    for {target, type, event} <- [
+          {doc, "article", :article_content_changed},
+          {comment, "comment", :comments_content_changed}
         ] do
-      command = Ecto.UUID.generate()
-      assert {:ok, _} = CMS.Interactions.upvote(subject, actor, command)
-      batch = Repo.get_by!(MemberPreviewBatch, [{target, subject.id}])
-      due(batch)
-      job = Repo.get!(Oban.Job, batch.job_id)
-      assert {:ok, :pass} = Jobs.MemberPreview.perform(job)
-      assert {:ok, _} = CMS.Interactions.upvote(subject, actor, command)
-      assert {:ok, :pass} = Jobs.MemberPreview.perform(job)
-
       expected =
-        for {binding, scope} <- [{original, community}, {mirrored, mirror}],
-            phase <- [:pending, :refreshed] do
-          id = MemberPreviews.Cache.causation_id(batch.batch_id, phase, binding.id)
-          row = Repo.get_by!(Invalidation, causation_id: id)
-          assert row.type == event
-          assert row.aggregate_id == doc.id
-          assert row.payload["article_id"] == doc.id
-          assert row.payload["thread"] == "doc"
-          assert row.payload["community"] == scope.slug
-          assert row.payload["community_id"] == scope.id
-          assert row.payload["inner_id"] == binding.inner_id
-          row.id
-        end
+        Enum.flat_map([{community, original}, {mirror, mirrored}], fn {scope, binding} ->
+          {:ok, tags} =
+            PublicCache.scope_tags(event, %{
+              community: scope.slug,
+              thread: :doc,
+              inner_id: binding.inner_id
+            })
 
-      assert length(Enum.uniq(expected)) == 4
+          tags
+        end)
+        |> MapSet.new()
 
-      assert invalidations(batch, doc.id) |> Enum.map(& &1.id) |> Enum.sort() ==
-               Enum.sort(expected)
+      assert {:ok, _} = CMS.Interactions.upvote(target, actor, Ecto.UUID.generate())
+      assert {:ok, count} = InteractionDispatcher.dispatch()
+      assert count >= 1
+      flush_cache(target.id)
+      assert MapSet.subset?(expected, MapSet.new(purge_tags([])))
+      assert {:ok, _} = MemberPreviews.run()
+      flush_cache(target.id)
+      assert MapSet.subset?(expected, MapSet.new(purge_tags([])))
+
+      assert %{requested: 2, applied: 2} =
+               Repo.get_by!(ConsumerProgress,
+                 consumer: "cache",
+                 scope_ref: "preview",
+                 target_type: type,
+                 target_ref: to_string(target.id),
+                 type: "upvote"
+               )
     end
   end
 
-  test "an aborted write or worker publication rolls back the fact, pending transition and cache effects together" do
-    {_, article, _, user} = mock_article(:post)
+  test "写入与发布回滚都保留正确的 Fact、代次和缓存请求" do
+    {_, article, _, actor} = mock_article(:post)
 
     assert {:error, :abort} =
-             Repo.transact(fn ->
-               assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())
-
-               event =
-                 Repo.one!(
-                   from(e in CMS.Interactions.Effects.pending_post_upvotes(),
-                     where: e.resource_id == ^article.id
-                   )
-                 )
-
-               send(self(), {:aborted, event.id})
+             Repo.transact_result(fn ->
+               assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
                {:error, :abort}
              end)
 
-    assert_receive {:aborted, event_id}
-    refute Repo.get(CMS.Outbox.Event, event_id)
-    refute Repo.get_by(MemberPreviewBatch, article_id: article.id)
-    refute Repo.get_by(CMS.Model.ArticleUpvote, article_id: article.id, user_id: user.id)
-
-    assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())
-    PostUpvoteFixture.project!(article)
-    batch = due(Repo.get_by!(MemberPreviewBatch, article_id: article.id))
+    refute Repo.get_by(InteractionEvent, article_ref: article.id)
+    refute Repo.get_by(CMS.Model.ArticleUpvote, article_id: article.id, user_id: actor.id)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    initial = progress("article", article.id)
 
     assert {:error, :abort} =
-             Repo.transact(fn ->
-               assert {:ok, :pass} = CMS.refresh_member_preview(batch.batch_id)
+             Repo.transact_result(fn ->
+               assert {:ok, _} = MemberPreviews.run()
                {:error, :abort}
              end)
 
-    assert Repo.reload!(batch).batch_id == batch.batch_id
-    assert preview(article.id).upvote_preview_revision == 0
-    assert length(invalidations(batch, article.id)) == 1
-    assert {:ok, :pass} = CMS.refresh_member_preview(batch.batch_id)
-    assert preview(article.id).upvote_preview_revision == 1
-    assert length(invalidations(batch, article.id)) == 2
+    refute preview(:article_id, article.id)
+    assert progress("article", article.id) == initial
+    assert {:ok, _} = MemberPreviews.run()
+    assert %{revision: 1} = preview(:article_id, article.id)
+    assert %{requested: 1, applied: 1} = progress("article", article.id)
   end
 
-  defp preview(id) do
-    Repo.one!(
-      from(p in PostReactionInfo,
-        where: p.article_id == ^id,
-        select: map(p, [:upvote_preview_revision, :latest_upvoted_users, :interaction_revision])
-      )
+  test "维护修复按当前 Fact 恢复成员，不必新增用户动作" do
+    {_, article, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    publish()
+    before = preview(:article_id, article.id)
+    Repo.update!(Ecto.Changeset.change(before, members: []))
+    assert {:ok, _} = MemberPreviews.schedule(article.id, {"article", "upvote", "fixed"})
+    assert {:ok, _} = MemberPreviews.run()
+    assert %{members: [id], revision: 2} = preview(:article_id, article.id)
+    assert id == actor.id
+    assert {:ok, []} = MemberPreviews.run()
+  end
+
+  defp publish do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
+  end
+
+  defp progress(type, id) do
+    Repo.get_by!(ConsumerProgress,
+      consumer: "preview",
+      target_type: type,
+      target_ref: to_string(id),
+      type: "upvote"
     )
   end
 
-  defp invalidations(batch, article_id) do
-    bindings =
-      Repo.all(from(b in ArticleBinding, where: b.article_id == ^article_id, select: b.id))
+  defp preview(target, id), do: Repo.get_by(MemberPreview, [{target, id}, type: "upvote"])
 
-    ids =
-      for binding <- bindings,
-          phase <- [:pending, :refreshed],
-          do: MemberPreviews.Cache.causation_id(batch.batch_id, phase, binding)
+  defp flush_cache(target_id) do
+    for _ <- 1..8 do
+      assert {:ok, _} = Publications.run(:cache)
+    end
 
-    Repo.all(from(i in Invalidation, where: i.causation_id in ^ids))
+    refute Repo.exists?(
+             from(p in ConsumerProgress,
+               where:
+                 p.target_ref == ^to_string(target_id) and p.consumer == "cache" and
+                   p.requested > p.applied
+             )
+           )
   end
 
-  test "initial generation compares stored lists with facts and can resume a queued list" do
-    {_community, article, _, author} = mock_article(:post)
-    assert {:ok, _} = CMS.Interactions.upvote(article, author, Ecto.UUID.generate())
-    PostUpvoteFixture.project!(article)
-    flush(:article_id, article.id)
-    row = from(r in CMS.Model.PostReactionInfo, where: r.article_id == ^article.id)
-    Repo.update_all(row, set: [latest_upvoted_users: []])
-
-    assert {:ok, :pass} = CMS.generate_member_previews()
-    batch = Repo.get_by!(MemberPreviewBatch, article_id: article.id, type: :upvote)
-    assert {:ok, :pass} = CMS.generate_member_previews()
-    assert Repo.get_by!(MemberPreviewBatch, article_id: article.id, type: :upvote).id == batch.id
-    flush(:article_id, article.id)
-    assert [%{"id" => id}] = Repo.one!(select(row, [r], r.latest_upvoted_users))
-    assert id == author.id
-
-    assert {:ok, :pass} = CMS.generate_member_previews()
-    refute Repo.exists?(from(b in MemberPreviewBatch, where: b.article_id == ^article.id))
-  end
-
-  defp due(batch) do
-    Repo.update!(Ecto.Changeset.change(Repo.reload!(batch), available_at: DateTime.utc_now()))
-  end
-
-  defp flush(target, id) do
-    batch = Repo.get_by!(MemberPreviewBatch, [{target, id}])
-    due(batch)
-    assert {:ok, :pass} = Jobs.MemberPreview.perform(Repo.get!(Oban.Job, batch.job_id))
+  defp purge_tags(tags) do
+    receive do
+      {:interaction_cache_tags, next} -> purge_tags(tags ++ next)
+    after
+      0 -> tags
+    end
   end
 end

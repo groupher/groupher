@@ -5,7 +5,8 @@ import { namingFindings } from './check-article-binding-naming.mjs'
 
 test('flags legacy ArticleCommunity storage and runtime names', () => {
   const files = ['backend/api/lib/groupher_server/cms/example.ex']
-  const source = 'alias CMS.Model.ArticleCommunity\nfield :article_community_id\nschema "article_communities"'
+  const source =
+    'alias CMS.Model.ArticleCommunity\nfield :article_community_id\nschema "article_communities"'
 
   assert.deepEqual(
     namingFindings(files, () => source).map(({ message }) => message),
@@ -28,7 +29,10 @@ test('ignores migration history and accepts canonical binding names', () => {
     [files[1]]: 'alias CMS.Model.ArticleBinding\nBindings.get(article, community)',
   }
 
-  assert.deepEqual(namingFindings(files, (file) => sources[file]), [])
+  assert.deepEqual(
+    namingFindings(files, (file) => sources[file]),
+    [],
+  )
 })
 
 test('keeps TicketSource and Ticket workflow relations outside ArticleBinding terminology', () => {
@@ -48,5 +52,15 @@ test('keeps TicketSource and Ticket workflow relations outside ArticleBinding te
   assert.deepEqual(
     namingFindings(files, (file) => sources[file]).map(({ file, message }) => ({ file, message })),
     [{ file: files[3], message: 'ArticleBinding relation terminology' }],
+  )
+})
+
+test('recognizes PostgreSQL pg_locks relation field in the archived lock diagnostic', () => {
+  const file = 'backend/api/test/performance/interaction_a0/diagnostics/locks_test.exs'
+  const source =
+    'select: map(l, [:pid, :locktype, :mode, :granted, :relation, :virtualtransaction])\nlegacy relation'
+  assert.deepEqual(
+    namingFindings([file], () => source).map(({ line }) => line),
+    [2],
   )
 })

@@ -1,0 +1,69 @@
+{
+  "sources": {
+    "scripts/experiments/interaction-a0/core-architecture/paths.exs": "d8b73037a4177d127bb215d0a5113a7ed15ac1a291d551a2aa99e79ceefaea2c",
+    "scripts/experiments/interaction-a0/core-architecture/article-stats-sql.exs": "677cfd5cf35a022c5227901ffc50c696a1ebc71335e9e6591be39421945af0ba",
+    "scripts/experiments/interaction-a0/core-architecture/boundary.exs": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced",
+    "scripts/experiments/interaction-a0/core-architecture/projection-sql.exs": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142",
+    "scripts/experiments/interaction-a0/core-architecture/summarize.py": "f2a9d269d813c517080ec8a0ce5f7d8c7b930211a6abbe20d36969368cc654d5",
+    "scripts/experiments/interaction-a0/core-architecture/run-matrix.py": "c6c07a70958b6e521c54ccfb30ef2cd1cc64e469090bf735ddc8d1874c0f460d",
+    "scripts/experiments/interaction-a0/core-architecture/run-window.py": "b25aee39905566e3f0d4c03a2f5da964fc6f4702cf0cb186b147c178ed5b72cf",
+    "backend/api/test/performance/interaction_a0/core_architecture/comparison_load_test.exs": "7dec4d1f3614e088b826f15700dcc3cca3d82b73c239960f9b02b137847fe2a7",
+    "backend/api/test/performance/interaction_a0/core_architecture/contract_test.exs": "4aaa243e822d0c6779421f7f8422882f251a315d570dc795ce16751bec9ccbf0",
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/diagnostics/state.exs": "c3183e0d3ca7fe5975aaba1b6ca9f5fe71248a674fe96e156df47ec4eec88643",
+    "scripts/experiments/interaction-a0/diagnostics/bulk-readback.exs": "f2497788dc8b8f12f656a679bc79f34faddf396d7da4bd012ac038adf137dc06",
+    "scripts/experiments/interaction-a0/diagnostics/capture.exs": "3b2bf90bfe6fb4727095fe283d1900e35c1868fc79e93a4be95c01f112d0b5f6",
+    ".playwright/interaction-a0/graphql/UpvotePost.graphql": "45f5837d3dce9f54db1af8762b90a7f3dc365fe833250ce7c711db0cc2b89b74",
+    ".playwright/interaction-a0/graphql/UndoUpvotePost.graphql": "e39482a6eceecef9be12273c743f9296f75a45646ee0865bc7eb05820333e0c0",
+    "local/dev-hub/config/database-target.json": "21246a79c90f028c2cc62725615a1fa25c96a89156c5fb697d75b1b202e734f8",
+    "backend/api/test/performance/interaction_a0/p3_joint/joint_test.exs": "52b5d21d7e08282e2a355084d1831c0e69d2deb4b8b075593fbafa6e1d53207f",
+    "scripts/experiments/interaction-a0/analysis.exs": "53d58c04e37a2ea136dd49a30cf2822f34202ec42cad9e9f076b1d0e521faf4e",
+    "scripts/experiments/interaction-a0/analysis-source.exs": "35a4518121d82661a096d70354f4e6d4313f0bc98b5079df4b6a69716c211176",
+    "backend/api/test/performance/interaction_a0/p4_1_auto/auto_test.exs": "709ed7043d1cbea483d39a5dea69554e57775f60c822824b537d039556fe5e6b",
+    "scripts/experiments/interaction-a0/p4-1-auto-consumption/source-scanner.exs": "e0eaf2a35355ebd289e312627f0c46aa6000c7f9f7be5138d490eb9443b48ed6",
+    "scripts/experiments/interaction-a0/p4-2/run.py": "7bf3af71fba2907965f0d218c742f346da41a696cb6539f54b54ec64531e2bcf",
+    "scripts/experiments/interaction-a0/p4-2/summarize.py": "27cb75ffe524d404a7d6a65bb8fa4088b3ea541ff5a4d276b2b1d1c17021c6a2",
+    "scripts/experiments/interaction-a0/p4-2/cost.exs": "b62d00320ccf79d116c6ba97e665943b1790ba8e05a2c214ef9793dbc9c7f8b9",
+    "scripts/experiments/interaction-a0/p4-2/analysis-batch.exs": "c2ffa8e719a5d8130e30f640f5acb5c00a856ba0ab36d92318b56105ecdb9a84",
+    "backend/api/test/performance/interaction_a0/p4_2/sustained_test.exs": "f30722ff69987a2a6ed2602824ec68ab6105791be675aa33e5768f08771409f1",
+    "scripts/experiments/interaction-a0/test-response.exs": "34bb874d33c093c278385c63932ff642f8c46c5b282b190d175e302783030667",
+    "docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/decision-budget-v1.json": "efdb29345b56cb80872ea8437e8e1df5c13e97da79e47d52ee4d66000e88f1c7"
+  },
+  "head": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+  "preflight": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-2-preflight-20261220-06",
+  "preflight_report_sha256": "4f8ec15d6fc99069ceac0f6bd5123b22419bc3706bb6ba6659cfa1f553e408a5",
+  "plan": [
+    {
+      "index": 1,
+      "name": "hotspot",
+      "targets": 1
+    },
+    {
+      "index": 2,
+      "name": "distributed",
+      "targets": 64
+    }
+  ],
+  "resources": {
+    "foreground": 20,
+    "background": 2,
+    "analysis": 2,
+    "notifier": 1,
+    "concurrency": 24,
+    "duration_s": 300,
+    "warmup": 64,
+    "poll_ms": 50,
+    "batch": 500,
+    "max_gaps": 4096
+  },
+  "trend": "each stage and total: all three consecutive 100s block slopes positive and final block mean greater than first",
+  "latency_sample": "every 100th request per lane starting with index 0; observed stats todo done / ledger handoff / consumed, upper bound observed minus request start; Preview missing per-event coverage",
+  "drain": "first readback zero backlog and no in-flight lanes after fixed input deadline; 10s target / 60s maximum observation",
+  "entry": "complete Plug GraphQL, fact_fused, no outer request checkout, bounded 24 actor lanes"
+}

@@ -5,19 +5,20 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
 
   alias GroupherServer.CMS
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.Model.{PostEmotionInfo, ArticleUserEmotion}
+  alias CMS.Model.ArticleUserEmotion
+  alias CMS.Interactions.Model.ReactionStats
 
   defp emotion_entry(emotions, type) do
     Enum.find(emotions || [], &(&1["type"] == String.upcase(to_string(type))))
   end
 
   defp emotion_count(post, emotion) do
-    Repo.one!(
-      from(e in PostEmotionInfo,
-        where: e.article_id == ^post.id and e.emotion == ^emotion,
-        select: e.users_count
+    Repo.one(
+      from(e in ReactionStats,
+        where: e.article_id == ^post.id and e.type == "emotion" and e.emotion == ^emotion,
+        select: e.count
       )
-    )
+    ) || 0
   end
 
   setup do
@@ -44,8 +45,9 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
 
       article = user_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables)
 
-      assert emotion_entry(article["articleStats"]["emotionCounts"], :beer)["count"] == 1
+      assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
       assert get_in(article, ["interactionState", "viewerEmotion"]) == "BEER"
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
 
       assert emotion_count(post, "beer") == 1
     end
@@ -65,6 +67,7 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       article = owner_conn |> gq_mutation(S.Article.m(:undo_emotion_article, :post), variables)
 
       assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
 
       assert emotion_count(post, "beer") == 0
     end
@@ -80,9 +83,10 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       }
 
       article = user_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables)
-      assert emotion_entry(article["articleStats"]["emotionCounts"], :beer)["count"] == 1
+      assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
       assert get_in(article, ["interactionState", "viewerEmotion"]) == "BEER"
 
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
       article2 = user_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables)
       assert emotion_entry(article2["articleStats"]["emotionCounts"], :beer)["count"] == 1
       assert get_in(article2, ["interactionState", "viewerEmotion"]) == "BEER"
@@ -100,7 +104,9 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       }
 
       article = user_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables_beer)
-      assert emotion_entry(article["articleStats"]["emotionCounts"], :beer)["count"] == 1
+      assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
+
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
 
       variables_heart = %{
         article: %{
@@ -114,6 +120,7 @@ defmodule GroupherServer.Test.Mutation.Articles.PostEmotion do
       article2 = user2_conn |> gq_mutation(S.Article.m(:emotion_article, :post), variables_heart)
       assert emotion_entry(article2["articleStats"]["emotionCounts"], :beer)["count"] == 1
 
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
       assert emotion_count(post, "beer") == 1
       assert emotion_count(post, "heart") == 1
 

@@ -3544,6 +3544,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:count, :integer)
     @desc "Whether the viewer added this reaction."
     field(:viewer_has_reacted, :boolean)
+    @desc "Whether the same published counter includes the viewer."
+    field(:published_viewer_has_reacted, :boolean)
     @desc "Revision of the persisted emotion preview."
     field(:preview_revision, :integer)
     @desc "Whether this emotion has a scheduled preview refresh."
@@ -3575,10 +3577,26 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:interaction_revision, non_null(:integer))
     @desc "Whether the viewer has upvoted the article."
     field(:viewer_has_upvoted, non_null(:boolean))
+    @desc "Published upvote count paired with this interaction revision."
+    field(:published_upvotes_count, non_null(:integer))
+    @desc "Whether the published upvote Bitmap includes the current viewer."
+    field(:published_viewer_has_upvoted, non_null(:boolean))
     @desc "Whether the viewer has saved the article to a collection."
     field(:viewer_has_collected, non_null(:boolean))
+    field(:collect_revision, non_null(:integer))
+    field(:published_collects_count, non_null(:integer))
+    field(:published_viewer_has_collected, non_null(:boolean))
+    field(:emotion_states, non_null(list_of(non_null(:viewer_article_emotion_state))))
     @desc "Viewer's current emotion reaction, when present."
     field(:viewer_emotion, :emotion_type)
+  end
+
+  object :viewer_article_emotion_state do
+    field(:type, non_null(:article_emotion))
+    field(:revision, non_null(:integer))
+    field(:published_count, non_null(:integer))
+    field(:viewer_has_reacted, non_null(:boolean))
+    field(:published_viewer_has_reacted, non_null(:boolean))
   end
 
   object :viewer_comment_emotion_state do
@@ -3586,6 +3604,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:type, non_null(:emotion_type))
     @desc "Whether the viewer added this emotion."
     field(:viewer_has_reacted, :boolean)
+    field(:published_count, :integer)
+    field(:published_viewer_has_reacted, :boolean)
   end
 
   object :viewer_comment_state do
@@ -3593,6 +3613,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:inner_id, non_null(:id))
     @desc "Whether the viewer has upvoted the comment."
     field(:viewer_has_upvoted, :boolean)
+    field(:published_upvotes_count, :integer)
+    field(:published_viewer_has_upvoted, :boolean)
     @desc "Viewer reaction flags by emotion."
     field(:emotions, non_null(list_of(non_null(:viewer_comment_emotion_state))))
   end

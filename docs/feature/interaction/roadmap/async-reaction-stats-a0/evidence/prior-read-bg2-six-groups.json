@@ -1,0 +1,92 @@
+{
+  "scope": "six-group finite correctness with ordinary reads; not formal throughput",
+  "foreground_pool": 20,
+  "background_pool": 2,
+  "rows": [
+    {
+      "group": "g0-dev",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 14,
+      "background_mode": "not_started",
+      "final_backlog": null,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-bg2-g0-dev.ndjson",
+      "sha256": "f65cea739b5f80f56f307bb688edd99c382ff7106d3a645737725ece66cf7f80",
+      "log_sha256": "9abd5d902b8305da2655061f2e6209a89ebb320f3b5702d90515ba233967f4ec"
+    },
+    {
+      "group": "g0-sql",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 13,
+      "background_mode": "not_started",
+      "final_backlog": null,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-sql/groupher/.playwright/interaction-a0/prior-read-bg2-g0-sql.ndjson",
+      "sha256": "a191b8d13c8b4862fdae1cd54a73d0622f6e7e4eeaf19e5086d6e48083656875",
+      "log_sha256": "4f80fa4ca666d11dee696f73b8129a4b2bfe61a5bed97d0dda3f001f6b0d8e32"
+    },
+    {
+      "group": "g1",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 14,
+      "background_mode": "not_started",
+      "final_backlog": null,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-bg2-g1.ndjson",
+      "sha256": "abbe3c88d72e5f82dda8b1b0309a1c868e8bdaea6b30741a5a0f4c034b54bd3d",
+      "log_sha256": "628405d8b714687894ba376ce16eb94445cc8c96df984c56d6757d4a1425ad3a"
+    },
+    {
+      "group": "g2",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 14,
+      "background_mode": "paused_then_controlled_drain",
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-bg2-g2.ndjson",
+      "sha256": "b3d2ab22a6e23b811dc415128b95545082c3ebf46ef0f6b819a3cf7871e61416",
+      "log_sha256": "9e183bfc271fbf720eb4ecbed79918139c5ce883b24313dfb107694d7d5f0d6a"
+    },
+    {
+      "group": "g3",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 14,
+      "background_mode": "continuous",
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-bg2-g3.ndjson",
+      "sha256": "e12623e8a2235c0e0839bfdbe1a74554864c4cf9247413ef704dbe6ac742f7f1",
+      "log_sha256": "dd91bfdd298e60469440a82218544e56b134e145fffc7fc3e53e75da3aa0a3c3"
+    },
+    {
+      "group": "g4",
+      "successful": 8,
+      "unresolved": 0,
+      "read_samples": 13,
+      "background_mode": "continuous",
+      "final_backlog": {
+        "source_events": 0,
+        "stats_todos": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-read-bg2-g4.ndjson",
+      "sha256": "715ac5895564172b012f23640cdb8792f2ed3f106e07a595a2ea17b1fe5c46ea",
+      "log_sha256": "62ce6355327bb06f432c21ff42a7f351c4937d8b148bc618af571f0f112c2e76"
+    }
+  ],
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "2075ecf9107cde6f74b2e043e3e78ac9ed793cfc5666622cca250dd501d281ba",
+    "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "e8a57b7ad79f953ec1876b6e427df121003c101951d1a8b0f11d8ae3bb4df253",
+    "scripts/experiments/interaction-a0/run-comparison.py": "838142be6ea533ae89a782cc3be5285b74ea796f1fdd0f64734c9ee248600042"
+  }
+}

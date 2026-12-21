@@ -1,0 +1,6 @@
+{
+  "files": {
+    "scripts/experiments/interaction-a0/outbox.exs": "47e1fcc43475bd3bd7b663ebbe5c20d4834a0194afe49472e8d4df5b358c20d6",
+    "backend/api/test/performance/interaction_a0/outbox_test.exs": "f4b0beac6b8f0e7ebf5348a7c68c6645fd5d470f077f52017f79024836755f23"
+  }
+}

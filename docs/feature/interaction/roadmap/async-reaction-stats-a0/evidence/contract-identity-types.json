@@ -1,0 +1,62 @@
+{
+  "scope": "Ecto schema及Receipt政策源码；类型修正只在A0目标文档，不改冻结原型",
+  "source_base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article.ex",
+      "sha256": "9f19b1408a92838e40ece5414e506ebd8872758244210b5e946e60aa0a68a01e"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment.ex",
+      "sha256": "213f7f43c0f599ad782e76689f54b5ce1c1558e46b9c14a2e5b3aadcd6401a1b"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_binding.ex",
+      "sha256": "5e59bd83d32498ce9e5352c428ed3d1b7b4c66e584a33dd87907d2c5909476de"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_upvote.ex",
+      "sha256": "bcb188c9de847954c2a05c7131d9dc4c929fdbbfec48af6d47cf876f23f1a542"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_upvote.ex",
+      "sha256": "15b8e45a5dd512dcaa009e06b7efd88a866e91a7c3df25cc02589a3de99cd51d"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_user_emotion.ex",
+      "sha256": "37fecb17b8936c7e33191aca05909bda6eb7ce10db5d455b8462df29d1f912a4"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/comment_user_emotion.ex",
+      "sha256": "cff223bfbeb043a3942fb4120364c792491215298064353f6069496839a9f5cf"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article_collect.ex",
+      "sha256": "e486d8fa59d2fe360fe9e2fec456ae6da09dc42ec30842345f6a9c3f759b1aa0"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/community.ex",
+      "sha256": "c7b5eccf6f04d30aaaceae3eb2e2dab8bdf4a75bb735adb52d780e4187d1142e"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/model/user.ex",
+      "sha256": "cb3e0aee0427e2fec5900efc01c959975ca3c727e750b9dc529d6ea1052956fe"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/command/receipt/store.ex",
+      "sha256": "7d9d83be76e53a3790c165fa6ba3b08a559fdb8d517c0b1d804bd32ddc688e9a"
+    }
+  ],
+  "article_primary_key": "Ecto.UUID",
+  "comment_primary_key": "default Ecto :id",
+  "binding_community_user_fact_primary_keys": "default Ecto :id",
+  "receipt_result_ttl_seconds": 86400,
+  "receipt_identity_ttl_seconds": 2592000,
+  "inference": "BIGINT的目标DDL遵循当前integer id/FK模型；规范跨类型引用使用白名单类别及规范ID文本，真实投影FK继续保留各自类型。",
+  "changes": [
+    "修正Comment/Binding/Community/Fact引用统一UUID的错误假设",
+    "确定Stats两列真实FK及部分唯一索引/CHECK",
+    "补受理时author_user_ref与规则版本/身份擦除约束",
+    "新增字段完整载荷存储成本未由精简G4验证，明确限制"
+  ]
+}

@@ -47,6 +47,15 @@ defmodule GroupherServer.Accounts.CollectFolders do
   defdelegate paged_articles(folder_id, filter, pagi, viewer), to: Articles, as: :paged
 
   @doc """
+  清除永久脱离身份所拥有的收藏夹与成员，调用方持有账号排他锁。
+
+  ## Examples
+
+      Accounts.CollectFolders.detach_identity(user.id)
+  """
+  defdelegate detach_identity(user_id), to: Persist
+
+  @doc """
   Creates a user-owned collection folder.
 
   ## Examples

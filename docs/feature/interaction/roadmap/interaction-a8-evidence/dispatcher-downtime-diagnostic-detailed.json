@@ -1,0 +1,3046 @@
+{
+  "windows": [],
+  "errors": 0,
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 43335,
+  "foreground_pool": 12,
+  "duration_seconds": 100,
+  "workload": "mixed_dispatcher_downtime",
+  "prior_source_count": 505582,
+  "prior_pending": 0,
+  "prior_pending_roles": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "recovered": true,
+  "mismatches": 0,
+  "within_recovery_budget": false,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "lanes": 4,
+  "samples": [
+    {
+      "roles": {
+        "source": 0,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 155
+    },
+    {
+      "roles": {
+        "source": 5819,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 60294
+    },
+    {
+      "roles": {
+        "source": 9145,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 102103
+    }
+  ],
+  "stopped_ms": 103550,
+  "confirmed": 9145,
+  "recovery_waits": [
+    {
+      "elapsed_ms": 1,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 161,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 592,
+      "waits": [
+        ["Client", "ClientRead", "job", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 748,
+      "waits": [["CPU", "", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 902,
+      "waits": [
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 1055,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 1213,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 1367,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 1521,
+      "waits": [
+        ["Client", "ClientRead", "todo", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 1721,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 1876,
+      "waits": [
+        ["CPU", "", "progress", 4],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 2083,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 2462,
+      "waits": [
+        ["Client", "ClientRead", "stats", 1],
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 2627,
+      "waits": [
+        ["Client", "ClientRead", "progress", 1],
+        ["CPU", "", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 2849,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 3003,
+      "waits": [["Lock", "transactionid", "source", 1]]
+    },
+    {
+      "elapsed_ms": 3155,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Lock", "transactionid", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 3307,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["Lock", "transactionid", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 3459,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["Lock", "transactionid", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 3610,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 3765,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 3918,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 4247,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 2],
+        ["IO", "DataFileRead", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 4407,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 4559,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 4719,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "stats", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 4873,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 5121,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 5273,
+      "waits": [["CPU", "", "stats", 1]]
+    },
+    {
+      "elapsed_ms": 5426,
+      "waits": [["IO", "DataFileRead", "progress", 3]]
+    },
+    {
+      "elapsed_ms": 5657,
+      "waits": [["CPU", "", "progress", 3]]
+    },
+    {
+      "elapsed_ms": 5811,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 5963,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 6133,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 6287,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 6445,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "source", 1],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 6651,
+      "waits": [["CPU", "", "progress", 3]]
+    },
+    {
+      "elapsed_ms": 6855,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 7191,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 7409,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 7592,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 7744,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 7899,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 8064,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 8216,
+      "waits": [
+        ["Client", "ClientRead", "progress", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 8381,
+      "waits": [["CPU", "", "progress", 3]]
+    },
+    {
+      "elapsed_ms": 8535,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 8737,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 9024,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 9180,
+      "waits": [["IO", "DataFileRead", "todo", 2]]
+    },
+    {
+      "elapsed_ms": 9343,
+      "waits": [["IO", "DataFileRead", "source", 1]]
+    },
+    {
+      "elapsed_ms": 9498,
+      "waits": [["CPU", "", "progress", 3]]
+    },
+    {
+      "elapsed_ms": 9652,
+      "waits": [["IO", "DataFileWrite", "other", 1]]
+    },
+    {
+      "elapsed_ms": 9804,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 9958,
+      "waits": [["CPU", "", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 10110,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 10262,
+      "waits": [["CPU", "", "progress", 1]]
+    },
+    {
+      "elapsed_ms": 10511,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 10737,
+      "waits": [
+        ["Client", "ClientRead", "progress", 1],
+        ["Client", "ClientRead", "todo", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 10889,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 11041,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 11194,
+      "waits": [
+        ["IO", "DataFileRead", "source", 1],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 11346,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 11500,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 11654,
+      "waits": []
+    },
+    {
+      "elapsed_ms": 11809,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 11961,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 12120,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 12324,
+      "waits": []
+    },
+    {
+      "elapsed_ms": 12581,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 12740,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 12895,
+      "waits": [["CPU", "", "stats", 1]]
+    },
+    {
+      "elapsed_ms": 13048,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 13200,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 13355,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 13507,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 13663,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["Lock", "transactionid", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 13817,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 14018,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["LWLock", "BufferMapping", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 14195,
+      "waits": [
+        ["CPU", "", "job", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 14384,
+      "waits": [
+        ["Client", "ClientRead", "todo", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 14555,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 14707,
+      "waits": [
+        ["IO", "DataFileRead", "progress", 3],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 14862,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15014,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileWrite", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15176,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "stats", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15335,
+      "waits": [
+        ["Client", "ClientRead", "progress", 1],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15488,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15640,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 15797,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 15959,
+      "waits": [["CPU", "", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 16114,
+      "waits": [["IO", "DataFileRead", "source", 1]]
+    },
+    {
+      "elapsed_ms": 16266,
+      "waits": [["IO", "DataFileRead", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 16418,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 16590,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileWrite", "progress", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 16820,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 17055,
+      "waits": [["IO", "DataFileWrite", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 17209,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileExtend", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 17366,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 17519,
+      "waits": []
+    },
+    {
+      "elapsed_ms": 17671,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 17832,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 17985,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 18138,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "source", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 18296,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 18547,
+      "waits": [
+        ["LWLock", "BufferMapping", "notice", 1],
+        ["LWLock", "BufferMapping", "other", 1],
+        ["LWLock", "BufferMapping", "progress", 4]
+      ]
+    },
+    {
+      "elapsed_ms": 19028,
+      "waits": [
+        ["CPU", "", "todo", 2],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19185,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19344,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19499,
+      "waits": [
+        ["IO", "DataFileWrite", "other", 1],
+        ["IO", "DataFileWrite", "source", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19654,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19809,
+      "waits": [
+        ["CPU", "", "stats", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 19961,
+      "waits": [
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 20134,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "other", 1],
+        ["LWLock", "BufferMapping", "progress", 2],
+        ["LWLock", "BufferMapping", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 20295,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 20667,
+      "waits": [
+        ["IO", "DataFileRead", "todo", 2],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 20824,
+      "waits": [
+        ["IO", "DataFileRead", "todo", 2],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 20978,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21138,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "source", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21316,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileWrite", "other", 1],
+        ["IO", "DataFileWrite", "progress", 1],
+        ["IO", "DataFileWrite", "source", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21530,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "source", 1],
+        ["Lock", "transactionid", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21682,
+      "waits": [
+        ["Client", "ClientRead", "job", 1],
+        ["CPU", "", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21834,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 21986,
+      "waits": [
+        ["IO", "DataFileRead", "source", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 22138,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["IO", "DataFileRead", "source", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 22312,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 22713,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 22866,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23018,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23171,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23362,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23514,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23666,
+      "waits": [
+        ["Client", "ClientRead", "stats", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23819,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 23972,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 4]
+      ]
+    },
+    {
+      "elapsed_ms": 24192,
+      "waits": [
+        ["CPU", "", "other", 2],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 24412,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 24637,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 24791,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["Lock", "transactionid", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 24946,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 25106,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "source", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 25269,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 25432,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 25753,
+      "waits": [
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 25918,
+      "waits": [
+        ["IO", "DataFileWrite", "progress", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 26165,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 26323,
+      "waits": [
+        ["IO", "DataFileRead", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 26562,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 26717,
+      "waits": [
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 26885,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileWrite", "progress", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27046,
+      "waits": [
+        ["CPU", "", "progress", 4],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27240,
+      "waits": [
+        ["IO", "DataFileRead", "source", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27394,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27546,
+      "waits": [
+        ["Client", "ClientRead", "notice", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27698,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 27850,
+      "waits": [["Timeout", "VacuumDelay", "source", 1]]
+    },
+    {
+      "elapsed_ms": 28025,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 28180,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 28369,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "other", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 28731,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 28908,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29068,
+      "waits": [
+        ["CPU", "", "notice", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29220,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["CPU", "", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29371,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29522,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29674,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "source", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 29839,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 30015,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Client", "ClientRead", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 30553,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 30711,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 30882,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "source", 1],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 31066,
+      "waits": [
+        ["Client", "ClientRead", "source", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["LWLock", "BufferMapping", "other", 1],
+        ["LWLock", "BufferMapping", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 31223,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "source", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Lock", "transactionid", "other", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 31385,
+      "waits": [
+        ["Lock", "transactionid", "other", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 31541,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["Lock", "transactionid", "other", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 31703,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 31872,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 32034,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileWrite", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 32205,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 32367,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 32520,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["IO", "DataFileWrite", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 32673,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 32883,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 33051,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 33222,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 33450,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 33704,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["IO", "DataFileRead", "todo", 1],
+        ["IO", "DataFileWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 33869,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 34021,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileWrite", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 34179,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 34339,
+      "waits": [
+        ["Client", "ClientRead", "job", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 34496,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 34697,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 34901,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["IPC", "BgWorkerShutdown", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 35154,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 35321,
+      "waits": [
+        ["CPU", "", "notice", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 35527,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 35686,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 35851,
+      "waits": [
+        ["Client", "ClientRead", "todo", 1],
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 36003,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 36156,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 36347,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 36667,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 36888,
+      "waits": [
+        ["IO", "DataFileRead", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 37041,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 37207,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 37360,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 37512,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 37673,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 37829,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 37995,
+      "waits": [
+        ["CPU", "", "other", 1],
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 38151,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 38499,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["IO", "WALWrite", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 38748,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 38900,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 39052,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "todo", 1],
+        ["LWLock", "BufferMapping", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 39204,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 39355,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 39507,
+      "waits": [
+        ["Client", "ClientRead", "notice", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 39665,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["IO", "DataFileRead", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 2]
+      ]
+    },
+    {
+      "elapsed_ms": 39887,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40046,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 40199,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40351,
+      "waits": [
+        ["CPU", "", "source", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40503,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["LWLock", "BufferMapping", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40661,
+      "waits": [
+        ["Client", "ClientRead", "other", 1],
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40815,
+      "waits": [
+        ["IO", "DataFileRead", "other", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 40967,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 41128,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 41356,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 41508,
+      "waits": [
+        ["CPU", "", "notice", 1],
+        ["IO", "DataFileRead", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 41661,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 41814,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 41970,
+      "waits": [
+        ["Client", "ClientRead", "notice", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 42122,
+      "waits": [
+        ["CPU", "", "todo", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 42274,
+      "waits": [
+        ["CPU", "", "progress", 2],
+        ["IO", "DataFileRead", "progress", 1],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 42507,
+      "waits": [["IO", "DataFileWrite", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 42712,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 42875,
+      "waits": [
+        ["CPU", "", "progress", 3],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 43028,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    },
+    {
+      "elapsed_ms": 43180,
+      "waits": [
+        ["CPU", "", "progress", 1],
+        ["IO", "DataFileRead", "progress", 2],
+        ["Timeout", "VacuumDelay", "todo", 1]
+      ]
+    },
+    {
+      "elapsed_ms": 43333,
+      "waits": [["Timeout", "VacuumDelay", "todo", 1]]
+    }
+  ],
+  "recovery_resources": {
+    "database": {
+      "inserted": 39515,
+      "commits": 5430,
+      "rollbacks": 0,
+      "blocks_read": 3859550,
+      "blocks_hit": 6518883,
+      "updated": 74386,
+      "deleted": 65,
+      "deadlocks": 0,
+      "temp_bytes": 0,
+      "block_read_ms": 0,
+      "block_write_ms": 0
+    },
+    "sql": {
+      "background": {
+        "count": 45382,
+        "query_us": 67457436,
+        "queue_us": 54364027,
+        "decode_us": 26856
+      },
+      "foreground": {
+        "count": 968,
+        "query_us": 28504023,
+        "queue_us": 5865657,
+        "decode_us": 3350
+      }
+    },
+    "role_metrics": {
+      "ticket_feedback/sql:oban_jobs:INSERT": {
+        "count": 8,
+        "queue_us": 0,
+        "duration_us": 28042
+      },
+      "stats/sql:none:SELECT": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 269661
+      },
+      "ticket_feedback/sql:none:SELECT": {
+        "count": 43,
+        "queue_us": 0,
+        "duration_us": 523551
+      },
+      "ticket/sql:ticket_interaction_intents:INSERT": {
+        "count": 48,
+        "queue_us": 0,
+        "duration_us": 17170
+      },
+      "scheduler/sql:oban_jobs:SELECT": {
+        "count": 272,
+        "queue_us": 0,
+        "duration_us": 1465495
+      },
+      "analysis/sql:none:commit": {
+        "count": 42,
+        "queue_us": 0,
+        "duration_us": 29862
+      },
+      "ticket/sql:ticket_feedback_paths:SELECT": {
+        "count": 15,
+        "queue_us": 0,
+        "duration_us": 20624
+      },
+      "notification/sql:users:SELECT": {
+        "count": 2472,
+        "queue_us": 0,
+        "duration_us": 2882706
+      },
+      "stats/sql:interaction_publication_fences:UPDATE": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 134292
+      },
+      "ticket/sql:interaction_todos:SELECT": {
+        "count": 49,
+        "queue_us": 0,
+        "duration_us": 113847
+      },
+      "search/sql:none:commit": {
+        "count": 198,
+        "queue_us": 0,
+        "duration_us": 171211
+      },
+      "notification/sql:articles:SELECT": {
+        "count": 3226,
+        "queue_us": 0,
+        "duration_us": 2182805
+      },
+      "search/sql:community_lifecycles:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 9196
+      },
+      "interaction_dispatch/sql:none:begin": {
+        "count": 51,
+        "queue_us": 1967339,
+        "duration_us": 20623
+      },
+      "ticket_feedback/sql:none:DELETE": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 11421
+      },
+      "analysis/sql:analysis_interaction_actions:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 2439391
+      },
+      "stats/sql:interaction_reaction_stats:UPDATE": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 280591
+      },
+      "analysis/sql:analysis_interaction_checkpoints:DELETE": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 15252
+      },
+      "search/sql:search_document_keys:INSERT": {
+        "count": 86,
+        "queue_us": 0,
+        "duration_us": 59873
+      },
+      "achievement/sql:interaction_collect_credits:UPDATE": {
+        "count": 1206,
+        "queue_us": 0,
+        "duration_us": 489446
+      },
+      "achievement/sql:none:commit": {
+        "count": 189,
+        "queue_us": 0,
+        "duration_us": 247673
+      },
+      "ticket_feedback/sql:users:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 15548
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:none:begin": {
+        "count": 3,
+        "queue_us": 92109,
+        "duration_us": 550
+      },
+      "preview/sql:interaction_member_previews:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 76536
+      },
+      "scheduler/sql:oban_jobs:UPDATE": {
+        "count": 39,
+        "queue_us": 0,
+        "duration_us": 174042
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_publication_fences:SELECT": {
+        "count": 113,
+        "queue_us": 0,
+        "duration_us": 139274
+      },
+      "analysis/sql:article_hourly_metrics:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 35733
+      },
+      "stats/sql:none:commit": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 343722
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:SELECT": {
+        "count": 39,
+        "queue_us": 0,
+        "duration_us": 41886
+      },
+      "stats/sql:articles:SELECT": {
+        "count": 152,
+        "queue_us": 0,
+        "duration_us": 90777
+      },
+      "search/sql:article_lifecycles:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 18082
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_consumer_progress:UPDATE": {
+        "count": 1,
+        "queue_us": 62524,
+        "duration_us": 1436
+      },
+      "cache/sql:articles:SELECT": {
+        "count": 55,
+        "queue_us": 398714,
+        "duration_us": 10792
+      },
+      "notification/sql:comments:SELECT": {
+        "count": 1611,
+        "queue_us": 0,
+        "duration_us": 832841
+      },
+      "interaction_dispatch/sql:interaction_consumer_progress:INSERT": {
+        "count": 38,
+        "queue_us": 0,
+        "duration_us": 170965
+      },
+      "analysis/sql:interaction_events:SELECT": {
+        "count": 24,
+        "queue_us": 0,
+        "duration_us": 300392
+      },
+      "ticket_feedback/sql:ticket_feedback_members:INSERT": {
+        "count": 2,
+        "queue_us": 0,
+        "duration_us": 421
+      },
+      "search/sql:communities:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 30644
+      },
+      "ticket_feedback/sql:none:begin": {
+        "count": 7,
+        "queue_us": 184425,
+        "duration_us": 1095
+      },
+      "ticket_feedback/sql:ticket_feedback_members:SELECT": {
+        "count": 9,
+        "queue_us": 0,
+        "duration_us": 20958
+      },
+      "cache/sql:oban_jobs:UPDATE": {
+        "count": 5,
+        "queue_us": 14849,
+        "duration_us": 1480
+      },
+      "analysis/sql:articles:SELECT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 13447
+      },
+      "achievement/sql:achievements:SELECT": {
+        "count": 598,
+        "queue_us": 0,
+        "duration_us": 223706
+      },
+      "stats/sql:oban_jobs:UPDATE": {
+        "count": 18,
+        "queue_us": 928621,
+        "duration_us": 187175
+      },
+      "achievement/sql:achievements:INSERT": {
+        "count": 598,
+        "queue_us": 0,
+        "duration_us": 170134
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:search_document_keys:SELECT": {
+        "count": 1,
+        "queue_us": 647458,
+        "duration_us": 10153
+      },
+      "notification/sql:interaction_todos:UPDATE": {
+        "count": 460,
+        "queue_us": 0,
+        "duration_us": 2307524
+      },
+      "search/sql:article_snapshot_blogs:SELECT": {
+        "count": 6,
+        "queue_us": 0,
+        "duration_us": 3091
+      },
+      "search/sql:none:begin": {
+        "count": 198,
+        "queue_us": 3521098,
+        "duration_us": 127975
+      },
+      "analysis/sql:article_participation_hours:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 207168
+      },
+      "interaction_dispatch/sql:none:commit": {
+        "count": 51,
+        "queue_us": 0,
+        "duration_us": 38669
+      },
+      "stats/sql:interaction_consumer_progress:INSERT": {
+        "count": 492,
+        "queue_us": 0,
+        "duration_us": 762141
+      },
+      "interaction_dispatch/sql:interaction_todos:INSERT": {
+        "count": 19,
+        "queue_us": 0,
+        "duration_us": 10784190
+      },
+      "preview/sql:none:commit": {
+        "count": 342,
+        "queue_us": 0,
+        "duration_us": 268434
+      },
+      "analysis/sql:analysis_interaction_hours:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 23440
+      },
+      "scheduler/sql:interaction_publication_fences:SELECT": {
+        "count": 113,
+        "queue_us": 0,
+        "duration_us": 139274
+      },
+      "notification/sql:interaction_todos:SELECT": {
+        "count": 460,
+        "queue_us": 0,
+        "duration_us": 432883
+      },
+      "scheduler/sql:oban_jobs:INSERT": {
+        "count": 71,
+        "queue_us": 0,
+        "duration_us": 42828
+      },
+      "scheduler/owner:{Oban.Sonar, :init, [:Argument__1]}:none:SELECT": {
+        "count": 1,
+        "queue_us": 57259,
+        "duration_us": 167
+      },
+      "cache/sql:ticket_sources:SELECT": {
+        "count": 79,
+        "queue_us": 1390676,
+        "duration_us": 52360
+      },
+      "ticket_feedback/sql:ticket_feedback_paths:SELECT": {
+        "count": 14,
+        "queue_us": 0,
+        "duration_us": 14097
+      },
+      "scheduler/sql:none:begin": {
+        "count": 277,
+        "queue_us": 15315426,
+        "duration_us": 502281
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:oban_jobs:SELECT": {
+        "count": 233,
+        "queue_us": 0,
+        "duration_us": 1022843
+      },
+      "ticket_feedback/sql:none:INSERT": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 176
+      },
+      "search/sql:article_stats:SELECT": {
+        "count": 103,
+        "queue_us": 0,
+        "duration_us": 50680
+      },
+      "achievement/sql:users:SELECT": {
+        "count": 757,
+        "queue_us": 0,
+        "duration_us": 3449210
+      },
+      "notification/sql:none:commit": {
+        "count": 460,
+        "queue_us": 0,
+        "duration_us": 646834
+      },
+      "search/sql:users:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 12662
+      },
+      "ticket_feedback/sql": {
+        "count": 227,
+        "queue_us": 666749,
+        "duration_us": 940331
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_events:SELECT": {
+        "count": 99,
+        "queue_us": 0,
+        "duration_us": 207662
+      },
+      "search/sql:search_document_keys:SELECT": {
+        "count": 86,
+        "queue_us": 0,
+        "duration_us": 115656
+      },
+      "ticket/sql:oban_jobs:UPDATE": {
+        "count": 5,
+        "queue_us": 223021,
+        "duration_us": 5616
+      },
+      "analysis/sql:none:SELECT": {
+        "count": 24,
+        "queue_us": 0,
+        "duration_us": 19767
+      },
+      "ticket_feedback/sql:ticket_feedback_sources:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 3848
+      },
+      "achievement/sql:none:SELECT": {
+        "count": 598,
+        "queue_us": 0,
+        "duration_us": 157917
+      },
+      "interaction_dispatch/sql:oban_jobs:UPDATE": {
+        "count": 11,
+        "queue_us": 756669,
+        "duration_us": 7031
+      },
+      "scheduler/sql:oban_peers:DELETE": {
+        "count": 3,
+        "queue_us": 0,
+        "duration_us": 2313
+      },
+      "analysis/sql:article_participants:UPDATE": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 59058
+      },
+      "interaction_dispatch/sql:oban_jobs:INSERT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 13464
+      },
+      "interaction_dispatch/sql:interaction_events:SELECT": {
+        "count": 20,
+        "queue_us": 0,
+        "duration_us": 52845
+      },
+      "cache/sql:none:begin": {
+        "count": 232,
+        "queue_us": 2952613,
+        "duration_us": 72252
+      },
+      "achievement/sql:none:begin": {
+        "count": 189,
+        "queue_us": 4266912,
+        "duration_us": 121282
+      },
+      "ticket/sql:ticket_interaction_intents:SELECT": {
+        "count": 15,
+        "queue_us": 0,
+        "duration_us": 14105
+      },
+      "ticket/sql:ticket_feedback_sources:SELECT": {
+        "count": 14,
+        "queue_us": 0,
+        "duration_us": 8483
+      },
+      "achievement/sql": {
+        "count": 9232,
+        "queue_us": 4725854,
+        "duration_us": 8113779
+      },
+      "achievement/sql:interaction_collect_credits:SELECT": {
+        "count": 1207,
+        "queue_us": 0,
+        "duration_us": 467460
+      },
+      "ticket_feedback/sql:article_bindings:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 9209
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:oban_jobs:UPDATE": {
+        "count": 39,
+        "queue_us": 0,
+        "duration_us": 174042
+      },
+      "scheduler/sql:none:SELECT": {
+        "count": 198,
+        "queue_us": 5245643,
+        "duration_us": 189471
+      },
+      "stats/sql:interaction_todos:UPDATE": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 1252620
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:oban_peers:INSERT": {
+        "count": 3,
+        "queue_us": 0,
+        "duration_us": 903
+      },
+      "notification/sql:article_collects:SELECT": {
+        "count": 822,
+        "queue_us": 0,
+        "duration_us": 252633
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_todos:SELECT": {
+        "count": 268,
+        "queue_us": 0,
+        "duration_us": 1058668
+      },
+      "notification/sql:communities_subscribers:SELECT": {
+        "count": 1344,
+        "queue_us": 0,
+        "duration_us": 353389
+      },
+      "interaction_dispatch/sql": {
+        "count": 355,
+        "queue_us": 4820393,
+        "duration_us": 14929691
+      },
+      "search/sql:interaction_consumer_progress:UPDATE": {
+        "count": 112,
+        "queue_us": 0,
+        "duration_us": 112114
+      },
+      "scheduler/sql:interaction_consumer_progress:SELECT": {
+        "count": 585,
+        "queue_us": 0,
+        "duration_us": 973933
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:oban_jobs:WITH": {
+        "count": 161,
+        "queue_us": 0,
+        "duration_us": 131518
+      },
+      "preview/job": {
+        "count": 18,
+        "queue_us": 551312,
+        "duration_us": 8755587
+      },
+      "preview/sql:comments:SELECT": {
+        "count": 94,
+        "queue_us": 0,
+        "duration_us": 46529
+      },
+      "notification/sql:interaction_events:SELECT": {
+        "count": 851,
+        "queue_us": 107654,
+        "duration_us": 720196
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:begin": {
+        "count": 74,
+        "queue_us": 3285253,
+        "duration_us": 44013
+      },
+      "notification/sql:notice_actors:DELETE": {
+        "count": 9,
+        "queue_us": 0,
+        "duration_us": 1576
+      },
+      "ticket_feedback/sql:ticket_projection_inputs:INSERT": {
+        "count": 14,
+        "queue_us": 0,
+        "duration_us": 83005
+      },
+      "cache/sql:none:commit": {
+        "count": 232,
+        "queue_us": 0,
+        "duration_us": 289392
+      },
+      "stats/sql:interaction_publications:INSERT": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 261941
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:none:commit": {
+        "count": 3,
+        "queue_us": 0,
+        "duration_us": 382
+      },
+      "search/sql:authors:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 12955
+      },
+      "scheduler/sql:search_document_keys:SELECT": {
+        "count": 1,
+        "queue_us": 647458,
+        "duration_us": 10153
+      },
+      "stats/sql:articles_users_emotions:SELECT": {
+        "count": 53,
+        "queue_us": 0,
+        "duration_us": 56608
+      },
+      "scheduler/sql": {
+        "count": 2448,
+        "queue_us": 21271051,
+        "duration_us": 5227985
+      },
+      "notification/sql:none:begin": {
+        "count": 460,
+        "queue_us": 4538169,
+        "duration_us": 220999
+      },
+      "scheduler/sql:none:commit": {
+        "count": 277,
+        "queue_us": 0,
+        "duration_us": 187734
+      },
+      "preview/sql:articles:SELECT": {
+        "count": 120,
+        "queue_us": 0,
+        "duration_us": 105027
+      },
+      "scheduler/sql:oban_peers:INSERT": {
+        "count": 3,
+        "queue_us": 0,
+        "duration_us": 903
+      },
+      "stats/sql:interaction_reaction_stats:SELECT": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 141867
+      },
+      "notification/sql:notices:UPDATE": {
+        "count": 1421,
+        "queue_us": 0,
+        "duration_us": 1017470
+      },
+      "notification/sql:notices:SELECT": {
+        "count": 4008,
+        "queue_us": 0,
+        "duration_us": 2076928
+      },
+      "analysis/sql:analysis_interaction_progress:UPDATE": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 10453
+      },
+      "stats/sql:interaction_consumer_progress:UPDATE": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 1196332
+      },
+      "achievement/sql:oban_jobs:UPDATE": {
+        "count": 8,
+        "queue_us": 80752,
+        "duration_us": 4173
+      },
+      "ticket_feedback/sql:communities:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 2929
+      },
+      "ticket_feedback/sql:log_events:INSERT": {
+        "count": 14,
+        "queue_us": 0,
+        "duration_us": 67164
+      },
+      "scheduler/sql:interaction_todos:SELECT": {
+        "count": 268,
+        "queue_us": 0,
+        "duration_us": 1058668
+      },
+      "analysis/sql:article_participants:SELECT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 16781
+      },
+      "ticket_feedback/sql:outbox_events:INSERT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 37788
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:begin": {
+        "count": 39,
+        "queue_us": 3088470,
+        "duration_us": 250584
+      },
+      "search/sql:interaction_consumer_progress:SELECT": {
+        "count": 284,
+        "queue_us": 0,
+        "duration_us": 193529
+      },
+      "search/sql:search_document_keys:UPDATE": {
+        "count": 86,
+        "queue_us": 0,
+        "duration_us": 44150
+      },
+      "analysis/sql:interaction_todos:UPDATE": {
+        "count": 42,
+        "queue_us": 0,
+        "duration_us": 1521846
+      },
+      "achievement/sql:interaction_events:SELECT": {
+        "count": 1699,
+        "queue_us": 378190,
+        "duration_us": 931648
+      },
+      "stats/sql:none:begin": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 104820
+      },
+      "achievement/sql:achievements:UPDATE": {
+        "count": 598,
+        "queue_us": 0,
+        "duration_us": 210459
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:commit": {
+        "count": 39,
+        "queue_us": 0,
+        "duration_us": 58827
+      },
+      "scheduler/sql:interaction_consumer_progress:UPDATE": {
+        "count": 1,
+        "queue_us": 62524,
+        "duration_us": 1436
+      },
+      "notification/sql": {
+        "count": 23348,
+        "queue_us": 4745117,
+        "duration_us": 18256369
+      },
+      "notification/job": {
+        "count": 12,
+        "queue_us": 11703176,
+        "duration_us": 25246938
+      },
+      "stats/sql:comments_users_emotions:SELECT": {
+        "count": 50,
+        "queue_us": 0,
+        "duration_us": 36907
+      },
+      "ticket_feedback/job": {
+        "count": 7,
+        "queue_us": 4099739,
+        "duration_us": 1508426
+      },
+      "interaction_dispatch/sql:none:SELECT": {
+        "count": 62,
+        "queue_us": 1036232,
+        "duration_us": 23401
+      },
+      "interaction_dispatch/job": {
+        "count": 11,
+        "queue_us": 286899,
+        "duration_us": 19672358
+      },
+      "achievement/sql:interaction_todos:SELECT": {
+        "count": 189,
+        "queue_us": 0,
+        "duration_us": 175157
+      },
+      "stats/sql:article_collects:SELECT": {
+        "count": 52,
+        "queue_us": 0,
+        "duration_us": 40452
+      },
+      "ticket/sql": {
+        "count": 404,
+        "queue_us": 2842051,
+        "duration_us": 3471756
+      },
+      "ticket/sql:none:INSERT": {
+        "count": 48,
+        "queue_us": 0,
+        "duration_us": 17311
+      },
+      "cache/sql:article_bindings:SELECT": {
+        "count": 98,
+        "queue_us": 1718387,
+        "duration_us": 129801
+      },
+      "ticket_feedback/sql:ticket_interaction_intents:SELECT": {
+        "count": 21,
+        "queue_us": 142980,
+        "duration_us": 8503
+      },
+      "preview/sql:interaction_consumer_progress:INSERT": {
+        "count": 214,
+        "queue_us": 0,
+        "duration_us": 533418
+      },
+      "analysis/sql": {
+        "count": 417,
+        "queue_us": 2688370,
+        "duration_us": 5028511
+      },
+      "search/sql:article_snapshot_changelogs:SELECT": {
+        "count": 4,
+        "queue_us": 0,
+        "duration_us": 11431
+      },
+      "search/sql:article_bindings:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 103705
+      },
+      "stats/sql:comments:SELECT": {
+        "count": 94,
+        "queue_us": 0,
+        "duration_us": 59239
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:none:begin": {
+        "count": 161,
+        "queue_us": 8849594,
+        "duration_us": 207134
+      },
+      "cache/sql:comments:SELECT": {
+        "count": 43,
+        "queue_us": 687251,
+        "duration_us": 15501
+      },
+      "analysis/sql:article_participants:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 12362
+      },
+      "ticket/sql:users:SELECT": {
+        "count": 15,
+        "queue_us": 0,
+        "duration_us": 26494
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:analysis_interaction_progress:SELECT": {
+        "count": 80,
+        "queue_us": 0,
+        "duration_us": 140274
+      },
+      "preview/sql:none:begin": {
+        "count": 342,
+        "queue_us": 0,
+        "duration_us": 115470
+      },
+      "analysis/sql:analysis_interaction_progress:SELECT": {
+        "count": 27,
+        "queue_us": 967261,
+        "duration_us": 17274
+      },
+      "preview/sql:interaction_consumer_progress:SELECT": {
+        "count": 342,
+        "queue_us": 0,
+        "duration_us": 654363
+      },
+      "ticket/sql:none:SELECT": {
+        "count": 6,
+        "queue_us": 0,
+        "duration_us": 1415
+      },
+      "analysis/sql:article_participation_facts:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 133232
+      },
+      "notification/sql:notice_actors:INSERT": {
+        "count": 1623,
+        "queue_us": 0,
+        "duration_us": 1062875
+      },
+      "ticket_feedback/sql:oban_jobs:SELECT": {
+        "count": 8,
+        "queue_us": 0,
+        "duration_us": 50691
+      },
+      "ticket/sql:oban_jobs:INSERT": {
+        "count": 6,
+        "queue_us": 0,
+        "duration_us": 1315
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_consumer_progress:SELECT": {
+        "count": 585,
+        "queue_us": 0,
+        "duration_us": 973933
+      },
+      "interaction_dispatch/sql:interaction_todos:UPDATE": {
+        "count": 19,
+        "queue_us": 0,
+        "duration_us": 78409
+      },
+      "notification/sql:users:UPDATE": {
+        "count": 414,
+        "queue_us": 0,
+        "duration_us": 249038
+      },
+      "notification/sql:mentions:SELECT": {
+        "count": 414,
+        "queue_us": 0,
+        "duration_us": 195044
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:oban_jobs:SELECT": {
+        "count": 39,
+        "queue_us": 0,
+        "duration_us": 442652
+      },
+      "cache/sql": {
+        "count": 1208,
+        "queue_us": 7162490,
+        "duration_us": 1776664
+      },
+      "analysis/sql:oban_jobs:UPDATE": {
+        "count": 6,
+        "queue_us": 140080,
+        "duration_us": 2876
+      },
+      "notification/sql:notice_dedup:UPDATE": {
+        "count": 1623,
+        "queue_us": 0,
+        "duration_us": 949212
+      },
+      "interaction_dispatch/sql:interaction_events:UPDATE": {
+        "count": 19,
+        "queue_us": 0,
+        "duration_us": 3620331
+      },
+      "cache/sql:interaction_consumer_progress:SELECT": {
+        "count": 232,
+        "queue_us": 0,
+        "duration_us": 959591
+      },
+      "scheduler/sql:analysis_interaction_progress:SELECT": {
+        "count": 80,
+        "queue_us": 0,
+        "duration_us": 140274
+      },
+      "ticket_feedback/sql:ticket_sources:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 13499
+      },
+      "ticket/sql:none:commit": {
+        "count": 49,
+        "queue_us": 0,
+        "duration_us": 26790
+      },
+      "ticket/sql:none:begin": {
+        "count": 49,
+        "queue_us": 2619030,
+        "duration_us": 65140
+      },
+      "stats/job": {
+        "count": 18,
+        "queue_us": 842793,
+        "duration_us": 11746912
+      },
+      "analysis/sql:users:SELECT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 17292
+      },
+      "stats/sql:comments_upvotes:SELECT": {
+        "count": 44,
+        "queue_us": 0,
+        "duration_us": 37893
+      },
+      "scheduler/sql:oban_jobs:WITH": {
+        "count": 161,
+        "queue_us": 0,
+        "duration_us": 131518
+      },
+      "ticket/sql:oban_jobs:SELECT": {
+        "count": 6,
+        "queue_us": 0,
+        "duration_us": 5337
+      },
+      "preview/sql:oban_jobs:UPDATE": {
+        "count": 18,
+        "queue_us": 787060,
+        "duration_us": 7441
+      },
+      "search/sql:community_dashboards:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 11762
+      },
+      "search/sql:articles:SELECT": {
+        "count": 189,
+        "queue_us": 0,
+        "duration_us": 135443
+      },
+      "stats/sql:article_upvotes:SELECT": {
+        "count": 47,
+        "queue_us": 0,
+        "duration_us": 26433
+      },
+      "preview/sql:interaction_member_previews:SELECT": {
+        "count": 214,
+        "queue_us": 0,
+        "duration_us": 88037
+      },
+      "search/sql:community_tags:SELECT": {
+        "count": 34,
+        "queue_us": 0,
+        "duration_us": 129582
+      },
+      "preview/sql:interaction_consumer_progress:UPDATE": {
+        "count": 342,
+        "queue_us": 0,
+        "duration_us": 259264
+      },
+      "ticket/job": {
+        "count": 5,
+        "queue_us": 12920930,
+        "duration_us": 6400866
+      },
+      "notification/sql:article_publics:SELECT": {
+        "count": 26,
+        "queue_us": 0,
+        "duration_us": 109698
+      },
+      "interaction_dispatch/sql:oban_jobs:SELECT": {
+        "count": 48,
+        "queue_us": 1060153,
+        "duration_us": 119763
+      },
+      "ticket/sql:interaction_todos:UPDATE": {
+        "count": 49,
+        "queue_us": 0,
+        "duration_us": 2014198
+      },
+      "analysis/sql:analysis_interaction_actions:SELECT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 39875
+      },
+      "achievement/sql:interaction_todos:UPDATE": {
+        "count": 189,
+        "queue_us": 0,
+        "duration_us": 1028979
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:none:commit": {
+        "count": 161,
+        "queue_us": 0,
+        "duration_us": 85237
+      },
+      "ticket_feedback/sql:ticket_interaction_intents:DELETE": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 2047
+      },
+      "stats/sql": {
+        "count": 4135,
+        "queue_us": 928621,
+        "duration_us": 6142940
+      },
+      "search/sql:article_publics:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 16070
+      },
+      "preview/sql": {
+        "count": 2040,
+        "queue_us": 787060,
+        "duration_us": 2154519
+      },
+      "cache/sql:interaction_consumer_progress:UPDATE": {
+        "count": 232,
+        "queue_us": 0,
+        "duration_us": 245495
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:oban_peers:DELETE": {
+        "count": 3,
+        "queue_us": 0,
+        "duration_us": 2313
+      },
+      "search/job": {
+        "count": 5,
+        "queue_us": 12703625,
+        "duration_us": 5063827
+      },
+      "search/sql:oban_jobs:UPDATE": {
+        "count": 5,
+        "queue_us": 205173,
+        "duration_us": 2865
+      },
+      "scheduler/owner:false:none:SELECT": {
+        "count": 1,
+        "queue_us": 285,
+        "duration_us": 258
+      },
+      "notification/sql:notice_dedup:INSERT": {
+        "count": 1623,
+        "queue_us": 0,
+        "duration_us": 1747538
+      },
+      "notification/sql:notice_actors:SELECT": {
+        "count": 9,
+        "queue_us": 0,
+        "duration_us": 2696
+      },
+      "analysis/job": {
+        "count": 6,
+        "queue_us": 14313412,
+        "duration_us": 8131154
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:oban_jobs:INSERT": {
+        "count": 71,
+        "queue_us": 0,
+        "duration_us": 42828
+      },
+      "stats/sql:interaction_publication_fences:SELECT": {
+        "count": 316,
+        "queue_us": 0,
+        "duration_us": 294311
+      },
+      "ticket/sql:interaction_events:SELECT": {
+        "count": 30,
+        "queue_us": 0,
+        "duration_us": 1133911
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:SELECT": {
+        "count": 157,
+        "queue_us": 5188099,
+        "duration_us": 147160
+      },
+      "notification/sql:oban_jobs:UPDATE": {
+        "count": 12,
+        "queue_us": 99294,
+        "duration_us": 11484
+      },
+      "achievement/sql:interaction_collect_credits:INSERT": {
+        "count": 1207,
+        "queue_us": 0,
+        "duration_us": 436535
+      },
+      "search/sql:article_asset_refs:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 20602
+      },
+      "search/sql:pinned_articles:SELECT": {
+        "count": 17,
+        "queue_us": 0,
+        "duration_us": 12885
+      },
+      "ticket_feedback/sql:ticket_feedback_paths:DELETE": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 5442
+      },
+      "search/sql": {
+        "count": 1568,
+        "queue_us": 3726271,
+        "duration_us": 1414891
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:commit": {
+        "count": 74,
+        "queue_us": 0,
+        "duration_us": 43288
+      },
+      "search/sql:article_snapshot_docs:SELECT": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 8728
+      },
+      "stats/sql:interaction_publication_fences:INSERT": {
+        "count": 246,
+        "queue_us": 0,
+        "duration_us": 319396
+      },
+      "ticket_feedback/sql:none:commit": {
+        "count": 7,
+        "queue_us": 0,
+        "duration_us": 3630
+      },
+      "ticket_feedback/sql:ticket_feedback_summaries:INSERT": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 352
+      },
+      "ticket_feedback/sql:oban_jobs:UPDATE": {
+        "count": 7,
+        "queue_us": 339344,
+        "duration_us": 16930
+      },
+      "analysis/sql:interaction_todos:SELECT": {
+        "count": 42,
+        "queue_us": 0,
+        "duration_us": 70118
+      },
+      "achievement/job": {
+        "count": 8,
+        "queue_us": 14466762,
+        "duration_us": 13701509
+      },
+      "scheduler/sql:interaction_events:SELECT": {
+        "count": 99,
+        "queue_us": 0,
+        "duration_us": 207662
+      },
+      "analysis/sql:none:begin": {
+        "count": 42,
+        "queue_us": 1581029,
+        "duration_us": 32146
+      },
+      "ticket_feedback/sql:ticket_feedback_summaries:SELECT": {
+        "count": 8,
+        "queue_us": 0,
+        "duration_us": 19985
+      },
+      "cache/job": {
+        "count": 5,
+        "queue_us": 13566799,
+        "duration_us": 9021638
+      },
+      "stats/sql:interaction_consumer_progress:SELECT": {
+        "count": 357,
+        "queue_us": 0,
+        "duration_us": 245762
+      },
+      "analysis/sql:analysis_interaction_progress:INSERT": {
+        "count": 12,
+        "queue_us": 0,
+        "duration_us": 10746
+      }
+    },
+    "statement_metrics": null,
+    "storage_bytes": 24256512
+  },
+  "paused_queue": "interaction_dispatch",
+  "analysis_pending_before_restart": 0,
+  "analysis_missing_after_recovery": 0,
+  "history_before_restart": null,
+  "history_after_recovery": null,
+  "history_older_source_confirmed": null,
+  "lane_interval_ms": 0,
+  "diagnostic_fast_outage": true,
+  "before_restart": {
+    "source": 9145,
+    "ticket_feedback": 0
+  },
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 458802,
+      "stats_lower_us": 4877608,
+      "stats_upper_us": null,
+      "preview_lower_us": 4944972,
+      "preview_upper_us": null,
+      "probe_errors": 0
+    }
+  ]
+}

@@ -1,0 +1,357 @@
+{
+  "status": "three_paired_foreground_rounds_recorded",
+  "concurrency": 24,
+  "rows": [
+    {
+      "repeat": 1,
+      "group": "g0-dev",
+      "changes_per_second": 308.6666666666667,
+      "p95_ms": 234.915,
+      "p99_ms": 418.219,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 3098,
+          "done": 6176
+        },
+        "all_acknowledged": false,
+        "changed_commands": 9278,
+        "confirmed_events": 9278
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c24-r1/summary.json",
+      "sha256": "d73fdf873e4d651b687e87f654da0a1df1c544d86800a3f61d348b51bff3c583"
+    },
+    {
+      "repeat": 1,
+      "group": "g0-sql",
+      "changes_per_second": 329.23333333333335,
+      "p95_ms": 215.641,
+      "p99_ms": 374.734,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 3743,
+          "done": 6146
+        },
+        "all_acknowledged": false,
+        "changed_commands": 9893,
+        "confirmed_events": 9893
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p3-g0-sql-hotspot-c24-r1/summary.json",
+      "sha256": "7f1d141daa2175e271de4b92dc771da9b50832423e4ac141e7fb2d4239c415d4"
+    },
+    {
+      "repeat": 1,
+      "group": "g1",
+      "changes_per_second": 436.23333333333335,
+      "p95_ms": 151.678,
+      "p99_ms": 316.506,
+      "background_drain_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g1-hotspot-c24-r1/summary.json",
+      "sha256": "37c2882575d086390f3c9a7110d4f37047bbd9207bcb989542d5b99fce9331fd"
+    },
+    {
+      "repeat": 1,
+      "group": "g2",
+      "changes_per_second": 416.5,
+      "p95_ms": 154.76,
+      "p99_ms": 356.328,
+      "background_drain_us": 590036,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g2-hotspot-c24-r1/summary.json",
+      "sha256": "e6629fbb9c42b49eabd7210cb7a4a6074d0a1a8dcc6249820d7976cb466a267c"
+    },
+    {
+      "repeat": 1,
+      "group": "g3",
+      "changes_per_second": 422.96666666666664,
+      "p95_ms": 156.453,
+      "p99_ms": 341.223,
+      "background_drain_us": 657,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g3-hotspot-c24-r1/summary.json",
+      "sha256": "145c74a60525e16c1a747e07a6b6d4dcd622681567e1b77ce82d83cec23d6c01"
+    },
+    {
+      "repeat": 1,
+      "group": "g4",
+      "changes_per_second": 404.2,
+      "p95_ms": 162.581,
+      "p99_ms": 358.213,
+      "background_drain_us": 777,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g4-hotspot-c24-r1/summary.json",
+      "sha256": "214afa97531f397739d69115ded8eafde03b49461184d094a4121629aec6da3b"
+    },
+    {
+      "repeat": 2,
+      "group": "g0-dev",
+      "changes_per_second": 304.5,
+      "p95_ms": 245.206,
+      "p99_ms": 437.783,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 2985,
+          "done": 6165
+        },
+        "all_acknowledged": false,
+        "changed_commands": 9154,
+        "confirmed_events": 9154
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c24-r2/summary.json",
+      "sha256": "138ce562b3c30f529797c3af2fb6b100ad55f60d8d33702328f8ed140cfe29df"
+    },
+    {
+      "repeat": 2,
+      "group": "g0-sql",
+      "changes_per_second": 331.23333333333335,
+      "p95_ms": 209.31,
+      "p99_ms": 374.664,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 3774,
+          "done": 6178
+        },
+        "all_acknowledged": false,
+        "changed_commands": 9956,
+        "confirmed_events": 9956
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p3-g0-sql-hotspot-c24-r2/summary.json",
+      "sha256": "58f44e0f34abb8bd169d56096eb59cac6ad2adaff6bb90fc9376e88c97848434"
+    },
+    {
+      "repeat": 2,
+      "group": "g1",
+      "changes_per_second": 385.53333333333336,
+      "p95_ms": 170.453,
+      "p99_ms": 328.974,
+      "background_drain_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g1-hotspot-c24-r2/summary.json",
+      "sha256": "696c379ea269c6fb8e72b8c3e19d88261b89939390f0d8ea8613343c6df74871"
+    },
+    {
+      "repeat": 2,
+      "group": "g2",
+      "changes_per_second": 419.46666666666664,
+      "p95_ms": 168.736,
+      "p99_ms": 367.907,
+      "background_drain_us": 965425,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g2-hotspot-c24-r2/summary.json",
+      "sha256": "ee50220d57ea02f3be3e301d920e6f146fb533c35bf342f8273c7c9c2ef1b64f"
+    },
+    {
+      "repeat": 2,
+      "group": "g3",
+      "changes_per_second": 415.8,
+      "p95_ms": 161.277,
+      "p99_ms": 339.666,
+      "background_drain_us": 7151,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g3-hotspot-c24-r2/summary.json",
+      "sha256": "c1babfe199abcd35999d62bcbd1180d5b6fbac21c4e7c716644920df77483746"
+    },
+    {
+      "repeat": 2,
+      "group": "g4",
+      "changes_per_second": 399.2,
+      "p95_ms": 169.038,
+      "p99_ms": 338.086,
+      "background_drain_us": 193734,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g4-hotspot-c24-r2/summary.json",
+      "sha256": "e2c1361c1b478a7d28a48caded8fa9bb60389f2a7cab0cb410c451627910ffa4"
+    },
+    {
+      "repeat": 3,
+      "group": "g0-dev",
+      "changes_per_second": 294.23333333333335,
+      "p95_ms": 245.095,
+      "p99_ms": 436.304,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 5,
+          "waiting": 2764,
+          "done": 6077
+        },
+        "all_acknowledged": false,
+        "changed_commands": 8846,
+        "confirmed_events": 8846
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c24-r3/summary.json",
+      "sha256": "5d96373dadbfcc8dd2fec70065925234ca4b1adf7524f59091f3077ab5f0d6c5"
+    },
+    {
+      "repeat": 3,
+      "group": "g0-sql",
+      "changes_per_second": 345.76666666666665,
+      "p95_ms": 225.475,
+      "p99_ms": 407.551,
+      "background_drain_us": null,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 5,
+          "waiting": 4214,
+          "done": 6173
+        },
+        "all_acknowledged": false,
+        "changed_commands": 10392,
+        "confirmed_events": 10392
+      },
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p3-g0-sql-hotspot-c24-r3/summary.json",
+      "sha256": "6e06e31acca603fefc29a670ff5674e794e2e61785d2c1f592861c3fa74d04ff"
+    },
+    {
+      "repeat": 3,
+      "group": "g1",
+      "changes_per_second": 447.76666666666665,
+      "p95_ms": 142.082,
+      "p99_ms": 357.413,
+      "background_drain_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g1-hotspot-c24-r3/summary.json",
+      "sha256": "031d756740a3904fca4429a6ea783ee93c1ed441f0bd29abee247573f03e9a47"
+    },
+    {
+      "repeat": 3,
+      "group": "g2",
+      "changes_per_second": 419.8666666666667,
+      "p95_ms": 157.226,
+      "p99_ms": 339.75,
+      "background_drain_us": 837519,
+      "background_validation": null,
+      "jobs_validation": null,
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g2-hotspot-c24-r3/summary.json",
+      "sha256": "89adf871a19666a947269d8ed13ddefdb41b43f2e5ad21617059d71821f75d82"
+    },
+    {
+      "repeat": 3,
+      "group": "g3",
+      "changes_per_second": 415.43333333333334,
+      "p95_ms": 150.66,
+      "p99_ms": 335.325,
+      "background_drain_us": 543,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g3-hotspot-c24-r3/summary.json",
+      "sha256": "82dfd4449406789c4df232cbed1788dca281d20bb3b68fe27c0403651c3568ab"
+    },
+    {
+      "repeat": 3,
+      "group": "g4",
+      "changes_per_second": 412.43333333333334,
+      "p95_ms": 156.649,
+      "p99_ms": 340.288,
+      "background_drain_us": 57552,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g4-hotspot-c24-r3/summary.json",
+      "sha256": "849b0603c7581a496fb388773a347f2f6c09a6cb4a9350803a31680758f0ee6a"
+    }
+  ],
+  "median_changes_per_second": {
+    "g0-dev": 304.5,
+    "g0-sql": 331.23333333333335,
+    "g1": 436.23333333333335,
+    "g2": 419.46666666666664,
+    "g3": 415.8,
+    "g4": 404.2
+  },
+  "g4_paired_ratios": {
+    "g0-dev": [
+      1.3095032397408206,
+      1.3110016420361248,
+      1.4017219893508552
+    ],
+    "g0-sql": [
+      1.2277007188417535,
+      1.2051927140988226,
+      1.192808252193194
+    ]
+  },
+  "scope": "已完成热点窗口的中途摘要，不替代完整矩阵或冻结c24门槛。延迟包含已发起且窗口后完成的请求；G1无可靠事件，无后台排空合同；G2仅事后事件排空，不是持续完整消费；G4未包含全部正式消费者；原版后台失败保持负面。"
+}

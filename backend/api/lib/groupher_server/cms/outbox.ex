@@ -23,9 +23,6 @@ defmodule GroupherServer.CMS.Outbox do
   alias CMS.Outbox.{Event, WorkerRegistry}
 
   @lease_seconds 120
-  @post_upvote_added "interaction.post_upvote_added"
-  @post_upvote_removed "interaction.post_upvote_removed"
-  @post_upvote_events [@post_upvote_added, @post_upvote_removed]
 
   @doc "Checks a persisted intent against its current owner's payload contract before recovery."
   def validate_event_contract(%Event{contract_version: 1} = event) do
@@ -411,7 +408,7 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp deferred_wakeup(attrs, event, worker) do
-    deferred? = event in @post_upvote_events or Map.get(attrs, :defer_wakeup, false)
+    deferred? = Map.get(attrs, :defer_wakeup, false)
 
     case deferred? do
       false ->
@@ -552,17 +549,6 @@ defmodule GroupherServer.CMS.Outbox do
 
   defp payload_projection(event, data) when event in ["docs.approval_status"] do
     GroupherServer.CMS.DocTree.Publication.Effects.payload_projection(event, data)
-  end
-
-  defp payload_projection(event, data)
-       when event in [
-              "interaction.collect_changed",
-              "interaction.emotion_changed",
-              @post_upvote_added,
-              @post_upvote_removed,
-              "interaction.upvote_changed"
-            ] do
-    GroupherServer.CMS.Interactions.Effects.payload_projection(event, data)
   end
 
   defp payload_projection(event, data) when event in ["press.cache_invalidation"] do

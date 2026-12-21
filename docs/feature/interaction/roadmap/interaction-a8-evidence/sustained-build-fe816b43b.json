@@ -1,0 +1,12 @@
+{
+  "candidate_sha": "fe816b43b8d1e3752f83c694d3c5684fb7c2474e",
+  "algorithm": "SHA-256 of sorted BEAM file names and bytes",
+  "before": {
+    "files": 1640,
+    "sha256": "64dc99fa4085f76012814bf10364e1c7d636dbb1821554ba38ce056098728ef2"
+  },
+  "after": {
+    "files": 1640,
+    "sha256": "64dc99fa4085f76012814bf10364e1c7d636dbb1821554ba38ce056098728ef2"
+  }
+}

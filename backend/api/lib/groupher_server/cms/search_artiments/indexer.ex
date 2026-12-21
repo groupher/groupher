@@ -74,6 +74,110 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
     enqueue(:delete_article, thread, article_id)
   end
 
+  @doc "在文章物理删除前冻结外部文档键并登记可靠删除。"
+  def register_permanent_deletion(%Article{} = article, operation_ref) do
+    alias CMS.SearchArtiments.Model.{DocumentKey, DeletionDelivery}
+    alias CMS.Interactions.Model.ConsumerProgress
+    provider = Atom.to_string(SearchArtiments.platform())
+    index = Keyword.get(Config.algolia(), :index_name, "artiments")
+    now = DateTime.utc_now(:second)
+
+    progress = %{
+      consumer: "search",
+      target_type: "article",
+      target_ref: article.id,
+      type: "upvote",
+      emotion: "fixed",
+      scope_ref: "stable",
+      requested: 1,
+      available_at: now,
+      oldest_pending_at: now,
+      inserted_at: now,
+      updated_at: now
+    }
+
+    conflict =
+      from(p in ConsumerProgress,
+        update: [
+          inc: [requested: 1],
+          set: [oldest_pending_at: coalesce(p.oldest_pending_at, ^now), updated_at: ^now]
+        ]
+      )
+
+    Repo.insert_all(ConsumerProgress, [progress],
+      conflict_target: [:consumer, :target_type, :target_ref, :type, :emotion, :scope_ref],
+      on_conflict: conflict
+    )
+
+    current =
+      Repo.all(
+        from(b in ArticleBinding,
+          join: c in Community,
+          on: c.id == b.community_id,
+          where: b.article_id == ^article.id,
+          select: c.slug
+        )
+      )
+
+    existing =
+      Repo.all(
+        from(k in DocumentKey,
+          where:
+            k.resource_identity == ^article.id and k.provider == ^provider and
+              k.index_name == ^index,
+          order_by: k.document_key,
+          lock: "FOR UPDATE"
+        )
+      )
+      |> Map.new(&{&1.document_key, &1})
+
+    keys =
+      [
+        Artiment.article_key(article.thread, article.id)
+        | Enum.map(current, &Artiment.article_key(article.thread, article.id, &1))
+      ] ++ Map.keys(existing)
+
+    rows =
+      Enum.uniq(keys)
+      |> Enum.sort()
+      |> Enum.map(fn key ->
+        row = Map.get(existing, key)
+
+        %{
+          provider: provider,
+          index_name: index,
+          document_key: key,
+          resource_identity: article.id,
+          latest_document_revision: if(row, do: row.latest_document_revision + 1, else: 1),
+          confirmed_revision: if(row, do: row.confirmed_revision, else: 0),
+          deleted: true,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
+
+    Repo.insert_all(DocumentKey, rows,
+      conflict_target: [:provider, :index_name, :document_key],
+      on_conflict: {:replace, [:latest_document_revision, :deleted, :updated_at]}
+    )
+
+    deliveries =
+      Enum.map(rows, fn row ->
+        Map.take(row, [
+          :provider,
+          :index_name,
+          :document_key,
+          :resource_identity,
+          :inserted_at,
+          :updated_at
+        ])
+        |> Map.merge(%{deletion_id: operation_ref, delete_revision: row.latest_document_revision})
+      end)
+
+    Repo.insert_all(DeletionDelivery, deliveries, on_conflict: :nothing)
+    {:ok, :registered}
+  end
+
   @doc "Synchronizes one binding's Article search entry after a visibility transition."
   @spec sync_binding(Artiment.thread(), Ecto.UUID.t(), pos_integer()) :: T.done()
   def sync_binding(thread, article_id, community_id) do
@@ -186,6 +290,33 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
 
       {:error, :not_found} ->
         delete_article(thread, article_id)
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc "构造当前文章互动指标的有效文档键及内容，供可靠发布记录使用。"
+  def interaction_metric_projection(article_id) do
+    case Repo.get(Article, article_id) do
+      nil -> {:ok, []}
+      article -> interaction_metric_projection(article.thread, article_id)
+    end
+  end
+
+  defp interaction_metric_projection(thread, article_id) do
+    case metrics_targets(thread, article_id) do
+      {:ok, targets} ->
+        with {:ok, counts} <- CMS.ArticleStats.search_counts(thread, article_id) do
+          {:ok,
+           Enum.map(targets, fn {slug, published_at} ->
+             {Artiment.article_key(thread, article_id, slug),
+              Map.put(counts, :updated_at, published_at)}
+           end)}
+        end
+
+      {:error, :not_found} ->
+        {:ok, []}
 
       {:error, reason} ->
         {:error, reason}

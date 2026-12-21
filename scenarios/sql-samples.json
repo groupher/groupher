@@ -13,9 +13,9 @@
     { "backlog": 20, "batch": 2, "handedOff": 20 },
     { "backlog": 0, "batch": 3, "handedOff": 0 }
   ],
-  "background.projection/post-upvote-delivery": [
-    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "first" },
-    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "replay" }
+  "background.projection/post-upvote-publication": [
+    { "sources": 1, "roles": 3, "phase": "first" },
+    { "sources": 1, "roles": 3, "phase": "idle" }
   ],
   "comment.page/author-scaling": [
     { "api": "offset", "authors": 5, "configRevision": 0, "identity": "guest", "size": 10 },
@@ -89,6 +89,10 @@
       "size": 10
     }
   ],
+  "comment.emotion/duplicate": [{ "identity": "signed-in", "size": 1 }],
+  "comment.emotion/first": [{ "identity": "signed-in", "size": 1 }],
+  "comment.emotion/replay": [{ "identity": "signed-in", "size": 1 }],
+  "comment.emotion/undo": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/first": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
@@ -176,5 +180,77 @@
   "ticket.transition/worker-complete": [
     { "identity": "ticket-manager", "publication": "draft", "size": 1, "type": "worker" }
   ],
-  "ticket.unpublish/public-to-draft": [{ "identity": "ticket-manager", "publication": "published" }]
+  "ticket.unpublish/public-to-draft": [
+    { "identity": "ticket-manager", "publication": "published" }
+  ],
+  "post.page/selection-scaling": [
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 1,
+      "scalePath": "pagi.offset.size"
+    },
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 20,
+      "scalePath": "pagi.offset.size"
+    }
+  ],
+  "doc.page/selection-scaling": [
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 1,
+      "scalePath": "pagi.offset.size"
+    },
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 20,
+      "scalePath": "pagi.offset.size"
+    }
+  ],
+  "comment.page/selection-scaling": [
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 1,
+      "scalePath": "pagi.offset.size"
+    },
+    {
+      "identity": "guest",
+      "fixture": "n-plus-one-v1",
+      "size": 20,
+      "scalePath": "pagi.offset.size"
+    }
+  ],
+  "article.interaction-states/batch-scaling": [
+    {
+      "identity": "signed-in",
+      "fixture": "n-plus-one-v1",
+      "size": 1,
+      "scalePath": "paths"
+    },
+    {
+      "identity": "signed-in",
+      "fixture": "n-plus-one-v1",
+      "size": 20,
+      "scalePath": "paths"
+    }
+  ],
+  "comment.viewer-states/batch-scaling": [
+    {
+      "identity": "signed-in",
+      "fixture": "n-plus-one-v1",
+      "size": 1,
+      "scalePath": "commentInnerIds"
+    },
+    {
+      "identity": "signed-in",
+      "fixture": "n-plus-one-v1",
+      "size": 20,
+      "scalePath": "commentInnerIds"
+    }
+  ]
 }

@@ -5,8 +5,8 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Collect do
       CMS.Interactions
         -> Gate canonical Article
         -> collect fact changed/unchanged
-        -> Interaction State and author achievement in one transaction
-        -> post-commit notification
+        -> InteractionEvent in the same transaction
+        -> independent consumer effects
   """
 
   use GroupherServer.CommandPipeline,

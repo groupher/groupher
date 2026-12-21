@@ -16,13 +16,17 @@ import type { TArticleStats } from '~/spec'
 import { articlePathKey, type TArticlePath } from '../../articlePath'
 import { articleStatsCache, normalizeArticleStats } from '../../articleStats'
 import type { TArticleStatsResponse } from '../../articleStatsNormalize'
-import { cacheArticleInteractionState, type TArticleInteractionState } from '../../viewer'
+import {
+  cacheArticleInteractionState,
+  nextArticleInteractionObservation,
+  type TArticleInteractionState,
+} from '../../viewer'
 
 export type TArticleInteractionResult = {
   previewRequested: boolean
   commandId: string
   articleStats: TArticleStatsResponse
-  interactionState: Omit<TArticleInteractionState, 'articleKey'>
+  interactionState: Omit<TArticleInteractionState, 'articleKey' | 'observedAt'>
 }
 
 /** Normalizes and patches committed public/private owners while preserving their own revisions. */
@@ -36,6 +40,7 @@ export const applyArticleInteractionResult = (
   const interactionState = {
     ...result.interactionState,
     articleKey: articlePathKey(path),
+    observedAt: nextArticleInteractionObservation(),
     innerId: String(result.interactionState.innerId),
   } as TArticleInteractionState
 

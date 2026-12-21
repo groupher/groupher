@@ -46,6 +46,9 @@ defmodule GroupherServer.Performance.PostLifecycleTest do
 
     assert sample.status == "collected"
     assert get_in(data, ["emotionToPost", "interactionState", "viewerEmotion"]) == "BEER"
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
     assert {:ok, public} = read_article(community, :post, path.innerId)
 
     assert Enum.any?(

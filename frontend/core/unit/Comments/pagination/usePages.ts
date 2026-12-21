@@ -5,10 +5,7 @@ import { gatherCommentViewerIds, mergeCommentViewerState } from '~/lib/commentVi
 import { Q } from '~/query'
 import { articlePathKey } from '~/query/articlePath'
 import type { TCommentCollection, TCommentPage } from '~/query/commentPage'
-import {
-  readCommentReactionReceipts,
-  overlayCommentReactionReceipt,
-} from '~/query/mutation/commentReactionReceipt'
+import { readCommentReactionReceipts } from '~/query/mutation/commentReactionReceipt'
 import { readCommentFeedReceipts } from '~/query/mutation/commentReceipt'
 import type { TComment } from '~/spec'
 import useAccount from '~/stores/account/hooks'
@@ -55,15 +52,13 @@ export default function useCommentPages(
         replies: comment.replies?.map(decorate),
         replyToComment: comment.replyToComment ? decorate(comment.replyToComment) : null,
       }
-      const newer =
-        receipt &&
-        (typeof comment.commentInteractionRevision !== 'number' ||
-          typeof receipt.publicProjection.commentInteractionRevision !== 'number' ||
-          comment.commentInteractionRevision < receipt.publicProjection.commentInteractionRevision)
-      return mergeCommentViewerState(
-        newer ? overlayCommentReactionReceipt(next, receipt) : next,
-        viewers[index]?.data || {},
-      )
+      const states = viewers[index]?.data || {}
+      const observed = states[String(comment.innerId)]
+      const effective =
+        receipt && (observed?.observedAt || 0) < receipt.confirmedAt
+          ? { ...states, [String(comment.innerId)]: receipt.viewerState }
+          : states
+      return mergeCommentViewerState(next, effective)
     }
     const unique = (entries: TComment[]) =>
       entries

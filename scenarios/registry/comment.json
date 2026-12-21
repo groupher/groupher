@@ -12,6 +12,9 @@
     "checks": {
       "e2e": {
         "tests": ["community.post.discussion"]
+      },
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "undo"]
       }
     }
   },
@@ -25,7 +28,12 @@
   },
   {
     "id": "comment.page",
-    "triggers": ["frontend/core/query/viewer.ts"],
+    "triggers": [
+      "frontend/core/unit/Comments",
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ],
     "checks": {
       "sql": {
         "cases": [
@@ -33,7 +41,8 @@
           "offset-next-page",
           "cursor-next-page",
           "nested",
-          "deep-pagination"
+          "deep-pagination",
+          "selection-scaling"
         ]
       },
       "e2e": {
@@ -48,5 +57,18 @@
         "cases": ["first", "replay", "duplicate", "undo"]
       }
     }
+  },
+  {
+    "id": "comment.viewer-states",
+    "checks": {
+      "sql": {
+        "cases": ["batch-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   }
 ]

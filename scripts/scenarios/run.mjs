@@ -87,11 +87,12 @@ function sql(plan, out) {
   const file = join(out, 'sql.ndjson')
   const generated = exportDocuments(docs)
   if (generated) return { status: generated, samples: [] }
+  const sourceFiles = [...new Set(keys.map((key) => plan.selected.sql[key].source))]
   const status = execute(
     'mix',
     [
       'test',
-      'test/performance',
+      ...sourceFiles.map((source) => resolve(root, source)),
       '--max-cases',
       '1',
       '--seed',

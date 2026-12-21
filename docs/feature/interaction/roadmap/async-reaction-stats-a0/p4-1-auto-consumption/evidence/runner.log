@@ -1,0 +1,11 @@
+
+19:35:36.174 [info] Migrations already up
+Running ExUnit with seed: 335444, max_cases: 16
+Excluding tags: [:later]
+Including tags: [:performance]
+
+..
+Finished in 19.3 seconds (0.00s async, 19.3s sync)
+
+Result: 2 passed
+]2;ExUnit - 2 tests, 0 failures in 19.3 seconds 

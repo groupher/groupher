@@ -2,6 +2,236 @@
   "budgets": [
     {
       "check": "sql",
+      "key": "post.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "post.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "select-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "doc.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "doc.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "select-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.page/selection-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "select-count",
+      "from": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "pagi.offset.size"
+      },
+      "dimensions": {
+        "identity": "guest",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "pagi.offset.size"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "article.interaction-states/batch-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "from": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "paths"
+      },
+      "dimensions": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "paths"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "article.interaction-states/batch-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "select-count",
+      "from": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "paths"
+      },
+      "dimensions": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "paths"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.viewer-states/batch-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "sql-count",
+      "from": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "commentInnerIds"
+      },
+      "dimensions": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "commentInnerIds"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
+      "key": "comment.viewer-states/batch-scaling",
+      "mode": "report",
+      "comparison": "scaling",
+      "metric": "select-count",
+      "from": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 1,
+        "scalePath": "commentInnerIds"
+      },
+      "dimensions": {
+        "identity": "signed-in",
+        "fixture": "n-plus-one-v1",
+        "size": 20,
+        "scalePath": "commentInnerIds"
+      },
+      "limit": 0,
+      "triggers": ["backend/api/lib", "frontend/core/lib/graphql/generated/graphql.ts"],
+      "owner": "CMS",
+      "source": "隔离库正式 GraphQL 1/20 采样，SQL 与 SELECT 总量持平；观察线待 CI 复核。"
+    },
+    {
+      "check": "sql",
       "key": "comment.page/author-scaling",
       "mode": "report",
       "comparison": "scaling",
