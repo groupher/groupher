@@ -6,7 +6,7 @@ import type { TTransKey } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 
 import { activeMenuItem } from './navigation'
-import useSalon from './salon/sub_menu_back'
+import useSalon from './salon/workspace_menu_link'
 import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
 
 const SECTION_ICON = {
@@ -52,7 +52,9 @@ export default function WorkspaceMenuLink({ title, section, href, back }: TProps
       href={target}
       aria-current={active ? 'page' : undefined}
     >
-      {back ? <Icon.CaretLeft className={s.backIcon} /> : <MenuIcon className={s.backIcon} />}
+      <span className={s.iconBox}>
+        {back ? <Icon.CaretLeft className={s.icon} /> : <MenuIcon className={s.icon} />}
+      </span>
       <span className={s.title}>{t(title)}</span>
     </Link>
   )

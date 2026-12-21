@@ -61,8 +61,11 @@ export default function WorkspaceShell({ children, data }: TProps) {
               <div
                 className={`${monitoring ? 'hidden lg:block ' : ''}shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out`}
               >
-                <SideMenu />
-                <PlatformInsightsLink />
+                <SideMenu
+                  platformEntry={
+                    <PlatformInsightsLink className='row-center text-digest h-8 pl-7 text-sm no-underline hover:underline' />
+                  }
+                />
               </div>
               <div className='column min-w-0 grow items-center bg-transparent'>
                 {/* Global: a blocked theme or pagination save must stay recoverable on its own page. */}

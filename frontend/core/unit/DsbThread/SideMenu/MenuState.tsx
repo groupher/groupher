@@ -1,7 +1,7 @@
 'use client'
 
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { WORKSPACE_PERSONAL_ENTRIES, WORKSPACE_PLANNED_ENTRIES } from '~/const/workspace'
 import useCommunity from '~/stores/community/hooks'
@@ -27,7 +27,11 @@ import useConfirmedWorkspaceLocation, {
 import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 import WorkspaceMenuLink from './WorkspaceMenuLink'
 
-export default function MenuState() {
+// The community header is h-16 and the content row starts after mt-7 (92px).
+const WORKSPACE_MENU_TOP = 92
+const WORKSPACE_MENU_BOTTOM = 16
+
+export default function MenuState({ platformEntry }: { platformEntry?: ReactNode }) {
   const { pathname, href, searchStr } = useConfirmedWorkspaceLocation()
   const { slug } = useCommunity()
   const { submenuCollapsed, setSubmenuCollapsed } = useDsbShellUi()
@@ -65,8 +69,15 @@ export default function MenuState() {
 
   return (
     <div className={s.wrapper}>
-      <Sticky offsetTop={DASHBOARD_SIDE_MENU_STICKY_OFFSET}>
-        <div className={s.menuStack}>
+      <Sticky offsetTop={collapsed ? DASHBOARD_SIDE_MENU_STICKY_OFFSET : WORKSPACE_MENU_TOP}>
+        <div
+          className={s.menuStack}
+          style={
+            collapsed
+              ? undefined
+              : { height: `calc(100dvh - ${WORKSPACE_MENU_TOP + WORKSPACE_MENU_BOTTOM}px)` }
+          }
+        >
           <LazyMotion features={domAnimation}>
             <AnimatePresence initial={false} custom={direction}>
               <m.div
@@ -79,52 +90,58 @@ export default function MenuState() {
                 exit='exit'
                 transition={{ duration: 0.16, ease: 'easeOut' }}
               >
-                {threadMenuVisible ? (
-                  <ThreadMenu
-                    activeSlug={null}
-                    collapsed={submenuCollapsed}
-                    collapsedClassName={s.collapsedRail}
-                    onCollapse={() => setSubmenuCollapsed(true)}
-                    onExpand={() => setSubmenuCollapsed(false)}
-                    returnTo={
-                      returnPaths[menuView] ?? workspaceFallbackHref(slug, 'cms', searchStr)
-                    }
-                    view={menuView}
-                  />
-                ) : (
-                  <>
-                    {settings
-                      ? settingsBack && (
-                          <WorkspaceMenuLink title='dsb.settings.back' href={settingsBack} back />
-                        )
-                      : canAccess('overview') && (
-                          <WorkspaceMenuLink title='dsb.settings.home' section='overview' />
+                <div className={s.menuContent}>
+                  {threadMenuVisible ? (
+                    <ThreadMenu
+                      activeSlug={null}
+                      collapsed={submenuCollapsed}
+                      collapsedClassName={s.collapsedRail}
+                      onCollapse={() => setSubmenuCollapsed(true)}
+                      onExpand={() => setSubmenuCollapsed(false)}
+                      returnTo={
+                        returnPaths[menuView] ?? workspaceFallbackHref(slug, 'cms', searchStr)
+                      }
+                      view={menuView}
+                    />
+                  ) : (
+                    <>
+                      {settings
+                        ? settingsBack && (
+                            <WorkspaceMenuLink title='dsb.settings.back' href={settingsBack} back />
+                          )
+                        : canAccess('overview') && (
+                            <WorkspaceMenuLink title='dsb.settings.home' section='overview' />
+                          )}
+                      {!settings &&
+                        WORKSPACE_PERSONAL_ENTRIES.filter(({ section }) => canAccess(section)).map(
+                          ({ section, title }) => (
+                            <WorkspaceMenuLink key={section} title={title} section={section} />
+                          ),
                         )}
-                    {!settings &&
-                      WORKSPACE_PERSONAL_ENTRIES.filter(({ section }) => canAccess(section)).map(
-                        ({ section, title }) => (
-                          <WorkspaceMenuLink key={section} title={title} section={section} />
-                        ),
-                      )}
-                    {Object.entries(settings ? SETTINGS_MENU : MENU).map(([key, group]) => (
-                      <Group key={key} group={group} />
-                    ))}
-                    {!settings &&
-                      WORKSPACE_PLANNED_ENTRIES.filter(({ section }) => canAccess(section)).map(
-                        ({ section, title }) => (
-                          <WorkspaceMenuLink key={section} title={title} section={section} />
-                        ),
-                      )}
-                  </>
-                )}
+                      {Object.entries(settings ? SETTINGS_MENU : MENU).map(([key, group]) => (
+                        <Group key={key} group={group} />
+                      ))}
+                      {!settings &&
+                        WORKSPACE_PLANNED_ENTRIES.filter(({ section }) => canAccess(section)).map(
+                          ({ section, title }) => (
+                            <WorkspaceMenuLink key={section} title={title} section={section} />
+                          ),
+                        )}
+                    </>
+                  )}
+                  {!collapsed && platformEntry}
+                </div>
                 {!settings && !collapsed && canAccess('settings') && (
-                  <WorkspaceMenuLink title='dsb.settings.title' section='settings' />
+                  <div className={s.footer}>
+                    <WorkspaceMenuLink title='dsb.settings.title' section='settings' />
+                  </div>
                 )}
               </m.div>
             </AnimatePresence>
           </LazyMotion>
         </div>
       </Sticky>
+      {collapsed && platformEntry}
     </div>
   )
 }

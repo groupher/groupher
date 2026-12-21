@@ -7,7 +7,7 @@ type TProps = {
 }
 
 export default function useSalon({ collapsed }: TProps) {
-  const { cn, fg } = useTwBelt()
+  const { cn, fg, scrollbar, br } = useTwBelt()
 
   return {
     wrapper: cn(
@@ -15,8 +15,17 @@ export default function useSalon({ collapsed }: TProps) {
       collapsed ? 'w-0 min-w-0' : 'w-40 min-w-40',
       fg('digest'),
     ),
-    menuStack: 'grid w-full overflow-visible',
-    menuLayer: 'w-full col-start-1 row-start-1 overflow-visible',
+    menuStack: cn('grid w-full overflow-visible', !collapsed && 'grid-rows-1'),
+    menuLayer: cn(
+      'column w-full col-start-1 row-start-1 min-h-0',
+      collapsed ? 'overflow-visible' : 'overflow-hidden',
+    ),
+    menuContent: cn(
+      'column min-h-0 flex-1',
+      collapsed ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden',
+      !collapsed && scrollbar('thin'),
+    ),
+    footer: cn('shrink-0 pt-2 mt-2 border-t', br('divider')),
     collapsedRail: cn('-translate-x-20', DSB_DOC.COLLAPSED_MENU_OFFSET),
   }
 }
