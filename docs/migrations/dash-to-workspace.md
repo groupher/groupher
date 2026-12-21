@@ -38,18 +38,20 @@ Community 供用户参与、反馈和了解进展。Workspace 供团队处理消
 
 英文统一为 **CMS**，中文为**内容管理**，内部继续使用 CMS。当前 [英文](../../frontend/core/lib/i18n/en/dashboard.ts) 的 `dsb.menu.cms` 为 Contents，[中文](../../frontend/core/lib/i18n/zh/dashboard.ts) 已是内容管理。同步检查封面、面包屑、页面标题和空状态。原 BASIC 分组显示的 Workspace / 工作区提升为整个应用的名称，配置区使用 Settings / 设置。
 
-下图表示导航层级，沿用现有视觉样式。括号中的规划项有可用页面和权限后再展示。
+下图表示导航层级，沿用现有视觉样式。规划中的主菜单入口显示标题与占位页面，实际业务功能后续独立交付。
 
 ```text
 主菜单 MAIN                         设置菜单 SETTINGS
   Home                               ← 返回 Workspace
-  Inbox（规划）                       社区信息、浏览、SEO
-  My Work（规划）                     外观、页头、页脚、别名
+  Inbox、Mentions（占位）             社区信息、浏览、SEO
+  My Work、Internal Discussions（占位） 外观、页头、页脚、别名
   CMS                                栏目配置
     内容、标签、资源、审核             管理员与权限
     Tickets                           域名、第三方集成、组件
   Analytics
   Monitoring
+  Customers、Feedback Insights（占位）
+  AI Agent、Automation（占位）
   ─────────────
   Settings →                         右侧沿用当前页面布局
 ```
@@ -124,7 +126,7 @@ DsbShell 当前读取 `Q.dsb.slug` 与 `Q.wallpaper.slug`，并承载 DsbShellPr
 | P2 菜单与页面归位 | 完成 BASIC、CMS、ANALYSIS、INTEGRATE 重组，更新文案、封面、面包屑与权限，完整继承最新 dev 的 Monitoring V3                                    | 清单逐项通过。英文 CMS、中文内容管理。配置页与内容页直达一致，原右侧布局保持可用                                                                  |
 | P3 数据与性能     | 对比工作页与配置页实际请求、SSR、首屏 Bundle，按证据调整配置加载边界                                                                          | 只读和管理员分别通过，配置保存、预览和恢复正常。报告列出变化与理由，无收益时保留现状                                                              |
 | P4 全链路切换     | 按发布手册 A～F 切换子应用、双域、路由、Dev Hub、鉴权、CI 与发布，验证部署目标及访问地址                                                      | 仅一个团队端应用，两域真实访问、本地服务与生产验证均通过。发布失败按完整版本回退                                                                  |
-| 后续独立交付      | Inbox、内部讨论、My Work、Finding 联动各自立项                                                                                                | 不以未来模块完成作为 Dash 升级的验收条件，不展示空入口                                                                                            |
+| 后续独立交付      | Inbox、内部讨论、My Work、Finding 联动各自立项                                                                                                | 规划主入口展示占位页，业务功能仍由后续任务实现                                                                                                    |
 
 ### P0 剩余验证与 P1 分批验收
 

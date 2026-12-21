@@ -9,6 +9,18 @@ import { activeMenuItem } from './navigation'
 import useSalon from './salon/sub_menu_back'
 import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
 
+const SECTION_ICON = {
+  overview: Icon.ChartBar,
+  inbox: Icon.Envelope,
+  mentions: Icon.BellSimple,
+  'my-work': Icon.ListChecks,
+  discussions: Icon.ChatsCircle,
+  customers: Icon.Users,
+  'feedback-insights': Icon.ChartLineUp,
+  'ai-agent': Icon.Robot,
+  automation: Icon.Repeat,
+} as const
+
 type TProps = { title: TTransKey; section?: string; href?: string; back?: boolean }
 
 export default function WorkspaceMenuLink({ title, section, href, back }: TProps) {
@@ -28,6 +40,9 @@ export default function WorkspaceMenuLink({ title, section, href, back }: TProps
         },
       })
     : undefined
+  const MenuIcon = section
+    ? (SECTION_ICON[section as keyof typeof SECTION_ICON] ?? Icon.GearFine)
+    : Icon.GearFine
   const target = route ? resolveDsbRoute(route, {}) : href
   if (!target) return null
   return (
@@ -37,13 +52,7 @@ export default function WorkspaceMenuLink({ title, section, href, back }: TProps
       href={target}
       aria-current={active ? 'page' : undefined}
     >
-      {back ? (
-        <Icon.CaretLeft className={s.backIcon} />
-      ) : section === 'overview' ? (
-        <Icon.ChartBar className={s.backIcon} />
-      ) : (
-        <Icon.GearFine className={s.backIcon} />
-      )}
+      {back ? <Icon.CaretLeft className={s.backIcon} /> : <MenuIcon className={s.backIcon} />}
       <span className={s.title}>{t(title)}</span>
     </Link>
   )

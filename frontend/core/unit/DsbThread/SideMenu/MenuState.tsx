@@ -3,6 +3,7 @@
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { WORKSPACE_PERSONAL_ENTRIES, WORKSPACE_PLANNED_ENTRIES } from '~/const/workspace'
 import useCommunity from '~/stores/community/hooks'
 import { useDsbShellUi } from '~/stores/dsbShellUi'
 import Sticky from '~/ui/Sticky'
@@ -99,9 +100,21 @@ export default function MenuState() {
                       : canAccess('overview') && (
                           <WorkspaceMenuLink title='dsb.settings.home' section='overview' />
                         )}
+                    {!settings &&
+                      WORKSPACE_PERSONAL_ENTRIES.filter(({ section }) => canAccess(section)).map(
+                        ({ section, title }) => (
+                          <WorkspaceMenuLink key={section} title={title} section={section} />
+                        ),
+                      )}
                     {Object.entries(settings ? SETTINGS_MENU : MENU).map(([key, group]) => (
                       <Group key={key} group={group} />
                     ))}
+                    {!settings &&
+                      WORKSPACE_PLANNED_ENTRIES.filter(({ section }) => canAccess(section)).map(
+                        ({ section, title }) => (
+                          <WorkspaceMenuLink key={section} title={title} section={section} />
+                        ),
+                      )}
                   </>
                 )}
                 {!settings && !collapsed && canAccess('settings') && (

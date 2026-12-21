@@ -1,6 +1,8 @@
 import { GATE_ACTION as A, type TGateAction } from '@groupher/contracts/gate'
 import { describe, expect, it } from 'vitest'
 
+import { WORKSPACE_PERSONAL_ENTRIES, WORKSPACE_PLANNED_ENTRIES } from '~/const/workspace'
+
 import {
   accessibleWorkspaceThreadEntry,
   canAccessWorkspacePath,
@@ -15,6 +17,17 @@ const gate = (permissions: readonly TGateAction[] = [], member = true) => ({
 })
 
 describe('Workspace admission', () => {
+  it('admits planned entries only for existing Workspace access without changing the default', () => {
+    const entries = [...WORKSPACE_PERSONAL_ENTRIES, ...WORKSPACE_PLANNED_ENTRIES]
+    const viewer = gate([A.POST_PIN])
+    for (const { section } of entries) {
+      expect(canAccessWorkspacePath(section, 'home', viewer)).toBe(true)
+      expect(canAccessWorkspacePath(section, 'home', gate([], false))).toBe(false)
+      expect(canAccessWorkspacePath(`${section}/unknown`, 'home', viewer)).toBe(false)
+    }
+    expect(defaultWorkspacePath('home', viewer)).toBe('post/content')
+  })
+
   it('keeps independent Monitor source access and defaults to the Monitoring entry', () => {
     const viewer = gate([A.MCP_COMMUNITY_READ])
     expect(defaultWorkspacePath('home', viewer)).toBe('monitoring')

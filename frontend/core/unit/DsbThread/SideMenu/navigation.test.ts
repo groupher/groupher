@@ -20,6 +20,10 @@ describe('Workspace menu route ownership', () => {
     ['/home/kanban/content', MENU_VIEW.KANBAN],
     ['/home/settings', MENU_VIEW.SETTINGS],
     ['/home/monitoring/logs', MENU_VIEW.MAIN],
+    ['/home/inbox', MENU_VIEW.MAIN],
+    ['/home/mentions', MENU_VIEW.MAIN],
+    ['/home/my-work', MENU_VIEW.MAIN],
+    ['/home/automation', MENU_VIEW.MAIN],
   ])('resolves %s as %s', (pathname, expected) => {
     expect(menuViewForPath(pathname)).toBe(expected)
   })

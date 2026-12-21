@@ -126,3 +126,7 @@ SSR HTML 包含应用标记、样式及序列化数据，未单独归因脱水�
 - 产品环境外部发布尚待单独授权操作。需协调两个 Workspace DNS/TLS 和 Worker 自定义域、Auth 服务客户端凭据与受众、Phoenix/CORS、Import、Assets Hub、Community/Landing 及 Status；手动切换验证后设置 `WORKSPACE_PRODUCTION_ENABLED=true` 恢复自动发布，见[切换手册](cutover.md)。本次没有 push、创建 PR、合并或执行生产操作。
 
 本地实施提交 `b8b238be4`（`feat(fe/be): migrate Dash to Workspace`）已完成。提交前的 query invalidation、后端 context、resolver、业务返回形状、格式、lint、Core/Landing/Dev Hub/Auth/Gateway/Import type-check 及 commitlint hooks 全部通过。实施提交路径集合与预先暂存审计一致。
+
+## 规划入口补充
+
+根据后续产品要求，在 Workspace 主菜单补齐 Inbox、Mentions、My Work、Internal Discussions、Customers、Feedback Insights、AI Agent、Automation 八个规划入口和对应占位页。每个入口可直达并使用现有 Portal、侧栏选中、语言、准入和 Settings 返回合同。未授权账号仍受 Workspace 准入保护，规划页面不改变默认入口、不发起业务查询。原来移除的栏目配置占位页不属于这次补充。

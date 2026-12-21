@@ -1,5 +1,7 @@
 import { GATE_ACTION as A, type TGateAction } from '@groupher/contracts/gate'
 
+import { isPlannedWorkspacePath } from '~/const/workspace'
+
 import type { TGateContext } from './facts'
 
 type WorkspaceGate = {
@@ -111,7 +113,7 @@ export function canAccessWorkspaceDemoPath(section: string): boolean {
     'header',
     'footer',
   ]
-  return !section || paths.includes(section)
+  return !section || paths.includes(section) || isPlannedWorkspacePath(section)
 }
 
 /** Checks Workspace section admission from the same Passport facts used by its menu and SSR. */
@@ -132,6 +134,7 @@ export function canAccessWorkspacePath(
     return (
       gate.isRoot || gate.isLord || gate.can(A.ANALYSIS_WEB_READ, { scope: 'community', community })
     )
+  if (isPlannedWorkspacePath(normalized)) return defaultWorkspacePath(community, gate) !== undefined
   if (normalized === 'settings') return Object.values(SETTINGS_RULES).some(can)
   if (normalized === 'integrations') return can('owner')
   if (normalized === 'cms') return Object.values(CMS_RULES).some(can)
