@@ -9,11 +9,12 @@ import useLayout from '~/hooks/useLayout'
 import usePublicThreads from '~/hooks/usePublicThreads'
 import useTrans from '~/hooks/useTrans'
 import Img from '~/Img'
-import { Link } from '~/platform'
+import { dsbRoutes, Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 import useDsb from '~/stores/dsb/hooks'
 import ImgFallback from '~/ui/ImgFallback'
 import Tooltip from '~/ui/Tooltip'
+import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess'
 
 import useSalon, { cn } from '../salon/dashboard_layout/community_brief'
 import { workspaceApplyHref, workspaceCommunityHref } from './public-links'
@@ -27,12 +28,24 @@ export default function CommunityBrief() {
   const homepage = dsb$.homepage?.trim()
   const { brandLayout } = useLayout()
   const { t } = useTrans()
+  const { canAccess } = useWorkspaceMenuAccess()
 
   return (
     <div className={s.wrapper}>
       <Tooltip
         content={
           <div className={s.topPanel}>
+            {canAccess('communities') && (
+              <Link
+                navigation='router'
+                route={dsbRoutes.section({ community: slug, section: 'communities' })}
+                preserveSearch
+                className={s.panelItem}
+              >
+                <Icon.Users className={s.icon} />
+                <div>{t('dsb.workspace.all_communities')}</div>
+              </Link>
+            )}
             {homepage && (
               <Link navigation='document' className={cn(s.panelItem, s.outside)} href={homepage}>
                 <Icon.Globe className={s.icon} />
@@ -66,13 +79,14 @@ export default function CommunityBrief() {
             </Link>
           </div>
         }
+        accessibleContent
         placement='bottom'
         hideOnClick={false}
         offset={[0, -36]}
         trigger='click'
         noPadding
       >
-        <div className={s.menuWrapper}>
+        <button type='button' className={s.menuWrapper}>
           {brandLayout !== BRAND_LAYOUT.TEXT && (
             <Img
               className={s.logo}
@@ -80,13 +94,13 @@ export default function CommunityBrief() {
               fallback={<ImgFallback title={title} />}
             />
           )}
-          {brandLayout !== BRAND_LAYOUT.LOGO && <div className={s.title}>{title}</div>}
+          {brandLayout !== BRAND_LAYOUT.LOGO && <span className={s.title}>{title}</span>}
 
-          <div className={s.levelLabel}>{t('dsb.community_brief.plan_free')}</div>
+          <span className={s.levelLabel}>{t('dsb.community_brief.plan_free')}</span>
 
-          <div className='mr-3' />
+          <span className='mr-3' />
           <Icon.CaretUpDown className={s.optArrowIcon} />
-        </div>
+        </button>
       </Tooltip>
 
       <div className={s.slash}>/</div>
@@ -122,18 +136,19 @@ export default function CommunityBrief() {
             </Link>
           </div>
         }
+        accessibleContent
         placement='bottom'
         hideOnClick={false}
         offset={[0, -36]}
         trigger='click'
         noPadding
       >
-        <div className={s.menuWrapper}>
+        <button type='button' className={s.menuWrapper}>
           <Icon.Settings className={cn(s.icon, 'mr-0')} />
-          <div className={s.title}>{t('dsb.community_brief.dashboard')}</div>
-          <div className='mr-3' />
+          <span className={s.title}>{t('dsb.community_brief.dashboard')}</span>
+          <span className='mr-3' />
           <Icon.CaretUpDown className={s.optArrowIcon} />
-        </div>
+        </button>
       </Tooltip>
     </div>
   )

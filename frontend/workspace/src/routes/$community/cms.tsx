@@ -19,19 +19,19 @@ function CMSCoversPage() {
         desc: t('dsb.covers.cms.desc'),
         items: [
           {
-            groupTitle: t('dsb.covers.group.content'),
+            groupTitle: t('dsb.workspace.content'),
             items: [
-              {
-                title: t('dsb.menu.assets'),
-                desc: t('dsb.covers.item.assets.desc'),
-                seg: DSB_ROUTE.ASSETS,
-                Icon: Icon.Stack,
-              },
               {
                 title: t('dsb.menu.post'),
                 desc: t('dsb.covers.item.posts.desc'),
                 seg: DSB_ROUTE.POST,
                 Icon: Icon.Link,
+              },
+              {
+                title: t('dsb.appearance.kanban'),
+                desc: t('dsb.menu.kanban.content'),
+                seg: DSB_ROUTE.KANBAN,
+                Icon: Icon.Kanban,
               },
               {
                 title: t('dsb.menu.changelog'),
@@ -45,51 +45,39 @@ function CMSCoversPage() {
                 seg: DSB_ROUTE.DOC,
                 Icon: Icon.Article,
               },
+            ],
+          },
+          {
+            groupTitle: t('dsb.workspace.library'),
+            items: [
+              {
+                title: t('dsb.menu.assets'),
+                desc: t('dsb.covers.item.assets.desc'),
+                seg: DSB_ROUTE.ASSETS,
+                Icon: Icon.Stack,
+              },
               {
                 title: t('dsb.menu.tags'),
                 desc: t('dsb.covers.item.tags.desc'),
                 seg: DSB_ROUTE.TAGS,
                 Icon: Icon.Kanban,
               },
-              {
-                title: t('dsb.menu.kanban'),
-                desc: t('dsb.menu.kanban.content'),
-                seg: DSB_ROUTE.KANBAN,
-                Icon: Icon.Kanban,
-              },
-              {
-                title: t('dsb.menu.alert_wall'),
-                desc: t('dsb.menu.alert_wall'),
-                seg: DSB_ROUTE.REVIEW,
-                Icon: Icon.Article,
-              },
-              {
-                title: t('dsb.settings.review_queue'),
-                desc: t('dsb.settings.review_queue'),
-                seg: 'review-queue',
-                Icon: Icon.Article,
-              },
             ],
           },
           {
-            groupTitle: t('dsb.covers.group.users'),
-            items: [
-              {
-                title: t('dsb.menu.communities'),
-                desc: t('dsb.covers.item.communities.desc'),
-                seg: DSB_ROUTE.COMMUNITIES,
-                Icon: Icon.Link,
-              },
-            ],
-          },
-          {
-            groupTitle: t('dsb.covers.group.other'),
+            groupTitle: t('dsb.workspace.tools'),
             items: [
               {
                 title: t('dsb.menu.broadcast'),
                 desc: t('dsb.covers.item.broadcast.desc'),
                 seg: DSB_ROUTE.BROADCAST,
                 Icon: Icon.Link,
+              },
+              {
+                title: t('dsb.workspace.import_export'),
+                desc: t('dsb.workspace.import_export_unavailable'),
+                seg: 'import-export',
+                Icon: Icon.Article,
               },
             ],
           },

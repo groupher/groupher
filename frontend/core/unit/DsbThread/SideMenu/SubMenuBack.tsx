@@ -5,7 +5,6 @@ import { type MouseEvent, useRef } from 'react'
 import useTrans from '~/hooks/useTrans'
 import { parseDsbPathname } from '~/platform'
 
-import { runBeforeDashboardBack } from './beforeBack'
 import { menuViewForPath, resolveReturnPath, workspaceFallbackHref } from './navigation'
 import useSalon from './salon/sub_menu_back'
 import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
@@ -44,12 +43,6 @@ export default function SubMenuBack({
     if (navigating.current || !backHref) return
 
     navigating.current = true
-    const canLeave = await runBeforeDashboardBack()
-    if (!canLeave) {
-      navigating.current = false
-      return
-    }
-
     try {
       await navigate({ to: backHref as never })
     } finally {

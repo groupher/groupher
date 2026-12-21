@@ -66,5 +66,21 @@
         "tests": ["workspace.cms.settings-return"]
       }
     }
+  },
+  {
+    "id": "workspace.navigation.permissions",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.navigation.permissions"]
+      }
+    }
+  },
+  {
+    "id": "workspace.activity.read",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.activity.read"]
+      }
+    }
   }
 ]

@@ -10,8 +10,7 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { MENU_VIEW } from '../constant'
-import { menuViewForPath, resolveReturnPath, updateReturnPaths } from './navigation'
+import { menuViewForPath, resolveTabHref } from './navigation'
 import useConfirmedWorkspaceLocation, {
   useConfirmedWorkspaceRouteStatus,
 } from './useConfirmedWorkspaceLocation'
@@ -92,17 +91,7 @@ describe('confirmed Workspace location', () => {
     await act(async () => router.navigate({ to: '/home/settings', resetScroll: false }))
     await waitFor(() => expect(screen.getByTestId('view')).toHaveTextContent('settings'))
 
-    const returnPaths = updateReturnPaths(
-      {},
-      { href: evidence, view: MENU_VIEW.MAIN },
-      { href: '/home/settings', view: MENU_VIEW.SETTINGS },
-    )
-    const back = resolveReturnPath(
-      [returnPaths.settings ?? null],
-      'home',
-      MENU_VIEW.SETTINGS,
-      () => true,
-    )
+    const back = resolveTabHref('insights', evidence, 'home', '', () => true)
     expect(back).toBe(evidence)
     await act(async () => router.navigate({ to: back as never, resetScroll: false }))
     await waitFor(() => expect(screen.getByTestId('href')).toHaveTextContent(evidence))

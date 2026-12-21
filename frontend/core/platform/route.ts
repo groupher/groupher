@@ -211,8 +211,6 @@ export const DSB_ROUTES = {
   appearance: createSection(DSB_ROUTE.APPEARANCE),
   appearanceTheme: createSection(`${DSB_ROUTE.APPEARANCE}/${DSB_APPEARANCE_ROUTE.THEME}`),
   appearanceWallpaper: createSection(`${DSB_ROUTE.APPEARANCE}/${DSB_APPEARANCE_ROUTE.WALLPAPER}`),
-  appearanceDoc: createSection(`${DSB_ROUTE.APPEARANCE}/${DSB_APPEARANCE_ROUTE.DOC}`),
-  appearancePost: createSection(`${DSB_ROUTE.APPEARANCE}/${DSB_APPEARANCE_ROUTE.POST}`),
   threads: createSection(DSB_ROUTE.THREADS),
   alias: createSection(DSB_ROUTE.ALIAS),
   domain: createSection(DSB_ROUTE.DOMAIN),

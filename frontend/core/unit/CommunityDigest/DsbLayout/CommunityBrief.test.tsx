@@ -3,8 +3,14 @@ import type { ReactNode } from 'react'
 
 import CommunityBrief from './CommunityBrief'
 
-const state = vi.hoisted(() => ({ homepage: undefined as string | null | undefined }))
+const state = vi.hoisted(() => ({
+  homepage: undefined as string | null | undefined,
+  canAccess: false,
+}))
 
+vi.mock('~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess', () => ({
+  default: () => ({ canAccess: () => state.canAccess }),
+}))
 vi.mock('~/hooks/usePublicThreads', () => ({ default: () => [] }))
 vi.mock('~/hooks/useLayout', () => ({ default: () => ({ brandLayout: 'text' }) }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
@@ -59,4 +65,13 @@ it('links to the configured homepage', () => {
     'href',
     'https://example.com',
   )
+})
+
+it('offers all communities only when authorized', () => {
+  state.canAccess = false
+  const { rerender } = render(<CommunityBrief />)
+  expect(screen.queryByText('dsb.workspace.all_communities')).not.toBeInTheDocument()
+  state.canAccess = true
+  rerender(<CommunityBrief />)
+  expect(screen.getByText('dsb.workspace.all_communities')).toBeInTheDocument()
 })

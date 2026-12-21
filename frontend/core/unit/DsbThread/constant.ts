@@ -116,73 +116,63 @@ export const FIELD = {
 } as const
 
 export const FAQ_STORE_FIELDS: readonly TDsbEditableFieldKey[] = [FIELD.DOC_FAQ]
-export const MENU: TDsbMenu = {
-  CMS: {
-    title: 'dsb.menu.cms',
+export const CMS_MENU: TDsbMenu = {
+  CONTENT: {
+    title: 'dsb.workspace.content',
     icon: DSB_MENU_ICON.CMS,
     overviewSlug: DSB_COVERS.CMS,
     initFold: false,
     children: [
-      {
-        icon: 'posts',
-        title: 'dsb.menu.post',
-        slug: DSB_ROUTE.POST,
-      },
-      {
-        icon: 'changelog',
-        title: 'dsb.menu.changelog',
-        slug: DSB_ROUTE.CHANGELOG,
-      },
-      {
-        icon: 'docs',
-        title: 'dsb.menu.doc',
-        slug: DSB_ROUTE.DOC,
-      },
-      {
-        icon: 'kanban',
-        title: 'dsb.menu.kanban',
-        slug: DSB_ROUTE.KANBAN,
-      },
-      {
-        icon: 'tags',
-        title: 'dsb.menu.tags',
-        slug: DSB_ROUTE.TAGS,
-      },
-      {
-        icon: 'content',
-        title: 'dsb.menu.assets',
-        slug: DSB_ROUTE.ASSETS,
-      },
-      {
-        icon: 'content',
-        title: 'dsb.menu.alert_wall',
-        slug: DSB_ROUTE.REVIEW,
-      },
-      { icon: 'content', title: 'dsb.settings.review_queue', slug: 'review-queue' },
-      {
-        icon: 'communities',
-        title: 'dsb.menu.communities',
-        slug: DSB_ROUTE.COMMUNITIES,
-      },
-      {
-        icon: 'broadcast',
-        title: 'dsb.menu.broadcast',
-        slug: DSB_ROUTE.BROADCAST,
-      },
+      { icon: 'posts', title: 'dsb.menu.post', slug: DSB_ROUTE.POST },
+      { icon: 'kanban', title: 'dsb.appearance.kanban', slug: DSB_ROUTE.KANBAN },
+      { icon: 'changelog', title: 'dsb.menu.changelog', slug: DSB_ROUTE.CHANGELOG },
+      { icon: 'docs', title: 'dsb.menu.doc', slug: DSB_ROUTE.DOC },
     ],
   },
+  LIBRARY: {
+    title: 'dsb.workspace.library',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: DSB_ROUTE.ASSETS,
+    initFold: false,
+    children: [
+      { icon: 'content', title: 'dsb.menu.assets', slug: DSB_ROUTE.ASSETS },
+      { icon: 'tags', title: 'dsb.menu.tags', slug: DSB_ROUTE.TAGS },
+    ],
+  },
+  TOOLS: {
+    title: 'dsb.workspace.tools',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: DSB_ROUTE.BROADCAST,
+    initFold: false,
+    children: [
+      { icon: 'broadcast', title: 'dsb.menu.broadcast', slug: DSB_ROUTE.BROADCAST },
+      { icon: 'content', title: 'dsb.workspace.import_export', slug: 'import-export' },
+    ],
+  },
+}
 
+export const HOME_MENU: TDsbMenu = {
+  ALERT: {
+    title: 'dsb.menu.alert_wall',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: DSB_ROUTE.REVIEW,
+    initFold: false,
+    children: [
+      { icon: 'content', title: 'dsb.workspace.review', slug: DSB_ROUTE.REVIEW },
+      { icon: 'content', title: 'dsb.settings.review_queue', slug: 'review-queue' },
+    ],
+  },
+}
+
+export const INSIGHTS_MENU: TDsbMenu = {
   ANALYSIS: {
     title: 'dsb.menu.analysis',
     icon: DSB_MENU_ICON.ANALYSIS,
     overviewSlug: DSB_ROUTE.ANALYSIS,
-    initFold: true,
+    initFold: false,
     children: [
-      {
-        icon: 'trend',
-        title: 'dsb.menu.trend',
-        slug: DSB_ROUTE.TREND,
-      },
+      { icon: 'overview', title: 'monitor.overview', slug: DSB_ROUTE.ANALYSIS },
+      { icon: 'trend', title: 'dsb.menu.trend', slug: DSB_ROUTE.TREND },
     ],
   },
   MONITORING: {
@@ -190,7 +180,6 @@ export const MENU: TDsbMenu = {
     icon: DSB_MENU_ICON.MONITORING,
     overviewSlug: DSB_MONITOR_ROUTE.OVERVIEW,
     initFold: false,
-
     children: [
       {
         icon: 'overview',
@@ -198,31 +187,23 @@ export const MENU: TDsbMenu = {
         slug: DSB_MONITOR_ROUTE.OVERVIEW,
         exact: true,
       },
-      {
-        icon: 'content',
-        title: 'monitor.logs',
-        slug: DSB_MONITOR_ROUTE.LOGS,
-        exact: true,
-      },
-      {
-        icon: 'content',
-        title: 'monitor.mcp',
-        slug: DSB_MONITOR_ROUTE.MCP,
-        exact: true,
-      },
-      {
-        icon: 'content',
-        title: 'monitor.api',
-        slug: DSB_MONITOR_ROUTE.API,
-        exact: true,
-      },
+      { icon: 'content', title: 'monitor.logs', slug: DSB_MONITOR_ROUTE.LOGS, exact: true },
+      { icon: 'content', title: 'monitor.mcp', slug: DSB_MONITOR_ROUTE.MCP, exact: true },
+      { icon: 'content', title: 'monitor.api', slug: DSB_MONITOR_ROUTE.API, exact: true },
     ],
+  },
+  HISTORY: {
+    title: 'dsb.workspace.history',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: 'activity',
+    initFold: false,
+    children: [{ icon: 'content', title: 'dsb.activity.title', slug: 'activity' }],
   },
 }
 
 export const SETTINGS_MENU: TDsbMenu = {
-  COMMUNITY: {
-    title: 'dsb.settings.community',
+  GENERAL: {
+    title: 'dsb.workspace.general',
     icon: DSB_MENU_ICON.BASIC,
     overviewSlug: DSB_ROUTE.INFO,
     initFold: false,
@@ -230,47 +211,26 @@ export const SETTINGS_MENU: TDsbMenu = {
       { icon: 'basicInfo', title: 'dsb.menu.basic_info', slug: DSB_ROUTE.INFO },
       { icon: 'appearance', title: 'dsb.pagi.browsing', slug: DSB_ROUTE.BROWSING },
       { icon: 'seo', title: 'dsb.menu.seo', slug: DSB_ROUTE.SEO },
-      { icon: 'alias', title: 'dsb.menu.alias', slug: DSB_ROUTE.ALIAS },
+      { icon: 'threads', title: 'dsb.menu.threads', slug: DSB_ROUTE.THREADS },
     ],
   },
-  APPEARANCE: {
-    title: 'dsb.menu.appearance',
+  CUSTOMIZE: {
+    title: 'dsb.workspace.customize',
     icon: DSB_MENU_ICON.BASIC,
-    overviewSlug: DSB_ROUTE.APPEARANCE,
+    overviewSlug: 'appearance/theme',
     initFold: false,
     children: [
+      { icon: 'appearance', title: 'dsb.menu.appearance', slug: 'appearance/theme' },
       {
         icon: 'appearance',
         title: 'dsb.appearance.layout',
         slug: DSB_ROUTE.APPEARANCE,
         exact: true,
       },
-      { icon: 'appearance', title: 'dsb.appearance.theme', slug: 'appearance/theme' },
-      { icon: 'appearance', title: 'dsb.appearance.wallpaper', slug: 'appearance/wallpaper' },
       { icon: 'header', title: 'dsb.menu.header', slug: DSB_ROUTE.CLASSIC },
       { icon: 'footer', title: 'dsb.menu.footer', slug: DSB_ROUTE.FOOTER },
+      { icon: 'alias', title: 'dsb.menu.alias', slug: DSB_ROUTE.ALIAS },
     ],
-  },
-  CHANNELS: {
-    title: 'dsb.settings.channels',
-    icon: DSB_MENU_ICON.CMS,
-    overviewSlug: DSB_ROUTE.THREADS,
-    initFold: false,
-    children: [
-      { icon: 'threads', title: 'dsb.menu.threads', slug: DSB_ROUTE.THREADS },
-      { icon: 'posts', title: 'dsb.appearance.post', slug: 'post/layout' },
-      { icon: 'kanban', title: 'dsb.appearance.kanban', slug: 'kanban/layout' },
-      { icon: 'changelog', title: 'dsb.appearance.changelog', slug: 'changelog/layout' },
-      { icon: 'docs', title: 'dsb.menu.doc', slug: 'doc/layout/cover' },
-      { icon: 'rss', title: 'dsb.menu.rss', slug: DSB_ROUTE.RSS },
-    ],
-  },
-  MODERATION: {
-    title: 'dsb.settings.moderation',
-    icon: DSB_MENU_ICON.CMS,
-    overviewSlug: 'review-bot',
-    initFold: false,
-    children: [{ icon: 'content', title: 'dsb.settings.review_bot', slug: 'review-bot' }],
   },
   TEAM: {
     title: 'dsb.settings.team',
@@ -278,6 +238,13 @@ export const SETTINGS_MENU: TDsbMenu = {
     overviewSlug: DSB_ROUTE.ADMINS,
     initFold: false,
     children: [{ icon: 'admins', title: 'dsb.menu.admins', slug: DSB_ROUTE.ADMINS }],
+  },
+  MODERATION: {
+    title: 'dsb.settings.moderation',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: 'review-bot',
+    initFold: false,
+    children: [{ icon: 'content', title: 'dsb.settings.review_bot', slug: 'review-bot' }],
   },
   INTEGRATE: {
     title: 'dsb.menu.integrations',
@@ -288,9 +255,21 @@ export const SETTINGS_MENU: TDsbMenu = {
       { icon: 'domain', title: 'dsb.menu.domain', slug: DSB_ROUTE.DOMAIN },
       { icon: 'thirdParty', title: 'dsb.menu.third_part', slug: DSB_ROUTE['THIRD-PART'] },
       { icon: 'widgets', title: 'dsb.menu.widgets', slug: DSB_ROUTE.WIDGETS },
+      { icon: 'rss', title: 'dsb.workspace.rss', slug: DSB_ROUTE.RSS },
     ],
   },
 }
+
+export const WORKSPACE_TABS = ['home', 'cms', 'insights', 'settings'] as const
+export type WorkspaceTab = (typeof WORKSPACE_TABS)[number]
+
+export const WORKSPACE_LAYOUT_PATHS = [
+  'appearance',
+  'post/layout',
+  'kanban/layout',
+  'changelog/layout',
+  'doc/layout/cover',
+] as const
 
 export enum MENU_VIEW {
   MAIN = 'main',

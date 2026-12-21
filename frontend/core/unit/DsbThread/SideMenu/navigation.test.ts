@@ -8,6 +8,9 @@ import {
   validReturnPath,
   resolveReturnPath,
   resolveMenuTarget,
+  resolveTabHref,
+  workspaceTabForPath,
+  workspaceCommunityRootHref,
 } from './navigation'
 
 describe('Workspace menu route ownership', () => {
@@ -20,10 +23,6 @@ describe('Workspace menu route ownership', () => {
     ['/home/kanban/content', MENU_VIEW.KANBAN],
     ['/home/settings', MENU_VIEW.SETTINGS],
     ['/home/monitoring/logs', MENU_VIEW.MAIN],
-    ['/home/inbox', MENU_VIEW.MAIN],
-    ['/home/mentions', MENU_VIEW.MAIN],
-    ['/home/my-work', MENU_VIEW.MAIN],
-    ['/home/automation', MENU_VIEW.MAIN],
   ])('resolves %s as %s', (pathname, expected) => {
     expect(menuViewForPath(pathname)).toBe(expected)
   })
@@ -45,10 +44,22 @@ describe('Workspace menu route ownership', () => {
     const theme = { href: '/home/appearance/theme', view: MENU_VIEW.SETTINGS }
     const first = updateReturnPaths({}, cms, post)
     const second = updateReturnPaths(first, post, settings)
-    expect(second).toEqual({ post: cms.href, settings: post.href })
+    expect(second).toEqual({ post: cms.href })
     const third = updateReturnPaths(second, settings, theme)
     expect(third).toBe(second)
     expect(updateReturnPaths(third, theme, post)).toEqual({ post: cms.href })
+  })
+
+  it('consumes a channel return source without creating a return cycle', () => {
+    const post = { href: '/home/post/content', view: MENU_VIEW.POST }
+    const doc = { href: '/home/doc/editor', view: MENU_VIEW.DOC }
+    const paths = updateReturnPaths({}, post, doc)
+    expect(paths).toEqual({ doc: post.href })
+    expect(updateReturnPaths(paths, doc, post)).toEqual({})
+  })
+
+  it('opens a community through its permission-aware root', () => {
+    expect(workspaceCommunityRootHref('home', '?lang=en&mode=demo&docId=1')).toBe('/home?lang=en')
   })
 
   it('rejects cross-community and same-view return paths', () => {
@@ -62,31 +73,48 @@ describe('Workspace menu route ownership', () => {
 
   it('restores the exact Monitor evidence address while discarding an unauthorized source', () => {
     const evidence = '/home/monitoring/mcp?finding=123&window=7d#evidence'
-    const main = { href: evidence, view: MENU_VIEW.MAIN }
-    const settings = { href: '/home/settings', view: MENU_VIEW.SETTINGS }
-    const paths = updateReturnPaths({}, main, settings)
     expect(
-      resolveReturnPath(
-        [paths.settings ?? null, '/home/overview'],
-        'home',
-        MENU_VIEW.SETTINGS,
-        (path) => path === 'monitoring/mcp',
-      ),
+      resolveTabHref('insights', evidence, 'home', '', (path) => path === 'monitoring/mcp'),
     ).toBe(evidence)
-    expect(
-      resolveReturnPath(
-        [paths.settings ?? null, '/home/overview'],
-        'home',
-        MENU_VIEW.SETTINGS,
-        (path) => path === '',
-      ),
-    ).toBe('/home/overview')
+    expect(resolveTabHref('insights', evidence, 'home', '', (path) => path === 'analysis')).toBe(
+      '/home/analysis',
+    )
   })
 
   it('omits back when the only destination is Settings', () => {
     expect(
       resolveReturnPath(['/home/settings'], 'home', MENU_VIEW.SETTINGS, () => true),
     ).toBeUndefined()
+  })
+
+  it.each([
+    ['/home/overview', 'home'],
+    ['/home/review-queue', 'home'],
+    ['/home/favorites', 'home'],
+    ['/home/cms', 'cms'],
+    ['/home/post/content', 'cms'],
+    ['/home/doc/import', 'cms'],
+    ['/home/import-export', 'cms'],
+    ['/home/analysis', 'insights'],
+    ['/home/monitoring/api', 'insights'],
+    ['/home/activity', 'insights'],
+    ['/home/post/layout', 'settings'],
+    ['/home/doc/layout/faq', 'settings'],
+    ['/home/appearance/wallpaper', 'settings'],
+    ['/home/rss', 'settings'],
+  ])('maps %s to %s', (path, tab) => {
+    expect(workspaceTabForPath(path)).toBe(tab)
+  })
+
+  it('validates remembered addresses against tab, community and permission', () => {
+    const allowed = (path: string) => path === 'cms' || path === 'doc/editor'
+    expect(resolveTabHref('cms', '/home/doc/editor?docId=1#body', 'home', '', allowed)).toBe(
+      '/home/doc/editor?docId=1#body',
+    )
+    expect(resolveTabHref('cms', '/other/doc/editor?docId=1', 'home', '', allowed)).toBe(
+      '/home/cms',
+    )
+    expect(resolveTabHref('cms', '/home/appearance/theme', 'home', '', allowed)).toBe('/home/cms')
   })
 
   it('opens Doc Import when the editor is unavailable', () => {

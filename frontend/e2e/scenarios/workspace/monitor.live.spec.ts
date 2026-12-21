@@ -573,7 +573,12 @@ test(
     await expect(page).toHaveURL(/\/home\/settings(?:\?|$)/)
     await page.getByRole('link', { name: 'SEO', exact: true }).click()
     await expect(page).toHaveURL(/\/home\/seo(?:\?|$)/)
-    await page.getByRole('link', { name: 'Back to Workspace', exact: true }).click()
+    const tabs = page.getByRole('navigation', { name: 'Workspace', exact: true })
+    await expect(tabs.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
+      'href',
+      /\/home\/seo(?:\?|$)/,
+    )
+    await tabs.getByRole('link', { name: 'Insights', exact: true }).click()
     await expect(page).toHaveURL(original)
     await expect(page.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
     await page.reload()

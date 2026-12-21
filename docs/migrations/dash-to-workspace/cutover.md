@@ -2,7 +2,7 @@
 
 [迁移总览](../dash-to-workspace.md) · [入口清单](inventory.md)
 
-目标为全新环境。无历史数据迁移、兼容身份或旧地址跳转。回退单位是一次完整发布的应用和基础设施配置，不包含数据操作。仓库内实施与本地验收见 [执行记录](progress.md)，生产外部切换步骤待执行。
+目标为全新环境。无历史数据迁移、兼容身份或旧地址跳转。回退单位是一次完整发布的应用和基础设施配置，不包含数据操作。仓库内的应用身份切换、本地验证和 Worker dry-run 已实施，证据见[执行记录](progress.md)。生产 DNS、实际发布和外部切换由正式上线操作完成。
 
 ## 1. 主机名与完整 URL
 
@@ -14,7 +14,7 @@
 | Dev Hub  | `https://dash.groupher.localhost`         | `https://ws.groupher.localhost`、`https://workspace.groupher.localhost`，自定义本地域根下同样派生两个主机名      |
 | 隔离 E2E | `http://dash.groupher.localhost:3103`     | 默认 `http://ws.groupher.localhost:3103`，补测长名称进入，沿用测试运行器端口                                     |
 
-例如从 Community 打开 `https://ws.groupher.com/home/post/content`，登录后回到原内容列表。直接打开长名称下的 `/home/post/layout` 则进入 Settings。主机名切换和[总方案第 4 节](../dash-to-workspace.md#4-路由和菜单切换)的路径归属共同决定最终页面，不能统一送回 overview。
+例如从 Community 打开 `https://ws.groupher.com/home/post/content`，登录后回到 CMS → Content → Posts 的原内容列表。长名称下的 `/home/post/layout` 进入 Settings → Customize → Layout → Posts，`/home/analysis` 进入 Insights → Analytics → Overview，`/home/overview` 进入 Home → Overview。这里的 home 是社区标识。双域都要验证登录回跳优先于 Tab 记忆。主机名切换和[总方案第 4 节](../dash-to-workspace.md#4-路由和菜单切换)的路径归属共同决定最终页面，不能统一送回 overview。
 
 ### 长名称请求矩阵
 
@@ -44,7 +44,7 @@
 
 ## 3. 发布工作包
 
-**生产**优先由 Workspace Worker 的[请求入口](../../../frontend/workspace/src/server.tsx)在渲染和认证前执行长名称规则，短名称提供应用服务。P4-E 核实 Cloudflare 主机路由、静态资源与 Worker 执行顺序。若请求提前被平台接管，改由 Cloudflare 路由规则统一处理并记录选型。生产只保留一个规范化执行主体。Worker 启用 runWorkerFirst 与 WORKSPACE_ASSETS binding，确保长域名先经过拒绝/规范化判断；短域名按既有资源路径读取静态资源。当前 [Edge Router 测试](../../../infra/edge-router/src/index.test.ts) 对 Dash 主机断言 404，不能默认改由它承载应用。新域名、静态资源和认证跳转均需核对真实 Worker 路由。
+**生产**优先由 Workspace Worker 的[请求入口](../../../frontend/workspace/src/server.tsx)在渲染和认证前执行长名称规则，短名称提供应用服务。P4-E 核实 Cloudflare 主机路由、静态资源与 Worker 执行顺序。若请求提前被平台接管，改由 Cloudflare 路由规则统一处理并记录选型。生产只保留一个规范化执行主体。当前 [Edge Router 测试](../../../infra/edge-router/src/index.test.ts) 对 Dash 主机断言 404，不能默认改由它承载应用。新域名、静态资源和认证跳转均需核对真实 Worker 路由。
 
 **本地**由 Dev Hub 管理单个 workspace 服务的生命周期，[Dev Gateway](../../../infra/dev-gateway/src/routing.ts) 负责本地主机匹配、等价的长名称规则、代理和 HMR。校验自定义根与默认根、应用地址与健康地址。隔离 E2E 使用自己的测试监听，不改变共享 Hub。
 
@@ -66,8 +66,6 @@
 按[长名称请求矩阵](#长名称请求矩阵)逐项核对。页面导航应保留目标地址，服务端函数与预加载数据请求应被拒绝且无业务副作用，脚本、样式和动态加载的资源只从短名称提供。将脱敏后的请求与响应结果关联到构建版本，供 P4-F 复测。
 
 ## 4. 切换与回退
-
-首次切换前 GitHub repository variable `WORKSPACE_PRODUCTION_ENABLED` 保持未设置（或 `false`）。Workspace、Phoenix、Assets Hub、Community、Landing 与 Status 的自动 push 发布仅在该变量为 `true` 时执行；PR 和 push 的构建、检查及 Worker dry-run 保持可用。首次发布使用各自既有的显式 workflow_dispatch 确认入口，在同一批次协调服务身份、域名与消费者。确认线上双域及真实业务链路全部通过后才将变量设为 `true` 恢复自动发布。回退期间先停用此变量。仓库变更本身不会修改 GitHub 变量或执行生产发布。
 
 1. **准备**：P0 登记仓库外的 DNS、证书、Worker、凭据、CI 环境变量和分支保护责任人。预检两域的解析和证书、构建与部署 dry-run，记录外部配置及已有的发布版本。
 2. **切换**：P4 以同一发布批次更新服务身份与准入、路由、应用、链接生成端和探针，撤下旧域名及旧服务登记。禁止出现应用已改名而 Dev Hub、Auth 或 CI 仍依赖 dash 的交付状态。

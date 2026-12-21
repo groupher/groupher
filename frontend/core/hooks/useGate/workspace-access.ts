@@ -1,7 +1,5 @@
 import { GATE_ACTION as A, type TGateAction } from '@groupher/contracts/gate'
 
-import { isPlannedWorkspacePath } from '~/const/workspace'
-
 import type { TGateContext } from './facts'
 
 type WorkspaceGate = {
@@ -75,10 +73,7 @@ const CMS_RULES: Record<string, Rule> = {
     A.COMMUNITY_TAG_REINDEX,
   ],
   assets: [A.ASSET_UPLOAD],
-  communities: 'owner',
   broadcast: 'owner',
-  review: [A.REVIEW_READ],
-  'review-queue': [A.REVIEW_READ],
 }
 
 const MONITOR_RULES: Record<string, Rule> = {
@@ -87,8 +82,22 @@ const MONITOR_RULES: Record<string, Rule> = {
   'monitoring/api': [A.API_MONITOR_READ],
 }
 
-const ANALYTICS_RULES = { analysis: [A.ANALYSIS_WEB_READ], trend: [A.ANALYSIS_WEB_READ] } as const
-const RULES = { ...SETTINGS_RULES, ...CMS_RULES, ...MONITOR_RULES, ...ANALYTICS_RULES }
+const ANALYTICS_RULES = {
+  analysis: [A.ANALYSIS_WEB_READ],
+  trend: [A.ANALYSIS_WEB_READ],
+  activity: [A.AUDIT_READ],
+} as const
+const HOME_RULES: Record<string, Rule> = {
+  review: [A.REVIEW_READ],
+  'review-queue': [A.REVIEW_READ],
+}
+const RULES = {
+  ...SETTINGS_RULES,
+  ...CMS_RULES,
+  ...HOME_RULES,
+  ...MONITOR_RULES,
+  ...ANALYTICS_RULES,
+}
 
 const match = (path: string, candidate: string) =>
   path === candidate || path.startsWith(candidate + '/')
@@ -113,7 +122,7 @@ export function canAccessWorkspaceDemoPath(section: string): boolean {
     'header',
     'footer',
   ]
-  return !section || paths.includes(section) || isPlannedWorkspacePath(section)
+  return !section || paths.includes(section)
 }
 
 /** Checks Workspace section admission from the same Passport facts used by its menu and SSR. */
@@ -134,7 +143,12 @@ export function canAccessWorkspacePath(
     return (
       gate.isRoot || gate.isLord || gate.can(A.ANALYSIS_WEB_READ, { scope: 'community', community })
     )
-  if (isPlannedWorkspacePath(normalized)) return defaultWorkspacePath(community, gate) !== undefined
+  if (normalized === 'communities') return defaultWorkspacePath(community, gate) !== undefined
+  if (normalized === 'favorites')
+    return (
+      canAccessWorkspacePath('overview', community, gate) || Object.values(HOME_RULES).some(can)
+    )
+  if (normalized === 'import-export') return Object.values(CMS_RULES).some(can)
   if (normalized === 'settings') return Object.values(SETTINGS_RULES).some(can)
   if (normalized === 'integrations') return can('owner')
   if (normalized === 'cms') return Object.values(CMS_RULES).some(can)
@@ -165,6 +179,8 @@ export function accessibleWorkspaceThreadEntry(
 export function defaultWorkspacePath(community: string, gate: WorkspaceGate): string | undefined {
   const candidates = [
     'overview',
+    'review',
+    'review-queue',
     'post/content',
     'post/trash',
     'changelog/content',
@@ -175,10 +191,11 @@ export function defaultWorkspacePath(community: string, gate: WorkspaceGate): st
     'kanban/content',
     'tags',
     'assets',
-    'review',
-    'review-queue',
+    'broadcast',
+    'analysis',
     'trend',
     'monitoring',
+    'activity',
     'settings',
   ]
   return candidates.find((path) => canAccessWorkspacePath(path, community, gate))

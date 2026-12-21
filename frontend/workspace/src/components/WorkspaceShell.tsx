@@ -5,16 +5,19 @@ import { type ReactNode, useEffect } from 'react'
 import { GlobalProvider } from '~/app/providers'
 import METRIC from '~/const/metric'
 import { Q } from '~/query'
+import useAccount from '~/stores/account/hooks'
 import DsbShellProvider from '~/stores/dsbShell/provider'
 import { MetricProvider } from '~/stores/metric'
 import CommunityDigest from '~/unit/CommunityDigest/DsbLayout'
 import { SideMenu } from '~/unit/DsbThread'
 import PendingSaveNotice from '~/unit/DsbThread/PendingSaveNotice'
+import NavigationSessionProvider from '~/unit/DsbThread/SideMenu/NavigationSession'
 
 import { clearAuthRouteRecoveryAttempt } from '../utils/auth-route-recovery'
 import DsbProjectionProvider from './DsbProjectionProvider'
 import PlatformInsightsLink from './PlatformInsightsLink'
 import WallpaperEditorBoundary from './WallpaperEditorBoundary'
+import WorkspaceNavigationGuard from './WorkspaceNavigationGuard'
 
 type TProps = {
   children: ReactNode
@@ -25,6 +28,7 @@ type TProps = {
 }
 
 export default function WorkspaceShell({ children, data }: TProps) {
+  const { accountScope } = useAccount()
   const monitoring = useLocation({
     select: (location) => location.pathname.split('/')[2] === 'monitoring',
   })
@@ -53,9 +57,7 @@ export default function WorkspaceShell({ children, data }: TProps) {
                 : 'container-workspace relative w-full transition-all duration-150 ease-out'
             }
           >
-            <div className={monitoring ? 'overflow-x-auto' : undefined}>
-              <CommunityDigest />
-            </div>
+            <CommunityDigest monitoring={monitoring} />
 
             <div className='row mt-7 min-h-screen w-full'>
               <div
@@ -87,7 +89,12 @@ export default function WorkspaceShell({ children, data }: TProps) {
         demoMode={data.demoMode}
         initialData={dashboard}
       >
-        <DsbProjectionProvider initialData={dashboard}>{shellContent}</DsbProjectionProvider>
+        <DsbProjectionProvider initialData={dashboard}>
+          <NavigationSessionProvider key={`${data.community}:${accountScope}:${data.demoMode}`}>
+            <WorkspaceNavigationGuard />
+            {shellContent}
+          </NavigationSessionProvider>
+        </DsbProjectionProvider>
       </DsbShellProvider>
     </MetricProvider>
   )

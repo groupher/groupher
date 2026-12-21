@@ -1,5 +1,5 @@
 import * as Icon from '@groupher/icons/site'
-import { type FC, useState } from 'react'
+import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import { dsbRoutes, Link, parseDsbPathname } from '~/platform'
@@ -15,15 +15,15 @@ import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 
 type TProps = {
   group: TDsbMenuGroup
+  fold: boolean
+  onFold: (fold: boolean) => void
 }
 
-const Group: FC<TProps> = ({ group }) => {
+const Group: FC<TProps> = ({ group, fold, onFold }) => {
   const { slug: community } = useCommunity()
   const { pathname, searchStr } = useConfirmedWorkspaceLocation()
   const routeMeta = parseDsbPathname(pathname)
   const currentCommunity = routeMeta?.community ?? community
-  const [foldState, setFoldState] = useState<boolean | null>(null)
-  const fold = foldState ?? group.initFold
   const { t } = useTrans()
 
   const s = useSalon({ fold })
@@ -67,9 +67,11 @@ const Group: FC<TProps> = ({ group }) => {
         <button
           type='button'
           className={s.foldBtn}
-          aria-label={fold ? t('tags.fold.expand') : t('tags.fold.collapse')}
+          aria-label={t(fold ? 'dsb.workspace.expand_group' : 'dsb.workspace.collapse_group', {
+            group: t(group.title),
+          })}
           aria-expanded={!fold}
-          onClick={() => setFoldState(!fold)}
+          onClick={() => onFold(!fold)}
         >
           <Icon.CaretLeft className={s.arrowIcon} />
         </button>

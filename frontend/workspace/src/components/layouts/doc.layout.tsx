@@ -13,6 +13,8 @@ import Portal from '~/unit/DsbThread/Portal'
 import useSalon from '~/unit/DsbThread/salon'
 import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess'
 
+import SettingsLayoutTabs from './_shared/SettingsLayoutTabs'
+
 const seg = DSB_ROUTE.DOC
 const CRUMB_CONFIG = {
   title: 'dsb.settings.title',
@@ -36,6 +38,7 @@ export default function DsbDocLayoutTabs({ children }: { children: ReactNode }) 
         crumbItems={crumbItems}
         withDivider={false}
       />
+      <SettingsLayoutTabs />
       <div className={s.banner}>
         <div className={s.tabs}>
           <Tabs items={items} activeKey={activeTab} view={VIEW.DESKTOP} noAnimation />

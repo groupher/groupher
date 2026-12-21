@@ -4,16 +4,16 @@ import type { TThreadMenuConfig } from '../spec'
 
 export const DOC_MENU_ITEMS = [
   {
-    icon: 'cover',
-    title: 'dsb.menu.doc.cover',
-    slug: DSB_DOC_ROUTE.COVER,
-    path: DSB_DOC_ROUTE.COVER,
-  },
-  {
     icon: 'editor',
     title: 'dsb.menu.doc.editor',
     slug: DSB_DOC_ROUTE.EDITOR,
     path: DSB_DOC_ROUTE.EDITOR,
+  },
+  {
+    icon: 'cover',
+    title: 'dsb.menu.doc.cover',
+    slug: DSB_DOC_ROUTE.COVER,
+    path: DSB_DOC_ROUTE.COVER,
   },
   { icon: 'faq', title: 'dsb.menu.doc.faq', slug: DSB_DOC_ROUTE.FAQ, path: DSB_DOC_ROUTE.FAQ },
   {

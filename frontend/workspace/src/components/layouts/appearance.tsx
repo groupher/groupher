@@ -1,5 +1,7 @@
 'use client'
 
+import { useLocation } from '@tanstack/react-router'
+
 import { APPEARANCE_TABS, DSB_APPEARANCE_ROUTE, DSB_COVERS } from '~/const/route'
 import VIEW from '~/const/view'
 import useDsbCrumbItems from '~/hooks/useDsbCrumbItems'
@@ -10,6 +12,8 @@ import Tabs from '~/ui/Switcher/Tabs'
 import Portal from '~/unit/DsbThread/Portal'
 import useSalon from '~/unit/DsbThread/salon'
 import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess'
+
+import SettingsLayoutTabs from './_shared/SettingsLayoutTabs'
 
 const seg = APPEARANCE_TABS.segment
 const CRUMB_CONFIG = {
@@ -26,23 +30,35 @@ const CRUMB_CONFIG = {
 export default function Layout({ children }) {
   const s = useSalon()
   const { canAccess } = useWorkspaceMenuAccess()
-  const { items, activeTab } = useDsbTabs(APPEARANCE_TABS, canAccess)
+  const { pathname } = useLocation()
+  const isGeneralLayout = pathname.replace(/\/$/, '').endsWith('/appearance')
+  const { items, activeTab } = useDsbTabs(
+    {
+      ...APPEARANCE_TABS,
+      items: APPEARANCE_TABS.items.filter(({ slug }) => slug !== DSB_APPEARANCE_ROUTE.LAYOUT),
+    },
+    canAccess,
+  )
   const { t } = useTrans()
   const crumbItems = useDsbCrumbItems(CRUMB_CONFIG)
 
   return (
     <div className={s.content}>
       <Portal
-        title={t('dsb.portal.appearance.title')}
+        title={t(isGeneralLayout ? 'dsb.appearance.layout' : 'dsb.portal.appearance.title')}
         desc={t('dsb.portal.appearance.desc')}
         withDivider={false}
         crumbItems={crumbItems}
       />
-      <div className={s.banner}>
-        <div className={s.tabs}>
-          <Tabs items={items} activeKey={activeTab} view={VIEW.DESKTOP} noAnimation />
+      {isGeneralLayout ? (
+        <SettingsLayoutTabs />
+      ) : (
+        <div className={s.banner}>
+          <div className={s.tabs}>
+            <Tabs items={items} activeKey={activeTab} view={VIEW.DESKTOP} noAnimation />
+          </div>
         </div>
-      </div>
+      )}
 
       {children}
     </div>

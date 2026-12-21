@@ -12,6 +12,8 @@ import { useDsbShellUi } from '~/stores/dsbShellUi'
 import AdminList from '~/unit/DsbThread/AdminList'
 import Portal from '~/unit/DsbThread/Portal'
 
+import SettingsLayoutTabs from './SettingsLayoutTabs'
+
 type TCmsSectionLayoutConfig = {
   breadcrumbAddon?: ReactNode
   crumbTitle: TTransKey
@@ -71,9 +73,10 @@ export default function createCmsSectionLayout({
             crumbItems={crumbItems}
             breadcrumbAddon={visibleBreadcrumbAddon}
             addon={adminList ? <AdminList userList={adminList} /> : undefined}
-            withDivider={withDivider}
+            withDivider={path === 'layout' ? false : withDivider}
           />
         )}
+        {path === 'layout' && <SettingsLayoutTabs />}
         <div className={sectionBodyClass}>{children}</div>
       </>
     )

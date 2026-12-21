@@ -100,10 +100,6 @@ export const DSB_APPEARANCE_ROUTE = {
   LAYOUT: 'layout',
   THEME: 'theme',
   WALLPAPER: 'wallpaper',
-  POST: 'post',
-  KANBAN: 'kanban',
-  CHANGELOG: 'changelog',
-  DOC: 'doc',
 } as const
 
 export const DSB_DOMAIN_ROUTE = {

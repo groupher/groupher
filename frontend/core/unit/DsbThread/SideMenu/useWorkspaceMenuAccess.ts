@@ -14,8 +14,10 @@ export default function useWorkspaceMenuAccess() {
   const { slug, ref } = useCommunity()
   const { demoMode } = useDsbShellSession()
   const gate = useGate({ community: { slug, ref: ref ?? '' } })
+  const ready = demoMode || (!gate.loading && !gate.error)
   const canAccess = (path: string) =>
-    demoMode ? canAccessWorkspaceDemoPath(path) : canAccessWorkspacePath(path, slug, gate)
-  const defaultPath = demoMode ? 'overview' : defaultWorkspacePath(slug, gate)
-  return { canAccess, defaultPath }
+    ready &&
+    (demoMode ? canAccessWorkspaceDemoPath(path) : canAccessWorkspacePath(path, slug, gate))
+  const defaultPath = !ready ? undefined : demoMode ? 'overview' : defaultWorkspacePath(slug, gate)
+  return { canAccess, defaultPath, ready }
 }

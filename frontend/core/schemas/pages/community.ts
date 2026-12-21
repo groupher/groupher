@@ -273,3 +273,16 @@ export const pagedCommunities = graphql(`
     }
   }
 `)
+
+/** Current account's Community administration memberships. */
+export const administeredCommunities = graphql(`
+  query AdministeredCommunities($pagi: PagiInput) {
+    administeredCommunities(pagi: $pagi) {
+      entries {
+        ref
+        ...CommunityFields
+      }
+      ...PagedCommunitiesPageInfo
+    }
+  }
+`)

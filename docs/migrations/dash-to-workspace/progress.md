@@ -134,3 +134,32 @@ SSR HTML 包含应用标记、样式及序列化数据，未单独归因脱水�
 ### 壁纸容器回归修复
 
 Workspace 的 `METRIC.WORKSPACE` 会生成 `container-workspace` 与 `container-workspace-wrapper`，原先迁移遗漏了对应 Tailwind utility 和 safelist，导致内容背景覆盖全屏。同步更名容器 utility、宽度 token 与静态引用后，在真实 1920×1080 浏览器验证 Inbox、CMS、Monitoring API、Wallpaper Editor 的内容容器均为 1400px 居中，已发布的本地壁纸图片均成功加载。
+
+## 四 Tab 导航方案复核（基线 `27132a13b`）
+
+- Home、CMS、Insights、Settings 使用同一 Workspace Shell。社区切换由 All communities 进入目标社区根路径，按授权选择目标。Account 位于侧栏底部。搜索支持已获准的菜单入口。
+- Home 的 Alert Wall 与 CMS 工作范围分开。Insights 的 History 提供真实 Activity 列表，复用已有 `audit.read` 和社区活动流。Settings 中 Customize、Integrations 平铺，General、Posts、Kanban、Changelog、Docs 的 Layout 页面直接切换。Favorites 提供空状态，Import & Export 复用 Docs 导入。原先未实现的标题路由和 appearance 转发已清理。
+- 导航会话属于当前账号、社区和模式；保存最后确认的 Tab URL、栏目来源、分组和滚动位置。切换 Wallpaper 编辑边界仍保留记录，栏目折叠的紧凑图标栏仍可切换 Tab。
+- 原 Dashboard 主容器与壁纸渲染样式保持不动。真实浏览器 1920×1080 验证容器最大宽度 1400px、侧栏 160px、两侧壁纸正常。520px 高视口下，Settings 菜单离开和返回的 scrollTop 都为 225，Account 固定于底部。页面滚动 900px 时顶部社区切换仍在视口。
+- 真实 Chrome 通过四 Tab 的页面恢复、Post 栏目返回、Wallpaper 页面切换和折叠/展开恢复。主题草稿取消离开保留原 URL 和选中态，确认放弃后恢复原主题。Activity 通过现有 GraphQL 读取 20 条事件，无浏览器脚本错误。
+- 完整前端 Vitest 最后一轮通过 400 文件、1912 用例，导航与准入的最后定向复验通过 57 用例。业务场景 `workspace.cms.settings-return`、`workspace.navigation.permissions`、`monitor.settings-return`、`monitor.permissions`、`workspace.activity.read`、`monitor.narrow-locale` 均通过真实浏览器场景。仅主题权限身份从 All communities 进入授权默认 Settings，无权 Post 深链被拒绝。初次启动中的 Portless 1.5 秒 DNS/TLS 探针超时，经 `pnpm portless:sync` 恢复，之后对应场景分别通过。
+- 独立 Access、Blocklist、Inbox、My Work 等尚无真实页面，按新导航合同不展示。Overview 摘要和实时预览继续后置。
+
+### 四 Tab 数据与 Bundle 对照
+
+复用原生 Bundle 静态闭包测量。Workspace 两次生产构建均成功。原生场景运行器的全工作区摘要校验受并行产品文档编辑影响退出，因此使用其已生成的实际生产构建图补测（`.playwright/scenarios/runs/595820a94f22-1797829032136/bundle/bundle-graph/workspace`）。旧列来自此前在同一 worktree 的实际迁移构建记录，而非本轮重新编译 27132a13b。
+
+| 页面                | 旧 JS gzip（KB） | 四 Tab JS gzip（KB） |
+| ------------------- | ---------------: | -------------------: |
+| Home                |          338.659 |              345.966 |
+| Post Content        |          484.923 |              496.286 |
+| Doc Editor          |         1246.723 |             1254.697 |
+| Settings            |          341.117 |              348.618 |
+| Appearance          |          417.893 |              425.715 |
+| Analytics           |          339.333 |              346.663 |
+| Monitoring Overview |          358.844 |              366.116 |
+| Activity            |                — |              345.543 |
+
+新增导航、搜索及编辑保护的共享依赖对应每个既有路由约 7–11 KB 的首屏 JS gzip 增量。实测非 Doc Editor 页面初始编辑器模块均为 0，Doc Editor 保持 6；Wallpaper 编辑器仍只通过现有边界按页面加载。
+
+复用原先的 SSR 测量流程，以 home Lord 身份直达 16 个有效页面，全部 HTTP 200、达到 network idle，无 JavaScript pageerror 或浏览器 Server Function 请求。原有 11 个路由的浏览器首屏 GraphQL POST 数与上次逐项一致：Overview 1、Post Content 2、Doc Editor 2、Settings/Appearance/Theme/Analytics 0、Monitor Overview 3、Logs/MCP/API 2。新入口中 CMS、Favorites、Import & Export 为 0，Activity 为 1，All communities 为 3。后者按实际账户读取成员社区与 Passport 事实。账号和实时数据有变化，SSR HTML 字节不作严格预算比较。原始结果见 `.playwright/workspace/four-tabs-page-bundle.json` 和 `.playwright/workspace/four-tabs-page-ssr.json`。

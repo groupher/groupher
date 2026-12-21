@@ -1,8 +1,6 @@
 import { GATE_ACTION as A, type TGateAction } from '@groupher/contracts/gate'
 import { describe, expect, it } from 'vitest'
 
-import { WORKSPACE_PERSONAL_ENTRIES, WORKSPACE_PLANNED_ENTRIES } from '~/const/workspace'
-
 import {
   accessibleWorkspaceThreadEntry,
   canAccessWorkspacePath,
@@ -17,15 +15,32 @@ const gate = (permissions: readonly TGateAction[] = [], member = true) => ({
 })
 
 describe('Workspace admission', () => {
-  it('admits planned entries only for existing Workspace access without changing the default', () => {
-    const entries = [...WORKSPACE_PERSONAL_ENTRIES, ...WORKSPACE_PLANNED_ENTRIES]
-    const viewer = gate([A.POST_PIN])
-    for (const { section } of entries) {
-      expect(canAccessWorkspacePath(section, 'home', viewer)).toBe(true)
-      expect(canAccessWorkspacePath(section, 'home', gate([], false))).toBe(false)
-      expect(canAccessWorkspacePath(`${section}/unknown`, 'home', viewer)).toBe(false)
-    }
-    expect(defaultWorkspacePath('home', viewer)).toBe('post/content')
+  it('allows Favorites and Import & Export only for admitted Home and CMS users', () => {
+    const post = gate([A.POST_PIN])
+    const analytics = gate([A.ANALYSIS_WEB_READ])
+    expect(canAccessWorkspacePath('import-export', 'home', post)).toBe(true)
+    expect(canAccessWorkspacePath('favorites', 'home', post)).toBe(false)
+    expect(canAccessWorkspacePath('favorites', 'home', analytics)).toBe(true)
+    expect(canAccessWorkspacePath('import-export', 'home', analytics)).toBe(false)
+    expect(defaultWorkspacePath('home', post)).toBe('post/content')
+    expect(canAccessWorkspacePath('favorites', 'home', gate([]))).toBe(false)
+    expect(canAccessWorkspacePath('inbox', 'home', post)).toBe(false)
+  })
+
+  it('keeps review-only access in Home', () => {
+    const review = gate([A.REVIEW_READ])
+    expect(defaultWorkspacePath('home', review)).toBe('review')
+    expect(canAccessWorkspacePath('cms', 'home', review)).toBe(false)
+    expect(canAccessWorkspacePath('settings', 'home', review)).toBe(false)
+  })
+
+  it('admits Activity independently from Analytics and Monitoring', () => {
+    const audit = gate([A.AUDIT_READ])
+    expect(defaultWorkspacePath('home', audit)).toBe('activity')
+    expect(canAccessWorkspacePath('activity', 'home', audit)).toBe(true)
+    expect(canAccessWorkspacePath('analysis', 'home', audit)).toBe(false)
+    expect(canAccessWorkspacePath('monitoring', 'home', audit)).toBe(false)
+    expect(canAccessWorkspacePath('activity', 'home', gate([A.ANALYSIS_WEB_READ]))).toBe(false)
   })
 
   it('keeps independent Monitor source access and defaults to the Monitoring entry', () => {
