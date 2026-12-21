@@ -1,6 +1,6 @@
 /* container  */
-@source inline('container-{landing,community,community-doc,dashboard}');
-@source inline('container-{landing,community,article,dashboard}-wrapper');
+@source inline('container-{landing,community,community-doc,workspace}');
+@source inline('container-{landing,community,article,workspace}-wrapper');
 @source inline('container-community_sidebar');
 @source inline('container-community_sidebar-wrapper');
 @source inline('text-{title,digest,hint,link}');

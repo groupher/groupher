@@ -8,6 +8,7 @@ test(
     const page = await users.open('owner')
     const cmsUrl = `${sites.workspace}/${users.community}/cms?lang=en`
     await visitSignedIn(page, cmsUrl)
+    await expect(page.locator('main.container-workspace-wrapper')).toHaveCSS('max-width', '1400px')
     await page.getByRole('link', { name: 'Posts', exact: true }).first().click()
     await expect(page).toHaveURL(/\/post\/content(?:\?|$)/)
     const postUrl = page.url()

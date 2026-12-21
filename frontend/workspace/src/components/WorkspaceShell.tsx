@@ -50,7 +50,7 @@ export default function WorkspaceShell({ children, data }: TProps) {
             className={
               monitoring
                 ? 'relative w-full px-4 transition-all duration-150 ease-out lg:pr-16 lg:pl-20 xl:pr-20'
-                : 'container-dashboard relative w-full transition-all duration-150 ease-out'
+                : 'container-workspace relative w-full transition-all duration-150 ease-out'
             }
           >
             <div className={monitoring ? 'overflow-x-auto' : undefined}>

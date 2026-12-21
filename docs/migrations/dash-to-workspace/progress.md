@@ -130,3 +130,7 @@ SSR HTML 包含应用标记、样式及序列化数据，未单独归因脱水�
 ## 规划入口补充
 
 根据后续产品要求，在 Workspace 主菜单补齐 Inbox、Mentions、My Work、Internal Discussions、Customers、Feedback Insights、AI Agent、Automation 八个规划入口和对应占位页。每个入口可直达并使用现有 Portal、侧栏选中、语言、准入和 Settings 返回合同。未授权账号仍受 Workspace 准入保护，规划页面不改变默认入口、不发起业务查询。原来移除的栏目配置占位页不属于这次补充。
+
+### 壁纸容器回归修复
+
+Workspace 的 `METRIC.WORKSPACE` 会生成 `container-workspace` 与 `container-workspace-wrapper`，原先迁移遗漏了对应 Tailwind utility 和 safelist，导致内容背景覆盖全屏。同步更名容器 utility、宽度 token 与静态引用后，在真实 1920×1080 浏览器验证 Inbox、CMS、Monitoring API、Wallpaper Editor 的内容容器均为 1400px 居中，已发布的本地壁纸图片均成功加载。
