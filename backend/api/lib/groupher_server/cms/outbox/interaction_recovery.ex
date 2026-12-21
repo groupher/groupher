@@ -32,7 +32,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionRecovery do
   defp requeue(kind, id, generation, actor, reason) do
     schema = if kind == :todo, do: ConsumerTodo, else: ConsumerProgress
     row = Repo.one(from(w in schema, where: w.id == ^id, lock: "FOR UPDATE"))
-    keys = %{work_kind: Atom.to_string(kind), work_id: id, generation: generation}
+    keys = %{work_type: Atom.to_string(kind), work_id: id, generation: generation}
 
     case {row, Repo.get_by(ConsumerRetry, keys)} do
       {_, %ConsumerRetry{} = retry} ->

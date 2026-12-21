@@ -65,7 +65,7 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
 
       assert 1 ==
                Repo.aggregate(
-                 from(r in ConsumerRetry, where: r.work_kind == "todo" and r.work_id == ^todo.id),
+                 from(r in ConsumerRetry, where: r.work_type == "todo" and r.work_id == ^todo.id),
                  :count
                )
 

@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Interactions.Model.ConsumerRetry do
   @schema_prefix DBPrefix.cms()
 
   schema "interaction_retries" do
-    field(:work_kind, :string)
+    field(:work_type, :string)
     field(:work_id, :integer)
     field(:generation, :integer)
     field(:consumer, :string)
