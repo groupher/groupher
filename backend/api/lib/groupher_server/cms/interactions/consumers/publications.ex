@@ -232,8 +232,12 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
 
   defp refresh_ticket_source(%{target_type: "article", target_ref: ref}) do
     case Repo.get(CMS.Model.Article, ref) do
-      %CMS.Model.Article{thread: :post} = post -> enqueue_ticket_repair(post)
-      _ -> {:ok, :pass}
+      %CMS.Model.Article{thread: thread} = article
+      when thread in [:post, :blog, :changelog, :doc] ->
+        enqueue_ticket_repair(article)
+
+      _ ->
+        {:ok, :pass}
     end
   end
 
@@ -326,9 +330,10 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   end
 
   defp purge_ticket_sources(%{target_type: "article", type: "upvote"}, %CMS.Model.Article{
-         thread: :post,
+         thread: thread,
          id: id
-       }) do
+       })
+       when thread in [:post, :blog, :changelog, :doc] do
     CMS.Tickets.Cache.purge_post(id)
   end
 

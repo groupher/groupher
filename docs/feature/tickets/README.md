@@ -20,4 +20,4 @@ CMS 保存基础互动与来源的当前可见性。Analysis 根据互动事实�
 
 [演进记录索引](roadmap/README.md)
 
-互动变化的待处理意图由 `InteractionIntents` 写入 `cms.ticket_interaction_intents`。`InteractionIntent` 保存输入身份，Oban worker 按来源合批重新计算统计；它与 Ecto Changeset 无关。[意图与确认事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [日志关联](../../infra/diagnostics/README.md)
+Post、Blog、Changelog、Doc 与评论的有效互动由 CMS 可靠事件派发；非 Post 的文章按已注册来源加入 Ticket 消费，绑定关系变化另由来源变更触发重计。统计修复与来源公开缓存失效覆盖同一范围。互动变化的待处理意图由 `InteractionIntents` 写入 `cms.ticket_interaction_intents`。`InteractionIntent` 保存输入身份，Oban worker 按来源合批重新计算统计；它与 Ecto Changeset 无关。[意图与确认事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [日志关联](../../infra/diagnostics/README.md)

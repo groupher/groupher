@@ -249,8 +249,10 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   end
 
   defp subscriptions(events, now) do
+    ticket_sources = registered_ticket_sources(events)
+
     Enum.reduce(events, {[], []}, fn event, {rows, supported} ->
-      case consumers(event) do
+      case consumers(event, ticket_sources) do
         {:ok, consumers} ->
           {Enum.map(consumers, &%{consumer: &1, event_id: event.id}) ++ rows, [event | supported]}
 
@@ -268,33 +270,68 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     end)
   end
 
-  defp consumers(%InteractionEvent{
-         target_type: :article,
-         type: :upvote,
-         action: action,
-         article_thread: thread
-       }) do
-    roles = ["stats", "analysis"]
-    roles = if thread == "post", do: ["ticket" | roles], else: roles
+  defp registered_ticket_sources(events) do
+    ids =
+      for event <- events,
+          event.target_type == :article and event.article_thread != "post" and
+            event.type in [:upvote, :emotion],
+          do: event.article_ref
+
+    case ids do
+      [] ->
+        MapSet.new()
+
+      _ ->
+        Repo.all(
+          from(s in CMS.Tickets.Model.InteractionSource,
+            where: s.article_id in ^Enum.uniq(ids),
+            select: s.article_id
+          )
+        )
+        |> MapSet.new()
+    end
+  end
+
+  defp consumers(
+         %InteractionEvent{
+           target_type: :article,
+           type: :upvote,
+           action: action
+         } = event,
+         ticket_sources
+       ) do
+    roles = article_feedback_roles(event, ticket_sources)
     roles = if action == :add, do: ["achievement", "notification" | roles], else: roles
     {:ok, roles}
   end
 
-  defp consumers(%InteractionEvent{target_type: :article, type: :emotion, article_thread: thread}) do
-    roles = ["stats", "analysis"]
-    {:ok, if(thread == "post", do: ["ticket" | roles], else: roles)}
+  defp consumers(%InteractionEvent{target_type: :article, type: :emotion} = event, ticket_sources) do
+    {:ok, article_feedback_roles(event, ticket_sources)}
   end
 
-  defp consumers(%InteractionEvent{target_type: :article, type: :collect}) do
+  defp consumers(%InteractionEvent{target_type: :article, type: :collect}, _ticket_sources) do
     {:ok, ["stats", "analysis", "achievement", "notification"]}
   end
 
-  defp consumers(%InteractionEvent{target_type: :comment, type: type, action: action})
+  defp consumers(
+         %InteractionEvent{target_type: :comment, type: type, action: action},
+         _ticket_sources
+       )
        when type in [:upvote, :emotion] do
     {:ok, if(action == :add, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 
-  defp consumers(event), do: {:error, {:unsupported_interaction_source, event.id}}
+  defp consumers(event, _ticket_sources) do
+    {:error, {:unsupported_interaction_source, event.id}}
+  end
+
+  defp article_feedback_roles(event, ticket_sources) do
+    if event.article_thread == "post" or MapSet.member?(ticket_sources, event.article_ref) do
+      ["ticket", "stats", "analysis"]
+    else
+      ["stats", "analysis"]
+    end
+  end
 
   defp todo(event, consumer, now) do
     %{

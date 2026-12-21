@@ -97,7 +97,7 @@ defmodule GroupherServer.CMS.Tickets.Effects.Cache do
     end)
   end
 
-  @doc "Purges public Ticket pages affected by a committed Post stats change."
+  @doc "清除已发布 Article 来源统计变化影响的 Ticket 和来源页面缓存。"
   def purge_post(post_id) when is_binary(post_id) do
     rows =
       from(link in Source,
@@ -114,16 +114,19 @@ defmodule GroupherServer.CMS.Tickets.Effects.Cache do
         join: community in Community,
         on: community.id == ticket_binding.community_id,
         where: link.post_id == ^post_id and lifecycle.state == :published,
-        select: {community.slug, ticket_binding.inner_id, post_binding.inner_id}
+        select:
+          {community.slug, ticket_binding.inner_id, post_binding.thread, post_binding.inner_id}
       )
       |> Repo.all()
 
     tags =
-      Enum.flat_map(rows, fn {slug, ticket_inner_id, post_inner_id} ->
+      Enum.flat_map(rows, fn {slug, ticket_inner_id, thread, source_inner_id} ->
         [
           PublicCache.ticket_list_tag(slug),
-          PublicCache.ticket_detail_tag(slug, ticket_inner_id)
-        ] ++ post_tags(slug, [post_inner_id])
+          PublicCache.ticket_detail_tag(slug, ticket_inner_id),
+          PublicCache.article_detail_tag(slug, thread, source_inner_id),
+          PublicCache.article_list_tag(slug, thread)
+        ]
       end)
       |> Enum.uniq()
 

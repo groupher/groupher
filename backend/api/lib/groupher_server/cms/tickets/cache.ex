@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.Tickets.Cache do
   defdelegate projection_changed(community, state, binding, post_inner_ids, operation_ref),
     to: Effects
 
-  @doc "Purges Ticket projection cache entries associated with a Post."
+  @doc "清除 Article 来源关联的 Ticket 缓存。"
   defdelegate purge_post(post_id), to: Effects, as: :purge_post_cache
 
   @doc "清除评论直接来源关联的 Ticket 缓存。"

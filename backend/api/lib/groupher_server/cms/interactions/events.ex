@@ -17,10 +17,12 @@ defmodule GroupherServer.CMS.Interactions.Events do
       left_join: t in CMS.Interactions.Model.ConsumerTodo,
       on: t.event_id == e.id and t.consumer == "ticket",
       left_join: source in CMS.Tickets.Model.InteractionSource,
-      on: e.target_type == :comment and type(source.comment_id, :string) == e.stable_target_ref,
+      on:
+        (e.target_type == :comment and type(source.comment_id, :string) == e.stable_target_ref) or
+          (e.target_type == :article and source.article_id == e.article_ref),
       where:
         e.type in [:upvote, :emotion] and
-          (e.target_type == :comment or e.article_thread == "post"),
+          (e.target_type == :comment or e.article_thread == "post" or not is_nil(source.id)),
       where: e.wakeup_pending or t.status in [:pending, :claimed, :failed],
       select: %{
         resource_id:
