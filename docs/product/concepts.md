@@ -24,6 +24,8 @@
 | [Co-Author](../feature/article/co-authors.md)                 | 谁获准协作编辑？贡献过素材的人也值得署名，署名与编辑权限分开判断。                                                      |
 | [Ticket / TicketSource](../feature/tickets/README.md)         | 哪项工作需要跟进？哪些原始内容能解释这项需求？多份来源可以关联同一项工作。                                              |
 
+同一来源也可关联多项工作。User Ticket 记录面向用户的处理事项，Worker Ticket 记录内部执行，Case 按共同问题组织相关事项。按成果组织工作的 Goal 仍为提案。判断这几种关系时，参看[一条反馈拆成三项工作的例子](feedback.md)。
+
 ## 团队协作与反馈提案
 
 - **Notification、Inbox、Internal Discussion** 分别对应提醒、查看并处理会话、围绕具体目标进行内部讨论。统一 Inbox 和内部讨论见[协作提案](../ideas/team-collaboration.md)。归档消息、解决讨论、完成工作是三种动作。
