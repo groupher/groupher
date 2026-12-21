@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.Query.CMS.MemberPreviewCacheTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.PublicCache.{Cloudflare, Tags}
+  alias GroupherServer.PublicCache
+  alias PublicCache.{Cloudflare, Tags}
   alias CMS.Interactions.{MemberPreviews, Model.ConsumerProgress}
   alias CMS.Interactions.Consumers.Publications
   alias CMS.Outbox.InteractionDispatcher

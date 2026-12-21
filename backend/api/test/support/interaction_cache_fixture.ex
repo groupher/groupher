@@ -1,6 +1,7 @@
 defmodule GroupherServer.Test.InteractionCacheFixture do
   @moduledoc "Configures a local Plug response for the actual Cloudflare purge adapter in isolated interaction tests."
-  alias GroupherServer.PublicCache.Cloudflare
+  alias GroupherServer.PublicCache
+  alias PublicCache.Cloudflare
 
   def configure!(notify \\ nil) do
     previous = Application.fetch_env(:groupher_server, Cloudflare)

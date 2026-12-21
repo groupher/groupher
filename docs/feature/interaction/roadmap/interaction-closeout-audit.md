@@ -63,3 +63,7 @@
 | F22  | Analysis、Accounts / admission_concurrency_test.exs                                | 两种双连接身份和入账顺序不复活，收件人竞争返回可重试错误     | 本地互动身份锁序通过，账号全域注销未闭合                              |
 | F23  | Core viewer 状态 / viewer.test.ts                                                  | 落后私人版本不重复加一，完整组合及切号防旧响应               | 单元通过，真实同期多设备未测                                          |
 | F24  | Stats/Preview、Ticket、Search / async_effects_test.exs                             | 等人数成员替换、真实来源重计、假远端乱序修复                 | 本地通过，真实提供方未测                                              |
+
+### 测试交付入口
+
+首次在第二个空隔离库运行完整默认测试时，A0 历史原型即使声明 `:performance` 也会被 ExUnit 载入并编译，导致两个冻结的 `InteractionA0.Diagnostics.Schema` 定义冲突。当前默认测试加载器和模块风格检查仅排除 39 个 A0 历史实验测试的目录；正式 A8、原生 SQL、普通测试与 CI 其他检查继续纳入。A0 原始实验实现、测试、报告与哈希未改变，复现使用对应冻结版本。正式活动代码的 27 处既有别名风格问题按现行规则整理，未修改业务行为。

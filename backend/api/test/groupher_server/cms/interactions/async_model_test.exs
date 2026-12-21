@@ -3,9 +3,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncModelTest do
 
   import Ecto.Query
 
-  alias GroupherServer.Repo
+  alias GroupherServer.{CMS, Repo}
 
-  alias GroupherServer.CMS.Interactions.Model.{
+  alias CMS.Interactions.Model.{
     ConsumerTodo,
     InteractionEvent,
     PublicationFence,

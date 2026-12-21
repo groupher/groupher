@@ -4,9 +4,9 @@ defmodule GroupherServer.Performance.CommentEmotionsTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
   import Ecto.Query
-  alias GroupherServer.Repo
-  alias GroupherServer.Performance.SqlCase
-  alias GroupherServer.CMS.Model.CommentUserEmotion
+  alias GroupherServer.{CMS, Performance, Repo}
+  alias Performance.SqlCase
+  alias CMS.Model.CommentUserEmotion
   @moduletag :performance
 
   @tag scenario_case: "comment.emotion/first"

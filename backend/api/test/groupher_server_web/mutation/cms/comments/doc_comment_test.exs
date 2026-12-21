@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.Mutation.Comments.DocComment do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
   alias CMS.Gate.ErrorCat, as: GateErrorCat
 

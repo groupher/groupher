@@ -7,7 +7,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncFacts do
 
   import Ecto.Query
 
-  alias GroupherServer.CMS.Model.{
+  alias GroupherServer.CMS
+
+  alias CMS.Model.{
     Article,
     ArticleCollect,
     ArticleUpvote,

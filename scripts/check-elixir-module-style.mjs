@@ -15,6 +15,7 @@ import path from 'node:path'
 const root = path.resolve(import.meta.dirname, '..')
 const sourceRoot = path.join(root, 'backend/api/lib/groupher_server')
 const testRoot = path.join(root, 'backend/api/test')
+const archivedInteractionA0 = path.join(testRoot, 'performance/interaction_a0')
 const allElixirRoots = [
   path.join(root, 'backend/api/lib'),
   testRoot,
@@ -42,6 +43,8 @@ const forbiddenQualifiedErrorCat =
 const walk = (directory) =>
   fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name)
+    // Frozen A0 experiment sources are reproduced at their recorded commits.
+    if (file === archivedInteractionA0) return []
     if (entry.isDirectory()) return walk(file)
     return file.endsWith('.ex') || file.endsWith('.exs') ? [file] : []
   })

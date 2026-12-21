@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.Mutation.Upvotes.PostUpvote do
   use GroupherServer.TestMate
   alias GroupherServer.Accounts
   alias Accounts.Profiles.ErrorCat
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
 
   setup do
     {community, post, _, user} = mock_article(:post, preload: [author: :user])

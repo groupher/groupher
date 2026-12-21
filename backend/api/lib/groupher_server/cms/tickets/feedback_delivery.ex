@@ -7,8 +7,8 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDelivery do
 
   require Logger
 
-  alias GroupherServer.Observer
-  alias GroupherServer.CMS.Tickets.InteractionIntents
+  alias GroupherServer.{CMS, Observer}
+  alias CMS.Tickets.InteractionIntents
 
   @doc """
   Processes an intent committed in the same transaction as its source change.

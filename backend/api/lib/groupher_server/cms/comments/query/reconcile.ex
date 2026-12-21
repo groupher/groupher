@@ -21,8 +21,7 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
   alias CMS.Comments.ErrorCat, as: CommentErrorCat
   alias CMS.Comments.InteractionResponse
   alias CMS.Articles.Bindings
-  alias CMS.FrontDesk
-  alias CMS.ArticlePath
+  alias CMS.{FrontDesk, ArticlePath}
   alias CMS.Model.Comment
   alias Helper.{ORM, T}
 

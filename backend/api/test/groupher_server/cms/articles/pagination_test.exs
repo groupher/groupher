@@ -13,7 +13,8 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
   alias CMS.Articles.Query.Contract
   alias GroupherServer.CMS
   alias CMS.Interactions.Model.ReactionStats
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias GroupherServer.ErrorCat
   alias Helper.ORM.Pagi.Config
 

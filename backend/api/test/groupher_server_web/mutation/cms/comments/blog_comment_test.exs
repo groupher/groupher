@@ -3,7 +3,8 @@ defmodule GroupherServer.Test.Mutation.Comments.BlogComment do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
 
   defp emotion_entry(emotions, type) do

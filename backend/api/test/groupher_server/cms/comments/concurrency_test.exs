@@ -5,7 +5,8 @@ defmodule GroupherServer.Test.CMS.Comments.ConcurrencyTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.{ArticleStats, Comment}
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
 
   @tag timeout: 90_000
   test "CNT-01 ACT-03 independent connections preserve counts, distinct authors and numbering" do

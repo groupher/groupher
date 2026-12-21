@@ -13,6 +13,10 @@ defmodule GroupherServer.Mixfile do
       dialyzer: [plt_add_deps: :app_tree, ignore_warnings: ".dialyzer_ignore.exs"],
       test_coverage: [tool: ExCoveralls],
       test_paths: ["test", "dev/seed/__test__", "dev/seed/cases/__test__"],
+      # A0 snapshots preserve mutually exclusive experimental implementations.
+      # Loading them together redefines modules before ExUnit can exclude tags.
+      test_load_filters: [&current_test_file?/1],
+      test_ignore_filters: [~r{^test/performance/interaction_a0/}],
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
@@ -45,6 +49,11 @@ defmodule GroupherServer.Mixfile do
         :sentry
       ]
     ]
+  end
+
+  defp current_test_file?(file) do
+    String.ends_with?(file, "_test.exs") and
+      not String.starts_with?(file, "test/performance/interaction_a0/")
   end
 
   # Specifies which paths to compile per environment.

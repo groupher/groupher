@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.Comments.PostCommentEmotions do
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.Test.PostUpvoteFixture
   alias GroupherServer.{CMS, Test}
+  alias Test.PostUpvoteFixture
   alias Test.MemberPreviewFixture
   alias CMS.Comments.InteractionResponse
   alias CMS.Model.CommentUserEmotion

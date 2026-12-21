@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.CMS.Comments.AuthorRelationStateTest do
   use GroupherServer.TestMate
 
-  alias GroupherServer.Test.PostUpvoteFixture
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias GroupherServer.CMS
   alias CMS.Comments.AuthorRelationState
 

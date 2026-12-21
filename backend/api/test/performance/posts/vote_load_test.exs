@@ -10,11 +10,11 @@ defmodule GroupherServer.Performance.PostVoteLoadTest do
   import GroupherServer.Test.ConnSimulator
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Analysis, CMS, Observer, Performance, Repo}
   alias CMS.Model.{ArticleBinding, ArticleUpvote, CommandReceipt, PostReactionInfo}
-  alias GroupherServer.Analysis.Model.ArticleParticipant
-  alias GroupherServer.Observer.Logs.Model.Event
-  alias GroupherServer.Performance.{SqlCapture, SqlCase}
+  alias Analysis.Model.ArticleParticipant
+  alias Observer.Logs.Model.Event
+  alias Performance.{SqlCapture, SqlCase}
 
   @endpoint GroupherServerWeb.Endpoint
   @moduletag :performance
