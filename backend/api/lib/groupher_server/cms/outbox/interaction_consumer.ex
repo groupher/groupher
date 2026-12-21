@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers}
 
-  @doc "运行登记的后台统计或预览角色。"
+  @doc "运行登记的后台角色；统计和预览在有界领取内复用连接，各组仍独立提交。"
   def run(role)
       when role in [
              :stats,
@@ -27,10 +27,10 @@ defmodule GroupherServer.CMS.Outbox.InteractionConsumer do
     try do
       case role do
         :stats ->
-          AsyncStats.run()
+          Repo.checkout(&AsyncStats.run/0)
 
         :preview ->
-          MemberPreviews.run()
+          Repo.checkout(&MemberPreviews.run/0)
 
         :retention ->
           CMS.Outbox.InteractionRetention.prune(DateTime.utc_now(:second), 500)

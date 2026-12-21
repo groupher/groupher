@@ -174,11 +174,38 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
     assert count >= 7
-    assert {:ok, _} = Effects.run(:notification)
+    ref = make_ref()
+    pid = self()
+    handler = {__MODULE__, ref}
+    telemetry = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        telemetry,
+        fn _, _, metadata, _ ->
+          if self() == pid and author.id in Map.get(metadata, :params, []) do
+            send(pid, {ref, metadata.query})
+          end
+        end,
+        nil
+      )
+
+    try do
+      assert {:ok, _} = Effects.run(:notification)
+      queries = drain(ref, [])
+
+      assert Enum.count(queries, &(&1 =~ ~s(UPDATE "accounts"."users") and &1 =~ ~s("mailbox"))) ==
+               1
+    after
+      :telemetry.detach(handler)
+    end
+
     notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
     assert length(notice.from_users) == 5
     assert notice.from_users_count == 7
     assert Repo.aggregate(from(a in NoticeActor, where: a.notice_id == ^notice.id), :count) == 7
+    assert Repo.get!(Accounts.Model.User, author.id).mailbox.unread_notifications_count == 1
   end
 
   test "同一成员多次点赞合并通知并确认所有对应待办" do
@@ -358,6 +385,39 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
              ),
              :count
            ) == 25
+  end
+
+  test "同批收藏新增和撤销只保留当前事实的通知和净成就" do
+    {_community, article, _, owner} = mock_article(:post)
+    {:ok, actor} = db_insert(:user)
+    assert {:ok, _} = CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 3
+    assert {:ok, _} = Effects.run(:achievement)
+    assert {:ok, _} = Effects.run(:notification)
+
+    assert %{articles_collects_count: 1} = Repo.get_by!(Achievement, user_id: owner.id)
+
+    assert %{from_users_count: 1} =
+             Repo.get_by!(Notice, user_id: owner.id, article_id: article.id, type: :collect)
+
+    assert Repo.aggregate(
+             from(t in ConsumerTodo,
+               where:
+                 t.target_ref == ^article.id and t.consumer in ["achievement", "notification"] and
+                   t.status == :done
+             ),
+             :count
+           ) == 6
+
+    assert {:ok, _} = CMS.Interactions.undo_collect(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = Effects.run(:achievement)
+    assert {:ok, _} = Effects.run(:notification)
+    assert %{articles_collects_count: 0} = Repo.get_by!(Achievement, user_id: owner.id)
+    refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
   end
 
   test "收藏撤销先于新增消费，净成就和通知不复活" do

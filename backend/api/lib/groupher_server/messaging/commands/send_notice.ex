@@ -21,20 +21,12 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
             params: [:attrs]
 
   direct_pipeline execute_pipeline(attrs, from_user) do
-    prepare(fn ->
-      with %{user_id: user_id} <- attrs,
-           true <- Persist.valid?(attrs),
-           true <- user_id !== from_user.id do
-        {:ok, attrs}
-      else
-        _ -> {:error, ErrorCat.invalid_notice_args()}
-      end
-    end)
+    prepare(fn -> validate(attrs, from_user) end)
 
     change(fn attrs, _operation_ref ->
-      case deliver(attrs, from_user) do
-        {:error, reason} -> {:error, reason}
-        result -> {:ok, result}
+      with {:ok, delivery} <- deliver(attrs, from_user),
+           {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(delivery.user_ids) do
+        {:ok, %{result: delivery.result, users: users}}
       end
     end)
 
@@ -58,6 +50,30 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
 
   def run(_attrs, _from_user), do: {:error, ErrorCat.invalid_notice_args()}
 
+  @doc """
+  持久化通知及送达键，返回受影响收件人；调用者负责同事务邮箱更新及提交后失效。
+
+  ## Examples
+
+      Messaging.Commands.SendNotice.record_in_transaction(notification_attrs, user)
+  """
+  @spec record_in_transaction(map(), User.t()) :: {:ok, map()} | {:error, term()}
+  def record_in_transaction(attrs, %User{} = from_user) do
+    with {:ok, attrs} <- validate(attrs, from_user) do
+      deliver(attrs, from_user)
+    end
+  end
+
+  defp validate(attrs, from_user) do
+    with %{user_id: user_id} <- attrs,
+         true <- Persist.valid?(attrs),
+         true <- user_id !== from_user.id do
+      {:ok, attrs}
+    else
+      _ -> {:error, ErrorCat.invalid_notice_args()}
+    end
+  end
+
   defp deliver(%{delivery_key: delivery_key} = attrs, from_user)
        when is_binary(delivery_key) and delivery_key != "" do
     case Dedup.claim(delivery_key) do
@@ -67,7 +83,7 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
         |> persist_notification(from_user, delivery_key)
 
       {:ok, :already_delivered} ->
-        %{result: :already_delivered, users: []}
+        {:ok, %{result: :already_delivered, user_ids: []}}
     end
   end
 
@@ -79,12 +95,8 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
 
   defp persist_notification(attrs, from_user, delivery_key) do
     with {:ok, notification} <- Persist.upsert(attrs, from_user),
-         {:ok, :pass} <- maybe_attach_delivery(delivery_key, notification),
-         {:ok, users} <-
-           Accounts.mailbox_update_status_many_in_transaction([notification.user_id]) do
-      %{result: notification, users: users}
-    else
-      {:error, reason} -> {:error, reason}
+         {:ok, :pass} <- maybe_attach_delivery(delivery_key, notification) do
+      {:ok, %{result: notification, user_ids: [notification.user_id]}}
     end
   end
 

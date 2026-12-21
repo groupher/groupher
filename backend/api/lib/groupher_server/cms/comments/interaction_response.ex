@@ -78,7 +78,8 @@ defmodule GroupherServer.CMS.Comments.InteractionResponse do
           Map.put(hydrated, :replies, replies)
         end)
 
-      {:ok, CMS.ShadowSync.refresh_comments(comments)}
+      profile_mode = Keyword.get(opts, :profile_refresh, :stale_first)
+      {:ok, CMS.ShadowSync.refresh_comments(comments, mode: profile_mode)}
     end
   end
 

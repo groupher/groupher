@@ -21,9 +21,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   alias CMS.Outbox.{InteractionProgress, InteractionQueue}
 
   @consumer "stats"
+  @publication_batch_size 8
   @post_dimension {"article", "upvote", "fixed"}
 
-  @doc "选最老合格待办，保留修复份额，以同维度最多四目标事务发布。"
+  @doc "选最老合格待办，保留修复份额，以同维度最多八目标事务发布。"
   def run do
     with {:ok, candidates} <- InteractionQueue.targets(@consumer) do
       repairs = repairs()
@@ -40,7 +41,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         |> Enum.flat_map(fn {dimension, group} ->
           group
           |> Enum.map(& &1.target_ref)
-          |> Enum.chunk_every(4)
+          |> Enum.chunk_every(@publication_batch_size)
           |> Enum.flat_map(&consume(&1, dimension))
         end)
 
@@ -97,7 +98,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   end
 
   @doc "同一维度的正常或修复发布，共用版本凭证与短事务。"
-  def publish(ids, key \\ @post_dimension) when length(ids) in 1..4 do
+  def publish(ids, key \\ @post_dimension) when length(ids) in 1..@publication_batch_size do
     dim = dimension(key)
 
     Repo.transact_result(fn ->

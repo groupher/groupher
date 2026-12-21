@@ -1,6 +1,7 @@
 defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   @moduledoc """
-  按角色批量领取互动副作用；每个领域效果与对应待办确认保持独立事务。
+  按角色批量领取互动副作用，逻辑效果、邮箱投影和实际待办确认原子提交。
+  失败批次拆分隔离，邮箱缓存提交后失效。
 
       Ticket / Achievement / Notification Todo -> owning effect -> confirmation
   """
@@ -15,12 +16,12 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   @doc "运行有界副作用批次，坏目标不阻断其他效果。"
   def run(role) when role in [:ticket, :achievement, :notification] do
     consumer = Atom.to_string(role)
-    batch_size = if role == :ticket, do: 500, else: 100
+    batch_size = if role == :ticket, do: 500, else: 200
 
     with {:ok, _} <- InteractionQueue.recover(consumer),
          {:ok, claims} <- InteractionQueue.claim(consumer, batch_size) do
       work = group(role, claims)
-      {:ok, Enum.map(work, &consume(role, &1))}
+      {:ok, work |> Enum.chunk_every(8) |> Enum.flat_map(&consume_groups(role, &1))}
     end
   end
 
@@ -35,6 +36,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     |> Enum.group_by(fn claim ->
       case Map.get(events, claim.event_id) do
         %InteractionEvent{type: :upvote, author_user_ref: recipient} -> {:upvote, recipient}
+        %InteractionEvent{type: :collect, fact_ref: fact_ref} -> {:collect, fact_ref}
         _ -> {:individual, claim.id}
       end
     end)
@@ -48,6 +50,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     claims
     |> Enum.group_by(fn claim ->
       case Map.get(events, claim.event_id) do
+        %InteractionEvent{type: :collect} = event ->
+          {:collect, event.article_ref, event.identity_ref, event.author_user_ref}
+
         %InteractionEvent{type: type, action: :add} = event when type in [:upvote, :emotion] ->
           {event.target_type, event.stable_target_ref, event.type, event.identity_ref,
            event.author_user_ref, event.binding_ref, event.community_ref}
@@ -59,17 +64,23 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     |> Map.values()
   end
 
-  defp consume(role, claims) do
+  # Bound the transaction by logical effect groups. Lock identities and claims
+  # in the same order as single-group delivery, then confirm exact groups once.
+  defp consume_groups(role, [group]), do: [consume(role, group)]
+
+  defp consume_groups(role, groups) do
+    claims = List.flatten(groups)
+
     result =
       try do
         Repo.transact_result(fn ->
           lock_effect_identities(claims, role)
 
           with {:ok, current} <- InteractionQueue.lock_batch(claims),
-               {:ok, outcome} <- deliver_claims(role, current),
-               status = if(outcome == :terminated, do: :terminated, else: :done),
-               {:ok, _} <- InteractionQueue.confirm_batch(current, status) do
-            {:ok, outcome}
+               {:ok, outcomes} <- deliver_groups(role, groups, current),
+               {:ok, {outcomes, users}} <- sync_mailboxes(role, outcomes),
+               {:ok, _} <- confirm_groups(outcomes) do
+            {:ok, {Enum.reverse(outcomes) |> Enum.map(&elem(&1, 1)), users}}
           end
         end)
       rescue
@@ -78,7 +89,105 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
       end
 
     case result do
-      {:ok, outcome} ->
+      {:ok, {outcomes, users}} ->
+        invalidate_mailboxes(users)
+        outcomes
+
+      {:error, _reason} ->
+        {left, right} = Enum.split(groups, div(length(groups), 2))
+        consume_groups(role, left) ++ consume_groups(role, right)
+    end
+  end
+
+  defp deliver_groups(role, groups, current) do
+    by_id = Map.new(current, &{&1.id, &1})
+    ids = Enum.map(current, & &1.event_id)
+
+    events =
+      Repo.all(
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+      )
+
+    if length(events) == length(current) do
+      sources = Map.new(events, &{&1.id, &1})
+
+      Enum.reduce_while(groups, {:ok, []}, fn group, {:ok, outcomes} ->
+        locked = group |> Enum.map(&Map.fetch!(by_id, &1.id)) |> Enum.sort_by(& &1.id)
+        inputs = Enum.map(locked, &Map.fetch!(sources, &1.event_id))
+
+        case deliver_event_group(role, inputs) do
+          {:ok, outcome} -> {:cont, {:ok, [{locked, outcome} | outcomes]}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      {:error, :interaction_effect_source_missing}
+    end
+  end
+
+  defp sync_mailboxes(:notification, outcomes) do
+    recipients = Enum.flat_map(outcomes, fn {_claims, delivery} -> delivery.user_ids end)
+
+    subscriptions =
+      outcomes
+      |> Enum.flat_map(fn {_claims, delivery} -> Map.get(delivery, :subscriptions, []) end)
+      |> Enum.uniq_by(fn %{target: community, user: user} -> {community.id, user.id} end)
+      |> Enum.sort_by(fn %{target: community, user: user} -> {community.id, user.id} end)
+
+    with {:ok, _} <- subscribe_all(subscriptions),
+         {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
+      normalized = Enum.map(outcomes, fn {claims, delivery} -> {claims, delivery.result} end)
+      {:ok, {normalized, users}}
+    end
+  end
+
+  defp sync_mailboxes(_role, outcomes), do: {:ok, {outcomes, []}}
+
+  defp subscribe_all(subscriptions) do
+    Enum.reduce_while(subscriptions, {:ok, :pass}, fn subscription, _ ->
+      case Events.emit(:subscribe_community, subscription) do
+        {:ok, _} -> {:cont, {:ok, :pass}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp invalidate_mailboxes([]), do: {:ok, :pass}
+  defp invalidate_mailboxes(users), do: Accounts.mailbox_invalidate_users(users)
+
+  defp confirm_groups(outcomes) do
+    {terminated, delivered} =
+      Enum.split_with(outcomes, fn {_claims, outcome} -> outcome == :terminated end)
+
+    with {:ok, _} <-
+           InteractionQueue.confirm_batch(Enum.flat_map(terminated, &elem(&1, 0)), :terminated),
+         {:ok, _} <- InteractionQueue.confirm_batch(Enum.flat_map(delivered, &elem(&1, 0)), :done) do
+      {:ok, :confirmed}
+    end
+  end
+
+  defp consume(role, claims) do
+    result =
+      try do
+        Repo.transact_result(fn ->
+          lock_effect_identities(claims, role)
+
+          with {:ok, current} <- InteractionQueue.lock_batch(claims),
+               {:ok, outcome} <- deliver_claims(role, current),
+               {:ok, {[{^current, outcome}], users}} <- sync_mailboxes(role, [{current, outcome}]),
+               status = if(outcome == :terminated, do: :terminated, else: :done),
+               {:ok, _} <- InteractionQueue.confirm_batch(current, status) do
+            {:ok, {outcome, users}}
+          end
+        end)
+      rescue
+        _error in [Postgrex.Error, DBConnection.ConnectionError] ->
+          {:error, :interaction_effect_sql_failure}
+      end
+
+    case result do
+      {:ok, {outcome, users}} ->
+        invalidate_mailboxes(users)
         outcome
 
       {:error, _reason} when length(claims) > 1 ->
@@ -136,7 +245,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end
   end
 
-  defp deliver_claims(:achievement, claims) when length(claims) > 1 do
+  defp deliver_claims(role, claims) when length(claims) > 1 do
     ids = Enum.map(claims, & &1.event_id)
 
     events =
@@ -144,8 +253,45 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
         from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
       )
 
-    if length(events) == length(claims) and
-         Enum.all?(events, &(&1.type == :upvote and &1.action == :add)) do
+    if length(events) == length(claims),
+      do: deliver_event_group(role, events),
+      else: {:error, :interaction_effect_source_missing}
+  end
+
+  defp deliver_claims(role, claims) do
+    with {:ok, event} <- source(hd(claims)), do: deliver(role, event)
+  end
+
+  defp deliver_event_group(:achievement, [%InteractionEvent{type: :collect} = event | _] = events) do
+    if Enum.all?(events, &(&1.type == :collect and &1.fact_ref == event.fact_ref)) do
+      removed = Enum.find(events, &(&1.action == :remove))
+      collect_credit(removed || event)
+    else
+      {:error, :interaction_achievement_group_mismatch}
+    end
+  end
+
+  defp deliver_event_group(:achievement, events) when length(events) > 1 do
+    deliver_upvote_achievements(events)
+  end
+
+  defp deliver_event_group(
+         :notification,
+         [%InteractionEvent{type: :collect} = event | _] = events
+       ) do
+    identity = Map.take(event, [:type, :article_ref, :identity_ref, :author_user_ref])
+
+    if Enum.all?(events, &(Map.take(&1, Map.keys(identity)) == identity)) do
+      deliver_collect_notifications(events)
+    else
+      {:error, :interaction_notification_group_mismatch}
+    end
+  end
+
+  defp deliver_event_group(role, [event | _]), do: deliver(role, event)
+
+  defp deliver_upvote_achievements(events) do
+    if Enum.all?(events, &(&1.type == :upvote and &1.action == :add)) do
       recipients =
         events
         |> Enum.reject(&is_nil(&1.author_user_ref))
@@ -172,10 +318,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end
   end
 
-  defp deliver_claims(role, claims) do
-    with {:ok, event} <- source(hd(claims)), do: deliver(role, event)
-  end
-
   defp source(claim) do
     case Repo.one(from(e in InteractionEvent, where: e.id == ^claim.event_id, lock: "FOR UPDATE")) do
       nil -> {:error, :interaction_effect_source_missing}
@@ -199,7 +341,36 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp deliver(:achievement, _event), do: {:ok, :terminated}
 
-  defp deliver(:notification, %InteractionEvent{type: :collect} = event)
+  defp deliver(:notification, %InteractionEvent{type: :collect} = event) do
+    deliver_collect_notifications([event])
+  end
+
+  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :article} = event) do
+    with {:ok, context} <- notification_context(event), do: notify(context, event)
+  end
+
+  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :comment} = event) do
+    with {:ok, {article, actor}} <- notification_context(event),
+         %Comment{} = comment <-
+           Repo.one(
+             from(c in Comment,
+               join: l in CMS.Model.CommentLifecycle,
+               on: l.comment_id == c.id,
+               where: c.id == ^String.to_integer(event.stable_target_ref) and l.state == :visible
+             )
+           ),
+         {:ok, delivery} <- comment_notice(event, article, comment, actor) do
+      request_subscription(delivery, article.community, actor)
+    else
+      {:ok, :unavailable} -> notice_result(:terminated)
+      nil -> notice_result(:terminated)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp deliver(:notification, _event), do: notice_result(:terminated)
+
+  defp deliver_collect_notifications([event | _] = events)
        when is_integer(event.identity_ref) and is_integer(event.author_user_ref) do
     with %User{} = actor <- Repo.get(User, event.identity_ref),
          %User{} <- Repo.get(User, event.author_user_ref),
@@ -218,44 +389,40 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
           user_id: event.identity_ref
         )
 
-      if (event.action == :add and collected) &&
-           event.fact_ref == "article_collect/#{collected.id}" do
-        case Repo.get(CMS.Model.ArticlePublic, article.id) do
-          nil -> {:ok, :terminated}
-          public -> Messaging.send_notice(Map.put(attrs, :title, public.title), actor)
-        end
-      else
-        if is_nil(collected), do: Messaging.revoke_notice(attrs, actor), else: {:ok, :pass}
+      case collected do
+        nil ->
+          Messaging.revoke_notice_in_transaction(attrs, actor)
+
+        fact ->
+          current =
+            Enum.find(
+              events,
+              &(&1.action == :add and &1.fact_ref == "article_collect/#{fact.id}")
+            )
+
+          if current do
+            case Repo.get(CMS.Model.ArticlePublic, article.id) do
+              nil ->
+                notice_result(:terminated)
+
+              public ->
+                notice = %{attrs | delivery_key: "interaction:#{current.id}:notification"}
+
+                Messaging.record_notice_in_transaction(
+                  Map.put(notice, :title, public.title),
+                  actor
+                )
+            end
+          else
+            notice_result(:pass)
+          end
       end
     else
-      _ -> {:ok, :terminated}
+      _ -> notice_result(:terminated)
     end
   end
 
-  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :article} = event) do
-    with {:ok, context} <- notification_context(event), do: notify(context, event)
-  end
-
-  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :comment} = event) do
-    with {:ok, {article, actor}} <- notification_context(event),
-         %Comment{} = comment <-
-           Repo.one(
-             from(c in Comment,
-               join: l in CMS.Model.CommentLifecycle,
-               on: l.comment_id == c.id,
-               where: c.id == ^String.to_integer(event.stable_target_ref) and l.state == :visible
-             )
-           ),
-         {:ok, _} <- comment_notice(event, article, comment, actor) do
-      Events.emit(:subscribe_community, %{target: article.community, user: actor})
-    else
-      {:ok, :unavailable} -> {:ok, :terminated}
-      nil -> {:ok, :terminated}
-      {:error, _} = error -> error
-    end
-  end
-
-  defp deliver(:notification, _event), do: {:ok, :terminated}
+  defp deliver_collect_notifications(_events), do: notice_result(:terminated)
 
   defp collect_credit(event) do
     recipient =
@@ -324,10 +491,10 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   defp apply_collect_credit(_credit, :add), do: {:ok, :terminated}
 
   defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor),
-    do: {:ok, :subscribed}
+    do: notice_result(:subscribed)
 
   defp comment_notice(event, article, comment, actor) do
-    Messaging.send_notice(
+    Messaging.record_notice_in_transaction(
       %{
         type: :upvote,
         thread: article.thread,
@@ -391,18 +558,24 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end
   end
 
-  defp notify(:unavailable, _event), do: {:ok, :terminated}
+  defp request_subscription(delivery, community, actor) do
+    {:ok, Map.put(delivery, :subscriptions, [%{target: community, user: actor}])}
+  end
+
+  defp notice_result(result), do: {:ok, %{result: result, user_ids: []}}
+
+  defp notify(:unavailable, _event), do: notice_result(:terminated)
 
   defp notify({%Article{author: %{user_id: id}} = post, %{id: id} = actor}, _event) do
-    Events.emit(:subscribe_community, %{target: post.community, user: actor})
+    request_subscription(%{result: :subscribed, user_ids: []}, post.community, actor)
   end
 
   defp notify({post, actor}, event) do
     settings = if is_nil(post.community.dashboard), do: nil, else: post.community
 
     with {:ok, _} <- CMS.Communities.Enable.thread?(settings, post.thread),
-         {:ok, _} <-
-           Messaging.send_notice(
+         {:ok, delivery} <-
+           Messaging.record_notice_in_transaction(
              %{
                type: :upvote,
                thread: post.thread,
@@ -412,12 +585,14 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
                delivery_key: "interaction:#{event.id}:notification"
              },
              actor
-           ),
-         {:ok, _} <- Events.emit(:subscribe_community, %{target: post.community, user: actor}) do
-      {:ok, :delivered}
+           ) do
+      request_subscription(%{delivery | result: :delivered}, post.community, actor)
     else
-      {:error, %GroupherServer.ErrorCat.Error{reason: :thread_not_visible}} -> {:ok, :terminated}
-      {:error, _} = error -> error
+      {:error, %GroupherServer.ErrorCat.Error{reason: :thread_not_visible}} ->
+        notice_result(:terminated)
+
+      {:error, _} = error ->
+        error
     end
   end
 end

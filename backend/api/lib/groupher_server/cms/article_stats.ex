@@ -33,14 +33,16 @@ defmodule GroupherServer.CMS.ArticleStats do
 
   This is the shared post-commit read contract used by owning command result
   builders. It preserves the revision and snapshot observed by ArticleStats and
-  never synthesizes a missing projection row.
+  never synthesizes a missing projection row. Cache misses preserve the stored
+  participant snapshots so command responses do not enqueue profile refresh jobs.
   """
   @spec for_article(struct(), Community.t()) :: {:ok, map()} | {:error, term()}
   def for_article(article, %Community{} = community) when is_struct(article) do
     with {:ok, %{community: community, inner_id: inner_id}} when is_integer(inner_id) <-
            Bindings.get(article, community),
          {:ok, %{artiment: thread}} <- Matcher.match_interaction(article),
-         stats when is_map(stats) <- for_public_articles(thread, [article], community.slug),
+         stats when is_map(stats) <-
+           for_public_articles(thread, [article], community.slug, mode: :cached_only),
          {:ok, article_stats} <- Map.fetch(stats, {thread, article.id}) do
       {:ok,
        Map.merge(article_stats, %{
@@ -207,10 +209,15 @@ defmodule GroupherServer.CMS.ArticleStats do
   @doc "Returns projection rows keyed by `{thread, article_id}`."
   @spec for_articles(atom(), [struct()]) :: map()
   def for_articles(thread, articles) when thread in @article_threads and is_list(articles) do
+    for_articles(thread, articles, [])
+  end
+
+  defp for_articles(thread, articles, opts)
+       when thread in @article_threads and is_list(articles) do
     ids = Enum.map(articles, & &1.id)
 
     thread
-    |> load_snapshots(ids)
+    |> load_snapshots(ids, opts)
     |> Map.new(fn {article_id, stats} -> {{thread, article_id}, stats} end)
   end
 
@@ -232,8 +239,12 @@ defmodule GroupherServer.CMS.ArticleStats do
           %{optional({atom(), integer()}) => map()} | {:error, term()}
   def for_public_articles(thread, articles, community_ref \\ nil)
       when is_atom(thread) and is_list(articles) do
+    for_public_articles(thread, articles, community_ref, [])
+  end
+
+  defp for_public_articles(thread, articles, community_ref, opts) do
     articles = preload_stats_communities(articles, community_ref)
-    stats_by_article_id = for_articles(thread, articles)
+    stats_by_article_id = for_articles(thread, articles, opts)
 
     with {:ok, _} <- ensure_stats_rows(articles, stats_by_article_id, thread) do
       Map.new(articles, fn article ->
@@ -342,14 +353,16 @@ defmodule GroupherServer.CMS.ArticleStats do
     articles
   end
 
-  defp load_snapshots(_thread, []), do: %{}
+  defp load_snapshots(thread, article_ids, opts \\ [])
 
-  defp load_snapshots(thread, article_ids) do
+  defp load_snapshots(_thread, [], _opts), do: %{}
+
+  defp load_snapshots(thread, article_ids, opts) do
     thread
     |> snapshot_query(article_ids)
     |> Repo.all()
     |> Enum.map(&normalize/1)
-    |> CMS.ShadowSync.refresh_articles()
+    |> CMS.ShadowSync.refresh_articles(opts)
     |> Map.new(&{&1.article_id, &1})
   end
 

@@ -247,3 +247,55 @@
 ## 浏览器环境尝试
 
 通过当前已注册的 secondary worktree 执行 `pnpm devhub up`，Dev Hub 未就绪。该环境日志明确报告 `groupher-groupher-d6af7f10.localhost` 的 Portless DNS 或 TLS 校验失败。现有系统 hosts/证书需单独准备才能启动，未切换主运行环境，未实际执行浏览器场景。浏览器跨设备、真实网络中断与远端 CDN、搜索供应商验收仍缺测。
+
+## 发布延迟与停消费恢复优化诊断
+
+基准为 `0e9486427`。本轮延续同一隔离数据库与真实前后台链路，使用带角色标记的 SQL telemetry 归因，单独执行定向窗口。期间本机 8 逻辑核的系统负载一度超过 60，吞吐随其他进程变化；这些窗口用于定位代码成本，正式验收仍使用原有窗口数、时长、资源及预算。
+
+| 候选                               | 并发与每窗时长 | 热点确认 / 排空 ms | 分散确认 / 排空 ms |
+| ---------------------------------- | -------------- | ------------------ | ------------------ |
+| 基准诊断                           | 24 / 30s       | 3809 / 9301        | 3791 / 18288       |
+| Preview 集合发布及减少重复唤醒检查 | 24 / 30s       | 2514 / 10195       | 3129 / 15826       |
+| 加唤醒索引及通知、成就批次确认     | 24 / 30s       | 3322 / 6873        | 2047 / 6198        |
+| SQL 调用所有者归因                 | 12 / 15s       | 970 / 852          | 1268 / 1151        |
+| 前台调用栈归因                     | 4 / 5s         | 153 / 855          | 185 / 1165         |
+
+各窗 GraphQL 错误及计数差异均为零。分散 Preview SQL 从 3789 降至 1396，实际确认量同时发生变化。领取与唤醒候选 SQL 的执行计划在同库实测，从扫描 740 个堆块、执行 5.103ms，到使用部分索引、访问 4 个缓冲块、执行 0.031ms。通知与成就批次使用稳定事件锁顺序，逐业务分组执行并精确确认，失败拆批。Preview 按维度集合读取每目标最近成员，保留独立 generation、租约检查、删除与失败恢复。
+
+12 并发归因发现前台写进程每次确认平均约占用 2.9 条后台连接池 SQL（热点 2809/970，分散 3693/1268），累计 checkout 等待分别 47.688s、56.981s。实际调用栈为 `Interactions.CommandResult` → `ArticleStats` → `ShadowSync` → `Snapshot.Projection` → `Snapshot.Refresh` → Oban 唯一任务插入事务。对缺失用户资料的 stale-first 补读在互动命令响应期同步提交后台刷新任务，挤占发布、消费者以及调度所用连接。互动命令响应改用 cached-only，使用缓存命中或原持久化成员快照；普通公开读取仍按既有 stale-first 策略刷新。该变更的定向结果和正式复测另行记录。
+
+- [基准诊断](latency-diagnostic-base-0e9486427.json)、[Preview 候选](latency-diagnostic-preview.json)、[批次候选](latency-diagnostic-batched.json)
+- [所有者归因](latency-diagnostic-owner.json)、[调用栈归因](latency-diagnostic-writer-trace.json)
+- [原执行计划](scheduler-plan.txt)、[限定队列执行计划](scheduler-queue-plan.txt)、[部分索引执行计划](scheduler-indexed-plan.txt)
+
+首次响应修正后的 [24 并发定向窗口](latency-diagnostic-reaction-response.json) 发现收藏命令经 Accounts 的 CommandResult 仍使用 stale-first。共享的 Article 命令结果读取改用 cached-only 后，[同配额再次定向运行](latency-diagnostic-command-responses.json) 的前台写进程后台 SQL 归因为零，两个窗口均完整结清且对账一致，但 Stats/Preview 延迟仍须继续优化。冷缓存回归测试同时确认命令响应保留原成员、公开页面仍登记刷新任务。
+
+调度 Job 只处理一批，在仍有工作时会承担新一轮等待与 Oban 事务。候选在同一 Job 内最多连续四批、每批独立提交，超过 1.5s 或队列已暂停时停止续领，后续仍由独立补扫兜底。19 个派发、真实 GraphQL 自动发布、Analysis 与副作用用例通过。[定向窗口](latency-diagnostic-wakeup-continuation.json) 的热点和分散分别确认 2578、2837 次，排空 4.407s、6.300s，仍存在发布超过 1/2s 的样本。
+
+[逐来源状态诊断](latency-diagnostic-stage-trace.json) 在每个独立 sentinel 的原可见性探针前补一个只读查询，按请求 Receipt 精确关联源事件与 Stats Todo，并读取同目标 Preview 代次。热点样本确认后仍观测到源未派发直至 1.784s，Stats Todo 仍 pending 直至 3.263s。该诊断增加了读探针，仅供定位；原正式窗口不附加该查询。
+
+调度器将有界就绪探测收拢到一次 checkout，再释放连接依序插入 Oban Job，定时扫描按开始时刻计时。源工作批次有实际工作便有限续领，保持队列暂停检查与此前的每次派发上限。[带阶段归因的复测](latency-diagnostic-readiness-checkout.json) 中分散 sentinel 源派发延迟下界最大为 0.834s，Stats 仍 pending 的下界最大为 2.476s；热点源下界最大 1.861s。此次 checkout 内积累的连接等待不完整体现在逐条 SQL 事件的 queue_time，发布探针和恢复计时才用于预算判断。
+
+Stats/Preview 同维度发布批次候选由 4 扩至 8，仍按最老合格进度领取最多 25 个目标，精确 Todo、独立代次及失败拆批合同保持；8 目标增量、缺行修复、故障隔离、自动运行共 21 个用例通过。[关闭额外诊断的 24 并发定向复测](latency-diagnostic-batch8.json) 确认热点 4303、分散 3831 次，排空 4.712s、5.601s，零读写错误、零最终差异，全部 33 个观察样本取得上界。热点 Stats/Preview 最大下界 1.792s/1.510s，分散最大下界 2.064s/1.986s，定向发布时效仍有超限；不能以两个窗口替代原共同负载验收。
+
+F09 加速积压诊断使用 4 lane、停共享 effect 队列 181.167s、lane 间隔 0（原正式一小时 lane 间隔为 1000ms）；18,300 次确认，停机前 10,980 个 Analysis 来源，比原一小时 7,942 个待办更多。恢复 64.212s，全部 Analysis 来源入账、历史补入结果 complete/2、最终对账无差异，原 30s 预算失败。恢复阶段 notification 77,107 条 SQL、45.301s 累计 SQL 时间，achievement 34,182 条 SQL、17.738s，Analysis 750 条 SQL、6.639s。通知为最大数据库工作量；继续优化其重复邮箱状态计算，保持通知送达键、收件人事实与精确确认在同事务。[完整加速诊断](analysis-downtime-diagnostic-batch8.json)
+
+通知候选将 Messaging 的通知事实/送达键写入与邮箱投影同步拆成明确的同事务原语，按实际收件人集合执行一次邮箱重算，待办确认后提交并失效缓存。原直接通知命令继续通过同一持久化原语完成单次邮箱投影。七个独立成员对同一收件人的通知已实测仅一次该收件人的邮箱 UPDATE，成员总数及五人预览对账正确。混合回归首次遇到隔离测试库中其他自动运行夹具残留造成的全库行数断言，已将通知幂等断言与 SQL 断言限定到本测试的收件人与文章；三个失败用例定向复跑通过。
+
+源事件事务完成后增加 Stats/Preview 的轻量唤醒检查，独立补扫与 Oban 唯一登记仍兜底。[通知邮箱合批与直接发布唤醒的定向复测](latency-diagnostic-mailbox-batch.json) 关闭额外诊断，热点和分散共 7642 个确认、零错误及最终差异，自动排空最长 7.353s，发布时效仍未全部达到原线。下一轮以近原积压量复核 F09 的通知 SQL 成本。
+
+[第二次 F09 加速积压诊断](analysis-downtime-diagnostic-mailbox.json) 停共享 effect 队列 120.487s、4 lane 无间隔，14,109 次确认、8,466 个待入账 Analysis 来源（接近原一小时规模），41.830s 自动结清，历史重算 complete/2、事实与各发布对账无差异。notification 51,441 条 SQL、28.962s 累计 SQL 时间，achievement 26,458 条、14.780s，Analysis 589 条、5.684s。30s 预算仍失败。按实际确认量归一化，通知 SQL 由上一加速诊断约 4.21 条/确认降至约 3.65 条/确认；主机负载、停机方式及输入规模均不同，不能据此宣布正式恢复改善达标。
+
+后续候选将通知中同一收件人、Article、收藏成员的可执行旧动作按当前 Fact 收敛，按原有效收藏 add 的可靠送达键发送；无当前 Fact 时合并撤销。成就按同一 collect Fact 合并可同时领取的新增/撤销，撤销优先且已历史入账的 credit 仍执行原扣减。社区自动订阅按同事务的成员/社区唯一关系合并，仍使用既有幂等业务入口。通知与成就每次领取上限暂调至 200，实际业务事务仍按最多 8 个逻辑分组合并并精确确认。Stats/Preview 后台角色在一个有界领取内复用连接，每个发布分组继续独立事务及失败隔离；相应连接等待同样需从端到端时间判断。
+
+包含通知、成就、撤销乱序、同批收藏重入、失败恢复、GraphQL 自动发布与普通通知入口的回归，共 68/68 通过。
+
+[本候选定向共同负载](latency-diagnostic-merged-effects.json) 热点确认 4046、分散 4322，排空 1.220s / 7.331s，零错误及差异；热点 Stats/Preview 最大观测下界分别为 1.022s、0.997s，分散为 2.181s、2.207s，正式发布时效仍须改善。
+
+[F14 加速停派发诊断](dispatcher-downtime-diagnostic-merged-effects.json) 实际停派发 75.407s、4 lane 无间隔，恢复前 9,905 个来源全部持久存在，31.075s 恢复、全部结清及对账正确，30s 预算失败。此样本的积压少于原一小时 13,203 个来源。恢复时 Dispatcher 349 条 SQL、12.159s 累计 SQL 时间，notification 25,155 条、11.840s，achievement 10,410 条、4.759s，Stats 4,193 条、5.131s。后续对源派发 SQL 与连接/事务等待展开细分诊断，在相近原积压规模下确定下一候选。
+
+[F14 源派发 SQL 和等待细分诊断](dispatcher-downtime-diagnostic-detailed.json) 同候选停派发 102.103s、9,145 来源，43.335s 恢复，最终差异为零且未达 30s。增加按角色/表的 SQL 归因及 150ms 间隔的只读活动查询，正式窗口不使用该附加探针。Dispatcher 19 次 Todo INSERT 累计 10.784s、19 次源确认 UPDATE 累计 3.620s，而 38 次 Progress INSERT 累计 0.171s。242 次等待观测中 Todo 的 DataFileRead 命中 59 次，VacuumDelay 命中 62 次；Progress 的 DataFileRead 命中 116 次，事务锁命中 8 次。未上报 wait_type 的活动查询记录标记为 CPU，此标签仅代表未报告等待原因，不能当作资源利用率。通知方面 users/ articles/ notices SELECT、精确 Todo UPDATE、送达键/成员持久化仍是主要工作。
+
+[同库表统计](interaction-table-stats.txt) 显示 Todo 约 176 万 live、34.9 万 dead、372MB heap 与 312MB indexes；源事件约 51.5 万 live、8.97 万 dead。两个源留存索引的键及谓词完全一致，各约 22MB；旧 pending-target 索引与已使用的 unfinished-target 索引覆盖重叠，后者包含实际查询所需的 scope_ref。[索引定义与使用统计](interaction-index-stats.txt)。下一候选移除重复留存索引及重叠的旧目标索引，保留完整约束及按消费者/目标查找的有效索引；源事件及 Todo 调低自动清理触发比例，以缩短失效行累积周期，不清理可见业务数据。批量 Todo 写入对相同时间、scope、分区和子项使用共享 bind 参数，精确行数与源确认合同保持。必须在同库继续核对 F13 及真实 SQL/恢复，索引使用次数不能单独证明可删。
+
+队列存储 migration `20261220001700` 在同一 worktree 的 test 与 dev 隔离库均成功应用，派发、发布、恢复回归 14/14 通过。随后 PostgreSQL 自动清理完成，[表统计](interaction-table-after-storage.txt) 中源 dead tuples 为 0、Todo 约 3023，来自数据库统计估计，未执行业务历史清除；索引尺寸分别为 195MB、276MB。[原 F13 百万热点待办重新验证](fairness-million-storage.json) 的领取 9.788ms、普通目标随批发布 79.742ms，普通目标计数正确，实际执行计划使用就绪进度索引与 unfinished-target 索引（2 个就绪目标、每目标一次索引探测），通过 1s 原预算。

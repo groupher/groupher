@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
   alias CMS.Outbox.InteractionProgress
 
   @consumer "preview"
+  @publication_batch_size 8
 
   @doc "登记明确的目标维度修复；不附带用户行为。"
   def schedule(target_ref, {target_type, type, emotion}) do
@@ -63,20 +64,30 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
     )
   end
 
-  @doc "恢复过期领取并刷新一批目标，单项失败独立登记。"
+  @doc "恢复过期领取，并按同一互动维度集合发布，失败拆批隔离。"
   def run do
     with {:ok, _} <- InteractionProgress.recover(@consumer),
          {:ok, claims} <- InteractionProgress.claim(@consumer) do
-      {:ok, Enum.map(claims, &consume/1)}
+      outcomes =
+        claims
+        |> Enum.group_by(&AsyncFacts.key/1)
+        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.flat_map(fn {key, group} ->
+          group |> Enum.chunk_every(@publication_batch_size) |> Enum.flat_map(&consume(&1, key))
+        end)
+
+      {:ok, outcomes}
     end
   end
 
-  defp consume(claim) do
+  defp consume(claims, key) do
     result =
       try do
         Repo.transact_result(fn ->
-          with {:ok, current} <- InteractionProgress.lock(claim) do
-            publish(current)
+          now = DateTime.utc_now(:second)
+
+          with {:ok, current} <- lock_batch(claims, now) do
+            publish(current, key, now)
           end
         end)
       rescue
@@ -84,86 +95,159 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
       end
 
     case result do
-      {:ok, status} -> status
-      {:error, code} when is_atom(code) -> InteractionProgress.fail(claim, code)
-      {:error, _reason} -> InteractionProgress.fail(claim, :preview_publication_failed)
+      {:ok, outcomes} ->
+        outcomes
+
+      {:error, reason} when length(claims) == 1 ->
+        code = if is_atom(reason), do: reason, else: :preview_publication_failed
+        [InteractionProgress.fail(hd(claims), code)]
+
+      {:error, _reason} ->
+        {left, right} = Enum.split(claims, div(length(claims), 2))
+        consume(left, key) ++ consume(right, key)
     end
   end
 
-  defp publish(%ConsumerProgress{} = current) do
-    dim = AsyncFacts.dimension(current.target_type, current.type, current.emotion)
-    id = AsyncFacts.id(dim, current.target_ref)
+  defp lock_batch(claims, now) do
+    identities = Enum.map(claims, &Map.take(&1, [:id, :claim_generation]))
 
-    if Repo.exists?(from(a in AsyncFacts.live_query(dim), where: a.id == ^id)) do
-      members =
-        Repo.all(
-          from(f in dim.fact,
-            where: field(f, ^dim.field) == ^id,
-            order_by: [desc: f.inserted_at, desc: f.id],
-            limit: 5,
-            select: f.user_id
-          )
+    rows =
+      Repo.all(
+        from(p in ConsumerProgress,
+          join: v in values(identities, %{id: :integer, claim_generation: :integer}),
+          on: p.id == v.id and p.claim_generation == v.claim_generation,
+          where: p.status == :claimed and p.lease_until > ^now,
+          order_by: p.target_ref,
+          lock: "FOR UPDATE"
         )
+      )
 
-      with {:ok, _} <- save_preview(dim, id, members),
-           {:ok, :registered} <-
-             InteractionProgress.request_preview_cache(
-               [Map.from_struct(current)],
-               :published,
-               DateTime.utc_now(:second)
-             ),
-           {:ok, :confirmed} <- InteractionProgress.confirm(current, current.requested) do
-        {:ok, :published}
-      end
-    else
-      terminate(current)
+    if length(rows) == length(claims),
+      do: {:ok, rows},
+      else: {:error, :stale_interaction_progress}
+  end
+
+  defp publish(current, {target_type, type, emotion}, now) do
+    dim = AsyncFacts.dimension(target_type, type, emotion)
+    ids = Enum.map(current, &AsyncFacts.id(dim, &1.target_ref))
+    members = members_by_target(dim, ids)
+
+    {live, deleted} =
+      Enum.split_with(current, &Map.has_key?(members, AsyncFacts.id(dim, &1.target_ref)))
+
+    with {:ok, _} <- save_previews(dim, members, now),
+         {:ok, :registered} <-
+           InteractionProgress.request_preview_cache(
+             Enum.map(live, &Map.from_struct/1),
+             :published,
+             now
+           ),
+         {:ok, _} <- confirm(live, :pending),
+         {:ok, _} <- confirm(deleted, :terminated) do
+      {:ok, Enum.map(current, fn p -> if p in live, do: :published, else: :terminated end)}
     end
   end
 
-  defp save_preview(dim, id, members) do
-    now = DateTime.utc_now(:second)
-    keys = [{dim.field, id}, type: dim.type, emotion: dim.emotion]
+  defp members_by_target(dim, ids) do
+    top =
+      from(f in dim.fact,
+        where: field(f, ^dim.field) == parent_as(:target).id,
+        order_by: [desc: f.inserted_at, desc: f.id],
+        limit: 5,
+        select: %{user_id: f.user_id, inserted_at: f.inserted_at, id: f.id}
+      )
 
-    case Repo.get_by(MemberPreview, keys) do
-      nil ->
-        attrs =
-          Map.merge(Map.new(keys), %{
+    Repo.all(
+      from(a in AsyncFacts.live_query(dim),
+        as: :target,
+        where: a.id in ^ids,
+        left_lateral_join: f in subquery(top),
+        on: true,
+        order_by: [asc: a.id, desc: f.inserted_at, desc: f.id],
+        select: {a.id, f.user_id}
+      )
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {id, users} -> {id, Enum.reject(users, &is_nil/1)} end)
+  end
+
+  defp save_previews(_dim, members, _now) when map_size(members) == 0, do: {:ok, 0}
+
+  defp save_previews(dim, members, now) do
+    ids = Map.keys(members)
+
+    existing =
+      Repo.all(
+        from(p in MemberPreview,
+          where:
+            field(p, ^dim.field) in ^ids and p.type == ^dim.type and p.emotion == ^dim.emotion,
+          select: {field(p, ^dim.field), p.members}
+        )
+      )
+      |> Map.new()
+
+    rows =
+      for {id, users} <- Enum.sort(members), existing[id] != users do
+        Map.put(
+          %{
             target_type: dim.target_type,
-            members: members,
+            type: dim.type,
+            emotion: dim.emotion,
+            members: users,
             revision: 1,
             updated_at: now
-          })
-
-        Repo.insert(struct(MemberPreview, attrs))
-
-      %MemberPreview{members: ^members} = row ->
-        {:ok, row}
-
-      row ->
-        Repo.update(
-          Ecto.Changeset.change(row,
-            members: members,
-            revision: row.revision + 1,
-            updated_at: now
-          )
+          },
+          dim.field,
+          id
         )
-    end
+      end
+
+    conflict =
+      from(p in MemberPreview,
+        update: [
+          set: [members: fragment("EXCLUDED.members"), revision: p.revision + 1, updated_at: ^now]
+        ]
+      )
+
+    target =
+      if dim.field == :article_id,
+        do: {:unsafe_fragment, "(article_id, type, emotion) WHERE article_id IS NOT NULL"},
+        else: {:unsafe_fragment, "(comment_id, type, emotion) WHERE comment_id IS NOT NULL"}
+
+    {count, _} =
+      Repo.insert_all(MemberPreview, rows, conflict_target: target, on_conflict: conflict)
+
+    if count == length(rows), do: {:ok, count}, else: {:error, :preview_publication_failed}
   end
 
-  defp terminate(current) do
-    now = DateTime.utc_now(:second)
+  defp confirm([], _status), do: {:ok, 0}
 
-    case Repo.update_all(from(p in ConsumerProgress, where: p.id == ^current.id),
-           set: [
-             status: :terminated,
-             applied: current.requested,
-             oldest_pending_at: nil,
-             lease_until: nil,
-             updated_at: now
-           ]
-         ) do
-      {1, _} -> {:ok, :terminated}
-      _ -> {:error, :interaction_progress_missing}
-    end
+  defp confirm(current, status) do
+    now = DateTime.utc_now(:second)
+    versions = Enum.map(current, &Map.take(&1, [:id, :claim_generation, :requested]))
+
+    {count, _} =
+      Repo.update_all(
+        from(p in ConsumerProgress,
+          join:
+            v in values(versions, %{id: :integer, claim_generation: :integer, requested: :integer}),
+          on:
+            p.id == v.id and p.claim_generation == v.claim_generation and
+              p.requested == v.requested,
+          where: p.status == :claimed and p.lease_until > ^now,
+          update: [
+            set: [
+              applied: v.requested,
+              status: ^status,
+              oldest_pending_at: nil,
+              lease_until: nil,
+              updated_at: ^now
+            ]
+          ]
+        ),
+        []
+      )
+
+    if count == length(current), do: {:ok, count}, else: {:error, :stale_interaction_progress}
   end
 end

@@ -8,13 +8,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   alias GroupherServer.{CMS, Repo}
 
   alias CMS.Interactions.Model.{
+    ConsumerProgress,
     ConsumerTodo,
     InteractionEvent,
     Publication,
     ReactionStats
   }
 
-  alias CMS.Model.{Article, ArticleBinding, ArticleUpvote, Community}
+  alias CMS.Model.{Article, ArticleBinding, ArticleUpvote, CommandReceipt, Community}
   alias GroupherServer.Accounts.Model.User
   alias CMS.Outbox.InteractionDispatcher
 
@@ -35,6 +36,22 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
     diagnostic_handler = {__MODULE__, :sql_metrics}
     counters = :counters.new(8, [:write_concurrency])
+    diagnostic = System.get_env("INTERACTION_A8_DIAGNOSTIC") == "1"
+    detailed_sql = diagnostic and System.get_env("INTERACTION_A8_DETAIL_SQL") == "1"
+    roles = :ets.new(:interaction_a8_roles, [:public, :set, write_concurrency: true])
+    job_handler = {__MODULE__, :role_metrics}
+
+    if diagnostic do
+      :erlang.system_flag(:backtrace_depth, 25)
+
+      :ok =
+        :telemetry.attach_many(
+          job_handler,
+          [[:oban, :job, :start], [:oban, :job, :stop], [:oban, :job, :exception]],
+          &__MODULE__.role_event/4,
+          roles
+        )
+    end
 
     :ok =
       :telemetry.attach_many(
@@ -43,7 +60,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           [:groupher_server, :interaction_a8_foreground, :query],
           [:groupher_server, :interaction_a8_background, :query]
         ],
-        fn [_app, pool, :query], measurements, metadata, counters ->
+        fn [_app, pool, :query],
+           measurements,
+           metadata,
+           {counters, diagnostic, roles, detailed_sql} ->
           offset = if pool == :interaction_a8_foreground, do: 0, else: 4
           :counters.add(counters, offset + 1, 1)
 
@@ -53,6 +73,55 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               offset + index,
               System.convert_time_unit(Map.get(measurements, field, 0), :native, :microsecond)
             )
+          end
+
+          if diagnostic and pool == :interaction_a8_background do
+            role = Process.get(:interaction_a8_role, "scheduler")
+
+            increments = [
+              {2, 1},
+              {3, micros(measurements, :query_time)},
+              {4, micros(measurements, :queue_time)}
+            ]
+
+            :ets.update_counter(roles, {role, :sql}, increments, {{role, :sql}, 0, 0, 0})
+
+            if role == "foreground_writer" do
+              sample = "sample:#{:erlang.phash2(metadata.query)}"
+
+              if :ets.insert_new(roles, {{role, sample}, 1, 0, 0}) do
+                {:current_stacktrace, stack} = Process.info(self(), :current_stacktrace)
+
+                trace =
+                  Enum.map(stack, fn {mod, fun, arity, _} ->
+                    {mod, fun, if(is_integer(arity), do: arity, else: length(arity))}
+                  end)
+
+                key =
+                  "trace:#{String.slice(metadata.query, 0, 100)}:#{inspect(trace, limit: :infinity, printable_limit: :infinity)}"
+
+                :ets.insert(roles, {{role, key}, 1, 0, 0})
+              end
+            end
+
+            if role == "scheduler" or detailed_sql do
+              source = Map.get(metadata, :source) || "none"
+              operation = metadata.query |> String.split(" ", parts: 2) |> hd()
+              metric = "sql:#{source}:#{operation}"
+              :ets.update_counter(roles, {role, metric}, increments, {{role, metric}, 0, 0, 0})
+
+              if role == "scheduler" do
+                owner = inspect(:proc_lib.initial_call(self()))
+                owner_metric = "owner:#{owner}:#{source}:#{operation}"
+
+                :ets.update_counter(
+                  roles,
+                  {role, owner_metric},
+                  increments,
+                  {{role, owner_metric}, 0, 0, 0}
+                )
+              end
+            end
           end
 
           case metadata do
@@ -65,10 +134,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               :ok
           end
         end,
-        counters
+        {counters, diagnostic, roles, detailed_sql}
       )
-
-    on_exit(fn -> :telemetry.detach(diagnostic_handler) end)
 
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
     root = Path.expand("../../../../..", __DIR__)
@@ -213,24 +280,48 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           mixed,
           actors,
           output,
-          counters
+          {counters, roles}
         )
 
       {false, value, nil} ->
         assert recovery_complete
         assert mixed?
         downtime_seconds = String.to_integer(value)
-        assert downtime_seconds in [5, 3_600]
-        run_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output, :dispatcher)
+        fast? = diagnostic and System.get_env("INTERACTION_A8_DIAGNOSTIC_FAST_OUTAGE") == "1"
+        assert downtime_seconds in [5, 3_600] or (fast? and downtime_seconds in 30..300)
+
+        run_downtime(
+          report,
+          mixed,
+          Enum.take(actors, 4),
+          downtime_seconds,
+          output,
+          :dispatcher,
+          {counters, roles},
+          fast?
+        )
 
       {false, nil, value} ->
         assert recovery_complete
         assert mixed?
         downtime_seconds = String.to_integer(value)
-        assert downtime_seconds in [5, 3_600]
-        run_downtime(report, mixed, Enum.take(actors, 4), downtime_seconds, output, :analysis)
+        fast? = diagnostic and System.get_env("INTERACTION_A8_DIAGNOSTIC_FAST_OUTAGE") == "1"
+        assert downtime_seconds in [5, 3_600] or (fast? and downtime_seconds in 30..300)
+
+        run_downtime(
+          report,
+          mixed,
+          Enum.take(actors, 4),
+          downtime_seconds,
+          output,
+          :analysis,
+          {counters, roles},
+          fast?
+        )
     end
   after
+    :telemetry.detach({__MODULE__, :sql_metrics})
+    :telemetry.detach({__MODULE__, :role_metrics})
     Repo.put_dynamic_repo(Repo)
   end
 
@@ -327,12 +418,13 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
            )
   end
 
-  defp run_downtime(report, mixed, actors, seconds, output, role) do
+  defp run_downtime(report, mixed, actors, seconds, output, role, counters, fast?) do
     queue = if role == :dispatcher, do: :interaction_dispatch, else: :interaction_effects
     if role == :dispatcher, do: assert(:ok = stop_supervised(InteractionDispatcher))
     assert :ok = Oban.pause_queue(queue: queue)
     Process.sleep(1_000)
 
+    interval = if fast?, do: 0, else: 1_000
     history = if role == :analysis, do: history_fixture(mixed, actors), else: nil
     started = System.monotonic_time(:millisecond)
     started_at = DateTime.utc_now(:second)
@@ -356,7 +448,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             states,
             lane,
             [],
-            1_000
+            interval
           )
         end)
       end
@@ -395,9 +487,18 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       end
 
     before_history = if history, do: history_snapshot(history), else: nil
+    resources_before = resource_snapshot(counters)
     assert :ok = Oban.resume_queue(queue: queue)
     if role == :dispatcher, do: start_supervised!(InteractionDispatcher)
     recovery_started = System.monotonic_time(:millisecond)
+
+    lock_observer =
+      if System.get_env("INTERACTION_A8_DETAIL_SQL") == "1" do
+        Task.async(fn ->
+          Repo.put_dynamic_repo(@foreground)
+          recovery_wait_samples(recovery_started, [])
+        end)
+      end
 
     late_history =
       if history do
@@ -421,6 +522,16 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     recovered = recovered and await_drain(recovery_started + 600_000)
     history_result = if history, do: await_history(history, recovery_started + 600_000), else: nil
     recovery_ms = System.monotonic_time(:millisecond) - recovery_started
+
+    recovery_waits =
+      if lock_observer do
+        send(lock_observer.pid, :stop)
+        Task.await(lock_observer, 5_000)
+      else
+        []
+      end
+
+    recovery_resources = resource_delta(resources_before, resource_snapshot(counters))
     mismatches = Enum.reject(specs, &matched_dimension?/1)
 
     {:ok, feedback} = CMS.Tickets.post_feedback(mixed.ticket.community, mixed.ticket.article.id)
@@ -447,7 +558,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         stopped_ms: stopped_ms,
         duration_seconds: seconds,
         lanes: length(actors),
-        lane_interval_ms: 1_000,
+        lane_interval_ms: interval,
+        diagnostic_fast_outage: fast?,
+        recovery_resources: recovery_resources,
+        recovery_waits: recovery_waits,
         confirmed: confirmed,
         errors: length(rows) - confirmed,
         before_restart: before,
@@ -548,6 +662,41 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       ),
       :count
     )
+  end
+
+  # Diagnostic only; classify active queries without exporting SQL, account IDs
+  # or connection metadata. Formal samples do not add this database observer.
+  defp recovery_wait_samples(started, samples) do
+    now = System.monotonic_time(:millisecond)
+
+    rows =
+      Repo.query!(
+        """
+        SELECT COALESCE(wait_event_type, 'CPU'), COALESCE(wait_event, ''),
+          CASE
+            WHEN query LIKE '%interaction_consumer_progress%' THEN 'progress'
+            WHEN query LIKE '%interaction_todos%' THEN 'todo'
+            WHEN query LIKE '%interaction_events%' THEN 'source'
+            WHEN query LIKE '%interaction_reaction_stats%' THEN 'stats'
+            WHEN query LIKE '%notice_actors%' THEN 'notice_actors'
+            WHEN query LIKE '%notices%' THEN 'notice'
+            WHEN query LIKE '%oban_jobs%' THEN 'job'
+            ELSE 'other'
+          END, count(*)
+        FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid() AND state = 'active'
+        GROUP BY 1,2,3
+        """,
+        []
+      ).rows
+
+    sample = %{elapsed_ms: now - started, waits: rows}
+
+    receive do
+      :stop -> Enum.reverse([sample | samples])
+    after
+      150 -> recovery_wait_samples(started, [sample | samples])
+    end
   end
 
   defp downtime_samples(deadline, started, report, output, samples) do
@@ -1007,6 +1156,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   defp sentinel_until(deadline, sentinel, rows) do
+    Process.put(:interaction_a8_role, "sentinel")
     now = System.monotonic_time(:millisecond)
 
     if now >= deadline do
@@ -1020,12 +1170,13 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       query =
         "mutation Sample($article: ArticlePathInput!, $commandId: ID!) { #{command}(article: $article, commandId: $commandId) { reactionOutcome } }"
 
+      command_id = Ecto.UUID.generate()
       started = System.monotonic_time(:microsecond)
 
       result =
         post(simu_conn(:user, sentinel.actor), "/graphql", %{
           query: query,
-          variables: %{article: sentinel.path, commandId: Ecto.UUID.generate()}
+          variables: %{article: sentinel.path, commandId: command_id}
         })
         |> json_response(200)
 
@@ -1044,9 +1195,18 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       }
 
       sample =
-        if ok,
-          do: observe_sentinel(sentinel, expected_count, not active?, finished, sample),
-          else: sample
+        if ok do
+          sample =
+            if System.get_env("INTERACTION_A8_STAGE_TRACE") == "1" do
+              Map.put(sample, :stage_trace, [])
+            else
+              sample
+            end
+
+          observe_sentinel(sentinel, expected_count, not active?, finished, sample, command_id)
+        else
+          sample
+        end
 
       Process.sleep(400)
 
@@ -1056,12 +1216,15 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
-  defp observe_sentinel(sentinel, expected_count, present?, finished, sample) do
+  defp observe_sentinel(sentinel, expected_count, present?, finished, sample, command_id) do
     start = System.monotonic_time(:microsecond)
 
     if start - finished >= 5_000_000 do
       sample
     else
+      sample = trace_sentinel_stage(sample, sentinel, command_id, finished)
+      start = System.monotonic_time(:microsecond)
+
       stats_query =
         "query Stats($community: String!, $ids: [ID!]!) { articleStats(community: $community, thread: POST, innerIds: $ids) { upvotesCount } }"
 
@@ -1117,7 +1280,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         sample
       else
         Process.sleep(100)
-        observe_sentinel(sentinel, expected_count, present?, finished, sample)
+        observe_sentinel(sentinel, expected_count, present?, finished, sample, command_id)
       end
     end
   end
@@ -1136,7 +1299,51 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
+  defp trace_sentinel_stage(sample, sentinel, command_id, finished) do
+    if Map.has_key?(sample, :stage_trace) do
+      started = System.monotonic_time(:microsecond)
+      actor_key = Integer.to_string(sentinel.actor.id)
+
+      row =
+        Repo.one(
+          from(r in CommandReceipt,
+            join: e in InteractionEvent,
+            on: e.operation_ref == r.operation_ref,
+            left_join: t in ConsumerTodo,
+            on: t.event_id == e.id and t.consumer == "stats",
+            left_join: p in ConsumerProgress,
+            on:
+              p.consumer == "preview" and p.target_type == "article" and
+                p.target_ref == e.stable_target_ref and p.type == "upvote" and
+                p.emotion == "fixed" and
+                p.scope_ref == "stable",
+            where:
+              r.initiator_type == "user" and r.initiator_key == ^actor_key and
+                r.command_id == ^command_id,
+            select: %{
+              source_pending: e.wakeup_pending,
+              stats_status: t.status,
+              preview_requested: p.requested,
+              preview_applied: p.applied
+            }
+          )
+        )
+
+      observation = %{
+        start_us: started - finished,
+        end_us: System.monotonic_time(:microsecond) - finished,
+        state: row
+      }
+
+      Map.update!(sample, :stage_trace, &(&1 ++ [observation]))
+    else
+      sample
+    end
+  end
+
   defp mixed_operations(deadline, specs, actor, folder, states, index, rows, interval \\ 0) do
+    Process.put(:interaction_a8_role, "foreground_writer")
+
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -1292,7 +1499,30 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     count == published and members == preview
   end
 
-  defp resource_snapshot(counters) do
+  @doc false
+  def role_event([:oban, :job, :start], _measurements, %{job: job}, _roles) do
+    role = Map.get(job.args, "role", job.queue)
+    Process.put(:interaction_a8_role, role)
+  end
+
+  def role_event([:oban, :job, event], measurements, %{job: job}, roles)
+      when event in [:stop, :exception] do
+    role = Map.get(job.args, "role", job.queue)
+
+    :ets.update_counter(
+      roles,
+      {role, :job},
+      [{2, 1}, {3, micros(measurements, :duration)}, {4, micros(measurements, :queue_time)}],
+      {{role, :job}, 0, 0, 0}
+    )
+
+    Process.delete(:interaction_a8_role)
+  end
+
+  defp micros(measurements, key),
+    do: System.convert_time_unit(Map.get(measurements, key, 0), :native, :microsecond)
+
+  defp resource_snapshot({counters, roles}) do
     [database] =
       Repo.query!("""
       SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_inserted, tup_updated,
@@ -1344,6 +1574,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       end
 
     %{
+      role_metrics:
+        Map.new(:ets.tab2list(roles), fn {{role, metric}, count, duration, queue} ->
+          {"#{role}/#{metric}", %{count: count, duration_us: duration, queue_us: queue}}
+        end),
       sql: sql,
       database: Map.new(Enum.zip(database_keys, database)),
       storage_bytes: bytes,
@@ -1360,6 +1594,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       sql:
         Map.new(after_snapshot.sql, fn {key, value} ->
           {key, difference.(before.sql[key], value)}
+        end),
+      role_metrics:
+        Map.new(after_snapshot.role_metrics, fn {key, value} ->
+          {key,
+           difference.(
+             Map.get(before.role_metrics, key, %{count: 0, duration_us: 0, queue_us: 0}),
+             value
+           )}
         end),
       database: difference.(before.database, after_snapshot.database),
       storage_bytes: after_snapshot.storage_bytes - before.storage_bytes,

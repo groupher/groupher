@@ -50,6 +50,32 @@ defmodule GroupherServer.Test.CMS.Interactions.MemberPreviewsTest do
     assert %{requested: 1, applied: 1} = progress("article", article.id)
   end
 
+  test "集合发布八个同维度目标且各自保留已发布代次" do
+    {community, first, _, actor} = mock_article(:post)
+    articles = [first | for(_ <- 1..7, do: elem(mock_article(:post, community, actor), 1))]
+
+    for article <- articles do
+      assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    end
+
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = MemberPreviews.run()
+
+    for article <- articles do
+      assert %{requested: 1, applied: 1} = progress("article", article.id)
+      assert %{members: [id], revision: 1} = preview(:article_id, article.id)
+      assert id == actor.id
+      assert {:ok, _} = MemberPreviews.schedule(article.id, {"article", "upvote", "fixed"})
+    end
+
+    assert {:ok, _} = MemberPreviews.run()
+
+    for article <- articles do
+      assert %{requested: 2, applied: 2} = progress("article", article.id)
+      assert %{revision: 1} = preview(:article_id, article.id)
+    end
+  end
+
   test "失去旧任务后租约恢复，迟到领取不能覆盖新代次" do
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())

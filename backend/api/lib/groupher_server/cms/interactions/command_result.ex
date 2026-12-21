@@ -23,7 +23,8 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
   def build({:ok, %Comment{} = comment}, %User{} = viewer) do
     InteractionResponse.one(
       %{comment | preview_requested: comment.reaction_outcome == :changed},
-      viewer
+      viewer,
+      profile_refresh: :cached_only
     )
   end
 

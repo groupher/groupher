@@ -10,9 +10,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
   alias CMS.Model.Interaction.RoaringBitmap
   alias CMS.Outbox.InteractionDispatcher
 
-  test "四目标集合发布、精确确认、增量撤赞及缺行修复" do
+  test "八目标集合发布、精确确认、增量撤赞及缺行修复" do
     targets =
-      for _ <- 1..4 do
+      for _ <- 1..8 do
         {_community, post, _, actor} = mock_article(:post)
         assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
         {post, actor}
@@ -20,9 +20,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
 
     ids = Enum.map(targets, fn {post, _} -> post.id end)
     assert {:ok, count} = InteractionDispatcher.dispatch()
-    assert count >= 4
+    assert count >= 8
     assert {:ok, published} = AsyncStats.publish(ids)
-    assert length(published) == 4
+    assert length(published) == 8
 
     for {post, actor} <- targets do
       assert %{count: 1, revision: 1, member: true} = stats(post.id, actor.id)
@@ -32,9 +32,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
     end
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
-    assert count >= 4
+    assert count >= 8
     {{:ok, published}, queries} = capture_queries(fn -> AsyncStats.publish(ids) end)
-    assert length(published) == 4
+    assert length(published) == 8
 
     for table <- [
           "interaction_reaction_stats",
@@ -44,7 +44,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
       assert Enum.count(queries, &String.starts_with?(&1, ~s(UPDATE "cms"."#{table}"))) == 1
     end
 
-    assert 8 ==
+    assert 16 ==
              Repo.aggregate(
                from(t in ConsumerTodo,
                  where: t.target_ref in ^ids and t.consumer == "stats" and t.status == :done

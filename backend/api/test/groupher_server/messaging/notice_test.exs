@@ -94,7 +94,7 @@ defmodule GroupherServer.Test.Messaging.Notice do
 
   describe "durable delivery identity" do
     test "does not create a second row when a retry follows a read", ~m(user2 notify_attrs)a do
-      attrs = Map.put(notify_attrs, :delivery_key, "outbox:event-1:notice")
+      attrs = Map.put(notify_attrs, :delivery_key, "outbox:#{Ecto.UUID.generate()}:notice")
 
       assert {:ok, %Notice{} = notification} =
                Messaging.send_notice(attrs, user2)
@@ -105,7 +105,15 @@ defmodule GroupherServer.Test.Messaging.Notice do
                |> Repo.update()
 
       assert {:ok, :already_delivered} = Messaging.send_notice(attrs, user2)
-      assert Repo.aggregate(Notice, :count) == 1
+
+      assert Repo.aggregate(
+               from(n in Notice,
+                 where:
+                   n.user_id == ^notify_attrs.user_id and n.article_id == ^notify_attrs.article_id and
+                     n.type == ^notify_attrs.type
+               ),
+               :count
+             ) == 1
     end
   end
 

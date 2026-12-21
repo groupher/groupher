@@ -33,39 +33,36 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   @impl true
   def handle_info(:dispatch, state) do
+    Process.send_after(self(), :dispatch, @poll_ms)
     now = DateTime.utc_now(:second)
 
-    if Repo.exists?(
-         from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now)
-       ) do
-      case Jobs.interaction_dispatch() do
-        {:ok, _} -> {:ok, :scheduled}
-        {:error, reason} -> Logger.error("Interaction batch wakeup failed: #{inspect(reason)}")
-      end
-    end
+    # Read bounded readiness probes with one checkout, then release the
+    # connection before inserting Oban jobs. These are advisory hints; the
+    # unique insert and the consumer's exact claims remain authoritative.
+    ready =
+      Repo.checkout(fn ->
+        scheduled = scheduled_roles(now)
 
-    if AsyncStats.pending?() do
-      schedule_consumer(:stats)
-    end
+        Enum.filter(
+          [
+            :dispatch,
+            :stats,
+            :preview,
+            :analysis,
+            :ticket,
+            :achievement,
+            :notification,
+            :search,
+            :cache,
+            :ticket_repair
+          ],
+          fn role ->
+            not MapSet.member?(scheduled, Atom.to_string(role)) and pending?(role, now)
+          end
+        )
+      end)
 
-    if MemberPreviews.pending?() do
-      schedule_consumer(:preview)
-    end
-
-    for role <- [:analysis, :ticket, :achievement, :notification] do
-      if CMS.Outbox.InteractionQueue.pending?(Atom.to_string(role)) or
-           (role == :analysis and Analysis.interaction_repair_pending?()) do
-        schedule_consumer(role)
-      end
-    end
-
-    for role <- [:search, :cache, :ticket_repair] do
-      if publication_pending?(Atom.to_string(role)) do
-        schedule_consumer(role)
-      end
-    end
-
-    Process.send_after(self(), :dispatch, @poll_ms)
+    Enum.each(ready, &schedule_role/1)
     {:noreply, state}
   end
 
@@ -92,6 +89,58 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     if CMS.Outbox.InteractionRetention.enabled?(), do: schedule_consumer(:retention)
     Process.send_after(self(), :retention, 60_000)
     {:noreply, state}
+  end
+
+  defp pending?(:dispatch, now) do
+    Repo.exists?(from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now))
+  end
+
+  defp pending?(:stats, _now), do: AsyncStats.pending?()
+  defp pending?(:preview, _now), do: MemberPreviews.pending?()
+
+  defp pending?(:analysis, _now) do
+    CMS.Outbox.InteractionQueue.pending?("analysis") or Analysis.interaction_repair_pending?()
+  end
+
+  defp pending?(role, _now) when role in [:ticket, :achievement, :notification] do
+    CMS.Outbox.InteractionQueue.pending?(Atom.to_string(role))
+  end
+
+  defp pending?(role, _now) when role in [:search, :cache, :ticket_repair] do
+    publication_pending?(Atom.to_string(role))
+  end
+
+  defp schedule_role(:dispatch) do
+    case Jobs.interaction_dispatch() do
+      {:ok, _} -> {:ok, :scheduled}
+      {:error, reason} -> Logger.error("Interaction batch wakeup failed: #{inspect(reason)}")
+    end
+  end
+
+  defp schedule_role(role), do: schedule_consumer(role)
+
+  # Oban's unique insert remains the atomic guard. Skip repeated work while a
+  # job is inside the same uniqueness window; older retryable jobs retain the
+  # existing ability to acquire a new wakeup.
+  defp scheduled_roles(now) do
+    cutoff = DateTime.add(now, -60, :second)
+
+    workers =
+      Enum.map([Jobs.InteractionDispatch, Jobs.InteractionConsume], &Oban.Worker.to_string/1)
+
+    Repo.all(
+      from(j in Oban.Job,
+        where:
+          j.worker in ^workers and j.inserted_at > ^cutoff and
+            fragment(
+              "? IN ('interaction_dispatch','interaction_stats','interaction_preview','interaction_effects')",
+              j.queue
+            ) and
+            fragment("? IN ('available','scheduled','executing','retryable')", j.state),
+        select: fragment("COALESCE(?->>'role', 'dispatch')", j.args)
+      )
+    )
+    |> MapSet.new()
   end
 
   defp publication_pending?(consumer) do
@@ -123,9 +172,26 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     previous = Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
 
     try do
-      dispatch()
+      case dispatch() do
+        {:ok, count} = result when count > 0 ->
+          wake_publications()
+          result
+
+        result ->
+          result
+      end
     after
       Repo.put_dynamic_repo(previous)
+    end
+  end
+
+  # Source acknowledgement committed. The periodic scanner also independently
+  # discovers these generations if this wakeup fails or the worker exits.
+  defp wake_publications do
+    scheduled = scheduled_roles(DateTime.utc_now(:second))
+
+    for role <- [:stats, :preview], not MapSet.member?(scheduled, Atom.to_string(role)) do
+      schedule_consumer(role)
     end
   end
 
@@ -157,7 +223,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   defp register_events(events, now) do
     {todos, supported} = subscriptions(events, now)
 
-    with {:ok, :registered} <- register_todos(todos),
+    with {:ok, :registered} <- register_todos(todos, now),
          {:ok, :registered} <- register_targets(supported, now) do
       terminate_dispatched_stats(events, now)
       {:ok, :registered}
@@ -247,14 +313,27 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     }
   end
 
-  defp register_todos(rows) do
+  defp register_todos(rows, now) do
     ordered =
       Enum.sort_by(
         rows,
         &{&1.consumer, &1.partition, &1.target_ref, &1.type, &1.emotion, &1.event_id}
       )
 
-    case Repo.insert_all(ConsumerTodo, ordered) do
+    shared = %{
+      subitem_ref: {:placeholder, :subitem},
+      partition: {:placeholder, :partition},
+      scope_ref: {:placeholder, :scope},
+      available_at: {:placeholder, :now},
+      inserted_at: {:placeholder, :now},
+      updated_at: {:placeholder, :now}
+    }
+
+    records = Enum.map(ordered, &Map.merge(&1, shared))
+
+    case Repo.insert_all(ConsumerTodo, records,
+           placeholders: %{subitem: "event", partition: 0, scope: "stable", now: now}
+         ) do
       {count, _} when count == length(rows) -> {:ok, :registered}
       _ -> {:error, :interaction_todo_registration_incomplete}
     end
