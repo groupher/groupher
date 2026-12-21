@@ -4,13 +4,13 @@
 
 本地实现，整套切换与性能验收仍在施工。
 
-点赞、撤赞、收藏和表情经 CMS 的 Gate、Lifecycle 和 Receipt 命令写入权威 Fact。有效关系变化与可靠 `InteractionEvent` 在同一事务提交。后台独立发布公共计数、成员预览和合法的下游效果。同命令重放保留原 `reactionOutcome`，新命令未改变事实则确认 `UNCHANGED`。
+点赞、撤赞、收藏和表情经 CMS 的 Gate、Lifecycle 和 Receipt 命令写入权威 Fact。有效关系变化与可靠 `InteractionEvent` 在同一事务提交。新事件使用时间局部性的 UUID，领取仍依据持久 pending 状态。后台独立发布公共计数、成员预览和合法的下游效果。同命令重放保留原 `reactionOutcome`，新命令未改变事实则确认 `UNCHANGED`。
 
 [Mutation 入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/interactions.ex) · [Reaction 命令](../../../backend/api/lib/groupher_server/cms/interactions/reactions.ex) · [源事件](../../../backend/api/lib/groupher_server/cms/interactions/events.ex)
 
 ## 读取与命令恢复
 
-公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共 Query 缓存保存服务器已发布结果并按版本合并；Stats、带互动数据的评论分页和互动排序的 HTTP 响应使用 no-store，避免无代次比较能力的共享缓存接受迟到回填。稳定内容请求仍沿原缓存头合同。成员预览使用独立 revision、pending 与只读 Gate 接口，成员资料按已发布用户 ID 读取。互动命令结果中的评论成员资料使用缓存命中或已持久化的显示快照，命令响应无需同步登记资料刷新任务；普通页面读取继续按既有 stale-first 策略刷新。
+公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共 Query 缓存保存服务器已发布结果并按版本合并；Stats、带互动数据的评论分页和互动排序的 HTTP 响应使用 no-store，避免无代次比较能力的共享缓存接受迟到回填。稳定内容请求仍沿原缓存头合同。成员预览使用独立 revision、pending 与只读 Gate 接口，单维度查询在一次 SQL 中读取已发布成员 ID 和限定资料，无需读取其他统计维度。互动命令结果中的评论成员资料使用缓存命中或已持久化的显示快照，命令响应无需同步登记资料刷新任务；普通页面读取继续按既有 stale-first 策略刷新。
 
 [CommandResult](../../../backend/api/lib/groupher_server/cms/interactions/command_result.ex) · [ArticleStats](../../../backend/api/lib/groupher_server/cms/article_stats.ex) · [互动读取](../../../backend/api/lib/groupher_server/cms/interactions/projection/query.ex) · [前端回执](../../../frontend/core/query/mutation/articleReceipt.ts) · [成员查询](../../../frontend/core/query/memberPreview.ts)
 

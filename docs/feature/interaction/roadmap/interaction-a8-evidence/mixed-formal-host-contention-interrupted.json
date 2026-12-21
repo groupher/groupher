@@ -1,0 +1,1293 @@
+{
+  "windows": [
+    {
+      "mode": "hotspot",
+      "throughput": 13.568138376210321,
+      "errors": 0,
+      "pair": 1,
+      "ticket_feedback": {
+        "facts": 10,
+        "published": 10
+      },
+      "mismatches": 0,
+      "lanes": 4,
+      "resources": {
+        "database": {
+          "inserted": 4077,
+          "commits": 14075,
+          "rollbacks": 0,
+          "blocks_read": 9269,
+          "blocks_hit": 847571,
+          "updated": 6574,
+          "deleted": 341,
+          "deadlocks": 0,
+          "temp_bytes": 0,
+          "block_read_ms": 0,
+          "block_write_ms": 0
+        },
+        "sql": {
+          "background": {
+            "count": 11214,
+            "query_us": 57613409,
+            "queue_us": 108105854,
+            "decode_us": 9475
+          },
+          "foreground": {
+            "count": 22157,
+            "query_us": 142484968,
+            "queue_us": 9185620,
+            "decode_us": 39185
+          }
+        },
+        "role_metrics": {},
+        "statement_metrics": null,
+        "storage_bytes": 802816
+      },
+      "drain_complete": true,
+      "reader_errors": 0,
+      "confirmed": 433,
+      "visibility_samples": [
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 362079,
+          "stats_lower_us": 2776058,
+          "stats_upper_us": 3820478,
+          "preview_lower_us": 2839805,
+          "preview_upper_us": 4109259,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 38390,
+          "stats_lower_us": 1256248,
+          "stats_upper_us": 1506490,
+          "preview_lower_us": 1305226,
+          "preview_upper_us": 1512408,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 609359,
+          "stats_lower_us": 884569,
+          "stats_upper_us": 1099178,
+          "preview_lower_us": 931298,
+          "preview_upper_us": 1108426,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 136698,
+          "stats_lower_us": 5,
+          "stats_upper_us": 134760,
+          "preview_lower_us": 10707,
+          "preview_upper_us": 143150,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 414128,
+          "stats_lower_us": 374481,
+          "stats_upper_us": 640577,
+          "preview_lower_us": 454120,
+          "preview_upper_us": 742791,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 278460,
+          "stats_lower_us": 155537,
+          "stats_upper_us": 316057,
+          "preview_lower_us": 316059,
+          "preview_upper_us": 457046,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 272593,
+          "stats_lower_us": 1958653,
+          "stats_upper_us": 2234419,
+          "preview_lower_us": 2020029,
+          "preview_upper_us": 2245937,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 1821327,
+          "stats_lower_us": 2162469,
+          "stats_upper_us": 3608525,
+          "preview_lower_us": 3608528,
+          "preview_upper_us": 5200406,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 20949,
+          "stats_lower_us": 1311673,
+          "stats_upper_us": 1482134,
+          "preview_lower_us": 1342305,
+          "preview_upper_us": 1491387,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 515388,
+          "stats_lower_us": 1456053,
+          "stats_upper_us": 2512479,
+          "preview_lower_us": 979649,
+          "preview_upper_us": 2337082,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 1670157,
+          "stats_lower_us": 139523,
+          "stats_upper_us": 292343,
+          "preview_lower_us": 149419,
+          "preview_upper_us": 319063,
+          "probe_errors": 0
+        }
+      ],
+      "elapsed_ms": 31913,
+      "drain_ms": 4103,
+      "attempts": 433,
+      "request_latency_us": {
+        "p50": 69401,
+        "p95": 1113194,
+        "p99": 1874333
+      },
+      "reader_latency_us": {
+        "p50": 1018774,
+        "p95": 1893109,
+        "p99": 4135785
+      },
+      "pending_max": 151,
+      "pending_samples": [
+        {
+          "pending": 80,
+          "at": 1797826227410,
+          "roles": {
+            "analysis": 14,
+            "cache": 12,
+            "notification": 10,
+            "search": 2,
+            "source": 24,
+            "ticket": 18,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 105,
+          "at": 1797826225911,
+          "roles": {
+            "analysis": 14,
+            "cache": 12,
+            "notification": 10,
+            "preview": 5,
+            "search": 2,
+            "source": 13,
+            "stats": 27,
+            "ticket": 18,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 139,
+          "at": 1797826224056,
+          "roles": {
+            "achievement": 14,
+            "analysis": 29,
+            "cache": 12,
+            "notification": 24,
+            "search": 2,
+            "source": 5,
+            "stats": 8,
+            "ticket": 39,
+            "ticket_feedback": 6
+          }
+        },
+        {
+          "pending": 46,
+          "at": 1797826222471,
+          "roles": {
+            "source": 40,
+            "ticket_feedback": 6
+          }
+        },
+        {
+          "pending": 151,
+          "at": 1797826221957,
+          "roles": {
+            "achievement": 13,
+            "analysis": 30,
+            "cache": 11,
+            "notification": 5,
+            "preview": 6,
+            "search": 2,
+            "source": 1,
+            "stats": 19,
+            "ticket": 58,
+            "ticket_feedback": 6
+          }
+        },
+        {
+          "pending": 115,
+          "at": 1797826219918,
+          "roles": {
+            "achievement": 3,
+            "analysis": 5,
+            "cache": 12,
+            "notification": 37,
+            "preview": 6,
+            "search": 2,
+            "source": 3,
+            "stats": 15,
+            "ticket": 26,
+            "ticket_feedback": 6
+          }
+        },
+        {
+          "pending": 113,
+          "at": 1797826219454,
+          "roles": {
+            "achievement": 14,
+            "analysis": 4,
+            "cache": 12,
+            "notification": 24,
+            "preview": 4,
+            "search": 2,
+            "source": 4,
+            "stats": 12,
+            "ticket": 37,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 108,
+          "at": 1797826218947,
+          "roles": {
+            "achievement": 8,
+            "analysis": 16,
+            "cache": 6,
+            "notification": 14,
+            "preview": 6,
+            "source": 3,
+            "stats": 33,
+            "ticket": 22,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 93,
+          "at": 1797826217546,
+          "roles": {
+            "achievement": 8,
+            "analysis": 19,
+            "cache": 12,
+            "notification": 8,
+            "preview": 3,
+            "search": 2,
+            "source": 1,
+            "stats": 10,
+            "ticket": 26,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 121,
+          "at": 1797826217142,
+          "roles": {
+            "achievement": 15,
+            "cache": 12,
+            "notification": 24,
+            "preview": 4,
+            "search": 2,
+            "source": 5,
+            "stats": 8,
+            "ticket": 51,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 113,
+          "at": 1797826215857,
+          "roles": {
+            "achievement": 9,
+            "analysis": 4,
+            "cache": 11,
+            "notification": 16,
+            "preview": 6,
+            "search": 2,
+            "source": 4,
+            "stats": 18,
+            "ticket": 43,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 71,
+          "at": 1797826214590,
+          "roles": {
+            "achievement": 1,
+            "analysis": 14,
+            "cache": 12,
+            "notification": 4,
+            "search": 1,
+            "source": 18,
+            "ticket": 21,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 80,
+          "at": 1797826212571,
+          "roles": {
+            "achievement": 1,
+            "analysis": 14,
+            "cache": 12,
+            "notification": 6,
+            "preview": 5,
+            "search": 2,
+            "source": 3,
+            "stats": 12,
+            "ticket": 21,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 55,
+          "at": 1797826207735,
+          "roles": {
+            "achievement": 5,
+            "cache": 10,
+            "notification": 9,
+            "search": 1,
+            "source": 12,
+            "ticket": 18,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 74,
+          "at": 1797826205648,
+          "roles": {
+            "achievement": 4,
+            "analysis": 7,
+            "cache": 9,
+            "notification": 8,
+            "preview": 5,
+            "search": 1,
+            "source": 4,
+            "stats": 15,
+            "ticket": 12,
+            "ticket_feedback": 9
+          }
+        },
+        {
+          "pending": 115,
+          "at": 1797826205253,
+          "roles": {
+            "achievement": 13,
+            "analysis": 3,
+            "cache": 7,
+            "notification": 22,
+            "preview": 5,
+            "search": 1,
+            "source": 3,
+            "stats": 13,
+            "ticket": 48,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 87,
+          "at": 1797826203747,
+          "roles": {
+            "achievement": 7,
+            "analysis": 20,
+            "cache": 12,
+            "notification": 10,
+            "search": 2,
+            "source": 9,
+            "ticket": 23,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 62,
+          "at": 1797826202850,
+          "roles": {
+            "achievement": 2,
+            "analysis": 9,
+            "cache": 12,
+            "notification": 1,
+            "preview": 5,
+            "search": 2,
+            "source": 15,
+            "ticket": 12,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 62,
+          "at": 1797826199742,
+          "roles": {
+            "achievement": 6,
+            "analysis": 10,
+            "cache": 12,
+            "notification": 10,
+            "search": 2,
+            "source": 4,
+            "stats": 4,
+            "ticket": 14,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 5,
+          "at": 1797826199360,
+          "roles": {
+            "source": 5,
+            "ticket_feedback": 0
+          }
+        }
+      ],
+      "source_count": 656536,
+      "publication_count": 97017,
+      "error_examples": [],
+      "mismatch_dimensions": [],
+      "operation_counts": {
+        "addToCollect": 44,
+        "emotionToComment": 43,
+        "emotionToPost": 42,
+        "removeFromCollect": 43,
+        "undoEmotionToComment": 44,
+        "undoEmotionToPost": 44,
+        "undoUpvoteComment": 44,
+        "undoUpvotePost": 43,
+        "upvoteComment": 43,
+        "upvotePost": 43
+      }
+    },
+    {
+      "mode": "distributed",
+      "throughput": 31.4192849404117,
+      "errors": 0,
+      "pair": 1,
+      "ticket_feedback": {
+        "facts": 10,
+        "published": 10
+      },
+      "mismatches": 0,
+      "lanes": 4,
+      "resources": {
+        "database": {
+          "inserted": 8485,
+          "commits": 27807,
+          "rollbacks": 0,
+          "blocks_read": 14968,
+          "blocks_hit": 1357066,
+          "updated": 15493,
+          "deleted": 739,
+          "deadlocks": 0,
+          "temp_bytes": 0,
+          "block_read_ms": 0,
+          "block_write_ms": 0
+        },
+        "sql": {
+          "background": {
+            "count": 23399,
+            "query_us": 51878998,
+            "queue_us": 82679639,
+            "decode_us": 31314
+          },
+          "foreground": {
+            "count": 48665,
+            "query_us": 135176390,
+            "queue_us": 8356220,
+            "decode_us": 56485
+          }
+        },
+        "role_metrics": {},
+        "statement_metrics": null,
+        "storage_bytes": 1613824
+      },
+      "drain_complete": true,
+      "reader_errors": 0,
+      "confirmed": 957,
+      "visibility_samples": [
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 889079,
+          "stats_lower_us": 33,
+          "stats_upper_us": 135727,
+          "preview_lower_us": 9843,
+          "preview_upper_us": 142792,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 637346,
+          "stats_lower_us": 46,
+          "stats_upper_us": 223530,
+          "preview_lower_us": 17824,
+          "preview_upper_us": 237623,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 31303,
+          "stats_lower_us": 4,
+          "stats_upper_us": 131738,
+          "preview_lower_us": 8020,
+          "preview_upper_us": 148299,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 549880,
+          "stats_lower_us": 195050,
+          "stats_upper_us": 440752,
+          "preview_lower_us": 259524,
+          "preview_upper_us": 455251,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 51046,
+          "stats_lower_us": 6,
+          "stats_upper_us": 180517,
+          "preview_lower_us": 180519,
+          "preview_upper_us": 586569,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 207186,
+          "stats_lower_us": 966405,
+          "stats_upper_us": 1169720,
+          "preview_lower_us": 0,
+          "preview_upper_us": 526367,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 497734,
+          "stats_lower_us": 317813,
+          "stats_upper_us": 446254,
+          "preview_lower_us": 327233,
+          "preview_upper_us": 502257,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 39317,
+          "stats_lower_us": 129457,
+          "stats_upper_us": 260020,
+          "preview_lower_us": 140687,
+          "preview_upper_us": 266441,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 31112,
+          "stats_lower_us": 25,
+          "stats_upper_us": 231189,
+          "preview_lower_us": 0,
+          "preview_upper_us": 23281,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 332682,
+          "stats_lower_us": 351489,
+          "stats_upper_us": 640881,
+          "preview_lower_us": 640883,
+          "preview_upper_us": 788654,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 789624,
+          "stats_lower_us": 812634,
+          "stats_upper_us": 971871,
+          "preview_lower_us": 831798,
+          "preview_upper_us": 1023792,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 82258,
+          "stats_lower_us": 212247,
+          "stats_upper_us": 869374,
+          "preview_lower_us": 869377,
+          "preview_upper_us": 1409504,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 130896,
+          "stats_lower_us": 1519566,
+          "stats_upper_us": 1692738,
+          "preview_lower_us": 1268871,
+          "preview_upper_us": 1582483,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 533983,
+          "stats_lower_us": 549944,
+          "stats_upper_us": 881538,
+          "preview_lower_us": 377986,
+          "preview_upper_us": 768296,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 429937,
+          "stats_lower_us": 619525,
+          "stats_upper_us": 756323,
+          "preview_lower_us": 503096,
+          "preview_upper_us": 644813,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 394618,
+          "stats_lower_us": 844503,
+          "stats_upper_us": 1015774,
+          "preview_lower_us": 34426,
+          "preview_upper_us": 520670,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 532866,
+          "stats_lower_us": 113916,
+          "stats_upper_us": 235679,
+          "preview_lower_us": 235681,
+          "preview_upper_us": 353417,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "upvotePost",
+          "request_us": 793568,
+          "stats_lower_us": 525842,
+          "stats_upper_us": 668742,
+          "preview_lower_us": 252588,
+          "preview_upper_us": 420500,
+          "probe_errors": 0
+        },
+        {
+          "ok": true,
+          "action": "undoUpvotePost",
+          "request_us": 66684,
+          "stats_lower_us": 19,
+          "stats_upper_us": 136509,
+          "preview_lower_us": 10846,
+          "preview_upper_us": 146224,
+          "probe_errors": 0
+        }
+      ],
+      "elapsed_ms": 30459,
+      "drain_ms": 67,
+      "attempts": 957,
+      "request_latency_us": {
+        "p50": 35988,
+        "p95": 617209,
+        "p99": 1086973
+      },
+      "reader_latency_us": {
+        "p50": 359412,
+        "p95": 1576725,
+        "p99": 1636986
+      },
+      "pending_max": 297,
+      "pending_samples": [
+        {
+          "pending": 222,
+          "at": 1797826265515,
+          "roles": {
+            "achievement": 11,
+            "analysis": 26,
+            "cache": 70,
+            "notification": 18,
+            "preview": 14,
+            "search": 2,
+            "source": 3,
+            "stats": 41,
+            "ticket": 37,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 174,
+          "at": 1797826263984,
+          "roles": {
+            "achievement": 16,
+            "analysis": 17,
+            "cache": 93,
+            "notification": 14,
+            "search": 5,
+            "source": 10,
+            "ticket": 19,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 150,
+          "at": 1797826263610,
+          "roles": {
+            "achievement": 6,
+            "cache": 100,
+            "notification": 25,
+            "search": 4,
+            "source": 5,
+            "ticket": 10,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 156,
+          "at": 1797826262327,
+          "roles": {
+            "analysis": 21,
+            "cache": 104,
+            "notification": 16,
+            "search": 2,
+            "source": 12,
+            "ticket": 1,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 241,
+          "at": 1797826261890,
+          "roles": {
+            "achievement": 10,
+            "analysis": 58,
+            "cache": 98,
+            "notification": 23,
+            "preview": 2,
+            "search": 12,
+            "source": 7,
+            "stats": 12,
+            "ticket": 19,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 206,
+          "at": 1797826261450,
+          "roles": {
+            "achievement": 37,
+            "analysis": 43,
+            "cache": 93,
+            "notification": 8,
+            "search": 12,
+            "source": 13,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 286,
+          "at": 1797826259996,
+          "roles": {
+            "achievement": 33,
+            "analysis": 35,
+            "cache": 93,
+            "notification": 10,
+            "preview": 7,
+            "search": 9,
+            "source": 0,
+            "stats": 24,
+            "ticket": 75,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 244,
+          "at": 1797826259556,
+          "roles": {
+            "achievement": 27,
+            "analysis": 24,
+            "cache": 88,
+            "notification": 18,
+            "preview": 3,
+            "search": 13,
+            "source": 4,
+            "stats": 5,
+            "ticket": 62,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 168,
+          "at": 1797826259253,
+          "roles": {
+            "achievement": 11,
+            "cache": 67,
+            "notification": 26,
+            "preview": 4,
+            "search": 25,
+            "source": 11,
+            "stats": 3,
+            "ticket": 21,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 200,
+          "at": 1797826258648,
+          "roles": {
+            "achievement": 8,
+            "analysis": 42,
+            "cache": 59,
+            "notification": 18,
+            "preview": 4,
+            "search": 26,
+            "source": 4,
+            "stats": 23,
+            "ticket": 12,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 137,
+          "at": 1797826257534,
+          "roles": {
+            "achievement": 16,
+            "analysis": 19,
+            "cache": 51,
+            "notification": 16,
+            "search": 4,
+            "source": 6,
+            "ticket": 25,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 170,
+          "at": 1797826257065,
+          "roles": {
+            "achievement": 13,
+            "analysis": 12,
+            "cache": 47,
+            "notification": 40,
+            "preview": 8,
+            "search": 2,
+            "source": 1,
+            "stats": 28,
+            "ticket": 19,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 188,
+          "at": 1797826255632,
+          "roles": {
+            "achievement": 1,
+            "analysis": 36,
+            "cache": 94,
+            "notification": 34,
+            "search": 6,
+            "source": 8,
+            "stats": 4,
+            "ticket": 5,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 198,
+          "at": 1797826255268,
+          "roles": {
+            "achievement": 23,
+            "cache": 83,
+            "notification": 36,
+            "search": 4,
+            "source": 20,
+            "ticket": 32,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 241,
+          "at": 1797826253816,
+          "roles": {
+            "achievement": 21,
+            "analysis": 45,
+            "cache": 81,
+            "notification": 52,
+            "preview": 4,
+            "search": 2,
+            "source": 4,
+            "stats": 8,
+            "ticket": 24,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 189,
+          "at": 1797826253433,
+          "roles": {
+            "achievement": 9,
+            "analysis": 22,
+            "cache": 92,
+            "notification": 33,
+            "search": 5,
+            "source": 7,
+            "stats": 8,
+            "ticket": 9,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 168,
+          "at": 1797826252813,
+          "roles": {
+            "cache": 93,
+            "notification": 22,
+            "search": 4,
+            "source": 23,
+            "ticket": 26,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 230,
+          "at": 1797826251946,
+          "roles": {
+            "achievement": 28,
+            "analysis": 34,
+            "cache": 97,
+            "notification": 22,
+            "preview": 4,
+            "search": 3,
+            "source": 1,
+            "stats": 15,
+            "ticket": 26,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 216,
+          "at": 1797826251478,
+          "roles": {
+            "achievement": 20,
+            "analysis": 19,
+            "cache": 97,
+            "notification": 45,
+            "preview": 5,
+            "search": 2,
+            "source": 3,
+            "stats": 18,
+            "ticket": 7,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 198,
+          "at": 1797826249781,
+          "roles": {
+            "achievement": 19,
+            "analysis": 12,
+            "cache": 96,
+            "notification": 61,
+            "search": 7,
+            "source": 3,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 250,
+          "at": 1797826249458,
+          "roles": {
+            "achievement": 14,
+            "cache": 100,
+            "notification": 54,
+            "preview": 1,
+            "search": 6,
+            "source": 10,
+            "ticket": 65,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 237,
+          "at": 1797826248458,
+          "roles": {
+            "achievement": 8,
+            "analysis": 1,
+            "cache": 102,
+            "notification": 46,
+            "search": 5,
+            "source": 8,
+            "stats": 5,
+            "ticket": 62,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 297,
+          "at": 1797826247448,
+          "roles": {
+            "achievement": 11,
+            "analysis": 37,
+            "cache": 103,
+            "notification": 35,
+            "preview": 17,
+            "search": 2,
+            "source": 2,
+            "stats": 37,
+            "ticket": 49,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 215,
+          "at": 1797826245545,
+          "roles": {
+            "achievement": 9,
+            "analysis": 37,
+            "cache": 86,
+            "notification": 55,
+            "source": 24,
+            "ticket_feedback": 4
+          }
+        },
+        {
+          "pending": 273,
+          "at": 1797826245234,
+          "roles": {
+            "achievement": 7,
+            "analysis": 30,
+            "cache": 90,
+            "notification": 62,
+            "search": 2,
+            "source": 3,
+            "stats": 13,
+            "ticket": 65,
+            "ticket_feedback": 1
+          }
+        },
+        {
+          "pending": 221,
+          "at": 1797826243911,
+          "roles": {
+            "achievement": 21,
+            "analysis": 8,
+            "cache": 94,
+            "notification": 42,
+            "preview": 2,
+            "search": 4,
+            "source": 4,
+            "stats": 10,
+            "ticket": 35,
+            "ticket_feedback": 1
+          }
+        },
+        {
+          "pending": 249,
+          "at": 1797826243460,
+          "roles": {
+            "achievement": 13,
+            "analysis": 26,
+            "cache": 90,
+            "notification": 36,
+            "preview": 3,
+            "search": 2,
+            "source": 1,
+            "stats": 12,
+            "ticket": 66,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 246,
+          "at": 1797826242018,
+          "roles": {
+            "achievement": 9,
+            "analysis": 20,
+            "cache": 80,
+            "notification": 50,
+            "preview": 5,
+            "search": 1,
+            "source": 0,
+            "stats": 25,
+            "ticket": 56,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 207,
+          "at": 1797826241607,
+          "roles": {
+            "achievement": 8,
+            "analysis": 8,
+            "cache": 73,
+            "notification": 46,
+            "search": 6,
+            "source": 8,
+            "stats": 10,
+            "ticket": 48,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 225,
+          "at": 1797826239765,
+          "roles": {
+            "achievement": 16,
+            "analysis": 22,
+            "cache": 54,
+            "notification": 31,
+            "preview": 9,
+            "search": 3,
+            "source": 14,
+            "stats": 38,
+            "ticket": 38,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 130,
+          "at": 1797826239433,
+          "roles": {
+            "achievement": 6,
+            "analysis": 41,
+            "cache": 56,
+            "notification": 9,
+            "search": 1,
+            "source": 10,
+            "stats": 7,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 175,
+          "at": 1797826238111,
+          "roles": {
+            "achievement": 7,
+            "analysis": 28,
+            "cache": 47,
+            "notification": 16,
+            "preview": 5,
+            "search": 5,
+            "source": 1,
+            "stats": 16,
+            "ticket": 50,
+            "ticket_feedback": 0
+          }
+        },
+        {
+          "pending": 99,
+          "at": 1797826237586,
+          "roles": {
+            "achievement": 11,
+            "analysis": 9,
+            "cache": 27,
+            "notification": 18,
+            "search": 4,
+            "source": 8,
+            "stats": 6,
+            "ticket": 13,
+            "ticket_feedback": 3
+          }
+        },
+        {
+          "pending": 93,
+          "at": 1797826236680,
+          "roles": {
+            "achievement": 8,
+            "analysis": 4,
+            "cache": 21,
+            "notification": 15,
+            "preview": 8,
+            "search": 3,
+            "source": 2,
+            "stats": 21,
+            "ticket": 8,
+            "ticket_feedback": 3
+          }
+        },
+        {
+          "pending": 5,
+          "at": 1797826235605,
+          "roles": {
+            "source": 5,
+            "ticket_feedback": 0
+          }
+        }
+      ],
+      "source_count": 657512,
+      "publication_count": 97384,
+      "error_examples": [],
+      "mismatch_dimensions": [],
+      "operation_counts": {
+        "addToCollect": 92,
+        "emotionToBlog": 8,
+        "emotionToChangelog": 8,
+        "emotionToComment": 94,
+        "emotionToDoc": 8,
+        "emotionToPost": 72,
+        "removeFromCollect": 100,
+        "undoEmotionToBlog": 8,
+        "undoEmotionToChangelog": 8,
+        "undoEmotionToComment": 97,
+        "undoEmotionToDoc": 8,
+        "undoEmotionToPost": 71,
+        "undoUpvoteBlog": 8,
+        "undoUpvoteChangelog": 8,
+        "undoUpvoteComment": 96,
+        "undoUpvoteDoc": 8,
+        "undoUpvotePost": 73,
+        "upvoteBlog": 8,
+        "upvoteChangelog": 8,
+        "upvoteComment": 96,
+        "upvoteDoc": 8,
+        "upvotePost": 70
+      }
+    }
+  ],
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 89,
+  "foreground_pool": 12,
+  "duration_seconds": 30,
+  "workload": "mixed",
+  "prior_source_count": 656092,
+  "prior_pending": 0,
+  "prior_pending_roles": {
+    "source": 0,
+    "ticket_feedback": 0
+  }
+}

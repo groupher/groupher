@@ -75,4 +75,14 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncFacts do
 
   @doc "从候选项提取稳定消费维度。"
   def key(target), do: {target.target_type, target.type, target.emotion}
+
+  @doc "按已排好优先级的目标中首次出现的维度顺序组批。"
+  def ordered_groups(targets) do
+    groups = Enum.group_by(targets, &key/1)
+
+    targets
+    |> Enum.map(&key/1)
+    |> Enum.uniq()
+    |> Enum.map(&{&1, Map.fetch!(groups, &1)})
+  end
 end

@@ -299,3 +299,25 @@ F09 加速积压诊断使用 4 lane、停共享 effect 队列 181.167s、lane �
 [同库表统计](interaction-table-stats.txt) 显示 Todo 约 176 万 live、34.9 万 dead、372MB heap 与 312MB indexes；源事件约 51.5 万 live、8.97 万 dead。两个源留存索引的键及谓词完全一致，各约 22MB；旧 pending-target 索引与已使用的 unfinished-target 索引覆盖重叠，后者包含实际查询所需的 scope_ref。[索引定义与使用统计](interaction-index-stats.txt)。下一候选移除重复留存索引及重叠的旧目标索引，保留完整约束及按消费者/目标查找的有效索引；源事件及 Todo 调低自动清理触发比例，以缩短失效行累积周期，不清理可见业务数据。批量 Todo 写入对相同时间、scope、分区和子项使用共享 bind 参数，精确行数与源确认合同保持。必须在同库继续核对 F13 及真实 SQL/恢复，索引使用次数不能单独证明可删。
 
 队列存储 migration `20261220001700` 在同一 worktree 的 test 与 dev 隔离库均成功应用，派发、发布、恢复回归 14/14 通过。随后 PostgreSQL 自动清理完成，[表统计](interaction-table-after-storage.txt) 中源 dead tuples 为 0、Todo 约 3023，来自数据库统计估计，未执行业务历史清除；索引尺寸分别为 195MB、276MB。[原 F13 百万热点待办重新验证](fairness-million-storage.json) 的领取 9.788ms、普通目标随批发布 79.742ms，普通目标计数正确，实际执行计划使用就绪进度索引与 unfinished-target 索引（2 个就绪目标、每目标一次索引探测），通过 1s 原预算。
+
+提交 `e0ce17b0f` 后的[存储候选定向共同负载](latency-diagnostic-storage.json)，24 并发两个窗口 8257 次确认、零错误及最终差异、排空 1.187s / 6.946s，38 条探针均获得上界且均在 2s 以内，仍有超出 1s 的发布观测。接近原来源规模的 [F14 加速诊断](dispatcher-downtime-diagnostic-storage.json)，停派发 110.209s、13,291 个可靠来源，42.650s 全部恢复且零差异，仍超 30s 回收目标。Dispatcher 累计 SQL 15.480s、通知 18.007s、Analysis 8.294s、Stats 6.279s。本轮并未降低任何验收预算，继续优化来源索引写入局部性及集合 SQL 参数成本。
+
+新增事件改用 Ecto 支持的 UUIDv7 单节点单调生成以改善索引局部性，ID 继续作为不透明身份，领取依赖 `wakeup_pending`。正常订阅只传事件 ID 与角色集合，由已锁定来源行直接 INSERT SELECT 生成精确 Todo，仍核对插入数，未知来源仍独立登记失败。Stats/Preview 按最早候选首次出现的维度顺序组批，Preview 先按最老代次与稳定 ID 排序。26 个发布/修复/维度/自动运行用例通过，再定向确认旧 v4 较小 ID 在新来源完成后进入待派发时仍能结清，2/2 通过。
+
+[UUIDv7 与集合 Todo 候选定向复测](latency-diagnostic-v7-set-todo.json) 24 并发两个 30s 窗口共 8452 次确认，零错误及差异，热点/分散排空 2.341s / 4.440s。热点 Stats p95/p99 可见性上界 0.817s / 1.159s，Preview 1.096s / 1.170s；分散 Stats 1.167s / 1.449s，Preview 1.522s / 1.596s。全部 43 个探针取得可见上界，分位值仅为定向样本，仍须原 18 窗口验收。
+
+[同候选 F14 加速复测](dispatcher-downtime-diagnostic-v7.json) 110.491s、12,890 个可靠来源，36.542s 完整结清且零差异。与上一相近规模 13,291 来源的加速诊断相比，Dispatcher 累计 SQL 从 15.480s 降至 5.762s，Analysis 从 8.294s 降至 3.351s。通知 33,322 条 SQL、17.935s，已是最大数据库工作量。原恢复预算仍失败，继续优化同一未读通知的成员集合持久化。因两次主机负载及样本量不同，实际恢复时间不能归因于单一变更。
+
+下一候选在同一未读通知目标下按实际互动成员集合合并可靠送达键、通知成员 INSERT 与有界展示更新，公共通知命令继续使用既有分组及幂等规则。七个真实独立成员对同一收件人的通知 SQL 回归确认仅两次 NoticeActor INSERT（首个创建成员及剩余集合）和一次该收件人的邮箱 UPDATE，实际 distinct actor 七人、展示五人、未读通知一条。Preview 单维度真实 GraphQL 原入口 SQL 探针确认会同时读取三个成员维度，现改为 Gate 后只读取请求维度的 Preview、就绪进度及未派发来源并查询限定成员资料，回归实测由三条投影查询降至一条。统计缺行修复期间仍返回独立已发布的 Preview 代次。两个旧缓存测试从已退役的 MemberPreviewBatch 迁移至真实 Dispatcher、pending/发布的有序缓存 generation 和本地 Cloudflare stub，覆盖跨绑定列表、详情和评论回复页的失效，以及同命令重放不推进代次。相关 85/85 个用例最终通过。
+
+[同版 F09 加速复测](analysis-downtime-diagnostic-notice-group.json) 4 lane、共享 effect 队列实际暂停约 111s、无 lane 间隔，13,266 个确认，与原一小时 13,235 个确认接近。恢复前 7,962 个 Analysis 来源全部入账，跨日历史重算由 partial 转为 complete/2，最终对账无差异，恢复 17.886s，低于原 30s 恢复预算。通知 SQL 22,014 条、累计 10.608s，较前一近规模加速诊断 51,441 条下降；achievement 13,508 条、6.502s，Analysis 641 条、2.725s。该结果验证恢复能力的定向候选有效，原一小时连续输入、晚到历史和生产条件仍须以正式报告核对。
+
+[同版 F14 加速复测](dispatcher-downtime-diagnostic-notice-group.json) 4 lane、110s 配置下实际暂停约 111s、无 lane 间隔，10,561 个可靠源在恢复前全部存在，17.635s 自动结清、零差异，符合原 30s 预算。通知 SQL 14,733 条、累计 6.755s，源派发 SQL 281 条、3.901s。此次积压量小于原一小时的 13,203 条，不能代替原规模正式停机；进入原 4/12/24 并发、各三对混合负载窗口及原一小时 F09/F14 的完整复测。
+
+首次尝试完整 18 窗口时，4 并发三对的热点吞吐约 24～30/s、分散约 32～59/s，数据库读块异常升高，主机负载达到 64。完成六窗后中断该受观测系统干扰的运行，保留[六窗原始记录](mixed-formal-observer-scan-interrupted.json)和未确认来源，后续自动恢复。真实计划定位到验收探针的 `status NOT IN ('done','terminated')` 条件没有使用部分索引，触发并行全表扫描。[实际原计划](observer-old-analyze.txt) 读取 48,907 个块，执行 912.003ms；按现有非空状态检查约束改为数学等价的 `status IN ('pending','claimed','failed')` 后，[实际新计划](observer-equivalent-analyze.txt) 使用 unfinished-target 索引，只读 174 个块、执行 20.525ms，两者均处理相同的 88 条待办、5 个角色。测试仍在原频率计算同一待办集合及同样的用户可见读写，修复观测自身对数据库的干扰，不调整工作量、连接配额、时长或通过线。旧报告保留并注明中断条件，重新完整运行 18 窗口。
+
+[完整共同负载复测](mixed-formal-indexed-observer.json) 原前台 12 / 后台 2 连接，4/12/24 并发各三对、每窗 30s，18 窗口全部结束。66,270 次有效确认，零 GraphQL 读写错误、零最终差异，最长排空 3.268s。535 条独立哨兵均有效，Stats 无右删失，Preview 1 条右删失，保守统计将缺上界保留为正无穷。最近秩 Stats 下界 p95/p99 0.561s/1.137s、上界 0.872s/1.472s，符合 1s/2s；Preview 下界 0.807s/1.437s、上界 1.017s/1.676s，p95 上界仍不能确认达标，27 条上界超过 1s，是最接近门槛的一轮。主机负载大幅波动，低并发热点/分散中位吞吐分别 38.1/s、68.2/s，中高并发 12 为 163.5/s、144.4/s，24 为 163.5/s、152.8/s，不与旧版本不同主机负载下的吞吐简单归因。前台/后台实测 SQL 合计 3,166,037 / 802,696，互动表物理增加 148,070,400 bytes。
+
+[待来源存在性诊断](preview-pending-plan.txt) 当前既有 pending-source 索引已执行约 1.038ms，暂无新增同用途索引的依据。继续将单维度已授权 Preview 的有界成员资料合入同一 SQL，消除第二次资料查询及连接等待，保留独立代次、按已发布 ID 顺序和缺失资料的处理。
+
+单维度 Preview 的成员资料合入同一 SQL 后，实际查询回归确认带非空已发布成员的读取只执行一条 SQL。Preview、缓存 generation、Projection 查询共 18/18 通过。下一次完整共同负载的头两个 4 并发窗口遇到本机外部运行进程持续争用，主机负载峰值约 74（8 逻辑核），吞吐分别约 13.6/s、31.5/s，明显偏离历史同规格。此时计数探针已经走目标索引，首窗数据库 read blocks 9,269，并未出现上一轮百万行观测全扫的读块。中断本轮并保留[两个窗口及实际观测值](mixed-formal-host-contention-interrupted.json)，继续同版原一小时 F09/F14 复测，随后完整重跑共同负载。

@@ -64,6 +64,44 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
     end
   end
 
+  @doc """
+  同事务登记同一通知组的可靠送达键和实际成员，并返回待更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.Commands.SendNotice.record_group_in_transaction(attrs, deliveries)
+  """
+  def record_group_in_transaction(attrs, deliveries)
+      when is_list(deliveries) and deliveries != [] do
+    keys = Enum.map(deliveries, & &1.delivery_key)
+
+    with true <- Map.get(attrs, :type) in [:upvote, :collect],
+         true <- Enum.all?(keys, &(is_binary(&1) and &1 != "")),
+         true <- length(keys) == length(Enum.uniq(keys)),
+         true <-
+           Enum.all?(
+             deliveries,
+             &(is_struct(&1.actor, User) and match?({:ok, _}, validate(attrs, &1.actor)))
+           ),
+         {:ok, claimed} <- Dedup.claim_many(keys) do
+      pending = Enum.filter(deliveries, &MapSet.member?(claimed, &1.delivery_key))
+
+      case pending do
+        [] ->
+          {:ok, %{result: :already_delivered, user_ids: []}}
+
+        deliveries ->
+          with {:ok, notice} <- Persist.upsert_group(attrs, Enum.map(deliveries, & &1.actor)),
+               {:ok, :pass} <- Dedup.attach_many(Enum.map(deliveries, & &1.delivery_key), notice) do
+            {:ok, %{result: notice, user_ids: [notice.user_id]}}
+          end
+      end
+    else
+      false -> {:error, ErrorCat.invalid_notice_args()}
+      {:error, _} = error -> error
+    end
+  end
+
   defp validate(attrs, from_user) do
     with %{user_id: user_id} <- attrs,
          true <- Persist.valid?(attrs),

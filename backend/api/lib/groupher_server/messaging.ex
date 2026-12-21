@@ -78,6 +78,17 @@ defmodule GroupherServer.Messaging do
   end
 
   @doc """
+  同事务登记同一分组通知的可靠成员集合，返回需更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.record_notice_group_in_transaction(notification_attrs, deliveries)
+  """
+  def record_notice_group_in_transaction(attrs, deliveries) do
+    Commands.SendNotice.record_group_in_transaction(attrs, deliveries)
+  end
+
+  @doc """
   在调用者事务中撤销通知成员，返回结果及需合并更新邮箱的收件人。
 
   ## Examples

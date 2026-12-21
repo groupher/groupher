@@ -18,6 +18,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert {:ok, 0} = InteractionDispatcher.dispatch()
     events = Repo.all(from(e in InteractionEvent, where: e.stable_target_ref == ^post.id))
     assert length(events) == 2 and Enum.all?(events, &(not &1.wakeup_pending))
+    assert Enum.all?(events, &(String.at(&1.id, 14) == "7"))
 
     assert 2 ==
              Repo.aggregate(
@@ -37,7 +38,20 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     preview = Enum.find(previews, &(&1.target_ref == post.id))
     assert preview.requested == 1
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+
+    # An old-format, lower UUID may become visible after newer IDs completed.
+    older_id = "00000000-0000-4000-8000-000000000001"
+
+    assert {1, _} =
+             Repo.update_all(
+               from(e in InteractionEvent,
+                 where: e.stable_target_ref == ^post.id and e.wakeup_pending
+               ),
+               set: [id: older_id]
+             )
+
     assert {:ok, count} = InteractionDispatcher.dispatch()
+    refute Repo.get!(InteractionEvent, older_id).wakeup_pending
     assert count >= 1
 
     assert {:ok, :confirmed} =

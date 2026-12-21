@@ -1618,7 +1618,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       Repo.query!("""
       SELECT role, sum(amount)::bigint FROM (
         SELECT 'source' AS role, COUNT(*) AS amount FROM cms.interaction_events WHERE wakeup_pending
-        UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_todos WHERE status NOT IN ('done','terminated') GROUP BY consumer
+        UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_todos WHERE status IN ('pending','claimed','failed') GROUP BY consumer
         UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_consumer_progress WHERE status <> 'terminated' AND requested > applied GROUP BY consumer
         UNION ALL SELECT 'ticket_feedback', COUNT(*) FROM cms.ticket_interaction_intents
       ) pending GROUP BY role

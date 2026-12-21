@@ -46,6 +46,27 @@ defmodule GroupherServer.Messaging.Notices.Dedup do
   end
 
   @doc """
+  集合领取同组可靠送达键，仅返回本事务新领取的键。
+
+  ## Examples
+
+      Dedup.claim_many(["interaction:event-1:notification", "interaction:event-2:notification"])
+  """
+  def claim_many(keys) when is_list(keys) do
+    now = DateTime.utc_now(:second)
+    rows = Enum.map(keys, &%{delivery_key: &1, inserted_at: now})
+
+    {_count, claimed} =
+      Repo.insert_all(__MODULE__, rows,
+        on_conflict: :nothing,
+        conflict_target: [:delivery_key],
+        returning: [:delivery_key]
+      )
+
+    {:ok, MapSet.new(claimed, & &1.delivery_key)}
+  end
+
+  @doc """
   Associates the claimed key with the grouped notice row.
 
   ## Examples
@@ -61,5 +82,22 @@ defmodule GroupherServer.Messaging.Notices.Dedup do
       {1, _} -> {:ok, :pass}
       _ -> {:error, :notice_dedup_not_claimed}
     end
+  end
+
+  @doc """
+  将同组已领取的可靠送达键集合关联到实际通知。
+
+  ## Examples
+
+      Dedup.attach_many(delivery_keys, notice)
+  """
+  def attach_many(keys, %Notice{id: notice_id}) do
+    {count, _} =
+      Repo.update_all(
+        from(delivery in __MODULE__, where: delivery.delivery_key in ^keys),
+        set: [notice_id: notice_id]
+      )
+
+    if count == length(keys), do: {:ok, :pass}, else: {:error, :notice_dedup_not_claimed}
   end
 end

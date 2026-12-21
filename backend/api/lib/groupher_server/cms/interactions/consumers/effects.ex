@@ -53,7 +53,11 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
         %InteractionEvent{type: :collect} = event ->
           {:collect, event.article_ref, event.identity_ref, event.author_user_ref}
 
-        %InteractionEvent{type: type, action: :add} = event when type in [:upvote, :emotion] ->
+        %InteractionEvent{type: :upvote, action: :add} = event ->
+          {:upvote, event.target_type, event.stable_target_ref, event.author_user_ref,
+           event.binding_ref, event.community_ref}
+
+        %InteractionEvent{type: :emotion, action: :add} = event ->
           {event.target_type, event.stable_target_ref, event.type, event.identity_ref,
            event.author_user_ref, event.binding_ref, event.community_ref}
 
@@ -253,9 +257,12 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
         from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
       )
 
-    if length(events) == length(claims),
-      do: deliver_event_group(role, events),
-      else: {:error, :interaction_effect_source_missing}
+    if length(events) == length(claims) do
+      sources = Map.new(events, &{&1.id, &1})
+      deliver_event_group(role, Enum.map(claims, &Map.fetch!(sources, &1.event_id)))
+    else
+      {:error, :interaction_effect_source_missing}
+    end
   end
 
   defp deliver_claims(role, claims) do
@@ -283,6 +290,32 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     if Enum.all?(events, &(Map.take(&1, Map.keys(identity)) == identity)) do
       deliver_collect_notifications(events)
+    else
+      {:error, :interaction_notification_group_mismatch}
+    end
+  end
+
+  defp deliver_event_group(:notification, [%InteractionEvent{type: :upvote} = event | _] = events) do
+    fields = [
+      :type,
+      :action,
+      :target_type,
+      :stable_target_ref,
+      :article_ref,
+      :author_user_ref,
+      :binding_ref,
+      :community_ref
+    ]
+
+    identity = Map.take(event, fields)
+
+    if Enum.all?(events, &(Map.take(&1, fields) == identity)) do
+      representatives = Enum.uniq_by(events, & &1.identity_ref)
+
+      case representatives do
+        [single] -> deliver(:notification, single)
+        group -> deliver_upvote_notification_group(group)
+      end
     else
       {:error, :interaction_notification_group_mismatch}
     end
@@ -556,6 +589,84 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
         {:ok, {post, actor}}
     end
+  end
+
+  defp deliver_upvote_notification_group([event | _] = events) do
+    with {:ok, {article, first_actor}} <- notification_context(event),
+         {:ok, actors} <- group_actors(events, first_actor),
+         {:ok, {attrs, deliveries}} <- group_upvote_notice(event, article, actors),
+         {:ok, delivery} <- Messaging.record_notice_group_in_transaction(attrs, deliveries) do
+      subscriptions =
+        Enum.map(actors, fn {_event, actor} -> %{target: article.community, user: actor} end)
+
+      {:ok, %{result: :delivered, user_ids: delivery.user_ids, subscriptions: subscriptions}}
+    else
+      {:ok, :unavailable} -> {:error, :interaction_notification_group_unavailable}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp group_actors(events, first_actor) do
+    remaining_ids = events |> Enum.map(& &1.identity_ref) |> Enum.reject(&(&1 == first_actor.id))
+
+    actors =
+      Repo.all(from(u in User, where: u.id in ^remaining_ids))
+      |> Map.new(&{&1.id, &1})
+      |> Map.put(first_actor.id, first_actor)
+
+    if map_size(actors) == length(events) do
+      {:ok, Enum.map(events, &{&1, Map.fetch!(actors, &1.identity_ref)})}
+    else
+      {:error, :interaction_notification_group_unavailable}
+    end
+  end
+
+  defp group_upvote_notice(%InteractionEvent{target_type: :article} = event, article, actors) do
+    settings = if is_nil(article.community.dashboard), do: nil, else: article.community
+
+    with {:ok, _} <- CMS.Communities.Enable.thread?(settings, article.thread) do
+      deliveries =
+        Enum.reject(actors, fn {_event, actor} -> actor.id == event.author_user_ref end)
+
+      {:ok, {upvote_notice_attrs(event, article), notice_deliveries(deliveries)}}
+    end
+  end
+
+  defp group_upvote_notice(%InteractionEvent{target_type: :comment} = event, article, actors) do
+    comment_id = String.to_integer(event.stable_target_ref)
+
+    visible =
+      Repo.exists?(
+        from(c in Comment,
+          join: l in CMS.Model.CommentLifecycle,
+          on: l.comment_id == c.id,
+          where: c.id == ^comment_id and l.state == :visible
+        )
+      )
+
+    if visible do
+      {:ok,
+       {Map.put(upvote_notice_attrs(event, article), :comment_id, comment_id),
+        notice_deliveries(actors)}}
+    else
+      {:error, :interaction_notification_group_unavailable}
+    end
+  end
+
+  defp upvote_notice_attrs(event, article) do
+    %{
+      type: :upvote,
+      thread: article.thread,
+      article_id: article.id,
+      title: article.title,
+      user_id: event.author_user_ref
+    }
+  end
+
+  defp notice_deliveries(actors) do
+    Enum.map(actors, fn {event, actor} ->
+      %{delivery_key: "interaction:#{event.id}:notification", actor: actor}
+    end)
   end
 
   defp request_subscription(delivery, community, actor) do

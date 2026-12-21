@@ -1,6 +1,8 @@
 defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
   use GroupherServer.TestMate, async: false
 
+  import Ecto.Query
+
   alias GroupherServer.CMS
   alias CMS.Interactions.MemberPreviews
 
@@ -74,6 +76,87 @@ defmodule GroupherServer.Test.Query.CMS.Interactions.MemberPreviewTest do
     for key <- [article_key, comment_key] do
       assert %{"errors" => [_ | _]} = request(key)
     end
+  end
+
+  test "a single member preview queries only the requested dimension" do
+    {community, article, _, _actor} = mock_article(:post)
+
+    path = %{
+      community: community.slug,
+      thread: "POST",
+      innerId: to_string(article_inner_id(article, community))
+    }
+
+    counter = :counters.new(1, [])
+    handler = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        Repo.config()[:telemetry_prefix] ++ [:query],
+        &__MODULE__.count_list_preview/4,
+        counter
+      )
+
+    try do
+      assert %{"previewRevision" => 0, "latestUsers" => []} = read(%{path: path, type: "UPVOTE"})
+      assert :counters.get(counter, 1) == 1
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  test "a published preview retains its independent revision during Stats repair" do
+    {community, article, _, actor} = mock_article(:post)
+
+    path = %{
+      community: community.slug,
+      thread: "POST",
+      innerId: to_string(article_inner_id(article, community))
+    }
+
+    assert {:ok, _} = CMS.upvote(article, actor, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
+    assert {:ok, _} = MemberPreviews.run()
+    key = %{path: path, type: "UPVOTE"}
+    assert %{"previewRevision" => 1, "latestUsers" => [%{"login" => login}]} = read(key)
+    assert login == actor.login
+
+    counter = :counters.new(1, [])
+    pid = self()
+    handler = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        Repo.config()[:telemetry_prefix] ++ [:query],
+        fn _, _, _, _ -> if self() == pid, do: :counters.add(counter, 1, 1) end,
+        nil
+      )
+
+    try do
+      assert %{latest_users: [%{login: ^login}], preview_revision: 1} =
+               CMS.Interactions.Projection.AsyncRead.member_preview(
+                 "article",
+                 "upvote",
+                 "fixed",
+                 article.id
+               )
+
+      assert :counters.get(counter, 1) == 1
+    after
+      :telemetry.detach(handler)
+    end
+
+    assert {1, _} =
+             Repo.delete_all(
+               from(s in CMS.Interactions.Model.ReactionStats,
+                 where: s.article_id == ^article.id and s.type == "upvote"
+               )
+             )
+
+    assert {:ok, :scheduled} = CMS.Interactions.Projection.AsyncStats.repair(article.id)
+    assert %{"previewRevision" => 1, "latestUsers" => [%{"login" => ^login}]} = read(key)
   end
 
   test "a Lite page reads upvote previews once for all selected rows and skips them when omitted" do

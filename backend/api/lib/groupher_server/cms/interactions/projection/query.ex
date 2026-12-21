@@ -129,37 +129,37 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
       end
 
     with {:ok, target} <- resource,
-         state when is_map(state) <- viewer_state(target, viewer) do
-      member_list(state, type, emotion)
+         {:ok, %{artiment: thread}} <- Matcher.match_interaction(target),
+         {:ok, {kind, dimension}} <- preview_dimension(thread, type, emotion),
+         target_type = if(thread == :comment, do: "comment", else: "article"),
+         preview when is_map(preview) <-
+           AsyncRead.member_preview(target_type, kind, dimension, target.id) do
+      {:ok, preview}
+    else
+      {:error, _reason} = error -> error
+      _ -> {:error, ErrorCat.unsupported_artiment()}
     end
   end
 
-  defp member_list(state, :upvote, nil) do
-    {:ok,
-     %{
-       latest_users: state.latest_upvoted_users,
-       preview_revision: state.upvote_preview_revision,
-       preview_pending: state.upvote_preview_pending
-     }}
+  defp preview_dimension(thread, :upvote, nil) when thread in @supported_threads do
+    {:ok, {"upvote", "fixed"}}
   end
 
-  defp member_list(%{collects_count: _} = state, :collect, nil) do
-    {:ok,
-     %{
-       latest_users: state.latest_collected_users,
-       preview_revision: state.collect_preview_revision,
-       preview_pending: state.collect_preview_pending
-     }}
+  defp preview_dimension(thread, :collect, nil) when thread in @article_threads do
+    {:ok, {"collect", "fixed"}}
   end
 
-  defp member_list(state, :emotion, emotion) do
-    case Enum.find(state.emotions, &(&1.emotion == emotion)) do
-      nil -> {:error, ErrorCat.unknown_emotion()}
-      entry -> {:ok, Map.take(entry, [:latest_users, :preview_revision, :preview_pending])}
+  defp preview_dimension(thread, :emotion, emotion) when thread in @supported_threads do
+    vocabulary = if thread == :comment, do: Config.comment_emotions(), else: Config.emotions()
+
+    if emotion in vocabulary do
+      {:ok, {"emotion", Atom.to_string(emotion)}}
+    else
+      {:error, ErrorCat.unknown_emotion()}
     end
   end
 
-  defp member_list(_state, _type, _emotion), do: {:error, ErrorCat.unsupported_artiment()}
+  defp preview_dimension(_thread, _type, _emotion), do: {:error, ErrorCat.unsupported_artiment()}
 
   @doc "Returns public presentation state without viewer bitmap membership checks."
   @spec public_state(struct(), keyword()) :: map() | {:error, term()}

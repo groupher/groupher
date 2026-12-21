@@ -70,8 +70,11 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
          {:ok, claims} <- InteractionProgress.claim(@consumer) do
       outcomes =
         claims
-        |> Enum.group_by(&AsyncFacts.key/1)
-        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.sort_by(fn p ->
+          {is_nil(p.oldest_pending_at),
+           p.oldest_pending_at && DateTime.to_unix(p.oldest_pending_at), p.id}
+        end)
+        |> AsyncFacts.ordered_groups()
         |> Enum.flat_map(fn {key, group} ->
           group |> Enum.chunk_every(@publication_batch_size) |> Enum.flat_map(&consume(&1, key))
         end)

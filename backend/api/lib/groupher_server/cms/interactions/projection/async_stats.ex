@@ -36,8 +36,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
       results =
         selected
-        |> Enum.group_by(&AsyncFacts.key/1)
-        |> Enum.sort_by(&elem(&1, 0))
+        |> AsyncFacts.ordered_groups()
         |> Enum.flat_map(fn {dimension, group} ->
           group
           |> Enum.map(& &1.target_ref)

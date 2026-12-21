@@ -252,7 +252,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     Enum.reduce(events, {[], []}, fn event, {rows, supported} ->
       case consumers(event) do
         {:ok, consumers} ->
-          {Enum.map(consumers, &todo(event, &1, now)) ++ rows, [event | supported]}
+          {Enum.map(consumers, &%{consumer: &1, event_id: event.id}) ++ rows, [event | supported]}
 
         {:error, _reason} ->
           failed =
@@ -314,26 +314,48 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   end
 
   defp register_todos(rows, now) do
-    ordered =
-      Enum.sort_by(
-        rows,
-        &{&1.consumer, &1.partition, &1.target_ref, &1.type, &1.emotion, &1.event_id}
+    {failed, supported} = Enum.split_with(rows, &(Map.get(&1, :status) == :failed))
+
+    with {:ok, :registered} <- register_supported_todos(supported, now),
+         {:ok, :registered} <- register_failed_todos(failed) do
+      {:ok, :registered}
+    end
+  end
+
+  defp register_supported_todos([], _now), do: {:ok, :registered}
+
+  defp register_supported_todos(rows, now) do
+    query =
+      from(v in values(rows, %{consumer: :string, event_id: Ecto.UUID}),
+        join: e in InteractionEvent,
+        on: e.id == v.event_id,
+        order_by: [v.consumer, e.stable_target_ref, e.type, e.emotion, e.id],
+        select: %{
+          event_id: e.id,
+          consumer: v.consumer,
+          subitem_ref: type(^"event", :string),
+          partition: type(^0, :integer),
+          target_type: type(e.target_type, :string),
+          target_ref: e.stable_target_ref,
+          type: type(e.type, :string),
+          emotion: e.emotion,
+          scope_ref: type(^"stable", :string),
+          available_at: type(^now, :utc_datetime),
+          inserted_at: type(^now, :utc_datetime),
+          updated_at: type(^now, :utc_datetime)
+        }
       )
 
-    shared = %{
-      subitem_ref: {:placeholder, :subitem},
-      partition: {:placeholder, :partition},
-      scope_ref: {:placeholder, :scope},
-      available_at: {:placeholder, :now},
-      inserted_at: {:placeholder, :now},
-      updated_at: {:placeholder, :now}
-    }
+    case Repo.insert_all(ConsumerTodo, query) do
+      {count, _} when count == length(rows) -> {:ok, :registered}
+      _ -> {:error, :interaction_todo_registration_incomplete}
+    end
+  end
 
-    records = Enum.map(ordered, &Map.merge(&1, shared))
+  defp register_failed_todos([]), do: {:ok, :registered}
 
-    case Repo.insert_all(ConsumerTodo, records,
-           placeholders: %{subitem: "event", partition: 0, scope: "stable", now: now}
-         ) do
+  defp register_failed_todos(rows) do
+    case Repo.insert_all(ConsumerTodo, rows) do
       {count, _} when count == length(rows) -> {:ok, :registered}
       _ -> {:error, :interaction_todo_registration_incomplete}
     end

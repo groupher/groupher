@@ -51,6 +51,30 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   end
 
   @doc """
+  向同一未读互动通知精确加入多个成员，按实际顺序更新有界头像。
+
+  ## Examples
+
+      Messaging.Notices.Persist.upsert_group(notification_attrs, users)
+  """
+  def upsert_group(%{type: type} = attrs, users)
+      when type in [:upvote, :collect] and users != [] do
+    actors = Enum.map(users, &Embeds.User.from_account_user/1)
+
+    case find_existing(attrs, :latest_peroid) do
+      {:ok, notice} ->
+        merge_interaction_members(notice, actors)
+
+      {:error, _} ->
+        [first | rest] = actors
+
+        with {:ok, notice} <- create_or_merge_notification(attrs, first) do
+          if rest == [], do: {:ok, notice}, else: merge_interaction_members(notice, rest)
+        end
+    end
+  end
+
+  @doc """
   Finds grouped notifications that contain the actor contribution.
 
   ## Examples
@@ -124,17 +148,7 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   end
 
   defp merge_notification(%Notice{type: type} = notice, actor) when type in [:upvote, :collect] do
-    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
-    {:ok, inserted} = record_actor(locked, actor)
-
-    preview =
-      [actor | normalize_embed_users(locked.from_users)]
-      |> Enum.uniq_by(&Embeds.User.uniq_key/1)
-      |> Enum.take(5)
-
-    ORM.update_embed(locked, :from_users, preview, %{
-      from_users_count: locked.from_users_count + inserted
-    })
+    merge_interaction_members(notice, [actor])
   end
 
   defp merge_notification(notify, from_user) do
@@ -143,6 +157,22 @@ defmodule GroupherServer.Messaging.Notices.Persist do
       |> Enum.uniq_by(&Embeds.User.uniq_key/1)
 
     ORM.update_embed(notify, :from_users, from_users, %{from_users_count: length(from_users)})
+  end
+
+  defp merge_interaction_members(notice, actors) do
+    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
+    {:ok, inserted} = record_actors(locked, actors)
+
+    preview =
+      Enum.reduce(actors, normalize_embed_users(locked.from_users), fn actor, members ->
+        [actor | members]
+        |> Enum.uniq_by(&Embeds.User.uniq_key/1)
+        |> Enum.take(5)
+      end)
+
+    ORM.update_embed(locked, :from_users, preview, %{
+      from_users_count: locked.from_users_count + inserted
+    })
   end
 
   defp create_notification(attrs, from_user) do
@@ -166,23 +196,22 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     end
   end
 
-  defp record_actor(notice, actor) do
+  defp record_actor(notice, actor), do: record_actors(notice, [actor])
+
+  defp record_actors(notice, actors) do
     now = DateTime.utc_now(:second)
 
-    {count, _} =
-      Repo.insert_all(
-        NoticeActor,
-        [
-          %{
-            notice_id: notice.id,
-            user_id: actor.user_id || actor.id,
-            inserted_at: now,
-            updated_at: now
-          }
-        ],
-        on_conflict: :nothing
-      )
+    rows =
+      Enum.map(actors, fn actor ->
+        %{
+          notice_id: notice.id,
+          user_id: actor.user_id || actor.id,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
 
+    {count, _} = Repo.insert_all(NoticeActor, rows, on_conflict: :nothing)
     {:ok, count}
   end
 

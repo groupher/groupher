@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Interactions.Model.InteractionEvent do
   alias Helper.Constant.DBPrefix
 
   @schema_prefix DBPrefix.cms()
-  @primary_key {:id, Ecto.UUID, autogenerate: true}
+  @primary_key {:id, Ecto.UUID, autogenerate: [version: 7, precision: :monotonic]}
   @required ~w(operation_ref suboperation_ref target_type stable_target_ref article_thread type emotion action fact_ref rule_version occurred_at payload_version available_at)a
   @optional ~w(article_ref binding_ref community_ref identity_ref author_user_ref participant_ref identity_erased_at wakeup_pending)a
 

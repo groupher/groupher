@@ -167,16 +167,18 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
   test "同一收件人的通知头像保持有界并精确去重成员" do
     {_community, post, _, author} = mock_article(:post)
 
-    for _ <- 1..7 do
-      {:ok, actor} = db_insert(:user)
-      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
-    end
+    actor_ids =
+      for _ <- 1..7 do
+        {:ok, actor} = db_insert(:user)
+        assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+        actor.id
+      end
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
     assert count >= 7
-    ref = make_ref()
+    counters = :counters.new(2, [])
     pid = self()
-    handler = {__MODULE__, ref}
+    handler = make_ref()
     telemetry = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
 
     :ok =
@@ -184,8 +186,19 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
         handler,
         telemetry,
         fn _, _, metadata, _ ->
-          if self() == pid and author.id in Map.get(metadata, :params, []) do
-            send(pid, {ref, metadata.query})
+          if self() == pid do
+            params = Map.get(metadata, :params, []) || []
+            query = metadata.query
+
+            if author.id in params and query =~ ~s(UPDATE "accounts"."users") and
+                 query =~ ~s("mailbox") do
+              :counters.add(counters, 1, 1)
+            end
+
+            if Enum.any?(actor_ids, &(&1 in params)) and
+                 query =~ ~s(INSERT INTO "messaging"."notice_actors") do
+              :counters.add(counters, 2, 1)
+            end
           end
         end,
         nil
@@ -193,10 +206,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     try do
       assert {:ok, _} = Effects.run(:notification)
-      queries = drain(ref, [])
-
-      assert Enum.count(queries, &(&1 =~ ~s(UPDATE "accounts"."users") and &1 =~ ~s("mailbox"))) ==
-               1
+      assert :counters.get(counters, 1) == 1
+      assert :counters.get(counters, 2) == 2
     after
       :telemetry.detach(handler)
     end

@@ -117,6 +117,67 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
     })
   end
 
+  @doc "只读取请求维度的成员预览与独立待发布状态。"
+  def member_preview(target_type, type, emotion, id) do
+    dim = CMS.Interactions.Projection.AsyncFacts.dimension(target_type, type, emotion)
+
+    pending_source =
+      from(e in InteractionEvent,
+        where:
+          e.target_type == ^String.to_existing_atom(target_type) and
+            e.type == ^String.to_existing_atom(type) and e.emotion == ^emotion and
+            e.stable_target_ref == type(parent_as(:target).id, :string) and e.wakeup_pending,
+        select: 1
+      )
+
+    preview_query =
+      from(t in dim.target_schema,
+        as: :target,
+        where: t.id == ^id,
+        left_join: preview in MemberPreview,
+        on:
+          field(preview, ^dim.field) == t.id and preview.type == ^type and
+            preview.emotion == ^emotion,
+        left_join: progress in ConsumerProgress,
+        on:
+          progress.target_type == ^target_type and progress.target_ref == type(t.id, :string) and
+            progress.consumer == "preview" and progress.type == ^type and
+            progress.emotion == ^emotion and progress.scope_ref == "stable",
+        select: %{
+          members: coalesce(preview.members, type(^[], {:array, :integer})),
+          preview_revision: coalesce(preview.revision, 0),
+          preview_pending:
+            (not is_nil(progress.id) and progress.requested > progress.applied) or
+              exists(subquery(pending_source))
+        }
+      )
+
+    rows =
+      Repo.all(
+        from(p in subquery(preview_query),
+          left_join: u in User,
+          on: u.id in p.members,
+          select: {p, map(u, [:id, :login, :avatar, :nickname])}
+        )
+      )
+
+    case rows do
+      [] ->
+        nil
+
+      [{preview, _user} | _] ->
+        people =
+          Map.new(
+            for {_row, %{id: user_id} = user} <- rows,
+                not is_nil(user_id),
+                do: {user_id, Embeds.User.normalize(user)}
+          )
+
+        members = preview.members |> Enum.map(&Map.get(people, &1)) |> Enum.reject(&is_nil/1)
+        preview |> Map.delete(:members) |> Map.put(:latest_users, members)
+    end
+  end
+
   @doc "按稳定维度批量读取公开投影和当前本人事实。"
   def dimension_states(target_type, type, emotion, ids, viewer) do
     dimension_rows(target_type, type, [emotion], ids, viewer)

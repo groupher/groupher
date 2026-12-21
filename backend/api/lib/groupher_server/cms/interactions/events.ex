@@ -141,7 +141,9 @@ defmodule GroupherServer.CMS.Interactions.Events do
          operation_ref
        ) do
     occurred_at = DateTime.utc_now(:second)
-    event_id = Ecto.UUID.generate()
+    # Time-local keys improve B-tree insertion locality. Dispatch still uses
+    # the durable pending flag, never an ID watermark.
+    event_id = Ecto.UUID.generate(version: 7, precision: :monotonic)
     type = Atom.to_string(type)
     action = Atom.to_string(action)
     fact_ref = "#{target_type}_#{type}/#{fact_id}"
