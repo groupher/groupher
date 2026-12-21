@@ -9,10 +9,10 @@
     "./http": "./http/index.ts"
   },
   "scripts": {
-    "type-check": "pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "lint": "pnpm exec oxlint auth health http --threads=1",
-    "format": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json auth health http *.json *.md",
-    "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check auth health http *.json *.md",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "lint": "bun x --bun --no-install oxlint auth health http --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json auth health http *.json *.md",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check auth health http *.json *.md",
     "build": "echo 'skip build'"
   },
   "dependencies": {

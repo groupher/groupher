@@ -191,3 +191,22 @@ test('GraphQL 跨规模场景按真实 selection、公共测量器及 nightly �
   assert.equal(choose(['frontend/core/tailwind/common/utils.css']), undefined)
   assert.ok(choose([], { full: true, scheduled: true })[key])
 })
+
+test('Monitor 领域与无关文件均能生成计划，并覆盖 MCP Worker 变更', () => {
+  const entry = {
+    id: 'monitor.overview',
+    registry: 'monitor.json',
+    checks: { e2e: { tests: ['monitor'] } },
+  }
+  const units = { e2e: new Map([e2e('monitor', 'dash/monitor.live.spec.ts:10')]) }
+  const choose = (file) => makePlan({ entries: [entry], units, files: [file] })
+  for (const file of [
+    'frontend/dash/src/routes/$community/monitoring/mcp.tsx',
+    'frontend/dash/src/features/monitor/SourceHealthStatus.tsx',
+    'backend/api/lib/groupher_server/monitor/findings.ex',
+    'backend/mcp/src/producer-health.ts',
+  ]) {
+    assert.deepEqual(choose(file).scenarios['monitor.overview'].e2e, ['monitor'])
+  }
+  assert.deepEqual(choose('README.md').selected, {})
+})

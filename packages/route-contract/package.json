@@ -10,11 +10,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "type-check": "pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "lint": "pnpm exec oxlint src --threads=1",
-    "test": "pnpm exec vitest --config vitest.config.mts run",
-    "format": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json src *.json *.md *.mts",
-    "format:check": "pnpm exec oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.json *.md *.mts",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "lint": "bun x --bun --no-install oxlint src --threads=1",
+    "test": "bun x --bun --no-install vitest --config vitest.config.mts run",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json src *.json *.md *.mts",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.json *.md *.mts",
     "build": "echo 'skip build'"
   },
   "dependencies": {

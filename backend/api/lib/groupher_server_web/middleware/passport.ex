@@ -106,7 +106,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
   defp check_catalog_requirement(resolution, action, :community, opts) do
     with %Actor{} = actor <- resolution.context[:actor],
          {:ok, slug} <- fetch_community_slug(resolution),
-         {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
+         {:ok, community} <- field_community(resolution, slug),
          {:ok, scope} <- CMS.community_passport_scope(actor.user, community),
          {:ok, true} <-
            GroupherServer.Passport.allowed?(
@@ -118,6 +118,13 @@ defmodule GroupherServerWeb.Middleware.Passport do
       put_in(resolution.private[__MODULE__], %{community: scope})
     else
       _ -> passport_denied(resolution)
+    end
+  end
+
+  defp field_community(resolution, slug) do
+    case GroupherServerWeb.GraphQL.ApiObservation.community(resolution) do
+      %GroupherServer.CMS.Model.Community{} = community -> {:ok, community}
+      _ -> FrontDesk.resolve_community(slug, mode: :internal)
     end
   end
 

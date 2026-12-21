@@ -1,7 +1,7 @@
 defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Observer}
+  alias GroupherServer.{CMS, Monitor}
   alias GroupherServerWeb.Schema
 
   @list """
@@ -41,7 +41,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
     initiator = Integer.to_string(owner.id)
 
     {:ok, event} =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.unknown",
@@ -54,9 +54,10 @@ defmodule GroupherServer.Test.Query.CMS.CommunityFindingsTest do
       })
 
     {:ok, %{result: :applied}} =
-      Observer.finding_scan({:community, community.id}, :command_pending, %{
+      Monitor.finding_scan({:community, community.id}, :command_pending, %{
         until: now,
         ingested_before: DateTime.add(now, 1, :second),
+        coverage: fn _, _ -> {:ok, :pass} end,
         receipt_outcomes: fn _, _ ->
           {:ok,
            %{

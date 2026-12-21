@@ -40,16 +40,10 @@ jobs:
         with:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
-      - uses: pnpm/setup@v1
+      - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: package.json
-          cache: pnpm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
+      - uses: ./.github/actions/setup-bun-runtime
       - run: pnpm install --frozen-lockfile
       - name: Generate the scenario plan
         id: plan
@@ -116,8 +110,6 @@ jobs:
           persist-credentials: false
       - name: Measure interleaved nightly read load windows
         if: inputs.load_only
-        env:
-          SCENARIO_JS_RUNTIME: bun
         run: |
           export SCENARIO_LOAD_PLAN="$GITHUB_WORKSPACE/scenario-plan.json"
           mkdir -p nightly-load
@@ -194,9 +186,7 @@ jobs:
           ref: ${{ env.SCENARIO_HEAD }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
+      - uses: ./.github/actions/setup-bun-runtime
       - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.load_only && 'scenario-load' || 'e2e-evidence' }}-${{ github.run_attempt }}

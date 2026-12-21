@@ -1,6 +1,6 @@
 # MCP Findings 产品关联验收
 
-2026-12-14 在 `46a15b47c` 的 Observer 与 Passport 集成工作区验证。领域入口使用真实 Passport、CMS Gate、Command Receipt、Post 发布和 PostgreSQL。运行环境使用独立的本地测试库。 [产品关联设计](../../../mcp/roadmap/insights.md#phase-3--验证改进与产品关联) · [领域实现](../../../../backend/api/lib/groupher_server/observer/mcp/product.ex)
+2026-12-14 在 `46a15b47c` 的 Observer 与 Passport 集成工作区验证。领域入口使用真实 Passport、CMS Gate、Command Receipt、Post 发布和 PostgreSQL。运行环境使用独立的本地测试库。 [产品关联设计](../../../mcp/roadmap/insights.md#phase-3--验证改进与产品关联) · [领域实现](../../../../backend/api/lib/groupher_server/monitor/mcp/product.ex)
 
 ## 用户路径
 
@@ -11,7 +11,7 @@
 
 ## 本地验证
 
-`MIX_ENV=test mix test test/groupher_server/observer/mcp_product_test.exs` 通过 4 项测试，耗时 2.1 秒。覆盖反馈帖公开文本、当下授权、旧预览、同命令重试、新命令去重、外层回滚和现有 Ticket、Changelog。启用 `MCP_OBSERVER_SQL_EVIDENCE=1` 可打印测试内单次请求的实际 SQL 计数与耗时。 [聚焦测试](../../../../backend/api/test/groupher_server/observer/mcp_product_test.exs)
+`MIX_ENV=test mix test test/groupher_server/observer/mcp_product_test.exs` 通过 4 项测试，耗时 2.1 秒。覆盖反馈帖公开文本、当下授权、旧预览、同命令重试、新命令去重、外层回滚和现有 Ticket、Changelog。启用 `MCP_OBSERVER_SQL_EVIDENCE=1` 可打印测试内单次请求的实际 SQL 计数与耗时。 [聚焦测试](../../../../backend/api/test/groupher_server/monitor/mcp_product_test.exs)
 
 | 领域入口                    | SQL 次数 | PostgreSQL 累计耗时 | 请求耗时 |
 | --------------------------- | -------: | ------------------: | -------: |

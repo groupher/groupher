@@ -171,6 +171,7 @@ it('opens actual evidence using the finding window, cutoff and evidence filters'
           ],
           hasNextPage: false,
           evidenceExpired: false,
+          evidenceComplete: false,
           retainedAfter: windowFrom,
         },
       }
@@ -193,6 +194,7 @@ it('opens actual evidence using the finding window, cutoff and evidence filters'
     errorCode: 'invalid_enum',
     result: 'rejected',
   })
+  expect(await screen.findByText('monitor.evidenceIncomplete')).toBeTruthy()
   unmount()
 })
 
@@ -225,6 +227,7 @@ it('refreshes a stale snapshot and uses the new evidence bounds for list and sin
     })
   const { unmount } = renderInsights({ findingId })
   const trace = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  expect(await screen.findByText('monitor.evidenceSnapshotChanged')).toBeTruthy()
   const list = screen.getByRole('link', { name: 'mcp_insights.open_traces' })
   for (const link of [trace, list]) {
     expect(JSON.parse(link.dataset.search ?? '{}')).toMatchObject({
@@ -623,5 +626,18 @@ it('sends a relative window and drops both cursors when overview filters change'
     traceCursor: undefined,
     feedbackCursor: undefined,
   })
+  unmount()
+})
+
+it('rejects an unauthorized explicit source without falling back to an allowed MCP view', () => {
+  gate.mockReturnValue({
+    can: (action: string) => action === GATE_ACTION.MCP_INSIGHTS_READ,
+    loading: false,
+  })
+  request.mockClear()
+  const { unmount } = renderInsights({ view: 'api' })
+  expect(screen.getByText('monitor.sourceDenied')).toBeTruthy()
+  expect(request).not.toHaveBeenCalled()
+  expect(screen.queryByText('mcp_insights.empty_findings')).toBeNull()
   unmount()
 })

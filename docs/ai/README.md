@@ -152,7 +152,7 @@ Cloudflare Worker。Worker 使用 `env.AI` binding 调用 `@cf/cloudflare/clef-f
 ```
 
 生产环境中 Phoenix 直接请求已部署 Worker 的 HTTPS 地址；不存在一个必须与 Phoenix
-同机运行的本地 AI 服务。只有本地开发时，`REVIEW_BOT_JUDGE_URL` 才指向 Wrangler
+同机运行的本地 AI 服务。只有本地开发时，`REVIEW_BOT_JUDGE_URL` 才指向 cf dev
 启动的本地 Worker。Worker 在本地运行时仍使用 Cloudflare 远程 Workers AI，因此模型
 推理仍访问 Cloudflare 并计入对应账号的用量。
 

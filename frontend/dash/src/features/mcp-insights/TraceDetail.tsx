@@ -70,7 +70,7 @@ export default function TraceDetail({ callId, search }: { callId: string; search
       {entry && (
         <>
           <h2 className={s.title}>{entry.tool}</h2>
-          <h3 className={s.title}>{t('observer.overview')}</h3>
+          <h3 className={s.title}>{t('monitor.overview')}</h3>
           <dl className={s.facts}>
             {facts.map(({ label, value }) => (
               <div className={s.fact} key={label}>
@@ -80,7 +80,7 @@ export default function TraceDetail({ callId, search }: { callId: string; search
             ))}
           </dl>
           <details>
-            <summary className={s.title}>{t('observer.raw')}</summary>
+            <summary className={s.title}>{t('monitor.raw')}</summary>
             <pre className='border-divider mt-2 overflow-x-auto rounded-lg border p-4 text-xs'>
               {JSON.stringify(
                 Object.fromEntries(

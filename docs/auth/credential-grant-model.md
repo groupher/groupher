@@ -136,7 +136,7 @@ accounts.credential_management_audits
   request_id
   inserted_at
 
-observer.credential_access_events
+monitor.credential_access_events
   id
   credential_id    # 无效 secret 时为空
   grant_id         # 无命中 grant 时为空
@@ -176,7 +176,7 @@ observer.credential_access_events
 - 一个 credential 可以有多个 grant；单社区只是“只有一个 grant”的特例，不单独建字段。
 - `issuer_id` 与 `user_id` 分离，记录“谁签发”和“以谁的身份使用”。当前仍要求签发人等于所有者；字段为后续 Lord 代发和审计保留。
 
-C2 原地切换已认证凭据的 `mode/type` 字段并保持有效授权。访问事件进入 Observer，管理审计仍由 Accounts 在变更事务内写入。历史流水缺少可信的渠道和签发类型，保留在各自的历史表，在新表中从切换之时开始统计。[C2 迁移与验收](../migrations/evidence/observer-passport/credential-access.md)
+C2 原地切换已认证凭据的 `mode/type` 字段并保持有效授权。访问事件进入 Monitor，管理审计仍由 Accounts 在变更事务内写入。历史流水缺少可信的渠道和签发类型，保留在各自的历史表，在新表中从切换之时开始统计。[C2 迁移与验收](../migrations/evidence/observer-passport/credential-access.md)
 
 ## 认证与 Passport
 

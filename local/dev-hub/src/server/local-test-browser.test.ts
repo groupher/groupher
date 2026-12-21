@@ -7,6 +7,8 @@ import {
   assertUserUIPath,
   assertUserUILinkHref,
   validateUserUIOperation,
+  userUIScreenshotPath,
+  navigateUserUIHistory,
 } from './local-test-browser.ts'
 
 test('user UI navigation stays on the selected app origin and user community routes', () => {
@@ -220,36 +222,38 @@ test('an interrupted ephemeral owner is reaped only after it exits', async (t) =
   await assert.rejects(access(run), { code: 'ENOENT' })
 })
 
-test('log filter query keys stay within the selected community route', () => {
+test('monitor log filters stay within the selected current community route', () => {
   assert.doesNotThrow(() =>
     assertUserUIPageLocation(
-      'https://dash.groupher.localhost/demo-one/logs?login=alice&after=2026-12-01T00%3A00%3A00Z',
+      'https://dash.groupher.localhost/demo-one/monitoring/logs?login=alice&anchor=2026-12-01T00%3A00%3A00Z',
       'demo-one',
       'dash',
     ),
   )
   for (const url of [
-    'https://dash.groupher.localhost/demo-one/logs?redirect=https://example.com',
-    'https://dash.groupher.localhost/other/logs?login=alice',
+    'https://dash.groupher.localhost/demo-one/monitoring/logs?redirect=https://example.com',
+    'https://dash.groupher.localhost/other/monitoring/logs?login=alice',
     'https://dash.groupher.localhost/demo-one/docs?login=alice',
+    'https://dash.groupher.localhost/demo-one/logs?login=alice',
   ])
     assert.throws(() => assertUserUIPageLocation(url, 'demo-one', 'dash'))
 })
 
-test('log query guard rejects wrong apps, oversized values, duplicates and typed invalid values', () => {
+test('monitor log guard rejects wrong apps, oversized, duplicate and obsolete fields', () => {
   assert.throws(() =>
     assertUserUIPageLocation(
-      'https://community.groupher.localhost/demo-one/logs?login=alice',
+      'https://community.groupher.localhost/demo-one/monitoring/logs?login=alice',
       'demo-one',
       'community',
     ),
   )
   for (const query of [
-    'login=' + 'a'.repeat(513),
+    'login=' + 'a'.repeat(129),
     'login=alice&login=bob',
-    'before=not-a-date',
-    'before=2026-02-30T00%3A00%3A00Z',
-    'before=2026-12-01',
+    'day=2026-02-30',
+    'anchor=not-a-date',
+    'anchor=2026-02-30T00%3A00%3A00Z',
+    'anchor=2026-12-01',
     'jobId=01',
     'ticketId=unfinished',
     'operationRef=bad',
@@ -257,13 +261,15 @@ test('log query guard rejects wrong apps, oversized values, duplicates and typed
     'jobId=0',
     'jobId=2147483648',
     'jobId=1.5',
+    'after=2026-12-01T00%3A00%3A00Z',
+    'before=2026-12-01T00%3A00%3A00Z',
     'component=http',
     'level=debug',
   ])
     assert.throws(
       () =>
         assertUserUIPageLocation(
-          'https://dash.groupher.localhost/demo-one/logs?' + query,
+          'https://dash.groupher.localhost/demo-one/monitoring/logs?' + query,
           'demo-one',
           'dash',
         ),
@@ -271,71 +277,228 @@ test('log query guard rejects wrong apps, oversized values, duplicates and typed
     )
   assert.doesNotThrow(() =>
     assertUserUIPageLocation(
-      'https://dash.groupher.localhost/demo-one/logs?jobId=42&level=warning&component=command',
+      'https://dash.groupher.localhost/demo-one/monitoring/logs?requestId=server-trace-42&level=warning&component=command',
       'demo-one',
       'dash',
     ),
   )
 })
 
-test('managed browser log key allowlist matches the frontend search contract', () => {
+test('managed monitor fields match the current frontend search contract', () => {
   const contract = readFileSync(
-    new URL('../../../../frontend/core/unit/DsbThread/Logger/spec.ts', import.meta.url),
+    new URL('../../../../frontend/dash/src/features/monitor/search.ts', import.meta.url),
     'utf8',
   )
   const guard = readFileSync(new URL('./local-test-browser.ts', import.meta.url), 'utf8')
-  const keys = (source: string) =>
-    [...source.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort()
-  const expected = contract.match(/LOG_SEARCH_KEYS = \[([\s\S]*?)\]/)?.[1]
-  const actual = guard.match(/const logKeys = new Set\(\[([\s\S]*?)\]\)/)?.[1]
-  assert.ok(expected)
-  assert.ok(actual)
-  assert.deepEqual(keys(actual), keys(expected))
+  const fields = contract.match(/export type ObservationSearch = \{([\s\S]*?)^\}/m)?.[1]
+  assert.ok(fields)
+  const expected = [...fields.matchAll(/^  (\w+)\?:/gm)].map((match) => match[1]).sort()
+  const common = guard.match(/const MONITOR_COMMON_KEYS = new Set\(\[([\s\S]*?)\]\)/)?.[1]
+  const sources = guard.match(/const MONITOR_SOURCE_KEYS = \{([\s\S]*?)^\}/m)?.[1]
+  assert.ok(common && sources)
+  const actual = [
+    ...new Set([...`${common} ${sources}`.matchAll(/'([^']+)'/g)].map((match) => match[1])),
+  ].sort()
+  assert.deepEqual(actual, expected)
 })
 
-test('managed browser log values match frontend dimension validators', async () => {
-  const { isValidLogTime, validateLogSearch } = await import(
-    new URL('../../../../frontend/core/unit/DsbThread/Logger/filters.ts', import.meta.url).href
+test('managed monitor values enforce current typed dimensions and bounds', () => {
+  const id = '12345678-1234-1234-1234-123456789abc'
+  const cases: [string, string, unknown, boolean][] = [
+    ...['info', 'warning', 'error'].map(
+      (value) => ['logs', 'level', value, true] as [string, string, unknown, boolean],
+    ),
+    ['logs', 'level', 'debug', false],
+    ['logs', 'component', 'command', true],
+    ['logs', 'component', 'ticket_projection', true],
+    ['logs', 'component', 'http', false],
+    ['logs', 'recordId', id, true],
+    ['logs', 'recordId', 'incomplete', false],
+    ['logs', 'login', '测'.repeat(128), true],
+    ['logs', 'login', '测'.repeat(129), false],
+    ['logs', 'requestId', 'server-' + 'a'.repeat(119), true],
+    ['logs', 'requestId', 'a'.repeat(129), false],
+    ['logs', 'day', '2026-12-01', true],
+    ['logs', 'day', '2026-02-30', false],
+    ['logs', 'anchor', '2026-12-01T00:00:00Z', true],
+    ['logs', 'anchor', '2026-12-01T00:00:00.123456Z', true],
+    ['logs', 'anchor', '2026-12-01T00:00:00+08:00', false],
+    ['logs', 'anchor', '2026-02-30T00:00:00Z', false],
+    ['logs', 'cursor', 'a'.repeat(2048), true],
+    ['logs', 'cursor', 'a'.repeat(2049), false],
+    ['api', 'status', 100, true],
+    ['api', 'status', 599, true],
+    ['api', 'status', 600, false],
+    ['api', 'minDurationMs', 2147483647, true],
+    ['api', 'minDurationMs', -1, false],
+    ['api', 'minDurationMs', 2147483648, false],
+    ['logs', 'status', 200, false],
+  ]
+  for (const [source, key, value, accepted] of cases) {
+    const location = `https://dash.groupher.localhost/demo-one/monitoring/${source}?${new URLSearchParams({ [key]: JSON.stringify(value) })}`
+    if (accepted)
+      assert.doesNotThrow(
+        () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
+        `${key}=${value}`,
+      )
+    else
+      assert.throws(() => assertUserUIPageLocation(location, 'demo-one', 'dash'), `${key}=${value}`)
+  }
+})
+
+test('受管 UI 截图只使用已校验身份和仓库固定目录', () => {
+  assert.equal(
+    userUIScreenshotPath('monitor-v3', 'owner', '/repo'),
+    '/repo/.playwright/local-test-monitor-v3-owner-ui.png',
   )
-  const cases: Record<string, string[]> = {
-    after: [
-      '2026-12-01T00:00:00Z',
-      '2026-12-01T00:00:00.123456Z',
-      '2026-02-30T00:00:00Z',
-      'invalid',
-      '2026-12-01T00:00:00+08:00',
-    ],
-    jobId: ['1', '2147483647', '0', '-1', '1.5', '2147483648', 'abc'],
-    ticketId: ['12345678-1234-1234-1234-123456789abc', 'incomplete'],
-    operationRef: ['12345678-1234-1234-1234-123456789ABC', 'incomplete'],
-    component: ['command', 'ticket_projection', 'http'],
-    level: ['info', 'warning', 'error', 'debug'],
-    login: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
-    httpRequestId: ['测'.repeat(170) + 'ab', '测'.repeat(171)],
+  for (const value of ['../outside', 'owner/x', '', 'OWNER', 'x'.repeat(41)]) {
+    assert.throws(() => userUIScreenshotPath(value, 'owner', '/repo'))
+    assert.throws(() => userUIScreenshotPath('monitor-v3', value, '/repo'))
   }
-  for (const key of ['before', 'selectedAfter', 'selectedBefore']) cases[key] = cases.after
-  for (const [key, values] of Object.entries(cases)) {
-    for (const value of ['', ...values]) {
-      let accepted = true
-      try {
-        // 路由会丢弃无效时间；浏览器守卫应与时间校验器的拒绝语义一致。
-        accepted = ['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)
-          ? !value || isValidLogTime(value)
-          : (validateLogSearch({ [key]: value }), true)
-      } catch {
-        accepted = false
-      }
-      const location = `https://dash.groupher.localhost/demo-one/logs?${new URLSearchParams({ [key]: value })}`
-      if (accepted)
-        assert.doesNotThrow(
-          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
-          `${key}=${value}`,
-        )
-      else
-        assert.throws(
-          () => assertUserUIPageLocation(location, 'demo-one', 'dash'),
-          `${key}=${value}`,
-        )
+})
+
+test('受管monitor URL支持有界真实ID/快照/关联导航，拒绝重复和非合同字段', () => {
+  const base = 'https://dash.groupher.localhost/demo-one/monitoring/api'
+  const id = 'GPI_' + 'a'.repeat(118)
+  const query = new URLSearchParams({
+    view: 'records',
+    recordId: id,
+    recordType: 'REQUESTS',
+    recordTrail: JSON.stringify([
+      { id: '71', type: 'DECISIONS', scroll: 100, focusId: id, tab: 'related' },
+    ]),
+    recordTab: 'related',
+    anchor: '2026-12-18T01:00:00.000Z',
+    history: 'false',
+  })
+  assert.doesNotThrow(() => assertUserUIPageLocation(base + '?' + query, 'demo-one', 'dash'))
+  assert.equal(
+    assertUserUIPath('/demo-one/monitoring/api?' + query, 'demo-one', 'dash'),
+    base + '?' + query,
+  )
+  assert.equal(assertUserUILinkHref(base + '?' + query, 'demo-one', 'dash'), base + '?' + query)
+  for (const bad of [
+    'recordId=x&recordId=y',
+    'script=alert(1)',
+    'recordType=OTHER',
+    'status=700',
+    'history=maybe',
+    'day=2026-02-30',
+    'findingId=opaque',
+    'recordTrail=' +
+      encodeURIComponent(
+        JSON.stringify(Array.from({ length: 9 }, () => ({ id: '71', type: 'DECISIONS' }))),
+      ),
+    'recordTrail=' +
+      encodeURIComponent(JSON.stringify([{ id: '71', type: 'DECISIONS', cookie: 'x' }])),
+  ])
+    assert.throws(() => assertUserUIPageLocation(base + '?' + bad, 'demo-one', 'dash'), bad)
+  assert.throws(() =>
+    assertUserUIPageLocation(
+      base.replace('demo-one', 'other') + '?view=records',
+      'demo-one',
+      'dash',
+    ),
+  )
+  assert.throws(() =>
+    assertUserUIPageLocation(base.replace('api', 'logs') + '?recordId=' + id, 'demo-one', 'dash'),
+  )
+})
+
+test('平台管理只允许具名MCP路由和查询状态，不接受外部origin或任意字段', () => {
+  const location =
+    'https://dash.groupher.localhost/mcp-insights?view=api&observation=' +
+    encodeURIComponent(JSON.stringify({ view: 'records', recordType: 'DECISIONS', recordId: '71' }))
+  assert.doesNotThrow(() => assertUserUIPageLocation(location, 'home', 'dash'))
+  assert.throws(() =>
+    assertUserUIPageLocation(location.replace('dash.groupher', 'other.groupher'), 'home', 'dash'),
+  )
+  assert.throws(() =>
+    assertUserUIPageLocation(location + '&redirect=https%3A%2F%2Fevil.example', 'home', 'dash'),
+  )
+  assert.throws(() =>
+    assertUserUIPageLocation(location.replace('mcp-insights', 'admin'), 'home', 'dash'),
+  )
+  assert.throws(() => assertUserUIPageLocation(location, 'home', 'community'))
+  assert.throws(() =>
+    assertUserUILinkHref(
+      'https://user:secret@dash.groupher.localhost/home/overview',
+      'home',
+      'dash',
+    ),
+  )
+})
+
+test('历史导航越界后恢复原合法页面，正常历史保留完整受控URL', async () => {
+  for (const rejected of [
+    'https://evil.example/home/overview',
+    'https://dash.groupher.localhost/other/monitoring',
+  ]) {
+    let current =
+      'https://dash.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
+    const before = current
+    let restored = false
+    const page = {
+      url: () => current,
+      goBack: async () => {
+        current = rejected
+      },
+      goForward: async () => {
+        current = before
+        restored = true
+      },
     }
+    await assert.rejects(navigateUserUIHistory(page, 'back', 'home', 'dash'))
+    assert.equal(current, before)
+    assert.equal(restored, true)
   }
+  let current =
+    'https://dash.groupher.localhost/home/monitoring/api?recordId=GPI_a&recordType=REQUESTS'
+  const page = {
+    url: () => current,
+    goBack: async () => {
+      current = 'https://dash.groupher.localhost/home/monitoring/api'
+    },
+    goForward: async () => null,
+  }
+  assert.deepEqual(await navigateUserUIHistory(page, 'back', 'home', 'dash'), {
+    url: 'https://dash.groupher.localhost/home/monitoring/api',
+    moved: true,
+  })
+})
+
+test('视口只允许固定档位，长记录行可用有界accessible name操作', () => {
+  for (const preset of ['desktop', 'tablet', 'narrow'] as const)
+    assert.doesNotThrow(() => validateUserUIOperation({ op: 'viewport', preset }))
+  assert.throws(() => validateUserUIOperation({ op: 'viewport', preset: 'arbitrary' } as never))
+  assert.doesNotThrow(() =>
+    validateUserUIOperation({ op: 'click', role: 'button', name: 'a'.repeat(200) }),
+  )
+  assert.throws(() =>
+    validateUserUIOperation({ op: 'click', role: 'button', name: 'a'.repeat(257) }),
+  )
+})
+
+test('监控语言仅接受en/zh，主题模拟仅接受light/dark', () => {
+  assert.doesNotThrow(() => assertUserUIPath('/home/monitoring/api?lang=zh', 'home', 'dash'))
+  assert.doesNotThrow(() => assertUserUIPath('/mcp-insights?view=api&lang=en', 'home', 'dash'))
+  for (const query of ['lang=fr', 'lang=zh&lang=en'])
+    assert.throws(() => assertUserUIPath(`/home/monitoring?${query}`, 'home', 'dash'))
+  for (const scheme of ['light', 'dark'] as const)
+    assert.doesNotThrow(() => validateUserUIOperation({ op: 'color-scheme', scheme }))
+  assert.throws(() => validateUserUIOperation({ op: 'color-scheme', scheme: 'system' } as never))
+})
+
+test('API详情类型独立于列表类型，其他来源不能携带它', () => {
+  assert.doesNotThrow(() =>
+    assertUserUIPath(
+      '/home/monitoring/api?recordType=REQUESTS&detailRecordType=DECISIONS&recordId=%22203%22&status=200',
+      'home',
+      'dash',
+    ),
+  )
+  assert.throws(() =>
+    assertUserUIPath('/home/monitoring/logs?detailRecordType=DECISIONS', 'home', 'dash'),
+  )
+  assert.throws(() => assertUserUIPath('/home/monitoring/api?detailRecordType=BAD', 'home', 'dash'))
 })

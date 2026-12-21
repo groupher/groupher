@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-20T13:00:43.336823+00:00",
+  "owned_runtime_stopped": true,
+  "registry_bytes_unchanged": true,
+  "other_runs_unchanged": true,
+  "config_env_bytes_unchanged": true,
+  "owned_ports_checked": [
+    4321, 12159, 12160, 12161, 12162, 12163, 12164, 12165, 12166, 12167, 12168, 12169, 12170, 12171,
+    12172, 12173, 12174, 12175, 12176, 12177, 12178, 12179, 12180
+  ],
+  "owned_ports_listening": [],
+  "shared_application_runtime_started": false,
+  "test_database_only": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test",
+  "pushed": false
+}

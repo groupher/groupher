@@ -36,16 +36,16 @@ export default function Detail({ title, ...variables }: TProps) {
         <p>{t('logger.invisible')}</p>
       ) : (
         <div>
-          <h3 className='font-medium'>{t('observer.overview')}</h3>
+          <h3 className='font-medium'>{t('monitor.overview')}</h3>
           <p>
-            {event.outcome} · {t('logger.httpId')} {event.httpRequestId}
+            {event.outcome} · {t('logger.httpId')} {event.requestId}
           </p>
           <p>
             {t('logger.operation')} {event.operationRef} · {t('logger.jobId')} {event.jobId} ·{' '}
             {t('logger.attempt')} {event.attempt}
           </p>
           <details>
-            <summary>{t('observer.raw')}</summary>
+            <summary>{t('monitor.raw')}</summary>
             <pre className='overflow-x-auto text-xs'>
               {JSON.stringify(
                 Object.fromEntries(
@@ -61,7 +61,7 @@ export default function Detail({ title, ...variables }: TProps) {
           </details>
           {event.relatedEvents?.length || event.inputs?.length ? (
             <details>
-              <summary>{t('observer.related')}</summary>
+              <summary>{t('monitor.related')}</summary>
               {event.relatedEvents?.map(
                 (item) =>
                   item && (

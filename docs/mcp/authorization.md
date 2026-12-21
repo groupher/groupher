@@ -11,10 +11,10 @@
 | type 表示 api/mcp，source 表示 manual/oauth    | mode 表示 api/mcp，type 表示 manual/oauth。访问事件按可信入口记录 mode，无法确认凭据时 type 留空。 |
 | account.credentials、account.credential_grants | accounts.credentials、accounts.credential_grants                                                   |
 | account.credential_audit_events                | accounts.credential_management_audits，记录签发、授权变更、轮换与撤销                              |
-| account.credential_request_events              | observer.credential_access_events，按准入决策记录。一个请求可包含多个字段决策。                    |
+| account.credential_request_events              | monitor.credential_access_events，按准入决策记录。一个请求可包含多个字段决策。                     |
 | CMS.Passport                                   | 独立 Passport 复用已有 action 与 Scope，CMS 继续提供领域成员关系及资源准入                         |
 
-工具调用单独按 call_id 计入 observer.mcp_calls。对外只用 login 和社区 slug。平台读取走浏览器会话与 global 的 mcp.insights.read，社区的 analysis.web.read 只授予相应分析能力。详见[采集范围](roadmap/insights.md#在哪里记录)。
+工具调用单独按 call_id 计入 monitor.mcp_calls。对外只用 login 和社区 slug。平台读取走浏览器会话与 global 的 mcp.insights.read，社区的 analysis.web.read 只授予相应分析能力。详见[采集范围](roadmap/insights.md#在哪里记录)。
 
 ## 第二批开放面
 
@@ -190,7 +190,7 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 现有服务委托也会生成 `credential` 为空的 actor；第二批专用入口拒绝此路径。首个 Publisher 写工具开放前，须明确表示并验证委托身份及原授权上限，避免在转换 actor 时丢失上限。
 
-管理入口由 Web resolver 提供渠道开放的 action 数据，CMS 按 Catalog、用户当前权限及凭据渠道校验 grant。请求入口验证固定操作后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。固定操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `observer.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
+管理入口由 Web resolver 提供渠道开放的 action 数据，CMS 按 Catalog、用户当前权限及凭据渠道校验 grant。请求入口验证固定操作后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。固定操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `monitor.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
 
 多社区和 API/MCP 统一凭据已按 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 实施；credential 不再自带社区与权限，MCP 上限由 grant 提供。固定查询、操作拒绝和字段准入合同不变。
 

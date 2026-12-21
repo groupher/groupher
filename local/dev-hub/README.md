@@ -44,7 +44,7 @@ pnpm devhub url dash
 
 根 `pnpm dev:*`、各应用的公开 `dev` 脚本和 Make public target 都转交 Dev Hub；Hub
 内部通过 `:managed`/`.managed` 启动具体工具。不要绕过 Hub 直接运行 Vite、Phoenix、
-`cf dev`、Wrangler 或临时端口命令。需要新增开发 listener 时，先在
+`cf dev` 或临时端口命令。需要新增开发 listener 时，先在
 `local/dev-hub/src/server/services.ts` 登记固定端口、依赖和 Portless alias，再添加公共
 入口与静态清单测试。命名 E2E/parity runner 仅可保留其明确登记的隔离 listener。
 

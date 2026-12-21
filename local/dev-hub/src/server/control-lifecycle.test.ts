@@ -6,8 +6,20 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { downControlOnly, upControlOnly, verifyRunningHub } from './control-lifecycle.ts'
-import { initializePrimary, readRegisteredRun, registerCheckout } from './environment-registry.ts'
+import {
+  downControlOnly,
+  releaseExitingHub,
+  upControlOnly,
+  verifyRunningHub,
+} from './control-lifecycle.ts'
+import {
+  initializePrimary,
+  markRunReady,
+  readRegisteredRun,
+  registerCheckout,
+  reserveRun,
+} from './environment-registry.ts'
+import { processStartTime } from './hub-process.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
 test('up reuses a verified child and down releases only that child', async () => {
@@ -150,6 +162,41 @@ test('secondary full-mode startup retains independent reserved service ports', a
   } finally {
     if (started && identity) await downControlOnly(identity, registry, async () => {})
     if (probe.listening) await new Promise<void>((resolve) => probe.close(() => resolve()))
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('exiting Hub cleans aliases outside the registry lock and retains ownership on failure', async () => {
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), 'hub-exiting-life-')))
+  const root = path.join(base, 'checkout')
+  const directory = path.join(base, 'registry')
+  try {
+    await mkdir(root)
+    execFileSync('git', ['init', '-q', root])
+    const identity = await resolveCheckout(root)
+    await initializePrimary(directory, identity)
+    const run = await reserveRun(directory, identity, { mode: 'control-only' })
+    await markRunReady(
+      directory,
+      identity,
+      run.instanceId,
+      process.pid,
+      await processStartTime(process.pid),
+    )
+    await assert.rejects(
+      releaseExitingHub(identity, directory, run.instanceId, async () => {
+        // 该读取必须立即得到原run，外部清理期间不能占住共享registry锁。
+        assert.equal((await readRegisteredRun(directory, identity))?.instanceId, run.instanceId)
+        throw new Error('controlled alias failure')
+      }),
+      /controlled alias failure/,
+    )
+    assert.equal((await readRegisteredRun(directory, identity))?.instanceId, run.instanceId)
+    await releaseExitingHub(identity, directory, run.instanceId, async () => {
+      assert.equal((await readRegisteredRun(directory, identity))?.instanceId, run.instanceId)
+    })
+    assert.equal(await readRegisteredRun(directory, identity), null)
+  } finally {
     await rm(base, { recursive: true, force: true })
   }
 })

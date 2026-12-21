@@ -89,7 +89,7 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(gateway.localEnvironment?.env?.COMMUNITY_SITE, `http://127.0.0.1:${ports.community}`)
   assert.equal(phoenix.localEnvironment?.env?.PORT, String(ports.phoenix))
   assert.equal(status.localEnvironment?.env?.PORT, String(ports.status))
-  assert.equal(status.workerEnvFile, true)
+  assert.equal(status.workerStateDir, true)
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('status'))
   assert.ok(ISOLATED_CORE_SERVICE_IDS.has('landing'))
   assert.equal(gateway.localEnvironment?.env?.LANDING_SITE, `http://127.0.0.1:${ports.landing}`)
@@ -106,9 +106,9 @@ test('derives a sibling domain, independent service ports and the owned database
   assert.equal(auth.localEnvironment?.authResources?.[target], 'phoenix:mcp-graphql')
   assert.equal(
     auth.localEnvironment?.authResources?.[
-      `http://127.0.0.1:${ports.phoenix}/internal/observer/mcp-calls`
+      `http://127.0.0.1:${ports.phoenix}/internal/monitor/mcp-calls`
     ],
-    'phoenix:mcp-observer',
+    'phoenix:mcp-monitor',
   )
   assert.equal(dash.portlessAppUrl, 'https://dash.groupher-feature-login.localhost/home/overview')
   assert.equal(

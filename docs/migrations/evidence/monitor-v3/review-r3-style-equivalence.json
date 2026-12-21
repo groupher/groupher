@@ -1,0 +1,16 @@
+{
+  "all_ast_equal": true,
+  "files": [
+    {
+      "path": "backend/api/lib/groupher_server/monitor/findings/mcp_scheduler.ex",
+      "before_sha256": "025835964572ade0a80bf149eab26bc0924bdf7b446fa52f7520ba4f31f58816",
+      "after_sha256": "03d8024294a0a80ba22c02aa92a190d9a8b6b8c8ad55a050461b710f2bf01b01"
+    },
+    {
+      "path": "backend/api/test/groupher_server/monitor/mcp_scheduler_upgrade_round3_test.exs",
+      "before_sha256": "6781f8bb5befac62fe7bc11f92e7a97206788808cfc5258b21e272fdd56abf2e",
+      "after_sha256": "3be1d72a4e799ea1732da9492494bda27531ecb965a909db1041bd245ebd7cdb"
+    }
+  ],
+  "stage": "NULL升级新增回归之前的纯格式整理，后续新增升级用例由专项和最终全库覆盖"
+}

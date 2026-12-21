@@ -1,0 +1,3 @@
+mutation GrantSeedCommunityLord($run: String!, $alias: String!, $community: String!) {
+  grantSeedCommunityLord(run: $run, alias: $alias, community: $community)
+}

@@ -1,0 +1,76 @@
+diff --git a/dist/src/index.js b/dist/src/index.js
+index 02e23167f95adb3d3dd8890cb851526524753948..11c3b7bb04d84dd3f21e04c944dd273fb7b6039b 100644
+--- a/dist/src/index.js
++++ b/dist/src/index.js
+@@ -1286,7 +1286,7 @@ var init_http_transport = __esm({
+   "../workers-utils/dist/http-transport.mjs"() {
+     "use strict";
+     init_import_meta_url();
+-    import_undici = require("undici");
++    import_undici = require("undici/index.js");
+     import_request = require("undici/lib/web/fetch/request.js");
+   }
+ });
+@@ -23986,7 +23986,7 @@ var init_request = __esm({
+   "src/http/request.ts"() {
+     "use strict";
+     init_import_meta_url();
+-    import_undici2 = require("undici");
++    import_undici2 = require("undici/index.js");
+     kCf = /* @__PURE__ */ Symbol("kCf");
+     Request3 = class _Request extends import_undici2.Request {
+       // We should be able to use a private `#cf` property here instead of a symbol
+@@ -24020,7 +24020,7 @@ var init_response = __esm({
+   "src/http/response.ts"() {
+     "use strict";
+     init_import_meta_url();
+-    import_undici3 = require("undici");
++    import_undici3 = require("undici/index.js");
+     kWebSocket = /* @__PURE__ */ Symbol("kWebSocket");
+     Response2 = class _Response extends import_undici3.Response {
+       // We should be able to use a private `#webSocket` property here instead of a
+@@ -24963,7 +24963,7 @@ var init_fetch = __esm({
+     init_import_meta_url();
+     import_node_assert7 = __toESM(require("node:assert"));
+     init_http_transport();
+-    undici = __toESM(require("undici"));
++    undici = __toESM(require("undici/index.js"));
+     import_ws2 = __toESM(require("ws"));
+     init_workers();
+     init_request();
+@@ -25208,7 +25208,7 @@ var init_http = __esm({
+     init_websocket();
+     init_server();
+     init_helpers();
+-    import_undici4 = require("undici");
++    import_undici4 = require("undici/index.js");
+   }
+ });
+ 
+@@ -87951,7 +87951,7 @@ var WorkflowInstanceIntrospectorHandle = class {
+ // src/index.ts
+ init_colors2();
+ var import_stoppable = __toESM(require_stoppable());
+-var import_undici6 = require("undici");
++var import_undici6 = require("undici/index.js");
+ 
+ // embed-worker:/Users/runner/work/workers-sdk/workers-sdk/packages/miniflare/src/workers/core/dev-registry-proxy.worker.ts
+ init_import_meta_url();
+@@ -109281,7 +109281,7 @@ const { parentPort, workerData } = require("worker_threads");
+ // Requests use their own port so we can call receiveMessageOnPort() in host
+ const { notifyHandle, port, filename } = workerData;
+ 
+-// When running Miniflare from Jest, regular 'require("undici")' will fail here
++// When running Miniflare from Jest, regular 'require("undici/index.js")' will fail here
+ // with "Error: Cannot find module 'undici'". Instead we need to create a
+ // 'require' using the '__filename' of the host... :(
+ const actualRequire = createRequire(filename);
+@@ -109452,7 +109452,7 @@ init_import_meta_url();
+ var import_node_buffer5 = require("node:buffer");
+ var import_consumers = require("node:stream/consumers");
+ var import_web3 = require("node:stream/web");
+-var import_undici5 = require("undici");
++var import_undici5 = require("undici/index.js");
+ init_http();
+ var NODE_PLATFORM_IMPL = {
+   // Node's implementation of these classes don't quite match Workers',

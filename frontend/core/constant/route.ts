@@ -24,7 +24,6 @@ export const DSB_ROUTE = {
   // --
   // contents
   ASSETS: 'assets',
-  LOGS: 'logs',
   TAGS: 'tags',
   POST: 'post',
   KANBAN: 'kanban',

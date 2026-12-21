@@ -49,7 +49,7 @@
       "requires_thread": {}
     },
     {
-      "action": "api.observer.platform.read",
+      "action": "api.monitor.platform.read",
       "scope": "global",
       "grantable": true,
       "owner_only": false,
@@ -57,7 +57,7 @@
       "requires_thread": {}
     },
     {
-      "action": "api.observer.read",
+      "action": "api.monitor.read",
       "scope": "community",
       "grantable": true,
       "owner_only": false,

@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDelivery do
 
   require Logger
 
-  alias GroupherServer.{CMS, Observer}
+  alias GroupherServer.{CMS, Monitor}
   alias CMS.Tickets.InteractionIntents
 
   @doc """
@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackDelivery do
 
   defp record_failure(job) do
     result =
-      Observer.record_log(%{
+      Monitor.record_log(%{
         event_id: Ecto.UUID.generate(),
         community_id: job.args["community_id"],
         component: "ticket_projection",

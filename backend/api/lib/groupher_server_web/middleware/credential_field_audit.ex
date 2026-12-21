@@ -6,7 +6,7 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   """
   @behaviour Absinthe.Middleware
 
-  alias GroupherServer.{Auth, Observer}
+  alias GroupherServer.{Auth, Monitor}
   alias Auth.Actor
 
   @impl true
@@ -17,14 +17,13 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   end
 
   def call(%{private: %{__MODULE__ => field}} = resolution, :record) do
-    if field.denial do
-      record(resolution, field, "deny", field.denial)
-    else
-      reason = if field.action == "identity.read", do: "identity", else: "ok"
-      record(resolution, field, "allow", reason)
-    end
+    result = if field.denial, do: "deny", else: "allow"
+    reason = field.denial || if(field.action == "identity.read", do: "identity", else: "ok")
+    recorded = record(resolution, field, result, reason)
 
-    resolution = track_api_community(resolution, field)
+    resolution =
+      GroupherServerWeb.GraphQL.ApiObservation.decision(resolution, match?({:ok, _}, recorded))
+
     %{resolution | private: Map.delete(resolution.private, __MODULE__)}
   end
 
@@ -53,28 +52,27 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
 
   def capture(resolution, _action, _grant), do: resolution
 
-  # The request accumulator travels with Absinthe execution, even when audit storage fails.
-  defp track_api_community(%{context: %{api_request: true}} = resolution, field) do
-    [key] = Absinthe.Resolution.path(resolution)
-    id = if is_nil(field.denial), do: field.grant && field.grant.community_id
-
-    update_in(resolution.acc, fn acc ->
-      Map.update(acc, :api_field_communities, %{key => id}, &Map.put(&1, key, id))
-    end)
-  end
-
-  defp track_api_community(resolution, _field), do: resolution
-
   defp record(resolution, field, result, reason) do
     context = resolution.context
 
-    Observer.record_credential_access(
+    community =
+      if context[:api_request], do: GroupherServerWeb.GraphQL.ApiObservation.community(resolution)
+
+    [key] = Absinthe.Resolution.path(resolution)
+
+    Monitor.record_credential_access(
       Map.merge(context[:credential_access] || %{}, %{
         mode: if(context[:api_request], do: :api, else: :mcp),
         type: field.type,
         credential_id: field.credential_id,
         grant_id: field.grant && field.grant.id,
-        community_id: field.grant && field.grant.community_id,
+        community_id:
+          if(context[:api_request],
+            do: community && community.id,
+            else: field.grant && field.grant.community_id
+          ),
+        stage: "field_authorization",
+        response_key: :crypto.hash(:sha256, key) |> Base.encode16(case: :lower),
         action: field.action,
         result: result,
         reason: reason,

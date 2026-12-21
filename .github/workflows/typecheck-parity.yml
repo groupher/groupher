@@ -1,0 +1,34 @@
+name: Typecheck parity
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/ci/typecheck.mjs'
+      - '.github/workflows/typecheck-parity.yml'
+      - 'scenarios/.bun-version'
+      - '**/package.json'
+      - '**/tsconfig*.json'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Bun and TypeScript diagnostics parity
+    runs-on: ubuntu-latest
+    env:
+      TYPECHECK_PARITY: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Compare all workspace type checks
+        run: pnpm -r --workspace-concurrency=2 --if-present run type-check
+      - name: Compare import Worker type check
+        run: pnpm --filter @groupher/import run type-check:workers

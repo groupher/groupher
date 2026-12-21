@@ -66,7 +66,7 @@ Groupher 由公开 Community、内容管理 Dashboard、社区申请 Apply、统
 
 前端采用 React、TypeScript、TanStack Start/Router、TanStack Query、GraphQL、Tailwind CSS
 和 pnpm workspace；核心后端采用 Elixir、Phoenix、Absinthe、Ecto、Oban 与 PostgreSQL，
-以模块化单体维护账户、CMS、权限和业务数据。Node.js/Hono 承载 Gateway、Auth、Press 等
+以模块化单体维护账户、CMS、权限和业务数据。Bun/Hono 承载 Gateway、Auth、Press 等
 独立服务，Python/FastAPI 承载文档转换。生产环境使用 Cloudflare Workers 承载边缘应用，
 Phoenix API 与 Press 通过 Docker 部署在 Fly.io；GitHub Actions 负责测试、类型检查、契约
 校验和构建验证。

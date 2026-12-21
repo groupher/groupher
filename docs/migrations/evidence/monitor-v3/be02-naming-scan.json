@@ -1,0 +1,18 @@
+{
+  "domain_runtime_remaining": [],
+  "allowed_regression_references": [
+    {
+      "file": "backend/api/test/groupher_server/monitor/environment_test.exs",
+      "line": 6,
+      "text": "keys = [:env, :monitor_environment, :observer_environment]",
+      "reason": "旧配置不可兜底的拒绝回归"
+    },
+    {
+      "file": "backend/api/test/groupher_server/monitor/environment_test.exs",
+      "line": 30,
+      "text": "Application.put_env(:groupher_server, :observer_environment, \"production-cn\")",
+      "reason": "旧配置不可兜底的拒绝回归"
+    }
+  ],
+  "excluded": "不可变历史 migration、历史设计与证据；原生浏览器 Observer、TanStack Observer、遥测观察器及第三方依赖名不属于本领域"
+}

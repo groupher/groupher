@@ -87,7 +87,7 @@ test('prepare creates one private stable state and separate service identities',
   const mcpClient = JSON.parse(authEnv.SERVICE_AUTH_CLIENTS_JSON).find(
     (client: { clientId: string }) => client.clientId === mcpEnv.SERVICE_AUTH_CLIENT_ID,
   )
-  assert.deepEqual(mcpClient.allowedAudiences, ['phoenix:mcp-graphql', 'phoenix:mcp-observer'])
+  assert.deepEqual(mcpClient.allowedAudiences, ['phoenix:mcp-graphql', 'phoenix:mcp-monitor'])
   assert.deepEqual(mcpClient.allowedScopes, [
     'mcp:query',
     'mcp:lifecycle',

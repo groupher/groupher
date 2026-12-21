@@ -1,13 +1,14 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { type SubmitEvent, useEffect, useRef } from 'react'
+import { type SubmitEvent, useEffect, useRef, useState } from 'react'
 
 import { browserGraphQLRequest, GraphQLRequestError } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
-import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/ObserverGroups/finding'
-import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
+import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/MonitorGroups/finding'
+import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
 
+import { findingTitle } from '../monitor/finding-title'
 import FindingComparison from './FindingComparison'
 import FindingProductLink from './FindingProductLink'
 import FindingProductLinks from './FindingProductLinks'
@@ -83,6 +84,7 @@ export default function FindingDetail({
     enabled: !!accountScope && !!snapshotToken && !detail.isFetching,
   })
   const evidence = samples.isSuccess ? samples.data.mcpFindingEvidence : undefined
+  const [replacement, setReplacement] = useState<{ id: string; token: string }>()
   const recovery = useRef<string | null>(null)
   const stale =
     samples.error instanceof GraphQLRequestError &&
@@ -100,8 +102,20 @@ export default function FindingDetail({
 
     recovery.current = findingId
     if (search.evidenceCursor) changeSearch({ evidenceCursor: undefined }, true)
-    void refreshFinding()
-  }, [stale, samples.isSuccess, findingId, search.evidenceCursor, changeSearch, refreshFinding])
+    void refreshFinding().then(({ data }) => {
+      const nextToken = data?.mcpFinding?.snapshotToken
+      if (nextToken && nextToken !== snapshotToken)
+        setReplacement({ id: findingId, token: nextToken })
+    })
+  }, [
+    snapshotToken,
+    stale,
+    samples.isSuccess,
+    findingId,
+    search.evidenceCursor,
+    changeSearch,
+    refreshFinding,
+  ])
 
   function traceSearch(callId?: string) {
     if (!finding || !evidence) return search
@@ -159,7 +173,7 @@ export default function FindingDetail({
           <div className='grid gap-6 lg:grid-cols-2'>
             <div className='space-y-4'>
               <header className='space-y-1'>
-                <h2 className={s.title}>{finding.title}</h2>
+                <h2 className={s.title}>{findingTitle(finding, t)}</h2>
                 <p className={s.text}>
                   {finding.category && t(categoryLabel[finding.category])}
                   {finding.severity && ` · ${t(severityLabel[finding.severity])}`}
@@ -168,11 +182,11 @@ export default function FindingDetail({
                 </p>
               </header>
               <p className={s.text}>
-                {t('observer.trigger')} · {finding.reason}
+                {t('monitor.trigger')} · {finding.reason}
               </p>
               {finding.category && suggestionLabel[finding.category] && (
                 <p className={s.text}>
-                  {t('observer.suggestion')} · {t(suggestionLabel[finding.category]!)}
+                  {t('monitor.suggestion')} · {t(suggestionLabel[finding.category]!)}
                 </p>
               )}
               {canManage &&
@@ -328,6 +342,17 @@ export default function FindingDetail({
                     {t('mcp_insights.retry')}
                   </button>
                 </p>
+              )}
+              {replacement?.id === findingId &&
+                replacement.token === snapshotToken &&
+                samples.isSuccess &&
+                !samples.isFetching && (
+                  <p role='status' className={s.text}>
+                    {t('monitor.evidenceSnapshotChanged')}
+                  </p>
+                )}
+              {!history && evidence?.evidenceComplete === false && (
+                <p className={s.text}>{t('monitor.evidenceIncomplete')}</p>
               )}
               {evidence?.evidenceExpired && (
                 <p className={s.text}>{t('mcp_insights.evidence_expired')}</p>

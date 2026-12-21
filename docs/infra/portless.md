@@ -229,6 +229,7 @@ portless clean
 - Portless 当前仍是 pre-1.0 工具，接入时应统一和固定团队使用的版本。
 - `.localhost` 地址只用于本机开发，不能进入生产配置或持久化业务数据。
 - Dev Hub 的健康检查可以继续访问实际端口；人类可见链接使用 Portless URL。
+- 托管别名的 DNS/TLS 探针使用 `HEAD /health`，核对 loopback DNS、SNI、可信 CA 和 `x-portless` 身份，保留 1500ms 预算；它不依据 HTTP 状态判断业务健康，也不进入应用首页 SSR。各服务的业务就绪状态仍由自身声明的健康路径单独核验。
 - 用户流程必须经过 Gateway，直接子应用域名只用于隔离调试。
 - 浏览器 API、CORS、Cookie 和 OAuth callback 必须作为同一套本地域名方案验证。
 - Dev Hub 的浏览器指标 CORS 白名单从各服务的 `portlessUrl` 自动生成，并同时保留

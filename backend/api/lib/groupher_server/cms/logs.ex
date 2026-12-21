@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.Logs do
   @moduledoc """
   CMS Ticket 投影的日志记录入口。
 
-      Ticket projection -> CMS batch formatting -> Observer
+      Ticket projection -> CMS batch formatting -> Monitor
   """
 
   @doc "在确认事务内保存 Ticket 批次与输入关联。"

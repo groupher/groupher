@@ -40,27 +40,10 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - name: Start measuring runtime setup
-        run: echo "SCENARIO_NODE_SETUP_START=$(date +%s%3N)" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: pnpm
-      - name: Record Node setup and start measuring Bun setup
-        run: |
-          now=$(date +%s%3N)
-          echo "SCENARIO_NODE_SETUP_MS=$((now - SCENARIO_NODE_SETUP_START))" >> "$GITHUB_ENV"
-          echo "SCENARIO_BUN_SETUP_START=$now" >> "$GITHUB_ENV"
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
-      - name: Install the shared pnpm lockfile and record setup overhead
-        run: |
-          start=$(date +%s%3N)
-          echo "SCENARIO_BUN_SETUP_MS=$((start - SCENARIO_BUN_SETUP_START))" >> "$GITHUB_ENV"
-          pnpm install --frozen-lockfile
-          echo "SCENARIO_INSTALL_MS=$(($(date +%s%3N) - start))" >> "$GITHUB_ENV"
-      - run: bun test scripts/scenarios/*.test.mjs
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - run: bun test --timeout 30000 scripts/scenarios/*.test.mjs
       - name: Generate the plan
         id: plan
         env:
@@ -68,7 +51,7 @@ jobs:
         run: |
           extra=()
           if [ "$SCHEDULED" = true ]; then extra=(--full --scheduled --check sql --check bundle); fi
-          bun scripts/scenarios/compare-runtimes.mjs scenario-plan.json runtime-comparison.json --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}"
+          bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
           bun -e '
             const plan = require("./scenario-plan.json")
             for (const name of ["sql", "bundle"]) console.log(name + "=" + Boolean(Object.keys(plan.selected[name] ?? {}).length))
@@ -77,9 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: performance-plan-${{ github.run_attempt }}
-          path: |
-            scenario-plan.json
-            runtime-comparison.json
+          path: scenario-plan.json
           if-no-files-found: error
 
   sql:
@@ -105,13 +86,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: pnpm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
+      - uses: ./.github/actions/setup-bun-runtime
       - uses: erlef/setup-beam@v1
         with:
           otp-version: '29.1.3'
@@ -180,13 +155,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: pnpm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
+      - uses: ./.github/actions/setup-bun-runtime
       - name: Build and measure baseline when supported
         id: baseline
         if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/scripts/scenarios/bundle/measure.mjs') != ''
@@ -227,9 +196,7 @@ jobs:
           ref: ${{ env.SCENARIO_HEAD }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: scenarios/.bun-version
+      - uses: ./.github/actions/setup-bun-runtime
       - uses: actions/download-artifact@v8
         with:
           name: performance-plan-${{ github.run_attempt }}

@@ -4,19 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate:data": "node scripts/generate-feedback-data.mjs",
+    "generate:data": "bun scripts/generate-feedback-data.mjs",
     "dev": "pnpm --dir ../.. devhub start inspire-me",
-    "dev:managed": "pnpm run generate:data && vite --config app.config.ts --host 127.0.0.1",
-    "type-check": "pnpm run generate:data && pnpm run generate:routes && pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "build": "pnpm run generate:data && pnpm run generate:routes && vite build --config app.config.ts",
-    "start": "cf dev",
-    "generate:routes": "node ./scripts/generate-route-tree.mjs",
-    "lint": "pnpm exec oxlint src --threads=1",
-    "format": "pnpm exec oxfmt -c ./oxfmt.json ./src",
-    "format:check": "pnpm exec oxfmt -c ./oxfmt.json --check ./src",
-    "clean": "rimraf --glob .output .tanstack dist 'vite.config.*.timestamp-*' '*.tsbuildinfo'",
-    "deploy": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --mode production",
-    "deploy:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && cf deploy --prebuilt --dry-run --mode production"
+    "dev:managed": "pnpm run generate:data && bun x --bun --no-install vite --config app.config.ts --host 127.0.0.1",
+    "type-check": "pnpm run generate:data && pnpm run generate:routes && bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "build": "pnpm run generate:data && pnpm run generate:routes && bun x --bun --no-install vite build --config app.config.ts",
+    "start": "bun x --bun --no-install cf dev",
+    "generate:routes": "bun ./scripts/generate-route-tree.mjs",
+    "lint": "bun x --bun --no-install oxlint src --threads=1",
+    "format": "bun x --bun --no-install oxfmt -c ./oxfmt.json ./src",
+    "format:check": "bun x --bun --no-install oxfmt -c ./oxfmt.json --check ./src",
+    "clean": "bun x --bun --no-install rimraf --glob .output .tanstack dist 'vite.config.*.timestamp-*' '*.tsbuildinfo'",
+    "deploy": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt --mode production",
+    "deploy:dry-run": "VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build && bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production"
   },
   "dependencies": {
     "@groupher/frontend-core": "workspace:*",
@@ -28,13 +28,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.4",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/redact": "0.3.1",
     "@tanstack/router-generator": "1.169.0",
     "@types/node": "26.6.11",
     "@vitejs/plugin-react": "^6.3.0",
-    "cf": "1.0.0-rc.4",
+    "cf": "1.2.0",
     "rimraf": "^6.1.4",
     "tailwindcss": "4.3.5",
     "vite": "^8.4.0"

@@ -1,5 +1,30 @@
 const assert = require('node:assert/strict')
 const { fork } = require('node:child_process')
+const { appendFileSync } = require('node:fs')
+const phaseStarted = performance.now()
+let cancelResources
+function phase(name) {
+  if (process.env.MCP_E2E_PHASE_LOG)
+    appendFileSync(
+      process.env.MCP_E2E_PHASE_LOG,
+      JSON.stringify({
+        pid: process.pid,
+        phase: name,
+        elapsed_ms: Math.round(performance.now() - phaseStarted),
+        at: new Date().toISOString(),
+      }) + '\n',
+      { mode: 0o600 },
+    )
+}
+if (process.env.MCP_E2E_PARENT_WATCH === 'true') {
+  process.stdin.on('end', () => {
+    phase('parent_closed')
+    setTimeout(() => process.exit(1), 3000).unref()
+    Promise.resolve(cancelResources?.()).finally(() => process.exit(1))
+  })
+  process.stdin.resume()
+  process.stdin.unref?.()
+}
 const { EventEmitter, once } = require('node:events')
 const { createHash, randomBytes } = require('node:crypto')
 const { build } = require('esbuild')
@@ -34,7 +59,7 @@ async function verifyStdio(endpoint, cookie, community, login) {
   const client = new Client({ name: 'local-stdio', version: '1' })
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: ['--import', 'tsx', 'src/index.ts'],
+    args: ['src/index.ts'],
     env: { GROUPHER_ENDPOINT: endpoint, GROUPHER_MCP_TOKEN: token },
   })
   try {
@@ -57,6 +82,7 @@ async function verifyStdio(endpoint, cookie, community, login) {
 }
 
 async function main() {
+  phase('main_started')
   const { SignJWT, decodeJwt, importJWK, exportJWK, generateKeyPair, jwtVerify } =
     await import('jose')
   const { issueServiceToken } = await import('../../auth/src/service-auth.ts')
@@ -66,11 +92,15 @@ async function main() {
   const viewer = process.env.MCP_E2E_SUBJECT || 'A'.repeat(43)
   const community = process.env.MCP_E2E_COMMUNITY || 'home'
   const expectedLogin = process.env.MCP_E2E_LOGIN || 'alice'
-  const signer = await generateKeyPair('RS256', { extractable: true })
+  const signer =
+    real && process.env.MCP_E2E_SIGNER
+      ? null
+      : await generateKeyPair('RS256', { extractable: true })
+  phase('signer_ready')
   const proof = await generateKeyPair('ES256', { extractable: true })
   const phoenix = 'https://phoenix.test/mcp/graphql'
-  const observer = 'https://phoenix.test/internal/observer/mcp-calls'
-  const feedbackEndpoint = new URL('/internal/observer/mcp-feedbacks', observer).href
+  const monitor = 'https://phoenix.test/internal/monitor/mcp-calls'
+  const feedbackEndpoint = new URL('/internal/monitor/mcp-feedbacks', monitor).href
   const authEnvironment = {
     SERVICE_AUTH_ISSUER: 'https://auth.test',
     SERVICE_AUTH_SIGNING_JWK: JSON.stringify({
@@ -81,7 +111,7 @@ async function main() {
     }),
     SERVICE_AUTH_RESOURCES_JSON: JSON.stringify({
       [phoenix]: 'phoenix:mcp-graphql',
-      [observer]: 'phoenix:mcp-observer',
+      [monitor]: 'phoenix:mcp-monitor',
     }),
     SERVICE_AUTH_CLIENTS_JSON: JSON.stringify([
       {
@@ -89,7 +119,7 @@ async function main() {
         clientRef: 'mcp-local',
         serviceName: 'mcp',
         status: 'active',
-        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-observer'],
+        allowedAudiences: ['phoenix:mcp-graphql', 'phoenix:mcp-monitor'],
         allowedScopes: ['mcp:query', 'mcp:lifecycle', 'mcp:issue', 'mcp:observe'],
         credentialHashes: [createHash('sha256').update('mcp-local-fixture-secret').digest('hex')],
       },
@@ -116,7 +146,7 @@ async function main() {
   let feedbackUnavailable = false
   let feedbackWrites = 0
   let overviewGate
-  let failObserverDelivery = false
+  let failMonitorDelivery = false
   const outbound = async (request) => {
     if (request.url === 'https://fixture.test/lifecycle') {
       await beforeLifecycleCheck?.()
@@ -124,7 +154,7 @@ async function main() {
     }
     if (request.url === 'https://auth.test/oauth2/token') {
       const form = await request.clone().formData()
-      if (form.get('resource') === observer) {
+      if (form.get('resource') === monitor) {
         assert.equal(form.get('scope'), 'mcp:observe')
         if (authOrigin) {
           return fetch(authOrigin + '/oauth2/token', {
@@ -161,11 +191,11 @@ async function main() {
       const reply = await issueServiceToken(request, authEnvironment)
       return Response.json(reply, { status: 'error' in reply ? reply.status : 200 })
     }
-    if (request.url === observer || request.url === feedbackEndpoint) {
+    if (request.url === monitor || request.url === feedbackEndpoint) {
       const input = await request.json()
       if (real) {
         if (
-          request.url === observer &&
+          request.url === monitor &&
           input.tool === 'community_analysis_overview' &&
           input.intent === 'compare' &&
           overviewGate
@@ -180,13 +210,13 @@ async function main() {
           },
           body: JSON.stringify(input),
         })
-        if (request.url === observer) observedCalls.emit(input.tool, input, response.status)
+        if (request.url === monitor) observedCalls.emit(input.tool, input, response.status)
         else feedbackWrites++
         return response
       }
       const token = (request.headers.get('Authorization') || '').slice(7)
       const { payload } = await jwtVerify(token, signer.publicKey, {
-        audience: 'phoenix:mcp-observer',
+        audience: 'phoenix:mcp-monitor',
         issuer: 'https://auth.test',
         subject: 'service:mcp',
       })
@@ -203,7 +233,7 @@ async function main() {
         submittedFeedback.add(input.call_id)
         return new Response(null, { status })
       }
-      const rejectDelivery = failObserverDelivery && input.tool === 'community_analysis_pages'
+      const rejectDelivery = failMonitorDelivery && input.tool === 'community_analysis_pages'
       if (!rejectDelivery && input.feedback_subject)
         feedbackSubjects.set(input.call_id, input.feedback_subject)
       observedCalls.emit(input.tool, input, rejectDelivery ? 503 : 201)
@@ -327,12 +357,23 @@ async function main() {
     write: false,
     format: 'esm',
   })
+  phase('bundles_ready')
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
         {
           name: 'mcp',
-          modules: [{ type: 'ESModule', path: 'worker.mjs', contents: result.outputFiles[0].text }],
+          modules: [
+            {
+              type: 'ESModule',
+              path: 'worker.mjs',
+              contents:
+                result.outputFiles[0].text +
+                (process.env.MCP_E2E_STARTUP_FAILURE === 'true'
+                  ? '\nthrow new Error("Controlled OAuth startup failure")'
+                  : ''),
+            },
+          ],
           compatibilityDate: '2026-11-25',
           kvNamespaces: ['OAUTH_KV'],
           durableObjects: { MCP_TOKENS: { className: 'McpTokens', useSQLite: true } },
@@ -360,18 +401,38 @@ async function main() {
       ],
     }),
   )
-  const edge = await mf.getWorker('edge')
-  const call = (path, init) => {
-    const options = { redirect: 'manual', ...init }
-    return path.startsWith('/fixture/')
-      ? mf.dispatchFetch(origin + path, options)
-      : edge.fetch(origin + path, options)
-  }
   let authProcess
+  const startup = performance.now()
+  let cleanupPromise
+  const closeResources = () =>
+    (cleanupPromise ??= (async () => {
+      overviewGate?.release()
+      try {
+        await mf.dispose()
+      } finally {
+        if (authProcess?.connected) {
+          const closed = once(authProcess, 'exit')
+          authProcess.disconnect()
+          await closed
+        }
+      }
+      phase('resources_closed')
+    })())
+  cancelResources = closeResources
   try {
+    phase('runtime_starting')
+    const edge = await mf.getWorker('edge')
+    phase('runtime_ready')
+    console.log(`OAuth fixture runtime ready in ${Math.round(performance.now() - startup)}ms`)
+    const call = (path, init) => {
+      const options = { redirect: 'manual', ...init }
+      return path.startsWith('/fixture/')
+        ? mf.dispatchFetch(origin + path, options)
+        : edge.fetch(origin + path, options)
+    }
     if (real) {
       authProcess = fork('../auth/src/e2e/mcp-service-auth.ts', [], {
-        execArgv: ['--import', 'tsx'],
+        execArgv: [],
         env: { ...process.env, ...authEnvironment },
       })
       const [{ port }] = await Promise.race([
@@ -382,6 +443,7 @@ async function main() {
       ])
       authOrigin = `http://127.0.0.1:${port}`
       assert.equal((await fetch(authOrigin + '/.well-known/jwks.json')).status, 200)
+      phase('independent_auth_ready')
     }
     const localWorker = await call('/fixture/local-worker/.well-known/oauth-protected-resource')
     assert.equal(localWorker.status, 200)
@@ -405,6 +467,7 @@ async function main() {
     assert.ok((await client.json()).clientId)
     const app = await (await call('/fixture/register')).json()
     assert.ok(app.clientId)
+    phase('client_registered')
     const { discoverOAuthProtectedResourceMetadata, extractResourceMetadataUrl } =
       await import('@modelcontextprotocol/sdk/client/auth.js')
     const challenge = await call('/', { method: 'POST' })
@@ -464,6 +527,7 @@ async function main() {
       failStorage = false,
       failGrant = false,
     ) => {
+      phase('authorization_started')
       const verifier = randomBytes(32).toString('base64url')
       const challenge = createHash('sha256').update(verifier).digest('base64url')
       const authParams = new URLSearchParams({
@@ -688,10 +752,10 @@ async function main() {
         communitySlug: null,
         result: 'success',
       })
-      console.log('Worker Observer ingestion and authorized Phoenix trace read passed')
+      console.log('Worker Monitor ingestion and authorized Phoenix trace read passed')
     }
     if (!real) {
-      failObserverDelivery = true
+      failMonitorDelivery = true
       const summary = once(observedCalls, 'community_analysis_pages', {
         signal: AbortSignal.timeout(3000),
       })
@@ -708,7 +772,7 @@ async function main() {
       assert.equal(call.community_slug, undefined)
       assert.equal(call.login, undefined)
       assert.equal(exchanges, previousExchanges)
-      failObserverDelivery = false
+      failMonitorDelivery = false
     }
     unavailableAuth = true
     const offline = await (
@@ -811,7 +875,7 @@ async function main() {
       })
       assert.equal(feedbackWrites, writesBefore)
       console.log(
-        'Worker Agent feedback reference, managed Observer token and duplicate validation passed',
+        'Worker Agent feedback reference, managed Monitor token and duplicate validation passed',
       )
     }
     if (real) {
@@ -1178,18 +1242,16 @@ async function main() {
       assert.ok(phoenixRequestIds.size > 0)
       console.log('Independent Auth HTTP token exchange passed')
     }
+    phase('assertions_complete')
     console.log('Worker/KV OAuth consent, PKCE, refresh, revocation and MCP tools passed')
   } finally {
-    overviewGate?.release()
-    if (authProcess?.connected) {
-      const closed = once(authProcess, 'exit')
-      authProcess.disconnect()
-      await closed
-    }
-    await mf.dispose()
+    phase('cleanup_started')
+    await closeResources()
+    console.log(`OAuth fixture resources closed after ${Math.round(performance.now() - startup)}ms`)
   }
 }
 main().catch((error) => {
+  phase('failed')
   console.error(error)
   process.exitCode = 1
 })

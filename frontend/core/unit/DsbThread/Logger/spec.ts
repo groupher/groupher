@@ -3,7 +3,7 @@ export const LOG_SEARCH_KEYS = [
   'level',
   'ticketId',
   'component',
-  'httpRequestId',
+  'requestId',
   'operationRef',
   'jobId',
   'after',

@@ -16,7 +16,7 @@ local/dev-hub/config/                  # Git 忽略，本工作树的私有配�
 ~/Library/Application Support/Groupher/DevHub/<工作树标识>/
 ├── browsers/<run>/<alias>/           # 测试账号各自的 Chrome profile 和控制文件
 ├── metrics/                          # 本地指标，保留今天及前 6 个本地日历日
-└── worker-state/<服务名>/            # Wrangler 的本地持久状态
+└── worker-state/<服务名>/            # Cloudflare Worker 的本地持久状态
 
 $TMPDIR/groupher-dev-hub/<工作树标识>/
 └── workers/<服务名>/<run>/            # Hub 为开发工具生成的临时环境文件
@@ -32,7 +32,7 @@ $TMPDIR/groupher-dev-hub/<工作树标识>/
 - smoke 测试登记 ephemeral 标记。Hub 启动时仅补清带标记、登记进程已退出且所有 worker 已退出的 run。手工联调 run 保留到明确清理。
 - 指标保留今天及前 6 个本地日历日。清理在 Hub 初始化和跨日后的下一次指标写入时触发，Hub 长时间空转时清理会延后。
 - worker 的临时环境文件按运行实例隔离，进程退出后清理。Hub 启动时仅清理有完整记录且所属 Hub 和 worker 进程组均已退出的遗留实例。记录不完整或进程仍存活时保留。
-- Wrangler 的 `--persist-to` 指向用户数据目录下的 `worker-state/`。该目录可能包含本地服务数据，跨服务重启保留。
+- Cloudflare Vite plugin 的 `persistState.path` 指向用户数据目录下的 `worker-state/`。该目录可能包含本地服务数据，跨服务重启保留。
 
 ## 当前进度
 

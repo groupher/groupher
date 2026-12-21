@@ -69,15 +69,15 @@ export const sharedDocuments = [
   'frontend/apply/src/lib/graphql-documents.ts',
 ]
 
-export const observerDocuments = [
+export const monitorDocuments = [
   'frontend/core/schemas/pages/logger.ts',
   'frontend/dash/src/features/mcp-insights/queries.ts',
-  'frontend/dash/src/features/observer/queries.ts',
+  'frontend/dash/src/features/monitor/queries.ts',
 ]
 
 const clientPreset = {
   preset: 'client',
-  config: { scalars: { DateTime: 'string' } },
+  config: { scalars: { DateTime: 'string' }, useTypeImports: true },
   presetConfig: { fragmentMasking: false },
 }
 
@@ -91,7 +91,7 @@ const config: CodegenConfig = {
         identifier: 'graphql',
       },
       {
-        name: '~/graphql/observer-authoring',
+        name: '~/graphql/monitor-authoring',
         identifier: 'graphql',
       },
       {
@@ -105,9 +105,9 @@ const config: CodegenConfig = {
       ...clientPreset,
       documents: sharedDocuments,
     },
-    'frontend/core/lib/graphql/generated/observer/': {
+    'frontend/core/lib/graphql/generated/monitor/': {
       ...clientPreset,
-      documents: observerDocuments,
+      documents: monitorDocuments,
     },
     'frontend/core/lib/graphql/generated/enums.ts': {
       plugins: ['typescript'],

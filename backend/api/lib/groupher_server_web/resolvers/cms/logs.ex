@@ -48,6 +48,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Logs do
              :invalid_finding_filter,
              :invalid_finding_page_size,
              :invalid_finding_sort,
+             :finding_query_snapshot_stale,
              :finding_snapshot_stale
            ] ->
         {:error,

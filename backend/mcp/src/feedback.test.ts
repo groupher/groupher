@@ -177,7 +177,7 @@ it('rejects arbitrary intent before tool execution and skips reporting upstream 
   expect(collect.mock.calls[1][0][0].feedback_subject).toBeUndefined()
 })
 
-it('delivers only the allowlist with the Observer scope and reports pending, duplicate and limits', async () => {
+it('delivers only the allowlist with the Monitor scope and reports pending, duplicate and limits', async () => {
   const fetchImpl = vi
     .fn()
     .mockResolvedValueOnce(
@@ -210,12 +210,12 @@ it('delivers only the allowlist with the Observer scope and reports pending, dup
   const [[, tokenRequest], ...writes] = fetchImpl.mock.calls
   expect(Object.fromEntries(tokenRequest.body)).toEqual({
     grant_type: 'client_credentials',
-    resource: 'https://phoenix.test/internal/observer/mcp-calls',
+    resource: 'https://phoenix.test/internal/monitor/mcp-calls',
     scope: 'mcp:observe',
   })
   expect(writes).toHaveLength(6)
   for (const [url, request] of writes) {
-    expect(url.href).toBe('https://phoenix.test/internal/observer/mcp-feedbacks')
+    expect(url.href).toBe('https://phoenix.test/internal/monitor/mcp-feedbacks')
     expect(request.redirect).toBe('manual')
     expect(request.headers.Authorization).toBe('Bearer fixture-token')
     expect(JSON.parse(request.body)).toEqual({

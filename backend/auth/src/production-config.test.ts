@@ -53,7 +53,7 @@ it('requires both production MCP routes before exposing Auth delegation bindings
   })
   expect(JSON.parse(String(worker.env.SERVICE_AUTH_RESOURCES_JSON))).toMatchObject({
     'https://api.groupher.com/mcp/graphql': 'phoenix:mcp-graphql',
-    'https://api.groupher.com/internal/observer/mcp-calls': 'phoenix:mcp-observer',
+    'https://api.groupher.com/internal/monitor/mcp-calls': 'phoenix:mcp-monitor',
     'https://api.groupher.com/auth': 'phoenix:auth-api',
   })
 })

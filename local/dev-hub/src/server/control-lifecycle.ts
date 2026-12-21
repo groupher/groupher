@@ -97,9 +97,10 @@ async function finishStoppedRun(
       await delay(50)
     }
   }
+  // 端口仍由原run保留。外部别名命令不持有共享登记锁，提交前再次核验身份及端口。
+  await cleanup(environment, run, directory)
   await releaseRun(directory, identity, run.instanceId, {
     servicePorts: hubServicePorts(environment, run),
-    beforeRelease: () => cleanup(environment, run, directory),
   })
 }
 
@@ -122,14 +123,15 @@ export async function releaseExitingHub(
   identity: TCheckoutIdentity,
   directory: string,
   instanceId: string,
+  cleanup: TAliasCleanup = cleanupAliases,
 ): Promise<void> {
   const { environment, run } = await readRegisteredState(directory, identity)
   if (!run || run.instanceId !== instanceId) throw new Error('Exiting Hub no longer owns its run.')
   if (run.phase === 'starting') return
+  await cleanup(environment, run, directory)
   await releaseRun(directory, identity, instanceId, {
     exiting: true,
     servicePorts: hubServicePorts(environment, run),
-    beforeRelease: () => cleanupAliases(environment, run, directory),
   })
 }
 
@@ -193,8 +195,6 @@ export async function upControlOnly(
       child = spawn(
         process.execPath,
         [
-          '--import',
-          'tsx',
           options.entryPath ||
             fileURLToPath(
               new URL(

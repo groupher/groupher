@@ -636,7 +636,7 @@ type RootQueryType {
 
   "分页列出合法平台读取者可查看的 MCP 发现。"
   pagedMcpFindings(
-    component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
+    component: String, detector: String, includeInactive: Boolean, status: FindingStatus, sort: FindingSort, periods: MonitorPeriods, period: MonitorPeriod, from: DateTime, until: DateTime, first: Int, after: String
   ): McpFindings!
 
   "获取平台 MCP 发现及其用于下钻的固定窗口。"
@@ -656,7 +656,7 @@ type RootQueryType {
   communityMcpCall(community: String!, callId: ID!, filter: McpCallFilter): McpCall
 
   pagedCommunityMcpFindings(
-    community: String!, component: String, detector: String, includeInactive: Boolean, status: McpFindingStatus, sort: McpFindingSort, periods: ObserverPeriods, from: DateTime, until: DateTime, first: Int, after: String
+    community: String!, component: String, detector: String, includeInactive: Boolean, status: FindingStatus, sort: FindingSort, periods: MonitorPeriods, period: MonitorPeriod, from: DateTime, until: DateTime, first: Int, after: String
   ): McpFindings!
 
   communityMcpFinding(community: String!, findingId: ID!): McpFinding
@@ -695,9 +695,57 @@ type RootQueryType {
     findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
   ): CommunityFindingEvidence
 
-  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int): ApiObservations
 
-  pagedCommunityApiEvents(community: String!, filter: ApiObservationFilter!, cursor: String, first: Int): ApiObservations
+  pagedCommunityApiEvents(
+    community: String!, filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int
+  ): ApiObservations
+
+  platformApiObservation(recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
+
+  communityApiObservation(community: String!, recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
+
+  platformApiStats(filter: ApiObservationFilter!, buckets: [ApiTimeBucketInput!], slowThresholdMs: Int): ApiStats
+
+  communityApiStats(
+    community: String!, filter: ApiObservationFilter!, buckets: [ApiTimeBucketInput!], slowThresholdMs: Int
+  ): ApiStats
+
+  pagedCommunityApiFindings(community: String!, filter: CommunityFindingFilter, first: Int, cursor: String): CommunityFindings
+
+  communityApiFinding(community: String!, findingId: ID!): CommunityFinding
+
+  communityApiFindingEvidence(community: String!, findingId: ID!, snapshotToken: String!, first: Int, cursor: String): ApiFindingEvidence
+
+  communityApiFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  pagedPlatformApiFindings(filter: CommunityFindingFilter, first: Int, cursor: String): CommunityFindings
+
+  platformApiFinding(findingId: ID!): CommunityFinding
+
+  platformApiFindingEvidence(findingId: ID!, snapshotToken: String!, first: Int, cursor: String): ApiFindingEvidence
+
+  platformApiFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityLogsSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityLogsFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityMcpSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityMcpFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityApiSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformLogsSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformLogsFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  platformMcpSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformMcpFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  platformApiSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
 }
 
 type RootMutationType {
@@ -720,7 +768,7 @@ type RootMutationType {
   revokeCredential(id: ID!): Credential!
 
   "使用当前管理权限和处置版本更新 MCP Finding。"
-  updateMcpFindingStatus(findingId: ID!, status: McpFindingStatus!, expectedVersion: Int!, release: String): McpFinding
+  updateMcpFindingStatus(findingId: ID!, status: FindingStatus!, expectedVersion: Int!, release: String): McpFinding
 
   "经目标社区写权限复核后提交有签名的产品预览。"
   commitMcpFindingProductLink(
@@ -3993,11 +4041,104 @@ type CommunityAdminRequestPage {
   pageInfo: PageInfo!
 }
 
+type MonitorDetectorRun {
+  detector: String!
+  attemptStatus: String
+  attemptId: ID
+  attemptSequence: Int!
+  ruleVersion: Int
+  attemptVersion: Int
+  attemptReason: String
+  evaluationStatus: String
+  sampleCount: Int
+  attemptStartedAt: DateTime
+  attemptDeadline: DateTime
+  attemptFinishedAt: DateTime
+  attemptFrom: DateTime
+  attemptUntil: DateTime
+  attemptIngestedBefore: DateTime
+  completedFrom: DateTime
+  completedUntil: DateTime
+  completedIngestedBefore: DateTime
+  succeededAt: DateTime
+}
+
+enum MonitorSourceHealthState {
+  OBSERVED
+  NOT_OBSERVED
+  UNAVAILABLE
+}
+
+type MonitorSourceHealth {
+  state: MonitorSourceHealthState!
+  verified: Boolean!
+  reportScope: MonitorCoverageScope!
+  observedSince: DateTime
+  lastFailureAt: DateTime
+  reason: String
+}
+
+type MonitorRuntime {
+  total: Int!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  info: Int
+  warning: Int
+  error: Int
+  succeeded: Int
+  rejected: Int
+  failed: Int
+  unavailable: Int
+  unknown: Int
+  successSamples: Int
+  successRatioPpm: Int
+  p95DurationMs: Float
+  coverage: ApiMetricCoverage
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+}
+
+type MonitorSourceSummary {
+  source: String!
+  sourceHealth: MonitorSourceHealth!
+  activeTotal: Int!
+  recentFindings: [CommunityFinding!]!
+  detectorRuns: [MonitorDetectorRun!]!
+  runtime: MonitorRuntime!
+}
+
+enum FindingStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+enum FindingSort {
+  RECENT
+  OCCURRENCES
+  RATIO
+}
+
+enum FindingEvaluationStatus {
+  HIT
+  RECOVERED
+  HOLD
+  INSUFFICIENT
+  UNAVAILABLE
+}
+
 enum FindingCategory {
   TICKET_SYNC
   COMMAND_CONFIRMATION
   MCP_INPUT
   MCP_AUTHORIZATION
+  API_SERVER
+  API_EXECUTION
+  API_AUTHORIZATION
+  API_PERFORMANCE
   OTHER
 }
 
@@ -4010,6 +4151,8 @@ enum FindingImpactUnit {
   TICKETS
   COMMANDS
   CALLS
+  REQUESTS
+  DECISIONS
   OCCURRENCES
 }
 
@@ -4019,7 +4162,7 @@ type FindingImpact {
   unknown: Boolean!
 }
 
-input ObserverPeriods {
+input MonitorPeriods {
   tomorrow: DateTime!
   today: DateTime!
   yesterday: DateTime!
@@ -4027,7 +4170,7 @@ input ObserverPeriods {
   month: DateTime!
 }
 
-enum ObserverPeriod {
+enum MonitorPeriod {
   TODAY
   YESTERDAY
   PAST_WEEK
@@ -4036,9 +4179,14 @@ enum ObserverPeriod {
   UNKNOWN
 }
 
-type ObserverPeriodCount {
-  period: ObserverPeriod!
+type MonitorPeriodCount {
+  period: MonitorPeriod!
   count: Int!
+}
+
+type MonitorFindingGroups {
+  total: Int!
+  groups: [MonitorPeriodCount!]!
 }
 
 enum ApiObservationType {
@@ -4046,14 +4194,61 @@ enum ApiObservationType {
   DECISIONS
 }
 
+enum ApiExecutionStatus {
+  SUCCEEDED
+  PARTIAL_FAILED
+  FAILED
+  NOT_EXECUTED
+  UNKNOWN
+}
+
+enum ApiAccessStage {
+  ORIGIN_VALIDATION
+  CREDENTIAL_AUTHENTICATION
+  OPERATION_ADMISSION
+  FIELD_AUTHORIZATION
+}
+
+enum MonitorRecordOrder {
+  RECENT
+  OLDEST
+  SLOWEST
+  FASTEST
+}
+
 input ApiObservationFilter {
   recordType: ApiObservationType!
   after: DateTime!
   before: DateTime!
   requestId: String
+  credentialId: ID
+  login: String
+  sort: MonitorRecordOrder
+  status: Int
+  executionStatus: ApiExecutionStatus
+  minDurationMs: Int
+  maxDurationMs: Int
+  operationType: String
+  stage: ApiAccessStage
+  action: String
+  result: String
+  reason: String
 }
 
 type ApiObservation {
+  detectedRecord: ApiObservation
+  detectedAt: DateTime
+  recheckedAt: DateTime
+  recordId: ID!
+  recordType: ApiObservationType!
+  completedAt: DateTime
+  executionStatus: ApiExecutionStatus
+  executionErrorCount: Int
+  executionErrorClasses: [String!]
+  operationType: String
+  rootFieldCount: Int
+  accessComplete: Boolean
+  stage: ApiAccessStage
   requestId: String
   occurredAt: DateTime!
   durationMs: Int
@@ -4068,10 +4263,166 @@ type ApiObservations {
   total: Int!
   endCursor: String
   hasNextPage: Boolean!
+  snapshotToken: String!
+  visibleUntil: DateTime!
+  retainedAfter: DateTime!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+}
+
+type ApiObservationDetail {
+  record: ApiObservation!
+  relatedRequest: ApiObservation
+  relatedDecisions: ApiObservations
+}
+
+enum ApiMetricState {
+  AVAILABLE
+  UNAVAILABLE
+  NO_SAMPLES
+}
+
+enum MonitorMetricCoverageState {
+  COMPLETE
+  PARTIAL
+  UNAVAILABLE
+}
+
+enum MonitorCoverageScope {
+  NODE
+  CLUSTER
+}
+
+enum ApiMetricReason {
+  PRODUCER_TOPOLOGY_UNVERIFIED
+  PRODUCER_UNREACHABLE
+  PRODUCER_PROTOCOL_INVALID
+  PRODUCER_COVERAGE_STARTED_LATE
+  PRODUCER_DELIVERY_PENDING
+  PRODUCER_DELIVERY_FAILED
+  NOT_OBSERVED
+  WINDOW_NOT_OBSERVED
+  RETENTION_TRUNCATED
+  COVERAGE_STARTED_LATE
+  HEALTH_HISTORY_TRUNCATED
+  COLLECTION_FAILED
+  ATTRIBUTION_UNAVAILABLE
+  INVALID_COLLECTOR_TOPOLOGY
+  COLLECTOR_NODES_MISSING
+  COLLECTOR_TOPOLOGY_UNVERIFIED
+  COLLECTOR_UNREACHABLE
+  COLLECTOR_ENVIRONMENT_MISMATCH
+  COLLECTOR_PROTOCOL_INVALID
+  INCOMPLETE_REQUESTS
+  UNKNOWN_HTTP_STATUS
+  UNKNOWN_EXECUTION_RESULT
+  MISSING_DURATION
+  INCOMPLETE_FIELD_DECISIONS
+  UNKNOWN_STAGE
+  DENIED_ONLY_STAGE
+}
+
+input ApiTimeBucketInput {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+}
+
+type ApiRateMetric {
+  numerator: Int!
+  denominator: Int!
+  ratioPpm: Int
+  state: ApiMetricState!
+  reasons: [ApiMetricReason!]!
+}
+
+type ApiMetricCoverage {
+  supported: Boolean!
+  state: MonitorMetricCoverageState!
+  reportScope: MonitorCoverageScope!
+  coverageFrom: DateTime
+  coveredFrom: DateTime
+  coveredUntil: DateTime
+  reasons: [ApiMetricReason!]!
+}
+
+type ApiAccessStageStats {
+  stage: ApiAccessStage
+  total: Int!
+  allowed: Int!
+  denied: Int!
+  rejectionRate: ApiRateMetric!
+}
+
+type ApiMetrics {
+  total: Int!
+  p95DurationMs: Float
+  httpSamples: Int
+  serverErrors: Int
+  executionSamples: Int
+  executionFailures: Int
+  succeeded: Int
+  partialFailed: Int
+  failed: Int
+  notExecuted: Int
+  unknown: Int
+  durationSamples: Int
+  slowRequests: Int
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  coverage: ApiMetricCoverage!
+  stages: [ApiAccessStageStats!]!
+}
+
+type ApiStatsBucket {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  total: Int
+  observedTotal: Int!
+  metrics: ApiMetrics!
+}
+
+type ApiStats {
+  total: Int!
+  p95DurationMs: Float
+  httpSamples: Int
+  serverErrors: Int
+  executionSamples: Int
+  executionFailures: Int
+  succeeded: Int
+  partialFailed: Int
+  failed: Int
+  notExecuted: Int
+  unknown: Int
+  durationSamples: Int
+  slowRequests: Int
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  coverage: ApiMetricCoverage!
+  stages: [ApiAccessStageStats!]!
+  recordType: ApiObservationType!
+  buckets: [ApiStatsBucket!]!
+  slowThresholdMs: Int!
+  snapshotToken: String!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  retainedAfter: DateTime!
+}
+
+type ApiFindingEvidence {
+  entries: [ApiObservation!]!
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+  hasNextPage: Boolean!
+  endCursor: String
 }
 
 input McpCallFilter {
-  periods: ObserverPeriods
+  periods: MonitorPeriods
   tool: String
   result: String
   failureStage: String
@@ -4123,7 +4474,7 @@ type McpCall {
 }
 
 type McpCalls {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   entries: [McpCall!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4132,18 +4483,6 @@ type McpCalls {
   windowEnd: DateTime!
   visibleUntil: DateTime!
   latestReceivedAt: DateTime
-}
-
-enum McpFindingSort {
-  RECENT
-  OCCURRENCES
-  RATIO
-}
-
-enum McpFindingStatus {
-  OPEN
-  RESOLVED
-  IGNORED
 }
 
 input McpFindingEvidenceFilter {
@@ -4157,7 +4496,7 @@ type McpFinding {
   severity: FindingSeverity!
   impact: FindingImpact!
   createdAt: DateTime
-  period: ObserverPeriod
+  period: MonitorPeriod
   snapshotToken: String!
   findingId: ID!
   source: String!
@@ -4167,7 +4506,10 @@ type McpFinding {
   reason: String!
   title: String!
   active: Boolean!
-  status: McpFindingStatus!
+  evaluationStatus: FindingEvaluationStatus
+  sampleCount: Int
+  lastConfirmedAt: DateTime
+  status: FindingStatus!
   statusVersion: Int!
   dispositionAt: DateTime
   dispositionRelease: String
@@ -4189,7 +4531,8 @@ type McpFinding {
 }
 
 type McpFindings {
-  groups: [ObserverPeriodCount!]!
+  total: Int!
+  groups: [MonitorPeriodCount!]!
   entries: [McpFinding!]!
   hasNextPage: Boolean!
   endCursor: String
@@ -4204,6 +4547,7 @@ type McpFindingEvidence {
   entries: [McpCall!]!
   hasNextPage: Boolean!
   endCursor: String
+  evidenceComplete: Boolean!
   evidenceExpired: Boolean!
   retainedAfter: DateTime!
 }
@@ -4297,7 +4641,7 @@ input CommunityLogFilter {
 
   ingestedBefore: DateTime
 
-  periods: ObserverPeriods
+  periods: MonitorPeriods
 
   login: String
 
@@ -4309,7 +4653,7 @@ input CommunityLogFilter {
   "日志级别：info、warning 或 error。"
   level: String
 
-  httpRequestId: String
+  requestId: String
 
   operationRef: ID
 
@@ -4337,7 +4681,7 @@ type CommunityLog {
   event: String!
   level: String!
   outcome: String!
-  httpRequestId: String
+  requestId: String
   operationRef: ID
   jobId: Int
   attempt: Int
@@ -4350,7 +4694,7 @@ type CommunityLog {
 }
 
 type CommunityLogs {
-  groups: [ObserverPeriodCount!]!
+  groups: [MonitorPeriodCount!]!
   retainedAfter: DateTime!
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
@@ -4369,17 +4713,14 @@ type CommunityLogBucket {
   error: Int!
 }
 
-enum CommunityFindingSort {
-  RECENT
-  OCCURRENCES
-  RATIO
-}
-
 input CommunityFindingFilter {
+  period: MonitorPeriod
+  detector: String
+  status: FindingStatus
   component: String
   includeInactive: Boolean
-  sort: CommunityFindingSort
-  periods: ObserverPeriods
+  sort: FindingSort
+  periods: MonitorPeriods
   from: DateTime
   until: DateTime
 }
@@ -4396,8 +4737,8 @@ type CommunityFinding {
   impact: FindingImpact!
   createdAt: DateTime
   computedAt: DateTime!
-  period: ObserverPeriod
-  status: McpFindingStatus!
+  period: MonitorPeriod
+  status: FindingStatus!
   findingId: ID!
   snapshotToken: String!
   component: String!
@@ -4405,6 +4746,9 @@ type CommunityFinding {
   reason: String!
   title: String!
   active: Boolean!
+  evaluationStatus: FindingEvaluationStatus
+  sampleCount: Int
+  lastConfirmedAt: DateTime
   occurrences: Int!
   ratioPpm: Int!
   metrics: Json!
@@ -4416,13 +4760,15 @@ type CommunityFinding {
 }
 
 type CommunityFindings {
-  groups: [ObserverPeriodCount!]!
+  total: Int!
+  groups: [MonitorPeriodCount!]!
   entries: [CommunityFinding!]!
   hasNextPage: Boolean!
   endCursor: String
 }
 
 type CommunityFindingEvidence {
+  evidenceComplete: Boolean!
   entries: [CommunityLog!]!
   evidenceExpired: Boolean!
   retainedAfter: DateTime!
@@ -4449,11 +4795,11 @@ enum PassportAction {
   "Identifies the Gate action `analysis.web.read`."
   ANALYSIS_WEB_READ
 
-  "Identifies the Gate action `api.observer.platform.read`."
-  API_OBSERVER_PLATFORM_READ
+  "Identifies the Gate action `api.monitor.platform.read`."
+  API_MONITOR_PLATFORM_READ
 
-  "Identifies the Gate action `api.observer.read`."
-  API_OBSERVER_READ
+  "Identifies the Gate action `api.monitor.read`."
+  API_MONITOR_READ
 
   "Identifies the Gate action `article.author.manage`."
   ARTICLE_AUTHOR_MANAGE

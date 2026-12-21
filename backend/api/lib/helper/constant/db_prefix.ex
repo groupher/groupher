@@ -16,7 +16,7 @@ defmodule Helper.Constant.DBPrefix do
   @cms "cms"
   @accounts "accounts"
   @passport "passport"
-  @observer "observer"
+  @monitor "monitor"
   @analysis "analysis"
   @delivery "delivery"
   @messaging "messaging"
@@ -39,8 +39,8 @@ defmodule Helper.Constant.DBPrefix do
   def accounts, do: @accounts
   @doc "Returns the Passport PostgreSQL schema prefix."
   def passport, do: @passport
-  @doc "Returns the Observer PostgreSQL schema prefix."
-  def observer, do: @observer
+  @doc "Returns the Monitor PostgreSQL schema prefix."
+  def monitor, do: @monitor
   @doc "Returns the Log PostgreSQL schema prefix."
   def log, do: @log
   @doc "Returns the Activity PostgreSQL schema prefix."

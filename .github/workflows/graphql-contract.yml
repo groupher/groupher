@@ -19,6 +19,7 @@ on:
       - 'pnpm-lock.yaml'
       - '.github/workflows/**'
   push:
+    branches: [dev, main]
     paths:
       - 'backend/**'
       - 'frontend/**'
@@ -50,11 +51,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile
@@ -77,7 +74,7 @@ jobs:
 
       - name: Validate GraphQL execution endpoints
         run: |
-          node --test scripts/check-graphql-endpoints.test.mjs
+          bun test --timeout 120000 scripts/check-graphql-endpoints.test.mjs
           pnpm run check:graphql-endpoints
 
       - name: Validate repository GraphQL invariants
@@ -108,4 +105,4 @@ jobs:
         run: pnpm run check:graphql-complexity
 
       - name: Verify strict GraphQL replay rejects incomplete and misclassified samples
-        run: node --test contracts/graphql/scripts/graphql-complexity.test.mjs
+        run: bun test --timeout 120000 contracts/graphql/scripts/graphql-complexity.test.mjs

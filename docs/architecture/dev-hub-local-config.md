@@ -27,7 +27,7 @@
 
 敏感字段始终脱敏。已有密钥显示“已配置”，输入新值可替换；空白的未修改密码框不会清空密钥。Reset 删除本地覆盖，回到默认值或未配置状态。保存会立即持久化，重启 Hub 后仍保留；只有对应服务下次启动时才读取新值，面板不是运行中进程环境的实时快照。重启使用已有 Hub 服务操作单独发起。
 
-项目原 `.env*` 文件仍可作为脱敏参考查看，但不再标为受管模式的有效环境来源。受管模式下，Vite 的 `envDir: false` 同时关闭应用 `.env*` 与 Cloudflare `.dev.vars*` 发现；Node 服务跳过 dotenv。Import 使用固定版本 Wrangler 的程序化配置支持，显式传入 Hub 生成的环境文件，从而跳过项目 dotenv；生产部署仍使用 `cf deploy`。
+项目原 `.env*` 文件仍可作为脱敏参考查看，但不再标为受管模式的有效环境来源。受管模式下，Vite 的 `envDir: false` 同时关闭应用 `.env*` 与 Cloudflare `.dev.vars*` 发现；Bun 服务跳过项目 dotenv。Import、Status、MCP 和 Review AI 使用 `cf dev` 与 Cloudflare Vite plugin，并从 Hub 进程环境注入绑定；生产部署使用 `cf deploy`。
 
 Elixir 的 `config.exs` / `dev.exs` / `runtime.exs` 仍是原生配置入口，通过 `System.get_env` 消费 Hub 注入值。
 

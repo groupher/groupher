@@ -68,3 +68,13 @@
 - [Registry 格式](schema/registry.json)和[报告格式](schema/report.json)可供工具消费。预算从 [budgets](budgets) 管理，候选策略在 CI 试算，已批准策略来自目标分支。
 
 - GraphQL N+1 P0 的 fixture、样本比较、受控注入与 CI 摘要见 [跨规模回归检测](../docs/infra/tooling/acceptance/sql-n-plus-one.md)。
+
+### Monitor 运行监控
+
+[Monitor 原生场景](../frontend/e2e/scenarios/dash/monitor.live.spec.ts)登记 Overview 三来源与单来源权限、HTTP 200 部分执行失败及三个决定的单层 Drawer、Finding→Evidence→Record、平台 API 单来源权限、四页中文暗色窄屏。测试读取真实 GraphQL；单来源重试场景仅注入明确标记的失败，不 mock 成功数据。默认创建自己的随机 Seed run，在现有 `home` 通过公开可信本地 Lord 初始化和 `seedAs admin invite/accept` 准备四身份；无监控账号仅授 `dashboard.theme.update` 以合法进入 Dash。使用公开 `case monitor-v3` 准备 Logs/MCP 受控样本和实际 API Plug 请求。失败保留 run，成功只清理自有 run 的账号/权限，不删除 `home`。
+
+本轮复验可显式使用 `MONITOR_E2E_RUN=monitor-v3` 复用已经准备的受控账号；此模式不准备或清理该 run。执行：`pnpm scenario:run monitor.overview monitor.api-record monitor.finding-record monitor.mcp-record monitor.platform-mcp monitor.permissions monitor.narrow-locale monitor.source-retry --check e2e`。使用系统 Chrome 时设置 `PLAYWRIGHT_USE_SYSTEM_CHROME=1`，仍使用 Dev Hub 登记的规范 HTTPS 和受信任 CA。API Finding 真实 Cron 的两个窗口另行验收，不以受控覆盖或 native 空态断言代替。当前没有启用未经可比测量的严格性能预算。
+
+Monitor 的 `monitor.source-retry` 场景明确执行仅 API Summary 的浏览器网络 abort 故障注入，Logs/MCP 保持真实请求，取消故障后点击重试并验证真实 API 响应。没有 mock 成功数据。
+
+平台 MCP 的常规场景只做可重复的真实产品 Preview 和当前人工处置控件检查。最后一次人工处置验收可显式设置 `MONITOR_E2E_RESOLVE=1`，对本 run 的受控问题执行实际 Resolve；若初态已处置且存在真实新复发，须先通过原产品入口审阅复发证据并 Reopen，再 Resolve。随后验证处置前真实 Evidence token 和真实列表游标因 `status_version` 换代而失效，并从 UI 回首页恢复。该模式会改变受控问题的人工状态，不强制重置生命周期，没有真实新复发时不能对已处置问题重复运行。正常可重复场景不设置此开关。

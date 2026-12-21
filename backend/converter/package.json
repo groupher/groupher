@@ -5,23 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir ../.. devhub start converter",
-    "dev:managed": "cf dev --mode development",
-    "deploy": "cf deploy --mode production",
-    "deploy:dry-run": "cf deploy --dry-run --mode production",
-    "type-check": "pnpm exec tsc --noEmit --project ./tsconfig.json",
-    "test:worker": "pnpm exec vitest --config vitest.worker.config.mts run",
-    "test:worker:smoke": "node ./scripts/worker-smoke.mjs"
+    "dev:managed": "bun x --bun --no-install cf dev --mode development",
+    "deploy": "bun x --bun --no-install cf deploy --mode production",
+    "deploy:dry-run": "bun x --bun --no-install cf deploy --dry-run --mode production",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "test:worker": "bun x --bun --no-install vitest --config vitest.worker.config.mts run",
+    "test:worker:smoke": "bun ./scripts/worker-smoke.mjs"
   },
   "dependencies": {
     "@firecrawl/anydoc-wasm": "0.2.5",
     "@mjackson/multipart-parser": "0.10.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.4",
-    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/vitest-plugin": "1.13.0",
     "@cloudflare/workers-types": "^5.20261129.1",
     "@types/node": "^26.6.11",
-    "cf": "1.0.0-rc.4",
+    "cf": "1.2.0",
     "tsx": "^4.23.15",
     "typescript": "7.1.2",
     "vite": "^8.4.0",

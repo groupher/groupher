@@ -1,0 +1,61 @@
+{
+  "baseline": "8d4894542a9ddf8c660426abd06e1ebd0e557604",
+  "backend_full": {
+    "passed": 3583,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "exunit_seconds": 633.0,
+    "runner_seconds": 642.65,
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "erlang_schedulers": "4:4"
+  },
+  "monitor_and_performance": {
+    "passed": 139,
+    "failures": 0,
+    "seconds": 76.2
+  },
+  "additional_wire_and_community_scope": {
+    "passed": 8,
+    "failures": 0,
+    "seconds": 1.7,
+    "overlaps_monitor_tests": true
+  },
+  "post_style_focused": {
+    "passed": 16,
+    "failures": 0,
+    "seconds": 0.8
+  },
+  "frontend_monitor": {
+    "files": 8,
+    "passed": 26,
+    "failures": 0
+  },
+  "browser": {
+    "original_cases_passed": 8,
+    "additional_case_passed": 1,
+    "single_nine_case_batch_passed": false,
+    "additional_case_seconds": 33.5,
+    "additional_runner_seconds": 56.4,
+    "default_240_second_preparation_verified": false,
+    "external_preparation_seconds": 354.081,
+    "preparation_wall_seconds": 476.107
+  },
+  "checks": [
+    "compile --warnings-as-errors",
+    "mix lint.style",
+    "mix lint.context",
+    "Core TypeScript",
+    "Dash TypeScript",
+    "GraphQL contract",
+    "79-source generated GraphQL check",
+    "documentation coverage"
+  ],
+  "production_validated": false,
+  "push_pr_merge_deploy": false,
+  "source_full_manifest": ".playwright/monitor-v3/review-candidate-source.json",
+  "source_final_manifest": ".playwright/monitor-v3/review-final-source.json",
+  "syntax_equivalence": "review-style-equivalence.json"
+}

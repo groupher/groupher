@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import { KANBAN_BOARD } from '~/const/thread'
 import { GraphQLRequestError } from '~/graphql/client'
@@ -17,11 +17,12 @@ const emptyTickets: TKanbanPage = {
   error: null,
 }
 
+const todoRetry = vi.fn()
 let boardError: unknown = null
 
 vi.mock('~/hooks/useKanbanTickets', () => ({
   default: () => ({
-    todo: { ...emptyTickets, error: boardError },
+    todo: { ...emptyTickets, error: boardError, retry: todoRetry },
     wip: emptyTickets,
     done: emptyTickets,
   }),
@@ -83,16 +84,10 @@ vi.mock('../../KanbanItem/EmptyItem', () => ({
 }))
 
 describe('<Sections />', () => {
-  it.each([
-    [
-      new GraphQLRequestError(Response.json({}), [
-        { extensions: { code: 4353 }, path: ['ticketPageInternal'] },
-      ]),
-      'ticket.internal.denied',
-    ],
-    [new TypeError('offline'), 'ticket.management.failed'],
-  ])('shows a failed board independently of its empty neighbor', (error, message) => {
-    boardError = error
+  it('shows denied access independently of its empty neighbor', () => {
+    boardError = new GraphQLRequestError(Response.json({}), [
+      { extensions: { code: 4353 }, path: ['ticketPageInternal'] },
+    ])
     try {
       const Wrapper = makeStoreWrapper()
       render(
@@ -100,12 +95,34 @@ describe('<Sections />', () => {
           <Sections internal />
         </Wrapper>,
       )
-      expect(screen.getByRole('alert')).toHaveTextContent(String(message))
+      expect(screen.getByRole('alert')).toHaveTextContent('ticket.internal.denied')
       expect(screen.getAllByText('empty')).toHaveLength(1)
+      expect(
+        screen.queryByRole('button', { name: 'operation.failed_retry' }),
+      ).not.toBeInTheDocument()
     } finally {
       boardError = null
     }
   })
+
+  it('retries only the failed board and keeps its empty neighbor visible', () => {
+    boardError = new TypeError('offline')
+    try {
+      const Wrapper = makeStoreWrapper()
+      render(
+        <Wrapper>
+          <Sections internal />
+        </Wrapper>,
+      )
+      expect(screen.getAllByText('empty')).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'operation.failed_retry' }))
+      expect(todoRetry).toHaveBeenCalledTimes(1)
+      expect(emptyTickets.retry).not.toHaveBeenCalled()
+    } finally {
+      boardError = null
+    }
+  })
+
   it('renders only configured boards', () => {
     const Wrapper = makeStoreWrapper()
     render(

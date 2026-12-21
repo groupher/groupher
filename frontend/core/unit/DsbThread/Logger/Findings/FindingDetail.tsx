@@ -4,8 +4,8 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import { communityFinding, communityFindingEvidence } from '~/schemas/pages/logger'
 import useAccount from '~/stores/account/hooks'
-import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/ObserverGroups/finding'
-import FindingImpact from '~/unit/ObserverGroups/FindingImpact'
+import { categoryLabel, severityLabel, suggestionLabel } from '~/unit/MonitorGroups/finding'
+import FindingImpact from '~/unit/MonitorGroups/FindingImpact'
 
 import Detail from '../Detail'
 import FilterInput from '../FilterInput'
@@ -88,11 +88,11 @@ export default function FindingDetail({ community, id, canFilterUser, search, on
               {t('logger.findingWindow')} · {finding.windowFrom} – {finding.windowUntil}
             </p>
             <p className={s.muted}>
-              {t('observer.trigger')} · {finding.reason}
+              {t('monitor.trigger')} · {finding.reason}
             </p>
             {suggestionLabel[finding.category] && (
               <p className={s.muted}>
-                {t('observer.suggestion')} · {t(suggestionLabel[finding.category]!)}
+                {t('monitor.suggestion')} · {t(suggestionLabel[finding.category]!)}
               </p>
             )}
             <dl className={s.controls}>

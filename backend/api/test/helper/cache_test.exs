@@ -6,7 +6,12 @@ defmodule GroupherServer.Test.Helper.Cache do
   alias GroupherServer.ErrorCat
   alias Helper.Cache
 
-  @pool :common
+  @pool __MODULE__
+
+  setup do
+    start_supervised!(%{id: @pool, start: {Cachex, :start_link, [@pool, []]}, type: :supervisor})
+    :ok
+  end
 
   describe "[cache test]" do
     test "cache get un-exist key should get nil" do
@@ -46,12 +51,20 @@ defmodule GroupherServer.Test.Helper.Cache do
     end
 
     test "cache expire should work" do
-      assert {:ok, true} = Cache.put(@pool, :data, "value", expire_sec: 1)
-      assert {:ok, "value"} = Cache.get(@pool, :data)
-      Process.sleep(800)
-      assert {:ok, "value"} = Cache.get(@pool, :data)
-      Process.sleep(500)
-      assert {:error, nil} = Cache.get(@pool, :data)
+      key = "expiry-#{System.unique_integer([:positive])}"
+      assert {:ok, true} = Cache.put(@pool, key, "value", expire_sec: 1)
+      assert {:ok, "value"} = Cache.get(@pool, key)
+
+      assert {:ok, {:entry, ^key, "value", _modified, 1000}} =
+               Cachex.inspect(@pool, {:entry, key})
+
+      # 未到期边界由正式API固定，不将sleep的最短时长当成精确时钟。
+      assert {:ok, true} = Cachex.persist(@pool, key)
+      assert {:ok, nil} = Cachex.ttl(@pool, key)
+      assert {:ok, "value"} = Cache.get(@pool, key)
+
+      assert {:ok, true} = Cachex.expire_at(@pool, key, 0)
+      assert {:error, nil} = Cache.get(@pool, key)
     end
 
     test "fetch_or_store caches successful loader results" do

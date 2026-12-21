@@ -13,6 +13,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'Makefile'
   push:
+    branches: [dev, main]
     paths:
       - 'backend/press/**'
       - 'ops/press/free-guard*'
@@ -35,11 +36,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -60,7 +57,7 @@ jobs:
         run: pnpm --filter @groupher/press run test
 
       - name: Test external Free guard
-        run: node --test ops/press/free-guard.test.mjs
+        run: bun test --timeout 120000 ops/press/free-guard.test.mjs
 
       - name: Build
         run: pnpm --filter @groupher/press run build

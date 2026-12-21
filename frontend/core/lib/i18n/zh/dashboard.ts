@@ -1,7 +1,11 @@
 import logger from './logger'
 import mcpInsights from './mcp-insights'
 
+// 复制文案由消费命名空间持有，避免共享抽取进入 Landing 公共 chunk。
 export default {
+  'ui.copyFailed': '复制失败',
+  'ui.copy': '复制',
+  'ui.copied': '已复制',
   ...logger,
   ...mcpInsights,
   'dsb.doc.publication.body_changes': '正文变化',

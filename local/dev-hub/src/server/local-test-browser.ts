@@ -41,6 +41,12 @@ export const USER_UI_ROLES = [
   'tab',
 ] as const
 export type TUserUIRole = (typeof USER_UI_ROLES)[number]
+export const USER_UI_VIEWPORTS = {
+  desktop: { width: 1440, height: 1000 },
+  tablet: { width: 768, height: 1024 },
+  narrow: { width: 390, height: 844 },
+} as const
+
 export const USER_UI_KEYS = [
   'Enter',
   'Tab',
@@ -57,6 +63,10 @@ export const USER_UI_KEYS = [
 export type TUserUIKey = (typeof USER_UI_KEYS)[number]
 export type TUserUIOperation =
   | { op: 'snapshot' }
+  | { op: 'back' }
+  | { op: 'forward' }
+  | { op: 'viewport'; preset: 'desktop' | 'tablet' | 'narrow' }
+  | { op: 'color-scheme'; scheme: 'light' | 'dark' }
   | { op: 'navigate'; path: string }
   | { op: 'click'; role: TUserUIRole; name: string }
   | { op: 'fill'; role: 'textbox' | 'combobox'; name: string; value: string }
@@ -72,6 +82,12 @@ export const userBrowserRoot = (repoRoot = REPO_ROOT) =>
   path.join(userDataRoot(repoRoot), 'browsers')
 const root = userBrowserRoot()
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
+
+/** 截图只写入当前仓库的 .playwright，身份沿用受管 profile 的校验规则。 */
+export const userUIScreenshotPath = (run: string, alias: string, repoRoot = REPO_ROOT) => {
+  if (!NAME.test(run) || !NAME.test(alias)) throw new Error('Invalid local browser identity.')
+  return path.join(repoRoot, '.playwright', `local-test-${run}-${alias}-ui.png`)
+}
 const publicRoot = (value = 'groupher.localhost') => {
   if (!/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(value))
     throw new Error('Invalid local browser environment.')
@@ -246,6 +262,230 @@ export const openUserBrowser = async (user: TOpen) => {
   return requestBrowser(profile, { id: randomUUID(), action: 'open', user })
 }
 
+const MONITOR_COMMON_KEYS = new Set([
+  'view',
+  'cursor',
+  'findingId',
+  'evidenceCursor',
+  'recordId',
+  'requestId',
+  'anchor',
+  'day',
+  'recordTab',
+  'recordParents',
+  'evidenceScroll',
+  'returnRecordId',
+  'period',
+  'findingSort',
+  'findingStatus',
+  'history',
+])
+const MONITOR_SOURCE_KEYS = {
+  logs: new Set(['login', 'level', 'component']),
+  mcp: new Set(['login', 'tool', 'result', 'failureStage']),
+  api: new Set([
+    'recordType',
+    'detailRecordType',
+    'recordTrail',
+    'recordScroll',
+    'recordFocusId',
+    'login',
+    'status',
+    'executionStatus',
+    'minDurationMs',
+    'operationType',
+    'stage',
+    'action',
+    'result',
+    'reason',
+  ]),
+}
+const uuidValue = (value: unknown) =>
+  typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+const boundedText = (value: unknown, limit = 128) =>
+  typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f]/.test(value)
+const boundedNumber = (value: unknown, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+const dayValue = (value: unknown) =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
+  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
+const timeValue = (value: unknown) =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value) &&
+  Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString().slice(0, 19) === value.slice(0, 19)
+const wireValue = (value: string): unknown => {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return value
+  }
+}
+const recordValue = (value: unknown, source: keyof typeof MONITOR_SOURCE_KEYS) =>
+  source === 'api' ? boundedText(value) && Boolean(value) : uuidValue(value)
+
+const validMonitorField = (
+  key: string,
+  value: unknown,
+  source: keyof typeof MONITOR_SOURCE_KEYS,
+): boolean => {
+  if (!MONITOR_COMMON_KEYS.has(key) && !MONITOR_SOURCE_KEYS[source].has(key)) return false
+  if (key === 'view') return value === 'findings' || value === 'records'
+  if (key === 'findingId') return uuidValue(value)
+  if (['recordId', 'returnRecordId', 'recordFocusId'].includes(key))
+    return recordValue(value, source)
+  if (['cursor', 'evidenceCursor'].includes(key)) return boundedText(value, 2048)
+  if (key === 'requestId') return boundedText(value)
+  if (key === 'anchor') return timeValue(value)
+  if (key === 'day') return dayValue(value)
+  if (key === 'recordTab') return ['overview', 'raw', 'related'].includes(String(value))
+  if (key === 'recordType' || key === 'detailRecordType')
+    return value === 'REQUESTS' || value === 'DECISIONS'
+  if (key === 'period')
+    return ['TODAY', 'YESTERDAY', 'PAST_WEEK', 'PAST_MONTH', 'EARLIER', 'UNKNOWN'].includes(
+      String(value),
+    )
+  if (key === 'findingSort') return ['RECENT', 'OCCURRENCES', 'RATIO'].includes(String(value))
+  if (key === 'findingStatus') return ['OPEN', 'RESOLVED', 'IGNORED'].includes(String(value))
+  if (key === 'history') return typeof value === 'boolean'
+  if (key === 'level') return ['info', 'warning', 'error'].includes(String(value))
+  if (key === 'component') return ['command', 'ticket_projection'].includes(String(value))
+  if (key === 'executionStatus')
+    return ['SUCCEEDED', 'PARTIAL_FAILED', 'FAILED', 'NOT_EXECUTED', 'UNKNOWN'].includes(
+      String(value),
+    )
+  if (key === 'stage')
+    return [
+      'ORIGIN_VALIDATION',
+      'CREDENTIAL_AUTHENTICATION',
+      'OPERATION_ADMISSION',
+      'FIELD_AUTHORIZATION',
+    ].includes(String(value))
+  if (key === 'status') return Number.isInteger(value) && boundedNumber(value, 100, 599)
+  if (key === 'minDurationMs')
+    return Number.isInteger(value) && boundedNumber(value, 0, 2_147_483_647)
+  if (['evidenceScroll', 'recordScroll'].includes(key)) return boundedNumber(value, 0, 10_000_000)
+  if (key === 'recordParents')
+    return Array.isArray(value) && value.length <= 8 && value.every((id) => recordValue(id, source))
+  if (key === 'recordTrail')
+    return (
+      Array.isArray(value) &&
+      value.length <= 8 &&
+      value.every(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          !Array.isArray(item) &&
+          Object.keys(item).every((field) =>
+            ['id', 'type', 'scroll', 'focusId', 'tab'].includes(field),
+          ) &&
+          recordValue(item.id, 'api') &&
+          ['REQUESTS', 'DECISIONS'].includes(item.type) &&
+          (item.scroll === undefined || boundedNumber(item.scroll, 0, 10_000_000)) &&
+          (item.focusId === undefined || recordValue(item.focusId, 'api')) &&
+          (item.tab === undefined || ['overview', 'raw', 'related'].includes(item.tab)),
+      )
+    )
+  return boundedText(value)
+}
+
+const PLATFORM_SEARCH_KEYS = new Set([
+  'view',
+  'callId',
+  'traceCursor',
+  'findingId',
+  'findingTool',
+  'findingDetector',
+  'findingSort',
+  'findingStatus',
+  'history',
+  'findingCursor',
+  'findingDay',
+  'findingFrom',
+  'findingUntil',
+  'traceDay',
+  'evidenceCursor',
+  'evidenceLogin',
+  'evidenceCommunity',
+  'evidenceRequestId',
+  'historyEvidence',
+  'reviewEvidence',
+  'feedbackCursor',
+  'feedbackCategory',
+  'baselineRelease',
+  'currentRelease',
+  'tool',
+  'result',
+  'failureStage',
+  'failureField',
+  'missingFailureField',
+  'errorCode',
+  'requestId',
+  'login',
+  'communitySlug',
+  'client',
+  'transport',
+  'intent',
+  'mcpRelease',
+  'apiRelease',
+  'windowStart',
+  'windowEnd',
+  'visibleUntil',
+  'windowDays',
+  'observation',
+])
+const validPlatformField = (key: string, value: unknown, view: unknown): boolean => {
+  if (!PLATFORM_SEARCH_KEYS.has(key)) return false
+  if (key === 'observation')
+    return (
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.entries(value).every(([field, entry]) =>
+        validMonitorField(field, entry, view === 'api' ? 'api' : 'logs'),
+      )
+    )
+  if (key === 'view')
+    return ['findings', 'overview', 'traces', 'tools', 'feedback', 'logs', 'api'].includes(
+      String(value),
+    )
+  if (['callId', 'findingId'].includes(key)) return uuidValue(value)
+  if (key.endsWith('Cursor')) return boundedText(value, 2048)
+  if (['history', 'historyEvidence', 'reviewEvidence', 'missingFailureField'].includes(key))
+    return typeof value === 'boolean'
+  if (['findingDay', 'findingFrom', 'findingUntil', 'traceDay'].includes(key))
+    return dayValue(value)
+  if (['windowStart', 'windowEnd', 'visibleUntil'].includes(key)) return timeValue(value)
+  if (key === 'windowDays') return Number.isInteger(value) && boundedNumber(value, 1, 30)
+  if (key === 'findingSort') return ['RECENT', 'OCCURRENCES', 'RATIO'].includes(String(value))
+  if (key === 'findingStatus') return ['OPEN', 'RESOLVED', 'IGNORED', 'ALL'].includes(String(value))
+  return boundedText(value)
+}
+
+const validScopedSearch = (url: URL, community: string, app: TOpen['app']): boolean => {
+  if (app !== 'dash') return false
+  const allEntries = Array.from(url.searchParams)
+  if (allEntries.some(([key, value]) => key === 'lang' && !['en', 'zh'].includes(value)))
+    return false
+  const entries = allEntries.filter(([key]) => key !== 'lang')
+  if (new Set(allEntries.map(([key]) => key)).size !== allEntries.length) return false
+  if (url.pathname === '/mcp-insights') {
+    const view = wireValue(url.searchParams.get('view') ?? 'findings')
+    return entries.every(([key, value]) => validPlatformField(key, wireValue(value), view))
+  }
+  const segments = url.pathname.split('/').filter(Boolean)
+  if (segments[0] === community && segments[1] === 'monitoring' && segments.length <= 3) {
+    const source = segments[2]
+    if (!source) return entries.every(([key, value]) => key === 'day' && dayValue(wireValue(value)))
+    if (source === 'logs' || source === 'mcp' || source === 'api')
+      return entries.every(([key, value]) => validMonitorField(key, wireValue(value), source))
+  }
+  return false
+}
+
+/** 校验受管 UI 的显式本地路径和已登记的类型化查询字段。 */
 export const assertUserUIPath = (
   pathname: string,
   community: string,
@@ -254,25 +494,28 @@ export const assertUserUIPath = (
 ): string => {
   if (
     typeof pathname !== 'string' ||
-    pathname.length > 512 ||
+    pathname.length > 8192 ||
     !pathname.startsWith('/') ||
     pathname.startsWith('//') ||
-    /[\\?#\u0000-\u001f]/.test(pathname)
+    /[\\#\u0000-\u001f]/.test(pathname)
   )
-    throw new Error('UI navigation requires a local app path.')
-
-  let decodedSegments: string[]
+    throw new Error('UI navigation requires a bounded local app path.')
+  const origin = `https://${app}.${publicRoot(root)}`
+  const target = new URL(pathname, origin)
+  const rawPath = pathname.split('?')[0]
+  let segments: string[]
   try {
-    decodedSegments = pathname
+    segments = rawPath
       .split('/')
       .slice(1)
       .map((segment) => decodeURIComponent(segment))
   } catch {
     throw new Error('UI navigation path is invalid.')
   }
-  if (decodedSegments.at(-1) === '') decodedSegments.pop()
+  if (segments.at(-1) === '') segments.pop()
+  const platform = app === 'dash' && rawPath === '/mcp-insights'
   if (
-    decodedSegments.some(
+    segments.some(
       (segment) =>
         !segment ||
         segment === '.' ||
@@ -280,32 +523,35 @@ export const assertUserUIPath = (
         segment.includes('/') ||
         segment.includes('\\'),
     ) ||
-    ![community, 'home'].includes(decodedSegments[0] || '')
+    (!platform && ![community, 'home'].includes(segments[0] || ''))
   )
-    throw new Error('UI navigation is limited to the user community or /home.')
-
-  const origin = `https://${app}.${publicRoot(root)}`
-  const target = new URL(pathname, origin)
-  if (target.origin !== origin || target.pathname !== pathname || target.search || target.hash)
-    throw new Error('UI navigation is limited to the user app origin and path.')
+    throw new Error('UI navigation is limited to the owned app routes.')
+  if (
+    target.origin !== origin ||
+    target.pathname !== rawPath ||
+    target.hash ||
+    (target.search && !validScopedSearch(target, community, app))
+  )
+    throw new Error('UI navigation query is outside its allowed contract.')
   return target.href
 }
 
+/** 链接仅可到当前应用的已校验路由；不扩大用户的真实 Gate 权限。 */
 export const assertUserUILinkHref = (
   href: string | null,
   community: string,
   app: TOpen['app'],
   root = 'groupher.localhost',
 ): string => {
-  if (!href || href.length > 512) throw new Error('UI links require a bounded local href.')
+  if (!href || href.length > 8192) throw new Error('UI links require a bounded local href.')
   const origin = `https://${app}.${publicRoot(root)}`
   const target = new URL(href, origin)
-  if (target.search || target.hash || target.origin !== origin)
+  if (target.origin !== origin || target.hash || target.username || target.password)
     throw new Error('UI links are limited to an allowed local app route.')
-  assertUserUIPath(target.pathname, community, app, root)
-  return target.href
+  return assertUserUIPath(target.pathname + target.search, community, app, root)
 }
 
+/** 每次操作前后重新核对 origin、社区及允许的公开页面状态。 */
 export const assertUserUIPageLocation = (
   pageUrl: string,
   community: string,
@@ -313,74 +559,74 @@ export const assertUserUIPageLocation = (
   root = 'groupher.localhost',
 ): void => {
   const current = new URL(pageUrl)
-  const origin = `https://${app}.${publicRoot(root)}`
-  const logKeys = new Set([
-    'login',
-    'level',
-    'ticketId',
-    'component',
-    'httpRequestId',
-    'operationRef',
-    'jobId',
-    'after',
-    'before',
-    'selectedAfter',
-    'selectedBefore',
-    'cursor',
-  ])
-  const seen = new Set<string>()
-  const validLogValue = (key: string, value: string): boolean => {
-    if (!logKeys.has(key) || Buffer.byteLength(value, 'utf8') > 512 || seen.has(key)) return false
-    seen.add(key)
-    if (!value) return true
-    if (['after', 'before', 'selectedAfter', 'selectedBefore'].includes(key)) {
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return false
-      const time = new Date(value)
-      return (
-        Number.isFinite(time.getTime()) && time.toISOString().slice(0, 19) === value.slice(0, 19)
-      )
-    }
-    if (['ticketId', 'operationRef'].includes(key))
-      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-    if (key === 'jobId')
-      return (
-        /^[1-9]\d*$/.test(value) &&
-        Number.isSafeInteger(Number(value)) &&
-        Number(value) > 0 &&
-        Number(value) <= 2_147_483_647
-      )
-    if (key === 'component') return ['command', 'ticket_projection'].includes(value)
-    if (key === 'level') return ['info', 'warning', 'error'].includes(value)
-    return true
-  }
-  const logSearch =
-    app === 'dash' &&
-    current.pathname === '/' + community + '/logs' &&
-    Array.from(current.searchParams).every(([key, value]) => validLogValue(key, value))
-  if (current.origin !== origin || (current.search && !logSearch) || current.hash)
+  if (
+    pageUrl.length > 8192 ||
+    current.origin !== `https://${app}.${publicRoot(root)}` ||
+    current.hash
+  )
     throw new Error('User browser is outside its allowed application route.')
-  assertUserUIPath(current.pathname, community, app, root)
+  assertUserUIPath(current.pathname + current.search, community, app, root)
+}
+
+type THistoryPage = {
+  url: () => string
+  goBack: (options: { waitUntil: 'networkidle'; timeout: number }) => Promise<unknown>
+  goForward: (options: { waitUntil: 'networkidle'; timeout: number }) => Promise<unknown>
+}
+
+/** 浏览器历史仍受 origin/社区/query 合同限制，拒绝目标后先恢复原合法位置。 */
+export async function navigateUserUIHistory(
+  page: THistoryPage,
+  direction: 'back' | 'forward',
+  community: string,
+  app: TOpen['app'],
+  root = 'groupher.localhost',
+) {
+  const before = page.url()
+  assertUserUIPageLocation(before, community, app, root)
+  const move = (next: 'back' | 'forward') =>
+    next === 'back'
+      ? page.goBack({ waitUntil: 'networkidle', timeout: 45_000 })
+      : page.goForward({ waitUntil: 'networkidle', timeout: 45_000 })
+  await move(direction)
+  try {
+    assertUserUIPageLocation(page.url(), community, app, root)
+  } catch (error) {
+    await move(direction === 'back' ? 'forward' : 'back')
+    assertUserUIPageLocation(page.url(), community, app, root)
+    if (page.url() !== before) throw new Error('UI history could not restore its allowed position.')
+    throw error
+  }
+  return { url: page.url(), moved: page.url() !== before }
 }
 
 export const validateUserUIOperation = (operation: TUserUIOperation): void => {
   if (!operation || typeof operation !== 'object' || !('op' in operation))
     throw new Error('Invalid user UI operation.')
   if (operation.op === 'navigate') {
-    if (typeof operation.path !== 'string' || operation.path.length > 512)
+    if (typeof operation.path !== 'string' || operation.path.length > 8192)
       throw new Error('UI navigation requires a local app path.')
+  } else if (operation.op === 'viewport') {
+    if (!Object.hasOwn(USER_UI_VIEWPORTS, operation.preset))
+      throw new Error('UI viewport must use a registered preset.')
+  } else if (operation.op === 'color-scheme') {
+    if (operation.scheme !== 'light' && operation.scheme !== 'dark')
+      throw new Error('UI color scheme must be light or dark.')
+  } else if (operation.op === 'back' || operation.op === 'forward') {
+    // 历史操作无额外参数，执行后仍核对已授权路径。
   } else if (operation.op === 'click') {
     if (
       !USER_UI_ROLES.includes(operation.role) ||
       typeof operation.name !== 'string' ||
       operation.name.length === 0 ||
-      operation.name.length > 120
+      operation.name.length > 256
     )
       throw new Error('UI click requires an allowed accessible role and name.')
   } else if (operation.op === 'fill') {
     if (
       !['textbox', 'combobox'].includes(operation.role) ||
       typeof operation.name !== 'string' ||
-      operation.name.length > 120 ||
+      operation.name.length > 256 ||
       typeof operation.value !== 'string' ||
       operation.value.length > 1000
     )
@@ -516,6 +762,37 @@ async function worker(profile: string, headless: boolean) {
         validateUserUIOperation(request.operation)
         assertUserUIPageLocation(page.url(), user.community, user.app, user.publicRoot)
 
+        if (request.operation.op === 'viewport') {
+          const viewport = USER_UI_VIEWPORTS[request.operation.preset]
+          await page.setViewportSize({ ...viewport })
+          await write(path.join(profile, 'result.json'), {
+            id: request.id,
+            data: { viewport: request.operation.preset, ...viewport },
+          })
+          return
+        }
+        if (request.operation.op === 'color-scheme') {
+          await page.emulateMedia({ colorScheme: request.operation.scheme })
+          await write(path.join(profile, 'result.json'), {
+            id: request.id,
+            data: { colorScheme: request.operation.scheme },
+          })
+          return
+        }
+        if (request.operation.op === 'back' || request.operation.op === 'forward') {
+          const result = await navigateUserUIHistory(
+            page,
+            request.operation.op,
+            user.community,
+            user.app,
+            user.publicRoot,
+          )
+          await write(path.join(profile, 'result.json'), {
+            id: request.id,
+            data: { ...result, title: await page.title() },
+          })
+          return
+        }
         if (request.operation.op === 'navigate') {
           await page.goto(
             assertUserUIPath(request.operation.path, user.community, user.app, user.publicRoot),
@@ -533,7 +810,24 @@ async function worker(profile: string, headless: boolean) {
         }
 
         if (request.operation.op === 'snapshot') {
-          const visibleText = (await page.locator('body').innerText()).slice(0, 4_000)
+          const screenshot = userUIScreenshotPath(user.run, user.alias)
+          await mkdir(path.dirname(screenshot), { recursive: true })
+          await page.screenshot({ path: screenshot })
+          const focused = page.locator(':focus').first()
+          const focusedControl = (await focused.count())
+            ? await focused.evaluate((node) => ({
+                role: node.getAttribute('role') || node.tagName.toLowerCase(),
+                name: (
+                  node.getAttribute('aria-label') ||
+                  (['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName)
+                    ? ''
+                    : (node as HTMLElement).innerText || '')
+                ).slice(0, 256),
+              }))
+            : null
+          const dialog = page.getByRole('dialog').last()
+          const surface = (await dialog.count()) ? dialog : page.locator('body')
+          const visibleText = (await surface.innerText()).slice(0, 4_000)
           const controlSnapshots: string[] = []
           for (const role of [
             'button',
@@ -545,7 +839,7 @@ async function worker(profile: string, headless: boolean) {
             'menuitem',
             'tab',
           ] as const) {
-            const controls = await page.getByRole(role).all()
+            const controls = await surface.getByRole(role).all()
             for (const control of controls.slice(0, 40)) {
               controlSnapshots.push(await control.ariaSnapshot())
             }
@@ -557,6 +851,8 @@ async function worker(profile: string, headless: boolean) {
               url: page.url(),
               title: await page.title(),
               visibleText,
+              screenshot,
+              focusedControl,
               controls: controlSnapshots.join('\n').slice(0, 4_000),
             },
           })
@@ -614,7 +910,12 @@ async function worker(profile: string, headless: boolean) {
           return
         }
         if (request.operation.op === 'fill') {
-          if ((await locator.getAttribute('contenteditable')) === 'true') {
+          if (
+            request.operation.role === 'combobox' &&
+            (await locator.evaluate((node) => node.tagName === 'SELECT'))
+          ) {
+            await locator.selectOption(request.operation.value)
+          } else if ((await locator.getAttribute('contenteditable')) === 'true') {
             await locator.click()
             await locator.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a')
             await locator.press('Backspace')

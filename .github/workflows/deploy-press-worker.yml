@@ -48,11 +48,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -85,11 +81,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -134,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          node --input-type=module -e '
+          bun -e '
             import { writeFileSync } from "node:fs";
             const file = process.env.PRESS_SECRETS_FILE;
             const secrets = {

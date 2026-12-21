@@ -1,11 +1,11 @@
 defmodule GroupherServer.CMS.Logs.Workflow do
   @moduledoc """
-  验证社区和操作者对应的日志读取权限后，将筛选交给 Observer。
+  验证社区和操作者对应的日志读取权限后，将筛选交给 Monitor。
 
-      GraphQL -> CMS Passport admission -> Observer
+      GraphQL -> CMS Passport admission -> Monitor
   """
 
-  alias GroupherServer.{Auth, CMS, Observer}
+  alias GroupherServer.{Auth, CMS, Monitor}
   alias Auth.Actor
 
   @doc "用与 Events 相同的社区权限读取发现及证据。"
@@ -14,21 +14,21 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       {:ok, :pass} ->
         result = finding({:community, community.id}, action, options)
         outcome = if match?({:ok, _}, result), do: "allowed", else: "invalid"
-        Observer.record_log_read_audit(community.id, actor_id(actor), action, options, outcome)
+        Monitor.record_log_read_audit(community.id, actor_id(actor), action, options, outcome)
         result
 
       {:error, reason} ->
-        Observer.record_denied_log_read(community.id, actor_id(actor), action, options)
+        Monitor.record_denied_log_read(community.id, actor_id(actor), action, options)
         {:error, reason}
     end
   end
 
   defp finding(scope, :findings_list, options) do
-    Observer.findings_list(scope, Map.put(options, :source, "logs"))
+    Monitor.findings_list(scope, Map.put(options, :source, "logs"))
   end
 
   defp finding(scope, :finding_detail, %{finding_id: id}) do
-    case Observer.finding_detail(scope, id) do
+    case Monitor.finding_detail(scope, id) do
       {:ok, %{source: "logs"} = finding} -> {:ok, finding}
       {:ok, _} -> {:ok, nil}
       result -> visible_finding(result)
@@ -41,7 +41,7 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       |> Map.put(:receipt_outcomes, &CMS.Command.Receipt.Outcomes.read/2)
       |> Map.put(:source, "logs")
 
-    visible_finding(Observer.finding_evidence(scope, id, options))
+    visible_finding(Monitor.finding_evidence(scope, id, options))
   end
 
   defp visible_finding({:error, :finding_not_found}), do: {:ok, nil}
@@ -51,20 +51,20 @@ defmodule GroupherServer.CMS.Logs.Workflow do
   def read(community, actor, action, filter, scope) do
     case authorize(community, actor, filter, scope) do
       {:ok, :pass} ->
-        case Observer.read_logs(community.id, actor_id(actor), action, filter) do
+        case Monitor.read_logs(community.id, actor_id(actor), action, filter) do
           {:error, :invalid_log_time_window} -> {:error, CMS.ErrorCat.invalid_log_time_window()}
           {:error, :invalid_log_filter} -> {:error, CMS.ErrorCat.invalid_log_filter()}
           result -> result
         end
 
       {:error, reason} ->
-        Observer.record_denied_log_read(community.id, actor_id(actor), action, filter)
+        Monitor.record_denied_log_read(community.id, actor_id(actor), action, filter)
         {:error, reason}
     end
   end
 
   defp authorize(community, actor, filter, scope) do
-    case Observer.community_logs_access(actor, community.id, scope, filter[:login]) do
+    case Monitor.community_logs_access(actor, community.id, scope, filter[:login]) do
       {:ok, :pass} ->
         {:ok, :pass}
 

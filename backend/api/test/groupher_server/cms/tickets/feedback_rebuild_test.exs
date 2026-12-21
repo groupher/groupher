@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
   use GroupherServer.TestMate
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Jobs, Observer, Repo, Test}
+  alias GroupherServer.{Accounts, CMS, Jobs, Monitor, Repo, Test}
   alias Test.PostUpvoteFixture
   alias CMS.Tickets.{InteractionIntents, FeedbackProjection, FeedbackRebuild}
   alias CMS.Tickets.Model.{InteractionIntent, FeedbackSummary}
@@ -44,6 +44,29 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
     PostUpvoteFixture.project!(post)
     %{community: community, post: post, actor: actor, ticket: internal.id}
+  end
+
+  test "异常反馈任务通过 Monitor 保存失败事件并保留重试结果", ctx do
+    job = %Oban.Job{
+      id: 43,
+      args: %{"community_id" => ctx.community.id, "change_id" => "invalid-id"},
+      attempt: 1,
+      max_attempts: 8
+    }
+
+    assert {:error, reason} = Jobs.TicketFeedback.perform(job)
+    assert is_binary(reason)
+
+    assert %{
+             event: "ticket_projection.failed",
+             error_code: "projection_failed",
+             outcome: "failed"
+           } =
+             Repo.get_by!(Monitor.Logs.Model.Event,
+               community_id: ctx.community.id,
+               job_id: job.id,
+               attempt: job.attempt
+             )
   end
 
   test "诊断返回 changeset 错误时记录安全 warning 并继续原失败", ctx do
@@ -94,7 +117,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
   test "确认事务的关联写入失败后保留意图，修复后由下一次尝试消费", ctx do
     alias Jobs.TicketFeedback
-    alias Observer.Logs.Model.Event
+    alias Monitor.Logs.Model.Event
 
     assert {:ok, _} = FeedbackRebuild.run(ctx.community, [], fn _ -> :pass end)
 
@@ -153,7 +176,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     assert {:ok, _} = run.()
 
     events =
-      from(e in Observer.Logs.Model.Event,
+      from(e in Monitor.Logs.Model.Event,
         where: e.community_id == ^ctx.community.id and e.phase == "rebuilt"
       )
 
@@ -179,8 +202,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     refute Repo.exists?(queue)
 
     assert Repo.exists?(
-             from(e in Observer.Logs.Model.Event,
-               join: i in Observer.Logs.Model.Input,
+             from(e in Monitor.Logs.Model.Event,
+               join: i in Monitor.Logs.Model.Input,
                on: i.event_id == e.event_id,
                where:
                  e.community_id == ^c.id and e.phase == "rebuilt" and i.ticket_id == ^ctx.ticket
@@ -193,7 +216,7 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
              FeedbackRebuild.run(c, [dry_run: true, after: last], checkpoint)
 
     rebuilt_events =
-      from(e in Observer.Logs.Model.Event,
+      from(e in Monitor.Logs.Model.Event,
         where: e.community_id == ^c.id and e.phase == "rebuilt"
       )
 
@@ -363,8 +386,8 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
 
     failure =
       Repo.one!(
-        from(e in Observer.Logs.Model.Event,
-          join: i in Observer.Logs.Model.Input,
+        from(e in Monitor.Logs.Model.Event,
+          join: i in Monitor.Logs.Model.Input,
           on: i.event_id == e.event_id,
           where: i.change_id == ^id and e.phase == "failed",
           distinct: true,

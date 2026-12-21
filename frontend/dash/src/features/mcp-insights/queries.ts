@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/observer-authoring'
+import { graphql } from '~/graphql/monitor-authoring'
 
 export const mcpTraces = graphql(`
   query PlatformMcpTraces($filter: McpCallFilter, $first: Int, $after: String) {
@@ -67,10 +67,10 @@ export const mcpFindings = graphql(`
   query PlatformMcpFindings(
     $component: String
     $detector: String
-    $status: McpFindingStatus
+    $status: FindingStatus
     $includeInactive: Boolean
-    $sort: McpFindingSort
-    $periods: ObserverPeriods
+    $sort: FindingSort
+    $periods: MonitorPeriods
     $from: DateTime
     $until: DateTime
     $first: Int
@@ -229,7 +229,7 @@ export const mcpFeedback = graphql(`
 export const updateMcpFindingStatus = graphql(`
   mutation UpdatePlatformMcpFindingStatus(
     $findingId: ID!
-    $status: McpFindingStatus!
+    $status: FindingStatus!
     $expectedVersion: Int!
     $release: String
   ) {
@@ -355,6 +355,7 @@ export const mcpEvidence = graphql(`
       }
       hasNextPage
       endCursor
+      evidenceComplete
       evidenceExpired
       retainedAfter
       windowStart

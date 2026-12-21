@@ -60,11 +60,11 @@
 | Query / Persist    | 分别负责查询与持久化。按职责拆开混合读写的 Store                                                                                     |
 | Detector           | 计算候选、统计口径、恢复条件和证据匹配                                                                                               |
 
-跨 Context 只走公开 Facade。涉及发帖或关联 Ticket 时由 CMS 校验目标写权限。Observer 不调用 CMS.Gate 内部模块。将 [Disposition](../../backend/api/lib/groupher_server/observer/findings/lifecycle.ex) 的转换规则、事务、证据选择与写入归回对应职责，保留处置记录模型和现有 MCP 复发约束。
+跨 Context 只走公开 Facade。涉及发帖或关联 Ticket 时由 CMS 校验目标写权限。Observer 不调用 CMS.Gate 内部模块。将 [Disposition](../../backend/api/lib/groupher_server/monitor/findings/lifecycle.ex) 的转换规则、事务、证据选择与写入归回对应职责，保留处置记录模型和现有 MCP 复发约束。
 
 ## B · 范围与来源
 
-Community 和 Global 是观察范围，来源独立选择。沿用 [Window](../../backend/api/lib/groupher_server/observer/findings/window.ex) 的 `{:community, id}` 和 `:global`。授权入口决定可用范围，客户端筛选只能缩小结果。先核对 Passport Catalog 的 action 与范围绑定，逐项确定新增授权，已有管理员身份不自动获得另一范围的权限。
+Community 和 Global 是观察范围，来源独立选择。沿用 [Window](../../backend/api/lib/groupher_server/monitor/findings/window.ex) 的 `{:community, id}` 和 `:global`。授权入口决定可用范围，客户端筛选只能缩小结果。先核对 Passport Catalog 的 action 与范围绑定，逐项确定新增授权，已有管理员身份不自动获得另一范围的权限。
 
 | 来源    | 原始证据                                                       | 交付顺序                               |
 | ------- | -------------------------------------------------------------- | -------------------------------------- |
@@ -77,7 +77,7 @@ Community 和 Global 是观察范围，来源独立选择。沿用 [Window](../.
 
 - 原始记录先限制环境、来源和可信范围，再统计、筛选和分页。详情、证据、Raw、导出或复制均沿用该范围。未确认社区的 MCP 调用只参与允许的平台统计。
 - 各范围从获准的原始记录独立检测。阈值为 10 时，三个社区各有 6、7、5 次异常，平台应发现 18 次，三个社区均不命中。全局发现不能通过汇总社区 Findings 得到。
-- 保留 [分组身份](../../backend/api/lib/groupher_server/observer/findings/persist.ex) 中的环境、范围、Detector、来源、组件和原因。标题、分类、严重程度变化不创建新问题。处置、复发、证据和游标不得跨范围复用。
+- 保留 [分组身份](../../backend/api/lib/groupher_server/monitor/findings/persist.ex) 中的环境、范围、Detector、来源、组件和原因。标题、分类、严重程度变化不创建新问题。处置、复发、证据和游标不得跨范围复用。
 
 验收使用两个社区、仅社区权限、仅平台权限和无权限账号，覆盖直接按 ID 查询、切换社区、越权处置、过期快照和未知归属。对照原始记录核验分子、分母和去重单位。
 
@@ -97,7 +97,7 @@ Community 和 Global 是观察范围，来源独立选择。沿用 [Window](../.
 
 ### 字段合同
 
-[现有模型](../../backend/api/lib/groupher_server/observer/findings/model/finding.ex)和两端查询使用一致语义。数据库与 Elixir 用 snake_case，GraphQL 与前端用 camelCase。
+[现有模型](../../backend/api/lib/groupher_server/monitor/findings/model/finding.ex)和两端查询使用一致语义。数据库与 Elixir 用 snake_case，GraphQL 与前端用 camelCase。
 
 | 字段                                           | 约定                                                                         |
 | ---------------------------------------------- | ---------------------------------------------------------------------------- |

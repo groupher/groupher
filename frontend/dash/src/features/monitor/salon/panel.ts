@@ -1,0 +1,26 @@
+export default function useSalon() {
+  return {
+    wrapper: 'column min-h-full w-full gap-5 p-6 text-sm text-title',
+    header: 'row-between gap-3 border-b border-divider pb-3',
+    title: 'min-w-0 flex-1 truncate text-base font-medium',
+    actions: 'row-center shrink-0 gap-2',
+    content: 'min-w-0',
+    fields: 'grid grid-cols-2 gap-x-6 gap-y-4 py-3',
+    field: 'column min-w-0 gap-1',
+    label: 'text-xs text-digest',
+    value: 'break-words text-sm text-title',
+    identity: 'row-center min-w-0 gap-2 break-all text-xs text-digest',
+    tabs: 'w-full border-b border-divider',
+    raw: 'max-w-full overflow-x-auto whitespace-pre-wrap break-all py-4 text-xs text-digest',
+    related: 'column gap-2 py-3',
+    row: 'w-full border-b border-divider py-3 text-left',
+    rowText: 'row-between w-full min-w-0 gap-3 whitespace-normal text-left text-sm',
+    relatedRow: 'row-center min-w-0 gap-2 border-b border-divider py-2',
+    relatedButton: 'min-w-0 flex-1 text-left',
+    relatedText: 'column min-w-0 items-start gap-1 text-left',
+    relatedAction: 'min-w-0 break-all text-left',
+    relatedId: 'break-all text-xs text-digest',
+    relatedResult: 'shrink-0 text-xs',
+    muted: 'text-xs text-digest',
+  }
+}

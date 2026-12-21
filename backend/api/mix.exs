@@ -148,17 +148,17 @@ defmodule GroupherServer.Mixfile do
       "test.coverage.short": ["coveralls"],
       "doc.report": ["inch.report"],
       "lint.context": [
-        "cmd node --test ../../scripts/check-backend-context-v2.test.mjs",
-        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict",
-        "cmd node --test ../../scripts/check-cms-query-boundary.test.mjs",
-        "cmd node ../../scripts/check-cms-query-boundary.mjs",
-        "cmd node --test ../../scripts/check-cms-facade-boundary.test.mjs",
-        "cmd node ../../scripts/check-cms-facade-boundary.mjs"
+        "cmd bun test --timeout 120000 ../../scripts/check-backend-context-v2.test.mjs",
+        "cmd bun ../../scripts/check-backend-context-v2.mjs --fully-strict",
+        "cmd bun test --timeout 120000 ../../scripts/check-cms-query-boundary.test.mjs",
+        "cmd bun ../../scripts/check-cms-query-boundary.mjs",
+        "cmd bun test --timeout 120000 ../../scripts/check-cms-facade-boundary.test.mjs",
+        "cmd bun ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
-        "cmd node --test ../../scripts/check-backend-raw-sql.test.mjs",
+        "cmd bun test --timeout 120000 ../../scripts/check-backend-raw-sql.test.mjs",
         "cmd elixir scripts/check_raw_sql.exs",
-        "cmd node ../../scripts/check-elixir-module-style.mjs",
+        "cmd bun ../../scripts/check-elixir-module-style.mjs",
         "cmd elixir scripts/rewrite_wrapped_inline_do.exs --check lib test"
       ],
       lint: [
