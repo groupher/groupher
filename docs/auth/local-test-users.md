@@ -146,7 +146,8 @@ Each run/alias has a persistent, independent Chrome profile under the user data 
 Portless setup. Browser workers have no HTTP listener; they live until their window or run closes.
 Do not use ordinary tabs of one profile for separate identities. Reopening reuses the profile and
 reauthenticates the selected synthetic account. The command verifies the current viewer and saves a
-screenshot under `.playwright/`. `--headless` is available for a local acceptance run.
+screenshot under `.playwright/`. Visible Chrome windows use their native resizable viewport.
+`--headless` uses the fixed desktop viewport for a local acceptance run.
 
 ```bash
 pnpm devhub cleanup close --run coauthor-demo

@@ -724,7 +724,7 @@ async function worker(profile: string, headless: boolean) {
   const context = await chromium.launchPersistentContext(path.join(profile, 'chrome'), {
     channel: 'chrome',
     headless,
-    viewport: { width: 1440, height: 1000 },
+    viewport: headless ? USER_UI_VIEWPORTS.desktop : null,
   })
   await write(path.join(profile, 'worker.json'), { pid: process.pid })
   context.once('close', () => {
