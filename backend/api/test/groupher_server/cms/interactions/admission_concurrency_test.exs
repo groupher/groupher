@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, Analysis, CMS, Passport, Repo}
   alias CMS.Articles.{BindingPersist, MutationLock}
   alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers.Effects}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent, ReactionStats}
@@ -590,7 +590,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
                  GroupherServer.Analysis.record_interactions([source])
                end)
 
-      alias GroupherServer.Analysis.Model.{InteractionCheckpoint, InteractionHour}
+      alias Analysis.Model.{InteractionCheckpoint, InteractionHour}
       parent = self()
 
       checkpoint =
@@ -757,13 +757,84 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end
   end
 
+  for order <- [:retire_first, :write_first] do
+    test "Accounts 互动身份退役与真实点赞交错 #{order}" do
+      Sandbox.unboxed_run(Repo, fn ->
+        {community, post, _, _owner} = mock_article(:post)
+        cleanup_sites([community])
+        {:ok, actor} = db_insert(:user)
+        parent = self()
+        retire = fn -> Accounts.retire_interaction_identity(actor.id) end
+        write = fn -> CMS.Interactions.upvote(post, actor, Ecto.UUID.generate()) end
+
+        {first, second} =
+          case unquote(order) do
+            :retire_first -> {retire, write}
+            :write_first -> {write, retire}
+          end
+
+        holder =
+          connection(fn ->
+            Repo.transact_result(fn ->
+              user = from(u in Accounts.Model.User, where: u.id == ^actor.id)
+
+              lock =
+                if unquote(order) == :retire_first,
+                  do: from(u in user, lock: "FOR UPDATE"),
+                  else: from(u in user, lock: "FOR KEY SHARE")
+
+              Repo.one!(lock)
+              send(parent, {:identity_locked, self(), backend_pid()})
+
+              receive do
+                :release -> first.()
+              after
+                10_000 -> {:error, :test_barrier_timeout}
+              end
+            end)
+          end)
+
+        assert_receive {:identity_locked, pid, holder_db}, 2_000
+
+        waiter =
+          connection(fn ->
+            send(parent, {:identity_waiter, backend_pid()})
+            second.()
+          end)
+
+        try do
+          assert_receive {:identity_waiter, waiter_db}, 2_000
+
+          assert eventually(fn ->
+                   Enum.any?(activity([waiter_db]), fn {_, _, _, blockers} ->
+                     holder_db in blockers
+                   end)
+                 end)
+        after
+          send(pid, :release)
+        end
+
+        assert {:ok, _} = Task.await(holder, 10_000)
+
+        case unquote(order) do
+          :retire_first -> assert {:error, _} = Task.await(waiter, 10_000)
+          :write_first -> assert {:ok, :pass} = Task.await(waiter, 10_000)
+        end
+
+        refute voted?(post, actor)
+        assert Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at
+        refute Repo.exists?(from(e in InteractionEvent, where: e.identity_ref == ^actor.id))
+      end)
+    end
+  end
+
   test "留存清理与管理员定向重投双连接并行不丢失可靠来源" do
     Sandbox.unboxed_run(Repo, fn ->
       {community, post, _, _owner} = mock_article(:post)
       cleanup_sites([community])
       {:ok, actor} = db_insert(:user)
       {:ok, root} = db_insert(:user)
-      alias GroupherServer.Passport.Model.GlobalPassport
+      alias Passport.Model.GlobalPassport
 
       Repo.insert!(
         GlobalPassport.changeset(%GlobalPassport{}, %{user_id: root.id, is_root: true})

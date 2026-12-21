@@ -97,8 +97,57 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   """
   @spec revoke_rows([Notice.t()], User.t()) :: {:ok, :pass} | {:error, term()}
   def revoke_rows(notifications, %User{} = from_user) do
-    Enum.each(notifications, &revoke_notice(&1, from_user))
-    {:ok, :pass}
+    Enum.reduce_while(notifications, {:ok, :pass}, fn notice, _ ->
+      case revoke_notice(notice, from_user) do
+        {:ok, _} -> {:cont, {:ok, :pass}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc """
+  移除永久脱离身份已投递的分组互动通知成员。
+
+  ## Examples
+
+      Messaging.Notices.Persist.detach_interaction_actor(user)
+  """
+  def detach_interaction_actor(%User{} = actor) do
+    notices =
+      Repo.all(
+        from(n in Notice,
+          join: a in NoticeActor,
+          on: a.notice_id == n.id,
+          where: a.user_id == ^actor.id and n.type in [:upvote, :collect],
+          order_by: n.id
+        )
+      )
+
+    recipients = notices |> Enum.map(& &1.user_id) |> Enum.uniq() |> Enum.sort()
+
+    # The caller already holds the actor identity exclusively. Never wait
+    # for another effect that has acquired a recipient before this actor.
+    locked =
+      Repo.all(
+        from(u in User,
+          where: u.id in ^recipients,
+          order_by: u.id,
+          select: u.id,
+          lock: "FOR NO KEY UPDATE SKIP LOCKED"
+        )
+      )
+
+    if locked == recipients do
+      with {:ok, :pass} <- revoke_rows(notices, actor) do
+        if Repo.exists?(from(a in NoticeActor, where: a.user_id == ^actor.id)) do
+          {:error, :interaction_notice_cleanup_incomplete}
+        else
+          {:ok, recipients}
+        end
+      end
+    else
+      {:error, :interaction_identity_cleanup_busy}
+    end
   end
 
   defp revoke_notice(%Notice{type: type} = notice, from_user) when type in [:upvote, :collect] do
@@ -129,6 +178,8 @@ defmodule GroupherServer.Messaging.Notices.Persist do
           from_users_count: locked.from_users_count - 1
         })
       end
+    else
+      {:ok, :pass}
     end
   end
 

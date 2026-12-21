@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.{Events, Gate, Model.Article, Model.Comment}
   alias CMS.Interactions.Model.{CollectCredit, InteractionEvent}
@@ -310,9 +310,13 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     identity = Map.take(event, fields)
 
     if Enum.all?(events, &(Map.take(&1, fields) == identity)) do
-      representatives = Enum.uniq_by(events, & &1.identity_ref)
+      representatives =
+        events
+        |> Enum.reject(&is_nil(&1.identity_ref))
+        |> Enum.uniq_by(& &1.identity_ref)
 
       case representatives do
+        [] -> notice_result(:terminated)
         [single] -> deliver(:notification, single)
         group -> deliver_upvote_notification_group(group)
       end
@@ -457,6 +461,66 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp deliver_collect_notifications(_events), do: notice_result(:terminated)
 
+  @doc """
+  身份维护删除收藏事实时撤销净奖励，并阻止迟到新增奖励复活。
+
+  ## Examples
+
+      Effects.retire_collect_credits([fact.id])
+  """
+  def retire_collect_credits(fact_ids) when is_list(fact_ids) do
+    refs = Enum.map(fact_ids, &"article_collect/#{&1}")
+
+    recipients =
+      Repo.all(
+        from(c in CollectCredit,
+          where: c.fact_ref in ^refs and c.credited and not c.removed,
+          where: not is_nil(c.beneficiary_user_ref),
+          select: c.beneficiary_user_ref,
+          distinct: true,
+          order_by: c.beneficiary_user_ref
+        )
+      )
+
+    locked =
+      Repo.all(
+        from(u in User,
+          where: u.id in ^recipients,
+          order_by: u.id,
+          select: u.id,
+          lock: "FOR NO KEY UPDATE SKIP LOCKED"
+        )
+      )
+
+    if locked == recipients do
+      now = DateTime.utc_now(:second)
+
+      Repo.insert_all(
+        CollectCredit,
+        Enum.map(refs, &%{fact_ref: &1, removed: true, inserted_at: now, updated_at: now}),
+        on_conflict: :nothing
+      )
+
+      credits =
+        Repo.all(
+          from(c in CollectCredit,
+            where: c.fact_ref in ^refs,
+            order_by: c.fact_ref,
+            lock: "FOR UPDATE"
+          )
+        )
+
+      Enum.reduce_while(credits, {:ok, :retired}, fn credit, _ ->
+        case apply_collect_credit(credit, :remove) do
+          {:ok, _} -> {:cont, {:ok, :retired}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      {:error, :interaction_identity_cleanup_busy}
+    end
+  end
+
   defp collect_credit(event) do
     recipient =
       Repo.one(
@@ -506,7 +570,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp apply_collect_credit(credit, :remove),
-    do: Repo.update(Ecto.Changeset.change(credit, removed: true))
+    do: Repo.update(Ecto.Changeset.change(credit, removed: true, credited: false))
 
   defp apply_collect_credit(%CollectCredit{credited: true}, :add), do: {:ok, :pass}
 
@@ -699,7 +763,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
            ) do
       request_subscription(%{delivery | result: :delivered}, post.community, actor)
     else
-      {:error, %GroupherServer.ErrorCat.Error{reason: :thread_not_visible}} ->
+      {:error, %ErrorCat.Error{reason: :thread_not_visible}} ->
         notice_result(:terminated)
 
       {:error, _} = error ->

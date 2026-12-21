@@ -100,6 +100,15 @@ defmodule GroupherServer.Messaging do
   end
 
   @doc """
+  在身份脱离事务内移除已投递互动通知成员，返回需同步邮箱的收件人。
+
+  ## Examples
+
+      Messaging.detach_interaction_actor(user)
+  """
+  defdelegate detach_interaction_actor(actor), to: Messaging.Notices.Persist
+
+  @doc """
   Returns the current user's paged direct-mention inbox.
 
   ## Examples

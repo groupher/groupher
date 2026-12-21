@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       Lifecycle transaction -> Interaction fences / current projections
   """
   import Ecto.Query
-  alias GroupherServer.{Analysis, CMS, Repo}
+  alias GroupherServer.{Accounts, Analysis, CMS, Repo}
 
   alias CMS.Interactions.{
     Config,
@@ -77,17 +77,33 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
 
   @doc "在现有身份脱离事务中移除本人 Fact 和可擦除源引用，逐维度登记重建。"
   def detach_identity(user_id) when is_integer(user_id) do
-    Repo.one(
-      from(u in GroupherServer.Accounts.Model.User,
-        where: u.id == ^user_id,
-        lock: "FOR UPDATE",
-        select: u.id
+    user =
+      Repo.one(
+        from(u in GroupherServer.Accounts.Model.User,
+          where: u.id == ^user_id,
+          lock: "FOR UPDATE"
+        )
       )
-    )
 
-    with {:ok, _} <- preserve_participation(user_id),
-         do: erase_identity(user_id)
+    case user do
+      nil ->
+        {:error, :interaction_actor_not_found}
+
+      user ->
+        with {:ok, _} <- mark_detached(user),
+             {:ok, _} <- preserve_participation(user_id),
+             {:ok, _} <- Accounts.detach_interaction_collections(user_id),
+             do: erase_identity(user_id)
+    end
   end
+
+  defp mark_detached(%{interaction_detached_at: nil} = user) do
+    user
+    |> Ecto.Changeset.change(interaction_detached_at: DateTime.utc_now(:second))
+    |> Repo.update()
+  end
+
+  defp mark_detached(user), do: {:ok, user}
 
   defp preserve_participation(user_id) do
     articles =
@@ -200,24 +216,32 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       _ ->
         ids = Enum.map(rows, &elem(&1, 0))
         targets = rows |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort()
-        Repo.delete_all(from(f in dim.fact, where: f.id in ^ids))
 
-        result =
-          Enum.reduce_while(targets, {:ok, :scheduled}, fn target, _ ->
-            ref = to_string(target)
+        with {:ok, _} <- retire_credits(key, ids) do
+          Repo.delete_all(from(f in dim.fact, where: f.id in ^ids))
 
-            with {:ok, _} <- AsyncStats.repair(ref, key),
-                 {:ok, _} <- MemberPreviews.schedule(ref, key) do
-              {:cont, {:ok, :scheduled}}
-            else
-              {:error, :deleted_target} -> {:cont, {:ok, :scheduled}}
-              {:error, _} = error -> {:halt, error}
-            end
-          end)
+          result =
+            Enum.reduce_while(targets, {:ok, :scheduled}, fn target, _ ->
+              ref = to_string(target)
 
-        with {:ok, _} <- result, do: detach_dimension(user_id, key)
+              with {:ok, _} <- AsyncStats.repair(ref, key),
+                   {:ok, _} <- MemberPreviews.schedule(ref, key) do
+                {:cont, {:ok, :scheduled}}
+              else
+                {:error, :deleted_target} -> {:cont, {:ok, :scheduled}}
+                {:error, _} = error -> {:halt, error}
+              end
+            end)
+
+          with {:ok, _} <- result, do: detach_dimension(user_id, key)
+        end
     end
   end
+
+  defp retire_credits({"article", "collect", "fixed"}, ids),
+    do: CMS.Interactions.Consumers.Effects.retire_collect_credits(ids)
+
+  defp retire_credits(_key, _ids), do: {:ok, :pass}
 
   @doc "为文章的全部正式关系登记基于 Fact 的独立统计修复。"
   def rebuild_counts(article) do

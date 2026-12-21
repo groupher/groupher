@@ -136,6 +136,16 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.CollectFolders,
     as: :create
 
+  @doc "永久脱离账号互动身份并清理已送达的互动通知。"
+  defdelegate retire_interaction_identity(user_id),
+    to: GroupherServer.Accounts.InteractionIdentity,
+    as: :retire
+
+  @doc "在互动身份脱离事务中移除账号的收藏夹及成员。"
+  defdelegate detach_interaction_collections(user_id),
+    to: GroupherServer.Accounts.CollectFolders,
+    as: :detach_identity
+
   @doc "Delegates GroupherServer.Accounts.CollectFolders.delete/1 through the Accounts Context boundary."
   defdelegate delete_collect_folder(arg1),
     to: GroupherServer.Accounts.CollectFolders,

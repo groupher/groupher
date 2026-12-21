@@ -6,8 +6,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
       ArticleUpvote -> 当前用户即时状态
   """
 
-  import Ecto.Query
   require GroupherServer.CMS.Model.Interaction.RoaringBitmap
+  import Ecto.Query
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
@@ -156,7 +156,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
       Repo.all(
         from(p in subquery(preview_query),
           left_join: u in User,
-          on: u.id in p.members,
+          on: u.id in p.members and is_nil(u.interaction_detached_at),
           select: {p, map(u, [:id, :login, :avatar, :nickname])}
         )
       )
@@ -292,7 +292,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
 
   defp users(ids) do
     Repo.all(
-      from(u in User, where: u.id in ^ids, select: map(u, [:id, :login, :avatar, :nickname]))
+      from(u in User,
+        where: u.id in ^ids and is_nil(u.interaction_detached_at),
+        select: map(u, [:id, :login, :avatar, :nickname])
+      )
     )
     |> Map.new(&{&1.id, Embeds.User.normalize(&1)})
   end

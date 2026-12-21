@@ -169,9 +169,10 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   end
 
   @doc "Checks Post discussion admission using only the requested community."
-  def post_comment(%User{} = actor, article_id, %Community{id: community_id})
+  def post_comment(%User{id: user_id} = actor, article_id, %Community{id: community_id})
       when is_binary(article_id) and is_integer(community_id) do
     with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_interaction_actor(user_id),
          {:ok, :pass} <- MutationLock.admit_post_comment(article_id, community_id) do
       CMS.Gate.Access.PostComment.load(actor, article_id, community_id)
     end
@@ -186,6 +187,7 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
       )
       when is_integer(user_id) and is_binary(article_id) and is_integer(community_id) do
     with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_interaction_actor(user_id),
          %Ecto.Query{} = public <-
            CMS.Gate.scope(Article, nil, :read, CMS.Gate.Context.Scope.Article.public(:post)) do
       query =
@@ -227,22 +229,51 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   def post_upvote_denial(_actor, _target), do: {:error, ErrorCat.permission_denied()}
 
   @doc "Joins the pipeline transaction for one Article or Comment interaction target."
-  def check_interaction_in_transaction(actor, action, %Comment{} = comment) do
-    check_in_transaction(actor, action, comment)
+  def check_interaction_in_transaction(%User{id: user_id} = actor, action, %Comment{} = comment) do
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_interaction_actor(user_id) do
+      check_in_transaction(actor, action, comment)
+    end
   end
 
   def check_interaction_in_transaction(
-        actor,
+        %User{id: user_id} = actor,
         action,
         %{id: article_id, thread: thread, community: %Community{} = community}
       )
       when is_binary(article_id) and thread in [:post, :blog, :changelog, :doc] do
-    check_in_transaction(actor, action, %{id: article_id, thread: thread}, community)
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_interaction_actor(user_id) do
+      check_in_transaction(actor, action, %{id: article_id, thread: thread}, community)
+    end
   end
 
   def check_interaction_in_transaction(_actor, _action, _resource) do
     {:error, ErrorCat.scope_context_missing()}
   end
+
+  # Identity retirement acquires FOR UPDATE before removing facts. Taking a
+  # compatible shared identity lock before target locks prevents stale actors
+  # from creating new relationships after retirement.
+  defp active_interaction_actor(user_id) do
+    query =
+      from(u in User,
+        where: u.id == ^user_id and is_nil(u.interaction_detached_at),
+        select: u.id,
+        lock: "FOR KEY SHARE"
+      )
+
+    case Repo.one(query) do
+      nil -> {:error, ErrorCat.permission_denied()}
+      _id -> {:ok, :pass}
+    end
+  end
+
+  defp active_participation_actor(%User{id: user_id}, action)
+       when action in [:create_comment, :reply_comment],
+       do: active_interaction_actor(user_id)
+
+  defp active_participation_actor(_actor, _action), do: {:ok, :pass}
 
   @doc "Returns the canonical Comment together with its canonical parent Article."
   def check_comment_in_transaction(actor, action, %Comment{} = comment) do
@@ -257,7 +288,8 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
 
   @doc "Locks the requested parent binding before checking Comment write permission."
   def check_comment_in_transaction(actor, action, %Comment{} = comment, %Community{} = community) do
-    with {:ok, :pass} <- require_transaction() do
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_participation_actor(actor, action) do
       admit_comment(actor, action, comment, community, fn canonical, parent ->
         {:ok, {canonical, parent}}
       end)
@@ -285,7 +317,8 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   def check_in_transaction(actor, action, resource, community)
 
   def check_in_transaction(actor, action, %Article{} = article, %Community{} = community) do
-    with {:ok, :pass} <- require_transaction() do
+    with {:ok, :pass} <- require_transaction(),
+         {:ok, :pass} <- active_participation_actor(actor, action) do
       admit_article(actor, action, article, community, article_lock_mode(action))
     end
   end

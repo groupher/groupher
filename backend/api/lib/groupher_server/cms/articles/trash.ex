@@ -213,66 +213,6 @@ defmodule GroupherServer.CMS.Articles.Trash do
     end
   end
 
-  @doc "Permanently deletes one trashed aggregate or delegates a Doc branch deletion."
-  @spec permanently_delete(
-          Ecto.UUID.t() | TrashedArticle.t(),
-          term(),
-          keyword()
-        ) ::
-          {:ok, map() | :done} | {:error, term()}
-  def permanently_delete(item_or_id, actor, opts \\ [])
-
-  def permanently_delete(item_or_id, actor, opts) do
-    with {:ok, opts} <- validate_operation_ref_opts(opts),
-         {:ok, %TrashedArticle{} = item} <- resolve_item(item_or_id),
-         %Article{} = article <- Repo.get(Article, item.article_id),
-         %Community{} = community <- Repo.get(Community, item.community_id) do
-      CMS.Gate.with_community_check(
-        actor,
-        :permanently_delete,
-        community,
-        article,
-        fn canonical ->
-          action_id = item.trash_action_id
-
-          comment_ids =
-            Repo.all(from(c in Comment, where: c.article_id == ^canonical.id, select: c.id))
-
-          with {:ok, :pass} <-
-                 unlink_ticket_sources_before_delete(
-                   canonical,
-                   community,
-                   actor,
-                   Keyword.fetch!(opts, :operation_ref)
-                 ),
-               {:ok, lifecycle} <- Lifecycle.lock(canonical),
-               {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
-               {:ok, :terminated} <- CMS.Interactions.terminate("article", [canonical.id]),
-               {:ok, :terminated} <- CMS.Interactions.terminate("comment", comment_ids),
-               {:ok, _event} <-
-                 activity(canonical, :permanently_deleted, actor, item.trash_action,
-                   source: activity_source(opts),
-                   operation_ref: Keyword.fetch!(opts, :operation_ref)
-                 ),
-               {:ok, _mention_endpoints} <-
-                 CMS.ArtimentMentions.mark_deleted(%{
-                   type: canonical.thread,
-                   article_id: canonical.id
-                 }),
-               {:ok, _history} <-
-                 CMS.Articles.RetainedHistory.remove_workspace(canonical, item.community_id),
-               {:ok, _} <- delete_empty_action(action_id) do
-            _ = CMS.SearchArtiments.Indexer.enqueue_delete(canonical)
-            {:ok, %{done: true, article_id: canonical.id}}
-          end
-        end
-      )
-    else
-      nil -> {:error, CMS.Articles.ErrorCat.article_not_found("article not found")}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
   @doc "Permanently deletes a Gate-canonical trashed Article in the caller's transaction."
   @spec permanently_delete_loaded(TrashedArticle.t(), map(), term(), keyword()) ::
           {:ok, map()} | {:error, term()}

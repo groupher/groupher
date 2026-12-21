@@ -79,6 +79,24 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
   end
 
   @doc """
+  在身份永久脱离事务内清除该账号的收藏夹和绑定成员。
+
+  ## Examples
+
+      Accounts.CollectFolders.Persist.detach_identity(user.id)
+  """
+  def detach_identity(user_id) when is_integer(user_id) do
+    folders = from(f in CollectFolder, where: f.user_id == ^user_id)
+
+    Repo.delete_all(
+      from(e in CollectFolderEntry, where: e.folder_id in subquery(select(folders, [f], f.id)))
+    )
+
+    Repo.delete_all(folders)
+    {:ok, :detached}
+  end
+
+  @doc """
   Validates ownership and returns the canonical folder for adding an article.
 
   ## Examples

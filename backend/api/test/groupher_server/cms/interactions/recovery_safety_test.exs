@@ -153,6 +153,122 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
   end
 
+  test "身份脱离后旧 actor 不能再写互动，集合和已发布头像不复活", ctx do
+    actor = ctx.actor
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.emotion(ctx.article, :heart, actor, Ecto.UUID.generate())
+
+    assert {:ok, folder} = Accounts.create_collect_folder(%{title: "Detached collection"}, actor)
+
+    assert {:ok, _} =
+             Accounts.add_article_to_collect_folder(
+               ctx.article,
+               folder.id,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
+    assert {:ok, _} = Effects.run(:notification)
+    assert {:ok, _} = Effects.run(:achievement)
+    assert %{articles_collects_count: 1} = Repo.get_by!(Achievement, user_id: ctx.author.id)
+    assert Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+
+    assert %{latest_users: [%{user_id: actor_id}]} =
+             CMS.Interactions.Projection.AsyncRead.member_preview(
+               "article",
+               "upvote",
+               "fixed",
+               ctx.article.id
+             )
+
+    assert actor_id == actor.id
+
+    assert {:error, :rollback_probe} =
+             Repo.transact_result(fn ->
+               assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+               {:error, :rollback_probe}
+             end)
+
+    assert is_nil(Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at)
+    assert Repo.get(Accounts.Model.CollectFolder, folder.id)
+
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+    assert Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+    assert %{articles_collects_count: 0} = Repo.get_by!(Achievement, user_id: ctx.author.id)
+    refute Repo.get(Accounts.Model.CollectFolder, folder.id)
+
+    refute Repo.exists?(
+             from(e in Accounts.Model.CollectFolderEntry, where: e.folder_id == ^folder.id)
+           )
+
+    assert %{latest_users: []} =
+             CMS.Interactions.Projection.AsyncRead.member_preview(
+               "article",
+               "upvote",
+               "fixed",
+               ctx.article.id
+             )
+
+    assert {:error, _} = CMS.Interactions.upvote(ctx.article, actor, Ecto.UUID.generate())
+
+    assert {:error, _} =
+             CMS.Interactions.emotion(ctx.article, :heart, actor, Ecto.UUID.generate())
+
+    assert {:error, _} = CMS.Interactions.collect(ctx.article, actor, Ecto.UUID.generate())
+
+    assert {:error, _} =
+             CMS.Comments.create_comment(
+               :post,
+               ctx.article,
+               mock_comment(),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
+
+    assert %{upvotes_count: 0, collects_count: 0, viewer_has_upvoted: false} =
+             CMS.Interactions.viewer_state(ctx.article, actor)
+
+    refute Repo.exists?(from(e in InteractionEvent, where: e.identity_ref == ^actor.id))
+  end
+
+  test "已脱离成员不取消同批其他成员的通知", ctx do
+    {:ok, other} = db_insert(:user)
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, other, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(ctx.actor.id)
+    assert {:ok, _} = Effects.run(:notification)
+
+    assert %{from_users_count: 1, from_users: [%{user_id: id}]} =
+             Repo.get_by!(Notice,
+               article_id: ctx.article.id,
+               user_id: ctx.author.id,
+               type: :upvote
+             )
+
+    assert id == other.id
+  end
+
+  test "脱离的作者不会经后来互动重新登记通知和成就身份", ctx do
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(ctx.author.id)
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+    assert is_nil(event.author_user_ref)
+    assert event.identity_ref == ctx.actor.id
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = Effects.run(:notification)
+    assert {:ok, _} = Effects.run(:achievement)
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+  end
+
   test "已移除的请求绑定不会改变原始作者成就或重新投递通知", ctx do
     {:ok, mirror} = mock_community(ctx.author)
 

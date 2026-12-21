@@ -76,14 +76,22 @@ defmodule GroupherServer.CMS.Interactions.Events do
     query =
       from(a in Article,
         join: author in assoc(a, :author),
+        join: recipient in User,
+        on: recipient.id == author.user_id,
         join: binding in ArticleBinding,
         on: binding.article_id == a.id,
         where: a.id == ^id and binding.community_id == ^community_id,
+        lock: fragment("FOR KEY SHARE OF ?", recipient),
         select: %{
           article_ref: a.id,
           binding_ref: binding.id,
           community_ref: binding.community_id,
-          author_user_ref: author.user_id
+          author_user_ref:
+            fragment(
+              "CASE WHEN ? IS NULL THEN ? ELSE NULL END",
+              recipient.interaction_detached_at,
+              recipient.id
+            )
         }
       )
 
@@ -94,12 +102,20 @@ defmodule GroupherServer.CMS.Interactions.Events do
     query =
       from(a in Article,
         join: author in assoc(a, :author),
+        join: recipient in User,
+        on: recipient.id == author.user_id,
         where: a.id == ^id,
+        lock: fragment("FOR KEY SHARE OF ?", recipient),
         select: %{
           article_ref: a.id,
           binding_ref: type(^nil, :integer),
           community_ref: type(^nil, :integer),
-          author_user_ref: author.user_id
+          author_user_ref:
+            fragment(
+              "CASE WHEN ? IS NULL THEN ? ELSE NULL END",
+              recipient.interaction_detached_at,
+              recipient.id
+            )
         }
       )
 
@@ -110,15 +126,23 @@ defmodule GroupherServer.CMS.Interactions.Events do
     with {:ok, community} <- CMS.Comments.RequestCommunity.resolve(comment) do
       query =
         from(c in Comment,
+          join: recipient in User,
+          on: recipient.id == c.author_id,
           join: binding in ArticleBinding,
           on: binding.article_id == c.article_id,
           where:
             c.id == ^id and c.article_id == ^article_id and binding.community_id == ^community.id,
+          lock: fragment("FOR KEY SHARE OF ?", recipient),
           select: %{
             article_ref: c.article_id,
             binding_ref: binding.id,
             community_ref: binding.community_id,
-            author_user_ref: c.author_id
+            author_user_ref:
+              fragment(
+                "CASE WHEN ? IS NULL THEN ? ELSE NULL END",
+                recipient.interaction_detached_at,
+                recipient.id
+              )
           }
         )
 

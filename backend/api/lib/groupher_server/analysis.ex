@@ -429,6 +429,17 @@ defmodule GroupherServer.Analysis do
     as: :trend_traffic
 
   @doc """
+  在调用方事务中解除互动历史的可识别账号关联。
+
+  ## Examples
+
+      Analysis.detach_interaction_identity(user.id)
+  """
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :detach_account
+
+  @doc """
   Returns period participation counts at an authorized article path.
 
   ## Examples

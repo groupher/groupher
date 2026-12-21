@@ -18,6 +18,10 @@
 
 Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人，按同互动维度集合发布，失败时拆分批次。派发与消费 Job 在实际有工作时有限续领，队列暂停后不再继续领取，独立定时补扫保留。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。通知批次合并实际收件人的邮箱投影更新，并在精确确认提交后失效缓存；收藏通知按当前 Fact 收敛，收藏成就按可靠 credit 状态处理同源新增与撤销。Stats 重建额外登记独立 Ticket 来源修复代次，修复消费完整来源而无需生成用户动作。举报保留独立的私有审核合同。
 
+Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口。它在账号排他锁下登记 `interaction_detached_at`，清理收藏夹、关系 Fact、收藏净奖励和已投递互动通知，保留匿名历史并登记 Stats/Preview 修复。Gate 在新互动或评论创建前取得共享身份锁，拒绝已脱离账号；来源冻结作者时同样检查身份，成员读取在发布追平前过滤已脱离身份。此入口保留既有账号物理删除保护和非互动历史所有权合同，完整账号注销产品入口仍待闭合。调用者遇到被占用的收件人锁时可重试完整事务。
+
+[Accounts 身份入口](../../../backend/api/lib/groupher_server/accounts/interaction_identity.ex) · [身份脱离维护](../../../backend/api/lib/groupher_server/cms/interactions/maintenance.ex)
+
 管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 
 [重投审计](../../../backend/api/lib/groupher_server/cms/outbox/interaction_recovery.ex) · [留存清理](../../../backend/api/lib/groupher_server/cms/outbox/interaction_retention.ex)
