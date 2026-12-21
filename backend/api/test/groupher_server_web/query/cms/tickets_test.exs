@@ -93,16 +93,16 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     }
     """
 
-    card = fn ->
+    card = fn expected_votes ->
       assert %{"todo" => %{"entries" => [%{"feedbackSummary" => summary}]}} =
                gq_query(ctx.guest_conn, query, variables)
 
       assert summary["sourceCount"] == 1
-      assert summary["upvotesCount"] == 1
+      assert summary["upvotesCount"] == expected_votes
       summary["participation"]
     end
 
-    assert %{"state" => "PENDING", "participantsCount" => nil, "previewUsers" => nil} = card.()
+    assert %{"state" => "PENDING", "participantsCount" => nil, "previewUsers" => nil} = card.(0)
 
     GroupherServer.Test.PostUpvoteFixture.project!(ctx.post)
 
@@ -111,14 +111,14 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
 
     assert {:ok, failed} = InteractionIntents.failed(job_id)
     assert failed > 0
-    assert %{"state" => "UNAVAILABLE", "participantsCount" => nil} = card.()
+    assert %{"state" => "UNAVAILABLE", "participantsCount" => nil} = card.(1)
     assert {:ok, :pass} = InteractionIntents.consume(c.id, job_id)
 
     assert %{
              "state" => "READY",
              "participantsCount" => 1,
              "previewUsers" => [%{"ref" => ref, "login" => login}]
-           } = card.()
+           } = card.(1)
 
     assert login == ctx.actor.login
     assert ref != to_string(ctx.actor.id)

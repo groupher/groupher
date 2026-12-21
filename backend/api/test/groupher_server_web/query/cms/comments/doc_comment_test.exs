@@ -687,6 +687,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
       {:ok, _} = CMS.Interactions.upvote(upvote_comment2, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(upvote_comment2, user2, Ecto.UUID.generate())
 
+      GroupherServer.Test.PostUpvoteFixture.project!(upvote_comment)
+
       variables = %{
         article: %{
           inner_id: article_inner_id(doc, community),
@@ -748,6 +750,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
 
       {:ok, _} = CMS.Interactions.upvote(author_comment, author_user, Ecto.UUID.generate())
 
+      GroupherServer.Test.PostUpvoteFixture.project!(author_comment)
+
       variables = %{
         article: %{
           inner_id: article_inner_id(doc, community),
@@ -800,6 +804,8 @@ defmodule GroupherServer.Test.Query.Comments.DocComment do
       {:ok, _} = CMS.Interactions.emotion(comment, :downvote, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(comment, :downvote, user2, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(comment2, :beer, user2, Ecto.UUID.generate())
+
+      GroupherServer.Test.PostUpvoteFixture.project!(comment)
 
       variables = %{
         article: %{

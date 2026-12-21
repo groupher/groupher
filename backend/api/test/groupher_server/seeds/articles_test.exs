@@ -21,6 +21,7 @@ defmodule GroupherServer.Test.Seeds.ArticlesTest do
       assert length(articles) == 2
 
       [first | _] = articles
+      GroupherServer.Test.PostUpvoteFixture.project!(first)
       counts = CMS.Interactions.counts([first]) |> Map.fetch!({:post, first.id})
       {:ok, public_stats} = CMS.ArticleStats.fetch(:post, first.id)
 

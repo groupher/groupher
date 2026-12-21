@@ -107,6 +107,7 @@ defmodule GroupherServer.Test.Query.Account.Achievement do
     test "inc user's achievement after user's post got collected", ~m(guest_conn user)a do
       {:ok, post} = db_insert(:post)
       {:ok, _article_collect} = CMS.Interactions.collect(post, user, Ecto.UUID.generate())
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
 
       stable_post = CMS.Model.Article |> Repo.get!(post.id) |> Repo.preload(author: :user)
       author_user_login = stable_post.author.user.login
@@ -130,8 +131,10 @@ defmodule GroupherServer.Test.Query.Account.Achievement do
       stable_post = CMS.Model.Article |> Repo.get!(post.id) |> Repo.preload(author: :user)
       author_user_login = stable_post.author.user.login
 
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
       user = users |> Enum.shuffle() |> List.first()
       {:ok, _article_collect} = CMS.Interactions.undo_collect(post, user, Ecto.UUID.generate())
+      GroupherServer.Test.PostUpvoteFixture.project!(post)
 
       variables = %{login: author_user_login}
       results = guest_conn |> gq_query(@query, variables)

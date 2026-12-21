@@ -4,18 +4,19 @@ defmodule GroupherServer.Performance.ProjectionTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{Jobs, Messaging, Performance}
+  alias GroupherServer.{CMS, Messaging, Performance}
+  alias CMS.Interactions.{Consumers, MemberPreviews, Projection.AsyncStats}
+  alias CMS.Interactions.Model.{ConsumerTodo, InteractionEvent}
   alias CMS.Model.CommandReceipt
-  alias CMS.Outbox.Event
-  alias Jobs.CMSOutboxInteraction
+  alias CMS.Outbox.InteractionDispatcher
   alias Messaging.Model.Notice
   alias Performance.{SqlCapture, SqlCase}
 
   @moduletag :performance
 
   @tag :nightly_performance
-  @tag scenario_case: "background.projection/post-upvote-delivery"
-  test "measures the actual post-vote worker and its replay separately from the mutation" do
+  @tag scenario_case: "background.projection/post-upvote-publication"
+  test "measures actual batch publication and repeated idle delivery separately from the mutation" do
     {_community, post, _, owner} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
     command = Ecto.UUID.generate()
@@ -24,34 +25,34 @@ defmodule GroupherServer.Performance.ProjectionTest do
     receipt =
       Repo.get_by!(CommandReceipt, initiator_key: to_string(actor.id), command_id: command)
 
-    event =
-      Repo.get_by!(Event,
-        event: "interaction.post_upvote_added",
-        operation_ref: receipt.operation_ref
-      )
-
-    notices =
-      from(notice in Notice, where: notice.article_id == ^post.id and notice.user_id == ^owner.id)
-
+    event = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
+    notices = from(n in Notice, where: n.article_id == ^post.id and n.user_id == ^owner.id)
     refute Repo.exists?(notices)
 
-    job = %Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8}
-
-    for phase <- ["first", "replay"] do
+    for phase <- ["first", "idle"] do
       {{:ok, :pass}, sample} =
-        SqlCapture.capture(Ecto.UUID.generate(), "CMSOutboxInteraction", fn ->
-          CMSOutboxInteraction.perform(job)
+        SqlCapture.capture(Ecto.UUID.generate(), "InteractionPublication", fn ->
+          with {:ok, _} <- InteractionDispatcher.dispatch(),
+               {:ok, _} <- AsyncStats.run(),
+               {:ok, _} <- MemberPreviews.run(),
+               {:ok, _} <- Consumers.run(:notification) do
+            {:ok, :pass}
+          end
         end)
 
-      assert %Event{status: :done, projections_applied_at: %DateTime{}} =
-               Repo.get!(Event, event.id)
+      refute Repo.get!(InteractionEvent, event.id).wakeup_pending
+      assert %{status: :done} = Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "stats")
 
+      assert %{status: :done} =
+               Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+
+      assert %{upvotes_count: 1} = CMS.Interactions.public_state(post)
       assert Repo.aggregate(notices, :count) == 1
 
-      SqlCase.publish("background.projection/post-upvote-delivery", sample, %{
-        phase: phase,
-        event: "interaction.post_upvote_added",
-        jobs: 1
+      SqlCase.publish("background.projection/post-upvote-publication", sample, %{
+        sources: 1,
+        roles: 3,
+        phase: phase
       })
     end
   end

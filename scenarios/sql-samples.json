@@ -13,9 +13,9 @@
     { "backlog": 20, "batch": 2, "handedOff": 20 },
     { "backlog": 0, "batch": 3, "handedOff": 0 }
   ],
-  "background.projection/post-upvote-delivery": [
-    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "first" },
-    { "event": "interaction.post_upvote_added", "jobs": 1, "phase": "replay" }
+  "background.projection/post-upvote-publication": [
+    { "sources": 1, "roles": 3, "phase": "first" },
+    { "sources": 1, "roles": 3, "phase": "idle" }
   ],
   "comment.page/author-scaling": [
     { "api": "offset", "authors": 5, "configRevision": 0, "identity": "guest", "size": 10 },
