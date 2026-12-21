@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本地实现。A8 共同负载总体 Stats/Preview 发布时效和 F09/F14 一小时恢复预算已通过，分组长尾、完整资源与生产切换验收仍在施工。
+本地实现。`f5a8326b6` 的 A8 共同负载总体 Stats/Preview 发布时效和 F09/F14 一小时恢复预算已通过。收尾候选的 64 篇分散持续窗口存在待办增长、正常排空和 Preview p95 证据缺口，完整生产切换仍未通过。
 
 点赞、撤赞、收藏和表情经 CMS 的 Gate、Lifecycle 和 Receipt 命令写入权威 Fact。有效关系变化与可靠 `InteractionEvent` 在同一事务提交。新事件使用时间局部性的 UUID，领取仍依据持久 pending 状态。后台独立发布公共计数、成员预览和合法的下游效果。同命令重放保留原 `reactionOutcome`，新命令未改变事实则确认 `UNCHANGED`。
 
@@ -16,7 +16,7 @@
 
 ## 后台发布与维护
 
-Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人，按同互动维度集合发布，失败时拆分批次。派发与消费 Job 在实际有工作时有限续领，队列暂停后不再继续领取，独立定时补扫保留。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。通知批次合并实际收件人的邮箱投影更新，并在精确确认提交后失效缓存；收藏通知按当前 Fact 收敛，收藏成就按可靠 credit 状态处理同源新增与撤销。Stats 重建额外登记独立 Ticket 来源修复代次，修复消费完整来源而无需生成用户动作。举报保留独立的私有审核合同。
+Dispatcher 集合领取可靠来源、原子登记精确 Todo、Stats 目标就绪代次和 Preview 独立请求代次。Stats 领取从最老就绪目标进度逐目标探测合格 Todo，避免扫描整段热点事件。Stats 消费者锁定对应维度及发布凭证后读取当前 Fact，生成 Bitmap、Count、版本和精确待办确认；成员消费者独立按有效事实时间与 ID 选择至多五人，按同互动维度集合发布，失败时拆分批次。派发与消费 Job 在实际有工作时有限续领，队列暂停后不再继续领取，独立定时补扫保留。下游 Analysis、Ticket、通知、成就、搜索和缓存各自消费可靠工作，按其业务语义确认与恢复。通知批次合并实际收件人的邮箱投影更新，并在精确确认提交后失效缓存；收藏通知按当前 Fact 收敛，收藏成就按可靠 credit 状态处理同源新增与撤销。Stats 重建额外登记独立 Ticket 来源修复代次，修复消费完整来源而无需生成用户动作。Post 以及已注册 Blog、Changelog、Doc 来源的点赞与表情同评论一样可靠派发 Ticket 反馈，来源修复与公开缓存失效覆盖已关联的文章类型。举报保留独立的私有审核合同。
 
 Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口。它在账号排他锁下登记 `interaction_detached_at`，清理收藏夹、关系 Fact、收藏净奖励和已投递互动通知，保留匿名历史并登记 Stats/Preview 修复。Gate 在新互动或评论创建前取得共享身份锁，拒绝已脱离账号；来源冻结作者时同样检查身份，成员读取在发布追平前过滤已脱离身份。此入口保留既有账号物理删除保护和非互动历史所有权合同，完整账号注销产品入口仍待闭合。调用者遇到被占用的收件人锁时可重试完整事务。
 
@@ -30,4 +30,4 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 新合同仅面向新数据。完整入口、外部恢复、性能预算与生产切换条件记录在施工进度和验收方案中。
 
-[施工进度](roadmap/interaction-implementation-progress.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)
+[施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)

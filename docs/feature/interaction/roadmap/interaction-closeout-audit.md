@@ -35,7 +35,7 @@
 
 ## F01～F24 最终核对矩阵
 
-基准正式实测、故障注入及源材料见 [A8 证据](interaction-a8-evidence/README.md)。以下只把实际覆盖的部分标记为通过。测试路径相对 `backend/api/test/groupher_server`，前端对应 Core 单元及 Community 缓存合同。
+基准正式实测、故障注入及源材料见 [A8 证据](interaction-a8-evidence/README.md)。除明确标注的历史 SHA，表中的本地正式后端测试均纳入最终候选 `fe816b43b` 全量回归或对应隔离并发样本，前端定向证据使用同一前端代码。只把实际覆盖的部分标记为通过。测试路径相对 `backend/api/test/groupher_server`，前端对应 Core 单元及 Community 缓存合同。
 
 | 编号 | 正式入口 / 测试                                                                    | 期望及当前证据                                               | 缺口及判定                                                            |
 | ---- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
@@ -52,7 +52,7 @@
 | F11  | Search Publications、HTTP 缓存 / async_effects_test.exs、cache-headers.test.ts     | 无可比代次共享缓存 no-store，旧远端写触发对账                | 本地 fake 通过，真实 CDN/索引未测                                     |
 | F12  | AsyncStats / admission_concurrency_test.exs                                        | 持锁在线重建、加撤后核对                                     | 双连接通过                                                            |
 | F13  | Stats 就绪进度 / A8 百万热点定向证据                                               | 普通目标领取 9.788ms、发布 79.742ms                          | 原百万定向通过                                                        |
-| F14  | InteractionDispatcher / dispatcher-downtime-hour-f5a8326b6.json                    | 原一小时实际暂停，12,754 源全部恢复 21.304s                  | 原 30s 通过；同 F09 保留原 SHA                                        |
+| F14  | InteractionDispatcher / dispatcher-downtime-hour-fe816b43b.json                    | 最终一小时实际暂停，12,875 源全部恢复 18.211s                | 最终候选 30s 通过；原 21.304s 历史保留                                |
 | F15  | InteractionRetention / admission_concurrency_test.exs、recovery_safety_test.exs    | 清理和精确重投并行，源及覆盖凭证保持                         | 双连接通过                                                            |
 | F16  | Analysis checkpoints / admission_concurrency_test.exs                              | 持锁计算与迟到事件、今天写入交错，检查点纠正                 | 双连接通过                                                            |
 | F17  | Maintenance、Accounts / recovery_safety_test.exs、async_analysis_test.exs          | 已撤关系、旧待办、立即去身份、净收藏及预览收敛               | 本地互动脱离通过；完整账号注销未闭合                                  |
@@ -67,3 +67,37 @@
 ### 测试交付入口
 
 首次在第二个空隔离库运行完整默认测试时，A0 历史原型即使声明 `:performance` 也会被 ExUnit 载入并编译，导致两个冻结的 `InteractionA0.Diagnostics.Schema` 定义冲突。当前默认测试加载器和模块风格检查仅排除 39 个 A0 历史实验测试的目录；正式 A8、原生 SQL、普通测试与 CI 其他检查继续纳入。A0 原始实验实现、测试、报告与哈希未改变，复现使用对应冻结版本。正式活动代码的 27 处既有别名风格问题按现行规则整理，未修改业务行为。
+
+### 收尾正确性修正与隔离回归
+
+- `a8fde9275` 将互动身份脱离收敛到 Accounts owner。固定先锁账号再进入目标准入的顺序，限制迟到作者身份，清理实际收藏夹绑定、净收藏成就、通知成员和邮箱，保留 Analysis 匿名历史。两种独立连接交错均通过。账号全域物理删除仍受现行数据库 ALWAYS 保护，凭证和作者内容的注销策略仍缺少正式合同，详见 [账号删除保护](../../../migrations/comment-account-physical-deletion-block.md)。
+- `f9ef03d82` 对 23 个活动源码文件中的多行 inline block 统一风格，格式化前后归一化 AST 一致。新空库第一轮全量 3,471/3,506 通过，35 失败、19 跳过、75 排除，耗时 720s。DocTree ReleaseEffects 快照等 29 项在新空库聚焦通过。前端定向 145/145，GraphQL 与 Community 合同检查通过。
+- 失败审计确认部分断言仍依赖旧同步副作用或全库夹具数。还发现 Ticket 已支持非 Post Article 来源，但可靠订阅只覆盖 Post。`eefcdb835` 按注册来源修正 Blog、Changelog、Doc 互动派发，统计修复及来源缓存失效同域覆盖；真实 Comment 与 Article 的 Ticket 意图测试经过实际 dispatcher 及 consumer。
+- `6c0067ae0` 同步正式投影读回、后台原生 SQL 场景和夹具断言。聚焦回归 247/248，唯一失败为 Comment 点赞与表情合计 revision 应为 2，随后该文件 2/2 通过。场景注册检查 46/46 通过。
+- MCP Quota 单独复测曾因 PostgreSQL `53300 too_many_connections` 在 `Task.async_stream` 的 5s 默认超时失败。本机上限为 100，其他七个实例已占约 77 个连接，本次默认测试池 20 加两个池各 4 超出容量。沿用已有 `INTERACTION_A8_TEST_POOL_SIZE=10` 的测试配置重跑，24 次请求、24 条 SQL，p50 468µs、p95 1,468µs、max 1,641µs，1/1 通过；未修改业务逻辑、超时或正式性能预算。最终广泛回归在重新迁移的 899 版本独立空测试库使用该测试配置。
+- 浏览器隔离运行阻塞在 Portless 本地 DNS/TLS：次级 checkout 的别名在系统 hosts 及解析器缺失，`DEV_HUB_SYNC_HOSTS=1 pnpm devhub up` 启动超时，宿主非交互 sudo 不可使用。共享主实例未移交。真实点击、跨设备、账户切换、刷新与远端提供方仍缺证据。
+- 候选 `6c0067ae0` 的全新隔离库广泛回归 3,504/3,506 通过，2 失败、19 跳过、75 排除，耗时 673.5s，seed 42504。剩余两项 AlertWall 失败均取系统级列表并断言没有其他开放项；实际返回的是其他测试的合法 Article 目标。进一步检查时还发现第一项夹具的 report 使用固定 `report-target` 而 item 使用另一目标。修正为独立 UUID、同一目标身份，确认自己的 report 在解析前后正确出现与消失，历史项只断言自己的 superseded 状态。保留其他合法行的既有库定向复测 2/2 通过（0.8s）。
+- 最终测试候选 `fe816b43b8d1e3752f83c694d3c5684fb7c2474e`，重新创建的隔离测试库迁移 899 版、开始前用户/文章/互动源均为 0。`MIX_ENV=test TEST_REF_ISOLATED=1 INTERACTION_A8=1 INTERACTION_A8_TEST_POOL_SIZE=10 mix test --exclude skip_ci --max-cases 8 --seed 42504`，3,506/3,506 通过，0 失败、19 跳过、75 排除，652.8s。前次 35 项及 2 项失败记录均保留。
+
+### 同选集原生 SQL 配对
+
+原 G0-dev `27025a975` 的两次原生 SQL 报告 SHA-256 与 A0 冻结清单一致。取原 12 个有效案例各自的 GraphQL 文档，逐项核对候选报告的文档 SHA、字段集、变量形状和 size=1、signed-in 维度均相同。候选 8/8 和 4/4 通过。结果见 [配对记录](interaction-a8-evidence/native-paired-sql-fe816b43b.json)。候选使用当前正式命令，公共投影发布和读回在请求采集之外进行。
+
+| 用例                         | G0-dev SQL | 最终候选 SQL |
+| ---------------------------- | ---------: | -----------: |
+| Post 首次点赞                |         34 |           30 |
+| Post 撤赞                    |         31 |           31 |
+| Post 点赞／撤赞重放          |    25 / 25 |      26 / 27 |
+| Comment 首次点赞／撤赞       |    49 / 43 |      39 / 38 |
+| Comment 点赞重放／新命令同值 |    12 / 33 |      11 / 33 |
+| Comment 首次表情／撤销       |    54 / 48 |      42 / 41 |
+| Comment 表情重放／新命令同值 |    12 / 36 |      11 / 36 |
+
+12 个等选集前台样本合计 SQL 402 → 365，重放、撤赞与重复操作仍有各自成本。实际耗时、指纹与样本边界留在 JSON；不同主机竞争、缓存状态和测试连接池配置使单次耗时不可作为并发增益百分比。A0 原 Post 加撤矩阵采用前台池 20、原版完整同步后台及独立普通读窗口，A8 正式混合使用前台池 12 并含所有 Article 与 Comment、收藏及正式消费者，两者不满足同一并发输入合同。现有配对只证明请求 SQL 变化，前台并发收益缺少最终候选与旧同步同窗的直接证据。
+
+### 最终恢复与交付边界
+
+- 原登记隔离 test 目标在多次空库回归前改名保护，所有新建回归目标按次改名归档，未删除任何库。验收后恢复原名称、原数据与 907 条迁移记录。原 dev 隔离目标用于 300 秒及 F14，未切换共享 Dev Hub 实例。
+- 300 秒持续输入在最终候选无错误或对账差异，但待办持续增长、最大最老 Todo 187.392s、正常排空 21.638s、Preview p95 上界 1.076s，未达持续及 A8 原严格放行条件。主动性能优化按授权暂停。
+- Dispatcher 订阅修正后最终候选 F14 实际暂停 3,600.740s、12,875 确认、恢复 18.211s、零错误和差异，符合原 30s 预算。恢复期间单条哨兵上界右删失，保留为恢复期观测。F09 保留旧同构建正式证据，未用旧 SHA 冒充最终候选。
+- [最终验收索引](interaction-a8-evidence/README.md) 与 [收尾报告](interaction-closeout-report.md) 汇总交付判定。
