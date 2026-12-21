@@ -49,8 +49,8 @@
 - [`cms-multi-entry-boundary.md`](./cms-multi-entry-boundary.md)：GraphQL、CLI、MCP 与 Plugin 复用同一 CMS facade 和领域用例的多入口架构。
 - [GraphQL 执行入口与请求预算](graphql-execution.md)：Phoenix 路由职责、请求合同、成本门禁和切换顺序。
 - [`graphql-resolver-boundary.md`](./graphql-resolver-boundary.md)：GraphQL resolver 越界审计、目标职责和 R1-R5 完成结果。
-- [`cms-outbox.md`](./cms-outbox.md)：当前 CMS Domain Outbox、typed event、Jobs Worker、Workflow 和
-  provider effect 边界；不建立 Dispatcher 或动态 handler registry。
+- [CMS Domain Outbox](cms-outbox.md) 说明领域事件如何交给 Oban Worker，以及 Workflow 如何处理投递与重试。
+- [互动事件批量消费与故障恢复](cms-outbox-batch-consumption.md) 说明 `InteractionDispatcher` 如何分发待办，以及各消费者如何合批、确认和恢复。
 - [`cms-command.md`](./cms-command.md)：CMS 用户写命令、Receipt 幂等与 Confirmation 边界。
 - [`cms-write-boundary-contract.md`](./cms-write-boundary-contract.md)：CMS Command 的 receipt/write/workflow
   pipeline 目标合同、Gate/事务边界、编译后 contracts 与纯 Elixir 调用图检查，以及当前实现与自动化缺口。
