@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   import Phoenix.ConnTest
   import GroupherServer.Support.Factory
   import GroupherServer.Test.ConnSimulator
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Accounts, Analysis, CMS, Repo}
 
   alias CMS.Interactions.Model.{
     ConsumerProgress,
@@ -16,7 +16,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   }
 
   alias CMS.Model.{Article, ArticleBinding, ArticleUpvote, CommandReceipt, Community}
-  alias GroupherServer.Accounts.Model.User
+  alias Accounts.Model.User
   alias CMS.Outbox.InteractionDispatcher
 
   @endpoint GroupherServerWeb.Endpoint
@@ -217,7 +217,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     start_supervised!(InteractionDispatcher)
 
-    mixed = if mixed?, do: mixed_fixtures(community, targets, actors), else: nil
+    sustained? = System.get_env("INTERACTION_A8_SUSTAINED") == "1"
+    mixed = if mixed?, do: mixed_fixtures(community, targets, actors, sustained?), else: nil
     initial_pending = previous_roles |> Map.values() |> Enum.sum()
     recovery_complete = await_drain(recovery_started + 30_000)
 
@@ -234,9 +235,23 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       |> String.split(",")
       |> Enum.map(&String.to_integer/1)
 
+    modes =
+      case System.get_env("INTERACTION_A8_MODE") do
+        nil -> [:hotspot, :distributed]
+        "hotspot" -> [:hotspot]
+        "distributed" -> [:distributed]
+      end
+
     output = System.fetch_env!("INTERACTION_A8_REPORT")
 
     report = %{
+      modes: modes,
+      sustained: sustained?,
+      mixed_article_targets:
+        if(mixed,
+          do: mixed.distributed |> Enum.map(& &1.article_id) |> Enum.uniq() |> length(),
+          else: nil
+        ),
       database: target[:database],
       foreground_pool: 12,
       background_pool: background_pool,
@@ -272,6 +287,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         run_windows(
           report,
           concurrency,
+          modes,
           pairs,
           seconds,
           targets,
@@ -354,6 +370,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   defp run_windows(
          report,
          concurrency,
+         modes,
          pairs,
          seconds,
          targets,
@@ -369,7 +386,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         for(
           lanes <- concurrency,
           pair <- 1..pairs,
-          mode <- [:hotspot, :distributed],
+          mode <- modes,
           do: {lanes, pair, mode}
         ),
         report,
@@ -409,7 +426,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     File.write!(output, Jason.encode!(report, pretty: true))
 
-    assert length(report.windows) == length(concurrency) * pairs * 2
+    assert length(report.windows) == length(concurrency) * pairs * length(modes)
 
     assert Enum.all?(
              report.windows,
@@ -918,8 +935,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
-  defp mixed_fixtures(community, posts, actors) do
-    alias GroupherServer.Accounts
+  defp mixed_fixtures(community, posts, actors, sustained?) do
     alias Accounts.Model.CollectFolder
     alias CMS.Model.Comment
     alias CMS.Tickets.Model.FeedbackPath
@@ -934,7 +950,16 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         end
       end
 
-    articles = Enum.take(posts, 8) ++ others
+    sentinel = Enum.at(posts, 8)
+
+    selected_posts =
+      if sustained? do
+        posts |> Enum.reject(&(&1.id == sentinel.id)) |> Enum.take(61)
+      else
+        Enum.take(posts, 8)
+      end
+
+    articles = selected_posts ++ others
 
     folders =
       Map.new(actors, fn actor ->
@@ -1042,8 +1067,6 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           else: specs
       end)
 
-    sentinel = Enum.at(posts, 8)
-
     sentinel_binding =
       Repo.get_by!(ArticleBinding, article_id: sentinel.id, community_id: community.id)
 
@@ -1082,6 +1105,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
   defp mixed_window(specs, mixed, actors, seconds) do
     folders = mixed.folders
+    sustained? = System.get_env("INTERACTION_A8_SUSTAINED") == "1"
+    since = DateTime.utc_now(:second)
 
     existing = mixed_existing(specs)
 
@@ -1090,7 +1115,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
-        mixed_probes(deadline, specs, hd(actors), 0, [])
+        mixed_probes(deadline, specs, hd(actors), 0, [], sustained?)
       end)
 
     sentinel =
@@ -1121,6 +1146,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     drained = await_drain(drain_started + 30_000)
     drain_ms = System.monotonic_time(:millisecond) - drain_started
     mismatches = Enum.reject(specs, &matched_dimension?/1)
+
+    reconciliation =
+      if sustained?, do: sustained_reconciliation(specs, mixed, actors, since), else: nil
+
     ticket = mixed.ticket
     {:ok, feedback} = CMS.Tickets.post_feedback(ticket.community, ticket.article.id)
 
@@ -1141,13 +1170,20 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       reader_errors: Enum.count(probes, &(not &1.ok)),
       drain_ms: drain_ms,
       drain_complete: drained,
-      mismatches: length(mismatches) + if(ticket_mismatch, do: 1, else: 0),
+      mismatches:
+        length(mismatches) + if(ticket_mismatch, do: 1, else: 0) +
+          if(reconciliation,
+            do: reconciliation.analysis_missing + reconciliation.unfinished,
+            else: 0
+          ),
+      sustained_reconciliation: reconciliation,
       ticket_feedback: %{facts: factual_votes, published: feedback.metrics.upvotes},
       visibility_samples: visibility,
       mismatch_dimensions:
         Enum.map(mismatches, &Map.take(&1, [:target_type, :type, :emotion, :thread])),
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
-      pending_samples: Enum.map(probes, &Map.take(&1, [:at, :pending, :roles])),
+      pending_samples:
+        Enum.map(probes, &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms])),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       operation_counts: Enum.frequencies_by(successful, & &1.operation),
@@ -1418,7 +1454,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     {operation, query, variables}
   end
 
-  defp mixed_probes(deadline, specs, actor, index, rows) do
+  defp mixed_probes(deadline, specs, actor, index, rows, sustained?) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -1460,19 +1496,91 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
+      ages = if sustained? and rem(index, 10) == 0, do: oldest_pending_ages(), else: nil
       Process.sleep(250)
 
-      mixed_probes(deadline, specs, actor, index + 1, [
-        %{
-          at: System.system_time(:millisecond),
-          pending: Enum.sum(Map.values(roles)),
-          roles: roles,
-          latency: latency,
-          ok: ok
-        }
-        | rows
-      ])
+      mixed_probes(
+        deadline,
+        specs,
+        actor,
+        index + 1,
+        [
+          %{
+            at: System.system_time(:millisecond),
+            pending: Enum.sum(Map.values(roles)),
+            roles: roles,
+            oldest_pending_age_ms: ages,
+            latency: latency,
+            ok: ok
+          }
+          | rows
+        ],
+        sustained?
+      )
     end
+  end
+
+  defp oldest_pending_ages do
+    now = DateTime.utc_now()
+
+    queries = [
+      source: {from(e in InteractionEvent, where: e.wakeup_pending), :occurred_at},
+      todo:
+        {from(t in ConsumerTodo, where: t.status in [:pending, :claimed, :failed]), :inserted_at},
+      progress:
+        {from(p in ConsumerProgress, where: p.status != :terminated and p.requested > p.applied),
+         :oldest_pending_at},
+      ticket_feedback: {CMS.Tickets.Model.InteractionIntent, :inserted_at}
+    ]
+
+    Map.new(queries, fn {role, {query, field}} ->
+      oldest = Repo.aggregate(query, :min, field)
+      {role, if(oldest, do: max(DateTime.diff(now, oldest, :millisecond), 0), else: nil)}
+    end)
+  end
+
+  defp sustained_reconciliation(specs, mixed, actors, since) do
+    alias Analysis.Model.InteractionAction
+    article_ids = Enum.uniq([mixed.sentinel.article.id | Enum.map(specs, & &1.article_id)])
+    actor_ids = Enum.uniq([mixed.sentinel.actor.id | Enum.map(actors, & &1.id)])
+
+    events =
+      from(e in InteractionEvent,
+        where:
+          e.article_ref in ^article_ids and e.identity_ref in ^actor_ids and
+            e.occurred_at >= ^since
+      )
+
+    counts =
+      Repo.all(
+        from(t in ConsumerTodo,
+          join: e in subquery(events),
+          on: t.event_id == e.id,
+          group_by: [t.consumer, t.status],
+          select: {t.consumer, t.status, count(t.id)}
+        )
+      )
+
+    analysis_missing =
+      Repo.aggregate(
+        from(e in events,
+          left_join: a in InteractionAction,
+          on: a.event_id == e.id,
+          where: e.target_type == :article and is_nil(a.event_id)
+        ),
+        :count
+      )
+
+    %{
+      window_started_at: since,
+      sources: Repo.aggregate(events, :count),
+      analysis_missing: analysis_missing,
+      unfinished: Enum.sum(Map.values(pending_roles())),
+      consumer_todos:
+        Enum.map(counts, fn {consumer, status, count} ->
+          %{consumer: consumer, status: status, count: count}
+        end)
+    }
   end
 
   defp matched_dimension?(spec) do
@@ -1581,6 +1689,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       sql: sql,
       database: Map.new(Enum.zip(database_keys, database)),
       storage_bytes: bytes,
+      beam_runtime_ms: elem(:erlang.statistics(:runtime), 0),
       statement_metrics: statement_metrics
     }
   end
@@ -1605,6 +1714,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         end),
       database: difference.(before.database, after_snapshot.database),
       storage_bytes: after_snapshot.storage_bytes - before.storage_bytes,
+      beam_runtime_ms: after_snapshot.beam_runtime_ms - before.beam_runtime_ms,
       statement_metrics:
         if(before.statement_metrics && after_snapshot.statement_metrics,
           do: difference.(before.statement_metrics, after_snapshot.statement_metrics),
