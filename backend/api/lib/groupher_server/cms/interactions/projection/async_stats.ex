@@ -566,37 +566,52 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
     # The target row is locked by publication and dispatch. A later dispatcher
     # either contributes before this check or increments requested after commit.
+    pending =
+      from(t in ConsumerTodo,
+        where:
+          t.consumer == parent_as(:progress).consumer and
+            t.target_type == parent_as(:progress).target_type and
+            t.target_ref == parent_as(:progress).target_ref and
+            t.type == parent_as(:progress).type and t.emotion == parent_as(:progress).emotion and
+            t.scope_ref == parent_as(:progress).scope_ref and
+            t.status in [:pending, :claimed, :failed]
+      )
+
+    oldest =
+      from(t in pending,
+        join: e in InteractionEvent,
+        on: e.id == t.event_id,
+        order_by: t.id,
+        limit: 1,
+        select: %{occurred_at: e.occurred_at}
+      )
+
+    computed =
+      from(p in ConsumerProgress,
+        as: :progress,
+        where: p.id in ^ids,
+        left_lateral_join: e in subquery(oldest),
+        on: true,
+        select: %{
+          id: p.id,
+          applied:
+            fragment(
+              "CASE WHEN ? IS NOT NULL THEN ? ELSE ? END",
+              e.occurred_at,
+              p.applied,
+              p.requested
+            ),
+          oldest_pending_at: e.occurred_at
+        }
+      )
+
     {count, returned} =
       Repo.update_all(
         from(p in ConsumerProgress,
-          where: p.id in ^ids,
+          join: v in subquery(computed),
+          on: p.id == v.id,
           select: p.id,
-          update: [
-            set: [
-              applied:
-                fragment(
-                  "CASE WHEN EXISTS (SELECT 1 FROM cms.interaction_todos t WHERE t.consumer = ? AND t.target_type = ? AND t.target_ref = ? AND t.type = ? AND t.emotion = ? AND t.scope_ref = ? AND t.status IN ('pending','claimed','failed')) THEN ? ELSE ? END",
-                  p.consumer,
-                  p.target_type,
-                  p.target_ref,
-                  p.type,
-                  p.emotion,
-                  p.scope_ref,
-                  p.applied,
-                  p.requested
-                ),
-              oldest_pending_at:
-                fragment(
-                  "(SELECT e.occurred_at FROM cms.interaction_todos t JOIN cms.interaction_events e ON e.id = t.event_id WHERE t.consumer = ? AND t.target_type = ? AND t.target_ref = ? AND t.type = ? AND t.emotion = ? AND t.scope_ref = ? AND t.status IN ('pending','claimed','failed') ORDER BY t.id LIMIT 1)",
-                  p.consumer,
-                  p.target_type,
-                  p.target_ref,
-                  p.type,
-                  p.emotion,
-                  p.scope_ref
-                )
-            ]
-          ]
+          update: [set: [applied: v.applied, oldest_pending_at: v.oldest_pending_at]]
         ),
         set: [attempts: 0, failure_reason: nil, updated_at: now],
         inc: [claim_generation: 1]

@@ -51,3 +51,15 @@ N+1 测试的 alias 与两个跨行 inline block 由 `e5c4ce9a4` 按现行 Elixi
 恢复原 A0 数据的已迁移副本至本 worktree 的注册 `_test` 名称后，追加 `20261221000200` 成功，再迁移无待执行项。最终副本含 917 个版本（历史额外八个版本保留）、584 条来源、2,490 条 Todo、12 条重投记录。重投身份和代次的 MD5 在列重命名前后均为 `20bca2f2824ffd419798ab3fd95d886f`；来源、Todo 指纹亦一致。原 A0 数据库封存为 `groupher_integration_a0_original_d6af7f10`，保持 907 个版本与原 `work_kind`/`observer` schema，未重写其迁移账本。注册测试库现在指向已验证且保留原数据的升级副本；空库完整回归、原生 SQL 和上游基准仍有独立档案。原隔离 dev 数据库及共享运行时均未变更。
 
 历史冻结证据中两处文件的原始补丁空白和 EOF 空白保留，正式活动改动及本次集成补丁的 diff 检查通过。A8 持续 300 秒预算未通过项及真实设备、真实远端、完整账号注销缺口继续见[重构收尾报告](../../../feature/interaction/roadmap/interaction-closeout-report.md)，本轮不改变其判定。
+
+## PR #660 首轮 CI 与评审修正
+
+首次 PR head `9fbc11fd6` 的 8 个后端测试分片均通过，验证任务因以 `origin/dev` 为基准时发现 20 处新增 raw SQL 调用而失败。本地早先的默认基准检查未覆盖整个 PR。修正将业务查询改为 Ecto 集合查询，沿用已有 advisory lock helper；测试 trigger 使用隔离事务内的 Ecto migration 执行，诊断使用实际领取查询的 Ecto EXPLAIN 和 catalog 查询。未改 raw SQL 门禁或性能预算。相关事务、发布、失败拆批与恢复测试 76/76，两个观测 SQL 小夹具 2/2。后者未执行原百万级公平性测试或 A8 持续负载。
+
+首轮 GraphQL 合同中的 PagedComments 89 边界得分 37,114。公共 Comment 选择去除调用方未使用的 `updatedAt`、作者 `shortbio`，保留独立反应版本以及私人作者字段。按原 36,000 预算，offset/cursor 89 均得分 35,690 并接受，90 均得分 36,091 并拒绝。完整复杂度复测普通入口 487 成功、10 预期拒绝、0 失败，API/MCP 合同通过。
+
+首轮原生 SQL 场景的 Post 收藏与表情测试仍按同步公开计数断言，已修正为检查即时私人事实、旧公开快照、真实派发与发布后的公开读回。原场景 `post.collect` 四个 case 与 `post.emotion` first 共 5/5 通过，采样仍只覆盖原 GraphQL 请求。原生 SQL 和 N+1 的远端同基准报告仍由 Scenario CI 产生。
+
+首轮 Icons CI 中 `landing-home` 超出原字节预算。实际生产构建图确认共享运行时通过 GraphQL authoring 加载完整生成文档 registry，包括与 Landing 无关的 Interaction 新增操作。将该构建图中实际加载的 ArticleStats、Community、PressConfig、WallpaperEditor、SubmitReport 引用改为同一生成文档的直接导入。最终本地 Landing client、SSR 及 widget 构建图均无 `generated/gql.ts` 模块；正式字节对比由原远端门禁判定，无预算或操作内容变更。
+
+评审发现 Comment 重叠 viewer 批次的展示与 toggle 取值不一致、表情回执缺文章作者点赞标记、成功消费不清除连续失败预算。前端统一最新账户观察及回执取值，补全表情操作的 `CommentMetaFields`；后端 generic progress 与 Preview 集合确认均重置连续尝试和失败原因，保留失败代次。Core Query 238/238、Wallpaper/AlertWall 13/13、GraphQL 静态及生成合同均通过。后端评审定向 19/20，唯一通知 SQL 次数断言在初次聚焦库为 4（期望 2），新空库专门重现同一测试 1/1 通过；最终完整回归由新空库与远端 CI 核对。此处保留首轮失败与聚焦复验，避免把未完成的后续 CI 当作通过。

@@ -79,19 +79,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
     assert count >= 100
-    suffix = System.unique_integer([:positive])
-    function = "test_stats_failure_#{suffix}"
-    trigger = "test_stats_failure_trigger_#{suffix}"
 
-    Repo.query!(
-      "CREATE FUNCTION cms.#{function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.article_id = '#{bad}'::uuid THEN RETURN NULL; END IF; RETURN NEW; END; $$"
-    )
-
-    Repo.query!(
-      "CREATE TRIGGER #{trigger} BEFORE INSERT OR UPDATE ON cms.interaction_reaction_stats FOR EACH ROW EXECUTE FUNCTION cms.#{function}()"
-    )
-
-    try do
+    GroupherServer.Test.StatsPublicationFaultFixture.with_failure(bad, fn ->
       for _ <- 1..6, do: assert({:ok, _} = AsyncStats.run())
 
       assert Repo.aggregate(
@@ -107,10 +96,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
         Repo.get_by!(CMS.Interactions.Model.ConsumerProgress, target_ref: bad, consumer: "stats")
 
       assert progress.attempts >= 1
-    after
-      Repo.query!("DROP TRIGGER #{trigger} ON cms.interaction_reaction_stats")
-      Repo.query!("DROP FUNCTION cms.#{function}()")
-    end
+    end)
 
     Repo.update_all(
       from(p in CMS.Interactions.Model.ConsumerProgress,

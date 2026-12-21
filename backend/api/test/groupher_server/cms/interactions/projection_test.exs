@@ -241,26 +241,12 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionTest do
     {_community, post, _, user} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
     assert {:ok, _} = InteractionDispatcher.dispatch()
-    suffix = System.unique_integer([:positive])
-    function_name = "test_block_projection_#{suffix}"
-    trigger_name = "test_block_projection_trigger_#{suffix}"
 
-    Repo.query!(
-      "CREATE FUNCTION cms.#{function_name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END; $$"
-    )
-
-    Repo.query!(
-      "CREATE TRIGGER #{trigger_name} BEFORE INSERT OR UPDATE ON cms.interaction_reaction_stats FOR EACH ROW EXECUTE FUNCTION cms.#{function_name}()"
-    )
-
-    try do
+    GroupherServer.Test.StatsPublicationFaultFixture.with_failure(:all, fn ->
       assert {:error, :interaction_publication_identity_mismatch} = AsyncStats.publish([post.id])
       assert Repo.exists?(from(row in ArticleUpvote, where: row.article_id == ^post.id))
       assert is_nil(upvotes_count(post.id))
-    after
-      Repo.query!("DROP TRIGGER #{trigger_name} ON cms.interaction_reaction_stats")
-      Repo.query!("DROP FUNCTION cms.#{function_name}()")
-    end
+    end)
 
     assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.repair(post.id)
 

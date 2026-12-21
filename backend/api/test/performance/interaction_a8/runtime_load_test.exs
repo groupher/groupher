@@ -33,6 +33,27 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   }
   """
 
+  test "资源及待办观测通过真实 SQL 独立读取" do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    counters = :counters.new(8, [])
+    roles = :ets.new(:interaction_a8_smoke, [:set])
+
+    try do
+      snapshot = resource_snapshot({counters, roles})
+      assert is_integer(snapshot.database.commits)
+      assert snapshot.storage_bytes > 0
+      assert %{"source" => sources, "ticket_feedback" => tickets} = pending_roles()
+      assert sources >= 0 and tickets >= 0
+
+      send(self(), :stop)
+      assert [%{waits: waits}] = recovery_wait_samples(System.monotonic_time(:millisecond), [])
+      assert is_list(waits)
+    after
+      :ets.delete(roles)
+      Ecto.Adapters.SQL.Sandbox.checkin(Repo)
+    end
+  end
+
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
     diagnostic_handler = {__MODULE__, :sql_metrics}
     counters = :counters.new(8, [:write_concurrency])
@@ -690,26 +711,36 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   defp recovery_wait_samples(started, samples) do
     now = System.monotonic_time(:millisecond)
 
+    active =
+      from(a in "pg_stat_activity",
+        prefix: "pg_catalog",
+        where:
+          a.datname == fragment("current_database()") and a.pid != fragment("pg_backend_pid()") and
+            a.state == "active",
+        select: %{
+          wait_type: coalesce(a.wait_event_type, "CPU"),
+          wait: coalesce(a.wait_event, ""),
+          role:
+            fragment(
+              "CASE WHEN ? LIKE '%interaction_consumer_progress%' THEN 'progress' WHEN ? LIKE '%interaction_todos%' THEN 'todo' WHEN ? LIKE '%interaction_events%' THEN 'source' WHEN ? LIKE '%interaction_reaction_stats%' THEN 'stats' WHEN ? LIKE '%notice_actors%' THEN 'notice_actors' WHEN ? LIKE '%notices%' THEN 'notice' WHEN ? LIKE '%oban_jobs%' THEN 'job' ELSE 'other' END",
+              a.query,
+              a.query,
+              a.query,
+              a.query,
+              a.query,
+              a.query,
+              a.query
+            )
+        }
+      )
+
     rows =
-      Repo.query!(
-        """
-        SELECT COALESCE(wait_event_type, 'CPU'), COALESCE(wait_event, ''),
-          CASE
-            WHEN query LIKE '%interaction_consumer_progress%' THEN 'progress'
-            WHEN query LIKE '%interaction_todos%' THEN 'todo'
-            WHEN query LIKE '%interaction_events%' THEN 'source'
-            WHEN query LIKE '%interaction_reaction_stats%' THEN 'stats'
-            WHEN query LIKE '%notice_actors%' THEN 'notice_actors'
-            WHEN query LIKE '%notices%' THEN 'notice'
-            WHEN query LIKE '%oban_jobs%' THEN 'job'
-            ELSE 'other'
-          END, count(*)
-        FROM pg_stat_activity
-        WHERE datname = current_database() AND pid <> pg_backend_pid() AND state = 'active'
-        GROUP BY 1,2,3
-        """,
-        []
-      ).rows
+      Repo.all(
+        from(a in subquery(active),
+          group_by: [a.wait_type, a.wait, a.role],
+          select: [a.wait_type, a.wait, a.role, count()]
+        )
+      )
 
     sample = %{elapsed_ms: now - started, waits: rows}
 
@@ -1640,33 +1671,38 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   defp resource_snapshot({counters, roles}) do
-    [database] =
-      Repo.query!("""
-      SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_inserted, tup_updated,
-             tup_deleted, deadlocks, temp_bytes, blk_read_time::bigint, blk_write_time::bigint
-      FROM pg_stat_database WHERE datname = current_database()
-      """).rows
+    database =
+      Repo.one!(
+        from(d in "pg_stat_database",
+          prefix: "pg_catalog",
+          where: d.datname == fragment("current_database()"),
+          select: %{
+            commits: d.xact_commit,
+            rollbacks: d.xact_rollback,
+            blocks_read: d.blks_read,
+            blocks_hit: d.blks_hit,
+            inserted: d.tup_inserted,
+            updated: d.tup_updated,
+            deleted: d.tup_deleted,
+            deadlocks: d.deadlocks,
+            temp_bytes: d.temp_bytes,
+            block_read_ms: fragment("?::bigint", d.blk_read_time),
+            block_write_ms: fragment("?::bigint", d.blk_write_time)
+          }
+        )
+      )
 
-    database_keys = [
-      :commits,
-      :rollbacks,
-      :blocks_read,
-      :blocks_hit,
-      :inserted,
-      :updated,
-      :deleted,
-      :deadlocks,
-      :temp_bytes,
-      :block_read_ms,
-      :block_write_ms
-    ]
-
-    [[bytes]] =
-      Repo.query!("""
-      SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint
-      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'cms' AND c.relkind = 'r' AND c.relname LIKE 'interaction_%'
-      """).rows
+    bytes =
+      Repo.one!(
+        from(c in "pg_class",
+          prefix: "pg_catalog",
+          join: n in "pg_namespace",
+          prefix: "pg_catalog",
+          on: c.relnamespace == n.oid,
+          where: n.nspname == "cms" and c.relkind == "r" and like(c.relname, "interaction_%"),
+          select: fragment("COALESCE(SUM(pg_total_relation_size(?)), 0)::bigint", c.oid)
+        )
+      )
 
     sql =
       Map.new([foreground: 0, background: 4], fn {pool, offset} ->
@@ -1676,19 +1712,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
          end)}
       end)
 
-    statement_metrics =
-      case Repo.query!("SELECT to_regclass('pg_stat_statements')::text").rows do
-        [[nil]] ->
-          nil
-
-        [[_]] ->
-          case Repo.query(
-                 "SELECT COALESCE(sum(wal_bytes),0)::bigint, COALESCE(sum(total_exec_time),0)::bigint FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
-               ) do
-            {:ok, %{rows: [[wal, execution_ms]]}} -> %{wal_bytes: wal, execution_ms: execution_ms}
-            {:error, _} -> nil
-          end
-      end
+    statement_metrics = statement_metrics()
 
     %{
       role_metrics:
@@ -1696,11 +1720,39 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           {"#{role}/#{metric}", %{count: count, duration_us: duration, queue_us: queue}}
         end),
       sql: sql,
-      database: Map.new(Enum.zip(database_keys, database)),
+      database: database,
       storage_bytes: bytes,
       beam_runtime_ms: elem(:erlang.statistics(:runtime), 0),
       statement_metrics: statement_metrics
     }
+  end
+
+  defp statement_metrics do
+    registered =
+      Repo.one(
+        from(r in fragment("to_regclass('pg_stat_statements')"), select: fragment("?::text", r))
+      )
+
+    if registered do
+      database =
+        from(d in "pg_database",
+          prefix: "pg_catalog",
+          where: d.datname == fragment("current_database()"),
+          select: d.oid
+        )
+
+      Repo.one(
+        from(s in "pg_stat_statements",
+          where: s.dbid == subquery(database),
+          select: %{
+            wal_bytes: fragment("COALESCE(SUM(?), 0)::bigint", s.wal_bytes),
+            execution_ms: fragment("COALESCE(SUM(?), 0)::bigint", s.total_exec_time)
+          }
+        )
+      )
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> nil
   end
 
   defp resource_delta(before, after_snapshot) do
@@ -1733,17 +1785,40 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   defp pending_roles do
-    result =
-      Repo.query!("""
-      SELECT role, sum(amount)::bigint FROM (
-        SELECT 'source' AS role, COUNT(*) AS amount FROM cms.interaction_events WHERE wakeup_pending
-        UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_todos WHERE status IN ('pending','claimed','failed') GROUP BY consumer
-        UNION ALL SELECT consumer, COUNT(*) FROM cms.interaction_consumer_progress WHERE status <> 'terminated' AND requested > applied GROUP BY consumer
-        UNION ALL SELECT 'ticket_feedback', COUNT(*) FROM cms.ticket_interaction_intents
-      ) pending GROUP BY role
-      """)
+    sources =
+      from(e in InteractionEvent,
+        where: e.wakeup_pending,
+        select: %{role: type(^"source", :string), amount: count()}
+      )
 
-    Map.new(result.rows, fn [role, count] -> {role, count} end)
+    todos =
+      from(t in ConsumerTodo,
+        where: t.status in [:pending, :claimed, :failed],
+        group_by: t.consumer,
+        select: %{role: t.consumer, amount: count()}
+      )
+
+    progress =
+      from(p in ConsumerProgress,
+        where: p.status != :terminated and p.requested > p.applied,
+        group_by: p.consumer,
+        select: %{role: p.consumer, amount: count()}
+      )
+
+    ticket_feedback =
+      from(i in CMS.Tickets.Model.InteractionIntent,
+        select: %{role: type(^"ticket_feedback", :string), amount: count()}
+      )
+
+    pending = sources |> union_all(^todos) |> union_all(^progress) |> union_all(^ticket_feedback)
+
+    Repo.all(
+      from(p in subquery(pending),
+        group_by: p.role,
+        select: {p.role, fragment("SUM(?)::bigint", p.amount)}
+      )
+    )
+    |> Map.new()
   end
 
   defp pending_count, do: pending_roles() |> Map.values() |> Enum.sum()

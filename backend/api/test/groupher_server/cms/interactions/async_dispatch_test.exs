@@ -7,6 +7,46 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
 
+  test "成功确认重置连续失败预算、保留失败代次，Preview 集合确认同样适用" do
+    {_, post, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    claim = Enum.find(claims, &(&1.target_ref == post.id))
+    assert {:ok, :pending} = InteractionProgress.fail(claim, :transient)
+
+    Repo.update_all(from(p in ConsumerProgress, where: p.id == ^claim.id),
+      set: [available_at: DateTime.utc_now(:second)]
+    )
+
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    current = Enum.find(claims, &(&1.id == claim.id))
+
+    assert {:ok, :confirmed} =
+             Repo.transact_result(fn ->
+               InteractionProgress.confirm(current, current.requested)
+             end)
+
+    assert %{attempts: 0, failure_reason: nil, failure_generation: 1} =
+             Repo.get!(ConsumerProgress, claim.id)
+
+    assert {:ok, _} =
+             CMS.Interactions.MemberPreviews.schedule(post.id, {"article", "upvote", "fixed"})
+
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    current = Enum.find(claims, &(&1.id == claim.id))
+    assert {:ok, :pending} = InteractionProgress.fail(current, :transient)
+
+    Repo.update_all(from(p in ConsumerProgress, where: p.id == ^claim.id),
+      set: [available_at: DateTime.utc_now(:second)]
+    )
+
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+
+    assert %{attempts: 0, failure_reason: nil, failure_generation: 2} =
+             Repo.get!(ConsumerProgress, claim.id)
+  end
+
   test "源事件可靠交接，Preview 每目标集合推进，迟到领取失效" do
     {_community, post, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())

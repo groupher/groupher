@@ -144,6 +144,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
              set: [
                applied: covered_generation,
                status: :pending,
+               attempts: 0,
+               failure_reason: nil,
                oldest_pending_at: oldest,
                updated_at: now,
                lease_until: nil

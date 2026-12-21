@@ -11,7 +11,7 @@
  */
 import type { ResultOf } from '@graphql-typed-document-node/core'
 
-import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
+import { ArticleStatsDocument as articleStatsDocument } from '~/graphql/generated/graphql'
 import type { TArticleStats, TArticleThread } from '~/spec'
 
 type TPublicStats = ResultOf<typeof articleStatsDocument>['articleStats'][number]

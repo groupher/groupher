@@ -98,6 +98,15 @@ export const CommentPublicEmotionFields = graphql(`
   }
 `)
 
+export const CommentPublicAuthorFields = graphql(`
+  fragment CommentPublicAuthorFields on User {
+    login
+    nickname
+    avatar
+    bio
+  }
+`)
+
 export const CommentPublicFields = graphql(`
   fragment CommentPublicFields on Comment {
     innerId
@@ -108,7 +117,7 @@ export const CommentPublicFields = graphql(`
     }
     bodyVersion
     author {
-      ...CommentAuthorFields
+      ...CommentPublicAuthorFields
     }
     meta {
       ...CommentMetaFields
@@ -136,7 +145,6 @@ export const CommentPublicFields = graphql(`
       avatar
     }
     insertedAt
-    updatedAt
   }
 `)
 
@@ -150,7 +158,7 @@ export const CommentPublicReplyFields = graphql(`
     }
     bodyVersion
     author {
-      ...CommentAuthorFields
+      ...CommentPublicAuthorFields
     }
     meta {
       ...CommentMetaFields
@@ -178,7 +186,6 @@ export const CommentPublicReplyFields = graphql(`
       avatar
     }
     insertedAt
-    updatedAt
     replyToComment {
       ...CommentPublicFields
     }

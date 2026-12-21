@@ -1,8 +1,15 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import {
   CONFIRMED_COMMENT_RECEIPT_MAX_REFS,
   CONFIRMED_WRITE_RECEIPT_TTL_MS,
 } from '~/constant/cache'
-import { mergeCommentViewerState, type TCommentViewerState } from '~/lib/commentViewerState'
+import {
+  mergeCommentViewerState,
+  type TCommentViewerState,
+  type TCommentViewerStates,
+} from '~/lib/commentViewerState'
+import { viewerQueryKeys } from '~/query/key'
 import type { TComment } from '~/spec'
 
 import {
@@ -93,6 +100,34 @@ export const readCommentReactionReceipt = (
       receipt.articleKey === articleKey &&
       receipt.commentRef === commentRef,
   )
+}
+
+/** Selects the same account-scoped private observation for rendering and toggle commands. */
+export const readLatestCommentViewerState = (
+  queryClient: QueryClient,
+  accountScope: string | null,
+  articleKey: string,
+  commentRef: string,
+): TCommentViewerState | undefined => {
+  if (!accountScope) return undefined
+  const states = queryClient.getQueriesData<TCommentViewerStates>({
+    queryKey: viewerQueryKeys.commentStatePrefix(accountScope, articleKey),
+  })
+  return states
+    .flatMap(([, batch]) => (batch?.[commentRef] ? [batch[commentRef]] : []))
+    .sort((a, b) => (b.observedAt || 0) - (a.observedAt || 0))[0]
+}
+
+/** Resolves a toggle from the newest viewer batch or a later confirmed receipt. */
+export const readCommentReactionState = (
+  queryClient: QueryClient,
+  accountScope: string | null,
+  articleKey: string,
+  commentRef: string,
+): TCommentViewerState | undefined => {
+  const state = readLatestCommentViewerState(queryClient, accountScope, articleKey, commentRef)
+  const receipt = readCommentReactionReceipt(accountScope, articleKey, commentRef)
+  return receipt && (state?.observedAt || 0) < receipt.confirmedAt ? receipt.viewerState : state
 }
 
 /** Lists bounded Comment reaction confirmations for one Article and account. */

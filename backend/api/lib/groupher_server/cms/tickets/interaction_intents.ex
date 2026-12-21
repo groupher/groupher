@@ -365,21 +365,30 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
 
   @doc "为没有活跃任务的持久唤醒重新登记有限工作。"
   def recover_wakeups do
-    result =
-      Repo.query!("""
-      SELECT w.community_id, w.change_id
-      FROM cms.ticket_feedback_wakeups w
-      JOIN cms.ticket_interaction_intents i ON i.id = w.change_id
-      WHERE NOT i.failed AND NOT EXISTS (
-        SELECT 1 FROM public.oban_jobs j
-        WHERE j.queue = 'ticket_feedback'
-          AND j.state IN ('available', 'scheduled', 'executing', 'retryable')
-          AND j.args->>'change_id' = w.change_id::text
+    active =
+      from(j in Oban.Job,
+        where:
+          j.queue == "ticket_feedback" and
+            j.state in ["available", "scheduled", "executing", "retryable"],
+        where:
+          fragment("?->>'change_id'", j.args) == fragment("?::text", parent_as(:wakeup).change_id)
       )
-      ORDER BY w.change_id LIMIT 100
-      """)
 
-    Enum.reduce_while(result.rows, {:ok, 0}, fn [community, change], {:ok, count} ->
+    rows =
+      Repo.all(
+        from(w in "ticket_feedback_wakeups",
+          prefix: "cms",
+          as: :wakeup,
+          join: i in InteractionIntent,
+          on: i.id == w.change_id,
+          where: not i.failed and not exists(active),
+          order_by: w.change_id,
+          limit: 100,
+          select: {type(w.community_id, :integer), type(w.change_id, :integer)}
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, 0}, fn {community, change}, {:ok, count} ->
       case Jobs.ticket_feedback(community, change) do
         {:ok, _} -> {:cont, {:ok, count + 1}}
         {:error, _} = error -> {:halt, error}

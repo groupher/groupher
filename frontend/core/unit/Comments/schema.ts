@@ -234,6 +234,9 @@ const emotionToComment = graphql(`
   ) {
     emotionToComment(comment: $comment, emotion: $emotion, commandId: $commandId) {
       innerId
+      meta {
+        ...CommentMetaFields
+      }
       upvotesCount
       viewerHasUpvoted
       publishedViewerHasUpvoted
@@ -262,6 +265,9 @@ const undoEmotionToComment = graphql(`
   ) {
     undoEmotionToComment(comment: $comment, emotion: $emotion, commandId: $commandId) {
       innerId
+      meta {
+        ...CommentMetaFields
+      }
       upvotesCount
       viewerHasUpvoted
       publishedViewerHasUpvoted

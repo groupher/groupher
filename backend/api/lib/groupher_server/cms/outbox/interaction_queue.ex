@@ -15,8 +15,12 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
 
   @doc "由派发维护的目标进度领取公平份额，逐目标只探测最早合格待办。"
   def targets(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
-    now = DateTime.utc_now(:second)
+    query = targets_query(consumer, limit, DateTime.utc_now(:second))
+    {:ok, Repo.all(query)}
+  end
 
+  @doc "返回实际公平领取查询，供 PostgreSQL 执行计划验收。"
+  def targets_query(consumer, limit, now) when is_integer(limit) and limit > 0 and limit <= 25 do
     oldest =
       from(t in ConsumerTodo,
         where:
@@ -31,22 +35,17 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
         select: map(t, [:id, :target_type, :target_ref, :type, :emotion, :scope_ref])
       )
 
-    candidates =
-      Repo.all(
-        from(p in ConsumerProgress,
-          as: :progress,
-          inner_lateral_join: t in subquery(oldest),
-          on: true,
-          where:
-            p.consumer == ^consumer and p.status == :pending and p.requested > p.applied and
-              p.available_at <= ^now,
-          order_by: [asc: p.oldest_pending_at, asc: p.id],
-          limit: ^limit,
-          select: t
-        )
-      )
-
-    {:ok, candidates}
+    from(p in ConsumerProgress,
+      as: :progress,
+      inner_lateral_join: t in subquery(oldest),
+      on: true,
+      where:
+        p.consumer == ^consumer and p.status == :pending and p.requested > p.applied and
+          p.available_at <= ^now,
+      order_by: [asc: p.oldest_pending_at, asc: p.id],
+      limit: ^limit,
+      select: t
+    )
   end
 
   @doc "对指定消费者领取有限工作，返回当前租约及精确 generation。"

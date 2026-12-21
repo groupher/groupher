@@ -2,9 +2,9 @@ import type { ResultOf, VariablesOf } from '@graphql-typed-document-node/core'
 import { queryOptions } from '@tanstack/react-query'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import wallpaperDocument from '~/unit/DsbThread/Appearance/Wallpaper/schema'
+import { WallpaperEditorDocument } from '~/graphql/generated/graphql'
 
-export type TWallpaperEditorData = ResultOf<typeof wallpaperDocument.wallpaperEditor>
+export type TWallpaperEditorData = ResultOf<typeof WallpaperEditorDocument>
 
 type TWallpaperEditorSeed = () => TWallpaperEditorData | Promise<TWallpaperEditorData>
 
@@ -14,10 +14,10 @@ export const wallpaperEditorKeys = {
 }
 
 const fetchWallpaperEditor = (community: string): Promise<TWallpaperEditorData> =>
-  browserGraphQLRequest<
-    TWallpaperEditorData,
-    VariablesOf<typeof wallpaperDocument.wallpaperEditor>
-  >(wallpaperDocument.wallpaperEditor, { community })
+  browserGraphQLRequest<TWallpaperEditorData, VariablesOf<typeof WallpaperEditorDocument>>(
+    WallpaperEditorDocument,
+    { community },
+  )
 
 const slug = (community: string, seed?: TWallpaperEditorSeed) =>
   queryOptions({

@@ -244,6 +244,8 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
             set: [
               applied: v.requested,
               status: ^status,
+              attempts: 0,
+              failure_reason: nil,
               oldest_pending_at: nil,
               lease_until: nil,
               updated_at: ^now

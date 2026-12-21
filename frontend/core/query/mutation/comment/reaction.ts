@@ -1,11 +1,10 @@
 import { browserGraphQLRequest } from '~/graphql/client'
-import { commentViewerStateFromResult, type TCommentViewerStates } from '~/lib/commentViewerState'
+import { commentViewerStateFromResult } from '~/lib/commentViewerState'
 import type { TEmotionRawType, TEmotionType } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
 
-import { viewerQueryKeys } from '../../key'
 import { requestMemberPreview } from '../../memberPreview'
-import { writeCommentReactionReceipt } from '../commentReactionReceipt'
+import { readCommentReactionState, writeCommentReactionReceipt } from '../commentReactionReceipt'
 import type { TOperationContext, TReadOperationContext } from '../optimistic/types'
 import {
   commentOperationQueueKey,
@@ -57,16 +56,13 @@ export const commentUpvoteOperation = {
   entityKey: (target: TCommentTarget) => `${target.articleKey}:${target.commentInnerId}`,
   queueKey: (target: TCommentTarget) => commentOperationQueueKey(target),
   read: (context: TReadOperationContext, target: TCommentTarget): boolean => {
-    if (context.accountScope) {
-      const prefix = viewerQueryKeys.commentStatePrefix(context.accountScope, target.articleKey)
-      for (const { queryKey } of context.queryClient
-        .getQueryCache()
-        .findAll({ queryKey: prefix })) {
-        const state =
-          context.queryClient.getQueryData<TCommentViewerStates>(queryKey)?.[target.commentInnerId]
-        if (typeof state?.viewerHasUpvoted === 'boolean') return state.viewerHasUpvoted
-      }
-    }
+    const state = readCommentReactionState(
+      context.queryClient,
+      context.accountScope,
+      target.articleKey,
+      target.commentInnerId,
+    )
+    if (typeof state?.viewerHasUpvoted === 'boolean') return state.viewerHasUpvoted
     return Boolean(
       target.comment.viewerHasUpvoted ??
       selectCommentFromCache(context.queryClient, target.scope, target.comment).viewerHasUpvoted,
@@ -154,17 +150,14 @@ export const commentEmotionOperation = {
     `${target.articleKey}:${target.commentInnerId}:${target.emotionName}`,
   queueKey: (target: TCommentEmotionTarget) => commentOperationQueueKey(target),
   read: (context: TReadOperationContext, target: TCommentEmotionTarget): boolean => {
-    if (context.accountScope) {
-      const prefix = viewerQueryKeys.commentStatePrefix(context.accountScope, target.articleKey)
-      for (const { queryKey } of context.queryClient
-        .getQueryCache()
-        .findAll({ queryKey: prefix })) {
-        const state =
-          context.queryClient.getQueryData<TCommentViewerStates>(queryKey)?.[target.commentInnerId]
-        const value = state?.emotionFlags[target.emotionName as never]
-        if (typeof value === 'boolean') return value
-      }
-    }
+    const state = readCommentReactionState(
+      context.queryClient,
+      context.accountScope,
+      target.articleKey,
+      target.commentInnerId,
+    )
+    const value = state?.emotionFlags[target.emotionName as never]
+    if (typeof value === 'boolean') return value
     const comment = selectCommentFromCache(context.queryClient, target.scope, target.comment)
     const emotion =
       (target.comment.emotions || []).find((item) => item.type === target.emotionName) ||
