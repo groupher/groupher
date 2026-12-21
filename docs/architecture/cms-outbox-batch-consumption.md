@@ -6,7 +6,7 @@
 
 适用主方案 A0.4、A3、A4 及后续订阅者。只接入明确登记的事件。发布内容、资源等其他领域继续使用各自的投递合同。新 Interaction 事件只有一个派发入口，没有逐事件旧 Worker 和批量 Worker 双投。
 
-A0 选型收官，见[最终决策](../feature/interaction/roadmap/async-reaction-stats-a0/final-decision.md)。正式 A3 采用实际源领取、Stats Todo、集合 Preview generation UPSERT 与源确认同事务，最老合格 Todo 公平领取。候选参数为初值，完整共同负载仍待 A8。
+A0 选型收官，见[最终决策](../feature/interaction/roadmap/async-reaction-stats-a0/final-decision.md)。正式 A3 已实现实际源领取、Stats Todo、Stats 就绪目标及 Preview 独立请求代次与源确认同事务。Stats 最老合格目标有界探测 Todo，集合发布后精确确认。共同负载、恢复和公平性已经有正式运行证据，预算尚未全部通过，参数和验收状态见[实施进度](../feature/interaction/roadmap/interaction-implementation-progress.md)。
 
 ## 为什么让 Worker 运行时组批
 
