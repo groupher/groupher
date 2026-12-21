@@ -3,7 +3,8 @@ Code.require_file("../support/sql_case.exs", __DIR__)
 defmodule GroupherServer.Performance.GraphqlNPlusOneTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
-  alias GroupherServer.Performance.SqlCase
+  alias GroupherServer.Performance
+  alias Performance.SqlCase
 
   @moduletag :performance
 
@@ -195,8 +196,9 @@ defmodule GroupherServer.Performance.GraphqlNPlusOneTest do
           assert is_binary(login)
         end
 
-        if size == 20,
-          do: assert(length(Enum.uniq_by(entries, &get_in(&1, ["author", "login"]))) > 1)
+        if size == 20 do
+          assert length(Enum.uniq_by(entries, &get_in(&1, ["author", "login"]))) > 1
+        end
       end
     )
   end
@@ -237,12 +239,13 @@ defmodule GroupherServer.Performance.GraphqlNPlusOneTest do
     {community, post, owner, comments}
   end
 
-  defp article_path(community, post),
-    do: %{
+  defp article_path(community, post) do
+    %{
       community: community.slug,
       thread: "POST",
       innerId: to_string(article_inner_id(post, community))
     }
+  end
 
   defp offset(size), do: %{offset: %{page: 1, size: size, configRevision: 0}}
 
