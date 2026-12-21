@@ -138,7 +138,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
-          bun scripts/scenarios/run.mjs --check sql --plan ../scenario-plan.json --side baseline --output ../baseline-sql
+          bun ../scripts/scenarios/baseline-sql.mjs --checkout . --plan ../scenario-plan.json --output ../baseline-sql
       - name: Measure candidate
         env:
           TEST_DB_NAME: groupher_scenario_sql_candidate
@@ -154,6 +154,8 @@ jobs:
           path: |
             candidate-sql/sql/report.json
             baseline-sql/sql/report.json
+            baseline-sql/execution-plan.json
+            baseline-sql/execution-report.json
 
   bundle:
     runs-on: ubuntu-latest
@@ -289,3 +291,20 @@ jobs:
         with:
           name: performance-summary-${{ github.run_attempt }}
           path: performance-summary.json
+      - name: Observe N+1 during first adoption
+        if: success() && needs.select.outputs.sql == 'true'
+        env:
+          BASELINE: ${{ needs.select.outputs.baseline }}
+          SCENARIO_SQL_BASELINE_OUTCOME: ${{ needs.sql.outputs.baseline-outcome }}
+          SCENARIO_BUNDLE_BASELINE_OUTCOME: ${{ needs.bundle.outputs.baseline-outcome }}
+        run: |
+          if git cat-file -e "$BASELINE:scripts/scenarios/n-plus-one.mjs" 2>/dev/null; then
+            exit 0
+          fi
+          printf '\n候选汇总器 N+1 首次接入观测（Report-only），策略来源为目标分支及候选试算，已批准检查已独立完成。\n' >> "$GITHUB_STEP_SUMMARY"
+          bun scripts/scenarios/summary.mjs --provenance candidate-observation --plan scenario-plan.json --artifacts scenario-artifacts --output performance-observation.json
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('performance-observation.json') != ''
+        with:
+          name: performance-observation-${{ github.run_attempt }}
+          path: performance-observation.json

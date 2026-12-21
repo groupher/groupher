@@ -156,3 +156,38 @@ test('定期计划启用原生夜间用例，常规全量仍排除', () => {
   assert.deepEqual(makePlan(input).selected, {})
   assert.deepEqual(Object.keys(makePlan({ ...input, scheduled: true }).selected.sql), [key])
 })
+
+test('GraphQL 跨规模场景按真实 selection、公共测量器及 nightly 选择', () => {
+  const key = 'post.page/selection-scaling'
+  const entries = [
+    {
+      id: 'post.page',
+      registry: 'post.json',
+      checks: { sql: { cases: ['selection-scaling'] } },
+      triggers: [
+        'frontend/core/schemas/pages/post.ts',
+        'frontend/core/schemas/pages/article.fragments.ts',
+      ],
+    },
+  ]
+  const units = {
+    sql: new Map([
+      [
+        key,
+        {
+          source: 'backend/api/test/performance/graphql/n_plus_one_test.exs',
+          expectedSamples: [
+            { size: 1, scalePath: 'pagi.offset.size' },
+            { size: 20, scalePath: 'pagi.offset.size' },
+          ],
+        },
+      ],
+    ]),
+  }
+  const choose = (files, extra = {}) => makePlan({ entries, units, files, ...extra }).selected.sql
+  assert.ok(choose(['frontend/core/schemas/pages/post.ts'])[key])
+  assert.ok(choose(['frontend/core/schemas/pages/article.fragments.ts'])[key])
+  assert.ok(choose(['backend/api/lib/support/performance/sql_capture.ex'])[key])
+  assert.equal(choose(['frontend/core/tailwind/common/utils.css']), undefined)
+  assert.ok(choose([], { full: true, scheduled: true })[key])
+})

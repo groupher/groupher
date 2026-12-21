@@ -70,6 +70,51 @@ export function comparable(base, candidate, baseline, report) {
   )
 }
 
+/** 比较声明的规模变量及同组非规模输入证明，保留其余条件。 */
+export function scalingComparable(small, large, report) {
+  const a = small.scaling
+  const b = large.scaling
+  if (
+    !a ||
+    !b ||
+    !small.dimensions.fixture ||
+    !large.dimensions.fixture ||
+    !Array.isArray(a.path) ||
+    !a.path.length ||
+    !same(a.path, b.path) ||
+    a.path.join('.') !== small.dimensions.scalePath ||
+    a.path.join('.') !== large.dimensions.scalePath ||
+    !a.inputProof ||
+    a.inputProof !== b.inputProof ||
+    a.records !== small.dimensions.size ||
+    b.records !== large.dimensions.size ||
+    small.operation !== large.operation ||
+    small.document !== large.document ||
+    !same(small.fields, large.fields)
+  )
+    return false
+  const { size: _smallSize, ...smallDimensions } = small.dimensions
+  const { size: _largeSize, ...largeDimensions } = large.dimensions
+  if (!same(smallDimensions, largeDimensions)) return false
+  const masked = (sample) => {
+    const variables = structuredClone(sample.variables)
+    const parent = a.path.slice(0, -1).reduce((value, key) => value?.[key], variables)
+    const key = a.path.at(-1)
+    if (!parent || !Object.hasOwn(parent, key)) return null
+    const value = parent[key]
+    if (typeof value === 'object' && value?.count !== sample.dimensions.size) return null
+    parent[key] = 'scale'
+    return variables
+  }
+  const left = masked(small)
+  const right = masked(large)
+  return (
+    left !== null &&
+    right !== null &&
+    comparable({ ...small, variables: left }, { ...large, variables: right }, report, report)
+  )
+}
+
 function absoluteStatus(before, after, limit) {
   if (after <= limit) return 'within-budget'
   if (before <= limit) return 'new-regression'
@@ -110,12 +155,14 @@ export function evaluateBudget(rule, candidate, baseline, exceptions, date) {
     }
   }
   if (
-    !comparable(
-      source.sample,
-      target.sample,
-      comparison === 'scaling' ? candidate : baseline,
-      candidate,
-    )
+    !(comparison === 'scaling' && typeof rule.dimensions.scalePath === 'string'
+      ? scalingComparable(source.sample, target.sample, candidate)
+      : comparable(
+          source.sample,
+          target.sample,
+          comparison === 'scaling' ? candidate : baseline,
+          candidate,
+        ))
   ) {
     return {
       ...evidence,
@@ -177,7 +224,24 @@ export function validatePolicy(policy) {
           path.split('/').includes('..'),
       ) ||
       !rule.source ||
-      !rule.owner
+      !rule.owner ||
+      (rule.expectedBatches !== undefined &&
+        (rule.check !== 'sql' ||
+          rule.comparison !== 'scaling' ||
+          rule.mode !== 'report' ||
+          !Array.isArray(rule.expectedBatches) ||
+          rule.expectedBatches.some(
+            (entry) =>
+              !entry ||
+              typeof entry.fingerprint !== 'string' ||
+              !entry.source ||
+              !entry.verb ||
+              !Number.isInteger(entry.batchSize) ||
+              entry.batchSize <= 1 ||
+              !Number.isInteger(entry.fixedExecutions) ||
+              entry.fixedExecutions < 0 ||
+              !entry.reason,
+          )))
     )
       throw new Error(`预算配置错误 ${id}`)
     ids.add(id)

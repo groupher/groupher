@@ -66,3 +66,5 @@
 - Bundle 目标定义在 [生产 Bundle 目标表](../scripts/scenarios/bundle/targets.json)。已有目标只需追加 `checks.bundle.targets` 引用。首屏、列表和互动应有各自的目标与证据。
 - 多业务步骤先在 [必需浏览器步骤清单](browser-steps.json) 用原生执行键登记业务 ID，再在 Playwright 测试添加对应的 `scenario-step` annotation，并用业务 ID 命名 `test.step`。选择时核对声明，汇总时逐项核销清单。普通用例直接使用原生最终状态。
 - [Registry 格式](schema/registry.json)和[报告格式](schema/report.json)可供工具消费。预算从 [budgets](budgets) 管理，候选策略在 CI 试算，已批准策略来自目标分支。
+
+- GraphQL N+1 P0 的 fixture、样本比较、受控注入与 CI 摘要见 [跨规模回归检测](../docs/infra/tooling/acceptance/sql-n-plus-one.md)。

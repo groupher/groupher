@@ -24,3 +24,5 @@ description: 在 Groupher 后端改动后审计实际执行的 SQL、调用次�
 跨 GraphQL 进程、回执重放和多个 worker 的链路，按 [SQL Review 取证步骤](references/review-evidence.md) 分开采集正常压力窗口和详细归因，产出逐条 SQL 表、性能对照与后台任务证据。
 
 普通改动以最小的实际入口核查为先。是否扩展到执行计划、并发或压测由此次改动和证据决定。历史测试数字用于选负载和识别波动，目标与当前入口及发布环境绑定。
+
+列表查询、GraphQL Resolver、关联加载及批量状态读取改动时，从 [GraphQL N+1 跨规模回归检测](../../../docs/infra/tooling/acceptance/sql-n-plus-one.md) 选择受影响的 P0 case，核对实际记录数、SQL 总量、单指纹重复次数及绑定组合。已有 report-only 结果用于评估，当前无需对无关入口运行全部 P0。
