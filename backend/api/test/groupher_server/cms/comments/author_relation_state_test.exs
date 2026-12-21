@@ -1,6 +1,7 @@
 defmodule GroupherServer.Test.CMS.Comments.AuthorRelationStateTest do
   use GroupherServer.TestMate
 
+  alias GroupherServer.Test.PostUpvoteFixture
   alias GroupherServer.CMS
   alias CMS.Comments.AuthorRelationState
 
@@ -19,13 +20,15 @@ defmodule GroupherServer.Test.CMS.Comments.AuthorRelationStateTest do
 
     assert {:ok, _} = CMS.Interactions.upvote(comment, article_author, Ecto.UUID.generate())
 
+    PostUpvoteFixture.project!(community)
+
     {upvoted_ids, queries} = capture_queries(fn -> AuthorRelationState.upvoted_ids([comment]) end)
 
     assert MapSet.member?(upvoted_ids, comment.id)
 
     relation_queries =
       Enum.filter(queries, fn query ->
-        select_query?(query) and String.contains?(query, "comment_reaction_infos") and
+        select_query?(query) and String.contains?(query, "interaction_reaction_stats") and
           String.contains?(query, "authors") and String.contains?(query, "comments")
       end)
 

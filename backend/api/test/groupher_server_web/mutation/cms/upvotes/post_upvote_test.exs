@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.Mutation.Upvotes.PostUpvote do
   use GroupherServer.TestMate
   alias GroupherServer.Accounts
   alias Accounts.Profiles.ErrorCat
+  alias GroupherServer.Test.PostUpvoteFixture
 
   setup do
     {community, post, _, user} = mock_article(:post, preload: [author: :user])
@@ -31,7 +32,9 @@ defmodule GroupherServer.Test.Mutation.Upvotes.PostUpvote do
       assert get_in(created, ["interactionState", "innerId"]) ==
                to_string(article_inner_id(post, community))
 
-      assert created["articleStats"]["upvotesCount"] == 2
+      assert created["articleStats"]["upvotesCount"] == 0
+      PostUpvoteFixture.project!(community)
+      assert CMS.Interactions.public_state(post).upvotes_count == 2
     end
 
     test "login user can upvote a post", ~m(user_conn user2_conn community post)a do
@@ -51,7 +54,9 @@ defmodule GroupherServer.Test.Mutation.Upvotes.PostUpvote do
       assert get_in(created, ["interactionState", "innerId"]) ==
                to_string(article_inner_id(post, community))
 
-      assert created["articleStats"]["upvotesCount"] == 2
+      assert created["articleStats"]["upvotesCount"] == 0
+      PostUpvoteFixture.project!(community)
+      assert CMS.Interactions.public_state(post).upvotes_count == 2
     end
 
     test "unauth user upvote a post fails", ~m(guest_conn community post)a do
@@ -102,10 +107,11 @@ defmodule GroupherServer.Test.Mutation.Upvotes.PostUpvote do
 
       created = user_conn |> gq_mutation(S.Article.m(:upvote_article, :post), variables)
       assert get_in(created, ["interactionState", "viewerHasUpvoted"])
-      assert created["articleStats"]["upvotesCount"] == 1
+      assert created["articleStats"]["upvotesCount"] == 0
 
       unchanged = user_conn |> gq_mutation(S.Article.m(:upvote_article, :post), variables)
-      assert unchanged["articleStats"]["upvotesCount"] == 1
+      assert unchanged["articleStats"]["upvotesCount"] == 0
+      PostUpvoteFixture.project!(community)
 
       {:ok, current_post} = read_article(community, :post, article_inner_id(post, community))
       counts = CMS.Interactions.counts([current_post])

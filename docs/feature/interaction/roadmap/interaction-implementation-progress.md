@@ -123,3 +123,5 @@
 - F09 试验前后 1,639 个 BEAM 文件集合摘要一致。隔离 secondary Dev Hub 启动因本环境 Portless DNS/TLS 校验失败而阻断浏览器，未调整共享运行时。
 
 - A7 回归补齐旧同步统计断言。Article 排序、独立 Comment 并发及 Ticket 来源反馈 39/39；四类 Article Comment 命令、表情、分页及 GraphQL mutation 完整复跑 425/425。更广的 CMS/Analysis/GraphQL 测试首轮遇到旧同步断言及 DocTree ReleaseEffects 全表 JSON 快照 30s statement timeout，已停止该轮，保留既有隔离数据并定向修正互动相关断言。
+
+- Post/Blog/Changelog/Doc 点赞入口、GraphQL 点赞与收藏列表、账号的收藏夹和互动查询、Article 列表排序和 Ticket 来源反馈追加回归 105/105。四类 Comment 回归 425/425，现行 UI 私人确认即时、公开数后台发布的断言均已接入。

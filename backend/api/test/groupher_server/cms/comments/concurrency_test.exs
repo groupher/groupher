@@ -4,7 +4,8 @@ defmodule GroupherServer.Test.CMS.Comments.ConcurrencyTest do
   import GroupherServer.Support.Factory
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{ArticleStats, Comment, PostReactionInfo}
+  alias CMS.Model.{ArticleStats, Comment}
+  alias GroupherServer.Test.PostUpvoteFixture
 
   @tag timeout: 90_000
   test "CNT-01 ACT-03 independent connections preserve counts, distinct authors and numbering" do
@@ -56,13 +57,16 @@ defmodule GroupherServer.Test.CMS.Comments.ConcurrencyTest do
           CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
         end)
 
-        assert reaction_info(article.id).upvotes_count == 4
+        PostUpvoteFixture.project!(article)
+        assert CMS.Interactions.public_state(article).upvotes_count == 4
 
         simultaneous(users, fn actor ->
           CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
         end)
 
-        projection = reaction_info(article.id)
+        PostUpvoteFixture.project!(article)
+        assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+        projection = CMS.Interactions.public_state(article)
         assert projection.upvotes_count == 0
         assert projection.latest_upvoted_users == []
         assert Repo.get_by!(ArticleStats, article_id: article.id).comments_revision == 9
@@ -130,29 +134,22 @@ defmodule GroupherServer.Test.CMS.Comments.ConcurrencyTest do
                  :count
                ) == 1
 
+        PostUpvoteFixture.project!(article)
+
         assert {:ok,
                 %{
                   upvotes_count: 1,
-                  interaction_revision: 3,
-                  emotion_counts: [%{type: :beer, count: 1}]
+                  interaction_revision: revision,
+                  emotion_counts: counts
                 }} =
                  CMS.ArticleStats.fetch(:post, article.id)
+
+        assert revision >= 1
+        assert Enum.filter(counts, &(&1.count > 0)) == [%{type: :beer, count: 1}]
       after
         assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
       end
     end)
-  end
-
-  defp reaction_info(article_id) do
-    Repo.one!(
-      from(info in PostReactionInfo,
-        where: info.article_id == ^article_id,
-        select: %{
-          upvotes_count: info.upvotes_count,
-          latest_upvoted_users: info.latest_upvoted_users
-        }
-      )
-    )
   end
 
   defp simultaneous(users, operation) do

@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
 
   use GroupherServer.TestMate
 
+  alias GroupherServer.Test.PostUpvoteFixture
   alias GroupherServer.CMS
   alias Test.CommentTimeFixture
   alias CMS.Comments.{InteractionResponse, Lifecycle}
@@ -412,6 +413,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       author_user = changelog.author.user
 
       CMS.Interactions.upvote(comment, author_user, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       {:ok, comment} = ORM.find(Comment, comment.id, preload: :upvotes)
 
@@ -502,6 +504,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       {:ok, comment} = ORM.find(Comment, comment.id)
 
       comment = %{comment | request_community_slug: community.slug}
+      PostUpvoteFixture.project!(community)
       {:ok, comment} = InteractionResponse.one(comment, nil)
       assert comment.upvotes_count == 2
     end
@@ -569,6 +572,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user2, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user3, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       filter = %{page: 1, size: 20}
 
@@ -581,6 +585,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       assert reply.upvotes_count == 3
 
       {:ok, _} = CMS.Interactions.undo_upvote(replied_comment, user2, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       {:ok, paged_comments} =
         comment_page(:changelog, changelog.id, filter, :replies)

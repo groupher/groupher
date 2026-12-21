@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
 
   use GroupherServer.TestMate
 
+  alias GroupherServer.Test.PostUpvoteFixture
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
@@ -340,8 +341,10 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
       result = user_conn |> gq_mutation(S.Comment.m(:upvote_comment), variables)
 
       assert result["innerId"] == to_string(comment.inner_id)
-      assert result["upvotesCount"] == 1
+      assert result["upvotesCount"] == 0
       assert result["viewerHasUpvoted"]
+      PostUpvoteFixture.project!(community)
+      assert CMS.Interactions.public_state(comment).upvotes_count == 1
     end
 
     test "login user can undo upvote a exist post comment",
@@ -388,7 +391,7 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
       variables = %{comment: comment_path(community, post, :post, comment), emotion: "BEER"}
       comment = user_conn |> gq_mutation(S.Comment.m(:emotion_to_comment), variables)
 
-      assert emotion_entry(comment["emotions"], :beer)["count"] == 1
+      assert emotion_entry(comment["emotions"], :beer)["count"] == 0
       assert emotion_entry(comment["emotions"], :beer)["viewerHasReacted"]
     end
 
@@ -413,14 +416,14 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
 
       comment = user_conn |> gq_mutation(S.Comment.m(:emotion_to_comment), beer_variables)
       assert length(comment["emotions"]) == 1
-      assert emotion_entry(comment["emotions"], :beer)["count"] == 1
+      assert emotion_entry(comment["emotions"], :beer)["count"] == 0
       assert is_nil(emotion_entry(comment["emotions"], :heart))
       assert is_nil(emotion_entry(comment["emotions"], :popcorn))
 
       comment = user_conn |> gq_mutation(S.Comment.m(:emotion_to_comment), heart_variables)
       assert length(comment["emotions"]) == 2
-      assert emotion_entry(comment["emotions"], :beer)["count"] == 1
-      assert emotion_entry(comment["emotions"], :heart)["count"] == 1
+      assert emotion_entry(comment["emotions"], :beer)["count"] == 0
+      assert emotion_entry(comment["emotions"], :heart)["count"] == 0
       assert emotion_entry(comment["emotions"], :heart)["viewerHasReacted"]
     end
 
@@ -469,6 +472,8 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
           emotion: "HEART"
         })
 
+      PostUpvoteFixture.project!(community)
+
       result =
         user_conn
         |> gq_query(S.Comment.q(:one_comment_emotions), %{
@@ -487,6 +492,8 @@ defmodule GroupherServer.Test.Mutation.Comments.PostComment do
           comment: comment_path(community, post, :post, comment),
           emotion: "HEART"
         })
+
+      PostUpvoteFixture.project!(community)
 
       result =
         user_conn
