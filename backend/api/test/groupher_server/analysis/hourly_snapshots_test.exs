@@ -324,8 +324,9 @@ defmodule GroupherServer.Test.Analysis.HourlySnapshotsTest do
     assert value(series(ctx, 0, 2), ctx, 1) == {:partial, nil}
   end
 
-  def capture_statement(_event, _timing, metadata, {owner, tag}) when owner == self(),
-    do: send(owner, {tag, metadata.result})
+  def capture_statement(_event, _timing, metadata, {owner, tag}) when owner == self() do
+    send(owner, {tag, metadata.result})
+  end
 
   def capture_statement(_event, _timing, _metadata, _config), do: :ok
 
@@ -356,12 +357,13 @@ defmodule GroupherServer.Test.Analysis.HourlySnapshotsTest do
     for _ <- 1..3, do: assert({:ok, _} = Analysis.repair_interactions())
   end
 
-  defp range(ctx, start, ending),
-    do: %{
+  defp range(ctx, start, ending) do
+    %{
       from: DateTime.add(ctx.start, start, :hour),
       to: DateTime.add(ctx.start, ending, :hour),
       interval: :hour
     }
+  end
 
   defp series(ctx, start, ending) do
     assert {:ok, {points, []}} =

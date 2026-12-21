@@ -92,8 +92,9 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
       user ->
         with {:ok, _} <- mark_detached(user),
              {:ok, _} <- preserve_participation(user_id),
-             {:ok, _} <- Accounts.detach_interaction_collections(user_id),
-             do: erase_identity(user_id)
+             {:ok, _} <- Accounts.detach_interaction_collections(user_id) do
+          erase_identity(user_id)
+        end
     end
   end
 
@@ -238,8 +239,9 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
     end
   end
 
-  defp retire_credits({"article", "collect", "fixed"}, ids),
-    do: CMS.Interactions.Consumers.Effects.retire_collect_credits(ids)
+  defp retire_credits({"article", "collect", "fixed"}, ids) do
+    CMS.Interactions.Consumers.Effects.retire_collect_credits(ids)
+  end
 
   defp retire_credits(_key, _ids), do: {:ok, :pass}
 
@@ -254,8 +256,9 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
 
     Enum.reduce_while(keys, {:ok, :pass}, fn key, _ ->
       case Repo.transact_result(fn ->
-             with {:ok, _} <- AsyncStats.repair(article.id, key),
-                  do: MemberPreviews.schedule(article.id, key)
+             with {:ok, _} <- AsyncStats.repair(article.id, key) do
+               MemberPreviews.schedule(article.id, key)
+             end
            end) do
         {:ok, _} -> {:cont, {:ok, :pass}}
         {:error, _} = error -> {:halt, error}

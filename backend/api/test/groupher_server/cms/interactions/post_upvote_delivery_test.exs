@@ -160,8 +160,9 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     end
   end
 
-  defp todo(event, consumer),
-    do: Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: consumer)
+  defp todo(event, consumer) do
+    Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: consumer)
+  end
 
   defp credits(owner) do
     Repo.one(

@@ -95,9 +95,11 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Analysis do
 
       active =
         Enum.map(active, fn event ->
-          if MapSet.member?(present_users, event.identity_ref),
-            do: event,
-            else: %{event | identity_ref: nil}
+          if MapSet.member?(present_users, event.identity_ref) do
+            event
+          else
+            %{event | identity_ref: nil}
+          end
         end)
 
       removed = MapSet.new(deleted, & &1.id)

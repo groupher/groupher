@@ -77,8 +77,9 @@ defmodule GroupherServer.Analysis.ArticleInsights.Query do
     end
   end
 
-  defp snapshots(_article, _type, _range, [], _emotion, query),
-    do: {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+  defp snapshots(_article, _type, _range, [], _emotion, query) do
+    {:ok, {%{}, if(query, do: Repo.all(query), else: [])}}
+  end
 
   defp snapshots(article, _thread, range, requested, emotion, query) do
     Enum.reduce_while(requested, {:ok, {%{}, nil}}, fn metric, {:ok, {series, rows}} ->

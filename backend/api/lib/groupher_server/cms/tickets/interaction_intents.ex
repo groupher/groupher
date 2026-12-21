@@ -54,15 +54,17 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
             do: event.article_ref,
             else: Map.get(comment_keys, String.to_integer(event.stable_target_ref))
 
-        if key,
-          do: [
+        if key do
+          [
             %{
               source_id: key,
               identity_ref: event.identity_ref,
               operation_ref: event.operation_ref
             }
-          ],
-          else: []
+          ]
+        else
+          []
+        end
       end)
 
     ids = changes |> Enum.map(& &1.source_id) |> Enum.uniq()

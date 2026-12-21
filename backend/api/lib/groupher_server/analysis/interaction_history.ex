@@ -238,14 +238,18 @@ defmodule GroupherServer.Analysis.InteractionHistory do
       limit: 1
     )
     |> then(fn query ->
-      if progress.dirty_from,
-        do: where(query, [c], c.cutoff_at <= ^progress.dirty_from),
-        else: query
+      if progress.dirty_from do
+        where(query, [c], c.cutoff_at <= ^progress.dirty_from)
+      else
+        query
+      end
     end)
     |> then(fn query ->
-      if progress.retained_from,
-        do: where(query, [c], c.cutoff_at >= ^progress.retained_from),
-        else: query
+      if progress.retained_from do
+        where(query, [c], c.cutoff_at >= ^progress.retained_from)
+      else
+        query
+      end
     end)
     |> Repo.one()
   end

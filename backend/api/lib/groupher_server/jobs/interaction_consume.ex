@@ -38,8 +38,9 @@ defmodule GroupherServer.Jobs.InteractionConsume do
     consume(String.to_existing_atom(role), queue, @max_batches, deadline)
   end
 
-  def perform(%Oban.Job{args: %{"role" => "retention"}}),
-    do: GroupherServer.CMS.consume_interaction(:retention)
+  def perform(%Oban.Job{args: %{"role" => "retention"}}) do
+    GroupherServer.CMS.consume_interaction(:retention)
+  end
 
   defp consume(role, queue, remaining, deadline) do
     case GroupherServer.CMS.consume_interaction(role) do

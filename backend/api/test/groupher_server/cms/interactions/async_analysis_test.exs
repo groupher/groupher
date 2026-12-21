@@ -276,8 +276,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
     assert {:ok, 1} =
              Repo.transact_result(fn ->
                with {:ok, [current]} <- CMS.Outbox.InteractionQueue.lock_batch([claim]),
-                    {:ok, 1} <- Analysis.record_interactions([event]),
-                    do: CMS.Outbox.InteractionQueue.confirm_batch([current], :done)
+                    {:ok, 1} <- Analysis.record_interactions([event]) do
+                 CMS.Outbox.InteractionQueue.confirm_batch([current], :done)
+               end
              end)
 
     assert {:ok, {series, []}} = Analysis.InteractionSnapshots.read_series(post, range, nil)

@@ -569,8 +569,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end
   end
 
-  defp apply_collect_credit(credit, :remove),
-    do: Repo.update(Ecto.Changeset.change(credit, removed: true, credited: false))
+  defp apply_collect_credit(credit, :remove) do
+    Repo.update(Ecto.Changeset.change(credit, removed: true, credited: false))
+  end
 
   defp apply_collect_credit(%CollectCredit{credited: true}, :add), do: {:ok, :pass}
 
@@ -587,8 +588,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp apply_collect_credit(_credit, :add), do: {:ok, :terminated}
 
-  defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor),
-    do: notice_result(:subscribed)
+  defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor) do
+    notice_result(:subscribed)
+  end
 
   defp comment_notice(event, article, comment, actor) do
     Messaging.record_notice_in_transaction(
@@ -607,8 +609,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp notification_context(event)
        when is_nil(event.identity_ref) or is_nil(event.author_user_ref) or
-              is_nil(event.binding_ref) or is_nil(event.community_ref),
-       do: {:ok, :unavailable}
+              is_nil(event.binding_ref) or is_nil(event.community_ref) do
+    {:ok, :unavailable}
+  end
 
   defp notification_context(event) do
     thread = String.to_existing_atom(event.article_thread)

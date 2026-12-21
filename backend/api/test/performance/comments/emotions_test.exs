@@ -85,8 +85,9 @@ defmodule GroupherServer.Performance.CommentEmotionsTest do
     }
   end
 
-  defp issue(fixture),
-    do: gq_mutation(fixture.conn, SqlCase.document("EmotionToComment"), fixture.variables)
+  defp issue(fixture) do
+    gq_mutation(fixture.conn, SqlCase.document("EmotionToComment"), fixture.variables)
+  end
 
   defp measure(fixture, operation, field, key, count) do
     {data, sample} = SqlCase.request(fixture.conn, operation, fixture.variables)

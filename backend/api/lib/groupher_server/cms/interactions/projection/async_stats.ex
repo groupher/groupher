@@ -119,8 +119,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     error in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, error}
   end
 
-  defp dimension({target_type, type, emotion}),
-    do: AsyncFacts.dimension(target_type, type, emotion)
+  defp dimension({target_type, type, emotion}) do
+    AsyncFacts.dimension(target_type, type, emotion)
+  end
 
   defp consume([id], key) do
     dim = dimension(key)
@@ -354,14 +355,15 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     {:ok, :published}
   end
 
-  defp change_types(dim),
-    do: %{
+  defp change_types(dim) do
+    %{
       target_id: dim.id_type,
       revision: :integer,
       active: {:array, :integer},
       removed: {:array, :integer},
       rebuild: :boolean
     }
+  end
 
   defp rebuilt(changes, dim) do
     ids = changes |> Enum.filter(& &1.rebuild) |> Enum.map(& &1.target_id)
@@ -541,8 +543,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   end
 
   defp repair_consumers(consumers, %{rebuild: true}, %{type: type})
-       when type in ["upvote", "emotion"],
-       do: ["ticket_repair" | consumers]
+       when type in ["upvote", "emotion"] do
+    ["ticket_repair" | consumers]
+  end
 
   defp repair_consumers(consumers, _row, _dim), do: consumers
 

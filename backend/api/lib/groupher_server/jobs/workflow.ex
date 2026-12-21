@@ -34,11 +34,13 @@ defmodule GroupherServer.Jobs.Workflow do
 
       Jobs.Workflow.interaction_consume(:preview)
   """
-  def interaction_consume(:stats),
-    do: Oban.insert(Jobs.InteractionConsume.new(%{role: "stats"}, queue: :interaction_stats))
+  def interaction_consume(:stats) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "stats"}, queue: :interaction_stats))
+  end
 
-  def interaction_consume(:preview),
-    do: Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
+  def interaction_consume(:preview) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
+  end
 
   def interaction_consume(role)
       when role in [

@@ -125,9 +125,11 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
         )
       )
 
-    if length(rows) == length(claims),
-      do: {:ok, rows},
-      else: {:error, :stale_interaction_progress}
+    if length(rows) == length(claims) do
+      {:ok, rows}
+    else
+      {:error, :stale_interaction_progress}
+    end
   end
 
   defp publish(current, {target_type, type, emotion}, now) do

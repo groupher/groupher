@@ -680,8 +680,9 @@ defmodule GroupherServer.Performance.PostVoteLoadTest do
     simu_conn(:user, fixture.user) |> put_req_header("x-request-id", request_id)
   end
 
-  defp dispatch(fixture, request_id) when is_binary(request_id),
-    do: dispatch(fixture, request_conn(fixture, request_id))
+  defp dispatch(fixture, request_id) when is_binary(request_id) do
+    dispatch(fixture, request_conn(fixture, request_id))
+  end
 
   defp dispatch(fixture, %Plug.Conn{} = conn) do
     conn =
@@ -738,8 +739,9 @@ defmodule GroupherServer.Performance.PostVoteLoadTest do
     end
   end
 
-  defp confirmation_outcome(%{"data" => %{"outcome" => outcome}}) when is_binary(outcome),
-    do: String.upcase(outcome)
+  defp confirmation_outcome(%{"data" => %{"outcome" => outcome}}) when is_binary(outcome) do
+    String.upcase(outcome)
+  end
 
   defp confirmation_outcome(_), do: nil
 
@@ -819,8 +821,9 @@ defmodule GroupherServer.Performance.PostVoteLoadTest do
     end
   end
 
-  defp successful?(attempt),
-    do: attempt.status == 200 and attempt.errors == [] and is_map(attempt.data)
+  defp successful?(attempt) do
+    attempt.status == 200 and attempt.errors == [] and is_map(attempt.data)
+  end
 
   defp confirmed_in_window?(attempt) do
     attempt.actual_change == 1 and

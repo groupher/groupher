@@ -275,8 +275,9 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
     end)
   end
 
-  defp cache_parent(%{target_type: "article", target_ref: id}),
-    do: {:ok, Repo.get(CMS.Model.Article, id)}
+  defp cache_parent(%{target_type: "article", target_ref: id}) do
+    {:ok, Repo.get(CMS.Model.Article, id)}
+  end
 
   defp cache_parent(%{target_type: "comment", target_ref: ref}) do
     {:ok,
@@ -327,14 +328,16 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   defp purge_ticket_sources(%{target_type: "article", type: "upvote"}, %CMS.Model.Article{
          thread: :post,
          id: id
-       }),
-       do: CMS.Tickets.Cache.purge_post(id)
+       }) do
+    CMS.Tickets.Cache.purge_post(id)
+  end
 
   defp purge_ticket_sources(
          %{target_type: "comment", type: "upvote", target_ref: ref},
          %CMS.Model.Article{}
-       ),
-       do: CMS.Tickets.Cache.purge_comment(String.to_integer(ref))
+       ) do
+    CMS.Tickets.Cache.purge_comment(String.to_integer(ref))
+  end
 
   defp purge_ticket_sources(_claim, _parent), do: {:ok, :pass}
 

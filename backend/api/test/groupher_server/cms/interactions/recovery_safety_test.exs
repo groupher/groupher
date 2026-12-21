@@ -436,12 +436,15 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     assert Repo.get_by!(Publication, target_ref: ctx.article.id, revision: 3)
   end
 
-  defp react(:upvote, article, actor),
-    do: CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+  defp react(:upvote, article, actor) do
+    CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+  end
 
-  defp react(:collect, article, actor),
-    do: CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+  defp react(:collect, article, actor) do
+    CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+  end
 
-  defp react(:emotion, article, actor),
-    do: CMS.Interactions.emotion(article, :heart, actor, Ecto.UUID.generate())
+  defp react(:emotion, article, actor) do
+    CMS.Interactions.emotion(article, :heart, actor, Ecto.UUID.generate())
+  end
 end

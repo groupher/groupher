@@ -542,8 +542,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
 
         writer =
           connection(fn ->
-            with {:ok, _} <- CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate()),
-                 do: CMS.Interactions.upvote(post, owner, Ecto.UUID.generate())
+            with {:ok, _} <- CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate()) do
+              CMS.Interactions.upvote(post, owner, Ecto.UUID.generate())
+            end
           end)
 
         assert {:ok, {:ok, _}} = Task.yield(writer, 3_000)

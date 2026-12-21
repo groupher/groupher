@@ -162,9 +162,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     previous_sources = Repo.aggregate(InteractionEvent, :count)
     resume? = System.get_env("INTERACTION_A8_RESUME") == "1"
 
-    if resume?,
-      do: assert(fixture_count == 64 and previous_sources > 0),
-      else: assert(previous_sources == 0 and Repo.aggregate(ConsumerTodo, :count) == 0)
+    if resume? do
+      assert(fixture_count == 64 and previous_sources > 0)
+    else
+      assert(previous_sources == 0 and Repo.aggregate(ConsumerTodo, :count) == 0)
+    end
 
     {community, targets, actors} = fixtures(fixture_count)
     first = hd(targets)
@@ -418,9 +420,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           IO.puts("A8 window #{lanes}/#{pair}/#{mode}: #{inspect(result, limit: 30)}")
 
           if result.drain_complete and result.errors == 0 and result.reader_errors == 0 and
-               result.mismatches == 0,
-             do: {:cont, report},
-             else: {:halt, report}
+               result.mismatches == 0 do
+            {:cont, report}
+          else
+            {:halt, report}
+          end
         end
       )
 
@@ -1062,9 +1066,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           Map.merge(comment_base, %{type: "emotion", emotion: "heart"})
         ]
 
-        if article.thread in [:post, :blog, :changelog, :doc],
-          do: [Map.merge(base, %{type: "collect", emotion: "fixed"}) | specs],
-          else: specs
+        if article.thread in [:post, :blog, :changelog, :doc] do
+          [Map.merge(base, %{type: "collect", emotion: "fixed"}) | specs]
+        else
+          specs
+        end
       end)
 
     sentinel_binding =
@@ -1246,9 +1252,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
       Process.sleep(400)
 
-      if sample.stats_upper_us && sample.preview_upper_us,
-        do: sentinel_until(deadline, sentinel, [sample | rows]),
-        else: [sample | rows]
+      if sample.stats_upper_us && sample.preview_upper_us do
+        sentinel_until(deadline, sentinel, [sample | rows])
+      else
+        [sample | rows]
+      end
     end
   end
 
@@ -1627,8 +1635,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     Process.delete(:interaction_a8_role)
   end
 
-  defp micros(measurements, key),
-    do: System.convert_time_unit(Map.get(measurements, key, 0), :native, :microsecond)
+  defp micros(measurements, key) do
+    System.convert_time_unit(Map.get(measurements, key, 0), :native, :microsecond)
+  end
 
   defp resource_snapshot({counters, roles}) do
     [database] =

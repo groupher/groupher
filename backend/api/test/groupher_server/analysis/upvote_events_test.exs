@@ -177,6 +177,7 @@ defmodule GroupherServer.Test.Analysis.UpvoteEventsTest do
     end)
   end
 
-  defp events(article),
-    do: Repo.all(from(e in InteractionEvent, where: e.article_ref == ^article.id))
+  defp events(article) do
+    Repo.all(from(e in InteractionEvent, where: e.article_ref == ^article.id))
+  end
 end

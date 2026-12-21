@@ -267,8 +267,9 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
 
   defp comment_author_state(query, _dim), do: query
 
-  defp dimension_private(query, _dim, nil),
-    do: select_merge(query, %{viewer_has_reacted: false, published_viewer_has_reacted: false})
+  defp dimension_private(query, _dim, nil) do
+    select_merge(query, %{viewer_has_reacted: false, published_viewer_has_reacted: false})
+  end
 
   defp dimension_private(query, dim, %User{id: id}) do
     fact =

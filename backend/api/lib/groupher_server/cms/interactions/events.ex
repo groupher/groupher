@@ -49,8 +49,9 @@ defmodule GroupherServer.CMS.Interactions.Events do
   end
 
   @doc "仅有效 Fact 变化登记事件，原始无变化保持原命令结果。"
-  def record_change(_target, _actor, _type, _emotion, _action, nil, _operation_ref),
-    do: {:ok, :unchanged}
+  def record_change(_target, _actor, _type, _emotion, _action, nil, _operation_ref) do
+    {:ok, :unchanged}
+  end
 
   def record_change(target, %User{id: actor_id}, type, emotion, action, fact_id, operation_ref)
       when action in [:add, :remove] and is_integer(fact_id) do

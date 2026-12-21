@@ -270,8 +270,9 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   end
 
   defp active_participation_actor(%User{id: user_id}, action)
-       when action in [:create_comment, :reply_comment],
-       do: active_interaction_actor(user_id)
+       when action in [:create_comment, :reply_comment] do
+    active_interaction_actor(user_id)
+  end
 
   defp active_participation_actor(_actor, _action), do: {:ok, :pass}
 
