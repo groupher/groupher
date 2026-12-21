@@ -147,18 +147,18 @@ Workspace 的 `METRIC.WORKSPACE` 会生成 `container-workspace` 与 `container-
 
 ### 四 Tab 数据与 Bundle 对照
 
-复用原生 Bundle 静态闭包测量。Workspace 两次生产构建均成功。原生场景运行器的全工作区摘要校验受并行产品文档编辑影响退出，因此使用其已生成的实际生产构建图补测（`.playwright/scenarios/runs/595820a94f22-1797829032136/bundle/bundle-graph/workspace`）。旧列来自此前在同一 worktree 的实际迁移构建记录，而非本轮重新编译 27132a13b。
+复用原生 Bundle 静态闭包测量。Workspace 生产构建通过。最初两次原生场景运行器的全工作区摘要校验受并行产品文档编辑影响退出；正式实现提交 `eb39f5f6e` 的原生 `doc.edit` Bundle 场景随后通过（`.playwright/scenarios/runs/4f115dc6bc82-1797829535116/bundle/report.json`），以下补测使用该提交生成的实际生产构建图。旧列来自此前在同一 worktree 的实际迁移构建记录，而非本轮重新编译 27132a13b。
 
 | 页面                | 旧 JS gzip（KB） | 四 Tab JS gzip（KB） |
 | ------------------- | ---------------: | -------------------: |
-| Home                |          338.659 |              345.966 |
-| Post Content        |          484.923 |              496.286 |
-| Doc Editor          |         1246.723 |             1254.697 |
-| Settings            |          341.117 |              348.618 |
-| Appearance          |          417.893 |              425.715 |
-| Analytics           |          339.333 |              346.663 |
-| Monitoring Overview |          358.844 |              366.116 |
-| Activity            |                — |              345.543 |
+| Home                |          338.659 |              346.068 |
+| Post Content        |          484.923 |              496.430 |
+| Doc Editor          |         1246.723 |             1254.891 |
+| Settings            |          341.117 |              348.717 |
+| Appearance          |          417.893 |              425.862 |
+| Analytics           |          339.333 |              346.764 |
+| Monitoring Overview |          358.844 |              366.225 |
+| Activity            |                — |              345.642 |
 
 新增导航、搜索及编辑保护的共享依赖对应每个既有路由约 7–11 KB 的首屏 JS gzip 增量。实测非 Doc Editor 页面初始编辑器模块均为 0，Doc Editor 保持 6；Wallpaper 编辑器仍只通过现有边界按页面加载。
 
