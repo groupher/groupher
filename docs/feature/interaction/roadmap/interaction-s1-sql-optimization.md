@@ -45,3 +45,5 @@
 运行命令（在 `backend/api`）：`INTERACTION_A8=1 INTERACTION_A8_SECONDS=5 INTERACTION_A8_PAIRS=1 INTERACTION_A8_CONCURRENCY=4,12 INTERACTION_A8_REPORT=/tmp/s1-load-baseline.json MIX_ENV=test mix test test/performance/interaction_a8/runtime_load_test.exs --include performance --seed 0`。
 
 S1.1 复用 `9b4e09299` 的 Post mutation identity view，10/10（6.0s）。事务前保留认证用户、社区、带 scope 的 Article identity 三条查询，作者身份参数目前无其他消费者。事务内仍由 `Gate.post_upvote_query/2` 的用户活跃锁和带 Lifecycle/Binding 的条件 Fact 写入负责权威准入。S1.2 审计确认 A8 已完成 Fact 条件写入和事件来源查询合并，事务内读取有独立资格、锁及事件归属职责，提交后定位继续在 S1.3/S1.4 优化。[阶段结果](interaction-s1-evidence/s1-1.json)。
+
+S1.3 适配 `371733709`，在同一查询读取当前 Binding、Community 和异步已发布 Stats，保留缺失投影、修复 Fence、解绑错误及 cached-only 用户快照。10/10 场景通过（7.1s），每次减少 2 条读取；CommandResult 测试 4 项通过（2.7s），另 1 项 A8 runtime 默认跳过。新增解绑、重新绑定及社区重命名验证。[阶段结果](interaction-s1-evidence/s1-3.json)。

@@ -48,6 +48,45 @@ defmodule GroupherServer.Test.CMS.Interactions.CommandResultTest do
     assert Repo.aggregate(jobs, :count) == before + 1
   end
 
+  test "Article reaction result reads the current binding and Community slug" do
+    {community, post, _attrs, user} = mock_article(:post)
+    {:ok, mirror} = mock_community(user)
+    {:ok, binding} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(post, mirror) end)
+    command_id = Ecto.UUID.generate()
+    raw = CMS.Interactions.upvote(%{post | community: mirror}, user, command_id)
+
+    assert {:ok, %{article_stats: %{inner_id: inner_id}}} =
+             CMS.Interactions.CommandResult.build(raw, user)
+
+    assert inner_id == binding.inner_id
+
+    assert {:ok, :done} =
+             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(post, mirror) end)
+
+    assert {:error, %{reason: :binding_not_found}} =
+             CMS.Interactions.CommandResult.build(raw, user)
+
+    {:ok, new_binding} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(post, mirror) end)
+
+    assert {:ok, renamed} =
+             CMS.Communities.update(
+               mirror,
+               %{slug: "s1-" <> String.slice(Ecto.UUID.generate(), 0, 8)},
+               user,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok,
+            %{
+              article_stats: %{community: slug, inner_id: current_id},
+              interaction_state: %{community: slug}
+            }} = CMS.Interactions.CommandResult.build(raw, user)
+
+    assert slug == renamed.slug
+    assert current_id == new_binding.inner_id
+    assert community.id != renamed.id
+  end
+
   test "Comment command result fails when the public stats projection is unavailable" do
     {_community, post, _attrs, user} = mock_article(:post)
 

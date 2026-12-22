@@ -37,22 +37,45 @@ defmodule GroupherServer.CMS.ArticleStats do
   participant snapshots so command responses do not enqueue profile refresh jobs.
   """
   @spec for_article(struct(), Community.t()) :: {:ok, map()} | {:error, term()}
-  def for_article(article, %Community{} = community) when is_struct(article) do
-    with {:ok, %{community: community, inner_id: inner_id}} when is_integer(inner_id) <-
-           Bindings.get(article, community),
-         {:ok, %{artiment: thread}} <- Matcher.match_interaction(article),
-         stats when is_map(stats) <-
-           for_public_articles(thread, [article], community.slug, mode: :cached_only),
-         {:ok, article_stats} <- Map.fetch(stats, {thread, article.id}) do
-      {:ok,
-       Map.merge(article_stats, %{
-         community: community.slug,
-         thread: thread,
-         inner_id: inner_id
-       })}
-    else
-      {:error, _reason} = error -> error
-      _ -> {:error, CMS.ErrorCat.command_result_unavailable()}
+  def for_article(%Article{id: id, thread: thread}, %Community{id: community_id}) do
+    query =
+      from(binding in ArticleBinding,
+        as: :binding,
+        join: community in Community,
+        as: :community,
+        on: community.id == binding.community_id,
+        left_join: stats in ArticleStats,
+        as: :article_stats,
+        on: stats.article_id == binding.article_id and stats.thread == ^thread,
+        where: binding.article_id == ^id and binding.community_id == ^community_id
+      )
+      |> snapshot_query([id], :report_repair)
+      |> select_merge([binding: binding, community: community], %{
+        inner_id: binding.inner_id,
+        community: community.slug
+      })
+
+    case Repo.one(query) do
+      nil ->
+        {:error, ArticleErrorCat.binding_not_found()}
+
+      %{inner_id: inner_id} when not is_integer(inner_id) ->
+        {:error, CMS.ErrorCat.command_result_unavailable()}
+
+      %{stats: nil} ->
+        {:error, ArticleErrorCat.projection_not_updated()}
+
+      %{stats_pending_repair: true} ->
+        {:error, ArticleErrorCat.projection_not_updated()}
+
+      row ->
+        stats =
+          row
+          |> normalize()
+          |> CMS.ShadowSync.refresh_article(mode: :cached_only)
+          |> Map.merge(%{community: row.community, inner_id: row.inner_id})
+
+        {:ok, stats}
     end
   end
 
@@ -367,6 +390,16 @@ defmodule GroupherServer.CMS.ArticleStats do
   end
 
   defp snapshot_query(thread, article_ids) do
+    query =
+      from(stats in ArticleStats,
+        as: :article_stats,
+        where: stats.thread == ^thread and stats.article_id in ^article_ids
+      )
+
+    snapshot_query(query, article_ids, :filter_repair)
+  end
+
+  defp snapshot_query(query, article_ids, repair_mode) do
     emotion_rows =
       from(e in ReactionStats,
         where: e.article_id in ^article_ids and e.type == "emotion",
@@ -399,41 +432,44 @@ defmodule GroupherServer.CMS.ArticleStats do
         select: 1
       )
 
-    from(stats in ArticleStats,
-      as: :article_stats,
-      where: stats.thread == ^thread and stats.article_id in ^article_ids,
-      where: not exists(subquery(repair)),
-      left_join: upvote in ReactionStats,
-      on:
-        upvote.article_id == stats.article_id and upvote.type == "upvote" and
-          upvote.emotion == "fixed",
-      left_join: collect in ReactionStats,
-      on:
-        collect.article_id == stats.article_id and collect.type == "collect" and
-          collect.emotion == "fixed",
-      left_join: emotions in subquery(emotion_rows),
-      on: emotions.article_id == stats.article_id,
-      select: %{
-        stats: stats,
-        upvotes_count: coalesce(upvote.count, 0),
-        collects_count: coalesce(collect.count, 0),
-        interaction_revision:
-          coalesce(upvote.revision, 0) + coalesce(collect.revision, 0) +
-            coalesce(emotions.revision, 0),
-        snapshot_at:
-          type(
-            fragment(
-              "greatest(?, ?, ?, ?)",
-              stats.snapshot_at,
-              upvote.published_at,
-              collect.published_at,
-              emotions.published_at
+    query =
+      from([article_stats: stats] in query,
+        left_join: upvote in ReactionStats,
+        on:
+          upvote.article_id == stats.article_id and upvote.type == "upvote" and
+            upvote.emotion == "fixed",
+        left_join: collect in ReactionStats,
+        on:
+          collect.article_id == stats.article_id and collect.type == "collect" and
+            collect.emotion == "fixed",
+        left_join: emotions in subquery(emotion_rows),
+        on: emotions.article_id == stats.article_id,
+        select: %{
+          stats: stats,
+          upvotes_count: coalesce(upvote.count, 0),
+          collects_count: coalesce(collect.count, 0),
+          interaction_revision:
+            coalesce(upvote.revision, 0) + coalesce(collect.revision, 0) +
+              coalesce(emotions.revision, 0),
+          snapshot_at:
+            type(
+              fragment(
+                "greatest(?, ?, ?, ?)",
+                stats.snapshot_at,
+                upvote.published_at,
+                collect.published_at,
+                emotions.published_at
+              ),
+              :utc_datetime
             ),
-            :utc_datetime
-          ),
-        emotion_counts: fragment("COALESCE(?, '[]'::jsonb)", emotions.emotion_counts)
-      }
-    )
+          emotion_counts: fragment("COALESCE(?, '[]'::jsonb)", emotions.emotion_counts)
+        }
+      )
+
+    case repair_mode do
+      :filter_repair -> where(query, not exists(subquery(repair)))
+      :report_repair -> select_merge(query, %{stats_pending_repair: exists(subquery(repair))})
+    end
   end
 
   defp article_thread(article) do
