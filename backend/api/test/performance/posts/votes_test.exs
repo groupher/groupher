@@ -69,11 +69,70 @@ defmodule GroupherServer.Performance.PostVotesTest do
     measure(fixture, "UpvotePost", "upvotePost", "post.upvote/interleaved-replay", 0)
   end
 
+  @tag scenario_case: "post.upvote/recovery"
+  test "recovers a committed command after result assembly fails" do
+    fixture = fixture()
+
+    {:ok, article} =
+      CMS.Interactions.upvote(fixture.post, fixture.user, fixture.variables.commandId)
+
+    stats = Repo.get_by!(CMS.Model.ArticleStats, article_id: fixture.post.id, thread: :post)
+    Repo.delete!(stats)
+    assert {:error, _} = CMS.Interactions.CommandResult.build({:ok, article}, fixture.user)
+    Repo.insert!(stats)
+
+    measure(fixture, "UpvotePost", "upvotePost", "post.upvote/recovery", 1)
+  end
+
+  @tag scenario_case: "post.upvote/rich"
+  test "adds a vote on an article with attachment, tag and comments" do
+    {community, _post, attrs, user} = mock_article(:post)
+
+    {:ok, tag} =
+      CMS.Communities.create_tag(
+        community,
+        :post,
+        mock_attrs(:community_tag),
+        user,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, asset} =
+      CMS.Assets.register_to_community(
+        community,
+        %{url: "https://assets.example.test/s1/attachment.png", size_bytes: 32},
+        user,
+        Ecto.UUID.generate()
+      )
+
+    attrs =
+      Map.merge(attrs, %{
+        tag_ids: [tag.id],
+        asset_refs: [%{asset_id: asset.id, usage: :attachment, title: "S1 attachment"}]
+      })
+
+    {:ok, post} = create_published_article(community, :post, attrs, user)
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment_payload(
+               :post,
+               post,
+               mock_comment(),
+               user,
+               Ecto.UUID.generate()
+             )
+
+    measure(fixture(community, post, user), "UpvotePost", "upvotePost", "post.upvote/rich", 1)
+  end
+
   defp renew_command(fixture), do: put_in(fixture.variables.commandId, Ecto.UUID.generate())
 
   defp fixture do
     {community, post, _, user} = mock_article(:post)
+    fixture(community, post, user)
+  end
 
+  defp fixture(community, post, user) do
     path = %{
       community: community.slug,
       thread: "POST",
@@ -82,6 +141,7 @@ defmodule GroupherServer.Performance.PostVotesTest do
 
     %{
       post: post,
+      user: user,
       conn: simu_conn(:user, user),
       variables: %{article: path, commandId: Ecto.UUID.generate()}
     }
@@ -104,6 +164,20 @@ defmodule GroupherServer.Performance.PostVotesTest do
     public_before =
       CMS.Interactions.counts([fixture.post])[{:post, fixture.post.id}].upvotes_count
 
+    events_before =
+      Repo.aggregate(
+        from(e in CMS.Interactions.Model.InteractionEvent,
+          where: e.stable_target_ref == ^fixture.post.id and e.type == :upvote
+        ),
+        :count
+      )
+
+    receipts_before =
+      Repo.aggregate(
+        from(r in CMS.Model.CommandReceipt, where: r.command_id == ^fixture.variables.commandId),
+        :count
+      )
+
     {data, sample} = SqlCase.request(fixture.conn, operation, fixture.variables)
     assert sample.status == "collected", inspect(Map.take(sample, [:status, :unattributed]))
     result = data[field]
@@ -111,6 +185,29 @@ defmodule GroupherServer.Performance.PostVotesTest do
     assert result["reactionOutcome"] == outcome
     assert result["interactionState"]["viewerHasUpvoted"] == (expected == 1)
     assert result["articleStats"]["upvotesCount"] == public_before
+
+    assert Repo.exists?(
+             from(f in CMS.Model.ArticleUpvote,
+               where: f.article_id == ^fixture.post.id and f.user_id == ^fixture.user.id
+             )
+           ) == (expected == 1)
+
+    assert Repo.aggregate(
+             from(r in CMS.Model.CommandReceipt,
+               where: r.command_id == ^fixture.variables.commandId
+             ),
+             :count
+           ) == 1
+
+    event_delta = if receipts_before == 0 and outcome == "CHANGED", do: 1, else: 0
+
+    assert Repo.aggregate(
+             from(e in CMS.Interactions.Model.InteractionEvent,
+               where: e.stable_target_ref == ^fixture.post.id and e.type == :upvote
+             ),
+             :count
+           ) == events_before + event_delta
+
     publish()
 
     {:ok, post} =

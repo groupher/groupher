@@ -37,3 +37,9 @@
 | S1.0 | 基线 |   30 |   31 |       26 |       27 |
 
 补充原生基线采用相同选集与挂载点，`SCENARIO_SQL_ATTRIBUTION=1` 采集顺序、调用模块、脱敏 SQL、耗时及结果规模，8/8 通过（6.3s）。稳定点赞 30、重复点赞 31、重复撤赞 30、交错重放 26。详见[扩展基线](interaction-s1-evidence/baseline-attribution.json)。详细归因下的耗时仅用于诊断。
+
+完整扩展基线 10/10（5.6s）。含标签、附件、正文及评论参与者的 Post 首赞 30 条；提交后结果缺失、恢复公共行后的同 ID 重放 26 条。Fact、Receipt、InteractionEvent 在测量外独立核对。[富夹具及恢复基线](interaction-s1-evidence/baseline-recovery-rich.json)。
+
+并发基线使用 A8 的独立 dev 库双池（前台 12、后台 2），64 篇 Post、24 位操作者，热点及分散两种模式各取 4/12 lanes、5 秒一轮。为控制 S1 定向采样时间，将持续窗口缩短为 5 秒、1 轮。交错增撤以 `CHANGED` 计有效吞吐。4 窗口共 2545 有效变更，0 请求错误、0 读回错误、0 对账差异，最终追平。[原始负载结果](interaction-s1-evidence/baseline-load.json)。负载采用 A8 固定精简选集，与原生 SQL 详细归因的完整选集分别比较。
+
+运行命令（在 `backend/api`）：`INTERACTION_A8=1 INTERACTION_A8_SECONDS=5 INTERACTION_A8_PAIRS=1 INTERACTION_A8_CONCURRENCY=4,12 INTERACTION_A8_REPORT=/tmp/s1-load-baseline.json MIX_ENV=test mix test test/performance/interaction_a8/runtime_load_test.exs --include performance --seed 0`。

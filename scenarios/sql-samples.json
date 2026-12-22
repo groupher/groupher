@@ -142,6 +142,8 @@
   "post.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/first": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/interleaved-replay": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/recovery": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/rich": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/stable": [{ "identity": "signed-in", "size": 1 }],
   "ticket.detail/visibility": [

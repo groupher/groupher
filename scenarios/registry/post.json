@@ -109,7 +109,15 @@
         "targets": ["community.post.detail"]
       },
       "sql": {
-        "cases": ["first", "replay", "stable", "duplicate", "interleaved-replay"]
+        "cases": [
+          "first",
+          "replay",
+          "stable",
+          "duplicate",
+          "interleaved-replay",
+          "recovery",
+          "rich"
+        ]
       }
     }
   },

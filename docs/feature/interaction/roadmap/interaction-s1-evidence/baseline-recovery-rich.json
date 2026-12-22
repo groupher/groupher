@@ -1,0 +1,1808 @@
+[
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "key": "post.upvote/recovery",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UpvotePost",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 290,
+      "query-us": 25513,
+      "queue-us": 11803,
+      "rows": 29,
+      "select-count": 24,
+      "sql-count": 26,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "caller": "GroupherServer.Accounts.FrontDesk.Query.fetch_user_by_id/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "sequence": 446,
+        "completedNative": 1055375,
+        "decodeUs": 1,
+        "queryUs": 477,
+        "queueUs": 28,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"interaction_detached_at\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"contributes\", u0.\"mailbox\", u0.\"inserted_at\", u0.\"updated_at\" FROM \"accounts\".\"users\" AS u0 WHERE (u0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Community.read/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "sequence": 447,
+        "completedNative": 2930959,
+        "decodeUs": 1,
+        "queryUs": 582,
+        "queueUs": 20,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"ref\", c0.\"title\", c0.\"aka\", c0.\"desc\", c0.\"logo\", c0.\"favicon\", c0.\"label\", c0.\"slug\", c0.\"index\", c0.\"views\", c0.\"locale\", c0.\"homepage\", c0.\"meta\", c0.\"user_id\", c0.\"articles_count\", c0.\"admins_count\", c0.\"subscribers_count\", c0.\"community_tags_count\", c0.\"pending\", c0.\"contributes_digest\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"communities\" AS c0 LEFT OUTER JOIN \"cms\".\"community_lifecycles\" AS c1 ON c1.\"community_id\" = c0.\"id\" WHERE ((c1.\"state\" = ANY(?)) OR ((c1.\"id\" IS NULL) AND (c0.\"pending\" = ?))) AND ((c0.\"slug\" = ?) OR (c0.\"aka\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": null,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "sequence": 448,
+        "completedNative": 3629459,
+        "decodeUs": 0,
+        "queryUs": 414,
+        "queueUs": 83,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"community_id\", c0.\"application_id\", c0.\"state\", c0.\"version\", c0.\"activated_at\", c0.\"changed_at\", c0.\"archived_at\", c0.\"destroy_scheduled_at\", c0.\"destroyed_at\", c0.\"failed_at\", c0.\"last_error\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"community_id\" FROM \"cms\".\"community_lifecycles\" AS c0 WHERE (c0.\"community_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": null,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "sequence": 449,
+        "completedNative": 4016250,
+        "decodeUs": 0,
+        "queryUs": 366,
+        "queueUs": 475,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"community_id\", c0.\"umami_website_id\", c0.\"content_shadow\", c0.\"pagi_mode\", c0.\"pagi_mobile_mode\", c0.\"pagi_revision\", c0.\"base_info\", c0.\"wallpaper\", c0.\"seo\", c0.\"layout\", c0.\"enable\", c0.\"thread_emotions\", c0.\"rss\", c0.\"name_alias\", c0.\"header_links\", c0.\"footer_links\", c0.\"footer_oneline_links\", c0.\"social_links\", c0.\"media_reports\", c0.\"doc_faq\", c0.\"third_party_analytics\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"community_id\" FROM \"cms\".\"community_dashboards\" AS c0 WHERE (c0.\"community_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.read_detail/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "sequence": 450,
+        "completedNative": 10054959,
+        "decodeUs": 4,
+        "queryUs": 4398,
+        "queueUs": 11,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"author_id\", a0.\"thread\", a0.\"active_at\", a0.\"is_sunk\", a0.\"last_active_at\", a0.\"is_edited\", a0.\"comments_locked\", a0.\"next_floor\", a0.\"next_comment_inner_id\", a0.\"inserted_at\", a0.\"updated_at\", a1.\"id\", a1.\"article_id\", a1.\"community_id\", a1.\"inner_id\", a1.\"thread\", a1.\"inserted_at\", a1.\"updated_at\" FROM \"cms\".\"articles\" AS a0 INNER JOIN \"cms\".\"article_bindings\" AS a1 ON a1.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"communities\" AS c2 ON c2.\"id\" = a1.\"community_id\" LEFT OUTER JOIN \"cms\".\"community_lifecycles\" AS c3 ON c3.\"community_id\" = c2.\"id\" INNER JOIN \"cms\".\"article_lifecycles\" AS a4 ON a4.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"article_publics\" AS a5 ON a5.\"article_id\" = a0.\"id\" WHERE ((c3.\"state\" = ANY(?)) OR ((c3.\"id\" IS NULL) AND (c2.\"pending\" = ?))) AND (a0.\"thread\" = ?) AND (NOT (exists((SELECT ? FROM \"cms\".\"article_binding_trash\" AS sa0 WHERE ((sa0.\"binding_id\" = a1.\"id\") AND (sa0.\"community_id\" = c2.\"id\")))))) AND ((a0.\"author_id\" IN (SELECT sa0.\"id\" FROM \"cms\".\"authors\" AS sa0 WHERE (sa0.\"user_id\" = ?))) OR (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" IS NULL)) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) AND (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" = c2.\"id\")) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND ((sc0.\"community_id\" = c2.\"id\") AND sc0.\"is_lord\")) UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND (sc0.\"community_id\" = c2.\"id\") AND (sc0.\"permissions\" -> ? = ?::jsonb))))))) AND (a4.\"state\" = ANY(?)) AND ((a0.\"author_id\" IN (SELECT sa0.\"id\" FROM \"cms\".\"authors\" AS sa0 WHERE (sa0.\"user_id\" = ?))) OR (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" IS NULL)) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) AND (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" = c2.\"id\")) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND ((sc0.\"community_id\" = c2.\"id\") AND sc0.\"is_lord\")) UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND (sc0.\"community_id\" = c2.\"id\") AND (sc0.\"permissions\" -> ? = ?::jsonb))))))) AND (c2.\"id\" = ?) AND (a1.\"inner_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Public.current/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "sequence": 451,
+        "completedNative": 10722459,
+        "decodeUs": 0,
+        "queryUs": 377,
+        "queueUs": 25,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"article_id\", a0.\"snapshot_id\", a0.\"published_by_id\", a0.\"published_at\", a0.\"title\", a0.\"digest\", a0.\"slug\", a0.\"plain_text\", a0.\"thumbnail\", a0.\"inserted_at\", a0.\"updated_at\", a1.\"article_id\", a1.\"snapshot_id\", a1.\"json\", a1.\"schema_version\", a1.\"markdown\", a1.\"html\", a1.\"markdown_toc\", a1.\"plain_text\", a1.\"thumbnail\", a1.\"xml\", a1.\"rss\", a1.\"inserted_at\", a1.\"updated_at\", a2.\"id\", a2.\"article_id\", a2.\"body_id\", a2.\"source_working_copy_id\", a2.\"source_revision\", a2.\"title\", a2.\"digest\", a2.\"slug\", a2.\"cover_edit_snapshot_id\", a2.\"captured_by_id\", a2.\"capture_actor_type\", a2.\"captured_at\", a2.\"causation_command_id\", a2.\"inserted_at\" FROM \"cms\".\"article_publics\" AS a0 INNER JOIN \"cms\".\"article_public_bodies\" AS a1 ON (a1.\"article_id\" = a0.\"article_id\") AND (a1.\"snapshot_id\" = a0.\"snapshot_id\") INNER JOIN \"cms\".\"article_snapshots\" AS a2 ON (a2.\"article_id\" = a0.\"article_id\") AND (a2.\"id\" = a0.\"snapshot_id\") WHERE (a0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "sequence": 452,
+        "completedNative": 11366500,
+        "decodeUs": 0,
+        "queryUs": 563,
+        "queueUs": 10,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"user_id\", a0.\"inserted_at\", a0.\"updated_at\", a0.\"id\" FROM \"cms\".\"authors\" AS a0 WHERE (a0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "sequence": 453,
+        "completedNative": 12021584,
+        "decodeUs": 1,
+        "queryUs": 554,
+        "queueUs": 8,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"interaction_detached_at\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"contributes\", u0.\"mailbox\", u0.\"inserted_at\", u0.\"updated_at\", u0.\"id\" FROM \"accounts\".\"users\" AS u0 WHERE (u0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Assets.content_refs/2",
+        "origin": "request",
+        "rows": 0,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "sequence": 454,
+        "completedNative": 12421625,
+        "decodeUs": 0,
+        "queryUs": 188,
+        "queueUs": 20,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"community_id\", a0.\"asset_id\", a0.\"working_copy_id\", a0.\"snapshot_id\", a0.\"usage\", a0.\"block_id\", a0.\"block_type\", a0.\"position\", a0.\"title\", a0.\"alt\", a0.\"source\", a0.\"meta\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_asset_refs\" AS a0 WHERE (a0.\"snapshot_id\" = ?) ORDER BY a0.\"position\", a0.\"inserted_at\", a0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.ArticleStats.comment_participants/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "sequence": 455,
+        "completedNative": 12752875,
+        "decodeUs": 0,
+        "queryUs": 152,
+        "queueUs": 92,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"comments_participants\" FROM \"cms\".\"article_stats\" AS a0 WHERE ((a0.\"thread\" = ?) AND (a0.\"article_id\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Tags.list/1",
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "sequence": 456,
+        "completedNative": 13267209,
+        "decodeUs": 0,
+        "queryUs": 400,
+        "queueUs": 13,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"title\", c0.\"desc\", c0.\"slug\", c0.\"color\", c0.\"thread\", c0.\"group\", c0.\"extra\", c0.\"marker\", c0.\"index\", c0.\"layout\", c0.\"community_id\", c0.\"author_id\", c0.\"group_id\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"community_tags\" AS c0 INNER JOIN \"cms\".\"article_binding_tags\" AS a1 ON a1.\"tag_id\" = c0.\"id\" WHERE (a1.\"article_binding_id\" = ?) ORDER BY c0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "sequence": 457,
+        "completedNative": 13976209,
+        "decodeUs": 2,
+        "queryUs": 523,
+        "queueUs": 10,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"title\", c0.\"desc\", c0.\"slug\", c0.\"color\", c0.\"thread\", c0.\"group\", c0.\"extra\", c0.\"marker\", c0.\"index\", c0.\"layout\", c0.\"community_id\", c0.\"author_id\", c0.\"group_id\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"community_tags\" AS c0 INNER JOIN \"cms\".\"article_snapshot_tags\" AS a1 ON a1.\"tag_id\" = c0.\"id\" WHERE (a1.\"snapshot_id\" = ?) ORDER BY c0.\"index\", c0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.extension/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "sequence": 458,
+        "completedNative": 14496167,
+        "decodeUs": 1,
+        "queryUs": 297,
+        "queueUs": 34,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"snapshot_id\", a0.\"copy_right\", a0.\"link_addr\", a0.\"cover_url\", a0.\"cover_url_dark\", a0.\"inserted_at\" FROM \"cms\".\"article_snapshot_posts\" AS a0 WHERE (a0.\"snapshot_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.lifecycle/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "sequence": 459,
+        "completedNative": 15565250,
+        "decodeUs": 2,
+        "queryUs": 774,
+        "queueUs": 41,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"article_id\", a0.\"thread\", a0.\"state\", a0.\"version\", a0.\"changed_at\", a0.\"first_published_at\", a0.\"archived_at\", a0.\"deleted_at\", a0.\"destroyed_at\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_lifecycles\" AS a0 WHERE (a0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.pinned?/1",
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "sequence": 460,
+        "completedNative": 20017750,
+        "decodeUs": 2,
+        "queryUs": 3875,
+        "queueUs": 30,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT p0.\"id\", p0.\"community_id\", p0.\"article_binding_id\", p0.\"thread\", p0.\"inserted_at\", p0.\"updated_at\" FROM \"cms\".\"pinned_articles\" AS p0 WHERE (p0.\"article_binding_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.post_state/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "sequence": 461,
+        "completedNative": 21200167,
+        "decodeUs": 3,
+        "queryUs": 928,
+        "queueUs": 30,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT p0.\"article_id\", p0.\"cat\", p0.\"inserted_at\", p0.\"updated_at\" FROM \"cms\".\"post_states\" AS p0 WHERE (p0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.execute_receipt_transaction/1",
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "sequence": 462,
+        "completedNative": 22410084,
+        "decodeUs": 0,
+        "queryUs": 903,
+        "queueUs": 59,
+        "verb": "BEGIN",
+        "normalizedSql": "begin"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.-execute_command/8-fun-0-/9",
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "sequence": 463,
+        "completedNative": 23330834,
+        "decodeUs": 2,
+        "queryUs": 363,
+        "queueUs": 0,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT set_config(?, ?, true), set_config(?, ?, true)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Store.insert_claim/2",
+        "origin": "request",
+        "rows": 0,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268",
+        "sequence": 464,
+        "completedNative": 23892625,
+        "decodeUs": 1,
+        "queryUs": 251,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"cms\".\"command_receipts\" (\"command\",\"command_id\",\"expires_at\",\"identity_expires_at\",\"initiator_key\",\"initiator_type\",\"intent_params\",\"resource_id\",\"resource_type\",\"inserted_at\",\"updated_at\") VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (\"initiator_type\",\"initiator_key\",\"command_id\") DO NOTHING RETURNING \"id\",\"operation_ref\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Store.resolve_conflict/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "sequence": 465,
+        "completedNative": 24596792,
+        "decodeUs": 2,
+        "queryUs": 569,
+        "queueUs": 0,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"initiator_type\", c0.\"initiator_key\", c0.\"command_id\", c0.\"operation_ref\", c0.\"command\", c0.\"resource_type\", c0.\"resource_id\", c0.\"intent_params\", c0.\"confirmation\", c0.\"expires_at\", c0.\"identity_expires_at\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"command_receipts\" AS c0 WHERE (((c0.\"initiator_type\" = ?) AND (c0.\"initiator_key\" = ?)) AND (c0.\"command_id\" = ?)) FOR UPDATE"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.Monitor.Logs.Persist.insert_event/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99",
+        "sequence": 466,
+        "completedNative": 26556334,
+        "decodeUs": 256,
+        "queryUs": 1272,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"monitor\".\"log_events\" (\"level\",\"phase\",\"community_id\",\"component\",\"request_id\",\"event\",\"environment\",\"outcome\",\"command_id\",\"occurred_at\",\"operation_ref\",\"initiator_key\",\"initiator_type\",\"event_id\",\"duration_ms\",\"inserted_at\",\"updated_at\") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.execute_receipt_transaction/1",
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "sequence": 467,
+        "completedNative": 27978750,
+        "decodeUs": 0,
+        "queryUs": 1236,
+        "queueUs": 0,
+        "verb": "COMMIT",
+        "normalizedSql": "commit"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Persist.binding/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "sequence": 468,
+        "completedNative": 28881625,
+        "decodeUs": 1,
+        "queryUs": 667,
+        "queueUs": 36,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"article_id\", a0.\"community_id\", a0.\"inner_id\", a0.\"thread\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_bindings\" AS a0 WHERE ((a0.\"article_id\" = ?) AND (a0.\"community_id\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Persist.binding/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "sequence": 469,
+        "completedNative": 30054667,
+        "decodeUs": 3,
+        "queryUs": 971,
+        "queueUs": 26,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"ref\", c0.\"title\", c0.\"aka\", c0.\"desc\", c0.\"logo\", c0.\"favicon\", c0.\"label\", c0.\"slug\", c0.\"index\", c0.\"views\", c0.\"locale\", c0.\"homepage\", c0.\"meta\", c0.\"user_id\", c0.\"articles_count\", c0.\"admins_count\", c0.\"subscribers_count\", c0.\"community_tags_count\", c0.\"pending\", c0.\"contributes_digest\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"id\" FROM \"cms\".\"communities\" AS c0 WHERE (c0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.ArticleStats.load_snapshots/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "sequence": 470,
+        "completedNative": 31917000,
+        "decodeUs": 3,
+        "queryUs": 1166,
+        "queueUs": 18,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"thread\", a0.\"article_id\", a0.\"views\", a0.\"views_revision\", a0.\"comments_count\", a0.\"comments_participants_count\", a0.\"comments_revision\", a0.\"comments_participants\", a0.\"snapshot_at\", a0.\"inserted_at\", a0.\"updated_at\", coalesce(i1.\"count\", ?), coalesce(i2.\"count\", ?), (coalesce(i1.\"revision\", ?) + coalesce(i2.\"revision\", ?)) + coalesce(s3.\"revision\", ?), greatest(a0.\"snapshot_at\", i1.\"published_at\", i2.\"published_at\", s3.\"published_at\")::timestamp, COALESCE(s3.\"emotion_counts\", ?::jsonb) FROM \"cms\".\"article_stats\" AS a0 LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i1 ON ((i1.\"article_id\" = a0.\"article_id\") AND (i1.\"type\" = ?)) AND (i1.\"emotion\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"article_id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = ?) LEFT OUTER JOIN (SELECT si0.\"article_id\" AS \"article_id\", jsonb_agg(jsonb_build_object(?, si0.\"emotion\", ?, si0.\"count\") ORDER BY si0.\"count\" DESC, si0.\"emotion\" ASC) AS \"emotion_counts\", max(si0.\"published_at\") AS \"published_at\", sum(si0.\"revision\")::bigint AS \"revision\" FROM \"cms\".\"interaction_reaction_stats\" AS si0 WHERE ((si0.\"article_id\" = ANY(?)) AND (si0.\"type\" = ?)) GROUP BY si0.\"article_id\") AS s3 ON s3.\"article_id\" = a0.\"article_id\" WHERE ((a0.\"thread\" = ?) AND (a0.\"article_id\" = ANY(?))) AND (NOT (exists((SELECT ? FROM \"cms\".\"interaction_publication_fences\" AS si0 LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS si1 ON ((si1.\"article_id\" = a0.\"article_id\") AND (si1.\"type\" = si0.\"type\")) AND (si1.\"emotion\" = si0.\"emotion\") WHERE (((si0.\"target_type\" = ?) AND (si0.\"target_ref\" = a0.\"article_id\"::varchar)) AND (si0.\"repair_required\" OR ((si0.\"latest_revision\" > ?) AND (si1.\"id\" IS NULL))))))))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "sequence": 471,
+        "completedNative": 43773875,
+        "decodeUs": 2,
+        "queryUs": 1314,
+        "queueUs": 9911,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"article_upvotes\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "sequence": 472,
+        "completedNative": 45809042,
+        "decodeUs": 2,
+        "queryUs": 965,
+        "queueUs": 539,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"article_collects\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "sequence": 473,
+        "completedNative": 47627917,
+        "decodeUs": 1,
+        "queryUs": 968,
+        "queueUs": 284,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"articles_users_emotions\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)) AND (sa0.\"emotion\" = v1.\"emotion\"))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      }
+    ],
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "unattributed": 0,
+    "errorCodes": [],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 48008,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 363,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 188,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 667,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 774,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 377,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 297,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 152,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 1166,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 4398,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 1314,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 965,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 968,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 563,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268",
+        "queryUs": 251,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "queryUs": 569,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 582,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 971,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 366,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 414,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 523,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 400,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99",
+        "queryUs": 1272,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 3875,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 928,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 554,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 477,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  },
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "key": "post.upvote/rich",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UpvotePost",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 13,
+      "query-us": 17617,
+      "queue-us": 2014,
+      "rows": 36,
+      "select-count": 25,
+      "sql-count": 30,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "caller": "GroupherServer.Accounts.FrontDesk.Query.fetch_user_by_id/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "sequence": 504,
+        "completedNative": 495375,
+        "decodeUs": 1,
+        "queryUs": 168,
+        "queueUs": 16,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"interaction_detached_at\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"contributes\", u0.\"mailbox\", u0.\"inserted_at\", u0.\"updated_at\" FROM \"accounts\".\"users\" AS u0 WHERE (u0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Community.read/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "sequence": 505,
+        "completedNative": 1928625,
+        "decodeUs": 0,
+        "queryUs": 271,
+        "queueUs": 22,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"ref\", c0.\"title\", c0.\"aka\", c0.\"desc\", c0.\"logo\", c0.\"favicon\", c0.\"label\", c0.\"slug\", c0.\"index\", c0.\"views\", c0.\"locale\", c0.\"homepage\", c0.\"meta\", c0.\"user_id\", c0.\"articles_count\", c0.\"admins_count\", c0.\"subscribers_count\", c0.\"community_tags_count\", c0.\"pending\", c0.\"contributes_digest\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"communities\" AS c0 LEFT OUTER JOIN \"cms\".\"community_lifecycles\" AS c1 ON c1.\"community_id\" = c0.\"id\" WHERE ((c1.\"state\" = ANY(?)) OR ((c1.\"id\" IS NULL) AND (c0.\"pending\" = ?))) AND ((c0.\"slug\" = ?) OR (c0.\"aka\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": null,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "sequence": 506,
+        "completedNative": 2323875,
+        "decodeUs": 0,
+        "queryUs": 173,
+        "queueUs": 47,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"community_id\", c0.\"application_id\", c0.\"state\", c0.\"version\", c0.\"activated_at\", c0.\"changed_at\", c0.\"archived_at\", c0.\"destroy_scheduled_at\", c0.\"destroyed_at\", c0.\"failed_at\", c0.\"last_error\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"community_id\" FROM \"cms\".\"community_lifecycles\" AS c0 WHERE (c0.\"community_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": null,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "sequence": 507,
+        "completedNative": 2645833,
+        "decodeUs": 0,
+        "queryUs": 307,
+        "queueUs": 223,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"community_id\", c0.\"umami_website_id\", c0.\"content_shadow\", c0.\"pagi_mode\", c0.\"pagi_mobile_mode\", c0.\"pagi_revision\", c0.\"base_info\", c0.\"wallpaper\", c0.\"seo\", c0.\"layout\", c0.\"enable\", c0.\"thread_emotions\", c0.\"rss\", c0.\"name_alias\", c0.\"header_links\", c0.\"footer_links\", c0.\"footer_oneline_links\", c0.\"social_links\", c0.\"media_reports\", c0.\"doc_faq\", c0.\"third_party_analytics\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"community_id\" FROM \"cms\".\"community_dashboards\" AS c0 WHERE (c0.\"community_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.read_detail/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "sequence": 508,
+        "completedNative": 10627250,
+        "decodeUs": 4,
+        "queryUs": 6499,
+        "queueUs": 11,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"author_id\", a0.\"thread\", a0.\"active_at\", a0.\"is_sunk\", a0.\"last_active_at\", a0.\"is_edited\", a0.\"comments_locked\", a0.\"next_floor\", a0.\"next_comment_inner_id\", a0.\"inserted_at\", a0.\"updated_at\", a1.\"id\", a1.\"article_id\", a1.\"community_id\", a1.\"inner_id\", a1.\"thread\", a1.\"inserted_at\", a1.\"updated_at\" FROM \"cms\".\"articles\" AS a0 INNER JOIN \"cms\".\"article_bindings\" AS a1 ON a1.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"communities\" AS c2 ON c2.\"id\" = a1.\"community_id\" LEFT OUTER JOIN \"cms\".\"community_lifecycles\" AS c3 ON c3.\"community_id\" = c2.\"id\" INNER JOIN \"cms\".\"article_lifecycles\" AS a4 ON a4.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"article_publics\" AS a5 ON a5.\"article_id\" = a0.\"id\" WHERE ((c3.\"state\" = ANY(?)) OR ((c3.\"id\" IS NULL) AND (c2.\"pending\" = ?))) AND (a0.\"thread\" = ?) AND (NOT (exists((SELECT ? FROM \"cms\".\"article_binding_trash\" AS sa0 WHERE ((sa0.\"binding_id\" = a1.\"id\") AND (sa0.\"community_id\" = c2.\"id\")))))) AND ((a0.\"author_id\" IN (SELECT sa0.\"id\" FROM \"cms\".\"authors\" AS sa0 WHERE (sa0.\"user_id\" = ?))) OR (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" IS NULL)) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) AND (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" = c2.\"id\")) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND ((sc0.\"community_id\" = c2.\"id\") AND sc0.\"is_lord\")) UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND (sc0.\"community_id\" = c2.\"id\") AND (sc0.\"permissions\" -> ? = ?::jsonb))))))) AND (a4.\"state\" = ANY(?)) AND ((a0.\"author_id\" IN (SELECT sa0.\"id\" FROM \"cms\".\"authors\" AS sa0 WHERE (sa0.\"user_id\" = ?))) OR (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" IS NULL)) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) AND (((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" = c2.\"id\")) AND (sa0.\"resolved_at\" IS NULL)))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"permissions\" -> ? = ?::jsonb))))) OR exists((SELECT ? FROM \"passport\".\"global_passports\" AS sg0 WHERE (sg0.\"user_id\" = ?) AND (jsonb_typeof(sg0.\"permissions\") = ? AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sg0.\"permissions\", (?::text)::jsonpath)) AND (sg0.\"is_root\") UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND ((sc0.\"community_id\" = c2.\"id\") AND sc0.\"is_lord\")) UNION ALL (SELECT ? FROM \"cms\".\"communities_admins\" AS sc0 WHERE (sc0.\"user_id\" = ?) AND (jsonb_typeof(sc0.\"permissions\") = ? AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath) AND NOT jsonb_path_exists(sc0.\"permissions\", (?::text)::jsonpath)) AND (sc0.\"community_id\" = c2.\"id\") AND (sc0.\"permissions\" -> ? = ?::jsonb))))))) AND (c2.\"id\" = ?) AND (a1.\"inner_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Public.current/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "sequence": 509,
+        "completedNative": 11461416,
+        "decodeUs": 0,
+        "queryUs": 566,
+        "queueUs": 21,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"article_id\", a0.\"snapshot_id\", a0.\"published_by_id\", a0.\"published_at\", a0.\"title\", a0.\"digest\", a0.\"slug\", a0.\"plain_text\", a0.\"thumbnail\", a0.\"inserted_at\", a0.\"updated_at\", a1.\"article_id\", a1.\"snapshot_id\", a1.\"json\", a1.\"schema_version\", a1.\"markdown\", a1.\"html\", a1.\"markdown_toc\", a1.\"plain_text\", a1.\"thumbnail\", a1.\"xml\", a1.\"rss\", a1.\"inserted_at\", a1.\"updated_at\", a2.\"id\", a2.\"article_id\", a2.\"body_id\", a2.\"source_working_copy_id\", a2.\"source_revision\", a2.\"title\", a2.\"digest\", a2.\"slug\", a2.\"cover_edit_snapshot_id\", a2.\"captured_by_id\", a2.\"capture_actor_type\", a2.\"captured_at\", a2.\"causation_command_id\", a2.\"inserted_at\" FROM \"cms\".\"article_publics\" AS a0 INNER JOIN \"cms\".\"article_public_bodies\" AS a1 ON (a1.\"article_id\" = a0.\"article_id\") AND (a1.\"snapshot_id\" = a0.\"snapshot_id\") INNER JOIN \"cms\".\"article_snapshots\" AS a2 ON (a2.\"article_id\" = a0.\"article_id\") AND (a2.\"id\" = a0.\"snapshot_id\") WHERE (a0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "sequence": 510,
+        "completedNative": 11668250,
+        "decodeUs": 0,
+        "queryUs": 116,
+        "queueUs": 11,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"user_id\", a0.\"inserted_at\", a0.\"updated_at\", a0.\"id\" FROM \"cms\".\"authors\" AS a0 WHERE (a0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "sequence": 511,
+        "completedNative": 13126291,
+        "decodeUs": 2,
+        "queryUs": 1322,
+        "queueUs": 12,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"interaction_detached_at\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"contributes\", u0.\"mailbox\", u0.\"inserted_at\", u0.\"updated_at\", u0.\"id\" FROM \"accounts\".\"users\" AS u0 WHERE (u0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Assets.content_refs/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "sequence": 512,
+        "completedNative": 13650833,
+        "decodeUs": 1,
+        "queryUs": 376,
+        "queueUs": 17,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"community_id\", a0.\"asset_id\", a0.\"working_copy_id\", a0.\"snapshot_id\", a0.\"usage\", a0.\"block_id\", a0.\"block_type\", a0.\"position\", a0.\"title\", a0.\"alt\", a0.\"source\", a0.\"meta\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_asset_refs\" AS a0 WHERE (a0.\"snapshot_id\" = ?) ORDER BY a0.\"position\", a0.\"inserted_at\", a0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.ArticleStats.comment_participants/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "sequence": 513,
+        "completedNative": 13944583,
+        "decodeUs": 0,
+        "queryUs": 202,
+        "queueUs": 13,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"comments_participants\" FROM \"cms\".\"article_stats\" AS a0 WHERE ((a0.\"thread\" = ?) AND (a0.\"article_id\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Tags.list/1",
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "sequence": 514,
+        "completedNative": 14213916,
+        "decodeUs": 0,
+        "queryUs": 181,
+        "queueUs": 8,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"title\", c0.\"desc\", c0.\"slug\", c0.\"color\", c0.\"thread\", c0.\"group\", c0.\"extra\", c0.\"marker\", c0.\"index\", c0.\"layout\", c0.\"community_id\", c0.\"author_id\", c0.\"group_id\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"community_tags\" AS c0 INNER JOIN \"cms\".\"article_binding_tags\" AS a1 ON a1.\"tag_id\" = c0.\"id\" WHERE (a1.\"article_binding_id\" = ?) ORDER BY c0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.public_article/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "sequence": 515,
+        "completedNative": 14472541,
+        "decodeUs": 0,
+        "queryUs": 171,
+        "queueUs": 7,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"title\", c0.\"desc\", c0.\"slug\", c0.\"color\", c0.\"thread\", c0.\"group\", c0.\"extra\", c0.\"marker\", c0.\"index\", c0.\"layout\", c0.\"community_id\", c0.\"author_id\", c0.\"group_id\", c0.\"inserted_at\", c0.\"updated_at\" FROM \"cms\".\"community_tags\" AS c0 INNER JOIN \"cms\".\"article_snapshot_tags\" AS a1 ON a1.\"tag_id\" = c0.\"id\" WHERE (a1.\"snapshot_id\" = ?) ORDER BY c0.\"index\", c0.\"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.extension/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "sequence": 516,
+        "completedNative": 14729625,
+        "decodeUs": 0,
+        "queryUs": 196,
+        "queueUs": 8,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"snapshot_id\", a0.\"copy_right\", a0.\"link_addr\", a0.\"cover_url\", a0.\"cover_url_dark\", a0.\"inserted_at\" FROM \"cms\".\"article_snapshot_posts\" AS a0 WHERE (a0.\"snapshot_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.lifecycle/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "sequence": 517,
+        "completedNative": 14962458,
+        "decodeUs": 0,
+        "queryUs": 165,
+        "queueUs": 7,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"article_id\", a0.\"thread\", a0.\"state\", a0.\"version\", a0.\"changed_at\", a0.\"first_published_at\", a0.\"archived_at\", a0.\"deleted_at\", a0.\"destroyed_at\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_lifecycles\" AS a0 WHERE (a0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.pinned?/1",
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "sequence": 518,
+        "completedNative": 15162875,
+        "decodeUs": 0,
+        "queryUs": 112,
+        "queueUs": 11,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT p0.\"id\", p0.\"community_id\", p0.\"article_binding_id\", p0.\"thread\", p0.\"inserted_at\", p0.\"updated_at\" FROM \"cms\".\"pinned_articles\" AS p0 WHERE (p0.\"article_binding_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.FrontDesk.Article.post_state/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "sequence": 519,
+        "completedNative": 15350125,
+        "decodeUs": 0,
+        "queryUs": 133,
+        "queueUs": 6,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT p0.\"article_id\", p0.\"cat\", p0.\"inserted_at\", p0.\"updated_at\" FROM \"cms\".\"post_states\" AS p0 WHERE (p0.\"article_id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.execute_receipt_transaction/1",
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "sequence": 520,
+        "completedNative": 15490708,
+        "decodeUs": 0,
+        "queryUs": 75,
+        "queueUs": 8,
+        "verb": "BEGIN",
+        "normalizedSql": "begin"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.-execute_command/8-fun-0-/9",
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "sequence": 521,
+        "completedNative": 15754250,
+        "decodeUs": 0,
+        "queryUs": 96,
+        "queueUs": 0,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT set_config(?, ?, true), set_config(?, ?, true)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Store.insert_claim/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268",
+        "sequence": 522,
+        "completedNative": 16033291,
+        "decodeUs": 0,
+        "queryUs": 154,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"cms\".\"command_receipts\" (\"command\",\"command_id\",\"expires_at\",\"identity_expires_at\",\"initiator_key\",\"initiator_type\",\"intent_params\",\"resource_id\",\"resource_type\",\"inserted_at\",\"updated_at\") VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (\"initiator_type\",\"initiator_key\",\"command_id\") DO NOTHING RETURNING \"id\",\"operation_ref\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.-execute_command/8-fun-0-/9",
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "sequence": 523,
+        "completedNative": 16281083,
+        "decodeUs": 0,
+        "queryUs": 110,
+        "queueUs": 0,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT set_config(?, ?, true)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Gate.Access.Query.active_interaction_actor/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "sequence": 524,
+        "completedNative": 16445125,
+        "decodeUs": 0,
+        "queryUs": 112,
+        "queueUs": 0,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT u0.\"id\" FROM \"accounts\".\"users\" AS u0 WHERE ((u0.\"id\" = ?) AND (u0.\"interaction_detached_at\" IS NULL)) FOR KEY SHARE"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Persist.insert_fact_rows/4",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b",
+        "sequence": 525,
+        "completedNative": 18406958,
+        "decodeUs": 0,
+        "queryUs": 1262,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"cms\".\"article_upvotes\" (\"article_id\",\"thread\",\"user_id\",\"inserted_at\",\"updated_at\") (SELECT a0.\"id\", a0.\"thread\", ?::bigint, ?::timestamp, ?::timestamp FROM \"cms\".\"articles\" AS a0 INNER JOIN \"cms\".\"article_bindings\" AS a1 ON a1.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"communities\" AS c2 ON c2.\"id\" = a1.\"community_id\" LEFT OUTER JOIN \"cms\".\"community_lifecycles\" AS c3 ON c3.\"community_id\" = c2.\"id\" INNER JOIN \"cms\".\"article_lifecycles\" AS a4 ON a4.\"article_id\" = a0.\"id\" INNER JOIN \"cms\".\"article_publics\" AS a5 ON a5.\"article_id\" = a0.\"id\" WHERE ((c3.\"state\" = ANY(?)) OR ((c3.\"id\" IS NULL) AND (c2.\"pending\" = ?))) AND (a0.\"thread\" = ?) AND (NOT (exists((SELECT ? FROM \"cms\".\"article_binding_trash\" AS sa0 WHERE ((sa0.\"binding_id\" = a1.\"id\") AND (sa0.\"community_id\" = c2.\"id\")))))) AND (NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"resolved_at\" IS NULL)) AND ((sa0.\"community_id\" IS NULL) OR (sa0.\"community_id\" = c2.\"id\"))))))) AND (a4.\"state\" = ANY(?)) AND ((NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" IS NULL)) AND (sa0.\"resolved_at\" IS NULL)))))) AND (NOT (exists((SELECT ? FROM \"cms\".\"article_review_blocks\" AS sa0 WHERE (((sa0.\"article_id\" = a4.\"article_id\") AND (sa0.\"community_id\" = c2.\"id\")) AND (sa0.\"resolved_at\" IS NULL))))))) AND (((a0.\"id\" = ?) AND (a1.\"community_id\" = ?)) AND (a1.\"thread\" = ?)) AND ((a4.\"state\" = ?) AND (c3.\"state\" = ANY(?))) FOR KEY SHARE OF a1) ON CONFLICT (user_id, article_id) WHERE article_id IS NOT NULL DO NOTHING RETURNING \"id\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Events.insert_event/10",
+        "origin": "request",
+        "rows": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "sequence": 526,
+        "completedNative": 19202333,
+        "decodeUs": 0,
+        "queryUs": 363,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"cms\".\"interaction_events\" (\"article_ref\",\"binding_ref\",\"community_ref\",\"author_user_ref\",\"id\",\"operation_ref\",\"suboperation_ref\",\"target_type\",\"stable_target_ref\",\"article_thread\",\"type\",\"emotion\",\"action\",\"fact_ref\",\"identity_ref\",\"rule_version\",\"occurred_at\",\"payload_version\",\"wakeup_pending\",\"available_at\",\"inserted_at\",\"updated_at\") (SELECT a0.\"id\", a3.\"id\", a3.\"community_id\", CASE WHEN u2.\"interaction_detached_at\" IS NULL THEN u2.\"id\" ELSE NULL END, ?::uuid, ?::uuid, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::bigint, ?, ?::timestamp, ?, TRUE, ?::timestamp, ?::timestamp, ?::timestamp FROM \"cms\".\"articles\" AS a0 INNER JOIN \"cms\".\"authors\" AS a1 ON a1.\"id\" = a0.\"author_id\" INNER JOIN \"accounts\".\"users\" AS u2 ON u2.\"id\" = a1.\"user_id\" INNER JOIN \"cms\".\"article_bindings\" AS a3 ON a3.\"article_id\" = a0.\"id\" WHERE ((a0.\"id\" = ?) AND (a3.\"community_id\" = ?)) FOR KEY SHARE OF u2)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.finalize_confirmation/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "sequence": 527,
+        "completedNative": 19443083,
+        "decodeUs": 0,
+        "queryUs": 151,
+        "queueUs": 0,
+        "verb": "UPDATE",
+        "normalizedSql": "UPDATE \"cms\".\"command_receipts\" SET \"confirmation\" = ?, \"updated_at\" = ? WHERE \"id\" = ? RETURNING \"operation_ref\""
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.Monitor.Logs.Persist.insert_event/1",
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99",
+        "sequence": 528,
+        "completedNative": 20153541,
+        "decodeUs": 1,
+        "queryUs": 390,
+        "queueUs": 0,
+        "verb": "INSERT",
+        "normalizedSql": "INSERT INTO \"monitor\".\"log_events\" (\"level\",\"phase\",\"community_id\",\"component\",\"request_id\",\"event\",\"environment\",\"outcome\",\"command_id\",\"occurred_at\",\"operation_ref\",\"initiator_key\",\"initiator_type\",\"event_id\",\"duration_ms\",\"inserted_at\",\"updated_at\") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Command.Receipt.Runner.execute_receipt_transaction/1",
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "sequence": 529,
+        "completedNative": 20322166,
+        "decodeUs": 0,
+        "queryUs": 115,
+        "queueUs": 0,
+        "verb": "COMMIT",
+        "normalizedSql": "commit"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Persist.binding/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "sequence": 530,
+        "completedNative": 20605291,
+        "decodeUs": 0,
+        "queryUs": 186,
+        "queueUs": 15,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"article_id\", a0.\"community_id\", a0.\"inner_id\", a0.\"thread\", a0.\"inserted_at\", a0.\"updated_at\" FROM \"cms\".\"article_bindings\" AS a0 WHERE ((a0.\"article_id\" = ?) AND (a0.\"community_id\" = ?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Articles.Bindings.Persist.binding/2",
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "sequence": 531,
+        "completedNative": 20873333,
+        "decodeUs": 0,
+        "queryUs": 147,
+        "queueUs": 14,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT c0.\"id\", c0.\"ref\", c0.\"title\", c0.\"aka\", c0.\"desc\", c0.\"logo\", c0.\"favicon\", c0.\"label\", c0.\"slug\", c0.\"index\", c0.\"views\", c0.\"locale\", c0.\"homepage\", c0.\"meta\", c0.\"user_id\", c0.\"articles_count\", c0.\"admins_count\", c0.\"subscribers_count\", c0.\"community_tags_count\", c0.\"pending\", c0.\"contributes_digest\", c0.\"inserted_at\", c0.\"updated_at\", c0.\"id\" FROM \"cms\".\"communities\" AS c0 WHERE (c0.\"id\" = ?)"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.ArticleStats.load_snapshots/3",
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "sequence": 532,
+        "completedNative": 22242000,
+        "decodeUs": 1,
+        "queryUs": 916,
+        "queueUs": 14,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", a0.\"thread\", a0.\"article_id\", a0.\"views\", a0.\"views_revision\", a0.\"comments_count\", a0.\"comments_participants_count\", a0.\"comments_revision\", a0.\"comments_participants\", a0.\"snapshot_at\", a0.\"inserted_at\", a0.\"updated_at\", coalesce(i1.\"count\", ?), coalesce(i2.\"count\", ?), (coalesce(i1.\"revision\", ?) + coalesce(i2.\"revision\", ?)) + coalesce(s3.\"revision\", ?), greatest(a0.\"snapshot_at\", i1.\"published_at\", i2.\"published_at\", s3.\"published_at\")::timestamp, COALESCE(s3.\"emotion_counts\", ?::jsonb) FROM \"cms\".\"article_stats\" AS a0 LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i1 ON ((i1.\"article_id\" = a0.\"article_id\") AND (i1.\"type\" = ?)) AND (i1.\"emotion\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"article_id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = ?) LEFT OUTER JOIN (SELECT si0.\"article_id\" AS \"article_id\", jsonb_agg(jsonb_build_object(?, si0.\"emotion\", ?, si0.\"count\") ORDER BY si0.\"count\" DESC, si0.\"emotion\" ASC) AS \"emotion_counts\", max(si0.\"published_at\") AS \"published_at\", sum(si0.\"revision\")::bigint AS \"revision\" FROM \"cms\".\"interaction_reaction_stats\" AS si0 WHERE ((si0.\"article_id\" = ANY(?)) AND (si0.\"type\" = ?)) GROUP BY si0.\"article_id\") AS s3 ON s3.\"article_id\" = a0.\"article_id\" WHERE ((a0.\"thread\" = ?) AND (a0.\"article_id\" = ANY(?))) AND (NOT (exists((SELECT ? FROM \"cms\".\"interaction_publication_fences\" AS si0 LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS si1 ON ((si1.\"article_id\" = a0.\"article_id\") AND (si1.\"type\" = si0.\"type\")) AND (si1.\"emotion\" = si0.\"emotion\") WHERE (((si0.\"target_type\" = ?) AND (si0.\"target_ref\" = a0.\"article_id\"::varchar)) AND (si0.\"repair_required\" OR ((si0.\"latest_revision\" > ?) AND (si1.\"id\" IS NULL))))))))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "sequence": 533,
+        "completedNative": 26609083,
+        "decodeUs": 1,
+        "queryUs": 744,
+        "queueUs": 943,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"article_upvotes\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "sequence": 534,
+        "completedNative": 28105250,
+        "decodeUs": 0,
+        "queryUs": 824,
+        "queueUs": 294,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"article_collects\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      },
+      {
+        "error": false,
+        "caller": "GroupherServer.CMS.Interactions.Projection.AsyncRead.dimension_rows/5",
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "sequence": 535,
+        "completedNative": 29787333,
+        "decodeUs": 2,
+        "queryUs": 1014,
+        "queueUs": 286,
+        "verb": "SELECT",
+        "normalizedSql": "SELECT a0.\"id\", v1.\"emotion\", coalesce(i2.\"count\", ?), coalesce(i2.\"revision\", ?), ((NOT (i5.\"id\" IS NULL)) AND (NOT (i5.\"deleted\"))) AND (i5.\"repair_required\" OR ((i5.\"latest_revision\" > ?) AND (i2.\"id\" IS NULL))), coalesce(i3.\"members\", ?::bigint[]), coalesce(i3.\"revision\", ?), ((NOT (i4.\"id\" IS NULL)) AND (i4.\"requested\" > i4.\"applied\")) OR exists((SELECT ? AS \"result\" FROM \"cms\".\"interaction_events\" AS si0 WHERE (((((si0.\"target_type\" = ?) AND (si0.\"type\" = ?)) AND (si0.\"emotion\" = v1.\"emotion\")) AND (si0.\"stable_target_ref\" = a0.\"id\"::varchar)) AND si0.\"wakeup_pending\"))), exists((SELECT ? AS \"result\" FROM \"cms\".\"articles_users_emotions\" AS sa0 WHERE ((sa0.\"article_id\" = a0.\"id\") AND (sa0.\"user_id\" = ?)) AND (sa0.\"emotion\" = v1.\"emotion\"))), COALESCE(i2.\"user_ids\", ?::roaringbitmap64) @> ?::bigint FROM \"cms\".\"articles\" AS a0 CROSS JOIN (VALUES (?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar),(?::varchar)) AS v1 (\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_reaction_stats\" AS i2 ON ((i2.\"article_id\" = a0.\"id\") AND (i2.\"type\" = ?)) AND (i2.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_member_previews\" AS i3 ON ((i3.\"article_id\" = a0.\"id\") AND (i3.\"type\" = ?)) AND (i3.\"emotion\" = v1.\"emotion\") LEFT OUTER JOIN \"cms\".\"interaction_consumer_progress\" AS i4 ON (((((i4.\"target_type\" = ?) AND (i4.\"target_ref\" = a0.\"id\"::varchar)) AND (i4.\"consumer\" = ?)) AND (i4.\"type\" = ?)) AND (i4.\"emotion\" = v1.\"emotion\")) AND (i4.\"scope_ref\" = ?) LEFT OUTER JOIN \"cms\".\"interaction_publication_fences\" AS i5 ON (((i5.\"target_type\" = ?) AND (i5.\"target_ref\" = a0.\"id\"::varchar)) AND (i5.\"type\" = ?)) AND (i5.\"emotion\" = v1.\"emotion\") WHERE (a0.\"id\" = ANY(?))"
+      }
+    ],
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "unattributed": 0,
+    "errorCodes": [],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 94299,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "queryUs": 110,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 96,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 376,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 186,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 165,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 566,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 196,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 202,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 916,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b",
+        "queryUs": 1262,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 6499,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 744,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 824,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 1014,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 116,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268",
+        "queryUs": 154,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "queryUs": 151,
+        "verb": "UPDATE",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 271,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 147,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 307,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 173,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 171,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 181,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "queryUs": 363,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "252a5f6b07d9689ccdadf2b6f9bfd4a749058d3ea43d86290dc8f4ae3b953d99",
+        "queryUs": 390,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 112,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 133,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "queryUs": 112,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 1322,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 168,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  }
+]
