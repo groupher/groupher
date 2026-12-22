@@ -186,6 +186,20 @@ defmodule GroupherServer.Performance.PostVotesTest do
       ~w(article_publics authors article_asset_refs article_stats community_tags article_snapshot_posts article_lifecycles pinned_articles post_states)
 
     refute Enum.any?(before_transaction, &(&1.source in detail_sources))
+    after_transaction = Enum.drop_while(sample.queries, &(&1.verb != "COMMIT"))
+    assert Enum.count(after_transaction, &(&1.source == "articles")) == 1
+    assert Enum.count(after_transaction, &(&1.source == "article_bindings")) == 1
+    refute Enum.any?(after_transaction, &(&1.source in ["communities", "users"]))
+
+    refute Enum.any?(after_transaction, fn query ->
+             sql = Map.get(query, :normalizedSql, "")
+
+             String.contains?(sql, [
+               "interaction_member_previews",
+               "interaction_consumer_progress"
+             ])
+           end)
+
     result = data[field]
     assert result["commandId"] == fixture.variables.commandId
     assert result["reactionOutcome"] == outcome

@@ -215,7 +215,7 @@ defmodule GroupherServer.CMS.Interactions do
   def upvote_result(artiment, %User{} = actor, command_id) do
     artiment
     |> Reactions.upvote(actor, command_id)
-    |> CommandResult.build(actor)
+    |> CommandResult.build_upvote(actor)
   end
 
   @doc """
@@ -241,7 +241,7 @@ defmodule GroupherServer.CMS.Interactions do
   def undo_upvote_result(artiment, %User{} = actor, command_id) do
     artiment
     |> Reactions.undo_upvote(actor, command_id)
-    |> CommandResult.build(actor)
+    |> CommandResult.build_upvote(actor)
   end
 
   @doc """
