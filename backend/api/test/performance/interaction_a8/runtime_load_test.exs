@@ -36,6 +36,17 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   }
   """
 
+  @tag timeout: 5_000
+  test "固定输入 lane 不等待超出测量窗口的时隙" do
+    now = System.monotonic_time(:millisecond)
+    started = now - 29_000
+    deadline = started + 30_000
+
+    assert :stop = await_input_slot({started, 1, 24, 53}, deadline)
+    assert :stop = await_input_slot({started, 1, 24, 30}, deadline)
+    assert nil == await_input_slot(nil, deadline)
+  end
+
   test "资源及待办观测通过真实 SQL 独立读取" do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     counters = :counters.new(8, [])
@@ -923,15 +934,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       )
       |> MapSet.new()
 
-    deadline = System.monotonic_time(:millisecond) + seconds * 1_000
+    started = System.monotonic_time(:millisecond)
+    deadline = started + seconds * 1_000
 
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
         probe_until(deadline, ids, paths, hd(actors), [], role_metrics)
       end)
-
-    started = System.monotonic_time(:millisecond)
 
     lock_observer =
       if System.get_env("INTERACTION_S1_REVISION") || System.get_env("INTERACTION_S2") == "1" do
@@ -954,21 +964,18 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       end
 
     rows = tasks |> Enum.flat_map(&Task.await(&1, 90_000 + seconds * 1_000))
-    probes = Task.await(reader, 90_000 + seconds * 1_000)
-
-    lock_samples =
-      if lock_observer do
-        send(lock_observer.pid, :stop)
-        Task.await(lock_observer, 90_000)
-      else
-        []
-      end
-
-    elapsed = System.monotonic_time(:millisecond) - started
+    # A paced lane can finish early when its next slot is outside the window.
+    # Retain the whole configured input window and include any in-flight writes.
+    Process.sleep(max(deadline - System.monotonic_time(:millisecond), 0))
     drain_started = System.monotonic_time(:millisecond)
+    elapsed = drain_started - started
+
+    if lock_observer, do: send(lock_observer.pid, :stop)
     drain_budget = if System.get_env("INTERACTION_S1_REVISION"), do: 120_000, else: 30_000
     drained = await_drain(drain_started + drain_budget)
     drain_ms = System.monotonic_time(:millisecond) - drain_started
+    probes = Task.await(reader, 90_000 + seconds * 1_000)
+    lock_samples = if lock_observer, do: Task.await(lock_observer, 90_000), else: []
 
     actual =
       Repo.all(
@@ -1042,9 +1049,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   defp operations(deadline, ids, paths, actor, states, index, rows, pacing) do
-    pacing = await_input_slot(pacing)
+    pacing = await_input_slot(pacing, deadline)
 
-    if System.monotonic_time(:millisecond) >= deadline do
+    if pacing == :stop or System.monotonic_time(:millisecond) >= deadline do
       rows
     else
       id = Enum.at(ids, rem(index, length(ids)))
@@ -1071,17 +1078,22 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
-  defp await_input_slot(nil), do: nil
+  defp await_input_slot(nil, _deadline), do: nil
 
-  defp await_input_slot({started, rate, lanes, slot}) do
+  defp await_input_slot({started, rate, lanes, slot}, deadline) do
     now = System.monotonic_time(:millisecond)
     # Skip elapsed slots instead of replaying them as a burst after a slow request.
     current_slot =
       max(slot, slot + max(div((now - started) * rate - slot * 1_000, lanes * 1_000), 0) * lanes)
 
     due = started + div(current_slot * 1_000, rate)
-    Process.sleep(max(due - now, 0))
-    {started, rate, lanes, current_slot + lanes}
+
+    if due >= deadline or now >= deadline do
+      :stop
+    else
+      Process.sleep(max(due - now, 0))
+      {started, rate, lanes, current_slot + lanes}
+    end
   end
 
   defp probe_until(deadline, ids, paths, actor, rows, role_metrics) do
