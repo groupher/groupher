@@ -52,6 +52,10 @@ def summarize_window(window):
             queue_us = metric_delta(first, last, role, "sql", "queue_us")
             batches = metric_delta(first, last, role, "claim_batch", "count")
             claimed = metric_delta(first, last, role, "claimed_rows", "count")
+            samples = [
+                row for snapshot in snapshots for row in snapshot[collection] if row["role"] == role
+            ]
+            pending_field = "pending" if unit == "todo" else "pending_targets"
             rows.append({
                 "role": role,
                 "unit": unit,
@@ -62,13 +66,24 @@ def summarize_window(window):
                 "completed_per_finished_job": ratio(completed, jobs),
                 "nonempty_claim_batches_per_s": ratio(batches, seconds) if batches is not None else None,
                 "claimed_rows_per_batch": ratio(claimed, batches) if claimed is not None else None,
+                "sql_per_nonempty_claim_batch": ratio(sql, batches) if sql is not None else None,
+                "peak_pending_rows": max(row[pending_field] for row in samples),
+                "peak_oldest_age_ms": max((row["oldest_age_ms"] or 0 for row in samples), default=0),
                 "sql_per_finished_job": ratio(sql, jobs) if sql is not None else None,
                 "query_ms_per_finished_job": ratio(query_us / 1000, jobs) if query_us is not None else None,
                 "queue_ms_per_finished_job": ratio(queue_us / 1000, jobs) if queue_us is not None else None,
                 "oldest_age_ms": end["oldest_age_ms"],
                 "max_generation_gap": end.get("max_generation_gap"),
             })
-    return {"mode": window["mode"], "lanes": window["lanes"], "sample_seconds": seconds, "samples": len(snapshots), "roles": rows}
+    return {
+        "mode": window["mode"],
+        "lanes": window["lanes"],
+        "sample_seconds": seconds,
+        "samples": len(snapshots),
+        "source_per_s": ratio(last["sources"]["total"] - first["sources"]["total"], seconds),
+        "dispatched_per_s": ratio(last["sources"]["dispatched"] - first["sources"]["dispatched"], seconds),
+        "roles": rows,
+    }
 
 
 def main():

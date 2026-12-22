@@ -202,7 +202,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end)
 
     background_pool = String.to_integer(System.get_env("INTERACTION_A8_BACKGROUND_POOL", "2"))
-    assert background_pool in [2, 4]
+    assert background_pool in [2, 4] or (s2? and diagnostic and background_pool == 6)
     start_repo(@foreground, target, 12)
     start_repo(GroupherServer.InteractionRepo, target, background_pool)
     Repo.put_dynamic_repo(@foreground)

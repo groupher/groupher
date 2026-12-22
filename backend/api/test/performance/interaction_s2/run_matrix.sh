@@ -93,7 +93,9 @@ case "${1:-}" in
     run_case matrix-3-candidate candidate 4,12 30 '' '' 0
     ;;
   fairness)
-    run_case fairness-baseline baseline 12 30 hotspot '' 1
+    revision=${2:-baseline}
+    [[ "$revision" =~ ^(baseline|round1)$ ]]
+    run_case "fairness-$revision" "$revision" 12 30 hotspot '' 1
     run_case fairness-candidate candidate 12 30 hotspot '' 1
     ;;
   *) echo 'usage: run_matrix.sh fixed|matrix|fairness|probe [baseline|round1|candidate] [rate|open] [seconds] [2|4|6]' >&2; exit 2 ;;
