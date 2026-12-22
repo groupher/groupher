@@ -15,6 +15,40 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
   alias CMS.Interactions.Model.ConsumerTodo
   alias CMS.Outbox.InteractionDispatcher
 
+  test "同批修正多个目标时各自保留周检查点和当前周覆盖边界" do
+    {community, historical, _, actor} = mock_article(:post)
+    {_, current, _, _} = mock_article(:post, community, actor)
+    now = DateTime.utc_now(:second)
+    week = Analysis.ArticleInsights.Calendar.floor(now, :week)
+
+    for post <- [historical, current] do
+      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    end
+
+    assert {1, _} =
+             Repo.update_all(
+               from(e in CMS.Interactions.Model.InteractionEvent,
+                 where: e.article_ref == ^historical.id and e.action == :add
+               ),
+               set: [occurred_at: DateTime.add(week, -1, :hour)]
+             )
+
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = Consumer.run()
+
+    for post <- [historical, current] do
+      assert %{published_until: ^week, dirty_from: nil} =
+               Repo.get_by!(InteractionProgress, article_id: post.id)
+    end
+
+    assert %{cutoff_at: ^week, total: 1} =
+             Repo.get_by!(Analysis.Model.InteractionCheckpoint, article_id: historical.id)
+
+    refute Repo.exists?(
+             from(c in Analysis.Model.InteractionCheckpoint, where: c.article_id == ^current.id)
+           )
+  end
+
   test "有效加撤动作各入账一次，重复交付不增加小时净值或动作次数" do
     {_community, post, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())

@@ -22,6 +22,8 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 [Accounts 身份入口](../../../backend/api/lib/groupher_server/accounts/interaction_identity.ex) · [身份脱离维护](../../../backend/api/lib/groupher_server/cms/interactions/maintenance.ex)
 
+逐事件 Todo 与合并 Progress 的领取和到期恢复使用单条集合更新，先以有界、跳锁的物化集合锁定实际记录，再更新租约及领取代次。合并进度确认按当前代次、租约及覆盖边界执行条件更新，迟到或越界保持原错误语义。通知消费者每次最多领取 200 条 Todo，最多 16 个逻辑效果组合并账户锁、订阅与邮箱处理事务，失败拆组隔离；通过 Communities 集合核对已有订阅，缺失关系仍走正式订阅工作流。Stats 与 Preview 每组提交后归还连接，Analysis 与 Effects 读取源事件用共享行锁，仍阻止身份擦除和留存删除；Dispatcher 对可调度角色集合执行独立存在探针。
+
 管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 
 [重投审计](../../../backend/api/lib/groupher_server/cms/outbox/interaction_recovery.ex) · [留存清理](../../../backend/api/lib/groupher_server/cms/outbox/interaction_retention.ex)
@@ -30,4 +32,4 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 新合同仅面向新数据。完整入口、外部恢复、性能预算与生产切换条件记录在施工进度和验收方案中。
 
-[S1 前台 SQL 优化](roadmap/interaction-s1-sql-optimization.md) · [施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)
+[S2 后台消费效率](roadmap/interaction-s2-consumption.md) · [S1 前台 SQL 优化](roadmap/interaction-s1-sql-optimization.md) · [施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)

@@ -1,0 +1,7 @@
+固定速率 100/s 的基准运行，PostgreSQL 日志 2026-12-22 16:15:06.770 CST
+Process 93692 waits for ShareLock on transaction 57751172; blocked by process 93691.
+Process 93691 waits for ShareLock on transaction 57751184; blocked by process 93692.
+93692: SELECT interaction_events WHERE id = ANY($1) ORDER BY id FOR UPDATE
+93691: SELECT accounts.users WHERE id = $1 FOR UPDATE
+CONTEXT: while locking tuple (3,10) in relation interaction_events.
+读取 PostgreSQL 日志中的对应两条参数化 SQL，省略返回字段列表及无关日志。

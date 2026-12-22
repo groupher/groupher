@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.{Events, Gate, Model.Article, Model.Comment}
+  alias CMS.{Gate, Model.Article, Model.Comment}
   alias CMS.Interactions.Model.{CollectCredit, InteractionEvent}
   alias CMS.Outbox.InteractionQueue
 
@@ -17,11 +17,14 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   def run(role) when role in [:ticket, :achievement, :notification] do
     consumer = Atom.to_string(role)
     batch_size = if role == :ticket, do: 500, else: 200
+    group_batch_size = if role == :notification, do: 16, else: 8
 
     with {:ok, _} <- InteractionQueue.recover(consumer),
          {:ok, claims} <- InteractionQueue.claim(consumer, batch_size) do
       work = group(role, claims)
-      {:ok, work |> Enum.chunk_every(8) |> Enum.flat_map(&consume_groups(role, &1))}
+
+      {:ok,
+       work |> Enum.chunk_every(group_batch_size) |> Enum.flat_map(&consume_groups(role, &1))}
     end
   end
 
@@ -109,7 +112,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(current) do
@@ -138,7 +141,8 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
       |> Enum.uniq_by(fn %{target: community, user: user} -> {community.id, user.id} end)
       |> Enum.sort_by(fn %{target: community, user: user} -> {community.id, user.id} end)
 
-    with {:ok, _} <- subscribe_all(subscriptions),
+    with {:ok, _} <-
+           CMS.Communities.subscribe_many_ifnot(Enum.map(subscriptions, &{&1.target, &1.user})),
          {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
       normalized = Enum.map(outcomes, fn {claims, delivery} -> {claims, delivery.result} end)
       {:ok, {normalized, users}}
@@ -146,15 +150,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp sync_mailboxes(_role, outcomes), do: {:ok, {outcomes, []}}
-
-  defp subscribe_all(subscriptions) do
-    Enum.reduce_while(subscriptions, {:ok, :pass}, fn subscription, _ ->
-      case Events.emit(:subscribe_community, subscription) do
-        {:ok, _} -> {:cont, {:ok, :pass}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-  end
 
   defp invalidate_mailboxes([]), do: {:ok, :pass}
   defp invalidate_mailboxes(users), do: Accounts.mailbox_invalidate_users(users)
@@ -239,7 +234,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(claims) do
@@ -254,7 +249,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(claims) do
@@ -356,7 +351,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp source(claim) do
-    case Repo.one(from(e in InteractionEvent, where: e.id == ^claim.event_id, lock: "FOR UPDATE")) do
+    case Repo.one(from(e in InteractionEvent, where: e.id == ^claim.event_id, lock: "FOR SHARE")) do
       nil -> {:error, :interaction_effect_source_missing}
       event -> {:ok, event}
     end

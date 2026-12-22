@@ -47,6 +47,60 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
              Repo.get!(ConsumerProgress, claim.id)
   end
 
+  test "集合就绪探针保留未到期与有效领取过滤" do
+    {community, article, _, actor} = mock_article(:post)
+    {_, other, _, _} = mock_article(:post, community, actor)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(other, actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    event = Repo.get_by!(InteractionEvent, article_ref: article.id, action: :add)
+    refute event.wakeup_pending
+    now = DateTime.utc_now(:second)
+    analysis = "s2-ready-analysis-#{article.id}"
+    ticket = "s2-ready-ticket-#{article.id}"
+    absent = "s2-ready-absent-#{article.id}"
+
+    # The ready probe is global to a consumer, so give this test's dispatched
+    # rows unique consumer names inside its rollback-only transaction.
+    for {existing, isolated} <- [{"analysis", analysis}, {"ticket", ticket}] do
+      assert {1, _} =
+               Repo.update_all(
+                 from(t in ConsumerTodo,
+                   where: t.event_id == ^event.id and t.consumer == ^existing
+                 ),
+                 set: [consumer: isolated]
+               )
+    end
+
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket, absent], now)
+    assert ready == MapSet.new([analysis, ticket])
+
+    assert {:ok, [claim]} = InteractionQueue.claim(analysis)
+    assert claim.target_ref == article.id
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], now)
+    assert ready == MapSet.new([ticket])
+
+    assert {:ok, ready} =
+             InteractionQueue.ready_consumers([analysis, ticket], claim.lease_until)
+
+    assert ready == MapSet.new([analysis, ticket])
+
+    due = DateTime.add(claim.lease_until, 1, :second)
+
+    assert {1, _} =
+             Repo.update_all(
+               from(t in ConsumerTodo,
+                 where: t.target_ref == ^article.id and t.consumer == ^ticket
+               ),
+               set: [available_at: due]
+             )
+
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], claim.lease_until)
+    assert ready == MapSet.new([analysis])
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], due)
+    assert ready == MapSet.new([analysis, ticket])
+  end
+
   test "源事件可靠交接，Preview 每目标集合推进，迟到领取失效" do
     {_community, post, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())

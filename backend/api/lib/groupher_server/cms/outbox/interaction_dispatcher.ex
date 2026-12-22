@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
-  alias CMS.Outbox.InteractionProgress
+  alias CMS.Outbox.{InteractionProgress, InteractionQueue}
 
   @batch_size 500
   @poll_ms 200
@@ -42,24 +42,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     ready =
       Repo.checkout(fn ->
         scheduled = scheduled_roles(now)
-
-        Enum.filter(
-          [
-            :dispatch,
-            :stats,
-            :preview,
-            :analysis,
-            :ticket,
-            :achievement,
-            :notification,
-            :search,
-            :cache,
-            :ticket_repair
-          ],
-          fn role ->
-            not MapSet.member?(scheduled, Atom.to_string(role)) and pending?(role, now)
-          end
-        )
+        ready_roles(scheduled, now)
       end)
 
     Enum.each(ready, &schedule_role/1)
@@ -91,24 +74,50 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     {:noreply, state}
   end
 
+  defp ready_roles(scheduled, now) do
+    candidates =
+      [
+        :dispatch,
+        :stats,
+        :preview,
+        :analysis,
+        :ticket,
+        :achievement,
+        :notification,
+        :search,
+        :cache,
+        :ticket_repair
+      ]
+      |> Enum.reject(&MapSet.member?(scheduled, Atom.to_string(&1)))
+
+    todo_roles =
+      Enum.filter(candidates, &(&1 in [:analysis, :ticket, :achievement, :notification]))
+
+    publication_roles = Enum.filter(candidates, &(&1 in [:search, :cache, :ticket_repair]))
+    {:ok, todos} = InteractionQueue.ready_consumers(Enum.map(todo_roles, &Atom.to_string/1), now)
+    publications = publication_ready(Enum.map(publication_roles, &Atom.to_string/1), now)
+
+    Enum.filter(candidates, fn
+      :analysis ->
+        MapSet.member?(todos, "analysis") or Analysis.interaction_repair_pending?()
+
+      role when role in [:ticket, :achievement, :notification] ->
+        MapSet.member?(todos, Atom.to_string(role))
+
+      role when role in [:search, :cache, :ticket_repair] ->
+        MapSet.member?(publications, Atom.to_string(role))
+
+      role ->
+        pending?(role, now)
+    end)
+  end
+
   defp pending?(:dispatch, now) do
     Repo.exists?(from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now))
   end
 
   defp pending?(:stats, _now), do: AsyncStats.pending?()
   defp pending?(:preview, _now), do: MemberPreviews.pending?()
-
-  defp pending?(:analysis, _now) do
-    CMS.Outbox.InteractionQueue.pending?("analysis") or Analysis.interaction_repair_pending?()
-  end
-
-  defp pending?(role, _now) when role in [:ticket, :achievement, :notification] do
-    CMS.Outbox.InteractionQueue.pending?(Atom.to_string(role))
-  end
-
-  defp pending?(role, _now) when role in [:search, :cache, :ticket_repair] do
-    publication_pending?(Atom.to_string(role))
-  end
 
   defp schedule_role(:dispatch) do
     case Jobs.interaction_dispatch() do
@@ -143,17 +152,28 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     |> MapSet.new()
   end
 
-  defp publication_pending?(consumer) do
-    now = DateTime.utc_now(:second)
+  defp publication_ready([], _now), do: MapSet.new()
 
-    Repo.exists?(
+  defp publication_ready(consumers, now) do
+    roles = Enum.map(consumers, &%{consumer: &1})
+
+    pending =
       from(p in ConsumerProgress,
         where:
-          p.consumer == ^consumer and
+          p.consumer == parent_as(:role).consumer and
             ((p.status == :pending and p.requested > p.applied and p.available_at <= ^now) or
-               (p.status == :claimed and p.lease_until <= ^now))
+               (p.status == :claimed and p.lease_until <= ^now)),
+        select: 1
+      )
+
+    Repo.all(
+      from(r in values(roles, %{consumer: :string}),
+        as: :role,
+        where: exists(subquery(pending)),
+        select: r.consumer
       )
     )
+    |> MapSet.new()
   end
 
   defp schedule_consumer(role) do

@@ -7,9 +7,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, Analysis, CMS, Passport, Repo}
   alias CMS.Articles.{BindingPersist, MutationLock}
-  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers.Effects}
+  alias CMS.Interactions.{Consumers, MemberPreviews, Projection.AsyncStats, Consumers.Effects}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent, ReactionStats}
-  alias CMS.Outbox.InteractionDispatcher
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
 
   alias CMS.Model.{
     Article,
@@ -30,6 +30,153 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     :ok = :telemetry.attach(id, @query_event, &__MODULE__.on_query/4, nil)
     on_exit(fn -> :telemetry.detach(id) end)
     :ok
+  end
+
+  test "checkpoint batch rollback isolates a persistent SQL failure and preserves later targets" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, first, _, owner} = mock_article(:post)
+      cleanup_sites([community])
+      {_, failing, _, _} = mock_article(:post, community, owner)
+      {_, last, _, _} = mock_article(:post, community, owner)
+      now = DateTime.utc_now(:second)
+      week = Analysis.ArticleInsights.Calendar.floor(now, :week)
+      prior = DateTime.add(week, -168, :hour)
+      checkpoint = Analysis.Model.InteractionCheckpoint
+      progress = Analysis.Model.InteractionProgress
+      hour = Analysis.Model.InteractionHour
+
+      [first, failing, last]
+      |> Enum.with_index()
+      |> Enum.each(fn {article, index} ->
+        occurred = DateTime.add(prior, index, :hour)
+
+        Repo.insert!(
+          struct(progress, %{
+            article_id: article.id,
+            type: "upvote",
+            emotion: "fixed",
+            dirty_from: occurred,
+            generation: 1
+          })
+        )
+
+        # Each row fits bigint, but summing the failing target's two rows
+        # overflows the SQL cast during the actual checkpoint transaction.
+        values =
+          if article.id == failing.id,
+            do: [5_000_000_000_000_000_000, 5_000_000_000_000_000_000],
+            else: [1]
+
+        Enum.with_index(values)
+        |> Enum.each(fn {value, offset} ->
+          Repo.insert!(
+            struct(hour, %{
+              article_id: article.id,
+              type: "upvote",
+              emotion: "fixed",
+              bucket_started_at: DateTime.add(occurred, offset, :hour),
+              adds: value,
+              net: value
+            })
+          )
+        end)
+      end)
+
+      test_pid = self()
+      trace = make_ref()
+
+      :ok =
+        :telemetry.attach(
+          trace,
+          @query_event,
+          fn _, _, metadata, _ ->
+            if self() == test_pid do
+              cond do
+                String.starts_with?(
+                  metadata.query,
+                  ~s(INSERT INTO "cms"."analysis_interaction_checkpoints")
+                ) and
+                    match?({:ok, _}, metadata.result) ->
+                  send(test_pid, {:checkpoint_insert, trace})
+
+                match?({:error, %Postgrex.Error{}}, metadata.result) ->
+                  send(test_pid, {:checkpoint_sql_failure, trace})
+
+                String.downcase(metadata.query) == "rollback" ->
+                  snapshot =
+                    Task.async(fn ->
+                      Sandbox.unboxed_run(Repo, fn ->
+                        {Repo.get_by(checkpoint, article_id: first.id),
+                         Repo.get_by!(progress, article_id: first.id).published_until}
+                      end)
+                    end)
+                    |> Task.await(5_000)
+
+                  send(test_pid, {:checkpoint_rollback, trace, snapshot})
+
+                true ->
+                  :ok
+              end
+            end
+          end,
+          nil
+        )
+
+      try do
+        failed_id = Repo.get_by!(progress, article_id: failing.id).id
+
+        assert {:error,
+                {:interaction_checkpoint_repair_failed,
+                 [
+                   {:error,
+                    {:interaction_checkpoint_target_failed, ^failed_id,
+                     %Postgrex.Error{postgres: %{code: :numeric_value_out_of_range}}}}
+                 ]}} =
+                 CMS.Interactions.Consumers.Analysis.run()
+
+        assert_receive {:checkpoint_insert, ^trace}
+        assert_receive {:checkpoint_sql_failure, ^trace}
+        assert_receive {:checkpoint_rollback, ^trace, {nil, nil}}
+        assert_receive {:checkpoint_insert, ^trace}
+        assert_receive {:checkpoint_sql_failure, ^trace}
+        assert_receive {:checkpoint_rollback, ^trace, {%{total: 1}, ^week}}
+        assert_receive {:checkpoint_insert, ^trace}
+      after
+        :telemetry.detach(trace)
+      end
+
+      for article <- [first, last] do
+        assert %{cutoff_at: ^week, total: 1, generation: 1} =
+                 Repo.get_by!(checkpoint, article_id: article.id)
+
+        assert %{published_until: ^week, dirty_from: nil, generation: 1} =
+                 Repo.get_by!(progress, article_id: article.id)
+      end
+
+      assert %{published_until: nil, generation: 1} =
+               Repo.get_by!(progress, article_id: failing.id)
+
+      refute Repo.exists?(from(c in checkpoint, where: c.article_id == ^failing.id))
+
+      assert {2, _} =
+               Repo.update_all(from(h in hour, where: h.article_id == ^failing.id),
+                 set: [adds: 1, net: 1]
+               )
+
+      assert {:ok, _} = CMS.Interactions.Consumers.Analysis.run()
+      assert {:ok, _} = CMS.Interactions.Consumers.Analysis.run()
+
+      assert %{cutoff_at: ^week, total: 2, generation: 1} =
+               Repo.get_by!(checkpoint, article_id: failing.id)
+
+      assert %{published_until: ^week, dirty_from: nil, generation: 1} =
+               Repo.get_by!(progress, article_id: failing.id)
+
+      for article <- [first, failing, last] do
+        assert Repo.aggregate(from(c in checkpoint, where: c.article_id == ^article.id), :count) ==
+                 1
+      end
+    end)
   end
 
   for {target, existing?} <- [
@@ -190,6 +337,145 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       )
 
       assert vote_event(post, voter).community_ref == community.id
+    end)
+  end
+
+  test "并行领取同一消费者的有限集合不会重复认领或超过限额" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, first, _, actor} = mock_article(:post)
+      cleanup_sites([community])
+      {_, second, _, _} = mock_article(:post, community, actor)
+      refs = [first.id, second.id]
+
+      for article <- [first, second] do
+        assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+      end
+
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      consumer = "s2_claim_#{first.id}"
+
+      assert {2, _} =
+               Repo.update_all(
+                 from(t in ConsumerTodo,
+                   where: t.consumer == "analysis" and t.target_ref in ^refs
+                 ),
+                 set: [consumer: consumer]
+               )
+
+      assert {2, _} =
+               Repo.update_all(
+                 from(p in ConsumerProgress,
+                   where: p.consumer == "preview" and p.target_ref in ^refs
+                 ),
+                 set: [consumer: consumer]
+               )
+
+      for {claim, generation} <- [
+            {&InteractionQueue.claim/2, :generation},
+            {&InteractionProgress.claim/2, :claim_generation}
+          ] do
+        tasks =
+          for _ <- 1..2 do
+            connection(fn ->
+              receive do
+                :start -> claim.(consumer, 1)
+              end
+            end)
+          end
+
+        Enum.each(tasks, &send(&1.pid, :start))
+
+        claimed =
+          Enum.map(tasks, fn task ->
+            assert {:ok, [row]} = Task.await(task)
+            assert Map.fetch!(row, generation) == 1
+            row.id
+          end)
+
+        assert length(Enum.uniq(claimed)) == 2
+        assert {:ok, []} = claim.(consumer, 1)
+      end
+    end)
+  end
+
+  test "独立消费者读取同一可靠来源时共享锁允许并发交付" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, _author} = mock_article(:post)
+      cleanup_sites([community])
+      {:ok, actor} = db_insert(:user)
+      assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      event = vote_event(article, actor)
+      parent = self()
+
+      holder =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            Repo.one!(from(e in InteractionEvent, where: e.id == ^event.id, lock: "FOR SHARE"))
+            send(parent, :source_locked)
+
+            receive do
+              :release -> {:ok, :released}
+            after
+              10_000 -> {:error, :source_lock_timeout}
+            end
+          end)
+        end)
+
+      assert_receive :source_locked, 2_000
+      worker = connection(fn -> Consumers.run(:analysis) end)
+
+      result =
+        try do
+          Task.yield(worker, 3_000)
+        after
+          send(holder.pid, :release)
+          assert {:ok, :released} = Task.await(holder)
+        end
+
+      if is_nil(result), do: Task.await(worker, 5_000)
+      assert {:ok, {:ok, _}} = result
+
+      assert %{status: :done} =
+               Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "analysis")
+    end)
+  end
+
+  test "订阅资料重建与互动消费者共享账号身份锁可并发完成" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, actor} = db_insert(:user)
+      parent = self()
+
+      holder =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            Repo.one!(
+              from(u in Accounts.Model.User, where: u.id == ^actor.id, lock: "FOR KEY SHARE")
+            )
+
+            send(parent, :identity_locked)
+
+            receive do
+              :release -> {:ok, :released}
+            after
+              10_000 -> {:error, :identity_lock_timeout}
+            end
+          end)
+        end)
+
+      assert_receive :identity_locked, 2_000
+      writer = connection(fn -> Accounts.profiles_update_subscribe_state(actor) end)
+
+      result =
+        try do
+          Task.yield(writer, 3_000)
+        after
+          send(holder.pid, :release)
+          assert {:ok, :released} = Task.await(holder)
+        end
+
+      if is_nil(result), do: Task.await(writer, 5_000)
+      assert {:ok, {:ok, _}} = result
     end)
   end
 

@@ -1,4 +1,5 @@
 Code.require_file("../support/s1_revision.exs", __DIR__)
+Code.require_file("../support/s2_revision.exs", __DIR__)
 
 defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   @moduledoc "正式互动运行链路的有界共同负载，使用当前 worktree 独立 dev 数据库。"
@@ -35,6 +36,17 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   }
   """
 
+  @tag timeout: 5_000
+  test "固定输入 lane 不等待超出测量窗口的时隙" do
+    now = System.monotonic_time(:millisecond)
+    started = now - 29_000
+    deadline = started + 30_000
+
+    assert :stop = await_input_slot({started, 1, 24, 53}, deadline)
+    assert :stop = await_input_slot({started, 1, 24, 30}, deadline)
+    assert nil == await_input_slot(nil, deadline)
+  end
+
   test "资源及待办观测通过真实 SQL 独立读取" do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     counters = :counters.new(8, [])
@@ -57,14 +69,26 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
+    s2? = System.get_env("INTERACTION_S2") == "1"
+    if s2?, do: assert(is_nil(System.get_env("INTERACTION_S1_REVISION")))
+
     revision =
       if System.get_env("INTERACTION_S1_REVISION"),
         do: GroupherServer.Performance.S1Revision.load!()
+
+    root = Path.expand("../../../../..", __DIR__)
+
+    s2_revision =
+      if System.get_env("INTERACTION_S2_REVISION") do
+        assert s2?
+        GroupherServer.Performance.S2Revision.load!(root)
+      end
 
     diagnostic_handler = {__MODULE__, :sql_metrics}
     counters = :counters.new(8, [:write_concurrency])
     diagnostic = System.get_env("INTERACTION_A8_DIAGNOSTIC") == "1"
     detailed_sql = diagnostic and System.get_env("INTERACTION_A8_DETAIL_SQL") == "1"
+    role_series? = s2? and System.get_env("INTERACTION_S2_ROLE_SERIES") == "1"
     roles = :ets.new(:interaction_a8_roles, [:public, :set, write_concurrency: true])
     job_handler = {__MODULE__, :role_metrics}
 
@@ -90,7 +114,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         fn [_app, pool, :query],
            measurements,
            metadata,
-           {counters, diagnostic, roles, detailed_sql} ->
+           {counters, diagnostic, roles, detailed_sql, s2?, role_series?} ->
           offset = if pool == :interaction_a8_foreground, do: 0, else: 4
           :counters.add(counters, offset + 1, 1)
 
@@ -112,6 +136,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             ]
 
             :ets.update_counter(roles, {role, :sql}, increments, {{role, :sql}, 0, 0, 0})
+
+            if role_series? do
+              record_claim_batch(roles, role, metadata, increments)
+            end
 
             if role == "foreground_writer" do
               sample = "sample:#{:erlang.phash2(metadata.query)}"
@@ -137,6 +165,12 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               metric = "sql:#{source}:#{operation}"
               :ets.update_counter(roles, {role, metric}, increments, {{role, metric}, 0, 0, 0})
 
+              if s2? and detailed_sql do
+                fingerprint = :crypto.hash(:sha256, metadata.query) |> Base.encode16(case: :lower)
+                key = "fingerprint:#{source}:#{operation}:#{fingerprint}"
+                :ets.update_counter(roles, {role, key}, increments, {{role, key}, 0, 0, 0})
+              end
+
               if role == "scheduler" do
                 owner = inspect(:proc_lib.initial_call(self()))
                 owner_metric = "owner:#{owner}:#{source}:#{operation}"
@@ -161,11 +195,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               :ok
           end
         end,
-        {counters, diagnostic, roles, detailed_sql}
+        {counters, diagnostic, roles, detailed_sql, s2?, role_series?}
       )
 
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
-    root = Path.expand("../../../../..", __DIR__)
     target = verified_dev_target(root)
     assert target[:database] != Repo.config()[:database]
     assert String.ends_with?(target[:database], "_dev")
@@ -180,7 +213,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end)
 
     background_pool = String.to_integer(System.get_env("INTERACTION_A8_BACKGROUND_POOL", "2"))
-    assert background_pool in [2, 4]
+    assert background_pool in [2, 4] or (s2? and diagnostic and background_pool == 6)
     start_repo(@foreground, target, 12)
     start_repo(GroupherServer.InteractionRepo, target, background_pool)
     Repo.put_dynamic_repo(@foreground)
@@ -295,10 +328,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       windows: []
     }
 
+    report = if s2?, do: Map.put(report, :s2_source, s2_revision || s2_source(root)), else: report
     File.write!(output, Jason.encode!(report, pretty: true))
 
     case {recovery_only?, System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),
           System.get_env("INTERACTION_A8_ANALYSIS_DOWNTIME_SECONDS")} do
+      {true, nil, nil} when s2? and not mixed? ->
+        post_recovery_report(report, targets, output, recovery_complete, eventually_recovered)
+
       {true, nil, nil} ->
         assert mixed?
 
@@ -371,6 +408,35 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     Repo.put_dynamic_repo(Repo)
   end
 
+  defp post_recovery_report(report, targets, output, within_budget, recovered) do
+    ids = Repo.all(from(e in InteractionEvent, select: e.id))
+
+    mismatches =
+      Enum.count(targets, fn article ->
+        not matched_dimension?(%{
+          target_type: "article",
+          target_id: article.id,
+          type: "upvote",
+          emotion: "fixed"
+        })
+      end)
+
+    result =
+      Map.merge(report, %{
+        workload: "post_restart_recovery",
+        within_recovery_budget: within_budget and report.recovery_ms <= 30_000,
+        recovered: recovered,
+        after_recovery: pending_roles(),
+        source_count: length(ids),
+        mismatches: mismatches,
+        analysis_missing: missing_analysis(ids)
+      })
+
+    File.write!(output, Jason.encode!(result, pretty: true))
+    assert result.source_count == report.prior_source_count
+    assert result.recovered and result.mismatches == 0 and result.analysis_missing == 0
+  end
+
   defp recovery_report(report, mixed, output, within_budget, recovered, analysis_ids) do
     mismatches = Enum.reject(mixed.distributed, &matched_dimension?/1)
     {:ok, feedback} = CMS.Tickets.post_feedback(mixed.ticket.community, mixed.ticket.article.id)
@@ -428,9 +494,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           result =
             if mixed do
               specs = if mode == :hotspot, do: mixed.hotspot, else: mixed.distributed
-              mixed_window(specs, mixed, Enum.take(actors, lanes), seconds)
+              mixed_window(specs, mixed, Enum.take(actors, lanes), seconds, counters)
             else
-              window(selected, paths, Enum.take(actors, lanes), seconds)
+              window(selected, paths, Enum.take(actors, lanes), seconds, counters)
             end
 
           resources_after = resource_snapshot(counters)
@@ -820,6 +886,24 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
+  defp s2_source(root) do
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+
+    {diff, 0} =
+      System.cmd("git", ["diff", "HEAD", "--", "backend/api/lib", "backend/api/config"], cd: root)
+
+    assert diff == ""
+
+    dispatcher = to_string(:code.which(InteractionDispatcher))
+    assert String.starts_with?(dispatcher, Path.join(root, "backend/api/_build/test/"))
+
+    %{
+      sha: String.trim(sha),
+      dispatcher_sha256:
+        :crypto.hash(:sha256, File.read!(dispatcher)) |> Base.encode16(case: :lower)
+    }
+  end
+
   defp start_repo(name, target, pool_size) do
     start_supervised!(
       Supervisor.child_spec(
@@ -841,7 +925,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     )
   end
 
-  defp window(targets, paths, actors, seconds) do
+  defp window(targets, paths, actors, seconds, {_counters, role_metrics}) do
     ids = Enum.map(targets, & &1.id)
     # Every lane reads its current relation before alternating each independent target.
     existing =
@@ -850,49 +934,48 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       )
       |> MapSet.new()
 
-    deadline = System.monotonic_time(:millisecond) + seconds * 1_000
+    started = System.monotonic_time(:millisecond)
+    deadline = started + seconds * 1_000
 
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
-        probe_until(deadline, ids, paths, hd(actors), [])
+        probe_until(deadline, ids, paths, hd(actors), [], role_metrics)
       end)
 
-    started = System.monotonic_time(:millisecond)
-
     lock_observer =
-      if System.get_env("INTERACTION_S1_REVISION") do
+      if System.get_env("INTERACTION_S1_REVISION") || System.get_env("INTERACTION_S2") == "1" do
         Task.async(fn ->
           Repo.put_dynamic_repo(@foreground)
           recovery_wait_samples(started, [])
         end)
       end
 
+    rate = s2_input_rate()
+
     tasks =
       for {actor, lane} <- Enum.with_index(actors) do
         Task.async(fn ->
           Repo.put_dynamic_repo(@foreground)
           states = Map.new(ids, &{&1, MapSet.member?(existing, {&1, actor.id})})
-          operations(deadline, ids, paths, actor, states, lane, [])
+          pacing = if rate, do: {started, rate, length(actors), lane}, else: nil
+          operations(deadline, ids, paths, actor, states, lane, [], pacing)
         end)
       end
 
     rows = tasks |> Enum.flat_map(&Task.await(&1, 90_000 + seconds * 1_000))
-    probes = Task.await(reader, 90_000 + seconds * 1_000)
-
-    lock_samples =
-      if lock_observer do
-        send(lock_observer.pid, :stop)
-        Task.await(lock_observer, 90_000)
-      else
-        []
-      end
-
-    elapsed = System.monotonic_time(:millisecond) - started
+    # A paced lane can finish early when its next slot is outside the window.
+    # Retain the whole configured input window and include any in-flight writes.
+    Process.sleep(max(deadline - System.monotonic_time(:millisecond), 0))
     drain_started = System.monotonic_time(:millisecond)
+    elapsed = drain_started - started
+
+    if lock_observer, do: send(lock_observer.pid, :stop)
     drain_budget = if System.get_env("INTERACTION_S1_REVISION"), do: 120_000, else: 30_000
     drained = await_drain(drain_started + drain_budget)
     drain_ms = System.monotonic_time(:millisecond) - drain_started
+    probes = Task.await(reader, 90_000 + seconds * 1_000)
+    lock_samples = if lock_observer, do: Task.await(lock_observer, 90_000), else: []
 
     actual =
       Repo.all(
@@ -916,7 +999,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     mismatches = Enum.count(ids, &(Map.get(actual, &1, 0) != Map.get(published, &1, 0)))
     successful = Enum.filter(rows, & &1.ok)
 
-    %{
+    result = %{
       lock_samples: lock_samples,
       request_throughput: length(rows) * 1_000 / max(elapsed, 1),
       attempts: length(rows),
@@ -931,15 +1014,44 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       drain_complete: drained,
       mismatches: mismatches,
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
-      pending_samples: Enum.map(probes, &Map.take(&1, [:at, :pending, :roles])),
+      pending_samples:
+        Enum.map(
+          probes,
+          &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms, :role_snapshot])
+        ),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       error_examples: rows |> Enum.reject(& &1.ok) |> Enum.take(3)
     }
+
+    if rate do
+      Map.merge(result, %{
+        target_input_rate: rate,
+        planned_attempts: rate * seconds,
+        missed_attempts: max(rate * seconds - length(rows), 0)
+      })
+    else
+      result
+    end
   end
 
-  defp operations(deadline, ids, paths, actor, states, index, rows) do
-    if System.monotonic_time(:millisecond) >= deadline do
+  defp s2_input_rate do
+    case System.get_env("INTERACTION_S2_INPUT_RATE") do
+      nil ->
+        nil
+
+      value ->
+        assert System.get_env("INTERACTION_S2") == "1"
+        rate = String.to_integer(value)
+        assert rate > 0
+        rate
+    end
+  end
+
+  defp operations(deadline, ids, paths, actor, states, index, rows, pacing) do
+    pacing = await_input_slot(pacing, deadline)
+
+    if pacing == :stop or System.monotonic_time(:millisecond) >= deadline do
       rows
     else
       id = Enum.at(ids, rem(index, length(ids)))
@@ -962,11 +1074,29 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       ok = get_in(result, ["data", field, "reactionOutcome"]) == "CHANGED"
       states = if ok, do: Map.put(states, id, not current), else: states
       row = %{ok: ok, latency: latency, error: if(ok, do: nil, else: Map.get(result, "errors"))}
-      operations(deadline, ids, paths, actor, states, index + 1, [row | rows])
+      operations(deadline, ids, paths, actor, states, index + 1, [row | rows], pacing)
     end
   end
 
-  defp probe_until(deadline, ids, paths, actor, rows) do
+  defp await_input_slot(nil, _deadline), do: nil
+
+  defp await_input_slot({started, rate, lanes, slot}, deadline) do
+    now = System.monotonic_time(:millisecond)
+    # Skip elapsed slots instead of replaying them as a burst after a slow request.
+    current_slot =
+      max(slot, slot + max(div((now - started) * rate - slot * 1_000, lanes * 1_000), 0) * lanes)
+
+    due = started + div(current_slot * 1_000, rate)
+
+    if due >= deadline or now >= deadline do
+      :stop
+    else
+      Process.sleep(max(due - now, 0))
+      {started, rate, lanes, current_slot + lanes}
+    end
+  end
+
+  defp probe_until(deadline, ids, paths, actor, rows, role_metrics) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -982,18 +1112,39 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
       pending = Enum.sum(Map.values(roles))
+
+      ages =
+        if System.get_env("INTERACTION_S2") == "1" and rem(length(rows), 10) == 0 do
+          oldest_pending_ages()
+        end
+
+      role_snapshot = s2_role_snapshot(length(rows), role_metrics)
       Process.sleep(250)
 
-      probe_until(deadline, ids, paths, actor, [
-        %{
-          at: System.system_time(:millisecond),
-          pending: pending,
-          roles: roles,
-          latency: latency,
-          ok: not Map.has_key?(result, "errors")
-        }
-        | rows
-      ])
+      probe_until(
+        deadline,
+        ids,
+        paths,
+        actor,
+        [
+          %{
+            at: System.system_time(:millisecond),
+            pending: pending,
+            roles: roles,
+            latency: latency,
+            ok: not Map.has_key?(result, "errors")
+          }
+          |> then(fn sample ->
+            if System.get_env("INTERACTION_S2") == "1" do
+              Map.merge(sample, %{oldest_pending_age_ms: ages, role_snapshot: role_snapshot})
+            else
+              sample
+            end
+          end)
+          | rows
+        ],
+        role_metrics
+      )
     end
   end
 
@@ -1167,7 +1318,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end)
   end
 
-  defp mixed_window(specs, mixed, actors, seconds) do
+  defp mixed_window(specs, mixed, actors, seconds, {_counters, role_metrics}) do
     folders = mixed.folders
     sustained? = System.get_env("INTERACTION_A8_SUSTAINED") == "1"
     since = DateTime.utc_now(:second)
@@ -1179,7 +1330,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
-        mixed_probes(deadline, specs, hd(actors), 0, [], sustained?)
+        mixed_probes(deadline, specs, hd(actors), 0, [], sustained?, role_metrics)
       end)
 
     sentinel =
@@ -1247,7 +1398,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         Enum.map(mismatches, &Map.take(&1, [:target_type, :type, :emotion, :thread])),
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
       pending_samples:
-        Enum.map(probes, &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms])),
+        Enum.map(
+          probes,
+          &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms, :role_snapshot])
+        ),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       operation_counts: Enum.frequencies_by(successful, & &1.operation),
@@ -1520,7 +1674,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     {operation, query, variables}
   end
 
-  defp mixed_probes(deadline, specs, actor, index, rows, sustained?) do
+  defp mixed_probes(deadline, specs, actor, index, rows, sustained?, role_metrics) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -1563,6 +1717,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
       ages = if sustained? and rem(index, 10) == 0, do: oldest_pending_ages(), else: nil
+      role_snapshot = s2_role_snapshot(index, role_metrics)
       Process.sleep(250)
 
       mixed_probes(
@@ -1579,11 +1734,135 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             latency: latency,
             ok: ok
           }
+          |> then(fn sample ->
+            if System.get_env("INTERACTION_S2_ROLE_SERIES") == "1" do
+              Map.put(sample, :role_snapshot, role_snapshot)
+            else
+              sample
+            end
+          end)
           | rows
         ],
-        sustained?
+        sustained?,
+        role_metrics
       )
     end
+  end
+
+  # Cumulative values preserve the separate units of reliable events, Todo rows
+  # and merged Progress generations. Sample every ten probes in dedicated
+  # role-series windows to avoid charging each normal read for full aggregates.
+  defp s2_role_snapshot(index, role_metrics) do
+    if System.get_env("INTERACTION_S2_ROLE_SERIES") == "1" and rem(index, 10) == 0 do
+      now = DateTime.utc_now()
+
+      todos =
+        Repo.all(
+          from(t in ConsumerTodo,
+            group_by: t.consumer,
+            select: %{
+              role: t.consumer,
+              total: count(),
+              delivered: filter(count(), t.status == :done),
+              terminated: filter(count(), t.status == :terminated),
+              latest_completion: max(t.completed_at),
+              pending: filter(count(), t.status in [:pending, :claimed, :failed]),
+              completed: filter(count(), t.status in [:done, :terminated]),
+              claimed: filter(count(), t.status == :claimed),
+              failed: filter(count(), t.status == :failed),
+              oldest: filter(min(t.inserted_at), t.status in [:pending, :claimed, :failed])
+            }
+          )
+        )
+
+      progress =
+        Repo.all(
+          from(p in ConsumerProgress,
+            group_by: p.consumer,
+            select: %{
+              role: p.consumer,
+              requested: sum(p.requested),
+              applied: sum(p.applied),
+              max_generation_gap: max(p.requested - p.applied),
+              pending_targets:
+                filter(count(), p.status != :terminated and p.requested > p.applied),
+              claimed: filter(count(), p.status == :claimed),
+              failed: filter(count(), p.status == :failed),
+              oldest:
+                filter(
+                  min(p.oldest_pending_at),
+                  p.status != :terminated and p.requested > p.applied
+                )
+            }
+          )
+        )
+
+      sources =
+        Repo.one!(
+          from(e in InteractionEvent,
+            select: %{total: count(), dispatched: filter(count(), not e.wakeup_pending)}
+          )
+        )
+
+      ages = fn rows ->
+        Enum.map(rows, fn row ->
+          Map.put(
+            row,
+            :oldest_age_ms,
+            if(row.oldest, do: max(DateTime.diff(now, row.oldest, :millisecond), 0), else: nil)
+          )
+          |> Map.delete(:oldest)
+        end)
+      end
+
+      %{
+        sampled_at_ms: System.system_time(:millisecond),
+        sources: sources,
+        todos: ages.(todos),
+        progress: ages.(progress),
+        role_metrics: role_series_metrics(role_metrics)
+      }
+    end
+  end
+
+  # The production CTE returns the claimed rows; count nonempty claims from the
+  # actual query result rather than inferring batch size from Oban job count.
+  defp record_claim_batch(
+         table,
+         role,
+         %{query: query, result: {:ok, %Postgrex.Result{num_rows: rows}}},
+         increments
+       )
+       when rows > 0 do
+    if String.starts_with?(query, "WITH \"selected_claims\"") do
+      :ets.update_counter(
+        table,
+        {role, :claim_batch},
+        increments,
+        {{role, :claim_batch}, 0, 0, 0}
+      )
+
+      :ets.update_counter(
+        table,
+        {role, :claimed_rows},
+        {2, rows},
+        {{role, :claimed_rows}, 0, 0, 0}
+      )
+    end
+  end
+
+  defp record_claim_batch(_table, _role, _metadata, _increments), do: :ok
+
+  defp role_series_metrics(table) do
+    Map.new(
+      :ets.tab2list(table)
+      |> Enum.filter(fn {{_role, metric}, _, _, _} ->
+        metric in [:sql, :job, :claim_batch, :claimed_rows]
+      end),
+      fn {{role, metric}, count, duration, queue} ->
+        {"#{role}/#{metric}", %{count: count, duration_us: duration, queue_us: queue}}
+      end
+    )
   end
 
   defp oldest_pending_ages do
