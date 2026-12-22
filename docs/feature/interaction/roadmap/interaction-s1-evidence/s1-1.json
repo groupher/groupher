@@ -1,0 +1,1577 @@
+[
+  {
+    "key": "post.upvote/first",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 20,
+      "query-us": 177576,
+      "queue-us": 9725,
+      "rows": 25,
+      "select-count": 12,
+      "sql-count": 17,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 631481,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/replay",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 1,
+      "decode-us": 10,
+      "query-us": 12725,
+      "queue-us": 772,
+      "rows": 20,
+      "select-count": 11,
+      "sql-count": 13,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 19296,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.undo-upvote/first",
+    "operation": "UndoUpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 4,
+      "query-us": 14000,
+      "queue-us": 817,
+      "rows": 26,
+      "select-count": 13,
+      "sql-count": 18,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 21597,
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UndoUpvotePost.undoUpvotePost.articleStats....ArticleStatsFields",
+      "UndoUpvotePost.undoUpvotePost.commandId",
+      "UndoUpvotePost.undoUpvotePost.interactionState....ArticleInteractionStateFields",
+      "UndoUpvotePost.undoUpvotePost.previewRequested",
+      "UndoUpvotePost.undoUpvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.undo-upvote/replay",
+    "operation": "UndoUpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 3,
+      "query-us": 12547,
+      "queue-us": 849,
+      "rows": 21,
+      "select-count": 12,
+      "sql-count": 14,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 19275,
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UndoUpvotePost.undoUpvotePost.articleStats....ArticleStatsFields",
+      "UndoUpvotePost.undoUpvotePost.commandId",
+      "UndoUpvotePost.undoUpvotePost.interactionState....ArticleInteractionStateFields",
+      "UndoUpvotePost.undoUpvotePost.previewRequested",
+      "UndoUpvotePost.undoUpvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/stable",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 2,
+      "query-us": 14009,
+      "queue-us": 778,
+      "rows": 25,
+      "select-count": 12,
+      "sql-count": 17,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 21280,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/duplicate",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 5,
+      "query-us": 15267,
+      "queue-us": 767,
+      "rows": 25,
+      "select-count": 14,
+      "sql-count": 18,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "2e7708ec31857c9902938e3b6d77a25d54520f8396c91e903a79f4b8fdf125d4"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 22773,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.undo-upvote/duplicate",
+    "operation": "UndoUpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 10,
+      "query-us": 15752,
+      "queue-us": 889,
+      "rows": 24,
+      "select-count": 13,
+      "sql-count": 17,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "2e7708ec31857c9902938e3b6d77a25d54520f8396c91e903a79f4b8fdf125d4"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 23800,
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UndoUpvotePost.undoUpvotePost.articleStats....ArticleStatsFields",
+      "UndoUpvotePost.undoUpvotePost.commandId",
+      "UndoUpvotePost.undoUpvotePost.interactionState....ArticleInteractionStateFields",
+      "UndoUpvotePost.undoUpvotePost.previewRequested",
+      "UndoUpvotePost.undoUpvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/interleaved-replay",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 1,
+      "decode-us": 243,
+      "query-us": 505643,
+      "queue-us": 5357,
+      "rows": 20,
+      "select-count": 11,
+      "sql-count": 13,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 528845,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/recovery",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 1,
+      "decode-us": 6,
+      "query-us": 18680,
+      "queue-us": 2531,
+      "rows": 20,
+      "select-count": 11,
+      "sql-count": 13,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 27696,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  },
+  {
+    "key": "post.upvote/rich",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 10,
+      "query-us": 22009,
+      "queue-us": 1816,
+      "rows": 25,
+      "select-count": 12,
+      "sql-count": 17,
+      "transactions": 2
+    },
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "48482127cfd4c49877feb2bf9aa3956571fde131e80235ed97dd7d03ba537722"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "9005c37be56922955f159f5d29cd99f4aa48e5b2e144e7d2e92452b563342af6"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "4cc3dcc1dea4a5484cbfb82335877b0f33326453cb0ce3a8f246d76804a6b3f7"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 35528,
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    }
+  }
+]

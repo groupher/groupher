@@ -180,6 +180,12 @@ defmodule GroupherServer.Performance.PostVotesTest do
 
     {data, sample} = SqlCase.request(fixture.conn, operation, fixture.variables)
     assert sample.status == "collected", inspect(Map.take(sample, [:status, :unattributed]))
+    before_transaction = Enum.take_while(sample.queries, &(&1.verb != "BEGIN"))
+
+    detail_sources =
+      ~w(article_publics authors article_asset_refs article_stats community_tags article_snapshot_posts article_lifecycles pinned_articles post_states)
+
+    refute Enum.any?(before_transaction, &(&1.source in detail_sources))
     result = data[field]
     assert result["commandId"] == fixture.variables.commandId
     assert result["reactionOutcome"] == outcome
