@@ -4,6 +4,7 @@ defmodule GroupherServer.Performance.S1Revision do
   @baseline "f5d4d2ba1d98637e1199c1349cfef58de2cf87d0"
   @candidate "9d15b39240c8af29dcde2b9fe8bcf9086e49e408"
   @files ~w(
+    groupher_server/cms/interactions/model/publication_fence.ex
     groupher_server/cms/interactions/projection/async_read.ex
     groupher_server/cms/interactions/projection/query.ex
     groupher_server/cms/interactions/projection.ex
@@ -19,30 +20,26 @@ defmodule GroupherServer.Performance.S1Revision do
   # tracked files or the normal compiled BEAM cache. Recompile the Post macro
   # consumer and the root Absinthe schema because middleware is compiled in.
   def load! do
-    case System.get_env("INTERACTION_S1_REVISION", "candidate") do
-      "candidate" ->
-        paths = Enum.map(@files, &(":(top)backend/api/lib/" <> &1))
-        {_, 0} = System.cmd("git", ["diff", "--exit-code", @candidate, "--" | paths])
-        @candidate
+    revision =
+      case System.get_env("INTERACTION_S1_REVISION", "candidate") do
+        "candidate" -> @candidate
+        "baseline" -> @baseline
+        value -> raise "Unknown S1 revision #{inspect(value)}"
+      end
 
-      "baseline" ->
-        previous = Code.compiler_options()
-        Code.compiler_options(ignore_module_conflict: true)
+    previous = Code.compiler_options()
+    Code.compiler_options(ignore_module_conflict: true)
 
-        try do
-          Enum.each(@files, fn file ->
-            path = "backend/api/lib/" <> file
-            {source, 0} = System.cmd("git", ["show", "#{@baseline}:#{path}"])
-            Code.compile_string(source, Path.expand("lib/" <> file))
-          end)
-        after
-          Code.compiler_options(Map.to_list(previous))
-        end
-
-        @baseline
-
-      value ->
-        raise "Unknown S1 revision #{inspect(value)}"
+    try do
+      Enum.each(@files, fn file ->
+        path = "backend/api/lib/" <> file
+        {source, 0} = System.cmd("git", ["show", "#{revision}:#{path}"])
+        Code.compile_string(source, Path.expand("lib/" <> file))
+      end)
+    after
+      Code.compiler_options(Map.to_list(previous))
     end
+
+    revision
   end
 end

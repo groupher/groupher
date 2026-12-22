@@ -28,7 +28,8 @@ defmodule GroupherServer.Performance.SqlCaptureTest do
     assert Enum.all?(reads, &(&1.rows == 1))
     assert Enum.filter(evidence.queries, &(&1.verb in ~w(BEGIN COMMIT))) |> length() == 2
     refute Jason.encode!(evidence) =~ user.login
-    refute Jason.encode!(evidence) =~ "SELECT u0"
+    attribution_enabled = System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1"
+    assert Enum.all?(evidence.queries, &(Map.has_key?(&1, :normalizedSql) == attribution_enabled))
   end
 
   test "marks preview relations in joins and subqueries without exposing SQL by default" do

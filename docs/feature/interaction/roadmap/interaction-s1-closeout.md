@@ -10,7 +10,7 @@
 
 ## 2. 基准复现及测量口径
 
-`S1Revision` 只在本 checkout 的独立 ExUnit VM 加载指定 Git SHA 的七个变化生产模块，另外从同一 SHA 重新编译 Post mutation 宏调用方和根 Absinthe Schema。候选运行当前 checkout 的生产代码，检查其路径与 `9d15b3924` 完全一致。基准探测得到 30/26/31/27 条 SQL，与原 A8、S1 基线吻合。没有切换分支、覆写源文件或修改共享运行环境。
+`S1Revision` 只在本 checkout 的独立 ExUnit VM 加载指定 Git SHA 的七个变化生产模块，另外从同一 SHA 重新编译 Post mutation 宏调用方和根 Absinthe Schema。原候选运行当时 checkout 的生产代码，并检查其路径与 `9d15b3924` 完全一致。合入 `StatsPublicationFence` 改名后，复现工具改为在两个独立 VM 中均直接加载各自固定 SHA 的上述模块，先加载同一历史版本的 `PublicationFence` schema，再编译消费者。两套复现命令保持相同，归档 SHA 不变。此方式复现历史对照，其他未替换模块、夹具及运行环境仍取自 S1 集成 checkout。基准探测得到 30/26/31/27 条 SQL，与原 A8、S1 基线吻合。没有切换分支、覆写源文件或修改共享运行环境。
 
 串行测试使用冻结的 [点赞选集](interaction-s1-evidence/UpvotePost.graphql) 与 [撤赞选集](interaction-s1-evidence/UndoUpvotePost.graphql)，同一选集哈希、同一登录方式、同一 Fixture 工厂、测试 Repo 2 连接。本机 macOS arm64、PostgreSQL 14.23（Homebrew，max_connections=100）、Elixir 1.20.5 / OTP 29。50 个新 Post 各执行一次点赞/重放及撤赞/重放；另一个固定 Post 预热 3 轮后交错执行 100 轮。每次正式请求均关闭详细归因，仍以轻量 telemetry 统计 SQL、事务区间和请求窗口；实际 HTTP 响应体字节数直接取 Plug 响应。每轮有效写后按 Writer → Dispatcher → Stats/Preview 手工追平，测量区间外执行。Cold 指新 Post，非虚拟机冷启动。预热样本保留但不计分位数，分位数使用 nearest rank（每组 50 个新 Post 的 p99 对应最大样本）。
 
