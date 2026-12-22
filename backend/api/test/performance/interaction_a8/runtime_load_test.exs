@@ -77,6 +77,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     counters = :counters.new(8, [:write_concurrency])
     diagnostic = System.get_env("INTERACTION_A8_DIAGNOSTIC") == "1"
     detailed_sql = diagnostic and System.get_env("INTERACTION_A8_DETAIL_SQL") == "1"
+    role_series? = s2? and System.get_env("INTERACTION_S2_ROLE_SERIES") == "1"
     roles = :ets.new(:interaction_a8_roles, [:public, :set, write_concurrency: true])
     job_handler = {__MODULE__, :role_metrics}
 
@@ -102,7 +103,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         fn [_app, pool, :query],
            measurements,
            metadata,
-           {counters, diagnostic, roles, detailed_sql, s2?} ->
+           {counters, diagnostic, roles, detailed_sql, s2?, role_series?} ->
           offset = if pool == :interaction_a8_foreground, do: 0, else: 4
           :counters.add(counters, offset + 1, 1)
 
@@ -124,6 +125,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             ]
 
             :ets.update_counter(roles, {role, :sql}, increments, {{role, :sql}, 0, 0, 0})
+
+            if role_series? do
+              record_claim_batch(roles, role, metadata, increments)
+            end
 
             if role == "foreground_writer" do
               sample = "sample:#{:erlang.phash2(metadata.query)}"
@@ -179,7 +184,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               :ok
           end
         end,
-        {counters, diagnostic, roles, detailed_sql, s2?}
+        {counters, diagnostic, roles, detailed_sql, s2?, role_series?}
       )
 
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
@@ -478,9 +483,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           result =
             if mixed do
               specs = if mode == :hotspot, do: mixed.hotspot, else: mixed.distributed
-              mixed_window(specs, mixed, Enum.take(actors, lanes), seconds)
+              mixed_window(specs, mixed, Enum.take(actors, lanes), seconds, counters)
             else
-              window(selected, paths, Enum.take(actors, lanes), seconds)
+              window(selected, paths, Enum.take(actors, lanes), seconds, counters)
             end
 
           resources_after = resource_snapshot(counters)
@@ -909,7 +914,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     )
   end
 
-  defp window(targets, paths, actors, seconds) do
+  defp window(targets, paths, actors, seconds, {_counters, role_metrics}) do
     ids = Enum.map(targets, & &1.id)
     # Every lane reads its current relation before alternating each independent target.
     existing =
@@ -923,7 +928,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
-        probe_until(deadline, ids, paths, hd(actors), [])
+        probe_until(deadline, ids, paths, hd(actors), [], role_metrics)
       end)
 
     started = System.monotonic_time(:millisecond)
@@ -1079,7 +1084,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     {started, rate, lanes, current_slot + lanes}
   end
 
-  defp probe_until(deadline, ids, paths, actor, rows) do
+  defp probe_until(deadline, ids, paths, actor, rows, role_metrics) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -1101,26 +1106,33 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           oldest_pending_ages()
         end
 
-      role_snapshot = s2_role_snapshot(length(rows))
+      role_snapshot = s2_role_snapshot(length(rows), role_metrics)
       Process.sleep(250)
 
-      probe_until(deadline, ids, paths, actor, [
-        %{
-          at: System.system_time(:millisecond),
-          pending: pending,
-          roles: roles,
-          latency: latency,
-          ok: not Map.has_key?(result, "errors")
-        }
-        |> then(fn sample ->
-          if System.get_env("INTERACTION_S2") == "1" do
-            Map.merge(sample, %{oldest_pending_age_ms: ages, role_snapshot: role_snapshot})
-          else
-            sample
-          end
-        end)
-        | rows
-      ])
+      probe_until(
+        deadline,
+        ids,
+        paths,
+        actor,
+        [
+          %{
+            at: System.system_time(:millisecond),
+            pending: pending,
+            roles: roles,
+            latency: latency,
+            ok: not Map.has_key?(result, "errors")
+          }
+          |> then(fn sample ->
+            if System.get_env("INTERACTION_S2") == "1" do
+              Map.merge(sample, %{oldest_pending_age_ms: ages, role_snapshot: role_snapshot})
+            else
+              sample
+            end
+          end)
+          | rows
+        ],
+        role_metrics
+      )
     end
   end
 
@@ -1294,7 +1306,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end)
   end
 
-  defp mixed_window(specs, mixed, actors, seconds) do
+  defp mixed_window(specs, mixed, actors, seconds, {_counters, role_metrics}) do
     folders = mixed.folders
     sustained? = System.get_env("INTERACTION_A8_SUSTAINED") == "1"
     since = DateTime.utc_now(:second)
@@ -1306,7 +1318,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     reader =
       Task.async(fn ->
         Repo.put_dynamic_repo(@foreground)
-        mixed_probes(deadline, specs, hd(actors), 0, [], sustained?)
+        mixed_probes(deadline, specs, hd(actors), 0, [], sustained?, role_metrics)
       end)
 
     sentinel =
@@ -1650,7 +1662,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     {operation, query, variables}
   end
 
-  defp mixed_probes(deadline, specs, actor, index, rows, sustained?) do
+  defp mixed_probes(deadline, specs, actor, index, rows, sustained?, role_metrics) do
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -1693,7 +1705,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
       ages = if sustained? and rem(index, 10) == 0, do: oldest_pending_ages(), else: nil
-      role_snapshot = s2_role_snapshot(index)
+      role_snapshot = s2_role_snapshot(index, role_metrics)
       Process.sleep(250)
 
       mixed_probes(
@@ -1719,7 +1731,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           end)
           | rows
         ],
-        sustained?
+        sustained?,
+        role_metrics
       )
     end
   end
@@ -1727,7 +1740,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   # Cumulative values preserve the separate units of reliable events, Todo rows
   # and merged Progress generations. Sample every ten probes in dedicated
   # role-series windows to avoid charging each normal read for full aggregates.
-  defp s2_role_snapshot(index) do
+  defp s2_role_snapshot(index, role_metrics) do
     if System.get_env("INTERACTION_S2_ROLE_SERIES") == "1" and rem(index, 10) == 0 do
       now = DateTime.utc_now()
 
@@ -1737,6 +1750,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             group_by: t.consumer,
             select: %{
               role: t.consumer,
+              total: count(),
+              delivered: filter(count(), t.status == :done),
+              terminated: filter(count(), t.status == :terminated),
+              latest_completion: max(t.completed_at),
               pending: filter(count(), t.status in [:pending, :claimed, :failed]),
               completed: filter(count(), t.status in [:done, :terminated]),
               claimed: filter(count(), t.status == :claimed),
@@ -1754,6 +1771,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               role: p.consumer,
               requested: sum(p.requested),
               applied: sum(p.applied),
+              max_generation_gap: max(p.requested - p.applied),
               pending_targets:
                 filter(count(), p.status != :terminated and p.requested > p.applied),
               claimed: filter(count(), p.status == :claimed),
@@ -1785,8 +1803,54 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         end)
       end
 
-      %{sources: sources, todos: ages.(todos), progress: ages.(progress)}
+      %{
+        sampled_at_ms: System.system_time(:millisecond),
+        sources: sources,
+        todos: ages.(todos),
+        progress: ages.(progress),
+        role_metrics: role_series_metrics(role_metrics)
+      }
     end
+  end
+
+  # The production CTE returns the claimed rows; count nonempty claims from the
+  # actual query result rather than inferring batch size from Oban job count.
+  defp record_claim_batch(
+         table,
+         role,
+         %{query: query, result: {:ok, %Postgrex.Result{num_rows: rows}}},
+         increments
+       )
+       when rows > 0 do
+    if String.starts_with?(query, "WITH \"selected_claims\"") do
+      :ets.update_counter(
+        table,
+        {role, :claim_batch},
+        increments,
+        {{role, :claim_batch}, 0, 0, 0}
+      )
+
+      :ets.update_counter(
+        table,
+        {role, :claimed_rows},
+        {2, rows},
+        {{role, :claimed_rows}, 0, 0, 0}
+      )
+    end
+  end
+
+  defp record_claim_batch(_table, _role, _metadata, _increments), do: :ok
+
+  defp role_series_metrics(table) do
+    Map.new(
+      :ets.tab2list(table)
+      |> Enum.filter(fn {{_role, metric}, _, _, _} ->
+        metric in [:sql, :job, :claim_batch, :claimed_rows]
+      end),
+      fn {{role, metric}, count, duration, queue} ->
+        {"#{role}/#{metric}", %{count: count, duration_us: duration, queue_us: queue}}
+      end
+    )
   end
 
   defp oldest_pending_ages do

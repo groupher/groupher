@@ -4,14 +4,17 @@ set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-[[ $(git branch --show-current) == dude/interaction-s2-consumption ]]
+[[ $(git rev-parse --path-format=absolute --git-dir) != $(git rev-parse --path-format=absolute --git-common-dir) ]]
 [[ -z $(git diff HEAD -- backend/api/lib backend/api/config) ]]
 
-out="$root/docs/feature/interaction/roadmap/interaction-s2-evidence"
-logs="$root/.playwright/interaction-s2"
-mkdir -p "$out" "$logs"
+runs="$root/.playwright/interaction-s2"
+mkdir -p "$runs"
+out=$(mktemp -d "$runs/run-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+logs="$out"
+echo "S2 results: $out"
 export INTERACTION_S2=1 INTERACTION_A8=1 INTERACTION_A8_TEST_POOL_SIZE=2
 export INTERACTION_A8_BACKGROUND_POOL=2 INTERACTION_A8_PAIRS=1 INTERACTION_A8_DIAGNOSTIC=1
+export INTERACTION_S2_ROLE_SERIES=1
 unset MIX_ENV
 unset INTERACTION_S1_REVISION INTERACTION_A8_RESUME INTERACTION_A8_RECOVER_ONLY INTERACTION_A8_DETAIL_SQL
 unset INTERACTION_A8_SUSTAINED INTERACTION_A8_STAGE_TRACE INTERACTION_A8_DOWNTIME_SECONDS INTERACTION_A8_ANALYSIS_DOWNTIME_SECONDS
@@ -33,7 +36,6 @@ run_case() {
     export MIX_ENV=test
     export INTERACTION_S2_REVISION="$revision" INTERACTION_A8_CONCURRENCY="$lanes"
     export INTERACTION_A8_SECONDS="$seconds" INTERACTION_A8_REPORT="$output"
-    if [[ "$seconds" == 30 ]]; then export INTERACTION_S2_ROLE_SERIES=1; else unset INTERACTION_S2_ROLE_SERIES; fi
     if [[ -n "$mode" ]]; then export INTERACTION_A8_MODE="$mode"; else unset INTERACTION_A8_MODE; fi
     if [[ -n "$rate" ]]; then export INTERACTION_S2_INPUT_RATE="$rate"; else unset INTERACTION_S2_INPUT_RATE; fi
     if [[ "$mixed" == '1' ]]; then export INTERACTION_A8_MIXED=1; else unset INTERACTION_A8_MIXED; fi
@@ -65,6 +67,19 @@ PYTHON
 }
 
 case "${1:-}" in
+  probe)
+    revision=${2:-candidate}
+    rate=${3:-50}
+    seconds=${4:-300}
+    pool=${5:-2}
+    [[ "$revision" =~ ^(baseline|round1|candidate)$ ]]
+    [[ "$rate" == open || "$rate" =~ ^[1-9][0-9]*$ ]]
+    [[ "$seconds" =~ ^[1-9][0-9]*$ ]]
+    [[ "$pool" =~ ^(2|4|6)$ ]]
+    export INTERACTION_A8_BACKGROUND_POOL="$pool"
+    if [[ "$rate" == open ]]; then rate=""; fi
+    run_case "probe-$revision-${rate:-open}-${seconds}s-pool$pool" "$revision" 24 "$seconds" distributed "$rate" 0
+    ;;
   fixed)
     run_case fixed-50-baseline baseline 24 300 distributed 50 0
     run_case fixed-50-candidate candidate 24 300 distributed 50 0
@@ -81,5 +96,5 @@ case "${1:-}" in
     run_case fairness-baseline baseline 12 30 hotspot '' 1
     run_case fairness-candidate candidate 12 30 hotspot '' 1
     ;;
-  *) echo 'usage: run_matrix.sh fixed|matrix|fairness' >&2; exit 2 ;;
+  *) echo 'usage: run_matrix.sh fixed|matrix|fairness|probe [baseline|round1|candidate] [rate|open] [seconds] [2|4|6]' >&2; exit 2 ;;
 esac

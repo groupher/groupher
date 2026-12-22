@@ -3,6 +3,7 @@ defmodule GroupherServer.Performance.S2Revision do
   import ExUnit.Assertions
 
   @baseline "d8ad327029b099ab87b95ca601c631ab4a3bb3d2"
+  @round1 "b3a5099155053556cf1fc256a4205cb6669c67e1"
   @files ~w(
     groupher_server/accounts/profiles/persist.ex
     groupher_server/analysis/participation/persist.ex
@@ -41,6 +42,7 @@ defmodule GroupherServer.Performance.S2Revision do
     revision =
       case System.fetch_env!("INTERACTION_S2_REVISION") do
         "baseline" -> @baseline
+        "round1" -> @round1
         "candidate" -> String.trim(head)
       end
 

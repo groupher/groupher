@@ -419,3 +419,24 @@ Search 113,012 条 SQL、Cache 100,396 条，Notification 57,563 条。调度相
 | 完整后端回归     | 部分通过 | 3661/3663 通过，剩余两项超时在起始版本同环境独立复现                                                                             |
 
 **最终判断：部分通过，可以进入人工 PR Review，仍需补足容量、时效与资源证据。** 本轮保留本地分支、原始测量和失败证据；是否 push 或创建 PR 由用户另行授权。主仓库工作区不参与施工和发压。
+
+## S2.6 — 第二轮消费诊断和复现入口
+
+第一轮 PR Review 确认固定 50/s 下后台 SQL 与 query 时间下降，但峰值积压与最老 Todo 退化。本轮从 `b3a5099155053556cf1fc256a4205cb6669c67e1` 继续，保留第一轮历史记录。
+
+`bash backend/api/test/performance/interaction_s2/run_matrix.sh probe round1 100 120 2` 将目标速率、秒数及后台连接数明确作为诊断参数，`round1` 为第一轮固定版本，`candidate` 为当前提交。每次在 `.playwright/interaction-s2/run-*` 独立目录输出报告、日志和状态。数据库清理仍由 Dev Hub 执行，限已登记且停止运行的 secondary 数据库，校验实际归属。原始证据归档为独立文件。
+
+每十次正常读探针累计采样 Todo（总数、完成、送达、终态、最新完成时间）和 Progress（requested/applied、最大代次差、连续待处理年龄），以及同角色的 SQL 和 Oban job累计时长、实际非空 claim CTE 的返回行数。`python3 backend/api/test/performance/interaction_s2/summarize_role_series.py <report.json[.gz]>` 计算首末有效采样之间的产消差；Todo 与 Progress 代次分开统计。每 Job 工作量是区间估算，非空 claim CTE 单独提供实际领取批次和行数，历史原版实现的非 CTE 领取不能从该字段推算。进度年龄为连续未完全覆盖时间，不能直接视作用户可见延迟。
+
+第一轮 30 秒固定计划 50/s，实际 47.389/s，2/2 通过。[原始诊断](interaction-s2-evidence/round2-start-50-30s.json.gz)。补充 120 秒固定计划 100/s，实际 78.375/s，确认 9,431，有效错误及最终差异均为 0，排空 1ms，最大积压 1,693，最老 Todo 11.584s。23 个有效角色采样，区间 115.966 秒。其实际输入不足计划 100/s；不可将此窗口视为 100/s 稳定容量证明。
+
+| 角色 | 输入/s | 完成/s | 净积压/s | Job/s | 非空 claim/秒 | 每次领取行数 | SQL/Job |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Notification Todo | 39.736 | 39.736 | 0 | 0.362 | 0.819 | 48.505 | 375.905 |
+| Analysis Todo | 78.739 | 78.040 | 0.698 | 0.931 | 2.104 | 37.090 | 63.611 |
+| Achievement Todo | 39.736 | 39.736 | 0 | 0.414 | 0.698 | 56.889 | 29.125 |
+| Search Progress 代次 | 41.115 | 40.969 | 0.147 | 0.690 | 1.587 | 15.674 | 475.750 |
+
+第 56.9 秒附近 Notification 344 条（11.589s），Analysis 312 条（10.589s），Stats 83 条（4.589s）；在第 73.6 秒三者待办均为 0。该窗口显示短时调度或连接争用，不能仅凭结束时整体追平认定通过。[原始角色时间序列](interaction-s2-evidence/round2-start-100-120s.json.gz)
+
+此前 1000 分散事件消费者真实 SQL 账单中，Notification 的订阅关系 SELECT（20 次、累计 304.2ms）、送达键 UPDATE（128 次、291.8ms）和通知 INSERT（64 次、284.7ms）居首。Analysis 的 Todo 确认（182.0ms）及周期检查点修正（52 次进度 UPDATE、52 次事务结束）为可进一步核查的成本。优先尝试减少每个效果组的共享锁、订阅、邮箱和检查点事务开销，并保留实际交付、代次、身份及事务失败隔离合同。
