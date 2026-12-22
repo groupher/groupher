@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.{Events, Gate, Model.Article, Model.Comment}
+  alias CMS.{Gate, Model.Article, Model.Comment}
   alias CMS.Interactions.Model.{CollectCredit, InteractionEvent}
   alias CMS.Outbox.InteractionQueue
 
@@ -138,7 +138,8 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
       |> Enum.uniq_by(fn %{target: community, user: user} -> {community.id, user.id} end)
       |> Enum.sort_by(fn %{target: community, user: user} -> {community.id, user.id} end)
 
-    with {:ok, _} <- subscribe_all(subscriptions),
+    with {:ok, _} <-
+           CMS.Communities.subscribe_many_ifnot(Enum.map(subscriptions, &{&1.target, &1.user})),
          {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
       normalized = Enum.map(outcomes, fn {claims, delivery} -> {claims, delivery.result} end)
       {:ok, {normalized, users}}
@@ -146,15 +147,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp sync_mailboxes(_role, outcomes), do: {:ok, {outcomes, []}}
-
-  defp subscribe_all(subscriptions) do
-    Enum.reduce_while(subscriptions, {:ok, :pass}, fn subscription, _ ->
-      case Events.emit(:subscribe_community, subscription) do
-        {:ok, _} -> {:cont, {:ok, :pass}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-  end
 
   defp invalidate_mailboxes([]), do: {:ok, :pass}
   defp invalidate_mailboxes(users), do: Accounts.mailbox_invalidate_users(users)

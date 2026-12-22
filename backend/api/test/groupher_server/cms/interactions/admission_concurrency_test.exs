@@ -9,7 +9,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
   alias CMS.Articles.{BindingPersist, MutationLock}
   alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers.Effects}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent, ReactionStats}
-  alias CMS.Outbox.InteractionDispatcher
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
 
   alias CMS.Model.{
     Article,
@@ -190,6 +190,98 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       )
 
       assert vote_event(post, voter).community_ref == community.id
+    end)
+  end
+
+  test "并行领取同一消费者的有限集合不会重复认领或超过限额" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, first, _, actor} = mock_article(:post)
+      cleanup_sites([community])
+      {_, second, _, _} = mock_article(:post, community, actor)
+      refs = [first.id, second.id]
+
+      for article <- [first, second] do
+        assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+      end
+
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      consumer = "s2_claim_#{first.id}"
+
+      assert {2, _} =
+               Repo.update_all(
+                 from(t in ConsumerTodo,
+                   where: t.consumer == "analysis" and t.target_ref in ^refs
+                 ), set: [consumer: consumer])
+
+      assert {2, _} =
+               Repo.update_all(
+                 from(p in ConsumerProgress,
+                   where: p.consumer == "preview" and p.target_ref in ^refs
+                 ), set: [consumer: consumer])
+
+      for {claim, generation} <- [
+            {&InteractionQueue.claim/2, :generation},
+            {&InteractionProgress.claim/2, :claim_generation}
+          ] do
+        tasks =
+          for _ <- 1..2 do
+            connection(fn ->
+              receive do
+                :start -> claim.(consumer, 1)
+              end
+            end)
+          end
+
+        Enum.each(tasks, &send(&1.pid, :start))
+
+        claimed =
+          Enum.map(tasks, fn task ->
+            assert {:ok, [row]} = Task.await(task)
+            assert Map.fetch!(row, generation) == 1
+            row.id
+          end)
+
+        assert length(Enum.uniq(claimed)) == 2
+        assert {:ok, []} = claim.(consumer, 1)
+      end
+    end)
+  end
+
+  test "订阅资料重建与互动消费者共享账号身份锁可并发完成" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, actor} = db_insert(:user)
+      parent = self()
+
+      holder =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            Repo.one!(
+              from(u in Accounts.Model.User, where: u.id == ^actor.id, lock: "FOR KEY SHARE")
+            )
+
+            send(parent, :identity_locked)
+
+            receive do
+              :release -> {:ok, :released}
+            after
+              10_000 -> {:error, :identity_lock_timeout}
+            end
+          end)
+        end)
+
+      assert_receive :identity_locked, 2_000
+      writer = connection(fn -> Accounts.profiles_update_subscribe_state(actor) end)
+
+      result =
+        try do
+          Task.yield(writer, 3_000)
+        after
+          send(holder.pid, :release)
+          assert {:ok, :released} = Task.await(holder)
+        end
+
+      if is_nil(result), do: Task.await(writer, 5_000)
+      assert {:ok, {:ok, _}} = result
     end)
   end
 

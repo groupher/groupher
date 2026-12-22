@@ -80,38 +80,31 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
 
   @doc "按最老未完成目标领取有限份额，捕获消费代次。"
   def claim(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
-    Repo.transact_result(fn ->
-      now = DateTime.utc_now(:second)
+    now = DateTime.utc_now(:second)
+    expires = DateTime.add(now, @lease_seconds, :second)
 
-      ids =
-        Repo.all(
-          from(p in ConsumerProgress,
-            where:
-              p.consumer == ^consumer and p.status == :pending and p.requested > p.applied and
-                p.available_at <= ^now,
-            order_by: [asc: p.oldest_pending_at, asc: p.id],
-            limit: ^limit,
-            select: p.id,
-            lock: "FOR UPDATE SKIP LOCKED"
-          )
-        )
+    selected =
+      from(t in ConsumerProgress,
+        where:
+          t.consumer == ^consumer and t.status == :pending and t.requested > t.applied and
+            t.available_at <= ^now,
+        order_by: [asc: t.oldest_pending_at, asc: t.id],
+        select: %{id: t.id},
+        limit: ^limit,
+        lock: "FOR UPDATE SKIP LOCKED"
+      )
 
-      {count, claimed} =
-        Repo.update_all(from(p in ConsumerProgress, where: p.id in ^ids, select: p),
-          set: [
-            status: :claimed,
-            lease_until: DateTime.add(now, @lease_seconds, :second),
-            updated_at: now
-          ],
-          inc: [claim_generation: 1]
-        )
+    query =
+      from(t in ConsumerProgress, join: s in "selected_claims", on: t.id == s.id, select: t)
+      |> with_cte("selected_claims", as: ^selected, materialized: true)
 
-      if count == length(ids) do
-        {:ok, claimed}
-      else
-        {:error, :interaction_progress_claim_incomplete}
-      end
-    end)
+    {_count, claimed} =
+      Repo.update_all(query,
+        set: [status: :claimed, lease_until: expires, updated_at: now],
+        inc: [claim_generation: 1]
+      )
+
+    {:ok, claimed}
   end
 
   @doc "领域事务开始时锁当前有效领取。"
@@ -133,30 +126,45 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
 
   @doc "确认实际覆盖的 captured requested，保留后续新增代次。"
   def confirm(%ConsumerProgress{} = claim, covered_generation) do
-    with {:ok, current} <- lock(claim),
-         true <- covered_generation >= current.applied and covered_generation <= current.requested do
-      now = DateTime.utc_now(:second)
+    now = DateTime.utc_now(:second)
 
-      oldest =
-        if covered_generation == current.requested, do: nil, else: current.oldest_pending_at
+    query =
+      from(p in ConsumerProgress,
+        where:
+          p.id == ^claim.id and p.status == :claimed and
+            p.claim_generation == ^claim.claim_generation and p.lease_until > ^now,
+        where: p.applied <= ^covered_generation and p.requested >= ^covered_generation,
+        update: [
+          set: [
+            oldest_pending_at:
+              fragment(
+                "CASE WHEN ? = ? THEN NULL ELSE ? END",
+                p.requested,
+                ^covered_generation,
+                p.oldest_pending_at
+              )
+          ]
+        ]
+      )
 
-      case Repo.update_all(from(p in ConsumerProgress, where: p.id == ^current.id),
-             set: [
-               applied: covered_generation,
-               status: :pending,
-               attempts: 0,
-               failure_reason: nil,
-               oldest_pending_at: oldest,
-               updated_at: now,
-               lease_until: nil
-             ]
-           ) do
-        {1, _} -> {:ok, :confirmed}
-        _ -> {:error, :interaction_progress_missing}
-      end
-    else
-      false -> {:error, :interaction_coverage_invalid}
-      {:error, reason} -> {:error, reason}
+    case Repo.update_all(query,
+           set: [
+             applied: covered_generation,
+             status: :pending,
+             attempts: 0,
+             failure_reason: nil,
+             updated_at: now,
+             lease_until: nil
+           ]
+         ) do
+      {1, _} ->
+        {:ok, :confirmed}
+
+      {0, _} ->
+        case lock(claim) do
+          {:ok, _} -> {:error, :interaction_coverage_invalid}
+          {:error, reason} -> {:error, reason}
+        end
     end
   end
 
@@ -191,28 +199,28 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
 
   @doc "恢复到期租约，旧任务不能继续确认。"
   def recover(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
-    Repo.transact_result(fn ->
-      now = DateTime.utc_now(:second)
+    now = DateTime.utc_now(:second)
 
-      ids =
-        Repo.all(
-          from(p in ConsumerProgress,
-            where: p.consumer == ^consumer and p.status == :claimed and p.lease_until <= ^now,
-            order_by: [asc: p.lease_until, asc: p.id],
-            select: p.id,
-            limit: ^limit,
-            lock: "FOR UPDATE SKIP LOCKED"
-          )
-        )
+    selected =
+      from(t in ConsumerProgress,
+        where: t.consumer == ^consumer and t.status == :claimed and t.lease_until <= ^now,
+        order_by: [asc: t.lease_until, asc: t.id],
+        select: %{id: t.id},
+        limit: ^limit,
+        lock: "FOR UPDATE SKIP LOCKED"
+      )
 
-      {count, _} =
-        Repo.update_all(from(p in ConsumerProgress, where: p.id in ^ids),
-          set: [status: :pending, lease_until: nil, updated_at: now],
-          inc: [claim_generation: 1]
-        )
+    query =
+      from(t in ConsumerProgress, join: s in "selected_expired", on: t.id == s.id)
+      |> with_cte("selected_expired", as: ^selected, materialized: true)
 
-      {:ok, count}
-    end)
+    {count, _} =
+      Repo.update_all(query,
+        set: [status: :pending, lease_until: nil, updated_at: now],
+        inc: [claim_generation: 1]
+      )
+
+    {:ok, count}
   end
 
   @doc "按失败代次重新开放一个合并消费者，后续领取使用新令牌。"

@@ -1,4 +1,5 @@
 Code.require_file("../support/s1_revision.exs", __DIR__)
+Code.require_file("../support/s2_revision.exs", __DIR__)
 
 defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   @moduledoc "正式互动运行链路的有界共同负载，使用当前 worktree 独立 dev 数据库。"
@@ -63,6 +64,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     revision =
       if System.get_env("INTERACTION_S1_REVISION"),
         do: GroupherServer.Performance.S1Revision.load!()
+
+    root = Path.expand("../../../../..", __DIR__)
+
+    s2_revision =
+      if System.get_env("INTERACTION_S2_REVISION") do
+        assert s2?
+        GroupherServer.Performance.S2Revision.load!(root)
+      end
 
     diagnostic_handler = {__MODULE__, :sql_metrics}
     counters = :counters.new(8, [:write_concurrency])
@@ -174,7 +183,6 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       )
 
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
-    root = Path.expand("../../../../..", __DIR__)
     target = verified_dev_target(root)
     assert target[:database] != Repo.config()[:database]
     assert String.ends_with?(target[:database], "_dev")
@@ -304,7 +312,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       windows: []
     }
 
-    report = if s2?, do: Map.put(report, :s2_source, s2_source(root)), else: report
+    report = if s2?, do: Map.put(report, :s2_source, s2_revision || s2_source(root)), else: report
     File.write!(output, Jason.encode!(report, pretty: true))
 
     case {recovery_only?, System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),

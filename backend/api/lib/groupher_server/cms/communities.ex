@@ -334,6 +334,11 @@ defmodule GroupherServer.CMS.Communities do
     SubscriptionsSetup.subscribe_ifnot(community, user)
   end
 
+  @doc "在互动消费者事务中集合核对已有订阅关系。"
+  def subscribe_many_ifnot(subscriptions) do
+    SubscriptionsSetup.subscribe_many_ifnot(subscriptions)
+  end
+
   @doc "Runs `subscribe_default_ifnot` through the public `Communities` boundary."
   @spec subscribe_default_ifnot(User.t()) :: T.domain_res(atom() | Community.t())
   def subscribe_default_ifnot(%User{} = user) do

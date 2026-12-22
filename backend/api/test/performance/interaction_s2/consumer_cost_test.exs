@@ -115,7 +115,12 @@ defmodule GroupherServer.Performance.InteractionS2.ConsumerCostTest do
           :count
         )
 
-      assert Repo.get_by!(ReactionStats, article_id: article.id, type: "upvote").count == fact
+      assert Repo.one!(
+               from(s in ReactionStats,
+                 where: s.article_id == ^article.id and s.type == "upvote",
+                 select: s.count
+               )
+             ) == fact
 
       notice =
         Repo.get_by!(Messaging.Model.Notice,

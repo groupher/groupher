@@ -347,7 +347,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   defp purge_ticket_sources(_claim, _parent), do: {:ok, :pass}
 
   defp confirm(claim, generation) do
-    Repo.transact_result(fn -> InteractionProgress.confirm(claim, generation) end)
+    InteractionProgress.confirm(claim, generation)
   end
 
   defp reconcile(claim) do

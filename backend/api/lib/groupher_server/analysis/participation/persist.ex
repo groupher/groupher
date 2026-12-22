@@ -98,20 +98,28 @@ defmodule GroupherServer.Analysis.Participation.Persist do
         set: [counted: true]
       )
 
-    for {article_id, increment} <- counted |> Enum.frequencies() |> Enum.sort() do
-      first =
-        from(a in Article,
-          where: a.id == ^article_id,
-          select: %{
-            article_id: a.id,
-            count: type(^increment, :integer),
-            coverage_from: a.inserted_at
-          }
+    increments =
+      counted
+      |> Enum.frequencies()
+      |> Enum.map(fn {article_id, count} -> %{article_id: article_id, count: count} end)
+
+    if increments != [] do
+      rows =
+        from(v in values(increments, %{article_id: Ecto.UUID, count: :integer}),
+          join: a in Article,
+          on: a.id == v.article_id,
+          order_by: a.id,
+          select: %{article_id: a.id, count: v.count, coverage_from: a.inserted_at}
         )
 
-      Repo.insert_all(ArticleParticipationSummary, first,
+      conflict =
+        from(s in ArticleParticipationSummary,
+          update: [set: [count: s.count + fragment("EXCLUDED.count")]]
+        )
+
+      Repo.insert_all(ArticleParticipationSummary, rows,
         conflict_target: [:article_id],
-        on_conflict: [inc: [count: increment]]
+        on_conflict: conflict
       )
     end
 

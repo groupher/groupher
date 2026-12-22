@@ -80,6 +80,24 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Setup do
     if Persist.subscribed?(community, user), do: {:ok, :pass}, else: subscribe(community, user)
   end
 
+  @doc "批量跳过已有订阅，仅对缺失关系复用正式订阅工作流。"
+  def subscribe_many_ifnot(subscriptions) do
+    pairs = Enum.map(subscriptions, fn {community, user} -> {community.id, user.id} end)
+
+    with {:ok, existing} <- Persist.subscribed_pairs(pairs) do
+      subscriptions
+      |> Enum.reject(fn {community, user} ->
+        MapSet.member?(existing, {community.id, user.id})
+      end)
+      |> Enum.reduce_while({:ok, :pass}, fn {community, user}, _ ->
+        case subscribe_ifnot(community, user) do
+          {:ok, _} -> {:cont, {:ok, :pass}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
   @doc "Ensures the user is subscribed to the default Community."
   @spec subscribe_default_ifnot(User.t()) :: T.domain_res(atom() | Community.t())
   def subscribe_default_ifnot(%User{} = user) do

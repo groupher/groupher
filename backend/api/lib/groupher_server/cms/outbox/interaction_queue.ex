@@ -50,33 +50,29 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
 
   @doc "对指定消费者领取有限工作，返回当前租约及精确 generation。"
   def claim(consumer, limit \\ 500) when is_integer(limit) and limit > 0 and limit <= 500 do
-    Repo.transact_result(fn ->
-      now = DateTime.utc_now(:second)
-      expires = DateTime.add(now, @lease_seconds, :second)
+    now = DateTime.utc_now(:second)
+    expires = DateTime.add(now, @lease_seconds, :second)
 
-      ids =
-        Repo.all(
-          from(t in ConsumerTodo,
-            where: t.consumer == ^consumer and t.status == :pending and t.available_at <= ^now,
-            order_by: [asc: t.id],
-            select: t.id,
-            limit: ^limit,
-            lock: "FOR UPDATE SKIP LOCKED"
-          )
-        )
+    selected =
+      from(t in ConsumerTodo,
+        where: t.consumer == ^consumer and t.status == :pending and t.available_at <= ^now,
+        order_by: [asc: t.id],
+        select: %{id: t.id},
+        limit: ^limit,
+        lock: "FOR UPDATE SKIP LOCKED"
+      )
 
-      {count, claimed} =
-        Repo.update_all(from(t in ConsumerTodo, where: t.id in ^ids, select: t),
-          set: [status: :claimed, lease_until: expires, updated_at: now],
-          inc: [generation: 1]
-        )
+    query =
+      from(t in ConsumerTodo, join: s in "selected_claims", on: t.id == s.id, select: t)
+      |> with_cte("selected_claims", as: ^selected, materialized: true)
 
-      if count == length(ids) do
-        {:ok, Enum.sort_by(claimed, & &1.id)}
-      else
-        {:error, :interaction_claim_incomplete}
-      end
-    end)
+    {_count, claimed} =
+      Repo.update_all(query,
+        set: [status: :claimed, lease_until: expires, updated_at: now],
+        inc: [generation: 1]
+      )
+
+    {:ok, Enum.sort_by(claimed, & &1.id)}
   end
 
   @doc "后续事务内按实际领取 identity 和 generation 集合锁定待办。"
@@ -222,28 +218,28 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
 
   @doc "有界恢复过期领取，增进 generation，使旧消费者立即失效。"
   def recover(consumer, limit \\ 500) when is_integer(limit) and limit > 0 and limit <= 500 do
-    Repo.transact_result(fn ->
-      now = DateTime.utc_now(:second)
+    now = DateTime.utc_now(:second)
 
-      ids =
-        Repo.all(
-          from(t in ConsumerTodo,
-            where: t.consumer == ^consumer and t.status == :claimed and t.lease_until <= ^now,
-            order_by: [asc: t.lease_until, asc: t.id],
-            select: t.id,
-            limit: ^limit,
-            lock: "FOR UPDATE SKIP LOCKED"
-          )
-        )
+    selected =
+      from(t in ConsumerTodo,
+        where: t.consumer == ^consumer and t.status == :claimed and t.lease_until <= ^now,
+        order_by: [asc: t.lease_until, asc: t.id],
+        select: %{id: t.id},
+        limit: ^limit,
+        lock: "FOR UPDATE SKIP LOCKED"
+      )
 
-      {count, _} =
-        Repo.update_all(from(t in ConsumerTodo, where: t.id in ^ids),
-          set: [status: :pending, lease_until: nil, updated_at: now],
-          inc: [generation: 1]
-        )
+    query =
+      from(t in ConsumerTodo, join: s in "selected_expired", on: t.id == s.id)
+      |> with_cte("selected_expired", as: ^selected, materialized: true)
 
-      {:ok, count}
-    end)
+    {count, _} =
+      Repo.update_all(query,
+        set: [status: :pending, lease_until: nil, updated_at: now],
+        inc: [generation: 1]
+      )
+
+    {:ok, count}
   end
 
   defp failure_code(reason) when is_atom(reason), do: Atom.to_string(reason)

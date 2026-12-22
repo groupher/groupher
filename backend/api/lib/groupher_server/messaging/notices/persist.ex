@@ -211,18 +211,17 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   end
 
   defp merge_interaction_members(notice, actors) do
-    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
-    {:ok, inserted} = record_actors(locked, actors)
+    {:ok, inserted} = record_actors(notice, actors)
 
     preview =
-      Enum.reduce(actors, normalize_embed_users(locked.from_users), fn actor, members ->
+      Enum.reduce(actors, normalize_embed_users(notice.from_users), fn actor, members ->
         [actor | members]
         |> Enum.uniq_by(&Embeds.User.uniq_key/1)
         |> Enum.take(5)
       end)
 
-    ORM.update_embed(locked, :from_users, preview, %{
-      from_users_count: locked.from_users_count + inserted
+    ORM.update_embed(notice, :from_users, preview, %{
+      from_users_count: notice.from_users_count + inserted
     })
   end
 
@@ -315,7 +314,9 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   defp do_find_existing(queryable, attrs, :latest_peroid) do
     %{user_id: user_id, type: type} = normalize_type_attr(attrs)
 
-    queryable
+    query = if type in [:upvote, :collect], do: lock(queryable, "FOR UPDATE"), else: queryable
+
+    query
     |> where([n], n.inserted_at >= ^interval_threshold_time() and n.user_id == ^user_id)
     |> where([n], n.type == ^type and n.read == false)
     |> order_by([n], desc: n.inserted_at, desc: n.id)

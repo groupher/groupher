@@ -1,0 +1,73 @@
+defmodule GroupherServer.Performance.S2Revision do
+  @moduledoc "在独立验收 VM 中复现 S2 起始生产代码，校验变更文件和实际加载模块。"
+  import ExUnit.Assertions
+
+  @baseline "d8ad327029b099ab87b95ca601c631ab4a3bb3d2"
+  @files ~w(
+    groupher_server/accounts/profiles/persist.ex
+    groupher_server/analysis/participation/persist.ex
+    groupher_server/cms/communities/subscriptions/persist.ex
+    groupher_server/cms/communities/subscriptions/setup.ex
+    groupher_server/cms/communities.ex
+    groupher_server/messaging/notices/persist.ex
+    groupher_server/cms/outbox/interaction_progress.ex
+    groupher_server/cms/outbox/interaction_queue.ex
+    groupher_server/cms/interactions/consumers/effects.ex
+    groupher_server/cms/interactions/consumers/publications.ex
+  )
+
+  def load!(root) do
+    {head, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+
+    {dirty, 0} =
+      System.cmd("git", ["diff", "HEAD", "--", "backend/api/lib", "backend/api/config"], cd: root)
+
+    assert dirty == ""
+
+    paths = Enum.map(@files, &"backend/api/lib/#{&1}")
+
+    {changed, 0} =
+      System.cmd(
+        "git",
+        ["diff", "--name-only", @baseline, "HEAD", "--", "backend/api/lib", "backend/api/config"],
+        cd: root
+      )
+
+    assert Enum.sort(String.split(changed, "\n", trim: true)) == Enum.sort(paths)
+
+    revision =
+      case System.fetch_env!("INTERACTION_S2_REVISION") do
+        "baseline" -> @baseline
+        "candidate" -> String.trim(head)
+      end
+
+    previous = Code.compiler_options()
+    Code.compiler_options(ignore_module_conflict: true)
+
+    try do
+      modules =
+        Enum.flat_map(paths, fn path ->
+          {source, 0} = System.cmd("git", ["show", "#{revision}:#{path}"], cd: root)
+          expected_source = digest(source)
+
+          for {module, binary} <- Code.compile_string(source, Path.join(root, path)) do
+            {:ok, {^module, md5}} = :beam_lib.md5(binary)
+            assert module.module_info(:md5) == md5
+
+            %{
+              module: Atom.to_string(module),
+              source: path,
+              source_sha256: expected_source,
+              beam_sha256: digest(binary)
+            }
+          end
+        end)
+
+      %{sha: revision, checkout_sha: String.trim(head), loaded_modules: modules}
+    after
+      Code.compiler_options(Map.to_list(previous))
+    end
+  end
+
+  defp digest(content), do: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
+end
