@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
     ConsumerProgress,
     ConsumerTodo,
     InteractionEvent,
-    PublicationFence,
+    StatsPublicationFence,
     ReactionStats,
     MemberPreview
   }
@@ -45,7 +45,9 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
     )
 
     fences =
-      from(f in PublicationFence, where: f.target_type == ^target_type and f.target_ref in ^refs)
+      from(f in StatsPublicationFence,
+        where: f.target_type == ^target_type and f.target_ref in ^refs
+      )
 
     Repo.update_all(from(f in fences, update: [set: [deletion_revision: f.latest_revision]]),
       set: [deleted: true, repair_required: false, updated_at: now]

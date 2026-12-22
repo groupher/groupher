@@ -14,6 +14,7 @@ defmodule GroupherServer.Performance.SqlCapture do
   @window_key {__MODULE__, :window}
   @statements ~w(SELECT INSERT UPDATE DELETE WITH)
   @transactions ~w(BEGIN COMMIT ROLLBACK SAVEPOINT RELEASE)
+  @preview_relations ~w(interaction_member_previews interaction_consumer_progress)
 
   def capture(request_id, operation, run) do
     with_window(request_id, operation, fn window ->
@@ -43,7 +44,14 @@ defmodule GroupherServer.Performance.SqlCapture do
     elapsed = System.monotonic_time() - window.started
     events = :ets.tab2list(window.table)
     unknown = Enum.count(events, fn {scope, _} -> scope == :unattributed end)
-    queries = for {:request, query} <- events, do: query
+
+    queries =
+      events
+      |> Enum.flat_map(fn
+        {:request, query} -> [query]
+        _ -> []
+      end)
+      |> Enum.sort_by(& &1.sequence)
 
     status =
       cond do
@@ -148,11 +156,14 @@ defmodule GroupherServer.Performance.SqlCapture do
     sql = meta.query |> String.replace(~r/\s+/, " ") |> String.trim()
     normalized = String.replace(sql, ~r/(?:\$\d+|'(?:''|[^'])*'|\b\d+\b)/u, "?")
 
-    %{
+    record = %{
+      sequence: System.unique_integer([:positive, :monotonic]),
+      completedNative: System.monotonic_time(),
       fingerprint: digest(normalized),
       binding: binding_digest(Map.get(meta, :params)),
       origin: if(owner?, do: "request", else: "child"),
       source: meta.source,
+      previewRelations: Enum.filter(@preview_relations, &String.contains?(normalized, &1)),
       verb: sql |> String.split(" ", parts: 2) |> hd() |> String.upcase(),
       queryUs: micros(Map.get(times, :query_time, 0)),
       queueUs: micros(Map.get(times, :queue_time, 0)),
@@ -160,6 +171,22 @@ defmodule GroupherServer.Performance.SqlCapture do
       rows: result_rows(meta.result),
       error: match?({:error, _}, meta.result)
     }
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      {:current_stacktrace, frames} = Process.info(self(), :current_stacktrace)
+
+      caller =
+        Enum.find_value(frames, fn {module, function, arity, _location} ->
+          if module != __MODULE__ and
+               String.starts_with?(Atom.to_string(module), "Elixir.GroupherServer.") do
+            "#{inspect(module)}.#{function}/#{if(is_integer(arity), do: arity, else: length(arity))}"
+          end
+        end)
+
+      Map.merge(record, %{caller: caller, normalizedSql: normalized})
+    else
+      record
+    end
   end
 
   defp binding_digest(params) when is_list(params), do: digest(:erlang.term_to_binary(params))

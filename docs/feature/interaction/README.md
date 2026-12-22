@@ -30,4 +30,4 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 新合同仅面向新数据。完整入口、外部恢复、性能预算与生产切换条件记录在施工进度和验收方案中。
 
-[施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)
+[S1 前台 SQL 优化](roadmap/interaction-s1-sql-optimization.md) · [施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)

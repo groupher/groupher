@@ -69,6 +69,51 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end
   end
 
+  test "concurrent Post vote and withdrawal replays each commit one Fact change and event" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, post, _, voter} = mock_article(:post)
+      cleanup_sites([community])
+
+      for {run, action, expected} <- [
+            {&CMS.Interactions.upvote_result/3, :add, true},
+            {&CMS.Interactions.undo_upvote_result/3, :remove, false}
+          ] do
+        command_id = Ecto.UUID.generate()
+
+        tasks =
+          for _ <- 1..2 do
+            connection(fn ->
+              receive do
+                :start -> run.(post, voter, command_id)
+              end
+            end)
+          end
+
+        Enum.each(tasks, &send(&1.pid, :start))
+
+        for task <- tasks do
+          assert {:ok, %{reaction_outcome: :changed, interaction_state: state}} =
+                   Task.await(task, 10_000)
+
+          assert state.viewer_has_upvoted == expected
+        end
+
+        assert voted?(post, voter) == expected
+
+        receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+
+        assert Repo.aggregate(
+                 from(e in InteractionEvent,
+                   where:
+                     e.operation_ref == ^receipt.operation_ref and e.article_ref == ^post.id and
+                       e.type == :upvote and e.action == ^action
+                 ),
+                 :count
+               ) == 1
+      end
+    end)
+  end
+
   test "a Post comment in A can commit during B's read-only transition and waits for A's transition" do
     Sandbox.unboxed_run(Repo, fn ->
       {a, post, _, owner} = mock_article(:post)

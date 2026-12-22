@@ -1,0 +1,225 @@
+{
+  "baseline_commit": "f5d4d2ba1d98637e1199c1349cfef58de2cf87d0",
+  "production_candidate": "9d15b39240c8af29dcde2b9fe8bcf9086e49e408",
+  "initial_s1_head": "43f57f9eeaa0e6d55c690c9e0f09f8e32f405c6f",
+  "comparison_harness_commit": "e9e092d9f",
+  "reverse_harness_commit": "c0a293fde",
+  "database": "PostgreSQL 14.23 (Homebrew), max_connections=100, S1 standalone targets",
+  "migration": "20261221000200",
+  "serial_pool": 2,
+  "load_foreground_pool": 12,
+  "load_background_pool": 2,
+  "load_window_seconds": 30,
+  "load_rounds": 3,
+  "results": [
+    {
+      "name": "default-with-unit",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 6.5 seconds (0.00s async, 6.5s sync)",
+        "Result: 18 passed"
+      ]
+    },
+    {
+      "name": "attributed",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 7.1 seconds (0.00s async, 7.1s sync)",
+        "Result: 11 passed"
+      ]
+    },
+    {
+      "name": "default-recovery-recheck",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 6.0 seconds (0.00s async, 6.0s sync)",
+        "Result: 11 passed"
+      ]
+    },
+    {
+      "name": "attributed-recovery-recheck",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 8.7 seconds (0.00s async, 8.7s sync)",
+        "Result: 11 passed"
+      ]
+    },
+    {
+      "name": "capture-unit-after-style",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later, :performance]",
+        "Finished in 1.6 seconds (0.00s async, 1.6s sync)",
+        "Result: 7 passed"
+      ]
+    },
+    {
+      "name": "serial-smoke-after-style",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 4.6 seconds (0.00s async, 4.6s sync)",
+        "Result: 1 passed"
+      ]
+    },
+    {
+      "name": "final-scenario",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 1",
+        "Excluding tags: [:test, :later, :performance]",
+        "Including tags: [scenario_case: \"post.detail/read\", scenario_case: \"post.detail/deleted-status\", scenario_case: \"post.page/selection-scaling\", scenario_case: \"post.undo-upvote/first\", scenario_case: \"post.undo-upvote/replay\", scenario_case: \"post.undo-upvote/duplicate\", scenario_case: \"post.upvote/first\", scenario_case: \"post.upvote/replay\", scenario_case: \"post.upvote/stable\", scenario_case: \"post.upvote/duplicate\", scenario_case: \"post.upvote/interleaved-replay\", scenario_case: \"post.upvote/recovery\", scenario_case: \"post.upvote/rich\"]",
+        "Finished in 8.6 seconds (0.00s async, 8.6s sync)",
+        "Result: 13 passed, 5 excluded"
+      ]
+    },
+    {
+      "name": "serial-baseline",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 78.5 seconds (0.00s async, 78.5s sync)",
+        "Result: 1 passed"
+      ]
+    },
+    {
+      "name": "serial-reverse-baseline",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 68.1 seconds (0.00s async, 68.1s sync)",
+        "Result: 1 passed"
+      ]
+    },
+    {
+      "name": "load-1-baseline",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 149.8 seconds (0.00s async, 149.8s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "load-2-baseline",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 160.9 seconds (0.00s async, 160.9s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "load-3-baseline",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 153.5 seconds (0.00s async, 153.5s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "serial-candidate",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 63.9 seconds (0.00s async, 63.9s sync)",
+        "Result: 1 passed"
+      ]
+    },
+    {
+      "name": "serial-reverse-candidate",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 47.0 seconds (0.00s async, 47.0s sync)",
+        "Result: 1 passed"
+      ]
+    },
+    {
+      "name": "load-1-candidate",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 142.1 seconds (0.00s async, 142.1s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "load-2-candidate",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 140.2 seconds (0.00s async, 140.2s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "load-3-candidate",
+      "output": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 140.1 seconds (0.00s async, 140.1s sync)",
+        "Result: 2 passed"
+      ]
+    },
+    {
+      "name": "compile",
+      "exit_code": 0,
+      "output": []
+    },
+    {
+      "name": "style",
+      "exit_code": 0,
+      "output": [
+        "",
+        " 1 pass",
+        " 0 fail",
+        "Ran 1 test across 1 file. [16.29s]",
+        "Elixir module style passed.",
+        "wrapped inline do: 0 occurrence(s) in 0 file(s)"
+      ]
+    },
+    {
+      "name": "context",
+      "exit_code": 0,
+      "output": [
+        "(pass) rejects load_ on facades and both generic prefixes inside Passport [0.12ms]",
+        "",
+        " 8 pass",
+        " 0 fail",
+        "Ran 8 tests across 1 file. [58.00ms]",
+        "CMS facade boundary is clean across 11 facades and 23 commands."
+      ]
+    },
+    {
+      "name": "documentation",
+      "exit_code": 0,
+      "output": ["Documentation coverage passed."]
+    }
+  ],
+  "notes": [
+    "Initial synthetic telemetry test sigil delimiter fixed before accepting results.",
+    "Temporary simultaneous dev migration and normal test pool caused local connection-limit warnings; the formal comparison used pool 2 plus isolated load pools and zero errors.",
+    "Style checker identified root alias and multiline inline-do issues; test-only style fixes follow the measured harness, targeted smoke and unit reruns validate them.",
+    "No change to domain production code; previous full suite 3661 pass, 0 failures remains applicable."
+  ]
+}

@@ -44,6 +44,44 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     end
   end
 
+  @doc "Reads the current Post command viewer state and published versions in one snapshot."
+  def post_command_state(%{id: id, thread: :post}, %User{} = viewer) do
+    rows = AsyncRead.post_command_rows(id, viewer)
+    dimensions = Map.new(rows, &{{&1.type, &1.emotion}, &1})
+
+    with false <- Enum.any?(rows, & &1.stats_pending_repair),
+         %{{"upvote", "fixed"} => upvote, {"collect", "fixed"} => collect} <- dimensions do
+      emotions =
+        Enum.map(Config.emotions(), fn emotion ->
+          row = Map.fetch!(dimensions, {"emotion", Atom.to_string(emotion)})
+
+          %{
+            emotion: emotion,
+            count: row.count,
+            stats_revision: row.revision,
+            viewer_has_reacted: row.viewer_has_reacted,
+            published_viewer_has_reacted: row.published_viewer_has_reacted
+          }
+        end)
+
+      {:ok,
+       %{
+         interaction_revision: upvote.revision,
+         upvotes_count: upvote.count,
+         viewer_has_upvoted: upvote.viewer_has_reacted,
+         published_viewer_has_upvoted: upvote.published_viewer_has_reacted,
+         collect_revision: collect.revision,
+         collects_count: collect.count,
+         viewer_has_collected: collect.viewer_has_reacted,
+         published_viewer_has_collected: collect.published_viewer_has_reacted,
+         emotions: emotions,
+         viewer_emotion: Enum.find_value(emotions, &if(&1.viewer_has_reacted, do: &1.emotion))
+       }}
+    else
+      _ -> {:error, ErrorCat.projection_not_updated()}
+    end
+  end
+
   @doc """
   Returns batched Interaction states keyed by Artiment identity.
 

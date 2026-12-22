@@ -11,13 +11,21 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, ArticleUpvote, Embeds, Interaction.RoaringBitmap}
+
+  alias CMS.Model.{
+    Article,
+    ArticleCollect,
+    ArticleUpvote,
+    ArticleUserEmotion,
+    Embeds,
+    Interaction.RoaringBitmap
+  }
 
   alias CMS.Interactions.Model.{
     ConsumerProgress,
     InteractionEvent,
     MemberPreview,
-    PublicationFence,
+    StatsPublicationFence,
     ReactionStats
   }
 
@@ -27,7 +35,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
       where: a.id in ^ids,
       left_join: s in ReactionStats,
       on: s.article_id == a.id and s.type == "upvote" and s.emotion == "fixed",
-      left_join: fence in PublicationFence,
+      left_join: fence in StatsPublicationFence,
       on:
         fence.target_ref == type(a.id, :string) and fence.target_type == "article" and
           fence.type == "upvote" and fence.emotion == "fixed",
@@ -70,7 +78,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
           progress.target_type == "article" and progress.target_ref == type(a.id, :string) and
             progress.consumer == "preview" and progress.type == "upvote" and
             progress.emotion == "fixed" and progress.scope_ref == "stable",
-        left_join: fence in PublicationFence,
+        left_join: fence in StatsPublicationFence,
         on:
           fence.target_ref == type(a.id, :string) and fence.target_type == "article" and
             fence.type == "upvote" and fence.emotion == "fixed",
@@ -178,6 +186,64 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
     end
   end
 
+  @doc "同一 SQL 快照读取 Post 命令所需的当前 Fact 与已发布统计，不加载成员预览。"
+  def post_command_rows(id, %User{id: user_id}) do
+    dimensions =
+      [%{type: "upvote", emotion: "fixed"}, %{type: "collect", emotion: "fixed"}] ++
+        Enum.map(
+          CMS.Interactions.Config.emotions(),
+          &%{type: "emotion", emotion: Atom.to_string(&1)}
+        )
+
+    upvote =
+      from(f in ArticleUpvote,
+        where: f.article_id == parent_as(:target).id and f.user_id == ^user_id,
+        select: 1
+      )
+
+    collect =
+      from(f in ArticleCollect,
+        where: f.article_id == parent_as(:target).id and f.user_id == ^user_id,
+        select: 1
+      )
+
+    emotion =
+      from(f in ArticleUserEmotion,
+        where:
+          f.article_id == parent_as(:target).id and f.user_id == ^user_id and
+            f.emotion == parent_as(:dimension).emotion,
+        select: 1
+      )
+
+    from(a in Article,
+      as: :target,
+      where: a.id == ^id and a.thread == :post,
+      cross_join: d in values(dimensions, %{type: :string, emotion: :string}),
+      as: :dimension,
+      left_join: s in ReactionStats,
+      on: s.article_id == a.id and s.type == d.type and s.emotion == d.emotion,
+      left_join: fence in StatsPublicationFence,
+      on:
+        fence.target_type == "article" and fence.target_ref == type(a.id, :string) and
+          fence.type == d.type and fence.emotion == d.emotion,
+      select: %{
+        type: d.type,
+        emotion: d.emotion,
+        count: coalesce(s.count, 0),
+        revision: coalesce(s.revision, 0),
+        stats_pending_repair:
+          not is_nil(fence.id) and not fence.deleted and
+            (fence.repair_required or (fence.latest_revision > 0 and is_nil(s.id))),
+        viewer_has_reacted:
+          (d.type == "upvote" and exists(subquery(upvote))) or
+            (d.type == "collect" and exists(subquery(collect))) or
+            (d.type == "emotion" and exists(subquery(emotion))),
+        published_viewer_has_reacted: RoaringBitmap.contains(s.user_ids, ^user_id)
+      }
+    )
+    |> Repo.all()
+  end
+
   @doc "按稳定维度批量读取公开投影和当前本人事实。"
   def dimension_states(target_type, type, emotion, ids, viewer) do
     dimension_rows(target_type, type, [emotion], ids, viewer)
@@ -224,7 +290,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
           progress.target_type == ^target_type and progress.target_ref == type(a.id, :string) and
             progress.consumer == "preview" and progress.type == ^type and
             progress.emotion == d.emotion and progress.scope_ref == "stable",
-        left_join: fence in PublicationFence,
+        left_join: fence in StatsPublicationFence,
         on:
           fence.target_type == ^target_type and fence.target_ref == type(a.id, :string) and
             fence.type == ^type and fence.emotion == d.emotion,

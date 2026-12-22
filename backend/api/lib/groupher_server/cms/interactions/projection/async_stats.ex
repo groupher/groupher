@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     ConsumerTodo,
     InteractionEvent,
     Publication,
-    PublicationFence,
+    StatsPublicationFence,
     ReactionStats
   }
 
@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
       if fence.deleted do
         {:error, :deleted_target}
       else
-        Repo.update_all(from(f in PublicationFence, where: f.id == ^fence.id),
+        Repo.update_all(from(f in StatsPublicationFence, where: f.id == ^fence.id),
           set: [repair_required: true, updated_at: now]
         )
 
@@ -81,7 +81,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
     now = DateTime.utc_now(:second)
 
     Repo.all(
-      from(f in PublicationFence,
+      from(f in StatsPublicationFence,
         left_join: p in ConsumerProgress,
         on:
           p.consumer == ^@consumer and p.target_type == f.target_type and
@@ -190,7 +190,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   end
 
   defp fence_query(ids, dim) do
-    from(f in PublicationFence,
+    from(f in StatsPublicationFence,
       where:
         f.target_type == ^dim.target_type and f.target_ref in ^ids and f.type == ^dim.type and
           f.emotion == ^dim.emotion
@@ -211,7 +211,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         }
       )
 
-    Repo.insert_all(PublicationFence, rows, on_conflict: :nothing)
+    Repo.insert_all(StatsPublicationFence, rows, on_conflict: :nothing)
 
     fences =
       Repo.all(from(f in fence_query(ids, dim), order_by: f.target_ref, lock: "FOR UPDATE"))
@@ -473,7 +473,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
     {count, returned} =
       Repo.update_all(
-        from(f in PublicationFence,
+        from(f in StatsPublicationFence,
           join: v in values(versions, %{target_ref: :string, revision: :integer}),
           on: f.target_ref == v.target_ref,
           where:
@@ -657,7 +657,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   defp terminate(id, dim, progress, now) do
     [fence] = lock_fences([id], dim, now)
 
-    Repo.update_all(from(f in PublicationFence, where: f.id == ^fence.id),
+    Repo.update_all(from(f in StatsPublicationFence, where: f.id == ^fence.id),
       set: [
         deleted: true,
         deletion_revision: fence.latest_revision,

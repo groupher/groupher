@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
   require GroupherServer.CMS.Model.Interaction.RoaringBitmap
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.Model.{ConsumerTodo, Publication, PublicationFence, ReactionStats}
+  alias CMS.Interactions.Model.{ConsumerTodo, Publication, StatsPublicationFence, ReactionStats}
   alias CMS.Interactions.Projection.AsyncStats
   alias CMS.Model.Interaction.RoaringBitmap
   alias CMS.Outbox.InteractionDispatcher
@@ -26,7 +26,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
 
     for {post, actor} <- targets do
       assert %{count: 1, revision: 1, member: true} = stats(post.id, actor.id)
-      assert %{latest_revision: 1} = Repo.get_by!(PublicationFence, target_ref: post.id)
+      assert %{latest_revision: 1} = Repo.get_by!(StatsPublicationFence, target_ref: post.id)
       assert %{event_refs: [_]} = Repo.get_by!(Publication, target_ref: post.id, revision: 1)
       assert {:ok, _} = CMS.Interactions.undo_upvote(post, actor, Ecto.UUID.generate())
     end
@@ -63,7 +63,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
     assert %{count: 0, revision: 3, member: false} = stats(post.id, actor.id)
 
     assert %{latest_revision: 3, repair_required: false} =
-             Repo.get_by!(PublicationFence, target_ref: post.id)
+             Repo.get_by!(StatsPublicationFence, target_ref: post.id)
   end
 
   @tag timeout: 120_000
@@ -117,7 +117,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
     assert {:ok, _} = AsyncStats.publish([post.id])
 
     Repo.update_all(
-      from(f in PublicationFence, where: f.target_ref == ^post.id and f.type == "upvote"),
+      from(f in StatsPublicationFence, where: f.target_ref == ^post.id and f.type == "upvote"),
       set: [latest_revision: 120]
     )
 

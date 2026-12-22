@@ -1,3 +1,5 @@
+Code.require_file("../support/s1_revision.exs", __DIR__)
+
 defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   @moduledoc "正式互动运行链路的有界共同负载，使用当前 worktree 独立 dev 数据库。"
   use ExUnit.Case, async: false
@@ -55,6 +57,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
+    revision =
+      if System.get_env("INTERACTION_S1_REVISION"),
+        do: GroupherServer.Performance.S1Revision.load!()
+
     diagnostic_handler = {__MODULE__, :sql_metrics}
     counters = :counters.new(8, [:write_concurrency])
     diagnostic = System.get_env("INTERACTION_A8_DIAGNOSTIC") == "1"
@@ -268,6 +274,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     output = System.fetch_env!("INTERACTION_A8_REPORT")
 
     report = %{
+      revision: revision,
       modes: modes,
       sustained: sustained?,
       mixed_article_targets:
@@ -853,6 +860,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     started = System.monotonic_time(:millisecond)
 
+    lock_observer =
+      if System.get_env("INTERACTION_S1_REVISION") do
+        Task.async(fn ->
+          Repo.put_dynamic_repo(@foreground)
+          recovery_wait_samples(started, [])
+        end)
+      end
+
     tasks =
       for {actor, lane} <- Enum.with_index(actors) do
         Task.async(fn ->
@@ -864,9 +879,19 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
 
     rows = tasks |> Enum.flat_map(&Task.await(&1, 90_000 + seconds * 1_000))
     probes = Task.await(reader, 90_000 + seconds * 1_000)
+
+    lock_samples =
+      if lock_observer do
+        send(lock_observer.pid, :stop)
+        Task.await(lock_observer, 90_000)
+      else
+        []
+      end
+
     elapsed = System.monotonic_time(:millisecond) - started
     drain_started = System.monotonic_time(:millisecond)
-    drained = await_drain(drain_started + 30_000)
+    drain_budget = if System.get_env("INTERACTION_S1_REVISION"), do: 120_000, else: 30_000
+    drained = await_drain(drain_started + drain_budget)
     drain_ms = System.monotonic_time(:millisecond) - drain_started
 
     actual =
@@ -892,6 +917,8 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     successful = Enum.filter(rows, & &1.ok)
 
     %{
+      lock_samples: lock_samples,
+      request_throughput: length(rows) * 1_000 / max(elapsed, 1),
       attempts: length(rows),
       confirmed: length(successful),
       errors: length(rows) - length(successful),
