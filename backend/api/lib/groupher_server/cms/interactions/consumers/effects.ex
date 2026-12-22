@@ -17,11 +17,14 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   def run(role) when role in [:ticket, :achievement, :notification] do
     consumer = Atom.to_string(role)
     batch_size = if role == :ticket, do: 500, else: 200
+    group_batch_size = if role == :notification, do: 16, else: 8
 
     with {:ok, _} <- InteractionQueue.recover(consumer),
          {:ok, claims} <- InteractionQueue.claim(consumer, batch_size) do
       work = group(role, claims)
-      {:ok, work |> Enum.chunk_every(8) |> Enum.flat_map(&consume_groups(role, &1))}
+
+      {:ok,
+       work |> Enum.chunk_every(group_batch_size) |> Enum.flat_map(&consume_groups(role, &1))}
     end
   end
 

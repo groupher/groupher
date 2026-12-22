@@ -7,6 +7,7 @@ defmodule GroupherServer.Performance.S2Revision do
   @files ~w(
     groupher_server/accounts/profiles/persist.ex
     groupher_server/analysis/participation/persist.ex
+    groupher_server/analysis/interaction_checkpoints.ex
     groupher_server/cms/communities/subscriptions/persist.ex
     groupher_server/cms/communities/subscriptions/setup.ex
     groupher_server/cms/communities.ex
