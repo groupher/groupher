@@ -20,7 +20,7 @@ defmodule GroupherServer.Performance.SqlCase do
 
     {result, sample} =
       SqlCapture.capture(request_id, operation, fn ->
-        body =
+        response =
           conn
           |> put_req_header("x-request-id", request_id)
           |> post("/graphql", %{
@@ -28,9 +28,11 @@ defmodule GroupherServer.Performance.SqlCase do
             operationName: operation,
             variables: variables
           })
-          |> json_response(200)
+
+        body = json_response(response, 200)
 
         if probe = opts[:probe], do: probe.(body)
+        body = Map.put(body, :response_bytes, byte_size(response.resp_body))
 
         case {opts[:expected_error], error_codes(body)} do
           {code, [code]} when is_integer(code) -> {:ok, body}
@@ -49,6 +51,7 @@ defmodule GroupherServer.Performance.SqlCase do
 
     {body["data"],
      Map.merge(sample, %{
+       responseBytes: body.response_bytes,
        errorCodes: error_codes(body),
        document: SqlCapture.digest(query),
        fields: fields,
