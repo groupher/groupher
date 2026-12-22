@@ -83,7 +83,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Analysis do
     with {:ok, current} <- InteractionQueue.lock_batch(claims) do
       events =
         Repo.all(
-          from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+          from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
         )
 
       if length(events) != length(claims) do

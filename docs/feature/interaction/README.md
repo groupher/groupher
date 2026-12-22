@@ -22,7 +22,7 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 [Accounts 身份入口](../../../backend/api/lib/groupher_server/accounts/interaction_identity.ex) · [身份脱离维护](../../../backend/api/lib/groupher_server/cms/interactions/maintenance.ex)
 
-逐事件 Todo 与合并 Progress 的领取和到期恢复使用单条集合更新，先以有界、跳锁的物化集合锁定实际记录，再更新租约及领取代次。合并进度确认按当前代次、租约及覆盖边界执行条件更新，迟到或越界保持原错误语义。通知消费批次通过 Communities 集合核对已有订阅，缺失关系仍走正式订阅工作流。
+逐事件 Todo 与合并 Progress 的领取和到期恢复使用单条集合更新，先以有界、跳锁的物化集合锁定实际记录，再更新租约及领取代次。合并进度确认按当前代次、租约及覆盖边界执行条件更新，迟到或越界保持原错误语义。通知消费批次通过 Communities 集合核对已有订阅，缺失关系仍走正式订阅工作流。Stats 与 Preview 每组提交后归还连接，Analysis 与 Effects 读取源事件用共享行锁，仍阻止身份擦除和留存删除；Dispatcher 对可调度角色集合执行独立存在探针。
 
 管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 

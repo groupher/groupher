@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, Analysis, CMS, Passport, Repo}
   alias CMS.Articles.{BindingPersist, MutationLock}
-  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats, Consumers.Effects}
+  alias CMS.Interactions.{Consumers, MemberPreviews, Projection.AsyncStats, Consumers.Effects}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent, ReactionStats}
   alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
 
@@ -211,13 +211,17 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
                Repo.update_all(
                  from(t in ConsumerTodo,
                    where: t.consumer == "analysis" and t.target_ref in ^refs
-                 ), set: [consumer: consumer])
+                 ),
+                 set: [consumer: consumer]
+               )
 
       assert {2, _} =
                Repo.update_all(
                  from(p in ConsumerProgress,
                    where: p.consumer == "preview" and p.target_ref in ^refs
-                 ), set: [consumer: consumer])
+                 ),
+                 set: [consumer: consumer]
+               )
 
       for {claim, generation} <- [
             {&InteractionQueue.claim/2, :generation},
@@ -244,6 +248,49 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
         assert length(Enum.uniq(claimed)) == 2
         assert {:ok, []} = claim.(consumer, 1)
       end
+    end)
+  end
+
+  test "独立消费者读取同一可靠来源时共享锁允许并发交付" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, _author} = mock_article(:post)
+      cleanup_sites([community])
+      {:ok, actor} = db_insert(:user)
+      assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      event = vote_event(article, actor)
+      parent = self()
+
+      holder =
+        connection(fn ->
+          Repo.transact_result(fn ->
+            Repo.one!(from(e in InteractionEvent, where: e.id == ^event.id, lock: "FOR SHARE"))
+            send(parent, :source_locked)
+
+            receive do
+              :release -> {:ok, :released}
+            after
+              10_000 -> {:error, :source_lock_timeout}
+            end
+          end)
+        end)
+
+      assert_receive :source_locked, 2_000
+      worker = connection(fn -> Consumers.run(:analysis) end)
+
+      result =
+        try do
+          Task.yield(worker, 3_000)
+        after
+          send(holder.pid, :release)
+          assert {:ok, :released} = Task.await(holder)
+        end
+
+      if is_nil(result), do: Task.await(worker, 5_000)
+      assert {:ok, {:ok, _}} = result
+
+      assert %{status: :done} =
+               Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "analysis")
     end)
   end
 

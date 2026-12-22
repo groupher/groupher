@@ -47,6 +47,25 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
              Repo.get!(ConsumerProgress, claim.id)
   end
 
+  test "集合就绪探针保留未到期与有效领取过滤" do
+    {_, article, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, 1} = InteractionDispatcher.dispatch()
+    now = DateTime.utc_now(:second)
+
+    assert {:ok, ready} = InteractionQueue.ready_consumers(["analysis", "ticket", "absent"], now)
+    assert ready == MapSet.new(["analysis", "ticket"])
+
+    assert {:ok, [claim]} = InteractionQueue.claim("analysis")
+    assert {:ok, ready} = InteractionQueue.ready_consumers(["analysis", "ticket"], now)
+    assert ready == MapSet.new(["ticket"])
+
+    assert {:ok, ready} =
+             InteractionQueue.ready_consumers(["analysis", "ticket"], claim.lease_until)
+
+    assert ready == MapSet.new(["analysis", "ticket"])
+  end
+
   test "源事件可靠交接，Preview 每目标集合推进，迟到领取失效" do
     {_community, post, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())

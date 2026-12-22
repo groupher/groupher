@@ -10,8 +10,11 @@ defmodule GroupherServer.Performance.S2Revision do
     groupher_server/cms/communities/subscriptions/setup.ex
     groupher_server/cms/communities.ex
     groupher_server/messaging/notices/persist.ex
+    groupher_server/cms/outbox/interaction_dispatcher.ex
+    groupher_server/cms/outbox/interaction_consumer.ex
     groupher_server/cms/outbox/interaction_progress.ex
     groupher_server/cms/outbox/interaction_queue.ex
+    groupher_server/cms/interactions/consumers/analysis.ex
     groupher_server/cms/interactions/consumers/effects.ex
     groupher_server/cms/interactions/consumers/publications.ex
   )

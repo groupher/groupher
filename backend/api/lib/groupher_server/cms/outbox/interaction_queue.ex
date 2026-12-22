@@ -154,6 +154,33 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
     )
   end
 
+  @doc "用每个候选消费者的有界存在探针，一次读取全部已就绪角色。"
+  def ready_consumers([], _now), do: {:ok, MapSet.new()}
+
+  def ready_consumers(consumers, now) do
+    roles = Enum.map(consumers, &%{consumer: &1})
+
+    pending =
+      from(t in ConsumerTodo,
+        where:
+          t.consumer == parent_as(:role).consumer and
+            ((t.status == :pending and t.available_at <= ^now) or
+               (t.status == :claimed and t.lease_until <= ^now)),
+        select: 1
+      )
+
+    ready =
+      Repo.all(
+        from(r in values(roles, %{consumer: :string}),
+          as: :role,
+          where: exists(subquery(pending)),
+          select: r.consumer
+        )
+      )
+
+    {:ok, MapSet.new(ready)}
+  end
+
   @doc "锁定一次有效领取，领域效果与后续确认应在同一事务内完成。"
   def lock(%ConsumerTodo{} = todo) do
     now = DateTime.utc_now(:second)

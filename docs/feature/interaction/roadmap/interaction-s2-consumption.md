@@ -196,3 +196,17 @@ Search 113,012 条 SQL、Cache 100,396 条，Notification 57,563 条。调度相
 [候选逐批账单](interaction-s2-evidence/candidate-consumer-cost.ndjson.gz)
 
 本批定向 Dispatcher、租约、发布、效果及恢复用例 43/43 通过（32.5s），资料锁升级的独立连接回归通过（2.4s）。
+
+### 第一版持续候选（fd341787d）
+
+24 并发、64 篇分散 Post、300 秒，确认 43,722 次（145.60/s），峰值待办 29,948，最老 Todo 208.459s。请求 p95 576.497ms、p99 873.630ms，普通读 p95 930.528ms、p99 1291.971ms；停写超过 30s 未结清（测试 1/2，360.1s）。与基准相比有效输入下降 14.1%，因此不能将积压下降 32.3% 当作同输入容量收益。有效变化均成功、零死锁、Stats 计数差异零。最后积压 Notification 15,113、Analysis 11,061、Achievement 1,966。
+
+实际 Oban Job 累计排队 Notification 200.3s、Analysis 204.5s、Achievement 218.4s，Stats 11.5s、Preview 16.8s。后台 Ecto Queue 累计等待 853.1s，Dispatcher 扫描所在进程 104.5s，Oban Producer 115.8s。Stats 累计 query 128.6s，调度扫描及入队 45.9s，连接占用与共享效果队列等待仍是主要问题。
+
+[第一版持续候选](interaction-s2-evidence/candidate-open-24-300s.json.gz) · [第一版重启恢复](interaction-s2-evidence/candidate-open-recovery.json)
+
+重启后，原版候选剩余 2,418 条 Notification 待办，7.291s 自动结清，源数量 43,722 不变、Stats/Preview 和 Analysis 对账无差异。
+
+新增候选以保留现有接口为前提：Stats / Preview 每组独立事务提交后归还连接；只读取可靠事件而不修改载荷的 Analysis 和 Effects 使用 `FOR SHARE`，仍排斥来源身份擦除与留存删除。Dispatcher 一次用相关 `EXISTS` 探针读取各类未被已调度 Job 覆盖的就绪 Todo 和发布进度，保留原角色顺序、到期条件及补扫周期。
+
+第二版候选 Dispatcher、效果、Analysis、发布和恢复定向 44/44 通过（27.8s），真实自动调度与独立消费者来源共享锁专项 2/2 通过（7.3s，24 项排除）。

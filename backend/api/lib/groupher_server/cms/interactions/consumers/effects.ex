@@ -109,7 +109,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(current) do
@@ -231,7 +231,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(claims) do
@@ -246,7 +246,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
     events =
       Repo.all(
-        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+        from(e in InteractionEvent, where: e.id in ^ids, order_by: e.id, lock: "FOR SHARE")
       )
 
     if length(events) == length(claims) do
@@ -348,7 +348,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp source(claim) do
-    case Repo.one(from(e in InteractionEvent, where: e.id == ^claim.event_id, lock: "FOR UPDATE")) do
+    case Repo.one(from(e in InteractionEvent, where: e.id == ^claim.event_id, lock: "FOR SHARE")) do
       nil -> {:error, :interaction_effect_source_missing}
       event -> {:ok, event}
     end
