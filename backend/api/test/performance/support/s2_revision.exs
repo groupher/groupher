@@ -1,5 +1,10 @@
 defmodule GroupherServer.Performance.S2Revision do
-  @moduledoc "在独立验收 VM 中复现 S2 起始生产代码，校验变更文件和实际加载模块。"
+  @moduledoc """
+  在独立验收 VM 中复现 S2 的固定历史生产版本。
+  本清单对应第二轮 S2 相对起始提交的 14 个生产差异文件，
+  仅在差异完全一致且生产源码干净的 checkout 使用。
+  第一轮历史报告使用其归档提交中的 13 文件清单。
+  """
   import ExUnit.Assertions
 
   @baseline "d8ad327029b099ab87b95ca601c631ab4a3bb3d2"

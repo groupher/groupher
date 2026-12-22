@@ -26,7 +26,12 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
         )
       )
 
-    {:ok, ids |> Enum.chunk_every(8) |> Enum.flat_map(&repair_targets/1)}
+    results = ids |> Enum.chunk_every(8) |> Enum.flat_map(&repair_targets/1)
+
+    case Enum.filter(results, &match?({:error, _}, &1)) do
+      [] -> {:ok, results}
+      failures -> {:error, {:interaction_checkpoint_repair_failed, failures}}
+    end
   end
 
   # Share the article/progress locks and transaction across a bounded set of
@@ -113,6 +118,9 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
         nil -> {:ok, :deleted}
       end
     end)
+  rescue
+    error in [Postgrex.Error, DBConnection.ConnectionError] ->
+      {:error, {:interaction_checkpoint_target_failed, id, error}}
   end
 
   defp advance(progress) do

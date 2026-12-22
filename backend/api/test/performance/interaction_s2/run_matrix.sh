@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 顺序运行 S2 对照窗口。数据库操作由当前 worktree 的 Dev Hub 核对归属。
+# 顺序运行 S2 历史对照窗口。每次测量都会重建当前 worktree 的专属 dev 库。
+# 仅用于允许清空的隔离 secondary；数据库操作由 Dev Hub 校验归属及运行状态。
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -98,5 +99,5 @@ case "${1:-}" in
     run_case "fairness-$revision" "$revision" 12 30 hotspot '' 1
     run_case fairness-candidate candidate 12 30 hotspot '' 1
     ;;
-  *) echo 'usage: run_matrix.sh fixed|matrix|fairness|probe [baseline|round1|candidate] [rate|open] [seconds] [2|4|6]' >&2; exit 2 ;;
+  *) echo 'usage: run_matrix.sh fixed|matrix|fairness [baseline|round1]|probe [baseline|round1|candidate] [rate|open] [seconds] [2|4|6]' >&2; exit 2 ;;
 esac

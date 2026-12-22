@@ -32,6 +32,153 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     :ok
   end
 
+  test "checkpoint batch rollback isolates a persistent SQL failure and preserves later targets" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, first, _, owner} = mock_article(:post)
+      cleanup_sites([community])
+      {_, failing, _, _} = mock_article(:post, community, owner)
+      {_, last, _, _} = mock_article(:post, community, owner)
+      now = DateTime.utc_now(:second)
+      week = Analysis.ArticleInsights.Calendar.floor(now, :week)
+      prior = DateTime.add(week, -168, :hour)
+      checkpoint = Analysis.Model.InteractionCheckpoint
+      progress = Analysis.Model.InteractionProgress
+      hour = Analysis.Model.InteractionHour
+
+      [first, failing, last]
+      |> Enum.with_index()
+      |> Enum.each(fn {article, index} ->
+        occurred = DateTime.add(prior, index, :hour)
+
+        Repo.insert!(
+          struct(progress, %{
+            article_id: article.id,
+            type: "upvote",
+            emotion: "fixed",
+            dirty_from: occurred,
+            generation: 1
+          })
+        )
+
+        # Each row fits bigint, but summing the failing target's two rows
+        # overflows the SQL cast during the actual checkpoint transaction.
+        values =
+          if article.id == failing.id,
+            do: [5_000_000_000_000_000_000, 5_000_000_000_000_000_000],
+            else: [1]
+
+        Enum.with_index(values)
+        |> Enum.each(fn {value, offset} ->
+          Repo.insert!(
+            struct(hour, %{
+              article_id: article.id,
+              type: "upvote",
+              emotion: "fixed",
+              bucket_started_at: DateTime.add(occurred, offset, :hour),
+              adds: value,
+              net: value
+            })
+          )
+        end)
+      end)
+
+      test_pid = self()
+      trace = make_ref()
+
+      :ok =
+        :telemetry.attach(
+          trace,
+          @query_event,
+          fn _, _, metadata, _ ->
+            if self() == test_pid do
+              cond do
+                String.starts_with?(
+                  metadata.query,
+                  ~s(INSERT INTO "cms"."analysis_interaction_checkpoints")
+                ) and
+                    match?({:ok, _}, metadata.result) ->
+                  send(test_pid, {:checkpoint_insert, trace})
+
+                match?({:error, %Postgrex.Error{}}, metadata.result) ->
+                  send(test_pid, {:checkpoint_sql_failure, trace})
+
+                String.downcase(metadata.query) == "rollback" ->
+                  snapshot =
+                    Task.async(fn ->
+                      Sandbox.unboxed_run(Repo, fn ->
+                        {Repo.get_by(checkpoint, article_id: first.id),
+                         Repo.get_by!(progress, article_id: first.id).published_until}
+                      end)
+                    end)
+                    |> Task.await(5_000)
+
+                  send(test_pid, {:checkpoint_rollback, trace, snapshot})
+
+                true ->
+                  :ok
+              end
+            end
+          end,
+          nil
+        )
+
+      try do
+        failed_id = Repo.get_by!(progress, article_id: failing.id).id
+
+        assert {:error,
+                {:interaction_checkpoint_repair_failed,
+                 [
+                   {:error,
+                    {:interaction_checkpoint_target_failed, ^failed_id,
+                     %Postgrex.Error{postgres: %{code: :numeric_value_out_of_range}}}}
+                 ]}} =
+                 CMS.Interactions.Consumers.Analysis.run()
+
+        assert_receive {:checkpoint_insert, ^trace}
+        assert_receive {:checkpoint_sql_failure, ^trace}
+        assert_receive {:checkpoint_rollback, ^trace, {nil, nil}}
+        assert_receive {:checkpoint_insert, ^trace}
+        assert_receive {:checkpoint_sql_failure, ^trace}
+        assert_receive {:checkpoint_rollback, ^trace, {%{total: 1}, ^week}}
+        assert_receive {:checkpoint_insert, ^trace}
+      after
+        :telemetry.detach(trace)
+      end
+
+      for article <- [first, last] do
+        assert %{cutoff_at: ^week, total: 1, generation: 1} =
+                 Repo.get_by!(checkpoint, article_id: article.id)
+
+        assert %{published_until: ^week, dirty_from: nil, generation: 1} =
+                 Repo.get_by!(progress, article_id: article.id)
+      end
+
+      assert %{published_until: nil, generation: 1} =
+               Repo.get_by!(progress, article_id: failing.id)
+
+      refute Repo.exists?(from(c in checkpoint, where: c.article_id == ^failing.id))
+
+      assert {2, _} =
+               Repo.update_all(from(h in hour, where: h.article_id == ^failing.id),
+                 set: [adds: 1, net: 1]
+               )
+
+      assert {:ok, _} = CMS.Interactions.Consumers.Analysis.run()
+      assert {:ok, _} = CMS.Interactions.Consumers.Analysis.run()
+
+      assert %{cutoff_at: ^week, total: 2, generation: 1} =
+               Repo.get_by!(checkpoint, article_id: failing.id)
+
+      assert %{published_until: ^week, dirty_from: nil, generation: 1} =
+               Repo.get_by!(progress, article_id: failing.id)
+
+      for article <- [first, failing, last] do
+        assert Repo.aggregate(from(c in checkpoint, where: c.article_id == ^article.id), :count) ==
+                 1
+      end
+    end)
+  end
+
   for {target, existing?} <- [
         {:article, false},
         {:article, true},
