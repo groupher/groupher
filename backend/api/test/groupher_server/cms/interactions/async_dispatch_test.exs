@@ -52,18 +52,49 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
     assert {:ok, 1} = InteractionDispatcher.dispatch()
     now = DateTime.utc_now(:second)
+    analysis = "s2-ready-analysis-#{article.id}"
+    ticket = "s2-ready-ticket-#{article.id}"
+    absent = "s2-ready-absent-#{article.id}"
 
-    assert {:ok, ready} = InteractionQueue.ready_consumers(["analysis", "ticket", "absent"], now)
-    assert ready == MapSet.new(["analysis", "ticket"])
+    # The ready probe is global to a consumer, so give this test's dispatched
+    # rows unique consumer names inside its rollback-only transaction.
+    for {existing, isolated} <- [{"analysis", analysis}, {"ticket", ticket}] do
+      assert {1, _} =
+               Repo.update_all(
+                 from(t in ConsumerTodo,
+                   where: t.target_ref == ^article.id and t.consumer == ^existing
+                 ),
+                 set: [consumer: isolated]
+               )
+    end
 
-    assert {:ok, [claim]} = InteractionQueue.claim("analysis")
-    assert {:ok, ready} = InteractionQueue.ready_consumers(["analysis", "ticket"], now)
-    assert ready == MapSet.new(["ticket"])
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket, absent], now)
+    assert ready == MapSet.new([analysis, ticket])
+
+    assert {:ok, [claim]} = InteractionQueue.claim(analysis)
+    assert claim.target_ref == article.id
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], now)
+    assert ready == MapSet.new([ticket])
 
     assert {:ok, ready} =
-             InteractionQueue.ready_consumers(["analysis", "ticket"], claim.lease_until)
+             InteractionQueue.ready_consumers([analysis, ticket], claim.lease_until)
 
-    assert ready == MapSet.new(["analysis", "ticket"])
+    assert ready == MapSet.new([analysis, ticket])
+
+    due = DateTime.add(claim.lease_until, 1, :second)
+
+    assert {1, _} =
+             Repo.update_all(
+               from(t in ConsumerTodo,
+                 where: t.target_ref == ^article.id and t.consumer == ^ticket
+               ),
+               set: [available_at: due]
+             )
+
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], claim.lease_until)
+    assert ready == MapSet.new([analysis])
+    assert {:ok, ready} = InteractionQueue.ready_consumers([analysis, ticket], due)
+    assert ready == MapSet.new([analysis, ticket])
   end
 
   test "源事件可靠交接，Preview 每目标集合推进，迟到领取失效" do

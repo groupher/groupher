@@ -1,0 +1,6 @@
+固定计划 50/s 的基准运行，PostgreSQL 日志 2026-12-22 17:08:13.566 CST
+Process 15032 waits for ShareLock on transaction 58216183; blocked by process 15033.
+Process 15033 waits for ShareLock on transaction 58216159; blocked by process 15032.
+15032: SELECT accounts.users WHERE id = $1 FOR UPDATE
+15033: SELECT interaction_events WHERE id = ANY($1) ORDER BY id FOR UPDATE
+同 100/s 基准锁环，省略返回字段列表与无关日志。

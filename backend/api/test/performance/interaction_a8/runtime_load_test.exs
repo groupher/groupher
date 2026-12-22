@@ -1003,7 +1003,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       mismatches: mismatches,
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
       pending_samples:
-        Enum.map(probes, &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms])),
+        Enum.map(
+          probes,
+          &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms, :role_snapshot])
+        ),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       error_examples: rows |> Enum.reject(& &1.ok) |> Enum.take(3)
@@ -1098,6 +1101,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           oldest_pending_ages()
         end
 
+      role_snapshot = s2_role_snapshot(length(rows))
       Process.sleep(250)
 
       probe_until(deadline, ids, paths, actor, [
@@ -1109,9 +1113,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           ok: not Map.has_key?(result, "errors")
         }
         |> then(fn sample ->
-          if System.get_env("INTERACTION_S2") == "1",
-            do: Map.put(sample, :oldest_pending_age_ms, ages),
-            else: sample
+          if System.get_env("INTERACTION_S2") == "1" do
+            Map.merge(sample, %{oldest_pending_age_ms: ages, role_snapshot: role_snapshot})
+          else
+            sample
+          end
         end)
         | rows
       ])
@@ -1368,7 +1374,10 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         Enum.map(mismatches, &Map.take(&1, [:target_type, :type, :emotion, :thread])),
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
       pending_samples:
-        Enum.map(probes, &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms])),
+        Enum.map(
+          probes,
+          &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms, :role_snapshot])
+        ),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       operation_counts: Enum.frequencies_by(successful, & &1.operation),
@@ -1684,6 +1693,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
       ages = if sustained? and rem(index, 10) == 0, do: oldest_pending_ages(), else: nil
+      role_snapshot = s2_role_snapshot(index)
       Process.sleep(250)
 
       mixed_probes(
@@ -1700,10 +1710,82 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
             latency: latency,
             ok: ok
           }
+          |> then(fn sample ->
+            if System.get_env("INTERACTION_S2_ROLE_SERIES") == "1" do
+              Map.put(sample, :role_snapshot, role_snapshot)
+            else
+              sample
+            end
+          end)
           | rows
         ],
         sustained?
       )
+    end
+  end
+
+  # Cumulative values preserve the separate units of reliable events, Todo rows
+  # and merged Progress generations. Sample every ten probes in dedicated
+  # role-series windows to avoid charging each normal read for full aggregates.
+  defp s2_role_snapshot(index) do
+    if System.get_env("INTERACTION_S2_ROLE_SERIES") == "1" and rem(index, 10) == 0 do
+      now = DateTime.utc_now()
+
+      todos =
+        Repo.all(
+          from(t in ConsumerTodo,
+            group_by: t.consumer,
+            select: %{
+              role: t.consumer,
+              pending: filter(count(), t.status in [:pending, :claimed, :failed]),
+              completed: filter(count(), t.status in [:done, :terminated]),
+              claimed: filter(count(), t.status == :claimed),
+              failed: filter(count(), t.status == :failed),
+              oldest: filter(min(t.inserted_at), t.status in [:pending, :claimed, :failed])
+            }
+          )
+        )
+
+      progress =
+        Repo.all(
+          from(p in ConsumerProgress,
+            group_by: p.consumer,
+            select: %{
+              role: p.consumer,
+              requested: sum(p.requested),
+              applied: sum(p.applied),
+              pending_targets:
+                filter(count(), p.status != :terminated and p.requested > p.applied),
+              claimed: filter(count(), p.status == :claimed),
+              failed: filter(count(), p.status == :failed),
+              oldest:
+                filter(
+                  min(p.oldest_pending_at),
+                  p.status != :terminated and p.requested > p.applied
+                )
+            }
+          )
+        )
+
+      sources =
+        Repo.one!(
+          from(e in InteractionEvent,
+            select: %{total: count(), dispatched: filter(count(), not e.wakeup_pending)}
+          )
+        )
+
+      ages = fn rows ->
+        Enum.map(rows, fn row ->
+          Map.put(
+            row,
+            :oldest_age_ms,
+            if(row.oldest, do: max(DateTime.diff(now, row.oldest, :millisecond), 0), else: nil)
+          )
+          |> Map.delete(:oldest)
+        end)
+      end
+
+      %{sources: sources, todos: ages.(todos), progress: ages.(progress)}
     end
   end
 
