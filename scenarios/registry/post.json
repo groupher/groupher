@@ -95,7 +95,7 @@
         "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
       },
       "sql": {
-        "cases": ["first", "replay"]
+        "cases": ["first", "replay", "duplicate"]
       }
     }
   },
@@ -109,7 +109,7 @@
         "targets": ["community.post.detail"]
       },
       "sql": {
-        "cases": ["first", "replay"]
+        "cases": ["first", "replay", "stable", "duplicate", "interleaved-replay"]
       }
     }
   },

@@ -136,10 +136,14 @@
   "post.track-view/first": [{ "identity": "signed-in-reader", "size": 1 }],
   "post.track-view/immediate-retry": [{ "identity": "signed-in-reader", "size": 1 }],
   "post.trash/first": [{ "identity": "owner", "size": 0 }],
+  "post.undo-upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "post.undo-upvote/first": [{ "identity": "signed-in", "size": 1 }],
   "post.undo-upvote/replay": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/first": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/interleaved-replay": [{ "identity": "signed-in", "size": 1 }],
   "post.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
+  "post.upvote/stable": [{ "identity": "signed-in", "size": 1 }],
   "ticket.detail/visibility": [
     { "identity": "guest", "publication": "published", "sources": 1 },
     { "identity": "ticket-manager", "publication": "draft", "sources": 1 }
