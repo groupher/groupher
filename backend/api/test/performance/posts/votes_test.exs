@@ -84,6 +84,119 @@ defmodule GroupherServer.Performance.PostVotesTest do
     measure(fixture, "UpvotePost", "upvotePost", "post.upvote/recovery", 1)
   end
 
+  test "upvote recovers the committed command after the private snapshot fails" do
+    fixture = with_vote()
+    issue(fixture, "UndoUpvotePost", "undoUpvotePost")
+    publish()
+    fixture = renew_command(fixture)
+    command_id = fixture.variables.commandId
+
+    fence =
+      Repo.get_by!(CMS.Interactions.Model.PublicationFence,
+        target_ref: fixture.post.id,
+        type: "upvote",
+        emotion: "fixed"
+      )
+
+    owner = self()
+    marker = make_ref()
+    Process.put(marker, :armed)
+
+    :ok =
+      :telemetry.attach(
+        marker,
+        [:groupher_server, :repo, :query],
+        fn _, _, meta, _ ->
+          if self() == owner do
+            case Process.get(marker) do
+              :armed ->
+                if meta.source == "article_bindings" and
+                     String.contains?(meta.query, "interaction_reaction_stats") do
+                  Process.put(marker, :injecting)
+
+                  Repo.update_all(
+                    from(f in CMS.Interactions.Model.PublicationFence, where: f.id == ^fence.id),
+                    set: [repair_required: true]
+                  )
+
+                  Process.put(marker, :injected)
+                end
+
+              :injected ->
+                if meta.source == "articles" and
+                     String.contains?(meta.query, "interaction_publication_fences") do
+                  Process.put(marker, :private_query)
+                end
+
+              _ ->
+                :ok
+            end
+          end
+        end,
+        nil
+      )
+
+    try do
+      assert {:error, reason} =
+               CMS.Interactions.upvote_result(fixture.post, fixture.user, command_id)
+
+      assert reason == CMS.Interactions.ErrorCat.projection_not_updated()
+      assert Process.get(marker) == :private_query
+    after
+      :telemetry.detach(marker)
+      Process.delete(marker)
+
+      Repo.update_all(
+        from(f in CMS.Interactions.Model.PublicationFence, where: f.id == ^fence.id),
+        set: [repair_required: false]
+      )
+    end
+
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+
+    event_query =
+      from(e in CMS.Interactions.Model.InteractionEvent,
+        where: e.operation_ref == ^receipt.operation_ref
+      )
+
+    assert Repo.aggregate(event_query, :count) == 1
+
+    assert Repo.exists?(
+             from(f in CMS.Model.ArticleUpvote,
+               where: f.article_id == ^fixture.post.id and f.user_id == ^fixture.user.id
+             )
+           )
+
+    assert {:ok, result} =
+             CMS.Interactions.upvote_result(fixture.post, fixture.user, command_id)
+
+    assert result.reaction_outcome == :changed
+    assert result.article_stats.upvotes_count == 0
+    refute result.interaction_state.published_viewer_has_upvoted
+    assert result.interaction_state.viewer_has_upvoted
+    assert result.interaction_state.interaction_revision == fence.latest_revision
+
+    assert Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id).operation_ref ==
+             receipt.operation_ref
+
+    assert Repo.aggregate(event_query, :count) == 1
+
+    publish()
+
+    assert {:ok, published} =
+             CMS.Interactions.upvote_result(fixture.post, fixture.user, command_id)
+
+    assert published.reaction_outcome == :changed
+    assert published.article_stats.upvotes_count == 1
+    assert published.interaction_state.published_viewer_has_upvoted
+    assert published.interaction_state.viewer_has_upvoted
+
+    assert published.interaction_state.interaction_revision >
+             result.interaction_state.interaction_revision
+
+    assert Repo.aggregate(event_query, :count) == 1
+  end
+
   @tag scenario_case: "post.upvote/rich"
   test "adds a vote on an article with attachment, tag and comments" do
     {community, _post, attrs, user} = mock_article(:post)
@@ -191,14 +304,7 @@ defmodule GroupherServer.Performance.PostVotesTest do
     assert Enum.count(after_transaction, &(&1.source == "article_bindings")) == 1
     refute Enum.any?(after_transaction, &(&1.source in ["communities", "users"]))
 
-    refute Enum.any?(after_transaction, fn query ->
-             sql = Map.get(query, :normalizedSql, "")
-
-             String.contains?(sql, [
-               "interaction_member_previews",
-               "interaction_consumer_progress"
-             ])
-           end)
+    assert Enum.all?(after_transaction, &(&1.previewRelations == []))
 
     result = data[field]
     assert result["commandId"] == fixture.variables.commandId

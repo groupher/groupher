@@ -31,6 +31,44 @@ defmodule GroupherServer.Performance.SqlCaptureTest do
     refute Jason.encode!(evidence) =~ "SELECT u0"
   end
 
+  test "marks preview relations in joins and subqueries without exposing SQL by default" do
+    previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+
+    on_exit(fn ->
+      if previous,
+        do: System.put_env("SCENARIO_SQL_ATTRIBUTION", previous),
+        else: System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+    end)
+
+    for mode <- ["0", "1"] do
+      System.put_env("SCENARIO_SQL_ATTRIBUTION", mode)
+
+      {_, evidence} =
+        SqlCapture.capture("preview-relations", "FixtureRead", fn ->
+          Repo.all(from(u in User, select: u.id, limit: 1))
+
+          :telemetry.execute([:groupher_server, :repo, :query], %{query_time: 0}, %{
+            query:
+              ~s|SELECT a.id FROM "cms"."articles" AS a LEFT JOIN "cms"."interaction_member_previews" AS p ON true WHERE EXISTS (SELECT 1 FROM cms.interaction_consumer_progress WHERE target_ref = $1)|,
+            source: "articles",
+            params: ["private-value"],
+            result: {:ok, %{num_rows: 1}}
+          })
+
+          {:ok, :read}
+        end)
+
+      [normal, forbidden] = evidence.queries
+      assert normal.previewRelations == []
+
+      assert forbidden.previewRelations ==
+               ~w(interaction_member_previews interaction_consumer_progress)
+
+      assert Map.has_key?(forbidden, :normalizedSql) == (mode == "1")
+      refute Jason.encode!(evidence) =~ "private-value"
+    end
+  end
+
   test "counts distinct bindings only within a SQL shape and never publishes binding values" do
     {:ok, first} = db_insert(:user)
     {:ok, second} = db_insert(:user)

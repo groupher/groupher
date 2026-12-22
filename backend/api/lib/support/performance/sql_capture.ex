@@ -14,6 +14,7 @@ defmodule GroupherServer.Performance.SqlCapture do
   @window_key {__MODULE__, :window}
   @statements ~w(SELECT INSERT UPDATE DELETE WITH)
   @transactions ~w(BEGIN COMMIT ROLLBACK SAVEPOINT RELEASE)
+  @preview_relations ~w(interaction_member_previews interaction_consumer_progress)
 
   def capture(request_id, operation, run) do
     with_window(request_id, operation, fn window ->
@@ -162,6 +163,7 @@ defmodule GroupherServer.Performance.SqlCapture do
       binding: binding_digest(Map.get(meta, :params)),
       origin: if(owner?, do: "request", else: "child"),
       source: meta.source,
+      previewRelations: Enum.filter(@preview_relations, &String.contains?(normalized, &1)),
       verb: sql |> String.split(" ", parts: 2) |> hd() |> String.upcase(),
       queryUs: micros(Map.get(times, :query_time, 0)),
       queueUs: micros(Map.get(times, :queue_time, 0)),
