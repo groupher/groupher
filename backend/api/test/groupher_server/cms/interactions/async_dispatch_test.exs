@@ -48,9 +48,13 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
   end
 
   test "集合就绪探针保留未到期与有效领取过滤" do
-    {_, article, _, actor} = mock_article(:post)
+    {community, article, _, actor} = mock_article(:post)
+    {_, other, _, _} = mock_article(:post, community, actor)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-    assert {:ok, 1} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.upvote(other, actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    event = Repo.get_by!(InteractionEvent, article_ref: article.id, action: :add)
+    refute event.wakeup_pending
     now = DateTime.utc_now(:second)
     analysis = "s2-ready-analysis-#{article.id}"
     ticket = "s2-ready-ticket-#{article.id}"
@@ -62,7 +66,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
       assert {1, _} =
                Repo.update_all(
                  from(t in ConsumerTodo,
-                   where: t.target_ref == ^article.id and t.consumer == ^existing
+                   where: t.event_id == ^event.id and t.consumer == ^existing
                  ),
                  set: [consumer: isolated]
                )
