@@ -35,9 +35,11 @@ defmodule GroupherServer.Performance.SqlCaptureTest do
     previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
 
     on_exit(fn ->
-      if previous,
-        do: System.put_env("SCENARIO_SQL_ATTRIBUTION", previous),
-        else: System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+      if previous do
+        System.put_env("SCENARIO_SQL_ATTRIBUTION", previous)
+      else
+        System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+      end
     end)
 
     for mode <- ["0", "1"] do

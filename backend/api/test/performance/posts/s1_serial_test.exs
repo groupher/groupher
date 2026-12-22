@@ -4,7 +4,8 @@ Code.require_file("../support/s1_revision.exs", __DIR__)
 defmodule GroupherServer.Performance.S1SerialTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
-  alias GroupherServer.Performance.{SqlCase, S1Revision}
+  alias GroupherServer.Performance
+  alias Performance.{SqlCapture, SqlCase, S1Revision}
   @moduletag :performance
   @moduletag skip: System.get_env("INTERACTION_S1_SERIAL") != "1"
   @moduletag timeout: 300_000
@@ -67,7 +68,7 @@ defmodule GroupherServer.Performance.S1SerialTest do
               :native,
               :microsecond
             ),
-          metrics: GroupherServer.Performance.SqlCapture.counts(sample.queries),
+          metrics: SqlCapture.counts(sample.queries),
           document: sample.document,
           fields: sample.fields,
           post_commit_queries:
