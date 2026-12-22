@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncModelTest do
   alias CMS.Interactions.Model.{
     ConsumerTodo,
     InteractionEvent,
-    PublicationFence,
+    StatsPublicationFence,
     ReactionStats
   }
 
@@ -70,7 +70,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncModelTest do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     refute Repo.exists?(from(s in ReactionStats, where: s.article_id == ^article.id))
 
-    fence = %PublicationFence{
+    fence = %StatsPublicationFence{
       target_type: "article",
       target_ref: article.id,
       type: "upvote",
@@ -109,7 +109,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncModelTest do
              )
 
     assert {1, _} = Repo.delete_all(from(s in ReactionStats, where: s.article_id == ^article.id))
-    assert %{latest_revision: 1} = Repo.get!(PublicationFence, persisted.id)
+    assert %{latest_revision: 1} = Repo.get!(StatsPublicationFence, persisted.id)
   end
 
   defp assert_sql(table, operation) do

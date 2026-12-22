@@ -1,8 +1,8 @@
-defmodule GroupherServer.CMS.Interactions.Model.PublicationFence do
+defmodule GroupherServer.CMS.Interactions.Model.StatsPublicationFence do
   @moduledoc """
   保存独立统计发布版本、维修状态及目标永久删除下界。
 
-      CMS.Interactions -> PublicationFence -> PostgreSQL
+      CMS.Interactions -> StatsPublicationFence -> PostgreSQL
   """
 
   use Ecto.Schema

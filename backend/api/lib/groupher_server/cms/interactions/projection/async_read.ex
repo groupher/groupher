@@ -17,7 +17,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
     ConsumerProgress,
     InteractionEvent,
     MemberPreview,
-    PublicationFence,
+    StatsPublicationFence,
     ReactionStats
   }
 
@@ -27,7 +27,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
       where: a.id in ^ids,
       left_join: s in ReactionStats,
       on: s.article_id == a.id and s.type == "upvote" and s.emotion == "fixed",
-      left_join: fence in PublicationFence,
+      left_join: fence in StatsPublicationFence,
       on:
         fence.target_ref == type(a.id, :string) and fence.target_type == "article" and
           fence.type == "upvote" and fence.emotion == "fixed",
@@ -70,7 +70,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
           progress.target_type == "article" and progress.target_ref == type(a.id, :string) and
             progress.consumer == "preview" and progress.type == "upvote" and
             progress.emotion == "fixed" and progress.scope_ref == "stable",
-        left_join: fence in PublicationFence,
+        left_join: fence in StatsPublicationFence,
         on:
           fence.target_ref == type(a.id, :string) and fence.target_type == "article" and
             fence.type == "upvote" and fence.emotion == "fixed",
@@ -224,7 +224,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
           progress.target_type == ^target_type and progress.target_ref == type(a.id, :string) and
             progress.consumer == "preview" and progress.type == ^type and
             progress.emotion == d.emotion and progress.scope_ref == "stable",
-        left_join: fence in PublicationFence,
+        left_join: fence in StatsPublicationFence,
         on:
           fence.target_type == ^target_type and fence.target_ref == type(a.id, :string) and
             fence.type == ^type and fence.emotion == d.emotion,

@@ -161,7 +161,7 @@ defmodule GroupherServer.CMS.ArticleStats do
              on:
                upvote.article_id == stats.article_id and upvote.type == "upvote" and
                  upvote.emotion == "fixed",
-             left_join: fence in CMS.Interactions.Model.PublicationFence,
+             left_join: fence in CMS.Interactions.Model.StatsPublicationFence,
              on:
                fence.target_type == "article" and
                  fence.target_ref == type(stats.article_id, :string) and fence.type == "upvote" and
@@ -387,7 +387,7 @@ defmodule GroupherServer.CMS.ArticleStats do
       )
 
     repair =
-      from(f in CMS.Interactions.Model.PublicationFence,
+      from(f in CMS.Interactions.Model.StatsPublicationFence,
         left_join: r in ReactionStats,
         on:
           r.article_id == parent_as(:article_stats).article_id and r.type == f.type and
