@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionRetention do
     ConsumerTodo,
     InteractionEvent,
     Publication,
-    PublicationFence
+    StatsPublicationFence
   }
 
   alias CMS.Model.CommandReceipt
@@ -61,7 +61,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionRetention do
 
   defp prune_publications(cutoff, limit) do
     newer =
-      from(f in PublicationFence,
+      from(f in StatsPublicationFence,
         where:
           f.target_type == parent_as(:publication).target_type and
             f.target_ref == parent_as(:publication).target_ref and

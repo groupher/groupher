@@ -92,7 +92,7 @@ defmodule GroupherServer.Performance.PostVotesTest do
     command_id = fixture.variables.commandId
 
     fence =
-      Repo.get_by!(CMS.Interactions.Model.PublicationFence,
+      Repo.get_by!(CMS.Interactions.Model.StatsPublicationFence,
         target_ref: fixture.post.id,
         type: "upvote",
         emotion: "fixed"
@@ -115,7 +115,9 @@ defmodule GroupherServer.Performance.PostVotesTest do
                   Process.put(marker, :injecting)
 
                   Repo.update_all(
-                    from(f in CMS.Interactions.Model.PublicationFence, where: f.id == ^fence.id),
+                    from(f in CMS.Interactions.Model.StatsPublicationFence,
+                      where: f.id == ^fence.id
+                    ),
                     set: [repair_required: true]
                   )
 
@@ -147,7 +149,7 @@ defmodule GroupherServer.Performance.PostVotesTest do
       Process.delete(marker)
 
       Repo.update_all(
-        from(f in CMS.Interactions.Model.PublicationFence, where: f.id == ^fence.id),
+        from(f in CMS.Interactions.Model.StatsPublicationFence, where: f.id == ^fence.id),
         set: [repair_required: false]
       )
     end
