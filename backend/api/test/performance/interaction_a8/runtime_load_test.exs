@@ -57,6 +57,9 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
   end
 
   test "真实 GraphQL 共同负载、后台调度、停止写入后自动追平" do
+    s2? = System.get_env("INTERACTION_S2") == "1"
+    if s2?, do: assert(is_nil(System.get_env("INTERACTION_S1_REVISION")))
+
     revision =
       if System.get_env("INTERACTION_S1_REVISION"),
         do: GroupherServer.Performance.S1Revision.load!()
@@ -90,7 +93,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
         fn [_app, pool, :query],
            measurements,
            metadata,
-           {counters, diagnostic, roles, detailed_sql} ->
+           {counters, diagnostic, roles, detailed_sql, s2?} ->
           offset = if pool == :interaction_a8_foreground, do: 0, else: 4
           :counters.add(counters, offset + 1, 1)
 
@@ -137,6 +140,12 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               metric = "sql:#{source}:#{operation}"
               :ets.update_counter(roles, {role, metric}, increments, {{role, metric}, 0, 0, 0})
 
+              if s2? and detailed_sql do
+                fingerprint = :crypto.hash(:sha256, metadata.query) |> Base.encode16(case: :lower)
+                key = "fingerprint:#{source}:#{operation}:#{fingerprint}"
+                :ets.update_counter(roles, {role, key}, increments, {{role, key}, 0, 0, 0})
+              end
+
               if role == "scheduler" do
                 owner = inspect(:proc_lib.initial_call(self()))
                 owner_metric = "owner:#{owner}:#{source}:#{operation}"
@@ -161,7 +170,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
               :ok
           end
         end,
-        {counters, diagnostic, roles, detailed_sql}
+        {counters, diagnostic, roles, detailed_sql, s2?}
       )
 
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
@@ -295,10 +304,14 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       windows: []
     }
 
+    report = if s2?, do: Map.put(report, :s2_source, s2_source(root)), else: report
     File.write!(output, Jason.encode!(report, pretty: true))
 
     case {recovery_only?, System.get_env("INTERACTION_A8_DOWNTIME_SECONDS"),
           System.get_env("INTERACTION_A8_ANALYSIS_DOWNTIME_SECONDS")} do
+      {true, nil, nil} when s2? and not mixed? ->
+        post_recovery_report(report, targets, output, recovery_complete, eventually_recovered)
+
       {true, nil, nil} ->
         assert mixed?
 
@@ -369,6 +382,35 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     :telemetry.detach({__MODULE__, :sql_metrics})
     :telemetry.detach({__MODULE__, :role_metrics})
     Repo.put_dynamic_repo(Repo)
+  end
+
+  defp post_recovery_report(report, targets, output, within_budget, recovered) do
+    ids = Repo.all(from(e in InteractionEvent, select: e.id))
+
+    mismatches =
+      Enum.count(targets, fn article ->
+        not matched_dimension?(%{
+          target_type: "article",
+          target_id: article.id,
+          type: "upvote",
+          emotion: "fixed"
+        })
+      end)
+
+    result =
+      Map.merge(report, %{
+        workload: "post_restart_recovery",
+        within_recovery_budget: within_budget and report.recovery_ms <= 30_000,
+        recovered: recovered,
+        after_recovery: pending_roles(),
+        source_count: length(ids),
+        mismatches: mismatches,
+        analysis_missing: missing_analysis(ids)
+      })
+
+    File.write!(output, Jason.encode!(result, pretty: true))
+    assert result.source_count == report.prior_source_count
+    assert result.recovered and result.mismatches == 0 and result.analysis_missing == 0
   end
 
   defp recovery_report(report, mixed, output, within_budget, recovered, analysis_ids) do
@@ -820,6 +862,24 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     end
   end
 
+  defp s2_source(root) do
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+
+    {diff, 0} =
+      System.cmd("git", ["diff", "HEAD", "--", "backend/api/lib", "backend/api/config"], cd: root)
+
+    assert diff == ""
+
+    dispatcher = to_string(:code.which(InteractionDispatcher))
+    assert String.starts_with?(dispatcher, Path.join(root, "backend/api/_build/test/"))
+
+    %{
+      sha: String.trim(sha),
+      dispatcher_sha256:
+        :crypto.hash(:sha256, File.read!(dispatcher)) |> Base.encode16(case: :lower)
+    }
+  end
+
   defp start_repo(name, target, pool_size) do
     start_supervised!(
       Supervisor.child_spec(
@@ -861,19 +921,22 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     started = System.monotonic_time(:millisecond)
 
     lock_observer =
-      if System.get_env("INTERACTION_S1_REVISION") do
+      if System.get_env("INTERACTION_S1_REVISION") || System.get_env("INTERACTION_S2") == "1" do
         Task.async(fn ->
           Repo.put_dynamic_repo(@foreground)
           recovery_wait_samples(started, [])
         end)
       end
 
+    rate = s2_input_rate()
+
     tasks =
       for {actor, lane} <- Enum.with_index(actors) do
         Task.async(fn ->
           Repo.put_dynamic_repo(@foreground)
           states = Map.new(ids, &{&1, MapSet.member?(existing, {&1, actor.id})})
-          operations(deadline, ids, paths, actor, states, lane, [])
+          pacing = if rate, do: {started, rate, length(actors), lane}, else: nil
+          operations(deadline, ids, paths, actor, states, lane, [], pacing)
         end)
       end
 
@@ -916,7 +979,7 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
     mismatches = Enum.count(ids, &(Map.get(actual, &1, 0) != Map.get(published, &1, 0)))
     successful = Enum.filter(rows, & &1.ok)
 
-    %{
+    result = %{
       lock_samples: lock_samples,
       request_throughput: length(rows) * 1_000 / max(elapsed, 1),
       attempts: length(rows),
@@ -931,14 +994,40 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       drain_complete: drained,
       mismatches: mismatches,
       pending_max: Enum.max(Enum.map(probes, & &1.pending), fn -> 0 end),
-      pending_samples: Enum.map(probes, &Map.take(&1, [:at, :pending, :roles])),
+      pending_samples:
+        Enum.map(probes, &Map.take(&1, [:at, :pending, :roles, :oldest_pending_age_ms])),
       source_count: Repo.aggregate(InteractionEvent, :count),
       publication_count: Repo.aggregate(Publication, :count),
       error_examples: rows |> Enum.reject(& &1.ok) |> Enum.take(3)
     }
+
+    if rate do
+      Map.merge(result, %{
+        target_input_rate: rate,
+        planned_attempts: rate * seconds,
+        missed_attempts: max(rate * seconds - length(rows), 0)
+      })
+    else
+      result
+    end
   end
 
-  defp operations(deadline, ids, paths, actor, states, index, rows) do
+  defp s2_input_rate do
+    case System.get_env("INTERACTION_S2_INPUT_RATE") do
+      nil ->
+        nil
+
+      value ->
+        assert System.get_env("INTERACTION_S2") == "1"
+        rate = String.to_integer(value)
+        assert rate > 0
+        rate
+    end
+  end
+
+  defp operations(deadline, ids, paths, actor, states, index, rows, pacing) do
+    pacing = await_input_slot(pacing)
+
     if System.monotonic_time(:millisecond) >= deadline do
       rows
     else
@@ -962,8 +1051,21 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       ok = get_in(result, ["data", field, "reactionOutcome"]) == "CHANGED"
       states = if ok, do: Map.put(states, id, not current), else: states
       row = %{ok: ok, latency: latency, error: if(ok, do: nil, else: Map.get(result, "errors"))}
-      operations(deadline, ids, paths, actor, states, index + 1, [row | rows])
+      operations(deadline, ids, paths, actor, states, index + 1, [row | rows], pacing)
     end
+  end
+
+  defp await_input_slot(nil), do: nil
+
+  defp await_input_slot({started, rate, lanes, slot}) do
+    now = System.monotonic_time(:millisecond)
+    # Skip elapsed slots instead of replaying them as a burst after a slow request.
+    current_slot =
+      max(slot, slot + max(div((now - started) * rate - slot * 1_000, lanes * 1_000), 0) * lanes)
+
+    due = started + div(current_slot * 1_000, rate)
+    Process.sleep(max(due - now, 0))
+    {started, rate, lanes, current_slot + lanes}
   end
 
   defp probe_until(deadline, ids, paths, actor, rows) do
@@ -982,6 +1084,12 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
       latency = System.monotonic_time(:microsecond) - start
       roles = pending_roles()
       pending = Enum.sum(Map.values(roles))
+
+      ages =
+        if System.get_env("INTERACTION_S2") == "1" and rem(length(rows), 10) == 0 do
+          oldest_pending_ages()
+        end
+
       Process.sleep(250)
 
       probe_until(deadline, ids, paths, actor, [
@@ -992,6 +1100,11 @@ defmodule GroupherServer.Test.Performance.InteractionA8.RuntimeLoadTest do
           latency: latency,
           ok: not Map.has_key?(result, "errors")
         }
+        |> then(fn sample ->
+          if System.get_env("INTERACTION_S2") == "1",
+            do: Map.put(sample, :oldest_pending_age_ms, ages),
+            else: sample
+        end)
         | rows
       ])
     end
