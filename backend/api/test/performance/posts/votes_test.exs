@@ -161,17 +161,20 @@ defmodule GroupherServer.Performance.PostVotesTest do
 
     assert Repo.aggregate(event_query, :count) == 1
 
-    assert Repo.exists?(
-             from(f in CMS.Model.ArticleUpvote,
-               where: f.article_id == ^fixture.post.id and f.user_id == ^fixture.user.id
-             )
-           )
+    fact_query =
+      from(f in CMS.Model.ArticleUpvote,
+        where: f.article_id == ^fixture.post.id and f.user_id == ^fixture.user.id
+      )
+
+    fact = Repo.one!(fact_query)
 
     assert {:ok, result} =
              CMS.Interactions.upvote_result(fixture.post, fixture.user, command_id)
 
     assert result.reaction_outcome == :changed
     assert result.article_stats.upvotes_count == 0
+    assert result.article_stats.interaction_revision == fence.latest_revision
+    assert Repo.one!(fact_query) == fact
     refute result.interaction_state.published_viewer_has_upvoted
     assert result.interaction_state.viewer_has_upvoted
     assert result.interaction_state.interaction_revision == fence.latest_revision
@@ -188,6 +191,11 @@ defmodule GroupherServer.Performance.PostVotesTest do
 
     assert published.reaction_outcome == :changed
     assert published.article_stats.upvotes_count == 1
+
+    assert published.article_stats.interaction_revision ==
+             published.interaction_state.interaction_revision
+
+    assert Repo.one!(fact_query) == fact
     assert published.interaction_state.published_viewer_has_upvoted
     assert published.interaction_state.viewer_has_upvoted
 
@@ -195,6 +203,26 @@ defmodule GroupherServer.Performance.PostVotesTest do
              result.interaction_state.interaction_revision
 
     assert Repo.aggregate(event_query, :count) == 1
+
+    assert {:ok, _} =
+             CMS.Interactions.undo_upvote_result(fixture.post, fixture.user, Ecto.UUID.generate())
+
+    assert {:ok, historical} =
+             CMS.Interactions.upvote_result(fixture.post, fixture.user, command_id)
+
+    assert historical.reaction_outcome == :changed
+    assert historical.article_stats.upvotes_count == 1
+    assert historical.interaction_state.published_viewer_has_upvoted
+    refute historical.interaction_state.viewer_has_upvoted
+
+    assert historical.interaction_state.interaction_revision ==
+             published.interaction_state.interaction_revision
+
+    refute Repo.exists?(fact_query)
+    assert Repo.aggregate(event_query, :count) == 1
+
+    assert Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id).operation_ref ==
+             receipt.operation_ref
   end
 
   @tag scenario_case: "post.upvote/rich"

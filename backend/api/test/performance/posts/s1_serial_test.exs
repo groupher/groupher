@@ -69,7 +69,14 @@ defmodule GroupherServer.Performance.S1SerialTest do
             ),
           metrics: GroupherServer.Performance.SqlCapture.counts(sample.queries),
           document: sample.document,
-          fields: sample.fields
+          fields: sample.fields,
+          post_commit_queries:
+            sample.queries
+            |> Enum.drop_while(&(&1.verb != "COMMIT"))
+            |> Enum.drop(1)
+            |> Enum.map(
+              &Map.take(&1, [:source, :verb, :fingerprint, :queryUs, :queueUs, :decodeUs])
+            )
         }
 
         File.write!(
