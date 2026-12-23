@@ -65,11 +65,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 30,
-        "p50": 30,
-        "p95": 30,
-        "p99": 30,
-        "max": 30
+        "min": 28,
+        "p50": 28,
+        "p95": 28,
+        "p99": 28,
+        "max": 28
       },
       "after_sql": {
         "min": 5,
@@ -77,6 +77,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -139,11 +146,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 28,
-        "p50": 28,
-        "p95": 28,
-        "p99": 28,
-        "max": 28
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
       },
       "after_sql": {
         "min": 3,
@@ -151,6 +158,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -220,11 +234,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 30,
-        "p50": 30,
-        "p95": 30,
-        "p99": 30,
-        "max": 30
+        "min": 28,
+        "p50": 28,
+        "p95": 28,
+        "p99": 28,
+        "max": 28
       },
       "after_sql": {
         "min": 5,
@@ -232,6 +246,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -294,11 +315,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 28,
-        "p50": 28,
-        "p95": 28,
-        "p99": 28,
-        "max": 28
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
       },
       "after_sql": {
         "min": 3,
@@ -306,6 +327,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -375,11 +403,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -387,6 +415,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -449,11 +484,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 3,
@@ -461,6 +496,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -530,11 +572,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -542,6 +584,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -604,11 +653,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 3,
@@ -616,6 +665,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -685,11 +741,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 25,
-        "p50": 25,
-        "p95": 25,
-        "p99": 25,
-        "max": 25
+        "min": 23,
+        "p50": 23,
+        "p95": 23,
+        "p99": 23,
+        "max": 23
       },
       "after_sql": {
         "min": 4,
@@ -697,6 +753,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -759,13 +822,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 21,
-        "p50": 21,
-        "p95": 21,
-        "p99": 21,
-        "max": 21
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -840,11 +910,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 25,
-        "p50": 25,
-        "p95": 25,
-        "p99": 25,
-        "max": 25
+        "min": 23,
+        "p50": 23,
+        "p95": 23,
+        "p99": 23,
+        "max": 23
       },
       "after_sql": {
         "min": 4,
@@ -852,6 +922,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -914,13 +991,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 21,
-        "p50": 21,
-        "p95": 21,
-        "p99": 21,
-        "max": 21
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -995,11 +1079,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 4,
@@ -1007,6 +1091,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1069,13 +1160,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -1150,11 +1248,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 4,
@@ -1162,6 +1260,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1224,13 +1329,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -1305,11 +1417,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 31,
-        "p50": 31,
-        "p95": 31,
-        "p99": 31,
-        "max": 31
+        "min": 29,
+        "p50": 29,
+        "p95": 29,
+        "p99": 29,
+        "max": 29
       },
       "after_sql": {
         "min": 6,
@@ -1317,6 +1429,13 @@
         "p95": 6,
         "p99": 6,
         "max": 6
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1379,11 +1498,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 29,
-        "p50": 29,
-        "p95": 29,
-        "p99": 29,
-        "max": 29
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
       },
       "after_sql": {
         "min": 3,
@@ -1391,6 +1510,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -1460,11 +1586,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 31,
-        "p50": 31,
-        "p95": 31,
-        "p99": 31,
-        "max": 31
+        "min": 29,
+        "p50": 29,
+        "p95": 29,
+        "p99": 29,
+        "max": 29
       },
       "after_sql": {
         "min": 6,
@@ -1472,6 +1598,13 @@
         "p95": 6,
         "p99": 6,
         "max": 6
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1534,11 +1667,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 29,
-        "p50": 29,
-        "p95": 29,
-        "p99": 29,
-        "max": 29
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
       },
       "after_sql": {
         "min": 3,
@@ -1546,6 +1679,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -1615,11 +1755,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 6,
@@ -1627,6 +1767,13 @@
         "p95": 6,
         "p99": 6,
         "max": 6
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1689,11 +1836,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 3,
@@ -1701,6 +1848,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -1770,11 +1924,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 6,
@@ -1782,6 +1936,13 @@
         "p95": 6,
         "p99": 6,
         "max": 6
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1844,11 +2005,11 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 3,
@@ -1856,6 +2017,13 @@
         "p95": 3,
         "p99": 3,
         "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     }
   },
@@ -1925,11 +2093,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 25,
-        "p50": 25,
-        "p95": 25,
-        "p99": 25,
-        "max": 25
+        "min": 23,
+        "p50": 23,
+        "p95": 23,
+        "p99": 23,
+        "max": 23
       },
       "after_sql": {
         "min": 5,
@@ -1937,6 +2105,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -1999,13 +2174,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 21,
-        "p50": 21,
-        "p95": 21,
-        "p99": 21,
-        "max": 21
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2080,11 +2262,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 25,
-        "p50": 25,
-        "p95": 25,
-        "p99": 25,
-        "max": 25
+        "min": 23,
+        "p50": 23,
+        "p95": 23,
+        "p99": 23,
+        "max": 23
       },
       "after_sql": {
         "min": 5,
@@ -2092,6 +2274,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2154,13 +2343,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 21,
-        "p50": 21,
-        "p95": 21,
-        "p99": 21,
-        "max": 21
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2235,11 +2431,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -2247,6 +2443,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2309,13 +2512,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2390,11 +2600,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -2402,6 +2612,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2464,13 +2681,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2545,11 +2769,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 20,
-        "p50": 20,
-        "p95": 20,
-        "p99": 20,
-        "max": 20
+        "min": 18,
+        "p50": 18,
+        "p95": 18,
+        "p99": 18,
+        "max": 18
       },
       "after_sql": {
         "min": 5,
@@ -2557,6 +2781,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2619,13 +2850,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 10,
-        "p50": 10,
-        "p95": 10,
-        "p99": 10,
-        "max": 10
+        "min": 8,
+        "p50": 8,
+        "p95": 8,
+        "p99": 8,
+        "max": 8
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2700,11 +2938,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 20,
-        "p50": 20,
-        "p95": 20,
-        "p99": 20,
-        "max": 20
+        "min": 18,
+        "p50": 18,
+        "p95": 18,
+        "p99": 18,
+        "max": 18
       },
       "after_sql": {
         "min": 5,
@@ -2712,6 +2950,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2774,13 +3019,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 10,
-        "p50": 10,
-        "p95": 10,
-        "p99": 10,
-        "max": 10
+        "min": 8,
+        "p50": 8,
+        "p95": 8,
+        "p99": 8,
+        "max": 8
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -2855,11 +3107,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -2867,6 +3119,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -2929,13 +3188,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -3010,11 +3276,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 5,
@@ -3022,6 +3288,13 @@
         "p95": 5,
         "p99": 5,
         "max": 5
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -3084,13 +3357,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -3165,11 +3445,11 @@
         "max": 16
       },
       "transaction_sql": {
-        "min": 20,
-        "p50": 20,
-        "p95": 20,
-        "p99": 20,
-        "max": 20
+        "min": 18,
+        "p50": 18,
+        "p95": 18,
+        "p99": 18,
+        "max": 18
       },
       "after_sql": {
         "min": 4,
@@ -3177,6 +3457,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -3239,13 +3526,20 @@
         "max": 4
       },
       "transaction_sql": {
-        "min": 10,
-        "p50": 10,
-        "p95": 10,
-        "p99": 10,
-        "max": 10
+        "min": 8,
+        "p50": 8,
+        "p95": 8,
+        "p99": 8,
+        "max": 8
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -3320,11 +3614,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 20,
-        "p50": 20,
-        "p95": 20,
-        "p99": 20,
-        "max": 20
+        "min": 18,
+        "p50": 18,
+        "p95": 18,
+        "p99": 18,
+        "max": 18
       },
       "after_sql": {
         "min": 4,
@@ -3332,6 +3626,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -3394,13 +3695,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 10,
-        "p50": 10,
-        "p95": 10,
-        "p99": 10,
-        "max": 10
+        "min": 8,
+        "p50": 8,
+        "p95": 8,
+        "p99": 8,
+        "max": 8
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -3475,11 +3783,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 4,
@@ -3487,6 +3795,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -3549,13 +3864,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,
@@ -3630,11 +3952,11 @@
         "max": 15
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
         "min": 4,
@@ -3642,6 +3964,13 @@
         "p95": 4,
         "p99": 4,
         "max": 4
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
       }
     },
     "candidate": {
@@ -3704,13 +4033,20 @@
         "max": 3
       },
       "transaction_sql": {
-        "min": 6,
-        "p50": 6,
-        "p95": 6,
-        "p99": 6,
-        "max": 6
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
       },
       "after_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      },
+      "transaction_control_sql": {
         "min": 2,
         "p50": 2,
         "p95": 2,

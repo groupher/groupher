@@ -78,10 +78,19 @@ pnpm scenario:run post.upvote post.undo-upvote post.collect post.emotion comment
 详细诊断设置 `SCENARIO_SQL_ATTRIBUTION=1`。基准串行测试在 `backend/api` 执行，`SCENARIO_GRAPHQL_DIR` 指向 Scenario 导出的文档目录。
 
 ```bash
-INTERACTION_S3_SERIAL=1 INTERACTION_S3_COLD=50 INTERACTION_S3_STEADY=100 \
-SCENARIO_GRAPHQL_DIR="$documents" SCENARIO_SQL_REPORT="$output" MIX_ENV=test \
-mix test test/performance/interaction_s3/serial_test.exs --include performance --seed 0 --max-cases 1
+repo_root=$(git rev-parse --show-toplevel)
+documents="$repo_root/docs/feature/interaction/roadmap/interaction-s3-evidence/graphql"
+evidence_dir=$(mktemp -d /tmp/interaction-s3-reproduce.XXXXXX)
+for revision in baseline initial_candidate; do
+  INTERACTION_S3_SERIAL=1 INTERACTION_S3_REVISION="$revision" \
+  INTERACTION_S3_COLD=50 INTERACTION_S3_STEADY=100 SCENARIO_SQL_ATTRIBUTION=0 \
+  INTERACTION_S3_REVISION_REPORT="$evidence_dir/$revision-revision.json" \
+  SCENARIO_GRAPHQL_DIR="$documents" SCENARIO_SQL_REPORT="$evidence_dir/$revision.ndjson" MIX_ENV=test \
+  mix test test/performance/interaction_s3/serial_test.exs --include performance --seed 0 --max-cases 1 || exit 1
+done
 ```
+
+将 `INTERACTION_S3_REVISION` 设为 `initial_candidate` 可复现本章原 B1 候选，设为 `candidate` 可复现 Review 修正后的最终生产版本。三个版本分别通过独立 VM 加载，记录源码与实际加载模块的校验信息，详见下文复现约束。
 
 ## 候选施工与初轮验收
 
@@ -106,10 +115,10 @@ mix test test/performance/interaction_s3/serial_test.exs --include performance -
 
 新命令首次执行偶尔因认证用户活动更新时间增加一条 SQL。S1 原注册选集保持 `13/13/9/9`。收藏重复语义的既有 4702 错误保留，SQL 24→10。Article 结果投影去掉了三个分别读取维度的查询中重复的预览加载，剩余公开 Stats 和私人 Fact 各有独立快照。Comment 的真实选集需要预览和父文章归属，保留这些读回。当前事务锁、Receipt、事件登记、命令日志以及 doc 站点权限读取仍计入前台成本。
 
-已确认一次合并 folder 更新的初版会重置其它主题计数，新增混合主题回归后修正为完整保持原 embed 身份和字段、在行锁内一次更新。同类收藏测试复跑 36 项全部通过（8.7s）。Interaction、Gate、Command、Accounts、GraphQL 写入口针对性套件 313 通过、27 跳过，0 失败（43.7s）。跳过项含独立数据库并发测试，单独运行。前端两个缓存套件 44 项通过（3.90s），当前 optimistic execute、Article/Comment 回执、Comment 缓存和 cmdIntent 恢复相关五个套件 65 项通过（2.61s），合计 109 项。Core 3,150 个文件类型检查通过。
+已确认一次合并 folder 更新的初版会重置其它主题计数，新增混合主题回归后修正为完整保持原 embed 身份和字段、一次更新。初轮仍沿用历史收藏夹取锁形式，Review 发现实际 SQL 缺少行锁，最终已修正，见文末复验。同类收藏测试复跑 36 项全部通过（8.7s）。Interaction、Gate、Command、Accounts、GraphQL 写入口针对性套件 313 通过、27 跳过，0 失败（43.7s）。跳过项含独立数据库并发测试，单独运行。前端两个缓存套件 44 项通过（3.90s），当前 optimistic execute、Article/Comment 回执、Comment 缓存和 cmdIntent 恢复相关五个套件 65 项通过（2.61s），合计 109 项。Core 3,150 个文件类型检查通过。
 
-- [最终 Registry](interaction-s3-evidence/registry-candidate.ndjson)
-- [最终 Registry 详细归因](interaction-s3-evidence/registry-candidate-attribution.ndjson)
+- [初轮候选 Registry](interaction-s3-evidence/registry-candidate.ndjson)
+- [初轮候选 Registry 详细归因](interaction-s3-evidence/registry-candidate-attribution.ndjson)
 - [完整串行基线](interaction-s3-evidence/serial-baseline.ndjson)
 - 原生选集位于 `interaction-s3-evidence/graphql/`，例如 [UpvotePost](interaction-s3-evidence/graphql/UpvotePost.graphql)
 
@@ -121,36 +130,46 @@ mix test test/performance/interaction_s3/serial_test.exs --include performance -
 
 按相同场景组合汇总，排除 144 个预热样本，两侧各 7,224 个正式请求。总 SQL 241,721→131,537（下降 45.6%），累计 query 时间 256.286→159.003s（下降 38.0%），累计 queue 时间 28.944→10.582s，累计 decode 时间 0.218→0.097s。HTTP 请求级合并分布 p50 32.1→18.7ms、p95 160.2→102.5ms、p99 351.6→311.4ms。此汇总反映同一测试组合，单独入口的尾分位波动及反序验证见后文。
 
+| 请求类型     | 每侧正式样本 | 基准 SQL | 初轮候选 SQL |  降幅 |
+| ------------ | -----------: | -------: | -----------: | ----: |
+| 首次有效操作 |        3,612 |  159,533 |       97,799 | 38.7% |
+| 同 ID 重放   |        3,612 |   82,188 |       33,738 | 58.9% |
+| 合计         |        7,224 |  241,721 |      131,537 | 45.6% |
+
+首次和重放各占正式样本的一半。生产请求的重放比例尚未知，因此混合降幅对应固定 B1 测试组合，日常首次有效操作可单独参考 38.7% 的 SQL 降幅。
+
 下表为固定资源 100 轮首次有效操作的中位数及尾分位，SQL/行数为真实执行，query、queue、decode 为每个请求的 SQL 汇总中位数。延迟和数据库时间单位 ms，响应体为字节范围。全量 120 个组（包括重放、新资源、密集 Comment）的 p50、p95、p99、范围及文档哈希见[汇总](interaction-s3-evidence/serial-summary.json)。 汇总工具核对每个组样本数和 GraphQL 文档哈希完全一致；各组响应字节中位数的最大差值为 2 字节，完整字段仍由正确性断言和冻结选集覆盖。
 
 | 类型      | 入口                   |   SQL | 事务前/内/后   |   query p50 | queue p50 | decode p50 |    HTTP p50 |      HTTP p95 |      HTTP p99 | 响应字节            |
 | --------- | ---------------------- | ----: | -------------- | ----------: | --------: | ---------: | ----------: | ------------: | ------------: | ------------------- |
-| blog      | AddToCollect           | 48→32 | 15/30/5→3/28/3 | 16.76→11.88 | 1.78→0.52 |  0.02→0.01 | 34.03→22.62 |  115.14→83.67 | 337.29→346.20 | 1999–2006→1999–2006 |
-| blog      | EmotionToBlog          | 42→24 | 15/25/4→3/21/2 | 16.02→11.62 | 1.59→0.53 |  0.02→0.01 | 30.79→21.68 | 125.32→313.62 | 256.81→412.11 | 1688–1695→1688–1695 |
-| blog      | RemoveFromCollect      | 50→33 | 15/31/6→3/29/3 | 16.93→14.27 | 1.64→0.63 |  0.02→0.01 | 33.09→26.64 | 121.44→104.90 | 274.91→444.32 | 2005–2012→2005–2012 |
-| blog      | UndoEmotionToBlog      | 43→24 | 15/25/5→3/21/2 |  15.27→8.59 | 1.65→0.52 |  0.02→0.01 | 30.04→18.14 |   98.10→74.17 | 335.65→134.87 | 1690–1697→1690–1697 |
-| blog      | UndoUpvoteBlog         | 38→13 | 15/20/5→3/10/2 |  13.92→9.18 | 1.68→0.56 |  0.02→0.01 | 27.90→17.84 |  159.30→60.06 | 303.26→187.96 | 1687–1694→1687–1694 |
-| blog      | UpvoteBlog             | 37→13 | 15/20/4→3/10/2 |  14.47→8.15 | 1.69→0.56 |  0.02→0.01 | 28.98→16.51 | 120.82→117.17 | 285.80→260.02 | 1683–1690→1683–1690 |
-| changelog | AddToCollect           | 48→32 | 15/30/5→3/28/3 | 17.36→12.35 | 1.63→0.55 |  0.01→0.01 | 32.34→24.58 | 181.56→217.22 | 341.01→326.08 | 2011–2018→2009–2016 |
-| changelog | EmotionToChangelog     | 42→24 | 15/25/4→3/21/2 |  15.96→8.91 | 1.64→0.47 |  0.02→0.01 | 29.94→20.39 |  205.21→78.15 | 389.43→140.29 | 1705–1712→1703–1710 |
-| changelog | RemoveFromCollect      | 50→33 | 15/31/6→3/29/3 | 17.21→13.78 | 1.69→0.54 |  0.02→0.01 | 33.41→25.02 |  96.49→244.02 | 115.79→335.59 | 2017–2024→2015–2022 |
-| changelog | UndoEmotionToChangelog | 43→24 | 15/25/5→3/21/2 | 15.79→11.08 | 1.61→0.58 |  0.01→0.01 | 30.15→22.43 | 138.03→148.65 | 228.57→284.43 | 1707–1714→1705–1712 |
-| changelog | UndoUpvoteChangelog    | 38→13 | 15/20/5→3/10/2 |  15.05→7.90 | 1.58→0.49 |  0.02→0.01 | 28.52→16.38 | 109.16→105.40 | 248.56→165.14 | 1704–1711→1702–1709 |
-| changelog | UpvoteChangelog        | 37→13 | 15/20/4→3/10/2 |  14.83→8.02 | 1.60→0.55 |  0.02→0.01 | 28.45→16.79 |  82.26→112.05 | 275.75→329.40 | 1700–1707→1698–1705 |
-| doc       | AddToCollect           | 60→44 | 15/42/5→3/40/3 | 45.86→11.72 | 1.74→0.45 |  0.03→0.01 | 67.15→22.05 | 264.02→112.38 | 391.36→300.63 | 1999–2006→1999–2006 |
-| doc       | EmotionToDoc           | 54→36 | 15/37/4→3/33/2 |  41.05→9.51 | 1.66→0.44 |  0.03→0.01 | 59.05→18.84 |  214.01→58.02 | 323.84→320.02 | 1687–1694→1687–1694 |
-| doc       | RemoveFromCollect      | 62→45 | 15/43/6→3/41/3 | 47.74→12.68 | 1.71→0.47 |  0.03→0.01 | 67.28→23.22 | 314.60→219.39 | 366.28→321.55 | 2005–2012→2005–2012 |
-| doc       | UndoEmotionToDoc       | 55→36 | 15/37/5→3/33/2 |  45.39→9.80 | 1.70→0.44 |  0.03→0.01 | 62.74→19.12 | 216.74→159.16 | 362.88→282.69 | 1689–1696→1689–1696 |
-| doc       | UndoUpvoteDoc          | 50→35 | 15/32/5→3/32/2 |  42.09→9.60 | 1.61→0.43 |  0.02→0.01 | 61.65→19.09 |  233.87→86.61 | 552.77→257.57 | 1686–1693→1686–1693 |
-| doc       | UpvoteDoc              | 49→35 | 15/32/4→3/32/2 |  41.80→9.32 | 1.72→0.47 |  0.03→0.01 | 65.45→18.30 | 222.78→101.89 | 410.79→319.94 | 1682–1689→1682–1689 |
-| post      | AddToCollect           | 49→32 | 16/30/5→3/28/3 | 20.37→11.58 | 1.73→0.50 |  0.02→0.01 | 35.45→22.21 | 208.13→225.59 | 408.45→349.34 | 1998–2005→1999–2006 |
-| post      | EmotionToPost          | 43→24 | 16/25/4→3/21/2 |  17.58→8.04 | 1.67→0.48 |  0.02→0.01 | 32.17→17.85 |  168.72→87.59 | 251.23→226.79 | 1688–1695→1688–1695 |
-| post      | RemoveFromCollect      | 51→33 | 16/31/6→3/29/3 | 21.99→10.71 | 1.72→0.51 |  0.02→0.01 | 36.95→21.27 | 173.95→238.34 | 374.71→330.92 | 2004–2011→2005–2012 |
-| post      | UndoEmotionToPost      | 44→24 | 16/25/5→3/21/2 |  17.54→8.37 | 1.71→0.46 |  0.02→0.01 | 32.07→17.34 | 123.03→103.64 | 147.87→311.38 | 1690–1697→1690–1697 |
-| post      | UndoUpvotePost         | 13→13 | 3/10/2→3/10/2  |   7.49→7.62 | 0.49→0.51 |  0.01→0.01 | 16.45→18.84 |   73.50→86.00 | 261.30→323.37 | 1687–1694→1687–1694 |
-| post      | UpvotePost             | 13→13 | 3/10/2→3/10/2  |   7.16→6.72 | 0.46→0.46 |  0.01→0.01 | 16.19→15.11 |   97.55→85.14 | 170.97→287.44 | 1683–1690→1683–1690 |
+| blog      | AddToCollect           | 48→32 | 15/28/5→3/26/3 | 16.76→11.88 | 1.78→0.52 |  0.02→0.01 | 34.03→22.62 |  115.14→83.67 | 337.29→346.20 | 1999–2006→1999–2006 |
+| blog      | EmotionToBlog          | 42→24 | 15/23/4→3/19/2 | 16.02→11.62 | 1.59→0.53 |  0.02→0.01 | 30.79→21.68 | 125.32→313.62 | 256.81→412.11 | 1688–1695→1688–1695 |
+| blog      | RemoveFromCollect      | 50→33 | 15/29/6→3/27/3 | 16.93→14.27 | 1.64→0.63 |  0.02→0.01 | 33.09→26.64 | 121.44→104.90 | 274.91→444.32 | 2005–2012→2005–2012 |
+| blog      | UndoEmotionToBlog      | 43→24 | 15/23/5→3/19/2 |  15.27→8.59 | 1.65→0.52 |  0.02→0.01 | 30.04→18.14 |   98.10→74.17 | 335.65→134.87 | 1690–1697→1690–1697 |
+| blog      | UndoUpvoteBlog         | 38→13 | 15/18/5→3/8/2  |  13.92→9.18 | 1.68→0.56 |  0.02→0.01 | 27.90→17.84 |  159.30→60.06 | 303.26→187.96 | 1687–1694→1687–1694 |
+| blog      | UpvoteBlog             | 37→13 | 15/18/4→3/8/2  |  14.47→8.15 | 1.69→0.56 |  0.02→0.01 | 28.98→16.51 | 120.82→117.17 | 285.80→260.02 | 1683–1690→1683–1690 |
+| changelog | AddToCollect           | 48→32 | 15/28/5→3/26/3 | 17.36→12.35 | 1.63→0.55 |  0.01→0.01 | 32.34→24.58 | 181.56→217.22 | 341.01→326.08 | 2011–2018→2009–2016 |
+| changelog | EmotionToChangelog     | 42→24 | 15/23/4→3/19/2 |  15.96→8.91 | 1.64→0.47 |  0.02→0.01 | 29.94→20.39 |  205.21→78.15 | 389.43→140.29 | 1705–1712→1703–1710 |
+| changelog | RemoveFromCollect      | 50→33 | 15/29/6→3/27/3 | 17.21→13.78 | 1.69→0.54 |  0.02→0.01 | 33.41→25.02 |  96.49→244.02 | 115.79→335.59 | 2017–2024→2015–2022 |
+| changelog | UndoEmotionToChangelog | 43→24 | 15/23/5→3/19/2 | 15.79→11.08 | 1.61→0.58 |  0.01→0.01 | 30.15→22.43 | 138.03→148.65 | 228.57→284.43 | 1707–1714→1705–1712 |
+| changelog | UndoUpvoteChangelog    | 38→13 | 15/18/5→3/8/2  |  15.05→7.90 | 1.58→0.49 |  0.02→0.01 | 28.52→16.38 | 109.16→105.40 | 248.56→165.14 | 1704–1711→1702–1709 |
+| changelog | UpvoteChangelog        | 37→13 | 15/18/4→3/8/2  |  14.83→8.02 | 1.60→0.55 |  0.02→0.01 | 28.45→16.79 |  82.26→112.05 | 275.75→329.40 | 1700–1707→1698–1705 |
+| doc       | AddToCollect           | 60→44 | 15/40/5→3/38/3 | 45.86→11.72 | 1.74→0.45 |  0.03→0.01 | 67.15→22.05 | 264.02→112.38 | 391.36→300.63 | 1999–2006→1999–2006 |
+| doc       | EmotionToDoc           | 54→36 | 15/35/4→3/31/2 |  41.05→9.51 | 1.66→0.44 |  0.03→0.01 | 59.05→18.84 |  214.01→58.02 | 323.84→320.02 | 1687–1694→1687–1694 |
+| doc       | RemoveFromCollect      | 62→45 | 15/41/6→3/39/3 | 47.74→12.68 | 1.71→0.47 |  0.03→0.01 | 67.28→23.22 | 314.60→219.39 | 366.28→321.55 | 2005–2012→2005–2012 |
+| doc       | UndoEmotionToDoc       | 55→36 | 15/35/5→3/31/2 |  45.39→9.80 | 1.70→0.44 |  0.03→0.01 | 62.74→19.12 | 216.74→159.16 | 362.88→282.69 | 1689–1696→1689–1696 |
+| doc       | UndoUpvoteDoc          | 50→35 | 15/30/5→3/30/2 |  42.09→9.60 | 1.61→0.43 |  0.02→0.01 | 61.65→19.09 |  233.87→86.61 | 552.77→257.57 | 1686–1693→1686–1693 |
+| doc       | UpvoteDoc              | 49→35 | 15/30/4→3/30/2 |  41.80→9.32 | 1.72→0.47 |  0.03→0.01 | 65.45→18.30 | 222.78→101.89 | 410.79→319.94 | 1682–1689→1682–1689 |
+| post      | AddToCollect           | 49→32 | 16/28/5→3/26/3 | 20.37→11.58 | 1.73→0.50 |  0.02→0.01 | 35.45→22.21 | 208.13→225.59 | 408.45→349.34 | 1998–2005→1999–2006 |
+| post      | EmotionToPost          | 43→24 | 16/23/4→3/19/2 |  17.58→8.04 | 1.67→0.48 |  0.02→0.01 | 32.17→17.85 |  168.72→87.59 | 251.23→226.79 | 1688–1695→1688–1695 |
+| post      | RemoveFromCollect      | 51→33 | 16/29/6→3/27/3 | 21.99→10.71 | 1.72→0.51 |  0.02→0.01 | 36.95→21.27 | 173.95→238.34 | 374.71→330.92 | 2004–2011→2005–2012 |
+| post      | UndoEmotionToPost      | 44→24 | 16/23/5→3/19/2 |  17.54→8.37 | 1.71→0.46 |  0.02→0.01 | 32.07→17.34 | 123.03→103.64 | 147.87→311.38 | 1690–1697→1690–1697 |
+| post      | UndoUpvotePost         | 13→13 | 3/8/2→3/8/2    |   7.49→7.62 | 0.49→0.51 |  0.01→0.01 | 16.45→18.84 |   73.50→86.00 | 261.30→323.37 | 1687–1694→1687–1694 |
+| post      | UpvotePost             | 13→13 | 3/8/2→3/8/2    |   7.16→6.72 | 0.46→0.46 |  0.01→0.01 | 16.19→15.11 |   97.55→85.14 | 170.97→287.44 | 1683–1690→1683–1690 |
 
 ### Comment 规模对照
+
+每种操作、首次或重放阶段、规模分别采集 1 个正式样本，两侧各 24 个请求。样本用于比较 SQL 数量与返回行规模随评论数量的变化；各规模的 p95/p99、并发热点容量留待 S5 长窗口验收。
 
 | 操作                 | 阶段   | 评论数 |   SQL | 返回记录数 | 响应字节 |
 | -------------------- | ------ | -----: | ----: | ---------: | -------: |
@@ -183,16 +202,16 @@ mix test test/performance/interaction_s3/serial_test.exs --include performance -
 
 ### 查询来源及剩余成本
 
-表中阶段为事务前/事务内/事务后，实测归因样本选用相同 Registry P0 场景。
+表中阶段为事务前/事务内/事务后，实测归因样本选用相同 Registry P0 场景。各阶段仅统计 SELECT、INSERT、UPDATE、DELETE、WITH，事务控制语句 BEGIN/COMMIT 单独记录。单请求三个阶段之和等于总 SQL 数。初轮原始 NDJSON 保留，汇总工具严格校验原始 2 条事务控制语句后重算阶段分布。
 
 | 场景          | 基线    | 候选   | 主要变化                                   |
 | ------------- | ------- | ------ | ------------------------------------------ |
-| Post 点赞     | 3/10/2  | 3/10/2 | 维持 S1 条件写入                           |
-| Post 表情     | 16/25/4 | 3/21/2 | 请求身份、请求社区及命令私人投影           |
-| Post 收藏首次 | 17/30/5 | 4/28/3 | 请求身份、绑定、folder 更新及命令私人投影  |
-| Post 取消收藏 | 16/31/6 | 3/29/3 | 同上，保留成员关系与重放所需 folder 查询   |
-| Comment 点赞  | 5/33/3  | 5/27/3 | 事务内请求社区轻量解析，事件使用已确认社区 |
-| Comment 表情  | 5/36/3  | 5/28/3 | 事务内社区复用及单次表情设置读             |
+| Post 点赞     | 3/8/2   | 3/8/2  | 维持 S1 条件写入                           |
+| Post 表情     | 16/23/4 | 3/19/2 | 请求身份、请求社区及命令私人投影           |
+| Post 收藏首次 | 17/28/5 | 4/26/3 | 请求身份、绑定、folder 更新及命令私人投影  |
+| Post 取消收藏 | 16/29/6 | 3/27/3 | 同上，保留成员关系与重放所需 folder 查询   |
+| Comment 点赞  | 5/31/3  | 5/25/3 | 事务内请求社区轻量解析，事件使用已确认社区 |
+| Comment 表情  | 5/34/3  | 5/26/3 | 事务内社区复用及单次表情设置读             |
 
 残余公共阶段保留登录身份、Gate 作用域与目标定位；事务内含 Receipt 的 claim、事务会话标记、Fact/事件写入（无变化时不登记事件）、确认、命令日志。Article 普通点赞通过条件写入复用 S1。其余 Article 互动仍执行 MutationLock 的绑定集合、社区 Lifecycle 锁及重新校验，再读 Gate snapshot、权威 Review/Passport 和公开可见性。表情需要当前社区配置；收藏需要 folder 权限、绑定成员关系、行锁、计数、Fact 与 folder 的当前关联以及提交后的 folder。Comment 还需确认父级绑定、资源状态及其独立 Preview 和 solution 回读。Doc 的 `load_doc_site` 保留独立站点、公开树、Lifecycle、Passport 和审核合同，其中多次全局 Passport 查询仍有进一步合并潜力；该共享 Loader 还服务站点管理、编辑等非 Interaction 路径，此次未扩展其加载合同。
 
@@ -218,11 +237,12 @@ Doc 新资源延迟的两组波动用 50 个新资源、1 轮固定资源追加�
 - [Blog 归因探针候选](interaction-s3-evidence/interaction-s3-blog-probe-candidate.ndjson) · [基准](interaction-s3-evidence/interaction-s3-blog-probe-baseline.ndjson) · [汇总](interaction-s3-evidence/blog-probe-summary.json)
 - [Comment 多维度与旧回执重放](interaction-s3-evidence/comment-switch-candidate.ndjson)（5 个 comment.emotion 场景均通过，含新增切换场景）。
 
-反序复现可在 `backend/api` 运行，先使用 candidate 再使用 baseline；后者仅替换本次独立 VM 中实际改变的 19 个生产模块及 GraphQL 宏消费者。
+反序复现可在 `backend/api` 运行，先使用 `initial_candidate` 再使用 `baseline` 可复现初轮反序数据。工具在独立 VM 中按选定版本重新加载 19 个生产差异文件及 GraphQL 宏消费者，核对生产源码、实际加载的模块 MD5 和源码 SHA-256。
 
 ```bash
 INTERACTION_S3_SERIAL=1 INTERACTION_S3_REVISION="$revision" \
 INTERACTION_S3_COLD=10 INTERACTION_S3_STEADY=50 \
+INTERACTION_S3_REVISION_REPORT="$revision_report" \
 SCENARIO_GRAPHQL_DIR="$documents" SCENARIO_SQL_REPORT="$output" \
 SCENARIO_SQL_ATTRIBUTION=0 MIX_ENV=test \
 mix test test/performance/interaction_s3/serial_test.exs --only article_thread:post \
@@ -239,13 +259,13 @@ Doc 与 Blog 冷资源补测设置 `INTERACTION_S3_COLD=50 INTERACTION_S3_STEADY
 
 前端 `applyArticleInteractionResult` 按返回的 canonical path 协调公开和私人缓存，沿用各自版本及当前观察序号。旧路径查询取消时先保留同批无关条目的最新值，随后失效旧路径和旧社区 Ticket 反馈，回执与成员预览请求使用确认路径。两项缓存测试套件全部通过，新增覆盖路径重定位、新路径已缓存与未缓存、旧请求迟到、其他账号作用域以及同批独立条目补丁。完整浏览器 S4 未执行。
 
-## 全量测试失败定位与收尾
+## 初轮全量测试失败定位与收尾
 
 首轮从 S3 独立空测试库迁移后运行 `MIX_ENV=test mix test --seed 0`，562.2s，3,672 项通过，1 项失败，61 项跳过，115 项排除。失败用例为 `ArticleParticipationTest` 的自然小时、范围与表情权限测试，期望 Heart 新增量 2，实际 0。日志在 UTC 07:59 至 08:00 整点附近结束，测试先写入两份事件、执行月与 720 小时查询，再通过当前系统时间获取单个统计小时。结合源代码和整点日志，判断测试夹具存在跨小时后漏查原始事件的窗口依赖。
 
-再次重新创建 S3 测试库后，按原用例位置定向运行（`mix test test/groupher_server_web/schema/article_participation_test.exs:249 --seed 0`），1 项通过，5 项排除，2.2s。仅修改测试，将统计窗口锚定到当前 fixture 两条 Heart 事件的稳定 Article、actor 与事件类型身份，逐小时精确断言实际事件数，另保留未来桶 partial 且无数值、权限和历史范围断言。修改后全文件 6 项通过（4.2s）。该修正的提交为 `bd6e0652c8787a77ea60dc823bda88decdf69a73`；相对 B1 候选无生产代码差异。由于最终验收测试发生变化，从 S3 专属空库再次运行完整后端套件。 最终 `MIX_ENV=test mix test --seed 0` 执行于 `bd6e0652c` 及 S3 专属 fresh DB，3,673 项通过、0 失败、61 项跳过、115 项排除，549.9s。独立并发测试已在此前显式运行，性能测试按专项命令运行，因此默认套件的 skip/exclude 不代表这些专项未执行；其它仓库默认跳过项保持既有策略。
+再次重新创建 S3 测试库后，按原用例位置定向运行（`mix test test/groupher_server_web/schema/article_participation_test.exs:249 --seed 0`），1 项通过，5 项排除，2.2s。仅修改测试，将统计窗口锚定到当前 fixture 两条 Heart 事件的稳定 Article、actor 与事件类型身份，逐小时精确断言实际事件数，另保留未来桶 partial 且无数值、权限和历史范围断言。修改后全文件 6 项通过（4.2s）。该修正的提交为 `bd6e0652c8787a77ea60dc823bda88decdf69a73`；相对 B1 候选无生产代码差异。由于最终验收测试发生变化，从 S3 专属空库再次运行完整后端套件。 初轮最终 `MIX_ENV=test mix test --seed 0` 执行于 `bd6e0652c` 及 S3 专属 fresh DB，3,673 项通过、0 失败、61 项跳过、115 项排除，549.9s。独立并发测试已在此前显式运行，性能测试按专项命令运行，因此默认套件的 skip/exclude 不代表这些专项未执行；其它仓库默认跳过项保持既有策略。
 
-## 验收清单
+## 原施工验收清单
 
 | 项目                  | 状态 | 证据                                                                          |
 | --------------------- | ---- | ----------------------------------------------------------------------------- |
@@ -298,3 +318,121 @@ Doc 与 Blog 冷资源补测设置 `INTERACTION_S3_COLD=50 INTERACTION_S3_STEADY
 Comment 独立表情维度切换 41→33 条 SQL。
 
 [补充基准详细归因](interaction-s3-evidence/matrix-baseline-attribution.ndjson)。从 `backend/api` 使用与 B1 相同的 `SCENARIO_GRAPHQL_DIR`、新输出文件及 `SCENARIO_SQL_ATTRIBUTION=1`，运行 `MIX_ENV=test mix test test/performance/support/s3_baseline_matrix.exs --include performance --seed 0 --max-cases 1`。
+
+## S3 Review 收尾验收
+
+Review 发现收藏夹名义上的行锁未出现在真实 SQL 中，以及历史版本复现工具与事务阶段统计需要修正。最终生产版本为 `68ca18eb2e6e4d82b1c86840776e355bbce5d98d`，相对初轮候选 `d2ce44a33c70369386c00ec9b31fe33fd410446e` 仅修改 `Accounts.CollectFolders.Persist`，收藏和取消收藏都在原命令事务内使用显式带 `FOR UPDATE` 的 Ecto 查询重新读回 folder，然后更新完整计数。行锁涵盖计数计算、成员写入及事务提交。
+
+### R1 收藏夹并发与实际 SQL
+
+新增 `test/groupher_server/accounts/collect_folders/concurrency_test.exs`，独立连接分别验证同主题添加、跨主题添加、交错添加与移除、并发移除，以及相同 commandId 的添加与移除重放。按 fixture 的真实 Entry 聚合校验总量、各主题计数、presence flag，并核对重放的唯一可靠事件。另通过 PostgreSQL `pg_blocking_pids` 验证两个方向的命令在 folder 读回后确实持有行锁，直到提交才允许独立连接取得锁。
+
+| 验收                                               | 结果                                                |
+| -------------------------------------------------- | --------------------------------------------------- |
+| 原 AdmissionConcurrency、AsyncRuntime、Gate.Access | 62 通过，0 失败（14.5s）                            |
+| 新增收藏独立连接并发                               | 6 通过，0 失败（3.2s）                              |
+| Accounts 收藏及 GraphQL 读写专项                   | 40 通过，0 失败，6 跳过（8.4s，独立并发已单独执行） |
+| 真实 GraphQL Registry 收藏详细归因                 | 7 通过，0 失败（3.2s）                              |
+
+首次将新夹具临时加入原 AdmissionConcurrency 套件时，社区清理受未移除的收藏成员外键影响，并观察到共享 Doc 投影用例未完成目标统计。对新夹具增加专属清理后，在新建隔离库独立执行共享 Doc 两项均通过（3.6s），原 AdmissionConcurrency、AsyncRuntime、Gate.Access 也在另一新建库完整通过。新增收藏并发单独使用自己的模块，避免改变原套件全局 consumer 采样前置条件。
+
+[修正后的实际 SQL 归因](interaction-s3-evidence/review-collection-attribution.ndjson) 与[初轮归因](interaction-s3-evidence/registry-candidate-attribution.ndjson) 对照，四种 Article 的首次收藏与移除各出现一次 `accounts.collect_folders ... FOR UPDATE`。两侧同一 Registry 场景的 SQL 总量一致，重放与重复拒绝路径均无需额外取收藏夹锁。表中耗时为同一 folder 读回查询自身的 query 时间，单位 μs，每格一个归因样本。
+
+| 入口      | 收藏 / 移除 / 重放 SQL（初轮→修正） | 收藏读回 query 时间 | 移除读回 query 时间 |
+| --------- | ----------------------------------- | ------------------: | ------------------: |
+| Post      | 33/33/10 → 33/33/10                 |             279→221 |             192→127 |
+| Blog      | 33/33/10 → 33/33/10                 |             155→160 |             184→128 |
+| Changelog | 33/33/10 → 33/33/10                 |             416→370 |             122→128 |
+| Doc       | 45/45/10 → 45/45/10                 |              82→322 |              71→135 |
+
+归因样本为独立请求、无收藏夹锁竞争的测量。实际锁冲突由独立连接的阻塞验证覆盖，系统容量与高并发锁等待分布留待 S5。
+
+### R2 历史生产版本复现约束
+
+`S3Revision` 要求调用者显式选择 `baseline`、`initial_candidate` 或 `candidate`，并校验两个候选相对基准的生产文件清单、当前 checkout 的 API 生产源码与配置、迁移以及 Mix 项目文件均与最终生产版本一致。任意范围外生产差异或脏文件均拒绝运行。独立 VM 中逐一按所选 Git SHA 编译差异文件及宏消费者，确认实际加载模块的 BEAM MD5 与编译产物一致，并生成包含源码 SHA-256 的版本清单。历史基准的加载过程中可能出现临时跨版本 API 的编译告警，最终模块逐一校验后才执行请求。
+
+### R3–R5 性能统计与结论边界
+
+初轮正式 B1 各 7,224 请求的量测保持原始归档，汇总工具对每一条历史样本重算事务内 SQL，单独记录 2 条 BEGIN / COMMIT，断言分阶段之和等于总数。四份历史汇总已重新生成，B1 总量和延迟统计保持对应原始样本。首次与同 ID 重放的独立降幅及 Comment 各规模样本数量已分别补充到 B1 汇总和 Comment 规模对照章节。
+
+### 收藏专项性能复验
+
+在相同 S3 专属测试库、默认 20 连接 Repo、冻结 GraphQL 文档、后台手工追平及关闭详细归因的条件下，先执行 `initial_candidate` 再执行 `candidate`。每种 Article 10 个新资源，3 轮固定资源预热，50 轮固定资源测量；每轮仅收藏、取消收藏，均同 ID 重放。各测试 VM 独立加载并校验实际生产版本。复验复用原 B1 各入口的选集、身份、正确性断言和采样窗口。
+
+```bash
+INTERACTION_S3_SERIAL=1 INTERACTION_S3_COLLECTION_ONLY=1 \
+INTERACTION_S3_REVISION="$revision" INTERACTION_S3_COLD=10 INTERACTION_S3_STEADY=50 \
+INTERACTION_S3_REVISION_REPORT="$revision_report" SCENARIO_GRAPHQL_DIR="$documents" \
+SCENARIO_SQL_REPORT="$output" SCENARIO_SQL_ATTRIBUTION=0 MIX_ENV=test \
+mix test test/performance/interaction_s3/serial_test.exs --only article_thread:post \
+  --include article_thread:blog --include article_thread:changelog --include article_thread:doc \
+  --seed 0 --max-cases 1
+```
+
+版本复现烟雾验证选择 `baseline`、Post 和相同选集，1 个新资源、3 轮预热、1 轮固定资源，20 个请求全部成功（54.4s，含 VM 内的历史模块加载）。三次加载证据包含各自的 27 个模块、26 个源文件：[基准](interaction-s3-evidence/review-baseline-revision.json)、[初轮候选](interaction-s3-evidence/review-initial-candidate-revision.json)、[最终候选](interaction-s3-evidence/review-candidate-revision.json)，基准烟雾请求见[原始样本](interaction-s3-evidence/review-baseline-smoke.ndjson)。
+
+同口径正序两侧各 1,008 个请求，排除 48 个预热样本后各 960 个正式请求，32 个可比组的 GraphQL 文档哈希与样本数匹配，SQL 中位数全部一致。初轮候选 4 项通过（95.0s），最终候选 4 项通过（92.3s），耗时包含独立 VM 的模块加载和手工后台追平。
+
+| 指标                                |               初轮候选 |               最终候选 |
+| ----------------------------------- | ---------------------: | ---------------------: |
+| 正式请求                            |                    960 |                    960 |
+| 首次有效操作 SQL                    |                 17,080 |                 17,080 |
+| 同 ID 重放 SQL                      |                  4,800 |                  4,800 |
+| SQL 合计                            |                 21,880 |                 21,880 |
+| query 累计（s）                     |                 13.603 |                 13.256 |
+| queue 累计（s）                     |                  1.176 |                  0.874 |
+| HTTP p50 / p95 / p99（ms）          | 13.79 / 67.04 / 234.78 | 13.56 / 70.78 / 250.92 |
+| 首次操作 HTTP p50 / p95 / p99（ms） | 15.93 / 65.89 / 242.04 | 15.75 / 98.50 / 273.87 |
+| 重放 HTTP p50 / p95 / p99（ms）     | 11.87 / 67.04 / 234.78 | 10.20 / 46.47 / 236.51 |
+
+SQL 总成本保持不变，整体 query 累计降低约 2.6%，首次有效操作 query 累计 7.834→7.915s。正序的首次操作 p95 出现上升，个别分组的尾分位差异较大，因此保留全部数据并追加相同规模反序复验。
+
+[正序初轮候选](interaction-s3-evidence/review-collection-initial-candidate.ndjson) · [正序最终候选](interaction-s3-evidence/review-collection-candidate.ndjson) · [正序对照汇总](interaction-s3-evidence/review-collection-summary.json)
+
+反序使用完全相同的参数，先运行最终候选 4 项通过（102.7s），再运行初轮候选 4 项通过（95.8s）。两次实际加载版本清单与正序对应文件逐字节一致。各 960 个正式样本、32 个对照组的 SQL 数量保持完全一致。
+
+| 指标                                |               初轮候选 |                最终候选 |
+| ----------------------------------- | ---------------------: | ----------------------: |
+| 首次有效操作 SQL                    |                 17,080 |                  17,080 |
+| 同 ID 重放 SQL                      |                  4,800 |                   4,800 |
+| query 累计（s）                     |                 13.665 |                  14.452 |
+| queue 累计（s）                     |                  1.133 |                   1.191 |
+| HTTP p50 / p95 / p99（ms）          | 13.91 / 65.96 / 260.23 |  14.19 / 73.29 / 262.58 |
+| 首次操作 HTTP p50 / p95 / p99（ms） | 16.57 / 87.56 / 317.15 | 16.42 / 100.06 / 309.76 |
+| 重放 HTTP p50 / p95 / p99（ms）     | 10.76 / 45.63 / 144.44 |  11.61 / 43.13 / 184.97 |
+
+[反序初轮候选](interaction-s3-evidence/review-collection-reverse-initial-candidate.ndjson) · [反序最终候选](interaction-s3-evidence/review-collection-reverse-candidate.ndjson) · [反序对照汇总](interaction-s3-evidence/review-collection-reverse-summary.json)
+
+正、反序合并各 1,920 个正式请求。SQL 总量均为 43,760，其中首次 34,160、重放 9,600。累计 query 27.268→27.708s（+1.6%），queue 2.309→2.064s。合并 HTTP p50 13.84→13.87ms、p95 65.98→72.83ms、p99 242.04→252.48ms；首次 p50 16.35→16.05ms、p95 76.18→100.06ms、p99 260.23→285.07ms。首次 p95 两轮总体均升高，因此另外采集逐条查询耗时定位高延迟请求。单个 Article/动作的 p95 在两轮中变化方向不同，保留每组的完整分布。
+
+详细归因复验使用相同四种 Article 选集，将上面的复现命令设置为 `INTERACTION_S3_COLD=5`、`INTERACTION_S3_STEADY=20`、`SCENARIO_SQL_ATTRIBUTION=1`、`INTERACTION_S3_QUERY_DETAIL=all`、`INTERACTION_S3_QUERY_DETAIL_STAGE=first`。两侧均 448 个请求，排除预热后各 400 个，其中各 200 个首次操作。初轮和最终均通过 4 项（66.7s、67.3s），加载清单与正序完全一致。归档保留每个首次操作的每条查询指纹、来源、行数、query/queue/decode 时间及 folder 查询的完整脱敏 SQL 文本。
+
+| 归因指标                                                 |                  初轮候选 |                  最终候选 |
+| -------------------------------------------------------- | ------------------------: | ------------------------: |
+| 首次操作 HTTP p50 / p95 / p99（ms）                      | 20.159 / 95.249 / 263.514 | 19.658 / 42.349 / 303.165 |
+| folder 中间读回 query p50 / p95 / p99（ms）              |     0.140 / 0.596 / 4.713 |     0.140 / 0.409 / 0.666 |
+| folder 中间读回 query 最大值（ms）                       |                    88.630 |                    79.181 |
+| 首次 HTTP 最慢 10 个请求中，中间 folder 读回为最耗时 SQL |                         1 |                         0 |
+| 首次操作中实际带 folder `FOR UPDATE` 的查询              |                   0 / 200 |                 200 / 200 |
+
+最终候选最慢 10 个请求的最慢查询分布在 communities、command_receipts、interaction_events、communities_admins、articles、article_bindings、users、community_lifecycles。归因复验未观测到 folder 行锁读回成为最终候选最慢请求的主要 SQL 耗时。该组开启详细采集，HTTP 分布仅用于定位。同量正、反序正常采样仍保留首次 p95 上升的结果。正确性修复必须保留，前台 SQL 数量预算通过，锁读回在独立采样中未出现稳定耗时退化；锁竞争下的吞吐与端到端尾延迟仍需 S5 长窗口负载验证。
+
+[初轮逐条归因](interaction-s3-evidence/review-collection-detail-initial-candidate.ndjson) · [最终逐条归因](interaction-s3-evidence/review-collection-detail-candidate.ndjson)
+
+历史版本保护另以未跟踪的临时生产文件及缺少 `INTERACTION_S3_REVISION` 两种输入实际执行，均在模块加载前拒绝运行。临时探针随测试退出移除。
+
+### 最终工程验收与关闭状态
+
+在测试与复现工具提交 `53455d33ebb18f3ab0a8e9f4bfc122c82f1ba054` 上，重新创建并完整迁移 S3 专属测试库 `groupher_groupher_40051331_40051331e3dc284e_test`，执行 `MIX_ENV=test mix test --seed 0`。3,673 项通过、0 失败、67 项跳过、115 项排除，564.6s。新增 6 项独立连接收藏并发均已按上述专项命令运行并通过。该提交与最终生产版本 `68ca18eb2` 的 API 生产源码一致。
+
+后端涉及文件 Mix format 检查、`pnpm docs:check` 的全部文档及工程门禁、6 份性能汇总复算和报告中 36 个原始证据链接均通过。Review 修正仅涉及后端收藏入口、测试复现与文档，初轮前端 109 项测试及 Core 类型检查的证据仍适用于相同前端版本。
+
+| Review 项            | 状态 | 证据                                                                 |
+| -------------------- | ---- | -------------------------------------------------------------------- |
+| R1 收藏夹行锁        | 关闭 | 6 项独立连接并发、真实 SQL、全量后端通过，收藏 SQL 总量预算保持      |
+| R2 B1 版本复现       | 关闭 | 显式历史版本选择、实际模块校验、三份版本清单及拒绝非法 checkout 验证 |
+| R3 SQL 分阶段口径    | 关闭 | 历史样本保留，6 份汇总与实际 SQL 一致，事务控制单独统计              |
+| R4 首次与重放        | 关闭 | 首次 38.7%、重放 58.9%、固定初轮 B1 混合 45.6%                       |
+| R5 密集 Comment 边界 | 关闭 | 明确 24 个正式请求及 1/10/50 规模 SQL 和返回记录验证范围             |
+
+最终生产修复通过正确性及 SQL 数量验收，两轮针对性收藏性能对照无 SQL 放大。串行尾延迟上升已保留，并有独立逐条归因说明实际读取锁查询的耗时分布。后续 S5 负责并发压力及系统尾延迟预算。

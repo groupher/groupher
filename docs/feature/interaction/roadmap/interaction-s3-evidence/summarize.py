@@ -11,6 +11,15 @@ def groups(path):
     with open(path, encoding="utf-8") as stream:
         for line in stream:
             row = json.loads(line)
+            # S3 初轮的事务内计数包含 BEGIN 和 COMMIT。
+            # 保留原始样本，在汇总时派生修正后的阶段计数。
+            if "transaction_control_sql" not in row:
+                assert row["metrics"]["transactions"] == 2
+                row["transaction_control_sql"] = 2
+                row["transaction_sql"] -= 2
+            phase_sql = sum(row[key] for key in ("before_sql", "transaction_sql", "after_sql"))
+            assert phase_sql == row["metrics"]["sql-count"]
+            assert row["transaction_control_sql"] == row["metrics"]["transactions"]
             if row["phase"] == "warmup":
                 continue
             size = row["cycle"] if row["phase"] == "comment" else None
@@ -37,7 +46,7 @@ def summary(rows):
     }
     metrics.update({
         key: distribution([row[key] for row in rows])
-        for key in ("request_us", "response_bytes", "before_sql", "transaction_sql", "after_sql")
+        for key in ("request_us", "response_bytes", "before_sql", "transaction_sql", "after_sql", "transaction_control_sql")
     })
     return {"sample_count": len(rows), "documents": sorted({row["document"] for row in rows}), **metrics}
 
