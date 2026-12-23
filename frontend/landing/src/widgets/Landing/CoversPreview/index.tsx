@@ -1,11 +1,4 @@
-import {
-  AnimatePresence,
-  LazyMotion,
-  domAnimation,
-  m,
-  useReducedMotion,
-  useTransform,
-} from 'motion/react'
+import { AnimatePresence, m, useReducedMotion, useTransform } from 'motion/react'
 import { useEffect } from 'react'
 
 import {
@@ -39,19 +32,17 @@ export default function CoversPreview() {
   }, [activateCover])
 
   return (
-    <LazyMotion features={domAnimation}>
-      <section className={s.wrapper} data-landing-section='cover'>
-        <m.div
-          style={reducedMotion ? undefined : { boxShadow }}
-          ref={registerCover}
-          className={s.gallery}
-        >
-          <AnimatePresence mode='wait' initial={false}>
-            <MainCover key={activeScene.id} scene={activeScene} reducedMotion={reducedMotion} />
-          </AnimatePresence>
-        </m.div>
-        <WallpaperPicker />
-      </section>
-    </LazyMotion>
+    <section className={s.wrapper} data-landing-section='cover'>
+      <m.div
+        style={reducedMotion ? undefined : { boxShadow }}
+        ref={registerCover}
+        className={s.gallery}
+      >
+        <AnimatePresence mode='wait' initial={false}>
+          <MainCover key={activeScene.id} scene={activeScene} reducedMotion={reducedMotion} />
+        </AnimatePresence>
+      </m.div>
+      <WallpaperPicker />
+    </section>
   )
 }

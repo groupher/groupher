@@ -1,4 +1,4 @@
-import { motion, useReducedMotion, useTransform } from 'motion/react'
+import { m, useReducedMotion, useTransform } from 'motion/react'
 import { useState } from 'react'
 
 import { THREAD } from '~/const/thread'
@@ -17,13 +17,13 @@ export default function ArticlesIntroTabs() {
   const [tab, setTab] = useState<TThread>(THREAD.POST)
 
   return (
-    <motion.section
+    <m.section
       style={{ marginTop: reducedMotion ? 56 : marginTop }}
       className={s.wrapper}
       data-landing-section='articles'
     >
       <Tabs tab={tab} onChange={(tab) => setTab(tab)} />
       <Content tab={tab} />
-    </motion.section>
+    </m.section>
   )
 }

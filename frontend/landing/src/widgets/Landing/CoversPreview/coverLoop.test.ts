@@ -15,7 +15,7 @@ describe('cover loop geometry', () => {
     }
   })
 
-  it('wraps scenes across the edge and distributes square tiles in four columns', () => {
+  it('wraps scenes across the edge and keeps the visible side tiles square', () => {
     const activeIndex = COVER_SCENES.findIndex((scene) => scene.id === 'feedback')
     const nextIndex = COVER_SCENES.findIndex((scene) => scene.id === 'creative')
     const shift = getCoverSlot(nextIndex, activeIndex)
@@ -29,9 +29,7 @@ describe('cover loop geometry', () => {
       const tiles = Array.from({ length: SIDE_COUNT }, (_, i) =>
         getCoverGeometry(side * (i + 1), 1990),
       )
-      expect(tiles.map((tile) => tile.width)).toEqual([
-        48, 48, 48, 48, 48, 44, 44, 44, 44, 38, 38, 38, 32, 32,
-      ])
+      expect(tiles.map((tile) => tile.width)).toEqual(Array(SIDE_COUNT).fill(48))
       expect(tiles.every((tile) => tile.height === tile.width)).toBe(true)
     }
     expect(getCoverGeometry(0, 1990).width).toBe(940)
