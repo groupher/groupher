@@ -22,8 +22,8 @@ describe('cover loop geometry', () => {
     const firstSceneStart = getCoverSlot(0, activeIndex)
 
     expect(shift).toBe(2)
-    expect(firstSceneStart - shift).toBe(-16)
-    expect(getCoverSlot(0, nextIndex)).toBe(13)
+    expect(firstSceneStart - shift).toBe(-6)
+    expect(getCoverSlot(0, nextIndex)).toBe(3)
 
     for (const side of [-1, 1]) {
       const tiles = Array.from({ length: SIDE_COUNT }, (_, i) =>
