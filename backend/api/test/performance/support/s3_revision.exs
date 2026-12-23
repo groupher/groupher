@@ -2,7 +2,9 @@ defmodule GroupherServer.Performance.S3Revision do
   @moduledoc false
 
   @baseline "e8d375fb03a5929ff3dbd486542618bd6b483332"
-  @candidate "d2ce44a33c70369386c00ec9b31fe33fd410446e"
+  @initial_candidate "d2ce44a33c70369386c00ec9b31fe33fd410446e"
+  @candidate "68ca18eb2e6e4d82b1c86840776e355bbce5d98d"
+  @production ~w(backend/api/lib backend/api/config backend/api/priv backend/api/mix.exs backend/api/mix.lock)
   @changed ~w(
     groupher_server/cms/comments/request_community.ex
     groupher_server/cms/communities/enable.ex
@@ -35,36 +37,66 @@ defmodule GroupherServer.Performance.S3Revision do
   )
 
   def load! do
-    case System.get_env("INTERACTION_S3_REVISION", "candidate") do
-      "candidate" ->
-        @candidate
+    root = git!(["rev-parse", "--show-toplevel"]) |> String.trim()
+    checkout = git!(["rev-parse", "HEAD"], root) |> String.trim()
+    verify_checkout!(root)
 
-      "baseline" ->
-        verify_changed_files!()
-        # Keep the candidate checkout and BEAM cache intact; replace modules only in this VM.
-        previous = Code.compiler_options()
-        Code.compiler_options(ignore_module_conflict: true)
+    revision =
+      case System.fetch_env!("INTERACTION_S3_REVISION") do
+        "baseline" -> @baseline
+        "initial_candidate" -> @initial_candidate
+        "candidate" -> @candidate
+      end
 
-        try do
-          for file <- @changed ++ @macro_consumers do
-            {source, 0} = System.cmd("git", ["show", "#{@baseline}:backend/api/lib/#{file}"])
-            Code.compile_string(source, Path.expand("lib/" <> file))
+    previous = Code.compiler_options()
+    Code.compiler_options(ignore_module_conflict: true)
+
+    try do
+      modules =
+        Enum.flat_map(@changed ++ @macro_consumers, fn file ->
+          path = "backend/api/lib/" <> file
+          source = git!(["show", "#{revision}:#{path}"], root)
+
+          for {module, binary} <- Code.compile_string(source, Path.join(root, path)) do
+            {:ok, {^module, md5}} = :beam_lib.md5(binary)
+            %{module: module, source: path, source_sha256: digest(source), beam_md5: md5}
           end
-        after
-          Code.compiler_options(Map.to_list(previous))
-        end
+        end)
 
-        @baseline
+      loaded_modules =
+        Enum.map(modules, fn evidence ->
+          true = evidence.module.module_info(:md5) == evidence.beam_md5
+
+          %{evidence | beam_md5: Base.encode16(evidence.beam_md5, case: :lower)}
+          |> Map.update!(:module, &Atom.to_string/1)
+        end)
+
+      %{sha: revision, checkout_sha: checkout, loaded_modules: loaded_modules}
+    after
+      Code.compiler_options(Map.to_list(previous))
     end
   end
 
-  defp verify_changed_files! do
-    {changed, 0} =
-      System.cmd("git", ["diff", "--name-only", @baseline, @candidate, "--", "lib"],
-        cd: File.cwd!()
-      )
-
+  defp verify_checkout!(root) do
+    # Only the documented production differences can be replaced in this VM.
     paths = Enum.map(@changed, &("backend/api/lib/" <> &1))
-    true = Enum.sort(String.split(changed, "\n", trim: true)) == Enum.sort(paths)
+
+    for revision <- [@initial_candidate, @candidate] do
+      changed = git!(["diff", "--name-only", @baseline, revision, "--" | @production], root)
+      true = Enum.sort(String.split(changed, "\n", trim: true)) == Enum.sort(paths)
+    end
+
+    unless git!(["status", "--porcelain", "--untracked-files=all", "--" | @production], root) ==
+             "" and
+             git!(["diff", @candidate, "--" | @production], root) == "" do
+      raise "S3 measurement requires clean production sources matching #{@candidate}"
+    end
   end
+
+  defp git!(args, root \\ File.cwd!()) do
+    {output, 0} = System.cmd("git", args, cd: root)
+    output
+  end
+
+  defp digest(content), do: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
 end

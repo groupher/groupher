@@ -13,7 +13,13 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
   @moduletag timeout: 900_000
 
   setup_all do
-    IO.puts("Interaction S3 measurement revision #{S3Revision.load!()}")
+    revision = S3Revision.load!()
+    IO.puts("Interaction S3 measurement revision #{revision.sha}")
+
+    if path = System.get_env("INTERACTION_S3_REVISION_REPORT") do
+      File.write!(path, Jason.encode!(revision, pretty: true) <> "\n")
+    end
+
     :ok
   end
 
@@ -101,14 +107,25 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
     emotion = Map.put(vars, :emotion, "BEER")
     collect = Map.put(vars, :folderId, fixture.folder.id)
 
-    for {operation, variables, expected} <- [
-          {"Upvote" <> suffix, vars, true},
-          {"UndoUpvote" <> suffix, vars, false},
-          {"EmotionTo" <> suffix, emotion, true},
-          {"UndoEmotionTo" <> suffix, emotion, false},
-          {"AddToCollect", collect, true},
-          {"RemoveFromCollect", collect, false}
-        ] do
+    operations = [
+      {"Upvote" <> suffix, vars, true},
+      {"UndoUpvote" <> suffix, vars, false},
+      {"EmotionTo" <> suffix, emotion, true},
+      {"UndoEmotionTo" <> suffix, emotion, false},
+      {"AddToCollect", collect, true},
+      {"RemoveFromCollect", collect, false}
+    ]
+
+    operations =
+      if System.get_env("INTERACTION_S3_COLLECTION_ONLY") == "1" do
+        Enum.filter(operations, fn {operation, _, _} ->
+          operation in ["AddToCollect", "RemoveFromCollect"]
+        end)
+      else
+        operations
+      end
+
+    for {operation, variables, expected} <- operations do
       measure(fixture, operation, variables, expected, phase, cycle)
     end
   end
@@ -145,13 +162,19 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
           response_bytes: sample.responseBytes,
           document: sample.document,
           metrics: SqlCapture.counts(sample.queries),
-          before_sql: length(before),
-          transaction_sql: length(inside) + 1,
-          after_sql: length(after_commit)
+          before_sql: SqlCapture.counts(before)["sql-count"],
+          transaction_sql: SqlCapture.counts(inside)["sql-count"],
+          transaction_control_sql: SqlCapture.counts(sample.queries)["transactions"],
+          after_sql: SqlCapture.counts(after_commit)["sql-count"]
         }
 
+        assert row.before_sql + row.transaction_sql + row.after_sql == row.metrics["sql-count"]
+
+        detail_operation = System.get_env("INTERACTION_S3_QUERY_DETAIL")
+        detail_stage = System.get_env("INTERACTION_S3_QUERY_DETAIL_STAGE", "replay")
+
         row =
-          if System.get_env("INTERACTION_S3_QUERY_DETAIL") == operation and stage == "replay" do
+          if detail_operation in [operation, "all"] and stage == detail_stage do
             Map.put(
               row,
               :queries,
@@ -165,7 +188,8 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
                   :queryUs,
                   :queueUs,
                   :decodeUs,
-                  :rows
+                  :rows,
+                  :normalizedSql
                 ])
               )
             )
