@@ -18,12 +18,11 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
 
   alias Accounts.Model.User
   alias CMS.Artiment.Matcher
-  alias CMS.Articles.Bindings
   alias CMS.Communities.Enable
   alias CMS.Gate
   alias CMS.Interactions.{Config, ErrorCat, Events, Persist}
   alias CMS.Interactions.Reactions.EmotionConfirmation, as: Confirmation
-  alias CMS.Model.{ArticleUserEmotion, Author, Comment, CommentUserEmotion}
+  alias CMS.Model.{ArticleUserEmotion, Author, Comment, CommentUserEmotion, Community}
 
   alias Helper.T
 
@@ -137,25 +136,21 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Emotion do
   defp interaction_resource_type(%Comment{}), do: "comment"
   defp interaction_resource_type(_article), do: "article"
 
-  defp allow_emotion(%Comment{} = comment, _info, emotion) do
-    case comment.request_community_slug do
-      slug when is_binary(slug) -> Enable.emotion?(slug, :comment, comment.thread, emotion)
-      _ -> {:error, CMS.Gate.ErrorCat.scope_context_missing()}
-    end
+  defp allow_emotion(%Comment{request_community_id: community_id} = comment, _info, emotion)
+       when is_integer(community_id) do
+    Enable.emotion?(%Community{id: community_id}, :comment, comment.thread, emotion)
   end
 
   defp allow_emotion(_article, _info, emotion) when emotion in @reserved_article_emotions do
     {:error, ErrorCat.emotion_not_allowed(inspect(emotion))}
   end
 
-  defp allow_emotion(article, info, emotion) do
-    case Bindings.get(article, Map.get(article, :community)) do
-      {:ok, %{community: community}} ->
-        Enable.emotion?(community.slug, :article, info.artiment, emotion)
+  defp allow_emotion(%{community: %Community{} = community}, info, emotion) do
+    Enable.emotion?(community, :article, info.artiment, emotion)
+  end
 
-      {:error, reason} ->
-        {:error, reason}
-    end
+  defp allow_emotion(_target, _info, _emotion) do
+    {:error, CMS.Gate.ErrorCat.scope_context_missing()}
   end
 
   defp present_reaction(%Confirmation{data: data}, input, command_id) do

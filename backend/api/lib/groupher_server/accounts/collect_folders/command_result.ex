@@ -25,7 +25,7 @@ defmodule GroupherServer.Accounts.CollectFolders.CommandResult do
   def build({:ok, result}, article, %User{} = viewer) do
     with {:ok, article_stats} <-
            CMS.article_stats_for_article(article, Map.get(article, :community)),
-         interaction when is_map(interaction) <- CMS.interactions_viewer_state(article, viewer) do
+         {:ok, interaction} <- CMS.interactions_article_command_state(article, viewer) do
       {:ok,
        %{
          command_id: result.command_id,

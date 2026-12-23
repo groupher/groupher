@@ -186,8 +186,8 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
     end
   end
 
-  @doc "同一 SQL 快照读取 Post 命令所需的当前 Fact 与已发布统计，不加载成员预览。"
-  def post_command_rows(id, %User{id: user_id}) do
+  @doc "同一 SQL 快照读取 Article 命令所需的当前 Fact 与已发布统计，不加载成员预览。"
+  def article_command_rows(id, thread, %User{id: user_id}) do
     dimensions =
       [%{type: "upvote", emotion: "fixed"}, %{type: "collect", emotion: "fixed"}] ++
         Enum.map(
@@ -217,7 +217,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncRead do
 
     from(a in Article,
       as: :target,
-      where: a.id == ^id and a.thread == :post,
+      where: a.id == ^id and a.thread == ^thread,
       cross_join: d in values(dimensions, %{type: :string, emotion: :string}),
       as: :dimension,
       left_join: s in ReactionStats,

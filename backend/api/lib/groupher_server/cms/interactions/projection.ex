@@ -36,8 +36,8 @@ defmodule GroupherServer.CMS.Interactions.Projection do
   @spec viewer_states([struct()], User.t() | nil, keyword()) :: map() | {:error, term()}
   defdelegate viewer_states(artiments, viewer, opts \\ []), to: Query
 
-  @doc "Reads the Post command viewer state without member previews."
-  defdelegate post_command_state(article, viewer), to: Query
+  @doc "Reads the Article command viewer state without member previews."
+  defdelegate article_command_state(article, viewer), to: Query
 
   @doc "Resolves public Article paths and returns ordered private Interaction state."
   defdelegate article_states_for_paths(paths, viewer, opts \\ []), to: Query

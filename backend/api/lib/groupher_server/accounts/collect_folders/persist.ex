@@ -184,20 +184,8 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
   defp update_folder_meta(thread, folder, entry_attrs) do
     folder = Repo.get!(CollectFolder, folder.id, lock: "FOR UPDATE")
     delta = if entry_attrs.operation == :add, do: 1, else: -1
-    total_count = max(folder.total_count + delta, 0)
-    thread_count = max(Map.get(folder.meta, :"#{thread}_count") + delta, 0)
-    last_updated = Datetime.today() |> Datetime.to_datetime()
 
-    meta =
-      folder.meta
-      |> Map.merge(%{"has_#{thread}": thread_count > 0})
-      |> Map.merge(%{"#{thread}_count": thread_count})
-
-    with {:ok, folder} <- ORM.update_meta(folder, meta),
-         {:ok, folder} <-
-           folder
-           |> Ecto.Changeset.change(%{total_count: total_count, last_updated: last_updated})
-           |> Repo.update(),
+    with {:ok, folder} <- update_folder_counters(thread, folder, delta),
          {:ok, _entry} <- persist_entry(entry_attrs, folder.id) do
       {:ok, folder}
     end
@@ -221,7 +209,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
       entry ->
         with {1, _} <-
                Repo.delete_all(from(row in CollectFolderEntry, where: row.id == ^entry.id)),
-             {:ok, updated_folder} <- decrement_folder_meta(thread, folder) do
+             {:ok, updated_folder} <- update_folder_counters(thread, folder, -1) do
           remaining_in_folder? =
             Repo.exists?(
               from(row in CollectFolderEntry,
@@ -250,24 +238,25 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
     end
   end
 
-  defp decrement_folder_meta(thread, folder) do
-    delta = -1
+  # The caller holds the folder row lock while updating both counters and entries.
+  defp update_folder_counters(thread, folder, delta) do
     total_count = max(folder.total_count + delta, 0)
     thread_count = max(Map.get(folder.meta, :"#{thread}_count") + delta, 0)
     last_updated = Datetime.today() |> Datetime.to_datetime()
 
     meta =
       folder.meta
-      |> Map.merge(%{"has_#{thread}": thread_count > 0})
-      |> Map.merge(%{"#{thread}_count": thread_count})
+      |> Map.from_struct()
+      |> Map.put(:"has_#{thread}", thread_count > 0)
+      |> Map.put(:"#{thread}_count", thread_count)
 
-    with {:ok, folder} <- ORM.update_meta(folder, meta),
-         {:ok, folder} <-
-           folder
-           |> Ecto.Changeset.change(%{total_count: total_count, last_updated: last_updated})
-           |> Repo.update() do
-      {:ok, folder}
-    end
+    folder
+    |> CollectFolder.update_changeset(%{
+      meta: meta,
+      total_count: total_count,
+      last_updated: last_updated
+    })
+    |> Repo.update()
   end
 
   defp persist_entry(attrs, folder_id) do
@@ -294,11 +283,8 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
 
   defp resolve_binding(article) do
     case Map.get(article, :community) do
-      %Community{} = community ->
-        case CMS.articles_bindings_get(article, community) do
-          {:ok, %{binding: %ArticleBinding{} = binding}} -> {:ok, binding}
-          {:error, _reason} = error -> error
-        end
+      %Community{id: community_id} ->
+        CMS.article_binding(article.id, community_id)
 
       _ ->
         case CMS.articles_bindings_all(article) do

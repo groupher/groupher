@@ -28,20 +28,20 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
     {:ok, other} = mock_community(author)
     target = %{id: public.id, thread: :post, community: community}
 
-    assert {:error, %{reason: :permission_denied}} = CMS.Gate.post_upvote_query(nil, target)
+    assert {:error, %{reason: :permission_denied}} = CMS.Gate.article_upvote_query(nil, target)
 
     assert {:error, %{reason: :scope_context_missing}} =
-             CMS.Gate.post_upvote_query(author, %{target | thread: :blog})
+             CMS.Gate.article_upvote_query(author, %{target | thread: :doc})
 
     assert {:ok, :pass} =
              Repo.transact(fn ->
                assert {:error, %{reason: :gate_stage_required}} =
-                        CMS.Gate.post_upvote_query(author, target)
+                        CMS.Gate.article_upvote_query(author, target)
 
                check = fn input, expected ->
                  assert {:ok, query} =
                           StageContext.run(:gate, fn ->
-                            CMS.Gate.post_upvote_query(author, input)
+                            CMS.Gate.article_upvote_query(author, input)
                           end)
 
                  assert Repo.all(select(query, [a], a.id)) ==
@@ -49,11 +49,11 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
 
                  case expected do
                    :pass ->
-                     assert {:ok, :pass} = CMS.Gate.post_upvote_denial(author, input)
+                     assert {:ok, :pass} = CMS.Gate.article_upvote_denial(author, input)
 
                    reason ->
                      assert {:error, %{reason: ^reason}} =
-                              CMS.Gate.post_upvote_denial(author, input)
+                              CMS.Gate.article_upvote_denial(author, input)
                  end
                end
 
