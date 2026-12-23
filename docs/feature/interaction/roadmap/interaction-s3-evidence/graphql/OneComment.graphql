@@ -1,0 +1,83 @@
+query OneComment($comment: CommentPathInput!) {
+  oneComment(comment: $comment) {
+    ...CommentFields
+    article {
+      innerId
+      commentsRevision
+    }
+  }
+}
+
+fragment CommentAuthorFields on User {
+  login
+  nickname
+  avatar
+  bio
+  shortbio
+}
+
+fragment CommentMetaFields on CommentMeta {
+  upvotePreviewRevision
+  upvotePreviewPending
+  latestUpvotedUsers {
+    login
+    nickname
+    avatar
+  }
+  isArticleAuthorUpvoted
+  isReplyToOthers
+}
+
+fragment CommentEmotionFields on EmotionStat {
+  type
+  count
+  viewerHasReacted
+  previewRevision
+  previewPending
+  latestUsers {
+    login
+    nickname
+    avatar
+  }
+}
+
+fragment CommentFields on Comment {
+  innerId
+  rootInnerId
+  body {
+    html
+    json
+  }
+  bodyVersion
+  author {
+    ...CommentAuthorFields
+  }
+  meta {
+    ...CommentMetaFields
+  }
+  emotions {
+    ...CommentEmotionFields
+  }
+  isPinned
+  isSolution
+  floor
+  upvotesCount
+  commentInteractionRevision
+  upvoteRevision
+  emotionStatsRevision
+  isArticleAuthor
+  viewerHasUpvoted
+  repliesCount
+  repliesRevision
+  hasReplyEntries
+  isFolded
+  lastReplyAt
+  replyParticipants {
+    ref
+    login
+    nickname
+    avatar
+  }
+  insertedAt
+  updatedAt
+}

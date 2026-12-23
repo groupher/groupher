@@ -12,6 +12,8 @@
 
 公共 ArticleStats 从独立 Stats 读取，评论摘要、浏览量仍归各自 owner。私人状态从当前 Fact 读取，同时返回 Article 点赞、收藏、各表情及 Comment 互动的已发布本人关系、Count 与独立 revision 同版组合。前端按账号维护命令回执与当前意图，公共 Query 缓存保存服务器已发布结果并按版本合并；Stats、带互动数据的评论分页和互动排序的 HTTP 响应使用 no-store，避免无代次比较能力的共享缓存接受迟到回填。稳定内容请求仍沿原缓存头合同。成员预览使用独立 revision、pending 与只读 Gate 接口，单维度查询在一次 SQL 中读取已发布成员 ID 和限定资料，无需读取其他统计维度。互动命令结果中的评论成员资料使用缓存命中或已持久化的显示快照，命令响应无需同步登记资料刷新任务；普通页面读取继续按既有 stale-first 策略刷新。
 
+Article 点赞、表情和收藏的 GraphQL Mutation 使用 FrontDesk 的 identity view。提交后复用 `ArticleStats.for_article/2` 及 `Projection.article_command_state/2`，后者通过一个快照读取当前用户的各维度 Fact、已发布成员关系、统计版本与发布 Fence。普通 Post、Blog、Changelog 点赞的 Gate 条件写入与零行复核共用 `article_upvote_query/2`，Doc 保留其独立站点准入。Comment 事件和表情设置使用事务准入确认的请求社区 ID，Comment 命令的完整预览字段仍从其独立发布读回。收藏夹计数在现有行锁内一次更新，成员关系和可靠事件仍由事务所有者维护。
+
 [CommandResult](../../../backend/api/lib/groupher_server/cms/interactions/command_result.ex) · [ArticleStats](../../../backend/api/lib/groupher_server/cms/article_stats.ex) · [互动读取](../../../backend/api/lib/groupher_server/cms/interactions/projection/query.ex) · [前端回执](../../../frontend/core/query/mutation/articleReceipt.ts) · [成员查询](../../../frontend/core/query/memberPreview.ts)
 
 ## 后台发布与维护
@@ -32,4 +34,4 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 新合同仅面向新数据。完整入口、外部恢复、性能预算与生产切换条件记录在施工进度和验收方案中。
 
-[S2 后台消费效率](roadmap/interaction-s2-consumption.md) · [S1 前台 SQL 优化](roadmap/interaction-s1-sql-optimization.md) · [施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)
+[S3 前台 SQL 优化](roadmap/interaction-s3-sql-optimization.md) · [S2 后台消费效率](roadmap/interaction-s2-consumption.md) · [S1 前台 SQL 优化](roadmap/interaction-s1-sql-optimization.md) · [施工进度](roadmap/interaction-implementation-progress.md) · [收尾审计](roadmap/interaction-closeout-audit.md) · [正式方案](roadmap/async-reaction-stats.md) · [演进记录](roadmap/README.md) · [浏览量协议](../view-tracker/article-view-counting.md)
