@@ -8,6 +8,7 @@ const COLUMNS = [
   { start: 13, count: 2, size: 32, offset: 230 },
 ] as const
 
+/** Maps a side slot to its compact wallpaper column. */
 export const getCoverColumn = (slot: number) => {
   const n = Math.abs(slot)
   return n >= 13 ? 3 : n >= 10 ? 2 : n >= 6 ? 1 : 0

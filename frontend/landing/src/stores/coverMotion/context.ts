@@ -24,5 +24,5 @@ export const useCoverMotionTarget = () => useCoverMotion().registerCover
 /** Starts the cover animation after its scene is ready. */
 export const useCoverMotionActivation = () => useCoverMotion().activateCover
 
-// 选择器和功能区共用同一段滚动进度，回滚时同步复位。
+/** Shares picker collapse progress with the feature tabs. */
 export const usePickerCollapse = () => useTransform(useCoverMotionProgress(), [0, 0.3], [0, 1])
