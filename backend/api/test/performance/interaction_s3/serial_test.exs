@@ -1,17 +1,24 @@
 Code.require_file("../support/sql_case.exs", __DIR__)
+Code.require_file("../support/s3_revision.exs", __DIR__)
 
 defmodule GroupherServer.Performance.InteractionS3SerialTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.Performance
-  alias Performance.{SqlCapture, SqlCase}
+  alias Performance.{S3Revision, SqlCapture, SqlCase}
 
   @moduletag :performance
   @moduletag skip: System.get_env("INTERACTION_S3_SERIAL") != "1"
   @moduletag timeout: 900_000
 
+  setup_all do
+    IO.puts("Interaction S3 measurement revision #{S3Revision.load!()}")
+    :ok
+  end
+
   for thread <- [:post, :blog, :changelog, :doc] do
+    @tag article_thread: thread
     @thread thread
     test "#{thread} reaction, collection and receipt samples" do
       thread = @thread
@@ -124,7 +131,7 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
         {inside, after_commit} = Enum.split_while(transaction, &(&1.verb != "COMMIT"))
         assert [_commit | after_commit] = after_commit
 
-        if phase != "comment" do
+        if phase != "comment" and System.get_env("INTERACTION_S3_REVISION") != "baseline" do
           assert Enum.all?(after_commit, &(&1.previewRelations == []))
         end
 
@@ -142,6 +149,29 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
           transaction_sql: length(inside) + 1,
           after_sql: length(after_commit)
         }
+
+        row =
+          if System.get_env("INTERACTION_S3_QUERY_DETAIL") == operation and stage == "replay" do
+            Map.put(
+              row,
+              :queries,
+              Enum.map(
+                sample.queries,
+                &Map.take(&1, [
+                  :source,
+                  :verb,
+                  :fingerprint,
+                  :origin,
+                  :queryUs,
+                  :queueUs,
+                  :decodeUs,
+                  :rows
+                ])
+              )
+            )
+          else
+            row
+          end
 
         File.write!(System.fetch_env!("SCENARIO_SQL_REPORT"), Jason.encode!(row) <> "\n", [
           :append

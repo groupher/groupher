@@ -263,6 +263,64 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end
   end
 
+  test "concurrent Comment emotion dimensions preserve both Facts and reliable sources" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, author} = mock_article(:post)
+      {:ok, actor} = db_insert(:user)
+      cleanup_sites([community])
+
+      assert {:ok, comment} =
+               CMS.Comments.create_comment(
+                 :post,
+                 article,
+                 mock_comment(),
+                 author,
+                 Ecto.UUID.generate()
+               )
+
+      tasks =
+        for emotion <- [:beer, :heart] do
+          command_id = Ecto.UUID.generate()
+
+          task =
+            connection(fn ->
+              receive do
+                :start -> CMS.Interactions.emotion_result(comment, emotion, actor, command_id)
+              end
+            end)
+
+          {emotion, command_id, task}
+        end
+
+      Enum.each(tasks, fn {_, _, task} -> send(task.pid, :start) end)
+
+      for {emotion, command_id, task} <- tasks do
+        assert {:ok, result} = Task.await(task, 10_000)
+        assert result.reaction_outcome == :changed
+        receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+
+        assert 1 ==
+                 Repo.aggregate(
+                   from(e in InteractionEvent,
+                     where:
+                       e.operation_ref == ^receipt.operation_ref and e.target_type == :comment and
+                         e.stable_target_ref == ^to_string(comment.id) and e.type == :emotion and
+                         e.emotion == ^Atom.to_string(emotion)
+                   ),
+                   :count
+                 )
+      end
+
+      assert Repo.all(
+               from(f in CMS.Model.CommentUserEmotion,
+                 where: f.comment_id == ^comment.id and f.user_id == ^actor.id,
+                 select: f.emotion,
+                 order_by: f.emotion
+               )
+             ) == ["beer", "heart"]
+    end)
+  end
+
   test "a Post comment in A can commit during B's read-only transition and waits for A's transition" do
     Sandbox.unboxed_run(Repo, fn ->
       {a, post, _, owner} = mock_article(:post)

@@ -92,6 +92,7 @@
   "comment.emotion/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "comment.emotion/first": [{ "identity": "signed-in", "size": 1 }],
   "comment.emotion/replay": [{ "identity": "signed-in", "size": 1 }],
+  "comment.emotion/switch": [{ "identity": "signed-in", "size": 1 }],
   "comment.emotion/undo": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/first": [{ "identity": "signed-in", "size": 1 }],

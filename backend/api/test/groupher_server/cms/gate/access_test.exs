@@ -23,67 +23,69 @@ defmodule GroupherServer.Test.CMS.Gate.Access do
              Check.article(nil, :upvote, %{community_id: 1})
   end
 
-  test "conditional Post upvote admission follows the public binding and write policies" do
-    {community, public, _, author} = mock_article(:post)
-    {:ok, other} = mock_community(author)
-    target = %{id: public.id, thread: :post, community: community}
+  for thread <- [:post, :blog, :changelog] do
+    test "conditional #{thread} upvote admission follows the public binding and write policies" do
+      {community, public, _, author} = mock_article(unquote(thread))
+      {:ok, other} = mock_community(author)
+      target = %{id: public.id, thread: unquote(thread), community: community}
 
-    assert {:error, %{reason: :permission_denied}} = CMS.Gate.article_upvote_query(nil, target)
+      assert {:error, %{reason: :permission_denied}} = CMS.Gate.article_upvote_query(nil, target)
 
-    assert {:error, %{reason: :scope_context_missing}} =
-             CMS.Gate.article_upvote_query(author, %{target | thread: :doc})
+      assert {:error, %{reason: :scope_context_missing}} =
+               CMS.Gate.article_upvote_query(author, %{target | thread: :doc})
 
-    assert {:ok, :pass} =
-             Repo.transact(fn ->
-               assert {:error, %{reason: :gate_stage_required}} =
-                        CMS.Gate.article_upvote_query(author, target)
+      assert {:ok, :pass} =
+               Repo.transact(fn ->
+                 assert {:error, %{reason: :gate_stage_required}} =
+                          CMS.Gate.article_upvote_query(author, target)
 
-               check = fn input, expected ->
-                 assert {:ok, query} =
-                          StageContext.run(:gate, fn ->
-                            CMS.Gate.article_upvote_query(author, input)
-                          end)
+                 check = fn input, expected ->
+                   assert {:ok, query} =
+                            StageContext.run(:gate, fn ->
+                              CMS.Gate.article_upvote_query(author, input)
+                            end)
 
-                 assert Repo.all(select(query, [a], a.id)) ==
-                          if(expected == :pass, do: [public.id], else: [])
+                   assert Repo.all(select(query, [a], a.id)) ==
+                            if(expected == :pass, do: [public.id], else: [])
 
-                 case expected do
-                   :pass ->
-                     assert {:ok, :pass} = CMS.Gate.article_upvote_denial(author, input)
+                   case expected do
+                     :pass ->
+                       assert {:ok, :pass} = CMS.Gate.article_upvote_denial(author, input)
 
-                   reason ->
-                     assert {:error, %{reason: ^reason}} =
-                              CMS.Gate.article_upvote_denial(author, input)
+                     reason ->
+                       assert {:error, %{reason: ^reason}} =
+                                CMS.Gate.article_upvote_denial(author, input)
+                   end
                  end
-               end
 
-               check.(target, :pass)
-               check.(%{target | id: Ecto.UUID.generate()}, :resource_not_found)
-               check.(%{target | community: other}, :lifecycle_not_found)
+                 check.(target, :pass)
+                 check.(%{target | id: Ecto.UUID.generate()}, :resource_not_found)
+                 check.(%{target | community: other}, :lifecycle_not_found)
 
-               assert {:ok, _} =
-                        CMS.Articles.BindingTrashPersist.hide(
-                          Repo.get!(Article, public.id),
-                          community,
-                          author
-                        )
+                 assert {:ok, _} =
+                          CMS.Articles.BindingTrashPersist.hide(
+                            Repo.get!(Article, public.id),
+                            community,
+                            author
+                          )
 
-               check.(target, :permission_denied)
+                 check.(target, :permission_denied)
 
-               Repo.update_all(from(l in ArticleLifecycle, where: l.article_id == ^public.id),
-                 set: [state: :archived]
-               )
+                 Repo.update_all(from(l in ArticleLifecycle, where: l.article_id == ^public.id),
+                   set: [state: :archived]
+                 )
 
-               check.(target, :article_archived)
+                 check.(target, :article_archived)
 
-               Repo.update_all(
-                 from(l in CommunityLifecycle, where: l.community_id == ^community.id),
-                 set: [state: :read_only]
-               )
+                 Repo.update_all(
+                   from(l in CommunityLifecycle, where: l.community_id == ^community.id),
+                   set: [state: :read_only]
+                 )
 
-               check.(target, :ancestor_community_not_writable)
-               {:ok, :pass}
-             end)
+                 check.(target, :ancestor_community_not_writable)
+                 {:ok, :pass}
+               end)
+    end
   end
 
   test "ordinary Article admission reads the canonical author, binding and lifecycle after locking" do
