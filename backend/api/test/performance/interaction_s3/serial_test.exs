@@ -4,7 +4,8 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Performance.{SqlCapture, SqlCase}
+  alias GroupherServer.Performance
+  alias Performance.{SqlCapture, SqlCase}
 
   @moduletag :performance
   @moduletag skip: System.get_env("INTERACTION_S3_SERIAL") != "1"
