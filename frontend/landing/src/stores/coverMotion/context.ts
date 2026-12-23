@@ -1,4 +1,4 @@
-import type { MotionValue } from 'motion/react'
+import { type MotionValue, useTransform } from 'motion/react'
 import { createContext, use } from 'react'
 
 type TCoverMotionContext = {
@@ -23,3 +23,6 @@ export const useCoverMotionTarget = () => useCoverMotion().registerCover
 
 /** Starts the cover animation after its scene is ready. */
 export const useCoverMotionActivation = () => useCoverMotion().activateCover
+
+/** Shares picker collapse progress with the feature tabs. */
+export const usePickerCollapse = () => useTransform(useCoverMotionProgress(), [0, 0.3], [0, 1])

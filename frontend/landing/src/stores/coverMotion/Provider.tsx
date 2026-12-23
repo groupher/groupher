@@ -1,6 +1,6 @@
 'use client'
 
-import { useMotionValue, useScroll } from 'motion/react'
+import { domAnimation, LazyMotion, useMotionValue, useScroll } from 'motion/react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { LANDING_COVER_EXIT_CLEARANCE, LANDING_COVER_RANGE_KEY } from '../../landingCoverBootstrap'
@@ -92,5 +92,9 @@ export default function CoverMotionProvider({ children }: TProps) {
     }
   }, [progress, scrollY])
 
-  return <CoverMotionContext value={context}>{children}</CoverMotionContext>
+  return (
+    <CoverMotionContext value={context}>
+      <LazyMotion features={domAnimation}>{children}</LazyMotion>
+    </CoverMotionContext>
+  )
 }
