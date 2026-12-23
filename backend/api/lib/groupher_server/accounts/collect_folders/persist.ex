@@ -182,7 +182,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
   end
 
   defp update_folder_meta(thread, folder, entry_attrs) do
-    folder = Repo.get!(CollectFolder, folder.id, lock: "FOR UPDATE")
+    folder = lock_folder!(folder.id)
     delta = if entry_attrs.operation == :add, do: 1, else: -1
 
     with {:ok, folder} <- update_folder_counters(thread, folder, delta),
@@ -192,7 +192,7 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
   end
 
   defp remove_folder_entry(thread, folder, binding, user_id) do
-    folder = Repo.get!(CollectFolder, folder.id, lock: "FOR UPDATE")
+    folder = lock_folder!(folder.id)
 
     entry_query =
       from(entry in CollectFolderEntry,
@@ -236,6 +236,10 @@ defmodule GroupherServer.Accounts.CollectFolders.Persist do
           error -> error
         end
     end
+  end
+
+  defp lock_folder!(folder_id) do
+    Repo.one!(from(folder in CollectFolder, where: folder.id == ^folder_id, lock: "FOR UPDATE"))
   end
 
   # The caller holds the folder row lock while updating both counters and entries.
