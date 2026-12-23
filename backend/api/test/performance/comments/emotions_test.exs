@@ -58,6 +58,52 @@ defmodule GroupherServer.Performance.CommentEmotionsTest do
     assert result["reactionOutcome"] == "CHANGED"
   end
 
+  @tag scenario_case: "comment.emotion/switch"
+  test "independent emotion dimensions and replay preserve current membership" do
+    fixture = fixture()
+    assert issue(fixture)["reactionOutcome"] == "CHANGED"
+    beer = %{fixture.variables | emotion: "BEER", commandId: Ecto.UUID.generate()}
+    {data, sample} = SqlCase.request(fixture.conn, "EmotionToComment", beer)
+    result = data["emotionToComment"]
+    assert result["reactionOutcome"] == "CHANGED"
+
+    assert Enum.sort(for e <- result["emotions"], e["viewerHasReacted"], do: e["type"]) == [
+             "BEER",
+             "HEART"
+           ]
+
+    SqlCase.publish("comment.emotion/switch", sample, %{identity: "signed-in", size: 1})
+
+    undo = %{fixture.variables | commandId: Ecto.UUID.generate()}
+    {data, _sample} = SqlCase.request(fixture.conn, "UndoEmotionToComment", undo)
+    assert data["undoEmotionToComment"]["reactionOutcome"] == "CHANGED"
+    replay = issue(fixture)
+    assert replay["reactionOutcome"] == "CHANGED"
+
+    assert Enum.sort(for e <- replay["emotions"], e["viewerHasReacted"], do: e["type"]) == [
+             "BEER"
+           ]
+
+    assert Repo.all(
+             from(f in CommentUserEmotion,
+               where: f.comment_id == ^fixture.comment_id and f.user_id == ^fixture.actor_id,
+               select: f.emotion
+             )
+           ) == ["beer"]
+
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+
+    guest =
+      gq_query(simu_conn(:guest), SqlCase.document("OneComment"), %{
+        comment: fixture.variables.comment
+      })
+
+    assert Enum.any?(guest["emotions"], &(&1["type"] == "BEER" and &1["count"] == 1))
+    refute Enum.any?(guest["emotions"], &(&1["type"] == "HEART"))
+  end
+
   defp fixture do
     {community, post, _, author} = mock_article(:post)
     {:ok, actor} = db_insert(:user)

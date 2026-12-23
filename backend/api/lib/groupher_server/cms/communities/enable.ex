@@ -41,14 +41,16 @@ defmodule GroupherServer.CMS.Communities.Enable do
         -> Repo / external boundary
   """
 
+  import Ecto.Query
   import Helper.Utils, only: [done: 1]
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Repo}
 
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.{Artiment.Threads, Communities.Config, FrontDesk}
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
   alias CMS.Gate.ErrorCat, as: GateErrorCat
+  alias CMS.Model.{Community, CommunityDashboard}
 
   @threads Config.threads()
   @emotions_whitelist Config.emotions_whitelist()
@@ -84,7 +86,7 @@ defmodule GroupherServer.CMS.Communities.Enable do
   end
 
   @doc "Checks whether an emotion is enabled for a Community scope and thread."
-  @spec allow_emotion(String.t() | nil, scope(), atom(), atom()) ::
+  @spec allow_emotion(Community.t() | String.t() | nil, scope(), atom(), atom()) ::
           {:ok, atom()} | {:error, CommunityErrorCat.error()}
   def allow_emotion(community_slug, scope, thread, emotion) when is_atom(thread) do
     with {:ok, thread} <- Threads.to_atom(thread) do
@@ -133,7 +135,7 @@ defmodule GroupherServer.CMS.Communities.Enable do
   end
 
   @doc "Returns the enabled emotions for a Community scope and content thread."
-  @spec allowed_emotions(String.t() | nil, scope(), atom()) :: [atom()]
+  @spec allowed_emotions(Community.t() | String.t() | nil, scope(), atom()) :: [atom()]
   def allowed_emotions(community_slug, scope, thread) do
     thread_key = thread_key(scope, thread)
     fallback = Map.get(@default_thread_emotions, thread_key, [])
@@ -164,6 +166,18 @@ defmodule GroupherServer.CMS.Communities.Enable do
   end
 
   defp dsb_thread_emotions_override(nil, _thread_key), do: nil
+
+  defp dsb_thread_emotions_override(%Community{id: id}, thread_key) do
+    dashboard =
+      Repo.one(
+        from(d in CommunityDashboard,
+          where: d.community_id == ^id,
+          select: d.thread_emotions
+        )
+      )
+
+    if is_map(dashboard), do: Map.get(dashboard, thread_key)
+  end
 
   defp dsb_thread_emotions_override(community_slug, thread_key) when is_binary(community_slug) do
     case FrontDesk.community(community_slug) do

@@ -14,7 +14,7 @@
         "tests": ["community.post.discussion"]
       },
       "sql": {
-        "cases": ["first", "replay", "duplicate", "undo"]
+        "cases": ["first", "replay", "duplicate", "undo", "switch"]
       }
     }
   },

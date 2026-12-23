@@ -853,6 +853,11 @@ defmodule GroupherServer.CMS do
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.all/1 through the CMS Context boundary."
   defdelegate articles_bindings_all(arg1), to: GroupherServer.CMS.Articles.Bindings, as: :all
 
+  @doc "Reads one binding by stable Article and Community identities."
+  defdelegate article_binding(article_id, community_id),
+    to: GroupherServer.CMS.Articles.Bindings,
+    as: :fetch_binding
+
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.get/2 through the CMS Context boundary."
   defdelegate articles_bindings_get(arg1, arg2),
     to: GroupherServer.CMS.Articles.Bindings,
@@ -2419,6 +2424,11 @@ defmodule GroupherServer.CMS do
   defdelegate page_upvoters(arg1, arg2),
     to: GroupherServer.CMS.Interactions,
     as: :upvoted_users
+
+  @doc "Reads Article command state through the Interaction owner."
+  defdelegate interactions_article_command_state(article, viewer),
+    to: GroupherServer.CMS.Interactions,
+    as: :article_command_state
 
   @doc "Delegates GroupherServer.CMS.Interactions.viewer_state/2 through the CMS Context boundary."
   defdelegate interactions_viewer_state(arg1, arg2),

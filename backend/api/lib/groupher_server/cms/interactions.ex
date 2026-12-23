@@ -59,6 +59,9 @@ defmodule GroupherServer.CMS.Interactions do
   @spec viewer_states([struct()], User.t() | nil, keyword()) :: map()
   defdelegate viewer_states(artiments, viewer, opts \\ []), to: Projection
 
+  @doc "Reads Article command state without loading member previews."
+  defdelegate article_command_state(article, viewer), to: Projection
+
   @doc "Resolves public Article paths and returns ordered private Interaction state."
   @spec article_states_for_paths([map()], User.t(), keyword()) ::
           {:ok, [map()]} | {:error, term()}
@@ -215,7 +218,7 @@ defmodule GroupherServer.CMS.Interactions do
   def upvote_result(artiment, %User{} = actor, command_id) do
     artiment
     |> Reactions.upvote(actor, command_id)
-    |> CommandResult.build_upvote(actor)
+    |> CommandResult.build(actor)
   end
 
   @doc """
@@ -241,7 +244,7 @@ defmodule GroupherServer.CMS.Interactions do
   def undo_upvote_result(artiment, %User{} = actor, command_id) do
     artiment
     |> Reactions.undo_upvote(actor, command_id)
-    |> CommandResult.build_upvote(actor)
+    |> CommandResult.build(actor)
   end
 
   @doc """

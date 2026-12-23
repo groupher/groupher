@@ -263,7 +263,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
              )
 
     GroupherServer.Test.PostUpvoteFixture.project!(post)
-    assert {:ok, current} = CMS.Interactions.Projection.post_command_state(post, user)
+    assert {:ok, current} = CMS.Interactions.Projection.article_command_state(post, user)
     refute current.viewer_has_upvoted
     refute current.published_viewer_has_upvoted
     assert current.interaction_revision > withdrawn.interaction_revision

@@ -76,13 +76,6 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
 
   @doc "Declares mutations to add or remove the viewer's upvote."
   defmacro article_upvote_mutation(thread) do
-    front_desk_opts =
-      if thread == :post do
-        [thread: thread, view: :identity]
-      else
-        [thread: thread]
-      end
-
     quote do
       @desc unquote("Add your upvote to this #{thread}.")
       field unquote(:"upvote_#{thread}"), :article_reaction_result do
@@ -92,7 +85,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         arg(:command_id, non_null(:id))
 
         middleware(M.Authorize, :login)
-        middleware(M.FrontDesk, {:article, unquote(front_desk_opts)})
+        middleware(M.FrontDesk, {:article, thread: unquote(thread), view: :identity})
 
         resolve(&R.CMS.Interactions.upvote_article/3)
       end
@@ -105,7 +98,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         arg(:command_id, non_null(:id))
 
         middleware(M.Authorize, :login)
-        middleware(M.FrontDesk, {:article, unquote(front_desk_opts)})
+        middleware(M.FrontDesk, {:article, thread: unquote(thread), view: :identity})
 
         resolve(&R.CMS.Interactions.undo_upvote_article/3)
       end
@@ -177,7 +170,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         arg(:command_id, non_null(:id))
 
         middleware(M.Authorize, :login)
-        middleware(M.FrontDesk, {:article, thread: unquote(thread)})
+        middleware(M.FrontDesk, {:article, thread: unquote(thread), view: :identity})
 
         resolve(&R.CMS.Interactions.emotion_to_article/3)
       end
@@ -192,7 +185,7 @@ defmodule GroupherServerWeb.Schema.Helper.Mutations do
         arg(:command_id, non_null(:id))
 
         middleware(M.Authorize, :login)
-        middleware(M.FrontDesk, {:article, thread: unquote(thread)})
+        middleware(M.FrontDesk, {:article, thread: unquote(thread), view: :identity})
 
         resolve(&R.CMS.Interactions.undo_emotion_to_article/3)
       end

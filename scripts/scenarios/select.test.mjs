@@ -109,6 +109,28 @@ test('Dash 看板、Ticket 和资产管理路由命中对应 SQL case', () => {
   )
 })
 
+test('Blog 场景按实际路由和共享依赖选择，文档变更排除', () => {
+  const key = 'blog.collect/matrix'
+  const entry = {
+    id: 'blog.collect',
+    registry: 'blog.json',
+    checks: { sql: { cases: ['matrix'] } },
+  }
+  const units = {
+    sql: new Map([
+      [key, { source: 'backend/api/test/performance/interaction_s3/entries_test.exs' }],
+    ]),
+  }
+  const choose = (file) => makePlan({ entries: [entry], units, files: [file] })
+  for (const file of [
+    'frontend/community/src/routes/$community/blog/$id.tsx',
+    'backend/api/lib/groupher_server/accounts/collect_folders/persist.ex',
+  ]) {
+    assert.deepEqual(choose(file).scenarios['blog.collect'].sql, [key])
+  }
+  assert.deepEqual(choose('README.md').selected, {})
+})
+
 test('Bundle 按应用选择，core 变更展开到使用者', () => {
   const source = 'scripts/scenarios/bundle/targets.json'
   const entries = [

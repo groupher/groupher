@@ -1,0 +1,26 @@
+[
+  {
+    "id": "blog.upvote",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "blog.emotion",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "blog.collect",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  }
+]

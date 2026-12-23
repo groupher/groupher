@@ -125,32 +125,39 @@ defmodule GroupherServer.CMS.Interactions.Events do
     {:ok, query, "article", Atom.to_string(thread)}
   end
 
-  defp source(%Comment{id: id, article_id: article_id, thread: thread} = comment, _type) do
-    with {:ok, community} <- CMS.Comments.RequestCommunity.resolve(comment) do
-      query =
-        from(c in Comment,
-          join: recipient in User,
-          on: recipient.id == c.author_id,
-          join: binding in ArticleBinding,
-          on: binding.article_id == c.article_id,
-          where:
-            c.id == ^id and c.article_id == ^article_id and binding.community_id == ^community.id,
-          lock: fragment("FOR KEY SHARE OF ?", recipient),
-          select: %{
-            article_ref: c.article_id,
-            binding_ref: binding.id,
-            community_ref: binding.community_id,
-            author_user_ref:
-              fragment(
-                "CASE WHEN ? IS NULL THEN ? ELSE NULL END",
-                recipient.interaction_detached_at,
-                recipient.id
-              )
-          }
-        )
+  defp source(
+         %Comment{
+           id: id,
+           article_id: article_id,
+           thread: thread,
+           request_community_id: community_id
+         },
+         _type
+       )
+       when is_integer(community_id) do
+    query =
+      from(c in Comment,
+        join: recipient in User,
+        on: recipient.id == c.author_id,
+        join: binding in ArticleBinding,
+        on: binding.article_id == c.article_id,
+        where:
+          c.id == ^id and c.article_id == ^article_id and binding.community_id == ^community_id,
+        lock: fragment("FOR KEY SHARE OF ?", recipient),
+        select: %{
+          article_ref: c.article_id,
+          binding_ref: binding.id,
+          community_ref: binding.community_id,
+          author_user_ref:
+            fragment(
+              "CASE WHEN ? IS NULL THEN ? ELSE NULL END",
+              recipient.interaction_detached_at,
+              recipient.id
+            )
+        }
+      )
 
-      {:ok, query, "comment", Atom.to_string(thread)}
-    end
+    {:ok, query, "comment", Atom.to_string(thread)}
   end
 
   defp source(_target, _type), do: {:error, :interaction_event_binding_missing}

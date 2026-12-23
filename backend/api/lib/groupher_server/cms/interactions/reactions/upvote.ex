@@ -88,11 +88,11 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
     present(fn confirmation -> present_reaction(confirmation, input, command_id) end)
   end
 
-  defp gate_upvote(input, %{artiment: :post}, actor) do
-    with {:ok, eligible} <- Gate.post_upvote_query(actor, input) do
+  defp gate_upvote(input, %{artiment: thread}, actor) when thread in [:post, :blog, :changelog] do
+    with {:ok, eligible} <- Gate.article_upvote_query(actor, input) do
       article = %Article{
         id: input.id,
-        thread: :post,
+        thread: thread,
         community: %Community{id: input.community.id}
       }
 
@@ -192,7 +192,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
     )
   end
 
-  defp change_fact(%Article{} = post, %Ecto.Query{} = eligible, actor, :add) do
+  defp change_fact(%Article{} = article, %Ecto.Query{} = eligible, actor, :add) do
     now = DateTime.utc_now(:second)
 
     source =
@@ -212,22 +212,22 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
            article_conflict_target(:article_id),
            "upvote"
          ) do
-      {:ok, nil} -> confirm_vote_state(eligible, post, actor, :add)
+      {:ok, nil} -> confirm_vote_state(eligible, article, actor, :add)
       result -> result
     end
   end
 
-  defp change_fact(%Article{} = post, %Ecto.Query{} = eligible, actor, :remove) do
+  defp change_fact(%Article{} = article, %Ecto.Query{} = eligible, actor, :remove) do
     admitted = select(eligible, [a], a.id)
 
     votes =
       from(v in ArticleUpvote,
-        where: v.article_id == ^post.id and v.user_id == ^actor.id,
+        where: v.article_id == ^article.id and v.user_id == ^actor.id,
         where: v.article_id in subquery(admitted)
       )
 
     case Persist.delete_fact_id(votes, "upvote") do
-      {:ok, nil} -> confirm_vote_state(eligible, post, actor, :remove)
+      {:ok, nil} -> confirm_vote_state(eligible, article, actor, :remove)
       result -> result
     end
   end
@@ -257,7 +257,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
   end
 
   # A duplicate and an ineligible source each affect zero rows.
-  defp confirm_vote_state(eligible, post, actor, operation) do
+  defp confirm_vote_state(eligible, article, actor, operation) do
     absent? = operation == :remove
 
     expected =
@@ -270,7 +270,7 @@ defmodule GroupherServer.CMS.Interactions.Reactions.Upvote do
     if Repo.exists?(expected) do
       {:ok, nil}
     else
-      with {:ok, :pass} <- Gate.post_upvote_denial(actor, post) do
+      with {:ok, :pass} <- Gate.article_upvote_denial(actor, article) do
         {:error, Gate.ErrorCat.community_admission_changed()}
       end
     end

@@ -44,9 +44,10 @@ defmodule GroupherServer.CMS.Interactions.Projection.Query do
     end
   end
 
-  @doc "Reads the current Post command viewer state and published versions in one snapshot."
-  def post_command_state(%{id: id, thread: :post}, %User{} = viewer) do
-    rows = AsyncRead.post_command_rows(id, viewer)
+  @doc "Reads the current Article command viewer state and published versions in one snapshot."
+  def article_command_state(%{id: id, thread: thread}, %User{} = viewer)
+      when thread in @article_threads do
+    rows = AsyncRead.article_command_rows(id, thread, viewer)
     dimensions = Map.new(rows, &{{&1.type, &1.emotion}, &1})
 
     with false <- Enum.any?(rows, & &1.stats_pending_repair),

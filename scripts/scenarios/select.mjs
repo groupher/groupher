@@ -42,6 +42,7 @@ const domains = {
     'backend/api/lib/groupher_server/cms/outbox',
     'backend/api/lib/groupher_server/jobs',
   ],
+  'blog.json': ['frontend/community/src/routes/$community/blog'],
   'changelog.json': [
     'frontend/community/src/routes/$community/changelog',
     'frontend/core/unit/ChangelogThread',

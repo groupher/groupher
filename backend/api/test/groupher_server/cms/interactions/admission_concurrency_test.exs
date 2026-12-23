@@ -216,48 +216,108 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end
   end
 
-  test "concurrent Post vote and withdrawal replays each commit one Fact change and event" do
-    Sandbox.unboxed_run(Repo, fn ->
-      {community, post, _, voter} = mock_article(:post)
-      cleanup_sites([community])
+  for thread <- [:post, :blog, :changelog] do
+    test "concurrent #{thread} vote and withdrawal replays each commit one Fact change and event" do
+      Sandbox.unboxed_run(Repo, fn ->
+        {community, article, _, voter} = mock_article(unquote(thread))
+        cleanup_sites([community])
 
-      for {run, action, expected} <- [
-            {&CMS.Interactions.upvote_result/3, :add, true},
-            {&CMS.Interactions.undo_upvote_result/3, :remove, false}
-          ] do
-        command_id = Ecto.UUID.generate()
+        for {run, action, expected} <- [
+              {&CMS.Interactions.upvote_result/3, :add, true},
+              {&CMS.Interactions.undo_upvote_result/3, :remove, false}
+            ] do
+          command_id = Ecto.UUID.generate()
 
-        tasks =
-          for _ <- 1..2 do
-            connection(fn ->
-              receive do
-                :start -> run.(post, voter, command_id)
-              end
-            end)
+          tasks =
+            for _ <- 1..2 do
+              connection(fn ->
+                receive do
+                  :start -> run.(article, voter, command_id)
+                end
+              end)
+            end
+
+          Enum.each(tasks, &send(&1.pid, :start))
+
+          for task <- tasks do
+            assert {:ok, %{reaction_outcome: :changed, interaction_state: state}} =
+                     Task.await(task, 10_000)
+
+            assert state.viewer_has_upvoted == expected
           end
 
-        Enum.each(tasks, &send(&1.pid, :start))
+          assert voted?(article, voter) == expected
 
-        for task <- tasks do
-          assert {:ok, %{reaction_outcome: :changed, interaction_state: state}} =
-                   Task.await(task, 10_000)
+          receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
 
-          assert state.viewer_has_upvoted == expected
+          assert Repo.aggregate(
+                   from(e in InteractionEvent,
+                     where:
+                       e.operation_ref == ^receipt.operation_ref and e.article_ref == ^article.id and
+                         e.type == :upvote and e.action == ^action
+                   ),
+                   :count
+                 ) == 1
+        end
+      end)
+    end
+  end
+
+  test "concurrent Comment emotion dimensions preserve both Facts and reliable sources" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {community, article, _, author} = mock_article(:post)
+      {:ok, actor} = db_insert(:user)
+      cleanup_sites([community])
+
+      assert {:ok, comment} =
+               CMS.Comments.create_comment(
+                 :post,
+                 article,
+                 mock_comment(),
+                 author,
+                 Ecto.UUID.generate()
+               )
+
+      tasks =
+        for emotion <- [:beer, :heart] do
+          command_id = Ecto.UUID.generate()
+
+          task =
+            connection(fn ->
+              receive do
+                :start -> CMS.Interactions.emotion_result(comment, emotion, actor, command_id)
+              end
+            end)
+
+          {emotion, command_id, task}
         end
 
-        assert voted?(post, voter) == expected
+      Enum.each(tasks, fn {_, _, task} -> send(task.pid, :start) end)
 
+      for {emotion, command_id, task} <- tasks do
+        assert {:ok, result} = Task.await(task, 10_000)
+        assert result.reaction_outcome == :changed
         receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
 
-        assert Repo.aggregate(
-                 from(e in InteractionEvent,
-                   where:
-                     e.operation_ref == ^receipt.operation_ref and e.article_ref == ^post.id and
-                       e.type == :upvote and e.action == ^action
-                 ),
-                 :count
-               ) == 1
+        assert 1 ==
+                 Repo.aggregate(
+                   from(e in InteractionEvent,
+                     where:
+                       e.operation_ref == ^receipt.operation_ref and e.target_type == :comment and
+                         e.stable_target_ref == ^to_string(comment.id) and e.type == :emotion and
+                         e.emotion == ^Atom.to_string(emotion)
+                   ),
+                   :count
+                 )
       end
+
+      assert Repo.all(
+               from(f in CMS.Model.CommentUserEmotion,
+                 where: f.comment_id == ^comment.id and f.user_id == ^actor.id,
+                 select: f.emotion,
+                 order_by: f.emotion
+               )
+             ) == ["beer", "heart"]
     end)
   end
 
