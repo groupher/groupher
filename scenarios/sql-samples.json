@@ -258,5 +258,73 @@
       "size": 20,
       "scalePath": "commentInnerIds"
     }
+  ],
+  "blog.collect/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "undo" }
+  ],
+  "blog.emotion/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "switch" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "blog.upvote/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "changelog.collect/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "undo" }
+  ],
+  "changelog.emotion/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "switch" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "changelog.upvote/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "doc.collect/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "undo" }
+  ],
+  "doc.emotion/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "switch" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "doc.upvote/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
+  ],
+  "post.emotion/matrix": [
+    { "identity": "signed-in", "stage": "first" },
+    { "identity": "signed-in", "stage": "replay" },
+    { "identity": "signed-in", "stage": "duplicate" },
+    { "identity": "signed-in", "stage": "undo" },
+    { "identity": "signed-in", "stage": "switch" },
+    { "identity": "signed-in", "stage": "interleaved-replay" }
   ]
 }

@@ -36,5 +36,29 @@
       "frontend/core/lib/graphql/generated/graphql.ts",
       "backend/api/lib"
     ]
+  },
+  {
+    "id": "doc.upvote",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "doc.emotion",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "doc.collect",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
   }
 ]

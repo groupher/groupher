@@ -25,35 +25,46 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
   end
 
   test "comment commands at controlled comment populations" do
-    for size <- [1, 10, 50] do
-      fixture = fixture(:post)
+    samples =
+      for size <- [1, 10, 50] do
+        fixture = fixture(:post)
 
-      comments =
-        for _ <- 1..size do
-          assert {:ok, comment} =
-                   CMS.Comments.create_comment(
-                     fixture.community,
-                     :post,
-                     article_inner_id(fixture.article, fixture.community),
-                     mock_comment(),
-                     fixture.author,
-                     Ecto.UUID.generate()
-                   )
+        comments =
+          for _ <- 1..size do
+            assert {:ok, comment} =
+                     CMS.Comments.create_comment(
+                       fixture.community,
+                       :post,
+                       article_inner_id(fixture.article, fixture.community),
+                       mock_comment(),
+                       fixture.author,
+                       Ecto.UUID.generate()
+                     )
 
-          comment
+            comment
+          end
+
+        path = comment_path(fixture.community, fixture.article, :post, hd(comments))
+
+        for {operation, variables, expected} <- [
+              {"UpvoteComment", %{comment: path}, true},
+              {"UndoUpvoteComment", %{comment: path}, false},
+              {"EmotionToComment", %{comment: path, emotion: "HEART"}, true},
+              {"UndoEmotionToComment", %{comment: path, emotion: "HEART"}, false}
+            ] do
+          measure(fixture, operation, variables, expected, "comment", size)
         end
-
-      path = comment_path(fixture.community, fixture.article, :post, hd(comments))
-
-      for {operation, variables, expected} <- [
-            {"UpvoteComment", %{comment: path}, true},
-            {"UndoUpvoteComment", %{comment: path}, false},
-            {"EmotionToComment", %{comment: path, emotion: "HEART"}, true},
-            {"UndoEmotionToComment", %{comment: path, emotion: "HEART"}, false}
-          ] do
-        measure(fixture, operation, variables, expected, "comment", size)
       end
-    end
+
+    samples
+    |> List.flatten()
+    |> Enum.group_by(&{&1.operation, &1.stage})
+    |> Enum.each(fn {_key, rows} ->
+      sql_counts = Enum.map(rows, & &1.metrics["sql-count"])
+      row_counts = Enum.map(rows, & &1.metrics["rows"])
+      assert Enum.max(sql_counts) - Enum.min(sql_counts) <= 1
+      assert Enum.max(row_counts) - Enum.min(row_counts) <= 1
+    end)
   end
 
   defp fixture(thread) do
@@ -99,39 +110,49 @@ defmodule GroupherServer.Performance.InteractionS3SerialTest do
     <<initial::binary-size(1), rest::binary>> = operation
     field = String.downcase(initial) <> rest
 
-    for stage <- ["first", "replay"] do
-      {data, sample} = SqlCase.request(fixture.conn, operation, variables)
-      assert sample.errorCodes == []
-      result = Map.fetch!(data, field)
-      assert is_map(result)
-      assert_state(result, variables, operation, expected)
+    rows =
+      for stage <- ["first", "replay"] do
+        {data, sample} = SqlCase.request(fixture.conn, operation, variables)
+        assert sample.errorCodes == []
+        result = Map.fetch!(data, field)
+        assert is_map(result)
+        assert_state(result, variables, operation, expected)
 
-      assert sample.status == "collected"
-      {before, transaction} = Enum.split_while(sample.queries, &(&1.verb != "BEGIN"))
-      {inside, after_commit} = Enum.split_while(transaction, &(&1.verb != "COMMIT"))
-      assert [_commit | after_commit] = after_commit
+        assert sample.status == "collected"
+        {before, transaction} = Enum.split_while(sample.queries, &(&1.verb != "BEGIN"))
+        {inside, after_commit} = Enum.split_while(transaction, &(&1.verb != "COMMIT"))
+        assert [_commit | after_commit] = after_commit
 
-      row = %{
-        operation: operation,
-        stage: stage,
-        thread: fixture.thread,
-        phase: phase,
-        cycle: cycle,
-        request_us: sample.elapsedUs,
-        response_bytes: sample.responseBytes,
-        document: sample.document,
-        metrics: SqlCapture.counts(sample.queries),
-        before_sql: length(before),
-        transaction_sql: length(inside) + 1,
-        after_sql: length(after_commit)
-      }
+        if phase != "comment" do
+          assert Enum.all?(after_commit, &(&1.previewRelations == []))
+        end
 
-      File.write!(System.fetch_env!("SCENARIO_SQL_REPORT"), Jason.encode!(row) <> "\n", [:append])
-    end
+        row = %{
+          operation: operation,
+          stage: stage,
+          thread: fixture.thread,
+          phase: phase,
+          cycle: cycle,
+          request_us: sample.elapsedUs,
+          response_bytes: sample.responseBytes,
+          document: sample.document,
+          metrics: SqlCapture.counts(sample.queries),
+          before_sql: length(before),
+          transaction_sql: length(inside) + 1,
+          after_sql: length(after_commit)
+        }
+
+        File.write!(System.fetch_env!("SCENARIO_SQL_REPORT"), Jason.encode!(row) <> "\n", [
+          :append
+        ])
+
+        row
+      end
 
     assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
     assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
     assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+    rows
   end
 
   defp assert_state(result, %{comment: _}, operation, expected) do

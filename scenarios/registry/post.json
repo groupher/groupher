@@ -125,7 +125,7 @@
     "id": "post.emotion",
     "checks": {
       "sql": {
-        "cases": ["first"]
+        "cases": ["first", "matrix"]
       }
     }
   },
