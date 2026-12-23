@@ -64,8 +64,10 @@ export default function Landing() {
       <div className='landing-opening-backdrop bg-pageBg' aria-hidden='true' />
       <div className={s.inner}>
         {/* <BgGlow wallpaper={wallpaper} /> */}
-        <div className={s.banner}>
-          {/* <div className={s.githubInfo}>
+        <CoverMotionProvider>
+          <div className={s.firstScreen}>
+            <div className={s.banner}>
+              {/* <div className={s.githubInfo}>
             <GithubSVG className={s.githubIcon} style={s.githubIconStyle} />
             <a
               href='https://github.com/groupher/groupher'
@@ -77,65 +79,65 @@ export default function Landing() {
               Github
             </a>
           </div> */}
-          <div className={s.iconHead} aria-hidden='true'>
-            <LandingForum className={s.icon} />
-            <LandingRoadmap className={s.icon} />
-            <LandingChangelog className={s.icon} />
-            <LandingDocs className={s.icon} />
-          </div>
+              <div className={s.iconHead} aria-hidden='true'>
+                <LandingForum className={s.icon} />
+                <LandingRoadmap className={s.icon} />
+                <LandingChangelog className={s.icon} />
+                <LandingDocs className={s.icon} />
+              </div>
 
-          <h1 className={s.title}>{t('landing.hero.title')}</h1>
-          <div className={s.desc}>
-            {t('landing.hero.desc.prefix')}
-            <div className='ml-3 inline-block'>
-              <Facepile users={users} noLazyLoad showMore={false} cardMode='static' />
-            </div>
-            {t('landing.hero.desc.feedback')}
-          </div>
-          <div className={cn(s.desc, 'mt-2')}>{t('landing.hero.subline')}</div>
-
-          <div className={s.buttonGroup}>
-            <Button space={8} onClick={() => window.location.assign(ROUTE.APPLY)}>
-              {t('landing.hero.cta.start')}
-            </Button>
-
-            <Tooltip
-              content={
-                <div className={s.demoPanel}>
-                  <a href={`/${ROUTE.HOME}`} className={s.demoItem}>
-                    <div className={s.demoItemTitle}>{t('landing.hero.demo.official')}</div>
-                    <Icon.OpenExternal className={s.outLink} />
-                  </a>
-                  <a href={`${DASH_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
-                    <div className={s.demoItemTitle}>{t('landing.hero.demo.dashboard')}</div>
-
-                    <Icon.OpenExternal className={s.outLink} />
-                  </a>
+              <h1 className={s.title}>{t('landing.hero.title')}</h1>
+              <div className={s.desc}>
+                {t('landing.hero.desc.prefix')}
+                <div className='ml-3 inline-block'>
+                  <Facepile users={users} noLazyLoad showMore={false} cardMode='static' />
                 </div>
-              }
-              placement='bottom'
-              delay={200}
-              offset={[1, 5]}
-            >
-              <Button
-                size='medium'
-                ghost
-                noBorder
-                soft
-                className={isLightTheme ? 'brightness-95' : undefined}
-              >
-                <div className='ml-2' />
-                {t('landing.hero.cta.demo')} <Icon.CaretLeft className={s.arrow} />
-              </Button>
-            </Tooltip>
+                {t('landing.hero.desc.feedback')}
+              </div>
+              <div className={cn(s.desc, 'mt-1')}>{t('landing.hero.subline')}</div>
+
+              <div className={s.buttonGroup}>
+                <Button space={8} onClick={() => window.location.assign(ROUTE.APPLY)}>
+                  {t('landing.hero.cta.start')}
+                </Button>
+
+                <Tooltip
+                  content={
+                    <div className={s.demoPanel}>
+                      <a href={`/${ROUTE.HOME}`} className={s.demoItem}>
+                        <div className={s.demoItemTitle}>{t('landing.hero.demo.official')}</div>
+                        <Icon.OpenExternal className={s.outLink} />
+                      </a>
+                      <a href={`${DASH_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
+                        <div className={s.demoItemTitle}>{t('landing.hero.demo.dashboard')}</div>
+
+                        <Icon.OpenExternal className={s.outLink} />
+                      </a>
+                    </div>
+                  }
+                  placement='bottom'
+                  delay={200}
+                  offset={[1, 5]}
+                >
+                  <Button
+                    size='medium'
+                    ghost
+                    noBorder
+                    soft
+                    className={isLightTheme ? 'brightness-95' : undefined}
+                  >
+                    <div className='ml-2' />
+                    {t('landing.hero.cta.demo')} <Icon.CaretLeft className={s.arrow} />
+                  </Button>
+                </Tooltip>
+              </div>
+            </div>
+
+            <CoversPreview />
           </div>
-        </div>
 
-        <CoverMotionProvider>
-          <CoversPreview />
+          <ArticlesIntroTabs />
         </CoverMotionProvider>
-
-        <ArticlesIntroTabs />
 
         <Suspense fallback={null}>
           <BatteryBento />

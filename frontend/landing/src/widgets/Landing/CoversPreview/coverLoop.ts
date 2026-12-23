@@ -1,11 +1,22 @@
 import { COVER_SCENES } from '../../../const/coverScenes'
 
 export const SIDE_COUNT = Math.floor(COVER_SCENES.length / 2)
-const GAP = 18
+const COLUMNS = [
+  { start: 1, count: 5, size: 48, offset: 54 },
+  { start: 6, count: 4, size: 44, offset: 118 },
+  { start: 10, count: 3, size: 38, offset: 177 },
+  { start: 13, count: 2, size: 32, offset: 230 },
+] as const
+
+export const getCoverColumn = (slot: number) => {
+  const n = Math.abs(slot)
+  return n >= 13 ? 3 : n >= 10 ? 2 : n >= 6 ? 1 : 0
+}
 const COVER_HEIGHT = 640
 
 export type TCoverSlot = {
   x: number
+  y: number
   width: number
   height: number
 }
@@ -20,21 +31,20 @@ export const getCoverSlot = (sceneIndex: number, activeIndex: number): number =>
 
 /** Fits the active cover and side tiles into the measured gallery width. */
 export const getCoverGeometry = (slot: number, galleryWidth: number): TCoverSlot => {
-  const tileWidth = Math.min(96, Math.max(64, galleryWidth * 0.05))
-  const coverWidth = Math.min(
-    940,
-    Math.max(0, galleryWidth - tileWidth * SIDE_COUNT * 2 - GAP * SIDE_COUNT * 2),
-  )
-
-  if (slot === 0) return { x: -coverWidth / 2, width: coverWidth, height: COVER_HEIGHT }
+  const coverWidth = Math.min(940, Math.max(0, galleryWidth - 504))
+  if (!slot) return { x: -coverWidth / 2, y: 0, width: coverWidth, height: COVER_HEIGHT }
 
   const distance = Math.abs(slot)
+  const { start, count, size, offset } = COLUMNS[getCoverColumn(slot)]
+  // 循环切换时，越界的方块从最外列旁边淡入或淡出。
+  const overflow = Math.max(0, distance - SIDE_COUNT)
+  const row = (distance - start) % count
+  const dx = Math.round(4 * Math.sin(slot * 4.1))
+  const dy = Math.round(4 * Math.cos(slot * 2.3 + 1))
   return {
-    x:
-      slot < 0
-        ? -coverWidth / 2 - distance * (tileWidth + GAP)
-        : coverWidth / 2 + GAP + (distance - 1) * (tileWidth + GAP),
-    width: tileWidth,
-    height: Math.max(128, 640 - distance * 128),
+    x: Math.sign(slot) * (coverWidth / 2 + offset + (overflow ? 48 : 0)) - size / 2 + dx,
+    y: (size - COVER_HEIGHT) / 2 + (row - (count - 1) / 2) * 66 + dy,
+    width: size,
+    height: size,
   }
 }

@@ -18,7 +18,9 @@ type TProps = {
 
 export default function CoverSceneShell({ children, localeData, theme }: TProps) {
   const [sceneId, setSceneId] = useState('feedback')
-  const scene = COVER_SCENES.find((item) => item.id === sceneId) ?? COVER_SCENES[4]
+  const scene =
+    COVER_SCENES.find((item) => item.id === sceneId) ??
+    COVER_SCENES[Math.floor(COVER_SCENES.length / 2)]
   const context = useMemo(() => ({ scene, selectScene: setSceneId }), [scene])
   const sceneWallpaper = {
     version: 1,

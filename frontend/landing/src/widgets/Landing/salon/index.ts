@@ -16,13 +16,14 @@ export default function useSalon() {
   return {
     wrapper: cn('column-align-both relative h-full w-full', container()),
     inner: 'column-align-both relative s-full',
-    banner: 'column-center relative w-full pt-16',
+    firstScreen: 'landing-first-screen column-center w-full',
+    banner: 'column-center relative w-full pt-8 sm:pt-11',
     githubInfo: cn('row-center mt-12 mb-3 hover:underline pointer', fg('digest')),
     githubIcon: 'size-4 mr-1.5',
     githubText: 'clip-text bold text-base',
     githubIconStyle: { fill: getCursorGradient(source) },
     textGradientStyle: { background: `linear-gradient(to top, ${getPathGradient(source)})` },
-    title: cn(landingTitle(), 'text-5xl opacity-70 mb-6 mt-4'),
+    title: cn(landingTitle(), 'text-5xl lg:scale-105 opacity-80 mb-6 mt-4'),
     iconHead: 'landing-stickers row-center gap-x-5 sm:gap-x-6 mt-5 mb-4',
     icon: 'h-11 w-14 sm:h-13 sm:w-17',
     desc: cn('inline-flex items-center text-center text-lg', fg('digest')),
@@ -34,7 +35,7 @@ export default function useSalon() {
     redText: cn(rainbow(COLOR.RED, 'fg'), colorText),
     cyanText: cn(rainbow(COLOR.CYAN, 'fg'), colorText),
     //
-    buttonGroup: 'row-center mt-6 -ml-5 gap-x-4 w-auto',
+    buttonGroup: 'row-center mt-6 sm:mt-9 -ml-5 gap-x-4 w-auto',
     //
     demoPanel: cn('column gap-x-0.5 py-0.5 w-32', menu('bg')),
     demoItem: cn(menu('bar'), 'py-1'),
