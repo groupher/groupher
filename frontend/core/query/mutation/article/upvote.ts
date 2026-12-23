@@ -205,15 +205,14 @@ export const articleUpvoteOperation = {
     result: TArticleReactionResult,
   ) => {
     const path = articlePathOf(article)
-    const key = articlePathKey(path)
-    const { interactionState } = applyArticleInteractionResult(
+    const { interactionState, path: currentPath } = applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,
       path,
       result,
     )
     if (result.previewRequested)
-      requestMemberPreview(context.queryClient, context.accountScope, path, {
+      requestMemberPreview(context.queryClient, context.accountScope, currentPath, {
         type: 'UPVOTE',
         commandId: result.commandId,
       })
@@ -221,7 +220,7 @@ export const articleUpvoteOperation = {
     if (context.accountScope) {
       writeArticleUpvoteReceipt({
         accountScope: context.accountScope,
-        entityKey: key,
+        entityKey: articlePathKey(currentPath),
         commandId: context.commandId,
         viewerHasUpvoted,
         interactionRevision: interactionState.interactionRevision,
