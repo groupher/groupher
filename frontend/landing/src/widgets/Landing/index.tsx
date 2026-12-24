@@ -20,7 +20,6 @@ import ArticlesIntroTabs from './ArticlesIntroTabs'
 import CommunityHeroScene from './CommunityHeroScene'
 import CoversPreview from './CoversPreview'
 import Footer from './Footer'
-import HeroTitle from './HeroTitle'
 import JoinOurCommunity from './JoinOurCommunity'
 import useSalon, { cn } from './salon'
 
@@ -35,20 +34,16 @@ export default function Landing() {
   const { t } = useTrans()
   const mcpDemo = useRef<HTMLDivElement>(null)
   const loadMcpDemo = useInView(mcpDemo, { margin: '400px 0px', once: true })
-  const faqKeys = [
-    ['landing.faq.0.title', 'landing.faq.0.body'],
-    ['landing.faq.1.title', 'landing.faq.1.body'],
-    ['landing.faq.2.title', 'landing.faq.2.body'],
-    ['landing.faq.3.title', 'landing.faq.3.body'],
-    ['landing.faq.4.title', 'landing.faq.4.body'],
-    ['landing.faq.5.title', 'landing.faq.5.body'],
-  ] as const
-  const faqs = faqKeys.map(([titleKey, bodyKey], index) => ({
-    id: `${titleKey}:${bodyKey}`,
-    title: t(titleKey),
-    body: t(bodyKey),
-    index,
-  }))
+  const faqs = ([0, 1, 2, 3, 4, 5] as const).map((index) => {
+    const titleKey = `landing.faq.${index}.title` as const
+    const bodyKey = `landing.faq.${index}.body` as const
+    return {
+      id: `${titleKey}:${bodyKey}`,
+      title: t(titleKey),
+      body: t(bodyKey),
+      index,
+    }
+  })
 
   return (
     <div className={cn(s.wrapper, 'landing-scene')} data-testid='landing-page'>
@@ -58,7 +53,19 @@ export default function Landing() {
           <div className={s.firstScreen}>
             <div className={s.hero}>
               <div className={s.banner}>
-                <HeroTitle />
+                <h1 className={s.title}>
+                  {t('landing.hero.rich_title')
+                    .split(/<\/?em>/)
+                    .map((text, index) =>
+                      index % 2 ? (
+                        <span key={index} className={s.emphasis}>
+                          {text}
+                        </span>
+                      ) : (
+                        text
+                      ),
+                    )}
+                </h1>
                 <div className={s.desc}>{t('landing.hero.desc')}</div>
                 <div className={s.desc}>{t('landing.hero.subline')}</div>
 

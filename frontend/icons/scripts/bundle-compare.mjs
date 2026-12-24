@@ -128,6 +128,9 @@ export function attributeSystemRequests({
     if (frozen && request.sha256 !== frozen) {
       role = 'unresolved'
       evidence = 'response does not match the frozen Icons asset'
+    } else if (request.resource === 'font' && request.format === 'woff2' && request.sha256) {
+      role = 'other'
+      evidence = 'WOFF2 signature verified in the captured font response'
     } else if (frozen && resource === '/logos.sprite.svg') {
       role = 'brand'
       evidence = 'fixed brand sprite matches the frozen Icons asset'

@@ -281,6 +281,9 @@ function createNetworkLog(session) {
       session.send('Network.getResponseBody', { requestId: event.requestId }).then(
         async ({ body, base64Encoded }) => {
           const bytes = Buffer.from(body, base64Encoded ? 'base64' : 'utf8')
+          if (request.resource === 'font' && bytes.subarray(0, 4).toString() === 'wOF2') {
+            request.format = 'woff2'
+          }
           request.sha256 = sha256(bytes)
           request.content = await bytesByEncoding(bytes)
         },
