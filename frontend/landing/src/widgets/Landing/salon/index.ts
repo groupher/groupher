@@ -1,17 +1,9 @@
-import { COLOR } from '~/const'
 import useTwBelt from '~/hooks/useTwBelt'
-import useWallpaper from '~/hooks/useWallpaper'
-
-// import { getGlowOpacity, getGlowBackground, getPathGradient } from './metric'
-import { getCursorGradient, getPathGradient } from './metric'
 
 export { cn } from '~/css'
 
 export default function useSalon() {
-  const { cn, fg, fill, container, rainbow, menu, sexyBorder } = useTwBelt()
-  const { source } = useWallpaper()
-
-  const colorText = 'grayscale-50 bold-sm'
+  const { cn, fg, fill, container, menu, sexyBorder } = useTwBelt()
 
   return {
     wrapper: cn('column-align-both relative h-full w-full', container()),
@@ -20,20 +12,8 @@ export default function useSalon() {
       'landing-first-screen column-center w-full px-4 xl:px-0 xl:container-landing-content',
     hero: 'landing-hero-layout',
     banner: 'landing-hero-copy column relative w-full',
-    githubInfo: cn('row-center mt-12 mb-3 hover:underline pointer', fg('digest')),
-    githubIcon: 'size-4 mr-1.5',
-    githubText: 'clip-text bold text-base',
-    githubIconStyle: { fill: getCursorGradient(source) },
-    textGradientStyle: { background: `linear-gradient(to top, ${getPathGradient(source)})` },
     title: cn('landing-hero-title mb-5', fg('title')),
     desc: cn('landing-hero-desc', fg('digest')),
-    //
-    focus: cn('bold-sm mx-0.5', fg('title')),
-    //
-    purpleText: cn(rainbow(COLOR.PURPLE, 'fg'), colorText),
-    blueText: cn(rainbow(COLOR.BLUE, 'fg'), colorText),
-    redText: cn(rainbow(COLOR.RED, 'fg'), colorText),
-    cyanText: cn(rainbow(COLOR.CYAN, 'fg'), colorText),
     //
     buttonGroup: 'flex items-center mt-7 gap-x-4 w-auto',
     //

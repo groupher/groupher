@@ -51,27 +51,12 @@ export default function Landing() {
 
   return (
     <div className={cn(s.wrapper, 'landing-scene')} data-testid='landing-page'>
-      {/* <DashboardIntros /> */}
-      {/* <PatternBg /> */}
       <div className='landing-opening-backdrop bg-pageBg' aria-hidden='true' />
       <div className={s.inner}>
-        {/* <BgGlow wallpaper={wallpaper} /> */}
         <CoverMotionProvider>
           <div className={s.firstScreen}>
             <div className={s.hero}>
               <div className={s.banner}>
-                {/* <div className={s.githubInfo}>
-            <GithubSVG className={s.githubIcon} style={s.githubIconStyle} />
-            <a
-              href='https://github.com/groupher/groupher'
-              target='_blank'
-              rel='noreferrer'
-              className={s.githubText}
-              style={s.textGradientStyle}
-            >
-              Github
-            </a>
-          </div> */}
                 <h1 className={s.title}>{t('landing.hero.title')}</h1>
                 <div className={s.desc}>{t('landing.hero.desc')}</div>
                 <div className={s.desc}>{t('landing.hero.subline')}</div>
