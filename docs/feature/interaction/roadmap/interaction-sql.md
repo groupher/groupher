@@ -4,6 +4,15 @@
 
 [现行合同](../README.md) · [SQL 验收指南](../../../infra/tooling/backend-sql-performance.md) · [业务场景验收](../../../infra/tooling/acceptance/scenarios.md)
 
+Scenarios 见[S3～S4 逐入口接入](../../../migrations/business-scenarios.md#互动与基线)、[E7 联合复跑](../../../migrations/business-scenarios.md#事件与真实来源)及[S5～S6 容量和预算](../../../migrations/business-scenarios.md#清理与最终复跑)。
+
+本文 B 编号仅用于原 SQL 专项。[跨项目总计划](../../../migrations/interaction-search-eventhub.md#性能测量)另行定义 B0～B6。Interaction S1、S2 已合入至 e8d375fb0，历史方案按当时范围阅读。
+
+- S3.0 与跨项目 B0 对齐版本，独立测量 GraphQL 前台，开发可并行、正式压测错峰。S3 覆盖收藏、表情、评论和 Doc 等入口，保留 Search Progress 与文档键保护。
+- S4 在 /home/xx 验证重试、刷新、私人状态与跨页统计，供 E7 和新检索复跑。S5 按阶段测量读写成本和混合负载，最终核对容量与恢复。S6 待业务范围与口径稳定后冻结预算。
+
+## 原方案
+
 先用普通 Post 点赞和撤赞验证两项收益。第一项是让 FrontDesk 只读取命令需要的文章身份。第二项是让提交后的结果组装复用已确认的路径，减少无关投影读取。B0～B3 保持 GraphQL、前端缓存和 Receipt 持久合同不变。只有测到剩余成本值得承担跨端改造时，才进入 B4 的合同调整。
 
 后续[热点锁审计](post-upvote-minimal-locking.md)记录了共享计数行的竞争。新的写入与投影施工以[Interaction 异步统计与批量消费施工方案](async-reaction-stats.md)为准。

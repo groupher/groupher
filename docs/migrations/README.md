@@ -1,9 +1,21 @@
 # Migrations
 
+> [内容引用与一跳关系图实施计划](mentions.md)是新目标。下方 MentionsGraph 既有验收只作实现记录。
+
 > 状态：current
 
 本目录保留跨应用或跨框架的阶段性迁移记录；稳定的当前合同应回到所属应用、Feature
 或 Architecture。
+
+- [业务场景验收实施计划](business-scenarios.md)按 BS0～BS8 组织跨服务验收、业务场景、联合反例和性能验证。
+- [Interaction SQL、EventHub、Search、Subs 与 Messaging 实施总计划](interaction-search-eventhub.md)统一跨项目依赖、联合切换与 B0～B6 测量节点。
+- [FrontDesk Project 与 Search](frontdesk-project-search.md)及 [QueryBuilder](query-builder.md)列出资源提取、查询、索引和匹配的实施顺序。
+
+- [Messaging 统一与渠道投递](messaging.md)规划 MSG0～MSG6，区分前序 Notices 合同和目标 Notification、Accounts.Inbox、DeliveryMan。
+
+- [Subs 主动订阅实施计划](subs.md)覆盖关系迁移、资源与话题匹配、消息投递和清理。
+
+- [EventHub 重构实施计划](event-hub.md)规划 E0～E8 的基础设施统一、分批切换、性能验收和旧路径清理。
 
 - [Observer 与 Passport 重构计划](observer-passport.md)、[并行执行计划](observer-passport-execution.md)及[实施基线](observer-passport-baseline.md)覆盖权限边界、数据库归属、诊断事务、共享 Findings 与逐批验收。
 
