@@ -1,15 +1,14 @@
 import useTheme from '~/hooks/useTheme'
 import useTwBelt from '~/hooks/useTwBelt'
-import useWallpaper from '~/hooks/useWallpaper'
 
-import { getPathGradient } from '../metric'
+import useBase from '..'
 
 export { cn } from '~/css'
 
 export default function useSalon() {
   const { isDarkTheme } = useTheme()
   const { cn, fg, fill, br, bg } = useTwBelt()
-  const { source } = useWallpaper()
+  const base = useBase()
 
   return {
     wrapper: cn(
@@ -21,7 +20,7 @@ export default function useSalon() {
     githubIcon: cn('size-40 absolute top-3 right-4 opacity-10', fill('digest')),
     githubTitle: 'text-2xl clip-text',
     desc: cn('text-base mt-4', fg('digest')),
-    gradientTextStyle: { background: `linear-gradient(to top, ${getPathGradient(source)})` },
+    gradientTextStyle: base.textGradientStyle,
     //
     numIntro: cn('row items-baseline mt-2 mb-4 pb-5 border-b', br('divider')),
     numDivider: 'mx-4',

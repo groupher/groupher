@@ -1,11 +1,16 @@
 import useTwBelt from '~/hooks/useTwBelt'
+import useWallpaper from '~/hooks/useWallpaper'
+
+import { getPathGradient } from './metric'
 
 export { cn } from '~/css'
 
 export default function useSalon() {
+  const { source } = useWallpaper()
   const { cn, fg, fill, container, menu, sexyBorder } = useTwBelt()
 
   return {
+    textGradientStyle: { background: `linear-gradient(to top, ${getPathGradient(source)})` },
     wrapper: cn('column-align-both relative h-full w-full', container()),
     inner: 'column-align-both relative s-full',
     firstScreen:
