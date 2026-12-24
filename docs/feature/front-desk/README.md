@@ -2,6 +2,8 @@
 
 > 状态：current
 
+规划中（尚未实施） · [FrontDesk.project/2 设计](roadmap/project.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
+
 资源引用由根 FrontDesk 委托领域读取；修改 Article 或 Comment 的返回形状时，同时检查单项、批量和读取模式。 [根入口](../../../backend/api/lib/groupher_server/front_desk.ex) · [Article 读取](../../../backend/api/lib/groupher_server/cms/front_desk/article.ex) · [CMS 读取测试](../../../backend/api/test/groupher_server/cms/front_desk_test.exs)
 
 本文是 FrontDesk 的唯一当前合同。V1–V3 保留设计和实施历史，不需要组合多个版本才能判断新代码。

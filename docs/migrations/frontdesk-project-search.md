@@ -1,0 +1,204 @@
+# FrontDesk Project 与 Search 实施清单
+
+> 状态：planned
+
+原设计基于 dev 的 5ef60b9a1。实施前按[总计划](interaction-search-eventhub.md)重核版本与共享入口。本文只登记设计与待办，所有任务尚未实施。[FrontDesk Project](../feature/front-desk/roadmap/project.md) 与 [QueryBuilder](query-builder.md) 各自独立交付，可并行推进[顶层 Search](../feature/search/roadmap/search-context.md)。现状见 [FrontDesk](../feature/front-desk/README.md)和 [Search](../feature/search/README.md)。不增加旧接口适配、历史数据迁移或双写。
+
+## 执行顺序
+
+```text
+F0 → F1.1 → F1.2 → F1.3 ┬─ 加 MG0 → F2 = MG1 ┐
+                        └─ F3 Press / F4 ────┴→ F5
+Q0 -> Q1 -> Q2 -> Q3 / Q4 -> Q5
+
+S0.1 -> S0.2 (+ Q1) -> S0.3 -> S0.4 -> S3.1..4 (+ Q2)
+  |                               |
+  +-> S0.5 -> S1 PG --------------+--> S2.1 -> S2.2 (+ F1.3) -> S2.3 -> S2.4
+
+S2.4 + S3.4 → S4.1 ┬→ M1 匹配验证
+                   └→ S4.2 (+ S3.1～3、排名决策、B4) → S4.3 → S5 → UI0
+```
+
+F2、S2.3、S4.2 和 M1 的真实接入 还须满足[跨计划依赖表](interaction-search-eventhub.md#跨计划依赖表)。F2 与 F4 都涉及发布文件，按函数分批合并并在 F5 验证组合行为。S1 的纯 PG 基础查询是 S2 前置，扩展选型实验不阻塞 S2。每项通过后记录提交、夹具、命令、结果及未决项，再勾选。未通过时保留失败样例，先修本批，不把未验收接口提供给下一批。
+
+## F · 资源提取（与 Q 独立）
+
+Scenarios 见[F0～5 与 MG1 同批验收](business-scenarios.md#内容关系与直接提醒)。
+
+以下源码位于 [CMS](../../backend/api/lib/groupher_server/cms/)，测试命令在 backend/api 执行。每批新增测试放入对应现有用例或文末指定的新目录。
+
+### F0 · 固定行为基线（无前置）
+
+- [ ] 从 [Article 读取](../../backend/api/lib/groupher_server/cms/front_desk/article.ex)、[评论读取](../../backend/api/lib/groupher_server/cms/front_desk/comment.ex)取得真实详情、identity、Lite、评论 json/version 和仅 html 的返回。补同一文章双社区绑定、已撤权、空正文、未加载关联和草稿与公开版不同的夹具。
+- [ ] 用同一份含重复 @、内外链接、评论锚点、图片及代码块的 Plate 文档记录候选顺序与位置、Edge、通知意图、审核资产、Press 输出、索引字段。记录输入版本、SQL 数和耗时。运行下文 F0–F4 现有测试并区分基线失败。
+- [ ] 输出来源 × 字段 × 可用性矩阵和消费者清单。标明每个调用点所属事务、授权入口、空值语义。未能识别局部选列时先补读取合同，禁止猜测默认值。
+
+### F1 · 通用入口（依赖 F0，F1.3 提供提取能力）
+
+- [ ] F1.1 将[返回样例](../feature/front-desk/roadmap/project.md#f11-返回样例与版本边界)转成断言，区分各类版本和原始 JSON 证据。按[字段矩阵](../feature/front-desk/roadmap/project.md#f1-实施矩阵)将 F0 样例转为参数化测试，逐格固定输出形状、错误和选列来源，尤其是仅 HTML 的默认 version 不得读出。
+- [ ] F1.2 依赖 F1.1。明确各发布入口谁选择版本、谁加载正文、谁持有已解析结果。Article 使用选定 Snapshot，Comment 保留 version/hash。F2、F4 共用同一输入，不允许各自重新查询当前版。增加根 FrontDesk、CMS 根 Facade、CMS.FrontDesk 的 project/2 委托与字段白名单。实现文章、评论、已加载正文、BodyBag、文档 Map 与 AST 分发。按[输入与错误合同](../feature/front-desk/roadmap/project.md)建立测试。
+- [ ] F1.3 依赖 F1.2。从 [Parser](../../backend/api/lib/groupher_server/cms/artiment_mentions/parser.ex)和 [Assets.Refs](../../backend/api/lib/groupher_server/cms/assets/refs.ex)识别纯解析部分，复用唯一实现。先提供有序提及候选及正文资产候选，保留用途和原始位置。解析层禁止调用 Capture 或资源库。新建 test/groupher_server/cms/front_desk_project_test.exs。断言字段精确、非法字段整单失败、合法空值、缺绑定、损坏 JSON、越界 AST、重复引用。Telemetry 覆盖关联任务，投影本身零 SQL；普通字段零 AST 解码，多个结构字段对同一 JSON 解码一次。通过 F1 命令后开放给消费者，Search S2.2 不必等待 F2～F5。
+
+### F2 · Mentions 当前关系（与 MG1 同批）
+
+F1.3、MG0 通过后由 CMS.Mentions 主责，按 [MG1](mentions.md) 共用一份入口清单、一组测试和一次验收。FrontDesk 提供有序候选，正文所属领域选择版本并持有事务。
+
+- [ ] 修改 [Article](../../backend/api/lib/groupher_server/cms/articles/publication.ex)、[Comment](../../backend/api/lib/groupher_server/cms/comments/mentions.ex)、[Doc](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)、[Ticket](../../backend/api/lib/groupher_server/cms/tickets/mentions.ex)和 [Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)。传已选正文，保留各自 revision、community、时间和 operation_ref。评论保留 version/hash，Ticket 保留发布时间。
+- [ ] [Capture](../../backend/api/lib/groupher_server/cms/artiment_mentions/capture.ex)在事务内统一取 written_references。按[MG0 / MG1](mentions.md)传递有序位置与必要范围。目标确认、连续提及、关系更新和通知意图由 CMS.Mentions 负责。Seed 也走同一纯提取，移除入口重复解码。投递不重读正文。
+- [ ] 对照 F0 验证四类发布、评论创建与修改、删引用、过期版本、无提及快速路径、解析失败回滚及 Ticket、Seed。用事务替身核对位置、关系和重复登记不多出提醒意图。真实交接、撤销乱序和重放留给 MG3，不将替身结果作为正式启用依据。
+
+### F3 · Press（依赖 F1）
+
+- [ ] [Press](../../backend/api/lib/groupher_server/cms/press/projection.ex)改取公共内容和社区标签，保留 URL、发布时间、feed、manifest 语义。验证双绑定、空摘要、更新后版本和正文一致。只取已生成格式不得解码 AST。
+
+### F4 · 审核与资产（依赖 F1）
+
+- [ ] 对照 [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex) 的路径正则与 Assets.Refs 的节点遍历。用正文图片、重复路径、纯文本路径、非图片、跨社区、失效和版本不符的资产列出差集。先解释每项差异并补测试，禁止漏审或把解析失败当空集。
+- [ ] 迁移 comments/commands/{create,update}、review/{request_submission,commands/recheck}、articles/{publication,binding_review}、doc_tree/publish/queue_release 和 assets/refs 的重复提取。纯 SQL 精简选列保留。文章审核继续使用已提交 Snapshot 引用。封面、暗色封面、显式引用、资产验证与签名留在领域。
+- [ ] 断言审核输入覆盖、用途、去重、版本与资源使用历史，正文失败时不得提交错误引用。运行 F4 命令并比较发布和重审 SQL。
+
+### F5 · 收口与阶段交付（依赖 F2、F3、F4）
+
+- [ ] 复核 [Snapshot](../../backend/api/lib/groupher_server/cms/snapshot/query.ex) 的摘要获取，截断和删除占位留给调用方。禁止为单字段增加预加载。Diff、Publishable、BodyBag 校验、Publisher、容量 SQL、Messaging 投递不强制迁移。
+- [ ] 在仓库根运行下列清单，逐项标注已收口或保留原因。新增调用方按同一标准分类，不以命中数归零为验收目标。
+
+```bash
+rg -n 'PlateJSON.decode|Parser.mentions|comment_images|collect_body_asset_refs|\.body\.(plain_text|digest|json|html|markdown)' backend/api/lib
+```
+
+- [ ] 运行组合回归，核对发布、编辑、删除与权限变化，记录 SQL 对照；将已实现用法回填 FrontDesk README。F5 只确认提取与组合行为，正式提醒按 MG3 放行。
+
+## Q · QueryBuilder（与 F 独立）
+
+Scenarios 见[Q 与 Search 原生验收](business-scenarios.md#搜索与索引)。
+
+[Q0–Q5 任务、字段语义与测试命令](query-builder.md)由专题统一维护。Q0 先建立真实调用和 SQL 基线，Q1、Q2 完成纯表达式及 Ecto 构造，Q3 和 Q4 分别验证 CMS 与 Accounts，Q5 交付操作矩阵和回归证据。无需等待 F5。
+
+## S · 顶层 Search
+
+### S0 · 协议与权限（可先启动）
+
+- [ ] S0.1 按[字段矩阵](../feature/search/roadmap/execution-and-indexing.md#索引字段依赖)登记当前与目标用途、同步动作和排序差异。盘点 GraphQL、调用方选集、任务和配置，逐入口列出资源、可信身份、检索字段、分页和去向。确定 CMS、Accounts、Monitor 根门面的分工，标出禁用操作。无需等待 F 或 Q 完整交付。
+- [ ] S0.2 依赖 S0.1、Q1。按[查询合同](../feature/search/roadmap/query-contract.md)实现 Query、Ctx、独立分页与预算。覆盖 JSON 往返、未知版本、匿名 me、空范围、嵌套 NOT、无关键词逐分支限制、超限、外部列表注入。覆盖空或纯空白 contains、prefix 和嵌套 NOT，非法输入不执行检索。
+- [ ] S0.2 按[入口配置表](../feature/search/roadmap/query-contract.md#分页与排序)确定模式、页长、上限与 revision。复用 Pagi.from_input/2，在 Pagi 根门面增加 validate/3 委托。通过 mix lint.context 检查 Search 没有直接调用 Pagi.Params 的行为函数。用 A、B 不同配置覆盖全局省略社区、单选、多选及合法范围收缩，断言均取平台配置。另测列表和 Monitor 各取自己的配置，suggest 不分页。验证无显式配置的索引 Cursor 续页参数，省略 config_revision 通过，传 0 返回 invalid_config_context。
+- [ ] S0.3 依赖 S0.2。按[领域回调](../feature/search/roadmap/search-context.md#领域-provider-回调)实现静态注册。用假来源验证重复键和缺函数启动失败，分别验证 Offset、Cursor 返回页，候选列表返回命中，空列表零 SQL。未使用 Search 索引的资源只测声明的输入。对照 A/B/C 社区合法组合，切换身份、禁用模块后重验，记录批量发现 SQL 数。另按[跨社区反例](../feature/search/roadmap/search-context.md#跨社区能力)验证仅 A 启用 Doc 时 A+B 只查 A、B 单查被拒、越权 Log 或非法字段整单拒绝、合法空范围零检索。
+- [ ] S0.4 依赖 S0.3。用假来源验证 run、suggest、capabilities。按[执行规则](../feature/search/roadmap/execution-and-indexing.md)断言有无关键词的调用路径、分组限量、拒绝不支持的排序与 Offset、日志拒绝只审计一次。索引全文分别测试 nil 默认 Cursor、显式 Cursor 成功、显式 Offset 拒绝。领域直接分页按入口默认值及支持的显式模式测试。建议覆盖命中与超时并存、空组、预算耗尽，以及越权分支导致整单拒绝且零检索。按[建议分组](../feature/search/roadmap/query-contract.md#建议分组)断言所有来源超时或耗尽预算仍按序返回错误组，全部无命中只返回空组。验证直接路径透传 nil、索引路径自行分页。禁止出域时检查零外发。
+- [ ] S0.5 仅依赖 S0.1。固定索引夹具，包括完整键、绑定、修订、标题和正文。给出预期命中顺序、同分决胜和删除样本，供 S1 独立运行。
+
+### S1 · 本地引擎与增强实验（依赖 S0.5）
+
+- [ ] 使用独立测试表和 S0.5 夹具，记录建表、填充、索引和清理脚本。S1 交付纯 PG 查询及测试数据，正式存储从 S2.1 开始，S2 与 S4 分别重测来源成本和完整授权请求。首先在无可选扩展且断开外部服务的 PG 上实现基础查询。准备带预期目标 ID 的固定语料，覆盖“私有化”“Docker部署”“GraphQL 查询超时”、用户名中段、同名内容、重复标题及无结果。
+- [ ] 基础规则为规范化空白、英文大小写折叠并验证原生英文 FTS、中文连续子串、混合词逐项 AND。用户名中段和完全相同标题进入 Top 5，精确标题优先于仅正文。固定夹具将预期 ID 写进断言。
+- [ ] 基础样例须命中预期可见资源、无越权命中，过滤和排序与夹具一致。分别记录冷暖查询、Top 5 召回、p50/p95、索引体积、写入和重建耗时。将引擎特有参数留在实现内部。
+- [ ] 用 10,000 条候选覆盖 100%、50%、10%、1%、0.1%、0% 通过率。中间比例分别测试有效项集中在头部、均匀分布和集中在尾部。模拟领域过滤，记录扫描量、批次、SQL 次数和耗时，保留夹具供 S4.1 复测。
+
+可选研究单独报告。按[性能对照](../feature/search/roadmap/execution-and-indexing.md#性能对照)比较 PG JOIN，或替换分词与检索实现。记录 PG 版本、环境、查询集和结果差异，不作为后续任务的验收条件。
+
+### S2 · CMS.Artiment 索引
+
+Scenarios 见[S2.3 真实来源隔离联验](business-scenarios.md#搜索与索引)。
+
+- [ ] S2.1 依赖 S1 纯 PG 基础查询、S0.4。按[文档与变更](../feature/search/roadmap/execution-and-indexing.md#文档与变更)完成表和迁移测试。断言双绑定两键、改 slug 不换键、同键修订单调递增、解绑只影响对应键。
+- [ ] S2.2 依赖 S2.1、F1.3。CMS 根门面提供 scan_keys、documents。用同一文章的公开版与草稿、受平台 ReviewBlock 限制的评论、批次边界验证枚举和 project 选版。对照 F0 校验新文档的身份、绑定、标题、纯文本与来源修订。确认真实删除与读取错误分开，记录批量 SQL 排除 N+1。
+- [ ] S2.3 依赖 S2.2 和 EventHub E3/E4，E5 后按 E6.2、E6.4 对应来源在隔离环境验证真实发布事务。不等 E6.5 或 E6 整体完成，不切换正式索引写权。扩展[现有用例](../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs)。控制两个 Worker 的提交顺序，验证事务回滚、部分失败重试、重复写、旧写晚到、删除和允许重新发布时的更高修订写入。按[变更表](../feature/search/roadmap/execution-and-indexing.md#文档与变更)覆盖父文章取消发布和重新发布、删除、解绑、适用资源的社区限制。分别验证评论平台 ReviewBlock 生效与解除、评论删除和销毁。解除审核限制不得恢复已删除或销毁的评论。验证受影响键全量更新，其他绑定不变，仍受限制的子项不复活。对照 1、100 和 10,000 条评论的父文章变更，记录事务 SQL 次数、耗时、事务写行数、锁、WAL、范围事件数、受影响键数与同步批次，排查逐评论 SQL。分列请求至响应耗时、事务耗时、提交至全部键同步完成耗时，保存 T1 到 T2 的延迟夹具供 S4.1 使用。
+- [ ] S2.3 用 10,000 条评论复测取消发布后立即重新发布。按[乱序写入步骤](../feature/search/roadmap/execution-and-indexing.md#文档与变更)让一批旧撤回在新修订写入后落库，断言重叠键非空、新修订及内容不被覆盖、受限或已删除评论不复活。
+- [ ] S2.4 依赖 S2.3。实现 mix search.rebuild。按[停机重建](../feature/search/roadmap/execution-and-indexing.md#停机重建)对照 S2.3 各关键状态下夹具独立声明的业务预期、增量快照与全量结果。禁止用生产索引逻辑推导预期，三方的有效键、绑定、修订、检索内容必须一致。注入批次失败后从头重跑，旧任务不得复活已删项。断言失败时 rebuild_id 不变，成功时更新。
+- [ ] S2.4 在清空索引前和重建后分别运行 S1 真实关键词查询。按停机重建样例逐键验证编辑后旧词消失、新词出现、保留词仍命中，取消发布、重新发布及删除后均符合夹具预期。
+
+### S3 · 领域执行（各项并行，依赖 S0.4 和 Q2）
+
+- [ ] S3.1 Accounts 用户。用同一身份和关键词分别验证 global_search、editor_reference、mention。由可信入口设置 purpose，按领域发现及提及权限先过滤再排序限量。用前 15 个全局候选均不可提及、下一位可提及的夹具证明 UI2 不依赖前端过滤。按授权范围查 login 和 nickname，断言中段匹配、私有字段拒绝和本域执行 SQL。
+- [ ] S3.2 CMS 社区。验证查社区与查社区内资源相互独立，双社区选择、改名和空范围不串数据。
+- [ ] S3.3 [Monitor](../../backend/api/lib/groupher_server/monitor.ex) 日志。先核实真实字段，再验证社区、平台、跨社区和归属未知的允许与拒绝审计。模拟替换存储后调用方保持不变，全局建议不触发日志检索。
+
+- [ ] S3.4 CMS.Artiment 领域查询。通过 CMS 根入口按 type/thread 选择文章或评论，由领域建立 Gate 范围与绑定，再经 QueryBuilder 和 Pagi 执行。用无关键词状态、标签、近七天评论及投票阈值测试；只开放实际支持字段。验证双绑定隔离、精确总数、同分翻页、无索引仍能执行结构化查询。
+
+- [ ] S3.4 同批以真实 CMS 查询调用 Pagi.run，按[分页与排序](../feature/search/roadmap/query-contract.md#分页与排序)记录有效配置、页长、返回键与错误。以下断言不能仅用假 Provider 验证。索引对照项在 S4.1 接通后执行，不阻塞 S3.4。
+
+| 路径及输入            | 配置                     | 验收                                                                                                                                                                                      |
+| --------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 直接查询，nil         | 无显式配置               | 默认 Offset 成功，无 invalid_config_context                                                                                                                                               |
+| 直接查询，nil         | 自定义默认 Cursor 和页长 | 使用资源模式和页长                                                                                                                                                                        |
+| 直接查询，显式 Offset | 无显式配置               | 无 revision 成功，附带 0 拒绝                                                                                                                                                             |
+| 直接查询，显式 Cursor | 资源有配置               | 当前 revision 成功，过期返回 config_mismatch，缺失返回 invalid_config_context                                                                                                             |
+| 索引全文，nil         | 社区默认 Offset          | 首屏 Cursor 取平台页长，候选确认不调用领域分页。用真实首屏游标续页，省略 config_revision 时两页拼接与预期顺序一致，显式传 0 返回 invalid_config_context。仅改社区分页偏好后全局游标可续页 |
+
+### S4 · 候选确认与入口切换
+
+Scenarios 见[S4.1、S4.2 放量前验收与 S4.3 删除后复跑](business-scenarios.md#搜索与索引)。
+
+- [ ] S4.1 依赖 S2.4 和 S3.4。复用 S3.4 的基础授权与过滤，实现 CMS.search/3 的列表分支。用所有文档均命中同一词的夹具，对照相同过滤下的可见键。验证乱序回读、同分、双绑定、撤权、正文已修改、筛选不符。核对授权后的摘要、作者和定位，旧版本不得生成高亮。按普通成员、管理员顺序读取，断言索引和任务队列未变化，数据库失败返回错误。
+- [ ] S4.1 用同步屏障固定撤权顺序。发现 Doc 后撤销资源权限，run 和 suggest 整单拒绝且零检索。召回后、CMS 确认前撤销单条访问权，只排除该项，其他合法结果保留。另测仅撤销读者 A 对目标的访问权，撤权后固定索引与队列基线。A、B 先后调用两个入口，A 不见目标，仍有权限的 B 命中同一键，期间不消费任务，读取未改变基线。复用 S2.3 延迟夹具，暂停 EventHub 索引消费，在 T1 后验证旧候选仍命中索引但两入口均不返回其正文、摘要或高亮，再恢复消费并确认 T2 撤回完成。
+- [ ] S4.1 执行 S3.4 表中的索引对照项，同批验证 run 与 suggest 共用确认路径。建议只取轻量字段和组上限。按[候选分页](../feature/search/roadmap/execution-and-indexing.md#候选分页)复测 S1 分布和查询成本。前 100 条无效仍取到第 101 条。覆盖不足一页、恰满一页、多一条、预读未消费、预算耗尽。逐页拼接与完整授权顺序一致，换身份、重建或改排序规则后旧游标失效。
+- [ ] S4.1 用同一查询、数据和索引分别以匿名、成员、社区管理员执行。核对各自可见键，记录通过率、补取批次、Gate SQL 次数、业务耗时及额外正文和关联读取。用仅有顶层 text 的夹具断言 CMS 确认 SQL 不再做正文全文匹配，另测显式结构过滤仍生效。验证成功重建后旧索引游标被拒，新游标正常，直接分页不受影响。
+- [ ] S4.2 依赖 S4.1 和 S3.1–S3.3。先完成[排名与统计回读](../feature/search/roadmap/query-contract.md#排名与统计回读)决策和 B4 对照，按[联合切换](interaction-search-eventhub.md#search-联合切换)与 E6.5 和 E7.3 中冲突的索引路径交接唯一写权。按来源记录接管、停消费后积压及恢复追平证据，作为索引型订阅放行依据。按 S0.1 清单切换 GraphQL、调用方、任务和配置。检查 Schema、命名、复杂度、匿名和拒绝路径。更新[GraphQL 测试](../../backend/api/test/groupher_server_web/query/cms/search_test.exs)，省略分页的索引请求改验 Cursor、下一页和实际命中，移除对 totalCount 的依赖。核对 GraphQL 续页变量没有回传内部 revision 0。验证多源建议分组和单源分页，禁用来源不能借保存的查询访问。
+
+- [ ] S4.3 依赖 S4.2。清除未引用的旧引擎分支、配置和任务；新测试承接原检索与 Outbox 断言。更新 [Search README](../feature/search/README.md)。
+
+### S5 · 后端与已有入口验收（依赖 S4.3）
+
+Scenarios 见[S5 复核正式入口证据](business-scenarios.md#搜索与索引)。
+
+- [ ] 已有 GraphQL 搜索、Monitor 跑真实请求。记录入口、身份、输入、预期、返回 ID、分页与拒绝审计、SQL 及耗时。用合同测试验证 editor suggest、禁用模块、无关键词 View 换用户执行和客服受限身份，标明尚未验证的产品入口。
+- [ ] 单独记录已实现、已测、待验。以下新增 UI、Saved Views CRUD、订阅、Deck、报表和 AI 推理不阻塞 S5。
+
+### M1 指定资源匹配
+
+Scenarios 见[M1 夹具与 Subs S4 真实来源复跑](business-scenarios.md#订阅与渠道)。
+
+- [ ] S4.1 后按[单资源匹配合同](../feature/search/roadmap/query-contract.md#单资源匹配)验证六类结果，覆盖跨社区、双绑定、me、时间锚点、失权、索引落后和重建。对比同键检索结果和实际授权，不允许用列表首页判断未命中。
+- [ ] 命中和失配都按候选键核对实际输入凭据。正文与索引修订不变时单改标签、状态，校验能识别过期输入。按字段列出直接或索引路径、变化来源、旧新影响键、权威版本与可证明的变化区间、权限、同键等价与复核方式，缺失时禁止用于话题订阅。M1 不负责恢复 Match 或判断跨版本等价。
+- [ ] 在隔离环境按 [Subs S4](subs.md#s4-话题订阅)的夹具跑反序与混合负载。M1 交付后再验收真实规则、命中交接和提醒。普通 Search S5、Subs S2/S3 可独立交付。正式交付 match_many。每资源 1、100、1,000、10,000 条候选，测正文读取与规范化次数、SQL 和尾延迟。对照单项及同键检索，混入不同 me、非法规则、索引专属条件和 H1→H2→H1，禁止跨权限共享或伪造连续等价。
+
+- [ ] M1 验证[匹配语义变化](../feature/search/roadmap/query-contract.md#匹配语义变化)。同一正文更换分词规则或 Provider 后，旧凭据不可误用，不触发历史扫描。用夹具对照同一目标新旧时间锚点结果不同，区分字段永久下线和临时不可用，禁止静默删减谓词。M1 不依赖真实订阅。Subs S4.4/5 联验旧锚点恢复、条件停用和站内资格终止，S5 再验邮件。区分权限读取异常与确认不可访问。用 OR、NOT、NULL 和不同 me 对照同键结果，候选可多取但不能漏取。
+
+M1 交付的夹具不证明线上索引持续更新。按[单资源匹配](../feature/search/roadmap/query-contract.md#单资源匹配)在 S4.2 前后各验证一次能力声明。切换前仅开放已验证的直接条件，切换后按对应索引的接管及追平证据放行依赖字段。验证混用未开放字段时整条规则被拒。
+
+## UI · 后续前端接入（独立于后端交付）
+
+```text
+S5 -> UI0 -> UI1 / UI2 / UI3 / UI4
+        |                       |
+        +--> UI5 ---------------+--> UI6 (UI4 + UI5)
+```
+
+- [ ] UI0 依赖 S5。共享 Query 编解码和请求 Hook，按身份、社区及能力隔离结果；用乱序响应、切换社区、游标失效验证取消和重新加载。对索引首屏和续页捕获实际请求，确认续页传首屏游标且不附带 config_revision。
+- [ ] UI1 依赖 UI0。编辑器双左括号触发跨类型引用，限定 Doc 后不混入用户；选中评论应跳到正确父路径和编号，撤权后不展示旧预览。
+- [ ] UI2 依赖 UI0 和 S3.1 的提及范围验收。@ 仅列允许提及的成员，验证键盘选择、取消以及同名账号的稳定身份。
+- [ ] UI3 依赖 UI0。标题输入防抖和相似问题建议，验证过时结果不覆盖、可打开已有问题、失败仍可发帖。
+- [ ] UI4 依赖 UI0。“全部”按来源分组预览，“查看更多”携带本组条件独立分页。验证全空展示空态、全失败展示错误，用户组超时时文章组仍可打开。不得显示虚假总数或擅换分页模式。
+- [ ] UI5 依赖 UI0。固定菜单与命令面板消费模块能力；关闭模块后移除菜单候选、引用类型与筛选选项，直接请求仍被拒绝。
+- [ ] UI6 依赖 UI4、UI5。按资源与社区生成筛选器。验证字段限制、组合条件、无关键词筛选、保存定义往返及能力变化后的错误提示。
+
+按[场景指南](../infra/tooling/acceptance/scenarios.md)登记真实入口。每项在 /home/xx 留存操作、身份和实际结果，跨社区差异另用受控夹具验证。只有真实交互通过才能登记为产品端到端通过。
+
+## 验证命令与证据
+
+实施时按[验证指南](../infra/tooling/validation.md)准备隔离测试库，在 backend/api 执行。新测试须随对应任务创建。目录迁移后的测试命令同步更新。
+
+```bash
+# F0 / F1
+mix test test/groupher_server/cms/front_desk_test.exs test/groupher_server_web/query/cms/comments/comment_body_sql_test.exs
+mix test test/groupher_server/cms/front_desk_project_test.exs
+# F2
+mix test test/groupher_server/cms/mentions_current_contract_test.exs test/groupher_server/cms/mentions_doc_comment_joint_test.exs test/groupher_server_web/query/cms/artiment_mentions_test.exs
+# F3
+mix test test/groupher_server/cms/press_test.exs
+# F4
+mix test test/groupher_server/cms/artiment_review_test.exs test/groupher_server/cms/review_regression_test.exs test/groupher_server/cms/assets test/groupher_server/review_bot/media_test.exs
+# F5 组合检查
+mix test test/groupher_server/cms/snapshot test/groupher_server/cms/mentions_graph_query_test.exs
+# S2.3，旧用例迁移后使用目标路径
+mix test test/groupher_server/cms/comments/review_blocks_test.exs test/groupher_server/cms/search_artiments/outbox_test.exs
+# S0–S5，按新增和变更路径选择
+mix test test/groupher_server/search
+mix test test/groupher_server/monitor/logs_lifecycle_round3_test.exs
+mix test test/groupher_server_web/query/cms/search_test.exs
+mix graphql.check_pagi_complexity
+# 变更后端时
+mix compile --warnings-as-errors
+mix lint.style
+mix lint.context
+```
+
+每批按[后端 SQL 与性能验收](../../.agents/skills/backend-sql-performance/SKILL.md)记录同一输入的版本、行数、查询数、总耗时、最慢查询和拒绝路径，区分已有读取与新增投影。根目录运行 pnpm docs:check 和 git diff --check。迁移涉及存储时补迁移演练和重建验证。失败记录首个不一致的资源身份、版本和阶段，禁止把敏感正文写入证据。

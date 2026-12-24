@@ -4,6 +4,8 @@
 
 当前用法见[模块入口](../README.md)。
 
+- 业务场景验收的[总体架构](business-scenarios.md)、[运行环境](business-scenarios-environment.md)和[覆盖率、报告与 Dev Hub](business-scenarios-observability.md)，见[实施计划与场景清单](../../migrations/business-scenarios.md)。
+- [EventHub 设计与接入](event-hub.md)、[运行合同](event-hub-execution.md)及[观测设计](event-hub-observability.md)，阶段任务见[实施计划](../../migrations/event-hub.md)。
 - [ArticleStats 早期目标与后续统计边界](article-stats-target.md)
 - [ArticleStats / View 全链路审计与收口清单](article-stats-view-chain-audit.md)
 - [后端模块重组](backend-module-reorganization.md)

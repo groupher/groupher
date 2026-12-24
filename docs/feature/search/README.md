@@ -2,6 +2,8 @@
 
 > 状态：current
 
+规划中（尚未实施） · [顶层 Search 与产品入口](roadmap/search-context.md) · [QueryBuilder 专题](../../migrations/query-builder.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
+
 GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex) 调用 `CMS.search_communities` 或 `CMS.search_artiments`，内容搜索接收 query 与分页参数。修改结果时核对 [GraphQL 查询测试](../../../backend/api/test/groupher_server_web/query/cms/search_test.exs)，修改索引更新时核对 [Outbox 测试](../../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs)。
 
 - [`roadmap/artiments-refactor.md`](roadmap/artiments-refactor.md)：Artiment 搜索链路重构方案。
