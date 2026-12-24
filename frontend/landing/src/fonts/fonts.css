@@ -19,8 +19,10 @@ html body {
   font-family: 'Cal Sans', 'MiSans VF', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
-body :where(h1, h2, h3, h4, h5, h6) {
-  font-weight: 400;
+@layer base {
+  body :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: 400;
+  }
 }
 
 body time {

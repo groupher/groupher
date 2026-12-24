@@ -54,7 +54,7 @@ export default function Landing() {
             <div className={s.hero}>
               <div className={s.banner}>
                 <h1 className={s.title}>
-                  {t('landing.hero.rich_title')
+                  {t('landing.hero.title')
                     .split(/<\/?em>/)
                     .map((text, index) =>
                       index % 2 ? (
@@ -79,7 +79,7 @@ export default function Landing() {
                     content={
                       <div className={s.demoPanel}>
                         <a href={`/${ROUTE.HOME}`} className={s.demoItem}>
-                          <div className={s.demoItemTitle}>{t('landing.hero.demo.official')}</div>
+                          <div className={s.demoItemTitle}>{t('landing.official_community')}</div>
                           <Icon.OpenExternal className={s.outLink} />
                         </a>
                         <a href={`${DASH_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
