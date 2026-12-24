@@ -1,6 +1,5 @@
 import useTheme from '~/hooks/useTheme'
 import useTwBelt from '~/hooks/useTwBelt'
-
 import useWallpaper from '~/hooks/useWallpaper'
 
 import { getPathGradient } from '../metric'
