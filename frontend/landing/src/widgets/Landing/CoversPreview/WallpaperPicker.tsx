@@ -1,8 +1,7 @@
-import { m, useReducedMotion, useTransform } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useRef } from 'react'
 
 import { COVER_SCENES } from '../../../const/coverScenes'
-import { usePickerCollapse } from '../../../stores/coverMotion/context'
 import { useCoverScene } from '../../../stores/coverScene/context'
 import useSalon from '../salon/covers_preview/wallpaper_picker'
 import StaticWallpaperTile from './StaticWallpaperTile'
@@ -13,9 +12,6 @@ export default function WallpaperPicker() {
   const rail = useRef<HTMLDivElement>(null)
   const initialized = useRef(false)
   const reducedMotion = useReducedMotion()
-  const progress = usePickerCollapse()
-  const y = useTransform(progress, [0, 1], [0, -88])
-  const visibility = useTransform(progress, (value) => (value >= 1 ? 'hidden' : 'visible'))
   const index = COVER_SCENES.indexOf(scene)
 
   useLayoutEffect(() => {
@@ -36,12 +32,7 @@ export default function WallpaperPicker() {
   }
 
   return (
-    <m.div
-      style={{ y: reducedMotion ? 0 : y, visibility }}
-      className={s.picker}
-      role='group'
-      aria-label='Wallpapers'
-    >
+    <div className={s.picker} role='group' aria-label='Wallpapers'>
       <button
         className={s.step}
         type='button'
@@ -59,6 +50,6 @@ export default function WallpaperPicker() {
         aria-label='Next wallpaper'
         onClick={() => step(1)}
       />
-    </m.div>
+    </div>
   )
 }
