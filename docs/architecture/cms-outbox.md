@@ -5,6 +5,8 @@
 > 范围：承载 CMS 事务提交后必须可靠执行的副作用，包括公共缓存失效、Press 缓存失效、
 > 搜索索引、通知、Webhook 和其他领域投递。
 
+后续统一方案见 [EventHub 设计](roadmap/event-hub.md)和[实施计划](../migrations/event-hub.md)。迁移尚未开始，本文仍为当前合同。
+
 [互动命令](../feature/interaction/README.md)在同一事务中提交点赞、撤赞、表情和收藏引起的关系变化及对应的 `InteractionEvent`。
 [`InteractionDispatcher`](../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) 批量登记各消费者的待办并确认源事件。合批、重试与恢复见[互动事件批量消费与故障恢复](cms-outbox-batch-consumption.md)。
 

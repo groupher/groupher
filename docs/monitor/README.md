@@ -1,5 +1,7 @@
 # Monitor
 
+> 规划中的[积压诊断](../architecture/roadmap/event-hub-observability.md)从 E4 的 EventHub 只读查询开始，分列未派发事件、WorkItem 和落后目标，按已接入来源分别展示 Subs 扫描和 Messaging 投递。未接入与零积压分开显示。Monitor 历史采集独立交付，不阻塞业务切换。这些指标尚未接入。
+
 > 状态：current
 
 本文描述 Monitor V3 当前工作树实现；本地专项通过、最终联合验收与生产部署是不同状态，交付进度见 [实施记录](../migrations/evidence/monitor-v3/progress.md)。

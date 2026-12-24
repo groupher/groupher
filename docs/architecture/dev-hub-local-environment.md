@@ -1,5 +1,7 @@
 # Dev Hub 统一本地运行环境
 
+> 规划中的[EventHub 只读诊断](roadmap/event-hub-observability.md)复用受管实例，不新增应用进程或恢复写入口。
+
 > Dev Hub 本地存储路径正在调整，本文中的旧路径及文件名可能已失效。当前实现状态和目标路径见 [Dev Hub 本地存储整理](./dev-hub-storage-reorganization.md)。
 
 > 本地覆盖配置的当前实现见 [Dev Hub 集中本地配置](./dev-hub-local-config.md)：由 Hub 按服务管理 `<serviceId>.env`，应用 dotenv 文件不是 Hub 托管服务的配置来源。
