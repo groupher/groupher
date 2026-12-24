@@ -104,6 +104,7 @@ export function attributeSystemRequests({
   files,
   zeroFiles,
   resourceRoles = {},
+  textFontHashes = new Set(),
   iconInventory,
 }) {
   const byHash = new Map(
@@ -128,6 +129,9 @@ export function attributeSystemRequests({
     if (frozen && request.sha256 !== frozen) {
       role = 'unresolved'
       evidence = 'response does not match the frozen Icons asset'
+    } else if (request.resource === 'font' && textFontHashes.has(request.sha256)) {
+      role = 'other'
+      evidence = 'Response matches a reviewed Landing text font'
     } else if (frozen && resource === '/logos.sprite.svg') {
       role = 'brand'
       evidence = 'fixed brand sprite matches the frozen Icons asset'

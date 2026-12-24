@@ -18,6 +18,7 @@ import { prePaintLandingOpeningScript } from '../landingOpening'
 
 import '../domain.css'
 import '../../../core/tailwind/global.css'
+import '../fonts/fonts.css'
 import NotFound from '../NotFound'
 import CoverSceneShell from '../stores/coverScene/CoverSceneShell'
 import Main from '../widgets/Main'
