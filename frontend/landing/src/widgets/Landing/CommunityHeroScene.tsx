@@ -17,18 +17,6 @@ const STICKERS = {
   growth: ['potted-cactus', 'flower-yellow', 'solid-star', 'heart-burst'],
 } as const
 
-const PALETTES = {
-  feedback: ['#d3c1f6', '#fac6d7', '#ffe09c'],
-  hardware: ['#bbd5eb', '#ffbbae', '#ffe4bf'],
-  travel: ['#a3d7d8', '#b2cff4', '#ffcd98'],
-  gaming: ['#b8e7ed', '#f8b6bf', '#d5bff9'],
-  inspiration: ['#afd4fa', '#d6ecad', '#ffe99c'],
-  learning: ['#ffdaa5', '#ffb9a6', '#b4d9de'],
-  creative: ['#e9cba8', '#c5d4aa', '#ffbf98'],
-  software: ['#c9e4b9', '#a6d6c4', '#fbe3ab'],
-  growth: ['#a7d8c4', '#b3d5fa', '#d9ec94'],
-} as const
-
 const AVATARS = mockUsers(12)
 
 export default function CommunityHeroScene() {
@@ -45,7 +33,7 @@ export default function CommunityHeroScene() {
   return (
     <div className={s.wrapper}>
       <div className={s.art} aria-hidden='true' key={scene.id}>
-        <CommunityBackdrop colors={PALETTES[key]} seed={offset} />
+        <CommunityBackdrop scene={scene.id} />
         {members.map((member, index) => (
           <img
             key={member.id}

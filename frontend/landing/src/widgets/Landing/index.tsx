@@ -82,6 +82,7 @@ export default function Landing() {
                   </Button>
 
                   <Tooltip
+                    accessibleContent
                     content={
                       <div className={s.demoPanel}>
                         <a href={`/${ROUTE.HOME}`} className={s.demoItem}>
