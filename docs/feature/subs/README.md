@@ -4,7 +4,7 @@
 
 [产品与领域设计](roadmap/design.md) · [匹配、通知与可靠性](roadmap/matching.md) · [分阶段实施计划](../../migrations/subs.md) · [EventHub 设计](../../architecture/roadmap/event-hub.md)
 
-用户在一个社区内选择关心的动态、资源或话题。目标顶层 Context 为 `GroupherServer.Subs`，负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。业务直接通知与订阅提醒共享 Messaging。新模块尚未实现。
+用户在一个社区内选择关心的动态、资源或话题。目标顶层 Context 为 `GroupherServer.Subs`，负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。业务直接通知与订阅提醒共享 Messaging。首次 Match 通过 EventHub 交接，原资格由 Subs 批量核验，[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)由 Messaging 按范围定位。新模块尚未实现。
 
 ## 当前可用路径
 

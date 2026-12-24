@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。新设计尚未实施，按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)阅读。
+本页记录当前代码入口。规划中，同次回复并 @ 只展示一条 Mention，按 Notice 独立保存提醒依据与渠道结果。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。新设计尚未实施，按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)阅读。
 
 ## 当前路径
 

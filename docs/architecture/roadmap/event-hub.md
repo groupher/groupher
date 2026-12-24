@@ -35,7 +35,7 @@ CMS 正式正文、当前引用、Receipt、EventHub.emit → COMMIT
 
 - 发布事务内继续完成必要的授权、版本选择与[引用关系捕获](../../feature/article/roadmap/mentions.md)。事务失败不留下事件。后台处理消息、索引等允许延后的工作。现有强一致审计要求逐项保留。
 - Activity 按自身规则记录活动。Analysis 按真实发生时间统计。公开计数、活动流和历史趋势可以消费同一份事实，彼此不依赖对方的展示或留存策略。
-- Subs 负责主动订阅与命中，调用 Search.match_many 时优先直接匹配当前文档，只有索引依赖型条件才等待就绪。直接提及、回复、管理员审核提醒由各领域确定收件人。Messaging 处理用户可见的消息、聚合及渠道去重。内部事件成功交接不能证明邮件已送达。
+- Subs 负责主动订阅与命中，调用 Search.match_many 时优先直接匹配当前文档，只有索引依赖型条件才等待就绪。直接提及、回复、管理员审核提醒由各领域确定收件人。首次 Match 与轻量事件同事务，第二次 EventHub 交接不嵌入收件箱写入。正式变化另按[恢复合同](../../feature/subs/roadmap/matching.md#新候选与旧资格恢复)提供旧新影响范围。Messaging 处理用户可见的消息、聚合及渠道去重。内部事件成功交接不能证明邮件已送达。
 - Gate、Lifecycle、CommandReceipt 和各领域权威表继续承担原职责。保留 Jobs、Oban 和普通定时维护任务。范围不包括事件溯源、任意工作流编排、替换 PubSub、建设新消息中间件或实现 Subs、Search、Messaging 的产品重构。
 
 ## 现有能力与目标边界

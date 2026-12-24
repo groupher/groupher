@@ -238,7 +238,7 @@ failed work             resolve or migrate          explicit retry owner
 
 已确定且有界的目标可按持久键直接登记 WorkItem 子项。订阅者、动态授权名单等由领域 Listener 领取范围 WorkItem 后确定。需跨批展开时，领域在确认 WorkItem 的同一事务内保存范围身份、覆盖依据和可恢复扫描意图，由 Jobs 唤醒。Dispatcher 不查名单，EventHub 不接管领域扫描进度。
 
-[Subs 分页扫描](../../feature/subs/roadmap/matching.md#多页候选与故障恢复)每批将游标与子工作原子提交，Match 变化仍经 EventHub 交给 Messaging。过期代次不可推进，失败批次可恢复。扫描结束、全部交接和所有目标已应用分别核对。覆盖证明由领域提供，见 [Search 范围撤回](../../feature/search/roadmap/execution-and-indexing.md#文档与变更)。
+[Subs 分页扫描](../../feature/subs/roadmap/matching.md#多页候选与故障恢复)每批将游标与子工作原子提交，首次 Match 经 EventHub 交给 Messaging，按项防重、批量执行。来源的相关正式变化分别驱动新候选和[未完成依据恢复](../../feature/subs/roadmap/matching.md#新候选与旧资格恢复)，旧新范围均须覆盖。多目标展开时由领域在子项和游标中保留目标与范围，不能只按事件和条件去重。订阅、直接提醒及全局偏好变化另由 Messaging 可靠消费，按[重排合同](../../feature/messaging/roadmap/inbox-and-delivery.md#偏好变化与可靠重排)复读当前配置。过期代次不可推进，失败批次可恢复。扫描结束、全部交接和所有目标已应用分别核对。覆盖证明由领域提供，见 [Search 范围撤回](../../feature/search/roadmap/execution-and-indexing.md#文档与变更)。
 
 ## 用订阅需求反查边界
 

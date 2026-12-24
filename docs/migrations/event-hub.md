@@ -45,7 +45,7 @@ E5～E7 全部完成 → E8
 | InteractionDispatcher / InteractionQueue / InteractionConsumer                                                                                 | 有界交接、集合领取、独立资源、有限批次            | E3/E7 保留有界执行，调度与并发交给 Jobs / Oban。派发只用稳定字段，批量 Ticket 判断、统计保护留在 Interaction Listener |
 | ConsumerTodo / ConsumerProgress / InteractionProgress                                                                                          | 精确待办、合并进度、代次、最早等待时间            | E2/E7 统一逻辑合同；物理合表须有实测依据，拒绝重复状态机                                                              |
 | InteractionRecovery / InteractionRetention                                                                                                     | 安全重投、清理窗口、身份擦除                      | E4/E7 归入统一机制，领域检查保留，删除旧独立入口                                                                      |
-| Jobs.CMSOutbox* / InteractionDispatch / InteractionConsume                                                                                     | Jobs 根门面、Oban、队列隔离、唤醒去重             | 换成公共唤醒，独立连接池、限流或专用 Worker 按测量保留。普通定时清理不迁                                              |
+| Jobs.CMSOutbox\* / InteractionDispatch / InteractionConsume                                                                                    | Jobs 根门面、Oban、队列隔离、唤醒去重             | 换成公共唤醒，独立连接池、限流或专用 Worker 按测量保留。普通定时清理不迁                                              |
 
 最终删除 `cms/outbox/`，领域可保留名为 Events 的声明模块。历史 migration 保持可重放，废表和字段通过独立的新迁移清理。对保留的专用实现逐项记录原因、共用的合同测试和维护 owner。
 
@@ -158,15 +158,15 @@ Scenarios 见[E6 来源与 MG3 联验](business-scenarios.md#内容关系与直�
 
 **前置** E5 证明跨 Context 接入。E6.1 是涉及定向工作的前置。E6.2～4 按来源提供可验证的事实，逐项登记产生事实的事务、各消费效果、唯一执行方、接管时机与停用证据。编号不要求所有效果串行完成。
 
-拟支持订阅的来源定稿前，与 [Subs S1.2](subs.md#s1-停止自动订阅与固定选项)确认该来源的发生身份、业务范围和规则、渠道及必要授权的生效证据。CMS 捕获约定依据，Dispatcher 不查规则。不依赖订阅 UI、匹配引擎或其他来源。
+拟支持订阅的来源定稿前，与 [Subs S1.2](subs.md#s1-停止自动订阅与固定选项)确认该来源的发生身份、业务范围和规则、渠道及必要授权的生效证据。同时约定跨版本归因所需的原触发、边界和输入变化证明，多目标事件保留完整目标与范围键，来源方为各独立触发提供稳定发生身份，重放不变，不能共用父级事件 ID。CMS 捕获约定依据，Dispatcher 不查规则。不依赖订阅 UI、匹配引擎或其他来源。
 
-| 批次            | 工作                                                                                                     | 必须验证                                                                                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E6.1 定向工作   | 验证领域意图与 Jobs 调度同事务或可补扫，提交前后分别杀进程                                               | 意图不可发现时禁止确认；已交接后供应商故障不重跑 WorkItem，丢唤醒可追平，恢复凭据未丢失                                                                       |
-| E6.2 社区与资源 | Community、Docs、Ticket、Asset 的事件和独立效果                                                          | 多 Binding、删除及撤权；Asset provider 原目标、run/step 和当前租约守卫有效                                                                                    |
-| E6.3 请求与通知 | AdminRequest、ArticleCoAuthorRequest、ArtimentReview，核对 MentionNotification 与 E6.4 的交接点          | 直接提及只在 MG3 对应来源切换一次。过期、撤回、被替代、重复审核、授权、收件人去重与未读一致，确认后不恢复私密 payload                                         |
-| E6.4 文章及评论 | 与 [MG3](mentions.md) 和 MSG4.2 联验 Article、Comment 的首发快照、审核、Ticket、连续提及、贡献和缓存链路 | [PostCreated](../../backend/api/lib/groupher_server/cms/comments/post_created.ex) 的投影检查点与子工作一起提交。贡献按原日期一次入账，Ticket 能识别未交接来源 |
-| E6.5 外部执行   | Search、Press、CDN、缓存及 E0 发现的 Webhook 等目标                                                      | 版本、目标和清除范围准确；429、超时、非成功响应、限流和未知结果按合同处理。验证外部实际结果                                                                   |
+| 批次            | 工作                                                                                                     | 必须验证                                                                                                                                                                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E6.1 定向工作   | 验证领域意图与 Jobs 调度同事务或可补扫，提交前后分别杀进程                                               | 意图不可发现时禁止确认；已交接后供应商故障不重跑 WorkItem，丢唤醒可追平，恢复凭据未丢失                                                                                                                                                                                 |
+| E6.2 社区与资源 | Community、Docs、Ticket、Asset 的事件和独立效果                                                          | 多 Binding、删除及撤权；Asset provider 原目标、run/step 和当前租约守卫有效                                                                                                                                                                                              |
+| E6.3 请求与通知 | AdminRequest、ArticleCoAuthorRequest、ArtimentReview，核对 MentionNotification 与 E6.4 的交接点          | 直接提及只在 MG3 对应来源切换一次。过期、撤回、被替代、重复审核、授权、收件人去重与未读一致，确认后不恢复私密 payload                                                                                                                                                   |
+| E6.4 文章及评论 | 与 [MG3](mentions.md) 和 MSG4.2 联验 Article、Comment 的首发快照、审核、Ticket、连续提及、贡献和缓存链路 | [PostCreated](../../backend/api/lib/groupher_server/cms/comments/post_created.ex) 的投影检查点与子工作一起提交。按 S1.2 固定可订阅变更的旧新影响键与发生证据。Subs 接入时复跑首次 Match 二次交接、暂停范围扫描及停流补扫。贡献按原日期一次入账，Ticket 能识别未交接来源 |
+| E6.5 外部执行   | Search、Press、CDN、缓存及 E0 发现的 Webhook 等目标                                                      | 版本、目标和清除范围准确；429、超时、非成功响应、限流和未知结果按合同处理。验证外部实际结果                                                                                                                                                                             |
 
 E6.2、E6.4 能在隔离环境用真实事务验证后，Search 即可执行 S2.3。来源可验证不代表已切生产流量。Search 正式接管按 [S4.2 联合切换](interaction-search-eventhub.md#search-联合切换)进行，仅提前处理 E7.3 冲突的索引部分。接管前保留原有唯一索引路径、对账与文档键保护。若同一入口无法分开切换，保留原路径至同窗切换，禁止双发。独立的 Press、CDN、缓存不等排名决策。
 
