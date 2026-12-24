@@ -7,13 +7,13 @@ import useSalon from './salon/community_hero_scene'
 
 const STICKERS = {
   feedback: ['speech-bubble', 'heart-burst', 'checkmark', 'sparkle-four'],
-  hardware: ['crt-monitor', 'mechanical-keyboard', 'lightning-bolt', 'checkmark'],
-  travel: ['earth', 'map-pin', 'paper-plane', 'sun-burst'],
+  hardware: ['lightning-bolt', 'solid-star', 'sparkle-four', 'checkmark'],
+  travel: ['sun-burst', 'heart-burst', 'sparkle-four', 'checkmark'],
   gaming: ['trophy', 'game-mint-gem', 'game-xp-badge', 'solid-star'],
   inspiration: ['sun-burst', 'butterfly', 'sparkle-four', 'heart-burst'],
-  learning: ['book-stack', 'yellow-pencil', 'open-book', 'checkmark'],
-  creative: ['blue-crayon', 'craft-scissors', 'instant-camera', 'sparkle-four'],
-  software: ['crt-monitor', 'rocket', 'mechanical-keyboard', 'checkmark'],
+  learning: ['sun-burst', 'solid-star', 'sparkle-four', 'checkmark'],
+  creative: ['butterfly', 'heart-burst', 'sun-burst', 'sparkle-four'],
+  software: ['lightning-bolt', 'solid-star', 'speech-bubble', 'checkmark'],
   growth: ['potted-cactus', 'flower-yellow', 'solid-star', 'heart-burst'],
 } as const
 
