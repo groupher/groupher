@@ -95,6 +95,7 @@ export default {
   'landing.gallery.insights': '分析',
   'landing.gallery.workspace': '工作区',
   'landing.hero.title': '连接团队与用户的沟通平台',
+  'landing.hero.rich_title': '连接<em>团队</em>与<em>用户</em>的沟通平台',
   'landing.hero.desc': '整合讨论区、路线图、更新日志、文档与博客，收集反馈',
   'landing.hero.subline': '让团队与用户始终保持同频',
   'landing.hero.cta.start': '开始使用',

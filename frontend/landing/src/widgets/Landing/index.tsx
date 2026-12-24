@@ -20,6 +20,7 @@ import ArticlesIntroTabs from './ArticlesIntroTabs'
 import CommunityHeroScene from './CommunityHeroScene'
 import CoversPreview from './CoversPreview'
 import Footer from './Footer'
+import HeroTitle from './HeroTitle'
 import JoinOurCommunity from './JoinOurCommunity'
 import useSalon, { cn } from './salon'
 
@@ -57,7 +58,7 @@ export default function Landing() {
           <div className={s.firstScreen}>
             <div className={s.hero}>
               <div className={s.banner}>
-                <h1 className={s.title}>{t('landing.hero.title')}</h1>
+                <HeroTitle />
                 <div className={s.desc}>{t('landing.hero.desc')}</div>
                 <div className={s.desc}>{t('landing.hero.subline')}</div>
 

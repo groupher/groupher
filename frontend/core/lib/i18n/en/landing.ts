@@ -116,6 +116,7 @@ export default {
   'landing.gallery.insights': 'Insights',
   'landing.gallery.workspace': 'Workspace',
   'landing.hero.title': 'Keep your\nteam and users aligned',
+  'landing.hero.rich_title': 'Keep your\n<em>team and users aligned</em>',
   'landing.hero.desc': 'Bring feedback, roadmaps, changelogs, and docs together.',
   'landing.hero.subline': 'Keep every conversation and update in one place.',
   'landing.hero.cta.start': 'Create a Community',

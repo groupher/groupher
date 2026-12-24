@@ -1,0 +1,28 @@
+@import 'misans/lib/Normal/MiSansVF.min.css';
+
+@font-face {
+  font-family: 'Cal Sans';
+  src: url('./CalSansVF.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./GeistMono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+html body {
+  font-weight: 350;
+  font-family: 'Cal Sans', 'MiSans VF', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+body :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 400;
+}
+
+body time {
+  font-family: 'Geist Mono', 'MiSans VF', 'PingFang SC', 'Microsoft YaHei', monospace;
+}

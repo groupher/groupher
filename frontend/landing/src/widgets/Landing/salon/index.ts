@@ -17,7 +17,6 @@ export default function useSalon() {
       'landing-first-screen column-center w-full px-4 xl:px-0 xl:container-landing-content',
     hero: 'landing-hero-layout',
     banner: 'landing-hero-copy column relative w-full',
-    title: cn('landing-hero-title mb-5', fg('title')),
     desc: cn('landing-hero-desc', fg('digest')),
     //
     buttonGroup: 'flex items-center mt-7 gap-x-4 w-auto',
