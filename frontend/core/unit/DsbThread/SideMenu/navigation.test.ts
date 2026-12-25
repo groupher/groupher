@@ -37,7 +37,7 @@ describe('Workspace menu route ownership', () => {
     expect(activeMenuItem('/home/doc/layout/faq', 'doc/layout/cover')).toBe(true)
   })
 
-  it('keeps CMS and Settings return records independent', () => {
+  it('keeps CMS and Dash return records independent', () => {
     const cms = { href: '/home/cms', view: MENU_VIEW.MAIN }
     const post = { href: '/home/post/content?tab=latest#top', view: MENU_VIEW.POST }
     const settings = { href: '/home/post/layout', view: MENU_VIEW.SETTINGS }
@@ -81,7 +81,7 @@ describe('Workspace menu route ownership', () => {
     )
   })
 
-  it('omits back when the only destination is Settings', () => {
+  it('omits back when the only destination is Dash', () => {
     expect(
       resolveReturnPath(['/home/settings'], 'home', MENU_VIEW.SETTINGS, () => true),
     ).toBeUndefined()

@@ -18,10 +18,10 @@ test(
     await expect(page).toHaveURL(/\/post\/content(?:\?|$)/)
     const postUrl = page.url()
     await page.getByRole('link', { name: 'Channel settings', exact: true }).click()
-    await expect(tab('Settings')).toHaveAttribute('aria-current', 'page')
+    await expect(tab('Dash')).toHaveAttribute('aria-current', 'page')
     await expect(page).toHaveURL(/\/post\/layout(?:\?|$)/)
     await page.getByRole('link', { name: 'SEO', exact: true }).click()
-    await expect(tab('Settings')).toHaveAttribute('href', /\/seo(?:\?|$)/)
+    await expect(tab('Dash')).toHaveAttribute('href', /\/seo(?:\?|$)/)
     const seoUrl = page.url()
     await tab('CMS').click()
     await expect(page.getByRole('link', { name: 'Channel settings', exact: true })).toBeVisible()
@@ -30,8 +30,8 @@ test(
     await expect(tab('CMS')).toHaveAttribute('href', /\/cms(?:\?|$)/)
     await expect(page).toHaveURL(cmsUrl)
 
-    await tab('Settings').click()
-    await expect(tab('Settings')).toHaveAttribute('aria-current', 'page')
+    await tab('Dash').click()
+    await expect(tab('Dash')).toHaveAttribute('aria-current', 'page')
     await expect(page).toHaveURL(seoUrl)
     await tab('Insights').click()
     await expect(tab('Insights')).toHaveAttribute('aria-current', 'page')
@@ -70,7 +70,7 @@ test(
 )
 
 test(
-  'a configuration-only member sees Settings and cannot enter CMS',
+  'a configuration-only member sees Dash and cannot enter CMS',
   { annotation: { type: 'e2e-key', description: 'workspace.navigation.permissions' } },
   async ({ users, sites }) => {
     const page = await users.open('editor')
@@ -79,10 +79,7 @@ test(
     const tabs = page.getByRole('navigation', { name: 'Workspace', exact: true })
     await expect(page).toHaveURL(/\/settings(?:\?|$)/)
     await expect(tabs.getByRole('link')).toHaveCount(1)
-    await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await expect(tabs.getByRole('link', { name: 'Dash' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('link', { name: 'Appearance', exact: true }).first()).toBeVisible()
     await page.goto(`${community}/communities?lang=en`)
     const communityLink = page.locator(`a[href="/${users.community}?lang=en"]`)

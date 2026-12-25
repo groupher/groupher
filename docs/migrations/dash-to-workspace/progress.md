@@ -1,5 +1,7 @@
 # Workspace 迁移执行记录
 
+当前第四个 Tab 名为 Dash（设置）。迁移标题中的 Dash 指原团队端应用，现名为 Workspace。下方历史验收中的 Settings 指同一社区入口，路由和场景 ID 保持不变。
+
 ## 启动阶段（历史记录）
 
 - 实施分支 `dude/dash-to-workspace`，初始 dev 为 `5996cf69de69fd2d0a3c3b75bf81c2c7ed933447`，包含 Monitor V3 PR #659。

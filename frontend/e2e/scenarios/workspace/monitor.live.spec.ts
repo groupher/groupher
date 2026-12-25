@@ -563,18 +563,18 @@ test(
 )
 
 test(
-  'Settings preserves the Monitor source and URL filters after navigation',
+  'Dash preserves the Monitor source and URL filters after navigation',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.settings-return' } },
   async ({ monitor }) => {
     const page = await monitor.open('owner', '/home/monitoring/api?lang=en&view=records&status=200')
     await expect(page.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
     const original = page.url()
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.getByRole('link', { name: 'Dash', exact: true }).click()
     await expect(page).toHaveURL(/\/home\/settings(?:\?|$)/)
     await page.getByRole('link', { name: 'SEO', exact: true }).click()
     await expect(page).toHaveURL(/\/home\/seo(?:\?|$)/)
     const tabs = page.getByRole('navigation', { name: 'Workspace', exact: true })
-    await expect(tabs.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
+    await expect(tabs.getByRole('link', { name: 'Dash', exact: true })).toHaveAttribute(
       'href',
       /\/home\/seo(?:\?|$)/,
     )

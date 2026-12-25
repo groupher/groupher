@@ -38,6 +38,6 @@ Workspace           关联来源 → 跟踪工作 → 验证结果 ────�
 ## 判读依据
 
 - **产品方向**说明取舍。**待验证**说明尚缺真实社区证据。**提案**保留设计选项，不能据此承诺功能。已放弃的方案留在原始讨论并注明替代决策。
-- 查现有行为，从 [Community 应用](../community/README.md)、[Workspace 应用](../workspace/README.md)和[业务合同](../feature/README.md)进入。核对所用分支及工作树。比如团队端产品名是 Workspace，旧迁移记录中的 Dash 和配置模型 Dashboard 不能据此解读成另外两个产品。
+- 查现有行为，从 [Community 应用](../community/README.md)、[Workspace 应用](../workspace/README.md)和[业务合同](../feature/README.md)进入。核对所用分支及工作树。团队端应用是 Workspace，Dash（设置）是其中的社区配置入口。历史记录中的应用旧名 Dash 和配置模型 Dashboard 不代表独立产品。
 - 区分工作树实现、已合入和生产可用。菜单占位、文案、演示和设计图都不能单独证明交付。迁移看[迁移记录](../migrations/README.md)，生产状态看对应的[部署与验收记录](../deploy/README.md)。
 - 长期决策更新对应专题并回链依据。未决选项放在[想法与讨论](../ideas/README.md)，具体实现和验收只在所属模块维护。

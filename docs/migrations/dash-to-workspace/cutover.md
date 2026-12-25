@@ -14,7 +14,7 @@
 | Dev Hub  | `https://dash.groupher.localhost`         | `https://ws.groupher.localhost`、`https://workspace.groupher.localhost`，自定义本地域根下同样派生两个主机名      |
 | 隔离 E2E | `http://dash.groupher.localhost:3103`     | 默认 `http://ws.groupher.localhost:3103`，补测长名称进入，沿用测试运行器端口                                     |
 
-例如从 Community 打开 `https://ws.groupher.com/home/post/content`，登录后回到 CMS → Content → Posts 的原内容列表。长名称下的 `/home/post/layout` 进入 Settings → Customize → Layout → Posts，`/home/analysis` 进入 Insights → Analytics → Overview，`/home/overview` 进入 Home → Overview。这里的 home 是社区标识。双域都要验证登录回跳优先于 Tab 记忆。主机名切换和[总方案第 4 节](../dash-to-workspace.md#4-路由和菜单切换)的路径归属共同决定最终页面，不能统一送回 overview。
+例如从 Community 打开 `https://ws.groupher.com/home/post/content`，登录后回到 CMS → Content → Posts 的原内容列表。长名称下的 `/home/post/layout` 进入 Dash → Customize → Layout → Posts，`/home/analysis` 进入 Insights → Analytics → Overview，`/home/overview` 进入 Home → Overview。这里的 home 是社区标识。双域都要验证登录回跳优先于 Tab 记忆。主机名切换和[总方案第 4 节](../dash-to-workspace.md#4-路由和菜单切换)的路径归属共同决定最终页面，不能统一送回 overview。
 
 ### 长名称请求矩阵
 

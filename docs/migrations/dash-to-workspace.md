@@ -2,6 +2,8 @@
 
 > 状态：原地迁移及四 Tab 新方案已在本地实施，发布和外部切换按原验收边界执行。初始提案基线为 `27025a975`，实际切换基线为 `5996cf69de69fd2d0a3c3b75bf81c2c7ed933447`。新方案基线为 `27132a13b`。此前的验收和范围见[执行记录](dash-to-workspace/progress.md)。
 
+本文标题中的 Dash 指迁移前的团队端应用。现行菜单中的 Dash（设置）仅指 Workspace 的第四个 Tab。
+
 长期产品边界见 [Workspace 产品职责](../product/workspace.md)。本文保留迁移范围和切换依据。
 
 **执行入口**：[P0 路由与数据清单](dash-to-workspace/inventory.md) · [导航和准入合同](dash-to-workspace/navigation-and-access.md) · [发布切换手册](dash-to-workspace/cutover.md)。
@@ -10,7 +12,7 @@
 
 ## 1. 产品边界和迁移原则
 
-Community 供用户参与、反馈和了解进展。Workspace 是团队端应用名。侧栏顶部固定社区切换器、搜索和 Home、CMS、Insights、Settings 四个 Tab，中间只显示当前 Tab 的菜单并独立滚动，底部固定个人 Account（账号资料、个人偏好和退出）。社区管理权归 Settings → Team，个人偏好不改变社区外观。
+Community 供用户参与、反馈和了解进展。Workspace 是团队端应用名。侧栏顶部固定社区切换器、搜索和 Home、CMS、Insights、Dash 四个 Tab，中间只显示当前 Tab 的菜单并独立滚动，底部固定个人 Account（账号资料、个人偏好和退出）。社区管理权归 Dash → Team，个人偏好不改变社区外观。
 
 首次进入社区默认打开 Home → Overview。当前 Tab 展示图标和文字，其余只显示图标，悬停或键盘聚焦显示名称。点击 Tab 同时切换菜单和右侧页面，各自恢复上次位置。直达、刷新和浏览器历史以 URL 为准。
 
@@ -35,14 +37,14 @@ Community 供用户参与、反馈和了解进展。Workspace 是团队端应用
 | [社区父路由](../../frontend/workspace/src/routes/$community/route.tsx) · [DsbShell](../../frontend/workspace/src/components/WorkspaceShell.tsx)                                                                                    | 保留 SSR、社区切换、Provider、左右布局和全局保存提示。四个 Tab 切换不重建社区 Shell                                          |
 | [MENU 与 MENU_VIEW](../../frontend/core/unit/DsbThread/constant.ts) · [菜单类型](../../frontend/core/unit/DsbThread/spec.d.ts)                                                                                                     | 当前 BASIC、CMS、ANALYSIS、INTEGRATE 四组由前端配置驱动。扩展同一份配置，描述四个 Tab 的分组、顺序、目标、默认折叠和可见条件 |
 | [SideMenu](../../frontend/core/unit/DsbThread/SideMenu/index.tsx) · [Group](../../frontend/core/unit/DsbThread/SideMenu/Group.tsx)                                                                                                 | 复用 Sticky、切换动画、折叠、乐观选中和返回记录。当前遍历全部 MENU 键，改为先选视图和有权访问的分组，再调用现有 Group 渲染   |
-| [ThreadMenu 注册表](../../frontend/core/unit/DsbThread/SideMenu/ThreadMenu/registry.ts)                                                                                                                                            | 保留 DOC、POST、KANBAN、CHANGELOG 四个独立视图及其入口配置。栏目视图隶属 CMS。Settings 各组平铺，复用分组渲染                |
+| [ThreadMenu 注册表](../../frontend/core/unit/DsbThread/SideMenu/ThreadMenu/registry.ts)                                                                                                                                            | 保留 DOC、POST、KANBAN、CHANGELOG 四个独立视图及其入口配置。栏目视图隶属 CMS。Dash 各组平铺，复用分组渲染                    |
 | [配置封面](../../frontend/workspace/src/routes/$community/settings.tsx) · [栏目封面](../../frontend/workspace/src/routes/$community/cms.tsx) · [布局示例](../../frontend/workspace/src/components/layouts/admins.ClientLayout.tsx) | 封面卡片和面包屑也包含独立链接。与侧栏一并调整标题、所属分组、权限与跳转目标，避免只改菜单文字                               |
 
 ## 3. 菜单归属
 
 下表为目标结构。每列表示同一侧栏的一种状态。分组内按表中顺序展示，只有实际可用且有权访问的页面参与默认选择。
 
-| Home · 首页                          | CMS · 内容管理                               | Insights · 数据洞察                       | Settings · 设置                                           |
+| Home · 首页                          | CMS · 内容管理                               | Insights · 数据洞察                       | Dash · 设置                                               |
 | ------------------------------------ | -------------------------------------------- | ----------------------------------------- | --------------------------------------------------------- |
 | Overview、Inbox、My work、Alert wall | **Content** · Posts、Kanban、Changelog、Docs | **Analytics** · Overview、Trends          | **General** · Info、Access、SEO、Threads                  |
 | **Favorites** · 收藏占位             | **Library** · Assets、Tags                   | **Monitoring** · Overview、Logs、MCP、API | **Customize** · Appearance、Layout、Header、Footer、Alias |
@@ -55,7 +57,7 @@ Community 供用户参与、反馈和了解进展。Workspace 是团队端应用
 - **Home** 沿用 BASIC 的 Overview。社区级 [AlertWall](../feature/alert-wall/README.md) 独立承接 Review 和 Review Queue，保留风险处置与历史。平台审核独立授权。Inbox 的已读或归档不改变审核状态。Home 不设 Recent。
 - **CMS** 将[英文 Contents](../../frontend/core/lib/i18n/en/dashboard.ts)改为 CMS，[中文](../../frontend/core/lib/i18n/zh/dashboard.ts)沿用内容管理。栏目分组对外叫 Content，内部沿用 Thread。保留各栏目工作菜单和 Docs 目录树。Ticket 详情仍在 Kanban。Communities 移到左上角社区切换器的 All communities，所有 Tab 可达，Home 不重复列出。
 - **Insights** 承接 ANALYSIS 和现有 Logs。[Activity](../feature/activity/README.md) 记录业务操作，归 History。Monitoring 负责运行问题。平台 PlatformInsightsLink 继续独立授权。
-- **Settings** 将 BASIC 中的配置、审核规则和 INTEGRATE 归入上表五组。Customize、Integrations 直接平铺，不下钻替换侧栏。Threads 管理栏目启用，Layout 管理展示。管理员及其权限统一由 Admins 承接。
+- **Dash** 将 BASIC 中的配置、审核规则和 INTEGRATE 归入上表五组。Customize、Integrations 直接平铺，不下钻替换侧栏。Threads 管理栏目启用，Layout 管理展示。管理员及其权限统一由 Admins 承接。
 
 | Customize 入口 | 右侧页面                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------- |
@@ -80,20 +82,20 @@ Community 供用户参与、反馈和了解进展。Workspace 是团队端应用
 
 下面均相对 `/$community`。四个 Tab 和 CMS 栏目菜单是同一个 SideMenu 的视图。除设置封面外沿用有效业务 URL，避免为每个页面增加 workspace 或 settings 前缀。每个页面只有一个规范地址。
 
-| 路径                                                                                                       | 目标视图与选中位置                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`（社区根路径）                                                                                          | 替换[固定跳转](../../frontend/workspace/src/routes/$community/index.tsx)，按权限依次选择 Home → Overview、首个可访问业务页、Settings，否则拒绝                             |
-| `/workplace`                                                                                               | 原封面直接改为 `/settings`，移除原路径。更新标题、说明、卡片与返回动作                                                                                                     |
-| `/overview`、`/review`、`/review-queue`                                                                    | Home → Overview 或 Alert wall 下的对应页面                                                                                                                                 |
-| `/communities`                                                                                             | 社区切换器 → All communities，独立于 CMS                                                                                                                                   |
-| `/cms`、`/analysis`、`/trend`                                                                              | 分别选中 CMS 封面、Insights → Analytics → Overview 或 Trends                                                                                                               |
-| `/integrations`、`/domain/*`、`/third-part/*`、`/widgets/*`                                                | Settings → Integrations，保留原封面和子页                                                                                                                                  |
-| `/appearance`、`/appearance/theme`、`/appearance/wallpaper`、`/info/*`、`/admins`、`/header`、`/footer` 等 | SETTINGS，按具体页面选中对应组和子项                                                                                                                                       |
-| `/appearance/post`、`/appearance/changelog`、`/appearance/kanban`、`/appearance/doc`                       | 现有跳转按最终页面归属。前两项进入栏目内容，后两项进入 Settings → Customize → Layout。更新调用方后移除多余跳转                                                             |
-| `/post`、`/kanban`、`/changelog`                                                                           | 各栏目 index 按菜单顺序进入首个已实现且有权的工作子页，优先 content。Ticket 详情保留 Kanban 上下文                                                                         |
-| `/doc`                                                                                                     | 工作菜单按 Editor → Cover → FAQ → Import 排序，默认进入首个有权的工作页。保留编辑器目录树。Doc Settings 单独列在工作项下方，不参与默认选择。仅有配置权限时从 Settings 进入 |
-| `/post/layout`、`/changelog/layout`、`/kanban/layout`、`/doc/layout/*` 等                                  | 归 Settings → Customize → Layout 下的对应栏目。保留业务布局和具体 Tab，栏目菜单只提供一个栏目设置动作，标题占位项不开放                                                    |
-| Monitoring                                                                                                 | 已接入 V3 的 Overview、Logs、MCP、API 独立路由与授权                                                                                                                       |
+| 路径                                                                                                       | 目标视图与选中位置                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`（社区根路径）                                                                                          | 替换[固定跳转](../../frontend/workspace/src/routes/$community/index.tsx)，按权限依次选择 Home → Overview、首个可访问业务页、Dash，否则拒绝                             |
+| `/workplace`                                                                                               | 原封面直接改为 `/settings`，移除原路径。更新标题、说明、卡片与返回动作                                                                                                 |
+| `/overview`、`/review`、`/review-queue`                                                                    | Home → Overview 或 Alert wall 下的对应页面                                                                                                                             |
+| `/communities`                                                                                             | 社区切换器 → All communities，独立于 CMS                                                                                                                               |
+| `/cms`、`/analysis`、`/trend`                                                                              | 分别选中 CMS 封面、Insights → Analytics → Overview 或 Trends                                                                                                           |
+| `/integrations`、`/domain/*`、`/third-part/*`、`/widgets/*`                                                | Dash → Integrations，保留原封面和子页                                                                                                                                  |
+| `/appearance`、`/appearance/theme`、`/appearance/wallpaper`、`/info/*`、`/admins`、`/header`、`/footer` 等 | SETTINGS，按具体页面选中对应组和子项                                                                                                                                   |
+| `/appearance/post`、`/appearance/changelog`、`/appearance/kanban`、`/appearance/doc`                       | 现有跳转按最终页面归属。前两项进入栏目内容，后两项进入 Dash → Customize → Layout。更新调用方后移除多余跳转                                                             |
+| `/post`、`/kanban`、`/changelog`                                                                           | 各栏目 index 按菜单顺序进入首个已实现且有权的工作子页，优先 content。Ticket 详情保留 Kanban 上下文                                                                     |
+| `/doc`                                                                                                     | 工作菜单按 Editor → Cover → FAQ → Import 排序，默认进入首个有权的工作页。保留编辑器目录树。Doc Settings 单独列在工作项下方，不参与默认选择。仅有配置权限时从 Dash 进入 |
+| `/post/layout`、`/changelog/layout`、`/kanban/layout`、`/doc/layout/*` 等                                  | 归 Dash → Customize → Layout 下的对应栏目。保留业务布局和具体 Tab，栏目菜单只提供一个栏目设置动作，标题占位项不开放                                                    |
+| Monitoring                                                                                                 | 已接入 V3 的 Overview、Logs、MCP、API 独立路由与授权                                                                                                                   |
 
 ### 4.2 同一 URL 始终得到同一个菜单
 
@@ -102,19 +104,19 @@ Community 供用户参与、反馈和了解进展。Workspace 是团队端应用
 1. 先识别当前社区、实际匹配的子路由和权限。优先匹配具体配置子页，再匹配栏目默认视图，最后匹配普通 Tab 页面。未登记的路径沿用路由错误处理。
 2. 由[共享解析函数](dash-to-workspace/navigation-and-access.md#导航解析)结合文件路由、现有菜单配置和授权结果，得到视图、分组、选中项、面包屑及默认返回目标。沿用 dsbRoutes 和 Link 构造地址。Tab 菜单和栏目快捷入口指向同一地址。
 3. 点击时允许立即播放方向动画并预选。路由确认、加载失败、导航被取消或浏览器前进后退后，均以实际路由纠正显示。进入设置时不继承栏目折叠状态。
-4. CMS、栏目、Settings、集成和快捷入口共用[默认目标规则](dash-to-workspace/navigation-and-access.md#默认入口与授权)。封面只显示有效子项，默认跳转取首个有权且已实现的子页。隐藏空分组。显式访问无权页面直接拒绝。工作入口不能因为没有配置编辑权而整体不可用。
+4. CMS、栏目、Dash、集成和快捷入口共用[默认目标规则](dash-to-workspace/navigation-and-access.md#默认入口与授权)。封面只显示有效子项，默认跳转取首个有权且已实现的子页。隐藏空分组。显式访问无权页面直接拒绝。工作入口不能因为没有配置编辑权而整体不可用。
 
 ### 4.3 位置恢复与保存
 
 - 点击 Tab 恢复该 Tab 上次确认的合法地址、展开状态与菜单滚动位置。首次进入或记录失效时使用该 Tab 的授权默认目标。具体链接优先于位置记录。
-- CMS 栏目返回与 Tab 记忆分开。CMS → Post 列表 → 布局设置 → 点击 CMS 恢复列表 → 栏目返回到 CMS 封面。再次点击 Settings 仍可恢复布局页。详见[状态与返回](dash-to-workspace/navigation-and-access.md#菜单状态与返回)。
+- CMS 栏目返回与 Tab 记忆分开。CMS → Post 列表 → 布局设置 → 点击 CMS 恢复列表 → 栏目返回到 CMS 封面。再次点击 Dash 仍可恢复布局页。详见[状态与返回](dash-to-workspace/navigation-and-access.md#菜单状态与返回)。
 - 离开前执行现有保存保护。取消或保存失败保留原表单、高亮、位置和可重试提示。
 
 ## 5. 数据、命名与部署边界
 
 DsbShell 当前读取 `Q.dsb.slug` 与 `Q.wallpaper.slug`，并承载 DsbShellProvider、DsbProjectionProvider 和 WallpaperEditorBoundary。先保留，记录工作页和设置页首屏请求与依赖。核实主题展示、社区摘要、编辑预览和未保存状态分别消费哪些字段后，再按测量结果拆出仅配置编辑需要的加载。不得因切换侧栏丢失未保存内容，或让只读成员被迫加载受限配置。
 
-产品文案先切到 Workspace。技术命名按职责划分，应用与公共布局使用 Workspace，配置编辑使用 Settings，业务模块保留 CMS、Analytics、Monitoring 等名称。禁止整库替换 Dash、Dsb、Dashboard。目录更名计划在同一应用上执行 `frontend/dash` → `frontend/workspace`，前置清点包名、脚本、生成路由、Dev Hub、构建与部署、Gateway、认证回跳、Community 链接、E2E 和文档。子应用、路由、两个新域名、Dev Hub 和部署链路必须一起切换。业务 GraphQL 字段和数据库按领域语义判断，不因应用更名批量替换。
+产品文案先切到 Workspace。技术命名按职责划分，应用与公共布局使用 Workspace，配置编辑沿用 Settings，面向用户的一级 Tab 使用 Dash，业务模块保留 CMS、Analytics、Monitoring 等名称。禁止整库替换 Dash、Dsb、Dashboard。目录更名计划在同一应用上执行 `frontend/dash` → `frontend/workspace`，前置清点包名、脚本、生成路由、Dev Hub、构建与部署、Gateway、认证回跳、Community 链接、E2E 和文档。子应用、路由、两个新域名、Dev Hub 和部署链路必须一起切换。业务 GraphQL 字段和数据库按领域语义判断，不因应用更名批量替换。
 
 完整的[发布切换手册](dash-to-workspace/cutover.md)覆盖双域、Worker、Dev Hub、认证、服务身份、CI 和回退。默认规范地址为 `ws.groupher.com`，`workspace.groupher.com` 提供长名称访问，移除 dash 域名。应用身份统一更名，Shell 组件随职责调整，现有业务 Dsb、GraphQL 和权限动作按含义保留。
 
@@ -160,6 +162,6 @@ P0 已完成静态盘点。进入 P1 前，按[清单中的验证项](dash-to-wo
 | CMS → Post 内容 → 栏目设置 → 返回 | 同主路径切换、切回 CMS 再返回封面、取消导航 | 列表重复查询、跨视图重复加载、首屏 JS        |
 | Doc 编辑、Wallpaper               | 带 docId 直达、保存失败、放弃离开           | 编辑器异步依赖、主题编辑请求是否进入无关页面 |
 | Logs 与 V3 实际入口               | 单来源可见、无权深链、来源失败隔离          | 按来源分列请求、SQL、耗时及返回规模          |
-| Settings 与新域名                 | 配置保存、双域登录、导入和注销              | 静态资源主机、跳转次数与服务端产物           |
+| Dash 与新域名                     | 配置保存、双域登录、导入和注销              | 静态资源主机、跳转次数与服务端产物           |
 
 新增用例随对应实施批次登记到场景清单，先生成可比报告，不为文档提案注册空用例。每项记录基准与候选提交、账号权限、夹具、冷暖缓存、原生命令、结果和证据路径。

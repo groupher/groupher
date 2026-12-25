@@ -10,10 +10,10 @@ Workspace 承接一个社区里的内容、治理与交付。团队可以在用�
 | 哪份内容需要更新？         | [CMS 与 Article](../feature/article/README.md)、[Docs](../feature/docs/README.md)         | 编辑中的版本和访客能读到的版本分开。素材、标签和导入帮助团队维护内容。 |
 | 哪些经验值得继续维护？     | [Analytics](../feature/analysis/README.md)                                                | 站点访问趋势和文章互动回答不同问题，两者都不能单独证明成员得到帮助。   |
 | 集成是否恢复？谁改过内容？ | [Monitoring](../infra/diagnostics/README.md) 与 [Activity](../feature/activity/README.md) | 运行检测和业务操作历史分开。完成修复任务不能替代恢复检测。             |
-| 谁能管理社区？             | [Settings 与社区授权](../feature/community/README.md)                                     | 团队授权属于当前社区，个人偏好不应改变社区外观。                       |
+| 谁能管理社区？             | [Dash（设置）与社区授权](../feature/community/README.md)                                  | 团队授权属于当前社区，个人偏好不应改变社区外观。                       |
 | 哪件事需要持续交付？       | [Ticket](feedback.md)                                                                     | 工作可汇集多条来源，完成工作不会自动替团队向用户答复。                 |
 
-团队端沿用 Community 的权限和数据范围。应用名从 Dash 演进为 Workspace，Dashboard 仍可指配置模型。导航、权限和可用入口查[应用指南](../workspace/README.md)，改名范围及切换证据查[迁移记录](../migrations/dash-to-workspace.md)。
+团队端沿用 Community 的权限和数据范围。团队端应用现名为 Workspace。Dash（设置）是其中管理社区配置的一级 Tab。迁移记录中的旧应用名 Dash 和配置模型 Dashboard 需按上下文区分。导航、权限和可用入口查[应用指南](../workspace/README.md)，改名范围及切换证据查[迁移记录](../migrations/dash-to-workspace.md)。
 
 ## 一条待验证的协作路径
 

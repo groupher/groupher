@@ -51,7 +51,7 @@ describe('Workspace admission', () => {
     expect(canAccessWorkspacePath('monitoring/api', 'home', viewer)).toBe(false)
   })
 
-  it('defaults a config-only administrator to Settings and denies protected content', () => {
+  it('defaults a config-only administrator to Dash and denies protected content', () => {
     const viewer = gate([A.DASHBOARD_THEME_UPDATE])
     expect(defaultWorkspacePath('home', viewer)).toBe('settings')
     expect(canAccessWorkspacePath('appearance/theme', 'home', viewer)).toBe(true)
@@ -59,7 +59,7 @@ describe('Workspace admission', () => {
     expect(canAccessWorkspacePath('post/content', 'home', viewer)).toBe(false)
   })
 
-  it('keeps Post-only canonical admin members out of generic Settings', () => {
+  it('keeps Post-only canonical admin members out of generic Dash', () => {
     const viewer = gate([A.POST_PIN], true)
     expect(defaultWorkspacePath('home', viewer)).toBe('post/content')
     expect(canAccessWorkspacePath('settings', 'home', viewer)).toBe(false)

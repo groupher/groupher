@@ -67,7 +67,7 @@ function createTestRouter(initialEntry: string) {
 }
 
 describe('confirmed Workspace location', () => {
-  it('retains the active Post route when an editor cancels Settings navigation', async () => {
+  it('retains the active Post route when an editor cancels Dash navigation', async () => {
     const router = createTestRouter('/home/post/content?tab=latest#source')
     render(<RouterProvider router={router} />)
     await waitFor(() => expect(screen.getByTestId('route-status')).toHaveTextContent('valid'))

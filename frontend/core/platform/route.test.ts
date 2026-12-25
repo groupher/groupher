@@ -55,7 +55,7 @@ describe('platform route search', () => {
     expect(nextSearch.get('unexpected')).toBeNull()
   })
 
-  it('only carries shell search into Settings', () => {
+  it('only carries shell search into Dash', () => {
     const current = new URLSearchParams('lang=zh&mode=live&docId=123&page=2')
     const target = dsbRoutes.section({
       community: 'acme',

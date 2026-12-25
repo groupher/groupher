@@ -5,6 +5,20 @@ import METRIC from '~/const/metric'
 
 import { getI18nNamespacesByMetric, loadLocaleFile } from './index'
 
+it.each([
+  [LOCALE.EN, 'Dash', 'Settings'],
+  [LOCALE.ZH, '设置', '账户设置'],
+] as const)(
+  'Workspace 的 Tab、封面和面包屑使用同一名称，账户设置独立 (%s)',
+  async (locale, deck, account) => {
+    const messages = await loadLocaleFile(locale, getI18nNamespacesByMetric(METRIC.WORKSPACE))
+    expect(messages['dsb.workspace.settings']).toBe(deck)
+    expect(messages['dsb.covers.settings.title']).toBe(deck)
+    expect(messages['dsb.settings.title']).toBe(deck)
+    expect(messages['account.menu.settings']).toBe(account)
+  },
+)
+
 describe('Dash 语言切换的权限标签', () => {
   it('客户端重新加载的命名空间包含 Passport，切换语言后日志权限标签仍存在', async () => {
     const namespaces = getI18nNamespacesByMetric(METRIC.WORKSPACE)

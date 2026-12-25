@@ -1,6 +1,6 @@
 # Groupher Workspace
 
-Workspace 是产品团队的日常工作端。它沿用 Community 作为数据和权限作用域，通过 Home、CMS、Insights、Settings 四个 Tab 组织团队工作。
+Workspace 是产品团队的日常工作端。它沿用 Community 作为数据和权限作用域，通过 Home、CMS、Insights、Dash（设置）四个 Tab 组织团队工作。
 
 ```text
 Workspace → TanStack Start
