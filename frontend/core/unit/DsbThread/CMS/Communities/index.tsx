@@ -12,6 +12,10 @@ import {
 import { includes } from 'ramda'
 import { startTransition, useMemo, useState } from 'react'
 
+import { browserGraphQLRequest } from '~/graphql/client'
+import useGate from '~/hooks/useGate'
+import { granted } from '~/hooks/useGate/facts'
+import { defaultWorkspacePath } from '~/hooks/useGate/workspace-access'
 import usePagiPosition from '~/hooks/usePagiPosition'
 import {
   SELECT_COL_ID,
@@ -21,13 +25,21 @@ import {
   useStickyColumns,
 } from '~/hooks/useTanTable'
 import useTrans from '~/hooks/useTrans'
-import type { PagedCommunitiesQuery } from '~/lib/graphql/generated/graphql'
-import { graphqlQueryOptions } from '~/query'
-import { pagedCommunities as pagedCommunitiesDocument } from '~/schemas/pages/community'
-import type { TCommunity } from '~/spec'
+import type { CommunityFieldsFragment } from '~/lib/graphql/generated/graphql'
+import { Link } from '~/platform'
+import { viewerQueryKeys } from '~/query/key'
+import {
+  administeredCommunities,
+  pagedCommunities as pagedCommunitiesDocument,
+} from '~/schemas/pages/community'
+import { currentCommunityGateFacts, currentGlobalPassport } from '~/schemas/pages/passport'
+import useAccount from '~/stores/account/hooks'
+import useCommunity from '~/stores/community/hooks'
 import TableLoading from '~/ui/Loading/Table'
 import Pagi from '~/ui/Pagi'
 
+import { workspaceCommunityRootHref } from '../../SideMenu/navigation'
+import useConfirmedWorkspaceLocation from '../../SideMenu/useConfirmedWorkspaceLocation'
 import FilterBar from '../FilterBar'
 import useSalon, { cn } from './salon'
 
@@ -36,14 +48,61 @@ const CLASSIC_ALIGN_LEFT = ['name', 'desc']
 const CLASSIC_ALIGN_RIGHT = ['timestamps']
 
 export default function Communities() {
-  const position = usePagiPosition('communities')
-  const query = useQuery(
-    graphqlQueryOptions<PagedCommunitiesQuery>(pagedCommunitiesDocument, {
-      pagi: position.input,
-      userHasLogin: false,
-    }),
-  )
-  const pagedCommunities = query.data?.pagedCommunities
+  const { accountScope } = useAccount()
+  const { searchStr } = useConfirmedWorkspaceLocation()
+  const { slug, ref } = useCommunity()
+  const { isRoot } = useGate({ community: { slug, ref: ref ?? '' } })
+  const position = usePagiPosition(accountScope ?? '')
+  const query = useQuery({
+    queryKey: [
+      ...viewerQueryKeys.all,
+      accountScope,
+      'workspace-communities',
+      isRoot,
+      position.input,
+    ],
+    queryFn: async ({ signal }) => {
+      const options = { signal, accountScope: accountScope ?? undefined }
+      if (isRoot) {
+        return (
+          await browserGraphQLRequest(
+            pagedCommunitiesDocument,
+            { pagi: position.input, userHasLogin: false },
+            options,
+          )
+        ).pagedCommunities
+      }
+      const [result, passport] = await Promise.all([
+        browserGraphQLRequest(administeredCommunities, { pagi: position.input }, options),
+        browserGraphQLRequest(currentGlobalPassport, {}, options),
+      ])
+      const page = result.administeredCommunities
+      if (!page) return null
+      const global = passport.currentGlobalPassport
+      const admitted = await Promise.all(
+        (page.entries ?? []).map(async (entry) => {
+          if (!entry?.slug || !entry.ref) return null
+          const { currentCommunityAdmin: membership } = await browserGraphQLRequest(
+            currentCommunityGateFacts,
+            { communityRef: entry.ref },
+            options,
+          )
+          const gate = {
+            isRoot: global?.isRoot === true,
+            isLord: membership?.isLord === true,
+            can: (
+              action: Parameters<typeof granted>[2],
+              context: Parameters<typeof granted>[3] = {},
+            ) => granted(global, membership, action, context),
+          }
+          return defaultWorkspacePath(entry.slug, gate) ? entry : null
+        }),
+      )
+      return { ...page, entries: admitted.filter((entry) => entry !== null) }
+    },
+    enabled: !!accountScope,
+  })
+  const pagedCommunities = query.data
   const loading = !pagedCommunities && query.isFetching
   const s = useSalon({ loading: false })
   const { t } = useTrans()
@@ -54,17 +113,23 @@ export default function Communities() {
 
   // useMount(loadCommunities)
 
-  const data = (pagedCommunities?.entries ?? []) as TCommunity[]
+  const data = (pagedCommunities?.entries ?? []).filter(
+    (entry): entry is NonNullable<typeof entry> => entry != null,
+  )
   const { metaRef, selectColumn, selectedCount, clear } = useMultiSelection()
 
-  const columns = useMemo<ColumnDef<TCommunity, unknown>[]>(() => {
+  const columns = useMemo<ColumnDef<CommunityFieldsFragment, unknown>[]>(() => {
     return [
       selectColumn(),
 
       {
         id: 'name',
         header: () => <div className={s.title}>{t('dsb.cms.communities.name')}</div>,
-        cell: () => <div>{t('dsb.cms.communities.cell.todo')}</div>,
+        cell: ({ row }) => (
+          <Link navigation='router' href={workspaceCommunityRootHref(row.original.slug, searchStr)}>
+            {row.original.title}
+          </Link>
+        ),
         size: 180,
         meta: { sticky: 'left' },
       },
@@ -84,7 +149,11 @@ export default function Communities() {
         header: () => (
           <div className={cn(s.title, 'text-center')}>{t('dsb.cms.communities.status')}</div>
         ),
-        cell: () => <div className='text-center'>{t('dsb.cms.communities.pending.todo')}</div>,
+        cell: ({ row }) => (
+          <div className='text-center'>
+            {row.original.pending ? t('dsb.cms.communities.pending.todo') : '–'}
+          </div>
+        ),
         size: 90,
       },
 
@@ -132,11 +201,13 @@ export default function Communities() {
         header: () => (
           <div className={cn(s.title, 'text-right')}>{t('dsb.cms.communities.timestamps')}</div>
         ),
-        cell: () => <div className='text-right'>{t('dsb.cms.communities.timestamp.todo')}</div>,
+        cell: ({ row }) => (
+          <div className='text-right'>{row.original.insertedAt?.slice(0, 10)}</div>
+        ),
         size: 120,
       },
     ]
-  }, [selectColumn, s.title, s.cell])
+  }, [selectColumn, s.title, s.cell, searchStr, t])
 
   const table = useLegacyTable({
     data,
@@ -145,7 +216,7 @@ export default function Communities() {
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getRowId: (row, index) => row.id ?? `${row.slug}:${index ?? 0}`,
+    getRowId: (row, index) => `${row.slug}:${index ?? 0}`,
     meta: metaRef,
   })
 

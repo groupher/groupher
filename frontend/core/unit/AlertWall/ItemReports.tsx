@@ -3,22 +3,30 @@ import { useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
+import { viewerQueryKeys } from '~/query/key'
+import useAccount from '~/stores/account/hooks'
 
 import { alertItemReports } from './schema'
 
 /** Shows the reports and original details that justify one reviewer-visible item. */
 export default function ItemReports({ itemId }: { itemId: string }) {
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const [page, setPage] = useState(1)
   const reports = useQuery({
-    queryKey: ['alert-wall-item-reports', itemId, page],
-    queryFn: async () => {
-      const response = await browserGraphQLRequest(alertItemReports, {
-        id: itemId,
-        pagi: { offset: { page, size: 20 } },
-      })
+    queryKey: viewerQueryKeys.alertItemReports(accountScope || 'anonymous', itemId, page),
+    queryFn: async ({ signal }) => {
+      const response = await browserGraphQLRequest(
+        alertItemReports,
+        {
+          id: itemId,
+          pagi: { offset: { page, size: 20 } },
+        },
+        { signal, accountScope: accountScope ?? undefined },
+      )
       return response.alertItemReports
     },
+    enabled: !!accountScope,
   })
 
   if (reports.isPending) return <p className='text-digest text-sm'>{t('alert_wall.loading')}</p>

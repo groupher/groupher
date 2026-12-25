@@ -51,7 +51,7 @@ const tokenRequest = (overrides: Record<string, string> = {}) => {
 
 describe('service identity issuer', () => {
   it.each([
-    ['dash', 'import:internal-api', 'docs:import:proxy'],
+    ['workspace', 'import:internal-api', 'docs:import:proxy'],
     ['assets-read-worker', 'phoenix:assets-api', 'assets:origin:read'],
   ])('isolates %s worker credentials from other audiences', async (name, audience, scope) => {
     const target = 'https://api.groupher.test/worker'

@@ -2,6 +2,8 @@
 
 > 状态：产品提案，2026-12-16。统一 Inbox、Internal Discussion 及下述联动尚待实施。现有 Ticket 行为以 [Ticket 领域合同](../feature/tickets/ticket-contract.md) 为准。
 
+长期职责见 [Workspace](../product/workspace.md) 与[反馈和交付](../product/feedback.md)。下文保留待实施方案。
+
 ## 从用户的一条反馈开始
 
 Linear 从团队内部的工作管理向外延伸，用 [Signals](https://linear.app/signals) 汇集客户反馈。Groupher 可以沿相反方向走。用户已经在社区里反馈问题、阅读文档、关注进度，团队需要在这些原始上下文中讨论、分工和交付，最后把结果带回给用户。

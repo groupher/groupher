@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
       EDGE_ROUTER: bindings.worker({ worker: 'edge-router' }),
       LANDING: bindings.worker({ worker: 'landing' }),
       COMMUNITY: bindings.worker({ worker: 'community' }),
-      DASH: bindings.worker({ worker: 'dash' }),
+      WORKSPACE: bindings.worker({ worker: 'workspace' }),
       APPLY: bindings.worker({ worker: 'apply' }),
       INSPIRE_ME: bindings.worker({ worker: 'inspire-me' }),
       DB: bindings.d1({ id: 'ebdea705-7332-47d4-b2ca-c1c631231a63', name: 'groupher-status' }),

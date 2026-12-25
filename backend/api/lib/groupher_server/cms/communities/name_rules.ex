@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Communities.NameRules do
   @seed_reserved ~w(dev mock tmp)
   @platform_reserved ~w(brand oss)
   @reserved ~w(
-    home dev mock tmp dash dashboard apply api auth login logout pricing assets static _next
+    home dev mock tmp dash dashboard workspace ws apply api auth login logout pricing assets static _next
     graphql health press docs admin settings
   ) ++ @platform_reserved
   @slug_pattern ~r/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/

@@ -8,7 +8,7 @@ persisted import jobs, and final publication state.
 ## Position in the system
 
 ```text
-Browser -> Dash server proxy -> Import service
+Browser -> Workspace server proxy -> Import service
                                       |
                       +---------------+---------------+
                       |                               |

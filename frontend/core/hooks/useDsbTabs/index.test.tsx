@@ -30,4 +30,24 @@ describe('useDsbTabs', () => {
     expect(result.current.items[0].href).toBe('/acme/third-part/integrations')
     expect(result.current.items[1].href).toBe('/acme/third-part/email')
   })
+
+  it('omits Settings tabs whose destination is not admitted', () => {
+    window.history.replaceState(null, '', '/acme/appearance/theme')
+    const cfg: TDsbTabs = {
+      segment: 'appearance',
+      items: [
+        { slug: 'layout', title: 'dsb.appearance.layout', segment: '' },
+        { slug: 'theme', title: 'dsb.appearance.theme' },
+        { slug: 'wallpaper', title: 'dsb.appearance.wallpaper' },
+      ],
+    }
+    const StoreWrapper = makeStoreWrapper({
+      community: { slug: 'acme' } satisfies Partial<TCommunity>,
+    })
+    const { result } = renderHook(() => useDsbTabs(cfg, (path) => path === 'appearance/theme'), {
+      wrapper: StoreWrapper,
+    })
+    expect(result.current.activeTab).toBe('theme')
+    expect(result.current.items.map(({ slug }) => slug)).toEqual(['theme'])
+  })
 })

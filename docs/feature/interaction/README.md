@@ -2,6 +2,8 @@
 
 > 状态：current
 
+产品场景见[成员互动与答案采纳](../../product/concepts.md)。
+
 本地实现。`f5a8326b6` 的 A8 共同负载总体 Stats/Preview 发布时效和 F09/F14 一小时恢复预算已通过。收尾候选的 64 篇分散持续窗口存在待办增长、正常排空和 Preview p95 证据缺口，完整生产切换仍未通过。
 
 点赞、撤赞、收藏和表情经 CMS 的 Gate、Lifecycle 和 Receipt 命令写入权威 Fact。有效关系变化与可靠 `InteractionEvent` 在同一事务提交。新事件使用时间局部性的 UUID，领取仍依据持久 pending 状态。后台独立发布公共计数、成员预览和合法的下游效果。同命令重放保留原 `reactionOutcome`，新命令未改变事实则确认 `UNCHANGED`。

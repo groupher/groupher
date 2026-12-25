@@ -98,9 +98,10 @@
   "comment.upvote/first": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/replay": [{ "identity": "signed-in", "size": 1 }],
   "comment.upvote/undo": [{ "identity": "signed-in", "size": 1 }],
-  "dashboard.initialize/signed-in-shell": [
-    { "identity": "owner", "operation": "Community" },
-    { "identity": "owner", "operation": "SessionState" }
+  "workspace.initialize/signed-in-shell": [
+    { "identity": "owner", "operation": "WorkspaceAdmission" },
+    { "identity": "owner", "operation": "CurrentCommunityGateFacts" },
+    { "identity": "owner", "operation": "Community" }
   ],
   "doc.publish/queue-release": [
     { "attempt": "first", "identity": "owner", "size": 1 },

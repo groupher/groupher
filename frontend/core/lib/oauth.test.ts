@@ -17,7 +17,7 @@ describe('signIn', () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('window', {
       location: {
-        href: 'https://dash.groupher.localhost/home',
+        href: 'https://ws.groupher.localhost/home',
       },
     })
 
@@ -31,7 +31,7 @@ describe('signIn', () => {
       'csrf-token',
     )
     expect(form?.querySelector<HTMLInputElement>('input[name="callbackUrl"]')?.value).toBe(
-      'https://dash.groupher.localhost/home',
+      'https://ws.groupher.localhost/home',
     )
     expect(submit).toHaveBeenCalledTimes(1)
   })
@@ -53,7 +53,7 @@ describe('signIn', () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('window', {
       location: {
-        href: 'https://dash.groupher.localhost/home',
+        href: 'https://ws.groupher.localhost/home',
       },
     })
     const { signIn: configuredSignIn } = await import('./oauth')

@@ -18,6 +18,7 @@ import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import BaseDrawer from '~/ui/Drawer'
 import { queueMemberEditor } from '~/unit/DocThread/schema'
+import useWorkspaceEditGuard from '~/unit/DsbThread/SideMenu/useWorkspaceEditGuard'
 
 import Body from '../../Editor/Article/Body'
 import Preview from '../../Editor/Article/Body/Preview'
@@ -72,6 +73,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
   } | null>(null)
   const [editorVersion, setEditorVersion] = useState(0)
   const dirty = useMemo(() => !!draft && signature(draft) !== baseline, [draft, baseline])
+  useWorkspaceEditGuard(dirty || recoveryBlocked || pendingUnknown, saving)
 
   useEffect(() => {
     let cancelled = false
@@ -177,16 +179,6 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
       cancelled = true
     }
   }, [accountScope, articleId, community, draft, expectedQueueRevision, workRevision])
-
-  useEffect(() => {
-    if (!dirty) return
-    const preventUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', preventUnload)
-    return () => window.removeEventListener('beforeunload', preventUnload)
-  }, [dirty])
 
   const requestClose = (): void => {
     if (saving) return

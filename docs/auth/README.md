@@ -1,8 +1,8 @@
 # Auth
 
-MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Dash 业务撤销的生效范围见[授权合同](../mcp/authorization.md#远程-oauth-撤销)。
+MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Workspace 业务撤销的生效范围见[授权合同](../mcp/authorization.md#远程-oauth-撤销)。
 
-前端当前用户、Passport、Gate 以及 Dash、Community、Apply 的不同首屏认证策略见
+前端当前用户、Passport、Gate 以及 Workspace、Community、Apply 的不同首屏认证策略见
 [`前端 Account、Passport 与 Gate`](../architecture/frontend-account-passport-gate.md)。
 
 > 运行形态：生产为 Cloudflare Worker；本地为独立 Node/Hono + `@auth/core` 应用
@@ -18,11 +18,11 @@ MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Dash �
 
 ## 社区集成凭据
 
-社区 Lord 在 Dash 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST https://api.groupher.com/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
+社区 Lord 在 Workspace 的「三方集成 → API Tokens」选择能力、填写名称和到期时间。创建页提供一次复制机会。集成以 `Authorization: Bearer <token>` 请求 `POST https://api.groupher.com/graphql`。服务端取签发用户的当前 Passport 与 token grants 的交集，并核对目标社区。更新凭据时先签发新 token，完成客户端切换后撤销旧 token。
 
 API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-model.md) 模型。每枚凭据按类型隔离，可通过多条 grant 绑定多个社区。MCP 还允许仅身份摘要的零 grant 凭据。
 
-社区 Token 只能执行显式开放的字段。例如 `analysisTrendsOverview` 需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Dash 候选项和服务端签发校验都读取这项声明。
+社区 Token 只能执行显式开放的字段。例如 `analysisTrendsOverview` 需要 `analysis.web.read`。在同一根字段用 `meta(:api, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Workspace 候选项和服务端签发校验都读取这项声明。
 
 切换后，API Worker 按客户端 IP 和 Bearer token 摘要依次限流。每个 Cloudflare 节点分别以 120 次 / 10 秒和 60 次 / 60 秒近似计数。收到 HTTP 429 时按 `Retry-After` 重试。
 
@@ -35,7 +35,7 @@ API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-m
 ## 定位
 
 `auth` 统一处理 Groupher 各前端应用的 OAuth、登录、登出和 Browser Session。
-Community、Dash、Apply 以及后续前端应用不再分别部署一套 provider 和 callback
+Community、Workspace、Apply 以及后续前端应用不再分别部署一套 provider 和 callback
 handler，只消费统一登录结果。
 
 该子应用拆分的是认证协议和会话运行边界，不是 Phoenix 的用户领域。用户、
@@ -56,7 +56,7 @@ callback 和登录流程同样属于这个边界。
 
 现在 OAuth provider、callback、logout 和 Phoenix identity exchange 已迁至
 `backend/auth`。生产请求可通过 `edge-router` 的 Auth Service Binding 或直接访问
-`auth.groupher.com`；Community、Dash 和其他产品不再挂载 Auth handler，也不再
+`auth.groupher.com`；Community、Workspace 和其他产品不再挂载 Auth handler，也不再
 解码 Auth.js Session，只被动携带 Auth 写入的 `groupher-auth.token`。
 
 ## 提供的服务
@@ -66,7 +66,7 @@ callback 和登录流程同样属于这个边界。
 - 登录、登出、Session 签发、刷新和失效。
 - 统一的 Cookie 名称、作用域和生命周期。
 - 登录及 callback 所需的少量系统 UI。
-- 向 Community、Dash 和 Apply 提供一致的用户登录状态。
+- 向 Community、Workspace 和 Apply 提供一致的用户登录状态。
 
 ## 领域边界
 
@@ -127,7 +127,7 @@ https://groupher.com/api/auth/*       -> edge-router -> AUTH Service Binding -> 
 
 `groupher.com/api/auth/*` 不是旧 Gateway rewrite，而是生产 edge-router 的正式同源入口。
 前端共享 Auth consumer 默认使用 `https://auth.groupher.com/api/auth`，因此跨源请求显式
-使用 `credentials: include`；需要同源浏览器 API 的场景才使用平台根域路径。Dash、Apply
+使用 `credentials: include`；需要同源浏览器 API 的场景才使用平台根域路径。Workspace、Apply
 等独立产品仍可直接访问 canonical Auth。
 `https://groupher.com/login` 和 `/logout` 可以继续作为用户导航入口，但最终的 OAuth、
 Session、refresh、logout 和设备管理协议均落在 canonical Auth。OAuth provider 只配置
@@ -235,7 +235,7 @@ Auth 使用 Hono 承载标准 Web Request/Response，并直接调用 `@auth/core
    路由访问同一个 Worker；本地 Gateway 只负责本地开发入口。
 3. Auth 在 callback 完成后写入 host-only Auth.js Session，并提交父域
    `groupher-auth.token` 和非敏感 hint。
-4. Main、Dashboard、Dash 和 Apply 不消费 Auth.js Session，只读取或携带 Phoenix
+4. Main、Dashboard、Workspace 和 Apply 不消费 Auth.js Session，只读取或携带 Phoenix
    token Cookie，并通过共享 `~/auth` consumer 调用 Auth。
 5. 浏览器 GraphQL 继续访问产品同源 `/graphql`，生产由 edge-router、开发由 Gateway
    执行受限转发。
@@ -254,7 +254,7 @@ Hono 只负责 HTTP 路由和运行时适配；OAuth provider、state、PKCE、S
 | `src/server.ts` | 本地 Node server 和开发验证使用的 HTTP server               |
 | `src/worker.ts` | Cloudflare Worker production entrypoint                     |
 
-Main、Dashboard、Dash 和 Apply 通过 `~/auth`（`frontend/core/lib/auth/`）消费共享
+Main、Dashboard、Workspace 和 Apply 通过 `~/auth`（`frontend/core/lib/auth/`）消费共享
 Groupher Auth 客户端；`frontend/core/lib/oauth.ts` 只保留 `signIn` / `signOut` 的兼容
 转发。客户端不依赖 `next-auth/react`，也不读取或解密 Auth.js Session。
 
@@ -264,12 +264,12 @@ Groupher Auth 客户端；`frontend/core/lib/oauth.ts` 只保留 `signIn` / `sig
 
 ## Cookie contract
 
-| Cookie                               | 写入方               | 消费方                               | 用途                          |
-| ------------------------------------ | -------------------- | ------------------------------------ | ----------------------------- |
-| `__Host-groupher-auth.session-token` | `@auth/core`         | 仅 canonical Auth                    | 90 天 Browser Session         |
-| `__Host-groupher-auth.csrf-token` 等 | `@auth/core`         | 仅 canonical Auth                    | CSRF、state、PKCE 和 callback |
-| `groupher-auth.token`                | Auth 的 Hono wrapper | Community/Dash、Dev Gateway、Phoenix | Phoenix 用户认证              |
-| `groupher-auth.signed-in`            | Auth 的 Hono wrapper | 首方浏览器应用                       | 非敏感登录提示，不是凭证      |
+| Cookie                               | 写入方               | 消费方                                    | 用途                          |
+| ------------------------------------ | -------------------- | ----------------------------------------- | ----------------------------- |
+| `__Host-groupher-auth.session-token` | `@auth/core`         | 仅 canonical Auth                         | 90 天 Browser Session         |
+| `__Host-groupher-auth.csrf-token` 等 | `@auth/core`         | 仅 canonical Auth                         | CSRF、state、PKCE 和 callback |
+| `groupher-auth.token`                | Auth 的 Hono wrapper | Community/Workspace、Dev Gateway、Phoenix | Phoenix 用户认证              |
+| `groupher-auth.signed-in`            | Auth 的 Hono wrapper | 首方浏览器应用                            | 非敏感登录提示，不是凭证      |
 
 生产和本地 HTTPS 环境中的 Credential Cookie 使用 `HttpOnly`、`Secure` 和
 `SameSite=Lax`。90 天 Auth Browser Session 与协议 Cookie 使用 `__Host-` 且不含
@@ -278,7 +278,7 @@ Groupher Auth 客户端；`frontend/core/lib/oauth.ts` 只保留 `signIn` / `sig
 登录证明。完整生命周期以 [`docs/auth/browser-session.md`](browser-session.md) 为准。
 
 当前父域 Cookie 会被浏览器发送给 `groupher.com` 及其所有匹配子域，包括
-`landing.groupher.com`、`dash.groupher.com` 和 `auth.groupher.com`。这不表示每个子域都是
+`landing.groupher.com`、`ws.groupher.com` 和 `auth.groupher.com`。这不表示每个子域都是
 Auth 消费者：
 Landing 在 V1 中没有 Auth origin capability，但由于浏览器只按
 `Domain=.groupher.com` 匹配，它的部署服务器仍可能收到当前 30 分钟 Phoenix Cookie。
@@ -302,7 +302,7 @@ Auth 只有在 `@auth/core` 的 callback response 确实签发 Session Cookie �
 | `SERVICE_AUTH_CLIENT_ID` / `SERVICE_AUTH_CLIENT_SECRET` | Auth 调 Phoenix Session API 的独立 client credential  |
 | `SERVICE_AUTH_TOKEN_ENDPOINT`                           | Service Identity client-credentials endpoint          |
 | `SERVICE_AUTH_CLIENTS_JSON`                             | Auth-owned service client registry                    |
-| `SERVICE_AUTH_CLIENTS_JSON_WORKERS`                     | Dash Import 与 Assets Read Worker 的独立注册表        |
+| `SERVICE_AUTH_CLIENTS_JSON_WORKERS`                     | Workspace Import 与 Assets Read Worker 的独立注册表   |
 | `SERVICE_AUTH_RESOURCES_JSON`                           | RFC 8707 resource 到 audience 的注册映射              |
 | `SERVICE_AUTH_SIGNING_JWK`                              | Service access token 的 RS256 private signing JWK     |
 | `SERVICE_AUTH_ISSUER`                                   | Service access token issuer                           |
@@ -323,10 +323,10 @@ Docs Import 使用两段互不复用的身份合同：
 
 | client         | resource                                  | audience                      | scope                  |
 | -------------- | ----------------------------------------- | ----------------------------- | ---------------------- |
-| Dash           | `https://import.groupher.com/internal`    | `content-import:internal-api` | `docs:import:proxy`    |
+| Workspace      | `https://import.groupher.com/internal`    | `content-import:internal-api` | `docs:import:proxy`    |
 | Content Import | `https://api.groupher.com/content-import` | `phoenix:content-import-api`  | `content-import:write` |
 
-`SERVICE_AUTH_CLIENTS_JSON` 必须分别注册 `serviceName: dash` 和 `content-import` client，并只
+`SERVICE_AUTH_CLIENTS_JSON` 必须分别注册 `serviceName: workspace` 和 `content-import` client，并只
 授予表内 audience/scope。实际 client id、credential hash 和 secret 属于部署配置，不提交到
 仓库。Phoenix 不再注册或接受 `phoenix:dashboard-api`。当前没有 scheduler service 或 Cron
 trigger，Auth 不为 Docs Import 注册 scheduler audience。

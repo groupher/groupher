@@ -109,7 +109,7 @@ Community 和 Global 是观察范围，来源独立选择。沿用 [Window](../.
 | createdAt、firstSeenAt、lastSeenAt、computedAt | 首次建档、最早证据、最近证据、最近计算。历史缺失的建档时间不能从首次出现推定 |
 | active、status                                 | 是否仍命中、人工处置状态。只在支持处置的入口开放操作                         |
 
-`created_at` 仅在建档时写入，存量记录保持空值并归入时间未知。分类和严重程度从四条规则及其指标派生，不改变问题分组身份。比较 [社区查询](../../frontend/core/schemas/pages/logger.ts) 与 [MCP 查询](../../frontend/dash/src/features/mcp-insights/queries.ts)，统一共享字段与筛选参数，保留来源特有证据。
+`created_at` 仅在建档时写入，存量记录保持空值并归入时间未知。分类和严重程度从四条规则及其指标派生，不改变问题分组身份。比较 [社区查询](../../frontend/core/schemas/pages/logger.ts) 与 [MCP 查询](../../frontend/workspace/src/features/mcp-insights/queries.ts)，统一共享字段与筛选参数，保留来源特有证据。
 
 ## D · 后续扩展与交付边界
 

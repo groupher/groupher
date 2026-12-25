@@ -33,7 +33,7 @@ const globalPaths = [
 const domains = {
   'landing.json': ['frontend/landing'],
   'assets.json': [
-    'frontend/dash/src/routes/$community/assets.tsx',
+    'frontend/workspace/src/routes/$community/assets.tsx',
     'frontend/core/unit/DsbThread/AssetsHub',
     'frontend/core/unit/DsbThread/schema/assets',
     'backend/api/lib/groupher_server/cms/assets',
@@ -59,10 +59,10 @@ const domains = {
     'frontend/core/unit/ArticleView',
     'frontend/core/query/mutation/article',
   ],
-  'dashboard.json': ['frontend/dash', 'frontend/core/unit/DsbThread'],
+  'dashboard.json': ['frontend/workspace', 'frontend/core/unit/DsbThread'],
   'monitor.json': [
-    'frontend/dash/src/routes/$community/monitoring',
-    'frontend/dash/src/features/monitor',
+    'frontend/workspace/src/routes/$community/monitoring',
+    'frontend/workspace/src/features/monitor',
     'backend/api/lib/groupher_server/monitor',
     'backend/mcp',
   ],
@@ -70,7 +70,7 @@ const domains = {
   'ticket.json': [
     'frontend/community/src/routes/$community/ticket',
     'frontend/community/src/routes/$community/kanban',
-    'frontend/dash/src/routes/$community/kanban',
+    'frontend/workspace/src/routes/$community/kanban',
     'frontend/core/unit/DsbThread/Kanban',
     'frontend/core/unit/KanbanThread',
   ],

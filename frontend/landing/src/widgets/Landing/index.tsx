@@ -8,7 +8,7 @@ import * as Icon from '@groupher/icons/site'
 import { useInView } from 'motion/react'
 import { lazy, Suspense, useRef } from 'react'
 
-import { DASH_SITE_URL } from '~/config'
+import { WORKSPACE_SITE_URL } from '~/config'
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
 import Button from '~/ui/Buttons/Button'
@@ -82,7 +82,7 @@ export default function Landing() {
                           <div className={s.demoItemTitle}>{t('landing.official_community')}</div>
                           <Icon.OpenExternal className={s.outLink} />
                         </a>
-                        <a href={`${DASH_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
+                        <a href={`${WORKSPACE_SITE_URL}/${ROUTE.HOME}`} className={s.demoItem}>
                           <div className={s.demoItemTitle}>{t('landing.hero.demo.dashboard')}</div>
 
                           <Icon.OpenExternal className={s.outLink} />

@@ -2,11 +2,13 @@
 
 > 运行形态：Node/Hono
 >
-> UI：Dashboard、Docs、Main 或经由 IM 使用
+> UI：Workspace、Docs、Main 或经由 IM 使用
 >
 > 状态：planned
 >
 > 当前进度：翻译、摘要、Docs Assistant 等统一 AI 平台能力仍在规划；审核使用现有 Phoenix AI adapter 和独立 Cloudflare Worker
+
+摘要、贡献归因与公开范围见 [AI 产品原则](../product/ai.md)。
 
 修改现有文本审核时，从 [Judge Worker](../../backend/review-ai-worker/src/index.ts) 查看请求格式与 Clef 判定映射；[判定合同测试](../../backend/review-ai-worker/src/index.test.ts)覆盖通过、违规和鉴权失败。
 
@@ -66,12 +68,12 @@ traces/
 ### 无状态转换
 
 ```text
-Dashboard
+Workspace
   -> AI API with scoped service/user identity
   -> validate input and policy
   -> provider adapter
   -> structured result + usage + diagnostics
-  -> Dashboard
+  -> Workspace
 ```
 
 ### 依赖社区数据

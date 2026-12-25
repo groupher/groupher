@@ -26,27 +26,33 @@ export default defineConfig(({ mode }) => {
         ENVIRONMENT: bindings.text(production ? 'production' : 'development'),
         IMPORT_PREVIEW_SECRET: bindings.secret(),
         PHOENIX_GRAPHQL_ENDPOINT: bindings.text(
-          production ? 'https://api.groupher.com/graphql' : 'http://127.0.0.1:4001/graphql',
+          production
+            ? 'https://api.groupher.com/graphql'
+            : process.env.PHOENIX_GRAPHQL_ENDPOINT || 'http://127.0.0.1:4001/graphql',
         ),
         SERVICE_AUTH_ISSUER: bindings.text(
-          production ? 'https://auth.groupher.com' : 'https://auth.groupher.localhost',
+          production
+            ? 'https://auth.groupher.com'
+            : process.env.SERVICE_AUTH_ISSUER || 'https://auth.groupher.localhost',
         ),
         SERVICE_AUTH_JWKS_URL: bindings.text(
           production
             ? 'https://auth.groupher.com/.well-known/jwks.json'
-            : 'http://127.0.0.1:3004/.well-known/jwks.json',
+            : process.env.SERVICE_AUTH_JWKS_URL || 'http://127.0.0.1:3004/.well-known/jwks.json',
         ),
         SERVICE_AUTH_TOKEN_ENDPOINT: bindings.text(
           production
             ? 'https://auth.groupher.com/oauth2/token'
-            : 'http://127.0.0.1:3004/oauth2/token',
+            : process.env.SERVICE_AUTH_TOKEN_ENDPOINT || 'http://127.0.0.1:3004/oauth2/token',
         ),
         SERVICE_AUTH_CLIENT_ID: bindings.secret(),
         SERVICE_AUTH_CLIENT_SECRET: bindings.secret(),
         IMPORT_SERVICE_AUTH_AUDIENCE: bindings.text('import:internal-api'),
         SERVICE_AUTH_PHOENIX_RESOURCE: bindings.text('https://api.groupher.com/import'),
         DOCUMENT_CONVERTER_APP_ENDPOINT: bindings.text(
-          production ? 'https://converter.groupher.com' : 'http://127.0.0.1:8000',
+          production
+            ? 'https://converter.groupher.com'
+            : process.env.DOCUMENT_CONVERTER_APP_ENDPOINT || 'http://127.0.0.1:8000',
         ),
         ARTIFACTS: bindings.r2({ name: 'groupher-import' }),
         ANALYSIS_WORKFLOW: bindings.workflow({

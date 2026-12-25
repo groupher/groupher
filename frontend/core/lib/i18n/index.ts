@@ -35,7 +35,7 @@ const localeAliases: Record<TLocale, keyof typeof localeLoaders> = {
 /** Returns i18n namespaces by metric for the frontend shared workflow. */
 export const getI18nNamespacesByMetric = (metric?: TMetric): TI18nNamespace[] => {
   switch (metric) {
-    case METRIC.DASHBOARD:
+    case METRIC.WORKSPACE:
       return ['base', 'dashboard', 'passport']
     case METRIC.LANDING:
       return ['base', 'landing']

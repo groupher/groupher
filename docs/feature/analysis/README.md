@@ -2,7 +2,9 @@
 
 > 状态：in-progress
 
-Article Insights 从业务指标事件聚合文章趋势，Dashboard 的 Web Trends 从 Umami 读取站点访问统计。修改统计口径时先确定指标来源。 [Article 指标](../../../backend/api/lib/groupher_server/analysis/article_insights.ex) · [查询入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/analysis.ex) · [指标测试](../../../backend/api/test/groupher_server/analysis/article_insights_test.exs)
+指标能够支持哪些判断，见[产品验证](../../product/validation.md)。
+
+Article Insights 从业务指标事件聚合文章趋势，Workspace 的 Web Trends 从 Umami 读取站点访问统计。修改统计口径时先确定指标来源。 [Article 指标](../../../backend/api/lib/groupher_server/analysis/article_insights.ex) · [查询入口](../../../backend/api/lib/groupher_server_web/resolvers/cms/analysis.ex) · [指标测试](../../../backend/api/test/groupher_server/analysis/article_insights_test.exs)
 
 Article Insights 已实现；Umami Web Analysis 仍有部署与后续阶段未完成。
 
@@ -14,4 +16,4 @@ Article Insights 已实现；Umami Web Analysis 仍有部署与后续阶段未�
 - 可靠事件按实际由未计数转为已计数的参与者集合建立或累加文章参与人数，多个文章使用一次有序集合 UPSERT，冲突时累加本批真实增量。周期检查点每轮最多修正 25 个目标各一个周段，最多 8 个目标共享有序 Article、Progress 锁和事务，批次异常时先回滚整组，再回到单目标修正；正常目标继续推进，持久失败的目标保留待修状态并在本轮返回明确错误，Analysis 消费 Job 按既有错误路径重试。 [S2 后台消费证据](../interaction/roadmap/interaction-s2-consumption.md)
 - 顶层 Post 评论以 CMS 的 `comment.post_created` 待办作为统计输入。Analysis 分批消费，在同一事务更新小时和参与身份结果并确认待办。评论在 A 发生后即使立即解绑，也按事件记录的 A、绑定 ID 和 UTC 小时保存，公开查询继续校验当前的绑定权限。[消费路径](../../../backend/api/lib/groupher_server/analysis/aggregator/comment_events.ex) · [解绑与重放测试](../../../backend/api/test/groupher_server/analysis/comment_metric_identity_test.exs)
 - 文章页目前返回首次参与累计人数。已确认的展示口径改为当前仍有有效互动的去重人数，Ticket 只汇总当前可见来源。差距、责任归属和验收见 [Analysis 重构建议](roadmap/analysis-context-refactor.md)。
-- [Dashboard Web Trends](../../umami/README.md)：已部分实现的 Umami provider 适配与 Dashboard Web Trends。
+- [Workspace Web Trends](../../umami/README.md)：已部分实现的 Umami provider 适配与 Workspace Web Trends。

@@ -7,6 +7,7 @@ import type { TSpace } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 
 import useHelper from '../logic/useHelper'
+import useWorkspaceEditGuard from '../SideMenu/useWorkspaceEditGuard'
 import type { TDsbFieldKey } from '../spec.d'
 import {
   SAVING_BAR_ANIMATION,
@@ -71,6 +72,7 @@ const SavingBar: FC<TProps> = ({
   const resolvedCancelText = cancelText ?? t('dsb.saving_bar.cancel')
   const resolvedSaveText = saveText ?? t('dsb.saving_bar.save')
   const resolvedLoading = loading ?? isPending
+  useWorkspaceEditGuard(isTouched, resolvedLoading && isTouched)
   const CancelIcon = cancelIcon === undefined && resolvedView === 'bottom' ? Icon.Back : cancelIcon
   const cancel = (): void => {
     onCancel?.()

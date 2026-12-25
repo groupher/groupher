@@ -140,7 +140,7 @@ defmodule GroupherServerWeb.GraphQLTransportTest do
   test "allows a supported batch with valid CSRF proof to reach operation validation" do
     conn =
       browser()
-      |> put_req_header("origin", "https://dash.groupher.com")
+      |> put_req_header("origin", "https://ws.groupher.com")
       |> put_req_header("x-groupher-csrf", "1")
       |> put_req_header("content-type", "application/json")
       |> post("/graphql", Jason.encode!([@read_params, @write_params]))
@@ -160,14 +160,28 @@ defmodule GroupherServerWeb.GraphQLTransportTest do
   test "ordinary request still returns CORS and no-store headers" do
     conn =
       browser()
-      |> put_req_header("origin", "https://dash.groupher.com")
+      |> put_req_header("origin", "https://ws.groupher.com")
       |> put_req_header("content-type", "application/json")
       |> post("/graphql", Jason.encode!(@read_params))
 
     assert @typename = json_response(conn, 200)
     assert get_resp_header(conn, "cache-control") == ["no-store"]
-    assert get_resp_header(conn, "access-control-allow-origin") == ["https://dash.groupher.com"]
+    assert get_resp_header(conn, "access-control-allow-origin") == ["https://ws.groupher.com"]
     assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
+  end
+
+  test "retired and long-name hosts do not receive credentialed GraphQL CORS replies" do
+    for origin <- ["https://dash.groupher.com", "https://workspace.groupher.com"] do
+      conn =
+        browser()
+        |> put_req_header("origin", origin)
+        |> put_req_header("content-type", "application/json")
+        |> post("/graphql", Jason.encode!(@read_params))
+
+      assert get_resp_header(conn, "access-control-allow-origin") == []
+      assert @typename = json_response(conn, 200)
+      assert_received :graphql_execution
+    end
   end
 
   defp assert_rejected(conn) do

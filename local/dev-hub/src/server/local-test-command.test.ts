@@ -23,7 +23,7 @@ test('rejects remote Hub targets and deployment environments before doing work',
   assert.doesNotThrow(() => assertLocalTestTarget('http://127.0.0.1:4310', {}))
 })
 
-test('Dash needs explicit community and user; grants cannot mix scopes or privileged roles', () => {
+test('Workspace needs explicit community and user; grants cannot mix scopes or privileged roles', () => {
   const parse = (s: string) => parseLocalTestCommand(s.split(' '))
   assert.throws(() => parse('user open --run demo --as alice'), /community/)
   assert.throws(() => parse('user open --run demo --community home'), /as/)
@@ -193,7 +193,7 @@ test('user UI checks run/alias/community permission before operating the selecte
         run: 'demo',
         alias: 'outsider',
         community: 'demo-one',
-        app: 'dash',
+        app: 'workspace',
         operation: { op: 'snapshot' },
       },
       async () => Promise.reject(new Error('admin_required')),
@@ -231,7 +231,7 @@ test('受管UI CLI仅开放具名视口与无参数历史，保留既有seed cas
       '--community',
       'home',
       '--app',
-      'dash',
+      'workspace',
       '--op',
       'viewport',
       '--preset',

@@ -16,7 +16,7 @@ describe('Auth Hono application', () => {
     const summary = {
       provider: 'linuxdo',
       suggestedLogin: 'alice',
-      returnTo: 'https://dash.groupher.localhost/home',
+      returnTo: 'https://ws.groupher.localhost/home',
     }
     const session = {
       accessToken: 'token',
@@ -47,8 +47,8 @@ describe('Auth Hono application', () => {
         body: JSON.stringify({ login: 'alice' }),
       })
     expect((await submit('https://attacker.example', GROUPHER_AUTH_CSRF_VALUE)).status).toBe(403)
-    expect((await submit('https://dash.groupher.localhost', 'bad')).status).toBe(403)
-    const result = await submit('https://dash.groupher.localhost', GROUPHER_AUTH_CSRF_VALUE)
+    expect((await submit('https://ws.groupher.localhost', 'bad')).status).toBe(403)
+    const result = await submit('https://ws.groupher.localhost', GROUPHER_AUTH_CSRF_VALUE)
     expect(result.status).toBe(200)
     expect(result.headers.get('set-cookie')).toContain('session=signed')
     expect(result.headers.get('set-cookie')).toContain('Max-Age=0')
@@ -61,7 +61,7 @@ describe('Auth Hono application', () => {
       readOauthRegistration: async () => ({
         provider: 'linuxdo',
         suggestedLogin: 'alice',
-        returnTo: 'https://dash.groupher.localhost/home',
+        returnTo: 'https://ws.groupher.localhost/home',
       }),
       completeOauthRegistration: complete,
     })
@@ -71,7 +71,7 @@ describe('Auth Hono application', () => {
         method: 'POST',
         headers: {
           cookie,
-          origin: 'https://dash.groupher.localhost',
+          origin: 'https://ws.groupher.localhost',
           [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
           'content-type': 'application/json',
         },
@@ -165,7 +165,7 @@ describe('Auth Hono application', () => {
       readOauthRegistration: async () => ({
         provider: 'linuxdo',
         suggestedLogin: 'alice',
-        returnTo: 'https://dash.groupher.localhost/home',
+        returnTo: 'https://ws.groupher.localhost/home',
       }),
       completeOauthRegistration: async () => ({
         accessToken: 'token',
@@ -182,7 +182,7 @@ describe('Auth Hono application', () => {
       method: 'POST',
       headers: {
         cookie: `${useSecureCookies ? '__Host-' : ''}groupher-auth.registration=flow-ref`,
-        origin: 'https://dash.groupher.localhost',
+        origin: 'https://ws.groupher.localhost',
         [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
         'content-type': 'application/json',
       },
@@ -195,7 +195,7 @@ describe('Auth Hono application', () => {
   it('keeps local login routes unregistered unless the Node server injects local handlers', async () => {
     vi.stubEnv('LOCAL_TEST_USERS_SECRET', 'stale-flag-must-not-register-a-route')
     const headers = {
-      origin: 'https://dash.groupher.localhost',
+      origin: 'https://ws.groupher.localhost',
       [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
     }
 
@@ -215,14 +215,14 @@ describe('Auth Hono application', () => {
     const ordinary = await app.request(AUTH_ROUTE.TEST_LOGIN, {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.localhost',
+        origin: 'https://ws.groupher.localhost',
         [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
       },
     })
     const admin = await app.request('/api/auth/test-admin-login', {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.localhost',
+        origin: 'https://ws.groupher.localhost',
         [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
       },
     })
@@ -310,13 +310,21 @@ describe('Auth Hono application', () => {
     )
   })
 
+  it('admits only the canonical Workspace origin for authentication writes', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(isAllowedAuthOrigin('https://ws.groupher.com')).toBe(true)
+    expect(isAllowedAuthOrigin('https://workspace.groupher.com')).toBe(false)
+    expect(isAllowedAuthOrigin('https://dash.groupher.com')).toBe(false)
+    expect(isAllowedAuthOrigin('https://ws.groupher.com.example.org')).toBe(false)
+  })
+
   it('keeps the OAuth error fallback within the managed development environment', async () => {
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('DEV_HUB_MANAGED_ENVIRONMENT', 'true')
     vi.stubEnv('DEV_HUB_PUBLIC_ROOT', 'groupher-feature-login.localhost')
     vi.stubEnv('AUTH_TEST_ALLOWED_ORIGINS', '')
-    expect(isAllowedAuthOrigin('https://dash.groupher-feature-login.localhost')).toBe(true)
-    expect(isAllowedAuthOrigin('https://dash.groupher.localhost')).toBe(false)
+    expect(isAllowedAuthOrigin('https://ws.groupher-feature-login.localhost')).toBe(true)
+    expect(isAllowedAuthOrigin('https://ws.groupher.localhost')).toBe(false)
     const response = await createApp().request('/api/auth/error')
     expect(await response.text()).toContain(
       'https://community.groupher-feature-login.localhost/home/post',
@@ -426,13 +434,13 @@ describe('Auth Hono application', () => {
     const response = await createApp().request('/api/auth', {
       method: 'OPTIONS',
       headers: {
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'access-control-request-headers': 'content-type, x-auth-return-redirect',
         'access-control-request-method': 'POST',
       },
     })
 
-    expect(response.headers.get('access-control-allow-origin')).toBe('https://dash.groupher.com')
+    expect(response.headers.get('access-control-allow-origin')).toBe('https://ws.groupher.com')
     expect(response.headers.get('access-control-allow-credentials')).toBe('true')
     expect(response.headers.get('access-control-allow-headers')).toContain('x-auth-return-redirect')
     expect(response.headers.get('access-control-expose-headers')).toContain('Retry-After')
@@ -454,13 +462,13 @@ describe('Auth Hono application', () => {
     const response = await createApp().request('/api/auth/session', {
       method: 'OPTIONS',
       headers: {
-        origin: 'https://dash.groupher.localhost',
+        origin: 'https://ws.groupher.localhost',
         'access-control-request-method': 'GET',
       },
     })
 
     expect(response.headers.get('access-control-allow-origin')).toBe(
-      'https://dash.groupher.localhost',
+      'https://ws.groupher.localhost',
     )
   })
 
@@ -489,29 +497,29 @@ describe('Auth Hono application', () => {
   })
 
   it('allows explicitly configured test origins with ports outside production', async () => {
-    vi.stubEnv('AUTH_TEST_ALLOWED_ORIGINS', 'http://dash.groupher.localhost:3103')
+    vi.stubEnv('AUTH_TEST_ALLOWED_ORIGINS', 'http://ws.groupher.localhost:3103')
 
     const response = await createApp().request('/api/auth/session', {
       method: 'OPTIONS',
       headers: {
-        origin: 'http://dash.groupher.localhost:3103',
+        origin: 'http://ws.groupher.localhost:3103',
         'access-control-request-method': 'GET',
       },
     })
 
     expect(response.headers.get('access-control-allow-origin')).toBe(
-      'http://dash.groupher.localhost:3103',
+      'http://ws.groupher.localhost:3103',
     )
   })
 
   it('rejects local Auth CORS origins in production', async () => {
     vi.stubEnv('NODE_ENV', 'production')
-    vi.stubEnv('AUTH_TEST_ALLOWED_ORIGINS', 'http://dash.groupher.localhost:3103')
+    vi.stubEnv('AUTH_TEST_ALLOWED_ORIGINS', 'http://ws.groupher.localhost:3103')
 
     const response = await createApp().request('/api/auth/session', {
       method: 'OPTIONS',
       headers: {
-        origin: 'http://dash.groupher.localhost:3103',
+        origin: 'http://ws.groupher.localhost:3103',
         'access-control-request-method': 'GET',
       },
     })
@@ -523,7 +531,7 @@ describe('Auth Hono application', () => {
     const response = await createApp().request('/api/auth/session', {
       method: 'OPTIONS',
       headers: {
-        origin: 'https://dash.groupher.com:444',
+        origin: 'https://ws.groupher.com:444',
         'access-control-request-method': 'GET',
       },
     })
@@ -556,7 +564,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/token/refresh', {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
     })
@@ -599,7 +607,7 @@ describe('Auth Hono application', () => {
       method: 'POST',
       headers: {
         cookie: '__Host-groupher-auth.session-token=stale-session',
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
     })
@@ -626,7 +634,7 @@ describe('Auth Hono application', () => {
       method: 'POST',
       headers: {
         cookie: '__Host-groupher-auth.session-token=current-session',
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
     })
@@ -644,7 +652,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/token/refresh', {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
     })
@@ -703,7 +711,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/accounts/oauth_ref/unlink', {
       headers: {
         cookie: 'groupher-auth.token=phoenix-user-token',
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
       method: 'POST',
@@ -732,7 +740,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/accounts/oauth_ref/unlink', {
       headers: {
         cookie: 'groupher-auth.token=phoenix-user-token',
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
       method: 'POST',
@@ -777,7 +785,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/accounts/oauth_ref/unlink', {
       headers: {
         cookie: 'groupher-auth.token=phoenix-user-token',
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
       },
       method: 'POST',
@@ -795,7 +803,7 @@ describe('Auth Hono application', () => {
     const startResponse = await app.request('/api/auth/accounts/unknown/link', {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.localhost',
+        origin: 'https://ws.groupher.localhost',
         [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
       },
     })
@@ -811,14 +819,14 @@ describe('Auth Hono application', () => {
     const startOauthLink = vi.fn(async () => undefined)
     const claimOauthLink = vi.fn(async () => ({
       codeVerifier: 'verifier',
-      returnTo: 'https://dash.groupher.localhost/account/connections',
+      returnTo: 'https://ws.groupher.localhost/account/connections',
     }))
     const verifyOauthLink = vi.fn(async () => ({
       status: 'confirm',
-      returnTo: 'https://dash.groupher.localhost/account/connections',
+      returnTo: 'https://ws.groupher.localhost/account/connections',
     }))
     const confirmOauthLink = vi.fn(async () => ({
-      returnTo: 'https://dash.groupher.localhost/account/connections',
+      returnTo: 'https://ws.groupher.localhost/account/connections',
     }))
     const app = createApp({
       startOauthLink,
@@ -829,7 +837,7 @@ describe('Auth Hono application', () => {
         provider: 'github',
         providerId: '42',
         login: 'octocat',
-        returnTo: 'https://dash.groupher.localhost/account/connections',
+        returnTo: 'https://ws.groupher.localhost/account/connections',
       }),
       oauthExchanges: {
         github: async () => ({
@@ -845,7 +853,7 @@ describe('Auth Hono application', () => {
     })
     const headers = {
       cookie: 'groupher-auth.token=phoenix-user-token',
-      origin: 'https://dash.groupher.localhost',
+      origin: 'https://ws.groupher.localhost',
       'x-groupher-csrf': '1',
     }
     const begin = await app.request('/api/auth/accounts/github/link', { method: 'POST', headers })
@@ -901,7 +909,7 @@ describe('Auth Hono application', () => {
       startOauthLink: async () => undefined,
       claimOauthLink: async () => ({
         codeVerifier: 'wrong',
-        returnTo: 'https://dash.groupher.localhost/',
+        returnTo: 'https://ws.groupher.localhost/',
       }),
       cancelOauthLink,
       oauthExchanges: {
@@ -916,7 +924,7 @@ describe('Auth Hono application', () => {
     })
     const headers = {
       cookie: 'groupher-auth.token=phoenix-user-token',
-      origin: 'https://dash.groupher.localhost',
+      origin: 'https://ws.groupher.localhost',
       'x-groupher-csrf': '1',
     }
     const begin = await app.request('/api/auth/accounts/github/link', { method: 'POST', headers })
@@ -938,7 +946,7 @@ describe('Auth Hono application', () => {
     const authHandler = vi.fn(async () => new Response('normal login'))
     const claimOauthLink = vi.fn(async () => ({
       codeVerifier: 'verifier',
-      returnTo: 'https://dash.groupher.localhost/home',
+      returnTo: 'https://ws.groupher.localhost/home',
     }))
     const exchangeLinuxDoCodeForIdentity = vi.fn(async () => ({
       provider: 'linuxdo',
@@ -953,7 +961,7 @@ describe('Auth Hono application', () => {
       claimOauthLink,
       verifyOauthLink: async () => ({
         status: 'confirm',
-        returnTo: 'https://dash.groupher.localhost/home',
+        returnTo: 'https://ws.groupher.localhost/home',
       }),
       oauthExchanges: { linuxdo: exchangeLinuxDoCodeForIdentity },
       readBrowserSession: async () => ({
@@ -963,7 +971,7 @@ describe('Auth Hono application', () => {
     })
     const headers = {
       cookie: 'groupher-auth.token=phoenix-user-token',
-      origin: 'https://dash.groupher.localhost',
+      origin: 'https://ws.groupher.localhost',
       'x-groupher-csrf': '1',
     }
     const begin = await app.request('/api/auth/accounts/linuxdo/link', { method: 'POST', headers })
@@ -1070,7 +1078,7 @@ describe('Auth Hono application', () => {
     }).request('/api/auth/logout', {
       method: 'POST',
       headers: {
-        origin: 'https://dash.groupher.com',
+        origin: 'https://ws.groupher.com',
         'x-groupher-csrf': '1',
         cookie: [
           'groupher-auth.token=phoenix-token',

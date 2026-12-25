@@ -67,7 +67,7 @@ function chunk(sha256, modules) {
 }
 
 const glyph = module('frontend/icons/generated/react/site/geometry/glyph-a.tsx')
-const business = module('frontend/dash/src/routes/home.tsx')
+const business = module('frontend/workspace/src/routes/home.tsx')
 const trace = [
   {
     url: 'https://assets.invalid/assets/shared.js',
@@ -129,10 +129,10 @@ test('Widget graph rejects React and Gallery and audits rendered geometry only',
 function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
   return {
     id,
-    host: 'dash',
+    host: 'workspace',
     path: '/' + id,
     inputs: { zero: stableHash('zero-build'), expectedGlyphs: [] },
-    conditions: { ...conditions, host: 'dash', route: '/' + id },
+    conditions: { ...conditions, host: 'workspace', route: '/' + id },
     browser: {
       status: 'measured',
       first: {
@@ -435,7 +435,7 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
   const editor = 'node_modules/@groupher/rich-editor/dist/editor.js'
   const inherited = inspectApproach({
     files,
-    host: 'dash',
+    host: 'workspace',
     baselineGraph,
     providerProvenance: { [iconId]: [editor] },
   })
@@ -447,14 +447,14 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
     { [iconId]: [editor, 'frontend/icons/site/provider.ts'] },
   ]) {
     assert.deepEqual(
-      inspectApproach({ files, host: 'dash', baselineGraph, providerProvenance }).forbidden,
+      inspectApproach({ files, host: 'workspace', baselineGraph, providerProvenance }).forbidden,
       [iconId],
     )
   }
   assert.deepEqual(
     inspectApproach({
       files,
-      host: 'dash',
+      host: 'workspace',
       baselineGraph: { files: [chunk('before', [{ ...dependency, bytes: 16 }])] },
       providerProvenance: { [iconId]: [editor] },
     }).forbidden,
@@ -464,10 +464,10 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
 
 test('the same application entry remains attributable when the zero build repartitions modules', () => {
   const entry = { entry: true, facade: 'node_modules/@tanstack/react-start/client.tsx' }
-  const initial = chunk('shared', [business, glyph, module('frontend/dash/src/settings.ts')])
+  const initial = chunk('shared', [business, glyph, module('frontend/workspace/src/settings.ts')])
   const noIcons = chunk('zero', [business])
   const result = attributeSystemRequests({
-    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    route: { host: 'workspace', browser: { trace: [trace[0]] } },
     files: [{ ...initial, ...entry }],
     zeroFiles: [{ ...noIcons, ...entry }],
   })
@@ -475,7 +475,7 @@ test('the same application entry remains attributable when the zero build repart
   assert.equal(result.requests[0].role, 'shared')
 
   const newMixed = attributeSystemRequests({
-    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    route: { host: 'workspace', browser: { trace: [trace[0]] } },
     files: [initial],
     zeroFiles: [noIcons],
   })

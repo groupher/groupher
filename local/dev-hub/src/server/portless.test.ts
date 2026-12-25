@@ -18,14 +18,14 @@ import {
 } from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
 
-const definitions = SERVICE_DEFINITIONS.filter(({ id }) => id === 'dash')
+const definitions = SERVICE_DEFINITIONS.filter(({ id }) => id === 'workspace')
 const lockDirectory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-test-'))
 test.after(() => rmSync(lockDirectory, { recursive: true, force: true }))
 const canonicalRoute = {
-  hostname: 'dash.groupher.localhost',
+  hostname: 'ws.groupher.localhost',
   port: 3005,
   pid: 0,
-  url: 'https://dash.groupher.localhost',
+  url: 'https://ws.groupher.localhost',
 }
 
 function fixture(
@@ -70,7 +70,13 @@ function fixture(
             findings: options.untrusted ? [{ status: 'warn', hint: 'Run: portless trust' }] : [],
           })
         if (args[0] === 'list') return JSON.stringify({ routes })
-        if (args[0] === 'alias') routes = args[1] === '--remove' ? [] : [{ ...canonicalRoute }]
+        if (args[0] === 'alias') {
+          const hostname = args[1] === '--remove' ? args[2] : args[1]
+          routes = routes.filter((route) => route.hostname !== hostname)
+          if (args[1] !== '--remove') {
+            routes.push({ hostname, port: Number(args[2]), pid: 0, url: `https://${hostname}` })
+          }
+        }
         return ''
       },
     },
@@ -116,7 +122,7 @@ test('a missing optional alias blocks that service without blocking Hub startup'
     verifyOnDemand: true,
   })
   await manager.ensure()
-  await assert.rejects(manager.ensureService('dash'), /DNS or TLS verification failed for dash/)
+  await assert.rejects(manager.ensureService('workspace'), /DNS or TLS verification failed for ws/)
 })
 
 test('serializes route changes across independent managers', async () => {
@@ -141,7 +147,15 @@ test('aliases use service definitions and include nested endpoints', () => {
     aliases.find(({ hostname }) => hostname === 'landing.groupher.localhost')?.port,
     3002,
   )
-  assert.equal(aliases.find(({ hostname }) => hostname === 'dash.groupher.localhost')?.port, 3005)
+  assert.equal(aliases.find(({ hostname }) => hostname === 'ws.groupher.localhost')?.port, 3005)
+  assert.equal(
+    aliases.find(({ hostname }) => hostname === 'workspace.groupher.localhost')?.port,
+    3005,
+  )
+  assert.equal(
+    aliases.some(({ hostname }) => hostname === 'dash.groupher.localhost'),
+    false,
+  )
   assert.equal(aliases.find(({ hostname }) => hostname === 'assets.groupher.localhost')?.port, 8002)
   assert.equal(
     aliases.find(({ hostname }) => hostname === 'assets-worker.groupher.localhost')?.port,
@@ -167,7 +181,7 @@ test('cold start ensures HTTPS without recurring system setup, --force or startu
     ...(process.platform === 'darwin' ? ['--unprivileged'] : []),
   ])
   assert.ok(
-    calls.some((args) => args.join(' ') === 'alias dash.groupher.localhost 3005 --tld localhost'),
+    calls.some((args) => args.join(' ') === 'alias ws.groupher.localhost 3005 --tld localhost'),
   )
   assert.ok(calls.every((args) => !args.includes('--force') && args[0] !== 'service'))
   assert.ok(calls.every(([command]) => command !== 'trust' && command !== 'hosts'))
@@ -197,9 +211,7 @@ test('removes only aliases still matching the reserved ports', async () => {
   await manager.ensure()
   await manager.removeOwnedAliases()
   assert.ok(
-    calls.some(
-      (args) => args.join(' ') === 'alias --remove dash.groupher.localhost --tld localhost',
-    ),
+    calls.some((args) => args.join(' ') === 'alias --remove ws.groupher.localhost --tld localhost'),
   )
   const changed = fixture({ running: true, owned: true })
   await assert.rejects(changed.manager.removeOwnedAliases(), /changed ownership/)
@@ -284,11 +296,9 @@ test('a process killed inside the lock does not prevent the next setup', async (
         JSON.stringify(directory) +
         ', async () => { process.kill(process.pid, "SIGKILL") })',
     ].join(';')
-    const child = spawnSync(
-      process.execPath,
-      ['--input-type=module', '-e', script],
-      { timeout: 15000 },
-    )
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      timeout: 15000,
+    })
     assert.equal(child.signal, 'SIGKILL', child.stderr?.toString())
     assert.equal(existsSync(path.join(directory, 'portless.lock', 'owner.json')), true)
     assert.equal(await withPortlessLock(directory, async () => 'recovered'), 'recovered')

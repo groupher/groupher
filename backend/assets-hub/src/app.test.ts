@@ -1,8 +1,13 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createApp } from './app'
+import { signPayload } from './capability'
 
-const allowedOrigin = 'http://dash.groupher.localhost:3103'
+const allowedOrigin = 'http://ws.groupher.localhost:3103'
 const localEnvironment = {
   ASSETS_HUB_CAPABILITY_SECRET: 'test-capability-secret',
   ASSETS_HUB_RUNTIME: 'local',
@@ -88,6 +93,57 @@ describe('local Assets Hub HTTP boundary', () => {
     expect(response.status).toBe(204)
     expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin)
     expect(response.headers.get('access-control-allow-methods')).toContain(method)
+  })
+
+  it('presigns local storage on the configured HTTPS host, not the internal HTTP transport', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'assets-hub-presign-'))
+    try {
+      const environment = {
+        ...localEnvironment,
+        DEV_HUB_MANAGED_ENVIRONMENT: 'true',
+        DEV_HUB_PUBLIC_ROOT: 'groupher-workspace.localhost',
+        ASSETS_HUB_LOCAL_STORAGE_DIR: directory,
+      }
+      const capability = signPayload(
+        {
+          purpose: 'asset.upload',
+          allowedMimeTypes: ['image/png'],
+          canonicalUrl: 'https://assets.groupher-workspace.localhost/a/asset-test/original',
+          declaredFilename: 'test.png',
+          declaredMimeType: 'image/png',
+          declaredSizeBytes: 68,
+          maxSizeBytes: 1024,
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          objectKey: 'communities/workspace/assets/asset-test/original',
+          uploadRef: 'upload_test',
+          uploaderId: 1,
+          assetPublicRef: 'asset-test',
+          communityId: 1,
+          communitySlug: 'workspace',
+          declaredAssetType: 'image',
+          declaredThread: 'post',
+        },
+        environment,
+      )
+      const response = await createApp({ environment }).request(
+        'http://assets-hub.groupher-workspace.localhost/uploads',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ capability }),
+        },
+      )
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        result: {
+          upload: {
+            url: 'https://assets-hub.groupher-workspace.localhost/local/uploads/upload_test',
+          },
+        },
+      })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 
   it('requires explicit local issuer and JWKS configuration before reporting ready', async () => {

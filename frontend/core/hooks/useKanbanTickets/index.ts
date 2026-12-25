@@ -16,6 +16,7 @@ import type {
   TTicketStatus,
   TTicketViewModel,
 } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import useDsb from '~/stores/dsb/hooks'
 
@@ -41,6 +42,7 @@ type TRes = Record<Board, TKanbanPage> & { resState: TResState }
 
 /** Reads the dedicated public or internal Ticket board with server-computed source totals. */
 export default function useKanbanTickets(internal = false, filter: TTicketFilter = {}): TRes {
+  const { accountScope } = useAccount()
   const { slug } = useCommunity()
   const { config, ready } = usePagiConfig(useDsb(), slug)
   const initialPagi = toPagiGraphQLInput({
@@ -50,10 +52,10 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
     configRevision: config.revision,
   })
   const query = useQuery({
-    ...Q.ticket.kanban(slug, initialPagi, internal, filter),
-    enabled: ready && !!slug,
+    ...Q.ticket.kanban(slug, initialPagi, internal, filter, accountScope),
+    enabled: ready && !!slug && (!internal || !!accountScope),
   })
-  const scope = `${slug}:${config.revision}:${internal ? 'internal' : 'public'}:${JSON.stringify(filter)}`
+  const scope = `${slug}:${config.revision}:${internal ? accountScope : 'public'}:${JSON.stringify(filter)}`
   const [positions, setPositions] = useState<{
     scope: string
     requests: Partial<Record<Board, TPagiRequest[]>>
@@ -88,6 +90,7 @@ export default function useKanbanTickets(internal = false, filter: TTicketFilter
         toPagiGraphQLInput(request),
         internal,
         filter,
+        accountScope,
       ),
     ),
   })

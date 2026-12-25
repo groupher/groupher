@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   reload: vi.fn(),
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.mutate }))
 
 vi.mock('@tanstack/react-query', async () => ({

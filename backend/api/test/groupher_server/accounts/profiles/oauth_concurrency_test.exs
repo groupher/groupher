@@ -132,7 +132,7 @@ defmodule GroupherServer.Test.Accounts.OauthConcurrency do
         browser_session_ref: session.browser_session_ref,
         code_verifier: "verifier",
         nonce: "nonce",
-        return_to: "https://dash.groupher.localhost/"
+        return_to: "https://ws.groupher.localhost/"
       }
 
       assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -188,7 +188,7 @@ defmodule GroupherServer.Test.Accounts.OauthConcurrency do
         browser_session_ref: session.browser_session_ref,
         code_verifier: "verifier",
         nonce: "nonce",
-        return_to: "https://dash.groupher.localhost/"
+        return_to: "https://ws.groupher.localhost/"
       }
 
       assert {:ok, _} = OauthLinks.start(user, attrs)
@@ -261,7 +261,7 @@ defmodule GroupherServer.Test.Accounts.OauthConcurrency do
         browser_session_ref: session.browser_session_ref,
         code_verifier: "verifier",
         nonce: "nonce",
-        return_to: "https://dash.groupher.localhost/"
+        return_to: "https://ws.groupher.localhost/"
       }
 
       assert {:ok, _} = OauthLinks.start(user, attrs)

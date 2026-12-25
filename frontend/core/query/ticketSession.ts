@@ -17,6 +17,7 @@ export const resetTicketSession = (client: QueryClient): Promise<void> =>
         case 'dependencies':
         case 'dependency-search':
         case 'tag-groups':
+        case 'timeline':
           return true
         default:
           return false

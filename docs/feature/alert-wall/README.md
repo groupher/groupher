@@ -2,6 +2,8 @@
 
 > 状态：current
 
+产品场景见[社区治理与团队职责](../../product/workspace.md)。
+
 ReviewBot 管理审核配置和意见，AlertWall 承载风险事项与处理历史。资源限制经 CMS 领域写入，查询可见性随资源状态变化。 [ReviewBot](../../../backend/api/lib/groupher_server/review_bot.ex) · [AlertWall](../../../backend/api/lib/groupher_server/alert_wall.ex) · [审核查询与操作](../../../backend/api/lib/groupher_server_web/resolvers/cms/review.ex) · [GraphQL 操作测试](../../../backend/api/test/groupher_server_web/schema/review_bot_alert_wall_mutation_test.exs)
 
 当前实现为 ReviewBot / AlertWall V2。目录与当前模块统一使用 `alert-wall`；历史 V1 文档中的 `AlertBoard` 仅指旧命名。

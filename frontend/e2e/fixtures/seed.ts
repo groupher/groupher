@@ -22,10 +22,15 @@ export async function seedAs<T>(run: string, token: string, ...args: string[]): 
 
 async function runSeed<T>(run: string, args: string[], token?: string): Promise<T> {
   // Login stdout contains an access token. Never attach subprocess output to reports.
-  const { stdout } = await exec('pnpm', ['--silent', 'seed', ...args, '--run', run, '--json'], {
-    cwd: repoRoot,
-    ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
-  }).catch((error: { stderr?: string }) => {
+  // Use the same checkout-verified Dev Hub CLI as pnpm seed without nested pnpm processes per fixture.
+  const { stdout } = await exec(
+    'bun',
+    ['local/dev-hub/src/server/cli.ts', 'seed', ...args, '--run', run, '--json'],
+    {
+      cwd: repoRoot,
+      ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
+    },
+  ).catch((error: { stderr?: string }) => {
     const code = error.stderr?.match(/"error"\s*:\s*"([a-z][a-z0-9_]{0,80})"/)?.[1]
     throw new Error(
       `Seed ${args.slice(0, 2).join(' ')} failed for ${run} (${code || 'command_failed'})`,

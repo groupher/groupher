@@ -1,15 +1,15 @@
 import { ANCHOR } from '~/const/dom'
 import { DOCS, FEEDBACK } from '~/const/route'
 import useCommunityDigestViewport from '~/hooks/useCommunityDigestViewport'
-import AccountUnit from '~/ui/AccountUnit'
 import ArrowLinker from '~/ui/ArrowLinker'
 import ViewportTracker from '~/ui/ViewportTracker'
 
 import useSalon from '../salon/dashboard_layout'
 import CommunityBrief from './CommunityBrief'
+import { workspaceCommunityHref } from './public-links'
 
-export default function DsbLayout() {
-  const s = useSalon()
+export default function DsbLayout({ monitoring = false }: { monitoring?: boolean }) {
+  const s = useSalon(monitoring)
 
   const { enterView, leaveView } = useCommunityDigestViewport()
 
@@ -20,13 +20,12 @@ export default function DsbLayout() {
           <div className={s.baseInfo}>
             <CommunityBrief />
             <div className='grow' />
-            <ArrowLinker href={FEEDBACK} noColor>
+            <ArrowLinker href={workspaceCommunityHref(FEEDBACK)} noColor>
               反馈
             </ArrowLinker>
-            <ArrowLinker href={DOCS} className='mr-4' noColor>
+            <ArrowLinker href={workspaceCommunityHref(DOCS)} className='mr-4' noColor>
               文档
             </ArrowLinker>
-            <AccountUnit />
           </div>
         </div>
       </div>

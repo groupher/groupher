@@ -10,7 +10,7 @@ import { readJson } from './bundle-evidence.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..')
 const allowedBindingNames = new Set([
-  'DASH_DEFAULT_COMMUNITY',
+  'WORKSPACE_DEFAULT_COMMUNITY',
   'GRAPHQL_ENDPOINT',
   'SERVICE_AUTH_CLIENT_ID',
   'SERVICE_AUTH_CLIENT_SECRET',

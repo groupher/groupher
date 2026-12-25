@@ -12,10 +12,10 @@ export default function useSalon({ fold }: TProps) {
   const { cn, fill, fg, bg, primary, vividDark, hover } = useTwBelt()
 
   return {
-    wrapper: 'mb-4',
-    folder: 'row-between group mb-3',
-    folderLink: cn('row-center grow text-left no-underline', fg('digest')),
-    foldBtn: cn('align-both size-5 pointer rounded-md', hover('bg')),
+    wrapper: 'column shrink-0',
+    folder: 'row-between group h-8 shrink-0',
+    folderLink: cn('row-center h-full grow text-left no-underline', fg('digest')),
+    foldBtn: cn('align-both size-5 shrink-0 pointer rounded-md', hover('bg')),
     iconBox: 'align-both size-5',
     title: cn('text-sm grow ml-2 mr-1 bold text-left', fg('digest'), 'dark:brightness-110'),
     arrowIcon: cn(
@@ -23,14 +23,14 @@ export default function useSalon({ fold }: TProps) {
       !fold ? '-rotate-90' : 'rotate-180',
       fill('digest'),
     ),
-    menu: 'ml-1.5 mt-2 border-l border-transparent sexy-border-50',
+    menu: 'column ml-1.5 border-l border-transparent sexy-border-50',
     item: cn(
-      'block relative no-underline w-full text-left text-sm px-1 py-1 pl-5 mt-1 mb-0 rounded-lg overflow-hidden',
+      'row-center relative h-8 w-full shrink-0 rounded-lg overflow-hidden no-underline text-left text-sm pr-1 pl-5',
       `hover:${bg('hoverBg')}`,
       fg('digest'),
     ),
     itemActive: cn(
-      'rounded-tl-none rounded-bl-none py-1.5',
+      'rounded-tl-none rounded-bl-none',
       isLightTheme && 'bold-sm',
       primary('fg'),
       vividDark(),

@@ -1019,7 +1019,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  frontend/dash:
+  frontend/workspace:
     dependencies:
       '@graphql-typed-document-node/core':
         specifier: 3.2.0

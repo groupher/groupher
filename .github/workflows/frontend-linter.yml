@@ -3,7 +3,7 @@ name: Frontend linter
 on:
   pull_request:
     paths:
-      - 'frontend/{dash,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
+      - 'frontend/{workspace,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
       - 'frontend/**/.oxlintrc.json'
       - 'frontend/core/config/oxfmt.json'
       - 'frontend/core/config/oxlint.json'
@@ -13,7 +13,7 @@ on:
   push:
     branches: [dev, main]
     paths:
-      - 'frontend/{dash,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
+      - 'frontend/{workspace,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
       - 'frontend/**/.oxlintrc.json'
       - 'frontend/core/config/oxfmt.json'
       - 'frontend/core/config/oxlint.json'
@@ -41,8 +41,8 @@ jobs:
         id: filter
         with:
           filters: |
-            dash:
-              - 'frontend/dash/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
+            workspace:
+              - 'frontend/workspace/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
             community:
               - 'frontend/community/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}'
             apply:
@@ -63,7 +63,7 @@ jobs:
       - name: Build matrix
         id: matrix
         env:
-          DASH_CHANGED: ${{ steps.filter.outputs.dash }}
+          WORKSPACE_CHANGED: ${{ steps.filter.outputs.workspace }}
           COMMUNITY_CHANGED: ${{ steps.filter.outputs.community }}
           APPLY_CHANGED: ${{ steps.filter.outputs.apply }}
           LANDING_CHANGED: ${{ steps.filter.outputs.landing }}
@@ -82,8 +82,8 @@ jobs:
             add_target '{"target":"core","workspace":"@groupher/frontend-core"}'
           fi
 
-          if [ "$SHARED_CHANGED" = "true" ] || [ "$DASH_CHANGED" = "true" ]; then
-            add_target '{"target":"dash","workspace":"@groupher/frontend-dash"}'
+          if [ "$SHARED_CHANGED" = "true" ] || [ "$WORKSPACE_CHANGED" = "true" ]; then
+            add_target '{"target":"workspace","workspace":"@groupher/frontend-workspace"}'
           fi
 
           if [ "$SHARED_CHANGED" = "true" ] || [ "$COMMUNITY_CHANGED" = "true" ]; then

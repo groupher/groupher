@@ -8,9 +8,9 @@ on:
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
-      - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/e2e/tests/workspace-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
-      - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
+      - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
@@ -30,9 +30,9 @@ on:
       - 'backend/auth/**'
       - 'backend/press/drizzle/**'
       - 'ops/status/migrations/**'
-      - 'frontend/e2e/tests/dash-api-tokens/**'
+      - 'frontend/e2e/tests/workspace-api-tokens/**'
       - 'frontend/e2e/playwright.config.ts'
-      - 'frontend/dash/src/routes/$community/third-part/api-tokens.tsx'
+      - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
@@ -184,12 +184,12 @@ jobs:
           TEST_SEED_CONCURRENCY: '1'
         run: mix test dev/seed/__test__/concurrency_test.exs
 
-      - name: Exercise Dash issuance and script access against Phoenix
+      - name: Exercise Workspace issuance and script access against Phoenix
         working-directory: ${{ github.workspace }}
         env:
           MIX_ENV: test
           TEST_DB_NAME: groupher_api_token_e2e_test
-          E2E_APP: dash-api-tokens
+          E2E_APP: workspace-api-tokens
           PLAYWRIGHT_USE_SYSTEM_CHROME: '1'
         run: |
           (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)

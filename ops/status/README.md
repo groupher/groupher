@@ -11,7 +11,7 @@ Gatus 的历史结果。
 | Public Edge Router | `edge-router` | `/health` |
 | Public Website     | `landing`     | `/`       |
 | Community          | `community`   | `/health` |
-| Dash               | `dash`        | `/health` |
+| Workspace          | `workspace`   | `/health` |
 | Apply              | `apply`       | `/health` |
 | Inspire Me         | `inspire-me`  | `/health` |
 

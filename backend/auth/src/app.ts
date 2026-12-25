@@ -104,13 +104,13 @@ const AUTH_CORE_ACTIONS = new Set([
 const FIRST_PARTY_AUTH_HOSTS = new Set([
   'groupher.com',
   'community.groupher.com',
-  'dash.groupher.com',
+  'ws.groupher.com',
 ])
 
 const LOCAL_AUTH_HOSTS = new Set([
   'groupher.localhost',
   'community.groupher.localhost',
-  'dash.groupher.localhost',
+  'ws.groupher.localhost',
 ])
 
 const isAllowedLocalAuthOrigin = (url: URL): boolean => {
@@ -120,7 +120,7 @@ const isAllowedLocalAuthOrigin = (url: URL): boolean => {
   const managed = process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' && root !== ''
   const hosts = managed
     ? /^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(root)
-      ? new Set([root, `community.${root}`, `dash.${root}`])
+      ? new Set([root, `community.${root}`, `ws.${root}`])
       : new Set<string>()
     : LOCAL_AUTH_HOSTS
   return hosts.has(url.hostname) && (url.port === '' || url.port === '443')

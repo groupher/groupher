@@ -29,7 +29,7 @@ jobs:
       DB_NAME: groupher_e2e_${{ github.run_id }}
       DB_POOL_SIZE: 5
       E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
-      E2E_DASH_URL: http://dash.groupher.localhost:3103
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     steps:
       - uses: actions/checkout@v4
         with:

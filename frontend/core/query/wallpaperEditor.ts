@@ -9,22 +9,28 @@ export type TWallpaperEditorData = ResultOf<typeof WallpaperEditorDocument>
 type TWallpaperEditorSeed = () => TWallpaperEditorData | Promise<TWallpaperEditorData>
 
 export const wallpaperEditorKeys = {
-  all: ['wallpaper-editor'] as const,
-  slug: (community: string) => [...wallpaperEditorKeys.all, community] as const,
+  slug: (community: string, accountScope: string) =>
+    ['viewer', accountScope, 'wallpaper-editor', community] as const,
+  matchesCommunity: (queryKey: readonly unknown[], community: string) =>
+    queryKey[0] === 'viewer' && queryKey[2] === 'wallpaper-editor' && queryKey[3] === community,
 }
 
-const fetchWallpaperEditor = (community: string): Promise<TWallpaperEditorData> =>
+const fetchWallpaperEditor = (
+  community: string,
+  accountScope: string,
+): Promise<TWallpaperEditorData> =>
   browserGraphQLRequest<TWallpaperEditorData, VariablesOf<typeof WallpaperEditorDocument>>(
     WallpaperEditorDocument,
     { community },
+    { accountScope },
   )
 
-const slug = (community: string, seed?: TWallpaperEditorSeed) =>
+const slug = (community: string, accountScope: string, seed?: TWallpaperEditorSeed) =>
   queryOptions({
-    queryKey: wallpaperEditorKeys.slug(community),
+    queryKey: wallpaperEditorKeys.slug(community, accountScope),
     queryFn: async (): Promise<TWallpaperEditorData> =>
-      seed ? seed() : fetchWallpaperEditor(community),
-    enabled: !!community,
+      seed ? seed() : fetchWallpaperEditor(community, accountScope),
+    enabled: !!community && !!accountScope,
     staleTime: 60_000,
   })
 

@@ -17,7 +17,7 @@ JavaScript 运行时使用 `scenarios/.bun-version` 锁定的 Bun，包管理使
 首次或更新依赖时运行 `bun --bun run deps:install`，确保第三方生命周期脚本中的 `node` 命令由 Bun 执行。
 Dev Hub 与托管 JS 服务均使用 Bun；Cloudflare Worker 仍由 `workerd` 执行。
 
-本地开发出现过绕过 Dev Hub 另起 Vite、通过裸端口验收，以及 Dash 缺少服务 secret 的
+本地开发出现过绕过 Dev Hub 另起 Vite、通过裸端口验收，以及 Workspace 缺少服务 secret 的
 问题。根因是配置散落在服务定义、父进程、Make、dotenv 和 Worker bindings 中，缺少
 统一的准备与交付流程。为单个应用继续补 `.env` 不能解决这个问题。
 
@@ -63,7 +63,7 @@ services.ts + service-endpoints.ts       private local state
 - 现有启动入口：消费解析结果。Node/Phoenix 交付 env，Worker 使用当前工具支持的开发
   bindings。适配代码按实际工具放置，不建立动态注册或插件体系。
 
-统一管理不意味着共享一个 secret。Auth、Phoenix、Assets Hub、Dash、Community、Import、
+统一管理不意味着共享一个 secret。Auth、Phoenix、Assets Hub、Workspace、Community、Import、
 Press 等调用方分别有自己的本地身份和最小权限；没有服务调用的应用不分配客户端凭据。
 
 ## 3. 配置来源与本地状态
@@ -138,7 +138,7 @@ Worker 需要的私有投影固定在 `$TMPDIR/groupher-dev-hub/<工作树标识
 
 | 工具                   | 需要覆盖的入口                                   | 交付要求                                                                                  |
 | ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Cloudflare Vite plugin | Dash、Community 等 SSR 开发入口                  | 配置从 Hub child env 读取并交给 `bindings.text/secret()`，不使用 public defines 传 secret |
+| Cloudflare Vite plugin | Workspace、Community 等 SSR 开发入口             | 配置从 Hub child env 读取并交给 `bindings.text/secret()`，不使用 public defines 传 secret |
 | cf CLI                 | Converter、Assets Worker、Edge Router 等启动变体 | 配置从 Hub child env 读取并由 `bindings.*()` 传入；应用配置不得再读 dotenv                |
 | cf CLI + Vite plugin   | Import、Status、MCP、Review AI                   | 绑定从 Hub child env 读取，Worker 状态使用独立目录；远端 AI 授权单独检查                  |
 
@@ -156,29 +156,29 @@ Portless alias、依赖和内部启动目标的来源；下表列出可直接执
 package.json 的开发/监听脚本、Make 启动 target 和本文列出的 POC/测试例外。脚本或
 target 与登记列表不一致时失败，要求实施者更新归类；不新增通用 shell 扫描器。
 
-| 应用 / 入口                                               | 处理方式                                                             |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| Auth、Phoenix、Assets Hub、Dash、Community、Import、Press | 同一套本地身份、地址和鉴权准备；各自独立凭据                         |
-| Apply、Landing、Inspire Me、Converter、Dev Gateway        | 纳入统一配置，按实际需要提供地址和资源；不额外授予服务身份           |
-| Widget sandbox、交互式 Mock Server、Core VGPU POC         | 明确开发工具入口，监听服务通过 Hub；不把库本身虚构成产品服务         |
-| Edge Router、Status                                       | 明确本地启动变体，使用本地上游和 bindings；不默认启动                |
-| Review AI Worker                                          | 显式远端 AI 集成，需要开发账户授权；不声称已经离线闭环               |
-| 命名 E2E / parity runner                                  | 保留测试 runner 对隔离 listener 的归属，不能拿来替代日常产品开发实例 |
-| 纯库、build/deploy 命令、旧失效命令                       | 分别标记 library/build/deploy/removed，不创建虚假服务                |
+| 应用 / 入口                                                    | 处理方式                                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Auth、Phoenix、Assets Hub、Workspace、Community、Import、Press | 同一套本地身份、地址和鉴权准备；各自独立凭据                         |
+| Apply、Landing、Inspire Me、Converter、Dev Gateway             | 纳入统一配置，按实际需要提供地址和资源；不额外授予服务身份           |
+| Widget sandbox、交互式 Mock Server、Core VGPU POC              | 明确开发工具入口，监听服务通过 Hub；不把库本身虚构成产品服务         |
+| Edge Router、Status                                            | 明确本地启动变体，使用本地上游和 bindings；不默认启动                |
+| Review AI Worker                                               | 显式远端 AI 集成，需要开发账户授权；不声称已经离线闭环               |
+| 命名 E2E / parity runner                                       | 保留测试 runner 对隔离 listener 的归属，不能拿来替代日常产品开发实例 |
+| 纯库、build/deploy 命令、旧失效命令                            | 分别标记 library/build/deploy/removed，不创建虚假服务                |
 
 ### 4.1 可执行入口清单
 
-| 启动变体                                             | 公共入口                                                                                      | Hub service id                            | Hub 内部目标                                          | 固定监听 / canonical URL                           |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| Dash、Community、Apply、Landing、Inspire Me、Widget  | 根 `pnpm dev:*`、对应 `make fe.dev.*`、应用包 `dev`                                           | 各自同名 id（Widget 为 `widget-sandbox`） | 对应 `*:managed` 脚本                                 | `services.ts` 中登记的端口与 HTTPS alias           |
-| Auth、Phoenix、Import、Press、Converter、Dev Gateway | 根 `pnpm dev:*`、对应 `make be.*`、应用包 `dev`                                               | 各自同名 id                               | 对应 `.managed` Make target                           | `services.ts` 中登记的端口与 HTTPS alias           |
-| Assets Node upload/local provider                    | Assets 包 `dev`、`dev:local`、`dev:upload-api`；`make be.assets-hub.start`                    | `assets-hub`                              | `be.assets-hub.start.managed`                         | `8002`, `https://assets-hub.groupher.localhost`    |
-| Assets Cloudflare read Worker                        | Assets 包 `dev:cloudflare`、`dev:read-worker`、`dev:worker`；根 `pnpm dev:assets-read-worker` | `assets-read-worker`                      | `be.assets-read-worker.start.managed`                 | `8787`, `https://assets-worker.groupher.localhost` |
-| Edge Router development Worker                       | Edge Router 包 `dev`、`dev:local`；`make be.edge-router.start`                                | `edge-router`                             | `be.edge-router.start.managed`，固定 development mode | `8788`, `https://edge-router.groupher.localhost`   |
-| Status Worker                                        | Status 包 `dev`；根 `pnpm dev:status`；`make be.status.start`                                 | `status`                                  | `be.status.start.managed`                             | `8793`, `https://status.groupher.localhost`        |
-| Review AI Worker                                     | Worker 包 `dev`；根 `pnpm dev:review-ai-worker`；`make be.review-ai-worker.start`             | `review-ai-worker`                        | `be.review-ai-worker.start.managed`                   | `8794`, `https://review-ai.groupher.localhost`     |
-| Core VGPU POC                                        | Core 包 `poc:vgpu:dev`；根 `pnpm dev:vgpu-poc`；`make fe.dev.vgpu-poc`                        | `core-vgpu-poc`                           | `fe.dev.vgpu-poc.managed`                             | `3012`, `https://vgpu.groupher.localhost`          |
-| Interactive GraphQL Mock                             | 根 `pnpm mock:server`、Mock package `dev`、`make be.mock-server.start`                        | `mock-server`                             | `be.mock-server.start.managed`                        | `4010`, `https://mock.groupher.localhost`          |
+| 启动变体                                                 | 公共入口                                                                                      | Hub service id                            | Hub 内部目标                                          | 固定监听 / canonical URL                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| Workspace、Community、Apply、Landing、Inspire Me、Widget | 根 `pnpm dev:*`、对应 `make fe.dev.*`、应用包 `dev`                                           | 各自同名 id（Widget 为 `widget-sandbox`） | 对应 `*:managed` 脚本                                 | `services.ts` 中登记的端口与 HTTPS alias           |
+| Auth、Phoenix、Import、Press、Converter、Dev Gateway     | 根 `pnpm dev:*`、对应 `make be.*`、应用包 `dev`                                               | 各自同名 id                               | 对应 `.managed` Make target                           | `services.ts` 中登记的端口与 HTTPS alias           |
+| Assets Node upload/local provider                        | Assets 包 `dev`、`dev:local`、`dev:upload-api`；`make be.assets-hub.start`                    | `assets-hub`                              | `be.assets-hub.start.managed`                         | `8002`, `https://assets-hub.groupher.localhost`    |
+| Assets Cloudflare read Worker                            | Assets 包 `dev:cloudflare`、`dev:read-worker`、`dev:worker`；根 `pnpm dev:assets-read-worker` | `assets-read-worker`                      | `be.assets-read-worker.start.managed`                 | `8787`, `https://assets-worker.groupher.localhost` |
+| Edge Router development Worker                           | Edge Router 包 `dev`、`dev:local`；`make be.edge-router.start`                                | `edge-router`                             | `be.edge-router.start.managed`，固定 development mode | `8788`, `https://edge-router.groupher.localhost`   |
+| Status Worker                                            | Status 包 `dev`；根 `pnpm dev:status`；`make be.status.start`                                 | `status`                                  | `be.status.start.managed`                             | `8793`, `https://status.groupher.localhost`        |
+| Review AI Worker                                         | Worker 包 `dev`；根 `pnpm dev:review-ai-worker`；`make be.review-ai-worker.start`             | `review-ai-worker`                        | `be.review-ai-worker.start.managed`                   | `8794`, `https://review-ai.groupher.localhost`     |
+| Core VGPU POC                                            | Core 包 `poc:vgpu:dev`；根 `pnpm dev:vgpu-poc`；`make fe.dev.vgpu-poc`                        | `core-vgpu-poc`                           | `fe.dev.vgpu-poc.managed`                             | `3012`, `https://vgpu.groupher.localhost`          |
+| Interactive GraphQL Mock                                 | 根 `pnpm mock:server`、Mock package `dev`、`make be.mock-server.start`                        | `mock-server`                             | `be.mock-server.start.managed`                        | `4010`, `https://mock.groupher.localhost`          |
 
 Assets Cloudflare Worker 是独立集成变体，不属于 Node 本地 provider 的默认依赖，以免日常
 开发无条件要求远端 R2/Cloudflare 授权。Status 的本地 D1 schema 更新是显式操作：
@@ -241,12 +241,12 @@ Portless 预检。配置改变涉及 Auth 注册表时，明确报告并通过 H
 status/logs/doctor 保持只读：不生成密钥、不起服务、不安装依赖。首次证书信任与 hosts
 初始化仍显式执行 `pnpm portless:setup`，不引入开机自启或每次 sudo。
 
-公共开发入口与内部启动命令分开，例如 `fe.dev.dash` 转交 Hub，而 Hub 使用
-`fe.dev.dash.managed` 直接启动工具。检查完整 Make/pnpm/wrapper 调用链，避免：
+公共开发入口与内部启动命令分开，例如 `fe.dev.workspace` 转交 Hub，而 Hub 使用
+`fe.dev.workspace.managed` 直接启动工具。检查完整 Make/pnpm/wrapper 调用链，避免：
 
 ```text
-BAD:  Hub -> make fe.dev.dash -> Hub -> ...
-GOOD: user -> make fe.dev.dash -> Hub -> internal managed target -> Vite
+BAD:  Hub -> make fe.dev.workspace -> Hub -> ...
+GOOD: user -> make fe.dev.workspace -> Hub -> internal managed target -> Vite
 ```
 
 入口检查与 skill 提供工程约束，不宣称阻止同一 OS 用户手工运行任意底层二进制。
@@ -330,7 +330,7 @@ pnpm --filter @groupher/backend-auth run test
 pnpm --filter @groupher/assets-hub run test:unit
 pnpm --filter @groupher/import run test
 pnpm --filter @groupher/press run test
-pnpm --filter @groupher/frontend-dash run type-check
+pnpm --filter @groupher/frontend-workspace run type-check
 pnpm --filter @groupher/frontend-community run type-check
 pnpm run contract:health
 pnpm run docs:check
@@ -351,11 +351,11 @@ health 中。`make dev` 在独立终端前台运行，其他终端执行：
 ```bash
 pnpm devhub status
 pnpm devhub doctor
-pnpm devhub start dash
+pnpm devhub start workspace
 pnpm devhub start community
 pnpm devhub start import
 pnpm devhub start press
-pnpm devhub url dash
+pnpm devhub url workspace
 pnpm devhub url community
 ```
 
@@ -367,17 +367,17 @@ pnpm --filter @groupher/local-dev-hub run test:local-environment
 
 ### 7.2 必须通过的技术验收
 
-| 项目                 | 执行方法                                                                                                              | 通过标准                                                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 空环境与重复启动     | 临时根目录单元测试；另在无旧应用 env 的专用开发 checkout 实测                                                         | 无需预先初始化 Auth env；自动生成内部配置；重启不换密钥。不要删除真实工作树 env 模拟空环境                                       |
-| 并发和写失败         | 并发调用、写中断、坏 JSON；模拟持锁进程存活/退出和等待超时                                                            | 单份有效状态，失败保留旧文件；10 秒内给出锁超时错误与恢复提示，不自动删锁或重建状态                                              |
-| 配置初始化与失败恢复 | 临时目录中验证初始化、重复准备及写失败                                                                                | 重复准备复用身份；写失败不留下半份 state；应用 dotenv 文件不参与身份初始化                                                       |
-| 身份与来源隔离       | B2 fixture 和 B3 已接管服务注入冲突值；另测接管/未接管混合运行；B3b 结束检查全部当前受管服务                          | 已接管服务 filteredParent 无受管 key、definition.env 冲突必败、最终值等于 resolved.env；未接管服务加载不变；全部接管后无临时分支 |
-| 正反向鉴权           | 真实 Auth 签发、验证器验签；错误 secret/resource/scope、错 audience 和跨 history origin 测试                          | 正向 scope 全量覆盖；非法调用被现有协议拒绝；不修改线上状态码语义                                                                |
-| Worker 交付          | 通过实际 Worker handler 验证其 bindings，检查本地持久化目录                                                           | 不是只检查父 process.env；R2/D1/Workflow/service bindings 使用声明资源；秘密不进入浏览器 bundle                                  |
-| 入口与失败恢复       | Web/CLI/Desktop，代理不可用、慢编译、循环调用检查                                                                     | 统一准备；Auth/Phoenix 无互等；失败不换端口、不起另一份；restart 预检失败保留旧健康进程                                          |
-| 秘密与 API           | fixture secret 测试 reveal、恶意 Host/Origin、无 Origin CLI、合法开发 UI                                              | API 不返回受管秘密；服务端拒绝非法请求；4310/4311 与正常 CLI 保持可用                                                            |
-| 生产隔离             | Auth/Phoenix/Assets/Dash 按下表执行两组构建及生产入口/配置测试；本地状态写操作测试 NODE_ENV/CLOUDFLARE_ENV 等生产选择 | 不依赖私有状态，产物无本地秘密；生产模式拒绝本地状态写入，本地登录不注册/不可访问                                                |
+| 项目                 | 执行方法                                                                                                                   | 通过标准                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 空环境与重复启动     | 临时根目录单元测试；另在无旧应用 env 的专用开发 checkout 实测                                                              | 无需预先初始化 Auth env；自动生成内部配置；重启不换密钥。不要删除真实工作树 env 模拟空环境                                       |
+| 并发和写失败         | 并发调用、写中断、坏 JSON；模拟持锁进程存活/退出和等待超时                                                                 | 单份有效状态，失败保留旧文件；10 秒内给出锁超时错误与恢复提示，不自动删锁或重建状态                                              |
+| 配置初始化与失败恢复 | 临时目录中验证初始化、重复准备及写失败                                                                                     | 重复准备复用身份；写失败不留下半份 state；应用 dotenv 文件不参与身份初始化                                                       |
+| 身份与来源隔离       | B2 fixture 和 B3 已接管服务注入冲突值；另测接管/未接管混合运行；B3b 结束检查全部当前受管服务                               | 已接管服务 filteredParent 无受管 key、definition.env 冲突必败、最终值等于 resolved.env；未接管服务加载不变；全部接管后无临时分支 |
+| 正反向鉴权           | 真实 Auth 签发、验证器验签；错误 secret/resource/scope、错 audience 和跨 history origin 测试                               | 正向 scope 全量覆盖；非法调用被现有协议拒绝；不修改线上状态码语义                                                                |
+| Worker 交付          | 通过实际 Worker handler 验证其 bindings，检查本地持久化目录                                                                | 不是只检查父 process.env；R2/D1/Workflow/service bindings 使用声明资源；秘密不进入浏览器 bundle                                  |
+| 入口与失败恢复       | Web/CLI/Desktop，代理不可用、慢编译、循环调用检查                                                                          | 统一准备；Auth/Phoenix 无互等；失败不换端口、不起另一份；restart 预检失败保留旧健康进程                                          |
+| 秘密与 API           | fixture secret 测试 reveal、恶意 Host/Origin、无 Origin CLI、合法开发 UI                                                   | API 不返回受管秘密；服务端拒绝非法请求；4310/4311 与正常 CLI 保持可用                                                            |
+| 生产隔离             | Auth/Phoenix/Assets/Workspace 按下表执行两组构建及生产入口/配置测试；本地状态写操作测试 NODE_ENV/CLOUDFLARE_ENV 等生产选择 | 不依赖私有状态，产物无本地秘密；生产模式拒绝本地状态写入，本地登录不注册/不可访问                                                |
 
 生产构建使用专用随机测试 secret，不用真实生产 secret；只执行现有 build 或明确的
 部署 dry-run，不执行发布。拿两套独立测试 keyset 验证跨环境 token 拒绝，不访问线上
@@ -386,12 +386,12 @@ pnpm --filter @groupher/local-dev-hub run test:local-environment
 生产隔离至少覆盖下面四个代表应用，均执行“无本地状态”和“有状态且父环境受污染”
 两组；比较有效配置与秘密暴露情况，不要求构建产物逐字节相等：
 
-| 运行方式 / 应用 | 执行入口与断言                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Node Auth       | `pnpm --filter @groupher/backend-auth run build`；生产入口测试中即使登录 flag 为 true，本地登录也不可访问                            |
-| Phoenix         | 从 backend/api 执行 `MIX_ENV=prod mix compile`，并在配置测试中验证 prod runtime 不读取私有状态、鉴权配置未放宽                       |
-| Node Assets Hub | `pnpm --filter @groupher/assets-hub run build`，生产入口测试确认不加载 Hub 私有状态                                                  |
-| Worker Dash     | `pnpm --filter @groupher/frontend-dash run build`，检查 Worker bindings 和客户端产物无本地 secret、有效 endpoint 未使用本地 fallback |
+| 运行方式 / 应用  | 执行入口与断言                                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Node Auth        | `pnpm --filter @groupher/backend-auth run build`；生产入口测试中即使登录 flag 为 true，本地登录也不可访问                                 |
+| Phoenix          | 从 backend/api 执行 `MIX_ENV=prod mix compile`，并在配置测试中验证 prod runtime 不读取私有状态、鉴权配置未放宽                            |
+| Node Assets Hub  | `pnpm --filter @groupher/assets-hub run build`，生产入口测试确认不加载 Hub 私有状态                                                       |
+| Worker Workspace | `pnpm --filter @groupher/frontend-workspace run build`，检查 Worker bindings 和客户端产物无本地 secret、有效 endpoint 未使用本地 fallback |
 
 上述生产入口/配置测试由 B2 随实现交付；单独 build 成功不代替运行时断言。登录 flag
 只由本地解析配置交付，B2 loader 测试必须证明旧 dotenv 不能反向覆盖它。
@@ -402,14 +402,14 @@ pnpm --filter @groupher/local-dev-hub run test:local-environment
 的测试账户/成员关系需显式准备，不自动授予未声明的管理权限。测试内容使用唯一
 `local-runtime:<run-id>` 标记，结果记录内容 id、receipt/operation id，截图放 `.playwright/`。
 
-| 场景             | 操作                                                 | 必须记录的结果                                                                      |
-| ---------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 登录与权限       | 普通本地登录、刷新、跨产品打开；无权账户尝试管理操作 | 正常会话和 HttpOnly cookies；无 TLS/mixed-content/CSRF 错误；业务权限仍拒绝无权请求 |
-| Dash / Community | 各用受权账户创建并保存内容，刷新查看                 | 两个独立服务身份，正常用户委托，history origin 为 browser                           |
-| Assets           | 产品内上传、保存/发布引用，再加载资源                | prepare/upload/finalize/register/claim 完整，真实本地对象可读                       |
-| Import           | 使用固定 Markdown 测试文件预览并 apply，再读取结果   | 真实本地 Import/Workflow，job/receipt 可追溯，history origin 为 import              |
-| Press            | 读取已发布测试内容对应的输出                         | 返回真实内容，无生产上游请求，不以 health=200 代替                                  |
-| 撤销与清理       | 撤销会话、刷新受限页，通过业务入口清理本次内容       | 会话失效；只清理本次数据；失败列出遗留 id，不直接删表或对象目录                     |
+| 场景                  | 操作                                                 | 必须记录的结果                                                                      |
+| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 登录与权限            | 普通本地登录、刷新、跨产品打开；无权账户尝试管理操作 | 正常会话和 HttpOnly cookies；无 TLS/mixed-content/CSRF 错误；业务权限仍拒绝无权请求 |
+| Workspace / Community | 各用受权账户创建并保存内容，刷新查看                 | 两个独立服务身份，正常用户委托，history origin 为 browser                           |
+| Assets                | 产品内上传、保存/发布引用，再加载资源                | prepare/upload/finalize/register/claim 完整，真实本地对象可读                       |
+| Import                | 使用固定 Markdown 测试文件预览并 apply，再读取结果   | 真实本地 Import/Workflow，job/receipt 可追溯，history origin 为 import              |
+| Press                 | 读取已发布测试内容对应的输出                         | 返回真实内容，无生产上游请求，不以 health=200 代替                                  |
+| 撤销与清理            | 撤销会话、刷新受限页，通过业务入口清理本次内容       | 会话失效；只清理本次数据；失败列出遗留 id，不直接删表或对象目录                     |
 
 环境、接口或 UI 缺失就记录 blocked/not-run；不能把 token 成功、页面打开或模拟响应
 当作业务闭环。额外工具及集成入口单独验证，缺 remote AI 授权不影响普通 local 服务。
@@ -430,3 +430,9 @@ blocked/not-run 即可，秘密和 token 不进入证据。
 - [本地测试账号与社区](../auth/local-test-users.md)
 - [服务 token 协议](../auth/service-token.md)
 - [验证矩阵](../infra/tooling/validation.md)
+
+### Workspace 域名
+
+`pnpm devhub url workspace` 返回 `https://ws.groupher.localhost` 下的 Workspace 应用入口。`workspace.groupher.localhost` 作为同一服务端口的长名称入口，页面请求在应用边界规范至 `ws`。两项 Portless alias 均由服务定义生成；在登记的辅助环境中使用对应的 `groupher-<slug>.localhost` 根域。
+
+文档导入联调使用 `pnpm devhub start workspace related` 同时启动 Import 与 Converter。辅助环境中两者监听由 Hub 分配的端口，Import 读取该环境的 Phoenix、Auth 和 Converter 地址，并将 Worker 状态保存在本 worktree 专属目录。生产 Worker 绑定保持规范服务地址。

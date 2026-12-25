@@ -121,15 +121,15 @@ frontend/**/public/icons/*.sprite.svg
 frontend/**/public/icons/*.sprite.*.svg
 frontend/**/public/icons/devicon/
 frontend/**/public/icons/manifest.json
-frontend/dash/public/wallpaper/
+frontend/workspace/public/wallpaper/
 frontend/landing/public/wallpaper/
 frontend/landing/public/widget/
 frontend/core/assets/wallpaper/pattern-bak/
 
 # TanStack Router generated output
 frontend/core/lib/graphql/generated/
-frontend/dash/src/routeTree.gen.ts
-frontend/dash/.tanstack/
+frontend/workspace/src/routeTree.gen.ts
+frontend/workspace/.tanstack/
 frontend/community/src/routeTree.gen.ts
 frontend/community/.tanstack/
 frontend/community/.output/

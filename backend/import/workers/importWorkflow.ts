@@ -20,6 +20,7 @@ import {
 } from '../src/lib/import/core/preview-store/previewStore'
 import { isCandidateSourceFile } from '../src/lib/import/platforms/github/repo/workspace/candidateFilter'
 import {
+  isDocumentWithinRoot,
   parseDocument,
   toDocumentTreeMetadata,
   type TDocumentTreeMetadata,
@@ -31,10 +32,7 @@ import type {
   TSourceAnalysis,
   TSourceDocument,
 } from '../src/lib/import/threads/docs/contracts'
-import type {
-  TSourceFile,
-  TSourceWorkspace,
-} from '../src/lib/import/threads/docs/contracts'
+import type { TSourceFile, TSourceWorkspace } from '../src/lib/import/threads/docs/contracts'
 import {
   previewDocImportTarget,
   type TSourceInfo,
@@ -577,8 +575,8 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, TWorkflowPayload> {
       const plan = await analyzeSourceTree(workspace, new Map())
       return { source: plan.source }
     })
-    const sourceFiles = workspace.files.filter(
-      (file) => file.path.startsWith(`${treePlan.source.root}/`) && /\.mdx?$/i.test(file.path),
+    const sourceFiles = workspace.files.filter((file) =>
+      isDocumentWithinRoot(file.path, treePlan.source.root),
     )
     if (sourceFiles.length + 7 > 1_024) {
       throw new NonRetryableError('github_document_step_limit_exceeded')

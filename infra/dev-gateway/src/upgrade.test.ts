@@ -8,22 +8,22 @@ import { buildUpgradeHeaderLines, buildUpgradeTargetUrl } from './upgrade'
 const makeRequest = (overrides: Partial<IncomingMessage> = {}): IncomingMessage =>
   ({
     method: 'GET',
-    url: '/__dash_hmr?id=dev',
+    url: '/__workspace_hmr?id=dev',
     httpVersion: '1.1',
     headers: {
       connection: 'Upgrade',
-      host: 'dash.groupher.localhost',
+      host: 'ws.groupher.localhost',
       upgrade: 'websocket',
     },
     ...overrides,
   }) as IncomingMessage
 
 describe('dev-gateway/upgrade', () => {
-  it('routes Dash Vite websocket upgrades to Dash', () => {
+  it('routes Workspace Vite websocket upgrades to Workspace', () => {
     const targetUrl = buildUpgradeTargetUrl(makeRequest())
 
-    expect(targetUrl.origin).toBe(new URL(SITE.DASH).origin)
-    expect(targetUrl.pathname).toBe('/__dash_hmr')
+    expect(targetUrl.origin).toBe(new URL(SITE.WORKSPACE).origin)
+    expect(targetUrl.pathname).toBe('/__workspace_hmr')
     expect(targetUrl.search).toBe('?id=dev')
   })
 
@@ -34,13 +34,13 @@ describe('dev-gateway/upgrade', () => {
           connection: 'Upgrade',
           host: '127.0.0.1:3003',
           upgrade: 'websocket',
-          'x-forwarded-host': 'dash.groupher.localhost',
+          'x-forwarded-host': 'ws.groupher.localhost',
         },
       }),
     )
 
-    expect(targetUrl.origin).toBe(new URL(SITE.DASH).origin)
-    expect(targetUrl.pathname).toBe('/__dash_hmr')
+    expect(targetUrl.origin).toBe(new URL(SITE.WORKSPACE).origin)
+    expect(targetUrl.pathname).toBe('/__workspace_hmr')
   })
 
   it('routes Apply and Landing Vite websocket paths on the public local host', () => {
@@ -73,17 +73,17 @@ describe('dev-gateway/upgrade', () => {
     const lines = buildUpgradeHeaderLines(
       {
         connection: 'Upgrade',
-        host: 'dash.groupher.localhost',
+        host: 'ws.groupher.localhost',
         'sec-websocket-key': 'abc',
         upgrade: 'websocket',
       },
-      new URL('http://127.0.0.1:3005/__dash_hmr'),
+      new URL('http://127.0.0.1:3005/__workspace_hmr'),
     )
 
     expect(lines).toContain('host: 127.0.0.1:3005')
     expect(lines).toContain('connection: Upgrade')
     expect(lines).toContain('upgrade: websocket')
     expect(lines).toContain('sec-websocket-key: abc')
-    expect(lines).toContain('x-forwarded-host: dash.groupher.localhost')
+    expect(lines).toContain('x-forwarded-host: ws.groupher.localhost')
   })
 })

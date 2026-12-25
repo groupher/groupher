@@ -49,10 +49,10 @@ test('control-only rejects every unlisted API and mismatched shutdown identity',
   })
   for (const [method, route] of [
     ['POST', '/api/environment/ensure'],
-    ['POST', '/api/services/dash/start'],
-    ['GET', '/api/services/dash/config'],
+    ['POST', '/api/services/workspace/start'],
+    ['GET', '/api/services/workspace/config'],
     ['GET', '/api/events'],
-    ['POST', '/api/services/dash/environment'],
+    ['POST', '/api/services/workspace/environment'],
   ] as const) {
     assert.equal((await app.fetch(request(route, method))).status, 403)
   }

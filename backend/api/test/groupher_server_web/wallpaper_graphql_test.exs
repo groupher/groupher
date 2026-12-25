@@ -45,6 +45,34 @@ defmodule GroupherServer.Test.WallpaperGraphQL do
     {:ok, ~m(community rule_conn)a}
   end
 
+  test "public Wallpaper remains accessible while unqualified editor reads are denied",
+       ~m(community)a do
+    post_admin =
+      simu_conn(:user,
+        passport: %{
+          global: %{is_root: false, permissions: %{}},
+          communities: %{community.slug => %{permissions: %{"post.pin" => true}}},
+          community_permissions: %{}
+        }
+      )
+
+    public_query = "query($slug: String!){community(slug: $slug){dashboard{wallpaper{version}}}}"
+    public = gq_query(simu_conn(:guest), public_query, %{slug: community.slug})
+    assert public["dashboard"]["wallpaper"]["version"] == 0
+
+    for actor <- [simu_conn(:guest), post_admin],
+        selection <- ["wallpaperSettings{light{type}}", "wallpaperHistory(theme:LIGHT){id}"] do
+      query = "query($slug: String!){community(slug: $slug){dashboard{#{selection}}}}"
+
+      response =
+        actor
+        |> post("/graphql", query: query, variables: %{slug: community.slug})
+        |> json_response(200)
+
+      assert %{"errors" => [%{"extensions" => %{"code" => 4616}} | _]} = response
+    end
+  end
+
   test "reads defaults, saves one theme, removes it, and restores a snapshot",
        ~m(community rule_conn)a do
     initial =

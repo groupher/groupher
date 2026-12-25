@@ -1,6 +1,6 @@
 # 共享前端别名重命名
 
-> 历史实施记录：下文的 Dashboard type-check 名称来自旧 workspace，当前对应应用为 Dash。
+> 历史实施记录：下文的 Dashboard type-check 名称来自旧 workspace，当前对应应用为 Workspace（`frontend/workspace`）。下文保留原始迁移路径。
 
 > 状态：已实现。
 >

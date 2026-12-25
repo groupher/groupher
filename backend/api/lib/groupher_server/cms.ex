@@ -2585,6 +2585,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Wallpaper,
     as: :wallpaper_settings
 
+  @doc "Reads authorized Wallpaper editor settings."
+  defdelegate wallpaper_editor_settings(community_id, actor),
+    to: GroupherServer.CMS.Wallpaper,
+    as: :editor_settings
+
+  @doc "Reads authorized Wallpaper editor history."
+  defdelegate wallpaper_editor_history(community_id, theme, actor),
+    to: GroupherServer.CMS.Wallpaper,
+    as: :editor_history
+
   @doc "Delegates GroupherServer.CMS.Wallpaper.wallpaper/1 through the CMS Context boundary."
   defdelegate wallpaper(arg1), to: GroupherServer.CMS.Wallpaper, as: :wallpaper
 

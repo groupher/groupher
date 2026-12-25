@@ -1,5 +1,3 @@
-import { GATE_ACTION } from '@groupher/contracts/gate'
-
 import { ONE_LINK_GROUP, TW_CARD } from '~/const/dashboard'
 import { DSB_MONITOR_ROUTE } from '~/const/monitor-route'
 import { DSB_ALIAS_ROUTE, DSB_COVERS, DSB_ROUTE } from '~/const/route'
@@ -118,224 +116,164 @@ export const FIELD = {
 } as const
 
 export const FAQ_STORE_FIELDS: readonly TDsbEditableFieldKey[] = [FIELD.DOC_FAQ]
-export const MENU: TDsbMenu = {
-  BASIC: {
-    title: 'dsb.menu.basic',
-    icon: DSB_MENU_ICON.BASIC,
-    overviewSlug: DSB_COVERS.WORKPLACE,
+export const CMS_MENU: TDsbMenu = {
+  CONTENT: {
+    title: 'dsb.workspace.content',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: DSB_COVERS.CMS,
     initFold: false,
     children: [
-      {
-        icon: 'overview',
-        title: 'dsb.menu.overview',
-        slug: DSB_ROUTE.OVERVIEW,
-      },
-      {
-        icon: 'basicInfo',
-        title: 'dsb.menu.basic_info',
-        slug: DSB_ROUTE.INFO,
-      },
-      { icon: 'appearance', title: 'dsb.pagi.browsing', slug: DSB_ROUTE.BROWSING },
-      {
-        icon: 'seo',
-        title: 'dsb.menu.seo',
-        slug: DSB_ROUTE.SEO,
-      },
-      {
-        icon: 'threads',
-        title: 'dsb.menu.threads',
-        slug: DSB_ROUTE.THREADS,
-      },
-      {
-        icon: 'appearance',
-        title: 'dsb.menu.appearance',
-        slug: DSB_ROUTE.APPEARANCE,
-      },
-      {
-        icon: 'alias',
-        title: 'dsb.menu.alias',
-        slug: DSB_ROUTE.ALIAS,
-        alias: FIELD.NAME_ALIAS,
-      },
-      {
-        icon: 'admins',
-        title: 'dsb.menu.admins',
-        slug: DSB_ROUTE.ADMINS,
-      },
-      {
-        icon: 'header',
-        title: 'dsb.menu.header',
-        slug: DSB_ROUTE.CLASSIC,
-      },
-      {
-        icon: 'footer',
-        title: 'dsb.menu.footer',
-        slug: DSB_ROUTE.FOOTER,
-      },
+      { icon: 'posts', title: 'dsb.menu.post', slug: DSB_ROUTE.POST },
+      { icon: 'kanban', title: 'dsb.appearance.kanban', slug: DSB_ROUTE.KANBAN },
+      { icon: 'changelog', title: 'dsb.menu.changelog', slug: DSB_ROUTE.CHANGELOG },
+      { icon: 'docs', title: 'dsb.menu.doc', slug: DSB_ROUTE.DOC },
     ],
   },
+  LIBRARY: {
+    title: 'dsb.workspace.library',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: DSB_ROUTE.ASSETS,
+    initFold: false,
+    children: [
+      { icon: 'content', title: 'dsb.menu.assets', slug: DSB_ROUTE.ASSETS },
+      { icon: 'tags', title: 'dsb.menu.tags', slug: DSB_ROUTE.TAGS },
+    ],
+  },
+  TOOLS: {
+    title: 'dsb.workspace.tools',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: DSB_ROUTE.BROADCAST,
+    initFold: false,
+    children: [
+      { icon: 'broadcast', title: 'dsb.menu.broadcast', slug: DSB_ROUTE.BROADCAST },
+      { icon: 'content', title: 'dsb.workspace.import_export', slug: 'import-export' },
+    ],
+  },
+}
 
+export const HOME_MENU: TDsbMenu = {
+  ALERT: {
+    title: 'dsb.menu.alert_wall',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: DSB_ROUTE.REVIEW,
+    initFold: false,
+    children: [
+      { icon: 'content', title: 'dsb.workspace.review', slug: DSB_ROUTE.REVIEW },
+      { icon: 'content', title: 'dsb.settings.review_queue', slug: 'review-queue' },
+    ],
+  },
+}
+
+export const INSIGHTS_MENU: TDsbMenu = {
+  ANALYSIS: {
+    title: 'dsb.menu.analysis',
+    icon: DSB_MENU_ICON.ANALYSIS,
+    overviewSlug: DSB_ROUTE.ANALYSIS,
+    initFold: false,
+    children: [
+      { icon: 'overview', title: 'monitor.overview', slug: DSB_ROUTE.ANALYSIS },
+      { icon: 'trend', title: 'dsb.menu.trend', slug: DSB_ROUTE.TREND },
+    ],
+  },
   MONITORING: {
     title: 'monitor.title',
     icon: DSB_MENU_ICON.MONITORING,
     overviewSlug: DSB_MONITOR_ROUTE.OVERVIEW,
     initFold: false,
-    resetSearch: true,
-    actions: [
-      GATE_ACTION.LOGGER_READ,
-      GATE_ACTION.MCP_COMMUNITY_READ,
-      GATE_ACTION.API_MONITOR_READ,
-    ],
     children: [
       {
         icon: 'overview',
         title: 'monitor.overview',
         slug: DSB_MONITOR_ROUTE.OVERVIEW,
         exact: true,
-        resetSearch: true,
       },
-      {
-        icon: 'content',
-        title: 'monitor.logs',
-        slug: DSB_MONITOR_ROUTE.LOGS,
-        action: GATE_ACTION.LOGGER_READ,
-        exact: true,
-        resetSearch: true,
-      },
-      {
-        icon: 'content',
-        title: 'monitor.mcp',
-        slug: DSB_MONITOR_ROUTE.MCP,
-        action: GATE_ACTION.MCP_COMMUNITY_READ,
-        exact: true,
-        resetSearch: true,
-      },
-      {
-        icon: 'content',
-        title: 'monitor.api',
-        slug: DSB_MONITOR_ROUTE.API,
-        action: GATE_ACTION.API_MONITOR_READ,
-        exact: true,
-        resetSearch: true,
-      },
+      { icon: 'content', title: 'monitor.logs', slug: DSB_MONITOR_ROUTE.LOGS, exact: true },
+      { icon: 'content', title: 'monitor.mcp', slug: DSB_MONITOR_ROUTE.MCP, exact: true },
+      { icon: 'content', title: 'monitor.api', slug: DSB_MONITOR_ROUTE.API, exact: true },
     ],
   },
+  HISTORY: {
+    title: 'dsb.workspace.history',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: 'activity',
+    initFold: false,
+    children: [{ icon: 'content', title: 'dsb.activity.title', slug: 'activity' }],
+  },
+}
 
-  CMS: {
-    title: 'dsb.menu.cms',
-    icon: DSB_MENU_ICON.CMS,
-    overviewSlug: DSB_COVERS.CMS,
+export const SETTINGS_MENU: TDsbMenu = {
+  GENERAL: {
+    title: 'dsb.workspace.general',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: DSB_ROUTE.INFO,
     initFold: false,
     children: [
-      {
-        icon: 'content',
-        title: 'dsb.menu.assets',
-        slug: DSB_ROUTE.ASSETS,
-      },
-      {
-        icon: 'communities',
-        title: 'dsb.menu.communities',
-        slug: DSB_ROUTE.COMMUNITIES,
-      },
-      {
-        icon: 'tags',
-        title: 'dsb.menu.tags',
-        slug: DSB_ROUTE.TAGS,
-      },
-      {
-        icon: 'posts',
-        title: 'dsb.menu.post',
-        slug: DSB_ROUTE.POST,
-      },
-      {
-        icon: 'kanban',
-        title: 'dsb.menu.kanban',
-        slug: DSB_ROUTE.KANBAN,
-      },
-      {
-        icon: 'changelog',
-        title: 'dsb.menu.changelog',
-        slug: DSB_ROUTE.CHANGELOG,
-      },
-      {
-        icon: 'docs',
-        title: 'dsb.menu.doc',
-        slug: DSB_ROUTE.DOC,
-      },
-      {
-        icon: 'broadcast',
-        title: 'dsb.menu.broadcast',
-        slug: DSB_ROUTE.BROADCAST,
-      },
-      {
-        icon: 'blackhouse',
-        title: 'dsb.menu.blackhouse',
-        slug: DSB_ROUTE.BLACKHOUSE,
-      },
-      {
-        icon: 'rss',
-        title: 'dsb.menu.rss',
-        slug: DSB_ROUTE.RSS,
-      },
-      {
-        icon: 'importExport',
-        title: 'dsb.menu.inout',
-        slug: DSB_ROUTE.INOUT,
-      },
-      {
-        icon: 'log',
-        title: 'dsb.menu.activity',
-        slug: DSB_ROUTE.ACTIVITY,
-      },
-      {
-        icon: 'content',
-        title: 'dsb.menu.alert_wall',
-        slug: DSB_ROUTE.REVIEW,
-      },
+      { icon: 'basicInfo', title: 'dsb.menu.basic_info', slug: DSB_ROUTE.INFO },
+      { icon: 'appearance', title: 'dsb.pagi.browsing', slug: DSB_ROUTE.BROWSING },
+      { icon: 'seo', title: 'dsb.menu.seo', slug: DSB_ROUTE.SEO },
+      { icon: 'threads', title: 'dsb.menu.threads', slug: DSB_ROUTE.THREADS },
     ],
   },
-
-  ANALYSIS: {
-    title: 'dsb.menu.analysis',
-    icon: DSB_MENU_ICON.ANALYSIS,
-    overviewSlug: DSB_ROUTE.ANALYSIS,
-    initFold: true,
+  CUSTOMIZE: {
+    title: 'dsb.workspace.customize',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: 'appearance/theme',
+    initFold: false,
     children: [
+      { icon: 'appearance', title: 'dsb.menu.appearance', slug: 'appearance/theme' },
       {
-        icon: 'trend',
-        title: 'dsb.menu.trend',
-        slug: DSB_ROUTE.TREND,
+        icon: 'appearance',
+        title: 'dsb.appearance.layout',
+        slug: DSB_ROUTE.APPEARANCE,
+        exact: true,
       },
+      { icon: 'header', title: 'dsb.menu.header', slug: DSB_ROUTE.CLASSIC },
+      { icon: 'footer', title: 'dsb.menu.footer', slug: DSB_ROUTE.FOOTER },
+      { icon: 'alias', title: 'dsb.menu.alias', slug: DSB_ROUTE.ALIAS },
     ],
   },
-
+  TEAM: {
+    title: 'dsb.settings.team',
+    icon: DSB_MENU_ICON.BASIC,
+    overviewSlug: DSB_ROUTE.ADMINS,
+    initFold: false,
+    children: [{ icon: 'admins', title: 'dsb.menu.admins', slug: DSB_ROUTE.ADMINS }],
+  },
+  MODERATION: {
+    title: 'dsb.settings.moderation',
+    icon: DSB_MENU_ICON.CMS,
+    overviewSlug: 'review-bot',
+    initFold: false,
+    children: [{ icon: 'content', title: 'dsb.settings.review_bot', slug: 'review-bot' }],
+  },
   INTEGRATE: {
     title: 'dsb.menu.integrations',
     icon: DSB_MENU_ICON.BIND,
     overviewSlug: DSB_COVERS.INTEGRATIONS,
     initFold: false,
     children: [
-      {
-        icon: 'domain',
-        title: 'dsb.menu.domain',
-        slug: DSB_ROUTE.DOMAIN,
-      },
-      {
-        icon: 'thirdParty',
-        title: 'dsb.menu.third_part',
-        slug: DSB_ROUTE['THIRD-PART'],
-      },
-      {
-        icon: 'widgets',
-        title: 'dsb.menu.widgets',
-        slug: DSB_ROUTE.WIDGETS,
-      },
+      { icon: 'domain', title: 'dsb.menu.domain', slug: DSB_ROUTE.DOMAIN },
+      { icon: 'thirdParty', title: 'dsb.menu.third_part', slug: DSB_ROUTE['THIRD-PART'] },
+      { icon: 'widgets', title: 'dsb.menu.widgets', slug: DSB_ROUTE.WIDGETS },
+      { icon: 'rss', title: 'dsb.workspace.rss', slug: DSB_ROUTE.RSS },
     ],
   },
 }
 
+export const WORKSPACE_TABS = ['home', 'cms', 'insights', 'settings'] as const
+export type WorkspaceTab = (typeof WORKSPACE_TABS)[number]
+
+export const WORKSPACE_LAYOUT_PATHS = [
+  'appearance',
+  'post/layout',
+  'kanban/layout',
+  'changelog/layout',
+  'doc/layout/cover',
+] as const
+
 export enum MENU_VIEW {
   MAIN = 'main',
+  SETTINGS = 'settings',
   DOC = 'doc',
   POST = 'post',
   KANBAN = 'kanban',

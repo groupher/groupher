@@ -46,9 +46,9 @@
       }
     }
   ],
-  "dash": [
+  "workspace": [
     {
-      "id": "dash-overview",
+      "id": "workspace-overview",
       "path": "/home/overview",
       "purpose": "侧边栏、主题和趋势图",
       "routeId": "/$community/overview",
@@ -71,7 +71,7 @@
       }
     },
     {
-      "id": "dash-assets",
+      "id": "workspace-assets",
       "path": "/home/assets",
       "purpose": "素材上传、复制、打开及占位",
       "routeId": "/$community/assets",
@@ -94,7 +94,7 @@
       }
     },
     {
-      "id": "dash-doc-editor",
+      "id": "workspace-doc-editor",
       "path": "/home/doc/editor",
       "purpose": "文档设置、拖拽、Tabs 和目录自选",
       "routeId": "/$community/doc/editor",

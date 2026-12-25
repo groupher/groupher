@@ -10,7 +10,15 @@ import type {
   TThreadDatasetHeader,
   TThreadDatasetRefs,
 } from '../../../core/contracts'
-import { array, literal, optionalBoolean, optionalString, record, string } from './decoder'
+import {
+  array,
+  literal,
+  optionalBoolean,
+  optionalString,
+  record,
+  repositoryRoot,
+  string,
+} from './decoder'
 import type { TDocImportSourceInfo } from './sourceInfo'
 
 export type TDocsDataset = TThreadDatasetHeader &
@@ -64,7 +72,7 @@ export const decodeDocsDataset = (value: unknown): TDocsDataset => {
       configPaths: configPaths.map((path, index) =>
         string(path, `docsDataset.sourceInfo.configPaths[${index}]`, 1_024),
       ),
-      contentRoot: string(sourceInfo.contentRoot, 'docsDataset.sourceInfo.contentRoot', 1_024),
+      contentRoot: repositoryRoot(sourceInfo.contentRoot, 'docsDataset.sourceInfo.contentRoot'),
       framework: string(sourceInfo.framework, 'docsDataset.sourceInfo.framework', 64),
       repo: string(sourceInfo.repo, 'docsDataset.sourceInfo.repo', 512),
       repoUrl: string(sourceInfo.repoUrl, 'docsDataset.sourceInfo.repoUrl', 2_048),

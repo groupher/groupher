@@ -3,7 +3,7 @@ name: Frontend typecheck
 on:
   pull_request:
     paths:
-      - 'frontend/{dash,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
+      - 'frontend/{workspace,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
       - 'frontend/**/tsconfig*.json'
       - 'frontend/**/package.json'
       - 'package.json'
@@ -11,7 +11,7 @@ on:
   push:
     branches: [dev, main]
     paths:
-      - 'frontend/{dash,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
+      - 'frontend/{workspace,community,apply,landing,core,inspire-me}/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
       - 'frontend/**/tsconfig*.json'
       - 'frontend/**/package.json'
       - 'package.json'
@@ -41,10 +41,10 @@ jobs:
               - 'frontend/core/package.json'
               - 'package.json'
               - 'pnpm-lock.yaml'
-            dash:
-              - 'frontend/dash/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
-              - 'frontend/dash/tsconfig*.json'
-              - 'frontend/dash/package.json'
+            workspace:
+              - 'frontend/workspace/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
+              - 'frontend/workspace/tsconfig*.json'
+              - 'frontend/workspace/package.json'
             community:
               - 'frontend/community/**/*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc}'
               - 'frontend/community/tsconfig*.json'
@@ -66,7 +66,7 @@ jobs:
         id: matrix
         env:
           SHARED_CHANGED: ${{ steps.filter.outputs.shared }}
-          DASH_CHANGED: ${{ steps.filter.outputs.dash }}
+          WORKSPACE_CHANGED: ${{ steps.filter.outputs.workspace }}
           COMMUNITY_CHANGED: ${{ steps.filter.outputs.community }}
           APPLY_CHANGED: ${{ steps.filter.outputs.apply }}
           LANDING_CHANGED: ${{ steps.filter.outputs.landing }}
@@ -78,8 +78,8 @@ jobs:
             targets+=('{"target":"core","workspace":"@groupher/frontend-core"}')
           fi
 
-          if [ "$SHARED_CHANGED" = "true" ] || [ "$DASH_CHANGED" = "true" ]; then
-            targets+=('{"target":"dash","workspace":"@groupher/frontend-dash"}')
+          if [ "$SHARED_CHANGED" = "true" ] || [ "$WORKSPACE_CHANGED" = "true" ]; then
+            targets+=('{"target":"workspace","workspace":"@groupher/frontend-workspace"}')
           fi
 
           if [ "$SHARED_CHANGED" = "true" ] || [ "$COMMUNITY_CHANGED" = "true" ]; then

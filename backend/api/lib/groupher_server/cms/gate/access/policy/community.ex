@@ -48,6 +48,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
   ]
   @command_actions [
     :update,
+    :dashboard_update,
     :dashboard_theme_update,
     :dashboard_rss_update,
     :category_create,
@@ -275,6 +276,11 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Community do
         context,
         nil
       )
+  end
+
+  defp command_binding_allowed?(user, community, :dashboard_update, context) do
+    owner?(user, community) or root?(community, context) or god?(context) or
+      passport_allowed?(user, community, Action.community_update(), context, nil)
   end
 
   defp command_binding_allowed?(user, community, :dashboard_theme_update, context) do

@@ -2,7 +2,7 @@
 
 > 状态：共享 Import Content 重构与 `import` / `converter` 的 Cloudflare 迁移已完成；性能与容量验证是后续独立工作
 >
-> 本文是 Import Content/Publisher 的实施历史与拆分条件记录。较早的 Phase 状态与格式清单是历史快照。 文中的 `ContentImport` / `content_import` 仅指历史实现。当前跨 Dash、Import、API 与
+> 本文是 Import Content/Publisher 的实施历史与拆分条件记录。较早的 Phase 状态与格式清单是历史快照。 文中的 `ContentImport` / `content_import` 仅指历史实现。当前跨 Workspace、Import、API 与
 > Agent 的正文写入合同以 [`../architecture/content-publisher.md`](../architecture/content-publisher.md)
 > 为准；两者冲突时不得从本文恢复旧 package、route 或 BodyBag 边界。
 >

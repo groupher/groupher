@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   statsBatch: vi.fn(),
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/hooks/usePagiConfig', () => ({
   default: () => ({
     config: { defaultSize: 20, mode: 'PAGE', revision: 1 },

@@ -15,7 +15,7 @@ const serviceTokenVerifier = {
   verify: async (_token: string, scope: string) => ({
     audience: 'import:internal-api',
     scopes: new Set([scope]),
-    subject: 'service:dash',
+    subject: 'service:workspace',
     tokenId: 'test-token',
   }),
 }
@@ -69,7 +69,7 @@ test('single-document import route requires service and delegated user authentic
   const response = await app.request('/api/artiment/import', {
     body: JSON.stringify({ source: 'documentation-url', url: 'https://docs.example/test' }),
     headers: {
-      Authorization: 'Bearer dash-service-token',
+      Authorization: 'Bearer workspace-service-token',
       'Content-Type': 'application/json',
       'X-Groupher-User-Authorization': `Bearer ${userToken}`,
     },
@@ -81,17 +81,37 @@ test('single-document import route requires service and delegated user authentic
     {
       backendToken: userToken,
       previewSecret: 'preview-secret',
-      serviceSubject: 'service:dash',
+      serviceSubject: 'service:workspace',
       userRef,
     },
   ])
+})
+
+test('retired Dash service subject cannot create an import preview', async () => {
+  const app = createApp({
+    serviceTokenVerifier: {
+      verify: async (token, scope) => ({
+        ...(await serviceTokenVerifier.verify(token, scope)),
+        subject: 'service:dash',
+      }),
+    },
+  })
+  const response = await app.request('/api/docs/import/previews', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer retired-service-token',
+      'X-Groupher-User-Authorization': `Bearer ${userToken}`,
+    },
+  })
+
+  assert.equal(response.status, 403)
 })
 
 test('preview routes reject a delegated credential without a stable user subject', async () => {
   const appWithoutSubject = createApp({ resolveDelegationSubject: async () => null })
   const subjectResponse = await appWithoutSubject.request('/api/docs/import/previews', {
     headers: {
-      Authorization: 'Bearer dash-service-token',
+      Authorization: 'Bearer workspace-service-token',
       'X-Groupher-User-Authorization': 'Bearer any-token',
     },
     method: 'POST',
@@ -118,7 +138,7 @@ test('preview creation passes stable auth options to the migrated handler', asyn
   const response = await app.request('/api/docs/import/previews', {
     body: JSON.stringify({ community: 'home', repoUrl: 'https://github.com/acme/docs' }),
     headers: {
-      Authorization: 'Bearer dash-service-token',
+      Authorization: 'Bearer workspace-service-token',
       'Content-Type': 'application/json',
       'X-Groupher-User-Authorization': `Bearer ${userToken}`,
       'x-groupher-user-ref': 'user-1',
@@ -131,7 +151,7 @@ test('preview creation passes stable auth options to the migrated handler', asyn
     {
       backendToken: userToken,
       previewSecret: 'preview-secret',
-      serviceSubject: 'service:dash',
+      serviceSubject: 'service:workspace',
       userRef,
     },
   ])
@@ -151,7 +171,7 @@ test('direct preview requests cannot spoof owner with the user-ref header', asyn
   const response = await app.request('/api/docs/import/previews', {
     body: JSON.stringify({ community: 'home', repoUrl: 'https://github.com/acme/docs' }),
     headers: {
-      Authorization: 'Bearer dash-service-token',
+      Authorization: 'Bearer workspace-service-token',
       'Content-Type': 'application/json',
       'X-Groupher-User-Authorization': `Bearer ${userToken}`,
       'x-groupher-user-ref': 'spoofed-user',
@@ -178,7 +198,7 @@ test('preview read and delete pass path params and owner scope', async () => {
     },
   })
   const headers = {
-    Authorization: 'Bearer dash-service-token',
+    Authorization: 'Bearer workspace-service-token',
     'X-Groupher-User-Authorization': `Bearer ${userToken}`,
     'x-groupher-user-ref': 'user-1',
   }
@@ -203,8 +223,8 @@ test('preview read and delete pass path params and owner scope', async () => {
   )
 
   assert.deepEqual(calls, [
-    ['get', 'prv_123', 'home', { serviceSubject: 'service:dash', userRef }],
-    ['cancel', 'prv_123', 'home', { serviceSubject: 'service:dash', userRef }],
+    ['get', 'prv_123', 'home', { serviceSubject: 'service:workspace', userRef }],
+    ['cancel', 'prv_123', 'home', { serviceSubject: 'service:workspace', userRef }],
   ])
 })
 
@@ -222,7 +242,7 @@ test('apply route passes the preview ref and full auth options', async () => {
   const response = await app.request('/api/docs/import/previews/prv_123/apply', {
     body: JSON.stringify({ community: 'home', selectedSourceIds: ['source-1'] }),
     headers: {
-      Authorization: 'Bearer dash-service-token',
+      Authorization: 'Bearer workspace-service-token',
       'Content-Type': 'application/json',
       'X-Groupher-User-Authorization': `Bearer ${userToken}`,
       'x-groupher-user-ref': 'user-1',
@@ -237,7 +257,7 @@ test('apply route passes the preview ref and full auth options', async () => {
       {
         backendToken: userToken,
         previewSecret: 'preview-secret',
-        serviceSubject: 'service:dash',
+        serviceSubject: 'service:workspace',
         userRef,
       },
     ],

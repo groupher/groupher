@@ -80,7 +80,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
 }: OAuthOptions<Env>) {
   const origin = resource.origin
   const logo = resource.hostname.startsWith('mcp.')
-    ? new URL(`https://dash.${resource.hostname.slice(4)}/groupher.png`)
+    ? new URL(`https://ws.${resource.hostname.slice(4)}/groupher.png`)
     : null
   const server = new OAuthAuthorizationServer<Env>({
     issuer: origin,

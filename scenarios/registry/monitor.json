@@ -3,7 +3,7 @@
     "id": "monitor.overview",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.overview"]
+        "tests": ["workspace.monitor.overview"]
       }
     }
   },
@@ -11,7 +11,7 @@
     "id": "monitor.api-record",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.api-record"]
+        "tests": ["workspace.monitor.api-record"]
       }
     }
   },
@@ -19,7 +19,7 @@
     "id": "monitor.finding-record",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.finding-record"]
+        "tests": ["workspace.monitor.finding-record"]
       }
     }
   },
@@ -27,7 +27,7 @@
     "id": "monitor.permissions",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.permissions"]
+        "tests": ["workspace.monitor.permissions"]
       }
     }
   },
@@ -35,7 +35,7 @@
     "id": "monitor.narrow-locale",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.narrow-locale"]
+        "tests": ["workspace.monitor.narrow-locale"]
       }
     }
   },
@@ -43,7 +43,7 @@
     "id": "monitor.mcp-record",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.mcp-record"]
+        "tests": ["workspace.monitor.mcp-record"]
       }
     }
   },
@@ -51,7 +51,7 @@
     "id": "monitor.platform-mcp",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.platform-mcp"]
+        "tests": ["workspace.monitor.platform-mcp"]
       }
     }
   },
@@ -59,7 +59,7 @@
     "id": "monitor.source-retry",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.source-retry"]
+        "tests": ["workspace.monitor.source-retry"]
       }
     }
   },
@@ -67,7 +67,15 @@
     "id": "monitor.runtime-status",
     "checks": {
       "e2e": {
-        "tests": ["dash.monitor.runtime-status"]
+        "tests": ["workspace.monitor.runtime-status"]
+      }
+    }
+  },
+  {
+    "id": "monitor.settings-return",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.settings-return"]
       }
     }
   }

@@ -22,7 +22,7 @@ async function main() {
     phoenix: ['mix', ['phx.server'], 'backend/api'],
     auth: ['pnpm', ['exec', 'tsx', 'src/server.ts'], 'backend/auth'],
     community: ['pnpm', ['run', 'dev:managed'], 'frontend/community'],
-    dash: ['pnpm', ['run', 'dev:managed'], 'frontend/dash'],
+    workspace: ['pnpm', ['run', 'dev:managed'], 'frontend/workspace'],
   }
   const [command, args, cwd] = commands[id]
   const child = spawn(command, args, {

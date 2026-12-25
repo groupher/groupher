@@ -100,10 +100,6 @@ export const DSB_APPEARANCE_ROUTE = {
   LAYOUT: 'layout',
   THEME: 'theme',
   WALLPAPER: 'wallpaper',
-  POST: 'post',
-  KANBAN: 'kanban',
-  CHANGELOG: 'changelog',
-  DOC: 'doc',
 } as const
 
 export const DSB_DOMAIN_ROUTE = {
@@ -215,12 +211,8 @@ export const THIRD_PART_TABS: TDsbTabs = {
   segment: DSB_ROUTE['THIRD-PART'],
   items: [
     { title: 'dsb.third_part.analytics', slug: DSB_THIRD_PART_ROUTE.ANALYTICS, segment: '' },
-    { title: 'dsb.third_part.webhooks', slug: DSB_THIRD_PART_ROUTE.WEBHOOKS },
-    { title: 'dsb.third_part.bots', slug: DSB_THIRD_PART_ROUTE.BOTS },
-    { title: 'dsb.third_part.email', slug: DSB_THIRD_PART_ROUTE.EMAIL },
     { title: 'dsb.third_part.api_tokens', slug: DSB_THIRD_PART_ROUTE.API_TOKENS },
     { title: 'dsb.third_part.mcp', slug: DSB_THIRD_PART_ROUTE.MCP },
-    { title: 'dsb.third_part.content_sync', slug: DSB_THIRD_PART_ROUTE.CONTENT_SYNC },
   ],
 }
 
@@ -236,15 +228,11 @@ export const ALIAS_TABS: TDsbTabs = {
 export const DOC_TABS: TDsbTabs = {
   segment: DSB_ROUTE.DOC,
   items: [
-    { title: 'dsb.doc.analysis', slug: DSB_DOC_ROUTE.ANALYSIS },
     { title: 'dsb.doc.layout', slug: DSB_DOC_ROUTE.LAYOUT },
     { title: 'dsb.doc.cover', slug: DSB_DOC_ROUTE.COVER },
     { title: 'dsb.doc.editor', slug: DSB_DOC_ROUTE.EDITOR },
     { title: 'dsb.doc.faq', slug: DSB_DOC_ROUTE.FAQ },
-    { title: 'dsb.doc.git_sync', slug: DSB_DOC_ROUTE.GIT_SYNC },
-    { title: 'dsb.doc.domain', slug: DSB_DOC_ROUTE.DOMAIN },
     { title: 'dsb.doc.import', slug: DSB_DOC_ROUTE.IMPORT },
-    { title: 'dsb.doc.backup', slug: DSB_DOC_ROUTE.BACKUP },
   ],
 }
 
@@ -258,6 +246,6 @@ export const DOC_LAYOUT_TABS: TDsbTabs = {
 
 export const DSB_COVERS = {
   INTEGRATIONS: 'integrations',
-  WORKPLACE: 'workplace',
+  SETTINGS: 'settings',
   CMS: 'cms',
 }

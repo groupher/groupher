@@ -7,6 +7,7 @@ import useTrans from '~/hooks/useTrans'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import { setTicketDependency, ticketDependencyList, ticketSearch } from '~/schemas/pages/ticket'
 import type { TTicket } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import DependencyDescription from '~/unit/KanbanThread/DependencyDescription'
 
@@ -19,6 +20,7 @@ type TProps = {
 }
 
 export default function TicketDependencies({ ticket, pending, run }: TProps) {
+  const { accountScope } = useAccount()
   const { slug } = useCommunity()
   const { t } = useTrans()
   const s = useSalon()
@@ -28,16 +30,28 @@ export default function TicketDependencies({ ticket, pending, run }: TProps) {
   const [preceding, setPreceding] = useState<TicketEndpoint>('FINISH')
   const [following, setFollowing] = useState<TicketEndpoint>('START')
   const edges = useQuery({
-    queryKey: ['ticket', 'dependencies', slug, ticket.id],
-    queryFn: async () =>
-      (await browserGraphQLRequest(ticketDependencyList, { community: slug, id: ticket.id }))
-        .ticketDependenciesInternal,
+    queryKey: ['ticket', 'dependencies', slug, ticket.id, accountScope],
+    queryFn: async ({ signal }) =>
+      (
+        await browserGraphQLRequest(
+          ticketDependencyList,
+          { community: slug, id: ticket.id },
+          { signal, accountScope: accountScope ?? undefined },
+        )
+      ).ticketDependenciesInternal,
+    enabled: !!accountScope,
   })
   const search = useQuery({
-    queryKey: ['ticket', 'dependency-search', slug, query],
-    queryFn: async () =>
-      (await browserGraphQLRequest(ticketSearch, { community: slug, query })).ticketSearch,
-    enabled: Boolean(query),
+    queryKey: ['ticket', 'dependency-search', slug, query, accountScope],
+    queryFn: async ({ signal }) =>
+      (
+        await browserGraphQLRequest(
+          ticketSearch,
+          { community: slug, query },
+          { signal, accountScope: accountScope ?? undefined },
+        )
+      ).ticketSearch,
+    enabled: !!accountScope && Boolean(query),
   })
   const candidates = (search.data?.entries ?? []).filter((item) => item.id !== ticket.id)
   const endpointLabel = (value: TicketEndpoint) =>

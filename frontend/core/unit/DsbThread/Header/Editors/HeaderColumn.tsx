@@ -120,8 +120,8 @@ const HeaderColumn: FC<TProps> = ({ column, editor, isCollapsed, isCrossGroupTar
                 const fixedTitle =
                   link.id === MORE_TAB.ABOUT_ID
                     ? t(MORE_TAB.ABOUT_TITLE_KEY)
-                    : link.id === MORE_TAB.DASHBOARD_ID
-                      ? t(MORE_TAB.DASHBOARD_TITLE_KEY)
+                    : link.id === MORE_TAB.WORKSPACE_ID
+                      ? t(MORE_TAB.WORKSPACE_TITLE_KEY)
                       : link.title
                 const linkItem = toLinkItem(
                   { ...link, title: fixedTitle },

@@ -1,7 +1,6 @@
 'use client'
 
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react'
-import { useEffect } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import { SegmentTabs } from '~/ui/Switcher'
@@ -36,17 +35,6 @@ function Wallpaper() {
     key,
     label: t(labelKey),
   }))
-
-  useEffect(() => {
-    if (!isTouched) return
-
-    const warnBeforeUnload = (event: BeforeUnloadEvent): void => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warnBeforeUnload)
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
-  }, [isTouched])
 
   return (
     <div className={s.wrapper}>

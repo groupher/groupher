@@ -11,9 +11,9 @@ test('managed desktop frames send the destination to their parent', () => {
     window: { parent, location: { search: '?devhubRoot=a&devhubInstance=b' } },
   })
   try {
-    openUrl(new URL('https://dash.groupher-b.localhost/'))
+    openUrl(new URL('https://ws.groupher-b.localhost/'))
     assert.deepEqual(messages, [
-      [{ type: 'groupher-devhub-open-url', url: 'https://dash.groupher-b.localhost/' }, '*'],
+      [{ type: 'groupher-devhub-open-url', url: 'https://ws.groupher-b.localhost/' }, '*'],
     ])
   } finally {
     Object.assign(globalThis, { window: original })

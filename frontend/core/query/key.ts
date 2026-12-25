@@ -224,6 +224,22 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all, accountScope || 'anonymous', 'my-reports'] as const,
   myReports: (accountScope: string, page: number) =>
     [...viewerQueryKeys.myReportsPrefix(accountScope), page] as const,
+  reviewQueue: (accountScope: string, community: string, page: number) =>
+    [...viewerQueryKeys.all, accountScope, 'cms-content-review', community, page] as const,
+  reviewHistory: (accountScope: string, target: unknown, page: number) =>
+    [...viewerQueryKeys.all, accountScope, 'content-review-history', target, page] as const,
+  reviewBotConfig: (accountScope: string, community: string, subjectType: string) =>
+    [...viewerQueryKeys.all, accountScope, 'review-bot-config', community, subjectType] as const,
+  alertWall: (accountScope: string, community: string, page: number, history = false) =>
+    [
+      ...viewerQueryKeys.all,
+      accountScope,
+      history ? 'alert-wall-history' : 'alert-wall',
+      community,
+      page,
+    ] as const,
+  alertItemReports: (accountScope: string, itemId: string, page: number) =>
+    [...viewerQueryKeys.all, accountScope, 'alert-wall-item-reports', itemId, page] as const,
   artimentReview: (accountScope: string, target: unknown) =>
     [...viewerQueryKeys.all, accountScope || 'anonymous', 'content-review', target] as const,
 }

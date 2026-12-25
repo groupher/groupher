@@ -95,7 +95,7 @@ jobs:
           pnpm run contract:graphql:generated
 
       - name: Validate SSR pagination callers against the replay inputs
-        run: pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/community/src/query/queries.test.ts frontend/dash/src/query/queries.test.ts
+        run: pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/community/src/query/queries.test.ts frontend/workspace/src/query/queries.test.ts
 
       - name: Check pagination complexity on the compiled schema
         working-directory: backend/api

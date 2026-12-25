@@ -3,7 +3,7 @@
 > 状态：公共 SSR no-user-spec、客户端 `Q.viewer`、theme first-paint、`Q.dsb.config`、
 > `DsbEditStore` 和 cache adapter/mutation reconcile 已在本地落地（2026-08-29）。Cloudflare
 > 生产 purge 与跨 PoP 验证仍属于发布门。执行清单见
-> [`../workflow_query_store_reorg.md`](../../dash/query-store-workflow.md)。
+> [`../workflow_query_store_reorg.md`](../../workspace/query-store-workflow.md)。
 >
 > 本文只定义 `frontend/community` 的缓存边界和 revalidation。Dash 通过自己的 TanStack Start
 > route/API 调用 Community revalidation，不使用 Next.js cache API。

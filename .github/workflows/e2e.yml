@@ -3,7 +3,7 @@ name: e2e
 on:
   pull_request:
     paths:
-      - 'frontend/dash/**'
+      - 'frontend/workspace/**'
       - 'frontend/landing/**'
       - 'frontend/core/**'
       - 'frontend/mock-server/**'
@@ -17,7 +17,7 @@ on:
     branches:
       - dev
     paths:
-      - 'frontend/dash/**'
+      - 'frontend/workspace/**'
       - 'frontend/landing/**'
       - 'frontend/core/**'
       - 'frontend/mock-server/**'
@@ -40,7 +40,7 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      dash: ${{ steps.filter.outputs.dash }}
+      workspace: ${{ steps.filter.outputs.workspace }}
       landing: ${{ steps.filter.outputs.landing }}
       auth: ${{ steps.filter.outputs.auth }}
       shared: ${{ steps.filter.outputs.shared }}
@@ -50,8 +50,8 @@ jobs:
         id: filter
         with:
           filters: |
-            dash:
-              - 'frontend/dash/**'
+            workspace:
+              - 'frontend/workspace/**'
             landing:
               - 'frontend/landing/**'
             shared:
@@ -65,13 +65,13 @@ jobs:
               - 'packages/contracts/**'
               - 'packages/service/**'
 
-  e2e-dash:
-    name: playwright (dash)
+  e2e-workspace:
+    name: playwright (workspace)
     needs: changes
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 30
-    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.dash == 'true'
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.workspace == 'true'
 
     steps:
       - uses: actions/checkout@v7
@@ -93,13 +93,13 @@ jobs:
         env:
           CI: true
           DEBUG: pw:webserver
-        run: pnpm run test:e2e:dash
+        run: pnpm run test:e2e:workspace
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-dash
+          name: playwright-report-workspace
           path: |
             .playwright/report
             .playwright/test-results
@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 30
-    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true' || needs.changes.outputs.dash == 'true'
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true' || needs.changes.outputs.workspace == 'true'
 
     steps:
       - uses: actions/checkout@v7

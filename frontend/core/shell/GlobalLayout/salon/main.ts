@@ -42,7 +42,7 @@ export default function useSalon({ containerMetric, isKanbanBoard, isMonitoringR
     body: cn('relative z-10 w-full', isKanbanBoard && 'grow'),
     inner: cn(
       'column-align-both w-full',
-      isMonitoringRoute ? 'px-0 lg:container-dashboard' : container(),
+      isMonitoringRoute ? 'px-0 lg:container-workspace' : container(),
       containerMetric && container(containerMetric),
     ),
     footer: 'relative z-10 w-full',

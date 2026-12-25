@@ -4,6 +4,8 @@
 
 > 状态：current
 
+内容的引用、贡献和发布职责见[内容体系](../../product/content.md)。
+
 Article 读取以资源身份、请求社区和版本为边界。编辑改动进入 WorkingCopy，发布后从公开版本读取。变更读取形状时检查普通详情、指定快照和社区读者的可见性。 [保存 WorkingCopy](../../../backend/api/lib/groupher_server/cms/articles/commands/save_working_copy.ex) · [保存、冻结与发布测试](../../../backend/api/test/groupher_server/cms/articles/working_copy_snapshot_test.exs) · [读取入口](../../../backend/api/lib/groupher_server/cms/front_desk/article.ex) · [读取测试](../../../backend/api/test/groupher_server/cms/front_desk_test.exs)
 
 - [FrontDesk Article 读取统一与版本接口](../../migrations/frontdesk-article-unification.md)：工作区已实施普通 Article 读取、指定 Snapshot/WorkingCopy 入口、GraphQL 与下游迁移；含接口合同和本地验收记录，未发布。

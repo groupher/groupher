@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import type { ArtimentReviewTargetInput } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
+import { viewerQueryKeys } from '~/query/key'
+import useAccount from '~/stores/account/hooks'
 
 import { artimentReviewHistory } from './schema'
 
@@ -12,19 +14,24 @@ type TProps = { target: ArtimentReviewTargetInput }
 /** Keeps earlier check results visible beside the current reviewer task. */
 export default function History({ target }: TProps) {
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const [open, setOpen] = useState(false)
   const [page, setPage] = useState(1)
   const history = useQuery({
-    queryKey: ['content-review-history', target, page],
-    queryFn: async () =>
+    queryKey: viewerQueryKeys.reviewHistory(accountScope || 'anonymous', target, page),
+    queryFn: async ({ signal }) =>
       (
-        await browserGraphQLRequest(artimentReviewHistory, {
-          target,
-          limit: 20,
-          offset: (page - 1) * 20,
-        })
+        await browserGraphQLRequest(
+          artimentReviewHistory,
+          {
+            target,
+            limit: 20,
+            offset: (page - 1) * 20,
+          },
+          { signal, accountScope: accountScope ?? undefined },
+        )
       ).artimentReviewHistory,
-    enabled: open,
+    enabled: open && !!accountScope,
   })
 
   return (

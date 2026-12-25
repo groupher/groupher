@@ -2,7 +2,7 @@
 
 > 多平台登录本地实现正在验收。`signinOauth` 返回 `SIGNED_IN` 或 `REGISTRATION_REQUIRED`，后者通过短期流程完成选名并签发会话。GitHub 与 Linux DO 的回调、平台准入和剩余生产验证见[多平台 OAuth 方案](roadmap/multi-provider-accounts.md)。 新增平台和接入收敛以[多平台 OAuth V2](roadmap/provider-integration.md)为后续实施依据。
 
-> 状态：Auth 管理浏览器 Cookie 和 OAuth，Phoenix 管理持久化 Browser Session 及访问令牌刷新。访问令牌有效期最多 30 分钟，Browser Session 的绝对有效期为 90 天。多平台改动正在本地验收。
+> 状态：Auth 管理浏览器 Cookie 和 OAuth，Phoenix 管理持久化 Browser Session 及访问令牌刷新。访问令牌有效期最多 30 分钟，Browser Session 的绝对有效期为 90 天。多平台改动正在本地验收。当前团队端应用为 Workspace，规范域名为 `ws.groupher.com`（本地 `ws.groupher.localhost`）；长名称只接受页面导航。独立会话、CORS 与服务身份的当前域名合同见[Auth 指南](README.md)和[Workspace 切换手册](../migrations/dash-to-workspace/cutover.md)。
 >
 > 下文保留 V1 的设计和迁移记录，其中对旧 Cookie 生命周期和未实施状态的描述是历史背景；当前接口以代码、生成的 GraphQL schema 和多平台方案为准。
 
@@ -1585,21 +1585,21 @@ GraphQL 解决了预期的 `me`。模拟浏览器套件仍然有用，但是
 ## Automated Verification
 
 The repository includes an isolated Auth V1 browser stack for Playwright. It
-starts Dash, a canonical Auth instance with an independent test secret and
+starts Workspace, a canonical Auth instance with an independent test secret and
 60-second access TTL, and a stateful Phoenix GraphQL test implementation. The
 test-only `/api/auth/test-login` Session-signing hook exists only in the E2E
 server entrypoint; production Auth does not register it and no real GitHub OAuth
 account is required.
 
 The suite does not require `/etc/hosts` entries. Its Chromium project explicitly
-maps `dash.groupher.localhost` and `auth.groupher.localhost` to `127.0.0.1` with
+maps `ws.groupher.localhost` and `auth.groupher.localhost` to `127.0.0.1` with
 browser host-resolver rules; Node-side readiness and protocol probes use
 `localhost` or `127.0.0.1`. Consequently, a Node `dns.lookup()` for either test
 hostname may still return `ENOTFOUND` without preventing the browser suite from
 running.
 
 The `.localhost` suffix is part of the test protocol, not an arbitrary naming
-choice: it provides separate Dash/Auth hosts while remaining a potentially
+choice: it provides separate Workspace/Auth hosts while remaining a potentially
 trustworthy HTTP origin, so Chromium accepts the test stack's `Secure` Cookies.
 Moving the stack to a non-localhost domain requires HTTPS rather than only a DNS
 change.

@@ -32,6 +32,7 @@ import {
   updateTicket,
 } from '~/schemas/pages/ticket'
 import type { TTicket, TTicketStatus, TTicketUpdate } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import Button from '~/ui/Buttons/Button'
 import Input from '~/ui/Input'
@@ -53,6 +54,7 @@ const toDateTime = (date: string): string | null =>
   date ? new Date(`${date}T00:00:00.000Z`).toISOString() : null
 
 export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
+  const { accountScope } = useAccount()
   const { slug, ref: communityRef = '' } = useCommunity()
   const { t } = useTrans()
   const queryClient = useQueryClient()
@@ -97,15 +99,18 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
   const [pending, setPending] = useState(false)
   const workflowVersion = ticket.workflowVersion ?? 0
   const deferredQuery = useDeferredValue(query)
-  const assigneeCandidates = useQuery(ticketQueries.assigneeCandidates(communityRef))
-  const tagGroups = useQuery(ticketQueries.tagGroups(slug))
+  const assigneeCandidates = useQuery(ticketQueries.assigneeCandidates(communityRef, accountScope))
+  const tagGroups = useQuery(ticketQueries.tagGroups(slug, accountScope))
   const communityTags = (tagGroups.data || [])
     .flatMap((group) => group?.tags || [])
     .filter((tag): tag is NonNullable<typeof tag> => Boolean(tag))
   const relationType = ticket.type === 'CASE' ? 'USER' : 'WORKER'
   const relationQuery = useQuery({
-    ...ticketQueries.searchInternal(slug, deferredQuery, relationType),
-    enabled: deferredQuery.trim().length > 0 && (ticket.type === 'CASE' || ticket.type === 'USER'),
+    ...ticketQueries.searchInternal(slug, deferredQuery, relationType, accountScope),
+    enabled:
+      !!accountScope &&
+      deferredQuery.trim().length > 0 &&
+      (ticket.type === 'CASE' || ticket.type === 'USER'),
   })
 
   useEffect(() => {
@@ -250,7 +255,9 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
     run(async () => {
       await saveContent(true)
       await invalidatePrefix(queryClient, ['ticket', 'internal-detail', slug, ticket.id])
-      const current = await queryClient.fetchQuery(ticketQueries.internalDetail(slug, ticket.id))
+      const current = await queryClient.fetchQuery(
+        ticketQueries.internalDetail(slug, ticket.id, accountScope),
+      )
       if (!current) throw new Error(t('ticket.management.failed'))
       setPreviewTicket(current as unknown as TTicket)
       setPublishPreviewOpen(true)
@@ -853,7 +860,7 @@ export default function TicketWorkbench({ ticket }: { ticket: TTicket }) {
                 retry={() =>
                   void invalidatePrefix(
                     queryClient,
-                    ticketQueries.internalDetail(slug, ticket.id).queryKey,
+                    ticketQueries.internalDetail(slug, ticket.id, accountScope).queryKey,
                   )
                 }
               />

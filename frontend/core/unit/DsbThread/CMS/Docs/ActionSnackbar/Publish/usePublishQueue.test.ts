@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   dirty: false,
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({
     data: { docsPublishQueue: mocks.queue },

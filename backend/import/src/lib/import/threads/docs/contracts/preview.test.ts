@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { decodeDocsDataset } from './docsDataset'
 import { decodeDocImportPreview } from './preview'
 
 const preview = {
@@ -38,6 +39,54 @@ describe('decodeDocImportPreview', () => {
     expect(decoded.previewRef).toBe('prv_01JXYZ')
     expect(decoded).not.toHaveProperty('jobRef')
     expect(decoded).not.toHaveProperty('id')
+  })
+
+  it('keeps canonical repository root across Preview, SourceTree, and DocsDataset', () => {
+    const sourceInfo = {
+      ...preview.sourceInfo,
+      contentRoot: '.',
+      configPaths: ['.vitepress/config.ts'],
+    }
+    const tree = {
+      ...preview.tree,
+      source: { ...preview.tree.source, root: '.', configPaths: sourceInfo.configPaths },
+    }
+    expect(decodeDocImportPreview({ ...preview, sourceInfo, tree }).sourceInfo.contentRoot).toBe(
+      '.',
+    )
+    const manifest = {
+      analysisRef: 'analysis.json',
+      badSmellsRef: 'bad-smells.json',
+      bodiesRef: 'bodies/',
+      capabilities: {
+        actors: false,
+        assets: false,
+        comments: false,
+        reactions: false,
+        replies: false,
+      },
+      datasetRef: 'dset_root',
+      schemaVersion: 1,
+      treeRef: 'tree.json',
+      thread: 'doc',
+      source: { type: 'repo', platform: 'github', revision: 'a'.repeat(40), scopeRef: 'acme/docs' },
+      sourceInfo,
+    }
+    expect(decodeDocsDataset(manifest).sourceInfo.contentRoot).toBe('.')
+    for (const contentRoot of [
+      '../outside',
+      'docs/../outside',
+      '/outside',
+      'C:/outside',
+      'docs\\outside',
+    ]) {
+      expect(() =>
+        decodeDocImportPreview({ ...preview, sourceInfo: { ...sourceInfo, contentRoot }, tree }),
+      ).toThrow('repository-relative root')
+      expect(() =>
+        decodeDocsDataset({ ...manifest, sourceInfo: { ...sourceInfo, contentRoot } }),
+      ).toThrow('repository-relative root')
+    }
   })
 
   it('rejects unbounded or incomplete count fields', () => {

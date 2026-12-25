@@ -111,16 +111,16 @@ ImportJob 整体失败仍使用 `errorCode/errorMessage`；`TBadSmell` 表达具
 
 ## 3. Node / Phoenix 总架构
 
-浏览器始终请求 Dash 同源 API；TanStack server route 校验用户会话并以受限的 Dash service
-identity 转发。Import 使用自己的 service identity 调用 Phoenix，不能复用 Dash 身份：
+浏览器始终请求 Workspace 同源 API；TanStack server route 校验用户会话并以受限的 Workspace service
+identity 转发。Import 使用自己的 service identity 调用 Phoenix，不能复用 Workspace 身份：
 
 ```text
 Browser
   │ Phoenix browser token
   v
-┌────────────────────────────── TanStack Dash server ──────────────────────────┐
+┌────────────────────────────── TanStack Workspace server ──────────────────────────┐
 │  /api/docs/import/*                                                         │
-│  sub=service:dash -> aud=import:internal-api                         │
+│  sub=service:workspace -> aud=import:internal-api                         │
 │  scope=docs:import:proxy                                                     │
 └──────────────────────────────────────────────┬───────────────────────────────┘
                                                v
@@ -175,17 +175,17 @@ Browser
 - 通过现有 Import Content 生成 BodyBag。
 - 把 selected items 以有界批次发送给 Phoenix。
 
-### 3.2 Dash server proxy 负责
+### 3.2 Workspace server proxy 负责
 
 - 保持 Browser 使用同源 `/api/docs/import/*`，不向 Browser 暴露 service credential。
 - 校验并提取 Phoenix browser token，通过 `X-Groupher-User-Authorization` 委托给 Import。
-- 以 `service:dash` 请求 `import:internal-api` 的 `docs:import:proxy` scope。
+- 以 `service:workspace` 请求 `import:internal-api` 的 `docs:import:proxy` scope。
 
-Auth 的 `SERVICE_AUTH_CLIENTS_JSON` 是部署 secret registry。生产和本地配置必须注册 Dash
+Auth 的 `SERVICE_AUTH_CLIENTS_JSON` 是部署 secret registry。生产和本地配置必须注册 Workspace
 client，并只允许 `import:internal-api` 下的 `docs:import:proxy`。
 
 PreviewStore 保留 TTL 和批量删除能力，但当前仓库没有 scheduler、Cron trigger 或已部署的
-定时清理入口。接入真实运行机制前，不注册 scheduler service identity，也不暴露虚构的 Dash
+定时清理入口。接入真实运行机制前，不注册 scheduler service identity，也不暴露虚构的 Workspace
 sweep route。
 
 ### 3.3 Phoenix 负责

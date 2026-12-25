@@ -71,8 +71,8 @@ export const sharedDocuments = [
 
 export const monitorDocuments = [
   'frontend/core/schemas/pages/logger.ts',
-  'frontend/dash/src/features/mcp-insights/queries.ts',
-  'frontend/dash/src/features/monitor/queries.ts',
+  'frontend/workspace/src/features/mcp-insights/queries.ts',
+  'frontend/workspace/src/features/monitor/queries.ts',
 ]
 
 const clientPreset = {

@@ -1,4 +1,4 @@
-/** Real local acceptance: CLI fixtures -> Auth cookies -> Dash viewer -> revoke. No servers launched. */
+/** Real local acceptance: CLI fixtures -> Auth cookies -> Workspace viewer -> revoke. No servers launched. */
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { access, mkdir, writeFile } from 'node:fs/promises'
@@ -31,7 +31,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext()
 const page = await context.newPage()
 const auth = 'https://auth.groupher.localhost/api/auth/test-login'
-const headers = { Origin: 'https://dash.groupher.localhost', 'X-Groupher-CSRF': '1' }
+const headers = { Origin: 'https://ws.groupher.localhost', 'X-Groupher-CSRF': '1' }
 await registerEphemeralBrowserRun(run)
 try {
   const owner = ((await user('create', '--alias', 'owner')) as Array<{ login: string }>)[0]
@@ -80,20 +80,20 @@ try {
     /scope_mismatch/,
   )
   checks.push('outsider, cross-community and wrong-scope rejection')
-  evidence.dash = await user('open', '--as', 'editor', '--community', run, '--headless')
-  checks.push('no-UI login and authenticated Dash rendering in an independent profile')
+  evidence.workspace = await user('open', '--as', 'editor', '--community', run, '--headless')
+  checks.push('no-UI login and authenticated Workspace rendering in an independent profile')
   const denied = await fetch('http://127.0.0.1:3004/api/auth/test-login', {
     method: 'POST',
     headers: {
       ...headers,
       Host: 'auth.groupher.localhost',
-      Origin: 'https://dash.groupher.com',
+      Origin: 'https://ws.groupher.com',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ localUser: { run, alias: 'owner', community: run } }),
   })
   assert.equal(denied.status, 404)
-  await page.goto('https://dash.groupher.localhost/health')
+  await page.goto('https://ws.groupher.localhost/health')
   const login = () =>
     page.evaluate(
       async ({ auth, run }) => {

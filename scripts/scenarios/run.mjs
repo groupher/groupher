@@ -128,7 +128,7 @@ function bundle(plan, out, side) {
   for (const key of keys) {
     const target = definitions[key]
     if (!target && side === 'baseline') continue
-    if (!['community', 'dash', 'landing'].includes(target?.app))
+    if (!['community', 'workspace', 'landing'].includes(target?.app))
       throw new Error(`未知 Bundle 目标 ${key}`)
     const appKeys = apps.get(target.app) ?? []
     appKeys.push(key)

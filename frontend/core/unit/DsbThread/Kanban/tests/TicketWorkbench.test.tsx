@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
 }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: mocks.useQuery,
   useQueryClient: () => mocks.queryClient,

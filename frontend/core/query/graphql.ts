@@ -4,6 +4,8 @@ import { print } from 'graphql'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 
+import { viewerQueryKeys } from './key'
+
 export const graphqlKeys = {
   all: ['graphql'] as const,
   document: (document: string, variables: Record<string, unknown>) =>
@@ -21,13 +23,27 @@ export const graphqlQueryOptions = <
 >(
   document: TDocument,
   variables: TVariables,
-  options?: { queryKey?: readonly unknown[] },
+  options?: { queryKey?: readonly unknown[]; accountScope?: string | null },
 ) =>
   queryOptions({
-    queryKey: options?.queryKey || graphqlKeys.document(print(document), variables),
-    queryFn: () =>
-      browserGraphQLRequest<
-        [TOverride] extends [never] ? ResultOf<TDocument> : TOverride,
-        TVariables
-      >(document, variables),
+    queryKey:
+      options?.queryKey ||
+      (options && 'accountScope' in options
+        ? [
+            ...viewerQueryKeys.all,
+            options.accountScope || 'anonymous',
+            ...graphqlKeys.document(print(document), variables),
+          ]
+        : graphqlKeys.document(print(document), variables)),
+    ...(options && 'accountScope' in options ? { enabled: !!options.accountScope } : {}),
+    queryFn: ({ signal }) =>
+      options && 'accountScope' in options
+        ? browserGraphQLRequest<
+            [TOverride] extends [never] ? ResultOf<TDocument> : TOverride,
+            TVariables
+          >(document, variables, { signal, accountScope: options.accountScope ?? undefined })
+        : browserGraphQLRequest<
+            [TOverride] extends [never] ? ResultOf<TDocument> : TOverride,
+            TVariables
+          >(document, variables),
   })

@@ -2,7 +2,7 @@
 
 The development-only Dev Hub commands create synthetic accounts, real Community and Article
 permissions, and isolated browser profiles. `user open` signs in through Auth and navigates directly
-to Dash; no OAuth page, login button or console request is required.
+to Workspace; no OAuth page, login button or console request is required.
 
 The examples below use Dev Hub commands. Use `pnpm seed` to prepare fixtures for browser scenarios. [Seed command reference](../../backend/api/dev/seed/README.md)
 
@@ -33,13 +33,13 @@ E2E retains its own provider-login helper, independent of daily development fixt
 Use `make dev` and the existing Dev Hub entrypoints. Required services are started through Hub:
 
 ```bash
-pnpm devhub start dash
+pnpm devhub start workspace
 pnpm devhub start community
 ```
 
 After updating Hub's environment resolver, restart the existing Hub normally, then start the needed
 services so the new private key is injected. Do not launch application servers directly or edit app
-`.env` files. A user session remains separate from Dash's service identity.
+`.env` files. A user session remains separate from Workspace's service identity.
 
 ## Create accounts and a community
 
@@ -68,7 +68,7 @@ pnpm devhub articles create --run coauthor-demo --as owner \
   --community coauthor-demo --thread post --key primary
 ```
 
-By default, this creates a real unpublished Post and its default WorkingCopy through the existing Dash
+By default, this creates a real unpublished Post and its default WorkingCopy through the existing Workspace
 Content Publisher and Phoenix `CreateArticle` Command. Add `--publish` to create and publish the Post
 atomically through the Content Publisher's `article.create_and_publish` action and Phoenix Command.
 The tool uses a fresh temporary browser session and attempts normal logout before closing it; existing
@@ -131,7 +131,7 @@ including events and notices. `--pending` leaves a new invite for interactive ac
 pending proposal must match. Existing memberships use revisioned permission replacement; Global
 ordinary grants are additive. Lord initialization refuses to promote an ordinary Admin.
 
-Community lord does not imply Article ownership or editing. Default Dash open verifies membership
+Community lord does not imply Article ownership or editing. Default Workspace open verifies membership
 in the selected community and never adds permissions. Individual pages/actions still use their real
 requirements. To debug an ordinary browser account without giving it Admin permissions:
 
@@ -146,7 +146,8 @@ Each run/alias has a persistent, independent Chrome profile under the user data 
 Portless setup. Browser workers have no HTTP listener; they live until their window or run closes.
 Do not use ordinary tabs of one profile for separate identities. Reopening reuses the profile and
 reauthenticates the selected synthetic account. The command verifies the current viewer and saves a
-screenshot under `.playwright/`. `--headless` is available for a local acceptance run.
+screenshot under `.playwright/`. Visible Chrome windows use their native resizable viewport.
+`--headless` uses the fixed desktop viewport for a local acceptance run.
 
 ```bash
 pnpm devhub cleanup close --run coauthor-demo
@@ -155,38 +156,38 @@ pnpm devhub cleanup close --run coauthor-demo
 ### Bounded UI actions
 
 `user ui` operates only an already-open profile for the named run and alias. Each call first asks
-Phoenix to recheck that user's active identity and access to the selected Community. Dash actions
+Phoenix to recheck that user's active identity and access to the selected Community. Workspace actions
 require the normal Community Admin admission; Community actions require the normal read scope. Use
 the corresponding app profile for each user.
 
 ```bash
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op snapshot
+  --app workspace --op snapshot
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op navigate --path /coauthor-demo/docs
+  --app workspace --op navigate --path /coauthor-demo/docs
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op click --role button --name Save
+  --app workspace --op click --role button --name Save
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op fill --role textbox --name Title --value 'Updated title'
+  --app workspace --op fill --role textbox --name Title --value 'Updated title'
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op press --key Enter
+  --app workspace --op press --key Enter
 pnpm devhub user ui --run coauthor-demo --as owner --community coauthor-demo \
-  --app dash --op assert-text --text 'Saved'
+  --app workspace --op assert-text --text 'Saved'
 ```
 
 `snapshot` 同时返回当前视口截图，固定保存到当前仓库的 `.playwright/local-test-<run>-<alias>-ui.png`，后续快照覆盖同一身份的截图。路径由受管身份生成，不接受自定义文件名；仍先校验用户、社区和应用范围。需要保留多次对照时，在 `.playwright/` 内复制已生成的截图。
 
 `snapshot` 在有打开的 dialog 时优先返回该面板，否则返回页面；最多 4,000 字符的可见页面文字、4,000 字符的可访问控件摘要，以及不包含表单值的焦点摘要。截图固定存放于当前仓库 `.playwright/`；不接受任意文件路径。`click` 和 `fill` 使用完全匹配的可访问 role/name，必须恰好匹配一个控件；name 最长 256 字符，以支持包含可信 Request ID 的记录行。
 
-导航只允许当前应用的所选社区或 `/home` 路径；Dash 另允许具名 `/mcp-insights` 管理入口，实际读取和管理仍由后端 Gate 独立鉴权。通用任意查询和 fragment 会被拒绝；Monitoring、平台 MCP 与 Logs 的已登记筛选、UUID/可信 ID、时间和游标按类型及长度校验，关联 trail 最多 8 层，重复和未知字段被拒绝。每次操作前后均核对 origin、路径与查询状态。
+导航只允许当前应用的所选社区或 `/home` 路径；Workspace 另允许具名 `/mcp-insights` 管理入口，实际读取和管理仍由后端 Gate 独立鉴权。通用任意查询和 fragment 会被拒绝；Monitoring、平台 MCP 与 Logs 的已登记筛选、UUID/可信 ID、时间和游标按类型及长度校验，关联 trail 最多 8 层，重复和未知字段被拒绝。每次操作前后均核对 origin、路径与查询状态。
 
 `back` / `forward` 使用正常浏览器历史，越界时恢复原合法位置并返回错误。`viewport` 只接受固定档位 `desktop`（1440×1000）、`tablet`（768×1024）、`narrow`（390×844）。`press` 只接受既有的 Enter、Tab、Escape、方向键、删除键和 Home/End。接口不提供任意 selector、脚本、cookie、storage、header 或网络检查能力，也不创建 HTTP listener。
 
 ```bash
-pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op viewport --preset narrow
-pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op back
-pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op forward
-pnpm devhub user ui --run monitor-v3 --as owner --community home --app dash --op snapshot
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app workspace --op viewport --preset narrow
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app workspace --op back
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app workspace --op forward
+pnpm devhub user ui --run monitor-v3 --as owner --community home --app workspace --op snapshot
 ```
 
 Close revokes all sessions for that run's accounts, closes their browsers, removes their profiles and
@@ -232,7 +233,7 @@ pnpm --filter @groupher/local-dev-hub test:local-users --clean
 | User unavailable                     | Check run/alias, registration and whether the run is closed.                                                                                                                                                      |
 | Community Admin required             | Grant the intended scoped membership explicitly, or use Community mode for an ordinary account.                                                                                                                   |
 | Permission dependency missing        | Supply the complete intended set from Catalog; no automatic elevation.                                                                                                                                            |
-| Login succeeds, Dash fails           | Check the viewer, Dash service identity, GraphQL path and actual resource admission separately.                                                                                                                   |
+| Login succeeds, Workspace fails      | Check the viewer, Workspace service identity, GraphQL path and actual resource admission separately.                                                                                                              |
 | Viewer query HTTP/JSON/GraphQL error | Check the selected app's logs before diagnosing account identity. A 204 login does not prove `/graphql` is healthy; after dependency changes, restart an app through Hub if logs show stale missing module paths. |
 
 For existing content acceptance use `/home/xx`. For new-community acceptance use the community just
@@ -242,13 +243,13 @@ state, keys or bearer tokens in reports.
 ## Local acceptance
 
 Run `pnpm --filter @groupher/local-dev-hub test:local-users` against the managed local runtime.
-It creates an isolated run/community, opens an authenticated Dash browser, verifies scoped permissions
+It creates an isolated run/community, opens an authenticated Workspace browser, verifies scoped permissions
 and negative cases, then closes the run and checks that the old browser Cookie is rejected. It uses
 Chrome's normal trusted HTTPS; certificate validation is never disabled. Non-secret evidence is
 written to `.playwright/local-test-users-acceptance.json`.
 
 On 2026-11-23 the full local acceptance passed. Separate profiles also opened lord and ordinary Admin
-Dash pages, and an ordinary account opened Community without management privileges. Focused backend
+Workspace pages, and an ordinary account opened Community without management privileges. Focused backend
 tests covered actual co-author requests/membership/events, missing permission dependencies, lord setup,
 DB/environment admission and normal browser-session revocation. Auth and Hub unit tests, production
 Auth module-graph checks, type-checks and documentation gates passed. The default shared test database

@@ -46,8 +46,8 @@ Portless 不替代 Dev Hub，也不成为 Groupher 的生产 Gateway。
 
 ### Groupher Gateway 负责
 
-- 保持唯一的用户访问入口。
-- 按线上规则把页面和系统路径转发到 Main、Dashboard、Apply、Auth 等应用。
+- 保持公共产品入口及其路径路由。
+- 按线上规则把页面和系统路径转发到 Community、Landing、Auth 等应用。
 - 保持登录、OAuth callback、logout 和产品 URL 稳定。
 
 Portless 解决的是本地寻址问题；Gateway 解决的是产品路由问题；Dev Hub 解决的是
@@ -57,9 +57,10 @@ Portless 解决的是本地寻址问题；Gateway 解决的是产品路由问题
 
 | 应用              | 本地 URL                                | 用途                           |
 | ----------------- | --------------------------------------- | ------------------------------ |
-| Gateway           | `https://groupher.localhost`            | 唯一用户入口                   |
-| Main              | `https://main.groupher.localhost`       | 直接调试                       |
-| Dashboard         | `https://dashboard.groupher.localhost`  | 直接调试                       |
+| Gateway           | `https://groupher.localhost`            | 公共产品入口                   |
+| Community         | `https://community.groupher.localhost`  | 社区应用入口                   |
+| Workspace         | `https://ws.groupher.localhost`         | 团队应用规范入口               |
+| Workspace 长名称  | `https://workspace.groupher.localhost`  | 页面规范至 `ws`                |
 | Landing           | `https://landing.groupher.localhost`    | 直接调试                       |
 | Phoenix API       | `https://api.groupher.localhost`        | 浏览器 GraphQL API             |
 | Auth              | `https://auth.groupher.localhost`       | 直接调试，用户入口仍走 Gateway |
@@ -73,11 +74,10 @@ Portless 解决的是本地寻址问题；Gateway 解决的是产品路由问题
 | Risk Center       | `https://risk.groupher.localhost`       | 服务调试                       |
 | Converter         | `https://converter.groupher.localhost`  | 服务调试和健康检查             |
 
-用户不应从 Main、Dashboard 或 Auth 的直接调试域名进入完整产品流程。登录、退出和
-跨应用导航统一从 `https://groupher.localhost` 进入，由 Gateway 模拟线上路由。
+公开页面使用 `https://groupher.localhost`；Workspace 和 Apply 使用独立的产品域名。登录、退出与回跳遵循各应用和 Auth 的共享认证合同。
 
 浏览器会访问的 Groupher 前端和 API 统一挂在 `*.groupher.localhost` 下，例如
-`main.groupher.localhost`、`dashboard.groupher.localhost` 和
+`community.groupher.localhost`、`ws.groupher.localhost` 和
 `api.groupher.localhost`。产品页面的 GraphQL 请求使用同源 `/graphql`，由
 Gateway 把 `groupher-auth.token` HttpOnly Cookie 以同名 Cookie 转发给 Phoenix；
 `api.groupher.localhost` 保留给 GraphiQL、诊断和服务间调用。这样不需要依赖浏览器
@@ -90,20 +90,21 @@ flowchart LR
   Browser["Browser"]
   Portless["Portless<br/>本地域名与 HTTPS"]
   Gateway["Gateway<br/>:3003"]
-  Main["Main<br/>:3000"]
-  Dashboard["Dashboard<br/>:3001"]
+  Community["Community<br/>:3007"]
+  Workspace["Workspace<br/>:3005"]
   Landing["Landing<br/>:3002"]
   Phoenix["Phoenix<br/>:4001"]
   Apps["其他子应用<br/>Dev Hub 管理的端口"]
 
-  Browser -->|"groupher.localhost<br/>main.groupher.localhost<br/>dashboard.groupher.localhost<br/>landing.groupher.localhost"| Portless
+  Browser -->|"groupher.localhost<br/>community.groupher.localhost<br/>ws.groupher.localhost<br/>workspace.groupher.localhost<br/>landing.groupher.localhost"| Portless
   Browser -->|"api.groupher.localhost"| Portless
   Portless --> Gateway
   Portless --> Phoenix
   Portless -. "直接调试域名" .-> Apps
 
-  Gateway --> Main
-  Gateway --> Dashboard
+  Gateway --> Community
+  Portless --> Community
+  Portless --> Workspace
   Gateway --> Landing
   Gateway --> Apps
 ```
@@ -116,9 +117,10 @@ flowchart LR
 
 ```bash
 portless alias groupher 3003
-portless alias main.groupher 3003
-portless alias dashboard.groupher 3003
-portless alias landing.groupher 3003
+portless alias community.groupher 3007
+portless alias ws.groupher 3005
+portless alias workspace.groupher 3005
+portless alias landing.groupher 3002
 portless alias auth.groupher 3004
 portless alias inspire-me.groupher 3010
 portless alias api.groupher 4001
@@ -129,10 +131,7 @@ portless alias converter.groupher 8000
 Uvicorn 还是其他运行时。因此当前 Phoenix mock 环境固定使用 `4001`、Document
 Converter 固定使用 `8000`，也可以直接接入，不需要先修改启动命令。
 
-Main、Dashboard 和 Landing 的浏览器域名都指向 Gateway，而不是直接指向各自的
-listener。Gateway 根据 host 和 pathname 将页面转发到对应应用，并优先把
-`/api/auth/*` 转发到 Auth。这样从任意产品子域发起登录时都不会绕过统一认证入口。
-各应用的 `3000`、`3001`、`3002` 仍由 Dev Hub 用于进程管理和内部转发。
+Workspace 的两个域名都指向同一个 listener，长名称页面入口规范至 `ws`。Community 与 Landing 由公共入口 Gateway 路由，也支持独立的应用域名。各应用端口仍由 Dev Hub 管理。
 
 未来如果希望多个 worktree 同时启动同一个应用，可以再让 Dev Hub 通过
 `portless run` 启动进程。Portless 会向子进程注入动态 `PORT`，并为 linked
@@ -230,7 +229,7 @@ portless clean
 - `.localhost` 地址只用于本机开发，不能进入生产配置或持久化业务数据。
 - Dev Hub 的健康检查可以继续访问实际端口；人类可见链接使用 Portless URL。
 - 托管别名的 DNS/TLS 探针使用 `HEAD /health`，核对 loopback DNS、SNI、可信 CA 和 `x-portless` 身份，保留 1500ms 预算；它不依据 HTTP 状态判断业务健康，也不进入应用首页 SSR。各服务的业务就绪状态仍由自身声明的健康路径单独核验。
-- 用户流程必须经过 Gateway，直接子应用域名只用于隔离调试。
+- 公共产品请求通过 Gateway，Workspace、Apply 使用各自独立的产品域名。
 - 浏览器 API、CORS、Cookie 和 OAuth callback 必须作为同一套本地域名方案验证。
 - Dev Hub 的浏览器指标 CORS 白名单从各服务的 `portlessUrl` 自动生成，并同时保留
   `localhost:<port>` 与 `127.0.0.1:<port>`，避免新增或改名子应用时遗漏来源。
@@ -242,7 +241,7 @@ portless clean
 首期已经建立命名和映射，没有改变 Dev Hub 的进程模型：
 
 1. 使用仓库锁定的 Portless 版本，执行 `pnpm run portless:setup` 安装并信任本地 CA。
-2. 使用 `pnpm run portless:sync` 为 Gateway、Main、Dashboard、Landing、Auth、Phoenix
+2. 使用 `pnpm run portless:sync` 为 Gateway、Community、Workspace、Landing、Auth、Phoenix
    和 Converter 重建固定 alias。
 3. 将浏览器 GraphQL endpoint 改为同源 `/graphql`，由 Gateway 转发到 Phoenix。
 4. 补充 Phoenix 本地 CORS 和 Auth Session 所需的域名配置。

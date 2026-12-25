@@ -79,7 +79,7 @@ request R3 -----> operation B --> change 302 --+              |
 
 ## 管理员从 Dash 查日志
 
-Dash 在当前社区的管理导航提供「日志」入口。管理员可以从 Ticket 和大致日期开始，找到一次延迟，再沿记录查看请求、操作和后台任务。首版页面、查询和 `logger.read` 已实施；以下保留页面合同的设计依据，当前支持范围见模块 README。[Dash 宿主](../../../../frontend/dash/README.md)
+Dash 在当前社区的管理导航提供「日志」入口。管理员可以从 Ticket 和大致日期开始，找到一次延迟，再沿记录查看请求、操作和后台任务。首版页面、查询和 `logger.read` 已实施；以下保留页面合同的设计依据，当前支持范围见模块 README。[Dash 宿主](../../../../frontend/workspace/README.md)
 
 ### 图表、筛选与明细
 
@@ -116,7 +116,7 @@ Dash 在当前社区的管理导航提供「日志」入口。管理员可以从
 
 共享权限合同已增加可授予的 Community action `logger.read`。`PermissionChecklist` 为日志权限提供本地化标签「查看社区日志」。有权管理权限的操作者可将它授予指定社区的管理员。Dash 客户端从 AccountStore 取得登录身份，通过 `useGate` 判断当前社区的有效权限，控制导航入口和直接访问路由。切换社区时按目标社区重新判断。直接打开日志路由时，由该路由的页面组件显示等待、获准或「无权查看此社区日志」。首版 `useGate` 返回 `can`、`isLogin`、`loading` 与 `error`，区分权限事实仍在加载、查询失败和已经拒绝。服务端取数若返回 Passport 拒绝码 4353，页面同样显示无权状态。loader 负责带凭证取数，React hook 只在组件内使用。沿用现有 Community action 规则，平台 root 和本社区 lord 自动通过，其他管理员需要该社区的显式 grant。[权限合同](../../../../packages/contracts/gate.contract.json) · [PassportEditor](../../../../frontend/core/unit/PassportEditor/useLogic.ts) · [前端 useGate](../../../../frontend/core/hooks/useGate/index.ts) · [权限清单](../../../../frontend/core/unit/DsbThread/Admin/PermissionChecklist.tsx)
 
-Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发给 Phoenix。统计、列表和详情三个字段均按顺序执行 `M.Authorize, :login`、`M.Passport`（`logger.read`）、`M.FrontDesk, :community`，然后进入 resolver。resolver 转交已加载的 scope，领域读取层核对 actor、已解析的 `community_id` 和 action。聚合、列表和详情的关联展开均限定在该社区，并按社区级字段允许列表输出。现有 Activity 列表与统计可参考其 scope 传递、筛选规范化和 UTC 日桶实现。[Dash 服务端 GraphQL](../../../../frontend/dash/src/server/graphql.ts) · [Activity 字段声明](../../../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [Activity 读取层](../../../../backend/api/lib/groupher_server/activity/community_log.ex)
+Dash 服务端取数时从当前请求的 cookie 读取 Phoenix token 并转发给 Phoenix。统计、列表和详情三个字段均按顺序执行 `M.Authorize, :login`、`M.Passport`（`logger.read`）、`M.FrontDesk, :community`，然后进入 resolver。resolver 转交已加载的 scope，领域读取层核对 actor、已解析的 `community_id` 和 action。聚合、列表和详情的关联展开均限定在该社区，并按社区级字段允许列表输出。现有 Activity 列表与统计可参考其 scope 传递、筛选规范化和 UTC 日桶实现。[Dash 服务端 GraphQL](../../../../frontend/workspace/src/server/graphql.ts) · [Activity 字段声明](../../../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [Activity 读取层](../../../../backend/api/lib/groupher_server/activity/community_log.ex)
 
 日志读取审计写入独立的 PostgreSQL 审计表，记录 actor、目标社区、读取动作、时间、结果和允许列表内的筛选摘要。社区日志的统计、列表和详情只读诊断数据，刷新产生的审计记录不会出现在这些结果中。首版审计采用与诊断事件相同的保留时长，由清理任务按审计时间独立分批删除；具体天数随容量验收确定。社区视图仅输出获准字段；正文、评论、凭据、请求头和完整参数不入日志。按用户筛选本身会暴露账号活动。首版新增依赖 `logger.read` 的社区级授权 `logger.user.read`，控制 login 输入和按账号检索。该 grant 不代表已经提供身份字段展示；当前 GraphQL 日志类型不返回 actor、`initiator_key` 或账号身份字段。统计、列表和详情只要携带 login，Phoenix 均须先验证目标社区的两项权限，再解析账号；缺少授权返回 4353。仅有基础读取权时可按社区查日志；无论是否持有 `logger.user.read`，首版均使用不含账号身份字段的返回形状。身份字段展示属于尚未实现的后续计划，实施前须另行定义输出字段与授权规则。
 

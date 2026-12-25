@@ -54,7 +54,7 @@ test('prepare creates one private stable state and separate service identities',
   assert.deepEqual(first, second)
   assert.equal(await localEnvironmentStateMode(paths.state), 0o600)
   assert.equal((await (await import('node:fs/promises')).stat(paths.directory)).mode & 0o777, 0o700)
-  assert.notEqual(first.serviceCredentials.auth.secret, first.serviceCredentials.dash.secret)
+  assert.notEqual(first.serviceCredentials.auth.secret, first.serviceCredentials.workspace.secret)
   assert.notEqual(
     first.serviceCredentials['assets-hub'].secret,
     first.serviceCredentials.phoenix.secret,
@@ -63,8 +63,8 @@ test('prepare creates one private stable state and separate service identities',
     first.serviceCredentials['assets-read-worker'].secret,
     first.serviceCredentials['assets-hub'].secret,
   )
-  assert.equal(first.serviceCredentials.dash.clientId, 'dash-development')
-  assert.equal(first.serviceCredentials.dash.clientRef, 'dev-hub-local-dash')
+  assert.equal(first.serviceCredentials.workspace.clientId, 'workspace-development')
+  assert.equal(first.serviceCredentials.workspace.clientRef, 'dev-hub-local-workspace')
   assert.equal(
     first.serviceCredentials['assets-read-worker'].clientId,
     'assets-read-worker-development',
@@ -104,13 +104,13 @@ test('prepare creates one private stable state and separate service identities',
 test('preparation uses only the Hub configuration when application dotenv files exist', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'local-environment-independent-'))
   t.after(async () => rm(root, { recursive: true, force: true }))
-  const appFile = path.join(root, 'frontend/dash/.env.local')
+  const appFile = path.join(root, 'frontend/workspace/.env.local')
   await mkdir(path.dirname(appFile), { recursive: true })
   const contents = 'SERVICE_AUTH_CLIENT_SECRET=existing-local-secret\n'
   await writeFile(appFile, contents)
 
   const state = await prepareLocalEnvironment(root, {})
-  assert.notEqual(state.serviceCredentials.dash.secret, 'existing-local-secret')
+  assert.notEqual(state.serviceCredentials.workspace.secret, 'existing-local-secret')
   assert.equal(await readFile(appFile, 'utf8'), contents)
 })
 

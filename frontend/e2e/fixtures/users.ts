@@ -8,7 +8,7 @@ import {
 } from '../../../packages/contracts/src/auth'
 import { hub, seed } from './seed'
 
-type Sites = { community: string; dash: string }
+type Sites = { community: string; workspace: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
 type Users = {
   community: string
@@ -20,7 +20,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
   sites: [
     async ({}, use) => {
       const origins = {} as Sites
-      for (const app of ['community', 'dash'] as const) {
+      for (const app of ['community', 'workspace'] as const) {
         if (process.env.CI === 'true') {
           origins[app] = new URL(process.env[`E2E_${app.toUpperCase()}_URL`]!).origin
         } else {

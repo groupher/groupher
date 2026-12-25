@@ -1,6 +1,6 @@
 # Query / Store 边界收口与简化计划
 
-> 历史实施合同：本文的 Query confirmed owner、后台 reconcile 和发布缓存边界继续有效；Dsb 公共读取入口、`DsbShellStore` 命名及 BND-10 的编辑器临时状态归属，下一轮以 [Community / Dsb / DsbShell 状态边界重构](../dash/store-boundary-refactor.md)为目标。公共 Dsb 边界、pagi/contentShadow 与 DsbShell 命名已实施，其余 Editor 边界仍在迁移。
+> 历史实施合同：本文的 Query confirmed owner、后台 reconcile 和发布缓存边界继续有效；Dsb 公共读取入口、`DsbShellStore` 命名及 BND-10 的编辑器临时状态归属，下一轮以 [Community / Dsb / DsbShell 状态边界重构](../workspace/store-boundary-refactor.md)为目标。公共 Dsb 边界、pagi/contentShadow 与 DsbShell 命名已实施，其余 Editor 边界仍在迁移。
 >
 > 状态：2026-08-29 本地实现与自动验收已完成。真实 Cloudflare purge、跨 PoP 行为和生产告警
 > 仍属于发布门，不把本地测试结果冒充线上证据。
@@ -9,8 +9,8 @@
 > owner 重叠、兼容 facade、同步缺口和文档提前宣告完成的问题。实施时以本文的边界 invariant、
 > Phase B0–B5 和验收门为准。
 >
-> 主执行顺序见 [`workflow_query_store_reorg.md`](../dash/query-store-workflow.md)；Dsb working copy
-> 合同见 [`dashboard_store_reorg.md`](../dash/roadmap/store-reorganization.md)；公共缓存与 purge 见
+> 主执行顺序见 [`workflow_query_store_reorg.md`](../workspace/query-store-workflow.md)；Dsb working copy
+> 合同见 [`dashboard_store_reorg.md`](../workspace/roadmap/store-reorganization.md)；公共缓存与 purge 见
 > [`tanstack_rewrite/query_sync_cache.md`](../migrations/tanstack/query-sync-cache.md)。
 > 当前 viewer 跨刷新 read-your-writes 的窄 receipt/revision 提案见
 > [`tanstack_rewrite/optimistic_read_your_writes.md`](../migrations/tanstack/optimistic-read-your-writes.md)；

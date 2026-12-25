@@ -18,10 +18,17 @@ import useSalon from './salon'
 
 type TProps = {
   withName?: boolean
+  workspace?: boolean
+  beforeLogout?: () => Promise<boolean>
 } & TSpace
 
-const AccountUnit: FC<TProps> = ({ withName = false, ...spacing }) => {
-  const s = useSalon({ ...spacing })
+const AccountUnit: FC<TProps> = ({
+  withName = false,
+  workspace = false,
+  beforeLogout,
+  ...spacing
+}) => {
+  const s = useSalon({ ...spacing, workspace, withName })
 
   const { isLogin, user, loading } = useAccount()
   const { communityLayout } = useLayout()
@@ -38,7 +45,7 @@ const AccountUnit: FC<TProps> = ({ withName = false, ...spacing }) => {
     <div className={s.wrapper}>
       {isLogin && user ? (
         <div className={s.hoverBox}>
-          <LoggedInAccount user={user} />
+          <LoggedInAccount user={user} beforeLogout={beforeLogout} workspace={workspace} />
         </div>
       ) : (
         <button
@@ -52,7 +59,7 @@ const AccountUnit: FC<TProps> = ({ withName = false, ...spacing }) => {
       )}
       {!isLogin && withName && <div className={s.nickname}>未登入</div>}
       {isLogin && withName && <div className={s.nickname}>{user?.nickname}</div>}
-      {communityLayout === COMMUNITY_LAYOUT.SIDEBAR && <div className='grow' />}
+      {!workspace && communityLayout === COMMUNITY_LAYOUT.SIDEBAR && <div className='grow' />}
     </div>
   )
 }

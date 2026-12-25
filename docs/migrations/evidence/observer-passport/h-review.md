@@ -4,13 +4,13 @@
 
 ## P1-01 · 首次证据请求
 
-详情的 `snapshotToken` 绑定 Finding 身份、Detector 版本、处置版本及当前、历史、复发的时间边界。Evidence 在完成权限和来源检查后，以同一条 Finding 校验快照和构造查询。游标继续绑定证据模式与筛选条件。Dash 对失效的快照或游标清除分页并自动刷新一次，连续失效时保留手动重试。 [后端回归](../../../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs) · [Dash 回归](../../../../frontend/dash/src/features/mcp-insights/Insights.test.tsx)
+详情的 `snapshotToken` 绑定 Finding 身份、Detector 版本、处置版本及当前、历史、复发的时间边界。Evidence 在完成权限和来源检查后，以同一条 Finding 校验快照和构造查询。游标继续绑定证据模式与筛选条件。Dash 对失效的快照或游标清除分页并自动刷新一次，连续失效时保留手动重试。 [后端回归](../../../../backend/api/test/groupher_server/monitor/mcp_findings_test.exs) · [Dash 回归](../../../../frontend/workspace/src/features/mcp-insights/Insights.test.tsx)
 
 在真实 Chrome 中暂停第一次 Evidence 请求，让 Observer 执行第二次检测，再放行原请求。GraphQL 返回 `finding_snapshot_stale`，页面从 5 条自动恢复至 10 条，点击第二次检测新增的调用可打开对应 Trace。隔离库里同一交错用例的 Ecto telemetry 显示过期请求读取 Calls 0 次，刷新后 1 次，该次 Calls SELECT 为 0.366 毫秒。此处只统计 Calls 读取，授权和 Finding 查询另计。
 
 ## P1-02 · 重开与版本范围
 
-同一处置后的窗口写入 5 条旧版和 5 条新版错误。Chrome 对照原始调用 ID 验证补充历史只含 5 条旧版，单条下钻链接保留时间和截止点。复发只有新版 5 条。人工重开后再次进入详情，Evidence 和「打开 Traces」均只有新版 5 条，链接携带实际版本。后端回归另覆盖普通扫描接管后解除版本限定。 [查询](../../../../backend/api/lib/groupher_server/monitor/findings/mcp_query.ex) · [下钻](../../../../frontend/dash/src/features/mcp-insights/FindingDetail.tsx)
+同一处置后的窗口写入 5 条旧版和 5 条新版错误。Chrome 对照原始调用 ID 验证补充历史只含 5 条旧版，单条下钻链接保留时间和截止点。复发只有新版 5 条。人工重开后再次进入详情，Evidence 和「打开 Traces」均只有新版 5 条，链接携带实际版本。后端回归另覆盖普通扫描接管后解除版本限定。 [查询](../../../../backend/api/lib/groupher_server/monitor/findings/mcp_query.ex) · [下钻](../../../../frontend/workspace/src/features/mcp-insights/FindingDetail.tsx)
 
 ## P2-01 · 工具结果
 

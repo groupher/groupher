@@ -7,6 +7,7 @@
 本目录保留跨应用或跨框架的阶段性迁移记录；稳定的当前合同应回到所属应用、Feature
 或 Architecture。
 
+- [Dash 原地升级为 Workspace](dash-to-workspace.md)：已在本地实施 Home、CMS、Insights、Dash 四个 Tab，记录路由归属、布局复用与验收结果。
 - [业务场景验收实施计划](business-scenarios.md)按 BS0～BS8 组织跨服务验收、业务场景、联合反例和性能验证。
 - [Interaction SQL、EventHub、Search、Subs 与 Messaging 实施总计划](interaction-search-eventhub.md)统一跨项目依赖、联合切换与 B0～B6 测量节点。
 - [FrontDesk Project 与 Search](frontdesk-project-search.md)及 [QueryBuilder](query-builder.md)列出资源提取、查询、索引和匹配的实施顺序。

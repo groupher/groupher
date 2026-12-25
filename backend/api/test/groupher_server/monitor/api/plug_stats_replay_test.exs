@@ -42,7 +42,7 @@ defmodule GroupherServer.Test.Monitor.API.PlugStatsReplayTest do
       |> put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
-      |> put_req_header("origin", "https://dash.groupher.localhost")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
 
     query =
       "mutation($expires:DateTime!,$grants:[CredentialGrantInput!]!){createCredential(mode:API,name:\"plug-stats-replay\",expiresAt:$expires,grants:$grants){token}}"

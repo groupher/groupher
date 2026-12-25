@@ -6,10 +6,10 @@ Groupher 产品 MCP 的本地 stdio 入口。宿主通过配置提供 API 地址
 
 在指定本地或隔离环境的 Phoenix 服务设置 `MCP_GRAPHQL_ENABLED=true` 并重启 Phoenix。Dev Hub 可通过 Phoenix 的本地配置设置该值。关闭时源站返回 HTTP 503（`MCP unavailable`）；生产环境默认关闭，`seed_prod` 始终关闭。
 
-| 变量                 | 必填 | 说明                                                             |
-| -------------------- | ---- | ---------------------------------------------------------------- |
-| `GROUPHER_ENDPOINT`  | 是   | Groupher API 地址。可以带或不带 `/mcp/graphql`；未带时自动拼接。 |
-| `GROUPHER_MCP_TOKEN` | 是   | 在社区 Dash「第三方 / MCP」中签发的 MCP 凭据，明文只显示一次。   |
+| 变量                 | 必填 | 说明                                                                     |
+| -------------------- | ---- | ------------------------------------------------------------------------ |
+| `GROUPHER_ENDPOINT`  | 是   | Groupher API 地址。可以带或不带 `/mcp/graphql`；未带时自动拼接。         |
+| `GROUPHER_MCP_TOKEN` | 是   | 在社区 Workspace「设置 / 集成 / MCP」中签发的 MCP 凭据，明文只显示一次。 |
 
 ```bash
 GROUPHER_ENDPOINT=http://127.0.0.1:4000 \
@@ -45,7 +45,7 @@ pnpm --filter @groupher/mcp-server start
 
 `MCP_AUTH_SIGN_IN_URL` 指定受信任 Auth 宿主的 `/api/auth/signin`。Auth 的共享 Cookie 域须覆盖 MCP 宿主，Auth 的回跳策略须接受该宿主的 `/authorize/resume`。
 
-使用原生 Provider 管理客户端连接。断开或授权码重放不撤销 Phoenix 业务凭据。要收回业务权限，在 Dash 撤销凭据或社区 grant。Auth 服务客户端需配置 `mcp:issue`、`mcp:lifecycle`、`mcp:query`。迁移后重启 Auth、Phoenix 和 Worker，旧 MCP 凭据重签并重新同意。升级 Provider 时复跑以上两组测试，核对[撤销边界](../../docs/mcp/authorization.md#远程-oauth-撤销)。
+使用原生 Provider 管理客户端连接。断开或授权码重放不撤销 Phoenix 业务凭据。要收回业务权限，在 Workspace 撤销凭据或社区 grant。Auth 服务客户端需配置 `mcp:issue`、`mcp:lifecycle`、`mcp:query`。迁移后重启 Auth、Phoenix 和 Worker，旧 MCP 凭据重签并重新同意。升级 Provider 时复跑以上两组测试，核对[撤销边界](../../docs/mcp/authorization.md#远程-oauth-撤销)。
 
 ### Dev Hub 托管
 
@@ -53,7 +53,7 @@ pnpm --filter @groupher/mcp-server start
 2. 通过 Dev Hub 将本地 Phoenix 的 `MCP_GRAPHQL_ENABLED` 设为 `true` 后重启 Phoenix，再运行 `pnpm devhub start mcp`。用 `pnpm devhub url mcp` 取得客户端使用的完整资源 URL。Worker 的 KV 按 checkout 保存。Dev Hub 分别给 Worker 和 Auth 注入签名私钥与验证公钥。
 3. 用 `pnpm devhub mcp register 'Codex CLI' '<完整 loopback 回调 URI>'` 预注册客户端。该命令核对当前 Hub 归属，并通过 Worker 的本地受保护入口写入 KV。Codex 的回调 ID 算法和客户端命令见[远程托管路线图](../../docs/mcp/roadmap/remote-hosting.md#首个客户端与后续交付入口)。
 
-托管本地 Cloudflare 配置启用 Insights 采集。具备 `mcp.insights.read` 的账号可以在 Dash `/mcp-insights` 查看实测调用。Findings 每 15 分钟计算一次。 [Dev Hub 链路验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md#dev-hub-整链验收)
+托管本地 Cloudflare 配置启用 Insights 采集。具备 `mcp.insights.read` 的账号可以在 Workspace `/mcp-insights` 查看实测调用。Findings 每 15 分钟计算一次。 [Dev Hub 链路验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md#dev-hub-整链验收)
 
 托管本地配置同时开启 `MCP_INSIGHTS_FEEDBACK_ENABLED`。成功的 Overview 和 Pages 支持可选 `intent`（`view`、`compare`、`inspect`），并返回绑定当前 OAuth 授权的 `callRef`。Agent 可以在 24 小时内提交一次 `missing_capability`。当摘要尚未入库时，原引用可稍后重试。同一调用和类别重复提交返回已有结果，反馈调用本身不计入工具调用统计。 [F 批验收](../../docs/migrations/evidence/observer-passport/mcp-insights-followup.md)
 
@@ -83,7 +83,7 @@ pnpm --filter @groupher/mcp-server start
 
 收到上游响应头后，Worker 仍需读取并验证响应正文。等待超时、正文中断和不可解析响应记作 `unknown`，省略 `upstream_result` 并保留可验证的请求标识。已读到有效 GraphQL 错误时按执行结果分类。上游已确认结果后发生响应构造失败时，保留 `upstream_result` 并记录交付阶段失败。
 
-新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Dash 工具合同](../../packages/contracts/mcp-tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
+新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Workspace 工具合同](../../packages/contracts/mcp-tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
 
 从 `backend/mcp` 运行以下命令。执行时，离线验收使用专用占位域名和占位 KV ID。
 
@@ -115,14 +115,14 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 两个发布 Edge Router 的 workflow 均从 GitHub 的 `press-production` 环境读取 `MCP_RESOURCE`、`MCP_ACCESS` 和 `MCP_ALLOWED_IPS`。将 `MCP_RESOURCE` 设为 `https://mcp.groupher.com`。默认模式是 `disabled`，已登记的 MCP 路由返回 503。受限验收设置 `MCP_ACCESS=restricted`，并把浏览器和客户端的固定出口 IP 以逗号分隔填入 `MCP_ALLOWED_IPS`，使用 Cloudflare 实际提供的 IP 文本格式。Edge 以 Worker Route 收到的 `CF-Connecting-IP` 判定，名单外和缺少来源 IP 的请求返回 403。公开发布设置 `MCP_ACCESS=public`。
 
 1. 从允许及未允许的出口分别请求 discovery。允许出口应取得 metadata，未允许出口应收到 403。从允许出口使用已登记客户端发起 OAuth，并确认 Phoenix 开关关闭时签发不可用。
-2. 开启 Phoenix 后，用相同出口验收换码、刷新、五个工具、Dash 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
+2. 开启 Phoenix 后，用相同出口验收换码、刷新、五个工具、Workspace 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
 3. 用合成账号和受控请求流验证 Auth 生产 Service Token 额度。记录同一 MCP 服务客户端的签发、生命周期检查与查询总量，逐步升至每 60 秒 10 次附近，观测 Auth 日志中的 429、`Retry-After` 和 MCP 工具错误里的等待时间。等窗口结束后确认工具恢复。对照请求 ID 区分 Auth 共享额度和 Phoenix 凭据额度，并以预期首发流量复核余量。通过后再切公开模式。
 
 两个 Edge 发布入口在受限及公开模式运行 Auth 定向测试，核对生产额度和 `/oauth2/token` 的共享限流键、429 和 `Retry-After`。`pnpm --filter @groupher/mcp-server test:oauth` 验证 MCP 工具错误透传 Auth 的重试等待时间。
 
 ### Codex CLI 回归
 
-`pnpm --filter @groupher/mcp-server test:codex` 使用本机 Codex CLI，也接受 `MCP_CODEX_BINARY` 指定路径。runner 启动短期本机回环 fixture，使用独立的 Codex 配置及 OAuth KV。它通过真实 CLI 的 `mcp login --no-browser` 完成已预注册的 PKCE 登录，再让 App Server 调用全部五个工具。同一 runner 也以独立预注册记录验证官方 MCP JavaScript SDK 客户端的 discovery、PKCE 换码和五个工具。fixture 使用合成身份，并在退出时清理配置和令牌。真实身份提供方、Dash 浏览器与生产部署验收另见交付清单。
+`pnpm --filter @groupher/mcp-server test:codex` 使用本机 Codex CLI，也接受 `MCP_CODEX_BINARY` 指定路径。runner 启动短期本机回环 fixture，使用独立的 Codex 配置及 OAuth KV。它通过真实 CLI 的 `mcp login --no-browser` 完成已预注册的 PKCE 登录，再让 App Server 调用全部五个工具。同一 runner 也以独立预注册记录验证官方 MCP JavaScript SDK 客户端的 discovery、PKCE 换码和五个工具。fixture 使用合成身份，并在退出时清理配置和令牌。真实身份提供方、Workspace 浏览器与生产部署验收另见交付清单。
 
 设置 `MCP_CODEX_BROWSER=1` 可以在同一 runner 中通过本机 Chrome 验证同意页。浏览器测试使用单独预注册的回环客户端，验证取消、再次打开和明确同意。
 

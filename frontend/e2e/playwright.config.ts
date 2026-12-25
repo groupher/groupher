@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { registryRoot } from '../../local/dev-hub/src/server/storage-paths'
 import { assertLegacyE2ECheckout } from './checkout-guard'
 
-const app = process.env.E2E_APP ?? 'dash'
+const app = process.env.E2E_APP ?? 'workspace'
 const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1'
 const browserChannel = useSystemChrome ? 'chrome' : 'chromium'
 const mockGraphQLPath = process.env.MOCK_GRAPHQL_PATH ?? '/graphql'
@@ -14,7 +14,7 @@ const mockGraphQLEndpoint = new URL(
   `http://localhost:${process.env.MOCK_GRAPHQL_PORT ?? '4001'}`,
 ).href
 const mockAuthGraphQLEndpoint = new URL(mockGraphQLPath, 'http://127.0.0.1:4104').href
-const dashPort = process.env.DASH_E2E_PORT ?? '3103'
+const workspacePort = process.env.WORKSPACE_E2E_PORT ?? '3103'
 const repoRoot = path.resolve(__dirname, '../..')
 assertLegacyE2ECheckout(repoRoot, registryRoot())
 
@@ -51,15 +51,15 @@ const webServerCommand = (command: string) =>
     : { command }
 
 const appConfig = {
-  dash: {
-    cmd: `bun x --bun --no-install cross-env E2E_AUTH_STACK=1 PORT=${dashPort} GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} ${appDevCommand('@groupher/frontend-dash')}`,
-    url: `http://dash.groupher.localhost:${dashPort}`,
-    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/dash'),
+  workspace: {
+    cmd: `bun x --bun --no-install cross-env E2E_AUTH_STACK=1 PORT=${workspacePort} GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockGraphQLEndpoint} ${appDevCommand('@groupher/frontend-workspace')}`,
+    url: `http://ws.groupher.localhost:${workspacePort}`,
+    testDir: path.join(repoRoot, 'frontend/e2e/scenarios/workspace'),
   },
-  'dash-api-tokens': {
-    cmd: `bun x --bun --no-install cross-env E2E_AUTH_STACK=1 PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql ${appDevCommand('@groupher/frontend-dash')}`,
-    url: 'http://dash.groupher.localhost:3103',
-    testDir: path.join(repoRoot, 'frontend/e2e/tests/dash-api-tokens'),
+  'workspace-api-tokens': {
+    cmd: `bun x --bun --no-install cross-env E2E_AUTH_STACK=1 PORT=3103 GRAPHQL_ENDPOINT=http://127.0.0.1:4001/graphql ${appDevCommand('@groupher/frontend-workspace')}`,
+    url: 'http://ws.groupher.localhost:3103',
+    testDir: path.join(repoRoot, 'frontend/e2e/tests/workspace-api-tokens'),
   },
   landing: {
     cmd: `bun x --bun --no-install cross-env PORT=3102 ${appDevCommand('@groupher/frontend-landing')}`,
@@ -68,7 +68,7 @@ const appConfig = {
   },
   auth: {
     cmd: '',
-    url: 'http://dash.groupher.localhost:3103',
+    url: 'http://ws.groupher.localhost:3103',
     testDir: path.join(repoRoot, 'frontend/e2e/scenarios/auth'),
   },
   'community-ssr': {
@@ -98,11 +98,11 @@ const mockServerCommand = (port: string, auth = false) => {
   return `bun x --bun --no-install cross-env ${env} ${server}`
 }
 const authHostResolverRules = [
-  'MAP dash.groupher.localhost 127.0.0.1',
+  'MAP ws.groupher.localhost 127.0.0.1',
   'MAP auth.groupher.localhost 127.0.0.1',
   'MAP community.groupher.localhost 127.0.0.1',
 ].join(',')
-const tokenStack = app === 'dash-api-tokens'
+const tokenStack = app === 'workspace-api-tokens'
 const communityStack = app === 'community' || tokenStack
 const backendCommand = tokenStack
   ? 'cd backend/api && mix run scripts/api_token_browser_fixture.exs && PHX_SERVER=true mix phx.server'
@@ -138,7 +138,7 @@ const webServer: TWebServer[] = communityStack
         },
         {
           ...webServerCommand(
-            `bun x --bun --no-install cross-env NODE_ENV=test E2E_AUTH_STACK=1 AUTH_GITHUB_ID=e2e-github AUTH_GITHUB_SECRET=e2e-github-secret PORT=3104 AUTH_URL=http://auth.groupher.localhost:3104 AUTH_COOKIE_SECURE=true AUTH_COOKIE_DOMAIN=.groupher.localhost NEXTAUTH_SECRET=e2e-auth-secret-e2e-auth-secret SERVICE_AUTH_CLIENT_ID=auth-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} AUTH_TEST_ALLOWED_ORIGINS=http://dash.groupher.localhost:3103,http://community.groupher.localhost:3107 pnpm --filter @groupher/backend-auth exec bun src/e2e/server.ts`,
+            `bun x --bun --no-install cross-env NODE_ENV=test E2E_AUTH_STACK=1 AUTH_GITHUB_ID=e2e-github AUTH_GITHUB_SECRET=e2e-github-secret PORT=3104 AUTH_URL=http://auth.groupher.localhost:3104 AUTH_COOKIE_SECURE=true AUTH_COOKIE_DOMAIN=.groupher.localhost NEXTAUTH_SECRET=e2e-auth-secret-e2e-auth-secret SERVICE_AUTH_CLIENT_ID=auth-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} AUTH_TEST_ALLOWED_ORIGINS=http://ws.groupher.localhost:3103,http://community.groupher.localhost:3107 pnpm --filter @groupher/backend-auth exec bun src/e2e/server.ts`,
           ),
           cwd: repoRoot,
           gracefulShutdown,
@@ -148,7 +148,7 @@ const webServer: TWebServer[] = communityStack
         },
         {
           ...webServerCommand(
-            `bun x --bun --no-install cross-env PORT=3103 GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} SERVICE_AUTH_CLIENT_ID=publisher-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-dash')}`,
+            `bun x --bun --no-install cross-env PORT=3103 GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} PHOENIX_GRAPHQL_ENDPOINT=${mockAuthGraphQLEndpoint} SERVICE_AUTH_CLIENT_ID=publisher-e2e SERVICE_AUTH_CLIENT_SECRET=e2e-secret SERVICE_AUTH_TOKEN_ENDPOINT=http://127.0.0.1:4104/oauth2/token NEXT_PUBLIC_AUTH_ENDPOINT=http://auth.groupher.localhost:3104/api/auth E2E_AUTH_STACK=1 ${appDevCommand('@groupher/frontend-workspace')}`,
           ),
           cwd: repoRoot,
           gracefulShutdown,
@@ -181,7 +181,7 @@ const webServer: TWebServer[] = communityStack
           ...webServerCommand(cmd),
           cwd: repoRoot,
           gracefulShutdown,
-          url: app === 'dash' ? `http://127.0.0.1:${dashPort}/health` : url,
+          url: app === 'workspace' ? `http://127.0.0.1:${workspacePort}/health` : url,
           // Reusing an already-running server can accidentally run tests against the wrong app.
           reuseExistingServer: false,
           timeout: 120_000,

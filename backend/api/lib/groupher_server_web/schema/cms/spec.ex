@@ -3295,8 +3295,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Editable wallpaper settings by theme."
     field(:wallpaper_settings, non_null(:wallpaper_settings_by_theme)) do
-      resolve(fn dashboard, _, _ ->
-        {:ok, CMS.wallpaper_settings(dashboard.community_id)}
+      resolve(fn dashboard, _, resolution ->
+        CMS.wallpaper_editor_settings(dashboard.community_id, resolution.context[:cur_user])
       end)
     end
 
@@ -3314,8 +3314,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:wallpaper_history, non_null(list_of(non_null(:wallpaper_snapshot)))) do
       arg(:theme, non_null(:wallpaper_theme))
 
-      resolve(fn dashboard, %{theme: theme}, _ ->
-        {:ok, CMS.list_wallpaper_history(dashboard.community_id, theme)}
+      resolve(fn dashboard, %{theme: theme}, resolution ->
+        CMS.wallpaper_editor_history(dashboard.community_id, theme, resolution.context[:cur_user])
       end)
     end
 

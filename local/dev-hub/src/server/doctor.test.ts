@@ -18,8 +18,8 @@ import { SERVICE_DEFINITIONS } from './services.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
 test('service diagnosis follows the configured dependency chain and reports unavailable states', () => {
-  const report = diagnoseServiceDependencies('dash', SERVICE_DEFINITIONS, [
-    { id: 'dash', status: 'running', publicUrl: 'https://dash.example' },
+  const report = diagnoseServiceDependencies('workspace', SERVICE_DEFINITIONS, [
+    { id: 'workspace', status: 'running', publicUrl: 'https://workspace.example' },
     { id: 'phoenix', status: 'stopped' },
   ])
   assert.equal(report.target.status, 'running')
@@ -34,13 +34,13 @@ test('service diagnosis follows the configured dependency chain and reports unav
     /Unknown service/,
   )
   assert.equal(
-    diagnoseServiceDependencies('dash', SERVICE_DEFINITIONS, null).target.status,
+    diagnoseServiceDependencies('workspace', SERVICE_DEFINITIONS, null).target.status,
     'unknown',
   )
 })
 
 test('required paths take precedence over optional paths throughout the chain', () => {
-  const base = SERVICE_DEFINITIONS.find((item) => item.id === 'dash')!
+  const base = SERVICE_DEFINITIONS.find((item) => item.id === 'workspace')!
   const definition = (
     id: string,
     requiredDependencies: string[],
@@ -67,7 +67,7 @@ test('required paths take precedence over optional paths throughout the chain', 
 })
 
 test('optional service summary distinguishes stopped, transitioning and unknown states', () => {
-  const base = SERVICE_DEFINITIONS.find((item) => item.id === 'dash')!
+  const base = SERVICE_DEFINITIONS.find((item) => item.id === 'workspace')!
   const ids = ['stopped', 'starting', 'unknown', 'external', 'running']
   const definitions = [
     { ...base, id: 'root', startPolicy: { optionalDependencies: ids } },
@@ -104,7 +104,7 @@ test('doctor reports ownership and migration state without disclosing the claim'
     const report = await diagnoseEnvironment(root, directory, {
       portless: async () => ({ mode: 'HTTPS' }),
       services: async () => [
-        { id: 'dash', status: 'running', publicUrl: 'https://dash.groupher.localhost' },
+        { id: 'workspace', status: 'running', publicUrl: 'https://ws.groupher.localhost' },
       ],
       inspect: async (_root, purpose) => {
         seen.push(purpose)
@@ -128,7 +128,7 @@ test('doctor reports ownership and migration state without disclosing the claim'
     assert.equal(report.databases.test, null)
     assert.ok(report.databases.dev)
     assert.deepEqual(report.services, [
-      { id: 'dash', status: 'running', publicUrl: 'https://dash.groupher.localhost' },
+      { id: 'workspace', status: 'running', publicUrl: 'https://ws.groupher.localhost' },
     ])
   } finally {
     await rm(base, { recursive: true, force: true })

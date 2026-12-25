@@ -163,7 +163,7 @@ Lord 检查集中在管理用例，四个管理字段共用。首版沿用现有
 
 ## 第五批 · Dash 三方集成与端到端验收
 
-**前置**：第二批管理接口与第四批实际 URL 就绪。**改动范围**覆盖 Dash 的 `/$community/third-part/api-tokens` 子路由、同级标签、列表、创建表单和撤销操作。沿用现有三方集成布局、取数方式及权限勾选组件。候选项取自后端，列表显示名称、签发人、前缀、能力、有效期及状态。创建成功时允许复制完整 token；刷新后仅展示前缀。[三方集成布局](../../frontend/dash/src/routes/$community/third-part/route.tsx) · [权限勾选组件](../../frontend/core/unit/DsbThread/Admin/PermissionChecklist.tsx)
+**前置**：第二批管理接口与第四批实际 URL 就绪。**改动范围**覆盖 Dash 的 `/$community/third-part/api-tokens` 子路由、同级标签、列表、创建表单和撤销操作。沿用现有三方集成布局、取数方式及权限勾选组件。候选项取自后端，列表显示名称、签发人、前缀、能力、有效期及状态。创建成功时允许复制完整 token；刷新后仅展示前缀。[三方集成布局](../../frontend/workspace/src/routes/$community/third-part/route.tsx) · [权限勾选组件](../../frontend/core/unit/DsbThread/Admin/PermissionChecklist.tsx)
 
 **验收条件**
 
@@ -273,6 +273,6 @@ pnpm devhub db migrate --target test
 
 - 用实际编译后的 Schema 测有标记、有 action、未标记及无效声明。统计 grant 只开放显式标记的字段；用两个社区、两种 grant 组合验证入口、Dash 候选项和签发校验一致。
 - 将凭据撤销测试迁到仍可签发的统计 grant，用当前可签发的 token 验证工单字段拒绝访问。复杂度测试用允许执行的字段或明确开放的测试 fixture，断言拒绝原因确实是超出预算；保留预算内成功对照。
-- Edge 边界测试向 Worker dispatch 同时传 Bearer 和 cookie，断言发往 Phoenix 的路径、保留的 Authorization 及已删除的 cookie。独立的 Dash/Chromium/Phoenix/PostgreSQL 用例验证签发、调用和撤销，其脚本直连 Phoenix。这两组分别提供代理策略和应用生命周期证据；部署后的完整代理链路可另做 smoke。[Edge 转发测试](../../infra/edge-router/src/index.test.ts) · [Dash 生命周期用例](../../frontend/e2e/tests/dash-api-tokens/lifecycle.spec.ts)
+- Edge 边界测试向 Worker dispatch 同时传 Bearer 和 cookie，断言发往 Phoenix 的路径、保留的 Authorization 及已删除的 cookie。独立的 Dash/Chromium/Phoenix/PostgreSQL 用例验证签发、调用和撤销，其脚本直连 Phoenix。这两组分别提供代理策略和应用生命周期证据；部署后的完整代理链路可另做 smoke。[Edge 转发测试](../../infra/edge-router/src/index.test.ts) · [Dash 生命周期用例](../../frontend/e2e/tests/workspace-api-tokens/lifecycle.spec.ts)
 
 本地演练证据见 [MCP 凭据迁移与恢复](evidence/mcp-credentials/2026-12-12.md)。

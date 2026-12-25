@@ -4,6 +4,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import { feedbackRefreshMs } from '~/query/ticketFeedbackRefresh'
 import { ticketTimelinePage } from '~/schemas/pages/ticket'
 import type { TTicketFilter } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 
 import { DAY, DAYS } from './geometry'
 
@@ -14,8 +15,16 @@ export default function useTimelinePage(
   unscheduled: boolean,
   filter: TTicketFilter,
 ) {
+  const { accountScope } = useAccount()
   return useInfiniteQuery({
-    queryKey: ['ticket', 'timeline', community, unscheduled ? 'unscheduled' : start, filter],
+    queryKey: [
+      'ticket',
+      'timeline',
+      community,
+      unscheduled ? 'unscheduled' : start,
+      filter,
+      accountScope,
+    ],
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) => {
       const result = await browserGraphQLRequest(
@@ -28,7 +37,7 @@ export default function useTimelinePage(
           filter,
           pagi: { offset: { page: pageParam, size: 100 } },
         },
-        { signal },
+        { signal, accountScope: accountScope ?? undefined },
       )
       return result.ticketTimeline
     },

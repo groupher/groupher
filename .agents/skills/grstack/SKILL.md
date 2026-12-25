@@ -5,6 +5,8 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 # GrStack
 
+评估定位、功能取舍或跨模块体验时，先读[产品总览](../../../docs/product/README.md)和对应专题，再按当前工作树核对模块合同、实现与交付证据。涉及迁移时分开说明产品名称、现行行为和发布状态。
+
 评估和实施都遵循[仓库协作约定](../../../AGENTS.md)。动手前先看目标文件已有的改动，以便交付时辨认本次修改的差异块。
 
 CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)。公开门面及 Passport 全模块（含私有函数、宏、委托）禁用 `get_` 和 `load_` 前缀。直接写 `Passport.global_scope/1` 和 `CMS.community_passport_scope/2` 等资源名，按条件查询用 `community_by_slug/1`。改名同步调用方、seed 和测试，运行 `pnpm check:cms-facade-boundary`。

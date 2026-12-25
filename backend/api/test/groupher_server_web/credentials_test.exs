@@ -123,7 +123,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
-      |> put_req_header("origin", "https://dash.groupher.localhost")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
 
     ~m(owner community conn)a
   end
@@ -234,7 +234,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
-      |> put_req_header("origin", "https://dash.groupher.localhost")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
 
     response =
       post(member_conn, "/graphql", %{
@@ -319,7 +319,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
-      |> put_req_header("origin", "https://dash.groupher.localhost")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
       |> post("/graphql", query: @revoke, variables: %{id: id})
 
     assert %{"errors" => [%{"extensions" => %{"code" => 4353}}]} =

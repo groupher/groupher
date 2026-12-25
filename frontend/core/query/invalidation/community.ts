@@ -39,14 +39,24 @@ export const wallpaperEditor = (community: string): TQueryInvalidationTarget => 
 export const resolve = (target: TQueryInvalidationTarget): TQueryInvalidationPlan => {
   if (target.domain !== 'community') return { matches: [], refetch: 'active' }
 
+  if (target.target === 'wallpaper-editor')
+    return {
+      matches: [
+        {
+          domain: target.domain,
+          target: target.target,
+          matches: (key) => wallpaperEditorKeys.matchesCommunity(key, target.community),
+        },
+      ],
+      refetch: 'active',
+    }
+
   const key =
     target.target === 'slug'
       ? communityKeys.slug(target.community)
       : target.target === 'dashboard'
         ? dsbKeys.slug(target.community)
-        : target.target === 'wallpaper'
-          ? wallpaperKeys.slug(target.community)
-          : wallpaperEditorKeys.slug(target.community)
+        : wallpaperKeys.slug(target.community)
 
   return {
     matches: [{ domain: target.domain, target: target.target, matches: exact(key) }],

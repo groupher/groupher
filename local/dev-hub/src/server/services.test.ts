@@ -17,8 +17,13 @@ test('standalone services declare a four-item technology stack', () => {
 })
 
 test('frontend and Phoenix stacks match their runtime boundaries', () => {
-  const dash = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dash')
-  assert.deepEqual(dash?.technologies, ['tanstack-start', 'react', 'typescript', 'tailwindcss'])
+  const workspace = SERVICE_DEFINITIONS.find((definition) => definition.id === 'workspace')
+  assert.deepEqual(workspace?.technologies, [
+    'tanstack-start',
+    'react',
+    'typescript',
+    'tailwindcss',
+  ])
 
   const landing = SERVICE_DEFINITIONS.find((definition) => definition.id === 'landing')
   assert.deepEqual(landing?.technologies, ['tanstack-start', 'react', 'typescript', 'tailwindcss'])
@@ -61,7 +66,7 @@ test('frontend services keep the intended list order', () => {
     [
       'landing',
       'community',
-      'dash',
+      'workspace',
       'apply',
       'inspire-me',
       'widget-sandbox',
@@ -130,16 +135,16 @@ test('the request flow documents gateway routing and GraphQL dependencies', () =
     [
       { source: 'dev-gateway', target: 'auth', label: '/api/auth/*' },
       { source: 'dev-gateway', target: 'landing', label: '/, /pricing, /oss, /book-demo, /brand' },
-      { source: 'dev-gateway', target: 'dash', label: '/:community/dash/*' },
+      { source: 'dev-gateway', target: 'workspace', label: 'ws.groupher.localhost/*' },
       { source: 'dev-gateway', target: 'apply', label: '/apply/*' },
       { source: 'dev-gateway', target: 'press', label: '*.md, feed.*, llms.txt, sitemap.xml' },
       { source: 'press', target: 'phoenix', label: 'CMS.Press GraphQL projection' },
       { source: 'community', target: 'phoenix', label: 'GraphQL' },
-      { source: 'dash', target: 'phoenix', label: 'GraphQL' },
+      { source: 'workspace', target: 'phoenix', label: 'GraphQL' },
       { source: 'apply', target: 'phoenix', label: 'CommunityApplications GraphQL' },
       { source: 'apply', target: 'assets-hub', label: 'Application Logo upload' },
-      { source: 'dash', target: 'import', label: '/api/docs/import/*, /api/artiment/import' },
-      { source: 'dash', target: 'assets-hub', label: 'asset upload flow' },
+      { source: 'workspace', target: 'import', label: '/api/docs/import/*, /api/artiment/import' },
+      { source: 'workspace', target: 'assets-hub', label: 'asset upload flow' },
       { source: 'assets-hub', target: 'phoenix', label: 'trusted GraphQL' },
       { source: 'phoenix', target: 'assets-hub', label: 'asset callbacks' },
       { source: 'import', target: 'phoenix', label: 'trusted GraphQL' },
@@ -153,7 +158,7 @@ test('frontend app start chains match their local routing boundaries', () => {
     SERVICE_DEFINITIONS.map((definition) => [definition.id, definition.startPolicy]),
   )
 
-  assert.deepEqual(startPolicies.dash, {
+  assert.deepEqual(startPolicies.workspace, {
     defaultMode: 'chain',
     requiredDependencies: ['dev-gateway', 'auth', 'phoenix', 'assets-hub'],
     optionalDependencies: ['import', 'converter'],
@@ -180,12 +185,12 @@ test('the managed gateway routes to local frontend ports', () => {
   assert.deepEqual(
     {
       LANDING_SITE: gateway?.localEnvironment?.env?.LANDING_SITE,
-      DASH_SITE: gateway?.localEnvironment?.env?.DASH_SITE,
+      WORKSPACE_SITE: gateway?.localEnvironment?.env?.WORKSPACE_SITE,
       AUTH_SITE: gateway?.localEnvironment?.env?.AUTH_SITE,
     },
     {
       LANDING_SITE: LOCAL_SERVICE_ENDPOINTS.landing,
-      DASH_SITE: LOCAL_SERVICE_ENDPOINTS.dash,
+      WORKSPACE_SITE: LOCAL_SERVICE_ENDPOINTS.workspace,
       AUTH_SITE: LOCAL_SERVICE_ENDPOINTS.auth,
     },
   )
@@ -204,7 +209,7 @@ test('service configuration roots stay scoped to each runtime', () => {
     ]),
   )
 
-  assert.match(configByService.dash?.root || '', /frontend\/dash$/)
+  assert.match(configByService.workspace?.root || '', /frontend\/workspace$/)
   assert.match(configByService.landing?.root || '', /frontend\/landing$/)
   assert.match(configByService['dev-gateway']?.root || '', /infra\/dev-gateway$/)
   assert.match(configByService.auth?.root || '', /backend\/auth$/)
@@ -283,9 +288,9 @@ test('Auth-backed app chains enforce the live Service Identity startup contract'
 
   assert.equal(definitions.auth?.localEnvironment?.env?.DEV_HUB_SERVICE_AUTH_PROBE, 'true')
   assert.equal(definitions.auth?.env, undefined)
-  assert.equal(definitions.dash?.env, undefined)
+  assert.equal(definitions.workspace?.env, undefined)
   assert.equal(definitions.phoenix?.env, undefined)
-  for (const id of ['dash', 'apply']) {
+  for (const id of ['workspace', 'apply']) {
     assert.deepEqual(definitions[id]?.startupChecks, [
       {
         healthCheckName: 'phoenix-service-auth',
@@ -333,12 +338,15 @@ test('converter and import use matching local and Cloudflare project identities'
     const manifest = JSON.parse(readFileSync(`${REPO_ROOT}/backend/${id}/package.json`, 'utf8'))
     assert.equal(manifest.name, `@groupher/${id}`)
     if (id === 'converter') {
-      assert.equal(manifest.scripts['dev:managed'], 'bun x --bun --no-install cf dev --mode development')
+      assert.equal(
+        manifest.scripts['dev:managed'],
+        'bun x --bun --no-install cf dev --mode development',
+      )
     } else {
       assert.equal(service?.workerStateDir, true)
       assert.equal(
         manifest.scripts['dev:managed'],
-        `bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
+        'bun x --bun --no-install cf dev --mode development',
       )
       assert.equal(manifest.scripts.deploy, 'bun x --bun --no-install cf deploy --mode production')
     }
@@ -352,27 +360,30 @@ test('converter and import use matching local and Cloudflare project identities'
     assert.equal(SERVICE_DEPLOYMENT_TARGETS[id], undefined)
   }
 
-  const dashCloudflareConfig = readFileSync(
-    `${REPO_ROOT}/frontend/dash/cloudflare.config.ts`,
+  const workspaceCloudflareConfig = readFileSync(
+    `${REPO_ROOT}/frontend/workspace/cloudflare.config.ts`,
     'utf8',
   )
-  assert.doesNotMatch(dashCloudflareConfig, /dash-poc|import-poc|mode === 'poc'/)
-  assert.match(dashCloudflareConfig, /https:\/\/import\.groupher\.com/)
+  assert.doesNotMatch(workspaceCloudflareConfig, /workspace-poc|import-poc|mode === 'poc'/)
+  assert.match(workspaceCloudflareConfig, /https:\/\/import\.groupher\.com/)
 })
 
-test('dash bulk import routes through the standalone content import service', () => {
-  const dash = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dash')
+test('workspace bulk import routes through the standalone content import service', () => {
+  const workspace = SERVICE_DEFINITIONS.find((definition) => definition.id === 'workspace')
   const contentImport = SERVICE_DEFINITIONS.find((definition) => definition.id === 'import')
 
   assert.equal(
-    dash?.localEnvironment?.env?.NEXT_PUBLIC_ASSETS_HUB_ENDPOINT,
+    workspace?.localEnvironment?.env?.NEXT_PUBLIC_ASSETS_HUB_ENDPOINT,
     'https://assets-hub.groupher.localhost',
   )
   assert.equal(
-    dash?.localEnvironment?.env?.NEXT_PUBLIC_ASSETS_HUB_READ_ENDPOINT,
+    workspace?.localEnvironment?.env?.NEXT_PUBLIC_ASSETS_HUB_READ_ENDPOINT,
     'https://assets.groupher.localhost',
   )
-  assert.equal(dash?.localEnvironment?.env?.IMPORT_APP_ENDPOINT, LOCAL_SERVICE_ENDPOINTS.import)
+  assert.equal(
+    workspace?.localEnvironment?.env?.IMPORT_APP_ENDPOINT,
+    LOCAL_SERVICE_ENDPOINTS.import,
+  )
   assert.equal(
     contentImport?.localEnvironment?.env?.PHOENIX_GRAPHQL_ENDPOINT,
     LOCAL_SERVICE_GRAPHQL_ENDPOINTS.phoenix,
@@ -391,10 +402,10 @@ test('managed services expose stable Portless names and keep the API under the c
     assert.equal(new URL(service.portlessUrl || '').hostname.endsWith('.localhost'), true)
   }
 
-  const dash = SERVICE_DEFINITIONS.find((definition) => definition.id === 'dash')
-  assert.equal(dash?.portlessUrl, 'https://dash.groupher.localhost/health')
-  assert.equal(dash?.appUrl, 'http://127.0.0.1:3005/home/overview')
-  assert.equal(dash?.portlessAppUrl, 'https://dash.groupher.localhost/home/overview')
+  const workspace = SERVICE_DEFINITIONS.find((definition) => definition.id === 'workspace')
+  assert.equal(workspace?.portlessUrl, 'https://ws.groupher.localhost/health')
+  assert.equal(workspace?.appUrl, 'http://127.0.0.1:3005/home/overview')
+  assert.equal(workspace?.portlessAppUrl, 'https://ws.groupher.localhost/home/overview')
 
   const readWorker = SERVICE_DEFINITIONS.find(
     (definition) => definition.id === 'assets-read-worker',
@@ -411,7 +422,7 @@ test('managed services expose stable Portless names and keep the API under the c
     [{ id: 'local-provider', port: 8002, portlessUrl: 'https://assets.groupher.localhost/health' }],
   )
 
-  for (const id of ['auth', 'landing', 'dash', 'inspire-me', 'import', 'converter']) {
+  for (const id of ['auth', 'landing', 'workspace', 'inspire-me', 'import', 'converter']) {
     const service = SERVICE_DEFINITIONS.find((definition) => definition.id === id)
     assert.equal(
       new URL(service?.portlessUrl || '').hostname.endsWith('.groupher.localhost'),
@@ -442,7 +453,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'dev:auth': 'auth',
     'dev:community': 'community',
     'dev:converter': 'converter',
-    'dev:dash': 'dash',
+    'dev:workspace': 'workspace',
     'dev:dev-gateway': 'dev-gateway',
     'dev:edge-router': 'edge-router',
     'dev:icons': 'icons-gallery',
@@ -471,7 +482,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     'be.start': 'phoenix',
     'fe.dev.apply': 'apply',
     'fe.dev.community': 'community',
-    'fe.dev.dash': 'dash',
+    'fe.dev.workspace': 'workspace',
     'fe.dev.icons': 'icons-gallery',
     'fe.dev.inspire': 'inspire-me',
     'fe.dev.landing': 'landing',
@@ -506,7 +517,7 @@ test('public development entrypoints route through Dev Hub and service commands 
     },
     { file: 'frontend/apply/package.json', scripts: ['dev'], serviceId: 'apply' },
     { file: 'frontend/community/package.json', scripts: ['dev'], serviceId: 'community' },
-    { file: 'frontend/dash/package.json', scripts: ['dev'], serviceId: 'dash' },
+    { file: 'frontend/workspace/package.json', scripts: ['dev'], serviceId: 'workspace' },
     { file: 'frontend/inspire-me/package.json', scripts: ['dev'], serviceId: 'inspire-me' },
     { file: 'frontend/landing/package.json', scripts: ['dev'], serviceId: 'landing' },
     { file: 'frontend/mock-server/package.json', scripts: ['dev'], serviceId: 'mock-server' },
@@ -605,7 +616,9 @@ test('Vite-based Workers receive managed persistence without unsupported cf dev 
     const manifest = JSON.parse(readFileSync(`${REPO_ROOT}/${directory}/package.json`, 'utf8'))
     assert.equal(
       manifest.scripts[script],
-      `bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
+      directory === 'backend/import'
+        ? 'bun x --bun --no-install cf dev --mode development'
+        : `bun x --bun --no-install cf dev --mode development -- --host 127.0.0.1 --port ${port}`,
     )
     const viteConfig = readFileSync(`${REPO_ROOT}/${directory}/vite.config.ts`, 'utf8')
     assert.match(viteConfig, /persistState:/)
