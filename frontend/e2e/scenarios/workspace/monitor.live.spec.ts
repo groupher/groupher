@@ -568,12 +568,14 @@ test(
   async ({ monitor }) => {
     const page = await monitor.open('owner', '/home/monitoring/api?lang=en&view=records&status=200')
     await expect(page.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
+    const tabs = page.getByRole('navigation', { name: 'Workspace', exact: true })
+    const insights = tabs.getByRole('link', { name: 'Insights', exact: true })
+    await expect(insights).toHaveAttribute('href', /\/home\/monitoring\/api\?.*status=200/)
     const original = page.url()
     await page.getByRole('link', { name: 'Dash', exact: true }).click()
     await expect(page).toHaveURL(/\/home\/settings(?:\?|$)/)
     await page.getByRole('link', { name: 'SEO', exact: true }).click()
     await expect(page).toHaveURL(/\/home\/seo(?:\?|$)/)
-    const tabs = page.getByRole('navigation', { name: 'Workspace', exact: true })
     await expect(tabs.getByRole('link', { name: 'Dash', exact: true })).toHaveAttribute(
       'href',
       /\/home\/seo(?:\?|$)/,

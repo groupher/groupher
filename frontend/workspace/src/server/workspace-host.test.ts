@@ -3,6 +3,40 @@ import { describe, expect, it } from 'vitest'
 import { canonicalWorkspaceResponse } from './workspace-host'
 
 describe('Workspace canonical host', () => {
+  it('recognizes every community page when a slug overlaps a resource directory', () => {
+    const files = Object.keys(import.meta.glob('../routes/$community/**/*.tsx'))
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      if (/\/(?:-|route\.tsx)/.test(file)) continue
+      const path = file
+        .replace('../routes/$community/', '')
+        .replace(/(?:index)?\.tsx$/, '')
+        .replace('$id', '12')
+      const response = canonicalWorkspaceResponse(
+        new Request(`https://workspace.groupher.com/icons/${path}`, {
+          headers: { accept: 'text/html' },
+        }),
+      )
+      expect(response?.status, file).toBe(308)
+    }
+  })
+
+  it.each(['icons', 'avatars', 'wallpaper', 'locales', 'pattern', 'pwa', 'landing', 'src'])(
+    'keeps community pages under the static prefix %s',
+    (slug) => {
+      for (const path of ['overview', 'appearance/wallpaper', 'kanban/ticket/12']) {
+        const response = canonicalWorkspaceResponse(
+          new Request(`https://workspace.groupher.com/${slug}/${path}?lang=en`, {
+            headers: { accept: 'text/html' },
+          }),
+        )
+        expect(response?.headers.get('location')).toBe(
+          `https://ws.groupher.com/${slug}/${path}?lang=en`,
+        )
+      }
+    },
+  )
+
   it.each(['groupher.com', 'groupher.localhost', 'groupher-feature.localhost'])(
     'redirects only page navigations on %s',
     (root) => {
@@ -30,6 +64,8 @@ describe('Workspace canonical host', () => {
     '/@vite/client',
     '/@react-refresh',
     '/wallpaper/picture',
+    '/icons/overview/extra',
+    '/src/main.tsx',
   ])('rejects non-page routes even with navigation headers %s', (pathname) => {
     const response = canonicalWorkspaceResponse(
       new Request(`https://workspace.groupher.com${pathname}`, {

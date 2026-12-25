@@ -88,7 +88,8 @@ export default function MenuState({ platformEntry }: { platformEntry?: ReactNode
     setSubmenuCollapsed(collapsed)
   }, [collapsed, setSubmenuCollapsed])
 
-  useEffect(() => {
+  // Commit the confirmed address before the next tab can be clicked.
+  useLayoutEffect(() => {
     if (routeStatus !== 'valid' || !ready || communityPicker || !canAccess(section)) return
     const next = { href, view: menuView }
     const source = tab === 'cms' ? recordCmsRoute(next) : null

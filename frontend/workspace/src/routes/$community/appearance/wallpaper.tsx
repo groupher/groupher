@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { loadWallpaperEditor } from '@workspace/server/community'
 
-import useTheme from '~/hooks/useTheme'
 import { wallpaperEditorQueries } from '~/query'
 import { getAccountScope } from '~/stores/account/accountScope'
 import { getWallpaperThemeSavablePatch } from '~/stores/wallpaper/helper'
@@ -26,9 +25,9 @@ export const Route = createFileRoute('/$community/appearance/wallpaper')({
 
 function AppearanceWallpaperPage() {
   const wallpaper = useWallpaperDomain()
-  const { isDarkTheme } = useTheme()
-  const theme = isDarkTheme ? 'dark' : 'light'
-  const isTouched = Object.keys(getWallpaperThemeSavablePatch(wallpaper, theme)).length > 0
+  const isTouched =
+    Object.keys(getWallpaperThemeSavablePatch(wallpaper, 'light')).length > 0 ||
+    Object.keys(getWallpaperThemeSavablePatch(wallpaper, 'dark')).length > 0
 
   useWorkspaceEditGuard(isTouched)
 

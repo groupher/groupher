@@ -1,7 +1,9 @@
 defmodule GroupherServerWeb.WorkspaceAdmissionTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Accounts.Profiles.BrowserSessions
+  alias GroupherServer
+  alias GroupherServer.Accounts
+  alias Accounts.Profiles.BrowserSessions
 
   @admission """
   query WorkspaceAdmission($slug: String!) {

@@ -42,7 +42,7 @@ export default function useTimelinePage(
       return result.ticketTimeline
     },
     getNextPageParam: (last, pages) => (last.hasNextPage ? pages.length + 1 : undefined),
-    enabled: Boolean(community && accountScope),
+    enabled: Boolean(community),
     staleTime: 0,
     refetchInterval: feedbackRefreshMs(false, 0),
   })
