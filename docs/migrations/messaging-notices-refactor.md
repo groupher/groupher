@@ -6,6 +6,8 @@
 >
 > 相关文档：[Passport Permission 与 Admin](./passport-permissions-refactor.md)、[Co-authors](../feature/article/co-authors.md)、[Passport P0 消费者盘点](./evidence/passport-p0-consumers.md)。
 
+后续目标见 [Messaging 设计](../feature/messaging/README.md)和 [MSG0～MSG6 计划](messaging.md)。本页保留原批次边界与本地实施记录。后续业务名称和用户入口已重新规划，尚未切换。
+
 ## 范围与独立验收
 
 - Messaging 核心可独立验收：Notice 合同 / 生成 parity、旧表迁移、Dedup / Outbox 重试、双物理 Inbox 读取与已读事实、GraphQL / codegen 和当前生产者 / 消费者切换。使用隔离合成数据验证迁移及重试，不依赖 Co-authors C1 的 Article producer。

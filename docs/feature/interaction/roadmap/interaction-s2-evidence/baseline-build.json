@@ -1,0 +1,21 @@
+{
+  "source_sha": "d8ad327029b099ab87b95ca601c631ab4a3bb3d2",
+  "beam_count": 1453,
+  "aggregate_sha256": "16eaa0bed1347ffb80513441f0bc463265e707f3167d197ecdde002335c90b40",
+  "consumer_beams": {
+    "Elixir.GroupherServer.Accounts.Profiles.Persist.beam": "57b3123b5712b6ff36977b4695c184af02194bf853fd705e42fe2024b76d078b",
+    "Elixir.GroupherServer.CMS.Interactions.Consumers.Analysis.beam": "c91c0b8578cd75cc0760eeddf17db6b14a5bbac5c7bf5a46d3bcf9a5b1a4d376",
+    "Elixir.GroupherServer.CMS.Interactions.Consumers.Effects.beam": "80fc2a07eb21a88eb17ac8398ab0d0929af52f8865c81778d41fc29d471b87d9",
+    "Elixir.GroupherServer.CMS.Interactions.Consumers.Publications.beam": "2b06b476a8ef5f28d009ed5e71ce375b08ab09bf9f1c5d4bf0d8945a97c20836",
+    "Elixir.GroupherServer.CMS.Interactions.Consumers.beam": "5a78cccc814619ec7a00408cf1d705cfc56f414560866dff357d0473df985c98",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionConsumer.beam": "b29ab4d2c85b6c1d3cb989a687b19284cf7c0e5a24a5e3741d4ac5237126106b",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionDispatcher.beam": "8ae0c0d7899fb48e36e39537b16a97eee34e346a38ea1f5e504b9812a8b10e73",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionProgress.beam": "6198ca168d137e36ae71b839cba5f4b969e76f4b36e9fe23eb0796f8776888b8",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionQueue.beam": "60395e70569a08a3c314f491753b4a5621eb4aec6cd36e1cc94610c20525352f",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionRecovery.beam": "1c1e8c01b3ec3da8212df6bc6f924a8e83802aaa30605f7146afd344d4677f3c",
+    "Elixir.GroupherServer.CMS.Outbox.InteractionRetention.beam": "7efdccd60da5da66339dc753937c8f2b24b0043081e47020264b306603f939bb",
+    "Elixir.GroupherServer.Jobs.InteractionConsume.beam": "9a493fb5fe49bddbba6d1fe0427827239370df79b66819a202f7b7b9f728046c",
+    "Elixir.GroupherServer.Jobs.InteractionDispatch.beam": "56c510cfe65c1618c270dde232443e3c5b00027baec3149eb32d16f7981cdc10",
+    "Elixir.GroupherServer.Messaging.Notices.Persist.beam": "002e287628abcd86f123350bc440527595dd1955e02635bec1d16edbd4dd0386"
+  }
+}

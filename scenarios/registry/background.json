@@ -19,7 +19,7 @@
     "id": "background.projection",
     "checks": {
       "sql": {
-        "cases": ["post-upvote-delivery"]
+        "cases": ["post-upvote-publication"]
       }
     }
   }

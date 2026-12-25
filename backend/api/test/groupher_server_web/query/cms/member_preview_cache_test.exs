@@ -2,8 +2,10 @@ defmodule GroupherServer.Test.Query.CMS.MemberPreviewCacheTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.PublicCache
-  alias PublicCache.{Cloudflare, Model.Invalidation, Tags}
-  alias CMS.Interactions.{MemberPreviews, Model.MemberPreviewBatch}
+  alias PublicCache.{Cloudflare, Tags}
+  alias CMS.Interactions.{MemberPreviews, Model.ConsumerProgress}
+  alias CMS.Interactions.Consumers.Publications
+  alias CMS.Outbox.InteractionDispatcher
 
   @meta "meta { latestUpvotedUsers { login } upvotePreviewRevision upvotePreviewPending }"
 
@@ -142,41 +144,41 @@ defmodule GroupherServer.Test.Query.CMS.MemberPreviewCacheTest do
     command = Ecto.UUID.generate()
     assert {:ok, _} = CMS.Interactions.upvote(target, f.voter, command)
 
-    batch =
-      if event == :article_content_changed,
-        do: Repo.get_by!(MemberPreviewBatch, article_id: target.id, type: :upvote),
-        else: Repo.get_by!(MemberPreviewBatch, comment_id: target.id, type: :upvote)
+    target_type = if event == :article_content_changed, do: "article", else: "comment"
+    target_ref = to_string(target.id)
 
     for {_key, origin} <- readers, do: assert(origin.()["upvotePreviewPending"])
     assert Enum.map(readers, &cached(f.cache, &1)) == before
-    # Move the scheduled batch just beyond its deadline. No wall-clock sleeps in the test.
-    Repo.update!(
-      Ecto.Changeset.change(batch, available_at: DateTime.add(DateTime.utc_now(), -1, :second))
-    )
 
-    assert {:ok, _} = MemberPreviews.refresh(batch.batch_id)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+
+    progress =
+      Repo.get_by!(ConsumerProgress,
+        consumer: "cache",
+        scope_ref: "preview",
+        target_type: target_type,
+        target_ref: target_ref,
+        type: "upvote",
+        emotion: "fixed"
+      )
+
+    assert %{requested: 1, applied: 0} = progress
+    assert {:ok, _} = Publications.run(:cache)
+    assert %{requested: 1, applied: 1} = Repo.reload!(progress)
+    assert :ets.info(f.cache, :size) == 0
+
+    pending = Enum.map(readers, &cached(f.cache, &1))
+    assert Enum.all?(pending, & &1["upvotePreviewPending"])
+
+    assert {:ok, _} = MemberPreviews.run()
+    assert %{requested: 2, applied: 1} = Repo.reload!(progress)
     assert {:ok, _} = CMS.Interactions.upvote(target, f.voter, command)
-    assert {:ok, _} = MemberPreviews.refresh(batch.batch_id)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert %{requested: 2, applied: 1} = Repo.reload!(progress)
+    assert Enum.map(readers, &cached(f.cache, &1)) == pending
 
-    bindings = Repo.all(from(b in ArticleBinding, where: b.article_id == ^f.doc.id))
-
-    ids =
-      for b <- bindings,
-          phase <- [:pending, :refreshed],
-          do: MemberPreviews.Cache.causation_id(batch.batch_id, phase, b.id)
-
-    rows = Repo.all(from(r in Invalidation, where: r.causation_id in ^ids))
-    assert length(rows) == 4
-
-    for row <- rows do
-      assert row.type == event
-      assert row.aggregate_id == f.doc.id
-      path = Enum.find(f.paths, &(&1.community == row.payload["community"]))
-      assert to_string(row.payload["inner_id"]) == path.innerId
-      assert {:ok, :pass} = PublicCache.deliver(row.id, Ecto.UUID.generate(), 1, 3)
-      assert Repo.reload!(row).status == :delivered
-    end
-
+    assert {:ok, _} = Publications.run(:cache)
+    assert %{requested: 2, applied: 2} = Repo.reload!(progress)
     assert :ets.info(f.cache, :size) == 0
 
     for reader <- readers do

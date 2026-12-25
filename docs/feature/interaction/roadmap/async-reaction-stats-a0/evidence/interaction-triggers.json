@@ -1,0 +1,198 @@
+{
+  "database": "groupher_groupher_01e98d91_01e98d91ce362608_test",
+  "triggers": [
+    {
+      "schema": "accounts",
+      "table": "users",
+      "name": "block_users_physical_delete",
+      "enabled": "A",
+      "definition": "CREATE TRIGGER block_users_physical_delete BEFORE DELETE ON accounts.users FOR EACH ROW EXECUTE FUNCTION accounts.guard_users_physical_deletion()",
+      "function_schema": "accounts",
+      "function_name": "guard_users_physical_deletion",
+      "function_definition": "CREATE OR REPLACE FUNCTION accounts.guard_users_physical_deletion()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION USING\n    ERRCODE = '23514',\n    CONSTRAINT = 'account_users_physical_delete_forbidden',\n    SCHEMA = TG_TABLE_SCHEMA,\n    TABLE = 'users',\n    MESSAGE = 'Physical account deletion is disabled';\nEND;\n$function$\n"
+    },
+    {
+      "schema": "accounts",
+      "table": "users",
+      "name": "block_users_truncate",
+      "enabled": "A",
+      "definition": "CREATE TRIGGER block_users_truncate BEFORE TRUNCATE ON accounts.users FOR EACH STATEMENT EXECUTE FUNCTION accounts.guard_users_physical_deletion()",
+      "function_schema": "accounts",
+      "function_name": "guard_users_physical_deletion",
+      "function_definition": "CREATE OR REPLACE FUNCTION accounts.guard_users_physical_deletion()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION USING\n    ERRCODE = '23514',\n    CONSTRAINT = 'account_users_physical_delete_forbidden',\n    SCHEMA = TG_TABLE_SCHEMA,\n    TABLE = 'users',\n    MESSAGE = 'Physical account deletion is disabled';\nEND;\n$function$\n"
+    },
+    {
+      "schema": "accounts",
+      "table": "users",
+      "name": "prevent_user_login_change",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER prevent_user_login_change BEFORE UPDATE ON accounts.users FOR EACH ROW EXECUTE FUNCTION accounts.prevent_user_login_change()",
+      "function_schema": "accounts",
+      "function_name": "prevent_user_login_change",
+      "function_definition": "CREATE OR REPLACE FUNCTION accounts.prevent_user_login_change()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.login IS DISTINCT FROM OLD.login THEN\n    RAISE EXCEPTION 'user login is immutable';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "article_binding_ticket_source_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER article_binding_ticket_source_guard BEFORE DELETE OR UPDATE OF article_id, community_id ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.article_binding_ticket_source_guard()",
+      "function_schema": "cms",
+      "function_name": "article_binding_ticket_source_guard",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.article_binding_ticket_source_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF EXISTS (\n    SELECT 1 FROM cms.articles a WHERE a.id = OLD.article_id\n  ) AND EXISTS (\n    SELECT 1 FROM cms.ticket_sources ts\n    WHERE ts.post_id = OLD.article_id AND ts.type = 'post'\n  ) THEN\n    RAISE EXCEPTION 'article_binding_has_ticket_source'\n      USING ERRCODE = '23514', CONSTRAINT = 'article_binding_ticket_source_guard';\n  END IF;\n\n  IF TG_OP = 'DELETE' THEN\n    RETURN OLD;\n  END IF;\n\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "article_binding_typed_ticket_source_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER article_binding_typed_ticket_source_guard BEFORE DELETE OR UPDATE OF article_id, community_id ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.article_binding_typed_ticket_source_guard()",
+      "function_schema": "cms",
+      "function_name": "article_binding_typed_ticket_source_guard",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.article_binding_typed_ticket_source_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF EXISTS (SELECT 1 FROM cms.ticket_sources s WHERE s.post_id = OLD.article_id AND s.type <> 'post')\n    OR EXISTS (SELECT 1 FROM cms.comments c JOIN cms.ticket_sources s ON s.comment_id = c.id\n      WHERE c.article_id = OLD.article_id) THEN\n    RAISE EXCEPTION 'article_binding_has_ticket_source' USING ERRCODE = '23514', CONSTRAINT = 'article_binding_ticket_source_guard';\n  END IF;\n  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "guard_doc_binding_delete",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_doc_binding_delete BEFORE DELETE ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.guard_doc_binding_delete()",
+      "function_schema": "cms",
+      "function_name": "guard_doc_binding_delete",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_doc_binding_delete()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF OLD.thread='doc' AND EXISTS (SELECT 1 FROM cms.articles WHERE id=OLD.article_id)\n     AND NOT EXISTS (\n       SELECT 1 FROM cms.article_history_owners\n       WHERE article_id=OLD.article_id AND community_id=OLD.community_id\n     ) AND NOT EXISTS (\n       SELECT 1 FROM cms.community_lifecycles\n       WHERE community_id=OLD.community_id AND state='destroy'\n     ) THEN\n    RAISE EXCEPTION 'Doc binding can be removed only after history ownership is retained' USING ERRCODE='23503', CONSTRAINT='doc_owner_binding_delete_guard';\n  END IF;\n  RETURN OLD;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "guard_doc_binding_identity",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_doc_binding_identity BEFORE INSERT OR UPDATE OF article_id, community_id, thread ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.guard_doc_binding_identity()",
+      "function_schema": "cms",
+      "function_name": "guard_doc_binding_identity",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_doc_binding_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE canonical_thread text;\nBEGIN\n  SELECT thread INTO canonical_thread FROM cms.articles WHERE id=NEW.article_id FOR UPDATE;\n  IF canonical_thread IS NULL THEN\n    RAISE EXCEPTION 'binding parent missing' USING ERRCODE='23503';\n  END IF;\n  IF NEW.thread IS NOT NULL AND NEW.thread IS DISTINCT FROM canonical_thread THEN\n    RAISE EXCEPTION 'binding type mismatch' USING ERRCODE='23514', CONSTRAINT='article_bindings_canonical_thread_check';\n  END IF;\n  NEW.thread := canonical_thread;\n  IF TG_OP='UPDATE' AND (OLD.thread='doc' OR NEW.thread='doc') AND\n    (OLD.article_id IS DISTINCT FROM NEW.article_id OR OLD.community_id IS DISTINCT FROM NEW.community_id OR OLD.thread IS DISTINCT FROM NEW.thread) THEN\n    RAISE EXCEPTION 'Doc owner is immutable' USING ERRCODE='23514', CONSTRAINT='doc_binding_identity_check';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "record_article_history_owner",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER record_article_history_owner AFTER INSERT OR UPDATE OF community_id ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.record_article_history_owner()",
+      "function_schema": "cms",
+      "function_name": "record_article_history_owner",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.record_article_history_owner()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  INSERT INTO cms.article_history_owners(article_id,community_id)\n  VALUES(NEW.article_id,NEW.community_id) ON CONFLICT DO NOTHING;\n  RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "require_doc_owner_at_commit",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER require_doc_owner_at_commit AFTER INSERT OR DELETE OR UPDATE ON cms.article_bindings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION cms.require_doc_owner_at_commit()",
+      "function_schema": "cms",
+      "function_name": "require_doc_owner_at_commit",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.require_doc_owner_at_commit()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE target_id uuid; target_thread text;\nBEGIN\n  IF TG_TABLE_NAME='article_bindings' AND TG_OP='DELETE' THEN RETURN NULL; END IF;\n  IF TG_TABLE_NAME='articles' THEN target_id := NEW.id;\n  ELSE target_id := NEW.article_id;\n  END IF;\n  SELECT thread INTO target_thread FROM cms.articles WHERE id=target_id FOR UPDATE;\n  IF target_thread='doc' AND NOT EXISTS (\n    SELECT 1 FROM cms.article_bindings WHERE article_id=target_id AND thread='doc'\n  ) AND NOT EXISTS (\n    SELECT 1 FROM cms.article_history_owners WHERE article_id=target_id\n  ) THEN\n    RAISE EXCEPTION 'Doc requires an active binding or retained history ownership'\n      USING ERRCODE='23514', CONSTRAINT='doc_owner_required_at_commit';\n  END IF;\n  RETURN NULL;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "ticket_binding_delete_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ticket_binding_delete_guard BEFORE DELETE ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.ticket_binding_delete_guard()",
+      "function_schema": "cms",
+      "function_name": "ticket_binding_delete_guard",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.ticket_binding_delete_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF EXISTS (SELECT 1 FROM cms.articles WHERE id = OLD.article_id AND thread = 'ticket') THEN\n    RAISE EXCEPTION 'ticket_article_binding_is_immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN OLD;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_bindings",
+      "name": "ticket_binding_singleton_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ticket_binding_singleton_guard BEFORE INSERT OR UPDATE OF article_id, community_id ON cms.article_bindings FOR EACH ROW EXECUTE FUNCTION cms.ticket_binding_singleton_guard()",
+      "function_schema": "cms",
+      "function_name": "ticket_binding_singleton_guard",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.ticket_binding_singleton_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE ticket_thread text;\nBEGIN\n  SELECT thread INTO ticket_thread FROM cms.articles WHERE id = NEW.article_id FOR UPDATE;\n  IF TG_OP = 'UPDATE' AND\n     EXISTS (SELECT 1 FROM cms.articles old_article WHERE old_article.id = OLD.article_id AND old_article.thread = 'ticket') AND\n     (NEW.article_id <> OLD.article_id OR NEW.community_id <> OLD.community_id) THEN\n    RAISE EXCEPTION 'ticket_article_binding_identity_is_immutable' USING ERRCODE = '23514';\n  END IF;\n  IF ticket_thread = 'ticket' AND EXISTS (\n    SELECT 1 FROM cms.article_bindings b\n    WHERE b.article_id = NEW.article_id AND b.id <> COALESCE(NEW.id, -1)\n  ) THEN\n    RAISE EXCEPTION 'ticket_article_binding_must_be_unique' USING ERRCODE = '23505';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "article_history_owners",
+      "name": "guard_article_history_owner",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_article_history_owner BEFORE DELETE OR UPDATE ON cms.article_history_owners FOR EACH ROW EXECUTE FUNCTION cms.guard_article_history_owner()",
+      "function_schema": "cms",
+      "function_name": "guard_article_history_owner",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_article_history_owner()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'UPDATE' OR (\n    NOT EXISTS (\n      SELECT 1 FROM cms.community_lifecycles\n      WHERE community_id=OLD.community_id AND state='destroy'\n    ) AND NOT EXISTS (\n      SELECT 1 FROM cms.article_lifecycles\n      WHERE article_id=OLD.article_id AND state='destroy'\n    )\n  ) THEN\n    RAISE EXCEPTION 'Article history is retained until Community destroy or global Article destroy' USING ERRCODE='23514';\n  END IF;\n  RETURN OLD;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "articles",
+      "name": "article_owner_membership_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER article_owner_membership_guard BEFORE UPDATE OF author_id ON cms.articles FOR EACH ROW EXECUTE FUNCTION cms.guard_article_owner_membership()",
+      "function_schema": "cms",
+      "function_name": "guard_article_owner_membership",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_article_owner_membership()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF EXISTS (SELECT 1 FROM cms.article_co_authors WHERE article_id = NEW.id AND author_id = NEW.author_id) THEN\n    RAISE EXCEPTION 'Article owner cannot be a co-author' USING ERRCODE='23514', CONSTRAINT='article_co_authors_owner_check';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "articles",
+      "name": "guard_article_thread_identity",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_article_thread_identity BEFORE UPDATE OF thread ON cms.articles FOR EACH ROW EXECUTE FUNCTION cms.guard_immutable_identity('thread')",
+      "function_schema": "cms",
+      "function_name": "guard_immutable_identity",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_immutable_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF (to_jsonb(OLD)->TG_ARGV[0]) IS DISTINCT FROM (to_jsonb(NEW)->TG_ARGV[0]) THEN\n    RAISE EXCEPTION 'stable identity cannot change' USING ERRCODE='23514', CONSTRAINT='stable_identity_check';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "articles",
+      "name": "require_doc_owner_at_commit",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER require_doc_owner_at_commit AFTER INSERT ON cms.articles DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION cms.require_doc_owner_at_commit()",
+      "function_schema": "cms",
+      "function_name": "require_doc_owner_at_commit",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.require_doc_owner_at_commit()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE target_id uuid; target_thread text;\nBEGIN\n  IF TG_TABLE_NAME='article_bindings' AND TG_OP='DELETE' THEN RETURN NULL; END IF;\n  IF TG_TABLE_NAME='articles' THEN target_id := NEW.id;\n  ELSE target_id := NEW.article_id;\n  END IF;\n  SELECT thread INTO target_thread FROM cms.articles WHERE id=target_id FOR UPDATE;\n  IF target_thread='doc' AND NOT EXISTS (\n    SELECT 1 FROM cms.article_bindings WHERE article_id=target_id AND thread='doc'\n  ) AND NOT EXISTS (\n    SELECT 1 FROM cms.article_history_owners WHERE article_id=target_id\n  ) THEN\n    RAISE EXCEPTION 'Doc requires an active binding or retained history ownership'\n      USING ERRCODE='23514', CONSTRAINT='doc_owner_required_at_commit';\n  END IF;\n  RETURN NULL;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "articles",
+      "name": "ticket_article_identity_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ticket_article_identity_guard BEFORE DELETE OR UPDATE OF thread ON cms.articles FOR EACH ROW EXECUTE FUNCTION cms.ticket_article_identity_guard()",
+      "function_schema": "cms",
+      "function_name": "ticket_article_identity_guard",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.ticket_article_identity_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF OLD.thread = 'ticket' AND\n     (TG_OP = 'DELETE' OR NEW.thread <> OLD.thread) THEN\n    RAISE EXCEPTION 'ticket_article_identity_is_immutable' USING ERRCODE = '23514';\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RETURN OLD;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "articles",
+      "name": "ticket_article_requires_state",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER ticket_article_requires_state AFTER INSERT OR UPDATE OF thread ON cms.articles DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION cms.ticket_article_requires_state()",
+      "function_schema": "cms",
+      "function_name": "ticket_article_requires_state",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.ticket_article_requires_state()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE binding_count bigint; state_count bigint; lifecycle_count bigint;\nBEGIN\n  IF NEW.thread = 'ticket' THEN\n    SELECT count(*) INTO binding_count\n    FROM cms.article_bindings b WHERE b.article_id = NEW.id;\n    SELECT count(*) INTO state_count\n    FROM cms.ticket_states s WHERE s.article_id = NEW.id;\n    SELECT count(*) INTO lifecycle_count\n    FROM cms.article_lifecycles l\n    WHERE l.article_id = NEW.id AND l.thread = 'ticket';\n\n    IF binding_count <> 1 OR state_count <> 1 OR lifecycle_count <> 1 THEN\n      RAISE EXCEPTION 'ticket_article_requires_one_binding_state_and_lifecycle'\n        USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "comment_review_blocks",
+      "name": "enforce_comment_review_block_scope",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER enforce_comment_review_block_scope BEFORE INSERT OR UPDATE OF comment_id, community_id ON cms.comment_review_blocks FOR EACH ROW EXECUTE FUNCTION cms.enforce_comment_review_block_scope()",
+      "function_schema": "cms",
+      "function_name": "enforce_comment_review_block_scope",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.enforce_comment_review_block_scope()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE aid uuid; comment_thread text; owner_id bigint;\nBEGIN\n  SELECT article_id, thread INTO aid, comment_thread FROM cms.comments WHERE id=NEW.comment_id;\n  IF comment_thread='doc' THEN\n    SELECT community_id INTO owner_id FROM cms.article_bindings WHERE article_id=aid AND thread='doc';\n    IF owner_id IS NULL OR (NEW.community_id IS NOT NULL AND NEW.community_id IS DISTINCT FROM owner_id) THEN\n      RAISE EXCEPTION 'Doc Comment block owner mismatch' USING ERRCODE='23514', CONSTRAINT='doc_comment_review_owner_check';\n    END IF;\n  ELSIF NEW.community_id IS NOT NULL THEN\n    RAISE EXCEPTION 'ordinary Comment blocks must be global' USING ERRCODE='23514', CONSTRAINT='comment_review_global_scope_check';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema": "cms",
+      "table": "comments",
+      "name": "guard_comment_parent_identity",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_comment_parent_identity BEFORE INSERT OR UPDATE OF article_id, thread ON cms.comments FOR EACH ROW EXECUTE FUNCTION cms.guard_comment_parent_identity()",
+      "function_schema": "cms",
+      "function_name": "guard_comment_parent_identity",
+      "function_definition": "CREATE OR REPLACE FUNCTION cms.guard_comment_parent_identity()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE canonical_thread text;\nBEGIN\n  SELECT thread INTO canonical_thread FROM cms.articles WHERE id=NEW.article_id FOR KEY SHARE;\n  IF canonical_thread IS NULL OR canonical_thread NOT IN ('post','blog','changelog','doc') OR NEW.thread IS DISTINCT FROM canonical_thread THEN\n    RAISE EXCEPTION 'Comment parent mismatch' USING ERRCODE='23514', CONSTRAINT='comment_parent_identity_check';\n  END IF;\n  IF TG_OP='UPDATE' AND (OLD.article_id IS DISTINCT FROM NEW.article_id OR OLD.thread IS DISTINCT FROM NEW.thread) THEN\n    RAISE EXCEPTION 'Comment parent is immutable' USING ERRCODE='23514', CONSTRAINT='comment_parent_identity_check';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+    }
+  ],
+  "captured_at": "2026-12-19T08:53:35.567302+00:00",
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "scope": "actual non-internal triggers on selected Interaction targets, facts, projections, identity and binding tables; read-only catalog; FK internal triggers are covered separately"
+}

@@ -2,22 +2,21 @@
  * Defines the retry-safe optimistic operation for setting Article upvote state.
  *
  *   UI set-state intent
- *     -> optimistic private viewer + active public count patches
+ *     -> optimistic private viewer
  *     -> commandId GraphQL mutation
  *     -> committed stats/private reconciliation + confirmed receipt
  *
- * Public counts are only patched in active queries and converge through an authority refetch on
- * failure. Successful payloads remain authoritative even when their two owner revisions differ.
+ * Public count snapshots remain authoritative. The display derives the viewer-adjusted count from
+ * the paired published count and membership.
  */
 import type { QueryClient } from '@tanstack/react-query'
 
 import { THREAD } from '~/const/thread'
 import { browserGraphQLRequest } from '~/graphql/client'
 import type { ReactionOutcome } from '~/graphql/generated/graphql'
-import type { TArticle, TArticleStats } from '~/spec'
+import type { TArticle } from '~/spec'
 
 import { articlePathKey, articlePathOf, type TArticlePath } from '../../articlePath'
-import { articleStatsCache, sameArticle } from '../../articleStats'
 import { viewerQueryKeys } from '../../key'
 import { requestMemberPreview } from '../../memberPreview'
 import { articleInteractionStateQueries, type TArticleInteractionState } from '../../viewer'
@@ -52,90 +51,6 @@ type TArticleReactionResult = TArticleInteractionResult & {
   reactionOutcome: ReactionOutcome
 }
 
-type TStatsCacheValue = TArticleStats | TArticleStats[]
-type TStatsCacheQuery = ReturnType<typeof articleStatsCache.queries>[number]
-
-const patchOptimisticStats = (
-  query: TStatsCacheQuery,
-  update: (current: TStatsCacheValue | undefined) => TStatsCacheValue | undefined,
-): void => {
-  const current = query.state.data as TStatsCacheValue | undefined
-  const next = update(current)
-  if (next !== current) query.setState({ data: next })
-}
-
-const patchActiveStatsChanges = (
-  queryClient: QueryClient,
-  path: TArticlePath,
-  nextViewerState: boolean,
-  context: TOperationContext,
-): Pick<TOptimisticPlan, 'changes'> => {
-  return prepareOptimisticCache(() => {
-    const changes: TOptimisticChange[] = []
-    const articleKey = articlePathKey(path)
-
-    for (const query of articleStatsCache.queries(queryClient, path)) {
-      if (!query.isActive()) continue
-      const previous = query.state.data as TStatsCacheValue | undefined
-      const target = Array.isArray(previous)
-        ? previous.find((stats) => sameArticle(stats, path))
-        : previous
-      if (!target || !sameArticle(target, path)) continue
-
-      const before = target.upvotesCount
-      const beforeRevision = target.interactionRevision
-      const optimistic = Math.max(0, before + (nextViewerState ? 1 : -1))
-      if (optimistic === before) continue
-
-      const nextData = (() => {
-        const current = previous
-        if (Array.isArray(current)) {
-          return current.map((stats) =>
-            sameArticle(stats, path) ? { ...stats, upvotesCount: optimistic } : stats,
-          )
-        }
-        return current && sameArticle(current, path)
-          ? { ...current, upvotesCount: optimistic }
-          : current
-      })()
-      changes.push({
-        type: 'field',
-        queryKey: query.queryKey,
-        entityKey: articleKey,
-        field: 'upvotesCount',
-        before,
-        optimistic,
-        commandId: context.commandId,
-        // Restore the still-owned optimistic value before refetching. Without this guarded restore,
-        // ArticleStats structural sharing rejects the equal-revision authority count as a conflict.
-        rollback: 'restore-if-owned-value-and-revision-match',
-        commit: () => commitOptimisticCache(() => query.setState({ data: nextData })),
-        restore: () => {
-          patchOptimisticStats(query, (current) => {
-            if (Array.isArray(current)) {
-              return current.map((stats) =>
-                sameArticle(stats, path) &&
-                stats.upvotesCount === optimistic &&
-                stats.interactionRevision === beforeRevision
-                  ? { ...stats, upvotesCount: before }
-                  : stats,
-              )
-            }
-            return current &&
-              sameArticle(current, path) &&
-              current.upvotesCount === optimistic &&
-              current.interactionRevision === beforeRevision
-              ? { ...current, upvotesCount: before }
-              : current
-          })
-        },
-      })
-    }
-
-    return { changes }
-  })
-}
-
 const patchViewerChanges = (
   queryClient: QueryClient,
   accountScope: string,
@@ -149,7 +64,7 @@ const patchViewerChanges = (
     for (const { queryKey } of queryClient.getQueryCache().findAll({ queryKey: prefix })) {
       const previous = queryClient.getQueryData<Record<string, TArticleInteractionState>>(queryKey)
       const before = previous?.[articleKey]?.viewerHasUpvoted
-      const beforeRevision = previous?.[articleKey]?.interactionRevision
+      const beforeObservation = previous?.[articleKey]?.observedAt
       if (!previous || typeof before !== 'boolean') continue
       const next = {
         ...previous,
@@ -168,7 +83,7 @@ const patchViewerChanges = (
         restore: () => {
           queryClient.setQueryData<Record<string, TArticleInteractionState>>(queryKey, (current) =>
             current?.[articleKey]?.viewerHasUpvoted === nextViewerState &&
-            current[articleKey].interactionRevision === beforeRevision
+            current[articleKey].observedAt === beforeObservation
               ? {
                   ...current,
                   [articleKey]: { ...current[articleKey], viewerHasUpvoted: before },
@@ -220,37 +135,39 @@ export const articleUpvoteOperation = {
   name: 'article.upvote',
   recoverReaction: true,
   entityKey: (article: TArticle) => articlePathKey(articlePathOf(article)),
-  queueKey: (article: TArticle) => `article:${articlePathKey(articlePathOf(article))}:reaction`,
+  queueKey: (article: TArticle) =>
+    `article:${article.id ?? articlePathKey(articlePathOf(article))}:reaction`,
   read: (context: TReadOperationContext, article: TArticle): boolean => {
     const articleKey = articlePathKey(articlePathOf(article))
     const receipt = readArticleUpvoteReceipt(context.accountScope, articleKey)
-    const stats = articleStatsCache.find(context.queryClient, articlePathOf(article))
-    if (receipt && isArticleUpvoteReceiptNewer(stats, receipt))
+    const viewer = context.accountScope
+      ? context.queryClient
+          .getQueryCache()
+          .findAll({
+            queryKey: viewerQueryKeys.articleInteractionStatePrefix(context.accountScope),
+          })
+          .map(
+            ({ queryKey }) =>
+              context.queryClient.getQueryData<Record<string, TArticleInteractionState>>(
+                queryKey,
+              )?.[articleKey],
+          )
+          .filter((state): state is TArticleInteractionState => Boolean(state))
+          .sort((a, b) => b.observedAt - a.observedAt)[0]
+      : undefined
+    if (receipt && isArticleUpvoteReceiptNewer(viewer, receipt))
       return receipt.viewerState.viewerHasUpvoted
-    if (context.accountScope) {
-      const viewer = context.queryClient
-        .getQueryCache()
-        .findAll({ queryKey: viewerQueryKeys.articleInteractionStatePrefix(context.accountScope) })
-        .map(({ queryKey }) =>
-          context.queryClient.getQueryData<Record<string, TArticleInteractionState>>(queryKey),
-        )
-        .find((states) => typeof states?.[articleKey]?.viewerHasUpvoted === 'boolean')
-      if (viewer) return Boolean(viewer[articleKey]?.viewerHasUpvoted)
-    }
+    if (viewer) return viewer.viewerHasUpvoted
     return false
   },
-  queriesToCancel: (context: TOperationContext, article: TArticle): readonly TQueryTarget[] => [
-    ...articleStatsCache
-      .queries(context.queryClient, articlePathOf(article))
-      .map(({ queryKey }) => ({ queryKey, exact: true as const })),
-    ...(context.accountScope
+  queriesToCancel: (context: TOperationContext, article: TArticle): readonly TQueryTarget[] =>
+    context.accountScope
       ? articleInteractionStateQueries(
           context.queryClient,
           context.accountScope,
           articlePathOf(article),
         ).map(({ queryKey }) => ({ queryKey, exact: true }))
-      : []),
-  ],
+      : [],
   authorityTargets: (context: TOperationContext, article: TArticle) =>
     articleInteractionAuthorityTargets(context, article),
   prepare: (
@@ -260,8 +177,7 @@ export const articleUpvoteOperation = {
   ): TOptimisticPlan => {
     const path = articlePathOf(article)
     const articleKey = articlePathKey(path)
-    const statsPlan = patchActiveStatsChanges(context.queryClient, path, nextViewerState, context)
-    const changes: TOptimisticChange[] = [...statsPlan.changes]
+    const changes: TOptimisticChange[] = []
     if (context.accountScope) {
       changes.push(
         ...patchViewerChanges(
@@ -289,28 +205,28 @@ export const articleUpvoteOperation = {
     result: TArticleReactionResult,
   ) => {
     const path = articlePathOf(article)
-    const key = articlePathKey(path)
-    const { interactionState } = applyArticleInteractionResult(
+    const { interactionState, path: currentPath } = applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,
       path,
       result,
     )
     if (result.previewRequested)
-      requestMemberPreview(context.queryClient, context.accountScope, path, {
+      requestMemberPreview(context.queryClient, context.accountScope, currentPath, {
         type: 'UPVOTE',
         commandId: result.commandId,
       })
     const viewerHasUpvoted = interactionState.viewerHasUpvoted
-    if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
+    if (context.accountScope) {
       writeArticleUpvoteReceipt({
         accountScope: context.accountScope,
-        entityKey: key,
+        entityKey: articlePathKey(currentPath),
         commandId: context.commandId,
         viewerHasUpvoted,
         interactionRevision: interactionState.interactionRevision,
-        viewerHasCollected: interactionState.viewerHasCollected,
-        viewerEmotion: interactionState.viewerEmotion,
+        publishedUpvotesCount: interactionState.publishedUpvotesCount,
+        publishedViewerHasUpvoted: interactionState.publishedViewerHasUpvoted,
+        observedAt: interactionState.observedAt,
       })
     }
   },

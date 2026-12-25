@@ -1,267 +1,450 @@
 defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{Accounts, CMS, Jobs, Passport}
-  alias Accounts.Model.{Achievement, User}
-  alias CMS.Interactions.Effects
-  alias CMS.Model.{Article}
+  import Ecto.Query
+  alias GroupherServer.{Accounts, Analysis, CMS, Messaging, Passport, Repo}
+  alias Accounts.Model.Achievement
+  alias CMS.Interactions.{Consumers.Effects, MemberPreviews}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerRetry, ConsumerTodo, InteractionEvent}
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
   alias Passport.Model.GlobalPassport
-  alias CMS.Outbox.{Event, Retry}
+  alias Messaging.Model.Notice
 
   setup do
-    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
     {community, article, _, author} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
-    view = article
-    article = Repo.get!(Article, article.id) |> Map.put(:community, community)
     {:ok, root} = db_insert(:user)
     Repo.insert!(GlobalPassport.changeset(%GlobalPassport{}, %{user_id: root.id, is_root: true}))
-
-    %{
-      community: community,
-      article: article,
-      view: view,
-      author: author,
-      actor: actor,
-      root: root
-    }
+    %{community: community, article: article, author: author, actor: actor, root: root}
   end
 
-  for action <- [:upvote, :collect, :emotion] do
-    @action action
-    test "#{action} recovery refuses a missing target before reset, wakeup or receipt", f do
-      missing = Map.put(%Article{id: Ecto.UUID.generate()}, :community, f.community)
-      event = dead_event(@action, missing, f.actor)
-      assert_refused(event, f.root, :interaction_target_not_found)
-    end
+  for operation <- [:upvote, :collect] do
+    @operation operation
+    test "#{operation} 精确人工重投需管理员、失败代次和原因，单项确认幂等", ctx do
+      assert {:ok, _} = react(@operation, ctx.article, ctx.actor)
+      assert {:ok, count} = InteractionDispatcher.dispatch()
+      assert count >= 1
+      event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+      todo = fail_todo("notification", event.id)
 
-    test "#{action} recovery refuses a missing original actor before any successful retry", f do
-      missing_id = Repo.aggregate(User, :max, :id) + 100_000
-      event = dead_event(@action, f.article, %User{id: missing_id})
-      assert_refused(event, f.root, :interaction_actor_not_found)
-    end
+      assert {:error, :permission_denied} =
+               CMS.retry_interaction_work(:todo, todo.id, todo.generation, ctx.actor, "probe")
 
-    test "#{action} recovery preserves identity and the actual worker completes once", f do
-      event = dead_command_event(@action, f)
-      assert event.data["community_id"] == f.community.id
+      assert {:error, :interaction_retry_reason_required} =
+               CMS.retry_interaction_work(:todo, todo.id, todo.generation, ctx.root, " ")
 
-      with_jobs(fn ->
-        assert {:ok, %{outcome: :requeued}} =
-                 CMS.retry_outbox_event(event.id, 1, f.root, "dependencies verified")
+      assert {:error, :stale_interaction_claim} =
+               CMS.retry_interaction_work(:todo, todo.id, todo.generation + 1, ctx.root, "probe")
 
-        assert {:ok, %{outcome: :already_retried}} =
-                 CMS.retry_outbox_event(event.id, 1, f.root, "repeat the same investigation")
-      end)
-
-      assert Repo.aggregate(Retry, :count) == 1
-      assert Enum.count(Repo.all(Oban.Job), &(&1.args["event_id"] == event.id)) == 1
-      job = %Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8}
-      assert {:ok, :pass} = Jobs.CMSOutboxInteraction.perform(job)
-      delivered = Repo.get!(Event, event.id)
-      assert delivered.status == :done, inspect(delivered)
-      assert {:ok, :pass} = Jobs.CMSOutboxInteraction.perform(job)
-      current = Repo.get!(Event, event.id)
-      assert current.status == :done
-      assert current.operation_ref == event.operation_ref
-      assert current.dedupe_key == event.dedupe_key
-      assert current.data == event.data
-      assert current.contract_version == event.contract_version
-      assert current.failure_generation == event.failure_generation
-      assert Repo.aggregate(Retry, :count) == 1
-    end
-  end
-
-  for scope <- [:missing, :unbound, :unrecorded] do
-    @scope scope
-    test "recovery refuses #{@scope} request Community without guessing another binding", f do
-      event = dead_command_event(:upvote, f)
-
-      community_id =
-        case @scope do
-          :missing -> Repo.aggregate(CMS.Model.Community, :max, :id) + 100_000
-          :unbound -> db_insert(:community) |> elem(1) |> Map.fetch!(:id)
-          :unrecorded -> nil
-        end
-
-      event =
-        Repo.update!(
-          Ecto.Changeset.change(event, data: Map.put(event.data, "community_id", community_id))
-        )
-
-      assert_refused(event, f.root, :interaction_target_invalid)
-    end
-  end
-
-  test "manual retry credits the original Post after its real request binding is removed", f do
-    {:ok, mirror} = mock_community(f.author)
-
-    assert {:ok, _} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(f.article, mirror) end)
-
-    event = dead_command_event(:upvote, %{f | view: Map.put(f.view, :community, mirror)})
-
-    before_count =
-      Repo.one(
-        from(a in Achievement, where: a.user_id == ^f.author.id, select: a.articles_upvotes_count)
-      ) || 0
-
-    assert {:ok, :done} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(f.article, mirror) end)
-
-    with_jobs(fn ->
-      assert {:ok, %{outcome: :requeued}} =
-               CMS.retry_outbox_event(
-                 event.id,
-                 event.failure_generation,
-                 f.root,
-                 "original binding removed"
+      assert {:ok, %{outcome: :requeued, retry: retry}} =
+               CMS.retry_interaction_work(
+                 :todo,
+                 todo.id,
+                 todo.generation,
+                 ctx.root,
+                 "Checked current source"
                )
-    end)
 
-    assert {:ok, :pass} =
-             Jobs.CMSOutboxInteraction.perform(%Oban.Job{
-               args: %{"event_id" => event.id},
-               attempt: 1,
-               max_attempts: 8
-             })
+      assert retry.actor_ref == ctx.root.id
+      assert retry.generation == todo.generation
+      assert retry.consumer == "notification"
+      assert retry.target_ref == ctx.article.id
 
-    assert Repo.get!(Event, event.id).status == :done
+      assert {:ok, %{outcome: :already_retried, retry: ^retry}} =
+               CMS.retry_interaction_work(
+                 :todo,
+                 todo.id,
+                 todo.generation,
+                 ctx.root,
+                 "Repeated request"
+               )
 
-    assert Repo.get_by!(Achievement, user_id: f.author.id).articles_upvotes_count ==
-             before_count + 1
+      assert {:ok, _} = Effects.run(:notification)
+      assert %{status: :done} = Repo.get!(ConsumerTodo, todo.id)
+      assert {:ok, _} = Effects.run(:notification)
 
-    refute Repo.get_by(CMS.Model.CommunitySubscriber,
-             user_id: f.actor.id,
-             community_id: f.community.id
-           )
+      assert 1 ==
+               Repo.aggregate(
+                 from(r in ConsumerRetry, where: r.work_type == "todo" and r.work_id == ^todo.id),
+                 :count
+               )
 
-    refute Repo.get_by(CMS.Model.CommunitySubscriber,
-             user_id: f.actor.id,
-             community_id: mirror.id
-           )
+      type = if @operation == :collect, do: :collect, else: :upvote
+
+      assert %{from_users_count: 1} =
+               Repo.get_by!(Notice,
+                 article_id: ctx.article.id,
+                 user_id: ctx.author.id,
+                 type: type
+               )
+    end
   end
 
-  test "an invalid recorded author is diagnosed before worker side effects", f do
-    event = dead_command_event(:upvote, f)
+  test "Article 表情统计单项重投后按当前 Fact 发布", ctx do
+    assert {:ok, _} = react(:emotion, ctx.article, ctx.actor)
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+    todo = fail_todo("stats", event.id)
 
-    invalid =
-      Repo.update!(Ecto.Changeset.change(event, data: Map.put(event.data, "author_user_id", nil)))
-
-    assert_refused(invalid, f.root, :interaction_target_invalid)
-    assert {:ok, %{pending: pending}} = CMS.diagnose_outbox_failures(f.root, 100)
-
-    assert Enum.any?(pending, fn
-             %{event_id: id, contract_error: %{reason: :interaction_target_invalid}} ->
-               id == event.id
-
-             _ ->
-               false
-           end)
-  end
-
-  test "the worker rechecks a target trashed after a successful recovery", f do
-    event = dead_event(:upvote, f.article, f.actor)
-
-    with_jobs(fn ->
-      assert {:ok, %{outcome: :requeued}} =
-               CMS.retry_outbox_event(event.id, 1, f.root, "dependencies verified")
-    end)
-
-    assert {:ok, _} =
-             CMS.Articles.trash_receipt(f.view, f.author,
-               community_id: f.community.id,
-               command_id: Ecto.UUID.generate()
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(
+               :todo,
+               todo.id,
+               todo.generation,
+               ctx.root,
+               "Repair emotion"
              )
 
-    assert {:ok, :pass} =
-             Jobs.CMSOutboxInteraction.perform(%Oban.Job{
-               args: %{"event_id" => event.id},
-               attempt: 8,
-               max_attempts: 8
-             })
-
-    current = Repo.get!(Event, event.id)
-    assert current.status == :failed
-    assert current.failure_generation == 2
-    assert current.completed_at == nil
-    assert current.last_error_code == "4914"
-    assert current.data == event.data
-    assert current.operation_ref == event.operation_ref
-    assert current.dedupe_key == event.dedupe_key
-    assert_refused(current, f.root, :interaction_target_invalid)
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert %{status: :done} = Repo.get!(ConsumerTodo, todo.id)
+    state = CMS.Interactions.public_state(ctx.article)
+    assert %{count: 1} = Enum.find(state.emotions, &(&1.emotion == :heart))
   end
 
-  defp dead_event(action, article, actor) do
-    operation_ref = Ecto.UUID.generate()
+  test "合并进度重投保留后来请求，失效的旧领取不能确认", ctx do
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    assert {:ok, claims} = InteractionProgress.claim("preview")
+    claim = Enum.find(claims, &(&1.target_ref == ctx.article.id))
+    assert claim
 
-    assert {:ok, :pass} =
+    Repo.update!(
+      Ecto.Changeset.change(claim,
+        status: :failed,
+        failure_generation: 8,
+        attempts: 8,
+        lease_until: nil
+      )
+    )
+
+    assert {:ok, _} = CMS.Interactions.undo_upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(:progress, claim.id, 8, ctx.root, "Repair preview")
+
+    assert {:ok, [:published]} = MemberPreviews.run()
+    assert %{requested: 2, applied: 2} = Repo.get!(ConsumerProgress, claim.id)
+    assert {:error, _} = Repo.transact_result(fn -> InteractionProgress.lock(claim) end)
+  end
+
+  test "已脱离的发起人不能通过重投恢复通知身份", ctx do
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+    todo = fail_todo("notification", event.id)
+    assert {:ok, :pass} = Analysis.Participation.detach_account(ctx.actor.id)
+
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(
+               :todo,
+               todo.id,
+               todo.generation,
+               ctx.root,
+               "Check erased source"
+             )
+
+    assert {:ok, _} = Effects.run(:notification)
+    assert %{status: :terminated} = Repo.get!(ConsumerTodo, todo.id)
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+  end
+
+  test "身份脱离后旧 actor 不能再写互动，集合和已发布头像不复活", ctx do
+    actor = ctx.actor
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.emotion(ctx.article, :heart, actor, Ecto.UUID.generate())
+
+    assert {:ok, folder} = Accounts.create_collect_folder(%{title: "Detached collection"}, actor)
+
+    assert {:ok, _} =
+             Accounts.add_article_to_collect_folder(
+               ctx.article,
+               folder.id,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
+    assert {:ok, _} = Effects.run(:notification)
+    assert {:ok, _} = Effects.run(:achievement)
+    assert %{articles_collects_count: 1} = Repo.get_by!(Achievement, user_id: ctx.author.id)
+    assert Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+
+    assert %{latest_users: [%{user_id: actor_id}]} =
+             CMS.Interactions.Projection.AsyncRead.member_preview(
+               "article",
+               "upvote",
+               "fixed",
+               ctx.article.id
+             )
+
+    assert actor_id == actor.id
+
+    assert {:error, :rollback_probe} =
              Repo.transact_result(fn ->
-               case action do
-                 :upvote -> Effects.upvote_changed(article, actor, :add, operation_ref)
-                 :collect -> Effects.collect_changed(article, actor, :add, operation_ref)
-                 :emotion -> Effects.emotion_changed(article, actor, :add, :heart, operation_ref)
-               end
+               assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+               {:error, :rollback_probe}
              end)
 
-    event = Repo.get_by!(Event, operation_ref: operation_ref)
+    assert is_nil(Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at)
+    assert Repo.get(Accounts.Model.CollectFolder, folder.id)
 
-    assert {:error, _} =
-             CMS.Outbox.execute(event.id, fn _ -> {:error, :injected_delivery_failure} end,
-               on_error: :fail
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
+    assert Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+    assert %{articles_collects_count: 0} = Repo.get_by!(Achievement, user_id: ctx.author.id)
+    refute Repo.get(Accounts.Model.CollectFolder, folder.id)
+
+    refute Repo.exists?(
+             from(e in Accounts.Model.CollectFolderEntry, where: e.folder_id == ^folder.id)
+           )
+
+    assert %{latest_users: []} =
+             CMS.Interactions.Projection.AsyncRead.member_preview(
+               "article",
+               "upvote",
+               "fixed",
+               ctx.article.id
              )
 
-    Repo.get!(Event, event.id)
-  end
-
-  defp dead_command_event(action, f) do
-    command_id = Ecto.UUID.generate()
-
-    result =
-      case action do
-        :upvote -> CMS.Interactions.upvote(f.view, f.actor, command_id)
-        :collect -> CMS.Interactions.collect(f.view, f.actor, command_id)
-        :emotion -> CMS.Interactions.emotion(f.view, :heart, f.actor, command_id)
-      end
-
-    assert {:ok, _} = result
-
-    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
-    event = Repo.get_by!(Event, operation_ref: receipt.operation_ref)
+    assert {:error, _} = CMS.Interactions.upvote(ctx.article, actor, Ecto.UUID.generate())
 
     assert {:error, _} =
-             CMS.Outbox.execute(event.id, fn _ -> {:error, :injected_delivery_failure} end,
-               on_error: :fail
+             CMS.Interactions.emotion(ctx.article, :heart, actor, Ecto.UUID.generate())
+
+    assert {:error, _} = CMS.Interactions.collect(ctx.article, actor, Ecto.UUID.generate())
+
+    assert {:error, _} =
+             CMS.Comments.create_comment(
+               :post,
+               ctx.article,
+               mock_comment(),
+               actor,
+               Ecto.UUID.generate()
              )
 
-    Repo.get!(Event, event.id)
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
+
+    assert %{upvotes_count: 0, collects_count: 0, viewer_has_upvoted: false} =
+             CMS.Interactions.viewer_state(ctx.article, actor)
+
+    refute Repo.exists?(from(e in InteractionEvent, where: e.identity_ref == ^actor.id))
   end
 
-  defp assert_refused(event, root, reason) do
-    before = facts()
+  test "已脱离成员不取消同批其他成员的通知", ctx do
+    {:ok, other} = db_insert(:user)
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, other, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(ctx.actor.id)
+    assert {:ok, _} = Effects.run(:notification)
 
-    with_jobs(fn ->
-      assert {:error, %{reason: ^reason}} =
-               CMS.retry_outbox_event(event.id, event.failure_generation, root, "investigated")
-    end)
+    assert %{from_users_count: 1, from_users: [%{user_id: id}]} =
+             Repo.get_by!(Notice,
+               article_id: ctx.article.id,
+               user_id: ctx.author.id,
+               type: :upvote
+             )
 
-    assert facts() == before
-    assert Repo.get!(Event, event.id) == event
+    assert id == other.id
   end
 
-  defp facts do
-    Map.new([Event, Retry, Oban.Job], fn schema ->
-      {schema, Repo.all(schema) |> Map.new(&{&1.id, &1})}
-    end)
+  test "脱离的作者不会经后来互动重新登记通知和成就身份", ctx do
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(ctx.author.id)
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+    assert is_nil(event.author_user_ref)
+    assert event.identity_ref == ctx.actor.id
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = Effects.run(:notification)
+    assert {:ok, _} = Effects.run(:achievement)
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
   end
 
-  defp with_jobs(action) do
-    previous = Application.get_env(:groupher_server, :env)
-    Application.put_env(:groupher_server, :env, :dev)
+  test "已移除的请求绑定不会改变原始作者成就或重新投递通知", ctx do
+    {:ok, mirror} = mock_community(ctx.author)
 
-    try do
-      action.()
-    after
-      Application.put_env(:groupher_server, :env, previous)
+    assert {:ok, _} =
+             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(ctx.article, mirror) end)
+
+    assert {:ok, _} =
+             CMS.Interactions.upvote(
+               Map.put(ctx.article, :community, mirror),
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    event = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id)
+    achievement = fail_todo("achievement", event.id)
+    notification = fail_todo("notification", event.id)
+
+    assert {:ok, :done} =
+             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(ctx.article, mirror) end)
+
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(
+               :todo,
+               achievement.id,
+               achievement.generation,
+               ctx.root,
+               "Frozen author"
+             )
+
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(
+               :todo,
+               notification.id,
+               notification.generation,
+               ctx.root,
+               "Removed binding"
+             )
+
+    assert {:ok, _} = Effects.run(:achievement)
+    assert {:ok, _} = Effects.run(:notification)
+    assert %{articles_upvotes_count: 1} = Repo.get_by!(Achievement, user_id: ctx.author.id)
+    assert %{status: :terminated} = Repo.get!(ConsumerTodo, notification.id)
+  end
+
+  test "保留期清理仅释放已完成来源，失败重投与关联数据保持完整", ctx do
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 2
+    events = Repo.all(from(e in InteractionEvent, where: e.article_ref == ^ctx.article.id))
+    add = Enum.find(events, &(&1.action == :add))
+    remove = Enum.find(events, &(&1.action == :remove))
+    failed = fail_todo("notification", add.id)
+    assert :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.publish([ctx.article.id])
+
+    # Other tests may leave eligible work in this database. Run bounded batches
+    # until the fixture's own requested generations and exact todos have settled.
+    for _ <- 1..4 do
+      assert {:ok, _} = MemberPreviews.run()
+
+      for role <- [:analysis, :ticket_repair, :ticket, :achievement, :search, :cache],
+          do: assert({:ok, _} = CMS.Interactions.Consumers.run(role))
     end
+
+    refute Repo.exists?(
+             from(p in ConsumerProgress,
+               where:
+                 p.target_ref == ^ctx.article.id and
+                   (p.requested > p.applied or p.status in [:claimed, :failed])
+             )
+           )
+
+    refute Repo.exists?(
+             from(t in ConsumerTodo,
+               where: t.event_id == ^remove.id and t.status not in [:done, :terminated]
+             )
+           )
+
+    old = ~U[1970-01-01 00:00:01Z]
+    now = ~U[1970-01-01 00:03:00Z]
+
+    Repo.update_all(from(e in InteractionEvent, where: e.id in ^[add.id, remove.id]),
+      set: [inserted_at: old]
+    )
+
+    Repo.update_all(
+      from(r in CMS.Model.CommandReceipt,
+        where: r.operation_ref in ^[add.operation_ref, remove.operation_ref]
+      ),
+      set: [identity_expires_at: old, expires_at: old]
+    )
+
+    Repo.update_all(
+      from(t in ConsumerTodo,
+        where: t.event_id in ^[add.id, remove.id] and t.status in [:done, :terminated]
+      ),
+      set: [completed_at: old]
+    )
+
+    previous = Application.get_env(:groupher_server, :interaction_retention_seconds)
+    Application.put_env(:groupher_server, :interaction_retention_seconds, 60)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :interaction_retention_seconds, previous)
+    end)
+
+    assert {:ok, %{events: 1}} = CMS.prune_interaction_sources(now, 100)
+    assert Repo.get!(InteractionEvent, add.id)
+    refute Repo.get(InteractionEvent, remove.id)
+
+    assert {:ok, %{outcome: :requeued}} =
+             CMS.retry_interaction_work(
+               :todo,
+               failed.id,
+               failed.generation,
+               ctx.root,
+               "Recover before pruning"
+             )
+
+    assert {:ok, %{events: 0}} = CMS.prune_interaction_sources(now, 100)
+    assert Repo.get!(ConsumerTodo, failed.id)
+    assert Repo.get!(InteractionEvent, add.id)
+  end
+
+  defp fail_todo(role, event_id) do
+    assert {:ok, claims} = InteractionQueue.claim(role)
+    claim = Enum.find(claims, &(&1.event_id == event_id))
+    assert claim
+    Repo.update!(Ecto.Changeset.change(claim, status: :failed, attempts: 8, lease_until: nil))
+  end
+
+  test "保留期清理仅释放已过覆盖版本的凭证，当前版本和仍有来源的凭证保留", ctx do
+    alias CMS.Interactions.Model.Publication
+    alias CMS.Interactions.Projection.AsyncStats
+
+    assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.publish([ctx.article.id])
+    assert {:ok, :scheduled} = AsyncStats.repair(ctx.article.id)
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, :scheduled} = AsyncStats.repair(ctx.article.id)
+    assert {:ok, _} = AsyncStats.run()
+
+    old = ~U[1970-01-01 00:00:01Z]
+    now = ~U[1970-01-01 00:03:00Z]
+
+    Repo.update_all(from(p in Publication, where: p.target_ref == ^ctx.article.id),
+      set: [published_at: old]
+    )
+
+    previous = Application.get_env(:groupher_server, :interaction_retention_seconds)
+    Application.put_env(:groupher_server, :interaction_retention_seconds, 60)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :interaction_retention_seconds, previous)
+    end)
+
+    assert {:ok, %{publications: count}} = CMS.prune_interaction_sources(now, 100)
+    assert count >= 1
+    assert Repo.get_by!(Publication, target_ref: ctx.article.id, revision: 1)
+    refute Repo.get_by(Publication, target_ref: ctx.article.id, revision: 2)
+    assert Repo.get_by!(Publication, target_ref: ctx.article.id, revision: 3)
+  end
+
+  defp react(:upvote, article, actor) do
+    CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+  end
+
+  defp react(:collect, article, actor) do
+    CMS.Interactions.collect(article, actor, Ecto.UUID.generate())
+  end
+
+  defp react(:emotion, article, actor) do
+    CMS.Interactions.emotion(article, :heart, actor, Ecto.UUID.generate())
   end
 end

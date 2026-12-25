@@ -1,5 +1,7 @@
 # Article
 
+> 规划中的[内容引用与 MentionsGraph](roadmap/mentions.md)及[实施计划](../../migrations/mentions.md)单独维护。
+
 > 状态：current
 
 内容的引用、贡献和发布职责见[内容体系](../../product/content.md)。

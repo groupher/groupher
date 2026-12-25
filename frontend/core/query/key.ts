@@ -167,10 +167,12 @@ export const commentKeys = {
     thread: TThread,
     innerId: string | number,
     commentRefs: readonly string[],
+    accountScope: string,
   ) =>
     [
       ...commentKeys.articlePrefix(community, thread, innerId),
       'reconcile',
+      accountScope,
       [...commentRefs].sort(),
     ] as const,
   matchesArticle: (

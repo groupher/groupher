@@ -31,6 +31,7 @@ describe('commentQueries.reconcile', () => {
     })
     expect(browserGraphQLRequest.mock.calls[0][2]).toEqual({ signal: controller.signal })
     expect(result).toEqual({
+      observedAt: expect.any(Number),
       article: { innerId: 7, commentsRevision: 4 },
       comments: { '1': { innerId: '1', body: 'confirmed' }, '2': null },
     })

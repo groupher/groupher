@@ -5,8 +5,12 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
 
   alias GroupherServer.Analysis
   alias Analysis.{Aggregator, MetricEvent}
+  alias CMS.Interactions.Consumers.Analysis, as: Consumer
+  alias CMS.Interactions.Model.InteractionEvent
+  alias CMS.Outbox.InteractionDispatcher
+  alias CMS.Interactions.Projection.AsyncStats
   alias CMS.Articles.CoAuthors.Commands.{CreateRequest, DecideRequest}
-  alias CMS.Model.{ArticleCoAuthorEvent, PostReactionInfo}
+  alias CMS.Model.ArticleCoAuthorEvent
   alias Test.PassportFixture
   alias GroupherServerWeb.Schema
 
@@ -39,19 +43,19 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
       binding = binding(article, community)
       path = insights_path(binding, community)
 
-      record(article, binding, :upvote_added, from, 720, 101, 41)
-      record(article, binding, :upvote_added, from, 2280, 102, 42)
-      record(article, binding, :upvote_removed, from, 3420, 101, 43)
+      record(article, binding, :upvote_added, from, 720)
+      record(article, binding, :upvote_added, from, 2280)
+      record(article, binding, :upvote_removed, from, 3420)
       record(article, binding, :comment_created, from, 4200)
-      record(article, binding, :upvote_removed, from, 8400, 100, 44)
+      record(article, binding, :upvote_removed, from, 8400)
 
       trend = variables(path, from, to, @total ++ @actions)
       assert Enum.all?(items(owner, trend), &(snapshot(&1) == {"partial", nil}))
-      assert {:ok, _} = Aggregator.run()
+      consume_history(article)
       [first, quiet, last] = items(owner, trend)
 
       assert Enum.map([first, quiet, last], &snapshot/1) ==
-               [{"complete", 101}, {"complete", 101}, {"complete", 100}]
+               [{"complete", 1}, {"complete", 1}, {"complete", 0}]
 
       assert Enum.map([first, quiet, last], &counts/1) == [{2, 1}, {0, 0}, {0, 1}]
 
@@ -71,7 +75,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
           )
         )
 
-      assert snapshot(quiet_only) == {"complete", 101}
+      assert snapshot(quiet_only) == {"complete", 1}
       assert counts(quiet_only) == {0, 0}
       assert quiet_only["bucketEndedAt"] == quiet["bucketEndedAt"]
       assert {:ok, _, 0} = DateTime.from_iso8601(quiet_only["metrics"]["upvotes_at_end"]["as_of"])
@@ -98,22 +102,11 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
     binding_b = binding(article, b)
     a_path = insights_path(binding_a, a)
     b_path = insights_path(binding_b, b)
-    record(article, binding_a, :upvote_added, from, -60, 100, 100)
-    for n <- 1..3, do: record(article, binding_a, :upvote_added, from, n, 100 + n, 100 + n)
-    record(article, binding_a, :upvote_removed, from, 4, 102, 104)
-    for n <- 1..20, do: record(article, binding_b, :upvote_added, from, 4 + n, 102 + n, 104 + n)
-    assert {:ok, _} = Aggregator.run()
-
-    # The public page reads the CMS projection as of the latest fixture event.
-    reaction =
-      Repo.one(
-        from(r in PostReactionInfo, where: r.article_id == ^article.id, select: struct(r, [:id]))
-      ) ||
-        %PostReactionInfo{article_id: article.id}
-
-    reaction
-    |> Ecto.Changeset.change(upvotes_count: 122, interaction_revision: 124)
-    |> Repo.insert_or_update!()
+    record(article, binding_a, :upvote_added, from, -60)
+    for n <- 1..3, do: record(article, binding_a, :upvote_added, from, n)
+    record(article, binding_a, :upvote_removed, from, 4)
+    for n <- 1..20, do: record(article, binding_b, :upvote_added, from, 4 + n)
+    consume_history(article)
 
     a_counts = variables(a_path, from, to, @actions)
     b_counts = variables(b_path, from, to, @actions)
@@ -127,7 +120,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
       denied(actor, request)
     end
 
-    for community_path <- [a_path, b_path], do: assert_public_total(reader, community_path, 122)
+    for community_path <- [a_path, b_path], do: assert_public_total(reader, community_path, 23)
 
     member = update_grants(article, member, owner, @statistics)
 
@@ -138,15 +131,15 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
       assert counts(b_row) == {20, 0}
 
       assert Enum.map(items(actor, history), &snapshot/1) == [
-               {"complete", 100},
-               {"complete", 122}
+               {"complete", 1},
+               {"complete", 23}
              ]
     end
 
     revoked = update_grants(article, member, owner, @editing)
     assert Enum.sort(revoked["permissions"]) == ["ARTICLE_READ_DRAFT", "ARTICLE_UPDATE"]
     for request <- [a_counts, b_counts, history], do: denied(editor, request)
-    assert_public_total(editor, a_path, 122)
+    assert_public_total(editor, a_path, 23)
 
     assert Repo.get_by!(ArticleCoAuthorEvent, member_id: member["memberId"], type: :revoke).before_permissions ==
              @statistics
@@ -171,11 +164,11 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
     assert counts(merged) == {23, 1}
 
     assert Enum.map(items(owner, Map.put(history, "article", b_path)), &snapshot/1) == [
-             {"complete", 100},
-             {"complete", 122}
+             {"complete", 1},
+             {"complete", 23}
            ]
 
-    assert_public_total(reader, b_path, 122)
+    assert_public_total(reader, b_path, 23)
   end
 
   test "leaving and removal each invalidate an already successful article query" do
@@ -343,14 +336,52 @@ defmodule GroupherServer.TestWeb.Schema.ArticleHourlyUpvotesTest do
     Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
   end
 
-  defp record(article, binding, metric, from, seconds, total_after \\ nil, revision \\ nil) do
+  defp record(article, binding, :comment_created, from, seconds) do
     assert {:ok, :pass} =
-             MetricEvent.append_article_action(article, Ecto.UUID.generate(), metric,
+             MetricEvent.append_article_action(article, Ecto.UUID.generate(), :comment_created,
                binding_id: binding.id,
                community_id: binding.community_id,
-               occurred_at: DateTime.add(from, seconds, :second),
-               total_after: total_after,
-               interaction_revision: revision
+               occurred_at: DateTime.add(from, seconds, :second)
              )
+  end
+
+  defp record(article, binding, metric, from, seconds) do
+    community = Repo.get!(CMS.Model.Community, binding.community_id)
+    target = Map.put(article, :community, community)
+    key = {__MODULE__, article.id, binding.id}
+    actors = Process.get(key, [])
+    command = Ecto.UUID.generate()
+
+    actor =
+      case metric do
+        :upvote_added ->
+          {:ok, actor} = db_insert(:user)
+          Process.put(key, [actor | actors])
+          assert {:ok, _} = CMS.Interactions.upvote(target, actor, command)
+          actor
+
+        :upvote_removed ->
+          [actor | remaining] = actors
+          Process.put(key, remaining)
+          assert {:ok, _} = CMS.Interactions.undo_upvote(target, actor, command)
+          actor
+      end
+
+    receipt =
+      Repo.get_by!(CMS.Model.CommandReceipt,
+        command_id: command,
+        initiator_key: to_string(actor.id)
+      )
+
+    Repo.update_all(from(e in InteractionEvent, where: e.operation_ref == ^receipt.operation_ref),
+      set: [occurred_at: DateTime.add(from, seconds, :second)]
+    )
+  end
+
+  defp consume_history(article) do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = Consumer.run()
+    assert {:ok, _} = AsyncStats.publish([article.id])
+    assert {:ok, _, _} = Aggregator.drain()
   end
 end

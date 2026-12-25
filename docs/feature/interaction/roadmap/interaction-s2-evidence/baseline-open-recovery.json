@@ -1,0 +1,34 @@
+{
+  "windows": [],
+  "modes": ["hotspot", "distributed"],
+  "revision": null,
+  "database": "groupher_groupher_7019c473_7019c473959008f5_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 19427,
+  "sustained": false,
+  "mixed_article_targets": null,
+  "foreground_pool": 12,
+  "duration_seconds": 30,
+  "workload": "post_restart_recovery",
+  "prior_source_count": 50907,
+  "prior_pending": 7908,
+  "prior_pending_roles": {
+    "notification": 7908,
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "s2_source": {
+    "sha": "d8ad327029b099ab87b95ca601c631ab4a3bb3d2",
+    "dispatcher_sha256": "8ae0c0d7899fb48e36e39537b16a97eee34e346a38ea1f5e504b9812a8b10e73"
+  },
+  "recovered": true,
+  "mismatches": 0,
+  "within_recovery_budget": true,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "source_count": 50907,
+  "analysis_missing": 0
+}

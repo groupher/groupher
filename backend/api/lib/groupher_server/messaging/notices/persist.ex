@@ -27,7 +27,7 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   alias GroupherServer.{Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Model.Embeds
-  alias Messaging.Model.Notice
+  alias Messaging.Model.{Notice, NoticeActor}
   alias Helper.{Datetime, ORM}
 
   @notify_actions Messaging.Config.notify_actions() -- [:article_published]
@@ -47,6 +47,30 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     case find_existing(attrs, :latest_peroid) do
       {:ok, notify} -> merge_notification(notify, from_user)
       {:error, _} -> create_or_merge_notification(attrs, from_user)
+    end
+  end
+
+  @doc """
+  向同一未读互动通知精确加入多个成员，按实际顺序更新有界头像。
+
+  ## Examples
+
+      Messaging.Notices.Persist.upsert_group(notification_attrs, users)
+  """
+  def upsert_group(%{type: type} = attrs, users)
+      when type in [:upvote, :collect] and users != [] do
+    actors = Enum.map(users, &Embeds.User.from_account_user/1)
+
+    case find_existing(attrs, :latest_peroid) do
+      {:ok, notice} ->
+        merge_interaction_members(notice, actors)
+
+      {:error, _} ->
+        [first | rest] = actors
+
+        with {:ok, notice} <- create_or_merge_notification(attrs, first) do
+          if rest == [], do: {:ok, notice}, else: merge_interaction_members(notice, rest)
+        end
     end
   end
 
@@ -73,8 +97,90 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   """
   @spec revoke_rows([Notice.t()], User.t()) :: {:ok, :pass} | {:error, term()}
   def revoke_rows(notifications, %User{} = from_user) do
-    Enum.each(notifications, &revoke_notice(&1, from_user))
-    {:ok, :pass}
+    Enum.reduce_while(notifications, {:ok, :pass}, fn notice, _ ->
+      case revoke_notice(notice, from_user) do
+        {:ok, _} -> {:cont, {:ok, :pass}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc """
+  移除永久脱离身份已投递的分组互动通知成员。
+
+  ## Examples
+
+      Messaging.Notices.Persist.detach_interaction_actor(user)
+  """
+  def detach_interaction_actor(%User{} = actor) do
+    notices =
+      Repo.all(
+        from(n in Notice,
+          join: a in NoticeActor,
+          on: a.notice_id == n.id,
+          where: a.user_id == ^actor.id and n.type in [:upvote, :collect],
+          order_by: n.id
+        )
+      )
+
+    recipients = notices |> Enum.map(& &1.user_id) |> Enum.uniq() |> Enum.sort()
+
+    # The caller already holds the actor identity exclusively. Never wait
+    # for another effect that has acquired a recipient before this actor.
+    locked =
+      Repo.all(
+        from(u in User,
+          where: u.id in ^recipients,
+          order_by: u.id,
+          select: u.id,
+          lock: "FOR NO KEY UPDATE SKIP LOCKED"
+        )
+      )
+
+    if locked == recipients do
+      with {:ok, :pass} <- revoke_rows(notices, actor) do
+        if Repo.exists?(from(a in NoticeActor, where: a.user_id == ^actor.id)) do
+          {:error, :interaction_notice_cleanup_incomplete}
+        else
+          {:ok, recipients}
+        end
+      end
+    else
+      {:error, :interaction_identity_cleanup_busy}
+    end
+  end
+
+  defp revoke_notice(%Notice{type: type} = notice, from_user) when type in [:upvote, :collect] do
+    locked = Repo.one!(from(n in Notice, where: n.id == ^notice.id, lock: "FOR UPDATE"))
+
+    {count, _} =
+      Repo.delete_all(
+        from(a in NoticeActor, where: a.notice_id == ^locked.id and a.user_id == ^from_user.id)
+      )
+
+    if count > 0 do
+      members =
+        Repo.all(
+          from(a in NoticeActor,
+            join: u in User,
+            on: u.id == a.user_id,
+            where: a.notice_id == ^locked.id,
+            order_by: [desc: a.id],
+            limit: 5,
+            select: u
+          )
+        )
+
+      if locked.from_users_count == 1 do
+        ORM.delete(locked)
+      else
+        ORM.update_embed(locked, :from_users, normalize_embed_users(members), %{
+          from_users_count: locked.from_users_count - 1
+        })
+      end
+    else
+      {:ok, :pass}
+    end
   end
 
   defp revoke_notice(notify, from_user) do
@@ -92,6 +198,10 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     end
   end
 
+  defp merge_notification(%Notice{type: type} = notice, actor) when type in [:upvote, :collect] do
+    merge_interaction_members(notice, [actor])
+  end
+
   defp merge_notification(notify, from_user) do
     from_users =
       [from_user | normalize_embed_users(notify.from_users)]
@@ -100,14 +210,59 @@ defmodule GroupherServer.Messaging.Notices.Persist do
     ORM.update_embed(notify, :from_users, from_users, %{from_users_count: length(from_users)})
   end
 
+  defp merge_interaction_members(notice, actors) do
+    {:ok, inserted} = record_actors(notice, actors)
+
+    preview =
+      Enum.reduce(actors, normalize_embed_users(notice.from_users), fn actor, members ->
+        [actor | members]
+        |> Enum.uniq_by(&Embeds.User.uniq_key/1)
+        |> Enum.take(5)
+      end)
+
+    ORM.update_embed(notice, :from_users, preview, %{
+      from_users_count: notice.from_users_count + inserted
+    })
+  end
+
   defp create_notification(attrs, from_user) do
     attrs = attrs |> Map.merge(%{from_users_count: 1}) |> normalize_type_attr()
 
-    %Notice{}
-    |> Ecto.Changeset.change(attrs)
-    |> Ecto.Changeset.put_embed(:from_users, normalize_embed_users([from_user]))
-    |> Ecto.Changeset.unique_constraint(:user_id, name: :notices_unread_group_uniq_idx)
-    |> Repo.insert(mode: :savepoint)
+    result =
+      %Notice{}
+      |> Ecto.Changeset.change(attrs)
+      |> Ecto.Changeset.put_embed(:from_users, normalize_embed_users([from_user]))
+      |> Ecto.Changeset.unique_constraint(:user_id, name: :notices_unread_group_uniq_idx)
+      |> Repo.insert(mode: :savepoint)
+
+    case result do
+      {:ok, %Notice{type: type} = notice} when type in [:upvote, :collect] ->
+        with {:ok, _} <- record_actor(notice, from_user) do
+          {:ok, notice}
+        end
+
+      other ->
+        other
+    end
+  end
+
+  defp record_actor(notice, actor), do: record_actors(notice, [actor])
+
+  defp record_actors(notice, actors) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.map(actors, fn actor ->
+        %{
+          notice_id: notice.id,
+          user_id: actor.user_id || actor.id,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
+
+    {count, _} = Repo.insert_all(NoticeActor, rows, on_conflict: :nothing)
+    {:ok, count}
   end
 
   defp create_or_merge_notification(attrs, from_user) do
@@ -159,12 +314,25 @@ defmodule GroupherServer.Messaging.Notices.Persist do
   defp do_find_existing(queryable, attrs, :latest_peroid) do
     %{user_id: user_id, type: type} = normalize_type_attr(attrs)
 
-    queryable
+    query = if type in [:upvote, :collect], do: lock(queryable, "FOR UPDATE"), else: queryable
+
+    query
     |> where([n], n.inserted_at >= ^interval_threshold_time() and n.user_id == ^user_id)
     |> where([n], n.type == ^type and n.read == false)
     |> order_by([n], desc: n.inserted_at, desc: n.id)
     |> limit(1)
     |> Repo.one()
+    |> done_result()
+  end
+
+  defp do_find_existing(queryable, %{type: type, user_id: user_id, from_user: from_user}, :all)
+       when type in [:upvote, :collect] do
+    from(n in queryable,
+      join: a in NoticeActor,
+      on: a.notice_id == n.id,
+      where: n.user_id == ^user_id and n.type == ^type and a.user_id == ^from_user.id
+    )
+    |> Repo.all()
     |> done_result()
   end
 

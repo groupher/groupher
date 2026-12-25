@@ -1,0 +1,705 @@
+{
+  "scope": "isolated protocol; no GraphQL Gate or production Receipt",
+  "rows": [
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 5708,
+      "sql_count": 12,
+      "query_us": 1588
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 1542,
+      "sql_count": 12,
+      "query_us": 1286
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 5,
+      "actual_batch": 1,
+      "elapsed_us": 1775,
+      "sql_count": 12,
+      "query_us": 1536
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 5,
+      "actual_batch": 1,
+      "elapsed_us": 1887,
+      "sql_count": 12,
+      "query_us": 1582
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 10,
+      "actual_batch": 1,
+      "elapsed_us": 2385,
+      "sql_count": 12,
+      "query_us": 2063
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 10,
+      "actual_batch": 1,
+      "elapsed_us": 1602,
+      "sql_count": 12,
+      "query_us": 1319
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 25,
+      "actual_batch": 1,
+      "elapsed_us": 1578,
+      "sql_count": 12,
+      "query_us": 1359
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 25,
+      "actual_batch": 1,
+      "elapsed_us": 1783,
+      "sql_count": 12,
+      "query_us": 1519
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 50,
+      "actual_batch": 1,
+      "elapsed_us": 1594,
+      "sql_count": 12,
+      "query_us": 1421
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 50,
+      "actual_batch": 1,
+      "elapsed_us": 2277,
+      "sql_count": 12,
+      "query_us": 1947
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 100,
+      "actual_batch": 1,
+      "elapsed_us": 2078,
+      "sql_count": 12,
+      "query_us": 1798
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 100,
+      "actual_batch": 1,
+      "elapsed_us": 1452,
+      "sql_count": 12,
+      "query_us": 1258
+    },
+    {
+      "size": 0,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 500,
+      "actual_batch": 1,
+      "elapsed_us": 1190,
+      "sql_count": 12,
+      "query_us": 974
+    },
+    {
+      "size": 0,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 500,
+      "actual_batch": 1,
+      "elapsed_us": 2200,
+      "sql_count": 12,
+      "query_us": 1870
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 1407,
+      "sql_count": 12,
+      "query_us": 1146
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 1509,
+      "sql_count": 12,
+      "query_us": 1266
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 5,
+      "actual_batch": 2,
+      "elapsed_us": 2922,
+      "sql_count": 12,
+      "query_us": 2684
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 5,
+      "actual_batch": 2,
+      "elapsed_us": 1193,
+      "sql_count": 12,
+      "query_us": 981
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 10,
+      "actual_batch": 2,
+      "elapsed_us": 1488,
+      "sql_count": 12,
+      "query_us": 1282
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 10,
+      "actual_batch": 2,
+      "elapsed_us": 1404,
+      "sql_count": 12,
+      "query_us": 1172
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 25,
+      "actual_batch": 2,
+      "elapsed_us": 1491,
+      "sql_count": 12,
+      "query_us": 1254
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 25,
+      "actual_batch": 2,
+      "elapsed_us": 2040,
+      "sql_count": 12,
+      "query_us": 1725
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 50,
+      "actual_batch": 2,
+      "elapsed_us": 1752,
+      "sql_count": 12,
+      "query_us": 1466
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 50,
+      "actual_batch": 2,
+      "elapsed_us": 1506,
+      "sql_count": 12,
+      "query_us": 1269
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 100,
+      "actual_batch": 2,
+      "elapsed_us": 1612,
+      "sql_count": 12,
+      "query_us": 1337
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 100,
+      "actual_batch": 2,
+      "elapsed_us": 1370,
+      "sql_count": 12,
+      "query_us": 1140
+    },
+    {
+      "size": 1,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 500,
+      "actual_batch": 2,
+      "elapsed_us": 2389,
+      "sql_count": 12,
+      "query_us": 2013
+    },
+    {
+      "size": 1,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 2, revision: 2, affected: 2}}",
+      "batch": 500,
+      "actual_batch": 2,
+      "elapsed_us": 1758,
+      "sql_count": 12,
+      "query_us": 1502
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 1609,
+      "sql_count": 12,
+      "query_us": 1366
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 2241,
+      "sql_count": 12,
+      "query_us": 1875
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 1807,
+      "sql_count": 12,
+      "query_us": 1565
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 1499,
+      "sql_count": 12,
+      "query_us": 1266
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 1535,
+      "sql_count": 12,
+      "query_us": 1325
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 1775,
+      "sql_count": 12,
+      "query_us": 1537
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 25,
+      "actual_batch": 11,
+      "elapsed_us": 1952,
+      "sql_count": 12,
+      "query_us": 1704
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 25,
+      "actual_batch": 11,
+      "elapsed_us": 1768,
+      "sql_count": 12,
+      "query_us": 1524
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 50,
+      "actual_batch": 11,
+      "elapsed_us": 1861,
+      "sql_count": 12,
+      "query_us": 1617
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 50,
+      "actual_batch": 11,
+      "elapsed_us": 1541,
+      "sql_count": 12,
+      "query_us": 1301
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 100,
+      "actual_batch": 11,
+      "elapsed_us": 5822,
+      "sql_count": 12,
+      "query_us": 4686
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 100,
+      "actual_batch": 11,
+      "elapsed_us": 1850,
+      "sql_count": 12,
+      "query_us": 1524
+    },
+    {
+      "size": 10,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 500,
+      "actual_batch": 11,
+      "elapsed_us": 3750,
+      "sql_count": 12,
+      "query_us": 3395
+    },
+    {
+      "size": 10,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 11, revision: 2, affected: 11}}",
+      "batch": 500,
+      "actual_batch": 11,
+      "elapsed_us": 3041,
+      "sql_count": 12,
+      "query_us": 2715
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 2747,
+      "sql_count": 12,
+      "query_us": 2316
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 5915,
+      "sql_count": 12,
+      "query_us": 5242
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 2886,
+      "sql_count": 12,
+      "query_us": 2589
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 2226,
+      "sql_count": 12,
+      "query_us": 1846
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 3536,
+      "sql_count": 12,
+      "query_us": 3130
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 2384,
+      "sql_count": 12,
+      "query_us": 2071
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 25, revision: 2, affected: 25}}",
+      "batch": 25,
+      "actual_batch": 25,
+      "elapsed_us": 2508,
+      "sql_count": 12,
+      "query_us": 2222
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 25, revision: 2, affected: 25}}",
+      "batch": 25,
+      "actual_batch": 25,
+      "elapsed_us": 3499,
+      "sql_count": 12,
+      "query_us": 2933
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 50, revision: 2, affected: 50}}",
+      "batch": 50,
+      "actual_batch": 50,
+      "elapsed_us": 2502,
+      "sql_count": 12,
+      "query_us": 2242
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 50, revision: 2, affected: 50}}",
+      "batch": 50,
+      "actual_batch": 50,
+      "elapsed_us": 2409,
+      "sql_count": 12,
+      "query_us": 2058
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 100, revision: 2, affected: 100}}",
+      "batch": 100,
+      "actual_batch": 100,
+      "elapsed_us": 4203,
+      "sql_count": 12,
+      "query_us": 3844
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 100, revision: 2, affected: 100}}",
+      "batch": 100,
+      "actual_batch": 100,
+      "elapsed_us": 2549,
+      "sql_count": 12,
+      "query_us": 2088
+    },
+    {
+      "size": 1000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 500, revision: 2, affected: 500}}",
+      "batch": 500,
+      "actual_batch": 500,
+      "elapsed_us": 5877,
+      "sql_count": 12,
+      "query_us": 5219
+    },
+    {
+      "size": 1000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 500, revision: 2, affected: 500}}",
+      "batch": 500,
+      "actual_batch": 500,
+      "elapsed_us": 8383,
+      "sql_count": 12,
+      "query_us": 7424
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 2615,
+      "sql_count": 12,
+      "query_us": 2248
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 1, revision: 2, affected: 1}}",
+      "batch": 1,
+      "actual_batch": 1,
+      "elapsed_us": 7208,
+      "sql_count": 12,
+      "query_us": 5647
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 2975,
+      "sql_count": 12,
+      "query_us": 2558
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 5, revision: 2, affected: 5}}",
+      "batch": 5,
+      "actual_batch": 5,
+      "elapsed_us": 6253,
+      "sql_count": 12,
+      "query_us": 4917
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 2777,
+      "sql_count": 12,
+      "query_us": 2553
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 10, revision: 2, affected: 10}}",
+      "batch": 10,
+      "actual_batch": 10,
+      "elapsed_us": 6284,
+      "sql_count": 12,
+      "query_us": 4904
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 25, revision: 2, affected: 25}}",
+      "batch": 25,
+      "actual_batch": 25,
+      "elapsed_us": 2937,
+      "sql_count": 12,
+      "query_us": 2720
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 25, revision: 2, affected: 25}}",
+      "batch": 25,
+      "actual_batch": 25,
+      "elapsed_us": 21851,
+      "sql_count": 12,
+      "query_us": 17110
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 50, revision: 2, affected: 50}}",
+      "batch": 50,
+      "actual_batch": 50,
+      "elapsed_us": 3248,
+      "sql_count": 12,
+      "query_us": 2999
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 50, revision: 2, affected: 50}}",
+      "batch": 50,
+      "actual_batch": 50,
+      "elapsed_us": 12335,
+      "sql_count": 12,
+      "query_us": 10356
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 100, revision: 2, affected: 100}}",
+      "batch": 100,
+      "actual_batch": 100,
+      "elapsed_us": 4346,
+      "sql_count": 12,
+      "query_us": 3997
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 100, revision: 2, affected: 100}}",
+      "batch": 100,
+      "actual_batch": 100,
+      "elapsed_us": 6948,
+      "sql_count": 12,
+      "query_us": 5257
+    },
+    {
+      "size": 10000,
+      "strategy": "incremental",
+      "result": "{:ok, %{events: 500, revision: 2, affected: 500}}",
+      "batch": 500,
+      "actual_batch": 500,
+      "elapsed_us": 6882,
+      "sql_count": 12,
+      "query_us": 6136
+    },
+    {
+      "size": 10000,
+      "strategy": "rebuild",
+      "result": "{:ok, %{events: 500, revision: 2, affected: 500}}",
+      "batch": 500,
+      "actual_batch": 500,
+      "elapsed_us": 14139,
+      "sql_count": 12,
+      "query_us": 10801
+    }
+  ]
+}

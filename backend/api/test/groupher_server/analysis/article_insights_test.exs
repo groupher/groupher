@@ -7,6 +7,8 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
   alias Analysis.{Aggregator, ArticleInsights, MetricEvent, Model}
   alias MetricEvent, as: MetricEventAPI
   alias Model.{ArticleHourlyMetric, MetricEvent}
+  alias CMS.Interactions.Consumers.Analysis, as: InteractionConsumer
+  alias CMS.Outbox.InteractionDispatcher
 
   test "aggregates each metric event once and preserves actor dimensions" do
     {_community, article, _attrs, _user} = mock_article(:post)
@@ -15,24 +17,22 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
     operation_id = Ecto.UUID.generate()
 
     assert {:ok, :pass} =
-             MetricEventAPI.append_article_action(article, operation_id, :upvote_added,
+             MetricEventAPI.append_article_action(article, operation_id, :comment_created,
                occurred_at: bucket
              )
 
     assert {:ok, :pass} =
-             MetricEventAPI.append_article_action(article, operation_id, :upvote_added,
+             MetricEventAPI.append_article_action(article, operation_id, :comment_created,
                occurred_at: bucket
              )
 
-    assert {:ok, processed} = Aggregator.run()
-    assert processed >= 1
-    assert Repo.get_by!(MetricEvent, article_id: article.id).aggregated_at
-    assert {:ok, 0} = Aggregator.run()
+    aggregate_fixture(article.id)
+    assert {:ok, _} = Aggregator.run()
 
     assert %ArticleHourlyMetric{
              article_id: article_id,
              binding_id: binding_id,
-             metric: :upvote_added,
+             metric: :comment_created,
              actor_type: :all,
              is_authenticated: false,
              value: 1
@@ -41,9 +41,6 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
     assert article_id == article.id
     assert binding_id == binding.id
     assert Repo.aggregate(Ecto.Query.where(MetricEvent, article_id: ^article.id), :count) == 1
-
-    assert %{pending: 0, failed: 0, oldest_pending_at: nil, oldest_pending_age_seconds: 0} =
-             GroupherServer.Analysis.Maintenance.metrics()
   end
 
   test "an absent end-total flag keeps binding action counts available" do
@@ -92,9 +89,7 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
     assert {:ok, %{tracked: true}} =
              track_article_view(article, user, read_purpose: :public_read)
 
-    assert {:ok, processed} = Aggregator.run()
-    assert processed >= 1
-    assert Repo.get_by!(MetricEvent, article_id: article.id).aggregated_at
+    aggregate_fixture(article.id)
 
     assert {:ok, result} =
              ArticleInsights.trend(article, user,
@@ -257,14 +252,9 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
     now = DateTime.utc_now(:second)
     bucket = DateTime.from_unix!(div(DateTime.to_unix(now), 3600) * 3600)
 
-    assert {:ok, :pass} =
-             MetricEventAPI.append_article_action(article, Ecto.UUID.generate(), :upvote_added,
-               occurred_at: bucket
-             )
-
-    assert {:ok, processed} = Aggregator.run()
-    assert processed >= 1
-    assert Repo.get_by!(MetricEvent, article_id: article.id).aggregated_at
+    assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = InteractionConsumer.run()
 
     assert {:ok, result} =
              ArticleInsights.trend(article, user,
@@ -283,5 +273,16 @@ defmodule GroupherServer.Test.Analysis.ArticleInsightsTest do
                to: bucket,
                metrics: [:article_view]
              )
+  end
+
+  defp aggregate_fixture(article_id) do
+    # Prioritize solely the fixture's raw events in the shared test queue.
+    Repo.update_all(
+      from(e in MetricEvent, where: e.article_id == ^article_id and is_nil(e.aggregated_at)),
+      set: [inserted_at: ~U[1900-01-01 00:00:00Z]]
+    )
+
+    assert {:ok, _} = Aggregator.run()
+    assert Repo.get_by!(MetricEvent, article_id: article_id).aggregated_at
   end
 end

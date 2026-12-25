@@ -30,8 +30,15 @@ defmodule GroupherServer.Test.Mutation.Articles.ChangelogEmotion do
 
       article = user_conn |> gq_mutation(S.Article.m(:emotion_article, :changelog), variables)
 
-      assert emotion_entry(article["articleStats"]["emotionCounts"], :beer)["count"] == 1
+      assert is_nil(emotion_entry(article["articleStats"]["emotionCounts"], :beer))
       assert get_in(article, ["interactionState", "viewerEmotion"]) == "BEER"
+      GroupherServer.Test.PostUpvoteFixture.project!(changelog)
+
+      assert %{count: 1} =
+               Enum.find(
+                 CMS.Interactions.public_state(changelog).emotions,
+                 &(&1.emotion == :beer)
+               )
     end
 
     test "login user can undo emotion to a changelog", ~m(community changelog user owner_conn)a do

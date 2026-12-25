@@ -4,8 +4,9 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
   alias GroupherServer.CMS
 
   alias CMS.Model.{ArticleBinding, CommandReceipt, CommunitySubscriber}
-  alias CMS.Outbox.Event
-  alias CMS.Outbox.Workflow.Interaction
+  alias CMS.Interactions.Model.{InteractionEvent, ConsumerTodo}
+  alias CMS.Interactions.Consumers
+  alias CMS.Outbox.InteractionDispatcher
 
   setup do
     {source, post, _, author} = mock_article(:post)
@@ -45,12 +46,16 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
       ~m(source mirror actor comment)a = context
       command_id = Ecto.UUID.generate()
       assert {:ok, _} = react(@reaction, comment, actor, command_id)
-      event = Repo.get_by!(Event, operation_ref: receipt_operation(actor, command_id))
-      assert event.data["community_id"] == mirror.id
-      job = %Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8}
-      assert {:ok, :pass} = Interaction.perform(job)
-      assert {:ok, :pass} = Interaction.perform(job)
-      assert Repo.get!(Event, event.id).status == :done
+      event = Repo.get_by!(InteractionEvent, operation_ref: receipt_operation(actor, command_id))
+      assert event.community_ref == mirror.id
+      assert {:ok, count} = InteractionDispatcher.dispatch()
+      assert count >= 1
+      assert {:ok, _} = Consumers.run(:notification)
+      assert {:ok, []} = Consumers.run(:notification)
+
+      assert %{status: :done} =
+               Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+
       assert Repo.get_by(CommunitySubscriber, community_id: mirror.id, user_id: actor.id)
       refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
     end
@@ -60,7 +65,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
     ~m(source mirror actor comment)a = context
     command_id = Ecto.UUID.generate()
     assert {:ok, _} = react(:emotion, comment, actor, command_id)
-    event = Repo.get_by!(Event, operation_ref: receipt_operation(actor, command_id))
+    event = Repo.get_by!(InteractionEvent, operation_ref: receipt_operation(actor, command_id))
 
     Repo.delete_all(
       from(c in GroupherServer.ReviewBot.Model.ReviewBotConfig,
@@ -70,45 +75,25 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
 
     assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(mirror.slug)
 
-    assert {:ok, :pass} =
-             Interaction.perform(%Oban.Job{
-               args: %{"event_id" => event.id},
-               attempt: 1,
-               max_attempts: 8
-             })
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+    assert {:ok, _} = Consumers.run(:notification)
 
-    assert Repo.get!(Event, event.id).status == :done
+    assert %{status: :terminated} =
+             Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+
     refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
   end
 
   test "interaction intents carry their subscription Community", context do
-    ~m(source mirror actor comment)a = context
-
-    {:ok, event} =
-      enqueue_outbox(%{
-        event: "interaction.upvote_changed",
-        worker: GroupherServer.Jobs.CMSOutboxInteraction,
-        resource_type: "comment",
-        resource_id: comment.id,
-        operation_ref: Ecto.UUID.generate(),
-        dedupe_key: CMS.Outbox.DedupeKey.encode([comment.id, actor.id, "legacy-test"]),
-        data: %{actor_id: actor.id, operation: "add", community_id: mirror.id}
-      })
-
-    job = %Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8}
-    assert {:ok, :pass} = Interaction.perform(job)
-    assert {:ok, :pass} = Interaction.perform(job)
-    assert Repo.get!(Event, event.id).status == :done
-
-    assert Repo.get_by(CommunitySubscriber, community_id: mirror.id, user_id: actor.id)
-    refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
-  end
-
-  defp enqueue_outbox(attrs) do
-    case Repo.transaction(fn -> CMS.Outbox.send(attrs) end) do
-      {:ok, result} -> result
-      {:error, reason} -> {:error, reason}
-    end
+    ~m(mirror actor comment)a = context
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = react(:upvote, comment, actor, id)
+    event = Repo.get_by!(InteractionEvent, operation_ref: receipt_operation(actor, id))
+    assert event.community_ref == mirror.id
+    assert event.target_type == :comment
+    assert event.type == :upvote
+    assert event.identity_ref == actor.id
   end
 
   defp react(:upvote, comment, actor, id), do: CMS.Interactions.upvote(comment, actor, id)

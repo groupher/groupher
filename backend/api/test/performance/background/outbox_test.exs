@@ -6,7 +6,7 @@ defmodule GroupherServer.Performance.OutboxTest do
 
   alias GroupherServer.{Jobs, Performance}
   alias CMS.Outbox
-  alias Jobs.CMSOutboxInteraction
+  alias Jobs.CMSOutboxArticle
   alias Outbox.{DedupeKey, Dispatcher, Event, ScheduleCheck}
   alias Performance.{SqlCapture, SqlCase}
 
@@ -90,22 +90,23 @@ defmodule GroupherServer.Performance.OutboxTest do
         ids =
           for n <- 1..size do
             ref = Ecto.UUID.generate()
-            event = "interaction.post_upvote_added"
+            event = "article.projections"
 
             {:ok, %Event{id: id}} =
               Outbox.send(%{
                 event: event,
-                worker: CMSOutboxInteraction,
+                worker: CMSOutboxArticle,
+                defer_wakeup: true,
                 operation_ref: ref,
                 dedupe_key: DedupeKey.encode([ref, event]),
                 resource_type: "article",
                 resource_id: Ecto.UUID.generate(),
                 data: %{
-                  actor_id: n,
+                  first_publish?: false,
                   community_id: 2,
-                  author_user_id: 3,
-                  origin_key: DedupeKey.encode([n, 2, 3]),
-                  operation: "add"
+                  inner_id: n,
+                  published_by_id: 3,
+                  snapshot_id: Ecto.UUID.generate()
                 }
               })
 

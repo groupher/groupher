@@ -210,6 +210,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.emotion(post, :beer, user, Ecto.UUID.generate())
 
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
+
     assert %{
              upvotes_count: 1,
              viewer_has_upvoted: true,
@@ -218,6 +220,54 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
 
     assert Enum.any?(emotions, &match?(%{emotion: :beer, count: 1}, &1))
     assert Enum.all?(emotions, &is_boolean(&1.viewer_has_reacted))
+  end
+
+  test "Post vote results preserve current Facts and independently published dimensions" do
+    {community, post, _attrs, user} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.collect(post, user, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.emotion(post, :beer, user, Ecto.UUID.generate())
+
+    assert {:ok, %{interaction_state: pending}} =
+             CMS.Interactions.upvote_result(post, user, Ecto.UUID.generate())
+
+    assert pending.viewer_has_upvoted
+    assert pending.viewer_has_collected
+    assert pending.viewer_emotion == :beer
+    refute pending.published_viewer_has_upvoted
+    refute pending.published_viewer_has_collected
+    assert pending.interaction_revision == 0
+    assert pending.collect_revision == 0
+
+    assert %{viewer_has_reacted: true, published_viewer_has_reacted: false, revision: 0} =
+             Enum.find(pending.emotion_states, &(&1.type == :beer))
+
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
+
+    assert {:ok, %{interaction_state: withdrawn}} =
+             CMS.Interactions.undo_upvote_result(post, user, Ecto.UUID.generate())
+
+    refute withdrawn.viewer_has_upvoted
+    assert withdrawn.published_viewer_has_upvoted
+    assert withdrawn.published_upvotes_count == 1
+    assert withdrawn.viewer_has_collected and withdrawn.published_viewer_has_collected
+
+    assert %{viewer_has_reacted: true, published_viewer_has_reacted: true, published_count: 1} =
+             Enum.find(withdrawn.emotion_states, &(&1.type == :beer))
+
+    assert {:ok, stats} = CMS.ArticleStats.for_article(post, community)
+
+    assert withdrawn ==
+             CMS.Interactions.Projection.article_state(
+               stats,
+               CMS.Interactions.viewer_state(post, user)
+             )
+
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
+    assert {:ok, current} = CMS.Interactions.Projection.article_command_state(post, user)
+    refute current.viewer_has_upvoted
+    refute current.published_viewer_has_upvoted
+    assert current.interaction_revision > withdrawn.interaction_revision
+    assert current.collect_revision == withdrawn.collect_revision
   end
 
   test "anonymous state has fixed false viewer flags" do
@@ -231,6 +281,8 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
       |> Map.put(:community, community)
 
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
+
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
 
     assert %{upvotes_count: 1, viewer_has_upvoted: false} =
              CMS.Interactions.viewer_state(post, nil)
@@ -289,6 +341,7 @@ defmodule GroupherServer.Test.CMS.Interactions.ProjectionQueryTest do
     assert {:ok, _} = CMS.Interactions.upvote(post, user, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.upvote(comment, user, Ecto.UUID.generate())
 
+    GroupherServer.Test.PostUpvoteFixture.project!(post)
     post_key = {:post, post.id}
     comment_key = {:comment, comment.id}
 

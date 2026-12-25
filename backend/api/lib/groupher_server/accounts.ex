@@ -116,6 +116,11 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Achievements,
     as: :achieve
 
+  @doc "在可靠互动消费者事务中批量累加一个冻结作者的点赞奖励。"
+  defdelegate achievements_credit_upvotes_in_transaction(user, count),
+    to: GroupherServer.Accounts.Achievements,
+    as: :credit_upvotes_in_transaction
+
   @doc "Delegates GroupherServer.Accounts.Achievements.paged_administered_communities/2 through the Accounts Context boundary."
   defdelegate page_administered_communities(arg1, arg2),
     to: GroupherServer.Accounts.Achievements,
@@ -130,6 +135,16 @@ defmodule GroupherServer.Accounts do
   defdelegate create_collect_folder(arg1, arg2),
     to: GroupherServer.Accounts.CollectFolders,
     as: :create
+
+  @doc "永久脱离账号互动身份并清理已送达的互动通知。"
+  defdelegate retire_interaction_identity(user_id),
+    to: GroupherServer.Accounts.InteractionIdentity,
+    as: :retire
+
+  @doc "在互动身份脱离事务中移除账号的收藏夹及成员。"
+  defdelegate detach_interaction_collections(user_id),
+    to: GroupherServer.Accounts.CollectFolders,
+    as: :detach_identity
 
   @doc "Delegates GroupherServer.Accounts.CollectFolders.delete/1 through the Accounts Context boundary."
   defdelegate delete_collect_folder(arg1),

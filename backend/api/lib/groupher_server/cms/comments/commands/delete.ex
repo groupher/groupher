@@ -113,6 +113,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
              operation_ref
            ),
          {:ok, _} <- Lifecycle.transition(comment.id, :deleted, operation_ref),
+         {:ok, :terminated} <- CMS.Interactions.terminate("comment", [comment.id]),
          {:ok, deleted} <- Persist.tombstone(comment, @delete_hint),
          {:ok, _} <- record_article_metric(article, operation_ref, :comment_deleted),
          {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref) do

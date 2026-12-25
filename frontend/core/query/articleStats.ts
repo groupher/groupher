@@ -15,7 +15,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 import { THREAD } from '~/const/thread'
 import { browserGraphQLRequest } from '~/graphql/client'
-import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
+import { ArticleStatsDocument as articleStatsDocument } from '~/graphql/generated/graphql'
 import type { TArticleStats, TArticleThread, TThread } from '~/spec'
 
 import { articlePathKey } from './articlePath'

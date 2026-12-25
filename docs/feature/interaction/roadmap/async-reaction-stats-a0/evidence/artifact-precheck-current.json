@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-19T17:05:25.216897+00:00",
+  "scope": "26个关键结果内显式path指向的本地.playwright证据；只检查<=64KiB哈希，大文件待压测结束",
+  "reports_requested": 26,
+  "reports_not_found": [],
+  "unique_paths": 89,
+  "missing_paths": [],
+  "small_hashes_checked": 76,
+  "deferred_large_files": 13,
+  "without_explicit_hash": 0,
+  "hash_mismatches": [],
+  "matrix_complete": false,
+  "superseded_by": "artifact-integrity-final.json",
+  "scope_note": "矩阵运行时的小文件预检；结束后89文件已完整核验。"
+}

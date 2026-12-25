@@ -1,0 +1,10 @@
+{
+  "checked_at": "2026-12-19T12:53:50.789400+00:00",
+  "thread_id": "01a28908-8d04-7100-9c5c-14c477a76751",
+  "host_id": "local",
+  "title": "审计 Interaction SQL 调用链",
+  "cwd": "/Users/xieyiming/code/groupher/groupher",
+  "verification": "Codex App read_thread metadata successful",
+  "notification_sent": false,
+  "send_condition": "完整A0交付及最终验证后，使用用户明确授权发送review请求"
+}

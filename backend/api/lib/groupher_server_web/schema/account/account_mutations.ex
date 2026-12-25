@@ -210,7 +210,7 @@ defmodule GroupherServerWeb.Schema.Account.Mutations do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.FrontDesk, :article)
+      middleware(M.FrontDesk, {:article, view: :identity})
 
       resolve(&R.Accounts.Relationships.add_to_collect/3)
     end
@@ -222,7 +222,7 @@ defmodule GroupherServerWeb.Schema.Account.Mutations do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.FrontDesk, :article)
+      middleware(M.FrontDesk, {:article, view: :identity})
 
       resolve(&R.Accounts.Relationships.remove_from_collect/3)
     end

@@ -1,0 +1,19 @@
+GroupAggregate  (cost=60386.35..60386.37 rows=1 width=16) (actual time=910.936..911.950 rows=5 loops=1)
+  Group Key: consumer
+  Buffers: shared hit=170 read=48907
+  ->  Sort  (cost=60386.35..60386.36 rows=1 width=8) (actual time=910.927..911.935 rows=88 loops=1)
+        Sort Key: consumer
+        Sort Method: quicksort  Memory: 29kB
+        Buffers: shared hit=170 read=48907
+        ->  Gather  (cost=1000.00..60386.34 rows=1 width=8) (actual time=910.793..911.873 rows=88 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=167 read=48907
+              ->  Parallel Seq Scan on interaction_todos  (cost=0.00..59386.24 rows=1 width=8) (actual time=692.015..891.747 rows=29 loops=3)
+                    Filter: (status <> ALL ('{done,terminated}'::text[]))
+                    Rows Removed by Filter: 664028
+                    Buffers: shared hit=167 read=48907
+Planning:
+  Buffers: shared hit=214 read=9
+Planning Time: 4.007 ms
+Execution Time: 912.003 ms

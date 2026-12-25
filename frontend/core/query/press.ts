@@ -2,7 +2,7 @@ import type { ResultOf, VariablesOf } from '@graphql-typed-document-node/core'
 import { queryOptions } from '@tanstack/react-query'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import { pressConfig } from '~/schemas/pages/press'
+import { PressConfigDocument as pressConfig } from '~/graphql/generated/graphql'
 
 export type TPressConfig = ResultOf<typeof pressConfig>['pressConfig']
 

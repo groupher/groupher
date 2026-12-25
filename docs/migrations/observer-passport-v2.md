@@ -1,5 +1,7 @@
 # Observer 与 Passport V2
 
+V2 的范围授权和问题分组在 [Monitor V3](monitor-v3.md) 中扩展到日志、MCP 和 API 三个来源。Observer 更名、数据库迁移及验收结果见 [V3 实施记录](evidence/monitor-v3/progress.md)。
+
 > 本地实施基线为 `dev@06de7edab2`。现行行为见 [Passport Scope](../architecture/passport-request-scope.md)、[社区日志](../infra/diagnostics/README.md)和 [MCP Insights](../mcp/README.md#平台-mcp-insights)。
 
 管理员打开日志或 MCP Insights，先看到近期值得处理的问题，再判断影响、检查证据、采取行动。已知事件编号时仍可直接检索原始记录。

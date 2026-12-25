@@ -1,0 +1,3 @@
+$ pnpm --filter @groupher/local-dev-hub exec tsx src/server/cli.ts db inspect --target dev --sql 'select '"'"'todo'"'"' as kind, consumer, status, count(*) from cms.interaction_todos where status not in ('"'"'done'"'"','"'"'terminated'"'"') group by consumer,status union all select '"'"'progress'"'"',consumer,status,count(*) from cms.interaction_consumer_progress where status <> '"'"'terminated'"'"' and requested > applied group by consumer,status'
+todo|notification|pending|745
+todo|ticket|pending|58

@@ -12,7 +12,9 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
   alias CMS.Articles.Pagination
   alias CMS.Articles.Query.Contract
   alias GroupherServer.CMS
-  alias CMS.Model.PostReactionInfo
+  alias CMS.Interactions.Model.ReactionStats
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias GroupherServer.ErrorCat
   alias Helper.ORM.Pagi.Config
 
@@ -180,7 +182,13 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
     {_, third_article, _attrs, _user} = mock_article(:post, community, user)
 
     assert {:ok, _} = CMS.Interactions.upvote(first_article, user, Ecto.UUID.generate())
-    refute Repo.exists?(from(r in PostReactionInfo, where: r.article_id == ^second_article.id))
+    PostUpvoteFixture.project!(first_article)
+
+    refute Repo.exists?(
+             from(r in ReactionStats,
+               where: r.article_id == ^second_article.id and r.type == "upvote"
+             )
+           )
 
     config = %Config{
       api: :cursor,
@@ -370,7 +378,7 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
            end)
   end
 
-  test "joins ReactionInfo only for an upvote order" do
+  test "joins ReactionStats only for an upvote order" do
     {community, _article, _attrs, _user} = mock_article(:post)
     base_filter = %{community: community.slug, page: 1, size: 20, config_revision: 0}
 
@@ -401,8 +409,8 @@ defmodule GroupherServer.CMS.Articles.PaginationTest do
         )
       end)
 
-    refute Enum.any?(active_queries, &String.contains?(&1, "post_reaction_infos"))
-    assert Enum.count(stats_queries, &String.contains?(&1, "post_reaction_infos")) == 1
+    refute Enum.any?(active_queries, &String.contains?(&1, "interaction_reaction_stats"))
+    assert Enum.count(stats_queries, &String.contains?(&1, "interaction_reaction_stats")) == 1
   end
 
   test "Dashboard config is loaded once on a cold cache and reused by list pages" do

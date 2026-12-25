@@ -16,6 +16,26 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
+  defdelegate interaction_analysis_pending_query(article_id, type, emotion),
+    to: GroupherServer.CMS.Outbox.InteractionQueue,
+    as: :analysis_pending_query
+
+  @doc "供 Analysis 确认可靠来源是否仍在留存窗口中。"
+  defdelegate interaction_source_identity_query(),
+    to: GroupherServer.CMS.Outbox.InteractionQueue,
+    as: :source_identity_query
+
+  @doc "执行一个登记的互动消费角色。"
+  defdelegate consume_interaction(role),
+    to: GroupherServer.CMS.Outbox.InteractionConsumer,
+    as: :run
+
+  @doc "后台运行一次可靠互动源事件批量派发。"
+  defdelegate dispatch_interaction_events(),
+    to: GroupherServer.CMS.Outbox.InteractionDispatcher,
+    as: :run_background
+
   @doc """
   Builds the public interaction fact query for an article or an individual comment.
 
@@ -27,25 +47,10 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Insights.InteractionFacts,
     as: :facts
 
-  @doc "Schedules initial reaction member previews from effective facts at cutover."
-  defdelegate generate_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :generate
-
-  @doc "Publishes the current top five users for one due reaction preview batch."
-  defdelegate refresh_member_preview(batch_id),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :refresh
-
-  @doc "Replaces abandoned terminal reaction preview jobs."
-  defdelegate recover_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :recover
-
-  @doc "Refreshes reaction previews currently displaying a changed user profile."
-  defdelegate refresh_member_preview_profile(user),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :profile_changed
+  @doc "清除账号脱离时的互动 Fact 与可擦除源身份。"
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.CMS.Interactions,
+    as: :detach_identity
 
   @doc """
   按社区授权读取日志列表、统计或详情。
@@ -792,6 +797,16 @@ defmodule GroupherServer.CMS do
     GroupherServer.CMS.Outbox.diagnose_failures(actor, limit)
   end
 
+  @doc "按配置的恢复窗口清理已经完成交付的互动载荷。"
+  defdelegate prune_interaction_sources(now, limit),
+    to: GroupherServer.CMS.Outbox.InteractionRetention,
+    as: :prune
+
+  @doc "经当前系统管理员授权，定向重新开放失败的互动待办或合并进度。"
+  defdelegate retry_interaction_work(kind, id, expected_generation, actor, reason),
+    to: GroupherServer.CMS.Outbox.InteractionRecovery,
+    as: :retry
+
   @doc "Retries one dead Outbox event after checking the current system-root Passport."
   @spec retry_outbox_event(
           Ecto.UUID.t(),
@@ -837,6 +852,11 @@ defmodule GroupherServer.CMS do
 
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.all/1 through the CMS Context boundary."
   defdelegate articles_bindings_all(arg1), to: GroupherServer.CMS.Articles.Bindings, as: :all
+
+  @doc "Reads one binding by stable Article and Community identities."
+  defdelegate article_binding(article_id, community_id),
+    to: GroupherServer.CMS.Articles.Bindings,
+    as: :fetch_binding
 
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.get/2 through the CMS Context boundary."
   defdelegate articles_bindings_get(arg1, arg2),
@@ -1020,6 +1040,11 @@ defmodule GroupherServer.CMS do
   defdelegate consume_ticket_feedback(community_id, change_id, context),
     to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
+
+  @doc "执行 Ticket 反馈任务及其可靠失败处理。"
+  defdelegate deliver_ticket_feedback(job),
+    to: GroupherServer.CMS.Tickets.FeedbackDelivery,
+    as: :deliver
 
   @doc "Marks a feedback projection unavailable after the last job attempt."
   defdelegate mark_ticket_feedback_failed(change_id),
@@ -2399,6 +2424,11 @@ defmodule GroupherServer.CMS do
   defdelegate page_upvoters(arg1, arg2),
     to: GroupherServer.CMS.Interactions,
     as: :upvoted_users
+
+  @doc "Reads Article command state through the Interaction owner."
+  defdelegate interactions_article_command_state(article, viewer),
+    to: GroupherServer.CMS.Interactions,
+    as: :article_command_state
 
   @doc "Delegates GroupherServer.CMS.Interactions.viewer_state/2 through the CMS Context boundary."
   defdelegate interactions_viewer_state(arg1, arg2),

@@ -1,0 +1,136 @@
+{
+  "checked_at": "2026-12-19T12:50:43.714857+00:00",
+  "scope": "并行交付核验，不是最终A0完成证明",
+  "frozen": [
+    {
+      "path": "03-contracts.md",
+      "matched": true
+    },
+    {
+      "path": "02-entry-inventory.md",
+      "matched": true
+    },
+    {
+      "path": "evidence/entry-candidate-classification.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/physical-model-types.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/interaction-catalog-v2.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/entry-structural-review.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/entry-review-jobs-maintenance.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/entry-review-cache-delete-keys.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/entry-review-report-order-metadata.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/contract-identity-types.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/stats-cost-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/physical-fact-concurrency-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/real-publication-lock.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/fairness-domain-million-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/domain-recovery-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/domain-hundred-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/retirement-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/analysis-real-source-cutoff-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/analysis-backoff-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/analysis-storage-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/whole-cost-progress-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/outage-recovery-result.json",
+      "matched": true
+    },
+    {
+      "path": "evidence/frontend-contract-consumers.json",
+      "matched": true
+    }
+  ],
+  "candidate_source_matches": 180,
+  "candidate_source_count": 180,
+  "current_runtime_sources": [
+    {
+      "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+      "matched": true,
+      "files": 8
+    },
+    {
+      "root": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher",
+      "matched": true,
+      "files": 8
+    },
+    {
+      "root": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher",
+      "matched": true,
+      "files": 8
+    }
+  ],
+  "local_markdown_links": "passed",
+  "git_diff_check_exit": 0,
+  "pnpm_docs_check": {
+    "exit_code": 0,
+    "tool_session": 71709,
+    "scope": "文档与边界检查；不是新增业务压测或性能结果"
+  },
+  "matrix": {
+    "completed": 68,
+    "required": 162,
+    "active": "p4-g4-distributed-c4-r3",
+    "status": "running"
+  },
+  "final_completion_guard": {
+    "unfinished_matrix_rejected": true,
+    "exit_code": 1
+  },
+  "goal_complete": false,
+  "review_notified": false
+}

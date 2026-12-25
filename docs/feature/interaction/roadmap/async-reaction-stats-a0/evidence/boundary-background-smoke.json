@@ -1,0 +1,13 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "seed": 177877,
+  "tests_passed": 6,
+  "failures": 0,
+  "elapsed_seconds": 11.4,
+  "scope": "G0-dev and G1-G4 real boundary smoke; final net-zero published state; stronger intermediate readback pending",
+  "files": {
+    "scripts/experiments/interaction-a0/boundary.exs": "297a3c9b52e5522bf5731c0f10d7a8fa9cbfdee62c92fddb15fe21c45bb61105",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "cee0ddbf1920764f136d60aa56133010e6c795111ca6f8b437f4e548dc6d5e5a",
+    "backend/api/test/performance/interaction_a0/boundary_test.exs": "c759d49bda0b6c8260073b20e48e07186dfd5f6c87e032dda7aec3b899946615"
+  }
+}

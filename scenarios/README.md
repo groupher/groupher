@@ -67,6 +67,8 @@
 - 多业务步骤先在 [必需浏览器步骤清单](browser-steps.json) 用原生执行键登记业务 ID，再在 Playwright 测试添加对应的 `scenario-step` annotation，并用业务 ID 命名 `test.step`。选择时核对声明，汇总时逐项核销清单。普通用例直接使用原生最终状态。
 - [Registry 格式](schema/registry.json)和[报告格式](schema/report.json)可供工具消费。预算从 [budgets](budgets) 管理，候选策略在 CI 试算，已批准策略来自目标分支。
 
+- GraphQL N+1 P0 的 fixture、样本比较、受控注入与 CI 摘要见 [跨规模回归检测](../docs/infra/tooling/acceptance/sql-n-plus-one.md)。
+
 ### Monitor 运行监控
 
 [Monitor 原生场景](../frontend/e2e/scenarios/dash/monitor.live.spec.ts)登记 Overview 三来源与单来源权限、HTTP 200 部分执行失败及三个决定的单层 Drawer、Finding→Evidence→Record、平台 API 单来源权限、四页中文暗色窄屏。测试读取真实 GraphQL；单来源重试场景仅注入明确标记的失败，不 mock 成功数据。默认创建自己的随机 Seed run，在现有 `home` 通过公开可信本地 Lord 初始化和 `seedAs admin invite/accept` 准备四身份；无监控账号仅授 `dashboard.theme.update` 以合法进入 Dash。使用公开 `case monitor-v3` 准备 Logs/MCP 受控样本和实际 API Plug 请求。失败保留 run，成功只清理自有 run 的账号/权限，不删除 `home`。

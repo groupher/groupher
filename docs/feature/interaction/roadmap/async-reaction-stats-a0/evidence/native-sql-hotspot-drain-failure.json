@@ -1,0 +1,52 @@
+{
+  "scope": "failed native full-background diagnostic; not a valid formal performance result",
+  "group": "g0-sql",
+  "window_start_utc": "2026-12-19T04:34:41.057434Z",
+  "failure": "background did not drain within 60 seconds",
+  "sent": 9573,
+  "http_success": 9573,
+  "latency_all_sent": {
+    "total_us": {
+      "p50_ms": 49.352,
+      "p95_ms": 232.203,
+      "p99_ms": 405.671
+    },
+    "elapsed_us": {
+      "p50_ms": 35.025,
+      "p95_ms": 195.371,
+      "p99_ms": 364.538
+    },
+    "checkout_us": {
+      "p50_ms": 10.516,
+      "p95_ms": 40.382,
+      "p99_ms": 124.63
+    }
+  },
+  "post_exit_exact_command_reconciliation": {
+    "sent": 9573,
+    "receipts": 9573,
+    "changed_receipts": 9573,
+    "exact_live_facts": 9573,
+    "exact_reliable_events": 9573,
+    "events_completed": 4780,
+    "events_pending": 4789,
+    "events_failed": 4
+  },
+  "raw_folder": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/diagnostic-p2-g0-sql-hotspot-c24-r1",
+  "reconciliation_query_sha256": "105582ad6ab1d53bf5d995191fcaa309bdfba8fee46f6936224c8fe7d00209bf",
+  "foreground_evidence_sha256": "787d02e0e60fab1909ba371ab65c222b532d44d0936cc27b359381971bc5b258",
+  "foreground_deadline_bounds": {
+    "scope": "foreground changes only, all sent commands independently reconciled; does not resolve failed background drain",
+    "guard": "sent request_started_us < deadline; rejected reconstructed request_start >= deadline",
+    "deadline_lower_us": -576460663246083,
+    "deadline_upper_us": -576460663241328,
+    "deadline_uncertainty_us": 4755,
+    "confirmed_changes_lower": 9553,
+    "confirmed_changes_upper": 9555,
+    "changes_per_second_lower": 318.43333333333334,
+    "changes_per_second_upper": 318.5,
+    "rejected_after_checkout": 5,
+    "method": "L=max(sent.request_started_us)+1; U=min(rejected.started_us+checkout_us+connection_setup_us); count finished_us<L and finished_us<U respectively; divide by fixed 30s",
+    "test_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186"
+  }
+}

@@ -40,6 +40,9 @@ defmodule GroupherServer.CMS.Tickets.Effects do
   """
   defdelegate purge_post_cache(post_id), to: Cache, as: :purge_post
 
+  @doc "清除评论直接来源关联的 Ticket 缓存。"
+  defdelegate purge_comment_cache(comment_id), to: Cache, as: :purge_comment
+
   @doc """
   Records an eligible Ticket Activity notification in the caller transaction.
 

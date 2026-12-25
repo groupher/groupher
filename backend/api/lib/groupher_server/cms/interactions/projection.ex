@@ -36,6 +36,9 @@ defmodule GroupherServer.CMS.Interactions.Projection do
   @spec viewer_states([struct()], User.t() | nil, keyword()) :: map() | {:error, term()}
   defdelegate viewer_states(artiments, viewer, opts \\ []), to: Query
 
+  @doc "Reads the Article command viewer state without member previews."
+  defdelegate article_command_state(article, viewer), to: Query
+
   @doc "Resolves public Article paths and returns ordered private Interaction state."
   defdelegate article_states_for_paths(paths, viewer, opts \\ []), to: Query
 
@@ -48,7 +51,31 @@ defmodule GroupherServer.CMS.Interactions.Projection do
       inner_id: article_inner_id(article),
       interaction_revision: interaction.interaction_revision || 0,
       viewer_has_upvoted: interaction.viewer_has_upvoted || false,
+      published_upvotes_count: Map.get(interaction, :upvotes_count, 0),
+      published_viewer_has_upvoted:
+        Map.get(
+          interaction,
+          :published_viewer_has_upvoted,
+          interaction.viewer_has_upvoted || false
+        ),
       viewer_has_collected: interaction.viewer_has_collected || false,
+      collect_revision: Map.get(interaction, :collect_revision, 0),
+      published_collects_count: Map.get(interaction, :collects_count, 0),
+      published_viewer_has_collected:
+        Map.get(interaction, :published_viewer_has_collected, false),
+      emotion_states:
+        interaction
+        |> Map.get(:emotions, [])
+        |> Enum.reject(&(&1.emotion in [:upvote, :collect]))
+        |> Enum.map(fn emotion ->
+          %{
+            type: emotion.emotion,
+            revision: Map.get(emotion, :stats_revision, 0),
+            published_count: emotion.count,
+            viewer_has_reacted: emotion.viewer_has_reacted,
+            published_viewer_has_reacted: Map.get(emotion, :published_viewer_has_reacted, false)
+          }
+        end),
       viewer_emotion: interaction.viewer_emotion
     }
   end
@@ -64,8 +91,8 @@ defmodule GroupherServer.CMS.Interactions.Projection do
     end
   end
 
-  @doc "Repairs fixed and emotion counters from their owner bitmaps."
-  defdelegate rebuild_counts(article), to: Sync
+  @doc "登记各关系从当前 Fact 修复。"
+  defdelegate rebuild_counts(article), to: CMS.Interactions.Maintenance
 
   @doc "Returns public Interaction presentation state for one Artiment."
   defdelegate public_state(artiment, opts \\ []), to: Query
@@ -83,78 +110,6 @@ defmodule GroupherServer.CMS.Interactions.Projection do
   """
   @spec counts([struct()]) :: map() | {:error, term()}
   defdelegate counts(artiments), to: Query
-
-  @doc """
-  Applies a changed upvote fact to derived read state.
-
-  ## Examples
-
-      Projection.add_upvote(article, actor)
-
-  """
-  @spec add_upvote(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_upvote(artiment, actor), to: Sync
-
-  @doc "Updates a Post counter and returns its write-time snapshot."
-  defdelegate add_post_upvote(article_id, user_id), to: Sync
-
-  @doc "Updates a Post counter for a committed undo and returns its write-time snapshot."
-  defdelegate remove_post_upvote(article_id, user_id), to: Sync
-
-  @doc """
-  Removes a changed upvote fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_upvote(article, actor)
-
-  """
-  @spec remove_upvote(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_upvote(artiment, actor), to: Sync
-
-  @doc """
-  Applies a changed collect fact to derived read state.
-
-  ## Examples
-
-      Projection.add_collect(article, actor)
-
-  """
-  @spec add_collect(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_collect(article, actor), to: Sync
-
-  @doc """
-  Removes a changed collect fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_collect(article, actor)
-
-  """
-  @spec remove_collect(struct(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_collect(article, actor), to: Sync
-
-  @doc """
-  Applies a changed emotion fact to derived read state.
-
-  ## Examples
-
-      Projection.add_emotion(article, :heart, actor)
-
-  """
-  @spec add_emotion(struct(), atom(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate add_emotion(artiment, emotion, actor), to: Sync
-
-  @doc """
-  Removes a changed emotion fact from derived read state.
-
-  ## Examples
-
-      Projection.remove_emotion(article, :heart, actor)
-
-  """
-  @spec remove_emotion(struct(), atom(), User.t()) :: {:ok, map()} | {:error, term()}
-  defdelegate remove_emotion(artiment, emotion, actor), to: Sync
 
   @doc """
   Applies a changed report fact to derived read state.

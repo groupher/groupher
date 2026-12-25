@@ -1,0 +1,72 @@
+{
+  "scope": "existing G0-sql Messaging.send_notice, two real posts and three users; observed defect, no production fix",
+  "first_wait": [
+    {
+      "pid": 99239,
+      "query": "RELEASE SAVEPOINT postgrex_query",
+      "blocked_by": [],
+      "wait_event": "ClientRead"
+    },
+    {
+      "pid": 99242,
+      "query": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"",
+      "blocked_by": [
+        99239
+      ],
+      "wait_event": "transactionid"
+    }
+  ],
+  "results": [
+    {
+      "kind": "deadlock_detected",
+      "pg_code": "40P01"
+    },
+    {
+      "kind": "ok"
+    }
+  ],
+  "actual_cycle": [
+    {
+      "pid": 99239,
+      "query": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"",
+      "blocked_by": [
+        99242
+      ],
+      "wait_event": "transactionid"
+    },
+    {
+      "pid": 99242,
+      "query": "SELECT u0.\"id\", u0.\"login\", u0.\"nickname\", u0.\"avatar\", u0.\"sex\", u0.\"bio\", u0.\"shortbio\", u0.\"email\", u0.\"location\", u0.\"geo_city\", u0.\"views\", u0.\"subscribed_communities_count\", u0.\"followings_count\", u0.\"followers_count\", u0.\"meta\", u0.\"",
+      "blocked_by": [
+        99239
+      ],
+      "wait_event": "transactionid"
+    }
+  ],
+  "retry_after_peer_commit": "ok",
+  "final_notices": 2,
+  "status": "reproduced_existing_baseline_defect",
+  "test_seed": 512161,
+  "test_result": "1 passed, 0 failures, 9.7 seconds; test expects and observes one real deadlock",
+  "raw_file": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/notification-lock-small.json",
+  "raw_sha256": "e8b57c1af593d9019dc5a51a58b0cafc3bcf090b431cf1b5f65fde2c137a872b",
+  "baseline_sha": "b5735d3480f34c03f8edbb059f00a01a2c96c2e1",
+  "added_fixture": {
+    "users": 3,
+    "posts": 2,
+    "notification_commands": 2
+  },
+  "sources": {
+    "backend/api/test/performance/interaction_a0/notification_lock_test.exs": "b5f20534b04a241fbfb8eabadbf046c47cbfd33dac4f763d1b00a995a092b02a",
+    "backend/api/lib/groupher_server/messaging/commands/send_notice.ex": "573a42316b43310dd955d1ec46b3bd6f20f902c394929b17f833b328bc817c7e",
+    "backend/api/lib/groupher_server/messaging/notices/persist.ex": "860528cc7d12bb41bca3ab2becdbeb09c4f03ee19417cd6a91f7fd69715a70d7",
+    "backend/api/lib/groupher_server/accounts/mailbox/projection.ex": "db1d670fa288e96712b626a9ee60fc4cb76bf58196ab4bb45e9cc8f1d866f0e9",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586"
+  },
+  "foreign_key": "messaging.notices.user_id REFERENCES accounts.users(id), immediate normal FK",
+  "interpretation": "Two completed Notice INSERTs hold referenced-user key-share locks; subsequent mailbox FOR UPDATE upgrades form a cycle. Users sorted within one statement do not prevent this pre-existing-lock upgrade cycle.",
+  "primary_sources": [
+    "https://www.postgresql.org/docs/14/explicit-locking.html",
+    "https://raw.githubusercontent.com/postgres/postgres/REL_14_23/src/backend/utils/adt/ri_triggers.c"
+  ]
+}

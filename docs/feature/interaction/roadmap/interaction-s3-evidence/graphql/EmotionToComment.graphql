@@ -1,0 +1,48 @@
+mutation EmotionToComment($comment: CommentPathInput!, $emotion: CommentEmotion!, $commandId: ID!) {
+  emotionToComment(comment: $comment, emotion: $emotion, commandId: $commandId) {
+    innerId
+    meta {
+      ...CommentMetaFields
+    }
+    upvotesCount
+    viewerHasUpvoted
+    publishedViewerHasUpvoted
+    commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
+    reactionOutcome
+    previewRequested
+    replyToComment {
+      innerId
+    }
+    emotions {
+      ...CommentEmotionFields
+      publishedViewerHasReacted
+    }
+  }
+}
+
+fragment CommentMetaFields on CommentMeta {
+  upvotePreviewRevision
+  upvotePreviewPending
+  latestUpvotedUsers {
+    login
+    nickname
+    avatar
+  }
+  isArticleAuthorUpvoted
+  isReplyToOthers
+}
+
+fragment CommentEmotionFields on EmotionStat {
+  type
+  count
+  viewerHasReacted
+  previewRevision
+  previewPending
+  latestUsers {
+    login
+    nickname
+    avatar
+  }
+}

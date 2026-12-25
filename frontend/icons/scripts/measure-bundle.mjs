@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -30,6 +30,20 @@ import {
 import { captureSnapshot, isSnapshotSource, reportMetadata, stableHash } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
+
+async function landingTextFontHashes() {
+  const landing = path.join(root, 'frontend/landing')
+  const subsets = path.join(landing, 'node_modules/misans/lib/Normal')
+  const files = [
+    path.join(landing, 'src/fonts/CalSansVF.woff2'),
+    path.join(landing, 'src/fonts/GeistMono.woff2'),
+    ...(await readdir(subsets))
+      .filter((name) => name.startsWith('MiSansVF.') && name.endsWith('.woff2'))
+      .map((name) => path.join(subsets, name)),
+  ]
+  return new Set(await Promise.all(files.map(async (file) => sha256(await readFile(file)))))
+}
+
 const options = parseArgs({
   options: {
     capture: { type: 'string' },
@@ -132,6 +146,7 @@ async function capture() {
         host === 'community'
           ? (await findHostArtifacts(path.resolve(options.artifacts), 'landing')).client
           : undefined
+      const textFontHashes = host === 'landing' ? await landingTextFontHashes() : undefined
       const clientGraph = await readJson(path.join(options.graphs, host, `${host}-client.json`))
       if (clientGraph.zeroReference)
         throw new Error(`A zero-reference build cannot be measured as ${host} product output`)
@@ -304,6 +319,7 @@ async function capture() {
               files: clientGraph.files,
               zeroFiles: zeroGraph?.files,
               resourceRoles: profile.resourceRoles,
+              textFontHashes,
               iconInventory,
             })
           }

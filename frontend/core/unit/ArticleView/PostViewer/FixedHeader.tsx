@@ -1,6 +1,7 @@
 import { type FC, memo } from 'react'
 
 import { UPVOTE_LAYOUT } from '~/const/layout'
+import { displayArticleUpvotes } from '~/query/mutation/upvoteDisplay'
 import type { TArticle, TArticleStats, TArticleViewerState } from '~/spec'
 import ArticleCatStatus from '~/unit/ArticleCatStatus'
 import Upvote from '~/unit/Upvote'
@@ -30,7 +31,7 @@ const FixedHeader: FC<TProps> = ({
     <div className={s.wrapper}>
       <div className={s.left}>
         <Upvote
-          count={stats?.upvotesCount}
+          count={displayArticleUpvotes(stats, viewerState)}
           viewerHasUpvoted={Boolean(viewerState.viewerHasUpvoted)}
           type={UPVOTE_LAYOUT.FIXED_HEADER}
           right={6}

@@ -5,6 +5,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
   alias CMS.Articles.BindingPersist
   alias CMS.Articles.CoAuthors.Commands.{CreateRequest, DecideRequest}
   alias CMS.Model.CommentLifecycle
+  alias CMS.Interactions.Model.InteractionEvent
   alias GroupherServerWeb.Schema
   alias Test.PassportFixture
 
@@ -211,7 +212,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
                })
              end)
 
-    assert {:ok, _, false} = Analysis.Aggregator.drain()
+    publish_history!(f)
 
     assert %{"totalCount" => 1, "historicalCount" => 2, "entries" => [%{"login" => login}]} =
              members(
@@ -231,8 +232,9 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
   end
 
   test "detaching a single account preserves one person in A, B and the article", f do
-    assert {:ok, _, false} = Analysis.Aggregator.drain()
-    assert {:ok, _} = Analysis.Participation.detach_account(f.lin.id)
+    publish_history!(f)
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(f.lin.id)
+    publish_history!(f)
 
     for {path, scope} <- [{f.a_path, "ARTICLE"}, {f.a_path, "BINDING"}, {f.b_path, "BINDING"}] do
       assert %{"total" => 1} = counts(f.owner, path, scope)
@@ -278,12 +280,28 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
                | "to" => DateTime.to_iso8601(DateTime.add(start, 721, :hour))
              })
 
-    now = window(f.a_path, "ARTICLE")
+    # The calendar queries above can cross an hour boundary. Anchor the metrics
+    # window to the two Facts created by this fixture and keep a future bucket.
+    event_times =
+      Repo.all(
+        from(event in InteractionEvent,
+          where:
+            event.article_ref == ^f.article.id and event.type == :emotion and
+              event.emotion == "heart" and event.action == :add and
+              event.identity_ref in ^[f.lin.id, f.chen.id],
+          select: event.occurred_at,
+          order_by: [event.occurred_at, event.id]
+        )
+      )
+
+    assert [first_event, _second_event] = event_times
+    reaction_from = hour_start(first_event)
+    reaction_to = DateTime.utc_now(:second) |> hour_start() |> DateTime.add(2, :hour)
 
     reactions =
       Map.merge(hours, %{
-        "from" => now["from"],
-        "to" => now["to"],
+        "from" => DateTime.to_iso8601(reaction_from),
+        "to" => DateTime.to_iso8601(reaction_to),
         "metrics" => ["EMOTION_AT_END", "EMOTION_ADDED"],
         "emotion" => "HEART"
       })
@@ -294,10 +312,28 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
              PassportFixture.grant_community(admin, f.a.slug, %{"article.insights.read" => true})
 
     denied(@trend, admin, reactions)
-    assert %{data: %{"articleInsights" => %{"items" => [row]}}} = run(@trend, f.owner, reactions)
-    metrics = row["metrics"] |> Jason.encode!() |> Jason.decode!()
-    assert metrics["emotion_added"]["value"] == 2
-    assert metrics["emotion_at_end"]["status"] == "partial"
+    assert %{data: %{"articleInsights" => %{"items" => rows}}} = run(@trend, f.owner, reactions)
+    assert length(rows) == DateTime.diff(reaction_to, reaction_from, :hour)
+    assert List.first(rows)["bucketStartedAt"] == reactions["from"]
+    assert List.last(rows)["bucketEndedAt"] == reactions["to"]
+
+    for row <- rows do
+      {:ok, bucket_start, 0} = DateTime.from_iso8601(row["bucketStartedAt"])
+      {:ok, bucket_end, 0} = DateTime.from_iso8601(row["bucketEndedAt"])
+
+      expected =
+        Enum.count(
+          event_times,
+          &(not DateTime.before?(&1, bucket_start) and DateTime.before?(&1, bucket_end))
+        )
+
+      metrics = row["metrics"] |> Jason.encode!() |> Jason.decode!()
+      assert metrics["emotion_added"]["value"] == expected
+    end
+
+    last_metrics = List.last(rows)["metrics"] |> Jason.encode!() |> Jason.decode!()
+    assert last_metrics["emotion_at_end"]["status"] == "partial"
+    assert last_metrics["emotion_at_end"]["value"] == nil
 
     old = %{
       window(f.a_path, "ARTICLE")
@@ -333,6 +369,12 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
         do: assert({:ok, _} = CMS.Interactions.emotion(f.post, :heart, user, uuid()))
 
     assert {:ok, _} = CMS.Interactions.emotion(f.b_post, :beer, f.zhou, uuid())
+    publish_history!(f)
+  end
+
+  defp publish_history!(f) do
+    GroupherServer.Test.PostUpvoteFixture.project!(f.post)
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
     assert {:ok, _, false} = Analysis.Aggregator.drain()
   end
 
@@ -368,7 +410,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
 
   defp window(path, scope) do
     now = DateTime.utc_now(:second)
-    start = DateTime.from_unix!(div(DateTime.to_unix(now), 3600) * 3600)
+    start = hour_start(now)
 
     %{
       "article" => path,
@@ -377,6 +419,8 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
       "to" => DateTime.to_iso8601(DateTime.add(start, 1, :hour))
     }
   end
+
+  defp hour_start(now), do: DateTime.from_unix!(div(DateTime.to_unix(now), 3600) * 3600)
 
   defp run(query, user, vars) do
     context = if user, do: %{cur_user: user}, else: %{}

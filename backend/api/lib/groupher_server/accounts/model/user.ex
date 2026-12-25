@@ -60,6 +60,7 @@ defmodule GroupherServer.Accounts.Model.User do
     field(:email, :string)
     field(:location, :string)
     field(:geo_city, :string)
+    field(:interaction_detached_at, :utc_datetime)
 
     field(:views, :integer, default: 0)
 

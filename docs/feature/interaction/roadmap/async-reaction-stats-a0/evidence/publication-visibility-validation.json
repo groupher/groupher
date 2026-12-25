@@ -1,0 +1,46 @@
+{
+  "captured_at": "2026-12-19T09:38:04.076130+00:00",
+  "test": "seed744871 1passed29.9s",
+  "documentation": "passed",
+  "git_diff_check": "passed",
+  "frozen_matrix_sources": "unchanged across three roots",
+  "matrix_state": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g1-hotspot-c4-r1",
+      "p3-g2-hotspot-c4-r1",
+      "p3-g3-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r2",
+      "p3-g3-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r2",
+      "p3-g1-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r2",
+      "p3-g0-dev-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r3",
+      "p3-g3-hotspot-c4-r3",
+      "p3-g4-hotspot-c4-r3",
+      "p3-g0-dev-hotspot-c4-r3",
+      "p3-g0-sql-hotspot-c4-r3"
+    ],
+    "supply": 16000,
+    "negative_results": [
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r3"
+    ],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g1-hotspot-c4-r3",
+    "started_at": "2026-12-19T09:37:53.685912+00:00",
+    "next": "p3-g0-sql-hotspot-c4-r3"
+  },
+  "remaining": [
+    "300秒持续输入与积压趋势、恢复/普通读取",
+    "完整正式矩阵及当前保护版全成本",
+    "最终全量清单/合同冻结与独立决策"
+  ],
+  "goal_complete": false
+}

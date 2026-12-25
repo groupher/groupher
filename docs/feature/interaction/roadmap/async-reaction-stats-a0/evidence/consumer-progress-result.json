@@ -1,0 +1,217 @@
+{
+  "status": "passed_real_domain_failure_isolation_and_requeue",
+  "scope": "isolated Post-upvote Stats and DTO Preview; production paths unchanged",
+  "basic_guard_regression": {
+    "seed": 407866,
+    "tests_passed": 12,
+    "elapsed_seconds": 38.4,
+    "scope": "before cumulative metrics column; includes real worker crash/Preview append plus original GraphQL boundary/concurrency/repair"
+  },
+  "current_metrics_regression": {
+    "seed": 941367,
+    "tests_passed": 3,
+    "elapsed_seconds": 11.4,
+    "scope": "Stats permanent fault, Preview permanent fault and cumulative transient rollback/requeue; no migration-order warnings"
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "backend/api/test/performance/interaction_a0/domain_failure_test.exs": "e49040c32983b42c8a90d9ece1355af782a00809ef9a5ed6da56d00ef9cdb97f"
+  },
+  "results": {
+    "before-recovery": {
+      "status": "permanent_failure_isolated",
+      "failed_progress": {
+        "failed": true,
+        "attempts": 1,
+        "generation": 1,
+        "reason_code": "check_violation",
+        "total_failures": 1,
+        "available_at": "2026-12-19T07:57:33.379411Z"
+      },
+      "pending_poison": 2,
+      "pending_ordinary": 0,
+      "stats_poison": null,
+      "stats_ordinary": 1,
+      "wakeup_job_id": 17,
+      "wakeup_state": "completed"
+    },
+    "after-recovery": {
+      "status": "domain_requeue_recovered_without_business_input",
+      "progress": {
+        "failed": false,
+        "attempts": 0,
+        "generation": 3,
+        "reason_code": null,
+        "total_failures": 1,
+        "available_at": "2026-12-19T07:57:33.427989Z"
+      },
+      "sources": 3,
+      "pending_poison": 0,
+      "pending_ordinary": 0,
+      "stats_poison": 2,
+      "stats_ordinary": 1,
+      "recovery_us": 49197,
+      "new_business_input_after_retry": 0,
+      "note": "Domain Failed retained across append; ordinary target progressed; explicit domain requeue fenced out old generation."
+    },
+    "preview-before-recovery": {
+      "failed": {
+        "failed": true,
+        "attempts": 1,
+        "generation": 1,
+        "reason_code": "check_violation",
+        "total_failures": 1,
+        "available_at": "2026-12-19T07:57:36.117699Z"
+      },
+      "poison": {
+        "revision": 0,
+        "members": [],
+        "requested": 2,
+        "applied": 0
+      },
+      "ordinary": {
+        "revision": 1,
+        "members": [
+          {
+            "avatar": "https://example.com/avatar/98.png",
+            "id": 26,
+            "login": "p84b51dd7d1a7403e9",
+            "nickname": "Fuser96_826224705",
+            "user_id": 26
+          }
+        ],
+        "requested": 1,
+        "applied": 1
+      },
+      "stats_poison": 2,
+      "stats_ordinary": 1
+    },
+    "preview-after-recovery": {
+      "progress": {
+        "failed": false,
+        "attempts": 0,
+        "generation": 3,
+        "reason_code": null,
+        "total_failures": 1,
+        "available_at": "2026-12-19T07:57:37.095604Z"
+      },
+      "preview": {
+        "revision": 1,
+        "members": [
+          {
+            "avatar": "https://example.com/avatar/104.png",
+            "id": 27,
+            "login": "pcf47863d66f84810b",
+            "nickname": "Wuser102_705839743",
+            "user_id": 27
+          },
+          {
+            "avatar": "https://example.com/avatar/98.png",
+            "id": 26,
+            "login": "p84b51dd7d1a7403e9",
+            "nickname": "Fuser96_826224705",
+            "user_id": 26
+          }
+        ],
+        "requested": 2,
+        "applied": 2
+      },
+      "source_events": 3,
+      "new_business_input_after_requeue": 0
+    },
+    "transient-failures": {
+      "pending": 1,
+      "progress": [
+        {
+          "failed": false,
+          "attempts": 1,
+          "generation": 1,
+          "reason_code": "transient_injection",
+          "total_failures": 1,
+          "available_at": "2026-12-19T07:57:34.414320Z"
+        },
+        {
+          "failed": false,
+          "attempts": 2,
+          "generation": 2,
+          "reason_code": "transient_injection",
+          "total_failures": 2,
+          "available_at": "2026-12-19T07:57:34.536307Z"
+        },
+        {
+          "failed": true,
+          "attempts": 3,
+          "generation": 3,
+          "reason_code": "transient_injection",
+          "total_failures": 3,
+          "available_at": "2026-12-19T07:57:34.769045Z"
+        }
+      ],
+      "publication_events": 0
+    },
+    "transient-recovered": {
+      "pending": 0,
+      "progress": {
+        "failed": false,
+        "attempts": 0,
+        "generation": 5,
+        "reason_code": null,
+        "total_failures": 3,
+        "available_at": "2026-12-19T07:57:34.573144Z"
+      },
+      "stats": 1,
+      "new_business_input": 0
+    }
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/domain-guard-regression-r1.log",
+      "sha256": "62c695448235796798fddb7a5af78c46d758f63036d46305b7c8d778fdec5dc7"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-guard-regression-r1-sources.json",
+      "sha256": "cb0cb58faf5f6cf2fb08a43b91da411883f182510786add4a01a288f4becfde7"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.log",
+      "sha256": "353c85bfa46b71919fe920899162db29910a85cd2d6825d424cfb9f24f1af798"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5-sources.json",
+      "sha256": "698af34cc111edc253af9475e26d6f24be1c230adca38df32ee841659f71c122"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.before-recovery.json",
+      "sha256": "007eaabd23d127be25a2f05db9f98a7f60c52776c50c732719d17a80cf8d9be7"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.after-recovery.json",
+      "sha256": "ea9c09375482c72cb1cf3460111b7c7c7b39be0d6aca4d0a367c45174612e76d"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.preview-before-recovery.json",
+      "sha256": "0335d6c46582a88853c3cf73c1596bbef79237bd658c6040939ae83d84ed629e"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.preview-after-recovery.json",
+      "sha256": "c4442e9d522bd83a8255999a8edd2edffff31f5bfd9b80be9163317fcf0dbb70"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.transient-failures.json",
+      "sha256": "ba7bba7a37df757193769fc219b4cf2b52a2358f843394c79f36f7766abe6385"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r5.transient-recovered.json",
+      "sha256": "9555dc85a3fd2dc09a180afbba3253fc86507702c37d766c7ff6d1efea1ab1e6"
+    }
+  ],
+  "limits": [
+    "R1 defect evidence is retained; these are corrected versions, not a relabeling of the failed prototype.",
+    "Only two real local consumers are integrated; separate fairness candidate experiments keep their own source snapshots and are not upgraded by this result.",
+    "Crash recovery keeps the same Oban retry policy; cumulative domain failure metrics exclude process death before registration, which belongs to Oban errors.",
+    "Online source cleanup/requeue races, sustained load and formal repeated comparison remain incomplete."
+  ]
+}

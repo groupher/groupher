@@ -98,20 +98,28 @@ defmodule GroupherServer.Analysis.Participation.Persist do
         set: [counted: true]
       )
 
-    for {article_id, increment} <- counted |> Enum.frequencies() |> Enum.sort() do
-      first =
-        from(a in Article,
-          where: a.id == ^article_id,
-          select: %{
-            article_id: a.id,
-            count: type(^increment, :integer),
-            coverage_from: a.inserted_at
-          }
+    increments =
+      counted
+      |> Enum.frequencies()
+      |> Enum.map(fn {article_id, count} -> %{article_id: article_id, count: count} end)
+
+    if increments != [] do
+      rows =
+        from(v in values(increments, %{article_id: Ecto.UUID, count: :integer}),
+          join: a in Article,
+          on: a.id == v.article_id,
+          order_by: a.id,
+          select: %{article_id: a.id, count: v.count, coverage_from: a.inserted_at}
         )
 
-      Repo.insert_all(ArticleParticipationSummary, first,
+      conflict =
+        from(s in ArticleParticipationSummary,
+          update: [set: [count: s.count + fragment("EXCLUDED.count")]]
+        )
+
+      Repo.insert_all(ArticleParticipationSummary, rows,
         conflict_target: [:article_id],
-        on_conflict: [inc: [count: increment]]
+        on_conflict: conflict
       )
     end
 
@@ -159,26 +167,27 @@ defmodule GroupherServer.Analysis.Participation.Persist do
 
   @doc "由账号注销流程在停止新互动后调用。已入队的事件仍可按匿名标识聚合。"
   def detach_account(user_id) when is_integer(user_id) do
-    Repo.transact(fn ->
+    Repo.transact_result(fn ->
       identities = from(p in ArticleParticipant, where: p.user_id == ^user_id)
 
-      Repo.update_all(from(e in MetricEvent, where: e.user_id == ^user_id),
-        set: [user_id: nil, fact_id: nil]
-      )
-
-      {:ok, :pass} = Analysis.Aggregator.CommentEvents.detach_account(user_id)
-
-      Repo.delete_all(
-        from(f in ArticleParticipationFact,
-          where: f.participant_key in subquery(select(identities, [p], p.id))
+      with {:ok, :detached} <- CMS.detach_interaction_identity(user_id),
+           {:ok, :pass} <- Analysis.Aggregator.CommentEvents.detach_account(user_id) do
+        Repo.update_all(from(e in MetricEvent, where: e.user_id == ^user_id),
+          set: [user_id: nil, fact_id: nil]
         )
-      )
 
-      Repo.update_all(identities,
-        set: [user_id: nil, listing_ref: nil, detached_at: DateTime.utc_now(:second)]
-      )
+        Repo.delete_all(
+          from(f in ArticleParticipationFact,
+            where: f.participant_key in subquery(select(identities, [p], p.id))
+          )
+        )
 
-      {:ok, :pass}
+        Repo.update_all(identities,
+          set: [user_id: nil, listing_ref: nil, detached_at: DateTime.utc_now(:second)]
+        )
+
+        {:ok, :pass}
+      end
     end)
   end
 

@@ -9,7 +9,6 @@ import useTrans from '~/hooks/useTrans'
 import type { TThread } from '~/spec'
 
 import useSalon, { cn, ICON } from '../salon/articles_intro_tabs/tabs'
-import PreviewBars from './PreviewBars'
 
 type TProps = {
   tab: TThread
@@ -58,7 +57,7 @@ const Tabs: FC<TProps> = ({ tab, onChange }) => {
           <button
             key={item.key}
             type='button'
-            className={cn(s.tabItem, active && s.tabActive, active && s[`${color}Border`])}
+            className={cn(s.tabItem, active && s.tabActive)}
             onClick={() => onChange(item.key as TThread)}
           >
             {item.key === THREAD.KANBAN &&
@@ -74,28 +73,11 @@ const Tabs: FC<TProps> = ({ tab, onChange }) => {
               <IntroSpinSVG className={cn(s.spinIcon, s.fillCyan, active && 'opacity-30')} />
             )}
 
-            <div
-              className={cn(
-                s.iconBox,
-                s[`${color}Border`],
-                active && '-rotate-3',
-                active && s[`${color}Bg`],
-              )}
-            >
-              <PreviewBars color={color} tab={item.key} />
-              <CurIcon
-                className={cn(
-                  s.icon,
-                  s[`${color}Fill`],
-                  item.key === THREAD.KANBAN && 'rotate-180 -bottom-2.5',
-                  active ? '-bottom-2 -right-2 opacity-100' : '-bottom-4 -right-3 opacity-0',
-                  'trans-all-200',
-                )}
-              />
-            </div>
+            <CurIcon aria-hidden='true' className={s.icon} />
 
             <h3 className={cn(s.title, active && s.titleActive)}>{item.title}</h3>
             <div className={cn(s.desc, active && s.descActive)}>{item.desc}</div>
+            {active && <span aria-hidden='true' className={cn(s.indicator, s[`${color}Border`])} />}
           </button>
         )
       })}

@@ -42,8 +42,12 @@ defmodule GroupherServer.Test.Accounts.Profiles.User do
   end
 
   describe "[update user]" do
-    test "consecutive profile updates share one pending job per projection" do
+    test "consecutive profile updates share the Ticket job and published previews read current profiles" do
       {:ok, user} = db_insert(:user)
+      {_community, article, _, _author} = mock_article(:post)
+      assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())
+      assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+      assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
 
       assert {:ok, %{nickname: "Updated nickname"} = updated} =
                Accounts.Profiles.update_profile(user, %{nickname: "Updated nickname"})
@@ -62,7 +66,15 @@ defmodule GroupherServer.Test.Accounts.Profiles.User do
         )
 
       assert Enum.sort(Enum.map(jobs, & &1.args["projection"])) ==
-               ["member_preview", "ticket_feedback"]
+               ["ticket_feedback"]
+
+      assert %{latest_users: [%{nickname: "Latest nickname"}]} =
+               CMS.Interactions.Projection.AsyncRead.member_preview(
+                 "article",
+                 "upvote",
+                 "fixed",
+                 article.id
+               )
 
       for job <- jobs do
         assert {:ok, _} = GroupherServer.Jobs.ProfileProjection.perform(job)

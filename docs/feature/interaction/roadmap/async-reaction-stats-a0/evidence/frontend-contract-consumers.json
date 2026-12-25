@@ -1,0 +1,22 @@
+{
+  "status": "source_review_only",
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "sources": {
+    "frontend/core/query/articleStatsNormalize.ts": "86d5dfac442dbca95eee40bdeb6f9bbb08b04b4f61811b081c71ce4fa963f084",
+    "frontend/core/hooks/useArticleStates/shared.ts": "c2cf3ad87aa87889c9e0608fff72f0a970c99eca17f87dfbb92d2973e5d5b7dc",
+    "frontend/core/query/mutation/articleReceipt.ts": "d2016f0510b7ac7a4cd4cdb5584e5bf4d55c2ad1760fb766b6850683264fa642",
+    "frontend/core/query/mutation/useArticleUpvote.ts": "66b5b470927b7b80f5b014748dfc78a475ed75a583393b07ae8da4298381b4a4",
+    "frontend/core/query/mutation/optimistic/useOptimisticToggle.ts": "e16c9326af92fce34ae9358c33369bb596c26aebac05af41bf5f0c576c229a01",
+    "frontend/core/query/mutation/optimistic/toggle.ts": "41bc9a1e273051cefc99d8cad713b1af59874dd12dbc656c30ca823a8f70cf7a",
+    "frontend/core/query/revisionGuard.ts": "5db29b5e0a258dad55fdc1e9ea7b1be09d0df5e942e9a5b4459019e8585ce4bb"
+  },
+  "method": "CodeGraph exact-file source inspection; original and A0 checkout bytes match; no frontend code modified",
+  "findings": [
+    "Public ArticleStats normalizer preserves separate views/comments/interaction revisions; mutation, SSR and browser share this DTO conversion.",
+    "Account/path receipt overlay compares private confirmation interactionRevision to public interactionRevision, and clears after both public/private revisions reach it.",
+    "Optimistic toggle buffer already serializes and coalesces intents per QueryClient/account/operation/entity; do not invent concurrent add/remove response races for this lane.",
+    "Delayed private reads and independent model revisions still require explicit confirmation ordering and read-after-confirmation barriers.",
+    "Comment revision guard preserves reaction and reply owner fields independently; new reaction dimensions must not be conflated with reply revision."
+  ],
+  "evidence_level": "code inference and implementable contract examples; no async frontend integration or browser acceptance performed"
+}

@@ -63,6 +63,8 @@ const reactionResult = (viewerHasUpvoted: boolean, overrides: Partial<typeof sta
     thread: THREAD.POST,
     innerId: '42',
     interactionRevision: overrides.interactionRevision ?? stats.interactionRevision + 1,
+    publishedUpvotesCount: overrides.upvotesCount ?? (viewerHasUpvoted ? 4 : 3),
+    publishedViewerHasUpvoted: viewerHasUpvoted,
     viewerHasUpvoted,
     viewerHasCollected: false,
     viewerEmotion: null,
@@ -81,6 +83,9 @@ const setupClient = () => {
       thread: THREAD.POST,
       innerId: '42',
       interactionRevision: 0,
+      publishedUpvotesCount: 3,
+      publishedViewerHasUpvoted: false,
+      observedAt: 0,
       viewerHasUpvoted: false,
       viewerHasCollected: false,
       viewerEmotion: null,
@@ -120,6 +125,148 @@ describe('article query mutation helpers', () => {
     browserGraphQLRequest.mockReset()
     clearArticleUpvoteReceipts('alice')
     clearArticleUpvoteReceipts('bob')
+  })
+
+  it.each([true, false])(
+    'reconciles a relocated response with new path cached=%s',
+    async (cached) => {
+      const client = setupClient()
+      const newStats = articleQueryKeys.stats('renamed', THREAD.POST, '43')
+      const newViewer = viewerQueryKeys.articleInteractionStates('alice', ['renamed:POST:43'])
+      const otherViewer = viewerQueryKeys.articleInteractionStates('bob', ['home:POST:42'])
+      const oldViewerState = client.getQueryData<Record<string, object>>(viewerKey)!
+      client.setQueryData(otherViewer, oldViewerState)
+      const oldTicket = ['ticket', 'feedback', 'home', 'board']
+      const newTicket = ['ticket', 'feedback', 'renamed', 'board']
+      const unrelatedTicket = ['ticket', 'feedback', 'other', 'board']
+      for (const key of [oldTicket, newTicket, unrelatedTicket]) client.setQueryData(key, [])
+      const oldPreview = ['reaction-member-preview-requests', 'alice', 'home:POST:42']
+      client.setQueryData(oldPreview, [{ type: 'UPVOTE', commandId: 'old' }])
+
+      if (cached) {
+        client.setQueryData(newStats, { ...stats, community: 'renamed', innerId: '43' })
+        client.setQueryData(newViewer, {
+          'renamed:POST:43': {
+            ...oldViewerState['home:POST:42'],
+            articleKey: 'renamed:POST:43',
+            community: 'renamed',
+            innerId: '43',
+          },
+        })
+      }
+
+      writeArticleUpvoteReceipt({
+        accountScope: 'alice',
+        entityKey: 'home:POST:42',
+        commandId: 'old',
+        viewerHasUpvoted: false,
+        interactionRevision: 0,
+        publishedUpvotesCount: 3,
+        publishedViewerHasUpvoted: false,
+        observedAt: 1,
+      })
+      const result = reactionResult(true, { community: 'renamed', innerId: '43' })
+      result.interactionState = { ...result.interactionState, community: 'renamed', innerId: '43' }
+      browserGraphQLRequest.mockResolvedValue({ upvotePost: { ...result, previewRequested: true } })
+
+      await executeArticleUpvote(client, article, true)
+
+      expect(client.getQueryData(statsKey)).toBeUndefined()
+      expect(client.getQueryData(viewerKey)).toEqual({})
+      expect(client.getQueryState(statsKey)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(viewerKey)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(oldTicket)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(newTicket)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(unrelatedTicket)?.isInvalidated).toBe(false)
+      expect(client.getQueryData(otherViewer)).toEqual(oldViewerState)
+      expect(readArticleUpvoteReceipt('alice', 'home:POST:42')).toBeNull()
+      expect(
+        readArticleUpvoteReceipt('alice', 'renamed:POST:43')?.viewerState.viewerHasUpvoted,
+      ).toBe(true)
+      expect(client.getQueryData(oldPreview)).toEqual([])
+      expect(
+        client.getQueryData(['reaction-member-preview-requests', 'alice', 'renamed:POST:43']),
+      ).toHaveLength(1)
+      if (cached) {
+        expect(client.getQueryData(newStats)).toMatchObject({
+          upvotesCount: 4,
+          interactionRevision: 1,
+        })
+        expect(client.getQueryData(newViewer)).toMatchObject({
+          'renamed:POST:43': { viewerHasUpvoted: true, interactionRevision: 1 },
+        })
+      } else {
+        expect(client.getQueryData(newStats)).toBeUndefined()
+        expect(client.getQueryData(newViewer)).toBeUndefined()
+      }
+    },
+  )
+
+  it('fences old detail, batch and viewer responses started during a relocating mutation', async () => {
+    const client = setupClient()
+    const oldBatch = articleQueryKeys.statsBatch('home', THREAD.POST, ['7', '42'])
+    const other = { ...stats, innerId: '7' }
+    const newerOther = { ...other, upvotesCount: 10, interactionRevision: 7 }
+    client.setQueryData(oldBatch, [other, stats])
+    const oldViewer = client.getQueryData(viewerKey)
+    const delayed: Array<() => void> = []
+    const fresh: Array<() => void> = []
+
+    const observe = (queryKey: readonly unknown[], stale: unknown, current: unknown) => {
+      const queryFn = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => delayed.push(() => resolve(stale))))
+        .mockImplementationOnce(() => new Promise((resolve) => fresh.push(() => resolve(current))))
+      const observer = new QueryObserver(client, {
+        queryKey,
+        queryFn,
+        enabled: false,
+        retry: false,
+      })
+      const unsubscribe = observer.subscribe(() => {})
+      return { observer, queryFn, unsubscribe }
+    }
+
+    const details = observe(statsKey, { ...stats, upvotesCount: 99 }, null)
+    const batch = observe(oldBatch, [other, stats], [newerOther])
+    const viewer = observe(viewerKey, oldViewer, {})
+    const observers = [details, batch, viewer]
+    let confirm: (value: unknown) => void = () => undefined
+    browserGraphQLRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          confirm = resolve
+        }),
+    )
+
+    try {
+      const mutation = executeArticleUpvote(client, article, true)
+      await vi.waitFor(() => expect(browserGraphQLRequest).toHaveBeenCalledOnce())
+      for (const { observer } of observers) {
+        observer.setOptions({ ...observer.options, enabled: true, staleTime: Infinity })
+        void observer.refetch()
+      }
+      await vi.waitFor(() => expect(delayed).toHaveLength(3))
+      client.setQueryData(oldBatch, [newerOther, stats])
+
+      const result = reactionResult(true, { community: 'renamed', innerId: '43' })
+      result.interactionState = { ...result.interactionState, community: 'renamed', innerId: '43' }
+      confirm({ upvotePost: result })
+      await mutation
+      delayed.forEach((resolve) => resolve())
+      await vi.waitFor(() => expect(fresh).toHaveLength(3))
+      expect(client.getQueryData(statsKey)).toBeUndefined()
+      expect(client.getQueryState(statsKey)?.status).toBe('pending')
+      expect(client.getQueryData(oldBatch)).toEqual([newerOther])
+      expect(client.getQueryData(viewerKey)).toEqual({})
+      fresh.forEach((resolve) => resolve())
+      await vi.waitFor(() => expect(details.observer.getCurrentResult().fetchStatus).toBe('idle'))
+      expect(client.getQueryData(oldBatch)).toEqual([newerOther])
+      expect(client.getQueryData(viewerKey)).toEqual({})
+    } finally {
+      for (const { unsubscribe } of observers) unsubscribe()
+      client.clear()
+    }
   })
 
   it('recovers a lost upvote confirmation with the same identity and registers its preview once', async () => {
@@ -189,7 +336,7 @@ describe('article query mutation helpers', () => {
     expect(readArticleUpvoteReceipt('alice', 'home:POST:42')?.interactionRevision).toBe(20)
   })
 
-  it('cancels only stats and interaction queries that contain the target path', () => {
+  it('cancels only private interaction queries that contain the target path', () => {
     const queryClient = setupClient()
     const targetBatch = articleQueryKeys.statsBatch('home', THREAD.POST, ['7', '42'])
     const unrelatedStats = articleQueryKeys.stats('home', THREAD.POST, '7')
@@ -212,8 +359,8 @@ describe('article query mutation helpers', () => {
     )
     const keys = targets.map(({ queryKey }) => queryKey)
 
-    expect(keys).toContainEqual(statsKey)
-    expect(keys).toContainEqual(targetBatch)
+    expect(keys).not.toContainEqual(statsKey)
+    expect(keys).not.toContainEqual(targetBatch)
     expect(keys).toContainEqual(viewerKey)
     expect(keys).toContainEqual(targetViewerBatch)
     expect(keys).not.toContainEqual(unrelatedStats)
@@ -306,6 +453,9 @@ describe('article query mutation helpers', () => {
       entityKey: 'home:POST:42',
       commandId: 'old-confirmation',
       viewerHasUpvoted: false,
+      publishedUpvotesCount: 3,
+      publishedViewerHasUpvoted: false,
+      observedAt: 1,
       interactionRevision: 42,
     })
     browserGraphQLRequest.mockResolvedValue({
@@ -339,7 +489,7 @@ describe('article query mutation helpers', () => {
     ).toBe(false)
   })
 
-  it('does not restore viewer state after its authority revision advances', () => {
+  it('does not restore viewer state after its private observation advances', () => {
     const queryClient = setupClient()
     const context = { queryClient, accountScope: 'alice', commandId: 'op-stale-viewer' }
     const plan = articleUpvoteOperation.prepare(context, article, true)
@@ -351,6 +501,7 @@ describe('article query mutation helpers', () => {
       'home:POST:42': {
         ...current!['home:POST:42'],
         interactionRevision: 2,
+        observedAt: 2,
         viewerHasUpvoted: true,
       },
     }))
@@ -363,7 +514,7 @@ describe('article query mutation helpers', () => {
     ).toMatchObject({ interactionRevision: 2, viewerHasUpvoted: true })
   })
 
-  it('optimistically increments the active public count and private viewer state', async () => {
+  it('keeps the active public count while optimistically updating private viewer state', async () => {
     const queryClient = setupClient()
     const observer = new QueryObserver(queryClient, {
       ...articleStats(queryClient, 'home', THREAD.POST, '42'),
@@ -383,7 +534,7 @@ describe('article query mutation helpers', () => {
       const pending = executeArticleUpvote(queryClient, article, true)
 
       await vi.waitFor(() => {
-        expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)
+        expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)
         expect(
           queryClient.getQueryData<Record<string, { viewerHasUpvoted: boolean }>>(viewerKey)?.[
             'home:POST:42'
@@ -400,7 +551,7 @@ describe('article query mutation helpers', () => {
     expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)
   })
 
-  it('optimistically updates only the target entry in an active stats batch', () => {
+  it('does not optimistically modify any public entry in an active stats batch', () => {
     const queryClient = setupClient()
     const batchKey = articleQueryKeys.statsBatch('home', THREAD.POST, ['7', '42'])
     const otherStats = { ...stats, innerId: '7', upvotesCount: 8 }
@@ -420,11 +571,11 @@ describe('article query mutation helpers', () => {
 
     const batch = queryClient.getQueryData<(typeof stats)[]>(batchKey)
 
-    expect(batch?.find(({ innerId }) => innerId === '42')?.upvotesCount).toBe(4)
+    expect(batch?.find(({ innerId }) => innerId === '42')?.upvotesCount).toBe(3)
     expect(batch?.find(({ innerId }) => innerId === '7')?.upvotesCount).toBe(8)
   })
 
-  it('marks an inactive optimistic count stale after the mutation fails', async () => {
+  it('marks inactive public authority stale after the private mutation fails', async () => {
     const queryClient = setupClient()
     const statsQuery = vi.fn(async () => stats)
     const observer = new QueryObserver(queryClient, {
@@ -442,9 +593,8 @@ describe('article query mutation helpers', () => {
     )
     const pending = executeArticleUpvote(queryClient, article, true)
 
-    await vi.waitFor(() =>
-      expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4),
-    )
+    await vi.waitFor(() => expect(browserGraphQLRequest).toHaveBeenCalledOnce())
+    expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)
     unsubscribe()
     const requestError = new Error('network')
     rejectRequest(requestError)
@@ -470,7 +620,7 @@ describe('article query mutation helpers', () => {
     }
   })
 
-  it('optimistically decrements the current count for an undo intent', () => {
+  it('keeps the public count for an optimistic undo intent', () => {
     const queryClient = setupClient()
     queryClient.setQueryData(viewerKey, {
       'home:POST:42': {
@@ -500,7 +650,7 @@ describe('article query mutation helpers', () => {
     for (const change of plan.changes) change.commit()
     unsubscribe()
 
-    expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(2)
+    expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(3)
     expect(
       queryClient.getQueryData<Record<string, { viewerHasUpvoted: boolean }>>(viewerKey)?.[
         'home:POST:42'

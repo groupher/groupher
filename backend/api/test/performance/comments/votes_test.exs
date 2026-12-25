@@ -79,8 +79,12 @@ defmodule GroupherServer.Performance.CommentVotesTest do
     {data, sample} = SqlCase.request(fixture.conn, operation, fixture.variables)
     result = Map.fetch!(data, field)
     assert result["innerId"] == fixture.inner_id
-    assert result["upvotesCount"] == count
+    assert result["upvotesCount"] == 0
     assert result["viewerHasUpvoted"] == (count == 1)
+
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
 
     guest =
       gq_query(simu_conn(:guest), SqlCase.document("OneComment"), %{

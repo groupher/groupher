@@ -1,0 +1,42 @@
+diff --git a/docs/feature/interaction/roadmap/interaction-sql.md b/docs/feature/interaction/roadmap/interaction-sql.md
+index 77bfedd2d..85d49b967 100644
+--- a/docs/feature/interaction/roadmap/interaction-sql.md
++++ b/docs/feature/interaction/roadmap/interaction-sql.md
+@@ -6,6 +6,8 @@
+ 
+ 先用普通 Post 点赞和撤赞验证两项收益。第一项是让 FrontDesk 只读取命令需要的文章身份。第二项是让提交后的结果组装复用已确认的路径，减少无关投影读取。B0～B3 保持 GraphQL、前端缓存和 Receipt 持久合同不变。只有测到剩余成本值得承担跨端改造时，才进入 B4 的合同调整。
+ 
++后续[热点锁审计](post-upvote-minimal-locking.md)记录了共享计数行的竞争。新的写入与投影施工以[Interaction 异步统计与批量消费施工方案](async-reaction-stats.md)为准。
++
+ ## 批次与完成条件
+ 
+ | 批次         | 完成条件                                                                                                               |
+diff --git a/scenarios/registry/comment.json b/scenarios/registry/comment.json
+index 546d05adb..18f6c2afd 100644
+--- a/scenarios/registry/comment.json
++++ b/scenarios/registry/comment.json
+@@ -12,6 +12,9 @@
+     "checks": {
+       "e2e": {
+         "tests": ["community.post.discussion"]
++      },
++      "sql": {
++        "cases": ["first", "replay", "duplicate", "undo"]
+       }
+     }
+   },
+diff --git a/scenarios/sql-samples.json b/scenarios/sql-samples.json
+index 989f1c307..d5d648ccb 100644
+--- a/scenarios/sql-samples.json
++++ b/scenarios/sql-samples.json
+@@ -89,6 +89,10 @@
+       "size": 10
+     }
+   ],
++  "comment.emotion/duplicate": [{ "identity": "signed-in", "size": 1 }],
++  "comment.emotion/first": [{ "identity": "signed-in", "size": 1 }],
++  "comment.emotion/replay": [{ "identity": "signed-in", "size": 1 }],
++  "comment.emotion/undo": [{ "identity": "signed-in", "size": 1 }],
+   "comment.upvote/duplicate": [{ "identity": "signed-in", "size": 1 }],
+   "comment.upvote/first": [{ "identity": "signed-in", "size": 1 }],
+   "comment.upvote/replay": [{ "identity": "signed-in", "size": 1 }],

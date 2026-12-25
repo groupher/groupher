@@ -67,6 +67,48 @@ defmodule GroupherServer.Messaging do
   def revoke_notice(attrs, from_user), do: Commands.RevokeNotice.run(attrs, from_user)
 
   @doc """
+  在调用者事务中登记通知，返回结果及需合并更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.record_notice_in_transaction(notification_attrs, user)
+  """
+  def record_notice_in_transaction(attrs, from_user) do
+    Commands.SendNotice.record_in_transaction(attrs, from_user)
+  end
+
+  @doc """
+  同事务登记同一分组通知的可靠成员集合，返回需更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.record_notice_group_in_transaction(notification_attrs, deliveries)
+  """
+  def record_notice_group_in_transaction(attrs, deliveries) do
+    Commands.SendNotice.record_group_in_transaction(attrs, deliveries)
+  end
+
+  @doc """
+  在调用者事务中撤销通知成员，返回结果及需合并更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.revoke_notice_in_transaction(notification_attrs, user)
+  """
+  def revoke_notice_in_transaction(attrs, from_user) do
+    Commands.RevokeNotice.record_in_transaction(attrs, from_user)
+  end
+
+  @doc """
+  在身份脱离事务内移除已投递互动通知成员，返回需同步邮箱的收件人。
+
+  ## Examples
+
+      Messaging.detach_interaction_actor(user)
+  """
+  defdelegate detach_interaction_actor(actor), to: Messaging.Notices.Persist
+
+  @doc """
   Returns the current user's paged direct-mention inbox.
 
   ## Examples

@@ -1,0 +1,120 @@
+{
+  "windows": [],
+  "modes": ["distributed"],
+  "revision": null,
+  "database": "groupher_groupher_7019c473_7019c473959008f5_dev",
+  "pairs": 1,
+  "background_pool": 2,
+  "recovery_ms": 13717,
+  "sustained": false,
+  "mixed_article_targets": null,
+  "foreground_pool": 12,
+  "duration_seconds": 300,
+  "workload": "post_restart_recovery",
+  "prior_source_count": 51766,
+  "prior_pending": 6312,
+  "prior_pending_roles": {
+    "notification": 6312,
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "s2_source": {
+    "sha": "2386abfff7d7aa86dc4ae343f5e9eaf0c726e762",
+    "checkout_sha": "2386abfff7d7aa86dc4ae343f5e9eaf0c726e762",
+    "loaded_modules": [
+      {
+        "module": "Elixir.GroupherServer.Accounts.Profiles.Persist",
+        "source": "backend/api/lib/groupher_server/accounts/profiles/persist.ex",
+        "source_sha256": "cc73633de647f8397fcd3e2e05b7fef462a6870afcbe1efeb24fb1e689593197",
+        "beam_sha256": "0e050f8f1c3e73898655fb3fbbda89b46dfd7c6e60dcb62ce4beac12fad2eeca"
+      },
+      {
+        "module": "Elixir.GroupherServer.Analysis.Participation.Persist",
+        "source": "backend/api/lib/groupher_server/analysis/participation/persist.ex",
+        "source_sha256": "a0cd09fdf435d4f3dfad4106fdf46181b7a7c61ca25b441391b66665f7172cb6",
+        "beam_sha256": "5086dc64b33b17f0cce8985891b914a001909942aa6e890380c723f9a04be333"
+      },
+      {
+        "module": "Elixir.GroupherServer.Analysis.InteractionCheckpoints",
+        "source": "backend/api/lib/groupher_server/analysis/interaction_checkpoints.ex",
+        "source_sha256": "d78b1960af61d21827c888b12dc1521a276ced2fa2f1a555c318b9e9a206462b",
+        "beam_sha256": "0a104bb1774d8222120c4c01d610dd41f48609bf25c782c457c7f5d4babcb58a"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities.Subscriptions.Persist",
+        "source": "backend/api/lib/groupher_server/cms/communities/subscriptions/persist.ex",
+        "source_sha256": "71773c02e75f0e73a031f5831efa0a8c62e58e8518c3220e4e6cf0f2e40bbfe2",
+        "beam_sha256": "5dbbe05aa978d76789e97b1e39f9bdec9c8aa3889e3428c3164d5805c6315305"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities.Subscriptions.Setup",
+        "source": "backend/api/lib/groupher_server/cms/communities/subscriptions/setup.ex",
+        "source_sha256": "0493b75901091937074d20d4bf6740a1ea357e89d3d1981881c7f0b46099d764",
+        "beam_sha256": "ed2eaa9e433cd7ae71e081724aac84fc4359c75964865e2bc099ebb65c64df6c"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities",
+        "source": "backend/api/lib/groupher_server/cms/communities.ex",
+        "source_sha256": "e683d8063de5b5df9b4d0c28e82a55205722d1abab4c56ba63ac4eb453728967",
+        "beam_sha256": "cf1e4e2857f4700b5d9d06b0981314fb0c06783a0326ee6a29becdad20bdaa62"
+      },
+      {
+        "module": "Elixir.GroupherServer.Messaging.Notices.Persist",
+        "source": "backend/api/lib/groupher_server/messaging/notices/persist.ex",
+        "source_sha256": "b20d7d31faa61d3f4bbf75b1919a0f4475f61100034ba4bb29bacf4688c09422",
+        "beam_sha256": "cd234f55ed6a65c4d9e079a753c433a9e6535fd99f383087e9e950586186707a"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionDispatcher",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex",
+        "source_sha256": "27586b9919b7942be504ed115b15d8a6306475e6f0be7b31af95be73f7102199",
+        "beam_sha256": "6d5e6cbf1ac4e4c36c46375428c604af8b43f1dd5d18e3667b1a0f2976f33bf7"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionConsumer",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_consumer.ex",
+        "source_sha256": "ad5f1ce8f884458199dfd3dedd48a411bd9464c8a38eaaaff3107500e7873bd2",
+        "beam_sha256": "c6e91825eb95adce844760d3559e36c31e596761b6aaa47568832ad0241b46b6"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionProgress",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_progress.ex",
+        "source_sha256": "b041f30cb60e1e7cbd3c8c384093530351cb3496bf37ff58f92860218b45e2a8",
+        "beam_sha256": "463075b9f6d86fe51d84b0aec45c79a133d571cf1526b0d5414909917bc5d210"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionQueue",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_queue.ex",
+        "source_sha256": "87ab65b48772ee19107f81c5787e6988f2520e4d664cb0e356bc1093b4bb0186",
+        "beam_sha256": "b5189e801b78b66f6af5512db90094d8e5fe6268bd2538a5e385886b2303a5ee"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Analysis",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/analysis.ex",
+        "source_sha256": "b2ed2319f470848f950f0479daf49a2d73d6306d3b048005d51a38ca88e38867",
+        "beam_sha256": "b9491dc38b180861de1b0e925124746384428ef255ae79c7bd9f63399b433057"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Effects",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/effects.ex",
+        "source_sha256": "c41880be95c7f5220b4cb361ba8624c83fa9a7080269166f23e445df16c959b1",
+        "beam_sha256": "77f5ab98eb975ad30b99a6497fed2b005b4424cfa6b9cfaa592ca3729da1a00d"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Publications",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/publications.ex",
+        "source_sha256": "356aa1787b1fefc9c60512fe27c073e25ef563dae700917dbc5ce2136594dada",
+        "beam_sha256": "9faf64b82e91876781ce768521cc549583bf68a3f34b8a7013f2426d931e9705"
+      }
+    ]
+  },
+  "recovered": true,
+  "mismatches": 0,
+  "within_recovery_budget": true,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "source_count": 51766,
+  "analysis_missing": 0
+}

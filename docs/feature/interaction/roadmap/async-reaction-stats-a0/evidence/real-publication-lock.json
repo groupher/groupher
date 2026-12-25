@@ -1,0 +1,34 @@
+{
+  "scope": "real GraphQL G2 writer with actual Stats publisher, direct controlled consumption; no Oban lease claim",
+  "foreground_completed_while_mutex_held_us": 35008,
+  "server_wait_lower_us": 1645,
+  "blocked_lock_type": "transactionid",
+  "blocked_lock_mode": "ShareLock",
+  "credential_acquisition_upper_us": 26654,
+  "old_worker_count": 1,
+  "final_count": 1,
+  "final_revision": 3,
+  "changed_commands": 3,
+  "all_events_acknowledged": true,
+  "test_seed": 705056,
+  "test_result": "1 passed, 0 failures, 8.6 seconds",
+  "raw_log": ".playwright/interaction-a0/publication-lock.log",
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": {
+      "sha256": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+      "snapshot": ".playwright/interaction-a0/source-snapshots/d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40-boundary.exs"
+    },
+    "scripts/experiments/interaction-a0/boundary-background.exs": {
+      "sha256": "84c22a223461ee603073b8a7871743eb7576e10fe1f2d88224ffb50c662939dc",
+      "snapshot": ".playwright/interaction-a0/source-snapshots/84c22a223461ee603073b8a7871743eb7576e10fe1f2d88224ffb50c662939dc-boundary-background.exs"
+    },
+    "scripts/experiments/interaction-a0/runtime.exs": {
+      "sha256": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+      "snapshot": ".playwright/interaction-a0/source-snapshots/ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1-runtime.exs"
+    },
+    "backend/api/test/performance/interaction_a0/publication_lock_test.exs": {
+      "sha256": "dec13b970ddd51b732f186b4e98d6335d0648880240a0c09c373e2678707bb68",
+      "snapshot": ".playwright/interaction-a0/source-snapshots/dec13b970ddd51b732f186b4e98d6335d0648880240a0c09c373e2678707bb68-publication_lock_test.exs"
+    }
+  }
+}

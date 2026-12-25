@@ -1,0 +1,146 @@
+{
+  "windows": [],
+  "errors": 0,
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 10263,
+  "foreground_pool": 12,
+  "duration_seconds": 5,
+  "workload": "mixed_dispatcher_downtime",
+  "prior_source_count": 273228,
+  "prior_pending": 0,
+  "lanes": 4,
+  "mismatches": 0,
+  "samples": [
+    {
+      "elapsed_ms": 105,
+      "roles": {
+        "source": 0,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 5132,
+      "roles": {
+        "source": 20,
+        "ticket_feedback": 0
+      }
+    }
+  ],
+  "stopped_ms": 6004,
+  "confirmed": 20,
+  "recovered": true,
+  "lane_interval_ms": 1000,
+  "before_restart": {
+    "source": 20,
+    "ticket_feedback": 0
+  },
+  "within_recovery_budget": true,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 146706,
+      "stats_lower_us": 136183,
+      "stats_upper_us": 373096,
+      "preview_lower_us": 166198,
+      "preview_upper_us": 384428,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 55253,
+      "stats_lower_us": 289896,
+      "stats_upper_us": 443895,
+      "preview_lower_us": 301028,
+      "preview_upper_us": 458346,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 54992,
+      "stats_lower_us": 145032,
+      "stats_upper_us": 473411,
+      "preview_lower_us": 177580,
+      "preview_upper_us": 491063,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 46778,
+      "stats_lower_us": 466415,
+      "stats_upper_us": 607345,
+      "preview_lower_us": 335746,
+      "preview_upper_us": 489725,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 51857,
+      "stats_lower_us": 132904,
+      "stats_upper_us": 563383,
+      "preview_lower_us": 402606,
+      "preview_upper_us": 574973,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 63354,
+      "stats_lower_us": 270682,
+      "stats_upper_us": 685507,
+      "preview_lower_us": 551180,
+      "preview_upper_us": 694788,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 43744,
+      "stats_lower_us": 117496,
+      "stats_upper_us": 522087,
+      "preview_lower_us": 388286,
+      "preview_upper_us": 532228,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 68333,
+      "stats_lower_us": 445911,
+      "stats_upper_us": 610657,
+      "preview_lower_us": 324820,
+      "preview_upper_us": 487439,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 68377,
+      "stats_lower_us": 372961,
+      "stats_upper_us": 504706,
+      "preview_lower_us": 381128,
+      "preview_upper_us": 514393,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 24697,
+      "stats_lower_us": 294490,
+      "stats_upper_us": 424612,
+      "preview_lower_us": 181629,
+      "preview_upper_us": 317007,
+      "probe_errors": 0
+    }
+  ]
+}

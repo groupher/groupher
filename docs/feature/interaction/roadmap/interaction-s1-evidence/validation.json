@@ -1,0 +1,170 @@
+{
+  "production_commit": "9d15b39240c8af29dcde2b9fe8bcf9086e49e408",
+  "base_commit": "f5d4d2ba1d98637e1199c1349cfef58de2cf87d0",
+  "test_database": "S1 isolated local PostgreSQL, latest migration 20261221000200, recreated before full suite",
+  "checks": [
+    {
+      "name": "initial-core",
+      "command": "pnpm scenario:run post.upvote post.undo-upvote --check sql",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 1",
+        "Excluding tags: [:test, :later, :performance]",
+        "Including tags: [scenario_case: \"post.undo-upvote/first\", scenario_case: \"post.undo-upvote/replay\", scenario_case: \"post.upvote/first\", scenario_case: \"post.upvote/replay\"]",
+        "Finished in 6.1 seconds (0.00s async, 6.1s sync)",
+        "Result: 4 passed"
+      ]
+    },
+    {
+      "name": "expanded-baseline",
+      "command": "SCENARIO_SQL_ATTRIBUTION=1 SCENARIO_GRAPHQL_DIR=<frozen> SCENARIO_SQL_REPORT=<baseline> MIX_ENV=test mix test test/performance/posts/votes_test.exs --include performance --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 5.6 seconds (0.00s async, 5.6s sync)",
+        "Result: 10 passed"
+      ]
+    },
+    {
+      "name": "identity",
+      "command": "SCENARIO_SQL_ATTRIBUTION=1 SCENARIO_GRAPHQL_DIR=<frozen> SCENARIO_SQL_REPORT=<stage> MIX_ENV=test mix test test/performance/posts/votes_test.exs --include performance --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 6.0 seconds (0.00s async, 6.0s sync)",
+        "Result: 10 passed"
+      ]
+    },
+    {
+      "name": "public-stats",
+      "command": "same Post votes command with stage SQL report",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 7.1 seconds (0.00s async, 7.1s sync)",
+        "Result: 10 passed"
+      ]
+    },
+    {
+      "name": "public-stats-regression",
+      "command": "MIX_ENV=test mix test test/groupher_server/cms/interactions/command_result_test.exs test/groupher_server/cms/interactions/async_runtime_test.exs",
+      "result": [
+        "Running ExUnit with seed: 277077, max_cases: 16",
+        "Excluding tags: [:later, :performance]",
+        "Finished in 2.7 seconds (0.00s async, 2.7s sync)",
+        "Result: 4 passed, 1 skipped"
+      ]
+    },
+    {
+      "name": "final-command",
+      "command": "SCENARIO_SQL_ATTRIBUTION=1 SCENARIO_GRAPHQL_DIR=<frozen> SCENARIO_SQL_REPORT=<final> MIX_ENV=test mix test test/performance/posts/votes_test.exs test/groupher_server/cms/interactions/projection_query_test.exs test/groupher_server/cms/interactions/command_result_test.exs --include performance --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later]",
+        "Including tags: [:performance]",
+        "Finished in 10.3 seconds (0.00s async, 10.3s sync)",
+        "Result: 27 passed"
+      ]
+    },
+    {
+      "name": "focused",
+      "command": "MIX_ENV=test mix test test/groupher_server/cms/interactions test/groupher_server/cms/command_receipt_test.exs test/groupher_server/cms/gate_test.exs test/groupher_server/cms/communities/lifecycle_test.exs test/groupher_server_web/schema/cms --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later, :performance]",
+        "Finished in 69.8 seconds (6.3s async, 63.4s sync)",
+        "Result: 185 passed, 22 skipped"
+      ]
+    },
+    {
+      "name": "graphql",
+      "command": "MIX_ENV=test mix test test/groupher_server_web/mutation/cms/upvotes test/groupher_server_web/query/cms/articles/upvotes --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 16",
+        "Excluding tags: [:later, :performance]",
+        "Finished in 10.1 seconds (0.00s async, 10.1s sync)",
+        "Result: 25 passed"
+      ]
+    },
+    {
+      "name": "isolated-admission",
+      "command": "TEST_REF_ISOLATED=1 MIX_ENV=test mix test test/groupher_server/cms/interactions/admission_concurrency_test.exs test/groupher_server/cms/interactions/async_runtime_test.exs --seed 0 --max-cases 1",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 1",
+        "Excluding tags: [:later, :performance]",
+        "Finished in 13.7 seconds (0.00s async, 13.7s sync)",
+        "Result: 22 passed"
+      ]
+    },
+    {
+      "name": "scenario-registry",
+      "command": "SCENARIO_SQL_ATTRIBUTION=1 pnpm scenario:run post.upvote post.undo-upvote post.detail post.page --check sql",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 1",
+        "Excluding tags: [:test, :later, :performance]",
+        "Including tags: [scenario_case: \"post.detail/read\", scenario_case: \"post.detail/deleted-status\", scenario_case: \"post.page/selection-scaling\", scenario_case: \"post.undo-upvote/first\", scenario_case: \"post.undo-upvote/replay\", scenario_case: \"post.undo-upvote/duplicate\", scenario_case: \"post.upvote/first\", scenario_case: \"post.upvote/replay\", scenario_case: \"post.upvote/stable\", scenario_case: \"post.upvote/duplicate\", scenario_case: \"post.upvote/interleaved-replay\", scenario_case: \"post.upvote/recovery\", scenario_case: \"post.upvote/rich\"]",
+        "Finished in 8.2 seconds (0.00s async, 8.2s sync)",
+        "Result: 13 passed, 4 excluded"
+      ]
+    },
+    {
+      "name": "full-backend",
+      "command": "MIX_ENV=test mix test --exclude skip_ci --max-cases 8 --seed 0",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 8",
+        "Excluding tags: [:skip_ci, :later, :performance]",
+        "Finished in 949.1 seconds (42.4s async, 906.6s sync)",
+        "Result: 3661 passed, 53 skipped, 90 excluded"
+      ]
+    },
+    {
+      "name": "post-same-id",
+      "command": "TEST_REF_ISOLATED=1 MIX_ENV=test mix test test/groupher_server/cms/interactions/admission_concurrency_test.exs:72 --seed 0 --max-cases 1",
+      "result": [
+        "Running ExUnit with seed: 0, max_cases: 1",
+        "Excluding tags: [:test]",
+        "Including tags: [location: {\"test/groupher_server/cms/interactions/admission_concurrency_test.exs\", 72}]",
+        "Finished in 3.7 seconds (0.00s async, 3.7s sync)",
+        "Result: 1 passed, 21 excluded"
+      ]
+    },
+    {
+      "name": "compile",
+      "command": "MIX_ENV=test mix compile --warnings-as-errors",
+      "exit_code": 0,
+      "output": []
+    },
+    {
+      "name": "style",
+      "command": "MIX_ENV=test mix lint.style",
+      "exit_code": 0,
+      "output": [
+        " 1 pass",
+        " 0 fail",
+        "Ran 1 test across 1 file. [17.51s]",
+        "Elixir module style passed.",
+        "wrapped inline do: 0 occurrence(s) in 0 file(s)"
+      ]
+    },
+    {
+      "name": "context",
+      "command": "MIX_ENV=test mix lint.context",
+      "exit_code": 0,
+      "output": [
+        "",
+        " 8 pass",
+        " 0 fail",
+        "Ran 8 tests across 1 file. [337.00ms]",
+        "CMS facade boundary is clean across 11 facades and 23 commands."
+      ]
+    },
+    {
+      "name": "docs",
+      "command": "bun scripts/check-documentation.mjs",
+      "exit_code": 0,
+      "output": ["Documentation coverage passed."]
+    }
+  ]
+}

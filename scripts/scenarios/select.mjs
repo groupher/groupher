@@ -42,6 +42,7 @@ const domains = {
     'backend/api/lib/groupher_server/cms/outbox',
     'backend/api/lib/groupher_server/jobs',
   ],
+  'blog.json': ['frontend/community/src/routes/$community/blog'],
   'changelog.json': [
     'frontend/community/src/routes/$community/changelog',
     'frontend/core/unit/ChangelogThread',
@@ -186,6 +187,21 @@ export function makePlan({
                 )
                   return [file]
                 if (under(file, entry.triggers ?? [])) return [file + '（追加触发）']
+                if (
+                  check === 'sql' &&
+                  unit.expectedSamples?.some((sample) => typeof sample.scalePath === 'string')
+                ) {
+                  return under(file, [
+                    'backend/api/lib',
+                    'backend/api/config',
+                    'backend/api/priv',
+                    'backend/api/schema.graphql',
+                    'backend/api/mix.exs',
+                    'backend/api/mix.lock',
+                  ])
+                    ? [file]
+                    : []
+                }
                 const reason = defaults(entry, file)
                 return reason ? [file + '（' + reason + '）'] : []
               })

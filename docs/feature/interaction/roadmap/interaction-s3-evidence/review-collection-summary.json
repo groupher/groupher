@@ -1,0 +1,5410 @@
+[
+  {
+    "thread": "blog",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4198,
+        "p50": 5398,
+        "p95": 39924,
+        "p99": 39924,
+        "max": 39924
+      },
+      "queue-us": {
+        "min": 290,
+        "p50": 338,
+        "p95": 1755,
+        "p99": 1755,
+        "max": 1755
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 37,
+        "p99": 37,
+        "max": 37
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 11319,
+        "p50": 12428,
+        "p95": 50944,
+        "p99": 50944,
+        "max": 50944
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1970,
+        "p95": 1972,
+        "p99": 1972,
+        "max": 1972
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4241,
+        "p50": 6851,
+        "p95": 22173,
+        "p99": 22173,
+        "max": 22173
+      },
+      "queue-us": {
+        "min": 309,
+        "p50": 365,
+        "p95": 1773,
+        "p99": 1773,
+        "max": 1773
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 11038,
+        "p50": 13675,
+        "p95": 32470,
+        "p99": 32470,
+        "max": 32470
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1971,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 5312,
+        "p50": 9452,
+        "p95": 40225,
+        "p99": 66279,
+        "max": 66279
+      },
+      "queue-us": {
+        "min": 326,
+        "p50": 550,
+        "p95": 4076,
+        "p99": 171547,
+        "max": 171547
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 40,
+        "p99": 141,
+        "max": 141
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 11962,
+        "p50": 16834,
+        "p95": 75969,
+        "p99": 190906,
+        "max": 190906
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1972,
+        "p95": 1974,
+        "p99": 1974,
+        "max": 1974
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 3459,
+        "p50": 5764,
+        "p95": 35052,
+        "p99": 52615,
+        "max": 52615
+      },
+      "queue-us": {
+        "min": 270,
+        "p50": 365,
+        "p95": 781,
+        "p99": 910,
+        "max": 910
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 7,
+        "p99": 25,
+        "max": 25
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 9867,
+        "p50": 14713,
+        "p95": 46648,
+        "p99": 76571,
+        "max": 76571
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2042,
+        "p50": 2300,
+        "p95": 21217,
+        "p99": 21217,
+        "max": 21217
+      },
+      "queue-us": {
+        "min": 298,
+        "p50": 324,
+        "p95": 474,
+        "p99": 474,
+        "max": 474
+      },
+      "decode-us": {
+        "min": 1,
+        "p50": 2,
+        "p95": 61,
+        "p99": 61,
+        "max": 61
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6983,
+        "p50": 7387,
+        "p95": 26582,
+        "p99": 26582,
+        "max": 26582
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1970,
+        "p95": 1972,
+        "p99": 1972,
+        "max": 1972
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1953,
+        "p50": 2594,
+        "p95": 228353,
+        "p99": 228353,
+        "max": 228353
+      },
+      "queue-us": {
+        "min": 279,
+        "p50": 340,
+        "p95": 2154,
+        "p99": 2154,
+        "max": 2154
+      },
+      "decode-us": {
+        "min": 1,
+        "p50": 2,
+        "p95": 16,
+        "p99": 16,
+        "max": 16
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6461,
+        "p50": 7654,
+        "p95": 236513,
+        "p99": 236513,
+        "max": 236513
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1971,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2435,
+        "p50": 5622,
+        "p95": 39799,
+        "p99": 46462,
+        "max": 46462
+      },
+      "queue-us": {
+        "min": 293,
+        "p50": 525,
+        "p95": 1763,
+        "p99": 4957,
+        "max": 4957
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 18,
+        "p99": 23,
+        "max": 23
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 7257,
+        "p50": 12100,
+        "p95": 53111,
+        "p99": 60415,
+        "max": 60415
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1972,
+        "p95": 1974,
+        "p99": 1974,
+        "max": 1974
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1977,
+        "p50": 3018,
+        "p95": 67254,
+        "p99": 181425,
+        "max": 181425
+      },
+      "queue-us": {
+        "min": 265,
+        "p50": 403,
+        "p95": 1397,
+        "p99": 63397,
+        "max": 63397
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 9,
+        "p99": 14,
+        "max": 14
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6513,
+        "p50": 9973,
+        "p95": 75033,
+        "p99": 250916,
+        "max": 250916
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4079,
+        "p50": 4329,
+        "p95": 16754,
+        "p99": 16754,
+        "max": 16754
+      },
+      "queue-us": {
+        "min": 296,
+        "p50": 331,
+        "p95": 390,
+        "p99": 390,
+        "max": 390
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 8,
+        "p99": 8,
+        "max": 8
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10859,
+        "p50": 11107,
+        "p95": 24516,
+        "p99": 24516,
+        "max": 24516
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1976,
+        "p95": 1978,
+        "p99": 1978,
+        "max": 1978
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4312,
+        "p50": 5262,
+        "p95": 17312,
+        "p99": 17312,
+        "max": 17312
+      },
+      "queue-us": {
+        "min": 282,
+        "p50": 342,
+        "p95": 523,
+        "p99": 523,
+        "max": 523
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10966,
+        "p50": 12223,
+        "p95": 26112,
+        "p99": 26112,
+        "max": 26112
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1977,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4674,
+        "p50": 7796,
+        "p95": 87206,
+        "p99": 273617,
+        "max": 273617
+      },
+      "queue-us": {
+        "min": 305,
+        "p50": 459,
+        "p95": 1827,
+        "p99": 10663,
+        "max": 10663
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 29,
+        "p99": 267,
+        "max": 267
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 12145,
+        "p50": 18128,
+        "p95": 95526,
+        "p99": 297007,
+        "max": 297007
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1978,
+        "p95": 1980,
+        "p99": 1980,
+        "max": 1980
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3773,
+        "p50": 5778,
+        "p95": 77157,
+        "p99": 273053,
+        "max": 273053
+      },
+      "queue-us": {
+        "min": 295,
+        "p50": 366,
+        "p95": 991,
+        "p99": 3646,
+        "max": 3646
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 28,
+        "p99": 142,
+        "max": 142
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10552,
+        "p50": 14773,
+        "p95": 91481,
+        "p99": 330566,
+        "max": 330566
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1885,
+        "p50": 2215,
+        "p95": 11310,
+        "p99": 11310,
+        "max": 11310
+      },
+      "queue-us": {
+        "min": 253,
+        "p50": 312,
+        "p95": 459,
+        "p99": 459,
+        "max": 459
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6403,
+        "p50": 7111,
+        "p95": 16442,
+        "p99": 16442,
+        "max": 16442
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1976,
+        "p95": 1978,
+        "p99": 1978,
+        "max": 1978
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2078,
+        "p50": 2400,
+        "p95": 11388,
+        "p99": 11388,
+        "max": 11388
+      },
+      "queue-us": {
+        "min": 272,
+        "p50": 305,
+        "p95": 401,
+        "p99": 401,
+        "max": 401
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6594,
+        "p50": 7061,
+        "p95": 16694,
+        "p99": 16694,
+        "max": 16694
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1977,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "blog",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2097,
+        "p50": 6108,
+        "p95": 42101,
+        "p99": 76495,
+        "max": 76495
+      },
+      "queue-us": {
+        "min": 292,
+        "p50": 574,
+        "p95": 1852,
+        "p99": 41260,
+        "max": 41260
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 15,
+        "p99": 21,
+        "max": 21
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6885,
+        "p50": 12409,
+        "p95": 55851,
+        "p99": 93444,
+        "max": 93444
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1978,
+        "p95": 1980,
+        "p99": 1980,
+        "max": 1980
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1734,
+        "p50": 2858,
+        "p95": 19940,
+        "p99": 168149,
+        "max": 168149
+      },
+      "queue-us": {
+        "min": 252,
+        "p50": 351,
+        "p95": 1538,
+        "p99": 8883,
+        "max": 8883
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 12,
+        "p99": 32,
+        "max": 32
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6148,
+        "p50": 9279,
+        "p95": 33884,
+        "p99": 245667,
+        "max": 245667
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4200,
+        "p50": 6700,
+        "p95": 348191,
+        "p99": 348191,
+        "max": 348191
+      },
+      "queue-us": {
+        "min": 315,
+        "p50": 389,
+        "p95": 6728,
+        "p99": 6728,
+        "max": 6728
+      },
+      "decode-us": {
+        "min": 1,
+        "p50": 7,
+        "p95": 35,
+        "p99": 35,
+        "max": 35
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 11037,
+        "p50": 15331,
+        "p95": 367992,
+        "p99": 367992,
+        "max": 367992
+      },
+      "response_bytes": {
+        "min": 1980,
+        "p50": 1982,
+        "p95": 1984,
+        "p99": 1984,
+        "max": 1984
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4008,
+        "p50": 4251,
+        "p95": 12132,
+        "p99": 12132,
+        "max": 12132
+      },
+      "queue-us": {
+        "min": 300,
+        "p50": 333,
+        "p95": 900,
+        "p99": 900,
+        "max": 900
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 34,
+        "p99": 34,
+        "max": 34
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 10850,
+        "p50": 11236,
+        "p95": 20015,
+        "p99": 20015,
+        "max": 20015
+      },
+      "response_bytes": {
+        "min": 1981,
+        "p50": 1983,
+        "p95": 1985,
+        "p99": 1985,
+        "max": 1985
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 3807,
+        "p50": 6423,
+        "p95": 25081,
+        "p99": 100447,
+        "max": 100447
+      },
+      "queue-us": {
+        "min": 286,
+        "p50": 375,
+        "p95": 1007,
+        "p99": 2524,
+        "max": 2524
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 52,
+        "p99": 312,
+        "max": 312
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10264,
+        "p50": 15684,
+        "p95": 39118,
+        "p99": 126268,
+        "max": 126268
+      },
+      "response_bytes": {
+        "min": 1982,
+        "p50": 1984,
+        "p95": 1986,
+        "p99": 1986,
+        "max": 1986
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 4084,
+        "p50": 6429,
+        "p95": 58191,
+        "p99": 146314,
+        "max": 146314
+      },
+      "queue-us": {
+        "min": 287,
+        "p50": 362,
+        "p95": 1778,
+        "p99": 2811,
+        "max": 2811
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 27,
+        "p99": 33,
+        "max": 33
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10859,
+        "p50": 13917,
+        "p95": 66068,
+        "p99": 155925,
+        "max": 155925
+      },
+      "response_bytes": {
+        "min": 1983,
+        "p50": 1985,
+        "p95": 1987,
+        "p99": 1987,
+        "max": 1987
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2269,
+        "p50": 3049,
+        "p95": 16290,
+        "p99": 16290,
+        "max": 16290
+      },
+      "queue-us": {
+        "min": 271,
+        "p50": 376,
+        "p95": 894,
+        "p99": 894,
+        "max": 894
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 56,
+        "p99": 56,
+        "max": 56
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 7072,
+        "p50": 8534,
+        "p95": 23345,
+        "p99": 23345,
+        "max": 23345
+      },
+      "response_bytes": {
+        "min": 1980,
+        "p50": 1982,
+        "p95": 1984,
+        "p99": 1984,
+        "max": 1984
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1876,
+        "p50": 2050,
+        "p95": 12079,
+        "p99": 12079,
+        "max": 12079
+      },
+      "queue-us": {
+        "min": 253,
+        "p50": 291,
+        "p95": 416,
+        "p99": 416,
+        "max": 416
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 6,
+        "p99": 6,
+        "max": 6
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6404,
+        "p50": 6881,
+        "p95": 17695,
+        "p99": 17695,
+        "max": 17695
+      },
+      "response_bytes": {
+        "min": 1981,
+        "p50": 1983,
+        "p95": 1985,
+        "p99": 1985,
+        "max": 1985
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2043,
+        "p50": 4700,
+        "p95": 48813,
+        "p99": 144773,
+        "max": 144773
+      },
+      "queue-us": {
+        "min": 269,
+        "p50": 509,
+        "p95": 1596,
+        "p99": 21839,
+        "max": 21839
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 12,
+        "p99": 21,
+        "max": 21
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6714,
+        "p50": 11873,
+        "p95": 55747,
+        "p99": 264756,
+        "max": 264756
+      },
+      "response_bytes": {
+        "min": 1982,
+        "p50": 1984,
+        "p95": 1986,
+        "p99": 1986,
+        "max": 1986
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2044,
+        "p50": 4699,
+        "p95": 109956,
+        "p99": 263817,
+        "max": 263817
+      },
+      "queue-us": {
+        "min": 260,
+        "p50": 416,
+        "p95": 1070,
+        "p99": 4786,
+        "max": 4786
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 16,
+        "p99": 28,
+        "max": 28
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6622,
+        "p50": 10765,
+        "p95": 194643,
+        "p99": 306871,
+        "max": 306871
+      },
+      "response_bytes": {
+        "min": 1983,
+        "p50": 1985,
+        "p95": 1987,
+        "p99": 1987,
+        "max": 1987
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3751,
+        "p50": 5912,
+        "p95": 216499,
+        "p99": 216499,
+        "max": 216499
+      },
+      "queue-us": {
+        "min": 302,
+        "p50": 363,
+        "p95": 1657,
+        "p99": 1657,
+        "max": 1657
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 21,
+        "p99": 21,
+        "max": 21
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10515,
+        "p50": 14178,
+        "p95": 256109,
+        "p99": 256109,
+        "max": 256109
+      },
+      "response_bytes": {
+        "min": 1986,
+        "p50": 1988,
+        "p95": 1990,
+        "p99": 1990,
+        "max": 1990
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3714,
+        "p50": 4135,
+        "p95": 251403,
+        "p99": 251403,
+        "max": 251403
+      },
+      "queue-us": {
+        "min": 277,
+        "p50": 318,
+        "p95": 429,
+        "p99": 429,
+        "max": 429
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 22,
+        "p99": 22,
+        "max": 22
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10058,
+        "p50": 11094,
+        "p95": 286249,
+        "p99": 286249,
+        "max": 286249
+      },
+      "response_bytes": {
+        "min": 1987,
+        "p50": 1989,
+        "p95": 1991,
+        "p99": 1991,
+        "max": 1991
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3511,
+        "p50": 7931,
+        "p95": 33433,
+        "p99": 60107,
+        "max": 60107
+      },
+      "queue-us": {
+        "min": 302,
+        "p50": 515,
+        "p95": 1439,
+        "p99": 2463,
+        "max": 2463
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 18,
+        "p99": 30,
+        "max": 30
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10025,
+        "p50": 16715,
+        "p95": 46004,
+        "p99": 70642,
+        "max": 70642
+      },
+      "response_bytes": {
+        "min": 1988,
+        "p50": 1990,
+        "p95": 1992,
+        "p99": 1992,
+        "max": 1992
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4067,
+        "p50": 6465,
+        "p95": 80028,
+        "p99": 208603,
+        "max": 208603
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 375,
+        "p95": 1225,
+        "p99": 11618,
+        "max": 11618
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 37,
+        "p99": 119,
+        "max": 119
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10502,
+        "p50": 14878,
+        "p95": 116201,
+        "p99": 268838,
+        "max": 268838
+      },
+      "response_bytes": {
+        "min": 1989,
+        "p50": 1991,
+        "p95": 1993,
+        "p99": 1993,
+        "max": 1993
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1982,
+        "p50": 3556,
+        "p95": 13253,
+        "p99": 13253,
+        "max": 13253
+      },
+      "queue-us": {
+        "min": 291,
+        "p50": 399,
+        "p95": 3069,
+        "p99": 3069,
+        "max": 3069
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6421,
+        "p50": 9092,
+        "p95": 19570,
+        "p99": 19570,
+        "max": 19570
+      },
+      "response_bytes": {
+        "min": 1986,
+        "p50": 1988,
+        "p95": 1990,
+        "p99": 1990,
+        "max": 1990
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1907,
+        "p50": 2020,
+        "p95": 12052,
+        "p99": 12052,
+        "max": 12052
+      },
+      "queue-us": {
+        "min": 252,
+        "p50": 303,
+        "p95": 388,
+        "p99": 388,
+        "max": 388
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 7,
+        "p99": 7,
+        "max": 7
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6143,
+        "p50": 6929,
+        "p95": 17579,
+        "p99": 17579,
+        "max": 17579
+      },
+      "response_bytes": {
+        "min": 1987,
+        "p50": 1989,
+        "p95": 1991,
+        "p99": 1991,
+        "max": 1991
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "changelog",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1952,
+        "p50": 5513,
+        "p95": 72323,
+        "p99": 254936,
+        "max": 254936
+      },
+      "queue-us": {
+        "min": 265,
+        "p50": 629,
+        "p95": 2785,
+        "p99": 10471,
+        "max": 10471
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 13,
+        "p99": 135,
+        "max": 135
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6460,
+        "p50": 12831,
+        "p95": 110968,
+        "p99": 266214,
+        "max": 266214
+      },
+      "response_bytes": {
+        "min": 1988,
+        "p50": 1990,
+        "p95": 1992,
+        "p99": 1992,
+        "max": 1992
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2000,
+        "p50": 4559,
+        "p95": 41143,
+        "p99": 91355,
+        "max": 91355
+      },
+      "queue-us": {
+        "min": 253,
+        "p50": 408,
+        "p95": 1105,
+        "p99": 13503,
+        "max": 13503
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 26,
+        "p99": 84,
+        "max": 84
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6395,
+        "p50": 9952,
+        "p95": 56422,
+        "p99": 138453,
+        "max": 138453
+      },
+      "response_bytes": {
+        "min": 1989,
+        "p50": 1991,
+        "p95": 1993,
+        "p99": 1993,
+        "max": 1993
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 4536,
+        "p50": 5284,
+        "p95": 14834,
+        "p99": 14834,
+        "max": 14834
+      },
+      "queue-us": {
+        "min": 311,
+        "p50": 347,
+        "p95": 880,
+        "p99": 880,
+        "max": 880
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 29,
+        "p99": 29,
+        "max": 29
+      },
+      "rows": {
+        "min": 47,
+        "p50": 47,
+        "p95": 47,
+        "p99": 47,
+        "max": 47
+      },
+      "request_us": {
+        "min": 11342,
+        "p50": 12958,
+        "p95": 23965,
+        "p99": 23965,
+        "max": 23965
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1970,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 38,
+        "p50": 38,
+        "p95": 38,
+        "p99": 38,
+        "max": 38
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 4765,
+        "p50": 5409,
+        "p95": 208985,
+        "p99": 208985,
+        "max": 208985
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 375,
+        "p95": 2381,
+        "p99": 2381,
+        "max": 2381
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 56,
+        "p99": 56,
+        "max": 56
+      },
+      "rows": {
+        "min": 47,
+        "p50": 47,
+        "p95": 47,
+        "p99": 47,
+        "max": 47
+      },
+      "request_us": {
+        "min": 11865,
+        "p50": 12911,
+        "p95": 222020,
+        "p99": 222020,
+        "max": 222020
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1971,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 38,
+        "p50": 38,
+        "p95": 38,
+        "p99": 38,
+        "max": 38
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 44,
+        "p50": 44,
+        "p95": 44,
+        "p99": 44,
+        "max": 44
+      },
+      "query-us": {
+        "min": 4407,
+        "p50": 8456,
+        "p95": 108678,
+        "p99": 223593,
+        "max": 223593
+      },
+      "queue-us": {
+        "min": 292,
+        "p50": 386,
+        "p95": 2161,
+        "p99": 5915,
+        "max": 5915
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 40,
+        "p99": 43,
+        "max": 43
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 11311,
+        "p50": 16632,
+        "p95": 123647,
+        "p99": 242036,
+        "max": 242036
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 38,
+        "p50": 38,
+        "p95": 38,
+        "p99": 38,
+        "max": 38
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 44,
+        "p50": 44,
+        "p95": 44,
+        "p99": 44,
+        "max": 44
+      },
+      "query-us": {
+        "min": 4124,
+        "p50": 9216,
+        "p95": 82721,
+        "p99": 174449,
+        "max": 174449
+      },
+      "queue-us": {
+        "min": 288,
+        "p50": 464,
+        "p95": 1463,
+        "p99": 1964,
+        "max": 1964
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 62,
+        "p99": 197,
+        "max": 197
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 11064,
+        "p50": 18410,
+        "p95": 137566,
+        "p99": 285068,
+        "max": 285068
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 38,
+        "p50": 38,
+        "p95": 38,
+        "p99": 38,
+        "max": 38
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1965,
+        "p50": 2136,
+        "p95": 9751,
+        "p99": 9751,
+        "max": 9751
+      },
+      "queue-us": {
+        "min": 279,
+        "p50": 297,
+        "p95": 372,
+        "p99": 372,
+        "max": 372
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6700,
+        "p50": 6922,
+        "p95": 15053,
+        "p99": 15053,
+        "max": 15053
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1970,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2058,
+        "p50": 2175,
+        "p95": 17483,
+        "p99": 17483,
+        "max": 17483
+      },
+      "queue-us": {
+        "min": 275,
+        "p50": 323,
+        "p95": 543,
+        "p99": 543,
+        "max": 543
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 14,
+        "p99": 14,
+        "max": 14
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6739,
+        "p50": 7293,
+        "p95": 25846,
+        "p99": 25846,
+        "max": 25846
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1971,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2008,
+        "p50": 6104,
+        "p95": 83309,
+        "p99": 346544,
+        "max": 346544
+      },
+      "queue-us": {
+        "min": 271,
+        "p50": 562,
+        "p95": 7671,
+        "p99": 15765,
+        "max": 15765
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 17,
+        "p99": 23,
+        "max": 23
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6725,
+        "p50": 13349,
+        "p95": 103095,
+        "p99": 397444,
+        "max": 397444
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1920,
+        "p50": 5220,
+        "p95": 104847,
+        "p99": 150561,
+        "max": 150561
+      },
+      "queue-us": {
+        "min": 262,
+        "p50": 436,
+        "p95": 2881,
+        "p99": 9459,
+        "max": 9459
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 17,
+        "p99": 20,
+        "max": 20
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6467,
+        "p50": 13016,
+        "p95": 116078,
+        "p99": 161691,
+        "max": 161691
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 4417,
+        "p50": 5244,
+        "p95": 13539,
+        "p99": 13539,
+        "max": 13539
+      },
+      "queue-us": {
+        "min": 282,
+        "p50": 325,
+        "p95": 386,
+        "p99": 386,
+        "max": 386
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 0,
+        "p95": 7,
+        "p99": 7,
+        "max": 7
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 11557,
+        "p50": 12033,
+        "p95": 21610,
+        "p99": 21610,
+        "max": 21610
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1976,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 39,
+        "p50": 39,
+        "p95": 39,
+        "p99": 39,
+        "max": 39
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 4251,
+        "p50": 5442,
+        "p95": 146876,
+        "p99": 146876,
+        "max": 146876
+      },
+      "queue-us": {
+        "min": 308,
+        "p50": 328,
+        "p95": 1239,
+        "p99": 1239,
+        "max": 1239
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 36,
+        "p99": 36,
+        "max": 36
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 11235,
+        "p50": 13691,
+        "p95": 159317,
+        "p99": 159317,
+        "max": 159317
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1977,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 39,
+        "p50": 39,
+        "p95": 39,
+        "p99": 39,
+        "max": 39
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 3844,
+        "p50": 7719,
+        "p95": 29205,
+        "p99": 186012,
+        "max": 186012
+      },
+      "queue-us": {
+        "min": 270,
+        "p50": 386,
+        "p95": 1036,
+        "p99": 2594,
+        "max": 2594
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 22,
+        "p99": 61,
+        "max": 61
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 10290,
+        "p50": 17916,
+        "p95": 56910,
+        "p99": 213186,
+        "max": 213186
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 39,
+        "p50": 39,
+        "p95": 39,
+        "p99": 39,
+        "max": 39
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 45,
+        "p50": 45,
+        "p95": 45,
+        "p99": 45,
+        "max": 45
+      },
+      "query-us": {
+        "min": 4376,
+        "p50": 11430,
+        "p95": 62858,
+        "p99": 179718,
+        "max": 179718
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 482,
+        "p95": 2589,
+        "p99": 170967,
+        "max": 170967
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 25,
+        "p99": 58,
+        "max": 58
+      },
+      "rows": {
+        "min": 46,
+        "p50": 46,
+        "p95": 46,
+        "p99": 46,
+        "max": 46
+      },
+      "request_us": {
+        "min": 11115,
+        "p50": 21705,
+        "p95": 208917,
+        "p99": 252484,
+        "max": 252484
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 39,
+        "p50": 39,
+        "p95": 39,
+        "p99": 39,
+        "max": 39
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1940,
+        "p50": 2081,
+        "p95": 9570,
+        "p99": 9570,
+        "max": 9570
+      },
+      "queue-us": {
+        "min": 265,
+        "p50": 290,
+        "p95": 338,
+        "p99": 338,
+        "max": 338
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6481,
+        "p50": 6868,
+        "p95": 15064,
+        "p99": 15064,
+        "max": 15064
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1976,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1871,
+        "p50": 2202,
+        "p95": 10945,
+        "p99": 10945,
+        "max": 10945
+      },
+      "queue-us": {
+        "min": 264,
+        "p50": 280,
+        "p95": 375,
+        "p99": 375,
+        "max": 375
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6626,
+        "p50": 6810,
+        "p95": 16126,
+        "p99": 16126,
+        "max": 16126
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1977,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "doc",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2167,
+        "p50": 5954,
+        "p95": 73470,
+        "p99": 223580,
+        "max": 223580
+      },
+      "queue-us": {
+        "min": 259,
+        "p50": 502,
+        "p95": 7341,
+        "p99": 33536,
+        "max": 33536
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 15,
+        "p99": 43,
+        "max": 43
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6831,
+        "p50": 12745,
+        "p95": 114349,
+        "p99": 278212,
+        "max": 278212
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1958,
+        "p50": 5777,
+        "p95": 34008,
+        "p99": 126017,
+        "max": 126017
+      },
+      "queue-us": {
+        "min": 269,
+        "p50": 545,
+        "p95": 1186,
+        "p99": 7158,
+        "max": 7158
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 4,
+        "p95": 18,
+        "p99": 79,
+        "max": 79
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6674,
+        "p50": 12590,
+        "p95": 45333,
+        "p99": 143148,
+        "max": 143148
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4285,
+        "p50": 6169,
+        "p95": 49567,
+        "p99": 49567,
+        "max": 49567
+      },
+      "queue-us": {
+        "min": 295,
+        "p50": 360,
+        "p95": 7806,
+        "p99": 7806,
+        "max": 7806
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 0,
+        "p95": 83,
+        "p99": 83,
+        "max": 83
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 11029,
+        "p50": 13165,
+        "p95": 231953,
+        "p99": 231953,
+        "max": 231953
+      },
+      "response_bytes": {
+        "min": 1966,
+        "p50": 1968,
+        "p95": 1972,
+        "p99": 1972,
+        "max": 1972
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 4101,
+        "p50": 5021,
+        "p95": 286758,
+        "p99": 286758,
+        "max": 286758
+      },
+      "queue-us": {
+        "min": 322,
+        "p50": 346,
+        "p95": 17137,
+        "p99": 17137,
+        "max": 17137
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 29,
+        "p99": 29,
+        "max": 29
+      },
+      "rows": {
+        "min": 41,
+        "p50": 41,
+        "p95": 41,
+        "p99": 41,
+        "max": 41
+      },
+      "request_us": {
+        "min": 11115,
+        "p50": 12085,
+        "p95": 616388,
+        "p99": 616388,
+        "max": 616388
+      },
+      "response_bytes": {
+        "min": 1967,
+        "p50": 1969,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "AddToCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 3937,
+        "p50": 7810,
+        "p95": 40894,
+        "p99": 86081,
+        "max": 86081
+      },
+      "queue-us": {
+        "min": 280,
+        "p50": 471,
+        "p95": 1174,
+        "p99": 30971,
+        "max": 30971
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 24,
+        "p99": 41,
+        "max": 41
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10466,
+        "p50": 17093,
+        "p95": 54082,
+        "p99": 128380,
+        "max": 128380
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1972,
+        "p95": 1974,
+        "p99": 1974,
+        "max": 1974
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 32,
+        "p50": 32,
+        "p95": 32,
+        "p99": 32,
+        "max": 32
+      },
+      "query-us": {
+        "min": 4041,
+        "p50": 7421,
+        "p95": 174742,
+        "p99": 254018,
+        "max": 254018
+      },
+      "queue-us": {
+        "min": 287,
+        "p50": 389,
+        "p95": 904,
+        "p99": 31505,
+        "max": 31505
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 41,
+        "p99": 117,
+        "max": 117
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10855,
+        "p50": 15654,
+        "p95": 219844,
+        "p99": 273872,
+        "max": 273872
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 26,
+        "p50": 26,
+        "p95": 26,
+        "p99": 26,
+        "max": 26
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1894,
+        "p50": 2828,
+        "p95": 27765,
+        "p99": 27765,
+        "max": 27765
+      },
+      "queue-us": {
+        "min": 264,
+        "p50": 314,
+        "p95": 546,
+        "p99": 546,
+        "max": 546
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 117,
+        "p99": 117,
+        "max": 117
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6400,
+        "p50": 7753,
+        "p95": 33545,
+        "p99": 33545,
+        "max": 33545
+      },
+      "response_bytes": {
+        "min": 1966,
+        "p50": 1968,
+        "p95": 1972,
+        "p99": 1972,
+        "max": 1972
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1995,
+        "p50": 2252,
+        "p95": 35213,
+        "p99": 35213,
+        "max": 35213
+      },
+      "queue-us": {
+        "min": 276,
+        "p50": 297,
+        "p95": 1297,
+        "p99": 1297,
+        "max": 1297
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 113,
+        "p99": 113,
+        "max": 113
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6664,
+        "p50": 7077,
+        "p95": 41102,
+        "p99": 41102,
+        "max": 41102
+      },
+      "response_bytes": {
+        "min": 1967,
+        "p50": 1969,
+        "p95": 1973,
+        "p99": 1973,
+        "max": 1973
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "AddToCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1928,
+        "p50": 5567,
+        "p95": 42578,
+        "p99": 108961,
+        "max": 108961
+      },
+      "queue-us": {
+        "min": 258,
+        "p50": 555,
+        "p95": 1450,
+        "p99": 106751,
+        "max": 106751
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 9,
+        "p99": 14,
+        "max": 14
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6246,
+        "p50": 12886,
+        "p95": 91919,
+        "p99": 117775,
+        "max": 117775
+      },
+      "response_bytes": {
+        "min": 1970,
+        "p50": 1972,
+        "p95": 1974,
+        "p99": 1974,
+        "max": 1974
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["be6168f055d15cd63bbef90881b405db7be7c9abf264e859aab5634ae86c74e3"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1948,
+        "p50": 5685,
+        "p95": 60926,
+        "p99": 199725,
+        "max": 199725
+      },
+      "queue-us": {
+        "min": 265,
+        "p50": 557,
+        "p95": 899,
+        "p99": 3135,
+        "max": 3135
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 9,
+        "p99": 20,
+        "max": 20
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6610,
+        "p50": 12791,
+        "p95": 68304,
+        "p99": 207031,
+        "max": 207031
+      },
+      "response_bytes": {
+        "min": 1971,
+        "p50": 1973,
+        "p95": 1975,
+        "p99": 1975,
+        "max": 1975
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3401,
+        "p50": 5513,
+        "p95": 16061,
+        "p99": 16061,
+        "max": 16061
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 344,
+        "p95": 539,
+        "p99": 539,
+        "max": 539
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10084,
+        "p50": 12342,
+        "p95": 27688,
+        "p99": 27688,
+        "max": 27688
+      },
+      "response_bytes": {
+        "min": 1972,
+        "p50": 1974,
+        "p95": 1978,
+        "p99": 1978,
+        "max": 1978
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3961,
+        "p50": 6128,
+        "p95": 21692,
+        "p99": 21692,
+        "max": 21692
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 360,
+        "p95": 454,
+        "p99": 454,
+        "max": 454
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10529,
+        "p50": 13426,
+        "p95": 35952,
+        "p99": 35952,
+        "max": 35952
+      },
+      "response_bytes": {
+        "min": 1973,
+        "p50": 1975,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "RemoveFromCollect",
+    "stage": "first",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3720,
+        "p50": 10254,
+        "p95": 104137,
+        "p99": 260474,
+        "max": 260474
+      },
+      "queue-us": {
+        "min": 285,
+        "p50": 552,
+        "p95": 1580,
+        "p99": 4021,
+        "max": 4021
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 27,
+        "p99": 112,
+        "max": 112
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10155,
+        "p50": 19374,
+        "p95": 115247,
+        "p99": 275949,
+        "max": 275949
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1978,
+        "p95": 1980,
+        "p99": 1980,
+        "max": 1980
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 33,
+        "p50": 33,
+        "p95": 33,
+        "p99": 33,
+        "max": 33
+      },
+      "query-us": {
+        "min": 3912,
+        "p50": 6908,
+        "p95": 29671,
+        "p99": 92229,
+        "max": 92229
+      },
+      "queue-us": {
+        "min": 284,
+        "p50": 466,
+        "p95": 1198,
+        "p99": 14011,
+        "max": 14011
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 20,
+        "p99": 118,
+        "max": 118
+      },
+      "rows": {
+        "min": 40,
+        "p50": 40,
+        "p95": 40,
+        "p99": 40,
+        "max": 40
+      },
+      "request_us": {
+        "min": 10492,
+        "p50": 16573,
+        "p95": 59713,
+        "p99": 106021,
+        "max": 106021
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 27,
+        "p50": 27,
+        "p95": 27,
+        "p99": 27,
+        "max": 27
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "cold",
+    "size": null,
+    "baseline": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2053,
+        "p50": 2510,
+        "p95": 91328,
+        "p99": 91328,
+        "max": 91328
+      },
+      "queue-us": {
+        "min": 270,
+        "p50": 319,
+        "p95": 506,
+        "p99": 506,
+        "max": 506
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 0,
+        "p95": 6,
+        "p99": 6,
+        "max": 6
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6699,
+        "p50": 7288,
+        "p95": 113844,
+        "p99": 113844,
+        "max": 113844
+      },
+      "response_bytes": {
+        "min": 1972,
+        "p50": 1974,
+        "p95": 1978,
+        "p99": 1978,
+        "max": 1978
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 10,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1854,
+        "p50": 2525,
+        "p95": 23418,
+        "p99": 23418,
+        "max": 23418
+      },
+      "queue-us": {
+        "min": 275,
+        "p50": 308,
+        "p95": 458,
+        "p99": 458,
+        "max": 458
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 1,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6502,
+        "p50": 7319,
+        "p95": 28993,
+        "p99": 28993,
+        "max": 28993
+      },
+      "response_bytes": {
+        "min": 1973,
+        "p50": 1975,
+        "p95": 1979,
+        "p99": 1979,
+        "max": 1979
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  },
+  {
+    "thread": "post",
+    "operation": "RemoveFromCollect",
+    "stage": "replay",
+    "phase": "steady",
+    "size": null,
+    "baseline": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 2018,
+        "p50": 5587,
+        "p95": 84592,
+        "p99": 120591,
+        "max": 120591
+      },
+      "queue-us": {
+        "min": 270,
+        "p50": 591,
+        "p95": 1523,
+        "p99": 2854,
+        "max": 2854
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 2,
+        "p95": 18,
+        "p99": 2318,
+        "max": 2318
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6656,
+        "p50": 13722,
+        "p95": 97605,
+        "p99": 144129,
+        "max": 144129
+      },
+      "response_bytes": {
+        "min": 1976,
+        "p50": 1978,
+        "p95": 1980,
+        "p99": 1980,
+        "max": 1980
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    },
+    "candidate": {
+      "sample_count": 50,
+      "documents": ["6255ea9adcd3d1e4d9a17802697aac51527e6516a8357284b84de713249bdcf1"],
+      "sql-count": {
+        "min": 10,
+        "p50": 10,
+        "p95": 10,
+        "p99": 10,
+        "max": 10
+      },
+      "query-us": {
+        "min": 1989,
+        "p50": 6195,
+        "p95": 16605,
+        "p99": 24980,
+        "max": 24980
+      },
+      "queue-us": {
+        "min": 265,
+        "p50": 580,
+        "p95": 1158,
+        "p99": 3927,
+        "max": 3927
+      },
+      "decode-us": {
+        "min": 0,
+        "p50": 3,
+        "p95": 11,
+        "p99": 14,
+        "max": 14
+      },
+      "rows": {
+        "min": 19,
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19
+      },
+      "request_us": {
+        "min": 6420,
+        "p50": 13055,
+        "p95": 28599,
+        "p99": 48866,
+        "max": 48866
+      },
+      "response_bytes": {
+        "min": 1977,
+        "p50": 1979,
+        "p95": 1981,
+        "p99": 1981,
+        "max": 1981
+      },
+      "before_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_sql": {
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "after_sql": {
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "p99": 3,
+        "max": 3
+      },
+      "transaction_control_sql": {
+        "min": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2
+      }
+    }
+  }
+]

@@ -1,3 +1,4 @@
+import { detectNPlusOne } from './n-plus-one.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -446,12 +447,42 @@ export function summarize({
             ? 'reported'
             : 'reference-missing',
       durationMs: { candidate: candidate?.durationMs, baseline: baselineReport?.durationMs },
+      ...(baselineReport?.baselineExecution
+        ? { baselineExecution: baselineReport.baselineExecution }
+        : {}),
       units,
+      ...(check === 'sql'
+        ? {
+            nPlusOne: planned.flatMap((key) => {
+              const dimensions = plan.selected.sql[key]?.expectedSamples ?? []
+              const from = dimensions.find(
+                (sample) => typeof sample.scalePath === 'string' && sample.size === 1,
+              )
+              const to = dimensions.find(
+                (sample) => typeof sample.scalePath === 'string' && sample.size === 20,
+              )
+              const rule =
+                required.find((rule) => rule.key === key && rule.expectedBatches) ??
+                trials.find((rule) => rule.key === key && rule.expectedBatches)
+              return from && to
+                ? [detectNPlusOne(candidate, key, from, to, rule?.expectedBatches)]
+                : []
+            }),
+          }
+        : {}),
       comparisons: compareSamples(candidate, baseline),
       approved: approvedResults,
       proposed: trials.map((rule) =>
         evaluateBudget(rule, candidate, baseline, proposed.exceptions, date),
       ),
+    }
+    for (const detection of byCheck[check].nPlusOne ?? []) {
+      if (
+        ['missing', 'collection-failed', 'execution-failed', 'incomparable'].includes(
+          detection.classification,
+        )
+      )
+        errors.push(`sql/${detection.key}: N+1 ${detection.classification}`)
     }
     for (const result of approvedResults) {
       if (enforce && result.mode === 'strict' && !within.has(result.status)) {
@@ -466,6 +497,7 @@ export function summarize({
     candidate: plan.candidate,
     revision: plan.revision,
     provenance,
+    policySources: { approved: plan.baseline, proposed: plan.candidate },
     identity,
     byCheck,
     changes,
@@ -626,6 +658,30 @@ function diagnosticRows({
   ]
 }
 
+function nPlusOneDetails(row) {
+  const fmtDelta = (delta) => (delta > 0 ? `+${delta}` : String(delta))
+  const groupLabel = (source, verb) => `${row.operation} · ${source ?? 'SQL'} · ${verb}`
+  const describe = (entry) =>
+    `  - \`${entry.fingerprint}\` · 执行 ${entry.counts.join(' → ')}（${fmtDelta(entry.delta)}） · 参数组合 ${entry.bindings.map((value) => value ?? '未知').join(' → ')} · ${entry.classification}${entry.note ? ` · ${entry.note}` : ''}`
+  const details = []
+  for (const group of row.sources ?? []) {
+    if (!group.increases && !group.decreases && !group.fixedRepeated) continue
+    const entries = row.fingerprints.filter(
+      (entry) => entry.source === group.source && entry.verb === group.verb,
+    )
+    details.push(
+      `- ${groupLabel(group.source, group.verb)} · 总量 ${group.counts.join(' → ')}（净增 ${fmtDelta(group.delta)}）${group.possibleShapeChange ? ' · 可能的查询形态变化，待核实' : ''}`,
+    )
+    details.push(...entries.filter((entry) => entry.delta !== 0).map(describe))
+    const repeated = entries.filter((entry) => entry.classification === 'repeated')
+    if (repeated.length) {
+      details.push('  - 固定重复查询')
+      details.push(...repeated.map(describe))
+    }
+  }
+  return details
+}
+
 /** 生成供本地命令和 GitHub Actions 共用的性能摘要。 */
 export function markdown(summary) {
   return [
@@ -633,6 +689,9 @@ export function markdown(summary) {
     '',
     `基准 \`${summary.baseline}\` · 候选 \`${summary.candidate}\` · 计划 \`${summary.plan}\``,
     '',
+    ...(summary.provenance === 'candidate-observation'
+      ? ['候选汇总器首次接入观测（Report-only）。已批准策略来自目标提交；候选策略单独试算。', '']
+      : []),
     ...(summary.revision ? [`候选内容摘要 \`${summary.revision}\``, ''] : []),
     ...(summary.provenance === 'bootstrap'
       ? ['首次接入观测。目标提交尚无已批准的汇总器。', '']
@@ -644,6 +703,27 @@ export function markdown(summary) {
         `| ${check} | ${result.status} | ${result.baselineStatus} | ${result.durationMs.candidate ?? '—'} | ${result.durationMs.baseline ?? '—'} |`,
     ),
     '',
+    ...(summary.byCheck.sql?.baselineExecution
+      ? [
+          `目标版本 SQL 执行子计划 \`${summary.byCheck.sql.baselineExecution.plan}\`，未登记 case：${summary.byCheck.sql.baselineExecution.unavailableCases.join(', ') || '无'}`,
+          '',
+        ]
+      : []),
+    ...(summary.byCheck.sql?.nPlusOne?.length
+      ? [
+          '## N+1 Regression Detection（Report-only）',
+          '',
+          '| Operation | Identity | Records | SQL | Delta | Result |',
+          '| --- | --- | --- | --- | --- | --- |',
+          ...summary.byCheck.sql.nPlusOne.map(
+            (row) =>
+              `| ${row.operation ?? row.key} | ${row.identity ?? '—'} | ${row.records.join(' → ')} | ${row.sql?.join(' → ') ?? '—'} | ${row.sql ? row.sql[1] - row.sql[0] : '—'} | ${row.classification} |`,
+          ),
+          '',
+          ...summary.byCheck.sql.nPlusOne.flatMap(nPlusOneDetails),
+          '',
+        ]
+      : []),
     '| 执行键 | 样本 | 指标 | 基线 | 候选 | 增量 | 比较结果 |',
     '| --- | --- | --- | ---: | ---: | ---: | --- |',
     ...Object.values(summary.byCheck).flatMap(({ comparisons }) =>
@@ -701,7 +781,7 @@ if (import.meta.main) {
     },
   })
   const provenance = values.provenance
-  if (!['local', 'target-branch', 'bootstrap'].includes(provenance))
+  if (!['local', 'target-branch', 'bootstrap', 'candidate-observation'].includes(provenance))
     throw new Error('未知汇总器来源')
   const plan = json(values.plan)
   const { id, ...payload } = plan
@@ -797,8 +877,9 @@ if (import.meta.main) {
         sql: process.env.SCENARIO_SQL_BASELINE_OUTCOME,
         bundle: process.env.SCENARIO_BUNDLE_BASELINE_OUTCOME,
       },
-      approvedSamples:
-        provenance === 'target-branch' ? readBaseline('scenarios/sql-samples.json') : undefined,
+      approvedSamples: ['target-branch', 'candidate-observation'].includes(provenance)
+        ? readBaseline('scenarios/sql-samples.json')
+        : undefined,
     })
     writeFileSync(values.output, JSON.stringify(summary, null, 2))
     if (process.env.GITHUB_STEP_SUMMARY)

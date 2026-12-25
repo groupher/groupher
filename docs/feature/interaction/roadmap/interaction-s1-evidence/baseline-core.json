@@ -1,0 +1,3182 @@
+[
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "key": "post.upvote/first",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UpvotePost",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 74,
+      "query-us": 399775,
+      "queue-us": 285612,
+      "rows": 34,
+      "select-count": 25,
+      "sql-count": 30,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "decodeUs": 2,
+        "queryUs": 1349,
+        "queueUs": 35,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "decodeUs": 2,
+        "queryUs": 3080,
+        "queueUs": 66,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "decodeUs": 0,
+        "queryUs": 374,
+        "queueUs": 65,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "decodeUs": 2,
+        "queryUs": 1622,
+        "queueUs": 431,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "decodeUs": 4,
+        "queryUs": 52179,
+        "queueUs": 4882,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "decodeUs": 3,
+        "queryUs": 3473,
+        "queueUs": 97,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "decodeUs": 2,
+        "queryUs": 2222,
+        "queueUs": 204,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "decodeUs": 3,
+        "queryUs": 15182,
+        "queueUs": 20,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "decodeUs": 2,
+        "queryUs": 3380,
+        "queueUs": 24,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "decodeUs": 3,
+        "queryUs": 1327,
+        "queueUs": 21,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "decodeUs": 4,
+        "queryUs": 42941,
+        "queueUs": 77,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "decodeUs": 3,
+        "queryUs": 24195,
+        "queueUs": 48,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "decodeUs": 2,
+        "queryUs": 540,
+        "queueUs": 24,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "decodeUs": 2,
+        "queryUs": 1837,
+        "queueUs": 23,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "decodeUs": 3,
+        "queryUs": 4607,
+        "queueUs": 18,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "decodeUs": 2,
+        "queryUs": 797,
+        "queueUs": 20,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "decodeUs": 0,
+        "queryUs": 371,
+        "queueUs": 34,
+        "verb": "BEGIN"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "decodeUs": 4,
+        "queryUs": 4125,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "decodeUs": 2,
+        "queryUs": 898,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "decodeUs": 2,
+        "queryUs": 487,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "decodeUs": 2,
+        "queryUs": 446,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b",
+        "decodeUs": 4,
+        "queryUs": 11703,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "decodeUs": 2,
+        "queryUs": 23852,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "decodeUs": 2,
+        "queryUs": 3293,
+        "queueUs": 0,
+        "verb": "UPDATE"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "decodeUs": 2,
+        "queryUs": 4341,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "decodeUs": 0,
+        "queryUs": 223,
+        "queueUs": 0,
+        "verb": "COMMIT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "decodeUs": 1,
+        "queryUs": 363,
+        "queueUs": 34,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "decodeUs": 0,
+        "queryUs": 253,
+        "queueUs": 15,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "decodeUs": 3,
+        "queryUs": 2963,
+        "queueUs": 1118,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "decodeUs": 3,
+        "queryUs": 176646,
+        "queueUs": 267510,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "decodeUs": 5,
+        "queryUs": 5489,
+        "queueUs": 5729,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "decodeUs": 3,
+        "queryUs": 5217,
+        "queueUs": 5117,
+        "verb": "SELECT"
+      }
+    ],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "unattributed": 0,
+    "errorCodes": [],
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 1900101,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "queryUs": 487,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 4125,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 3380,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 363,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 1837,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 3473,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 540,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 1327,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 2963,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b",
+        "queryUs": 11703,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 52179,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 176646,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 5489,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 5217,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 2222,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "queryUs": 898,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "queryUs": 3293,
+        "verb": "UPDATE",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 3080,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 253,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 1622,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 374,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 24195,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 42941,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "queryUs": 23852,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "queryUs": 4341,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 4607,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 797,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "queryUs": 446,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 15182,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 1349,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  },
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UpvotePost.upvotePost.articleStats....ArticleStatsFields",
+      "UpvotePost.upvotePost.commandId",
+      "UpvotePost.upvotePost.interactionState....ArticleInteractionStateFields",
+      "UpvotePost.upvotePost.previewRequested",
+      "UpvotePost.upvotePost.reactionOutcome"
+    ],
+    "key": "post.upvote/replay",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UpvotePost",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 18,
+      "query-us": 12507,
+      "queue-us": 1639,
+      "rows": 29,
+      "select-count": 24,
+      "sql-count": 26,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "decodeUs": 1,
+        "queryUs": 466,
+        "queueUs": 23,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "decodeUs": 2,
+        "queryUs": 1058,
+        "queueUs": 19,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "decodeUs": 2,
+        "queryUs": 231,
+        "queueUs": 52,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "decodeUs": 0,
+        "queryUs": 388,
+        "queueUs": 310,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "decodeUs": 1,
+        "queryUs": 2627,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "decodeUs": 1,
+        "queryUs": 478,
+        "queueUs": 26,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "decodeUs": 1,
+        "queryUs": 146,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "decodeUs": 0,
+        "queryUs": 155,
+        "queueUs": 12,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "decodeUs": 0,
+        "queryUs": 176,
+        "queueUs": 8,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "decodeUs": 0,
+        "queryUs": 278,
+        "queueUs": 7,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "decodeUs": 1,
+        "queryUs": 249,
+        "queueUs": 7,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "decodeUs": 1,
+        "queryUs": 400,
+        "queueUs": 35,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "decodeUs": 0,
+        "queryUs": 246,
+        "queueUs": 11,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "decodeUs": 0,
+        "queryUs": 192,
+        "queueUs": 13,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "decodeUs": 0,
+        "queryUs": 228,
+        "queueUs": 10,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "decodeUs": 1,
+        "queryUs": 317,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "decodeUs": 0,
+        "queryUs": 132,
+        "queueUs": 15,
+        "verb": "BEGIN"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "decodeUs": 0,
+        "queryUs": 109,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "decodeUs": 1,
+        "queryUs": 229,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "decodeUs": 0,
+        "queryUs": 409,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "decodeUs": 0,
+        "queryUs": 317,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "decodeUs": 0,
+        "queryUs": 123,
+        "queueUs": 0,
+        "verb": "COMMIT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "decodeUs": 0,
+        "queryUs": 209,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "decodeUs": 0,
+        "queryUs": 182,
+        "queueUs": 9,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "decodeUs": 0,
+        "queryUs": 633,
+        "queueUs": 8,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "decodeUs": 2,
+        "queryUs": 672,
+        "queueUs": 328,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "decodeUs": 2,
+        "queryUs": 623,
+        "queueUs": 370,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "decodeUs": 2,
+        "queryUs": 1234,
+        "queueUs": 320,
+        "verb": "SELECT"
+      }
+    ],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "unattributed": 0,
+    "errorCodes": [],
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 21159,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 109,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 176,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 209,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 192,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 478,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 246,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 278,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 633,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 2627,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 672,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 623,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 1234,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 146,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "queryUs": 229,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "queryUs": 409,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 1058,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 182,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 388,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 231,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 400,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 249,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "queryUs": 317,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 228,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 317,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 155,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 466,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  },
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UndoUpvotePost.undoUpvotePost.articleStats....ArticleStatsFields",
+      "UndoUpvotePost.undoUpvotePost.commandId",
+      "UndoUpvotePost.undoUpvotePost.interactionState....ArticleInteractionStateFields",
+      "UndoUpvotePost.undoUpvotePost.previewRequested",
+      "UndoUpvotePost.undoUpvotePost.reactionOutcome"
+    ],
+    "key": "post.undo-upvote/first",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UndoUpvotePost",
+    "metrics": {
+      "author-query-growth": 4,
+      "decode-us": 19,
+      "query-us": 16624,
+      "queue-us": 1753,
+      "rows": 35,
+      "select-count": 26,
+      "sql-count": 31,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "decodeUs": 1,
+        "queryUs": 187,
+        "queueUs": 29,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "decodeUs": 0,
+        "queryUs": 504,
+        "queueUs": 22,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "decodeUs": 0,
+        "queryUs": 183,
+        "queueUs": 47,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "decodeUs": 0,
+        "queryUs": 381,
+        "queueUs": 229,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "decodeUs": 1,
+        "queryUs": 2612,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "decodeUs": 1,
+        "queryUs": 560,
+        "queueUs": 21,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "decodeUs": 1,
+        "queryUs": 1766,
+        "queueUs": 13,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "decodeUs": 2,
+        "queryUs": 223,
+        "queueUs": 11,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "decodeUs": 1,
+        "queryUs": 220,
+        "queueUs": 22,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "decodeUs": 0,
+        "queryUs": 193,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "decodeUs": 0,
+        "queryUs": 457,
+        "queueUs": 13,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "decodeUs": 1,
+        "queryUs": 301,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "decodeUs": 0,
+        "queryUs": 169,
+        "queueUs": 17,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "decodeUs": 0,
+        "queryUs": 202,
+        "queueUs": 12,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "decodeUs": 0,
+        "queryUs": 138,
+        "queueUs": 16,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "decodeUs": 0,
+        "queryUs": 181,
+        "queueUs": 10,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "decodeUs": 0,
+        "queryUs": 107,
+        "queueUs": 9,
+        "verb": "BEGIN"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "decodeUs": 0,
+        "queryUs": 110,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "decodeUs": 0,
+        "queryUs": 234,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "decodeUs": 0,
+        "queryUs": 157,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "decodeUs": 0,
+        "queryUs": 167,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33",
+        "decodeUs": 0,
+        "queryUs": 884,
+        "queueUs": 0,
+        "verb": "DELETE"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "decodeUs": 0,
+        "queryUs": 438,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "decodeUs": 2,
+        "queryUs": 398,
+        "queueUs": 0,
+        "verb": "UPDATE"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "decodeUs": 2,
+        "queryUs": 2110,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "decodeUs": 0,
+        "queryUs": 274,
+        "queueUs": 0,
+        "verb": "COMMIT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "decodeUs": 1,
+        "queryUs": 288,
+        "queueUs": 22,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "decodeUs": 0,
+        "queryUs": 202,
+        "queueUs": 20,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "decodeUs": 0,
+        "queryUs": 596,
+        "queueUs": 12,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "decodeUs": 1,
+        "queryUs": 851,
+        "queueUs": 332,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+        "decodeUs": 1,
+        "queryUs": 229,
+        "queueUs": 20,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "decodeUs": 3,
+        "queryUs": 590,
+        "queueUs": 248,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "decodeUs": 1,
+        "queryUs": 712,
+        "queueUs": 586,
+        "verb": "SELECT"
+      }
+    ],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "unattributed": 0,
+    "errorCodes": [],
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 26192,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4",
+        "queryUs": 157,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 110,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 220,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 288,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 202,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 560,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 169,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 193,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 596,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33",
+        "queryUs": 884,
+        "verb": "DELETE",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 2612,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 851,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 590,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 712,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 1766,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "queryUs": 234,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a",
+        "queryUs": 398,
+        "verb": "UPDATE",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 504,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 202,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 381,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 183,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 301,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 457,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "e5cf29eb7c0a090f6d5e1ac117c3bb1dfca920c53c1288194e932bab1021c690",
+        "queryUs": 438,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "queryUs": 2110,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 138,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 181,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "0be46cd2d41cfc96905b94e902880bf774534f950e5086940a6bdb8e63c3c834",
+        "queryUs": 167,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 223,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+        "queryUs": 229,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 187,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  },
+  {
+    "status": "collected",
+    "fields": [
+      "ArticleInteractionStateFields.collectRevision",
+      "ArticleInteractionStateFields.community",
+      "ArticleInteractionStateFields.emotionStates.publishedCount",
+      "ArticleInteractionStateFields.emotionStates.publishedViewerHasReacted",
+      "ArticleInteractionStateFields.emotionStates.revision",
+      "ArticleInteractionStateFields.emotionStates.type",
+      "ArticleInteractionStateFields.emotionStates.viewerHasReacted",
+      "ArticleInteractionStateFields.innerId",
+      "ArticleInteractionStateFields.interactionRevision",
+      "ArticleInteractionStateFields.publishedCollectsCount",
+      "ArticleInteractionStateFields.publishedUpvotesCount",
+      "ArticleInteractionStateFields.publishedViewerHasCollected",
+      "ArticleInteractionStateFields.publishedViewerHasUpvoted",
+      "ArticleInteractionStateFields.thread",
+      "ArticleInteractionStateFields.viewerEmotion",
+      "ArticleInteractionStateFields.viewerHasCollected",
+      "ArticleInteractionStateFields.viewerHasUpvoted",
+      "ArticleStatsFields.collectsCount",
+      "ArticleStatsFields.commentsCount",
+      "ArticleStatsFields.commentsParticipants.avatar",
+      "ArticleStatsFields.commentsParticipants.login",
+      "ArticleStatsFields.commentsParticipants.nickname",
+      "ArticleStatsFields.commentsParticipants.ref",
+      "ArticleStatsFields.commentsParticipantsCount",
+      "ArticleStatsFields.commentsRevision",
+      "ArticleStatsFields.community",
+      "ArticleStatsFields.emotionCounts.count",
+      "ArticleStatsFields.emotionCounts.type",
+      "ArticleStatsFields.innerId",
+      "ArticleStatsFields.interactionRevision",
+      "ArticleStatsFields.snapshotAt",
+      "ArticleStatsFields.thread",
+      "ArticleStatsFields.upvotesCount",
+      "ArticleStatsFields.views",
+      "ArticleStatsFields.viewsRevision",
+      "UndoUpvotePost.undoUpvotePost.articleStats....ArticleStatsFields",
+      "UndoUpvotePost.undoUpvotePost.commandId",
+      "UndoUpvotePost.undoUpvotePost.interactionState....ArticleInteractionStateFields",
+      "UndoUpvotePost.undoUpvotePost.previewRequested",
+      "UndoUpvotePost.undoUpvotePost.reactionOutcome"
+    ],
+    "key": "post.undo-upvote/replay",
+    "variables": {
+      "article": {
+        "thread": "scalar",
+        "community": "scalar",
+        "innerId": "scalar"
+      },
+      "commandId": "scalar"
+    },
+    "operation": "UndoUpvotePost",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 7,
+      "query-us": 9920,
+      "queue-us": 1584,
+      "rows": 30,
+      "select-count": 25,
+      "sql-count": 27,
+      "transactions": 2
+    },
+    "queries": [
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "decodeUs": 0,
+        "queryUs": 751,
+        "queueUs": 16,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "decodeUs": 1,
+        "queryUs": 352,
+        "queueUs": 24,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "decodeUs": 0,
+        "queryUs": 323,
+        "queueUs": 48,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "child",
+        "rows": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "decodeUs": 0,
+        "queryUs": 267,
+        "queueUs": 369,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "decodeUs": 4,
+        "queryUs": 3082,
+        "queueUs": 10,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "decodeUs": 0,
+        "queryUs": 286,
+        "queueUs": 52,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "decodeUs": 0,
+        "queryUs": 126,
+        "queueUs": 24,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "decodeUs": 0,
+        "queryUs": 103,
+        "queueUs": 10,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "decodeUs": 0,
+        "queryUs": 123,
+        "queueUs": 14,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "decodeUs": 0,
+        "queryUs": 109,
+        "queueUs": 9,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "decodeUs": 0,
+        "queryUs": 102,
+        "queueUs": 8,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "decodeUs": 0,
+        "queryUs": 225,
+        "queueUs": 29,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "decodeUs": 0,
+        "queryUs": 85,
+        "queueUs": 8,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "decodeUs": 0,
+        "queryUs": 132,
+        "queueUs": 9,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "decodeUs": 0,
+        "queryUs": 143,
+        "queueUs": 7,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "decodeUs": 0,
+        "queryUs": 114,
+        "queueUs": 7,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5",
+        "decodeUs": 0,
+        "queryUs": 75,
+        "queueUs": 10,
+        "verb": "BEGIN"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "decodeUs": 0,
+        "queryUs": 115,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 0,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "decodeUs": 0,
+        "queryUs": 149,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "decodeUs": 0,
+        "queryUs": 295,
+        "queueUs": 0,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "decodeUs": 1,
+        "queryUs": 217,
+        "queueUs": 0,
+        "verb": "INSERT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": null,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098",
+        "decodeUs": 0,
+        "queryUs": 127,
+        "queueUs": 0,
+        "verb": "COMMIT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "decodeUs": 0,
+        "queryUs": 95,
+        "queueUs": 11,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "decodeUs": 0,
+        "queryUs": 176,
+        "queueUs": 9,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "decodeUs": 0,
+        "queryUs": 450,
+        "queueUs": 8,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "decodeUs": 1,
+        "queryUs": 575,
+        "queueUs": 378,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+        "decodeUs": 0,
+        "queryUs": 131,
+        "queueUs": 13,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "decodeUs": 0,
+        "queryUs": 542,
+        "queueUs": 267,
+        "verb": "SELECT"
+      },
+      {
+        "error": false,
+        "origin": "request",
+        "rows": 9,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "decodeUs": 0,
+        "queryUs": 650,
+        "queueUs": 244,
+        "verb": "SELECT"
+      }
+    ],
+    "dimensions": {
+      "size": 1,
+      "identity": "signed-in"
+    },
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "unattributed": 0,
+    "errorCodes": [],
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4"
+      }
+    ],
+    "elapsedUs": 17589,
+    "repeatedQueries": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1",
+        "queryUs": 115,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+        "queryUs": 123,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f",
+        "queryUs": 95,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+        "queryUs": 132,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+        "queryUs": 286,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+        "queryUs": 85,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+        "queryUs": 109,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589",
+        "queryUs": 450,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad",
+        "queryUs": 3082,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+        "queryUs": 575,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+        "queryUs": 542,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+        "queryUs": 650,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+        "queryUs": 126,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "2ac35fd4bb10eff5481f26b654f38b63754c5d29e028e2fb7f5db387f944d828",
+        "queryUs": 149,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961",
+        "queryUs": 295,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+        "queryUs": 352,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1",
+        "queryUs": 176,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+        "queryUs": 267,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+        "queryUs": 323,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+        "queryUs": 225,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+        "queryUs": 102,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "3eb72fcb879a5b999c6c4f7c8ad0192f83729c2a4047da79d6a27563ad014314",
+        "queryUs": 217,
+        "verb": "INSERT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+        "queryUs": 143,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+        "queryUs": 114,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+        "queryUs": 103,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+        "queryUs": 131,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+        "queryUs": 751,
+        "verb": "SELECT",
+        "distinctBindings": 1
+      }
+    ]
+  }
+]

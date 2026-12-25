@@ -9,8 +9,7 @@
  *     -> detail/list TArticleState
  *
  * Network ownership stays in TanStack Query. Session records only protect a confirmed write
- * while public/private projections catch up; this module also removes them after both revisions
- * become authoritative.
+ * while newer private requests are pending; this module removes them after a later observation.
  */
 'use client'
 
@@ -97,7 +96,7 @@ export const composeArticleState = <T extends TArticle>({
   return {
     content: overlayArticlePreviews(content, previews, stats),
     stats,
-    viewerState: overlayArticleUpvoteReceiptOnViewerState(stats, viewerState, receipt),
+    viewerState: overlayArticleUpvoteReceiptOnViewerState(viewerState, receipt),
   }
 }
 
@@ -106,7 +105,7 @@ export const composeArticleState = <T extends TArticle>({
  *
  * Query updates deliberately trigger a fresh bounded read of session Ack/receipt maps, including
  * records written after mount. The effect clears a ViewAck after ViewTracker confirms it and clears
- * an interaction receipt only after both public and private revisions reach its private revision.
+ * an interaction receipt after an independent, later private observation.
  */
 export const useArticlePrivateStates = (
   paths: readonly TArticlePath[],
@@ -161,16 +160,7 @@ export const useArticlePrivateStatesByChunks = (
       if (viewerStates?.[key]?.viewerHasViewed === true) clearArticleViewAck(key)
 
       const receipt = localState.receipts.get(key)
-      const receiptRevision = receipt?.interactionRevision
-      if (typeof receiptRevision !== 'number') continue
-      const statsRevision = statsByPath.get(key)?.interactionRevision
-      const privateRevision = interactionStates?.[key]?.interactionRevision
-      if (
-        typeof statsRevision === 'number' &&
-        statsRevision >= receiptRevision &&
-        typeof privateRevision === 'number' &&
-        privateRevision >= receiptRevision
-      ) {
+      if (receipt && (interactionStates?.[key]?.observedAt ?? 0) > receipt.observedAt) {
         clearArticleUpvoteReceipt(accountScope, key)
       }
     }

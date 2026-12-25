@@ -1,0 +1,20 @@
+{
+  "seed": 218865,
+  "passed": 6,
+  "failed": 0,
+  "elapsed_seconds": 14.7,
+  "sources": {
+    "scripts/experiments/interaction-a0/analysis.exs": "f120d7df9c587b250ade9afd22778eb6475bc33a1aa578f47fad3e743650da93",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "ef319c393a75628d9bd3cf1b52695f91c5809346640077fff9bddf79626c9d95",
+    "backend/api/test/performance/interaction_a0/analysis_archive_test.exs": "6d3306ea6fef4e1428cdaba3e367ecf81b708989828706596d1e004b0104a80d"
+  },
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-archive-fixed.log",
+  "regression_log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-archive-regression.log",
+  "regression_seed": 671747,
+  "regression_observed": {
+    "cutoff": 25,
+    "expected": 26,
+    "actual": 25
+  },
+  "scope": "isolated Analysis five-year hourly aggregates and intermediate-cutoff correctness; no raw-event recovery load result"
+}

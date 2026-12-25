@@ -63,6 +63,25 @@ defmodule GroupherServer.Accounts.Achievements.Commands.Achieve do
   end
 
   @doc """
+  对同一已锁定受益人的有效点赞动作集合一次累加，调用方负责可靠动作去重。
+
+  ## Examples
+
+      Achieve.credit_upvotes_in_transaction(user, 3)
+  """
+  def credit_upvotes_in_transaction(%User{id: user_id}, count)
+      when is_integer(count) and count > 0 do
+    with {:ok, :acquired} <- AdvisoryLock.acquire!("achievement:user:#{user_id}"),
+         {:ok, _} <- Persist.ensure(user_id),
+         {:ok, achievement} <- Persist.find(user_id) do
+      Persist.update(achievement, %{
+        articles_upvotes_count: achievement.articles_upvotes_count + count,
+        reputation: achievement.reputation + count * @upvote_weight
+      })
+    end
+  end
+
+  @doc """
   Decreases the collect achievement count by a bounded amount.
 
   ## Examples

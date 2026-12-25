@@ -6,5 +6,29 @@
         "tests": ["community.changelog.read"]
       }
     }
+  },
+  {
+    "id": "changelog.upvote",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "changelog.emotion",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
+  },
+  {
+    "id": "changelog.collect",
+    "checks": {
+      "sql": {
+        "cases": ["matrix"]
+      }
+    }
   }
 ]

@@ -1,0 +1,43 @@
+{
+  "reason": "fixture supply exhausted before 30s; excluded from valid comparison",
+  "original_report": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-sql/groupher/.playwright/interaction-a0/g0-sql-distributed-c12-r1/report.ndjson",
+  "report": {
+    "time_unknown": 0,
+    "successful_requests_per_second": 400.0,
+    "drain_ms": 23313.759,
+    "warmup_requests": 64,
+    "completed_after_window": 0,
+    "distinct_article_targets": 64,
+    "started_count": 12000,
+    "window_ms": 30000,
+    "failed_count": 0,
+    "admitted_count": 12000,
+    "diagnostic": false,
+    "changes_per_second": 400.0,
+    "successful_count": 12000,
+    "confirmed_changed_in_window": 12000,
+    "sent_distinct_article_targets": 64,
+    "client_timeout_count": 0,
+    "requested_count": 12000,
+    "not_started_after_checkout_count": 0,
+    "completed_count": 12000,
+    "requests_per_second": 400.0,
+    "drain_successful_per_second": 514.7175108055291,
+    "concurrency": 12,
+    "mode": "distributed",
+    "load_mode": "sustained",
+    "drain_requests_per_second": 514.7175108055291,
+    "window_start_us": -576460643521161,
+    "window_end_us": -576460613521161,
+    "not_started_count": 0,
+    "harness_drain_ms": 23346.426,
+    "pool_exhausted_before_deadline": true,
+    "outcome_matrix": {
+      "command.committed/CHANGED/1": 12000
+    },
+    "in_flight": 0,
+    "client_exit_count": 0,
+    "window_start_utc": "2026-12-18T17:26:10.594399Z",
+    "unresolved_count": 0
+  }
+}

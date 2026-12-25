@@ -7,7 +7,8 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
         -> Snapshot.Cache / Snapshot.Query / Snapshot.Refresh
 
   Blocking mode reads authority immediately. Stale-first mode uses current
-  cache hits and requests a background refresh for misses.
+  cache hits and requests a background refresh for misses. Cached-only mode
+  applies cache hits and preserves embedded values for misses.
   """
 
   alias GroupherServer.CMS
@@ -53,6 +54,10 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
       :stale_first ->
         {hits, misses} = Cache.summaries(type, thread, ids)
         Refresh.enqueue_missing(type, thread, misses, opts)
+        hits
+
+      :cached_only ->
+        {hits, _misses} = Cache.summaries(type, thread, ids)
         hits
     end
   end

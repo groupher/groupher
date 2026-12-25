@@ -7,7 +7,7 @@ const { browserGraphQLRequest } = vi.hoisted(() => ({ browserGraphQLRequest: vi.
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest }))
 
 import { THREAD } from '~/const/thread'
-import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
+import { ArticleStatsDocument as articleStatsDocument } from '~/graphql/generated/graphql'
 import type { TArticleStats } from '~/spec'
 
 import {

@@ -28,7 +28,85 @@ defmodule GroupherServer.Performance.SqlCaptureTest do
     assert Enum.all?(reads, &(&1.rows == 1))
     assert Enum.filter(evidence.queries, &(&1.verb in ~w(BEGIN COMMIT))) |> length() == 2
     refute Jason.encode!(evidence) =~ user.login
-    refute Jason.encode!(evidence) =~ "SELECT u0"
+    attribution_enabled = System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1"
+    assert Enum.all?(evidence.queries, &(Map.has_key?(&1, :normalizedSql) == attribution_enabled))
+  end
+
+  test "marks preview relations in joins and subqueries without exposing SQL by default" do
+    previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+
+    on_exit(fn ->
+      if previous do
+        System.put_env("SCENARIO_SQL_ATTRIBUTION", previous)
+      else
+        System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+      end
+    end)
+
+    for mode <- ["0", "1"] do
+      System.put_env("SCENARIO_SQL_ATTRIBUTION", mode)
+
+      {_, evidence} =
+        SqlCapture.capture("preview-relations", "FixtureRead", fn ->
+          Repo.all(from(u in User, select: u.id, limit: 1))
+
+          :telemetry.execute([:groupher_server, :repo, :query], %{query_time: 0}, %{
+            query:
+              ~s|SELECT a.id FROM "cms"."articles" AS a LEFT JOIN "cms"."interaction_member_previews" AS p ON true WHERE EXISTS (SELECT 1 FROM cms.interaction_consumer_progress WHERE target_ref = $1)|,
+            source: "articles",
+            params: ["private-value"],
+            result: {:ok, %{num_rows: 1}}
+          })
+
+          {:ok, :read}
+        end)
+
+      [normal, forbidden] = evidence.queries
+      assert normal.previewRelations == []
+
+      assert forbidden.previewRelations ==
+               ~w(interaction_member_previews interaction_consumer_progress)
+
+      assert Map.has_key?(forbidden, :normalizedSql) == (mode == "1")
+      refute Jason.encode!(evidence) =~ "private-value"
+    end
+  end
+
+  test "counts distinct bindings only within a SQL shape and never publishes binding values" do
+    {:ok, first} = db_insert(:user)
+    {:ok, second} = db_insert(:user)
+
+    {_, evidence} =
+      SqlCapture.capture("bindings", "FixtureRead", fn ->
+        Repo.get_by!(User, login: first.login)
+        Repo.get_by!(User, login: first.login)
+        Repo.get_by!(User, login: second.login)
+        Repo.all(from(u in User, where: u.id in ^[first.id, second.id]))
+        Repo.all(from(u in User, where: u.id in ^[second.id]))
+
+        :telemetry.execute(
+          [:groupher_server, :repo, :query],
+          %{query_time: 0},
+          %{query: "SELECT 1", source: "synthetic", result: {:ok, %{num_rows: 1}}}
+        )
+
+        {:ok, :read}
+      end)
+
+    assert evidence.status == "collected"
+    assert Enum.any?(evidence.repeatedQueries, &(&1.count == 3 and &1.distinctBindings == 2))
+    batch_reads = Enum.filter(evidence.repeatedQueries, &(&1.source == "users" and &1.count != 3))
+    assert Enum.sum_by(batch_reads, & &1.count) == 2
+
+    assert Enum.any?(
+             evidence.repeatedQueries,
+             &(&1.source == "synthetic" and is_nil(&1.distinctBindings) and
+                 &1.fingerprint == SqlCapture.digest("SELECT ?"))
+           )
+
+    assert Enum.all?(evidence.queries, &(not Map.has_key?(&1, :binding)))
+    refute Jason.encode!(evidence) =~ first.login
+    refute Jason.encode!(evidence) =~ second.login
   end
 
   test "includes Ecto parallel preloads and a Dataloader batch" do

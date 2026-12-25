@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "initial_suite": {
+    "seed": 758986,
+    "result": "7 passed, 0 failures, 19.2 seconds",
+    "log": ".playwright/interaction-a0/boundary-preview-v2.log"
+  },
+  "focused_verified_sources": {
+    "seed": 271681,
+    "result": "5 passed, 2 excluded, 0 failures, 14.1 seconds",
+    "log": ".playwright/interaction-a0/boundary-preview-v2-focused.log",
+    "sources": {
+      "scripts/experiments/interaction-a0/boundary-background.exs": "298b233e5d6ddd580122ac5230d6b9da7cd88ca97895d7c50361a1b5a9e46b3f",
+      "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+      "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+      "backend/api/test/performance/interaction_a0/boundary_test.exs": "285ee41b345d5f20a6f745026396a1a794d5a49520ac0a06621734e0e937b5d3"
+    }
+  },
+  "coverage": [
+    "real GraphQL identity Gate Fact and Receipt",
+    "current public member DTO, not IDs only",
+    "unchanged contents preserve revision and emit an acknowledged-generation event",
+    "controlled public profile change advances content revision"
+  ],
+  "limits": [
+    "controlled refresh does not prove production Profile command wiring",
+    "not a performance result",
+    "new isolated schema uses fresh managed test databases"
+  ]
+}

@@ -46,6 +46,29 @@ defmodule GroupherServer.Test.CMS.Tickets.FeedbackRebuildTest do
     %{community: community, post: post, actor: actor, ticket: internal.id}
   end
 
+  test "异常反馈任务通过 Monitor 保存失败事件并保留重试结果", ctx do
+    job = %Oban.Job{
+      id: 43,
+      args: %{"community_id" => ctx.community.id, "change_id" => "invalid-id"},
+      attempt: 1,
+      max_attempts: 8
+    }
+
+    assert {:error, reason} = Jobs.TicketFeedback.perform(job)
+    assert is_binary(reason)
+
+    assert %{
+             event: "ticket_projection.failed",
+             error_code: "projection_failed",
+             outcome: "failed"
+           } =
+             Repo.get_by!(Monitor.Logs.Model.Event,
+               community_id: ctx.community.id,
+               job_id: job.id,
+               attempt: job.attempt
+             )
+  end
+
   test "诊断返回 changeset 错误时记录安全 warning 并继续原失败", ctx do
     import ExUnit.CaptureLog
 

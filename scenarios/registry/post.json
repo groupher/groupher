@@ -51,8 +51,17 @@
     "checks": {
       "e2e": {
         "tests": ["community.post.no-homepage"]
+      },
+      "sql": {
+        "cases": ["selection-scaling"]
       }
-    }
+    },
+    "triggers": [
+      "frontend/core/schemas/pages/post.ts",
+      "frontend/core/schemas/pages/article.fragments.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   },
   {
     "id": "post.preview",
@@ -86,7 +95,7 @@
         "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
       },
       "sql": {
-        "cases": ["first", "replay"]
+        "cases": ["first", "replay", "duplicate"]
       }
     }
   },
@@ -100,7 +109,15 @@
         "targets": ["community.post.detail"]
       },
       "sql": {
-        "cases": ["first", "replay"]
+        "cases": [
+          "first",
+          "replay",
+          "stable",
+          "duplicate",
+          "interleaved-replay",
+          "recovery",
+          "rich"
+        ]
       }
     }
   },
@@ -108,7 +125,7 @@
     "id": "post.emotion",
     "checks": {
       "sql": {
-        "cases": ["first"]
+        "cases": ["first", "matrix"]
       }
     }
   },
@@ -155,5 +172,18 @@
         "cases": ["first", "immediate-retry", "excluded-bot"]
       }
     }
+  },
+  {
+    "id": "article.interaction-states",
+    "checks": {
+      "sql": {
+        "cases": ["batch-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
   }
 ]

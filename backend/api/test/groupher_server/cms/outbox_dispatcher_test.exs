@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
   alias GroupherServer.{CMS, Jobs}
   alias CMS.Outbox
   alias Outbox.{DedupeKey, Dispatcher, Event, ScheduleCheck}
-  alias Jobs.{CMSOutboxComment, CMSOutboxInteraction}
+  alias Jobs.{CMSOutboxComment, CMSOutboxArticle}
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
@@ -17,7 +17,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     :ok
   end
 
-  test "appending and replaying a Post vote persists one intent without a foreground job" do
+  test "appending and replaying an Article update persists one deferred intent" do
     attrs = attrs()
 
     assert {:ok, %Event{wakeup_pending: true} = event} =
@@ -38,12 +38,12 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     assert {:ok, _count} = Dispatcher.dispatch()
     refute Repo.get!(Event, event.id).wakeup_pending
     assert [%Oban.Job{queue: "cms_outbox", worker: worker}] = jobs(event)
-    assert worker == inspect(CMSOutboxInteraction)
+    assert worker == inspect(CMSOutboxArticle)
     assert {:ok, _count} = Dispatcher.dispatch()
     assert length(jobs(event)) == 1
   end
 
-  test "rolling back the vote leaves neither an event nor a wakeup" do
+  test "rolling back the Article update leaves neither an event nor a wakeup" do
     assert {:error, event} =
              Repo.transaction(fn ->
                assert {:ok, event} = Outbox.send(attrs())
@@ -70,26 +70,27 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
 
     assert {:error, :outbox_worker_invalid} =
              Repo.transact_result(fn ->
-               Outbox.send(%{comment | worker: CMSOutboxInteraction})
+               Outbox.send(%{comment | worker: CMSOutboxArticle})
              end)
 
     assert {:ok,
             [
-              %Event{wakeup_pending: true} = vote_event,
+              %Event{wakeup_pending: true} = article_event,
               %Event{wakeup_pending: true} = comment_event
             ]} =
              Repo.transact_result(fn ->
-               with {:ok, vote} <- Outbox.send(attrs()),
+               with {:ok, article} <- Outbox.send(attrs()),
                     {:ok, comment} <- Outbox.send(comment) do
-                 {:ok, [vote, comment]}
+                 {:ok, [article, comment]}
                end
              end)
 
-    assert jobs(vote_event) == []
+    assert jobs(article_event) == []
     assert jobs(comment_event) == []
+    prioritize([article_event, comment_event])
     assert {:ok, _count} = Dispatcher.dispatch()
-    assert [%Oban.Job{worker: worker}] = jobs(vote_event)
-    assert worker == inspect(CMSOutboxInteraction)
+    assert [%Oban.Job{worker: worker}] = jobs(article_event)
+    assert worker == inspect(CMSOutboxArticle)
     assert [%Oban.Job{worker: worker}] = jobs(comment_event)
     assert worker == inspect(CMSOutboxComment)
   end
@@ -102,6 +103,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
       set: [worker: "UnknownOutboxWorker"]
     )
 
+    prioritize([invalid, valid])
     assert {:ok, _count} = Dispatcher.dispatch()
 
     assert %Event{
@@ -121,7 +123,12 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
 
     {:ok, event} =
       Sandbox.unboxed_run(Repo, fn ->
-        Repo.transact_result(fn -> Outbox.send(attrs) end)
+        Repo.transact_result(fn ->
+          with {:ok, event} <- Outbox.send(attrs) do
+            prioritize([event])
+            {:ok, event}
+          end
+        end)
       end)
 
     on_exit(fn ->
@@ -173,27 +180,37 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     end)
   end
 
+  defp prioritize(events) do
+    ids = Enum.map(events, & &1.id)
+
+    Repo.update_all(from(e in Event, where: e.id in ^ids),
+      set: [available_at: ~U[1970-01-01 00:00:00Z]]
+    )
+  end
+
   defp attrs do
     operation_ref = Ecto.UUID.generate()
 
     %{
-      event: "interaction.post_upvote_added",
-      worker: CMSOutboxInteraction,
+      event: "article.updated",
+      worker: CMSOutboxArticle,
       operation_ref: operation_ref,
-      dedupe_key: DedupeKey.encode([operation_ref, "interaction.post_upvote_added"]),
+      dedupe_key: DedupeKey.encode([operation_ref, "article.updated"]),
       resource_type: "article",
       resource_id: Ecto.UUID.generate(),
-      data: data(1)
+      data: data(1),
+      defer_wakeup: true
     }
   end
 
   defp data(actor_id) do
     %{
-      actor_id: actor_id,
+      community: "test",
       community_id: 2,
-      author_user_id: 3,
-      origin_key: DedupeKey.encode([actor_id, 2, 3]),
-      operation: "add"
+      thread: :post,
+      inner_id: actor_id,
+      article_id: Ecto.UUID.generate(),
+      snapshot_id: Ecto.UUID.generate()
     }
   end
 
