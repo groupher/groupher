@@ -79,8 +79,7 @@ defmodule GroupherServer.CMS.Tickets.Commands.Publish do
                expected_workflow_version,
                expected_preview,
                %{actor: actor, command_id: command_id, operation_ref: operation_ref}
-             ),
-           {:ok, _graph} <- CMS.Tickets.Mentions.update(published_id, canonical, command_id) do
+             ) do
         {:ok, published_id}
       end
     end)

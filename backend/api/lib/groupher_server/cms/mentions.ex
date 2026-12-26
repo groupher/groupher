@@ -30,6 +30,10 @@ defmodule GroupherServer.CMS.Mentions do
   @doc "在创建、回复或编辑事务内登记已选评论的关系。"
   defdelegate capture_comment_in_transaction(comment, binding, operation_ref), to: Workflow
 
+  @doc "在原绑定下构造当前评论选版，复用本次写入持有的投影。"
+  defdelegate prepare_comment_in_transaction(comment, binding, operation_ref, fields),
+    to: Workflow
+
   @doc "在正文事务中复核选版并写入当前关系差量。"
   defdelegate capture_in_transaction(selection), to: Workflow
 
@@ -38,6 +42,9 @@ defmodule GroupherServer.CMS.Mentions do
 
   @doc "终止原逻辑绑定实例的专属关系和提及资格，保留终局证据。"
   defdelegate retire_binding_in_transaction(instance_id), to: Workflow
+
+  @doc "撤回选版时只终止来源出边，保留入边供当前权限裁剪。"
+  defdelegate remove_source_in_transaction(resource), to: Workflow
 
   @doc "在永久删除事务内清理双向边与附属评论，保留终局凭据。"
   defdelegate remove_in_transaction(resource), to: Workflow

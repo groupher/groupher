@@ -23,6 +23,12 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
     end
   end
 
+  def prepare_comment_in_transaction(comment, binding, operation_ref, fields) do
+    with {:ok, scope} <- Query.active_scope(binding) do
+      Projection.comment(comment, scope, operation_ref, fields)
+    end
+  end
+
   def capture_in_transaction(%{selection_key: key} = selection) do
     with true <- Repo.in_transaction?(),
          {:ok, source} <- Query.lock_selection(key),
@@ -48,6 +54,14 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   end
 
   def retire_binding_in_transaction(_), do: {:error, :unconfirmed_mention_scope}
+
+  def remove_source_in_transaction({:article, id}) do
+    if Repo.in_transaction?() do
+      Persist.remove_source(id)
+    else
+      {:error, :mention_capture_requires_transaction}
+    end
+  end
 
   def remove_in_transaction(resource) do
     if Repo.in_transaction?() do

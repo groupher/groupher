@@ -189,6 +189,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([instance], operation_ref, :unbind),
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(instance.id),
          {:ok, _deleted} <- Repo.delete(binding),
          {:ok, :pass} <- Revision.bump() do
       {:ok, :done}
@@ -302,6 +303,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
            BindingInstances.resolve_active_scopes_in_transaction([source_binding]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([source], operation_ref, :move),
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(source.id),
          {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, moved_binding} <-
@@ -329,6 +331,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
            ]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([source], operation_ref, :merge),
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(source.id),
          {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, :pass} <-
