@@ -96,13 +96,33 @@ F1.3、MG0 通过后由 CMS.Mentions 主责，按 [MG1](mentions.md) 共用一�
 
 ### F3 · Press（依赖 F1）
 
-- [ ] [Press](../../backend/api/lib/groupher_server/cms/press/projection.ex)改取公共内容和社区标签，保留 URL、发布时间、feed、manifest 语义。验证双绑定、空摘要、更新后版本和正文一致。只取已生成格式不得解码 AST。
+- [x] [Press](../../backend/api/lib/groupher_server/cms/press/projection.ex)改取公共内容和社区标签，保留 URL、发布时间、feed、manifest 语义。验证双绑定、空摘要、更新后版本和正文一致。只取已生成格式不得解码 AST。
+
+#### F3 · Press 入口与验收
+
+[Press.Query](../../backend/api/lib/groupher_server/cms/press/query.ex) 继续负责公开社区、配置、线程、Gate 与批量详情。文章、Feed、manifest 使用同一份授权结果。列表分批和限量沿用原合同，Feed 与 manifest 共享排序和条目构造。任一条目缺失必需字段时返回整批错误。
+
+[Press.Projection](../../backend/api/lib/groupher_server/cms/press/projection.ex) 从 FrontDesk.project/2 取身份、绑定路径、标题、摘要、HTML、发布时间、更新时间、作者和社区标签。文章额外取 Markdown。Press 用同一详情上的 Snapshot ID 作为 content_version，按公开更新时间排序。作者名称、头像和标签 slug 来自已加载的展示字段，标签按投影 ID 对应，区分 community_tags 和 article_tags。Doc 保留公开 slug。普通字段不调用 PlateJSON，也不重新取当前版。
+
+[回归](../../backend/api/test/groupher_server/cms/press/projection_test.exs) 使用两个社区不同的绑定编号与标签，按绑定读取同一篇文章。比较公开版本、空摘要、HTML、Markdown、作者、canonical URL 和 manifest。保存草稿后保持原版，发布后文章、Feed、manifest 的版本和正文一致，Feed 与站点 revision 随版本变化。输入为损坏 JSON 时仍可读已生成格式。只提供 HTML 时 Feed 可读，文章缺 Markdown 返回错误。缺 HTML 时整批失败。
+
+在独立测试库关闭 Press 内部 URL，未执行外部请求。联合 Press 与 FrontDesk.Project 回归 27 项通过，12.4 秒，seed 621213，max_cases 1。直接投影用例同时监听 Repo 与 Project 解码事件，零 SQL、零解码。单次文章投影 11 微秒，结果平铺大小 1688 字节。F0 的 756 字节同源样本中，Press 投影 16 微秒、零 SQL，完整详情读取 13 条 SQL。单样本耗时只作记录。
+
+在 #694 合并基线 c5d118da7 上补齐两项迁移，原生复跑上述三份测试，27 项通过，10.1 秒。F0 同源样本发布 156 次查询，详情读取 13 次，Press 投影零查询、12 微秒。
 
 ### F4 · 审核与资产（依赖 F1）
 
-- [ ] 对照 [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex) 的路径正则与 Assets.Refs 的节点遍历。用正文图片、重复路径、纯文本路径、非图片、跨社区、失效和版本不符的资产列出差集。先解释每项差异并补测试，禁止漏审或把解析失败当空集。
-- [ ] 迁移 comments/commands/{create,update}、review/{request_submission,commands/recheck}、articles/{publication,binding_review}、doc_tree/publish/queue_release 和 assets/refs 的重复提取。纯 SQL 精简选列保留。文章审核继续使用已提交 Snapshot 引用。封面、暗色封面、显式引用、资产验证与签名留在领域。
-- [ ] 断言审核输入覆盖、用途、去重、版本与资源使用历史，正文失败时不得提交错误引用。运行 F4 命令并比较发布和重审 SQL。
+- [x] 对照 [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex) 的路径正则与 Assets.Refs 的节点遍历。用正文图片、重复路径、纯文本路径、非图片、跨社区、失效和版本不符的资产列出差集。先解释每项差异并补测试，禁止漏审或把解析失败当空集。
+- [x] 迁移 comments/commands/{create,update}、review/{request_submission,commands/recheck}、articles/{publication,binding_review}、doc_tree/publish/queue_release 和 assets/refs 的重复提取。纯 SQL 精简选列保留。文章审核继续使用已提交 Snapshot 引用。封面、暗色封面、显式引用、资产验证与签名留在领域。
+- [x] 断言审核输入覆盖、用途、去重、版本与资源使用历史，正文失败时不得提交错误引用。运行 F4 命令并比较发布和重审 SQL。
+
+#### F4 · 依赖核对
+
+[取证差集、SQL 与回归](evidence/frontdesk-review-assets.md)记录 #694 合并基线上的原生结果。F2 与 F4 共享已选 Snapshot，分别在发布链中处理提及与审核。评论创建、编辑及重放依赖 #694 的完整正文标记，局部选列由 06 维护。
+
+- [评论创建](../../backend/api/lib/groupher_server/cms/comments/commands/create.ex)和[更新](../../backend/api/lib/groupher_server/cms/comments/commands/update.ex)从原始正文 JSON 取审核图片。[RequestSubmission](../../backend/api/lib/groupher_server/cms/review/request_submission.ex)冻结首发 version、body_hash 和图片，后续按同一版本与哈希取 plain_text，保留此处的精简 SQL。[重审](../../backend/api/lib/groupher_server/cms/review/commands/recheck.ex)按当前策略范围核对可用社区。
+- [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex)从序列化正文扫描 original 路径，去重并筛选社区内 active 图片。纯文本和代码中的路径可能命中。[BodyRefs](../../backend/api/lib/groupher_server/cms/assets/body_refs.ex)按节点保留重复位置，另含附件、嵌入和显式引用。[Assets.Refs](../../backend/api/lib/groupher_server/cms/assets/refs.ex)在 WorkingCopy 事务内验证资源归属、状态，合并封面及附件，再复制使用关系到 Snapshot。两条证据分别核对，不能用结构候选替代审核路径。
+- [文章发布](../../backend/api/lib/groupher_server/cms/articles/publication.ex)和[绑定审核](../../backend/api/lib/groupher_server/cms/articles/binding_review.ex)按 Snapshot 引用、用途及图片类型取证。[Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)和重审额外过滤 active。签名核验状态、版本、类型及大小，失效或错版导致整批失败。评论先验证完整正文，非法结构返回错误。资源归属错误回滚写入，保留原关系。
 
 ### F5 · 收口与阶段交付（依赖 F2、F3、F4）
 
@@ -311,7 +331,7 @@ mix test test/groupher_server/cms/front_desk_project_test.exs
 # F2
 mix test test/groupher_server/cms/mentions_current_contract_test.exs test/groupher_server/cms/mentions_doc_comment_joint_test.exs test/groupher_server_web/query/cms/artiment_mentions_test.exs
 # F3
-mix test test/groupher_server/cms/press_test.exs
+env -u PRESS_INTERNAL_URL MIX_ENV=test mix test test/groupher_server/cms/press_test.exs test/groupher_server/cms/press/projection_test.exs test/groupher_server/cms/front_desk_project_test.exs --seed 621213 --max-cases 1
 # F4
 mix test test/groupher_server/cms/artiment_review_test.exs test/groupher_server/cms/review_regression_test.exs test/groupher_server/cms/assets test/groupher_server/review_bot/media_test.exs
 # F5 组合检查

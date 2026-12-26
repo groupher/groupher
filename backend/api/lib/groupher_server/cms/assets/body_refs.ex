@@ -9,9 +9,7 @@ defmodule GroupherServer.CMS.Assets.BodyRefs do
   def candidates(ast), do: {:ok, walk(ast, [], []) |> Enum.reverse()}
 
   @doc "将同一份候选转换为 WorkingCopy 使用关系输入。"
-  def persisted_inputs(ast) do
-    {:ok, candidates} = candidates(ast)
-
+  def persisted_inputs(candidates) when is_list(candidates) do
     {:ok,
      Enum.map(candidates, fn candidate ->
        %{
