@@ -48,12 +48,12 @@
 
 交叉审查约定
 
-- 收件人、范围、发生任一未知时暂缓，缺失或无效时拒绝。CMS 消费 FrontDesk 的有序 written_references，确认引用种类及稳定目标。基线 Parser 将普通站内用户路径 /u/bob 保留为链接，结构化用户节点带 inline_mention。Messaging 只核验 CMS 提供的 reference_kind，禁止重解正文。Ticket 正文和 Ticket 引用排除。独立评论须有父级允许评论、原绑定及评论访问复核的 parent_access 证据，未知暂缓。
+- 收件人、范围、发生任一未知时暂缓，缺失或无效时拒绝。CMS 消费 FrontDesk 的有序 written_references，确认引用种类及稳定目标。基线 Parser 将普通站内用户路径 /u/bob 保留为链接，结构化用户节点带 inline_mention。Messaging 只核验 CMS 提供的 reference_type，禁止重解正文。Ticket 正文和 Ticket 引用排除。独立评论须有父级允许评论、原绑定及评论访问复核的 parent_access 证据，未知暂缓。
 - role 独立表示发生时角色，authorized 表示资格。若 Reply 存在性未知，即使自身渠道关闭，可能受影响的 Comment 仍按渠道待查。inbox_pending 只阻塞受影响的展示，email_pending 记录待核资格。已证 Mention 或独立邮件资格可先裁决。email 仅表示候选资格，实际发送须重新授权，已受理后不再发送。
 
 [纯裁决](../../../../backend/api/lib/groupher_server/messaging/attribution.ex) 与[独立集合对照](../../../../backend/api/test/groupher_server/messaging/attribution_test.exs)只处理同次发生的直接提醒和订阅。输入为单个 Notice 的权威完整快照，缺失角色用 unknown 显式占位。调用方先合并来源、保留终局撤销凭据，再提交裁决。失败不能作为空集合。输出 pending 时由后续事务登记可靠待查，禁止先写临时行。
 
-- Notice 候选为 {recipient, scope, occurrence}。明确无范围用 none，明确共享用 shared，绑定用原 Binding，未证暂缓。Reason 为 Notice 加 {kind, instance}。提及用连续 R，互动用角色实例，订阅用授权关系与条件及 Match 实例。P1 由首次合法公开提供，编辑新触发另取发生。父级扫描 ID、版本、位置和访问路径均不参与去重。
+- Notice 候选为 {recipient, scope, occurrence}。明确无范围用 none，明确共享用 shared，绑定用原 Binding，未证暂缓。Reason 为 Notice 加 {type, instance}。提及用连续 R，互动用角色实例，订阅用授权关系与条件及 Match 实例。P1 由首次合法公开提供，编辑新触发另取发生。父级扫描 ID、版本、位置和访问路径均不参与去重。
 - 直接角色按发生时证据排除同人 Comment，优先 Reply。角色未知时暂缓，确认缺席后才能按 Comment 认领。双角色确认后保留 Reply 撤销证明，先排除 Comment 再核验撤销，避免已排除角色产生站内或邮件资格。每条依据独立核验站内及邮件的发生时和当前启用代次，关闭、重开不补。已确认站内历史保留，业务撤回移除贡献。权限隐藏禁止展示与外发。原 Single 回落保留阅读，首次直接互动可入组。纯函数只计算单行摘要差量，组内成员与摘要由 MSG2 协调。邮件资格按 Notice 合并，已受理禁止再发。
 - MG0 需提供有序候选、选版与事务回滚证据。逐类确认文章、Doc、评论、Ticket、User 和规范 URL 的授权、删除与多位置规则。V1 两处、V2 移位、V3 审核首次公开给出 R1、P1、原范围和当前定位。重加 R2、迟到撤销、隐藏恢复、解绑、超期分别给出实例与终局证明。角色可证缺席和未知分开。实际解析与事务由 F1.3、MG1 联验。
 - 仅有未知订阅且站内代次有效时暂缓。未确认的 Mention 已证明站内关闭或代次中断时，合法 Reply 可直接入组。若互动依据撤回只余订阅，候选裁决移除原组贡献并独立展示 Single，组内阅读及关闭状态由 MSG2/3 联验。整体撤回置 withdrawn，Messaging 负责在同一事务持久化终局凭据并在每次重算时加载，CMS 提供权威撤回证明。迟到创建不能清除该标记。

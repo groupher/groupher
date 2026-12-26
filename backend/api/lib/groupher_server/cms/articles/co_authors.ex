@@ -49,6 +49,26 @@ defmodule GroupherServer.CMS.Articles.CoAuthors do
     end
   end
 
+  @doc "核对共同作者请求事件与原文章的归属。"
+  def request_scope(request_id, article_id) when is_binary(article_id) do
+    case Query.load_request(request_id) do
+      {:ok, %{article_id: ^article_id}} -> {:ok, :shared}
+      _ -> {:error, :invalid_article_co_author_request}
+    end
+  end
+
+  @doc "先核验当前文章访问资格，再按请求对象或当前管理人返回详情。"
+  def request_detail(request_id, %User{} = actor) do
+    with {:ok, request} <- Query.load_request(request_id),
+         {:ok, article} <- Query.load_article(request.article_id),
+         {:ok, _} <- Query.permissions(article, actor),
+         true <- actor.id == request.subject_user_id or Query.manager?(article, actor) do
+      {:ok, Query.present_request(request)}
+    else
+      _ -> {:error, :permission_denied}
+    end
+  end
+
   @doc "Returns the current viewer's effective Article permissions."
   def permissions(article_id, %User{} = actor) do
     with {:ok, article} <- Query.load_article(article_id) do

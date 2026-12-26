@@ -178,12 +178,13 @@ defmodule GroupherServer.CMS.Assets.Refs do
         do: get_attr(attrs, :asset_refs),
         else: existing_working_copy_attachment_refs(work.id)
 
-    with {:ok, body} <- decode_working_copy_body(CMS.Articles.Body.document(work).json),
+    with {:ok, %{asset_refs: candidates}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(work), [:asset_refs]),
          {:ok, thread_refs} <- typed_cover_refs(work),
          {:ok, cover_edit_refs} <- cover_edit_refs(work.cover_edit_working_copy_id),
          {:ok, explicit_refs} <- normalize_explicit_refs(explicit_refs),
          {:ok, selected_cover_refs} <- selected_cover_refs(work, attrs, thread_refs, selection),
-         {:ok, body_refs} <- BodyRefs.persisted_inputs(body) do
+         {:ok, body_refs} <- BodyRefs.persisted_inputs(candidates) do
       {:ok, body_refs ++ selected_cover_refs ++ cover_edit_refs ++ explicit_refs}
     end
   end
@@ -318,13 +319,6 @@ defmodule GroupherServer.CMS.Assets.Refs do
         meta: ref.meta
       }
     end)
-  end
-
-  defp decode_working_copy_body(body_json) when is_binary(body_json) do
-    case Jason.decode(body_json) do
-      {:ok, body} when is_list(body) -> {:ok, body}
-      _ -> {:error, AssetErrorCat.custom("Article WorkingCopy body is invalid")}
-    end
   end
 
   defp typed_cover_refs(%ArticleWorkingCopy{id: working_copy_id, article_id: article_id}) do

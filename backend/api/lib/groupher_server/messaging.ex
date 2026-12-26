@@ -13,7 +13,17 @@ defmodule GroupherServer.Messaging do
   """
 
   alias GroupherServer.Messaging
-  alias Messaging.{Commands, Inbox, Mentions, Notifications, Notify}
+  alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
+
+  @doc """
+  在原调用方事务内认领已核准的关注事实。调用方先按账户 ID 升序锁定双方，
+  核实原关系、创建与删除证据，再传入原创建事件的稳定载荷。
+
+  ## Examples
+
+      Messaging.record_follow_fact_in_transaction(confirmed_fact, original_payload)
+  """
+  defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
 
   @doc """
   Stores mention messages derived from an artiment and its parsed mentions.

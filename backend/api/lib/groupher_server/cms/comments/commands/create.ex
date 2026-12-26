@@ -628,21 +628,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          operation_ref,
          configs
        ) do
-    content = %{
-      title: "",
-      body: comment.body.plain_text,
-      images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-    }
+    with {:ok, evidence} <- CMS.Review.Media.comment_evidence(comment.body, community_id) do
+      content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
-    target = %{
-      type: :comment,
-      new_comment: true,
-      comment_id: comment.id,
-      lifecycle: lifecycle,
-      operation_ref: operation_ref
-    }
+      target = %{
+        type: :comment,
+        new_comment: true,
+        comment_id: comment.id,
+        lifecycle: lifecycle,
+        operation_ref: operation_ref
+      }
 
-    CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
+      CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
+    end
   end
 
   defp update_active_timestamp(_thread, _article, %Comment{is_article_author: true}) do

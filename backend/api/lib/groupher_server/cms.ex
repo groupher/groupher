@@ -198,6 +198,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Communities.Admins,
     as: :page_requests
 
+  @doc "按原社区范围和当前权限读取单个管理员请求。"
+  defdelegate community_admin_request_detail(request_id, community_id, actor),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_detail
+
+  @doc "核对管理员请求事件与原社区的归属，返回稳定社区标识。"
+  defdelegate community_admin_request_scope(request_id, community_slug),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_scope
+
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
                 community_ref,
@@ -283,6 +293,16 @@ defmodule GroupherServer.CMS do
   defdelegate page_article_co_author_requests(article_id, actor, pagi),
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :requests
+
+  @doc "按当前文章访问与请求身份读取共同作者请求。"
+  defdelegate article_co_author_request_detail(request_id, actor),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_detail
+
+  @doc "核对共同作者请求事件与原文章的归属。"
+  defdelegate article_co_author_request_scope(request_id, article_id),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_scope
 
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),

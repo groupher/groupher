@@ -31,9 +31,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
     ArticlePublic,
     ArticleSnapshot,
     ArticleWorkingCopy,
-    Community,
-    CommunityAsset,
-    ArticleAssetRef
+    Community
   }
 
   @supported_threads [:post, :blog, :changelog]
@@ -402,11 +400,13 @@ defmodule GroupherServer.CMS.Articles.Publication do
            lifecycle: lifecycle,
            operation_ref: operation_ref
          },
+         {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]),
          content <- %{
            identity: "article-snapshot:#{snapshot.id}",
            title: snapshot.title,
-           body: CMS.Articles.Body.document(snapshot).plain_text || "",
-           images: review_images(snapshot.id)
+           body: text,
+           images: CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
          } do
       GroupherServer.CMS.Review.RequestSubmission.register_in_transaction(
         target,
@@ -415,22 +415,6 @@ defmodule GroupherServer.CMS.Articles.Publication do
         if(first_publish?, do: :publish, else: :edit)
       )
     end
-  end
-
-  defp review_images(snapshot_id) do
-    ArticleAssetRef
-    |> join(:inner, [ref], asset in CommunityAsset, on: asset.id == ref.asset_id)
-    |> where(
-      [ref, asset],
-      ref.snapshot_id == ^snapshot_id and ref.usage in [:inline, :cover, :cover_dark] and
-        asset.asset_type == :image
-    )
-    |> order_by([ref, _asset], asc: ref.position, asc: ref.id)
-    |> select([ref, asset], %{
-      asset_id: ref.asset_id,
-      immutable_version: fragment("COALESCE(?, ?)", asset.content_hash, asset.url_hash)
-    })
-    |> Repo.all()
   end
 
   defp maybe_finalize_first_publish(user, article, community, first_publish?) do
