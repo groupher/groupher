@@ -29,7 +29,9 @@ GraphQL mailbox
 
 [事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
 
-关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实 Accounts.Fans.Fact.capture 返回的 relation_ref、首次创建时间、当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
+[多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读订阅保留历史，当前失权仍须隐藏。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
+
+关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实 Accounts.Fans.Fact.capture 返回的 relation_ref、首次创建时间、当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论、首发或编辑发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
