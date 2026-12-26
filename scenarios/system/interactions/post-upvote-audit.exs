@@ -88,23 +88,35 @@ defmodule PostUpvoteAudit do
         )
       )
 
-    if Enum.sort(Enum.map(progress, & &1.consumer)) != ~w(cache preview stats),
+    expected = [
+      {"cache", "preview"},
+      {"cache", "stable"},
+      {"preview", "stable"},
+      {"search", "stable"},
+      {"stats", "stable"}
+    ]
+
+    if Enum.sort(Enum.map(progress, &{&1.consumer, &1.scope_ref})) != expected,
       do: fail(:unexpected_projection)
 
-    if Enum.any?(todos, &(&1.status == :failed)) or Enum.any?(progress, &(&1.status == :failed)),
-      do: fail(:consumer_failed)
+    # Search/Cache 意图必须登记。外部索引和 CDN 不参与此 job 的订阅排空。
+    local_projections = Enum.filter(progress, &(&1.consumer in ~w(preview stats)))
+
+    if Enum.any?(todos, &(&1.status == :failed)) or
+         Enum.any?(local_projections, &(&1.status == :failed)),
+       do: fail(:consumer_failed)
 
     if Enum.all?(todos, &(&1.status in [:done, :terminated])) and
-         Enum.all?(progress, &(&1.applied == &1.requested and is_nil(&1.lease_until))) do
-      recipients =
+         Enum.all?(local_projections, &(&1.applied == &1.requested and is_nil(&1.lease_until))) do
+      notices =
         Repo.all(
           from(n in Messaging.Model.Notice,
-            where: n.article_id == ^article and n.type == :upvote,
-            select: n.user_id
+            where: n.article_id == ^article,
+            select: {n.type, n.user_id}
           )
         )
 
-      if recipients != [author], do: fail(:unexpected_recipients)
+      if notices != [{:upvote, author}], do: fail(:unexpected_recipients)
       :drained
     else
       :pending
