@@ -9,7 +9,7 @@ defmodule Helper.QueryBuilder.SQL do
   import Ecto.Query
 
   alias Ecto.Query.DynamicExpr
-  alias Helper.QueryBuilder.Expression
+  alias Helper.QueryBuilder.{Expression, Text}
 
   @doc """
   每个字段声明另带 source，可取以下形式。
@@ -78,16 +78,7 @@ defmodule Helper.QueryBuilder.SQL do
 
   defp operand(:within, value, now), do: Expression.window(value, now)
 
-  defp operand(op, value, _) when op in [:contains, :prefix] do
-    escaped =
-      value
-      |> String.replace("\\", "\\\\")
-      |> String.replace("%", "\\%")
-      |> String.replace("_", "\\_")
-
-    prefix = if op == :contains, do: "%", else: ""
-    {:ok, prefix <> escaped <> "%"}
-  end
+  defp operand(op, value, _) when op in [:contains, :prefix], do: Text.pattern(op, value)
 
   defp operand(_, value, _), do: {:ok, value}
 

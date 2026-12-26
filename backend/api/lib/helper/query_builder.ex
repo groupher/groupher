@@ -16,25 +16,17 @@ defmodule Helper.QueryBuilder do
 
   alias Helper.Datetime
 
-  @doc """
-  Restricts `inserted_at` to the inclusive UTC window from midnight the given number of days or months ago through the end of today.
-  """
-  def recent_inserted(queryable, months: count) do
-    end_of_today = Datetime.now() |> Datetime.end_of_day()
-    x_months_ago = Datetime.today() |> Datetime.shift(months: -count) |> Datetime.to_datetime()
+  @doc "从指定 UTC 日期向前取自然日或月，终点为次日零点。"
+  def recent_inserted(queryable, window, today \\ Datetime.today())
+
+  def recent_inserted(queryable, [{unit, count}], %Date{} = today)
+      when unit in [:days, :months] and is_integer(count) and count >= 0 do
+    start = today |> Datetime.shift([{unit, -count}]) |> Datetime.to_datetime()
+    stop = today |> Date.add(1) |> Datetime.to_datetime()
 
     queryable
-    |> where([q], q.inserted_at >= ^x_months_ago)
-    |> where([q], q.inserted_at <= ^end_of_today)
-  end
-
-  def recent_inserted(queryable, days: count) do
-    end_of_today = Datetime.now() |> Datetime.end_of_day()
-    x_days_ago = Datetime.today() |> Datetime.shift(days: -count) |> Datetime.to_datetime()
-
-    queryable
-    |> where([q], q.inserted_at >= ^x_days_ago)
-    |> where([q], q.inserted_at <= ^end_of_today)
+    |> where([q], q.inserted_at >= ^start)
+    |> where([q], q.inserted_at < ^stop)
   end
 
   @doc "Applies supported `:sort` orders, `:when` insertion windows, and the `:first` limit; ignores unrecognized filters."

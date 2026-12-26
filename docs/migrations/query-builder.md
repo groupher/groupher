@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> Q0 基线和 Q1 纯表达式已合入。Q2 已合入 #686，Q3 基于 7febdf042 在独立工作区验证。Q4、Q5 待联验。
+> Q0 基线和 Q1 纯表达式已合入。Q2 已合入 #686，Q3 和 Q4 基于 7febdf042 在独立工作区验证。Q5 待联验。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -271,7 +271,7 @@ MEH03_Q2_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/{expression,sq
 自然日样本的计数、列表和置顶 SQL 均绑定起止参数，分别比较 `>=` 与 `<`。上述耗时是单次本地样本，Q5 再核对执行计划与完整分页对照。
 
 ```bash
-MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs test/helper/query_builder/baseline_test.exs:16 test/helper/query_builder/baseline_test.exs:45 test/helper/query_builder/baseline_test.exs:80 test/helper/query_builder/baseline_test.exs:121 test/helper/query_builder/baseline_test.exs:137 test/helper/query_builder/baseline_test.exs:188 test/helper/query_builder/baseline_test.exs:208 test/helper/query_builder/baseline_test.exs:464 --seed 621213 --max-cases 1
+MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs test/helper/query_builder/baseline_test.exs:16 test/helper/query_builder/baseline_test.exs:45 test/helper/query_builder/baseline_test.exs:80 test/helper/query_builder/baseline_test.exs:121 test/helper/query_builder/baseline_test.exs:137 test/helper/query_builder/baseline_test.exs:188 test/helper/query_builder/baseline_test.exs:208 test/helper/query_builder/baseline_test.exs:534 --seed 621213 --max-cases 1
 ```
 
 ### Q3 · 计划采样和完整种子
@@ -291,7 +291,29 @@ MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_t
 | b716e5ff3            |        207.2 |   711529 |          171.892 |             47804 |
 | Q3、Q4 候选          |        210.3 |   711532 |          173.798 |             47804 |
 
-两轮均完成种子生成，在第 75 行返回 unsupported_artiment。测试传递的文章投影缺少 thread，导致 counts 返回错误元组，随后 Map.fetch! 报错。该失败基线已存在。单次耗时不能排除首次超时的环境影响，未据此更改生产逻辑或超时参数。
+两轮均完成种子生成，在原第 75 行返回 unsupported_artiment。测试传递的文章投影缺少 thread，导致 counts 返回错误元组，随后 Map.fetch! 报错。该失败基线已存在。单次耗时不能排除首次超时的环境影响，未据此更改生产逻辑或超时参数。
+
+## Q4 · 用户选择、订阅和贡献
+
+- [字面量构造](../../backend/api/lib/helper/query_builder/text.ex) 由 SQL.filter、Accounts 用户选择和 CMS 管理员候选共同使用。登录名或昵称按中段 ILIKE 匹配。保留空串匹配非 NULL 值、空白按原字符匹配、ID 降序和最多 15 条。原先可以扩大匹配范围的百分号、下划线和反斜杠改为字面量。NUL 或非法 UTF-8 在执行前拒绝。管理员授权、成员与 pending 排除先于文本 OR 和限量。文章共同作者也调用 Accounts.search_users，沿用该入口的字面量行为。
+- [订阅 Dataloader](../../backend/api/lib/groupher_server/accounts/query/dataloader.ex) 对表名与 schema 组合键及单独 schema 键使用同一份订阅过滤，返回 CommunitySubscriber。原组合键错误返回 Community，单独 schema 键忽略 first。两种实际 loader 均核对关联归属、排序与限量。正式订阅分页继续从各自授权入口读取。
+- [贡献窗口](../../backend/api/lib/groupher_server/analysis/contribution/query.ex) 按 inserted_at 取 UTC 日历范围。用户回溯六个月并限制业务日期，社区回溯 30 天。起点为目标日零点，终点为次日零点且不含。查询和摘要共用一次捕获的日期。已对照闰日、月末、正午、前一秒和截止点，缓存命中不执行 SQL。
+
+隔离库联合回归 64 项通过，6.9 秒，seed 621213，max_cases 1。以下为一次采样，时间为入口墙钟耗时。新基线 7febdf042 增加消息迁移后，加入 tags_test.exs 复验 66 项通过，6.8 秒。
+
+| 入口               | SQL 次数 | 结果               | 耗时，微秒 |
+| ------------------ | -------: | ------------------ | ---------: |
+| 用户选择           |        1 | 15 人              |        427 |
+| 管理员候选         |        6 | 15 人              |       4693 |
+| 无权限的候选请求   |        5 | 拒绝，未执行 ILIKE |       1021 |
+| 两个社区的订阅批次 |        1 | 两条订阅关系       |       2191 |
+| 用户贡献           |        1 | 一条记录           |        219 |
+| 社区贡献摘要       |        1 | 31 天              |        170 |
+| 缓存命中           |        0 | 同一摘要           |          2 |
+
+```bash
+MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/baseline_test.exs test/helper/query_builder/{sql,expression,stats_filter}_test.exs test/groupher_server/analysis/contribution/contribution_test.exs test/groupher_server_web/query/accounts/search_test.exs test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs --seed 621213 --max-cases 1
+```
 
 ## 验证命令
 
