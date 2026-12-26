@@ -38,9 +38,20 @@ defmodule GroupherServer.CMS.Articles.Pagination do
 
   alias Accounts.Model.User
 
-  alias Helper.ORM
+  alias Helper.{Datetime, ORM, QueryBuilder}
   alias Helper.ORM.Pagi.{Config, Order, Page}
+  alias QueryBuilder.SQL
   alias Pagi.Params
+
+  @window_fields %{
+    inserted_at: %{
+      type: :utc_datetime,
+      nullable: false,
+      ops: [:gte, :lt],
+      source: {:field, :article, :inserted_at}
+    }
+  }
+  @window_limits %{max_depth: 2, max_leaves: 2, max_in_values: 1, max_text_bytes: 1}
 
   @type filter :: %{optional(atom()) => term()}
 
@@ -72,7 +83,10 @@ defmodule GroupherServer.CMS.Articles.Pagination do
          {:ok, _thread} <- Enable.thread?(Map.get(filter, :community), thread),
          {:ok, order} <- order_for(thread, filter),
          {:ok, params} <- Pagi.from_input(pagi, effective.config.default_size),
-         {:ok, page} <- run_page(thread, filter, params, order, opts, viewer),
+         {:ok, opts} <- put_calendar_window(opts, filter),
+         scope <- public_scope(thread, filter, Keyword.take(opts, [:include_pinned]), viewer),
+         {:ok, scope} <- filter_window(scope, opts),
+         {:ok, page} <- run_page(scope, thread, filter, params, order, opts),
          {:ok, entries} <- present_entries(page.entries, viewer),
          {:ok, pinned_entries} <-
            present_pinned(thread, filter, viewer, params, order, opts) do
@@ -88,6 +102,19 @@ defmodule GroupherServer.CMS.Articles.Pagination do
   def page(_thread, _filter, _pagi, _viewer, _opts) do
     {:error, ErrorCat.invalid_body("Invalid Article pagination input")}
   end
+
+  defp put_calendar_window(opts, %{when: period}) when not is_nil(period) do
+    case QueryBuilder.calendar_window(period, Datetime.today()) do
+      {:ok, {start, stop}} ->
+        tree = {:and, [{:gte, :inserted_at, start}, {:lt, :inserted_at, stop}]}
+        {:ok, Keyword.put(opts, :calendar_window, tree)}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp put_calendar_window(opts, _), do: {:ok, Keyword.delete(opts, :calendar_window)}
 
   defp effective_pagination_config(_thread, filter, pagi, opts) do
     case Keyword.fetch(opts, :config) do
@@ -217,18 +244,16 @@ defmodule GroupherServer.CMS.Articles.Pagination do
     Enum.reduce(rest, query, fn next, acc -> union_all(acc, ^next) end)
   end
 
-  defp run_page(thread, filter, params, order, opts, viewer) do
-    query_opts = [include_pinned: Keyword.get(opts, :include_pinned, false)]
-
-    query = public_query(thread, filter, order, query_opts, viewer)
-    count = count_query(thread, filter, query_opts, viewer)
+  defp run_page(scope, thread, filter, params, order, opts) do
+    query = ArticleLite.select(scope, order, thread)
+    count = count_query(scope)
 
     pagi_opts = [
       for: ArticleLite,
       order: order,
       cursor_value_func: &ArticleLite.cursor_values/2,
       surface: "articles.#{thread}",
-      query_fingerprint: query_fingerprint(thread, filter, order, query_opts),
+      query_fingerprint: query_fingerprint(thread, filter, order, opts),
       count_query: fn -> count end,
       count_query_mode: :scalar
     ]
@@ -303,6 +328,13 @@ defmodule GroupherServer.CMS.Articles.Pagination do
   defp active_field(:doc), do: :doc_active_at
   defp active_field(_thread), do: :active_at
 
+  defp filter_window(scope, opts) do
+    case Keyword.fetch(opts, :calendar_window) do
+      {:ok, tree} -> SQL.filter(scope, tree, @window_fields, @window_limits)
+      :error -> {:ok, scope}
+    end
+  end
+
   defp public_query(thread, filter, order, opts, viewer) do
     thread
     |> public_scope(filter, opts, viewer)
@@ -373,9 +405,6 @@ defmodule GroupherServer.CMS.Articles.Pagination do
       {:community_tags, tags}, query when is_list(tags) and tags != [] ->
         tag_filter(query, tags)
 
-      {:when, window}, query when window in [:today, :this_week, :this_month, :this_year] ->
-        Helper.QueryBuilder.filter_pack(query, %{when: window})
-
       {:cat, cat}, query when is_atom(cat) and not is_nil(cat) ->
         query
         |> join(:inner, [article: article], state in PostState,
@@ -418,8 +447,8 @@ defmodule GroupherServer.CMS.Articles.Pagination do
     )
   end
 
-  defp count_query(thread, filter, opts, viewer) do
-    public_scope(thread, filter, opts, viewer)
+  defp count_query(scope) do
+    scope
     |> exclude(:distinct)
     |> select([article_binding: binding], count(binding.id, :distinct))
   end
@@ -457,32 +486,28 @@ defmodule GroupherServer.CMS.Articles.Pagination do
 
   defp page_pins(_thread, _filter, _viewer, %Params.Cursor{}, _order, _opts), do: {:ok, []}
 
-  defp load_pinned(thread, filter, viewer, order, _opts) do
+  defp load_pinned(thread, filter, viewer, order, opts) do
     content_order = %{order | bindings: [], projection: []}
 
-    pinned_query =
-      public_query(
-        thread,
-        filter,
-        content_order,
-        [include_pinned: true],
-        viewer
-      )
+    scope = public_scope(thread, filter, [include_pinned: true], viewer)
 
-    pinned_query
-    |> where(
-      [article_binding: binding],
-      exists(
-        from(pin in PinnedArticle,
-          where: pin.article_binding_id == parent_as(:article_binding).id
+    with {:ok, scope} <- filter_window(scope, opts) do
+      scope
+      |> ArticleLite.select(content_order, thread)
+      |> where(
+        [article_binding: binding],
+        exists(
+          from(pin in PinnedArticle,
+            where: pin.article_binding_id == parent_as(:article_binding).id
+          )
         )
       )
-    )
-    |> order_by([article_binding: binding], asc: binding.id)
-    |> Repo.all()
-    |> Enum.map(&Map.put(&1, :is_pinned, true))
-    |> present_lite_entries()
-    |> then(fn entries -> maybe_attach_viewer(entries, viewer) end)
+      |> order_by([article_binding: binding], asc: binding.id)
+      |> Repo.all()
+      |> Enum.map(&Map.put(&1, :is_pinned, true))
+      |> present_lite_entries()
+      |> then(fn entries -> maybe_attach_viewer(entries, viewer) end)
+    end
   end
 
   defp present_lite_entries([]), do: []

@@ -143,9 +143,7 @@ defmodule GroupherServer.Test.Seeds.LiteHomeTest do
     {:ok, groups} =
       CMS.Communities.tag_groups(%{
         community_id: community.id,
-        thread: thread,
-        page: 1,
-        size: 100
+        thread: thread
       })
 
     assert length(groups) == 2

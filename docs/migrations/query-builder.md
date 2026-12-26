@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> Q0 基线和 Q1 纯表达式已合入。Q2 基于 #682 在独立工作区验证。Q3～Q5 按批次交付。
+> Q0 基线和 Q1 纯表达式已合入。Q2 已合入 #686，Q3 基于 7febdf042 在独立工作区验证。Q4、Q5 待联验。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -246,6 +246,52 @@ Helper.QueryBuilder.SQL.filter(authorized, {:gte, :upvotes, 10}, fields, limits,
 ```bash
 MEH03_Q2_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/{expression,sql,stats_filter}_test.exs --seed 621213 --max-cases 1
 ```
+
+## Q3 · CMS 现役入口
+
+本批以 `b716e5ff3` 为基线。未接入 Search。已有文章分页合同继续限定允许键，条件经 Gate 范围后构造。下列变动只涉及已核实的生产调用。
+
+- [文章分页](../../backend/api/lib/groupher_server/cms/articles/pagination.ex) 共用一份授权条件构造列表与去重绑定计数。按当前 binding 的 EXISTS 匹配任一标签。空单标签或空列表沿用无筛选行为。分类连接 PostState，公开合同拒绝 status、旧标签键和非法排序。upvotes 由 article_reaction 提供，views 由 article_stats 提供。Pagi 按相应指标和 binding_id 决胜。
+- [自然时间窗口](../../backend/api/lib/helper/query_builder.ex) 统一按 UTC 日期计算日、周、月、年起点和下个周期起点。旧闭区间末尾为 23:59:59.999999，改为下一日零点前。文章列表一次捕获日期，通过 SQL.filter 编译 gte、lt。计数、普通列表、置顶共用边界。通用 Helper 保留原 sort、first 及未知键处理。
+- [已发布评论](../../backend/api/lib/groupher_server/cms/comments/query.ex) 移除去掉 sort 后的空过滤。作者、线程、Gate 和父绑定范围先于 Pagi。
+- [CMS.QueryBuilder](../../backend/api/lib/groupher_server/cms/query_builder.ex) 只保留空条件和分类 slug。社区分页和默认推荐接收 tagged 结果。默认推荐保持 pl 分类、排除 Home、去重、降序限量及另查 Home。移除无调用的 domain_query 与两处 load_inner_users。旧的跨绑定标签 join、文章排序空分支与枚举兜底退出通用入口。
+- [标签组](../../backend/api/lib/groupher_server/cms/communities/tags/query.ex) 在领域查询中处理 community、community_id 与 thread。双社区条件取交集。非法线程返回空集，未知键返回错误。组和预加载标签均按 index、id 升序。种子调用与 LiteHome 测试移除原先被忽略的 page、size。
+
+[领域回归](../../backend/api/test/groupher_server/cms/query_builder_test.exs) 及 Q0 定向用例在独立库运行。seed 621213，max_cases 1，16 项通过，6 项排除。先后两次使用相同的 13 个采样场景，逐场景比较 SQL 文本和返回行数的多重集，全部一致。部分关联预加载的执行先后不同。测试逐次生成夹具，同一批内用实际 ID 核对排序和计数。
+
+| 入口                      | SQL 次数 | 本次耗时，微秒 |
+| ------------------------- | -------: | -------------: |
+| 标签组                    |        4 |            955 |
+| 已发布评论默认升序 / 降序 |    7 / 7 |  78600 / 72508 |
+| 父文章不可见              |        3 |          65158 |
+| 当前绑定两标签            |        7 |          23432 |
+| 社区分类分页 / 默认推荐   |    2 / 2 |    3635 / 3991 |
+| 自然日与置顶              |        9 |          22527 |
+
+自然日样本的计数、列表和置顶 SQL 均绑定起止参数，分别比较 `>=` 与 `<`。上述耗时是单次本地样本，Q5 再核对执行计划与完整分页对照。
+
+```bash
+MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs test/helper/query_builder/baseline_test.exs:16 test/helper/query_builder/baseline_test.exs:45 test/helper/query_builder/baseline_test.exs:80 test/helper/query_builder/baseline_test.exs:121 test/helper/query_builder/baseline_test.exs:137 test/helper/query_builder/baseline_test.exs:188 test/helper/query_builder/baseline_test.exs:208 test/helper/query_builder/baseline_test.exs:464 --seed 621213 --max-cases 1
+```
+
+### Q3 · 计划采样和完整种子
+
+独立库用 Repo.explain 的 analyze、buffers 和 map 格式采样。分类直接取 CMS.query_builder_filter_pack 的公开社区范围。标签与计数用 public_binding_ids、当前社区、关联 EXISTS 和 SQL.filter 的 UTC 自然日条件构造最小对照范围，省去列表展示投影、置顶和预加载。每组只有一条命中记录，不能据此外推生产耗时。
+
+| 查询           | 根节点      | 返回行数 | 共享命中块 / 读取块 | 执行时间，毫秒 |
+| -------------- | ----------- | -------: | ------------------: | -------------: |
+| 公开社区分类   | Hash Join   |        1 |               6 / 0 |          0.318 |
+| 当前绑定与标签 | Nested Loop |        1 |              20 / 0 |          0.845 |
+| 去重绑定计数   | Aggregate   |        1 |              20 / 0 |          0.328 |
+
+两个文章计划都含 5 个 Index Only Scan、3 个 Index Scan 和 6 个 Seq Scan。完整种子命令为 `MIX_ENV=test mix test test/groupher_server/seeds --include later --seed 621213 --max-cases 1`。309.9 秒，14/15 通过。FullCommunityTest 在 300 秒超时，堆栈为评论点赞经 Gate 加载父 Doc 时等待 PostgreSQL。常规标签组、LiteHome 和删除社区种子已通过。另有 LiteHome 原有 seed_summary 类型警告。保持原受管测试库，另用 b716e5ff3 源码归档及叠加 Q3、Q4 变更的候选归档各建空库，迁移 911 项，版本清单一致。使用同一观测脚本、同一 seed、同一用例和原 300 秒限制。两个归档的 FullCommunityTest、完整社区和评论种子、点赞以及 Gate 加载源码逐项一致。候选采用本树变更文件，未复制其他 checkout。临时归档和隔离库保留用于复验。
+
+| FullCommunityTest:26 | 入口耗时，秒 | SQL 次数 | 查询耗时合计，秒 | comments 查询次数 |
+| -------------------- | -----------: | -------: | ---------------: | ----------------: |
+| b716e5ff3            |        207.2 |   711529 |          171.892 |             47804 |
+| Q3、Q4 候选          |        210.3 |   711532 |          173.798 |             47804 |
+
+两轮均完成种子生成，在第 75 行返回 unsupported_artiment。测试传递的文章投影缺少 thread，导致 counts 返回错误元组，随后 Map.fetch! 报错。该失败基线已存在。单次耗时不能排除首次超时的环境影响，未据此更改生产逻辑或超时参数。
 
 ## 验证命令
 
