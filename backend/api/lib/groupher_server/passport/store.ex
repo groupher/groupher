@@ -38,6 +38,18 @@ defmodule GroupherServer.Passport.Store do
     end
   end
 
+  @doc "在调用方事务内锁定当前全局权限并复核 root。"
+  def require_root_in_transaction(user_id) when is_integer(user_id) do
+    with true <- Repo.in_transaction?(),
+         row <-
+           Repo.one(from(p in GlobalPassport, where: p.user_id == ^user_id, lock: "FOR UPDATE")),
+         {:ok, %{is_root: true}} <- global_row_facts(row) do
+      {:ok, :authorized}
+    else
+      _ -> {:error, :unauthorized}
+    end
+  end
+
   @doc "Reads the current system-root fact for a stable user identity."
   def system_root?(user_id) do
     case global_facts(user_id) do

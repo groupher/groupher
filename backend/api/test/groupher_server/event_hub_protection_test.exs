@@ -3,7 +3,10 @@ defmodule GroupherServer.EventHubProtectionTest do
 
   import Ecto.Query
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{EventHub, Repo}
+  alias GroupherServer.{Accounts, EventHub, Passport, Repo}
+  alias Accounts.Profiles.BrowserSessions
+  alias Passport.Model.GlobalPassport
+  alias GroupherServerWeb.EventHubRecovery
   alias EventHub.{Batch, Model, Progress, Query, Recovery, Registry, Retention, WorkItems}
 
   defmodule Facts do
@@ -57,8 +60,11 @@ defmodule GroupherServer.EventHubProtectionTest do
   end
 
   defmodule Owner do
-    def authorize(_, %{actor_ref: "user/12", actor_type: :platform}, _), do: {:ok, :authorized}
-    def authorize(_, _, _), do: {:error, :unauthorized}
+    def recovery_scope, do: :fixture_retry
+
+    def authorize(_, %{actor_ref: actor, actor_type: :platform}, _, %{user_id: id}) do
+      if actor == "user/#{id}", do: {:ok, :authorized}, else: {:error, :unauthorized}
+    end
 
     def recoverable(_, %{last_error_code: "superseded"}), do: {:error, :superseded}
     def recoverable(_, %{last_error_code: "expired_target"}), do: {:error, :expired_target}
@@ -75,17 +81,44 @@ defmodule GroupherServer.EventHubProtectionTest do
     end
   end
 
-  setup do
+  setup context do
     :ok = Sandbox.checkout(Repo)
-    previous = Application.fetch_env(:groupher_server, :event_hub_test_owner)
-    Application.put_env(:groupher_server, :event_hub_test_owner, Owner)
 
-    on_exit(fn ->
-      case previous do
-        {:ok, owner} -> Application.put_env(:groupher_server, :event_hub_test_owner, owner)
-        :error -> Application.delete_env(:groupher_server, :event_hub_test_owner)
+    actor =
+      if context[:committed] do
+        actor = Sandbox.unboxed_run(Repo, &create_actor/0)
+
+        on_exit(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            {:ok, _} = BrowserSessions.revoke_current(actor.session_ref)
+            Repo.delete_all(from(p in GlobalPassport, where: p.user_id == ^actor.user_id))
+          end)
+        end)
+
+        actor
+      else
+        create_actor()
       end
-    end)
+
+    for {key, value} <- [
+          event_hub_authority: Owner,
+          event_hub_recovery_grants: %{fixture_retry: [actor.user_id]},
+          event_hub_management_grants: %{
+            status: [actor.user_id],
+            inspect: [actor.user_id],
+            clean: [actor.user_id]
+          }
+        ] do
+      previous = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, value)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
 
     registry =
       Registry.assemble!([Facts, Notices, Search], [notices: :runner, search: :runner], [], [], %{
@@ -98,7 +131,22 @@ defmodule GroupherServer.EventHubProtectionTest do
       occurred_at: ~U[2026-01-01 23:59:59Z]
     }
 
-    %{registry: registry, meta: meta, article: Ecto.UUID.generate()}
+    %{registry: registry, meta: meta, article: Ecto.UUID.generate(), actor: actor}
+  end
+
+  defp create_actor do
+    {:ok, user} = GroupherServer.Support.Factory.db_insert(:user)
+    Repo.insert!(%GlobalPassport{user_id: user.id, is_root: true})
+    {:ok, session} = BrowserSessions.create(user)
+    %{user_id: user.id, session_ref: session.browser_session_ref, token: session.access_token}
+  end
+
+  defp browser(actor) do
+    Plug.Test.conn("POST", "/")
+    |> Plug.Test.put_req_cookie("groupher-auth.token", actor.token)
+    |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> Plug.Conn.put_req_header("origin", "https://groupher.com")
+    |> Plug.Conn.put_req_header("x-groupher-csrf", "1")
   end
 
   defp publish(context, revision) do
@@ -121,8 +169,6 @@ defmodule GroupherServer.EventHubProtectionTest do
       work_id: row.id,
       failure_generation: row.failure_generation,
       operation_ref: Ecto.UUID.generate(),
-      actor_type: :platform,
-      actor_ref: "user/12",
       reason_code: "manual_retry"
     }
   end
@@ -141,7 +187,7 @@ defmodule GroupherServer.EventHubProtectionTest do
 
   test "清除已过期的独立重建来源，拒绝原事实重提", context do
     source = dispatch(context, 1)
-    actor = %{actor_type: :platform, actor_ref: "user/12"}
+    actor = context.actor
     assert {:ok, [{_, :retained}]} = Retention.clean(actor, [source.id])
     assert {:ok, _} = EventHub.consume(context.registry, :notices, 0, 1)
     Process.put(:expired, true)
@@ -151,13 +197,13 @@ defmodule GroupherServer.EventHubProtectionTest do
     assert {:ok, %{state: :retired}} = Query.inspect_event(actor, source.id)
 
     assert {:error, :unauthorized} =
-             Query.inspect_event(%{actor | actor_ref: "user/13"}, source.id)
+             Query.inspect_event(%{actor | user_id: actor.user_id + 1}, source.id)
 
     assert %{event_type: "changed", key_digest: digest} = Repo.get!(Model.Retirement, source.id)
     assert digest == :crypto.hash(:sha256, source.business_key)
     refute Repo.exists?(from(w in Model.WorkItem, where: w.event_id == ^source.id))
     assert {:error, :expired_fact} = publish(context, 1)
-    Application.delete_env(:groupher_server, :event_hub_test_owner)
+    Application.delete_env(:groupher_server, :event_hub_authority)
     assert {:error, :expired_fact} = publish(context, 1)
     assert {:error, :retention_authority_unavailable} = publish(context, 2)
     ordinary = put_in(context.registry.events.changed.persistence.retention, :retain).registry
@@ -180,8 +226,9 @@ defmodule GroupherServer.EventHubProtectionTest do
     assert {:ok, [%{applied: 1}]} = EventHub.consume(context.registry, :search, 0, 1)
   end
 
+  @tag committed: true
   test "清理未提交时重提阻塞在唯一键，提交后即使调用方忽略结果也无法复活", context do
-    actor = %{actor_type: :platform, actor_ref: "user/12"}
+    actor = context.actor
     parent = self()
 
     source =
@@ -273,7 +320,7 @@ defmodule GroupherServer.EventHubProtectionTest do
 
   test "依赖原事实时须等目标追平，保留未知及失败凭据", context do
     source = dispatch(context, 1)
-    actor = %{actor_type: :platform, actor_ref: "user/12"}
+    actor = context.actor
     assert {:ok, _} = EventHub.consume(context.registry, :notices, 0, 1)
     Process.put(:expired, true)
     assert {:ok, [{_, :retained}]} = Retention.clean(actor, [source.id])
@@ -288,20 +335,18 @@ defmodule GroupherServer.EventHubProtectionTest do
     due = DateTime.add(DateTime.utc_now(:second), 600)
     Repo.update!(Ecto.Changeset.change(failed, available_at: due))
     req = request(failed, :work_item)
-    assert {:error, :not_due} = Recovery.retry(req)
+    assert {:error, :not_due} = Recovery.retry(req, context.actor)
     assert Repo.get!(Model.WorkItem, failed.id).available_at == due
 
-    Repo.update!(
-      Ecto.Changeset.change(failed, available_at: ~U[2026-01-01 00:00:00Z])
-    )
+    Repo.update!(Ecto.Changeset.change(failed, available_at: ~U[2026-01-01 00:00:00Z]))
 
-    assert {:ok, %{outcome: :requeued}} = Recovery.retry(req)
+    assert {:ok, %{outcome: :requeued}} = Recovery.retry(req, context.actor)
     assert {:ok, _} = EventHub.consume(context.registry, :notices, 0, 1)
     assert {:ok, _} = EventHub.consume(context.registry, :search, 0, 1)
     Process.put(:expired, true)
 
     assert {:ok, [{_, :retained}]} =
-             Retention.clean(%{actor_type: :platform, actor_ref: "user/12"}, [failed.event_id])
+             Retention.clean(context.actor, [failed.event_id])
 
     assert Repo.get!(Model.Event, failed.event_id).dispatch_status == :dispatched
   end
@@ -309,13 +354,13 @@ defmodule GroupherServer.EventHubProtectionTest do
   test "唤醒登记失败撤销重置和审计", context do
     failed = fail_item(context, :exhausted)
     request = request(failed, :work_item)
-    assert {:error, :wakeup_unavailable} = Recovery.retry(request)
+    assert {:error, :wakeup_unavailable} = Recovery.retry(request, context.actor)
     assert Repo.get!(Model.WorkItem, failed.id).status == :failed
     refute Repo.exists?(from(r in Model.Recovery, where: r.work_id == ^failed.id))
   end
 
   test "来源检查按历史凭据核对覆盖，不从新装配推定成功", context do
-    actor = %{actor_type: :platform, actor_ref: "user/12"}
+    actor = context.actor
     first = dispatch(context, 1)
     second = dispatch(context, 2)
     assert {:ok, [claim]} = Progress.claim_batch("search", 1)
@@ -331,7 +376,7 @@ defmodule GroupherServer.EventHubProtectionTest do
   end
 
   test "只读查询区分租约、隔离和截断，不返回事实正文", context do
-    actor = %{actor_type: :platform, actor_ref: "user/12"}
+    actor = context.actor
     first = fail_item(context, :external_unknown)
     second = dispatch(context, 2)
     item = Repo.get_by!(Model.WorkItem, event_id: second.id)
@@ -345,7 +390,7 @@ defmodule GroupherServer.EventHubProtectionTest do
     assert {:ok, %{work_items: %{truncated: true}}} = Query.status(actor, limit: 1)
     assert {:ok, all} = Query.status(actor, listener: "notices")
     assert Enum.any?(all.work_items.rows, &(&1.state == :active and &1.id == claim.id))
-    assert {:error, :unauthorized} = Query.status(%{actor | actor_ref: "user/13"}, [])
+    assert {:error, :unauthorized} = Query.status(%{actor | user_id: actor.user_id + 1}, [])
     assert {:error, :invalid_filter} = Query.status(actor, limit: 101)
     assert Repo.get!(Model.WorkItem, claim.id).claim_generation == claim.claim_generation
   end
@@ -353,16 +398,18 @@ defmodule GroupherServer.EventHubProtectionTest do
   test "无装配默认拒绝，过期目标、替代目标和外部未知结果均不重发", context do
     failed = fail_item(context, :external_unknown)
     req = request(failed, :work_item)
-    assert {:error, :frozen} = Recovery.retry(req)
-    assert {:error, :unauthorized} = Recovery.retry(%{req | actor_ref: "user/13"})
+    assert {:error, :frozen} = Recovery.retry(req, context.actor)
+
+    assert {:error, :unauthorized} =
+             Recovery.retry(req, %{context.actor | user_id: context.actor.user_id + 1})
 
     for {code, reason} <- [{"expired_target", :expired_target}, {"superseded", :superseded}] do
       Repo.update!(Ecto.Changeset.change(failed, last_error_code: code))
-      assert {:error, ^reason} = Recovery.retry(req)
+      assert {:error, ^reason} = Recovery.retry(req, context.actor)
     end
 
-    Application.delete_env(:groupher_server, :event_hub_test_owner)
-    assert {:error, :unauthorized} = Recovery.retry(req)
+    Application.delete_env(:groupher_server, :event_hub_authority)
+    assert {:error, :unauthorized} = Recovery.retry(req, context.actor)
     refute Repo.exists?(from(r in Model.Recovery, where: r.work_id == ^failed.id))
     assert Repo.get!(Model.WorkItem, failed.id).status == :failed
   end
@@ -470,6 +517,7 @@ defmodule GroupherServer.EventHubProtectionTest do
     end)
   end
 
+  @tag committed: true
   test "双 Worker 同代次重投只产生一张凭据和一次唤醒", context do
     start_oban()
     on_exit(fn -> cleanup_race(context) end)
@@ -484,7 +532,7 @@ defmodule GroupherServer.EventHubProtectionTest do
             send(parent, {:ready, self()})
 
             receive do
-              :go -> Recovery.retry(request)
+              :go -> Recovery.retry(request, context.actor)
             after
               5_000 -> {:error, :timeout}
             end
@@ -558,17 +606,125 @@ defmodule GroupherServer.EventHubProtectionTest do
     end)
   end
 
+  test "受控入口只接受近期浏览器身份和独立恢复授权", context do
+    start_oban()
+    actor = context.actor
+    failed = fail_item(context, :exhausted)
+    req = request(failed, :work_item)
+    conn = browser(actor)
+    assert {:error, :unauthorized} = EventHubRecovery.retry(%{conn | method: "GET"}, req)
+    assert {:error, :unauthorized} = EventHubRecovery.retry(Plug.Test.conn("POST", "/"), req)
+
+    assert {:error, :invalid_recovery} =
+             EventHubRecovery.retry(conn, Map.put(req, :actor_ref, "user/1"))
+
+    assert {:error, :unauthorized} = Recovery.retry(req, Map.delete(actor, :token))
+    assert {:error, :unauthorized} = Recovery.retry(req, %{actor | session_ref: "missing"})
+    assert {:error, :unauthorized} = Query.status(:cli, [])
+
+    for header <- [
+          "authorization",
+          "x-groupher-user-authorization",
+          "x-groupher-test-service-auth"
+        ] do
+      assert {:error, :unauthorized} =
+               EventHubRecovery.retry(Plug.Conn.put_req_header(conn, header, "mixed"), req)
+    end
+
+    for header <- ["origin", "x-groupher-csrf", "content-type"] do
+      assert {:error, :unauthorized} =
+               EventHubRecovery.retry(Plug.Conn.delete_req_header(conn, header), req)
+    end
+
+    assert {:error, :unauthorized} =
+             EventHubRecovery.retry(
+               Plug.Conn.put_req_header(conn, "origin", "https://invalid.example"),
+               req
+             )
+
+    Application.delete_env(:groupher_server, :event_hub_recovery_grants)
+    assert {:error, :unauthorized} = EventHubRecovery.retry(conn, req)
+
+    Application.put_env(:groupher_server, :event_hub_recovery_grants, %{
+      fixture_retry: [actor.user_id]
+    })
+
+    session = Repo.get_by!(Accounts.Model.BrowserSession, ref: actor.session_ref)
+
+    Repo.update!(
+      Ecto.Changeset.change(session, inserted_at: DateTime.add(DateTime.utc_now(:second), -600))
+    )
+
+    assert {:error, :unauthorized} = EventHubRecovery.retry(conn, req)
+    refute Repo.exists?(from(r in Model.Recovery, where: r.work_id == ^failed.id))
+  end
+
+  @tag committed: true
+  test "等待来源锁期间撤销 root，锁内复核拒绝且无审计或唤醒", context do
+    start_oban()
+    on_exit(fn -> cleanup_race(context) end)
+    failed = Sandbox.unboxed_run(Repo, fn -> fail_item(context, :exhausted) end)
+    req = request(failed, :work_item)
+    actor = context.actor
+    parent = self()
+
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, task} =
+        Repo.transact_result(fn ->
+          Repo.one!(from(e in Model.Event, where: e.id == ^failed.event_id, lock: "FOR UPDATE"))
+
+          task =
+            Task.async(fn ->
+              Sandbox.unboxed_run(Repo, fn ->
+                pid =
+                  Repo.one!(
+                    from(e in Model.Event,
+                      where: e.id == ^failed.event_id,
+                      select: fragment("pg_backend_pid()")
+                    )
+                  )
+
+                send(parent, {:waiting, pid})
+                EventHubRecovery.retry(browser(actor), req)
+              end)
+            end)
+
+          assert_receive {:waiting, pid}, 3_000
+          wait_for_lock(pid, System.monotonic_time(:millisecond) + 2_000)
+          root = Repo.get_by!(GlobalPassport, user_id: actor.user_id)
+          Repo.update!(Ecto.Changeset.change(root, is_root: false))
+          {:ok, task}
+        end)
+
+      assert {:error, :unauthorized} = Task.await(task)
+      assert Repo.get!(Model.WorkItem, failed.id).status == :failed
+      refute Repo.exists?(from(r in Model.Recovery, where: r.work_id == ^failed.id))
+
+      refute Repo.exists?(
+               from(j in Oban.Job, where: j.args["operation_ref"] == ^req.operation_ref)
+             )
+    end)
+  end
+
   test "恢复与审计及唤醒同事务，重放必须重新授权", context do
     start_oban()
     failed = fail_item(context, :exhausted)
     req = request(failed, :work_item)
-    assert {:ok, %{outcome: :requeued, receipt_id: receipt}} = Recovery.retry(req)
-    assert {:ok, %{outcome: :already_recovered, receipt_id: ^receipt}} = Recovery.retry(req)
-    assert {:error, :unauthorized} = Recovery.retry(%{req | actor_ref: "user/13"})
-    assert {:error, :operation_conflict} = Recovery.retry(%{req | reason_code: "another_reason"})
+
+    assert {:ok, %{outcome: :requeued, receipt_id: receipt}} =
+             EventHubRecovery.retry(browser(context.actor), req)
+
+    assert {:ok, %{outcome: :already_recovered, receipt_id: ^receipt}} =
+             Recovery.retry(req, context.actor)
+
+    assert {:error, :unauthorized} =
+             Recovery.retry(req, %{context.actor | user_id: context.actor.user_id + 1})
+
+    assert {:error, :operation_conflict} =
+             Recovery.retry(%{req | reason_code: "another_reason"}, context.actor)
 
     assert {:error, :generation_recovered} =
-             Recovery.retry(%{req | operation_ref: Ecto.UUID.generate()})
+             Recovery.retry(%{req | operation_ref: Ecto.UUID.generate()}, context.actor)
 
     assert %{status: :pending, failure_generation: 1, attempts: 0, claim_generation: 1} =
              Repo.get!(Model.WorkItem, failed.id)
@@ -583,6 +739,12 @@ defmodule GroupherServer.EventHubProtectionTest do
              :count
            ) == 1
 
+    audit = Repo.get!(Model.Recovery, receipt)
+    assert audit.actor_ref == "user/#{context.actor.user_id}"
+    assert audit.actor_type == :platform
+    refute inspect(audit) =~ context.actor.session_ref
+    assert {:ok, :revoked} = BrowserSessions.revoke_current(context.actor.session_ref)
+    assert {:error, :unauthorized} = Recovery.retry(req, context.actor)
     assert {:error, :stale_claim} = WorkItems.confirm(failed.id, failed.claim_generation)
     assert {:ok, [completed]} = EventHub.consume(context.registry, :notices, 0, 1)
     assert completed.claim_generation == 2
@@ -600,7 +762,7 @@ defmodule GroupherServer.EventHubProtectionTest do
 
     assert {:error, :invalid_route} = EventHub.handoff(altered, event.id, %{})
     failed = Repo.get!(Model.Event, event.id)
-    assert {:ok, %{outcome: :requeued}} = Recovery.retry(request(failed, :event))
+    assert {:ok, %{outcome: :requeued}} = Recovery.retry(request(failed, :event), context.actor)
     assert {:ok, _} = Batch.dispatch(context.registry, 1)
 
     [target] =
@@ -612,7 +774,10 @@ defmodule GroupherServer.EventHubProtectionTest do
 
     assert {:ok, claim} = Progress.claim(target.id)
     assert {:ok, failed} = Progress.fail(target.id, claim.claim_generation, :exhausted, :terminal)
-    assert {:ok, %{outcome: :requeued}} = Recovery.retry(request(failed, :progress))
+
+    assert {:ok, %{outcome: :requeued}} =
+             Recovery.retry(request(failed, :progress), context.actor)
+
     current = Repo.get!(Model.Progress, target.id)
     assert current.oldest_pending_at == target.oldest_pending_at
     assert current.requested == 1 and current.applied == 0
