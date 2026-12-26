@@ -12,14 +12,10 @@ defmodule GroupherServer.Test.CMS.Gate.Scope.BindingTrashTest do
     binding_a =
       Repo.get_by!(ArticleBinding, article_id: public.id, community_id: site_a.id)
 
-    {:ok, binding_b} =
-      %ArticleBinding{}
-      |> ArticleBinding.changeset(%{
-        article_id: public.id,
-        community_id: site_b.id,
-        inner_id: 1_000_001
-      })
-      |> Repo.insert()
+    assert {:ok, _} =
+             CMS.Articles.mirror(site_b, public.id, [], actor, site_a, Ecto.UUID.generate())
+
+    binding_b = Repo.get_by!(ArticleBinding, article_id: public.id, community_id: site_b.id)
 
     {:ok, comment} =
       CMS.Comments.create_comment(
@@ -50,7 +46,7 @@ defmodule GroupherServer.Test.CMS.Gate.Scope.BindingTrashTest do
 
     mentioned_at = fn site, viewer ->
       CMS.Model.Comment
-      |> CMS.Gate.scope(viewer, :read, Comment.mentioned_target(:post, site.id))
+      |> CMS.Gate.scope(viewer, :read, Comment.for_thread(:post, community_id: site.id))
       |> where([row], row.id == ^comment.id)
       |> Repo.all()
       |> length()

@@ -50,7 +50,7 @@ export default function MentionsGraph({ community, focus, articleFocus, onFocusC
   const [scale, setScale] = useState(1)
   const [seedsOpen, setSeedsOpen] = useState(false)
   const markerId = useId()
-  const { nodes, edges, revision, loading, failed, retry, loadMore, hasNextPage, loadingMore } =
+  const { nodes, edges, loading, failed, retry, loadMore, hasNextPage, loadingMore } =
     useMentionsGraph(community, focus)
   const topologyKey = nodes
     .map((node) => node.id)
@@ -135,12 +135,7 @@ export default function MentionsGraph({ community, focus, articleFocus, onFocusC
       )}
 
       {seedsOpen && articleFocus && onFocusChange && (
-        <CommentSeeds
-          community={community}
-          focus={articleFocus}
-          revision={revision}
-          onSelect={onFocusChange}
-        />
+        <CommentSeeds community={community} focus={articleFocus} onSelect={onFocusChange} />
       )}
 
       {nodes.length > 0 && (

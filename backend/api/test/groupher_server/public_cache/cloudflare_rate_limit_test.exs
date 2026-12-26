@@ -121,6 +121,7 @@ defmodule GroupherServer.PublicCache.CloudflareRateLimitTest do
                max_attempts: 8
              })
 
+    after_perform = DateTime.utc_now(:second)
     assert seconds in 10..11
 
     assert %Event{
@@ -129,10 +130,13 @@ defmodule GroupherServer.PublicCache.CloudflareRateLimitTest do
              last_error_code: "cloudflare_rate_limited",
              locked_at: nil,
              locked_by: nil,
+             updated_at: updated_at,
              available_at: available_at
            } = Repo.get!(Event, event.id)
 
-    assert DateTime.diff(available_at, before, :second) in 9..11
+    assert DateTime.compare(updated_at, before) != :lt
+    assert DateTime.compare(updated_at, after_perform) != :gt
+    assert DateTime.diff(available_at, updated_at, :second) == seconds
     Req.Test.verify!(__MODULE__)
   end
 

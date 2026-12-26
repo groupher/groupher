@@ -7,7 +7,6 @@ defmodule GroupherServer.Test.CMS.Communities.LifecycleTest do
   alias GroupherServer.{Activity, CMS}
   alias Activity.Model.CommunityLog
   alias CMS.Communities.Lifecycle
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Gate.Context.Scope.Community, as: CommunityContext
   alias CMS.Model.{Community, CommunityLifecycle, CommunityLifecycleBlocker}
 
@@ -34,10 +33,13 @@ defmodule GroupherServer.Test.CMS.Communities.LifecycleTest do
              Repo.get_by!(CommunityLifecycle, community_id: community.id)
   end
 
-  test "public Community Lifecycle changes advance its graph revision" do
+  test "社区挂起时隐藏图焦点，恢复后重新可读" do
     {:ok, user} = db_insert(:user)
     {:ok, community} = mock_community(user)
-    {:ok, before_revision} = Revision.current()
+
+    {_, post, _, _} = mock_article(:post, community, user)
+    focus = {:article, post.id}
+    assert {:ok, _} = CMS.Mentions.mentions(community.slug, focus)
 
     assert {:ok, _blocker} =
              Lifecycle.apply_blocker(
@@ -46,8 +48,7 @@ defmodule GroupherServer.Test.CMS.Communities.LifecycleTest do
                operation_ref: Ecto.UUID.generate()
              )
 
-    assert {:ok, suspended_revision} = Revision.current()
-    assert suspended_revision > before_revision
+    assert {:error, _} = CMS.Mentions.mentions(community.slug, focus)
 
     assert {:ok, _blocker} =
              Lifecycle.release_blocker(
@@ -57,8 +58,7 @@ defmodule GroupherServer.Test.CMS.Communities.LifecycleTest do
                operation_ref: Ecto.UUID.generate()
              )
 
-    assert {:ok, restored_revision} = Revision.current()
-    assert restored_revision > suspended_revision
+    assert {:ok, _} = CMS.Mentions.mentions(community.slug, focus)
   end
 
   test "read modes expose one shared Community state matrix" do

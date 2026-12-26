@@ -256,10 +256,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
              operation_ref: Keyword.fetch!(opts, :operation_ref)
            ),
          {:ok, _mention_endpoints} <-
-           CMS.ArtimentMentions.mark_deleted(%{
-             type: canonical.thread,
-             article_id: canonical.id
-           }),
+           CMS.Mentions.remove_in_transaction({:article, canonical.id}),
          {:ok, :pass} <-
            CMS.Articles.RetainedHistory.ensure_unprotected(canonical, item.community_id),
          {:ok, :registered} <-

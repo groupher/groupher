@@ -55,11 +55,6 @@ defmodule GroupherServer.CMS.FrontDesk do
   @doc "Builds a link to one Comment below its parent resource path."
   defdelegate comment_url(parent, comment_inner_id), to: CommentFrontDesk, as: :url
 
-  @doc "Reads a Comment reached through a stored Community Mention."
-  defdelegate mentioned_comment(community_slug, locator, actor),
-    to: CommentFrontDesk,
-    as: :read_mentioned
-
   @doc "Reads one Community by id, public slug, or explicit {:ref, stable_ref} locator."
   def community(ref), do: Community.read(ref)
 

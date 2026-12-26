@@ -207,9 +207,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Kind of content identified by this locator."
     field(:type, non_null(:artiment_type))
     @desc "Community-local number of the article."
-    field(:article_inner_id, :id)
-    @desc "Stable article ID, independent of the route."
-    field(:article_id, :id)
+    field(:article_inner_id, non_null(:id))
     @desc "Number of the comment within its article."
     field(:comment_inner_id, :id)
   end
@@ -218,9 +216,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Kind of content identified by this locator."
     field(:type, non_null(:artiment_type))
     @desc "Community-local number of the article."
-    field(:article_inner_id, :id)
-    @desc "Stable article ID, independent of the route."
-    field(:article_id, :id)
+    field(:article_inner_id, non_null(:id))
     @desc "Number of the comment within its article."
     field(:comment_inner_id, :id)
   end
@@ -265,8 +261,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :mentions_graph_page do
-    @desc "Revision of the returned mention graph."
-    field(:revision, non_null(:id))
     @desc "Content nodes in this graph page."
     field(:nodes, non_null(list_of(non_null(:mentions_graph_node))))
     @desc "Directed mention relationships in this page."
@@ -278,14 +272,12 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :mentions_graph_article_comments_page do
-    @desc "Revision of the mention graph for this page."
-    field(:revision, non_null(:id))
     @desc "Locators of comments associated with the focused article."
     field(:comments, non_null(list_of(non_null(:mentions_graph_locator))))
     @desc "Whether more comments are available."
     field(:has_next_page, non_null(:boolean))
     @desc "Cursor for retrieving the next page of comments."
-    field(:end_cursor, :id)
+    field(:end_cursor, :string)
   end
 
   object :community_name_check do
@@ -3644,10 +3636,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:json, non_null(:string))
   end
 
-  object :mentioned_comment_body do
-    field(:html, non_null(:string))
-  end
-
   object :comment_editor_content do
     field(:inner_id, :id)
 
@@ -3657,14 +3645,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     field(:body_version, non_null(:integer),
       resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
-    )
-  end
-
-  object :mentioned_comment_content do
-    field(:inner_id, :id)
-
-    field(:body, non_null(:mentioned_comment_body),
-      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
     )
   end
 
@@ -3828,17 +3808,13 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :artiment_mention_page do
-    @desc "Revision of the returned mention list."
-    field(:revision, non_null(:id))
     @desc "Stored mention relationships on this page."
     field(:entries, non_null(list_of(non_null(:artiment_mention))))
 
-    @desc "Pagination boundaries for the current result set."
-    field :page_info, non_null(:page_info) do
-      resolve(fn %{page_info: page}, _, _ ->
-        {:ok, Helper.ORM.Pagi.Page.info(page)}
-      end)
-    end
+    @desc "Whether more visible relations are available."
+    field(:has_next_page, non_null(:boolean))
+    @desc "Cursor for continuing the current relation query."
+    field(:end_cursor, :string)
   end
 
   object :community_asset_page do

@@ -42,6 +42,5 @@
     "PressThreadFeed",
     "PressSite"
   ],
-  "frontend/community/src/server/mentionedComment.ts": ["MentionedComment"],
   "frontend/community/src/server/restrictedResource.ts": ["ArtimentStatus"]
 }

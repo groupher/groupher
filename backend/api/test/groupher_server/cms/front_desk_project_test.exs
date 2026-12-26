@@ -87,8 +87,8 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert FrontDesk.project(moved, [:written_references]) == result
   end
 
-  test "F0 发布同一份 Plate 后读回边、通知意图、审核、Press 与索引" do
-    {community, _, attrs, user} = mock_article(:post)
+  test "F5 同源发布校验 MG1、审核、Press 与索引" do
+    {community, target, attrs, user} = mock_article(:post)
     {:ok, bob} = db_insert(:user, %{login: "bob"})
 
     for ref <- ~w(asset_demo asset_text asset_code) do
@@ -114,6 +114,52 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(json))
     opts = [command_id: Ecto.UUID.generate()]
 
+    before = Repo.aggregate(CMS.Model.ArticleAssetRef, :count)
+
+    assert {:error, :unconfirmed_mention_target} =
+             sample(:rejected, json, fn ->
+               CMS.Articles.create_and_publish_article(community, :post, attrs, user, opts)
+             end)
+
+    assert Repo.aggregate(CMS.Model.ArticleAssetRef, :count) == before
+
+    refute Repo.exists?(
+             from(r in CMS.Model.Mentions.Relation, where: r.target_user_id == ^bob.id)
+           )
+
+    {other, other_post, _, _} = mock_article(:post)
+    {_, doc, _, _} = mock_article(:doc, community, user)
+    post_path = "/#{community.slug}/post/#{article_inner_id(target, community)}"
+    other_path = "/#{other.slug}/post/#{article_inner_id(other_post, other)}"
+    doc_path = "/#{community.slug}/doc/#{article_inner_id(doc, community)}"
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               community,
+               :post,
+               article_inner_id(target, community),
+               mock_comment("F5 target"),
+               user,
+               Ecto.UUID.generate()
+             )
+
+    ticket = published_ticket(community, target, user)
+
+    ast =
+      ast
+      |> put_in([Access.at(0), "children", Access.at(1), "url"], post_path)
+      |> put_in([Access.at(0), "children", Access.at(3), "url"], other_path)
+      |> put_in([Access.at(0), "children", Access.at(4), "url"], doc_path)
+      |> put_in(
+        [Access.at(0), "children", Access.at(5), "href"],
+        "#{post_path}#comment-#{comment.inner_id}"
+      )
+      |> put_in([Access.at(0), "children", Access.at(6), "key"], "ticket:#{ticket.id}")
+
+    json = Jason.encode!(ast)
+    attrs = Map.put(attrs, :body_bag, mock_body_bag(json))
+    opts = [command_id: Ecto.UUID.generate()]
+
     assert {:ok, %{article: post, snapshot: snapshot}} =
              sample(:publish, json, fn ->
                CMS.Articles.create_and_publish_article(community, :post, attrs, user, opts)
@@ -133,16 +179,34 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert Enum.map(candidates, & &1.occurrence.path) == Enum.map(0..7, &[0, &1])
     assert Enum.map(article.asset_refs, &{&1.usage, &1.position}) == [{:inline, 1}, {:inline, 3}]
 
-    endpoint = Repo.get_by!(CMS.Model.Mentions.Endpoint, article_id: post.id, type: :post)
+    refute Repo.get_by(CMS.Model.Mentions.Endpoint, article_id: post.id)
 
-    edges =
-      Repo.all(from(e in CMS.Model.Mentions.Edge, where: e.source_endpoint_id == ^endpoint.id))
+    relations =
+      Repo.all(from(r in CMS.Model.Mentions.Relation, where: r.source_article_id == ^post.id))
 
-    assert length(edges) == 6
-    assert [%{occurrences_count: 2}] = Enum.filter(edges, &(&1.target_user_id == bob.id))
-    intent = Repo.get_by!(CMS.Outbox.Event, resource_id: endpoint.id, event: "mention.notify")
-    assert intent.data["notify_user_ids"] == [bob.id]
-    assert intent.data["published_revision_identity"] == "article-snapshot:#{snapshot.id}"
+    assert length(relations) == 7
+    assert Enum.all?(relations, &(&1.snapshot_id == snapshot.id))
+
+    assert Enum.sort(
+             Enum.flat_map(
+               relations,
+               &Enum.map(&1.positions["items"], fn item -> item["path"] end)
+             )
+           ) ==
+             Enum.map(0..7, &[0, &1])
+
+    assert [mention] = Enum.filter(relations, &(&1.target_user_id == bob.id))
+    assert mention.occurrences_count == 2
+    assert Enum.map(mention.positions["items"], & &1["path"]) == [[0, 0], [0, 2]]
+
+    notification =
+      Repo.get_by!(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
+
+    assert notification.data["instance_ids"] == [mention.id]
+    assert notification.data["selection_ref"] == snapshot.id
+
+    assert [%{immutable_version: "sha256:asset_demo"}, %{immutable_version: "sha256:asset_demo"}] =
+             CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
 
     images =
       sample(:review, json, fn ->
@@ -160,6 +224,58 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
                CMS.SearchArtiments.Projection.Article.project(:post, article)
              end)
 
+    requests = Repo.all(from(r in CMS.Model.ArtimentReview, where: r.article_id == ^post.id))
+    assert requests != []
+
+    for request <- requests do
+      assert request.payload["text"]["body"] == attrs.body_bag.plainText
+
+      assert Enum.map(request.payload["images"], & &1["immutable_version"]) ==
+               ~w(sha256:asset_demo sha256:asset_demo)
+    end
+
+    assert {:ok, published_comment} =
+             sample(:comment, json, fn ->
+               CMS.Comments.create_comment(
+                 community,
+                 :post,
+                 path.inner_id,
+                 attrs.body_bag,
+                 user,
+                 Ecto.UUID.generate()
+               )
+             end)
+
+    stored = Repo.get_by!(CommentBody, comment_id: published_comment.id)
+    assert stored.json == json
+    event = Repo.get_by!(CMS.Outbox.Event, resource_id: post.id, event: "comment.post_created")
+    assert event.data["review"]["body_version"] == stored.version
+    assert event.data["review"]["body_hash"] == stored.body_hash
+
+    assert Enum.map(event.data["review"]["images"], & &1["immutable_version"]) ==
+             ~w(sha256:asset_text sha256:asset_demo sha256:asset_code)
+
+    assert [comment_mention] =
+             Repo.all(
+               from(r in CMS.Model.Mentions.Relation,
+                 where:
+                   r.source_comment_id == ^published_comment.id and r.target_user_id == ^bob.id
+               )
+             )
+
+    assert comment_mention.comment_version == stored.version
+    assert comment_mention.comment_body_hash == stored.body_hash
+    assert comment_mention.positions == mention.positions
+    assert event.data["mention_notification"]["instance_ids"] == [comment_mention.id]
+    assert event.data["mention_notification"]["selection_ref"] == stored.version
+
+    assert %{body_digest: digest} =
+             CMS.Snapshot.Query.load_summaries(:comment, :post, [published_comment.id])[
+               published_comment.id
+             ]
+
+    assert digest == String.slice(stored.digest, 0, 120)
+
     assert press.content_version == snapshot.id
     assert press.markdown == attrs.body_bag.markdown
     assert press.html == attrs.body_bag.html
@@ -167,19 +283,70 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert indexed.plain_text == attrs.body_bag.plainText
     assert indexed.title == press.title
     assert indexed.digest == press.digest
-    IO.inspect({byte_size(json), article.version, snapshot.id}, label: "F0 input")
+    IO.inspect({byte_size(json), article.version, snapshot.id}, label: "F5 input")
+  end
+
+  defp published_ticket(community, post, user) do
+    grants =
+      Map.new(
+        ~w(ticket.create ticket.link_source ticket.read_internal ticket.update ticket.transition ticket.assign ticket.manage_case ticket.manage_visibility),
+        &{&1, true}
+      )
+
+    member =
+      Repo.get_by(CMS.Model.CommunityAdmin, user_id: user.id, community_id: community.id) ||
+        %CMS.Model.CommunityAdmin{}
+
+    member
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: user.id,
+      community_id: community.id,
+      permissions: Map.merge(member.permissions || %{}, grants)
+    })
+    |> Repo.insert_or_update!()
+
+    assert {:ok, ticket} =
+             CMS.Tickets.create_from_post(
+               community,
+               post.id,
+               %{title: "Referenced ticket", digest: "Draft summary"},
+               user,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, user)
+
+    run = fn ->
+      CMS.Tickets.publish(
+        community,
+        ticket.id,
+        "Approved",
+        draft.working_copy_revision,
+        draft.lifecycle_version,
+        draft.workflow_version,
+        user,
+        Ecto.UUID.generate(),
+        CMS.Tickets.Publication.preview_anchor(community, ticket.id)
+      )
+    end
+
+    assert {:ok, _} = run.()
+    ticket
   end
 
   defp sample(stage, _json, fun) do
     id = make_ref()
     event = Repo.config()[:telemetry_prefix] ++ [:query]
-    :telemetry.attach(id, event, &__MODULE__.record/4, {self(), id})
+    decode = [:groupher_server, :front_desk, :project, :decode]
+    :telemetry.attach_many(id, [event, decode], &__MODULE__.record/4, {self(), id})
 
     try do
       {:memory, before_bytes} = Process.info(self(), :memory)
       {elapsed, result} = :timer.tc(fun)
       {:memory, after_bytes} = Process.info(self(), :memory)
-      queries = query_count(id, 0)
+      {queries, decodes} = query_count(id, 0, 0)
+      assert decodes == Map.get(%{publish: 2, rejected: 2, comment: 1}, stage, 0)
+      IO.inspect({stage, queries, decodes}, label: "F5")
       IO.inspect({stage, queries, elapsed, before_bytes, after_bytes}, label: "F0")
       result
     after
@@ -187,11 +354,15 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     end
   end
 
-  defp query_count(id, count) do
+  defp query_count(id, count, decodes) do
     receive do
-      {^id, _} -> query_count(id, count + 1)
+      {^id, [:groupher_server, :front_desk, :project, :decode]} ->
+        query_count(id, count, decodes + 1)
+
+      {^id, _} ->
+        query_count(id, count + 1, decodes)
     after
-      0 -> count
+      0 -> {count, decodes}
     end
   end
 

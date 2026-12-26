@@ -24,17 +24,33 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
 
   @doc "只接受已关闭实例的完整历史键。"
   def persist_closed_in_transaction(keys) do
-    with {:ok, evidence} <- RevisionHistory.history_in_transaction(keys) do
-      rows = Enum.map(evidence, &document(&1, %{state: :deleted}))
+    with {:ok, rows} <- closed_in_transaction(keys) do
       Search.persist_documents(rows)
+    end
+  end
+
+  @doc "从已关闭实例的历史凭据重建无正文的终局行。"
+  def closed_in_transaction(keys) do
+    with {:ok, evidence} <- RevisionHistory.history_in_transaction(keys) do
+      {:ok, Enum.map(evidence, &document(&1, %{state: :deleted}))}
     end
   end
 
   @doc "在来源事务中重新生成当前文档，缺失或错误选版使整批失败。"
   def current_in_transaction(keys) do
     with {:ok, refs} <- RevisionHistory.validate(keys),
-         {:ok, ctx} <- context(refs, keys),
-         {:ok, evidence} <- RevisionHistory.current_in_transaction(keys),
+         {:ok, ctx} <- context(refs, keys) do
+      verify_current(keys, ctx)
+    end
+  end
+
+  @doc "仅供已停写的索引重建使用；与增量投影共用修订和内容校验。"
+  def rebuild_current_in_transaction(keys, %Search.Ctx{entry: :index, purpose: :index} = ctx) do
+    verify_current(keys, ctx)
+  end
+
+  defp verify_current(keys, ctx) do
+    with {:ok, evidence} <- RevisionHistory.current_in_transaction(keys),
          {:ok, rows} <- Documents.documents(keys, ctx),
          {:ok, steps} <- proofs(evidence) do
       checked = Enum.zip_with(evidence, rows, &verify(&1, &2, steps))

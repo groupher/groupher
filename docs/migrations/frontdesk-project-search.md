@@ -81,7 +81,7 @@ MEH-03 首批实现为 `7f654f4e3`，基线为 `d311019a4`。独立 secondary �
 
 - [Article 发布](../../backend/api/lib/groupher_server/cms/articles/publication.ex)在命令事务内锁定文章、绑定和公开头，选定 Snapshot 后交给 Capture 与审核。WorkingCopy 资产同步由写入事务持有，发布复制引用至 Snapshot。
 - [Comment 创建与修改](../../backend/api/lib/groupher_server/cms/comments/mentions.ex)由评论命令完成 Gate 校验和写入。创建使用已插入正文，修改在事务内读回正文，保留 version、hash 和更新时间。[审核请求](../../backend/api/lib/groupher_server/cms/review/request_submission.ex)冻结原始 JSON 的媒体证据。
-- [Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)由队列发布事务选择冻结或审批通过的 Snapshot。[Ticket](../../backend/api/lib/groupher_server/cms/tickets/mentions.ex)从公开头读取 Snapshot 并保留发布时间。[Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)由导入流程持有正文并确认目标。
+- [Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)由队列发布事务选择冻结或审批通过的 Snapshot。[Ticket](../../backend/api/lib/groupher_server/cms/tickets/persist.ex)从公开头读取 Snapshot 并保留发布时间。[Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)由导入流程持有正文并确认目标。
 - [Press](../../backend/api/lib/groupher_server/cms/press/query.ex)先经公开读取再组装输出。[索引投影](../../backend/api/lib/groupher_server/cms/search_artiments/projection/article.ex)消费已授权详情，另查统计。投影本身不持有事务或重新选版。
 
 F2 由 05 接入 MG1 并验证事务回滚，F3 迁移 Press，F4 对照审核与资产差集，F5 复跑组合路径。上述入口仍按原有调用链运行。当前未覆盖草稿与公开版差异的同源发布对照、完整拒绝路径 SQL、并发发布和生产验收。
@@ -90,7 +90,7 @@ F2 由 05 接入 MG1 并验证事务回滚，F3 迁移 Press，F4 对照审核�
 
 F1.3、MG0 通过后由 CMS.Mentions 主责，按 [MG1](mentions.md) 共用一份入口清单、一组测试和一次验收。FrontDesk 提供有序候选，正文所属领域选择版本并持有事务。
 
-- [ ] 修改 [Article](../../backend/api/lib/groupher_server/cms/articles/publication.ex)、[Comment](../../backend/api/lib/groupher_server/cms/comments/mentions.ex)、[Doc](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)、[Ticket](../../backend/api/lib/groupher_server/cms/tickets/mentions.ex)和 [Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)。传已选正文，保留各自 revision、community、时间和 operation_ref。评论保留 version/hash，Ticket 保留发布时间。
+- [ ] 修改 [Article](../../backend/api/lib/groupher_server/cms/articles/publication.ex)、[Comment](../../backend/api/lib/groupher_server/cms/comments/mentions.ex)、[Doc](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)、[Ticket](../../backend/api/lib/groupher_server/cms/tickets/persist.ex)和 [Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)。传已选正文，保留各自 revision、community、时间和 operation_ref。评论保留 version/hash，Ticket 保留发布时间。
 - [ ] [Capture](../../backend/api/lib/groupher_server/cms/artiment_mentions/capture.ex)在事务内统一取 written_references。按[MG0 / MG1](mentions.md)传递有序位置与必要范围。目标确认、连续提及、关系更新和通知意图由 CMS.Mentions 负责。Seed 也走同一纯提取，移除入口重复解码。投递不重读正文。
 - [ ] 对照 F0 验证四类发布、评论创建与修改、删引用、过期版本、无提及快速路径、解析失败回滚及 Ticket、Seed。用事务替身核对位置、关系和重复登记不多出提醒意图。真实交接、撤销乱序和重放留给 MG3，不将替身结果作为正式启用依据。
 
@@ -134,6 +134,32 @@ rg -n 'PlateJSON.decode|Parser.mentions|comment_images|collect_body_asset_refs|\
 ```
 
 - [ ] 运行组合回归，核对发布、编辑、删除与权限变化，记录 SQL 对照；将已实现用法回填 FrontDesk README。F5 只确认提取与组合行为，正式提醒按 MG3 放行。
+
+#### F5 独立联验
+
+原验收基线 67e732bea 含 #700 合并头、#701 和 #702。发布、评论、Doc 与 Ticket 的捕获切到 MG1，统一登记和清理。同一发布只写 MG1，未启用 MG2 及正式提醒。当前 dev 已包含 #700、#701 和 #702；正式切换须与 05 的入口清理和通知切换协调。旧 Doc/Post 联测仍断言 `mention.notify`，不属于本次 F5 通过的聚焦范围。
+
+原 F0 的 756 字节输入包含不存在的路径与 Ticket，MG1 返回 unconfirmed_mention_target。拒绝后资源关系数量不变，目标用户无新边。换用真实 Post、跨社区 Post、Doc、评论和 Ticket 后，同一份 846 字节正文产生七条关系，八个位置，重复用户保留两个位置。文章审核保留两条图片使用记录，评论原始路径包含正文和代码，去重后三张图片。公开快照 ID、Press 和索引一致，评论写入的版本、哈希与冻结审核及关系一致。
+
+| 入口         | SQL 次数 | Project 解码 | 耗时，微秒 |
+| ------------ | -------: | -----------: | ---------: |
+| 原夹具拒绝   |      103 |            2 |      58038 |
+| 真实目标发布 |      157 |            2 |     148718 |
+| 详情         |       13 |            0 |       7518 |
+| 原始审核路径 |        1 |            0 |        447 |
+| Press        |        0 |            0 |         16 |
+| 索引         |        1 |            0 |       3999 |
+| 同源评论     |       57 |            1 |      82088 |
+
+F0 发布为 156 条 SQL，同一原始夹具在 MG1 下拒绝，成功夹具改变了目标与正文长度，不能据此归因性能变化。文章的两次解码分别来自 WorkingCopy 资产候选与 Snapshot 引用，分属不同选版阶段。评论创建、回复、编辑的 SQL 分别保持 43、110、80，解码由各两次降至一次。首次创建后冻结审核，回复和编辑同步注册，最终关系写入仍复核选版。错误父绑定在解码前拒绝。各耗时为独立样本。
+
+Snapshot 只在已有正文预加载后取 digest，截断与删除占位由摘要调用方负责。入口清单中 Project 负责解析，Review.Media 扫描原始路径，生产种子保留权限检查，GraphQL 直接读取已加载 Ticket 和内容格式。旧 Capture 与 Tickets.Mentions 留待切换清理，后者没有现役调用。旧图 Revision、历史事件、种子清理与通知属于联合切换。
+
+隔离测试库，seed 0，max_cases 1，123 项通过，35.2 秒。覆盖实际创建、更新、重放、删除、事务回滚、权限裁剪、绑定失效、Press、审核及资源。首次运行暴露错误父绑定先解码的问题，修正后复验通过。
+
+```bash
+MIX_ENV=test mix test test/groupher_server/cms/{mentions_real,front_desk_project,mentions_comment_write,mentions_mg1_projection,mentions_mg1,mentions_comment_scope,review_regression,artiment_review}_test.exs test/groupher_server/cms/assets/front_desk_review_evidence_test.exs test/groupher_server/cms/press/projection_test.exs test/groupher_server/cms/comments/review_blocks_test.exs test/groupher_server/cms/snapshot test/groupher_server/cms/press_test.exs test/groupher_server/cms/articles/binding_instances_test.exs test/groupher_server/cms/articles/bindings_test.exs test/groupher_server/cms/mentions_mg1_storage_test.exs test/groupher_server/cms/assets/usage_history_scope_test.exs test/groupher_server/review_bot/media_test.exs --seed 0 --max-cases 1
+```
 
 ## Q · QueryBuilder（与 F 独立）
 
@@ -251,7 +277,7 @@ Scenarios 见[S2.3 真实来源隔离联验](business-scenarios.md#搜索与索�
 - [ ] S2.3 用 10,000 条评论复测取消发布后立即重新发布。按[乱序写入步骤](../feature/search/roadmap/execution-and-indexing.md#文档与变更)让一批旧撤回在新修订写入后落库，断言重叠键非空、新修订及内容不被覆盖、受限或已删除评论不复活。
 - [ ] S2.4 依赖 S2.3。实现 mix search.rebuild。按[停机重建](../feature/search/roadmap/execution-and-indexing.md#停机重建)对照 S2.3 各关键状态下夹具独立声明的业务预期、增量快照与全量结果。禁止用生产索引逻辑推导预期，三方的有效键、绑定、修订、检索内容必须一致。注入批次失败后从头重跑，旧任务不得复活已删项。断言失败时 rebuild_id 不变，成功时更新。
 - [ ] S2.4 在清空索引前和重建后分别运行 S1 真实关键词查询。按停机重建样例逐键验证编辑后旧词消失、新词出现、保留词仍命中，取消发布、重新发布及删除后均符合夹具预期。
-      已完成独立沙箱对照。五个状态分别比较手写有效键、增量快照和重新枚举后的完整文档，保留撤回和终局行。按标题与正文连续词直接查询 search.documents，核对 Docker、Kubernetes、安装教程和独立评论。真实 S1 排名查询、重建失败恢复与 rebuild_id 切换待 S2.4 正式接入。
+      独立前置切片见[停机命令](../feature/search/README.md#postgresql-索引停机重建)和[来源事务对照](../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)。命令对隔离索引执行分批重建、终局历史枚举、批次失败回滚和 `rebuild_id` 切换。夹具直接对 `search.documents` 执行 S1 的 PostgreSQL 排名和匹配，分别检查编辑、撤回、重发和删除。正式 S2.4 仍待 S2.3 的真实增量接线与联验。
 
 ### S3 · 领域执行（各项并行，依赖 S0.4 和 Q2）
 

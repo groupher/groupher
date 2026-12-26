@@ -5,14 +5,11 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
   alias CMS.ArtimentMentions.Capture
-  alias CMS.Model.Mentions.{Edge, Endpoint}
+  alias CMS.Model.Mentions.{Edge, Endpoint, Relation}
   alias CMS.Model.{ArticleBinding, ArticleLifecycle}
 
-  test "a new plain Post Comment is queryable and creates its endpoint at the first incoming mention" do
+  test "a plain Post Comment is queryable before its first incoming edge" do
     {community, post, _, author} = mock_article(:post)
-    {_, other, _, _} = mock_article(:blog, community, author)
-    parent = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
-    assert {:ok, revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -24,8 +21,7 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, ^revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
-    refute Repo.get_by(Endpoint, type: :comment, comment_id: comment.id)
+    refute Repo.get_by(Relation, target_comment_id: comment.id)
 
     focus = %{
       type: :comment,
@@ -34,27 +30,20 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     }
 
     assert {:ok, %{nodes: [%{status: :readable}], edges: []}} =
-             CMS.page_mention_graph(community.slug, focus, nil, 20)
+             CMS.mention_page(community.slug, :graph, focus, nil, 20)
 
-    assert {:ok, %{edge_count: 1}} =
-             capture(
-               other,
-               community,
-               mention_ast(:comment, comment.id, 1),
-               DateTime.utc_now(:second)
-             )
+    assert {:ok, %{article: source}} =
+             publish(community, author, comment_reference(community, post, comment))
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    assert endpoint.parent_endpoint_id == parent.id
-    assert edge_for(other).target_endpoint_id == endpoint.id
-    assert {:ok, revision_after_edge} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
-    assert revision_after_edge > revision
+    edge = Repo.get_by!(Relation, target_comment_id: comment.id)
+    assert edge.target_parent_id == post.id
+    assert edge.source_article_id == source.id
+    assert {:ok, %{edges: [%{id: id}]}} = CMS.mention_page(community.slug, :graph, focus, nil, 20)
+    assert id == edge.id
   end
 
-  test "the first Comment mention also initializes a missing parent endpoint" do
+  test "the first incoming edge uses the parent binding without creating old endpoints" do
     {community, post, _, author} = mock_article(:post)
-    {_, other, _, _} = mock_article(:blog, community, author)
-    Repo.delete!(Repo.get_by!(Endpoint, type: :post, article_id: post.id))
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -68,18 +57,15 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
 
     refute Repo.get_by(Endpoint, type: :post, article_id: post.id)
 
-    assert {:ok, %{edge_count: 1}} =
-             capture(
-               other,
-               community,
-               mention_ast(:comment, comment.id, 1),
-               DateTime.utc_now(:second)
-             )
+    assert {:ok, %{article: source}} =
+             publish(community, author, comment_reference(community, post, comment))
 
-    parent = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
-
-    assert Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id).parent_endpoint_id ==
-             parent.id
+    edge = Repo.get_by!(Relation, source_article_id: source.id)
+    assert edge.target_comment_id == comment.id
+    assert edge.target_parent_id == post.id
+    assert is_integer(edge.target_binding_ref)
+    refute Repo.get_by(Endpoint, type: :post, article_id: post.id)
+    refute Repo.get_by(Endpoint, type: :comment, comment_id: comment.id)
   end
 
   test "two Plate mentions of one target form one edge with count two" do
@@ -124,159 +110,25 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
     assert readded.id != first.id
   end
 
-  test "stable Article ID targeting a draft keeps its edge and graph metadata" do
-    {community, source, _, author} = mock_article(:post)
-    {_, target, _, _} = mock_article(:blog, community, author)
+  test "无公开编号的草稿不能用内部 ID 作为图焦点" do
+    {community, target, _, _} = mock_article(:blog)
 
-    Repo.update_all(
-      from(state in ArticleLifecycle, where: state.article_id == ^target.id),
-      set: [state: :draft]
-    )
-
-    assert {:ok, _} =
-             capture(
-               source,
-               community,
-               mention_ast(:blog, target.id, 1),
-               DateTime.utc_now(:second)
-             )
-
-    assert Repo.exists?(from(edge in Edge, where: edge.target_type == :blog))
-
-    focus = %{type: :post, article_inner_id: source.inner_id}
-    assert {:ok, page} = CMS.page_mention_graph(community.slug, focus, nil, 20)
-    assert length(page.edges) == 1
-
-    assert Enum.any?(page.nodes, fn node ->
-             node.type == :blog and node.status == :unavailable and is_binary(node.title) and
-               is_binary(node.url)
-           end)
-  end
-
-  test "a draft target without a public number has a status URL and stable graph locator" do
-    {community, source, _, author} = mock_article(:post)
-    {_, target, _, _} = mock_article(:blog, community, author)
-
-    Repo.update_all(
-      from(binding in ArticleBinding, where: binding.article_id == ^target.id),
+    Repo.update_all(from(binding in ArticleBinding, where: binding.article_id == ^target.id),
       set: [inner_id: nil]
     )
 
-    Repo.update_all(
-      from(state in ArticleLifecycle, where: state.article_id == ^target.id),
+    Repo.update_all(from(state in ArticleLifecycle, where: state.article_id == ^target.id),
       set: [state: :draft]
     )
 
-    assert {:ok, _} =
-             capture(
-               source,
-               community,
-               mention_ast(:blog, target.id, 1),
-               DateTime.utc_now(:second)
-             )
-
-    source_focus = %{type: :post, article_inner_id: source.inner_id}
-
-    assert {:ok, page} =
-             CMS.page_mention_graph(community.slug, source_focus, nil, 20)
-
-    target_node = Enum.find(page.nodes, &(&1.type == :blog))
-    assert target_node.status == :unavailable
-    assert target_node.url == "/#{community.slug}/blog/#{target.id}"
-    assert target_node.locator == %{type: :blog, article_id: target.id}
-
-    assert {:ok, target_page} =
-             CMS.page_mention_graph(
+    assert {:error, _} =
+             CMS.mention_page(
                community.slug,
-               target_node.locator,
+               :graph,
+               %{type: :blog, article_id: target.id},
                nil,
                20
              )
-
-    assert length(target_page.edges) == 1
-
-    query = """
-    query($community: String!, $focus: MentionsGraphLocatorInput!) {
-      mentionsGraph(community: $community, focus: $focus) {
-        nodes { type status title url locator { type articleInnerId articleId } }
-        edges { id }
-      }
-    }
-    """
-
-    graphql_page =
-      gq_query(simu_conn(:guest), query, %{
-        community: community.slug,
-        focus: %{type: "BLOG", article_id: target.id}
-      })
-
-    assert length(graphql_page["edges"]) == 1
-
-    assert Enum.any?(graphql_page["nodes"], fn node ->
-             node["type"] == "BLOG" and node["locator"]["articleId"] == target.id and
-               node["url"] == "/#{community.slug}/blog/#{target.id}"
-           end)
-
-    Repo.delete_all(from(binding in ArticleBinding, where: binding.article_id == ^target.id))
-
-    assert {:ok, without_binding} =
-             CMS.page_mention_graph(community.slug, source_focus, nil, 20)
-
-    assert Enum.any?(without_binding.nodes, fn node ->
-             node.type == :blog and node.url == "/#{community.slug}/blog/#{target.id}"
-           end)
-
-    assert {:ok, direct_without_binding} =
-             CMS.page_mention_graph(
-               community.slug,
-               target_node.locator,
-               nil,
-               20
-             )
-
-    assert length(direct_without_binding.edges) == 1
-
-    graphql_without_binding =
-      gq_query(simu_conn(:guest), query, %{
-        community: community.slug,
-        focus: %{type: "BLOG", article_id: target.id}
-      })
-
-    assert length(graphql_without_binding["edges"]) == 1
-  end
-
-  test "an unbound source stays reachable from a bound target's graph" do
-    {community, source, _, author} = mock_article(:post)
-    {_, target, _, _} = mock_article(:blog, community, author)
-
-    assert {:ok, _} =
-             capture(
-               source,
-               community,
-               mention_ast(:blog, target.id, 1),
-               DateTime.utc_now(:second)
-             )
-
-    Repo.delete_all(from(binding in ArticleBinding, where: binding.article_id == ^source.id))
-
-    target_focus = %{type: :blog, article_inner_id: target.inner_id}
-
-    assert {:ok, page} =
-             CMS.page_mention_graph(community.slug, target_focus, nil, 20)
-
-    source_node = Enum.find(page.nodes, &(&1.type == :post))
-    assert source_node.url == "/#{community.slug}/post/#{source.id}"
-    assert source_node.locator == %{type: :post, article_id: source.id}
-
-    assert {:ok, direct} =
-             CMS.page_mention_graph(
-               community.slug,
-               source_node.locator,
-               nil,
-               20
-             )
-
-    assert length(direct.edges) == 1
   end
 
   test "hiding a source preserves its outgoing edges" do
@@ -338,27 +190,40 @@ defmodule GroupherServer.Test.CMS.MentionsCurrentContractTest do
   end
 
   test "transaction rollback does not leave current edges" do
-    {community, source, _, author} = mock_article(:post)
+    {community, _, _, author} = mock_article(:post)
     {_, target, _, _} = mock_article(:blog, community, author)
-    endpoint = Repo.get_by!(Endpoint, type: :post, article_id: source.id)
 
-    assert {:error, :deliberate_rollback} =
-             Repo.transaction(fn ->
-               assert {:ok, _} =
-                        Capture.execute(
-                          %{type: :post, article_id: source.id},
-                          selected(
-                            community,
-                            mention_ast(:blog, target.id, 1),
-                            DateTime.utc_now(:second)
-                          ),
-                          Ecto.UUID.generate()
-                        )
+    assert {:error, {:deliberate_rollback, id}} =
+             Repo.transact_result(fn ->
+               assert {:ok, %{article: source}} =
+                        publish(community, author, mention_ast(:blog, target.id, 1))
 
-               Repo.rollback(:deliberate_rollback)
+               assert Repo.get_by!(Relation, source_article_id: source.id).target_article_id ==
+                        target.id
+
+               {:error, {:deliberate_rollback, source.id}}
              end)
 
-    refute Repo.exists?(from(edge in Edge, where: edge.source_endpoint_id == ^endpoint.id))
+    refute Repo.get_by(Relation, source_article_id: id)
+  end
+
+  defp publish(community, author, children) do
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => children}]))
+
+    CMS.Articles.create_and_publish_article(
+      community,
+      :blog,
+      %{title: "Current mention edge", digest: "Current edge", body_bag: body},
+      author,
+      command_id: Ecto.UUID.generate()
+    )
+  end
+
+  defp comment_reference(community, post, comment) do
+    path =
+      "/#{community.slug}/post/#{article_inner_id(post, community)}#comment-#{comment.inner_id}"
+
+    [%{"type" => "a", "url" => path, "children" => [%{"text" => "Comment"}]}]
   end
 
   defp capture(source, community, ast, now) do

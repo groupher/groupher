@@ -12,7 +12,6 @@ defmodule GroupherServer.CMS.ReviewBlocks do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
 
   alias CMS.Model.{
     Article,
@@ -64,8 +63,7 @@ defmodule GroupherServer.CMS.ReviewBlocks do
 
   defp apply_visibility_change(true, lifecycle, target_attrs, _attrs, operation_ref) do
     with {:ok, :pass} <- recompute(lifecycle),
-         {:ok, _event} <- enqueue_visibility_change(lifecycle, target_attrs, operation_ref),
-         {:ok, :pass} <- bump_graph(lifecycle) do
+         {:ok, _event} <- enqueue_visibility_change(lifecycle, target_attrs, operation_ref) do
       {:ok, :pass}
     end
   end
@@ -94,25 +92,13 @@ defmodule GroupherServer.CMS.ReviewBlocks do
          {:ok, restrictions} <- load_active(schema, target_attrs, ids),
          {:ok, :pass} <- resolve_rows(restrictions, operation_ref, resolution),
          {:ok, :pass} <- recompute(lifecycle),
-         {:ok, _event} <- enqueue_visibility_change(lifecycle, target_attrs, operation_ref),
-         {:ok, :pass} <- bump_graph(lifecycle) do
+         {:ok, _event} <- enqueue_visibility_change(lifecycle, target_attrs, operation_ref) do
       {:ok, :pass}
     end
   end
 
   defp end_block_facts(_lifecycle, _scope_key, _ids, _operation_ref, _resolution) do
     {:error, CMS.ErrorCat.invalid_review_block()}
-  end
-
-  defp bump_graph(%ArticleLifecycle{}) do
-    Revision.bump()
-  end
-
-  defp bump_graph(%CommentLifecycle{comment_id: comment_id}) do
-    case Repo.get(Comment, comment_id) do
-      %Comment{} -> Revision.bump()
-      nil -> {:ok, :pass}
-    end
   end
 
   @doc "Resolves the canonical restriction identity for orchestration within the existing transaction."
