@@ -1,6 +1,7 @@
 defmodule GroupherServer.EventHubTest do
   use ExUnit.Case, async: true
-  alias GroupherServer.EventHub.{Event, Listener, Meta, Payload, Registry}
+  alias GroupherServer.EventHub
+  alias EventHub.{Event, Listener, Meta, Payload, Registry}
 
   defmodule Facts do
     use GroupherServer.EventHub
@@ -44,8 +45,9 @@ defmodule GroupherServer.EventHubTest do
     event(:asset_checked, required: [:asset, :provider, :storage_key])
     listen([:asset_retired, :asset_checked])
     @impl true
-    def merge_key(event),
-      do: {:asset, [event.payload.asset, event.payload.provider, event.payload.storage_key]}
+    def merge_key(event) do
+      {:asset, [event.payload.asset, event.payload.provider, event.payload.storage_key]}
+    end
 
     @impl true
     def handle(_target, claim), do: {:ok, {:covered, claim.requested}}

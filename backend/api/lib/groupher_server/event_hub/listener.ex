@@ -4,7 +4,8 @@ defmodule GroupherServer.EventHub.Listener do
 
       工作身份 -> handle / handle_batch -> 分项结果
   """
-  alias GroupherServer.EventHub.{Event, Meta}
+  alias GroupherServer.EventHub
+  alias EventHub.{Event, Meta}
 
   @type target :: {atom(), [pos_integer() | String.t()]}
   @type claim :: %{identity: String.t(), generation: pos_integer()}
@@ -34,8 +35,9 @@ defmodule GroupherServer.EventHub.Listener do
 
   defp dimension?(n) when is_integer(n), do: n in 1..9_223_372_036_854_775_807
 
-  defp dimension?(s) when is_binary(s),
-    do: byte_size(s) in 1..128 and String.valid?(s) and String.trim(s) != ""
+  defp dimension?(s) when is_binary(s) do
+    byte_size(s) in 1..128 and String.valid?(s) and String.trim(s) != ""
+  end
 
   defp dimension?(_), do: false
 end

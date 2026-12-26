@@ -119,10 +119,10 @@ defmodule GroupherServer.EventHub.DSL do
     validate!(Enum.all?(names, &name?/1) and Enum.uniq(names) == names, reason)
   end
 
-  defp name?(name),
-    do:
-      is_atom(name) and name not in [nil, true, false] and
-        Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
+  defp name?(name) do
+    is_atom(name) and name not in [nil, true, false] and
+      Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
+  end
 
   defp validate!(true, _), do: {:ok, :valid}
   defp validate!(false, message), do: raise(ArgumentError, message)

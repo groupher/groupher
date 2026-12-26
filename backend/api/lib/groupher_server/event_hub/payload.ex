@@ -5,7 +5,8 @@ defmodule GroupherServer.EventHub.Payload do
       JSON 字段 -> Registry -> 领域校验
   """
 
-  alias GroupherServer.EventHub.Registry
+  alias GroupherServer.EventHub
+  alias EventHub.Registry
 
   @doc "从已解码的字符串键恢复声明中的键。领域验证器检查类型、大小和枚举。"
   def decode(registry, type, version, data, validate)
@@ -41,8 +42,9 @@ defmodule GroupherServer.EventHub.Payload do
 
   defp scalar?(s) when is_binary(s), do: String.valid?(s)
 
-  defp scalar?(n) when is_integer(n),
-    do: n in -9_223_372_036_854_775_808..9_223_372_036_854_775_807
+  defp scalar?(n) when is_integer(n) do
+    n in -9_223_372_036_854_775_808..9_223_372_036_854_775_807
+  end
 
   defp scalar?(value), do: is_boolean(value)
 end
