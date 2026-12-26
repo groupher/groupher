@@ -1,6 +1,6 @@
 # MSG5.a：供应商故障与未知受理合同
 
-> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结，以及 MSG5.4 / MSG5.7 的逐项复核与披露反例；MSG5.a 整体验收仍未完成。
+> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结、MSG5.4 / MSG5.7 逐项复核与披露，以及 MSG5.5 冻结与恢复反例；MSG5.a 整体验收仍未完成。
 
 见 [DeliveryMan 目标合同](inbox-and-delivery.md)、[MSG5](../../../migrations/messaging.md#msg5-deliveryman-与渠道) 和 [REL-04/05](../../../migrations/business-scenarios.md#联合故障与恢复反例)。
 
@@ -36,7 +36,8 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
   -e 'ExUnit.start()' \
   -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
-  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs
+  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs
 ```
 
 ## 冻结前复核与披露
@@ -46,6 +47,12 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 [DeliveryMessage](../../../../backend/api/lib/groupher_server/messaging/delivery_message.ex) 将模板化文案与原请求键一同冻结；项目和理由归属留在本地。私有包的外发表示只有固定主题、通用正文、固定重新授权入口及不透明请求键，标题、预览、身份、原链接和供应商附加参数均不进入表示。路由留在独立的地址复核边界，未加入真实地址。键由调用方独立生成，隔离实现只校验 128 位十六进制表示，不能证明其熵或来源。`/inbox` 是夹具路径，真实入口的重新授权尚未验收。
 
 [披露测试](../../../../backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs) 覆盖同窗混合资格、未决项独立补扫、已结项目不重开、多理由回落、关闭重开后 A/B/C 与仅 C，以及私有敏感字段不出现在冻结表示。
+
+## 冻结与恢复竞争
+
+`freeze_checked/5` 将逐项连续性修订与不可变尝试一同冻结。首次调用重新比较原尝试身份、执行者、候选请求引用、原整包归属、路由版本及连续性修订，并核验当前资格与调用窗口。连续性修订由权威调用方提供；退订、撤权或披露失效时必须推进，恢复后也不得回退。请求引用必须绑定实际不可变请求，不能在校验时拿冻结值替换执行者的候选值。全局关闭只限制当前调用。
+
+[竞争测试](../../../../backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs) 暂停执行者并改变权威证据，在同一串行边界执行重新核验与夹具调用；独立供应商账本用于模拟本地确认丢失。查无记录、超出首次执行窗口、人工核对或迟到的失败都不释放未知包。该夹具未证明真实网络在途请求的约束，也不提供原键重试；正式接入须核实数据库提交和实际调用之间的协调，不能缓存一次许可供恢复后使用。
 
 ## 正式接入缺口
 

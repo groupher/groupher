@@ -131,6 +131,8 @@ defmodule GroupherServer.Messaging.DeliveryDisclosureTest do
              DeliverySchedule.start(frozen, @identity, %{
                owner: "worker",
                routes: %{2 => private_route},
+               request_ref: "frozen-request",
+               continuity: %{2 => 1},
                channel_enabled: true,
                continuous_eligibility: true,
                first_call_valid: true
@@ -164,7 +166,7 @@ defmodule GroupherServer.Messaging.DeliveryDisclosureTest do
     end)
   end
 
-  defp proof(reasons), do: %{revision: 1, reasons: reasons}
+  defp proof(reasons), do: %{revision: 1, reasons: reasons, continuity: 1}
 
   defp freeze(schedule, claim, proofs) do
     DeliverySchedule.freeze_checked(schedule, claim, @identity, "frozen-request", %{

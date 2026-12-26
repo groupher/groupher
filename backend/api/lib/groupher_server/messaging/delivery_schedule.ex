@@ -85,7 +85,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
   领取归逐项目所有；冻结时只组合仍属于该执行者的兼容项目。
   """
   def freeze(%__MODULE__{} = schedule, claim, identity, request_ref, current) do
-    freeze_package(schedule, claim, identity, request_ref, current, nil)
+    freeze_package(schedule, claim, identity, request_ref, current, {nil, %{}})
   end
 
   @doc """
@@ -97,7 +97,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
         %{owner: owner, revisions: revisions} = claim,
         {:email, account, key, _generation} = identity,
         request_ref,
-        %{channel_enabled: true, now: now, proofs: proofs}
+        %{channel_enabled: true, now: now, proofs: proofs} = current
       )
       when is_map(revisions) and is_integer(now) and is_map(proofs) do
     rows = Map.take(schedule.items, Map.keys(revisions))
@@ -105,7 +105,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
     case validate_claim(schedule, {account, key}, rows, owner, revisions, now) do
       {:ok, :claimed} ->
         outcomes = Map.new(rows, fn {id, item} -> {id, checked_reason(item, proofs[id])} end)
-        freeze_eligible(schedule, claim, identity, request_ref, now, rows, outcomes)
+        freeze_eligible(schedule, claim, identity, request_ref, current, rows, outcomes)
 
       {:error, _} = error ->
         error
@@ -122,7 +122,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
          {:email, account, key, _generation} = identity,
          request_ref,
          %{channel_enabled: true, revisions: current, now: now},
-         message
+         {message, continuity}
        )
        when is_map(revisions) and revisions == current and is_integer(now) do
     request_key = {account, key}
@@ -131,7 +131,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
 
     with {:ok, attempt} <- DeliveryAttempt.freeze(identity, ids, owner, request_ref),
          {:ok, :claimed} <- validate_claim(schedule, request_key, rows, owner, revisions, now) do
-      attempt = %{attempt | message: message}
+      attempt = %{attempt | message: message, continuity: continuity}
       frozen = Map.new(rows, fn {id, item} -> {id, %{item | attempt: identity}} end)
       attempts = Map.put(schedule.attempts, request_key, attempt)
       {:ok, {%{schedule | items: Map.merge(schedule.items, frozen), attempts: attempts}, attempt}}
@@ -142,13 +142,17 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
     {:error, :stale_claim}
   end
 
-  defp checked_reason(%{revision: revision}, %{revision: revision, reasons: reasons}) do
+  defp checked_reason(
+         %{revision: revision},
+         %{revision: revision, reasons: reasons, continuity: epoch}
+       )
+       when is_integer(epoch) and epoch > 0 do
     DeliveryMessage.reason(reasons)
   end
 
   defp checked_reason(_item, _proof), do: {:error, :deferred}
 
-  defp freeze_eligible(schedule, claim, identity, request_ref, now, rows, outcomes) do
+  defp freeze_eligible(schedule, claim, identity, request_ref, current, rows, outcomes) do
     eligible = for {id, {:ok, reason}} <- Enum.sort(outcomes), do: {id, reason}
 
     withdrawn =
@@ -167,6 +171,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
         {:email, _account, key, _generation} = identity
         {ids, reasons} = Enum.unzip(eligible)
         revisions = Map.take(claim.revisions, ids)
+        continuity = Map.new(ids, &{&1, current.proofs[&1].continuity})
 
         with {:ok, message} <- DeliveryMessage.build(disclosure, key, reasons),
              {:ok, {frozen, attempt}} <-
@@ -175,8 +180,8 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
                  %{claim | revisions: revisions},
                  identity,
                  request_ref,
-                 %{channel_enabled: true, revisions: revisions, now: now},
-                 message
+                 %{channel_enabled: true, revisions: revisions, now: current.now},
+                 {message, continuity}
                ) do
           {:ok, {frozen, %{attempt: attempt, outcomes: outcomes}}}
         end
@@ -185,28 +190,25 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
 
   @doc """
   只领取冻结请求的首次调用。关闭渠道或任一地址修订变化时整包只对账。
-  调用方另须证明逐项授权及披露连续、调用窗口仍有效。
+  复核实际候选请求引用及连续性修订；授权或披露中断后恢复也不能沿用旧请求。
+  调用窗口与当前资格须在实际调用边界核验，不能缓存领取结果供暂停后执行。
   """
   def start(
         %__MODULE__{} = schedule,
         {:email, account, key, _generation} = identity,
-        %{owner: _, routes: routes} = current
+        %{owner: _, routes: routes, continuity: continuity} = current
       ) do
     request_key = {account, key}
 
     case Map.get(schedule.attempts, request_key) do
-      %DeliveryAttempt{identity: ^identity} = attempt ->
+      %DeliveryAttempt{identity: ^identity, continuity: ^continuity} = attempt ->
         rows = Map.take(schedule.items, attempt.items)
         owned = for {id, %{attempt: ^identity, route: route}} <- rows, into: %{}, do: {id, route}
 
         if map_size(owned) == length(attempt.items) and owned == routes do
           case DeliveryAttempt.start(
                  attempt,
-                 Map.merge(current, %{
-                   identity: identity,
-                   items: attempt.items,
-                   request_ref: attempt.request_ref
-                 })
+                 Map.merge(current, %{identity: identity, items: attempt.items})
                ) do
             {:ok, started} ->
               {:ok,

@@ -186,6 +186,8 @@ defmodule GroupherServer.Messaging.DeliveryScheduleTest do
     %{
       owner: "worker",
       routes: routes,
+      request_ref: "opaque-request",
+      continuity: %{},
       channel_enabled: true,
       continuous_eligibility: true,
       first_call_valid: true
