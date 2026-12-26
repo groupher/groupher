@@ -96,7 +96,7 @@ test('拒绝重复定义、重复引用、悬空、无归属及歧义步骤', (t
   assert.throws(() => discoverSystem(dir), /重复 System 执行键/)
 })
 
-test('原生执行按键去重，逐项核销并拒绝漏步骤、缺分片、重复及错版本产物', (t) => {
+test('原生执行按键去重，逐项核销并拒绝漏步骤、缺分片、重复及错版本产物', async (t) => {
   const { dir, system } = fixtures(t)
   const { units, errors } = inventory(system)
   assert.deepEqual(errors, [])
@@ -119,7 +119,7 @@ test('原生执行按键去重，逐项核销并拒绝漏步骤、缺分片、�
     const affected = makePlan({ entries, units, files: [file], checks: ['system'] })
     assert.deepEqual(affected.selected.system[shared].owners, ['post.edit', 'comment.reply'])
   }
-  const output = runPlan(
+  const output = await runPlan(
     plan,
     {
       check: ['system'],
@@ -156,7 +156,7 @@ test('原生执行按键去重，逐项核销并拒绝漏步骤、缺分片、�
   assert.throws(() => summarizeSystem({ ...plan, systemGaps: [] }, reports, {}), /计划摘要/)
 })
 
-test('捕获重复或未知步骤异常后仍失败，保留已通过步骤与原生退出状态', (t) => {
+test('捕获重复或未知步骤异常后仍失败，保留已通过步骤与原生退出状态', async (t) => {
   const { dir, add } = fixtures(t)
   for (const name of ['visible', 'unknown']) {
     add(
@@ -173,7 +173,7 @@ test('捕获重复或未知步骤异常后仍失败，保留已通过步骤与�
   const selected = {
     system: Object.fromEntries(['visible', 'unknown'].map((key) => [key, units.get(key)])),
   }
-  const result = runSystem({ selected }, dir, units)
+  const result = await runSystem({ selected }, dir, units)
   assert.equal(result.status, 1)
   for (const part of result.shards) {
     assert.equal(part.status, 1)
@@ -183,11 +183,11 @@ test('捕获重复或未知步骤异常后仍失败，保留已通过步骤与�
   }
 })
 
-test('声明校验失败有对应分片，其余执行键仍可核销', (t) => {
+test('声明校验失败有对应分片，其余执行键仍可核销', async (t) => {
   const { dir, system } = fixtures(t)
   const selected = { system: Object.fromEntries(system) }
   selected.system[shared] = { ...system.get(shared), steps: ['changed'] }
-  const { shards } = runSystem({ selected }, dir, system)
+  const { shards } = await runSystem({ selected }, dir, system)
   assert.equal(shards[0].shard, shared)
   assert.equal(shards[0].status, 1)
   assert.equal(shards[1].status, 0)
@@ -275,7 +275,7 @@ test('Bun 原生超时保留已完成步骤且整体失败', (t) => {
   })
 })
 
-test('损坏的原生样本只影响本分片，后续键继续执行', (t) => {
+test('损坏的原生样本只影响本分片，后续键继续执行', async (t) => {
   const { dir, add } = fixtures(t)
   add(
     'bad',
@@ -289,7 +289,7 @@ test('损坏的原生样本只影响本分片，后续键继续执行', (t) => {
   )
   const units = discoverSystem(dir)
   const selected = { system: Object.fromEntries(units) }
-  const { status, shards } = runSystem({ selected }, dir, units)
+  const { status, shards } = await runSystem({ selected }, dir, units)
   assert.equal(status, 1)
   assert.equal(shards[0].shard, 'bad')
   assert.equal(shards[0].reason, '无效原生步骤结果')
@@ -298,7 +298,7 @@ test('损坏的原生样本只影响本分片，后续键继续执行', (t) => {
   assert.equal(shards[2].status, 0)
 })
 
-test('同名后缀分片独立落盘，断言失败仅保留脱敏类别和步骤', (t) => {
+test('同名后缀分片独立落盘，断言失败仅保留脱敏类别和步骤', async (t) => {
   const { dir, add } = fixtures(t)
   add('example', 'example', ['ok'], "await step('ok', () => {})")
   add(
@@ -314,7 +314,7 @@ test('同名后缀分片独立落盘，断言失败仅保留脱敏类别和步�
   const selected = {
     system: { example: units.get('example'), 'example.json': units.get('example.json') },
   }
-  const { shards, status } = runSystem({ selected }, dir, units)
+  const { shards, status } = await runSystem({ selected }, dir, units)
   assert.equal(status, 1)
   writeSystemReports(dir, {}, shards)
   for (const key of Object.keys(selected.system)) {
@@ -325,4 +325,153 @@ test('同名后缀分片独立落盘，断言失败仅保留脱敏类别和步�
   assert.equal(report.source, units.get('example.json').source)
   assert.deepEqual(report.samples[0].failure, { type: 'assertion', step: 'check' })
   assert.doesNotMatch(JSON.stringify(report), /private-value|expected-secret/)
+})
+
+test('受管声明随计划冻结，离线键独立执行，只有已核验清理的分片可通过', async (t) => {
+  const { dir, add } = fixtures(t)
+  add(
+    'plain',
+    'plain',
+    ['offline'],
+    `
+    await step('offline', () => {
+      if (process.env.SCENARIO_SEED_RUN || process.env.SCENARIO_INSTANCE_ID ||
+          process.env.SCENARIO_HEAD || process.env.GROUPHER_USER_TOKEN)
+        throw new Error('Unexpected managed identity')
+    })
+  `,
+  )
+  writeFileSync(
+    join(dir, 'managed.system.ts'),
+    `
+    export const key = 'managed'
+    export const steps = ['observed']
+    export const environment = 'local'
+    export const seedUsers = ['member']
+    export async function run() { throw new Error('No live access in fixture') }
+  `,
+  )
+  const system = discoverSystem(dir)
+  const targets = [
+    entry('post.edit', ['plain'], requirement('离线', 'offline')),
+    entry('comment.reply', ['managed'], requirement('受管', 'observed')),
+  ]
+  const { units } = inventory(system, targets)
+  const plan = makePlan({
+    entries: targets,
+    units,
+    checks: ['system'],
+    full: true,
+    identity: { candidate: 'a'.repeat(40), revision: 'b'.repeat(64) },
+  })
+  assert.equal(plan.selected.system.managed.environment, 'local')
+  assert.deepEqual(plan.selected.system.managed.seedUsers, ['member'])
+  assert.equal(plan.selected.system.plain.environment, undefined)
+  const base = {
+    version: 1,
+    plan: plan.id,
+    check: 'system',
+    side: 'candidate',
+    job: 'system',
+    commit: plan.candidate,
+    revision: plan.revision,
+    run: 'local',
+  }
+  const execute = async (name, handler) => {
+    const out = join(dir, name)
+    mkdirSync(out)
+    const result = await runSystem(plan, out, units.system, handler)
+    writeSystemReports(out, base, result.shards)
+    const reports = ['plain', 'managed'].map((key) => json(join(out, key, 'report.json')))
+    return { result, reports, summary: summarizeSystem(plan, reports, { run: 'local' }) }
+  }
+  const blocked = await execute('blocked', async () => ({
+    status: 1,
+    blocked: true,
+    reason: 'System 环境未就绪',
+  }))
+  assert.equal(blocked.summary.passed, false)
+  assert.equal(blocked.summary.results.find((row) => row.name === '受管').status, 'blocked')
+  assert.equal(blocked.summary.results.find((row) => row.name === '离线').status, 'passed')
+  const complete = await execute('complete', async (selected, unit, file) => {
+    assert.equal(selected.id, plan.id)
+    assert.equal(unit.key, 'managed')
+    writeFileSync(
+      file,
+      JSON.stringify({
+        key: unit.key,
+        status: 'passed',
+        steps: [{ step: 'observed', status: 'passed' }],
+      }),
+    )
+    return { status: 0, run: 'sys-' + 'a'.repeat(24), instanceId: 'fixture', cleanup: 'cleaned' }
+  })
+  assert.equal(complete.summary.passed, true)
+  assert.equal(complete.result.status, 0)
+  const [plain, local] = complete.reports
+  for (const change of [
+    { cleanup: 'pending' },
+    { instanceId: '' },
+    { seedRun: undefined },
+    { seedRun: 'sys-' + 'a'.repeat(32) },
+  ]) {
+    assert.equal(
+      summarizeSystem(plan, [plain, { ...local, ...change }], { run: 'local' }).passed,
+      false,
+    )
+  }
+  const changed = new Map(units.system)
+  changed.set('managed', { ...changed.get('managed'), environment: undefined })
+  const out = join(dir, 'changed')
+  mkdirSync(out)
+  const result = await runSystem(plan, out, changed, async () => {
+    throw new Error('unexpected')
+  })
+  assert.equal(result.shards.find((item) => item.shard === 'managed').status, 1)
+})
+
+test('未知环境或未声明环境的 Seed 身份在发现阶段拒绝', (t) => {
+  const { dir } = fixtures(t)
+  for (const [index, metadata] of [
+    "export const environment = 'remote'",
+    "export const seedUsers = ['member']",
+    "export const environment = 'local'; export const seedUsers = ['owner']",
+    "export const environment = 'local'; export const seedUsers = ['member', 'member']",
+  ].entries()) {
+    const directory = join(dir, String(index))
+    mkdirSync(directory)
+    writeFileSync(
+      join(directory, 'invalid.system.ts'),
+      `
+      export const key = 'invalid'
+      export const steps = ['check']
+      export async function run() {}
+      ${metadata}
+    `,
+    )
+    assert.throws(() => discoverSystem(directory), /无效 System 环境声明/)
+  }
+})
+
+test('缺少监督身份时原生入口在准备 Seed 前拒绝受管用例', (t) => {
+  const { dir, add } = fixtures(t)
+  add('unbound', 'unbound', ['check'], "await step('check', () => {})")
+  const unit = { ...discoverSystem(dir).get('unbound'), environment: 'local', seedUsers: [] }
+  const file = join(dir, 'sample.json')
+  const env = { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file }
+  delete env.SCENARIO_SEED_RUN
+  delete env.SCENARIO_INSTANCE_ID
+  delete env.SCENARIO_HEAD
+  const result = spawnSync(process.execPath, ['test', './scripts/scenarios/system.bun.ts'], {
+    cwd: root,
+    env,
+    stdio: 'ignore',
+  })
+  assert.equal(result.status, 1)
+  assert.deepEqual(json(file), {
+    key: 'unbound',
+    status: 'failed',
+    steps: [],
+    failure: { type: 'error', stage: 'environment' },
+  })
 })

@@ -1,5 +1,6 @@
 import { detectNPlusOne } from './n-plus-one.mjs'
 import { execFileSync } from 'node:child_process'
+import { isSystemRun } from './seed-run.ts'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -530,6 +531,15 @@ export function summarizeSystem(plan, reports, identity) {
         : undefined
     const sample = report?.samples[0]
     const steps = new Map()
+    if (
+      task.environment &&
+      (report?.environment !== task.environment ||
+        !isSystemRun(report.seedRun) ||
+        !report.instanceId ||
+        report.cleanup !== 'cleaned' ||
+        report.blocked)
+    )
+      errors.push(`System 受管环境或清理证据缺失 ${key}`)
     let valid =
       report?.samples.length === 1 &&
       sample.key === key &&
@@ -561,11 +571,14 @@ export function summarizeSystem(plan, reports, identity) {
         step,
         status: valid ? (steps.get(step) ?? 'not_run') : 'not_run',
       }))
-      const status = evidence.some((step) => step.status === 'failed')
-        ? 'failed'
-        : evidence.length && evidence.every((step) => step.status === 'passed')
-          ? 'passed'
-          : 'not_run'
+      const status =
+        report?.blocked && !sample
+          ? 'blocked'
+          : evidence.some((step) => step.status === 'failed')
+            ? 'failed'
+            : evidence.length && evidence.every((step) => step.status === 'passed')
+              ? 'passed'
+              : 'not_run'
       results.push({ id: item.id, name: item.name, key, status, steps: evidence })
     }
   }

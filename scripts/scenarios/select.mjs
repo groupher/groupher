@@ -370,7 +370,7 @@ export function createPlan({ base, head, files, ids, checks, full, scheduled }) 
       revision,
       registry: digest(entries),
       selector: digest(
-        ['select.mjs', 'validate.mjs', 'registry.mjs', 'system.mjs'].map((file) =>
+        ['select.mjs', 'validate.mjs', 'registry.mjs', 'system.mjs', 'seed-run.ts'].map((file) =>
           digest(readFileSync(new URL(file, import.meta.url))),
         ),
       ),

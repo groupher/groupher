@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import type { THubSnapshot } from '../shared/contracts.ts'
 import { HubUnavailableError } from './hub-health.ts'
 import type { THubRoute } from './hub-route.ts'
-import { LocalFixtureError } from './local-test-error.ts'
+import { LocalFixtureError, SeedCaseError } from './local-test-error.ts'
 import { PortlessManager } from './portless.ts'
 import { REPO_ROOT } from './services.ts'
 
@@ -453,14 +453,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         process.exitCode = 1
     }
   } catch (error) {
+    const cause = error instanceof SeedCaseError ? error.cause : error
     if (process.argv.includes('--json')) {
       const runIndex = process.argv.indexOf('--run')
       console.error(
         JSON.stringify({
-          error: error instanceof LocalFixtureError ? error.code : 'seed_command_failed',
-          message: error instanceof Error ? error.message : String(error),
-          ...(error instanceof LocalFixtureError && error.details
-            ? { details: error.details }
+          error: cause instanceof LocalFixtureError ? cause.code : 'seed_command_failed',
+          message: cause instanceof Error ? cause.message : String(cause),
+          ...(error instanceof SeedCaseError ? { phase: error.phase } : {}),
+          ...(cause instanceof LocalFixtureError && cause.details
+            ? { details: cause.details }
             : {}),
           ...(runIndex >= 0 && process.argv[runIndex + 1]
             ? { run: process.argv[runIndex + 1] }
@@ -469,7 +471,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         }),
       )
     } else {
-      console.error(error instanceof Error ? error.message : error)
+      console.error(cause instanceof Error ? cause.message : cause)
     }
     process.exitCode = 1
   }

@@ -1,3 +1,22 @@
+export const seedCasePhases = [
+  'create-user',
+  'login-user',
+  'grant-owner',
+  'create-community',
+  'invite-admin',
+  'accept-admin',
+] as const
+
+/** Identify the failed fixture operation without including its inputs. */
+export class SeedCaseError extends Error {
+  constructor(
+    readonly phase: (typeof seedCasePhases)[number],
+    cause: unknown,
+  ) {
+    super('Seed case operation failed.', { cause })
+  }
+}
+
 /** A safe, structured error returned by the managed fixture service. */
 export class LocalFixtureError extends Error {
   readonly code: string
