@@ -1,0 +1,49 @@
+# CMS 连续绑定实例隔离验收
+
+基线 2a996742333caa9208e370549bcb44edece400c6，分支 dude/meh-07-scope。新增 [20261226010500](../../../backend/api/priv/repo/migrations/20261226010500_create_binding_instances.exs)、[模型](../../../backend/api/lib/groupher_server/cms/model/binding_instance.ex)及[事务入口](../../../backend/api/lib/groupher_server/cms/articles/binding_instances.ex)。仅供 MG1 和 S1.2 的独立联验。生产命令、既有物理绑定、E6 路由和触发器未变更。
+
+## 接口和锁
+
+调用方在同一事务先取得社区、文章和绑定准入。物理写入必须与实例开闭一起提交，错误由外层事务回滚。首次插入和迁入后显式调用 open_in_transaction，原实例关闭用 close_in_transaction，批量读取用 resolve_active_scopes_in_transaction，历史通过 history 按逻辑 ID 读取。scope 从已核验实例返回 %{scope_type: :binding, scope_ref: id}，物理 binding_id 只定位当前绑定，历史查询不授予访问权限。
+
+新建后按物理行加锁，核对文章、社区及稳定 ref。相同操作和范围复用活动实例。若原实例已关闭，同一物理行回迁后重放旧操作返回 binding_instance_closed。原范围换物理行后重复旧操作返回 binding_instance_conflict。两个全历史唯一键分别约束 (physical_binding_id, open_operation_ref) 和 (article_id, community_id, open_operation_ref)。同次操作可包含不同目标。活动行另按物理行和文章社区对分别唯一。关闭以逻辑 ID、原身份和未关闭状态条件更新，重复相同关闭返回原终局，旧实例不得改变当前实例。
+
+迁往空目标先关闭源实例，物理移动保留行 ID，随后分配新实例。已有目标时关闭源，保留目标实例。隐藏、恢复与重复镜像复用活动实例。永久清理先按原实例关闭再执行删除。读取缺少实例或原三元组不符时拒绝，不从旧行自动补建。逻辑 ID 为正 bigint，跨文本传输用规范十进制，不可用浮点。原范围和当前定位独立。
+
+## 物理入口与未接管边界
+
+- [普通创建](../../../backend/api/lib/groupher_server/cms/articles/identity.ex)和[Doc 创建](../../../backend/api/lib/groupher_server/cms/docs/content.ex)插入首行。[绑定写入](../../../backend/api/lib/groupher_server/cms/articles/binding_persist.ex)负责镜像、发布时确保绑定、移动和解绑。[编号](../../../backend/api/lib/groupher_server/cms/articles/numbering.ex)仅设置 inner_id。[隐藏与恢复](../../../backend/api/lib/groupher_server/cms/articles/binding_trash_persist.ex)只写关联表。
+- [普通清理](../../../backend/api/lib/groupher_server/cms/articles/retained_history.ex)按文章或社区删除绑定，[Doc 清理](../../../backend/api/lib/groupher_server/cms/doc_tree/workspace_trash_purge.ex)按文章和社区删除。[Doc 历史清理](../../../backend/api/lib/groupher_server/cms/doc_tree/history_purge.ex)和 [Seed 清理](../../../backend/api/lib/groupher_server/cms/seeds/full_community.ex)还可能经文章或社区删除触发物理级联。
+- 实查 cms.article_bindings 的 article_id、(article_id, thread) 与 community_id 三条外键均为 ON DELETE CASCADE。实例表不挂这些外键。正式接线前须在所有入口及级联路径核对活动集合和终局，验证实际锁序、清理与恢复。当前只覆盖显式联验，禁止将现有物理行推断为已证实例。
+
+## 迁移和回退
+
+受管 secondary f65c6166ece32242，127.0.0.1:5432，PostgreSQL 14.23，专属库 groupher_groupher_f65c6166_f65c6166ece32242_test。应用基线 20261226010102 后有 911 项迁移，物理绑定为 0。cms.communities.ref 实查 text、非空、唯一，communities_ref_guard 约束写入及变更。新表 id 为 bigint GENERATED ALWAYS AS IDENTITY，NO CYCLE。六个索引、两个业务检查约束，无历史级联。
+
+空库迁移、回退、再迁移完成 911→912→911→912。分配过身份后即使记录已回滚或清理，down 也拒绝移除序列。非空夹具调用迁移回退返回 P0001，原行完整保留，随后按测试 ID 与操作引用清理。空表且已分配高水位时同样返回 P0001。最终版本 20261226010500，测试实例和物理绑定均为 0。禁止以重置序列恢复旧身份。
+
+## 联验及 SQL
+
+在独立测试库执行以下命令。双连接用例在真实提交后核验阻塞，显式清理该例所建夹具。
+
+```bash
+pnpm devhub db migrate --target test
+cd backend/api
+MIX_ENV=test mix lint.db_columns
+TEST_REF_ISOLATED=1 MIX_ENV=test mix test test/groupher_server/cms/articles/binding_instances_test.exs --seed 0
+RAW_SQL_BASE=2a9967423 MIX_ENV=test mix lint.style
+```
+
+[原生联验](../../../backend/api/test/groupher_server/cms/articles/binding_instances_test.exs) 7 项通过。覆盖 X→Y→X、重复操作、合并、隐藏恢复、解绑重建、批量回滚、社区清理、无事务拒绝及双连接同操作争用。通过 pg_blocking_pids 观察第二连接等待第一连接释放，最终只有一条实例。实际列和 Ecto 字段命名检查、风格检查通过。
+
+在独立 SQL Sandbox 中以 SqlCapture 采集一个 Post、两个社区的单样本。查询时间和窗口时间均为微秒，计数排除事务控制，无未归属 SQL。移动包括物理操作和实例开闭。以下样本用于核对访问路径，未测生产负载或并发预算。
+
+| 操作         | SQL | 查询时间 | 窗口时间 |
+| ------------ | --: | -------: | -------: |
+| 首次登记     |   4 |     1938 |     6960 |
+| 同操作重放   |   3 |     1787 |     2156 |
+| 活动范围核验 |   3 |      927 |     1713 |
+| 跨社区移动   |  34 |    13539 |    26271 |
+| 历史读取     |   1 |      138 |      446 |
+
+尚待真实 MG1 引用、S1.2 规则边界、审核解除、原发生、旧撤销和生产清理联验。未启动正式压测或外发。
