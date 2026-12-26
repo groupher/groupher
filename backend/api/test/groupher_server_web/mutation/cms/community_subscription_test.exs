@@ -3,6 +3,9 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{CMS, Messaging, Performance}
+  alias CMS.Communities.Categories.Persist, as: CategoriesPersist
+  alias CMS.Interactions.Model.{ConsumerTodo, InteractionEvent}
+  alias Messaging.Model.{Notice, NoticeActor}
   alias CMS.Model.{CommandReceipt, CommunitySubscriber}
   alias Performance.SqlCapture
 
@@ -16,6 +19,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
     {:ok, owner} = db_insert(:user)
     {:ok, actor} = db_insert(:user)
     {:ok, community} = mock_community(owner)
+    filter = category_filter(community)
     conn = simu_conn(:user, actor)
 
     for {operation, expected} <- [subscribe_community: true, unsubscribe_community: false] do
@@ -41,7 +45,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
                    &1.source in ~w(communities_subscribers communities users))
              )
 
-      assert_projection(conn, community, actor, expected)
+      assert_projection(conn, community, actor, filter, expected)
 
       assert %{"viewerHasSubscribed" => false} =
                gq_query(simu_conn(:user, owner), @detail, %{slug: slug})
@@ -51,22 +55,46 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
   test "notification delivery preserves the actor's active subscription and direct notice" do
     {community, post, _, owner} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
+    filter = category_filter(community)
     conn = simu_conn(:user, actor)
     variables = %{community: community.slug, commandId: Ecto.UUID.generate()}
     assert %{"slug" => _} = gq_mutation(conn, S.Community.m(:subscribe_community), variables)
     membership = Repo.get_by!(CommunitySubscriber, community_id: community.id, user_id: actor.id)
 
-    assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+    command_id = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, command_id)
+
+    receipt =
+      Repo.get_by!(CommandReceipt, initiator_key: to_string(actor.id), command_id: command_id)
+
+    event = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
     assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
     assert {:ok, _} = CMS.Interactions.Consumers.run(:notification)
-    assert {:ok, []} = CMS.Interactions.Consumers.run(:notification)
+
+    assert %{status: :done} =
+             Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+
+    target = [article_id: post.id, user_id: owner.id, type: :upvote]
+    notice = Repo.get_by!(Notice, target)
+    assert notice.from_users_count == 1
+    actor_key = [notice_id: notice.id, user_id: actor.id]
+    assert Repo.get_by!(NoticeActor, actor_key)
+
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:notification)
+    assert Repo.get_by!(Notice, target) == notice
+    assert Repo.get_by!(NoticeActor, actor_key)
 
     assert Repo.get!(CommunitySubscriber, membership.id) == membership
-    assert_projection(conn, community, actor, true)
-    assert Repo.get_by!(Messaging.Model.Notice, article_id: post.id, user_id: owner.id)
+    assert_projection(conn, community, actor, filter, true)
   end
 
-  defp assert_projection(conn, community, actor, expected) do
+  defp category_filter(community) do
+    {:ok, category} = db_insert(:category)
+    assert {:ok, _} = CategoriesPersist.set_category(community, category)
+    %{category: category.slug}
+  end
+
+  defp assert_projection(conn, community, actor, filter, expected) do
     count = if expected, do: 1, else: 0
 
     assert Repo.exists?(
@@ -86,10 +114,13 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
              gq_query(conn, @detail, %{slug: community.slug})
 
     list =
-      gq_query(conn, S.Community.q(:paged_communities), %{pagi: %{offset: %{page: 1, size: 20}}})
+      gq_query(conn, S.Community.q(:paged_communities), %{
+        filter: filter,
+        pagi: %{offset: %{page: 1, size: 1}}
+      })
 
-    assert %{"viewerHasSubscribed" => ^expected} =
-             Enum.find(list["entries"], &(&1["slug"] == community.slug))
+    assert [%{"slug" => slug, "viewerHasSubscribed" => ^expected}] = list["entries"]
+    assert slug == community.slug
 
     page =
       gq_query(conn, S.Community.q(:paged_community_subscribers), %{community: community.slug})
