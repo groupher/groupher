@@ -1,0 +1,44 @@
+# EventHub 声明与登记
+
+> 状态：current
+
+本地首批实现覆盖 E0 代表合同、清单和 E1。当前应用装配为空。真实投递仍走 [CMS Outbox](../cms-outbox.md)、[互动消费](../cms-outbox-batch-consumption.md)及 Accounts 专用 Job。后续阶段见[实施计划](../../migrations/event-hub.md)、[运行合同](../roadmap/event-hub-execution.md)和[观测设计](../roadmap/event-hub-observability.md)。
+
+## 读取声明
+
+[声明入口](../../../backend/api/lib/groupher_server/event_hub.ex)通过单次 use 导入 event/2 和 listen/1。事件名称与监听键使用小写原子。声明 required 和 optional 字段，版本默认 1。监听模块设置 key，在处理函数前列出监听类型。纯发布模块只声明事件。编译后通过 **event_hub**/0 读取合同。
+
+[Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex)的静态装配含模块、执行责任、无监听用途及已知派生边。应用启动校验静态装配。检查命令和原生测试另按应用模块清单核对漏登。调用方可复用一次装配结果，通过 event/3 和 listener/2 查询原子或字符串名称。未知名称、未知版本和缺失执行责任均失败。派生报告列出参与环路的边，领域负责无变化时停止。
+
+在 backend/api 运行以下命令。CLI 只加载当前构建，实例为当前节点名，构建标识由应用版本和装配模块摘要组成。用 --instance 和 --build 核对预期身份，--event 和 --listener 筛选当前路由。CLI 只显示声明与字段名。历史交接证据待 E4。
+
+```sh
+MIX_ENV=test mix event_hub.check
+MIX_ENV=test mix event_hub.list
+mix test test/groupher_server/event_hub_test.exs
+```
+
+## 代表合同
+
+[原生夹具](../../../backend/api/test/groupher_server/event_hub_test.exs)含纯发布、纯监听及混合模块。以下身份用于验证声明。实际字段和关系实例由各领域接管前核定。
+
+| 事实       | 身份和边界                                                        | 监听与责任                                                                        |
+| ---------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 发布       | article、binding、revision 标识变化，首发依据须绑定原发生         | search 按文章和绑定合并，batch，handoff 确认到可靠交接                            |
+| 关注及撤销 | actor、recipient、relationship 加变化类型，撤销只作用于原关系实例 | notices 每项处理，runner 同事务确认                                               |
+| 互动       | fact、action、binding，保留每次增减                               | stats 批量处理精确工作，grouped 逐组确认                                          |
+| 资源删除   | asset、provider、storage_key，固定目标                            | cleanup 按目标合并，每项处理本地检查，runner 确认。供应商执行及未知结果归资源领域 |
+
+[Event](../../../backend/api/lib/groupher_server/event_hub/event.ex)提供当前回调元数据。[Meta](../../../backend/api/lib/groupher_server/event_hub/meta.ex)派生时继承 operation_ref，记录直接父事件。发生时间按 UTC 传递。调用方按变化提供 suboperation_ref，独立事实不能只凭操作身份去重。
+
+[Payload](../../../backend/api/lib/groupher_server/event_hub/payload.ex)从已解码 JSON 对象恢复声明键，校验版本、必填、额外字段和标量范围。当前支持 UTF-8 字符串、64 位整数和布尔值。领域验证器须明确返回 true，并负责类型、长度及枚举。互动夹具的 256 字节上限只用于样例。复合字段另按领域合同评审。
+
+[Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，E4 负责恢复。interaction 预留给专用事务。
+
+## 盘点与放行
+
+[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告检查静态路由、入口标记和指定写调用计数，动态分派及同文件同数量替换需要人工核对。
+
+首批主线为 d311019a4。独立 secondary 的 PostgreSQL 14.23 测试库已迁移 909 条，最新版本 20261221000200。只读索引查询使用 pg_indexes，筛选 cms 下的 outbox、interaction、search 和 member_preview_batch 前缀。应用声明检查及查询只访问内存和构建模块，无业务 SQL。测试命令和实测结果见[实施记录](../../migrations/event-hub.md#首批实施记录)。
+
+B0 仍缺修正计时后的 S2 对照。11 负责复测，07 负责 E0.A 的隐式写入及在途清理。评论路径经 Comments Job，互动通知组直接批量写入。先保留原负载证据，再做第二份对照。E0.B 的外部恢复依据、期限和长期防重须按目标补证。Search 保留文档键、待确认删除和定期对账，等联合切换。E2 另定物理结构。

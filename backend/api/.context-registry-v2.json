@@ -9,6 +9,7 @@
     "auth": { "mode": "strict" },
     "cms": { "mode": "strict" },
     "error_cat": { "mode": "strict" },
+    "event_hub": { "mode": "strict" },
     "jobs": { "mode": "strict" },
     "link_metadata": { "mode": "strict" },
     "messaging": { "mode": "strict" },

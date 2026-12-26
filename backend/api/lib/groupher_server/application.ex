@@ -25,6 +25,7 @@ defmodule GroupherServer.Application do
   @doc "Starts the environment-appropriate Groupher supervision tree."
   @spec start(any, any) :: {:error, any} | {:ok, pid}
   def start(_type, _args) do
+    GroupherServer.EventHub.registry!()
     GroupherServer.CMS.assets_endpoints_validate!()
     validate_public_cache!()
 
