@@ -179,13 +179,16 @@ defmodule GroupherServer.EventHub.Handoff do
 
   defp item_keys(_), do: {:error, :invalid_items}
 
-  defp item_key({kind, target}) when kind in [:target, :scope], do: target_key(kind, target)
+  defp item_key({item_type, target}) when item_type in [:target, :scope] do
+    target_key(item_type, target)
+  end
+
   defp item_key(_), do: nil
 
-  defp target_key(kind, target) do
+  defp target_key(item_type, target) do
     with {:ok, {type, parts}} <- Listener.target(target),
          true <- byte_size(Atom.to_string(type)) <= 128,
-         key = Jason.encode!([kind, type, parts]),
+         key = Jason.encode!([item_type, type, parts]),
          true <- byte_size(key) <= 1536 do
       key
     else

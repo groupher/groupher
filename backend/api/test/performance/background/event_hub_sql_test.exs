@@ -530,12 +530,12 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
     result.id
   end
 
-  defp dispatch_fixture(kind, contract, ids, per_event) do
+  defp dispatch_fixture(scenario, contract, ids, per_event) do
     size = length(ids)
-    due = capture(kind, "hub", "scan", size, fn -> EventHub.Handoff.due(size) end)
+    due = capture(scenario, "hub", "scan", size, fn -> EventHub.Handoff.due(size) end)
     assert Enum.sort(due) == Enum.sort(ids)
 
-    capture(kind, "hub", "handoff", size, fn ->
+    capture(scenario, "hub", "handoff", size, fn ->
       for id <- due do
         assert {:ok, _} = EventHub.handoff(contract, id, %{})
       end
@@ -595,8 +595,8 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
     [Map.take(root, fields) | Enum.flat_map(root["Plans"] || [], &plan_nodes/1)]
   end
 
-  defp capture(kind, path, phase, size, run) do
-    key = "event-hub." <> kind <> "/" <> path <> "-" <> phase
+  defp capture(scenario, path, phase, size, run) do
+    key = "event-hub." <> scenario <> "/" <> path <> "-" <> phase
 
     {{:ok, result}, sample} = SqlCapture.capture(Ecto.UUID.generate(), key, run)
 
@@ -611,7 +611,7 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
   end
 
   # 对账在采样窗口外。字段大小与整行字节分列，不用作 WAL 或索引写入量。
-  defp record_sizes(kind, event_id) do
+  defp record_sizes(scenario, event_id) do
     sizes =
       Repo.one!(
         from(e in Model.Event,
@@ -626,7 +626,7 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
 
     File.write!(
       System.fetch_env!("SCENARIO_SQL_REPORT") <> ".sizes",
-      Jason.encode!(%{case: kind, sizes: sizes}) <> "\n",
+      Jason.encode!(%{case: scenario, sizes: sizes}) <> "\n",
       [:append]
     )
   end

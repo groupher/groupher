@@ -69,6 +69,20 @@ defmodule GroupherServer.EventHub.Progress do
     end
   end
 
+  @doc "同一目标只领取一个进度行，按最早等待时间调度。"
+  def claim_batch(listener, limit) when is_binary(listener) and byte_size(listener) in 1..128 do
+    query =
+      from(p in Model.Progress,
+        where: p.listener_key == ^listener and p.requested > p.applied,
+        order_by: [p.oldest_pending_at, p.id],
+        update: [set: [captured_requested: p.requested]]
+      )
+
+    Lease.claim_batch(query, limit)
+  end
+
+  def claim_batch(_, _), do: {:error, :invalid_queue}
+
   @doc "领取时以数据库当前请求代次为确认上限。"
   def claim(id) do
     query =
