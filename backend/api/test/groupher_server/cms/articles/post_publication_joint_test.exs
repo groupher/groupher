@@ -223,7 +223,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, %{fact: ^fact}} = PostPublicationJoint.source(event.id)
   end
 
-  test "审核阻断保留选版与当前提及，但不登记 P1 和来源事件", f do
+  test "解除审核才登记原选版的 P1、真实提及与来源；回滚和恢复不重复登记", f do
     assert {:ok, %{community: config}} = ReviewBot.configs_for_target(f.community.id, :article)
 
     config
@@ -232,26 +232,155 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
     command = Ecto.UUID.generate()
 
-    assert {:ok, %{article: article, public: public}} =
-             CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
-               command_id: command
-             )
+    {published, held_sql} =
+      SqlCapture.capture("review_held", "post_publication_joint", fn ->
+        CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
+          command_id: command
+        )
+      end)
+
+    assert {:ok, %{article: article, public: public}} = published
 
     operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
     assert public.snapshot_id
 
-    assert Repo.get_by!(CMS.Model.ArticleReviewBlock,
-             article_id: article.id,
-             community_id: f.community.id,
-             type: :ai_review_hold
-           )
+    hold =
+      Repo.get_by!(CMS.Model.ArticleReviewBlock,
+        article_id: article.id,
+        community_id: f.community.id,
+        type: :ai_review_hold
+      )
+
+    pending = Repo.get!(CMS.Articles.PostPublications.Pending, article.id)
+    binding = Repo.get!(CMS.Model.BindingInstance, pending.scope_ref)
+    assert binding.community_id == f.community.id
 
     mention_edge =
       Repo.get_by!(Relation, source_article_id: article.id, target_user_id: f.reader.id)
 
+    assert mention_edge.occurrences_count == 2
     refute Repo.get_by(Receipt, instance_id: mention_edge.id)
     refute Repo.get_by(PostPublication, target_ref: article.id)
     refute Repo.get_by(Event, type: "post_first_visible", operation_ref: operation)
+
+    {late_reader, late_rule} = choose_reader(f)
+    assert late_rule.boundary > f.rule.boundary
+
+    request_id = hold.artiment_review_id
+
+    assert {:ok, _} =
+             Repo.transact_result(fn -> CMS.Review.Requests.claim_in_transaction(request_id) end)
+
+    release = fn -> CMS.Review.apply_result_internal(request_id, %{"status" => "clear"}) end
+
+    assert {:error, :abort_release} =
+             Repo.transact_result(fn ->
+               assert {:ok, %{applied_at: %DateTime{}}} = release.()
+               assert Repo.get_by!(PostPublication, target_ref: article.id)
+               assert Repo.get_by!(Event, type: "post_first_visible", operation_ref: request_id)
+               assert Repo.get_by!(Receipt, instance_id: mention_edge.id)
+               {:error, :abort_release}
+             end)
+
+    assert Repo.reload!(hold).resolved_at == nil
+    assert Repo.reload!(pending) == pending
+    refute Repo.get_by(PostPublication, target_ref: article.id)
+    refute Repo.get_by(Event, type: "post_first_visible", operation_ref: request_id)
+    refute Repo.get_by(Receipt, instance_id: mention_edge.id)
+
+    {result, sql} = SqlCapture.capture("review_release", "post_publication_joint", release)
+    assert {:ok, %{applied_at: %DateTime{}}} = result
+    fact = Repo.get_by!(PostPublication, target_ref: article.id)
+    event = Repo.get_by!(Event, type: "post_first_visible", operation_ref: request_id)
+    receipt = Repo.get_by!(Receipt, instance_id: mention_edge.id)
+    assert fact.selection_ref == public.snapshot_id
+    assert fact.selection_operation_ref == operation
+    assert fact.scope_ref == pending.scope_ref
+    assert fact.physical_binding_id == binding.physical_binding_id
+    assert fact.rule_boundary == late_rule.boundary
+    assert receipt.occurrence_ref == fact.occurrence_ref
+    assert receipt.selection_ref == fact.selection_ref
+    assert receipt.recipient_id == f.reader.id
+
+    assert {:ok, %{fact: ^fact, source_event_id: source_id}} =
+             PostPublicationJoint.source(event.id)
+
+    assert source_id == event.id
+    refute Repo.get(CMS.Articles.PostPublications.Pending, article.id)
+    {stale, replay_sql} = SqlCapture.capture("review_replay", "post_publication_joint", release)
+    assert {:ok, :stale} = stale
+
+    for table <- ["post_publications", "event_hub_events", "mention_receipts"] do
+      insert? = &(&1.source == table and &1.verb == "INSERT")
+      assert Enum.count(sql.queries, insert?) == 1
+      refute Enum.any?(held_sql.queries, insert?)
+      refute Enum.any?(replay_sql.queries, insert?)
+    end
+
+    for {name, sample} <- [held: held_sql, release: sql, review_replay: replay_sql] do
+      IO.inspect(
+        {name, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs,
+         Enum.sum(Enum.map(sample.queries, & &1.queryUs))},
+        label: "P1 review SQL"
+      )
+    end
+
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "subs_post_publication")
+    assert {:ok, claim} = WorkItems.claim(work.id)
+    assert {:ok, [_]} = Runner.run(registry, :subs_post_publication, [claim])
+    assert [_, _] = original_matches = matches(fact)
+
+    assert MapSet.new(original_matches, &{&1.condition_id, &1.recipient_id}) ==
+             MapSet.new([
+               {f.rule.condition_id, f.reader.id},
+               {late_rule.condition_id, late_reader.id}
+             ])
+
+    for match <- original_matches do
+      assert match.source_event_id == event.id
+      assert match.selection_ref == fact.selection_ref
+    end
+
+    {:ok, reviewer} = scan_user()
+
+    %CMS.Model.CommunityAdmin{}
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: reviewer.id,
+      community_id: f.community.id,
+      permissions: %{"review.decide" => true}
+    })
+    |> Repo.insert!()
+
+    for action <- [:reject, :approve] do
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "article:#{article.id}",
+                 "community:#{f.community.id}",
+                 action,
+                 reviewer,
+                 Ecto.UUID.generate()
+               )
+
+      if action == :reject do
+        assert {:error, :post_publication_source_unverified} =
+                 PostPublicationJoint.source(event.id)
+      end
+    end
+
+    assert {:ok, %{fact: ^fact}} = PostPublicationJoint.source(event.id)
+    assert Repo.get_by!(PostPublication, target_ref: article.id) == fact
+    assert Repo.get_by!(Receipt, instance_id: mention_edge.id) == receipt
+    assert matches(fact) == original_matches
+
+    assert [^source_id] =
+             Repo.all(
+               from(e in Event,
+                 where: e.type == "post_first_visible" and e.payload["target_ref"] == ^article.id,
+                 select: e.id
+               )
+             )
   end
 
   test "三页首发扫描可接管失联领取，原条件去重，暂停恢复和重订不会追认", f do
