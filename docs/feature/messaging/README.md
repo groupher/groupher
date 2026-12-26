@@ -29,13 +29,17 @@ GraphQL mailbox
 
 [事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
 
-关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实原创建凭据与当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
+[多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读退订只在当前授权明确有效时保留历史，拒绝或未知均不能恢复隐藏行。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
+
+关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实 Accounts.Fans.Fact.capture 返回的 relation_ref、首次创建时间、当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论、首发或编辑发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
-[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)在已追平投影上按本人及分类分页，单条使用所见上界，全分类使用操作凭据。[滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)按活动顺序分批验证当前权限。现有游标包含已见组集合，大小随翻页增长，仅用于小样本对照。正式接管须完成固定长度续查、当前权限与原实例重验、缓存、GraphQL、生成客户端及在途任务联验。
+[滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)由服务端分批验证当前权限。调用 NotificationScan.page 传入本人、分类、授权修订、页大小和单批预算，首次游标为 nil。扫描未完成时仅给续查游标。完成后按最后可见活动与展示 ID 排序，游标只含固定数量的定位字段。扫描冻结首次成员上界，新增留待刷新。授权回调在锁内返回当前修订及可见事实集合，缺证拒绝推进。
 
-在受管独立测试库运行 `MIX_ENV=test mix test test/groupher_server/messaging/notification_store_test.exs test/groupher_server/messaging/notification_race_test.exs test/groupher_server/messaging/notification_snapshot_test.exs test/groupher_server/cms/request_detail_test.exs`。规模对照见[MSG1.3～1.5](../../migrations/evidence/messaging-msg1-3-5.md)。
+[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 要求两类使用同一授权修订，返回前再次核对。等价重放保留进行中的标读，实际依据或展示变化使旧工作失效。全分类确认以操作编号防重，每批最多 500 个展示。收到 `pending` 时以相同操作编号续作，完整完成时返回累计确认数。已提交的操作遇到过期、确认撤权或原扫描失效时，返回 `%{state: :partial, affected_count: count}`，只报告原操作已经提交的展示数。相同收件人、分类与操作号的重放返回原终态，不查询消息，也不启动新工作。暂时无法确定授权时返回不可用，仍可在原扫描有效期内重试。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
+
+[扫描回归](../../../backend/api/test/groupher_server/messaging/notification_scan_test.exs)和[独立连接回归](../../../backend/api/test/groupher_server/messaging/notification_race_test.exs)覆盖失效、迟到和标读。[MSG3 实测记录](../../migrations/evidence/messaging-msg3.md)说明复验方式、规模和限制。早期对照见[MSG1.3～1.5](../../migrations/evidence/messaging-msg1-3-5.md)。
 
 ## 名称和数据现状
 

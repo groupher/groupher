@@ -190,6 +190,89 @@ defmodule GroupherServer.Test.Messaging.NotificationTerminalTest do
     assert {:ok, []} = NotificationStore.page(owner, 10, "mention")
   end
 
+  test "同组失权只隐藏对应成员，恢复和重放沿用原成员与代次", %{event: event, owner: owner} do
+    {:ok, other} = db_insert(:user)
+
+    second = %{
+      event
+      | actor_id: other.id,
+        source: {:comment, 2, :reply, 9, %{{:reply, "r2"} => @proof}}
+    }
+
+    assert {:ok, [:created, :created]} = NotificationStore.create_batch([event, second])
+    assert {:ok, [%{id: group, actor_count: 2}]} = NotificationStore.page(owner, 10)
+    before = members(owner)
+    denied = evidence(event, %{@reply => %{@proof | authorized: false}})
+    assert {:ok, :withdrawn} = NotificationStore.reconcile(denied)
+    assert {:ok, :withdrawn} = NotificationStore.reconcile(denied)
+    assert {:ok, [%{id: ^group, actor_count: 1}]} = NotificationStore.page(owner, 10)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
+    assert {:ok, :notification} = NotificationStore.reconcile(event)
+    assert {:ok, :notification} = NotificationStore.reconcile(event)
+    assert before == members(owner)
+    assert {:ok, [%{id: ^group, actor_count: 2}]} = NotificationStore.page(owner, 10)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
+    assert {:ok, :withdrawn} = NotificationStore.reconcile(denied)
+
+    assert {:ok, :withdrawn} =
+             NotificationStore.reconcile(evidence(event, %{@reply => %{@proof | revoked: true}}))
+
+    assert {:ok, :withdrawn} = NotificationStore.reconcile(event)
+    assert {:ok, [%{id: ^group, actor_count: 1}]} = NotificationStore.page(owner, 10)
+  end
+
+  test "已读组中最后一条订阅依据撤销保留读界，临时失权仍可隐藏", %{event: event, owner: owner} do
+    combined = evidence(event, %{@reply => @proof, @sub => @proof})
+    assert {:ok, [:created]} = NotificationStore.create_batch([combined])
+    assert {:ok, [%{id: group}]} = NotificationStore.page(owner, 10)
+    assert {:ok, ref} = NotificationRead.reference(owner, group, &access/1)
+    assert {:ok, 1} = NotificationRead.confirm(owner, ref, &access/1)
+    # 以独立的原依据终止凭据构造订阅撤销到达前的组内快照。
+    assert {1, _} =
+             Repo.update_all(
+               from(r in "notice_reasons",
+                 join: n in "notice_facts",
+                 on: n.id == r.notice_id,
+                 where: n.recipient_id == ^owner and r.type == "reply"
+               ),
+               [set: [revoked_at: DateTime.utc_now()]],
+               prefix: @prefix
+             )
+
+    before = members(owner)
+    withdrawal = %{combined | proof: :subscription_withdrawn}
+    assert {:ok, :withdrawn} = NotificationStore.withdraw_subscription(withdrawal, "s1")
+    assert {:ok, :unchanged} = NotificationStore.withdraw_subscription(withdrawal, "s1")
+    assert {:ok, :notification} = NotificationStore.reconcile(combined)
+    assert before == members(owner)
+    assert {:ok, [%{id: ^group, unread: false}]} = NotificationStore.page(owner, 10)
+    assert {:ok, 0} = NotificationRead.confirm(owner, ref, &access/1)
+    assert {:ok, :hidden} = NotificationStore.visibility(%{combined | proof: :hidden})
+    assert {:ok, []} = NotificationStore.page(owner, 10)
+    denied = evidence(event, %{@reply => @proof, @sub => %{@proof | authorized: false}})
+    assert {:ok, :withdrawn} = NotificationStore.reconcile(denied)
+    assert {:ok, []} = NotificationStore.page(owner, 10)
+    assert {:error, :unavailable} = NotificationRead.confirm(owner, ref, &access/1)
+    assert {:ok, :visible} = NotificationStore.visibility(%{combined | proof: :visible})
+    assert {:ok, [%{id: ^group, unread: false}]} = NotificationStore.page(owner, 10)
+    assert before == members(owner)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+    assert {:ok, :withdrawn} = NotificationStore.withdraw(%{combined | proof: :withdrawn})
+    assert {:ok, []} = NotificationStore.page(owner, 10)
+  end
+
+  defp members(owner) do
+    Repo.all(
+      from(m in "message_members",
+        where: m.recipient_id == ^owner,
+        order_by: m.id,
+        select: {m.id, m.message_id, m.generation, m.active, m.visible}
+      ),
+      prefix: @prefix
+    )
+  end
+
+  defp access(ids), do: {:ok, 1, MapSet.new(ids)}
   defp evidence(event, reasons), do: %{event | source: {:comment, 1, :reply, 9, reasons}}
 
   defp reasons(owner) do

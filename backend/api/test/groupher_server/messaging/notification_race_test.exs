@@ -6,7 +6,7 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
   import Ecto.Query
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.Messaging
-  alias Messaging.{NotificationRead, NotificationStore}
+  alias Messaging.{NotificationRead, NotificationScan, NotificationStore}
 
   @prefix "messaging"
 
@@ -26,12 +26,20 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
       Sandbox.unboxed_run(Repo, fn ->
         Repo.transaction(fn ->
           notices = from(n in "notice_facts", where: n.recipient_id == ^owner, select: n.id)
+          scans = from(s in "inbox_scans", where: s.recipient_id == ^owner, select: s.id)
+
+          for table <- ~w(inbox_scan_actors inbox_scan_entries) do
+            Repo.delete_all(from(row in table, where: row.scan_id in subquery(scans)),
+              prefix: @prefix
+            )
+          end
 
           Repo.delete_all(from(r in "notice_reasons", where: r.notice_id in subquery(notices)),
             prefix: @prefix
           )
 
-          for table <- ~w(read_receipts message_members messages unread_summaries notice_facts) do
+          for table <-
+                ~w(inbox_scans inbox_revisions read_receipts message_members messages unread_summaries notice_facts) do
             Repo.delete_all(from(row in table, where: row.recipient_id == ^owner),
               prefix: @prefix
             )
@@ -170,19 +178,19 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
         assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(owner)
         assert {:ok, [:created]} = NotificationStore.create_batch([event])
         assert {:ok, [%{id: group}]} = NotificationStore.page(owner, 10)
-        assert {:ok, reference} = NotificationRead.reference(owner, group)
+        assert {:ok, reference} = NotificationRead.reference(owner, group, &access/1)
         refute id == group
         {group, reference}
       end)
 
     assert [{:ok, 1}, {:ok, [:created]}] =
              race([:confirm, :append], fn
-               :confirm -> NotificationRead.confirm(owner, ref)
+               :confirm -> NotificationRead.confirm(owner, ref, &access/1)
                :append -> NotificationStore.create_batch([%{event | source: {:follow, 2}}])
              end)
 
     Sandbox.unboxed_run(Repo, fn ->
-      assert {:ok, 0} = NotificationRead.confirm(owner, ref)
+      assert {:ok, 0} = NotificationRead.confirm(owner, ref, &access/1)
       assert {:ok, %{mention: 1, notification: 1}} = NotificationRead.summary(owner)
       assert {:ok, rows} = NotificationStore.page(owner, 10)
       assert [%{id: unread_id}] = Enum.filter(rows, & &1.unread)
@@ -245,6 +253,84 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
       assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
     end)
   end
+
+  test "撤权与标读并发时仅扣一次，失效引用不能重新确认", %{event: event} do
+    owner = event.recipient_id
+
+    ref =
+      Sandbox.unboxed_run(Repo, fn ->
+        assert {:ok, [:created]} = NotificationStore.create_batch([event])
+
+        assert {:ok, %{entries: [%{id: id}], complete: true}} =
+                 NotificationScan.page(owner, "notification", 1, 10, 500, nil, &access/1)
+
+        assert {:ok, reference} = NotificationRead.reference(owner, id, &access/1)
+        reference
+      end)
+
+    [confirmed, hidden] =
+      race([:confirm, :hidden], fn
+        :confirm -> NotificationRead.confirm(owner, ref, &access/1)
+        :hidden -> NotificationStore.visibility(%{event | proof: :hidden})
+      end)
+
+    assert confirmed in [{:ok, 1}, {:error, :unavailable}]
+    assert hidden == {:ok, :hidden}
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+      assert {:error, :unavailable} = NotificationRead.confirm(owner, ref, &access/1)
+      assert {:ok, :visible} = NotificationStore.visibility(%{event | proof: :visible})
+
+      assert {:error, :unavailable} =
+               NotificationRead.confirm(owner, ref, fn ids -> {:ok, 2, MapSet.new(ids)} end)
+
+      assert {:ok, %{notification: count}} = NotificationRead.summary(owner)
+      assert count == if(confirmed == {:ok, 1}, do: 0, else: 1)
+    end)
+  end
+
+  test "相同操作并发续读与清理串行，未过期的工作不被后台删除", %{event: event} do
+    owner = event.recipient_id
+    operation = Ecto.UUID.generate()
+
+    Sandbox.unboxed_run(Repo, fn ->
+      for batch <- Enum.chunk_every(1..501, 100) do
+        facts =
+          for id <- batch do
+            %{event | scope: {:binding, 101}, source: {:upvote, to_string(id), :article, id}}
+          end
+
+        assert {:ok, _} = NotificationStore.create_batch(facts)
+      end
+
+      assert {:ok, %{continuation: cursor}} =
+               NotificationScan.page(owner, "notification", 1, 10, 500, nil, &access/1)
+
+      assert {:ok, %{entries: [_ | _]}} =
+               NotificationScan.page(owner, "notification", 1, 10, 500, cursor, &access/1)
+
+      assert {:ok, %{state: :pending, affected_count: 500}} =
+               NotificationRead.all(owner, "notification", operation, &access/1)
+    end)
+
+    [first, second, cleanup] =
+      race([:read, :read, :cleanup], fn
+        :read -> NotificationRead.all(owner, "notification", operation, &access/1)
+        :cleanup -> NotificationScan.cleanup(owner, "notification", 500)
+      end)
+
+    assert first == {:ok, 501}
+    assert second == {:ok, 501}
+    assert cleanup in [{:ok, :empty}, {:ok, 500}]
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+      assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
+    end)
+  end
+
+  defp access(ids), do: {:ok, 1, MapSet.new(ids)}
 
   defp race(items, operation) do
     parent = self()

@@ -1,0 +1,166 @@
+defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
+  @moduledoc """
+  隔离验证的来源事务。调用方持有完整领域准入，提交前重取选版、资格和修订。
+
+      原实例 -> 来源锁 -> CMS.documents -> 证据核验 -> 原子写入
+  """
+
+  import Ecto.Query
+  alias GroupherServer.{CMS, Repo, Search}
+  alias CMS.Articles.{BindingInstances, MutationLock}
+  alias CMS.Model.{ArticleBinding, BindingInstance, SearchRevisionStep}
+  alias CMS.SearchArtiments.{Documents, RevisionHistory}
+
+  @doc "当前证据变化时拒绝整批，禁止提交调用方传入的历史内容。"
+  def persist_current_in_transaction(keys, expected) do
+    with {:ok, rows} <- current_in_transaction(keys),
+         true <- rows == expected do
+      Search.persist_documents(rows)
+    else
+      false -> {:error, :stale_revision}
+      error -> error
+    end
+  end
+
+  @doc "只接受已关闭实例的完整历史键。"
+  def persist_closed_in_transaction(keys) do
+    with {:ok, evidence} <- RevisionHistory.history_in_transaction(keys) do
+      rows = Enum.map(evidence, &document(&1, %{state: :deleted}))
+      Search.persist_documents(rows)
+    end
+  end
+
+  @doc "在来源事务中重新生成当前文档，缺失或错误选版使整批失败。"
+  def current_in_transaction(keys) do
+    with {:ok, refs} <- RevisionHistory.validate(keys),
+         {:ok, ctx} <- context(refs, keys),
+         {:ok, evidence} <- RevisionHistory.current_in_transaction(keys),
+         {:ok, rows} <- Documents.documents(keys, ctx),
+         {:ok, steps} <- proofs(evidence) do
+      checked = Enum.zip_with(evidence, rows, &verify(&1, &2, steps))
+
+      if length(checked) == length(keys) and Enum.all?(checked, &is_map/1) do
+        {:ok, checked}
+      else
+        {:error, :source_mismatch}
+      end
+    end
+  end
+
+  defp context(refs, keys) do
+    instances = Repo.all(from(i in BindingInstance, where: i.id in ^refs and is_nil(i.closed_at)))
+    pairs = Enum.map(instances, &{&1.article_id, &1.community_id})
+    physical = Enum.map(instances, & &1.physical_binding_id)
+
+    with true <- length(instances) == length(refs),
+         {:ok, :pass} <- MutationLock.admit_pairs(pairs),
+         bindings = Repo.all(from(b in ArticleBinding, where: b.id in ^physical)),
+         {:ok, active} <- BindingInstances.resolve_active_scopes_in_transaction(bindings),
+         true <- MapSet.new(active) == MapSet.new(instances),
+         {:ok, :pass} <- lock_comments(keys) do
+      threads = Map.new(keys, fn {_, thread, _, ref} -> {ref, thread} end)
+
+      scopes =
+        Map.new(active, fn row ->
+          scope = Map.take(row, [:physical_binding_id, :community_ref, :article_id])
+          {row.id, Map.put(scope, :thread, Map.fetch!(threads, row.id))}
+        end)
+
+      {:ok,
+       %Search.Ctx{
+         registry: %{},
+         entry: :index,
+         purpose: :index,
+         actor: nil,
+         communities: Enum.map(active, & &1.community_ref),
+         index_scopes: scopes
+       }}
+    else
+      false -> {:error, :scope_mismatch}
+      error -> error
+    end
+  end
+
+  defp lock_comments(keys) do
+    ids = for {:comment, _, id, _} <- keys, do: String.to_integer(id)
+
+    ids
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, :pass}, fn id, _ ->
+      case MutationLock.lock_comment(id, :shared) do
+        {:ok, :pass} = result -> {:cont, result}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp proofs(rows) do
+    targets =
+      Enum.flat_map(rows, fn row ->
+        [
+          {:article, row.article_id, row.article_revision},
+          {:binding, Integer.to_string(row.scope_ref), row.binding_revision},
+          {row.type, row.resource_ref, row.resource_revision}
+        ]
+      end)
+      |> Enum.uniq()
+
+    condition =
+      Enum.reduce(targets, dynamic(false), fn {type, id, revision}, acc ->
+        dynamic(
+          [s],
+          ^acc or (s.target_type == ^type and s.target_ref == ^id and s.revision == ^revision)
+        )
+      end)
+
+    steps = Repo.all(from(s in SearchRevisionStep, where: ^condition))
+
+    if length(steps) == length(targets) do
+      {:ok, Map.new(steps, &{{&1.target_type, &1.target_ref}, &1})}
+    else
+      {:error, :missing_revision}
+    end
+  end
+
+  defp verify(row, content, steps) do
+    parent = Map.fetch!(steps, {:article, row.article_id})
+    scope = Map.fetch!(steps, {:binding, Integer.to_string(row.scope_ref)})
+    resource = Map.fetch!(steps, {row.type, row.resource_ref})
+    identity = [:type, :thread, :resource_ref, :scope_ref, :article_id, :community_ref]
+
+    if Map.take(content, identity) == Map.take(row, identity) and
+         Enum.all?(
+           [parent, scope, resource],
+           &(&1.article_id == row.article_id and &1.thread == row.thread)
+         ) and
+         valid_content?(content, parent, scope, resource) do
+      document(row, content)
+    end
+  end
+
+  defp valid_content?(%{state: :deleted}, _, _, resource), do: resource.state == :deleted
+  defp valid_content?(_, _, _, %{state: :deleted}), do: false
+  defp valid_content?(%{state: :withdrawn}, _, _, _), do: true
+
+  defp valid_content?(
+         %{state: :active} = content,
+         %{state: :live},
+         %{state: :live},
+         %{state: :live} = resource
+       ) do
+    case content.type do
+      :article ->
+        content.snapshot_id == resource.snapshot_id
+
+      :comment ->
+        content.body_version == resource.body_version and content.body_hash == resource.body_hash
+    end
+  end
+
+  defp valid_content?(_, _, _, _), do: false
+
+  defp document(row, content) do
+    row |> Map.drop([:close_operation_ref, :close_reason]) |> Map.merge(content)
+  end
+end

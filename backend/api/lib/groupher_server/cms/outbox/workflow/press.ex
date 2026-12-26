@@ -45,7 +45,26 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Press do
     end
   end
 
-  defp invalidate(%{event: "press.cache_invalidation", contract_version: 1} = event) do
+  defp invalidate(
+         %{
+           event: "press.config_invalidation",
+           contract_version: 1,
+           data: %{"slug" => slug, "target" => target}
+         } = event
+       ) do
+    with {:ok, :pass} <- Outbox.validate_event_contract(event),
+         {id, ""} <- Integer.parse(event.resource_id),
+         %Community{slug: ^slug} <- Repo.get(Community, id) do
+      CMS.Press.Invalidation.deliver_frozen(slug, target)
+    else
+      _ -> {:error, :press_target_changed}
+    end
+  end
+
+  defp invalidate(%{event: "press.config_invalidation"}), do: {:error, :press_target_changed}
+
+  defp invalidate(%{event: "press.cache_invalidation", contract_version: 1, data: data} = event)
+       when data == %{} do
     case Integer.parse(event.resource_id) do
       {community_id, ""} ->
         case Repo.get(Community, community_id) do

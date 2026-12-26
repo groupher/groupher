@@ -119,6 +119,24 @@ defmodule GroupherServer.Jobs do
   defdelegate public_cache_purge_job(arg1), to: GroupherServer.Jobs.Workflow
 
   @doc """
+  登记同一 Press 失效意图的不可跳过唤醒。
+
+  ## Examples
+
+      Jobs.require_press_invalidation(event_id)
+  """
+  defdelegate require_press_invalidation(event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  检查当前 Press 意图的在途任务。
+
+  ## Examples
+
+      Jobs.press_invalidation_registered?(event_id)
+  """
+  defdelegate press_invalidation_registered?(event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   在调用方事务中登记必须可发现的缓存失效任务。
 
   ## Examples

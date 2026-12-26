@@ -401,13 +401,13 @@
       "decision": "复用"
     },
     {
-      "type": "press.cache_invalidation",
+      "type": "press.config_invalidation",
       "source": "cms/press/effects",
       "entry": "enqueue_invalidation",
       "transaction": "调用方事务",
       "operation_ref": "operation_ref",
       "key": "community,op",
-      "payload": "{}",
+      "payload": "slug,target",
       "worker": "CMSOutboxPress",
       "queue": "press",
       "receiver": "Press",
