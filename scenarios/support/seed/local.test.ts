@@ -23,13 +23,14 @@ test('从指定 checkout 直接调用 Bun Seed CLI', async () => {
     await writeFile(
       join(cli, 'cli.ts'),
       `
+        import { fileURLToPath } from 'node:url'
         const expected = ['seed', 'case', 'theme-edit-permission', '--community',
           ${JSON.stringify(run)}, '--run', ${JSON.stringify(run)}, '--json']
         if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(expected) ||
             process.env.GROUPHER_USER_TOKEN) process.exit(1)
         console.log(JSON.stringify({
           ...${JSON.stringify(response(['case', 'theme-edit-permission']))},
-          environment: process.cwd(),
+          environment: fileURLToPath(new URL('../../../../', import.meta.url)),
         }))
       `,
     )
@@ -140,6 +141,7 @@ test('固定 run 和社区，只有当前 owner 的发布命令携带凭据', as
 test('错 checkout、run、命令、状态、结果和私密异常均失败且不泄露原文', async () => {
   for (const change of [
     { environment: '/other/checkout' },
+    { environment: 'fixture/checkout' },
     { run: 'other' },
     { command: 'user login' },
     { status: 'partial' },

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { isAbsolute, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { seedCasePhases } from '../../../local/dev-hub/src/server/local-test-error.ts'
@@ -98,7 +99,9 @@ export function createLocalSeed(environment: Environment, run: string, execute =
       throw new ScenarioSeedError('invalid-json')
     }
     if (
-      envelope?.environment !== environment.root ||
+      typeof envelope?.environment !== 'string' ||
+      !isAbsolute(envelope.environment) ||
+      resolve(envelope.environment) !== environment.root ||
       envelope.run !== run ||
       envelope.command !== command ||
       envelope.status !== status ||
