@@ -164,7 +164,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert exist_in?(post_comment_2, comments.entries)
     end
 
-    test "a plain create persists no Mention endpoint or notification",
+    test "a plain create persists no Mention relation or notification",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -176,7 +176,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
                  Ecto.UUID.generate()
                )
 
-      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
+      refute Repo.get_by(CMS.Model.Mentions.Relation, source_comment_id: comment.id)
       event = Repo.get_by!(CMS.Outbox.Event, event: "comment.post_created", resource_id: post.id)
       assert event.data["mention_notification"] == nil
     end
@@ -195,7 +195,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "soft delete does not create a missing Comment endpoint",
+    test "deletion does not create a missing Comment relation",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -212,7 +212,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert {:ok, %{comment: deleted}} =
                CMS.Comments.delete_comment(comment, user, delete_command_id)
 
-      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
+      refute Repo.get_by(CMS.Model.Mentions.Relation, source_comment_id: comment.id)
       body = Repo.get_by!(CMS.Model.CommentBody, comment_id: comment.id)
       assert deleted.body.body_hash == body.body_hash
     end

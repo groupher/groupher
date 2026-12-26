@@ -141,12 +141,26 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
     assert {:ok, event} =
              Repo.transact_result(fn ->
-               CMS.ArtimentMentions.Effects.enqueue_notifications(
-                 ref,
-                 "revision:gone",
-                 Ecto.UUID.generate(),
-                 f.community.id,
-                 [f.actor.id]
+               binding =
+                 Repo.get_by!(CMS.Model.ArticleBinding,
+                   article_id: f.article.id,
+                   community_id: f.community.id
+                 )
+
+               {:ok, scope} = CMS.Mentions.Query.active_scope(binding)
+
+               CMS.Mentions.Notifications.enqueue(
+                 %{
+                   "source_type" => "post",
+                   "source_ref" => ref,
+                   "community_id" => f.community.id,
+                   "binding_id" => binding.id,
+                   "binding_ref" => scope.instance_id,
+                   "selection_ref" => Ecto.UUID.generate(),
+                   "body_hash" => nil,
+                   "instance_ids" => [Ecto.UUID.generate()]
+                 },
+                 Ecto.UUID.generate()
                )
              end)
 

@@ -967,7 +967,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, updated_state} <- Lifecycle.increment_version(state),
          {:ok, updated_binding} <- ensure_ticket_number(binding, target_lifecycle_state),
          {:ok, _public} <-
-           maybe_select_ticket_public(article, snapshot, target_lifecycle_state, context.actor),
+           maybe_select_ticket_public(
+             article,
+             updated_binding,
+             snapshot,
+             target_lifecycle_state,
+             context
+           ),
          {:ok, activity} <-
            log_ticket_activity(
              article,
@@ -1082,16 +1088,26 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:error, ErrorCat.invalid_visibility_transition()}
   end
 
-  defp maybe_select_ticket_public(_article, nil, :draft, _actor), do: {:ok, :pass}
+  defp maybe_select_ticket_public(_article, _binding, nil, :draft, _context), do: {:ok, :pass}
 
   defp maybe_select_ticket_public(
          article,
+         binding,
          {%ArticleSnapshot{} = snapshot, %ArticleWorkingCopy{} = working_copy},
          :published,
-         actor
+         context
        ) do
-    with {:ok, _public} <-
-           CMS.Tickets.Content.select_public(article, snapshot, actor),
+    snapshot = Repo.preload(snapshot, :body)
+
+    with {:ok, public} <-
+           CMS.Tickets.Content.select_public(article, snapshot, context.actor),
+         {:ok, _} <-
+           CMS.Mentions.capture_article_in_transaction(
+             public,
+             snapshot,
+             binding,
+             context.operation_ref
+           ),
          {:ok, :pass} <- CMS.Tickets.Content.delete_workspace(article, working_copy) do
       {:ok, :pass}
     end

@@ -26,7 +26,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Articles.Query, as: ArticleQuery
   alias CMS.Comments.{Effects, Mentions, Persist, Query, Summary}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Gate.Context.Access.PostComment
   alias CMS.ErrorCat, as: CmsErrorCat
@@ -298,7 +297,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              op,
              review,
              summary,
-             result.mention_notification,
+             result.notice,
              context.record_contribution?
            ) do
       {:ok, result}
@@ -331,28 +330,18 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
          {:ok, _} <-
            record_created_metric(thread, article, community, comment, operation_ref),
-         {:ok, mentions} <- Mentions.created(comment, article, operation_ref, community.id),
-         {:ok, :pass} <- new_comment_graph_revision(thread) do
+         {:ok, captured} <- Mentions.created(comment, article, operation_ref, community.id) do
       {:ok,
        %{
          comment: comment,
          comment_lifecycle: lifecycle,
+         notice: captured.notice,
          article: article,
          community: community,
-         command_id: command_id,
-         mention_notification: mention_notification(mentions)
+         command_id: command_id
        }}
     end
   end
-
-  defp new_comment_graph_revision(:post), do: {:ok, :pass}
-  defp new_comment_graph_revision(_thread), do: Revision.bump()
-
-  defp mention_notification(%{dispatch_result: %{notify_user_ids: _} = notification}) do
-    notification
-  end
-
-  defp mention_notification(_mentions), do: nil
 
   defp created_result(
          %Confirmation{data: %{"comment_id" => result_key}},
@@ -580,7 +569,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _} <-
            record_comment_metric(article, community, replied_comment, operation_ref),
          {:ok, _} <- Mentions.created(replied_comment, article, operation_ref, community.id),
-         {:ok, :pass} <- Revision.bump(),
          {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
       {:ok,
        %{

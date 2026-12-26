@@ -21,7 +21,6 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
   alias Activity.Model.CommunityLog
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
   alias CMS.Communities.{Const, Effects, Transaction}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Model.{Community, CommunityAdmin, CommunityLifecycle, CommunityLifecycleBlocker}
 
@@ -742,8 +741,7 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
   end
 
   defp reconcile_lifecycle_effect(before_lifecycle, after_lifecycle, operation_ref) do
-    with {:ok, :pass} <- Revision.bump(),
-         {:ok, :pass} <-
+    with {:ok, :pass} <-
            Effects.lifecycle_changed(before_lifecycle, after_lifecycle, operation_ref) do
       after_lifecycle
     else
@@ -782,15 +780,11 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
              audit_action,
              Map.merge(metadata, %{from_state: from_state, to_state: state})
            ),
-         {:ok, :pass} <- maybe_bump_graph_revision(from_state, state),
          {:ok, :pass} <-
            Effects.lifecycle_changed(lifecycle, updated, Keyword.get(opts, :operation_ref)) do
       {:ok, updated}
     end
   end
-
-  defp maybe_bump_graph_revision(state, state), do: {:ok, :pass}
-  defp maybe_bump_graph_revision(_before, _after), do: Revision.bump()
 
   defp insert_blocker(attrs, opts) do
     attrs =

@@ -541,7 +541,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end)
   end
 
-  test "a plain Post comment commits in A while B's binding removal holds the graph revision" do
+  test "a plain Post comment commits in A while B's binding removal holds its own binding" do
     Sandbox.unboxed_run(Repo, fn ->
       {a, public, _, owner} = mock_article(:post)
       {:ok, b} = mock_community(owner)
@@ -554,7 +554,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
                Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
 
       with_paused_command(
-        :unmirror_revision,
+        :unmirror_binding,
         fn -> Repo.transact(fn -> BindingPersist.unmirror(post, b, Ecto.UUID.generate()) end) end,
         fn _holder ->
           writer = connection(fn -> create_comment_command(public, actor) end)
@@ -1452,8 +1452,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       (query =~ "FOR NO KEY UPDATE" or query =~ "FOR UPDATE")
   end
 
-  defp pause?(:unmirror_revision, query) do
-    String.contains?(query, ~s(UPDATE "cms"."mentions_graph_state"))
+  defp pause?(:unmirror_binding, query) do
+    String.contains?(query, ~s(DELETE FROM "cms"."article_bindings"))
   end
 
   defp pause?(:post_upvote, query) do

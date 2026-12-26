@@ -67,7 +67,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
     assert Map.delete(restricted, :total) == Map.delete(before, :total)
   end
 
-  test "a plain Post Comment needs no mention endpoint or notification" do
+  test "a plain Post Comment needs no mention relation or notification" do
     {community, article, _attrs, author} = mock_article(:post)
 
     assert {:ok, comment} =
@@ -80,9 +80,8 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
                Ecto.UUID.generate()
              )
 
-    refute Repo.get_by(CMS.Model.Mentions.Endpoint,
-             type: :comment,
-             comment_id: comment.id
+    refute Repo.get_by(CMS.Model.Mentions.Relation,
+             source_comment_id: comment.id
            )
 
     event = Repo.get_by!(OutboxEvent, event: "comment.post_created", resource_id: article.id)

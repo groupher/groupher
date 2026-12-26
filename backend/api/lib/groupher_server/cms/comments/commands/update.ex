@@ -19,7 +19,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   alias GroupherServer.{Accounts, CMS, ReviewBot}
   alias Accounts.Model.User
   alias CMS.{FrontDesk, Comments}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Comments.{Effects, Mentions}
   alias Comments.Persist
@@ -146,7 +145,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
          {:ok, _review} <-
            register_comment_review(updated, lifecycle, community_id, operation_ref),
          {:ok, _} <- Mentions.update(updated, operation_ref, community_id),
-         {:ok, :pass} <- Revision.bump(),
          {:ok, _} <-
            enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref) do
       {:ok, %{comment: updated, article: article, command_id: command_id}}

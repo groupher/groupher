@@ -506,7 +506,7 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp payload_projection(event, data) when event in ["mention.notify"] do
-    GroupherServer.CMS.ArtimentMentions.Effects.payload_projection(event, data)
+    GroupherServer.CMS.Mentions.Effects.payload_projection(event, data)
   end
 
   defp payload_projection(event, data)
