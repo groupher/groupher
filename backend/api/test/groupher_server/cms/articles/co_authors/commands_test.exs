@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.CommandsTest do
   alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorEvent, ArticleCoAuthorRequest, Author}
   alias CMS.Outbox.Event
   alias Jobs.CMSOutboxArticleCoAuthor
-  alias Messaging.Model.Notice
+  alias Messaging.{NotificationRequest, NotificationStore}
 
   test "invite acceptance creates the member and delivers both durable notices" do
     {_community, public, _article, owner} = mock_article(:post)
@@ -66,22 +66,18 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.CommandsTest do
         )
       )
 
-    assert length(events) == 2
+    assert MapSet.new(Enum.map(events, &{&1.data["event_type"], &1.data["recipient_id"]})) ==
+             MapSet.new([{"created", subject.id}, {"decided", owner.id}])
 
     for event <- events do
       assert {:ok, :pass} =
                CMSOutboxArticleCoAuthor.perform(%Oban.Job{args: %{"event_id" => event.id}})
     end
 
-    notices =
-      Repo.all(
-        from(notice in Notice,
-          where: notice.request_id == ^request.id,
-          order_by: notice.event_type
-        )
-      )
-
-    assert Enum.map(notices, & &1.event_type) == [:created, :decided]
-    assert Enum.sort(Enum.map(notices, & &1.user_id)) == Enum.sort([owner.id, subject.id])
+    for recipient <- [owner.id, subject.id] do
+      assert {:ok, [%{id: notice}]} = NotificationStore.page(recipient, 10)
+      assert {:ok, %{id: id, status: :decided}} = NotificationRequest.detail(recipient, notice)
+      assert id == request.id
+    end
   end
 end

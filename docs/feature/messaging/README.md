@@ -37,7 +37,9 @@ GraphQL mailbox
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
-[共同作者请求批量复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/query.ex)核对原请求 UUID、原文章 UUID、当前请求修订和事件，拒绝过期的待处理请求；同一篇文章复用一次详情所用的文章权限和管理 Gate。该查询仅用于隔离验证。请求状态、共同作者成员、Passport 授权和文章可见性的变更尚未接入收件箱授权修订，混合来源的公开列表与标读继续拒绝未接入的事实。
+[共同作者请求批量复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/query.ex)核对原请求 UUID、原文章 UUID、当前请求修订和事件，拒绝过期的待处理请求；同一篇文章复用一次详情所用的文章权限和管理 Gate。该查询仅用于隔离验证。
+
+[共同作者请求终态](../../../backend/api/lib/groupher_server/cms/articles/co_authors/effects.ex)在原命令事务内推进原创建通知收件人的授权修订：邀请对应请求对象，申请对应文章所有者。文章锁之后按账号 ID 升序锁定收件人与其他参与者，再锁请求；更新请求后使旧扫描和标读引用失效，并在同一事务内登记结果通知。回滚时三者一并恢复。重新申请使用新 UUID，旧结果任务重放不会再次推进授权修订。未决请求在回读时按当前时间核对有效期；持久化过期终态时才推进修订。成员、Passport 授权和文章可见性的变更尚未全部接入，公开列表与标读继续拒绝未接入的事实。
 
 在统一收件箱候选中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间或合法文章分类时拒绝认领。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 

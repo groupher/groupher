@@ -37,6 +37,17 @@ defmodule GroupherServer.Messaging do
     as: :changed_in_transaction
 
   @doc """
+  调用方持有原请求收件人锁时，在生命周期事务内使旧扫描和阅读引用失效。
+
+  ## Examples
+
+      Messaging.invalidate_inbox_access_in_transaction([original_recipient_id], DateTime.utc_now())
+  """
+  defdelegate invalidate_inbox_access_in_transaction(recipients, now),
+    to: Messaging.NotificationScan,
+    as: :invalidate_access_in_transaction
+
+  @doc """
   按分类读取本人授权的展示及续查游标。
 
   ## Examples

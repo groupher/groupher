@@ -36,11 +36,36 @@ defmodule GroupherServer.Messaging.NotificationScan do
 
   @doc "在收件人锁内推进事实修订。单纯追加由冻结的成员上界隔离。"
   def invalidate(recipient, now) do
-    conflict = from(r in "inbox_revisions", update: [inc: [revision: 1], set: [updated_at: ^now]])
+    invalidate_locked([recipient], now, %{}, revision: 1)
+  end
+
+  @doc "在调用方已按账号 ID 升序取得收件人锁的事务中，批量推进授权修订。"
+  def invalidate_access_in_transaction(recipients, now) when is_list(recipients) do
+    if Repo.in_transaction?() do
+      invalidate_locked(
+        Enum.sort(Enum.uniq(recipients)),
+        now,
+        %{access_revision: 2},
+        revision: 1,
+        access_revision: 1
+      )
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp invalidate_locked(recipients, now, initial, increments) do
+    conflict =
+      from(r in "inbox_revisions", update: [inc: ^increments, set: [updated_at: ^now]])
+
+    rows =
+      for recipient <- recipients do
+        Map.merge(initial, %{recipient_id: recipient, inserted_at: now, updated_at: now})
+      end
 
     Repo.insert_all(
       "inbox_revisions",
-      [%{recipient_id: recipient, inserted_at: now, updated_at: now}],
+      rows,
       prefix: @prefix,
       conflict_target: [:recipient_id],
       on_conflict: conflict
@@ -48,7 +73,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
 
     query =
       from(s in "inbox_scans",
-        where: s.recipient_id == ^recipient and s.state in ["scanning", "ready", "reading"]
+        where: s.recipient_id in ^recipients and s.state in ["scanning", "ready", "reading"]
       )
 
     Repo.update_all(query, [set: [state: "invalid", updated_at: now]], prefix: @prefix)

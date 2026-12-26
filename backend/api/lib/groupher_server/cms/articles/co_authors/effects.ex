@@ -5,22 +5,57 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
       request command -> Outbox intent -> Messaging Notice after commit
   """
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Model.{ArticleCoAuthorEvent, ArticleCoAuthorRequest}
   alias CMS.Outbox.DedupeKey
 
   @request_events [:created, :decided, :cancelled, :expired]
 
-  @doc "Enqueues one stable request Notice intent per recipient in the caller transaction."
+  @doc "原请求结束时推进原通知收件人的授权修订，再登记结果通知。"
+  def request_closed(
+        %ArticleCoAuthorRequest{status: event} = request,
+        actor,
+        recipients,
+        owner,
+        operation
+      )
+      when event in [:decided, :cancelled, :expired] do
+    recipient = original_recipient(request, owner)
+
+    with {:ok, :invalidated} <-
+           Messaging.invalidate_inbox_access_in_transaction([recipient], DateTime.utc_now()) do
+      enqueue_request_notice(request, event, actor, recipients, operation)
+    end
+  end
+
+  @doc "冻结创建事件时，邀请通知对象，申请通知文章所有者。"
+  def original_recipient(%ArticleCoAuthorRequest{type: :invite, subject_user_id: subject}, _),
+    do: subject
+
+  def original_recipient(%ArticleCoAuthorRequest{type: :apply}, %User{id: owner}), do: owner
+
+  @doc "在原事务中登记待处理请求的创建通知。"
   def request_notice(
-        %ArticleCoAuthorRequest{} = request,
-        event,
+        %ArticleCoAuthorRequest{status: :pending} = request,
+        :created,
         actor,
         recipients,
         operation_ref
-      )
-      when event in @request_events and is_list(recipients) and is_binary(operation_ref) do
+      ) do
+    enqueue_request_notice(request, :created, actor, recipients, operation_ref)
+  end
+
+  def request_notice(_, _, _, _, _), do: {:error, :invalid_article_co_author_effect}
+
+  defp enqueue_request_notice(
+         %ArticleCoAuthorRequest{} = request,
+         event,
+         actor,
+         recipients,
+         operation_ref
+       )
+       when event in @request_events and is_list(recipients) and is_binary(operation_ref) do
     with true <- Repo.in_transaction?(),
          {:ok, actor_data} <- actor_data(actor),
          true <- Enum.all?(recipients, &(is_integer(&1) and &1 > 0)) do
@@ -58,7 +93,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
     end
   end
 
-  def request_notice(_, _, _, _, _), do: {:error, :invalid_article_co_author_effect}
+  defp enqueue_request_notice(_, _, _, _, _), do: {:error, :invalid_article_co_author_effect}
 
   @doc "Records one immutable authorization event in the caller transaction."
   def record_event(attrs) when is_map(attrs) do

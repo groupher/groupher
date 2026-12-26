@@ -158,9 +158,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.RemoveMember do
                operation_index: index
              }),
            {:ok, _} <-
-             Effects.request_notice(
+             Effects.request_closed(
                cancelled,
-               :cancelled,
                actor,
                [
                  if(actor.id == request.subject_user_id,
@@ -168,6 +167,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.RemoveMember do
                    else: request.subject_user_id
                  )
                ],
+               locked.owner,
                operation
              ) do
         {:cont, {:ok, :pass}}

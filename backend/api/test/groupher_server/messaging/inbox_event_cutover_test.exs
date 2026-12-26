@@ -8,9 +8,18 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
   alias Accounts.Model.UserFollower
   alias CMS.Articles.CoAuthors.Commands.CreateRequest
   alias CMS.Articles.CoAuthors.Query, as: CoAuthorQuery
-  alias CMS.Model.{Article, ArticlePublic, ArticleSnapshot, CommunityAdmin}
+
+  alias CMS.Model.{
+    Article,
+    ArticleCoAuthorRequest,
+    ArticlePublic,
+    ArticleSnapshot,
+    CommunityAdmin
+  }
+
   alias CMS.Outbox.Event
   alias Messaging.{NotificationRead, NotificationRequest, NotificationSnapshot, NotificationStore}
+  alias Messaging.{NotificationAccess, NotificationScan}
   alias GroupherServer.Performance.SqlCapture
 
   test "首发事务冻结独立发生与业务时间，重放只保留原名单" do
@@ -151,6 +160,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
     event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
     assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    assert {:ok, [%{id: message, notice_id: notice}]} = NotificationStore.page(subject.id, 10)
     assert {:ok, _} = Accounts.follow_user(stranger, subject)
     relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: stranger.id)
     follow = Fact.source("user_followed", Jason.encode!([relation.id]))
@@ -218,6 +228,20 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, ^expected} =
              CoAuthorQuery.visible_request_occurrences(owner, [original, another])
 
+    authorize_request = fn
+      [] ->
+        NotificationAccess.authorize(subject.id, [])
+
+      [^notice] ->
+        {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+        {:ok, allowed} = CoAuthorQuery.visible_request_occurrences(subject, [original])
+
+        {:ok, revision,
+         if(MapSet.member?(allowed, original), do: MapSet.new([notice]), else: MapSet.new())}
+    end
+
+    assert {:ok, ref} = NotificationRead.reference(subject.id, message, authorize_request)
+
     assert {:ok, _} =
              CMS.Articles.CoAuthors.cancel_request(
                request.id,
@@ -231,5 +255,141 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
     assert {:ok, ^expected} =
              CoAuthorQuery.visible_request_occurrences(subject, [original, cancelled])
+
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, ref, authorize_request)
+  end
+
+  test "申请结束与授权修订同事务，旧回读和标读失效，迟到结果保持新申请" do
+    {_, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    {:ok, follower} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+    assert {:ok, _} = Accounts.follow_user(subject, owner)
+    assert {:ok, _} = Accounts.follow_user(follower, owner)
+
+    for actor <- [subject, follower] do
+      relation = Repo.get_by!(UserFollower, user_id: owner.id, follower_id: actor.id)
+      source = Fact.source("user_followed", Jason.encode!([relation.id]))
+
+      assert {:ok, {:ok, :completed}} =
+               Repo.transaction(fn ->
+                 Delivery.handle(source, %{item_key: Delivery.target_key(owner.id)})
+               end)
+    end
+
+    authorize = &NotificationAccess.authorize(owner.id, &1)
+    assert {:ok, revision, _} = authorize.([])
+    assert {:ok, [%{id: message}]} = NotificationStore.page(owner.id, 10)
+    assert {:ok, ref} = NotificationRead.reference(owner.id, message, authorize)
+    scan = &NotificationScan.page(owner.id, "notification", revision, 1, 1, &1, authorize)
+    assert {:ok, %{pending: true, continuation: cursor}} = scan.(nil)
+
+    apply_for_article = fn ->
+      CreateRequest.execute(
+        article,
+        subject,
+        :apply,
+        %{"article.read_draft" => true},
+        subject,
+        Ecto.UUID.generate()
+      )
+    end
+
+    assert {:ok, first} = apply_for_article.()
+    assert {:ok, ^revision, _} = authorize.([])
+
+    cancel = fn ->
+      CMS.Articles.CoAuthors.cancel_request(
+        first.id,
+        first.revision,
+        subject,
+        Ecto.UUID.generate()
+      )
+    end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = cancel.()
+               assert {:ok, advanced, _} = authorize.([])
+               assert advanced == revision + 1
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert %{status: :pending, revision: 1} = Repo.get!(ArticleCoAuthorRequest, first.id)
+    assert {:ok, ^revision, _} = authorize.([])
+    assert [_created] = Repo.all(from(event in Event, where: event.resource_id == ^first.id))
+
+    assert Repo.exists?(
+             from(scan in "inbox_scans",
+               where: scan.recipient_id == ^owner.id and scan.state == "scanning"
+             ),
+             prefix: "messaging"
+           )
+
+    assert {:ok, _} = cancel.()
+    assert {:ok, after_cancel, _} = authorize.([])
+    assert after_cancel == revision + 1
+    assert {:error, :unavailable} = scan.(cursor)
+    assert {:error, :unavailable} = NotificationRead.confirm(owner.id, ref, authorize)
+
+    assert {:ok, second} = apply_for_article.()
+    assert second.id != first.id
+
+    {decision, sample} =
+      SqlCapture.capture("coauthor-reject", "coauthor-lifecycle", fn ->
+        CMS.Articles.CoAuthors.decide_request(
+          second.id,
+          second.revision,
+          :reject,
+          nil,
+          owner,
+          Ecto.UUID.generate()
+        )
+      end)
+
+    assert {:ok, _} = decision
+    assert {:ok, after_reject, _} = authorize.([])
+    assert after_reject == after_cancel + 1
+
+    assert Enum.count(sample.queries, &(&1.source == "inbox_revisions" and &1.verb == "INSERT")) ==
+             1
+
+    assert Enum.count(sample.queries, &(&1.source == "inbox_scans" and &1.verb == "UPDATE")) == 1
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({SqlCapture.counts(sample.queries), sample.elapsedUs}, label: "拒绝申请 SQL")
+
+      sample.queries
+      |> Enum.filter(fn query ->
+        query.source in ["inbox_revisions", "inbox_scans"] or
+          String.contains?(Map.get(query, :normalizedSql, ""), "FOR UPDATE")
+      end)
+      |> Enum.map(&Map.take(&1, [:source, :normalizedSql]))
+      |> IO.inspect(label: "拒绝申请锁与修订 SQL")
+    end
+
+    assert {:ok, third} = apply_for_article.()
+    assert third.id not in [first.id, second.id]
+    created = Repo.get_by!(Event, resource_id: third.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, created)
+
+    delayed =
+      Repo.one!(
+        from(event in Event,
+          where:
+            event.resource_id == ^first.id and event.event == "article.co_author_request" and
+              fragment("?->>'event_type'", event.data) == "cancelled"
+        )
+      )
+
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, delayed)
+    assert {:ok, :replayed} = Messaging.notify(:article_co_author_request, delayed)
+    assert {:ok, ^after_reject, _} = authorize.([])
+
+    fresh = {third.id, article.id, third.revision, :created}
+    stale = {first.id, article.id, first.revision, :created}
+    expected = MapSet.new([fresh])
+    assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [stale, fresh])
+    assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(owner)
   end
 end

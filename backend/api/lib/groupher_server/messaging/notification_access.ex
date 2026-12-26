@@ -19,10 +19,11 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       when is_integer(recipient) and recipient > 0 do
     if Repo.in_transaction?() do
       now = DateTime.utc_now()
-      NotificationScan.invalidate(recipient, now)
-      query = from(r in "inbox_revisions", where: r.recipient_id == ^recipient)
-      {1, _} = Repo.update_all(query, [inc: [access_revision: 1]], prefix: "messaging")
-      hide_removed_relation(payload)
+
+      with {:ok, :invalidated} <-
+             NotificationScan.invalidate_access_in_transaction([recipient], now) do
+        hide_removed_relation(payload)
+      end
     else
       {:error, :transaction_required}
     end
