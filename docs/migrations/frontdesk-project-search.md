@@ -277,7 +277,7 @@ Scenarios 见[S2.3 真实来源隔离联验](business-scenarios.md#搜索与索�
 - [ ] S2.3 用 10,000 条评论复测取消发布后立即重新发布。按[乱序写入步骤](../feature/search/roadmap/execution-and-indexing.md#文档与变更)让一批旧撤回在新修订写入后落库，断言重叠键非空、新修订及内容不被覆盖、受限或已删除评论不复活。
 - [ ] S2.4 依赖 S2.3。实现 mix search.rebuild。按[停机重建](../feature/search/roadmap/execution-and-indexing.md#停机重建)对照 S2.3 各关键状态下夹具独立声明的业务预期、增量快照与全量结果。禁止用生产索引逻辑推导预期，三方的有效键、绑定、修订、检索内容必须一致。注入批次失败后从头重跑，旧任务不得复活已删项。断言失败时 rebuild_id 不变，成功时更新。
 - [ ] S2.4 在清空索引前和重建后分别运行 S1 真实关键词查询。按停机重建样例逐键验证编辑后旧词消失、新词出现、保留词仍命中，取消发布、重新发布及删除后均符合夹具预期。
-      已完成独立沙箱对照。五个状态分别比较手写有效键、增量快照和重新枚举后的完整文档，保留撤回和终局行。按标题与正文连续词直接查询 search.documents，核对 Docker、Kubernetes、安装教程和独立评论。真实 S1 排名查询、重建失败恢复与 rebuild_id 切换待 S2.4 正式接入。
+      独立前置切片见[停机命令](../feature/search/README.md#postgresql-索引停机重建)和[来源事务对照](../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)。命令对隔离索引执行分批重建、终局历史枚举、批次失败回滚和 `rebuild_id` 切换。夹具直接对 `search.documents` 执行 S1 的 PostgreSQL 排名和匹配，分别检查编辑、撤回、重发和删除。正式 S2.4 仍待 S2.3 的真实增量接线与联验。
 
 ### S3 · 领域执行（各项并行，依赖 S0.4 和 Q2）
 

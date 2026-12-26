@@ -18,6 +18,7 @@ export const infrastructureTimeoutOwners = new Map([
   ['groupher_server/analysis/web/provider/umami.ex', 'Umami HTTP client'],
   ['groupher_server/cms/assets/provider_deletion.ex', 'asset provider HTTP client'],
   ['groupher_server/cms/search_artiments/algolia.ex', 'Algolia HTTP client'],
+  ['groupher_server/search/rebuild.ex', 'operator PostgreSQL index rebuild transaction'],
   ['groupher_server/public_cache/delivery_config.ex', 'cache delivery HTTP client configuration'],
   ['groupher_server/public_cache/cloudflare.ex', 'Cloudflare HTTP client'],
   ['groupher_server/cms/command/receipt/runner.ex', 'receipt transaction owner'],
