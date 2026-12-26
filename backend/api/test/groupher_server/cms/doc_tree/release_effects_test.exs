@@ -24,6 +24,8 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   }
 
   alias CMS.Outbox.Event
+  alias CMS.SearchArtiments.RevisionSource
+  alias GroupherServer.Performance.SqlCapture
 
   @rollback_schemas [
     CMS.Model.Article,
@@ -1590,6 +1592,9 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   test "a restored draft with prior publication history can publish a new public head" do
     Sandbox.unboxed_run(Repo, fn ->
       f = prepare_release(:publication)
+      article_id = f.article.id
+      source = %{target_type: :article, article_id: article_id, thread: :doc, action: :restore}
+
       publish_pending(f)
 
       original_lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: f.article.id)
@@ -1629,18 +1634,42 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
       {:ok, queue} = Queue.read(f.community)
 
-      assert {:ok, _restored} =
-               RestoreWorkspaceNode.execute(
-                 f.community,
-                 queue.tree_lock_version,
-                 queue.queue_revision,
-                 deleted.trash_action_id,
-                 trash_item.record_revision,
-                 :restore_original,
-                 nil,
-                 f.actor,
-                 Ecto.UUID.generate()
-               )
+      assert {:error, :invalid_source} =
+               Repo.transact_result(fn ->
+                 RevisionSource.read(Ecto.UUID.generate(), [source])
+               end)
+
+      command = Ecto.UUID.generate()
+
+      assert {:ok, [%{state: :withdrawn} = evidence]} =
+               Repo.transact_result(fn ->
+                 assert {:ok, _} =
+                          RestoreWorkspaceNode.execute(
+                            f.community,
+                            queue.tree_lock_version,
+                            queue.queue_revision,
+                            deleted.trash_action_id,
+                            trash_item.record_revision,
+                            :restore_original,
+                            nil,
+                            f.actor,
+                            command
+                          )
+
+                 operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+
+                 {result, capture} =
+                   SqlCapture.capture(article_id, "draft restore", fn ->
+                     RevisionSource.read(operation, [source])
+                   end)
+
+                 counts = SqlCapture.counts(capture.queries)
+                 IO.inspect({counts["sql-count"], counts["query-us"]}, label: "草稿恢复修订")
+                 result
+               end)
+
+      refute Map.has_key?(evidence, :snapshot_id)
+      refute Repo.get(CMS.Model.ArticlePublic, article_id)
 
       restored_lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: f.article.id)
       assert restored_lifecycle.state == :draft

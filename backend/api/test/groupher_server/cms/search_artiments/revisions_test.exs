@@ -229,6 +229,13 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
                           source(article, :restore)
                         ])
 
+               assert %{state: :live, snapshot_id: ^snapshot} =
+                        Repo.get_by!(SearchRevisionStep,
+                          target_type: :article,
+                          target_ref: article.id,
+                          revision: 4
+                        )
+
                assert {:ok,
                        [%{article_revision: 4}, %{article_revision: 4, resource_revision: 1}]} =
                         RevisionHistory.current_in_transaction(keys)

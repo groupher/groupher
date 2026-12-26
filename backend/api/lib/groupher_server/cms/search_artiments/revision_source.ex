@@ -181,6 +181,9 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
       state == :destroy and action == :destroy ->
         {:ok, %{state: :deleted}}
 
+      state == :draft and action == :restore ->
+        {:ok, %{state: :withdrawn}}
+
       state in [:draft, :deleted] and action in [:withdraw, :create, :review] ->
         {:ok, %{state: :withdrawn}}
 
