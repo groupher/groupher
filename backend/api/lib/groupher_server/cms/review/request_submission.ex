@@ -62,12 +62,13 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
         community_id,
         configs
       ) do
-    with {:ok, scopes} <- review_policy_snapshots(configs, :publish, :all) do
+    with {:ok, scopes} <- review_policy_snapshots(configs, :publish, :all),
+         {:ok, evidence} <- CMS.Review.Media.comment_evidence(body, community_id) do
       {:ok,
        %{
-         body_version: body.version,
-         body_hash: body.body_hash,
-         images: CMS.Review.Media.comment_images(body.json, community_id),
+         body_version: evidence.version,
+         body_hash: evidence.body_hash,
+         images: evidence.images,
          scopes: scopes
        }}
     end

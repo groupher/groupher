@@ -112,17 +112,17 @@ F1.3、MG0 通过后由 CMS.Mentions 主责，按 [MG1](mentions.md) 共用一�
 
 ### F4 · 审核与资产（依赖 F1）
 
-- [ ] 对照 [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex) 的路径正则与 Assets.Refs 的节点遍历。用正文图片、重复路径、纯文本路径、非图片、跨社区、失效和版本不符的资产列出差集。先解释每项差异并补测试，禁止漏审或把解析失败当空集。
-- [ ] 迁移 comments/commands/{create,update}、review/{request_submission,commands/recheck}、articles/{publication,binding_review}、doc_tree/publish/queue_release 和 assets/refs 的重复提取。纯 SQL 精简选列保留。文章审核继续使用已提交 Snapshot 引用。封面、暗色封面、显式引用、资产验证与签名留在领域。
-- [ ] 断言审核输入覆盖、用途、去重、版本与资源使用历史，正文失败时不得提交错误引用。运行 F4 命令并比较发布和重审 SQL。
+- [x] 对照 [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex) 的路径正则与 Assets.Refs 的节点遍历。用正文图片、重复路径、纯文本路径、非图片、跨社区、失效和版本不符的资产列出差集。先解释每项差异并补测试，禁止漏审或把解析失败当空集。
+- [x] 迁移 comments/commands/{create,update}、review/{request_submission,commands/recheck}、articles/{publication,binding_review}、doc_tree/publish/queue_release 和 assets/refs 的重复提取。纯 SQL 精简选列保留。文章审核继续使用已提交 Snapshot 引用。封面、暗色封面、显式引用、资产验证与签名留在领域。
+- [x] 断言审核输入覆盖、用途、去重、版本与资源使用历史，正文失败时不得提交错误引用。运行 F4 命令并比较发布和重审 SQL。
 
 #### F4 · 依赖核对
 
-当前仅盘点。F2 与 F4 分别在发布链中处理提及与审核。06 负责评论局部选列，后续迁移需依据实际选列标记，不能把完整正文假设套到部分字段上。
+[取证差集、SQL 与回归](evidence/frontdesk-review-assets.md)记录 #694 合并基线上的原生结果。F2 与 F4 共享已选 Snapshot，分别在发布链中处理提及与审核。评论创建、编辑及重放依赖 #694 的完整正文标记，局部选列由 06 维护。
 
 - [评论创建](../../backend/api/lib/groupher_server/cms/comments/commands/create.ex)和[更新](../../backend/api/lib/groupher_server/cms/comments/commands/update.ex)从原始正文 JSON 取审核图片。[RequestSubmission](../../backend/api/lib/groupher_server/cms/review/request_submission.ex)冻结首发 version、body_hash 和图片，后续按同一版本与哈希取 plain_text，保留此处的精简 SQL。[重审](../../backend/api/lib/groupher_server/cms/review/commands/recheck.ex)按当前策略范围核对可用社区。
 - [Review.Media](../../backend/api/lib/groupher_server/cms/review/media.ex)从序列化正文扫描 original 路径，去重并筛选社区内 active 图片。纯文本和代码中的路径可能命中。[BodyRefs](../../backend/api/lib/groupher_server/cms/assets/body_refs.ex)按节点保留重复位置，另含附件、嵌入和显式引用。[Assets.Refs](../../backend/api/lib/groupher_server/cms/assets/refs.ex)在 WorkingCopy 事务内验证资源归属、状态，合并封面及附件，再复制使用关系到 Snapshot。两条证据分别核对，不能用结构候选替代审核路径。
-- [文章发布](../../backend/api/lib/groupher_server/cms/articles/publication.ex)和[绑定审核](../../backend/api/lib/groupher_server/cms/articles/binding_review.ex)按 Snapshot 引用、用途及图片类型取证。[Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)和重审额外过滤 active。此差异需要先验证失效图片和版本不符的行为。签名仍核验状态、版本、类型及大小。评论扫描异常当前返回空集，迁移前补失败反例并确认整单失败的边界。
+- [文章发布](../../backend/api/lib/groupher_server/cms/articles/publication.ex)和[绑定审核](../../backend/api/lib/groupher_server/cms/articles/binding_review.ex)按 Snapshot 引用、用途及图片类型取证。[Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)和重审额外过滤 active。签名核验状态、版本、类型及大小，失效或错版导致整批失败。评论先验证完整正文，非法结构返回错误。资源归属错误回滚写入，保留原关系。
 
 ### F5 · 收口与阶段交付（依赖 F2、F3、F4）
 

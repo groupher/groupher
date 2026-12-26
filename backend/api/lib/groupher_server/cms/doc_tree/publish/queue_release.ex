@@ -353,7 +353,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   end
 
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs_for_target(nil, :article) do
+    with {:ok, configs} <- ReviewBot.configs_for_target(nil, :article),
+         {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]) do
       CMS.Review.RequestSubmission.register_in_transaction(
         %{
           type: :article,
@@ -363,7 +365,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
         },
         %{
           title: snapshot.title || "",
-          body: CMS.Articles.Body.document(snapshot).plain_text || "",
+          body: text,
           images: CMS.Review.Media.article_snapshot_images(snapshot.id)
         },
         configs,
