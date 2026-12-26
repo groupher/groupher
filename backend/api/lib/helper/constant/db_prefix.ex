@@ -20,6 +20,7 @@ defmodule Helper.Constant.DBPrefix do
   @analysis "analysis"
   @delivery "delivery"
   @messaging "messaging"
+  @search "search"
   @log "log"
   @activity "activity"
   @alert_wall "alert_wall"
@@ -31,6 +32,9 @@ defmodule Helper.Constant.DBPrefix do
   def cms, do: @cms
   @doc "Returns the Messaging PostgreSQL schema prefix."
   def messaging, do: @messaging
+
+  @doc "返回 Search 的 PostgreSQL schema 前缀。"
+  def search, do: @search
   @doc "Returns the Delivery PostgreSQL schema prefix."
   def delivery, do: @delivery
   @doc "Returns the Analysis PostgreSQL schema prefix."
