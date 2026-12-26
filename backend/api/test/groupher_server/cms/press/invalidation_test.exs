@@ -109,9 +109,58 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     assert {:error, :press_invalidation_request_failed} = Invalidation.invalidate("elixir")
   end
 
+  test "配置更新在无端点时显式禁用，不向随后启用的服务补发" do
+    {community, _post, _attrs, user} = mock_article(:post)
+    command_id = Ecto.UUID.generate()
+    System.delete_env("PRESS_INTERNAL_URL")
+
+    assert {:ok, _} =
+             CMS.Press.update_config(
+               community,
+               %{feed_enabled: true, feed_threads: [:post]},
+               user,
+               command_id
+             )
+
+    event =
+      Repo.get_by!(Event,
+        operation_ref: receipt_operation(user, command_id),
+        event: "press.config_invalidation"
+      )
+
+    assert event.data == %{"slug" => community.slug, "target" => "disabled"}
+    cache_token(start_endpoint(200))
+    Application.put_env(:groupher_server, :press_invalidation_test_pid, self())
+    assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+    refute_received {:press_invalidation_received, _}
+  end
+
+  test "定向配置缺少冻结字段时拒绝投递，不能按文章派生重新解析" do
+    {:ok, community} = db_insert(:community)
+    cache_token(start_endpoint(200))
+    Application.put_env(:groupher_server, :press_invalidation_test_pid, self())
+
+    with_jobs(fn ->
+      {:ok, event} =
+        Repo.transact_result(fn ->
+          CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+        end)
+
+      Repo.update!(Ecto.Changeset.change(event, data: %{}))
+      assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+      assert %{status: :failed, last_error_code: "press_target_changed"} =
+               Repo.get!(Event, event.id)
+
+      refute_received {:press_invalidation_received, _}
+    end)
+  end
+
   test "the Press workflow leaves an authentication failure retryable" do
     {community, _post, _attrs, user} = mock_article(:post)
     command_id = Ecto.UUID.generate()
+    System.put_env("PRESS_INTERNAL_URL", "https://press.invalid")
+    System.put_env("PRESS_INTERNAL_RESOURCE", "https://press.invalid/#{System.unique_integer()}")
 
     assert {:ok, _config} =
              CMS.Press.update_config(
@@ -122,10 +171,8 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
              )
 
     operation_ref = receipt_operation(user, command_id)
-    event = Repo.get_by!(Event, operation_ref: operation_ref, event: "press.cache_invalidation")
+    event = Repo.get_by!(Event, operation_ref: operation_ref, event: "press.config_invalidation")
 
-    System.put_env("PRESS_INTERNAL_URL", "https://press.invalid")
-    System.put_env("PRESS_INTERNAL_RESOURCE", "https://press.invalid/#{System.unique_integer()}")
     Application.put_env(:groupher_server, GroupherServer.ServiceAuth.Client, [])
 
     assert {:error, :press_invalidation_auth_failed} =
@@ -335,7 +382,304 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     worker.perform(%Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 3})
   end
 
-  test "a completed Command replay restores a missing durable invalidation intent" do
+  test "交接事务提交前退出回滚，提交后退出保留完整意图和唤醒" do
+    alias Ecto.Adapters.SQL.Sandbox
+    start_supervised!({Oban, repo: Repo, testing: :manual, plugins: false, queues: false})
+    cache_token(start_endpoint(200))
+    {:ok, community} = db_insert(:community)
+    ref = Ecto.UUID.generate()
+    parent = self()
+
+    on_exit(fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        if event = Repo.get_by(Event, operation_ref: ref, event: "press.config_invalidation") do
+          Repo.delete_all(from(j in Oban.Job, where: j.args["event_id"] == ^event.id))
+          Repo.delete!(event)
+        end
+      end)
+    end)
+
+    for phase <- [:before_commit, :after_commit] do
+      {pid, monitor} =
+        spawn_monitor(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            {:ok, _} =
+              Repo.transact_result(fn ->
+                {:ok, event} = CMS.Press.handoff_invalidation(community, ref)
+                {:ok, :registered} = CMS.Press.verify_invalidation(community, ref)
+
+                if phase == :before_commit do
+                  send(parent, {:ready, event.id})
+                  Process.sleep(5_000)
+                end
+
+                {:ok, event}
+              end)
+
+            event = Repo.get_by!(Event, operation_ref: ref, event: "press.config_invalidation")
+            send(parent, {:ready, event.id})
+            Process.sleep(5_000)
+          end)
+        end)
+
+      assert_receive {:ready, id}, 3_000
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 3_000
+
+      Sandbox.unboxed_run(Repo, fn ->
+        jobs = from(j in Oban.Job, where: j.args["event_id"] == ^id)
+
+        if phase == :before_commit do
+          refute Repo.get(Event, id)
+          refute Repo.exists?(jobs)
+        else
+          assert %{status: :waiting, operation_ref: ^ref} = Repo.get!(Event, id)
+          assert Repo.aggregate(jobs, :count) == 1
+        end
+      end)
+    end
+  end
+
+  test "定向登记只接受冻结范围和真实任务，补扫只重建原意图", _context do
+    {:ok, community} = db_insert(:community)
+    ref = Ecto.UUID.generate()
+    System.delete_env("PRESS_INTERNAL_URL")
+
+    assert {:error, :press_target_unavailable} =
+             Repo.transact_result(fn -> CMS.Press.handoff_invalidation(community, ref) end)
+
+    cache_token(start_endpoint(200))
+
+    with_jobs(fn ->
+      assert {:ok, event} =
+               Repo.transact_result(fn ->
+                 with {:ok, event} <- CMS.Press.handoff_invalidation(community, ref),
+                      {:ok, :registered} <- CMS.Press.verify_invalidation(community, ref) do
+                   {:ok, event}
+                 end
+               end)
+
+      assert {:ok, same} =
+               Repo.transact_result(fn -> CMS.Press.handoff_invalidation(community, ref) end)
+
+      assert same.id == event.id
+
+      assert {:error, {:outbox_payload_conflict, _}} =
+               Repo.transact_result(fn ->
+                 CMS.Press.handoff_invalidation(%{community | slug: "other"}, ref)
+               end)
+
+      jobs = from(j in Oban.Job, where: j.args["event_id"] == ^event.id)
+      assert {1, _} = Repo.delete_all(jobs)
+
+      assert {:error, :handoff_unverified} =
+               Repo.transact_result(fn -> CMS.Press.verify_invalidation(community, ref) end)
+
+      Repo.update!(
+        Ecto.Changeset.change(event, available_at: DateTime.add(DateTime.utc_now(:second), -600))
+      )
+
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert Repo.aggregate(jobs, :count) == 1
+      assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+      assert %{status: :done, attempts: 1} = Repo.get!(Event, event.id)
+    end)
+  end
+
+  test "受理结果不明冻结原尝试，拒绝人工重提和迟到任务", _context do
+    {:ok, community} = db_insert(:community)
+    cache_token(start_endpoint(503))
+
+    with_jobs(fn ->
+      assert {:ok, event} =
+               Repo.transact_result(fn ->
+                 CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+               end)
+
+      assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+      assert %{
+               status: :failed,
+               last_error_code: "press_outcome_unknown",
+               failure_generation: 1,
+               locked_by: attempt
+             } =
+               Repo.get!(Event, event.id)
+
+      assert is_binary(attempt)
+      assert {:error, :outbox_event_failed} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+      assert {:error, :press_recovery_frozen} =
+               CMS.Outbox.Recovery.requeue(
+                 event.id,
+                 1,
+                 Ecto.UUID.generate(),
+                 GroupherServer.Jobs.CMSOutboxPress,
+                 %{initiator_type: "user", actor_id: 1, reason: "retry"}
+               )
+
+      assert Repo.get!(Event, event.id).attempts == 1
+    end)
+  end
+
+  test "配置失效遇到 401 或 403 后可以在鉴权恢复时重新投递" do
+    {:ok, community} = db_insert(:community)
+    cache_token(start_endpoint(401))
+    Application.put_env(:groupher_server, :press_invalidation_test_pid, self())
+
+    with_jobs(fn ->
+      for status <- [401, 403] do
+        Application.put_env(:groupher_server, :press_invalidation_test_status, status)
+
+        {:ok, event} =
+          Repo.transact_result(fn ->
+            CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+          end)
+
+        assert {:error, :press_invalidation_auth_failed} =
+                 deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+        assert_received {:press_invalidation_received, "/internal/invalidate"}
+        assert %{status: :retrying, attempts: 1, locked_by: nil} = Repo.get!(Event, event.id)
+
+        Application.put_env(:groupher_server, :press_invalidation_test_status, 200)
+        assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+        assert_received {:press_invalidation_received, "/internal/invalidate"}
+        assert %{status: :done, attempts: 2} = Repo.get!(Event, event.id)
+        refute_received {:press_invalidation_received, _}
+      end
+    end)
+  end
+
+  test "完成或冻结写入抛错后，保留原领取且不再投递配置失效" do
+    {:ok, community} = db_insert(:community)
+    cache_token(start_endpoint(200))
+    Application.put_env(:groupher_server, :press_invalidation_test_pid, self())
+
+    with_jobs(fn ->
+      for status <- [200, 503] do
+        Application.put_env(:groupher_server, :press_invalidation_test_status, status)
+
+        {:ok, event} =
+          Repo.transact_result(fn ->
+            CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+          end)
+
+        observer_key = {Repo, :scenario_query_observer}
+
+        previous =
+          Process.put(observer_key, fn
+            :update_all, _query ->
+              Process.delete(observer_key)
+              raise "injected Press outcome write failure"
+
+            _, _query ->
+              :ok
+          end)
+
+        try do
+          assert {:error, %RuntimeError{message: "injected Press outcome write failure"}} =
+                   deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+        after
+          if previous, do: Process.put(observer_key, previous), else: Process.delete(observer_key)
+        end
+
+        assert_received {:press_invalidation_received, "/internal/invalidate"}
+
+        assert %{status: :running, locked_by: attempt, attempts: 1} =
+                 claimed = Repo.get!(Event, event.id)
+
+        assert is_binary(attempt)
+        assert {:snooze, _} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+        Repo.update!(
+          Ecto.Changeset.change(claimed, locked_at: DateTime.add(DateTime.utc_now(:second), -600))
+        )
+
+        assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+        assert %{
+                 status: :failed,
+                 last_error_code: "press_outcome_unknown",
+                 locked_by: ^attempt,
+                 attempts: 1
+               } = Repo.get!(Event, event.id)
+
+        refute_received {:press_invalidation_received, _}
+      end
+    end)
+  end
+
+  test "冻结目标变更和未知的过期领取都不再次投递", _context do
+    {:ok, community} = db_insert(:community)
+    endpoint = start_endpoint(200)
+    cache_token(endpoint)
+    Application.put_env(:groupher_server, :press_invalidation_test_pid, self())
+
+    with_jobs(fn ->
+      {:ok, event} =
+        Repo.transact_result(fn ->
+          CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+        end)
+
+      System.put_env("PRESS_INTERNAL_URL", "https://press.invalid")
+      assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+      assert %{status: :failed, last_error_code: "press_target_changed"} =
+               Repo.get!(Event, event.id)
+
+      cache_token(endpoint)
+
+      {:ok, event} =
+        Repo.transact_result(fn ->
+          CMS.Press.handoff_invalidation(community, Ecto.UUID.generate())
+        end)
+
+      Repo.update!(
+        Ecto.Changeset.change(event,
+          status: :running,
+          attempts: 1,
+          locked_by: "old-attempt",
+          locked_at: DateTime.add(DateTime.utc_now(:second), -600)
+        )
+      )
+
+      assert {:ok, :pass} = deliver(GroupherServer.Jobs.CMSOutboxPress, event)
+
+      assert %{
+               status: :failed,
+               last_error_code: "press_outcome_unknown",
+               locked_by: "old-attempt",
+               attempts: 1
+             } =
+               Repo.get!(Event, event.id)
+
+      refute_received {:press_invalidation_received, _}
+    end)
+  end
+
+  test "configuration registration and replay share the receipt operation identity" do
+    {community, _post, _attrs, user} = mock_article(:post)
+    command_id = Ecto.UUID.generate()
+    attrs = %{feed_enabled: true, feed_threads: [:post]}
+    assert {:ok, _} = CMS.Press.update_config(community, attrs, user, command_id)
+    operation_ref = receipt_operation(user, command_id)
+    assert operation_ref != command_id
+    assert {:ok, _} = CMS.Press.update_config(community, attrs, user, command_id)
+
+    intents =
+      from(e in Event,
+        where:
+          e.event == "press.config_invalidation" and
+            e.operation_ref in ^[operation_ref, command_id],
+        select: e.operation_ref
+      )
+
+    assert Repo.all(intents) == [operation_ref]
+  end
+
+  test "a completed Command replay does not manufacture another invalidation identity" do
     {community, _post, _attrs, user} = mock_article(:post)
     command_id = Ecto.UUID.generate()
 
@@ -350,7 +694,7 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     event =
       Repo.get_by!(Event,
         operation_ref: receipt_operation(user, command_id),
-        event: "press.cache_invalidation"
+        event: "press.config_invalidation"
       )
 
     Repo.delete_all(
@@ -367,9 +711,12 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
                command_id
              )
 
-    refute Repo.get_by(Event,
-             operation_ref: receipt_operation(user, command_id),
-             event: "press.cache_invalidation"
+    refute Repo.exists?(
+             from(e in Event,
+               where:
+                 e.event == "press.config_invalidation" and
+                   e.operation_ref in ^[event.operation_ref, command_id]
+             )
            )
   end
 
