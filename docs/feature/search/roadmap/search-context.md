@@ -32,7 +32,7 @@ Workspace / Editor / GraphQL / AI / MCP
 
 ## 静态注册与动态能力
 
-应用静态登记 CMS、Accounts、Monitor。Search 遍历根门面的 search_resources/0，以提供声明的模块为调用目标。下例省略字段和排序明细。
+应用静态登记 CMS、Accounts、Monitor。启动时调用 `Search.registry(providers)`，把返回的只读表放入可信 Ctx。Search 遍历根门面的 search_resources/0，以提供声明的模块为调用目标。下例省略字段和排序明细。
 
 ```elixir
 # CMS
@@ -43,7 +43,9 @@ end
 
 index: true 表示由 Search 维护全文索引。省略时领域自行查询，仍可使用任意内部索引。启动时检查重复键、字段类型、操作符、排序和声明所需函数。Registry 只汇集声明，具体匹配哪些列由文档生成方或领域查询决定。请求时按入口和所选社区批量求部署策略、模块、权限和实际执行能力的交集，避免逐字段或逐社区查库。执行前重新校验。capabilities 只用于发现选项。发现后撤销资源访问权，run 和 suggest 均须在检索前拒绝。若召回后才撤销某条记录的权限，CMS 在确认候选时按当前 Gate 排除该项。
 
-Artiment 通过 type 区分 article、comment，通过 thread 区分 post、doc、blog、changelog 等。是否开放 Ticket 由 CMS 明确声明，不能因 Mentions 支持 Ticket 就自动纳入搜索。公开范围、私有范围和资源回读由领域提供。Registry 不再维护第二份资源枚举。
+[Provider](../../../../backend/api/lib/groupher_server/search/provider.ex) 声明资源、字段、排序和默认顺序。每个根门面的 search_capabilities/1 一次返回该领域各资源的组合列表。每项携带 community、枚举 selectors、字段到可用操作的映射和 sorts。Search 先按可信入口和社区范围筛选，再按已知枚举收缩组合。未知条件在 NOT 下仍保持未知。每个合法组合必须支持全部谓词。日志只在 Monitor 入口发现，拒绝交 audit_denied/2。索引声明还需提供 engine，fetch/4 返回有序候选和耗尽标记，version/0 提供排名与重建版本。
+
+Artiment 声明 dimensions 为 [:type, :thread]，每个组合都须给出这两个选择值。type 区分 article、comment，thread 区分 post、doc、blog、changelog。评论沿用父文章线程，单独校验权限和字段。是否开放 Ticket 由 CMS 明确声明，不能因 Mentions 支持 Ticket 就自动纳入搜索。公开范围、私有范围和资源回读由领域提供。Registry 不再维护第二份资源枚举。
 
 ## 跨社区能力
 

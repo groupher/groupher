@@ -215,6 +215,9 @@ config :groupher_server, :cloud_assets,
 
 config :groupher_server, :site_favicon_adapter, Helper.SiteFavicon
 
+# Search 单次请求的总时限，单位为毫秒。领域查询沿用 Repo 配置。
+config :groupher_server, :search_request_duration, 2_000
+
 config :groupher_server, :search_artiments,
   platform: GroupherServer.CMS.SearchArtiments.Algolia,
   queue: GroupherServer.CMS.SearchArtiments.ObanQueue,
