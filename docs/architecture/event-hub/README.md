@@ -35,6 +35,14 @@ mix test test/groupher_server/event_hub_test.exs
 
 [Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，E4 负责恢复。interaction 预留给专用事务。
 
+## 事务内登记
+
+[持久化入口](../../../backend/api/lib/groupher_server/event_hub/persist.ex)使用已装配的 Registry。领域声明 identity 指定必填业务键，compare 指定额外不可变字段，validator 指向本模块的单参数校验函数。需要子变化身份时声明 require_suboperation。省略持久化策略的声明只支持登记查询。事件名及字段名最长 128 字节，字段最多 64 个，JSON 编码上限 16 KiB。
+
+领域在 Repo.transact_result 的事实事务中调用 `EventHub.persist(registry, type, version, payload, meta)`，传递原操作 UUID 和 UTC 秒精度的原发生时间。调用方必须传播错误。重复登记返回首次事实，关键字段、版本或原发生时间冲突时回滚。待派发意图随事件同一行保存。
+
+[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源接入、WorkItem 与 Progress 另行实施。
+
 ## 盘点与放行
 
 [清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。

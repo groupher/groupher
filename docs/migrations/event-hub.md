@@ -13,7 +13,7 @@ E0 代表合同和 E1 已在本地实施，详见[首批实施记录](#首批实
 - 根目录执行 pnpm report:event-hub 及 bun test scripts/report-event-hub.test.mjs，v2 报告测试 4 项通过。
 - backend/api 执行 mix test test/groupher_server/event_hub_test.exs test/groupher_server/cms/outbox_event_owners_test.exs test/groupher_server/cms/outbox_dedupe_test.exs，12 项通过，14.2 秒。覆盖漏登、重复、异常验证器、未知类型、间接环路、派生终止及 JSON 往返。夹具与实际装配隔离。
 - MIX_ENV=test mix event_hub.check 和 mix event_hub.list 核对当前构建，真实声明 0 项。MIX_ENV=test mix run --no-start 下启动 telemetry，监听 [:groupher_server, :repo, :query]。用 :timer.tc 分别测 Registry.current!/0 和 Registry.event(registry, "unknown", 1)，单次 92 和 3 微秒，当前进程 SQL 0 次。仅代表空装配和未知类型读取。
-- B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 按外部目标补证。E2 至 E8 待实施，生产验收待定。
+- 首批记录时 B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 按外部目标补证。E2 进展见下文，生产验收待定。
 
 与 [Subs 实施计划](subs.md)共享 E0.A 自动订阅清理证据。主动关系与消息产品按 Subs 计划独立交付。
 
@@ -95,6 +95,8 @@ E1.4 交付可直接编译的纯发布、纯监听和混合模块样例。Regist
 **出口** 通过编译正反例、注册快照和 payload 往返测试。固定单条及批量输入、返回类型、合并目标键规范、错误分类与事务 owner。无需提前发布真实事件。
 
 ## E2 事实与工作持久化
+
+E2.1 已通过本地独立库演练，见[持久化记录](evidence/event-hub-e2-1.md)。E2.2 至 E2.4 待验。
 
 **前置** E1 合同稳定；E0 给出去重身份、保留期和物理存储候选。涉及表变更先按项目迁移流程排演。
 
