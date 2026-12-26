@@ -270,13 +270,27 @@ defmodule GroupherServer.Search.MatchDirectTest do
     missing_middle = Enum.reject(segment, &(&1.id == first.id))
 
     assert {:pending, :article_history_gap} =
-             topic_continuity(base, head, missing_middle, :unknown)
+             topic_continuity(base, head, missing_middle, start, current)
 
     missing_tail = Enum.reject(segment, &(&1.id == head.id))
-    assert {:pending, :article_history_gap} = topic_continuity(base, head, missing_tail, :unknown)
+
+    assert {:pending, :article_history_gap} =
+             topic_continuity(base, head, missing_tail, start, current)
 
     assert {:pending, :tag_interval_unverified} =
-             topic_continuity(base, head, [head | segment], :unknown)
+             topic_continuity(base, head, [head | segment], start, current)
+
+    later_ctx = %{fixture.ctx | anchor: DateTime.add(fixture.ctx.anchor, 1, :second)}
+    assert {:matched, later} = topic_match(%{fixture | ctx: later_ctx}, latest, rule)
+
+    assert {:pending, :input_boundary_mismatch} =
+             topic_continuity(base, head, segment, start, later)
+
+    assert {:matched, other_condition} =
+             topic_match(fixture, latest, query(leaf("state", "published")))
+
+    assert {:pending, :input_boundary_mismatch} =
+             topic_continuity(base, head, segment, start, other_condition)
   end
 
   defp continuity_sources(%{article: article, site: site}) do
@@ -333,10 +347,19 @@ defmodule GroupherServer.Search.MatchDirectTest do
     end
   end
 
-  defp topic_continuity(base, head, delivered, :unknown) do
-    case publication_chain(base, head, delivered) do
-      {:ok, _publications} -> {:pending, :tag_interval_unverified}
-      {:pending, _} = pending -> pending
+  defp topic_continuity(base, head, delivered, start, current) do
+    dimensions =
+      ~w(resource_key community_ref recipient_id anchor condition_digest matching_semantics_version)a
+
+    if start.snapshot_id == base.after_snapshot_id and
+         current.snapshot_id == head.after_snapshot_id and
+         Map.take(start, dimensions) == Map.take(current, dimensions) do
+      case publication_chain(base, head, delivered) do
+        {:ok, _publications} -> {:pending, :tag_interval_unverified}
+        {:pending, _} = pending -> pending
+      end
+    else
+      {:pending, :input_boundary_mismatch}
     end
   end
 
