@@ -4,6 +4,8 @@
 
 现行入口由 CMS、Accounts 和 Monitor 各自提供。[顶层 Search](../../../backend/api/lib/groupher_server/search.ex) 提供查询、注册、执行和分页准备。S3 在独立测试入口验证真实用户、社区、日志与结构化内容检索。当前授权和接管边界见[顶层 Search 与产品入口](roadmap/search-context.md)和[跨模块任务与验收](../../migrations/frontdesk-project-search.md)。
 
+[CMS 结构化查询回归](../../../backend/api/test/groupher_server/search/structured_test.exs)通过 `Search.run` 和 `Search.suggest` 验证当前搜索能力、绑定以及票数条件。索引全文仍需 S2.4 与 S4.1：S1 实验表可执行真实 PostgreSQL 词检索，CMS 当前注册的 Artiment 资源仅支持结构化查询。
+
 GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex) 调用 `CMS.search_communities` 或 `CMS.search_artiments`，内容搜索接收 query 与分页参数。修改结果时核对 [GraphQL 查询测试](../../../backend/api/test/groupher_server_web/query/cms/search_test.exs)，修改索引更新时核对 [Outbox 测试](../../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs)。
 
 - [`roadmap/artiments-refactor.md`](roadmap/artiments-refactor.md)：Artiment 搜索链路重构方案。
