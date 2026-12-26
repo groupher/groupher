@@ -87,9 +87,37 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert FrontDesk.project(moved, [:written_references]) == result
   end
 
-  test "F0 同一份 Plate 输入的边、通知意图、审核、Press 与索引" do
-    {community, post, _, user} = mock_article(:post)
-    {:ok, bob} = db_insert(:user)
+  test "F0 发布同一份 Plate 后读回边、通知意图、审核、Press 与索引" do
+    {community, _, attrs, user} = mock_article(:post)
+    {:ok, bob} = db_insert(:user, %{login: "bob"})
+
+    for ref <- ~w(asset_demo asset_text asset_code) do
+      %CMS.Model.CommunityAsset{}
+      |> CMS.Model.CommunityAsset.changeset(%{
+        community_id: community.id,
+        url: "https://assets.example/a/#{ref}/original",
+        public_ref: ref,
+        size_bytes: 1024,
+        mime_type: "image/png",
+        asset_type: :image,
+        status: :active,
+        storage: "r2",
+        storage_key: "communities/#{community.id}/#{ref}/original",
+        content_hash: "sha256:#{ref}"
+      })
+      |> Repo.insert!()
+    end
+
+    image = Map.put(@image, "url", "https://assets.example/a/asset_demo/original")
+    ast = List.replace_at(@ast, 1, image) |> List.replace_at(3, image)
+    json = Jason.encode!(ast)
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(json))
+    opts = [command_id: Ecto.UUID.generate()]
+
+    assert {:ok, %{article: post, snapshot: snapshot}} =
+             sample(:publish, json, fn ->
+               CMS.Articles.create_and_publish_article(community, :post, attrs, user, opts)
+             end)
 
     path = %{
       community: community.slug,
@@ -97,64 +125,66 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
       inner_id: article_inner_id(post, community)
     }
 
-    assert {:ok, article} = CMS.FrontDesk.article(path, user)
-    ast = put_in(@ast, [Access.at(0), "children", Access.at(0), "key"], "user:#{bob.login}")
-    ast = put_in(ast, [Access.at(0), "children", Access.at(2), "key"], "user:#{bob.login}")
-    json = Jason.encode!(ast)
-    article = %{article | body: %{article.body | json: json}}
+    assert {:ok, article} = sample(:read, json, fn -> CMS.FrontDesk.article(path, user) end)
+    assert article.snapshot_id == snapshot.id
+    assert article.body.json == json
+    assert {:ok, candidates} = Parser.mentions(ast)
+    assert length(candidates) == 8
+    assert Enum.map(candidates, & &1.occurrence.path) == Enum.map(0..7, &[0, &1])
+    assert Enum.map(article.asset_refs, &{&1.usage, &1.position}) == [{:inline, 1}, {:inline, 3}]
 
-    selected = %{
-      published_revision_identity: article.snapshot_id,
-      ast: ast,
-      community_id: community.id,
-      mentioned_at: DateTime.utc_now(:second)
-    }
+    endpoint = Repo.get_by!(CMS.Model.Mentions.Endpoint, article_id: post.id, type: :post)
 
-    source = %{type: :post, article_id: post.id}
-    event = Repo.config()[:telemetry_prefix] ++ [:query]
-    id = make_ref()
-    :telemetry.attach(id, event, &__MODULE__.record/4, {self(), id})
-    on_exit(fn -> :telemetry.detach(id) end)
+    edges =
+      Repo.all(from(e in CMS.Model.Mentions.Edge, where: e.source_endpoint_id == ^endpoint.id))
 
-    {elapsed, result} =
-      :timer.tc(fn ->
-        {:ok, {:ok, capture}} =
-          Repo.transaction(fn ->
-            CMS.ArtimentMentions.Capture.execute(source, selected, Ecto.UUID.generate())
-          end)
+    assert length(edges) == 6
+    assert [%{occurrences_count: 2}] = Enum.filter(edges, &(&1.target_user_id == bob.id))
+    intent = Repo.get_by!(CMS.Outbox.Event, resource_id: endpoint.id, event: "mention.notify")
+    assert intent.data["notify_user_ids"] == [bob.id]
+    assert intent.data["published_revision_identity"] == "article-snapshot:#{snapshot.id}"
 
-        images = CMS.Review.Media.comment_images(json, community.id)
-        press = CMS.Press.Projection.article(community, :post, article)
-        {:ok, indexed} = CMS.SearchArtiments.Projection.Article.project(:post, article)
-        {capture, images, press, indexed}
+    images =
+      sample(:review, json, fn ->
+        CMS.Review.Media.comment_images(article.body.json, community.id)
       end)
 
-    {capture, images, press, indexed} = result
-    queries = query_count(id, 0)
-    assert capture.edge_count == 6
+    assert Enum.map(images, & &1.immutable_version) ==
+             ~w(sha256:asset_text sha256:asset_demo sha256:asset_code)
 
-    assert Repo.one!(
-             from(edge in CMS.Model.Mentions.Edge,
-               where:
-                 edge.source_endpoint_id == ^capture.source_endpoint_id and
-                   edge.target_user_id == ^bob.id,
-               select: edge.occurrences_count
-             )
-           ) == 2
+    press =
+      sample(:press, json, fn -> CMS.Press.Projection.article(community, :post, article) end)
 
-    assert capture.dispatch_result != :no_notifications
-    assert images == []
-    assert press.content_version == article.snapshot_id
-    assert press.markdown == article.body.markdown
-    assert indexed.indexed_snapshot_id == article.snapshot_id
-    assert indexed.plain_text == article.body.plain_text
+    assert {:ok, indexed} =
+             sample(:search, json, fn ->
+               CMS.SearchArtiments.Projection.Article.project(:post, article)
+             end)
+
+    assert press.content_version == snapshot.id
+    assert press.markdown == attrs.body_bag.markdown
+    assert press.html == attrs.body_bag.html
+    assert indexed.indexed_snapshot_id == snapshot.id
+    assert indexed.plain_text == attrs.body_bag.plainText
     assert indexed.title == press.title
     assert indexed.digest == press.digest
-    assert queries > 0
+    IO.inspect({byte_size(json), article.version, snapshot.id}, label: "F0 input")
+  end
 
-    IO.inspect({article.version, article.snapshot_id, capture.edge_count, queries, elapsed},
-      label: "F0 version snapshot edges sql us"
-    )
+  defp sample(stage, _json, fun) do
+    id = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :telemetry.attach(id, event, &__MODULE__.record/4, {self(), id})
+
+    try do
+      {:memory, before_bytes} = Process.info(self(), :memory)
+      {elapsed, result} = :timer.tc(fun)
+      {:memory, after_bytes} = Process.info(self(), :memory)
+      queries = query_count(id, 0)
+      IO.inspect({stage, queries, elapsed, before_bytes, after_bytes}, label: "F0")
+      result
+    after
+      :telemetry.detach(id)
+    end
   end
 
   defp query_count(id, count) do
@@ -163,6 +193,47 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     after
       0 -> count
     end
+  end
+
+  test "真实详情、identity 和 Lite 按绑定投影，撤权后拒绝读取" do
+    {community, post, _, user} = mock_article(:post)
+    {:ok, other} = mock_community(user)
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(post, other) end)
+
+    for scope <- [community, other] do
+      path = %{community: scope.slug, thread: :post, inner_id: article_inner_id(post, scope)}
+      assert {:ok, detail} = FrontDesk.article(path)
+      assert {:ok, identity} = FrontDesk.article(path, view: :identity)
+      assert {:ok, lite} = FrontDesk.article_lite(path)
+
+      assert {:ok, %{locator: ^path, identity: %{id: id}}} =
+               FrontDesk.project(identity, [:identity, :locator])
+
+      assert id == post.id
+
+      assert {:ok, %{locator: ^path, title: title, snapshot_id: snapshot}} =
+               FrontDesk.project(lite, [:locator, :title, :snapshot_id])
+
+      assert {:ok, %{title: ^title, snapshot_id: ^snapshot, plain_text: text}} =
+               FrontDesk.project(detail, [:title, :snapshot_id, :plain_text])
+
+      assert text == detail.body.plain_text
+      assert {:error, _} = FrontDesk.project(identity, [:author])
+      assert {:error, _} = FrontDesk.project(lite, [:html])
+    end
+
+    Repo.insert!(%CMS.Model.ArticleReviewBlock{
+      article_id: post.id,
+      type: :human_review_hold,
+      source: :request,
+      source_ref: Ecto.UUID.generate(),
+      applied_at: DateTime.utc_now(:second)
+    })
+
+    assert {:error, _} = FrontDesk.article(post.id, community: community)
+    assert {:error, _} = FrontDesk.article(post.id, community: other, view: :identity)
   end
 
   test "局部选列的默认 version 与空 toc 不构成加载证据" do
