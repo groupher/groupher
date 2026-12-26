@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+import { seedCasePhases } from '../../../local/dev-hub/src/server/local-test-error.ts'
 import type { LocalEnvironment } from '../environment/local.ts'
 
 type Environment = Pick<LocalEnvironment, 'root' | 'instanceId' | 'assertCurrent'>
@@ -13,6 +14,32 @@ export type SeedSession = Account & {
 
 const exec = promisify(execFile)
 const validName = (name: string) => /^[a-z][a-z0-9-]{0,39}$/.test(name)
+
+/** Only fixed diagnostic codes may leave the Seed wrapper. */
+export class ScenarioSeedError extends Error {
+  constructor(
+    readonly diagnostic:
+      | (typeof seedCasePhases)[number]
+      | 'target-check'
+      | 'command-exit'
+      | 'invalid-json'
+      | 'envelope-mismatch'
+      | 'community-mismatch'
+      | 'account-mismatch',
+  ) {
+    super(`Seed: ${diagnostic}`)
+  }
+}
+
+function exitDiagnostic(error: unknown): ScenarioSeedError {
+  try {
+    const { phase } = JSON.parse((error as { stderr: string }).stderr)
+    if (seedCasePhases.includes(phase)) return new ScenarioSeedError(phase)
+  } catch {
+    // Child output may contain credentials; never attach it as a cause.
+  }
+  return new ScenarioSeedError('command-exit')
+}
 
 async function invoke(root: string, args: string[], token?: string) {
   const env = { ...process.env }
@@ -40,7 +67,7 @@ function account(value: unknown, alias: string): Account {
     typeof user.login !== 'string' ||
     !user.login.trim()
   ) {
-    throw new Error('Seed 身份不符')
+    throw new ScenarioSeedError('account-mismatch')
   }
   return { alias, login: user.login }
 }
@@ -53,14 +80,22 @@ export function createLocalSeed(environment: Environment, run: string, execute =
 
   const request = async (args: string[], status = 'completed', token?: string) => {
     const command = args.slice(0, 2).join(' ')
-    await environment.assertCurrent()
+    try {
+      await environment.assertCurrent()
+    } catch {
+      throw new ScenarioSeedError('target-check')
+    }
+    let output
+    try {
+      output = await execute(environment.root, [...args, '--run', run, '--json'], token)
+    } catch (error) {
+      throw exitDiagnostic(error)
+    }
     let envelope
     try {
-      const output = await execute(environment.root, [...args, '--run', run, '--json'], token)
       envelope = JSON.parse(output)
     } catch {
-      // 登录输出和子进程异常可能携带凭据，禁止转发原文。
-      throw new Error(`Seed ${command} 执行失败`)
+      throw new ScenarioSeedError('invalid-json')
     }
     if (
       envelope?.environment !== environment.root ||
@@ -71,7 +106,7 @@ export function createLocalSeed(environment: Environment, run: string, execute =
       typeof envelope.result !== 'object' ||
       (envelope.result.status !== undefined && envelope.result.status !== status)
     ) {
-      throw new Error(`Seed ${command} 响应不符`)
+      throw new ScenarioSeedError('envelope-mismatch')
     }
     return envelope.result
   }
@@ -88,7 +123,7 @@ export function createLocalSeed(environment: Environment, run: string, execute =
     async prepareCommunity() {
       if (run.length > 30) throw new Error('Seed 社区 slug 超长')
       const result = await request(['case', 'theme-edit-permission', '--community', run])
-      if (result.community?.slug !== run) throw new Error('Seed 社区不符')
+      if (result.community?.slug !== run) throw new ScenarioSeedError('community-mismatch')
       const profiles = ['owner', 'editor', 'limited'].map((alias) => account(result[alias], alias))
       profiles.forEach(remember)
       return { community: run, owner: 'owner' }

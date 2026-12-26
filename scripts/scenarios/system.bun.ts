@@ -2,6 +2,8 @@ import { test } from 'bun:test'
 import { renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { ScenarioSeedError } from '../../scenarios/support/seed/local.ts'
+
 const unit = JSON.parse(process.env.SCENARIO_UNIT!)
 const { key, source, steps } = unit
 const { run } = await import(resolve(source))
@@ -9,7 +11,7 @@ const { run } = await import(resolve(source))
 test(key, async () => {
   const results: { step: string; status: string }[] = []
   let invalid = false
-  let failure: { type: string; step?: string; stage?: string } | undefined
+  let failure: { type: string; step?: string; stage?: string; diagnostic?: string } | undefined
   let stage = 'environment'
   const file = process.env.SCENARIO_SAMPLE!
   const save = (status = 'failed') => {
@@ -44,6 +46,7 @@ test(key, async () => {
       failure = {
         type: error instanceof Error && error.name === 'AssertionError' ? 'assertion' : 'error',
         step: name,
+        ...(error instanceof ScenarioSeedError ? { stage, diagnostic: error.diagnostic } : {}),
       }
       throw error
     } finally {
@@ -73,7 +76,11 @@ test(key, async () => {
     }
     status = 'passed'
   } catch (error) {
-    failure ??= { type: 'error', ...(unit.environment ? { stage } : {}) }
+    failure ??= {
+      type: 'error',
+      ...(unit.environment ? { stage } : {}),
+      ...(error instanceof ScenarioSeedError ? { diagnostic: error.diagnostic } : {}),
+    }
     throw error
   } finally {
     save(status)

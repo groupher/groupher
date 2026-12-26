@@ -153,20 +153,43 @@ test('错 checkout、run、命令、状态、结果和私密异常均失败且�
         private: 'secret',
       }),
     )
-    await expect(seed.createUser('owner')).rejects.toThrow(/^Seed /)
+    await expect(seed.createUser('owner')).rejects.toThrow(
+      'Seed: ' + (Array.isArray(change.result) ? 'account-mismatch' : 'envelope-mismatch'),
+    )
   }
-  for (const execute of [
-    async () => 'invalid secret',
-    async () => {
-      throw new Error('secret')
-    },
-  ]) {
+  for (const [diagnostic, execute] of [
+    ['invalid-json', async () => 'invalid secret'],
+    [
+      'command-exit',
+      async () => {
+        throw new Error('secret')
+      },
+    ],
+    [
+      'create-community',
+      async () => {
+        throw Object.assign(new Error('secret'), {
+          stderr: JSON.stringify({
+            phase: 'create-community',
+            message: 'secret',
+            details: 'secret',
+          }),
+        })
+      },
+    ],
+    [
+      'command-exit',
+      async () => {
+        throw Object.assign(new Error('secret'), { stderr: '{"phase":"secret"}' })
+      },
+    ],
+  ] as const) {
     const seed = createLocalSeed(environment, run, execute)
     const message = await seed.createUser('owner').then(
       () => 'unexpected success',
       (error: Error) => error.message,
     )
-    expect(message).toBe('Seed user create 执行失败')
+    expect(message).toBe(`Seed: ${diagnostic}`)
   }
 })
 
@@ -185,7 +208,7 @@ test('环境变化在 Seed 子进程前阻断，未登记用户与错误登录�
       return '{}'
     },
   )
-  await expect(seed.prepareCommunity()).rejects.toThrow('环境已变化')
+  await expect(seed.prepareCommunity()).rejects.toThrow('Seed: target-check')
   expect(calls).toBe(0)
   expect(() => createLocalSeed(environment, 'home')).toThrow('run')
   const wrong = createLocalSeed(environment, run, async (_, args) => {

@@ -49,6 +49,22 @@
                 "step": { "type": "string" },
                 "stage": {
                   "enum": ["environment", "seed-prepare", "seed-user", "session", "actor", "case"]
+                },
+                "diagnostic": {
+                  "enum": [
+                    "create-user",
+                    "login-user",
+                    "grant-owner",
+                    "create-community",
+                    "invite-admin",
+                    "accept-admin",
+                    "target-check",
+                    "command-exit",
+                    "invalid-json",
+                    "envelope-mismatch",
+                    "community-mismatch",
+                    "account-mismatch"
+                  ]
                 }
               }
             },
